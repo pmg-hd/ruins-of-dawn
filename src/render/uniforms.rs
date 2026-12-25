@@ -37,7 +37,7 @@ pub struct Globals {
     pub shadow: [f32; 4],
     /// xyz = centre of the far cascade, w = number of point lights.
     pub shadow_center: [f32; 4],
-    /// x = outline scale for the current field of view.
+    /// x = outline scale for the current field of view, y = steps of the cloud sea.
     pub misc: [f32; 4],
     pub lights: [LightU; MAX_LIGHTS],
 }
@@ -114,7 +114,7 @@ pub struct PostU {
     pub eye: [f32; 4],
     /// hurt, slowmo, fade, bloom strength.
     pub fx: [f32; 4],
-    /// x = 1 when the target needs manual sRGB encoding, y = shaft strength, z = indoor, w = aspect.
+    /// x = 1 when the target needs manual sRGB encoding, y = shaft strength, z = indoor, w = 1 for edge smoothing.
     pub flags: [f32; 4],
 }
 

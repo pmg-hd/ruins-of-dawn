@@ -30,7 +30,11 @@ pub fn mix(a: Vec4, b: Vec4, t: f32) -> Vec4 {
 }
 /// Green when healthy, amber when hurt, red when in danger.
 pub fn health_color(hp: f32) -> Vec4 {
-    if hp > 0.5 { mix(WARNING, HEALTH, (hp - 0.5) * 4.0) } else { mix(DANGER, WARNING, (hp - 0.25) * 4.0) }
+    if hp > 0.5 {
+        mix(WARNING, HEALTH, (hp - 0.5) * 4.0)
+    } else {
+        mix(DANGER, WARNING, (hp - 0.25) * 4.0)
+    }
 }
 
 /// 0..1 progress of something that starts at `delay` and lasts `length` seconds.

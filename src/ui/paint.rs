@@ -12,7 +12,10 @@ pub struct Rect {
 }
 impl Rect {
     pub fn new(x: f32, y: f32, w: f32, h: f32) -> Self {
-        Self { min: vec2(x, y), max: vec2(x + w, y + h) }
+        Self {
+            min: vec2(x, y),
+            max: vec2(x + w, y + h),
+        }
     }
     pub fn centered(c: Vec2, w: f32, h: f32) -> Self {
         Self::new(c.x - w / 2.0, c.y - h / 2.0, w, h)
@@ -24,7 +27,10 @@ impl Rect {
         (self.min + self.max) * 0.5
     }
     pub fn grow(self, by: f32) -> Self {
-        Self { min: self.min - by, max: self.max + by }
+        Self {
+            min: self.min - by,
+            max: self.max + by,
+        }
     }
     pub fn contains(self, p: Vec2) -> bool {
         p.cmpge(self.min).all() && p.cmple(self.max).all()
@@ -55,9 +61,19 @@ pub fn layout_scale(aspect: f32) -> f32 {
 }
 
 impl<'a> Painter<'a> {
-    pub fn new(out: &'a mut UiFrame, fonts: &'a Fonts, tex: TexId, aspect: f32, height_px: u32) -> Self {
+    pub fn new(
+        out: &'a mut UiFrame,
+        fonts: &'a Fonts,
+        tex: TexId,
+        aspect: f32,
+        height_px: u32,
+    ) -> Self {
         let scale = layout_scale(aspect);
-        let pixel = if height_px == 0 { 1.0 } else { 720.0 / height_px as f32 };
+        let pixel = if height_px == 0 {
+            1.0
+        } else {
+            720.0 / height_px as f32
+        };
         Self {
             fonts,
             w: 720.0 * aspect / scale,
@@ -79,7 +95,11 @@ impl<'a> Painter<'a> {
     pub fn finish(self) {
         let count = self.out.verts.len() - self.start;
         if count > 0 {
-            let batch = UiBatch { tex: Some(self.tex), start: self.start as u32, count: count as u32 };
+            let batch = UiBatch {
+                tex: Some(self.tex),
+                start: self.start as u32,
+                count: count as u32,
+            };
             self.out.batches.push(batch);
         }
     }
@@ -127,9 +147,19 @@ impl<'a> Painter<'a> {
     pub fn shaded_sprite(&mut self, r: Rect, s: Sprite, color: impl Fn(Vec2) -> Vec4) {
         let corner = |x: f32, y: f32| {
             let t = vec2(x, y);
-            (r.min + (r.max - r.min) * t, s.uv_min + (s.uv_max - s.uv_min) * t)
+            (
+                r.min + (r.max - r.min) * t,
+                s.uv_min + (s.uv_max - s.uv_min) * t,
+            )
         };
-        for (x, y) in [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 0.0), (1.0, 1.0), (0.0, 1.0)] {
+        for (x, y) in [
+            (0.0, 0.0),
+            (1.0, 0.0),
+            (1.0, 1.0),
+            (0.0, 0.0),
+            (1.0, 1.0),
+            (0.0, 1.0),
+        ] {
             let (p, uv) = corner(x, y);
             self.vert(p, uv, color(p));
         }
@@ -137,12 +167,24 @@ impl<'a> Painter<'a> {
     /// Soft elliptical blob.
     pub fn glow(&mut self, center: Vec2, radii: Vec2, color: Vec4) {
         let soft = self.fonts.soft;
-        self.sprite(Rect { min: center - radii, max: center + radii }, soft, color);
+        self.sprite(
+            Rect {
+                min: center - radii,
+                max: center + radii,
+            },
+            soft,
+            color,
+        );
     }
 
     /// Rectangle with one colour per corner: top-left, top-right, bottom-right, bottom-left.
     pub fn gradient(&mut self, r: Rect, [tl, tr, br, bl]: [Vec4; 4]) {
-        self.quad([(r.min, tl), (vec2(r.max.x, r.min.y), tr), (r.max, br), (vec2(r.min.x, r.max.y), bl)]);
+        self.quad([
+            (r.min, tl),
+            (vec2(r.max.x, r.min.y), tr),
+            (r.max, br),
+            (vec2(r.min.x, r.max.y), bl),
+        ]);
     }
     pub fn rect(&mut self, r: Rect, color: Vec4) {
         self.gradient(r, [color; 4]);
@@ -156,7 +198,9 @@ impl<'a> Painter<'a> {
         }
         let center = points.iter().sum::<Vec2>() / n as f32;
         // Mirrored shapes run counter-clockwise, which would turn their normals inwards.
-        let area: f32 = (0..n).map(|i| points[i].perp_dot(points[(i + 1) % n])).sum();
+        let area: f32 = (0..n)
+            .map(|i| points[i].perp_dot(points[(i + 1) % n]))
+            .sum();
         let half = self.feather * 0.5 * area.signum();
         let normals = outline_normals(points, true);
         let clear = |c: Vec4| c.with_w(0.0);
@@ -167,7 +211,12 @@ impl<'a> Painter<'a> {
             let (ca, cb) = (color(a), color(b));
             self.triangle([(center, color(center)), (a_in, ca), (b_in, cb)]);
             let (a_out, b_out) = (a + normals[i] * half, b + normals[j] * half);
-            self.quad([(a_in, ca), (a_out, clear(ca)), (b_out, clear(cb)), (b_in, cb)]);
+            self.quad([
+                (a_in, ca),
+                (a_out, clear(ca)),
+                (b_out, clear(cb)),
+                (b_in, cb),
+            ]);
         }
     }
     pub fn fill(&mut self, points: &[Vec2], color: Vec4) {
@@ -175,7 +224,13 @@ impl<'a> Painter<'a> {
     }
 
     /// Line through points. `color` receives the position along the path, 0..1.
-    pub fn stroke(&mut self, points: &[Vec2], closed: bool, width: f32, color: impl Fn(f32) -> Vec4) {
+    pub fn stroke(
+        &mut self,
+        points: &[Vec2],
+        closed: bool,
+        width: f32,
+        color: impl Fn(f32) -> Vec4,
+    ) {
         self.ribbon(points, closed, |_| width, color);
     }
     /// Line whose width also varies along the path.
@@ -197,17 +252,35 @@ impl<'a> Painter<'a> {
         let at = |k: usize| {
             let t = k as f32 / segments as f32;
             let (w, c) = (width(t), color(t));
-            ((w - feather).max(0.0) * 0.5, c.with_w(c.w * (w / feather).min(1.0)))
+            (
+                (w - feather).max(0.0) * 0.5,
+                c.with_w(c.w * (w / feather).min(1.0)),
+            )
         };
         for i in 0..segments {
             let j = (i + 1) % n;
             let ((wa, ca), (wb, cb)) = (at(i), at(i + 1));
             let (a, b, na, nb) = (points[i], points[j], normals[i], normals[j]);
+            if wa + wb > 0.0 {
+                self.quad([
+                    (a - na * wa, ca),
+                    (b - nb * wb, cb),
+                    (b + nb * wb, cb),
+                    (a + na * wa, ca),
+                ]);
+            }
             for side in [-1.0, 1.0] {
                 let (ia, ib) = (a + na * wa * side, b + nb * wb * side);
-                let (oa, ob) = (a + na * (wa + feather) * side, b + nb * (wb + feather) * side);
-                self.quad([(a, ca), (b, cb), (ib, cb), (ia, ca)]);
-                self.quad([(ia, ca), (ib, cb), (ob, cb.with_w(0.0)), (oa, ca.with_w(0.0))]);
+                let (oa, ob) = (
+                    a + na * (wa + feather) * side,
+                    b + nb * (wb + feather) * side,
+                );
+                self.quad([
+                    (ia, ca),
+                    (ib, cb),
+                    (ob, cb.with_w(0.0)),
+                    (oa, ca.with_w(0.0)),
+                ]);
             }
         }
     }
@@ -217,7 +290,9 @@ impl<'a> Painter<'a> {
     /// Thin rule that vanishes towards both ends.
     pub fn fading_line(&mut self, a: Vec2, b: Vec2, width: f32, color: Vec4) {
         let points: Vec<_> = (0..=8).map(|i| a.lerp(b, i as f32 / 8.0)).collect();
-        self.stroke(&points, false, width, |t| color.with_w(color.w * (t * PI).sin()));
+        self.stroke(&points, false, width, |t| {
+            color.with_w(color.w * (t * PI).sin())
+        });
     }
     /// Thick line with round ends.
     pub fn capsule(&mut self, a: Vec2, b: Vec2, width: f32, color: Vec4) {
@@ -237,7 +312,15 @@ impl<'a> Painter<'a> {
         self.stroke(&points, true, width, |_| color);
     }
     /// Angles in radians, clockwise from +X.
-    pub fn arc(&mut self, center: Vec2, radius: f32, from: f32, to: f32, width: f32, color: impl Fn(f32) -> Vec4) {
+    pub fn arc(
+        &mut self,
+        center: Vec2,
+        radius: f32,
+        from: f32,
+        to: f32,
+        width: f32,
+        color: impl Fn(f32) -> Vec4,
+    ) {
         if (to - from).abs() < 1e-3 {
             return;
         }
@@ -261,7 +344,12 @@ impl<'a> Painter<'a> {
         self.stroke(&star_points(center, radius, 0.0), true, width, |_| color);
     }
     pub fn diamond(&mut self, center: Vec2, radius: f32, color: Vec4) {
-        let points = [vec2(0.0, -1.0), vec2(1.0, 0.0), vec2(0.0, 1.0), vec2(-1.0, 0.0)];
+        let points = [
+            vec2(0.0, -1.0),
+            vec2(1.0, 0.0),
+            vec2(0.0, 1.0),
+            vec2(-1.0, 0.0),
+        ];
         self.fill(&points.map(|p| center + p * radius), color);
     }
 }
@@ -274,7 +362,8 @@ fn star_points(center: Vec2, radius: f32, rotation: f32) -> [Vec2; 16] {
     })
 }
 fn segments_for(radius: f32) -> usize {
-    ((radius.max(1.0).sqrt() * 7.0) as usize).clamp(12, 96)
+    // Keeps the flat of each segment under a quarter of a virtual pixel.
+    ((radius.max(1.0).sqrt() * 5.0) as usize).clamp(12, 72)
 }
 fn arc_points(c: Vec2, r: f32, from: f32, to: f32, n: usize) -> impl Iterator<Item = Vec2> {
     (0..n).map(move |i| c + Vec2::from_angle(from + (to - from) * i as f32 / (n - 1) as f32) * r)
@@ -287,12 +376,23 @@ fn rounded_points(r: Rect, radius: f32) -> Vec<Vec2> {
     let radius = radius.min(r.size().min_element() * 0.5).max(0.01);
     let n = (segments_for(radius) / 4).max(3);
     let inner = r.grow(-radius);
-    let corners = [inner.max, vec2(inner.min.x, inner.max.y), inner.min, vec2(inner.max.x, inner.min.y)];
+    let corners = [
+        inner.max,
+        vec2(inner.min.x, inner.max.y),
+        inner.min,
+        vec2(inner.max.x, inner.min.y),
+    ];
     let quarter = |(i, c): (usize, Vec2)| {
         let from = i as f32 * PI * 0.5;
         arc_points(c, radius, from, from + PI * 0.5, n)
     };
-    corners.into_iter().enumerate().flat_map(quarter).collect()
+    let mut points: Vec<Vec2> = corners.into_iter().enumerate().flat_map(quarter).collect();
+    // Fully round ends make neighbouring corners meet; a repeated point has no direction.
+    points.dedup_by(|a, b| a.distance_squared(*b) < 1e-4);
+    if points.len() > 1 && points[0].distance_squared(points[points.len() - 1]) < 1e-4 {
+        points.pop();
+    }
+    points
 }
 /// Outward miter per point for clockwise (y down) outlines, limited so that sharp tips do not explode.
 fn outline_normals(points: &[Vec2], closed: bool) -> Vec<Vec2> {
@@ -305,7 +405,10 @@ fn outline_normals(points: &[Vec2], closed: bool) -> Vec<Vec2> {
         .map(|i| {
             let before = (closed || i > 0).then(|| edge(points[(i + n - 1) % n], points[i]));
             let after = (closed || i + 1 < n).then(|| edge(points[i], points[(i + 1) % n]));
-            let (a, b) = (before.or(after).unwrap_or_default(), after.or(before).unwrap_or_default());
+            let (a, b) = (
+                before.or(after).unwrap_or_default(),
+                after.or(before).unwrap_or_default(),
+            );
             let sum = a + b;
             let miter = sum.normalize_or(a);
             miter / miter.dot(a).clamp(0.5, 1.0)
@@ -319,11 +422,19 @@ mod tests {
 
     #[test]
     fn normals_point_outwards() {
-        let square = [vec2(0.0, 0.0), vec2(1.0, 0.0), vec2(1.0, 1.0), vec2(0.0, 1.0)];
+        let square = [
+            vec2(0.0, 0.0),
+            vec2(1.0, 0.0),
+            vec2(1.0, 1.0),
+            vec2(0.0, 1.0),
+        ];
         for (p, n) in square.iter().zip(outline_normals(&square, true)) {
             assert!((*p - 0.5).dot(n) > 0.0);
         }
-        for shape in [rounded_points(Rect::new(0.0, 0.0, 40.0, 20.0), 6.0), star_points(Vec2::ZERO, 9.0, 0.0).to_vec()] {
+        for shape in [
+            rounded_points(Rect::new(0.0, 0.0, 40.0, 20.0), 6.0),
+            star_points(Vec2::ZERO, 9.0, 0.0).to_vec(),
+        ] {
             let c = shape.iter().sum::<Vec2>() / shape.len() as f32;
             for (p, n) in shape.iter().zip(outline_normals(&shape, true)) {
                 assert!((*p - c).dot(n) > 0.0);

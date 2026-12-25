@@ -2,6 +2,11 @@
 name = "ruins-of-dawn"
 version = "0.1.0"
 edition = "2024"
+authors = ["Pablo Medina"]
+description = "Third-person action adventure with an anime look, on SDL3 and wgpu"
+license = "MIT"
+repository = "https://github.com/pmg-hd/ruins-of-dawn"
+publish = false
 
 [lib]
 name = "main"
@@ -23,6 +28,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 log = "0.4"
 fontdue = "0.9"
+tono-core = { version = "1.13", default-features = false }
 
 # Desktop links SDL statically: one self-contained executable.
 [target.'cfg(not(target_os = "android"))'.dependencies]

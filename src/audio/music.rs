@@ -1,5 +1,5 @@
 //! Plays the score: decks that sequence songs, the voices they share and the transitions between tracks.
-use super::{bank::Bank, dsp::*, instruments::Inst, score::Note, themes::MUSIC};
+use super::{bank::Bank, dsp::*, instruments::Inst, sample::Playhead, score::Note, themes::MUSIC};
 use crate::types::Music;
 
 const VOICES: usize = 80;
@@ -21,12 +21,12 @@ pub struct Buses {
 fn track_gain(m: Music) -> f32 {
     match m {
         Music::None => 0.0,
-        Music::Title => 1.0,
-        Music::Explore => 1.0,
-        Music::Temple => 1.0,
-        Music::Combat => 1.0,
+        Music::Title => 1.45,
+        Music::Explore => 1.40,
+        Music::Temple => 1.55,
+        Music::Combat => 1.05,
         Music::Boss => 1.0,
-        Music::Victory => 1.0,
+        Music::Victory => 1.25,
     }
 }
 
@@ -59,8 +59,8 @@ struct Voice {
     deck: usize,
     inst: Inst,
     key: u8,
-    pos: f64,
-    step: f64,
+    pos: Playhead,
+    step: f32,
     /// Blocks before it starts (human timing), and before it is released.
     wait: u32,
     hold: u32,
@@ -84,7 +84,7 @@ impl Voice {
         deck: 0,
         inst: Inst::Piano,
         key: 0,
-        pos: 0.0,
+        pos: Playhead::START,
         step: 1.0,
         wait: 0,
         hold: 0,
@@ -156,10 +156,15 @@ impl Orchestra {
     pub fn request(&mut self, m: Music) {
         self.wanted = m;
     }
+    /// The next time `m` starts, it does so from `beat`.
+    pub fn seek(&mut self, m: Music, beat: f32) {
+        self.marks[m as usize] = beat;
+    }
+    #[cfg(test)]
     pub fn playing(&self) -> Music {
         self.decks[self.live].track
     }
-    pub fn active_voices(&self) -> usize {
+    fn active_voices(&self) -> usize {
         self.voices.iter().filter(|v| v.on).count()
     }
 
@@ -208,7 +213,8 @@ impl Orchestra {
                 return;
             }
             if matches!(live.track, Music::Explore | Music::Temple) {
-                self.marks[live.track as usize] = song.sections.iter().copied().filter(|&s| s as f64 <= live.at).fold(0.0, f32::max);
+                self.marks[live.track as usize] =
+                    song.sections.iter().copied().filter(|&s| s as f64 <= live.at).fold(0.0, f32::max);
             }
         }
         self.lull = 0.0;
@@ -261,7 +267,8 @@ impl Orchestra {
         let patch = n.inst.patch();
         let Some(sample) = bank.zone(n.inst, n.key) else { return };
         if self.active_voices() > CROWD {
-            let quietest = self.voices.iter_mut().filter(|v| v.on && v.hold > 0).min_by(|a, b| a.loudness().total_cmp(&b.loudness()));
+            let quietest =
+                self.voices.iter_mut().filter(|v| v.on && v.hold > 0).min_by(|a, b| a.loudness().total_cmp(&b.loudness()));
             quietest.into_iter().for_each(Voice::release_now);
         }
         let Some(slot) = self.voices.iter_mut().find(|v| !v.on) else { return };
@@ -279,8 +286,12 @@ impl Orchestra {
             deck,
             inst: n.inst,
             key: n.key,
-            pos: if patch.attack > 0.0 { (self.rng.unit() * sample.frames() as f32) as f64 } else { 0.0 },
-            step: if drum { cents(self.rng.signed() * 25.0) as f64 } else { (key_hz(n.key as f32) / sample.hz) as f64 },
+            pos: if patch.attack > 0.0 {
+                Playhead::at(self.rng.bits() as usize % sample.frames().max(1))
+            } else {
+                Playhead::START
+            },
+            step: if drum { cents(self.rng.signed() * 25.0) } else { key_hz(n.key as f32) / sample.hz },
             wait: if drum { 0 } else { self.rng.bits() % 5 },
             hold: blocks(secs) as u32,
             gain: [l * level, r * level],
@@ -292,7 +303,7 @@ impl Orchestra {
             settle: 1.0 - (-1.0 / blocks(patch.decay)).exp(),
             sustain: patch.sustain,
             fall: (-6.9 / blocks(patch.release * 2.0)).exp(),
-            tone: OnePole::coef(patch.tone * (0.15 + 0.85 * vel * vel)),
+            tone: OnePole::coef(patch.tone * (0.2 + 0.8 * vel * vel)),
             filter: [OnePole::ZERO; 2],
             vibrato: patch.vibrato,
             age: 0.0,
@@ -324,7 +335,7 @@ fn play(v: &mut Voice, bank: &Bank, g0: f32, g1: f32, out: &mut Buses) -> bool {
     let alive = v.advance();
     let to = v.env * g1;
     let mut x = SILENCE;
-    let more = sample.read(&mut v.pos, v.step * bend as f64, &mut x);
+    let more = sample.read(&mut v.pos, v.step * bend, &mut x);
     let slope = (to - from) / BLOCK as f32;
     let dry = if v.chorus { &mut out.chorus } else { &mut out.dry };
     for (i, ((x, dry), hall)) in x.iter().zip(dry).zip(&mut out.hall).enumerate() {

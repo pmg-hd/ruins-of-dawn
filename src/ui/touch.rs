@@ -21,15 +21,27 @@ pub struct TouchButton {
     pub drags: bool,
 }
 const fn button(action: Action, x: f32, y: f32, radius: f32, drags: bool) -> TouchButton {
-    TouchButton { action, corner: Corner::BottomRight, offset: Vec2::new(x, y), radius, drags }
+    TouchButton {
+        action,
+        corner: Corner::BottomRight,
+        offset: Vec2::new(x, y),
+        radius,
+        drags,
+    }
 }
 const fn top(action: Action, x: f32, y: f32, radius: f32) -> TouchButton {
-    TouchButton { action, corner: Corner::TopRight, offset: Vec2::new(x, y), radius, drags: false }
+    TouchButton {
+        action,
+        corner: Corner::TopRight,
+        offset: Vec2::new(x, y),
+        radius,
+        drags: false,
+    }
 }
 
 /// Order matters: it is the bit order of `TouchView::down`. The buttons sit on two arcs around the
 /// resting place of the right thumb, the most used ones closest to it.
-pub const BUTTONS: [TouchButton; 12] = [
+pub const BUTTONS: [TouchButton; 11] = [
     button(Action::Jump, 104.0, 108.0, 56.0, false),
     button(Action::Fire, 96.0, 250.0, 50.0, true),
     button(Action::Aim, 206.0, 206.0, 42.0, true),
@@ -41,7 +53,6 @@ pub const BUTTONS: [TouchButton; 12] = [
     button(Action::Crouch, 356.0, 72.0, 34.0, false),
     top(Action::Pause, 52.0, 52.0, 30.0),
     top(Action::Lamp, 132.0, 52.0, 30.0),
-    top(Action::Walk, 212.0, 52.0, 30.0),
 ];
 
 /// A thumb landing left of this fraction of the screen moves Kaia.
@@ -68,6 +79,25 @@ pub fn hit(pos: Vec2, width: f32) -> Option<usize> {
     (0..BUTTONS.len())
         .filter(|&i| distance(&BUTTONS[i]) <= SLOP)
         .min_by(|&a, &b| distance(&BUTTONS[a]).total_cmp(&distance(&BUTTONS[b])))
+}
+/// Horizontal span between the resting stick and the action buttons, free for subtitles.
+pub fn free_span(width: f32) -> (f32, f32) {
+    let left = safe_margin(width) + 150.0 + STICK_RADIUS + 16.0;
+    let reach = |b: &TouchButton| center(b, width).x - b.radius;
+    let right = BUTTONS
+        .iter()
+        .filter(|b| b.offset.y < 300.0 && b.corner == Corner::BottomRight)
+        .map(reach);
+    (left, right.fold(width, f32::min) - 16.0)
+}
+/// Right end of the prompt: above the thumb's arcs and left of the topmost button.
+pub fn prompt_corner(width: f32) -> Vec2 {
+    let top = BUTTONS.iter().filter(|b| b.corner == Corner::BottomRight);
+    let highest = top
+        .max_by(|a, b| a.offset.y.total_cmp(&b.offset.y))
+        .unwrap_or(&BUTTONS[0]);
+    let c = center(highest, width);
+    vec2(c.x - highest.radius - 16.0, c.y - 56.0)
 }
 /// Keeps the floating stick fully on screen.
 pub fn clamp_stick(pos: Vec2) -> Vec2 {
@@ -97,10 +127,22 @@ pub fn draw(p: &mut Painter, view: &TouchView, ctx: &Context, time: f32) {
         let c = center(b, width);
         if suggested {
             let pulse = 0.5 + 0.5 * (time * 4.0).sin();
-            p.glow(c, Vec2::splat(b.radius * 1.9), theme::GOLD.with_w(0.30 + 0.25 * pulse));
+            p.glow(
+                c,
+                Vec2::splat(b.radius * 1.9),
+                theme::GOLD.with_w(0.30 + 0.25 * pulse),
+            );
         }
-        let alpha = if pressed || suggested { 1.0 } else if useful { 0.8 } else { 0.38 };
-        p.with_alpha(alpha, |p| icons::touch_button(p, c, b.radius, b.action, pressed));
+        let alpha = if pressed || suggested {
+            1.0
+        } else if useful {
+            0.8
+        } else {
+            0.38
+        };
+        p.with_alpha(alpha, |p| {
+            icons::touch_button(p, c, b.radius, b.action, pressed)
+        });
     }
 }
 
@@ -115,7 +157,12 @@ fn draw_stick(p: &mut Painter, view: &TouchView) {
         p.ring(center, STICK_RADIUS, 1.6, theme::IVORY.with_w(0.45));
         for quarter in 0..4 {
             let dir = Vec2::from_angle(quarter as f32 * std::f32::consts::FRAC_PI_2);
-            p.star(center + dir * (STICK_RADIUS - 13.0), 6.0, 0.0, theme::IVORY.with_w(0.6));
+            p.star(
+                center + dir * (STICK_RADIUS - 13.0),
+                6.0,
+                0.0,
+                theme::IVORY.with_w(0.6),
+            );
         }
         p.glow(knob, Vec2::splat(46.0), theme::NIGHT.with_w(0.35));
         p.disc(knob, 29.0, theme::IVORY.with_w(0.82));

@@ -1,0 +1,7 @@
+clips.bin
+  Every clip is original work for this project, authored as key poses in tools/build_anims.py and baked by it.
+  Licence: same as the project.
+
+Reference only (nothing from it is included or derived in clips.bin)
+  KayKit Character Pack: Adventurers, by Kay Lousberg (www.kaylousberg.com), CC0 1.0.
+  Its clips were previewed on Kaia's skeleton and rejected: they are made for a chibi rig.

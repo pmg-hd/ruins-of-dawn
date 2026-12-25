@@ -19,7 +19,7 @@ struct Globals {
     screen: vec4f,         // size, 1 / size
     shadow: vec4f,         // 1 / cascade size, texel sizes in metres, far radius
     shadow_center: vec4f,  // xyz, w = light count
-    misc: vec4f,           // x = outline scale for the field of view
+    misc: vec4f,           // x = outline scale for the field of view, y = steps of the cloud sea
     lights: array<Light, 16>,
 }
 
@@ -32,6 +32,7 @@ struct Globals {
 // Painted cloud panorama: r = light, g = depth layer, b = silver lining, a = coverage.
 @group(0) @binding(5) var cloud_tex: texture_2d<f32>;
 @group(0) @binding(6) var smp: sampler;
+@group(0) @binding(7) var nearest_smp: sampler;
 
 const PI: f32 = 3.14159265;
 

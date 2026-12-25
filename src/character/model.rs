@@ -2,7 +2,7 @@
 use crate::types::*;
 
 const MAGIC: &[u8] = b"KAIA";
-const VERSION: u32 = 2;
+const VERSION: u32 = 3;
 
 #[derive(Clone, Debug)]
 pub struct Joint {
@@ -28,6 +28,8 @@ pub struct Chain {
     pub air: f32,
     /// Largest bend of one joint, in radians.
     pub limit: f32,
+    /// Sewn to the previous chain, as neighbouring strips of the same cloth.
+    pub sewn: bool,
 }
 
 /// Capsule fixed to a joint; the ends are in model space at rest.
@@ -97,7 +99,8 @@ impl Model {
         let indexed = self.indices.iter().all(|&i| (i as usize) < verts);
         let parts = self.parts.iter().all(|p| p.start as usize + p.count as usize <= self.indices.len());
         let morphs = self.morphs.iter().flat_map(|m| &m.deltas).all(|d| (d.0 as usize) < verts);
-        let chains = self.chains.iter().all(|c| !c.joints.is_empty() && c.joints.iter().all(|&j| j < joints && self.joints[j].parent.is_some()));
+        let first_loose = self.chains.first().is_none_or(|c| !c.sewn);
+        let chains = first_loose && self.chains.iter().all(|c| !c.joints.is_empty() && c.joints.iter().all(|&j| j < joints && self.joints[j].parent.is_some()));
         let colliders = self.colliders.iter().all(|c| c.joint < joints);
         if ordered && skinned && indexed && parts && morphs && chains && colliders {
             Ok(())
@@ -189,7 +192,8 @@ impl<'a> Reader<'a> {
         let joints = self.list(n, |r| Ok(r.u8()? as usize))?;
         let tip = self.vec3()?;
         let [stiffness, damping, gravity, radius, air, limit] = self.floats()?;
-        Ok(Chain { joints, tip, stiffness, damping, gravity, radius, air, limit })
+        let sewn = self.u8()? != 0;
+        Ok(Chain { joints, tip, stiffness, damping, gravity, radius, air, limit, sewn })
     }
     fn collider(&mut self) -> Result<Collider, String> {
         Ok(Collider { joint: self.u8()? as usize, a: self.vec3()?, b: self.vec3()?, radius: self.f32()? })

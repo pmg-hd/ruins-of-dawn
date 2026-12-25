@@ -119,7 +119,7 @@ fn headless(o: &Options, path: &std::path::Path) -> Result<(), String> {
 }
 
 /// Logged once reached: `tools/test_android.sh` waits for it.
-const STARTUP_FRAMES: u32 = 60;
+const STARTUP_FRAMES: u32 = 20;
 
 pub fn run(o: Options) -> Result<(), String> {
     if cfg!(target_os = "android") {
@@ -128,6 +128,8 @@ pub fn run(o: Options) -> Result<(), String> {
     }
     i18n::set(o.lang.unwrap_or_else(|| if o.shot.is_some() { Lang::En } else { i18n::detect() }));
     if let Some(p) = &o.shot { return headless(&o, p) }
+    // SDL overrides the orientation of the Android manifest: without this, a resizable window follows the phone into portrait.
+    sdl3::hint::set("SDL_ORIENTATIONS", "LandscapeLeft LandscapeRight");
     let sdl = sdl3::init().map_err(|e| e.to_string())?;
     let video = sdl.video().map_err(|e| e.to_string())?;
     let android = cfg!(target_os = "android");

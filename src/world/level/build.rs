@@ -1,0 +1,593 @@
+//! Level description and the builder the areas use to fill it. Nothing here touches the GPU or the physics engine.
+use super::shapes::{Buf, Frame3};
+use crate::{
+    types::*,
+    world::{
+        CameraHint, Checkpoint, ClimbWall, GrapplePoint, Ledge, Pole, Spawn, SpawnKind, Usable, UseKind,
+        physics::Surface,
+        terrain::{Lawn, Waterfall},
+    },
+};
+use std::collections::BTreeMap;
+
+/// Look of a surface; `kit::materials` turns each one into a renderer material.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Mat {
+    Stone,
+    StoneDeep,
+    Paving,
+    PavingDeep,
+    Rock,
+    Ground,
+    Path,
+    Trim,
+    Gold,
+    /// Ornamental band; the texture repeats along U and fills V.
+    Frieze,
+    Wood,
+    Kit,
+    KitDeep,
+    Glow,
+    Ember,
+    Mural,
+    /// Sleeping rune: dark until something wakes it up.
+    Rune,
+    Leaf,
+    Vine,
+    Grass,
+    Water,
+    Streak,
+    Shaft,
+    Mist,
+}
+impl Mat {
+    pub const ALL: [Mat; 24] = [
+        Mat::Stone,
+        Mat::StoneDeep,
+        Mat::Paving,
+        Mat::PavingDeep,
+        Mat::Rock,
+        Mat::Ground,
+        Mat::Path,
+        Mat::Trim,
+        Mat::Gold,
+        Mat::Frieze,
+        Mat::Wood,
+        Mat::Kit,
+        Mat::KitDeep,
+        Mat::Glow,
+        Mat::Ember,
+        Mat::Mural,
+        Mat::Rune,
+        Mat::Leaf,
+        Mat::Vine,
+        Mat::Grass,
+        Mat::Water,
+        Mat::Streak,
+        Mat::Shaft,
+        Mat::Mist,
+    ];
+}
+
+/// Section of the level, used for culling and for choosing the palette.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
+pub enum Area {
+    #[default]
+    Cliffs,
+    Clearing,
+    Exterior,
+    /// Outer walls and roofs; hollow only where the nave can be seen through the door.
+    Shell,
+    Vista,
+    Nave,
+    Puzzle,
+    Guard,
+    Abyss,
+    Shaft,
+    Arena,
+    Relic,
+}
+impl Area {
+    pub fn indoors(self) -> bool {
+        matches!(self, Area::Nave | Area::Puzzle | Area::Guard | Area::Abyss | Area::Shaft | Area::Relic)
+    }
+    /// Range of camera depths from which the area can be seen; walls hide it everywhere else.
+    pub fn seen_from(self) -> [(f32, f32); 2] {
+        const NONE: (f32, f32) = (1.0, 0.0);
+        match self {
+            Area::Cliffs => [(-1e3, 216.0), NONE],
+            Area::Clearing => [(-1e3, 232.0), NONE],
+            Area::Exterior => [(-1e3, 262.0), NONE],
+            Area::Shell => [(-1e3, 203.4), (372.0, 1e3)],
+            Area::Vista => [(-1e3, 216.0), (372.0, 1e3)],
+            Area::Nave => [(150.0, 262.0), NONE],
+            Area::Puzzle => [(214.0, 292.0), NONE],
+            Area::Guard => [(254.0, 330.0), NONE],
+            Area::Abyss => [(278.0, 366.0), NONE],
+            Area::Shaft => [(326.0, 392.0), NONE],
+            Area::Arena => [(358.0, 1e3), NONE],
+            Area::Relic => [(384.0, 1e3), NONE],
+        }
+    }
+}
+
+/// Geometry grouped by material.
+pub type Model = BTreeMap<Mat, Buf>;
+pub fn buf(m: &mut Model, mat: Mat) -> &mut Buf {
+    m.entry(mat).or_insert_with(|| Buf { uv_scale: tile(mat), ..Default::default() })
+}
+/// Metres covered by one repeat of each texture.
+pub fn tile(mat: Mat) -> f32 {
+    match mat {
+        Mat::Rock => 7.0,
+        Mat::Ground | Mat::Path => 9.0,
+        Mat::Paving | Mat::PavingDeep => 5.0,
+        Mat::Gold | Mat::Trim => 1.2,
+        _ => 4.0,
+    }
+}
+
+#[derive(Clone, Debug)]
+pub enum Shape {
+    Box { center: Vec3, half: Vec3, rot: Quat },
+    Mesh { verts: Vec<Vec3>, idx: Vec<u32> },
+}
+#[derive(Clone, Debug)]
+pub struct Collider {
+    pub shape: Shape,
+    pub surface: Surface,
+}
+
+/// Static geometry of one grid cell.
+#[derive(Clone, Debug)]
+pub struct Chunk {
+    pub area: Area,
+    pub model: Model,
+}
+
+/// Facts the world remembers. Each one is already true when restoring its `done_by` checkpoint or a later one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Flag {
+    ClearingWon,
+    AlcoveOpen,
+    PlatesHeld,
+    PuzzleSolved,
+    GuardSealed,
+    GuardWon,
+    ArenaSealed,
+    BossWon,
+    RelicTaken,
+}
+impl Flag {
+    pub const ALL: [Flag; 9] = [
+        Flag::ClearingWon,
+        Flag::AlcoveOpen,
+        Flag::PlatesHeld,
+        Flag::PuzzleSolved,
+        Flag::GuardSealed,
+        Flag::GuardWon,
+        Flag::ArenaSealed,
+        Flag::BossWon,
+        Flag::RelicTaken,
+    ];
+    pub fn done_by(self) -> u32 {
+        match self {
+            Flag::ClearingWon => 4,
+            Flag::AlcoveOpen | Flag::PlatesHeld | Flag::PuzzleSolved => 5,
+            Flag::GuardSealed | Flag::GuardWon => 6,
+            Flag::ArenaSealed | Flag::BossWon => 9,
+            Flag::RelicTaken => u32::MAX,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Aabb {
+    pub lo: Vec3,
+    pub hi: Vec3,
+}
+impl Aabb {
+    pub fn new(a: Vec3, b: Vec3) -> Self {
+        Self { lo: a.min(b), hi: a.max(b) }
+    }
+    pub fn around(c: Vec3, half: Vec3) -> Self {
+        Self { lo: c - half, hi: c + half }
+    }
+    pub fn has(&self, p: Vec3) -> bool {
+        p.cmpge(self.lo).all() && p.cmple(self.hi).all()
+    }
+    pub fn distance(&self, p: Vec3) -> f32 {
+        (p - p.clamp(self.lo, self.hi)).length()
+    }
+    pub fn grow(&mut self, p: Vec3) {
+        self.lo = self.lo.min(p);
+        self.hi = self.hi.max(p);
+    }
+    pub const EMPTY: Aabb = Aabb { lo: Vec3::MAX, hi: Vec3::MIN };
+}
+
+/// Door or gate that slides by `travel` when its condition holds.
+#[derive(Clone, Copy, Debug)]
+pub struct Gate {
+    pub model: usize,
+    pub col: usize,
+    pub pos: Vec3,
+    pub travel: Vec3,
+    pub open_when: Option<Flag>,
+    pub shut_when: Option<Flag>,
+    pub secs: f32,
+}
+/// Platform that travels between two points forever.
+#[derive(Clone, Copy, Debug)]
+pub struct Mover {
+    pub model: usize,
+    pub col: usize,
+    pub a: Vec3,
+    pub b: Vec3,
+    /// Seconds for a full round trip, waits included.
+    pub period: f32,
+    pub phase: f32,
+}
+#[derive(Clone, Copy, Debug)]
+pub struct PlateDef {
+    pub pos: Vec3,
+    pub half: f32,
+}
+#[derive(Clone, Copy, Debug)]
+pub struct BlockDef {
+    pub home: Vec3,
+    pub half: Vec3,
+    pub col: usize,
+}
+#[derive(Clone, Copy, Debug)]
+pub struct LeverDef {
+    pub usable: u32,
+    pub sets: Flag,
+    /// The lever only works once this holds.
+    pub needs: Option<Flag>,
+}
+#[derive(Clone, Copy, Debug)]
+pub struct Item {
+    pub kind: Pickup,
+    pub pos: Vec3,
+    /// Hidden inside this chest until it is opened.
+    pub chest: Option<u32>,
+}
+#[derive(Clone, Copy, Debug)]
+pub enum Action {
+    Say(&'static str),
+    Hint(&'static str),
+    Objective(&'static str),
+    Checkpoint(u32),
+}
+#[derive(Clone, Copy, Debug)]
+pub struct TriggerDef {
+    pub zone: Aabb,
+    pub act: Action,
+    pub stage: u32,
+    pub needs: Option<Flag>,
+}
+/// Fight: entering `zone` wakes the waves one after another; the last one sets `won`.
+#[derive(Clone, Debug)]
+pub struct Encounter {
+    pub zone: Aabb,
+    pub waves: Vec<u32>,
+    pub seals: Option<Flag>,
+    pub won: Flag,
+}
+
+/// How the player gets from one point of the main route to the next. Checked by the tests.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Move {
+    Walk,
+    Drop,
+    Jump,
+    /// Jump from the floor and hang from a ledge.
+    Grab,
+    Shimmy,
+    /// Jump between ledges.
+    Hop,
+    /// Climb on top from a ledge.
+    Mantle,
+    Vines,
+    Swing,
+    Pole,
+    Ride,
+}
+#[derive(Clone, Copy, Debug)]
+pub struct Leg {
+    pub how: Move,
+    pub from: Vec3,
+    pub to: Vec3,
+}
+
+/// Area of the ground that must stay free of grass.
+#[derive(Clone, Copy, Debug)]
+pub struct Footprint {
+    pub center: Vec2,
+    pub half: Vec2,
+    pub yaw: f32,
+    pub y: f32,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Fire {
+    pub pos: Vec3,
+    pub size: f32,
+    pub color: Vec3,
+    /// Brightness of the light it casts.
+    pub light: f32,
+}
+
+#[derive(Default)]
+pub struct Level {
+    pub chunks: Vec<Chunk>,
+    pub models: Vec<Model>,
+    pub lawns: Vec<(Area, Lawn)>,
+    pub colliders: Vec<Collider>,
+    pub ledges: Vec<Ledge>,
+    pub walls: Vec<ClimbWall>,
+    pub grapples: Vec<GrapplePoint>,
+    pub poles: Vec<Pole>,
+    pub usables: Vec<Usable>,
+    pub spawns: Vec<Spawn>,
+    pub checkpoints: Vec<Checkpoint>,
+    pub camera_hints: Vec<CameraHint>,
+    pub gates: Vec<Gate>,
+    pub movers: Vec<Mover>,
+    pub plates: Vec<PlateDef>,
+    pub blocks: Vec<BlockDef>,
+    /// Solids that stop pushed blocks.
+    pub block_walls: Vec<Aabb>,
+    /// Rectangles where the centre of a block may be.
+    pub block_zones: Vec<Aabb>,
+    pub levers: Vec<LeverDef>,
+    pub items: Vec<Item>,
+    pub triggers: Vec<TriggerDef>,
+    pub encounters: Vec<Encounter>,
+    pub fires: Vec<Fire>,
+    /// Steady lights: crystals, murals, shafts.
+    pub lamps: Vec<PointLight>,
+    pub waterfalls: Vec<Waterfall>,
+    pub shafts: Vec<(Vec3, Vec3, f32)>,
+    pub route: Vec<Leg>,
+    pub boss: (Vec3, f32),
+}
+
+const CELL: f32 = 32.0;
+
+/// Fills a `Level`. `area` and `stage` apply to whatever is added next.
+#[derive(Default)]
+pub struct Builder {
+    pub level: Level,
+    pub area: Area,
+    /// Checkpoint the current section belongs to.
+    pub stage: u32,
+    pub footprints: Vec<Footprint>,
+    cells: BTreeMap<(Area, i32, i32), Model>,
+    here: Vec3,
+}
+
+impl Builder {
+    /// Buffer of the chunk that contains `at`.
+    pub fn buf(&mut self, mat: Mat, at: Vec3) -> &mut Buf {
+        let key = (self.area, (at.x / CELL).floor() as i32, (at.z / CELL).floor() as i32);
+        buf(self.cells.entry(key).or_default(), mat)
+    }
+    pub fn stone(&self) -> Mat {
+        if self.area.indoors() { Mat::StoneDeep } else { Mat::Stone }
+    }
+    pub fn paving(&self) -> Mat {
+        if self.area.indoors() { Mat::PavingDeep } else { Mat::Paving }
+    }
+
+    pub fn finish(mut self) -> Level {
+        for ((area, ..), model) in std::mem::take(&mut self.cells) {
+            self.level.chunks.push(Chunk { area, model });
+        }
+        self.level
+    }
+
+    // ---------- Solids ----------
+    /// Invisible collision box between two corners.
+    pub fn hull(&mut self, lo: Vec3, hi: Vec3, surface: Surface) -> usize {
+        self.hull_at(Frame3::at((lo + hi) * 0.5), (hi - lo).abs() * 0.5, surface)
+    }
+    pub fn hull_at(&mut self, f: Frame3, half: Vec3, surface: Surface) -> usize {
+        self.footprints.push(Footprint {
+            center: vec2(f.at.x, f.at.z),
+            half: vec2(half.x, half.z),
+            yaw: f.rot.to_euler(glam::EulerRot::YXZ).0,
+            y: f.at.y + half.y,
+        });
+        self.level.colliders.push(Collider { shape: Shape::Box { center: f.at, half, rot: f.rot }, surface });
+        self.level.colliders.len() - 1
+    }
+    pub fn mesh_hull(&mut self, b: &Buf, surface: Surface) -> usize {
+        let verts = b.verts.iter().map(|v| v.pos.into()).collect();
+        self.level.colliders.push(Collider { shape: Shape::Mesh { verts, idx: b.idx.clone() }, surface });
+        self.level.colliders.len() - 1
+    }
+    /// Visible box between two corners, without collision.
+    pub fn show(&mut self, mat: Mat, lo: Vec3, hi: Vec3) {
+        self.show_tinted(mat, lo, hi, Vec3::ONE);
+    }
+    pub fn show_tinted(&mut self, mat: Mat, lo: Vec3, hi: Vec3, tint: Vec3) {
+        let (c, half) = ((lo + hi) * 0.5, (hi - lo).abs() * 0.5);
+        self.show_at(mat, Frame3::at(c), half, tint);
+    }
+    pub fn show_at(&mut self, mat: Mat, f: Frame3, half: Vec3, tint: Vec3) {
+        let bevel = (half.min_element() * 0.22).min(0.09);
+        let b = self.buf(mat, f.at);
+        (b.tint, b.ground_shade) = (tint, if half.y > 1.0 { 0.2 } else { 0.05 });
+        b.bevel_box(f, half, bevel);
+        (b.tint, b.ground_shade) = (Vec3::ONE, 0.0);
+    }
+    /// Visible and solid box between two corners.
+    pub fn solid(&mut self, mat: Mat, lo: Vec3, hi: Vec3) -> usize {
+        self.show(mat, lo, hi);
+        self.hull(lo, hi, Surface::Stone)
+    }
+    pub fn solid_at(&mut self, mat: Mat, f: Frame3, half: Vec3) -> usize {
+        self.show_at(mat, f, half, Vec3::ONE);
+        self.hull_at(f, half, Surface::Stone)
+    }
+    /// Visible slab topped with paving stones and a pale kerb.
+    pub fn floor(&mut self, lo: Vec3, hi: Vec3) -> usize {
+        let (stone, paving) = (self.stone(), self.paving());
+        self.show(stone, lo, hi - Vec3::Y * 0.04);
+        let top = vec3(lo.x + 0.25, hi.y - 0.06, lo.z + 0.25);
+        self.show(paving, top, vec3(hi.x - 0.25, hi.y, hi.z - 0.25));
+        self.hull(lo, hi, Surface::Stone)
+    }
+    pub fn column(&mut self, base: Vec3, h: f32, r: f32) {
+        let mat = self.stone();
+        let b = self.buf(mat, base);
+        b.ground_shade = 0.25;
+        b.column(base, h, r);
+        b.ground_shade = 0.0;
+        self.ring(base + Vec3::Y * (h - r * 1.05), r * 1.02, 0.16);
+        self.hull(base - vec3(r, 0.0, r), base + vec3(r, h, r), Surface::Stone);
+    }
+    /// Gold ring around a column.
+    pub fn ring(&mut self, at: Vec3, r: f32, h: f32) {
+        let p = [(r, 0.0), (r + h * 0.5, h * 0.25), (r + h * 0.5, h * 0.75), (r, h)];
+        self.buf(Mat::Gold, at).lathe(Frame3::at(at), &p, 20, true);
+    }
+
+    // ---------- Traversal ----------
+    /// Grabbable edge with the pale trim that marks every ledge of the game. `a`-`b` is the exact edge.
+    pub fn ledge(&mut self, a: Vec3, b: Vec3, normal: Vec3, top: bool) -> usize {
+        self.add_ledge(a, b, normal, top, false, None)
+    }
+    pub fn slippery_ledge(&mut self, a: Vec3, b: Vec3, normal: Vec3) -> usize {
+        self.add_ledge(a, b, normal, false, true, None)
+    }
+    pub fn add_ledge(&mut self, a: Vec3, b: Vec3, normal: Vec3, top: bool, slippery: bool, col: Option<usize>) -> usize {
+        let model = trim(a, b, normal, slippery);
+        for (mat, g) in &model {
+            self.buf(*mat, (a + b) * 0.5).append(g, Mat4::IDENTITY);
+        }
+        let col = col.map(|c| crate::world::physics::ColId(c as u32));
+        self.level.ledges.push(Ledge { a, b, normal, top, slippery, col });
+        self.level.ledges.len() - 1
+    }
+    /// Stone shelf sticking `out` metres from a wall, with a ledge along its front edge. `a`-`b` is the edge.
+    pub fn shelf(&mut self, a: Vec3, b: Vec3, normal: Vec3, slippery: bool) {
+        let out = 0.3;
+        let mat = self.stone();
+        let (lo, hi) = (a.min(b), a.max(b));
+        let back = -normal * out;
+        let lo2 = lo.min(lo + back) - Vec3::Y * 0.42;
+        let hi2 = hi.max(hi + back);
+        let tint = if slippery { vec3(0.72, 0.86, 0.9) } else { Vec3::ONE };
+        self.show_tinted(mat, lo2, hi2, tint);
+        self.hull(lo2, hi2, Surface::Stone);
+        // Corbels underneath give the shelf a reason to stay up.
+        let len = (b - a).length();
+        let n = ((len / 1.6).round() as i32).max(1);
+        for k in 0..n {
+            let p = a.lerp(b, (k as f32 + 0.5) / n as f32) - normal * (out * 0.55) - Vec3::Y * 0.56;
+            self.show(mat, p - Vec3::splat(0.14), p + Vec3::splat(0.14));
+        }
+        self.add_ledge(a, b, normal, false, slippery, None);
+    }
+    /// Wall covered in vines. `center` lies on the wall surface.
+    pub fn vines(&mut self, center: Vec3, normal: Vec3, half_w: f32, half_h: f32, top_exit: bool) {
+        self.level.walls.push(ClimbWall { center, normal, half_w, half_h, top_exit });
+        let b = self.buf(Mat::Vine, center);
+        crate::world::terrain::vine_curtain(b, center, normal, half_w, half_h);
+    }
+    /// Horizontal bar to swing from, held by two brackets.
+    pub fn pole(&mut self, a: Vec3, b: Vec3) {
+        self.level.poles.push(Pole { a, b });
+        self.buf(Mat::Trim, a).tube(&[a, b], 0.055, 0.055, 10);
+        for p in [a, b] {
+            let f = Frame3 { at: p, rot: Quat::from_rotation_arc(Vec3::Y, (b - a).normalize()) };
+            self.buf(Mat::Gold, p).cylinder(Frame3 { at: f.p(-Vec3::Y * 0.09), ..f }, 0.13, 0.13, 0.18, 12);
+        }
+    }
+    /// Ring to hook the grapple on, hanging from `anchor`.
+    pub fn grapple(&mut self, pos: Vec3, rope: f32, anchor: Vec3) {
+        self.level.grapples.push(GrapplePoint { pos, rope });
+        self.buf(Mat::Gold, pos).tube(&[anchor, pos + Vec3::Y * 0.42], 0.05, 0.05, 8);
+        let circle = |r: f32| -> Vec<Vec3> {
+            (0..=20)
+                .map(|k| {
+                    let a = k as f32 / 20.0 * std::f32::consts::TAU;
+                    pos + vec3(a.cos() * r, a.sin() * r, 0.0)
+                })
+                .collect()
+        };
+        self.buf(Mat::Gold, pos).tube(&circle(0.42), 0.075, 0.075, 8);
+        self.buf(Mat::Glow, pos).tube(&circle(0.3), 0.035, 0.035, 6);
+    }
+
+    // ---------- Gameplay ----------
+    pub fn checkpoint(&mut self, pos: Vec3, yaw: f32) {
+        let id = self.level.checkpoints.len() as u32;
+        self.stage = id;
+        self.level.checkpoints.push(Checkpoint { id, pos, yaw });
+        if id > 0 {
+            let zone = Aabb::new(pos + vec3(-6.0, -1.5, -2.2), pos + vec3(6.0, 4.0, 2.6));
+            self.trigger(zone, Action::Checkpoint(id));
+        }
+    }
+    pub fn trigger(&mut self, zone: Aabb, act: Action) {
+        self.trigger_after(zone, act, None);
+    }
+    pub fn trigger_after(&mut self, zone: Aabb, act: Action, needs: Option<Flag>) {
+        let stage = self.stage;
+        self.level.triggers.push(TriggerDef { zone, act, stage, needs });
+    }
+    /// Trigger within `r` metres of a point.
+    pub fn near(&mut self, at: Vec3, r: f32, act: Action) {
+        self.trigger(Aabb::new(at - vec3(r, 1.5, r), at + vec3(r, 4.0, r)), act);
+    }
+    pub fn spawn(&mut self, kind: SpawnKind, pos: Vec3, yaw: f32, zone: u32) {
+        self.level.spawns.push(Spawn { kind, pos, yaw, zone });
+    }
+    pub fn usable(&mut self, kind: UseKind, pos: Vec3, facing: Vec3, enabled: bool) -> u32 {
+        let id = self.level.usables.len() as u32;
+        self.level.usables.push(Usable { id, kind, pos, facing, enabled });
+        id
+    }
+    pub fn item(&mut self, kind: Pickup, pos: Vec3) {
+        self.level.items.push(Item { kind, pos, chest: None });
+    }
+    /// Row of gems from `a` to `b`; the arc shows how high to jump.
+    pub fn gems(&mut self, a: Vec3, b: Vec3, n: usize, arc: f32) {
+        for k in 0..n {
+            let t = if n > 1 { k as f32 / (n - 1) as f32 } else { 0.5 };
+            self.item(Pickup::Gem, a.lerp(b, t) + Vec3::Y * (0.75 + arc * 4.0 * t * (1.0 - t)));
+        }
+    }
+    pub fn leg(&mut self, how: Move, from: Vec3, to: Vec3) {
+        self.level.route.push(Leg { how, from, to });
+    }
+    /// Continues the route from where the last leg ended.
+    pub fn go(&mut self, how: Move, to: Vec3) {
+        let from = self.here;
+        self.leg(how, from, to);
+        self.here = to;
+    }
+    pub fn start_route(&mut self, at: Vec3) {
+        self.here = at;
+    }
+    pub fn model(&mut self, m: Model) -> usize {
+        self.level.models.push(m);
+        self.level.models.len() - 1
+    }
+}
+
+/// Pale moulding along a ledge, always the same so the route can be read from afar.
+pub fn trim(a: Vec3, b: Vec3, normal: Vec3, slippery: bool) -> Model {
+    let mut m = Model::new();
+    let along = (b - a).normalize_or(Vec3::X);
+    let rot = Quat::from_mat3(&glam::Mat3::from_cols(along, Vec3::Y, along.cross(Vec3::Y)));
+    let f = Frame3 { at: (a + b) * 0.5 - normal * 0.09 - Vec3::Y * 0.065, rot };
+    let g = buf(&mut m, Mat::Trim);
+    g.tint = if slippery { vec3(0.62, 0.9, 1.0) } else { Vec3::ONE };
+    g.bevel_box(f, vec3((b - a).length() * 0.5, 0.065, 0.09), 0.025);
+    m
+}

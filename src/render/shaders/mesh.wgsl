@@ -203,18 +203,38 @@ fn near_fade(in: VsOut) {
     if in.fx.w > 0.5 && distance(in.world, g.eye.xyz) < 0.3 + 0.5 * dither(in.clip.xy) { discard; }
 }
 
-// Light that never lets characters sink into the dark.
-fn character_ambient(n: vec3f) -> vec3f { return max(ambient_light(n), vec3f(0.42, 0.42, 0.46)); }
+// Skylight for characters: closer to neutral, so that skin keeps its hue, and never too dark to read.
+fn character_ambient(n: vec3f) -> vec3f {
+    let a = ambient_light(n);
+    return max(mix(vec3f(luma(a)), a, 0.3) * 1.06, vec3f(0.44, 0.44, 0.48));
+}
+
+// Shade colour of the scenery, softened so that pale stone does not turn blue.
+fn scenery_shade() -> vec3f { return mix(mat.shade.rgb, vec3f(luma(mat.shade.rgb)), 0.38) * 1.04; }
+
+// Shade colour of characters, lifted so that the dark side stays fresh instead of muddy.
+fn character_shade() -> vec3f {
+    let c = mat.shade.rgb;
+    return min(mix(c, vec3f(luma(c)), 0.22) * 1.16, vec3f(1.0));
+}
+
+// Sunlight for characters, less yellow than on the ground.
+fn character_sun() -> vec3f {
+    let c = g.sun_color.rgb;
+    return mix(c, vec3f(max(c.r, max(c.g, c.b))), 0.45);
+}
 
 fn warm_edge(albedo: vec3f, lit: f32) -> vec3f {
     return saturation(albedo, 1.5) * vec3f(1.0, 0.42, 0.2) * (lit * (1.0 - lit) * 4.0) * 0.16;
 }
 
-fn rim(n: vec3f, v: vec3f, lit: f32) -> vec3f {
-    let f = 1.0 - max(dot(n, v), 0.0);
-    let facing = 0.35 + 0.65 * max(dot(n, g.sun_dir.xyz), 0.0);
+// Light that wraps around the silhouette, strongest against the sun.
+fn rim(n: vec3f, v: vec3f, shadow: f32) -> vec3f {
+    let edge = smoothstep(0.60, 0.84, 1.0 - max(dot(n, v), 0.0));
+    let facing = 0.3 + 0.7 * max(dot(n, g.sun_dir.xyz), 0.0);
+    let against = max(-dot(v, g.sun_dir.xyz), 0.0);
     let sky = mix(g.sky_horizon.rgb, g.ambient.rgb, g.player.w);
-    return (sky * 0.35 + g.sun_color.rgb * lit * 0.5) * smoothstep(0.62, 0.86, f) * facing;
+    return (sky * 0.30 + g.sun_color.rgb * shadow * (0.35 + 0.9 * against)) * edge * facing;
 }
 
 fn toon(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
@@ -224,8 +244,8 @@ fn toon(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
     // Hand-painted variation so that large surfaces do not look flat.
     let brush = noise(in.world.xz * 0.045 + in.world.yy * vec2f(0.031, 0.057)).r - 0.5;
     let albedo = s.albedo * (1.0 + vec3f(0.16, 0.10, 0.02) * brush);
-    let dark = albedo * mat.shade.rgb * ambient_light(n);
-    let bright = albedo * g.sun_color.rgb * (0.86 + 0.26 * max(ndl, 0.0));
+    let dark = albedo * scenery_shade() * ambient_light(n);
+    let bright = albedo * g.sun_color.rgb * (0.78 + 0.22 * max(ndl, 0.0));
     return mix(dark, max(bright, dark), lit) + warm_edge(albedo, lit) * 0.7 * (1.0 - g.player.w);
 }
 
@@ -235,23 +255,24 @@ fn foliage(in: VsOut, n0: vec3f, v: vec3f, s: Surface) -> vec3f {
     let lit = smoothstep(0.0, 0.45, dot(n, g.sun_dir.xyz)) * shadow;
     let tip = in.extra.w;
     let patches = noise(in.world.xz * 0.021).r - 0.5;
-    var albedo = s.albedo * (1.0 + vec3f(0.55, 0.22, -0.2) * patches) * mix(0.8, 1.08, tip);
+    var albedo = saturation(s.albedo, 0.84) * (1.0 + vec3f(0.60, 0.22, -0.1) * patches) * mix(0.8, 1.08, tip);
     let gust = smoothstep(0.55, 1.0, 0.5 + 0.5 * sin(in.world.x * 0.21 + in.world.z * 0.16 - g.eye.w * 1.3));
     albedo += albedo * vec3f(0.5, 0.5, 0.2) * gust * tip * 0.35;
-    let dark = albedo * mat.shade.rgb * ambient_light(n);
-    let bright = albedo * g.sun_color.rgb * 1.05;
+    let dark = albedo * scenery_shade() * ambient_light(n);
+    let bright = albedo * g.sun_color.rgb * 0.98;
     let through = pow(max(dot(-v, g.sun_dir.xyz), 0.0), 3.0) * shadow * tip;
     return mix(dark, max(bright, dark), lit) + albedo * vec3f(1.0, 0.9, 0.3) * through * 0.6;
 }
 
+// Skin, and every toon part of a skinned mesh.
 fn skin_or_cloth(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
     let ndl = dot(n, g.sun_dir.xyz);
     // The lift skips noisy self-shadowing but keeps the shadows of the world.
     let shadow = sun_visibility(in.world, n, 0.10);
     let lit = smoothstep(-0.04, 0.10, ndl) * shadow;
-    let dark = s.albedo * mat.shade.rgb * character_ambient(n);
-    let bright = s.albedo * g.sun_color.rgb * 1.04;
-    return mix(dark, max(bright, dark), lit) + warm_edge(s.albedo, lit) + rim(n, v, lit) * (0.35 + s.albedo);
+    let dark = s.albedo * character_shade() * character_ambient(n);
+    let bright = s.albedo * character_sun() * 1.04;
+    return mix(dark, max(bright, dark), lit) + warm_edge(s.albedo, lit) + rim(n, v, shadow) * (0.35 + s.albedo);
 }
 
 // Cylinder around the head: the terminator sweeps the face as one clean line, without nose or cheek shadows.
@@ -265,28 +286,33 @@ fn face(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
     let lean = p.y * 1.2;
     let shadow = sun_visibility(in.world, n, 0.38);
     let lit = smoothstep(-0.02, 0.16, dot(c, l) + 0.10 - lean * (1.0 - l.y)) * shadow;
-    let dark = s.albedo * mat.shade.rgb * character_ambient(vec3f(0.0, 0.3, 0.0));
-    let bright = s.albedo * g.sun_color.rgb * 1.04;
-    return mix(dark, max(bright, dark), lit) + warm_edge(s.albedo, lit) * 0.7 + rim(n, v, lit) * 0.5;
+    let dark = s.albedo * character_shade() * character_ambient(vec3f(0.0, 0.3, 0.0));
+    let bright = s.albedo * character_sun() * 1.04;
+    return mix(dark, max(bright, dark), lit) + warm_edge(s.albedo, lit) * 0.7 + rim(n, v, shadow) * 0.5;
 }
 
 fn hair(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
     let shadow = sun_visibility(in.world, n, 0.30);
     let lit = smoothstep(-0.08, 0.10, dot(n, g.sun_dir.xyz)) * shadow;
-    let dark = s.albedo * mat.shade.rgb * character_ambient(n);
-    let bright = s.albedo * g.sun_color.rgb * 1.04;
-    // Angel ring: a jagged band where the view-space normal tilts upwards.
+    let dark = s.albedo * character_shade() * character_ambient(n);
+    // A little below white, which leaves headroom for the shine.
+    let bright = s.albedo * character_sun() * 0.88;
+    // Angel ring: where the view-space normal tilts upwards, so it slides over the crown as the camera moves.
     let nv = (g.view * vec4f(n, 0.0)).xyz;
-    let jag = (noise(vec2f(in.uv.x * 3.0 + in.extra.x * 5.0, in.extra.z * 5.0)).a - 0.5) * 0.16;
-    let band = 1.0 - smoothstep(0.03, 0.12, abs(nv.y - 0.46 + jag));
-    let shine = band * smoothstep(0.35, 0.75, nv.z) * (0.25 + 0.75 * lit);
+    let around = atan2(in.extra.x, in.extra.z);
+    let strands = noise(vec2f(around * 1.9, 0.37)).a * 0.6 + noise(vec2f(around * 0.55, 0.71)).a * 0.4;
+    let low = 0.33 - strands * 0.13;
+    let band = smoothstep(low, low + 0.02, nv.y) * smoothstep(0.415, 0.375, nv.y - strands * 0.03);
+    let thin = smoothstep(0.025, 0.005, abs(nv.y - 0.475 - strands * 0.05)) * 0.6;
+    let on_head = smoothstep(-0.02, 0.03, in.extra.y) * smoothstep(0.35, 0.7, nv.z);
+    let shine = max(band, thin) * on_head * (0.35 + 0.65 * lit);
     return mix(dark, max(bright, dark), lit) + warm_edge(s.albedo, lit) * 0.6
-        + (s.albedo * 0.5 + 0.18) * shine * g.sun_color.rgb * 0.55 + rim(n, v, lit) * (0.4 + s.albedo);
+        + (s.albedo * 0.6 + 0.15) * shine * character_sun() * 0.42 + rim(n, v, shadow) * (0.4 + s.albedo);
 }
 
 fn eye(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
     let shadow = sun_visibility(in.world, n, 0.38);
-    let light = mix(character_ambient(n) * 0.86, g.sun_color.rgb * 1.06, 0.35 + 0.65 * shadow);
+    let light = mix(character_ambient(n) * 0.86, character_sun() * 1.06, 0.35 + 0.65 * shadow);
     let h = normalize(v + vec3f(0.0, 0.55, 0.0) + g.sun_dir.xyz * 0.35);
     let gloss = smoothstep(0.985, 0.995, dot(n, h));
     return s.albedo * light * 1.06 + vec3f(0.35) * gloss;
@@ -297,15 +323,19 @@ struct Water {
     alpha: f32,
 }
 
+fn raw_depth(uv: vec2f) -> f32 { return textureSampleLevel(shadow_raw, nearest_smp, uv, 0.0).r; }
+
 // Metres of water below `p`, from the sun's depth map; large when unknown.
 fn water_depth(p: vec3f) -> f32 {
     let c = cascade_pos(1, p);
     if max(abs(c.x), abs(c.y)) > 0.97 { return 6.0; }
-    let uv = cascade_uv(1, c.xy) * vec2f(textureDimensions(shadow_raw)) - 0.5;
-    let i = vec2i(floor(uv));
+    let size = vec2f(textureDimensions(shadow_raw));
+    let uv = cascade_uv(1, c.xy) * size - 0.5;
     let f = fract(uv);
-    let top = mix(textureLoad(shadow_raw, i, 0).r, textureLoad(shadow_raw, i + vec2i(1, 0), 0).r, f.x);
-    let bottom = mix(textureLoad(shadow_raw, i + vec2i(0, 1), 0).r, textureLoad(shadow_raw, i + vec2i(1, 1), 0).r, f.x);
+    let at = (floor(uv) + 0.5) / size;
+    let step = 1.0 / size;
+    let top = mix(raw_depth(at), raw_depth(at + vec2f(step.x, 0.0)), f.x);
+    let bottom = mix(raw_depth(at + vec2f(0.0, step.y)), raw_depth(at + step), f.x);
     let d = mix(top, bottom, f.y) - c.z;
     // Length of the light's depth range in metres, see `view::cascades`.
     let range = 160.0 + g.shadow.w * 1.6;
@@ -353,8 +383,9 @@ fn water(in: VsOut, v: vec3f) -> Water {
 
 fn shade(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
     var c = s.albedo;
-    if SHADING == TOON { c = toon(in, n, v, s); }
-    else if SHADING == SKIN { c = skin_or_cloth(in, n, v, s); }
+    if SHADING == TOON {
+        if in.fx.w > 0.5 { c = skin_or_cloth(in, n, v, s); } else { c = toon(in, n, v, s); }
+    } else if SHADING == SKIN { c = skin_or_cloth(in, n, v, s); }
     else if SHADING == FACE { c = face(in, n, v, s); }
     else if SHADING == HAIR { c = hair(in, n, v, s); }
     else if SHADING == EYE { c = eye(in, n, v, s); }

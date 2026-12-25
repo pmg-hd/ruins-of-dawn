@@ -1,0 +1,145 @@
+//! Models of the small interactive objects.
+use super::{
+    build::{Area, Mat, Model, buf},
+    shapes::Frame3,
+    temple::BLOCK_HALF,
+};
+use crate::{types::*, world::kit};
+use std::f32::consts::{PI, TAU};
+
+fn at0() -> Frame3 {
+    Frame3::at(Vec3::ZERO)
+}
+
+/// Faceted aether gem.
+pub fn gem() -> Model {
+    let mut m = Model::new();
+    buf(&mut m, Mat::Glow).lathe(at0(), &[(0.0, -0.2), (0.13, 0.03), (0.08, 0.13), (0.0, 0.15)], 6, false);
+    m
+}
+
+pub fn medkit() -> Model {
+    let mut m = Model::new();
+    buf(&mut m, Mat::Trim).bevel_box(at0(), vec3(0.24, 0.17, 0.14), 0.05);
+    let g = buf(&mut m, Mat::Glow);
+    for s in [-1.0, 1.0] {
+        g.bevel_box(Frame3::at(vec3(0.0, 0.0, s * 0.145)), vec3(0.09, 0.03, 0.01), 0.004);
+        g.bevel_box(Frame3::at(vec3(0.0, 0.0, s * 0.145)), vec3(0.03, 0.09, 0.01), 0.004);
+    }
+    let handle: Vec<Vec3> = (0..=8).map(|k| k as f32 / 8.0 * PI).map(|a| vec3(a.cos() * 0.09, 0.16 + a.sin() * 0.07, 0.0)).collect();
+    buf(&mut m, Mat::Gold).tube(&handle, 0.02, 0.02, 6);
+    m
+}
+
+/// Small golden sun that marks a secret.
+pub fn secret() -> Model {
+    let mut m = Model::new();
+    let f = Frame3 { at: Vec3::ZERO, rot: Quat::from_rotation_x(PI * 0.5) };
+    let g = buf(&mut m, Mat::Gold);
+    g.lathe(f, &[(0.0, -0.06), (0.2, -0.05), (0.22, 0.0), (0.2, 0.05), (0.0, 0.06)], 24, true);
+    for k in 0..8 {
+        let a = k as f32 / 8.0 * TAU;
+        let d = vec3(a.sin(), a.cos(), 0.0);
+        let r = Frame3 { at: d * 0.32, rot: Quat::from_rotation_z(-a) };
+        g.bevel_box(r, vec3(0.03, if k % 2 == 0 { 0.09 } else { 0.05 }, 0.025), 0.01);
+    }
+    buf(&mut m, Mat::Glow).lathe(f, &[(0.0, -0.09), (0.1, -0.05), (0.1, 0.05), (0.0, 0.09)], 16, true);
+    m
+}
+
+/// Pushable block: pale stone, golden frame and a rune on every side.
+pub fn block() -> Model {
+    let mut m = Model::new();
+    let h = BLOCK_HALF;
+    buf(&mut m, Mat::Stone).bevel_box(at0(), h - Vec3::splat(0.02), 0.07);
+    for x in [-1.0, 1.0] {
+        for z in [-1.0, 1.0] {
+            let c = vec3(x * (h.x - 0.07), 0.0, z * (h.z - 0.07));
+            buf(&mut m, Mat::Gold).bevel_box(Frame3::at(c), vec3(0.085, h.y, 0.085), 0.03);
+        }
+    }
+    for k in 0..4 {
+        let rot = Quat::from_rotation_y(k as f32 * PI * 0.5);
+        let f = Frame3 { at: rot * vec3(0.0, 0.0, h.x - 0.03), rot: rot * Quat::from_rotation_x(PI * 0.5) };
+        buf(&mut m, Mat::Gold).lathe(f, &[(0.3, 0.0), (0.28, 0.05), (0.22, 0.05), (0.2, 0.0)], 20, true);
+        buf(&mut m, Mat::Glow).lathe(f, &[(0.12, 0.0), (0.1, 0.05), (0.0, 0.06)], 16, true);
+    }
+    m
+}
+
+pub fn plate(lit: bool) -> Model {
+    let mut m = Model::new();
+    buf(&mut m, Mat::Stone).bevel_box(Frame3::at(Vec3::Y * -0.03), vec3(0.95, 0.09, 0.95), 0.03);
+    let g = buf(&mut m, Mat::Gold);
+    for (c, h) in [
+        (vec3(0.0, 0.06, 0.86), vec3(0.95, 0.02, 0.06)),
+        (vec3(0.0, 0.06, -0.86), vec3(0.95, 0.02, 0.06)),
+        (vec3(0.86, 0.06, 0.0), vec3(0.06, 0.02, 0.95)),
+        (vec3(-0.86, 0.06, 0.0), vec3(0.06, 0.02, 0.95)),
+    ] {
+        g.bevel_box(Frame3::at(c), h, 0.01);
+    }
+    let rune = if lit { Mat::Glow } else { Mat::Rune };
+    let g = buf(&mut m, rune);
+    g.lathe(at0(), &[(0.6, 0.066), (0.46, 0.066)], 32, false);
+    g.lathe(at0(), &[(0.22, 0.066), (0.0, 0.066)], 24, false);
+    m
+}
+
+pub fn lever_base() -> Model {
+    let mut m = Model::new();
+    let g = buf(&mut m, Mat::Stone);
+    g.lathe(at0(), &[(0.46, 0.0), (0.46, 0.14), (0.3, 0.26), (0.24, 0.72), (0.34, 0.86), (0.34, 0.96), (0.0, 0.96)], 8, false);
+    buf(&mut m, Mat::Gold).lathe(at0(), &[(0.36, 0.84), (0.39, 0.9), (0.36, 0.96)], 8, false);
+    m
+}
+/// Pivots around its origin.
+pub fn lever_arm(ready: bool) -> Model {
+    let mut m = Model::new();
+    buf(&mut m, Mat::Gold).tube(&[Vec3::ZERO, vec3(0.0, 0.52, 0.0)], 0.04, 0.03, 8);
+    let knob = if ready { Mat::Glow } else { Mat::Trim };
+    let f = Frame3::at(Vec3::Y * 0.56);
+    buf(&mut m, knob).lathe(f, &[(0.0, -0.1), (0.075, -0.06), (0.1, 0.0), (0.075, 0.06), (0.0, 0.1)], 14, true);
+    m
+}
+
+/// Pedestal with a floating rune: puts the blocks back.
+pub fn shrine() -> Model {
+    let mut m = Model::new();
+    buf(&mut m, Mat::Stone).lathe(at0(), &[(0.5, 0.0), (0.5, 0.16), (0.3, 0.3), (0.22, 0.8), (0.42, 1.0), (0.36, 1.04), (0.0, 0.98)], 12, false);
+    buf(&mut m, Mat::Gold).lathe(at0(), &[(0.43, 0.96), (0.46, 1.01), (0.42, 1.06)], 24, true);
+    m
+}
+pub fn rune() -> Model {
+    let mut m = Model::new();
+    let ring: Vec<Vec3> = (0..=24).map(|k| k as f32 / 24.0 * TAU).map(|a| vec3(a.cos(), a.sin(), 0.0) * 0.2).collect();
+    buf(&mut m, Mat::Glow).tube(&ring, 0.025, 0.025, 6);
+    buf(&mut m, Mat::Glow).lathe(at0(), &[(0.0, -0.11), (0.07, 0.0), (0.0, 0.11)], 4, false);
+    m
+}
+
+/// The Heart of Dawn: a golden crystal inside two rings.
+pub fn heart() -> Model {
+    let mut m = Model::new();
+    buf(&mut m, Mat::Ember).lathe(at0(), &[(0.0, -0.42), (0.22, -0.06), (0.24, 0.08), (0.12, 0.27), (0.0, 0.34)], 8, false);
+    for (r, tilt) in [(0.42, 0.5), (0.52, -0.6)] {
+        let rot = Quat::from_rotation_z(tilt);
+        let ring: Vec<Vec3> = (0..=32).map(|k| k as f32 / 32.0 * TAU).map(|a| rot * vec3(a.cos() * r, 0.0, a.sin() * r)).collect();
+        buf(&mut m, Mat::Gold).tube(&ring, 0.022, 0.022, 6);
+    }
+    m
+}
+
+/// Standing stone that lights up when its checkpoint is reached.
+pub fn waystone(lit: bool) -> Model {
+    let mut m = Model::new();
+    buf(&mut m, Mat::Stone).lathe(at0(), &[(0.34, 0.0), (0.34, 0.12), (0.22, 0.2), (0.15, 1.25), (0.0, 1.45)], 4, false);
+    buf(&mut m, Mat::Gold).lathe(at0(), &[(0.2, 0.7), (0.235, 0.75), (0.19, 0.8)], 4, false);
+    let g = buf(&mut m, if lit { Mat::Glow } else { Mat::Rune });
+    g.lathe(Frame3::at(Vec3::Y * 1.72), &[(0.0, -0.18), (0.1, 0.0), (0.0, 0.22)], 6, false);
+    m
+}
+
+pub fn chest() -> Model {
+    kit::model_of("chest", Area::Puzzle)
+}

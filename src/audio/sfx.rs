@@ -106,11 +106,11 @@ impl Cue {
             Sfx::Heal => Mix { reverb: 0.8, ..screen(0.48) },
             Sfx::EnemyAlert => world(0.55, 14.0),
             Sfx::EnemyShot => world(0.52, 13.0),
-            Sfx::EnemyStep => world(0.50, 9.0),
+            Sfx::EnemyStep => world(0.50, 14.0),
             Sfx::EnemyHit => world(0.52, 12.0),
             Sfx::EnemyDie => Mix { duck: 0.3, ..world(0.85, 15.0) },
-            Sfx::BossRoar => Mix { duck: 0.65, variants: 2, ..world(1.10, 40.0) },
-            Sfx::BossSlam => Mix { duck: 0.65, variants: 2, ..world(1.25, 35.0) },
+            Sfx::BossRoar => Mix { duck: 0.65, variants: 2, ..world(0.90, 40.0) },
+            Sfx::BossSlam => Mix { duck: 0.65, variants: 2, ..world(1.90, 35.0) },
             Sfx::Lever => world(0.55, 9.0),
             Sfx::PlateDown => world(0.62, 11.0),
             Sfx::BlockPush => world(0.52, 9.0),
@@ -201,17 +201,17 @@ impl Clip {
     /// Rushing air: a noise band that slides from one frequency to another under a bell-shaped envelope.
     /// `lean` < 1 peaks early, > 1 peaks late.
     fn air(&mut self, at: f32, secs: f32, from: f32, to: f32, q: f32, amp: f32, lean: f32) {
-        let (mut rng, mut f) = (Rng::new(self.rng.bits()), Svf::default());
         let (from, to) = (from * self.tune, to * self.tune);
+        let mut noise = NoiseBand::new(from, q, self.rng.bits());
         let out = self.room(at, secs);
         let n = out.len() as f32;
         for (i, o) in out.iter_mut().enumerate() {
             let t = i as f32 / n;
             if i % 32 == 0 {
-                f.tune(from * (to / from).powf(t), q);
+                noise.tune(from * (to / from).powf(t));
             }
             let e = (t.powf(lean) * std::f32::consts::PI).sin().max(0.0);
-            *o += f.run(rng.signed()).1 * e * e * amp * 2.0;
+            *o += noise.next() * e * e * amp;
         }
     }
 
@@ -247,16 +247,16 @@ impl Clip {
     /// Stone dragged over stone: rumble plus irregular sticking and slipping.
     fn grind(&mut self, at: f32, secs: f32, hz: f32, amp: f32) {
         let mut rng = Rng::new(self.rng.bits());
-        let (mut body, mut grit, mut wobble) = (Svf::new(hz, 1.3), Svf::new(hz * 7.0, 0.8), OnePole::default());
+        let (mut body, mut grit) = (NoiseBand::new(hz, 1.3, rng.bits()), NoiseBand::new(hz * 7.0, 0.8, rng.bits()));
+        let mut wobble = OnePole::default();
         let slow = OnePole::coef(14.0);
         let out = self.room(at, secs);
         let n = out.len() as f32;
         for (i, o) in out.iter_mut().enumerate() {
             let t = i as f32 / n;
             let edge = (t / 0.08).min(1.0) * ((1.0 - t) / 0.2).min(1.0);
-            let w = rng.signed();
             let stick = (0.35 + (wobble.low(rng.signed(), slow) * 26.0).abs()).min(1.4);
-            *o += (body.run(w).1 * 2.6 + grit.run(w).1 * 0.32) * stick * edge * amp;
+            *o += (body.next() * 0.75 + grit.next() * 0.28) * stick * edge * amp;
         }
         let grains = (secs * 34.0) as usize;
         for _ in 0..grains {
@@ -270,7 +270,8 @@ impl Clip {
     /// Glassy magic note.
     fn chime(&mut self, at: f32, key: f32, amp: f32, t60: f32) {
         let hz = key_hz(key);
-        for (ratio, a, life) in [(1.0, 1.0, 1.0), (2.001, 0.38, 0.7), (3.003, 0.16, 0.45), (4.21, 0.10, 0.25), (6.8, 0.05, 0.12)] {
+        for (ratio, a, life) in [(1.0, 1.0, 1.0), (2.001, 0.38, 0.7), (3.003, 0.16, 0.45), (4.21, 0.10, 0.25), (6.8, 0.05, 0.12)]
+        {
             self.ring(at, hz * ratio, amp * a, t60 * life);
             self.ring(at, hz * ratio * 1.0021, amp * a * 0.4, t60 * life);
         }
@@ -306,8 +307,8 @@ impl Clip {
     fn boom(&mut self, at: f32, hz: f32, amp: f32, t60: f32) {
         self.thump(at, hz, 1.8, amp, t60);
         self.thump(at, hz * 1.63, 1.1, amp * 0.5, t60 * 0.55);
-        self.knock(at, 150.0, 0.6, amp * 1.3, t60 * 0.5);
-        self.knock(at, 700.0, 0.5, amp * 0.8, t60 * 0.2);
+        self.knock(at, 160.0, 0.7, amp * 0.65, t60 * 0.45);
+        self.knock(at, 700.0, 0.5, amp * 0.60, t60 * 0.18);
         self.knock(at, 2_800.0, 0.5, amp * 0.5, 0.07);
     }
 
@@ -329,20 +330,20 @@ impl Clip {
             Sfx::Jump => {
                 self.knock(0.0, 520.0, 0.6, 0.40, 0.06);
                 self.thump(0.0, 120.0, 0.5, 0.35, 0.09);
-                self.air(0.01, 0.30, 480.0, 1_900.0, 1.1, 0.75, 0.55);
+                self.air(0.01, 0.30, 420.0, 1_500.0, 1.7, 0.60, 0.55);
                 self.air(0.03, 0.16, 3_200.0, 4_800.0, 0.9, 0.18, 0.7);
             }
             Sfx::Land => {
                 self.thump(0.0, 74.0, 1.0, 0.95, 0.17);
                 self.knock(0.0, 600.0, 0.5, 0.65, 0.06);
                 self.knock(0.03, 2_100.0, 0.6, 0.25, 0.05);
-                self.air(0.02, 0.18, 1_500.0, 700.0, 0.7, 0.28, 0.5);
+                self.air(0.02, 0.18, 1_500.0, 700.0, 0.7, 0.13, 0.5);
             }
             Sfx::HardLand => {
                 self.boom(0.0, 48.0, 1.0, 0.65);
                 self.knock(0.0, 1_100.0, 0.5, 0.8, 0.09);
                 self.pebbles(0.03, 0.55, 26, 700.0, 3_800.0, 0.20);
-                self.air(0.04, 0.5, 900.0, 260.0, 0.6, 0.45, 0.45);
+                self.air(0.04, 0.5, 900.0, 260.0, 0.6, 0.16, 0.45);
             }
             Sfx::LedgeGrab => {
                 self.knock(0.0, 780.0, 0.8, 0.85, 0.055);
@@ -363,7 +364,7 @@ impl Clip {
                 self.pebbles(0.04, 0.70, 32, 900.0, 4_200.0, 0.22);
             }
             Sfx::Dodge => {
-                self.air(0.0, 0.34, 420.0, 1_500.0, 1.3, 0.9, 0.55);
+                self.air(0.0, 0.34, 380.0, 1_350.0, 2.2, 0.9, 0.55);
                 self.air(0.04, 0.24, 2_400.0, 1_000.0, 1.5, 0.40, 0.6);
                 self.zap(0.0, 0.30, 520.0, 1_250.0, 0.12, 0.0, 0.07);
                 self.knock(0.0, 420.0, 0.6, 0.30, 0.05);
@@ -374,7 +375,7 @@ impl Clip {
                 self.zap(0.0, 0.20, 2_300.0, 260.0, 0.022, 2.2, 0.62);
                 self.zap(0.002, 0.13, 1_150.0, 150.0, 0.03, 0.8, 0.45);
                 self.thump(0.0, 92.0, 2.4, 0.85, 0.16);
-                self.air(0.01, 0.26, 2_600.0, 700.0, 0.8, 0.30, 0.45);
+                self.air(0.01, 0.26, 2_600.0, 700.0, 0.8, 0.17, 0.45);
                 let key = 86.0 + (self.rng.bits() % 3) as f32 * 2.0;
                 self.ring(0.012, key_hz(key), 0.07, 0.40);
                 self.ring(0.012, key_hz(key + 7.0), 0.04, 0.30);
@@ -387,7 +388,7 @@ impl Clip {
                 self.pebbles(0.01, 0.16, 8, 1_800.0, 5_000.0, 0.12);
             }
             Sfx::MeleeSwing => {
-                self.air(0.0, 0.24, 650.0, 2_500.0, 1.8, 0.95, 0.9);
+                self.air(0.0, 0.24, 600.0, 2_300.0, 2.8, 0.95, 0.9);
                 self.air(0.05, 0.17, 1_900.0, 4_200.0, 1.6, 0.38, 0.9);
             }
             Sfx::MeleeHit => {
@@ -417,7 +418,7 @@ impl Clip {
                 self.punch(0.0, 0.85);
                 self.zap(0.0, 0.34, 420.0, 130.0, 0.09, 1.6, 0.34);
                 self.rings(0.01, 0.12, &[(233.0, 1.0, 0.40), (247.0, 1.0, 0.40)]);
-                self.air(0.02, 0.30, 1_600.0, 400.0, 0.8, 0.30, 0.45);
+                self.air(0.02, 0.30, 1_600.0, 400.0, 0.8, 0.14, 0.45);
             }
             Sfx::Death => {
                 self.boom(0.0, 41.0, 0.85, 1.7);
@@ -426,7 +427,7 @@ impl Clip {
                     self.chime(0.10 + 0.26 * i as f32 + 0.05 * (i * i) as f32 * 0.5, key, 0.30, 1.6);
                 }
                 self.rings(0.05, 0.10, &[(146.8, 1.0, 2.2), (155.6, 0.8, 2.0), (220.0, 0.5, 1.6)]);
-                self.air(0.0, 1.9, 1_400.0, 180.0, 0.7, 0.45, 0.4);
+                self.air(0.0, 1.9, 1_400.0, 180.0, 0.7, 0.13, 0.4);
             }
             Sfx::Heal => {
                 for (i, key) in [74.0, 78.0, 81.0, 86.0, 90.0].into_iter().enumerate() {
@@ -447,13 +448,13 @@ impl Clip {
                 self.zap(0.0, 0.36, 900.0, 110.0, 0.06, 3.2, 0.62);
                 self.zap(0.0, 0.30, 460.0, 70.0, 0.07, 1.4, 0.45);
                 self.knock(0.0, 1_400.0, 0.5, 0.45, 0.05);
-                self.air(0.01, 0.34, 1_700.0, 350.0, 0.9, 0.32, 0.5);
+                self.air(0.01, 0.34, 1_700.0, 350.0, 0.9, 0.17, 0.5);
             }
             Sfx::EnemyStep => {
-                self.thump(0.0, 58.0, 0.9, 1.0, 0.26);
-                self.rings(0.0, 0.26, &[(170.0, 1.0, 0.13), (395.0, 0.7, 0.08), (730.0, 0.4, 0.05)]);
-                self.knock(0.0, 420.0, 0.6, 0.65, 0.08);
-                self.pebbles(0.02, 0.18, 7, 900.0, 2_800.0, 0.12);
+                self.thump(0.0, 62.0, 0.9, 0.7, 0.24);
+                self.rings(0.0, 0.42, &[(170.0, 1.0, 0.13), (395.0, 0.7, 0.08), (730.0, 0.4, 0.05)]);
+                self.knock(0.0, 520.0, 0.6, 0.55, 0.09);
+                self.pebbles(0.02, 0.18, 9, 900.0, 2_800.0, 0.12);
             }
             Sfx::EnemyHit => {
                 self.knock(0.0, 1_150.0, 0.6, 0.85, 0.06);
@@ -466,7 +467,7 @@ impl Clip {
                 self.boom(0.0, 55.0, 0.85, 0.8);
                 self.pebbles(0.0, 1.05, 60, 350.0, 3_000.0, 0.34);
                 self.zap(0.0, 0.7, 240.0, 1_300.0, 0.5, 1.4, 0.13);
-                self.air(0.12, 0.95, 500.0, 3_800.0, 1.2, 0.36, 1.1);
+                self.air(0.12, 0.95, 500.0, 3_800.0, 1.4, 0.22, 1.1);
                 self.sparkle(0.45, 0.75, 12, 0.06);
             }
             Sfx::BossRoar => {
@@ -474,7 +475,7 @@ impl Clip {
                 self.growl(0.06, 2.4, 93.0, 61.0, 0.55);
                 self.thump(0.0, 44.0, 0.6, 0.5, 1.8);
                 self.rings(0.0, 0.10, &[(212.0, 1.0, 1.6), (337.0, 0.8, 1.3), (518.0, 0.5, 0.9)]);
-                self.air(0.1, 2.3, 900.0, 420.0, 0.7, 0.42, 0.6);
+                self.air(0.1, 2.3, 900.0, 420.0, 0.7, 0.10, 0.6);
                 self.pebbles(0.5, 1.7, 26, 500.0, 2_400.0, 0.10);
             }
             Sfx::BossSlam => {
@@ -482,8 +483,8 @@ impl Clip {
                 self.boom(0.035, 61.0, 0.55, 0.6);
                 self.knock(0.0, 1_700.0, 0.5, 0.9, 0.11);
                 self.pebbles(0.04, 1.4, 62, 300.0, 3_000.0, 0.30);
-                self.grind(0.10, 1.1, 130.0, 0.30);
-                saturate(&mut self.x, 1.6);
+                self.grind(0.10, 1.1, 130.0, 0.13);
+                saturate(&mut self.x, 1.3);
             }
             Sfx::Lever => {
                 for i in 0..4 {
@@ -596,12 +597,12 @@ impl Clip {
                     f.tune(a + (b - a) * open, 3.2);
                 }
             }
-            let mut source = rng.signed() * 0.30;
+            let mut source = rng.signed() * 0.16;
             for (p, detune) in phase.iter_mut().zip([1.0, 1.013, 0.502]) {
                 *p = (*p + hz * detune / RATE).fract();
                 source += (*p * 2.0 - 1.0) * 0.4;
             }
-            source *= (0.65 + 14.0 * rough.low(rng.signed(), fast)).clamp(0.1, 1.6);
+            source *= (0.75 + 11.0 * rough.low(rng.signed(), fast)).clamp(0.15, 1.5);
             let [a, b, c] = &mut throat;
             let voice = a.run(source).1 * 1.0 + b.run(source).1 * 0.75 + c.run(source).1 * 0.4 + source * 0.10;
             let e = (t / 0.06).min(1.0) * ((1.0 - t) / 0.45).min(1.0).powf(1.3);
@@ -615,10 +616,21 @@ impl Clip {
         let song: &[(f32, f32, f32, f32)] = match species {
             0 => &[(0.0, 0.09, 3_900.0, 4_700.0), (0.14, 0.09, 4_700.0, 3_900.0), (0.28, 0.16, 4_100.0, 5_000.0)],
             1 => &[(0.0, 0.22, 2_700.0, 2_500.0), (0.30, 0.30, 2_250.0, 2_100.0)],
-            2 => &[(0.0, 0.05, 5_200.0, 4_300.0), (0.09, 0.05, 5_200.0, 4_300.0), (0.18, 0.05, 5_200.0, 4_300.0), (0.27, 0.05, 5_300.0, 4_300.0), (0.36, 0.14, 5_600.0, 3_900.0)],
+            2 => &[
+                (0.0, 0.05, 5_200.0, 4_300.0),
+                (0.09, 0.05, 5_200.0, 4_300.0),
+                (0.18, 0.05, 5_200.0, 4_300.0),
+                (0.27, 0.05, 5_300.0, 4_300.0),
+                (0.36, 0.14, 5_600.0, 3_900.0),
+            ],
             3 => &[(0.0, 0.12, 3_100.0, 3_600.0), (0.18, 0.10, 3_600.0, 4_300.0), (0.34, 0.24, 4_300.0, 3_200.0)],
             4 => &[(0.0, 0.40, 1_950.0, 2_350.0)],
-            _ => &[(0.0, 0.07, 4_400.0, 5_100.0), (0.10, 0.07, 4_000.0, 4_700.0), (0.20, 0.07, 3_700.0, 4_300.0), (0.32, 0.20, 3_400.0, 3_900.0)],
+            _ => &[
+                (0.0, 0.07, 4_400.0, 5_100.0),
+                (0.10, 0.07, 4_000.0, 4_700.0),
+                (0.20, 0.07, 3_700.0, 4_300.0),
+                (0.32, 0.20, 3_400.0, 3_900.0),
+            ],
         };
         for &(at, secs, from, to) in song {
             let out = self.room(at, secs);
@@ -630,8 +642,8 @@ impl Clip {
                 let trill = 1.0 + 0.012 * (v * std::f32::consts::TAU).sin();
                 p = (p + (from + (to - from) * t) * trill / RATE).fract();
                 let e = (t * std::f32::consts::PI).sin().powf(0.8);
-                let s = (p * std::f32::consts::TAU).sin();
-                *o += (s + 0.12 * s * s) * e * 0.5;
+                let angle = p * std::f32::consts::TAU;
+                *o += (angle.sin() + 0.08 * (2.0 * angle).sin()) * e * 0.5;
             }
         }
     }

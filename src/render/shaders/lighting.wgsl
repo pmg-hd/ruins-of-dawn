@@ -55,7 +55,7 @@ fn sun_visibility(p: vec3f, n: vec3f, lift: f32) -> f32 {
 // Skylight, brighter from above and warmer from below; roughly 1 with the default outdoor ambient.
 fn ambient_light(n: vec3f) -> vec3f {
     let level = luma(g.ambient.rgb);
-    let tint = mix(vec3f(level), g.ambient.rgb, 0.45) / 0.368;
+    let tint = mix(vec3f(level), g.ambient.rgb, 0.30) / 0.368;
     let bounce = mix(vec3f(1.0, 0.93, 0.86) * 0.86, vec3f(1.06), n.y * 0.5 + 0.5);
     return tint * bounce;
 }
@@ -76,5 +76,6 @@ fn point_lights(p: vec3f, n: vec3f, wrap: f32) -> vec3f {
         let stepped = mix(facing, smoothstep(0.15, 0.4, facing), 0.6);
         sum += l.color.rgb * k * stepped;
     }
-    return sum;
+    // Several lamps close together must not wash out the surface.
+    return sum * 0.75 / (1.0 + 0.55 * max(sum.r, max(sum.g, sum.b)));
 }

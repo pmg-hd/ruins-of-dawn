@@ -1,0 +1,116 @@
+//! Light, fog and wind for each part of the level.
+use crate::types::*;
+
+fn outdoors() -> Environment {
+    Environment { fog_density: 0.0026, ..Default::default() }
+}
+/// Cool halls lit by windows and aether.
+fn temple() -> Environment {
+    Environment {
+        sun_dir: vec3(-0.5, -0.78, 0.36),
+        sun_color: vec3(1.0, 0.93, 0.78),
+        ambient: vec3(0.5, 0.56, 0.74),
+        sky_top: vec3(0.05, 0.12, 0.3),
+        sky_horizon: vec3(0.12, 0.28, 0.5),
+        fog_color: vec3(0.16, 0.27, 0.4),
+        fog_density: 0.007,
+        indoor: 1.0,
+    }
+}
+fn abyss() -> Environment {
+    Environment {
+        sun_color: vec3(0.82, 0.95, 1.0),
+        ambient: vec3(0.42, 0.54, 0.74),
+        fog_color: vec3(0.08, 0.24, 0.34),
+        fog_density: 0.01,
+        ..temple()
+    }
+}
+fn shaft() -> Environment {
+    Environment {
+        sun_dir: vec3(-0.08, -0.98, 0.12),
+        sun_color: vec3(1.0, 0.95, 0.84),
+        ambient: vec3(0.52, 0.6, 0.76),
+        fog_color: vec3(0.2, 0.32, 0.44),
+        ..temple()
+    }
+}
+/// The sun is about to rise over the arena.
+fn dawn() -> Environment {
+    Environment {
+        sun_dir: vec3(-0.6, -0.42, 0.5),
+        sun_color: vec3(1.0, 0.84, 0.66),
+        ambient: vec3(0.6, 0.6, 0.82),
+        sky_top: vec3(0.22, 0.4, 0.78),
+        sky_horizon: vec3(1.0, 0.82, 0.68),
+        fog_color: vec3(0.96, 0.8, 0.74),
+        fog_density: 0.003,
+        indoor: 0.0,
+    }
+}
+fn sanctuary() -> Environment {
+    Environment {
+        sun_dir: vec3(-0.1, -0.97, 0.2),
+        sun_color: vec3(1.0, 0.86, 0.62),
+        ambient: vec3(0.56, 0.54, 0.76),
+        fog_color: vec3(0.42, 0.38, 0.5),
+        ..temple()
+    }
+}
+
+/// (depth where it takes over, metres of transition, environment).
+const STOPS: [(f32, f32, fn() -> Environment); 6] = [
+    (-1e3, 1.0, outdoors),
+    (199.0, 9.0, temple),
+    (300.0, 8.0, abyss),
+    (355.0, 6.0, shaft),
+    (374.0, 9.0, dawn),
+    (424.0, 7.0, sanctuary),
+];
+
+pub fn environment(p: Vec3) -> Environment {
+    let mut env = outdoors();
+    for (start, span, make) in STOPS {
+        let k = ((p.z - start) / span).clamp(0.0, 1.0);
+        if k > 0.0 {
+            env = blend(&env, &make(), k * k * (3.0 - 2.0 * k));
+        }
+    }
+    env
+}
+
+pub fn blend(a: &Environment, b: &Environment, k: f32) -> Environment {
+    let v = |x: Vec3, y: Vec3| x + (y - x) * k;
+    let s = |x: f32, y: f32| x + (y - x) * k;
+    Environment {
+        sun_dir: v(a.sun_dir, b.sun_dir),
+        sun_color: v(a.sun_color, b.sun_color),
+        ambient: v(a.ambient, b.ambient),
+        sky_top: v(a.sky_top, b.sky_top),
+        sky_horizon: v(a.sky_horizon, b.sky_horizon),
+        fog_color: v(a.fog_color, b.fog_color),
+        fog_density: s(a.fog_density, b.fog_density),
+        indoor: s(a.indoor, b.indoor),
+    }
+}
+
+/// Gusty breeze outdoors, a faint draught inside.
+pub fn wind(p: Vec3, time: f32) -> Vec3 {
+    let gust = 1.0 + 0.45 * (time * 0.7).sin() + 0.3 * (time * 1.9 + p.x * 0.05).sin();
+    let force = 0.35 + 1.9 * (1.0 - environment(p).indoor);
+    vec3(0.92, 0.0, 0.38) * gust * force
+}
+
+/// Falling below this height is fatal. Follows the lowest walkable floor of each section.
+pub fn kill_height(p: Vec3) -> f32 {
+    match p.z {
+        z if z < 44.0 => -11.0,
+        z if z < 72.0 => -8.0,
+        z if z < 98.0 => -2.0,
+        z if z < 142.0 => 3.5,
+        z if z < 302.0 => 6.0,
+        z if z < 358.0 => 5.0,
+        z if z < 374.0 => 10.0,
+        _ => 28.0,
+    }
+}

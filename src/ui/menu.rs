@@ -1,9 +1,5 @@
 //! Menu structure, layout and navigation. Drawing lives in `screens`.
-use super::{
-    Screen,
-    paint::Rect,
-    theme::approach,
-};
+use super::{Screen, paint::Rect, theme::approach};
 use crate::types::*;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -53,7 +49,11 @@ impl Item {
     }
     /// Left and right change it.
     pub fn is_value(self) -> bool {
-        self.is_slider() || matches!(self, Item::Language | Item::Quality | Item::InvertY | Item::Tabs)
+        self.is_slider()
+            || matches!(
+                self,
+                Item::Language | Item::Quality | Item::InvertY | Item::Tabs
+            )
     }
 }
 
@@ -69,11 +69,17 @@ impl Row {
         if self.item == Item::Tabs {
             return r;
         }
-        Rect { min: vec2(r.min.x + r.size().x * 0.46, r.min.y), max: r.max - vec2(18.0, 0.0) }
+        Rect {
+            min: vec2(r.min.x + r.size().x * 0.46, r.min.y),
+            max: r.max - vec2(18.0, 0.0),
+        }
     }
     pub fn slider_track(&self) -> Rect {
         let v = self.value_rect();
-        Rect { min: vec2(v.min.x + 8.0, v.min.y), max: vec2(v.max.x - 74.0, v.max.y) }
+        Rect {
+            min: vec2(v.min.x + 8.0, v.min.y),
+            max: vec2(v.max.x - 74.0, v.max.y),
+        }
     }
 }
 
@@ -103,7 +109,10 @@ pub fn rows(screen: Screen, ctx: &Context, w: f32, h: f32) -> Vec<Row> {
     let panel = page_panel(w, h);
     let back = |rows: &mut Vec<Row>| {
         let c = vec2(w * 0.5, panel.max.y - 44.0);
-        rows.push(Row { item: Back, rect: Rect::centered(c, 260.0, ROW) });
+        rows.push(Row {
+            item: Back,
+            rect: Rect::centered(c, 260.0, ROW),
+        });
     };
     match screen {
         Screen::Play => vec![],
@@ -118,9 +127,12 @@ pub fn rows(screen: Screen, ctx: &Context, w: f32, h: f32) -> Vec<Row> {
             let top = h - 34.0 - ROW * items.len() as f32;
             column(&items, title_center(w), top.min(h * 0.5 + 58.0), 340.0)
         }
-        Screen::Pause => {
-            column(&[Resume, Restart, Options, Controls, QuitToTitle], pause_center(w), h * 0.5 - 90.0, 360.0)
-        }
+        Screen::Pause => column(
+            &[Resume, Restart, Options, Controls, QuitToTitle],
+            pause_center(w),
+            h * 0.5 - 90.0,
+            400.0,
+        ),
         Screen::Options => {
             let items = [Language, Quality, Music, Effects, Sensitivity, InvertY];
             let mut rows = column(&items, w * 0.5, panel.min.y + 128.0, panel.size().x - 90.0);
@@ -133,8 +145,16 @@ pub fn rows(screen: Screen, ctx: &Context, w: f32, h: f32) -> Vec<Row> {
             rows
         }
         Screen::Controls => {
-            let tabs = Rect::new(panel.min.x + 60.0, panel.min.y + 96.0, panel.size().x - 120.0, ROW);
-            let mut rows = vec![Row { item: Tabs, rect: tabs }];
+            let tabs = Rect::new(
+                panel.min.x + 60.0,
+                panel.min.y + 96.0,
+                panel.size().x - 120.0,
+                ROW,
+            );
+            let mut rows = vec![Row {
+                item: Tabs,
+                rect: tabs,
+            }];
             back(&mut rows);
             rows
         }
@@ -179,7 +199,11 @@ pub struct Menu {
 impl Menu {
     pub fn open(&mut self) {
         // The pointer is kept: only moving it should change the selection of the new screen.
-        *self = Self { pointer: self.pointer, was_down: self.was_down, ..Default::default() };
+        *self = Self {
+            pointer: self.pointer,
+            was_down: self.was_down,
+            ..Default::default()
+        };
     }
 
     pub fn animate(&mut self, dt: f32) {
@@ -188,7 +212,12 @@ impl Menu {
         }
     }
 
-    pub fn input(&mut self, rows: &[Row], i: &Input, pointer: Option<(Vec2, bool)>) -> Vec<Command> {
+    pub fn input(
+        &mut self,
+        rows: &[Row],
+        i: &Input,
+        pointer: Option<(Vec2, bool)>,
+    ) -> Vec<Command> {
         let mut out = vec![];
         if rows.is_empty() {
             return out;
@@ -210,7 +239,11 @@ impl Menu {
             out.push(Command::Adjust(item, i.nav.x.signum() as i32));
         }
         if i.confirm.pressed {
-            out.push(if item.is_value() { Command::Adjust(item, 1) } else { Command::Activate(item) });
+            out.push(if item.is_value() {
+                Command::Adjust(item, 1)
+            } else {
+                Command::Activate(item)
+            });
         }
         if i.back.pressed || i.pause.pressed {
             out.push(Command::Back);
@@ -228,14 +261,20 @@ impl Menu {
         self.pointer = Some(pos);
         let under = rows.iter().position(|r| r.rect.contains(pos));
         let pressed = down && !self.was_down;
-        if let Some(n) = under.filter(|n| (moved || pressed) && *n != self.selected && self.grabbed.is_none()) {
+        if let Some(n) =
+            under.filter(|n| (moved || pressed) && *n != self.selected && self.grabbed.is_none())
+        {
             self.selected = n;
             out.push(Command::Moved);
         }
         if pressed {
             self.grabbed = under;
         }
-        if let Some(row) = self.grabbed.filter(|_| down).map(|n| rows[n.min(rows.len() - 1)]) {
+        if let Some(row) = self
+            .grabbed
+            .filter(|_| down)
+            .map(|n| rows[n.min(rows.len() - 1)])
+        {
             if row.item.is_slider() && (moved || pressed) {
                 let track = row.slider_track();
                 let at = (pos.x - track.min.x) / track.size().x;
@@ -249,8 +288,12 @@ impl Menu {
     }
     fn release(&mut self, rows: &[Row], out: &mut Vec<Command>) {
         self.was_down = false;
-        let Some(row) = self.grabbed.take().and_then(|n| rows.get(n)) else { return };
-        let Some(pos) = self.pointer.filter(|p| row.rect.contains(*p)) else { return };
+        let Some(row) = self.grabbed.take().and_then(|n| rows.get(n)) else {
+            return;
+        };
+        let Some(pos) = self.pointer.filter(|p| row.rect.contains(*p)) else {
+            return;
+        };
         let v = row.value_rect();
         let at = ((pos.x - v.min.x) / v.size().x).clamp(0.0, 0.999);
         match row.item {
@@ -265,23 +308,46 @@ impl Menu {
 #[cfg(test)]
 mod tests {
     use super::*;
-    const CTX: Context = Context { can_continue: true, can_exit: true };
+    const CTX: Context = Context {
+        can_continue: true,
+        can_exit: true,
+    };
 
     fn press() -> Btn {
-        Btn { held: true, pressed: true, released: false }
+        Btn {
+            held: true,
+            pressed: true,
+            released: false,
+        }
     }
 
     #[test]
     fn rows_stay_on_screen_and_apart_at_every_aspect() {
         for w in [960.0, 1280.0, 1600.0, 1680.0] {
-            for s in [Screen::Title, Screen::Pause, Screen::Options, Screen::Controls, Screen::Credits, Screen::Dead, Screen::Ending] {
+            for s in [
+                Screen::Title,
+                Screen::Pause,
+                Screen::Options,
+                Screen::Controls,
+                Screen::Credits,
+                Screen::Dead,
+                Screen::Ending,
+            ] {
                 let rows = rows(s, &CTX, w, 720.0);
                 assert!(!rows.is_empty());
                 for (i, r) in rows.iter().enumerate() {
-                    assert!(r.rect.min.min_element() >= 0.0 && r.rect.max.x <= w && r.rect.max.y <= 720.0, "{s:?} {r:?}");
+                    assert!(
+                        r.rect.min.min_element() >= 0.0
+                            && r.rect.max.x <= w
+                            && r.rect.max.y <= 720.0,
+                        "{s:?} {r:?}"
+                    );
                     assert!(r.rect.size().y >= 48.0, "{s:?}: rows must be easy to tap");
                     for other in &rows[i + 1..] {
-                        assert!(other.rect.min.y >= r.rect.max.y - 0.01, "{s:?} rows overlap");
+                        assert!(
+                            other.rect.min.y >= r.rect.max.y - 0.01,
+                            "{s:?} rows overlap"
+                        );
                     }
                 }
             }
@@ -292,16 +358,36 @@ mod tests {
     fn navigation_wraps_and_activates() {
         let rows = rows(Screen::Pause, &CTX, 1280.0, 720.0);
         let mut m = Menu::default();
-        let up = Input { nav: vec2(0.0, 1.0), ..Default::default() };
+        let up = Input {
+            nav: vec2(0.0, 1.0),
+            ..Default::default()
+        };
         assert_eq!(m.input(&rows, &up, None), [Command::Moved]);
         assert_eq!(m.selected, rows.len() - 1);
-        let ok = Input { confirm: press(), ..Default::default() };
-        assert_eq!(m.input(&rows, &ok, None), [Command::Activate(Item::QuitToTitle)]);
-        let down = Input { nav: vec2(0.0, -1.0), ..Default::default() };
+        let ok = Input {
+            confirm: press(),
+            ..Default::default()
+        };
+        assert_eq!(
+            m.input(&rows, &ok, None),
+            [Command::Activate(Item::QuitToTitle)]
+        );
+        let down = Input {
+            nav: vec2(0.0, -1.0),
+            ..Default::default()
+        };
         m.input(&rows, &down, None);
         assert_eq!(m.selected, 0);
-        let esc = Input { back: press(), pause: press(), ..Default::default() };
-        assert_eq!(m.input(&rows, &esc, None), [Command::Back], "Escape is one step back, not two");
+        let esc = Input {
+            back: press(),
+            pause: press(),
+            ..Default::default()
+        };
+        assert_eq!(
+            m.input(&rows, &esc, None),
+            [Command::Back],
+            "Escape is one step back, not two"
+        );
     }
 
     #[test]
@@ -312,24 +398,38 @@ mod tests {
         let (a, b) = (rows[1].rect.center(), rows[2].rect.center());
         m.input(&rows, &idle, Some((a, true)));
         assert_eq!(m.selected, 1);
-        assert_eq!(m.input(&rows, &idle, Some((a, false))), [Command::Activate(Item::NewGame)]);
+        assert_eq!(
+            m.input(&rows, &idle, Some((a, false))),
+            [Command::Activate(Item::NewGame)]
+        );
         m.input(&rows, &idle, Some((a, true)));
         m.input(&rows, &idle, Some((b, true)));
-        assert!(!m.input(&rows, &idle, Some((b, false))).iter().any(|c| matches!(c, Command::Activate(_))));
+        assert!(
+            !m.input(&rows, &idle, Some((b, false)))
+                .iter()
+                .any(|c| matches!(c, Command::Activate(_)))
+        );
     }
 
     #[test]
     fn sliders_follow_the_pointer_outside_their_row() {
         let rows = rows(Screen::Options, &CTX, 1280.0, 720.0);
         let mut m = Menu::default();
-        let row = rows.iter().find(|r| r.item == Item::Music).copied().expect("music row");
+        let row = rows
+            .iter()
+            .find(|r| r.item == Item::Music)
+            .copied()
+            .expect("music row");
         let track = row.slider_track();
         let idle = Input::default();
         let out = m.input(&rows, &idle, Some((track.center(), true)));
         assert!(out.contains(&Command::Set(Item::Music, 0.5)));
         let out = m.input(&rows, &idle, Some((track.max + 300.0, true)));
         assert!(out.contains(&Command::Set(Item::Music, 1.0)));
-        assert!(m.input(&rows, &idle, Some((track.center(), false))).is_empty());
+        assert!(
+            m.input(&rows, &idle, Some((track.center(), false)))
+                .is_empty()
+        );
     }
 
     #[test]
@@ -339,7 +439,10 @@ mod tests {
         let at = Some((rows[2].rect.center(), false));
         m.input(&rows, &Input::default(), at);
         assert_eq!(m.selected, 2);
-        let down = Input { nav: vec2(0.0, -1.0), ..Default::default() };
+        let down = Input {
+            nav: vec2(0.0, -1.0),
+            ..Default::default()
+        };
         m.input(&rows, &down, at);
         m.input(&rows, &Input::default(), at);
         assert_eq!(m.selected, 3);

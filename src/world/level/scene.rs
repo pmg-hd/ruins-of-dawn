@@ -1,0 +1,335 @@
+//! Uploads the level to the renderer and draws it every frame with coarse culling.
+use super::{
+    build::{Aabb, Area, Level, Mat, Model},
+    props,
+};
+use crate::{
+    gpu::Gpu,
+    render::Renderer,
+    types::*,
+    world::{UseKind, World, kit, puzzles, terrain::{GRASS_KINDS, Lawn, Waterfall, hash, plant_models, strand_model}},
+};
+use std::{collections::BTreeMap, f32::consts::TAU};
+
+struct Piece {
+    mesh: MeshId,
+    area: Area,
+    center: Vec3,
+    radius: f32,
+}
+
+#[derive(Default)]
+struct Props {
+    gem: MeshId,
+    medkit: MeshId,
+    secret: MeshId,
+    block: MeshId,
+    plate: [MeshId; 2],
+    lever_base: MeshId,
+    lever_arm: [MeshId; 2],
+    shrine: MeshId,
+    rune: MeshId,
+    heart: MeshId,
+    waystone: [MeshId; 2],
+    strand: MeshId,
+}
+
+#[derive(Default)]
+pub struct Scene {
+    pieces: Vec<Piece>,
+    lawns: Vec<(Area, Lawn)>,
+    plants: Vec<[MeshId; 2]>,
+    models: Vec<MeshId>,
+    props: Props,
+}
+
+fn mesh_data(m: &Model, mats: &BTreeMap<Mat, MatId>) -> MeshData {
+    let mut d = MeshData::default();
+    for (mat, b) in m.iter().filter(|(_, b)| !b.is_empty()) {
+        let base = d.verts.len() as u32;
+        d.parts.push(Part { start: d.indices.len() as u32, count: b.idx.len() as u32, mat: mats[mat] });
+        d.verts.extend_from_slice(&b.verts);
+        d.indices.extend(b.idx.iter().map(|i| i + base));
+    }
+    d
+}
+
+impl Scene {
+    /// Takes the static geometry out of `level`: after this only the renderer holds it.
+    pub fn upload(gpu: &Gpu, r: &mut Renderer, level: &mut Level) -> Self {
+        let mats = kit::materials(gpu, r);
+        let mut add = |m: &Model| r.add_mesh(gpu, &mesh_data(m, &mats));
+        let mut pieces = vec![];
+        for c in std::mem::take(&mut level.chunks) {
+            let mut b = Aabb::EMPTY;
+            c.model.values().flat_map(|g| &g.verts).for_each(|v| b.grow(v.pos.into()));
+            if b.lo.x > b.hi.x {
+                continue;
+            }
+            let (center, radius) = ((b.lo + b.hi) * 0.5, (b.hi - b.lo).length() * 0.5);
+            pieces.push(Piece { mesh: add(&c.model), area: c.area, center, radius });
+        }
+        let plants = plant_models().iter().map(|[near, far]| [add(near), add(far)]).collect();
+        let models = std::mem::take(&mut level.models).iter().map(&mut add).collect();
+        let props = Props {
+            gem: add(&props::gem()),
+            medkit: add(&props::medkit()),
+            secret: add(&props::secret()),
+            block: add(&props::block()),
+            plate: [add(&props::plate(false)), add(&props::plate(true))],
+            lever_base: add(&props::lever_base()),
+            lever_arm: [add(&props::lever_arm(false)), add(&props::lever_arm(true))],
+            shrine: add(&props::shrine()),
+            rune: add(&props::rune()),
+            heart: add(&props::heart()),
+            waystone: [add(&props::waystone(false)), add(&props::waystone(true))],
+            strand: add(&strand_model()),
+        };
+        Self { pieces, lawns: std::mem::take(&mut level.lawns), plants, models, props }
+    }
+}
+
+/// View cone that contains the whole screen, up to very wide aspects.
+struct Cone {
+    eye: Vec3,
+    dir: Vec3,
+    sin: f32,
+    cos: f32,
+}
+impl Cone {
+    fn new(c: &Camera) -> Self {
+        let half = ((c.fov_y * 0.5).tan() * 2.6).atan();
+        Self { eye: c.eye, dir: (c.target - c.eye).normalize_or(Vec3::Z), sin: half.sin(), cos: half.cos() }
+    }
+    fn sees(&self, center: Vec3, radius: f32) -> bool {
+        let v = center - self.eye;
+        let along = v.dot(self.dir);
+        let side = (v.length_squared() - along * along).max(0.0).sqrt();
+        side * self.cos - along * self.sin < radius
+    }
+}
+
+/// Things farther than this from the camera do not need to cast shadows off screen.
+const SHADOW_REACH: f32 = 36.0;
+const MAX_LIGHTS: usize = 12;
+
+impl World {
+    pub(in crate::world) fn paint(&self, f: &mut Frame) {
+        let cone = Cone::new(&f.camera);
+        let eye = f.camera.eye;
+        let seen = |a: Area| a.seen_from().iter().any(|(lo, hi)| eye.z >= *lo && eye.z <= *hi);
+        for p in &self.scene.pieces {
+            let gap = (p.center - eye).length() - p.radius;
+            let near = gap < SHADOW_REACH;
+            if !seen(p.area) || !(near || cone.sees(p.center, p.radius)) {
+                continue;
+            }
+            f.draws.push(Draw::new(p.mesh, Mat4::IDENTITY));
+        }
+        self.paint_lawns(f, &seen, &cone);
+        let near = |p: Vec3, d: f32| (p - eye).length() < d && cone.sees(p, 4.0);
+        self.paint_machinery(f, &near);
+        self.paint_items(f, &near);
+        self.paint_lights(f);
+        self.paint_air(f, &near);
+    }
+
+    fn paint_lawns(&self, f: &mut Frame, seen: &impl Fn(Area) -> bool, cone: &Cone) {
+        /// Beyond this the thinner tufts take over, and further on there is only ground.
+        const THIN: f32 = 24.0;
+        const LAST: f32 = 85.0;
+        let eye = f.camera.eye;
+        for (area, lawn) in &self.scene.lawns {
+            if !seen(*area) || (lawn.center - eye).length() > LAST + 9.0 || !cone.sees(lawn.center, 9.5) {
+                continue;
+            }
+            for t in &lawn.tufts {
+                let far = (t.xf.w_axis.truncate() - eye).length() > THIN;
+                // Grass meshes are grey: the ramp ends at the colour of the ground.
+                let tint = if t.kind < GRASS_KINDS { t.color.powf(2.2) * 1.45 } else { Vec3::ONE };
+                f.draws.push(Draw { tint: tint.extend(1.0), ..Draw::new(self.scene.plants[t.kind][far as usize], t.xf) });
+            }
+        }
+    }
+
+    fn paint_machinery(&self, f: &mut Frame, near: &impl Fn(Vec3, f32) -> bool) {
+        let (s, t) = (&self.scene, self.state.time);
+        let mut put = |mesh: MeshId, at: Vec3, rot: Quat| f.draws.push(Draw::new(mesh, Mat4::from_rotation_translation(rot, at)));
+        for (g, open) in self.level.gates.iter().zip(&self.state.gates) {
+            if near(g.pos, 160.0) {
+                put(s.models[g.model], puzzles::gate_pos(g, *open), Quat::IDENTITY);
+            }
+        }
+        for m in &self.level.movers {
+            let at = puzzles::mover_pos(m, t);
+            if near(at, 80.0) {
+                put(s.models[m.model], at, Quat::IDENTITY);
+            }
+        }
+        for b in self.blocks.iter().filter(|b| near(b.pos, 60.0)) {
+            put(s.props.block, b.pos, Quat::IDENTITY);
+        }
+        for (p, down) in self.level.plates.iter().zip(&self.state.plates).filter(|(p, _)| near(p.pos, 60.0)) {
+            put(s.props.plate[*down as usize], p.pos - Vec3::Y * if *down { 0.045 } else { 0.0 }, Quat::IDENTITY);
+        }
+        for (u, angle) in self.levers().filter(|(u, _)| near(u.pos, 60.0)) {
+            let rot = Quat::from_rotation_y(dir_yaw(u.facing));
+            put(s.props.lever_base, u.pos, rot);
+            let swing = Quat::from_rotation_x(-0.6 + angle * 1.2);
+            put(s.props.lever_arm[u.enabled as usize], u.pos + Vec3::Y * 0.92, rot * swing);
+        }
+        for u in self.usables.iter().filter(|u| near(u.pos, 70.0)) {
+            let bob = Vec3::Y * (t * 1.6).sin() * 0.06;
+            match u.kind {
+                UseKind::Shrine => {
+                    put(s.props.shrine, u.pos, Quat::IDENTITY);
+                    put(s.props.rune, u.pos + Vec3::Y * 1.4 + bob, Quat::from_rotation_y(t * 0.9));
+                }
+                UseKind::Relic if !self.state.has(super::build::Flag::RelicTaken) => {
+                    let at = u.pos - u.facing * 1.0 + Vec3::Y * 1.95 + bob;
+                    put(s.props.heart, at, Quat::from_rotation_y(t * 0.6));
+                }
+                _ => {}
+            }
+        }
+        for c in self.checkpoints.iter().filter(|c| near(c.pos, 70.0)) {
+            let lit = c.id <= self.state.checkpoint;
+            let side = yaw_dir(c.yaw + std::f32::consts::FRAC_PI_2);
+            put(s.props.waystone[lit as usize], c.pos + side * 2.7 + yaw_dir(c.yaw) * 1.6, Quat::from_rotation_y(c.yaw));
+        }
+    }
+
+    fn levers(&self) -> impl Iterator<Item = (&crate::world::Usable, f32)> {
+        let angle = |id: u32| self.level.levers.iter().position(|l| l.usable == id).map_or(0.0, |k| self.state.levers[k]);
+        self.usables.iter().filter(|u| u.kind == UseKind::Lever).map(move |u| (u, angle(u.id)))
+    }
+
+    fn paint_items(&self, f: &mut Frame, near: &impl Fn(Vec3, f32) -> bool) {
+        let t = self.state.time;
+        for (k, (i, taken)) in self.level.items.iter().zip(&self.state.taken).enumerate() {
+            if *taken || !near(i.pos, 70.0) {
+                continue;
+            }
+            let phase = k as f32 * 0.7;
+            let (mesh, glint) = match i.kind {
+                Pickup::Gem => (self.scene.props.gem, vec3(0.4, 1.0, 1.0)),
+                Pickup::Medkit => (self.scene.props.medkit, vec3(0.6, 1.0, 0.7)),
+                Pickup::Secret => (self.scene.props.secret, vec3(1.0, 0.85, 0.45)),
+            };
+            let at = i.pos + Vec3::Y * (t * 2.0 + phase).sin() * 0.07;
+            f.draws.push(Draw::new(mesh, Mat4::from_rotation_translation(Quat::from_rotation_y(t * 1.4 + phase), at)));
+            let pulse = 0.5 + 0.5 * (t * 2.6 + phase * 2.0).sin();
+            let size = if i.kind == Pickup::Gem { 0.42 } else { 0.95 };
+            f.particles.push(glow(at, size, glint, 0.16 + 0.14 * pulse));
+        }
+    }
+
+    fn paint_lights(&self, f: &mut Frame) {
+        let eye = f.camera.eye.lerp(f.player_pos, 0.7);
+        let mut all: Vec<PointLight> = self.level.lamps.clone();
+        for (k, fire) in self.level.fires.iter().enumerate() {
+            all.push(PointLight { pos: fire.pos + Vec3::Y * 0.4, color: fire.color * fire.light * flicker(f.time, k), radius: 8.0 * fire.size });
+        }
+        let score = |l: &PointLight| (l.pos - eye).length() - l.radius;
+        all.retain(|l| score(l) < 30.0);
+        all.sort_by(|a, b| score(a).total_cmp(&score(b)));
+        f.lights.extend(all.into_iter().take(MAX_LIGHTS));
+    }
+
+    /// Fire, spray, dust in the light and drifting leaves. Positions are functions of time: nothing to simulate.
+    fn paint_air(&self, f: &mut Frame, near: &impl Fn(Vec3, f32) -> bool) {
+        let t = f.time;
+        for (k, fire) in self.level.fires.iter().enumerate().filter(|(_, fire)| near(fire.pos, 55.0)) {
+            flame(&mut f.particles, fire.pos, fire.size, fire.color, t + k as f32 * 3.1);
+        }
+        let eye = f.camera.eye;
+        for w in self.level.waterfalls.iter().filter(|w| self.env.indoor < 0.9 && (w.top - eye).length() < 190.0) {
+            self.strands(&mut f.draws, w, t);
+            spray(&mut f.particles, w, t);
+        }
+        for (k, (top, floor, w)) in self.level.shafts.iter().enumerate().filter(|(_, s)| near(s.1, 45.0)) {
+            for i in 0..14 {
+                let h = |s: i32| hash(i, k as i32, s);
+                let along = (h(1) + t * (0.008 + h(2) * 0.012)).fract();
+                let drift = vec3((t * 0.3 + h(3) * 9.0).sin(), (t * 0.23 + h(4) * 9.0).sin(), (t * 0.27 + h(5) * 9.0).cos());
+                let p = top.lerp(*floor, along) + drift * w * 0.32;
+                f.particles.push(glow(p, 0.05 + h(6) * 0.05, vec3(0.8, 0.95, 1.0), 0.5));
+            }
+        }
+        if self.env.indoor < 0.5 {
+            self.drifting_leaves(f, t);
+        }
+    }
+
+    /// White strands sliding down the sheet, faster the lower they are.
+    fn strands(&self, out: &mut Vec<Draw>, w: &Waterfall, t: f32) {
+        let yaw = Quat::from_rotation_y(dir_yaw(w.out));
+        let n = (w.width * 2.6) as i32;
+        for i in 0..n {
+            let h = |s: i32| hash(i, w.top.z as i32, s);
+            let life = (t * (0.24 + 0.1 * h(1)) + h(2)).fract();
+            let (u, fall) = ((i as f32 + h(3)) / n as f32 - 0.5, life * life * 0.4 + life * 0.6);
+            let a = w.point(u, 0.06 + fall * 0.86);
+            let long = 3.0 + 9.0 * fall;
+            let scale = vec3((0.5 + h(4) * 0.7) * (1.0 + fall), long, 1.0);
+            let alpha = (life * 6.0).min(1.0) * (1.0 - life).powf(0.6);
+            let xf = Mat4::from_scale_rotation_translation(scale, yaw, a + w.out * (0.12 + h(5) * 0.2));
+            out.push(Draw { tint: vec4(1.0, 1.0, 1.0, alpha), ..Draw::new(self.scene.props.strand, xf) });
+        }
+    }
+
+    /// Petals carried by the wind in a box that follows the camera.
+    fn drifting_leaves(&self, f: &mut Frame, t: f32) {
+        const SIDE: f32 = 26.0;
+        let eye = f.camera.eye;
+        let flow = vec3(1.5, -0.42, 0.6) * t;
+        for i in 0..42 {
+            let h = |s: i32| hash(i, 77, s);
+            let raw = vec3(h(1), h(2), h(3)) * SIDE + flow + vec3(0.0, (t * 0.8 + h(4) * TAU).sin() * 0.5, 0.0);
+            let p = eye + (raw - eye).map(|v| v.rem_euclid(SIDE)) - Vec3::splat(SIDE * 0.5);
+            let fade = 1.0 - ((p - eye).length() / (SIDE * 0.5)).powi(4).min(1.0);
+            let color = if i % 3 == 0 { vec3(1.0, 0.82, 0.88) } else { vec3(0.78, 0.92, 0.5) };
+            let mut leaf = glow(p, 0.05 + h(5) * 0.04, color, fade * 0.9);
+            (leaf.sprite, leaf.additive, leaf.rot) = (Sprite::Leaf, false, t * (1.0 + h(6)) + h(7) * TAU);
+            f.particles.push(leaf);
+        }
+    }
+}
+
+fn glow(pos: Vec3, size: f32, color: Vec3, alpha: f32) -> Particle {
+    Particle { pos, size, rot: 0.0, color: color.extend(alpha), sprite: Sprite::Soft, additive: true, stretch: Vec3::ZERO }
+}
+
+fn flicker(t: f32, k: usize) -> f32 {
+    let p = k as f32 * 2.3;
+    0.9 + 0.07 * (t * 9.0 + p).sin() + 0.05 * (t * 23.0 + p * 1.7).sin()
+}
+
+fn flame(out: &mut Vec<Particle>, at: Vec3, size: f32, color: Vec3, t: f32) {
+    out.push(glow(at + Vec3::Y * 0.25 * size, 1.5 * size, color, 0.2 * flicker(t, 0)));
+    for i in 0..9 {
+        let h = |s: i32| hash(i, 31, s);
+        let life = (t * (0.9 + h(1) * 0.5) + h(2)).fract();
+        let sway = vec3((t * 5.0 + h(3) * 9.0).sin(), 0.0, (t * 4.3 + h(4) * 9.0).cos()) * 0.07 * life;
+        let ring = vec3((h(5) * TAU).sin(), 0.0, (h(5) * TAU).cos()) * 0.24 * (1.0 - life);
+        let p = at + (ring + sway + Vec3::Y * life * 0.95) * size;
+        let hot = color.lerp(Vec3::ONE, (0.55 - life).max(0.0) * 0.8);
+        out.push(glow(p, (0.34 - 0.26 * life) * size, hot, (1.0 - life) * 0.75));
+    }
+    let life = (t * 0.6).fract();
+    let mut spark = glow(at + vec3((t * 3.0).sin() * 0.2, 0.3 + life * 1.8, (t * 2.6).cos() * 0.2) * size, 0.05, color, 1.0 - life);
+    spark.sprite = Sprite::Spark;
+    out.push(spark);
+}
+
+fn spray(out: &mut Vec<Particle>, w: &Waterfall, t: f32) {
+    for i in 0..9 {
+        let h = |s: i32| hash(i, 53, s);
+        let life = (t * 0.2 + h(1)).fract();
+        let foot = w.point(h(3) - 0.5, 0.97);
+        let p = foot + w.out * (life * 3.0 - 1.0 + h(2)) + Vec3::Y * (life * 7.0 - 1.0);
+        let mut puff = glow(p, 2.4 + life * 4.0, vec3(0.92, 0.98, 1.0), (1.0 - life) * life * 1.3);
+        (puff.sprite, puff.additive) = (Sprite::Smoke, false);
+        out.push(puff);
+    }
+}

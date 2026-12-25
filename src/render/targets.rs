@@ -41,7 +41,9 @@ pub fn texture(gpu: &Gpu, label: &str, size: (u32, u32), samples: u32, format: T
 
 impl Targets {
     pub fn new(gpu: &Gpu, s: Settings, hdr: TextureFormat) -> Self {
-        let scaled = |v: u32| ((v as f32 * s.render_scale) as u32).max(1);
+        let short_side = gpu.size.0.min(gpu.size.1).max(1) as f32;
+        let scale = s.render_scale.min(s.max_height as f32 / short_side);
+        let scaled = |v: u32| ((v as f32 * scale) as u32).max(1);
         let size = (scaled(gpu.size.0), scaled(gpu.size.1));
         let part = |k: u32| (size.0.div_ceil(k), size.1.div_ceil(k));
         // One black pixel stands in for the effect when it is off.

@@ -5,7 +5,7 @@ use std::collections::HashMap;
 /// Outline thickness in metres at 1 m.
 const LINE: f32 = 0.0016;
 const PLUM: Vec3 = vec3(0.16, 0.12, 0.26);
-const LEATHER_SHADE: Vec3 = vec3(0.56, 0.48, 0.68);
+const LEATHER_SHADE: Vec3 = vec3(0.60, 0.50, 0.62);
 
 struct Look {
     texture: Option<&'static str>,
@@ -14,13 +14,13 @@ struct Look {
 
 fn look(part: &str) -> Look {
     let m = Material::default();
-    let hair = Material { shading: Shading::Hair, shade: vec3(0.62, 0.72, 0.94), outline_color: vec3(0.3, 0.38, 0.55), ..m.clone() };
+    let hair = Material { shading: Shading::Hair, shade: vec3(0.84, 0.79, 0.78), outline_color: vec3(0.26, 0.3, 0.42), ..m.clone() };
     let eye = Material { shading: Shading::Eye, shade: vec3(0.8, 0.82, 0.92), ..m.clone() };
     let line = Material { shading: Shading::Eye, alpha: Alpha::Blend, double_sided: true, ..m.clone() };
-    let cloth = Material { shade: vec3(0.56, 0.58, 0.82), outline: LINE, outline_color: PLUM, ..m.clone() };
+    let cloth = Material { shading: Shading::Skin, shade: vec3(0.74, 0.65, 0.67), outline: LINE, outline_color: PLUM, ..m.clone() };
     let (texture, material) = match part {
-        "skin" => ("skin", Material { shading: Shading::Skin, shade: vec3(0.88, 0.68, 0.74), outline: LINE, outline_color: vec3(0.45, 0.2, 0.24), ..m }),
-        "face" => ("face", Material { shading: Shading::Face, shade: vec3(0.92, 0.74, 0.78), outline: LINE, outline_color: vec3(0.45, 0.2, 0.24), ..m }),
+        "skin" => ("skin", Material { shading: Shading::Skin, shade: vec3(0.90, 0.70, 0.70), outline: LINE, outline_color: vec3(0.45, 0.2, 0.24), ..m }),
+        "face" => ("face", Material { shading: Shading::Face, shade: vec3(0.94, 0.77, 0.76), outline: LINE, outline_color: vec3(0.45, 0.2, 0.24), ..m }),
         "mouth" => ("mouth", Material { shading: Shading::Unlit, ..m }),
         "eye_white" => ("eye_white", eye),
         "iris" => ("iris", Material { alpha: Alpha::Cutout, ..eye }),

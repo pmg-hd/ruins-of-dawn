@@ -158,7 +158,7 @@ fn cast_kaia(gpu: &Gpu, r: &mut Renderer, frame: &mut Frame, yaw: f32) {
 }
 
 /// Named cameras for `RENDER_VIEW`.
-fn view(name: &str, frame: &mut Frame) {
+fn view(name: &str, frame: &mut Frame, yaw: f32) {
     let camera = |eye: Vec3, target: Vec3, fov_y| Camera { eye, target, fov_y, ..Default::default() };
     frame.camera = match name {
         "sky" => camera(vec3(-30.0, 14.0, -20.0), vec3(-28.0, 17.0, -10.0), 1.0),
@@ -167,8 +167,16 @@ fn view(name: &str, frame: &mut Frame) {
         "lake" => camera(vec3(3.0, 2.2, -4.0), vec3(12.0, 0.0, 4.0), 0.9),
         "face" => camera(vec3(0.62, 1.55, -1.1), vec3(0.0, 1.45, 0.0), 0.5),
         "kaia" => camera(vec3(0.5, 1.35, -2.6), vec3(0.1, 1.0, 0.0), 0.8),
-        "portrait" => camera(vec3(0.3, 1.52, -0.95), vec3(0.0, 1.46, 0.0), 0.5),
+        "portrait" => camera(yaw_dir(yaw + 0.3) * 0.95 + Vec3::Y * 1.52, Vec3::Y * 1.46, 0.5),
         "back" => camera(vec3(-0.6, 1.8, -3.0), vec3(0.0, 1.25, 1.0), 0.9),
+        "effects" => {
+            for (i, d) in frame.draws.iter_mut().filter(|d| d.mesh.0 > 4).take(6).enumerate() {
+                d.dissolve = i as f32 * 0.16;
+                d.flash = if i == 0 { 1.0 } else { 0.0 };
+            }
+            (frame.hurt, frame.slowmo, frame.fade) = (0.8, 0.6, 0.15);
+            frame.camera
+        }
         "indoor" => {
             frame.env = Environment { indoor: 1.0, ambient: vec3(0.34, 0.36, 0.52), fog_color: vec3(0.16, 0.2, 0.32), fog_density: 0.012, ..frame.env };
             frame.lights.push(PointLight { pos: vec3(-3.0, 1.6, 4.0), color: vec3(1.6, 0.9, 0.4), radius: 6.0 });
@@ -214,18 +222,29 @@ fn renders_demo_scene() {
     let out = std::env::var("RENDER_DEMO").ok();
     let size = if out.is_some() { (960, 540) } else { (160, 90) };
     let Ok(mut gpu) = Gpu::new(None, size) else { return eprintln!("no GPU: skipped") };
-    let mut r = Renderer::new(&gpu, Quality::High);
+    let quality = match std::env::var("RENDER_QUALITY").as_deref() {
+        Ok("low") => Quality::Low,
+        Ok("medium") => Quality::Medium,
+        _ => Quality::High,
+    };
+    let mut r = Renderer::new(&gpu, quality);
     let mut demo = Demo::new(&gpu, &mut r);
     let start = std::time::Instant::now();
     if let Some(path) = out {
         let name = std::env::var("RENDER_VIEW").unwrap_or_default();
-        view(&name, &mut demo.frame);
-        if let Some(yaw) = std::env::var("RENDER_KAIA").ok().and_then(|v| v.parse().ok()) {
+        let yaw = std::env::var("RENDER_KAIA").ok().and_then(|v| v.parse().ok());
+        view(&name, &mut demo.frame, yaw.unwrap_or(2.6));
+        if let Some(yaw) = yaw {
             demo.frame.particles.clear();
             cast_kaia(&gpu, &mut r, &mut demo.frame, yaw);
         }
         let tex = gpu.offscreen();
-        r.render(&gpu, &tex.create_view(&Default::default()), &demo.frame);
+        let target = tex.create_view(&Default::default());
+        r.render(&gpu, &target, &demo.frame);
+        gpu.save_png(&tex, Path::new(&path)).unwrap();
+        println!("first frame in {:?}", start.elapsed());
+        let start = std::time::Instant::now();
+        r.render(&gpu, &target, &demo.frame);
         gpu.save_png(&tex, Path::new(&path)).unwrap();
         return println!("rendered in {:?}", start.elapsed());
     }

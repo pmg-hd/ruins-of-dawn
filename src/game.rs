@@ -1,6 +1,6 @@
 //! Ties the systems together: fixed 60 Hz step, event dispatch and `Frame` assembly.
 use crate::{anim::Animator, audio::Audio, camera::CameraRig, character::Kaia, combat::Combat, enemies::Enemies, gpu::Gpu, input::TouchView,
-    player::Player, render::{Quality, Renderer}, types::*, ui::{Hud, Screen, Ui, UiAction}, world::{World, physics::Physics}};
+    player::Player, render::{Quality, Renderer}, types::*, ui::{Hud, Screen, Ui, UiAction}, voice::Voice, world::{World, physics::Physics}};
 
 pub const STEP: f32 = 1.0 / 60.0;
 
@@ -10,7 +10,7 @@ pub const STEP: f32 = 1.0 / 60.0;
 pub struct Game {
     pub world: World, pub ph: Physics, pub player: Player, pub cam: CameraRig, pub enemies: Enemies, pub combat: Combat, pub kaia: Kaia,
     pub anim: Animator, pub ui: Ui, pub checkpoint: u32, pub particles: crate::particles::Particles,
-    time: f32, acc: f32, slowmo: f32, hurt: f32, fade: f32, dead_t: f32, fps: f32, music: Music, stats: Stats,
+    time: f32, acc: f32, slowmo: f32, hurt: f32, fade: f32, dead_t: f32, fps: f32, music: Music, voice: Voice, stats: Stats,
 }
 #[derive(Clone, Copy, Debug, Default)] pub struct Stats { pub shots: u32, pub hits: u32, pub kills: u32, pub deaths: u32, pub seconds: f32 }
 
@@ -22,7 +22,7 @@ impl Game {
         let c = world.checkpoints[0];
         Self { enemies: Enemies::new(gpu, r), combat: Combat::new(gpu, r), kaia: Kaia::new(gpu, r), ui: Ui::new(gpu, r), anim: Animator::new(),
             player: Player::new(c.pos, c.yaw), cam: CameraRig::new(c.yaw), world, ph, checkpoint: 0, particles: Default::default(),
-            time: 0.0, acc: 0.0, slowmo: 0.0, hurt: 0.0, fade: 1.0, dead_t: 0.0, fps: 60.0, music: Music::None, stats: Stats::default() }
+            time: 0.0, acc: 0.0, slowmo: 0.0, hurt: 0.0, fade: 1.0, dead_t: 0.0, fps: 60.0, music: Music::None, voice: Voice::default(), stats: Stats::default() }
     }
 
     /// Jumps to a checkpoint with a consistent world (also used by tests).
@@ -74,6 +74,7 @@ impl Game {
             self.cam.update(dt, &inp, &self.player, lock, &self.world, &self.ph);
             if self.ui.screen == Screen::Title { self.cam.yaw += dt * 0.05 }
         }
+        if live { self.voice.update(dt) }
         self.dispatch(ev, audio, &mut req);
         self.hurt = (self.hurt - dt * 1.6).max(0.0);
 
@@ -138,7 +139,10 @@ impl Game {
 
     fn dispatch(&mut self, ev: Vec<Event>, audio: &mut Audio, req: &mut Vec<Request>) {
         for e in ev { match e {
-            Event::Sfx(s, p) => { match s { Sfx::Shot => self.stats.shots += 1, Sfx::ShotHit => self.stats.hits += 1, _ => {} } audio.play(s, p) }
+            Event::Sfx(s, p) => { match s { Sfx::Shot => self.stats.shots += 1, Sfx::ShotHit => self.stats.hits += 1, _ => {} }
+                audio.play(s, p);
+                if let Some(l) = self.voice.react(s, p, self.player.pos) { audio.say(l, self.player.chest()) }
+            }
             Event::Shake(a) => self.cam.shake(a),
             Event::Rumble(s, t) => req.push(Request::Rumble(s, t)),
             Event::EnemyDied(_) => self.stats.kills += 1,

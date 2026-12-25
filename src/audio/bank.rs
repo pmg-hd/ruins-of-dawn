@@ -21,7 +21,11 @@ pub struct Bank {
 impl Default for Bank {
     fn default() -> Self {
         let empty = |_| OnceLock::new();
-        Self { timbres: std::array::from_fn(empty), cues: std::array::from_fn(empty), songs: std::array::from_fn(|_| OnceLock::new()) }
+        Self {
+            timbres: std::array::from_fn(empty),
+            cues: std::array::from_fn(empty),
+            songs: std::array::from_fn(|_| OnceLock::new()),
+        }
     }
 }
 
@@ -49,7 +53,24 @@ impl Bank {
         bank
     }
 
+    /// A bank with a single song and only the instruments it uses: lets the tests isolate parts.
+    #[cfg(test)]
+    pub fn with_song(m: Music, mut song: Song) -> Arc<Self> {
+        let bank = Self::default();
+        for list in [&mut song.instruments, &mut song.opening] {
+            list.retain(|i| song.notes.iter().any(|n| n.inst == *i));
+        }
+        for i in &song.instruments {
+            let t = i.patch().timbre;
+            bank.timbres[t as usize].get_or_init(|| t.synthesise());
+        }
+        let _ = bank.songs[m as usize].set(song);
+        Arc::new(bank)
+    }
+
     fn fill_cues(&self) {
+        // Recorded lines are decoded here too, so that the first one does not stall a frame.
+        crate::voice::preload();
         for cue in Cue::all() {
             self.cues[cue.index()].get_or_init(|| cue.synthesise());
         }
@@ -76,12 +97,13 @@ impl Bank {
     pub fn timbre(&self, t: Timbre) -> Option<&[Sample]> {
         self.timbres[t as usize].get().map(Vec::as_slice)
     }
-    /// The song, once every instrument it needs is ready.
+    /// The song, once the instruments of its opening are ready.
     pub fn playable(&self, m: Music) -> Option<&Song> {
         let song = self.songs[m as usize].get()?;
-        song.instruments.iter().all(|i| self.timbre(i.patch().timbre).is_some()).then_some(song)
+        song.opening.iter().all(|i| self.timbre(i.patch().timbre).is_some()).then_some(song)
     }
 
+    #[cfg(test)]
     pub fn bytes(&self) -> usize {
         self.timbres.iter().chain(&self.cues).filter_map(OnceLock::get).flatten().map(Sample::bytes).sum()
     }

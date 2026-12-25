@@ -37,3 +37,9 @@ Gamepads and touch are supported too; prompts change to match the device in use.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): design, module contracts, testing without a screen.
 - [assets/CREDITS.md](assets/CREDITS.md): sources and licences.
 - Add a language: copy `assets/i18n/en.json`, translate the values, add the language in `src/i18n.rs`. `cargo test` checks the keys.
+
+## Author and licence
+Created by **Pablo Medina**. The code is under the [MIT licence](LICENSE). Models, animations, sounds and fonts keep their own licences,
+listed in [assets/CREDITS.md](assets/CREDITS.md); all of them allow redistribution.
+
+SDL3's Java classes in `android/app/src/main/java/org/libsdl` are under the zlib licence.

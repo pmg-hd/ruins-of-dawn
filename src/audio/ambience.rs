@@ -61,7 +61,7 @@ impl Ambience {
             let shared = self.rng.signed();
             for c in 0..2 {
                 let n = shared * 0.4 + self.rng.signed() * 0.75;
-                let wind = self.wind[c].run(n).1 * 0.030 + self.whistle[c].run(n).1 * 0.0045 * gust;
+                let wind = self.wind[c].run(n).1 * 0.048 + self.whistle[c].run(n).1 * 0.0065 * gust;
                 o[c] += wind * outdoors + self.rumble[c].low(n, low) * 0.13 * indoors;
             }
         }
@@ -69,7 +69,8 @@ impl Ambience {
 
     fn creature(&mut self, indoors: bool, bank: &Bank, shots: &mut Shots) {
         let around = vec3(self.rng.signed(), 0.3 * self.rng.unit(), self.rng.signed()).normalize_or(vec3(1.0, 0.0, 0.0));
-        let (cue, wait, distance) = if indoors { (Cue::Drip, (1.4, 6.0), (6.0, 40.0)) } else { (Cue::Bird, (1.8, 7.5), (14.0, 55.0)) };
+        let (cue, wait, distance) =
+            if indoors { (Cue::Drip, (1.4, 6.0), (6.0, 40.0)) } else { (Cue::Bird, (1.8, 7.5), (14.0, 55.0)) };
         let at = shots.ears.pos + around * self.rng.range(distance.0, distance.1);
         shots.play(bank, cue, at);
         self.next_cue = self.rng.range(wait.0, wait.1);

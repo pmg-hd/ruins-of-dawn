@@ -11,7 +11,10 @@ pub enum Inst {
     Bass,
     Celesta,
     Bell,
+    /// Section strings for chords and basses.
     Strings,
+    /// First violins: closer and brighter, for melodies.
+    Violins,
     /// Short, accented strings for ostinatos.
     Spiccato,
     Choir,
@@ -110,43 +113,91 @@ impl Inst {
             vibrato: 0.0,
         };
         match self {
-            Inst::Piano => Patch { tone: 7_500.0, release: 0.35, reverb: 0.32, ..base },
-            Inst::Harp => Patch { timbre: Timbre::Harp, gain: 0.8, pan: -0.45, release: 0.9, tone: 9_000.0, reverb: 0.42, ..base },
-            Inst::Pizzicato => Patch { timbre: Timbre::Harp, gain: 0.85, pan: 0.25, release: 0.12, tone: 3_200.0, reverb: 0.35, ..base },
-            Inst::Bass => Patch { timbre: Timbre::Bass, gain: 1.1, pan: 0.12, release: 0.18, tone: 3_000.0, reverb: 0.12, ..base },
-            Inst::Celesta => Patch { timbre: Timbre::Celesta, gain: 0.6, pan: 0.4, release: 0.8, reverb: 0.5, ..base },
-            Inst::Bell => Patch { timbre: Timbre::Bell, gain: 0.7, pan: 0.2, release: 2.5, tone: 9_000.0, reverb: 0.6, ..base },
-            Inst::Strings => {
-                Patch { timbre: Timbre::Strings, gain: 0.75, attack: 0.16, release: 0.38, decay: 0.6, sustain: 0.85, tone: 9_000.0, reverb: 0.4, ..base }
+            Inst::Piano => Patch { tone: 12_000.0, release: 0.35, reverb: 0.32, ..base },
+            Inst::Harp => {
+                Patch { timbre: Timbre::Harp, gain: 1.1, pan: -0.45, release: 0.9, tone: 14_000.0, reverb: 0.42, ..base }
             }
+            Inst::Pizzicato => {
+                Patch { timbre: Timbre::Harp, gain: 1.2, pan: 0.25, release: 0.12, tone: 4_200.0, reverb: 0.35, ..base }
+            }
+            Inst::Bass => {
+                Patch { timbre: Timbre::Bass, gain: 0.8, pan: 0.12, release: 0.18, tone: 3_000.0, reverb: 0.12, ..base }
+            }
+            Inst::Celesta => Patch { timbre: Timbre::Celesta, gain: 1.25, pan: 0.4, release: 0.8, reverb: 0.5, ..base },
+            Inst::Bell => Patch { timbre: Timbre::Bell, gain: 1.2, pan: 0.2, release: 2.5, tone: 14_000.0, reverb: 0.6, ..base },
+            Inst::Strings => Patch {
+                timbre: Timbre::Strings,
+                gain: 0.75,
+                attack: 0.16,
+                release: 0.38,
+                decay: 0.6,
+                sustain: 0.85,
+                tone: 12_000.0,
+                reverb: 0.4,
+                ..base
+            },
+            Inst::Violins => Patch {
+                timbre: Timbre::Strings,
+                gain: 1.5,
+                pan: -0.25,
+                attack: 0.09,
+                release: 0.26,
+                decay: 0.7,
+                sustain: 0.85,
+                tone: 20_000.0,
+                reverb: 0.4,
+                vibrato: 7.0,
+                ..base
+            },
             Inst::Spiccato => Patch {
                 timbre: Timbre::Strings,
-                gain: 1.0,
+                gain: 1.9,
                 pan: -0.15,
                 attack: 0.008,
                 release: 0.09,
                 decay: 0.13,
                 sustain: 0.3,
-                tone: 8_000.0,
+                tone: 12_000.0,
                 reverb: 0.28,
                 ..base
             },
-            Inst::Choir => Patch { timbre: Timbre::Choir, gain: 0.8, attack: 0.3, release: 0.7, reverb: 0.55, tone: 7_000.0, ..base },
+            Inst::Choir => {
+                Patch { timbre: Timbre::Choir, gain: 1.2, attack: 0.3, release: 0.7, reverb: 0.55, tone: 7_000.0, ..base }
+            }
             Inst::Pad => Patch { timbre: Timbre::Pad, gain: 0.6, attack: 0.9, release: 1.6, reverb: 0.45, chorus: true, ..base },
-            Inst::Flute => {
-                Patch { timbre: Timbre::Flute, gain: 0.8, pan: 0.15, attack: 0.05, release: 0.14, decay: 0.3, sustain: 0.88, reverb: 0.42, vibrato: 16.0, ..base }
-            }
-            Inst::Horn => {
-                Patch { timbre: Timbre::Horn, gain: 0.9, pan: 0.3, attack: 0.06, release: 0.22, decay: 0.35, sustain: 0.8, tone: 4_200.0, reverb: 0.42, vibrato: 4.0, ..base }
-            }
-            Inst::Taiko => Patch { timbre: Timbre::Taiko, gain: 1.5, reverb: 0.22, ..base },
-            Inst::MidDrum => Patch { timbre: Timbre::MidDrum, gain: 1.1, pan: -0.3, reverb: 0.25, ..base },
-            Inst::HighDrum => Patch { timbre: Timbre::HighDrum, gain: 0.7, pan: 0.3, reverb: 0.22, ..base },
-            Inst::Rim => Patch { timbre: Timbre::Rim, gain: 0.5, pan: 0.4, reverb: 0.35, ..base },
-            Inst::FrameDrum => Patch { timbre: Timbre::FrameDrum, gain: 0.9, pan: 0.1, reverb: 0.3, ..base },
-            Inst::Shaker => Patch { timbre: Timbre::Shaker, gain: 0.35, pan: 0.45, reverb: 0.15, ..base },
-            Inst::Cymbal => Patch { timbre: Timbre::Cymbal, gain: 0.6, pan: 0.2, release: 1.5, reverb: 0.3, ..base },
-            Inst::Swell => Patch { timbre: Timbre::Swell, gain: 0.7, pan: -0.2, release: 0.5, reverb: 0.3, ..base },
+            Inst::Flute => Patch {
+                timbre: Timbre::Flute,
+                gain: 0.62,
+                pan: 0.15,
+                attack: 0.05,
+                release: 0.14,
+                decay: 0.3,
+                sustain: 0.88,
+                reverb: 0.42,
+                vibrato: 16.0,
+                ..base
+            },
+            Inst::Horn => Patch {
+                timbre: Timbre::Horn,
+                gain: 1.15,
+                pan: 0.3,
+                attack: 0.06,
+                release: 0.22,
+                decay: 0.35,
+                sustain: 0.8,
+                tone: 6_000.0,
+                reverb: 0.42,
+                vibrato: 4.0,
+                ..base
+            },
+            Inst::Taiko => Patch { timbre: Timbre::Taiko, gain: 1.15, reverb: 0.22, ..base },
+            Inst::MidDrum => Patch { timbre: Timbre::MidDrum, gain: 1.7, pan: -0.3, reverb: 0.25, ..base },
+            Inst::HighDrum => Patch { timbre: Timbre::HighDrum, gain: 1.6, pan: 0.3, reverb: 0.22, ..base },
+            Inst::Rim => Patch { timbre: Timbre::Rim, gain: 1.1, pan: 0.4, reverb: 0.35, ..base },
+            Inst::FrameDrum => Patch { timbre: Timbre::FrameDrum, gain: 1.5, pan: 0.1, reverb: 0.3, ..base },
+            Inst::Shaker => Patch { timbre: Timbre::Shaker, gain: 1.8, pan: 0.45, reverb: 0.15, ..base },
+            Inst::Cymbal => Patch { timbre: Timbre::Cymbal, gain: 1.3, pan: 0.2, release: 1.5, reverb: 0.3, ..base },
+            Inst::Swell => Patch { timbre: Timbre::Swell, gain: 1.2, pan: -0.2, release: 0.5, reverb: 0.3, ..base },
         }
     }
 }
@@ -215,7 +266,7 @@ fn piano(hz: f32) -> Sample {
             break;
         }
         let strike = (n * std::f32::consts::PI / 7.6).sin().abs() + 0.06;
-        let amp = strike / n.powf(0.85) * (-f / 2_100.0).exp();
+        let amp = strike / n.powf(0.85) * (-f / 2_600.0).exp();
         let t60 = (sustain / (1.0 + 0.16 * (n - 1.0) + (f / 3_800.0).powi(2))).max(0.12);
         let phase = n * 1.7;
         ring(&mut x, f, amp * 0.62, t60 * 0.32, phase);
@@ -239,7 +290,7 @@ fn harp(hz: f32) -> Sample {
             break;
         }
         let pluck = (n * std::f32::consts::PI * 0.36).sin().abs() + 0.05;
-        let amp = pluck / n.powf(1.25) * (-f / 4_500.0).exp();
+        let amp = pluck / n.powf(1.1) * (-f / 5_000.0).exp();
         ring(&mut x, f, amp, sustain / (1.0 + 0.35 * (n - 1.0) + (f / 5_000.0).powi(2)), n * 2.1);
     }
     knock(&mut x, 240.0, 1.2, 0.12, 0.05, 21);
@@ -267,7 +318,9 @@ fn bass(hz: f32) -> Sample {
 fn celesta(hz: f32) -> Sample {
     let mut x = silence(2.4);
     let life = (523.0 / hz).powf(0.35);
-    for (ratio, amp, t60) in [(1.0, 1.0, 3.2), (1.003, 0.35, 2.6), (2.0, 0.16, 1.4), (2.756, 0.22, 0.9), (5.404, 0.10, 0.35), (8.933, 0.04, 0.15)] {
+    for (ratio, amp, t60) in
+        [(1.0, 1.0, 3.2), (1.003, 0.35, 2.6), (2.0, 0.16, 1.4), (2.756, 0.22, 0.9), (5.404, 0.10, 0.35), (8.933, 0.04, 0.15)]
+    {
         ring(&mut x, hz * ratio, amp, t60 * life, ratio);
     }
     knock(&mut x, 2_800.0, 0.8, 0.10, 0.02, 41);
@@ -303,16 +356,21 @@ fn bell(hz: f32) -> Sample {
 
 // ---------- Sustained ----------
 
-const LOOP: usize = 1 << 17;
+/// Loop length in frames: 2.7 s for low notes; high ones fluctuate faster and need half of it.
+fn loop_frames(hz: f32) -> usize {
+    if hz > 400.0 { 1 << 16 } else { 1 << 17 }
+}
 
 /// Seamless loop drawn as a spectrum. Every harmonic becomes a narrow band of noise `spread` cents wide, which sounds
-/// like that many slightly detuned players; `air(hz)` adds breath or bow noise.
-fn ensemble(hz: f32, spread: f32, amp: impl Fn(f32, f32) -> f32, air: impl Fn(f32) -> f32, seed: u32) -> Sample {
-    let bin = RATE / LOOP as f32;
+/// like that many slightly detuned players; `unison` (0..1) is the share of players exactly in tune, which steadies the level.
+/// `air(hz)` adds breath or bow noise.
+fn ensemble(hz: f32, spread: f32, unison: f32, amp: impl Fn(f32, f32) -> f32, air: impl Fn(f32) -> f32, seed: u32) -> Sample {
+    let frames = loop_frames(hz);
+    let bin = RATE / frames as f32;
     let root = (hz / bin).round();
     let mut rng = Rng::new(seed);
     let mut side = || {
-        let (mut re, mut im) = (vec![0.0f32; LOOP], vec![0.0f32; LOOP]);
+        let (mut re, mut im) = (vec![0.0f32; frames], vec![0.0f32; frames]);
         let mut add = |k: usize, a: f32, phase: f32| {
             re[k] += a * phase.cos();
             im[k] += a * phase.sin();
@@ -324,12 +382,13 @@ fn ensemble(hz: f32, spread: f32, amp: impl Fn(f32, f32) -> f32, air: impl Fn(f3
             if a < 1e-5 {
                 continue;
             }
-            if sigma < 0.6 {
-                add(centre as usize, a, n as f32 * 1.3);
+            let steady = if sigma < 0.6 { 1.0 } else { unison };
+            add(centre as usize, a * steady, n as f32 * 1.3);
+            if steady == 1.0 {
                 continue;
             }
             let reach = (sigma * 3.0).ceil();
-            let norm = a / (sigma * 1.77).sqrt();
+            let norm = a * (1.0 - steady * steady).sqrt() / (sigma * 1.77).sqrt();
             for d in -(reach as i32)..=reach as i32 {
                 let g = (-(d as f32 / sigma).powi(2) * 0.5).exp();
                 add((centre as i32 + d).max(1) as usize, norm * g, rng.unit() * TAU);
@@ -357,11 +416,14 @@ fn peak(hz: f32, at: f32, width: f32) -> f32 {
 
 fn strings(hz: f32) -> Sample {
     let body = |f: f32| {
-        0.45 + 0.6 * peak(f, 285.0, 70.0) + 0.7 * peak(f, 480.0, 120.0) + 0.55 * peak(f, 1_050.0, 260.0) + 0.75 * peak(f, 2_700.0, 700.0)
+        0.45 + 0.6 * peak(f, 285.0, 70.0)
+            + 0.7 * peak(f, 480.0, 120.0)
+            + 0.55 * peak(f, 1_050.0, 260.0)
+            + 0.75 * peak(f, 2_700.0, 900.0)
     };
-    let amp = |n: f32, f: f32| body(f) / n.powf(0.95) * (-(f / 5_200.0).powi(2)).exp();
-    let bow = |f: f32| 0.010 * peak(f, 2_800.0, 1_500.0);
-    ensemble(hz, 8.5, amp, bow, 61 + hz as u32)
+    let amp = |n: f32, f: f32| body(f) / n.powf(0.8) * (-(f / 8_500.0).powf(1.5)).exp();
+    let bow = |f: f32| 0.016 * peak(f, 2_800.0, 1_500.0);
+    ensemble(hz, 8.5, 0.62, amp, bow, 61 + hz as u32)
 }
 
 /// Mixed choir singing "ah".
@@ -369,18 +431,23 @@ fn choir(hz: f32) -> Sample {
     // Higher voices shift their formants up a little.
     let up = 1.0 + 0.12 * ((hz - 200.0) / 500.0).clamp(0.0, 1.0);
     let vowel = |f: f32| {
-        peak(f, 680.0 * up, 110.0) + 0.55 * peak(f, 1_120.0 * up, 130.0) + 0.24 * peak(f, 2_750.0 * up, 220.0) + 0.12 * peak(f, 3_700.0, 300.0)
+        peak(f, 680.0 * up, 110.0)
+            + 0.55 * peak(f, 1_120.0 * up, 130.0)
+            + 0.24 * peak(f, 2_750.0 * up, 220.0)
+            + 0.12 * peak(f, 3_700.0, 300.0)
     };
     let amp = |n: f32, f: f32| (0.05 + vowel(f)) / n.powf(0.75) * (-(f / 4_800.0).powi(2)).exp();
     let breath = |f: f32| 0.012 * vowel(f) + 0.004 * peak(f, 5_000.0, 2_000.0);
-    ensemble(hz, 13.0, amp, breath, 71 + hz as u32)
+    ensemble(hz, 13.0, 0.5, amp, breath, 71 + hz as u32)
 }
 
 /// Airy pad: few, wide harmonics under a veil of breath.
 fn pad(hz: f32) -> Sample {
-    let amp = |n: f32, f: f32| if n > 9.0 { 0.0 } else { n.powf(-1.7) * (1.0 + 0.5 * ((n as i32) % 2) as f32) * (-(f / 3_500.0).powi(2)).exp() };
+    let amp = |n: f32, f: f32| {
+        if n > 9.0 { 0.0 } else { n.powf(-1.7) * (1.0 + 0.5 * ((n as i32) % 2) as f32) * (-(f / 3_500.0).powi(2)).exp() }
+    };
     let air = |f: f32| 0.012 * peak(f, 4_500.0, 2_200.0) + 0.02 * peak(f, hz * 2.0, hz * 0.25);
-    ensemble(hz, 17.0, amp, air, 81 + hz as u32)
+    ensemble(hz, 17.0, 0.45, amp, air, 81 + hz as u32)
 }
 
 /// Wooden flute: nearly pure when high, reedier when low.
@@ -390,8 +457,9 @@ fn flute(hz: f32) -> Sample {
         let shape = [1.0, 0.42, 0.26, 0.09, 0.06, 0.03, 0.015];
         shape.get(n as usize - 1).map_or(0.0, |a| a * bright.powf(n - 1.0)) * (-(f / 7_000.0).powi(2)).exp()
     };
-    let breath = |f: f32| 0.028 * peak(f, hz, hz * 0.22) + 0.012 * peak(f, hz * 2.0, hz * 0.4) + 0.007 * peak(f, 3_200.0, 1_600.0);
-    ensemble(hz, 0.0, amp, breath, 91 + hz as u32)
+    let breath =
+        |f: f32| 0.028 * peak(f, hz, hz * 0.22) + 0.012 * peak(f, hz * 2.0, hz * 0.4) + 0.007 * peak(f, 3_200.0, 1_600.0);
+    ensemble(hz, 0.0, 1.0, amp, breath, 91 + hz as u32)
 }
 
 /// Four French horns, mellow; the playback filter opens on loud notes.
@@ -401,7 +469,7 @@ fn horn(hz: f32) -> Sample {
         (0.5 + 0.5 * rise) * (1.0 + 0.7 * peak(f, 430.0, 160.0)) * (-(f / 1_250.0).powf(1.15)).exp() * n.powf(-0.25)
     };
     let breath = |f: f32| 0.004 * peak(f, 900.0, 500.0);
-    ensemble(hz, 3.6, amp, breath, 101 + hz as u32)
+    ensemble(hz, 3.6, 0.8, amp, breath, 101 + hz as u32)
 }
 
 // ---------- Percussion ----------
@@ -412,9 +480,10 @@ fn taiko() -> Sample {
     membrane(&mut x, 64.0, 0.75, 1.0, 1.5);
     membrane(&mut x, 104.0, 0.5, 0.5, 0.75);
     membrane(&mut x, 141.0, 0.4, 0.3, 0.5);
-    membrane(&mut x, 187.0, 0.3, 0.22, 0.35);
-    knock(&mut x, 330.0, 0.7, 0.9, 0.16, 111);
-    knock(&mut x, 1_700.0, 0.6, 0.55, 0.045, 112);
+    membrane(&mut x, 187.0, 0.3, 0.30, 0.35);
+    membrane(&mut x, 246.0, 0.2, 0.22, 0.28);
+    knock(&mut x, 380.0, 0.8, 0.75, 0.17, 111);
+    knock(&mut x, 1_900.0, 0.6, 0.40, 0.05, 112);
     saturate(&mut x, 1.3);
     soften_ends(&mut x, 0.0004, 0.3);
     Sample::one_shot(&x, 1.0)
@@ -425,8 +494,8 @@ fn mid_drum() -> Sample {
     membrane(&mut x, 118.0, 0.55, 1.0, 0.7);
     membrane(&mut x, 189.0, 0.4, 0.5, 0.4);
     membrane(&mut x, 262.0, 0.3, 0.28, 0.28);
-    knock(&mut x, 620.0, 0.7, 0.8, 0.10, 121);
-    knock(&mut x, 2_600.0, 0.6, 0.5, 0.035, 122);
+    knock(&mut x, 720.0, 0.7, 0.55, 0.11, 121);
+    knock(&mut x, 2_800.0, 0.6, 0.30, 0.04, 122);
     saturate(&mut x, 1.2);
     soften_ends(&mut x, 0.0004, 0.2);
     Sample::one_shot(&x, 1.0)
@@ -480,7 +549,7 @@ fn metal(secs: f32, seed: u32, life: impl Fn(f32) -> f32) -> Vec<f32> {
     let mut x = silence(secs);
     let mut rng = Rng::new(seed);
     for _ in 0..220 {
-        let hz = 260.0 * (rng.unit() * 3.9).exp2() + rng.unit() * 900.0;
+        let hz = 380.0 * (rng.unit() * 4.7).exp2() + rng.unit() * 700.0;
         let amp = (hz / 3_000.0).powf(0.35) * rng.range(0.3, 1.0);
         ring(&mut x, hz, amp, life(hz), rng.unit() * TAU);
     }
@@ -488,8 +557,8 @@ fn metal(secs: f32, seed: u32, life: impl Fn(f32) -> f32) -> Vec<f32> {
 }
 
 fn cymbal() -> Sample {
-    let mut x = metal(3.2, 171, |hz| 3.4 / (1.0 + hz / 3_200.0));
-    knock(&mut x, 5_500.0, 0.5, 14.0, 0.5, 172);
+    let mut x = metal(3.2, 171, |hz| 3.6 / (1.0 + hz / 4_500.0));
+    knock(&mut x, 6_500.0, 0.5, 11.0, 0.9, 172);
     soften_ends(&mut x, 0.002, 0.8);
     Sample::one_shot(&x, 1.0)
 }

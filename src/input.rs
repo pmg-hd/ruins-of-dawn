@@ -162,13 +162,20 @@ impl Default for Bindings {
         ];
         all.extend(keys.map(|(a, k)| (a, Source::Key(k))));
         all.extend(pad.map(|(a, b)| (a, Source::Pad(b))));
-        all.extend(touch::BUTTONS.iter().map(|b| (b.action, Source::Touch(b.action))));
+        all.extend(
+            touch::BUTTONS
+                .iter()
+                .map(|b| (b.action, Source::Touch(b.action))),
+        );
         Self(all)
     }
 }
 impl Bindings {
     pub fn sources(&self, action: Action) -> impl Iterator<Item = Source> + '_ {
-        self.0.iter().filter(move |(a, _)| *a == action).map(|(_, s)| *s)
+        self.0
+            .iter()
+            .filter(move |(a, _)| *a == action)
+            .map(|(_, s)| *s)
     }
     /// Main control of an action on a device, for prompts and the controls page.
     pub fn first(&self, action: Action, device: Device) -> Option<Source> {
@@ -177,8 +184,10 @@ impl Bindings {
     /// Makes `source` the main control of `action`. Another gameplay action that used it is left unbound.
     pub fn rebind(&mut self, action: Action, source: Source) {
         let device = source.device();
-        self.0.retain(|(a, s)| !(*a == action && s.device() == device));
-        self.0.retain(|(a, s)| !(a.is_gameplay() && action.is_gameplay() && *s == source));
+        self.0
+            .retain(|(a, s)| !(*a == action && s.device() == device));
+        self.0
+            .retain(|(a, s)| !(a.is_gameplay() && action.is_gameplay() && *s == source));
         self.0.push((action, source));
     }
 }
@@ -286,7 +295,11 @@ impl Touch {
             return Role::Button(i);
         }
         let stick_free = !self.fingers.iter().any(|f| f.role == Role::Stick);
-        if pos.x < width * touch::STICK_ZONE && stick_free { Role::Stick } else { Role::Look }
+        if pos.x < width * touch::STICK_ZONE && stick_free {
+            Role::Stick
+        } else {
+            Role::Look
+        }
     }
     fn down(&mut self, id: u64, pos: Vec2, width: f32, gameplay: bool) -> Role {
         self.fingers.retain(|f| f.id != id);
@@ -298,7 +311,9 @@ impl Touch {
         role
     }
     fn moved(&mut self, id: u64, pos: Vec2) {
-        let Some(f) = self.fingers.iter_mut().find(|f| f.id == id) else { return };
+        let Some(f) = self.fingers.iter_mut().find(|f| f.id == id) else {
+            return;
+        };
         let delta = pos - f.pos;
         f.pos = pos;
         match f.role {
@@ -316,7 +331,10 @@ impl Touch {
         Some(self.fingers.remove(i))
     }
     fn stick(&self) -> Option<(Vec2, Vec2)> {
-        self.fingers.iter().find(|f| f.role == Role::Stick).map(|f| (self.stick, f.pos))
+        self.fingers
+            .iter()
+            .find(|f| f.role == Role::Stick)
+            .map(|f| (self.stick, f.pos))
     }
     /// Movement, x right and y forward.
     fn movement(&self) -> Vec2 {
@@ -367,7 +385,11 @@ impl Default for InputState {
     fn default() -> Self {
         Self {
             bindings: Bindings::default(),
-            device: if cfg!(target_os = "android") { Device::Touch } else { Device::KeyboardMouse },
+            device: if cfg!(target_os = "android") {
+                Device::Touch
+            } else {
+                Device::KeyboardMouse
+            },
             width: 1280.0,
             height_px: 0,
             down: vec![],
@@ -404,7 +426,9 @@ impl InputState {
         }
         Self {
             pad_system: sdl.and_then(|s| {
-                s.gamepad().map_err(|e| eprintln!("gamepads disabled: {e}")).ok()
+                s.gamepad()
+                    .map_err(|e| eprintln!("gamepads disabled: {e}"))
+                    .ok()
             }),
             cursor: sdl.map(|s| s.mouse()),
             ..Self::default()
@@ -416,12 +440,20 @@ impl InputState {
         self.height_px = window.1;
         let to_virtual = 720.0 / window.1.max(1) as f32;
         match *e {
-            Sdl::KeyDown { scancode: Some(k), repeat: false, .. } => self.press(Source::Key(k)),
-            Sdl::KeyUp { scancode: Some(k), .. } => self.release(Source::Key(k)),
-            Sdl::MouseMotion { x, y, xrel, yrel, .. } => {
-                self.mouse_moved(vec2(x, y) * to_virtual, vec2(xrel, yrel))
-            }
-            Sdl::MouseButtonDown { mouse_btn, x, y, .. } => {
+            Sdl::KeyDown {
+                scancode: Some(k),
+                repeat: false,
+                ..
+            } => self.press(Source::Key(k)),
+            Sdl::KeyUp {
+                scancode: Some(k), ..
+            } => self.release(Source::Key(k)),
+            Sdl::MouseMotion {
+                x, y, xrel, yrel, ..
+            } => self.mouse_moved(vec2(x, y) * to_virtual, vec2(xrel, yrel)),
+            Sdl::MouseButtonDown {
+                mouse_btn, x, y, ..
+            } => {
                 self.press(Source::Mouse(mouse_btn));
                 if mouse_btn == MouseButton::Left {
                     self.point(vec2(x, y) * to_virtual, true);
@@ -440,20 +472,22 @@ impl InputState {
                 self.press(Source::Pad(button));
             }
             Sdl::GamepadButtonUp { button, .. } => self.release(Source::Pad(button)),
-            Sdl::GamepadAxisMotion { which, axis, value, .. } => {
-                self.axis_moved(which, axis, value as f32 / 32767.0)
-            }
-            Sdl::FingerDown { finger_id, x, y, .. } => {
-                self.finger_down(finger_id, vec2(x * self.width, y * 720.0))
-            }
-            Sdl::FingerMotion { finger_id, x, y, .. } => {
-                self.finger_moved(finger_id, vec2(x * self.width, y * 720.0))
-            }
+            Sdl::GamepadAxisMotion {
+                which, axis, value, ..
+            } => self.axis_moved(which, axis, value as f32 / 32767.0),
+            Sdl::FingerDown {
+                finger_id, x, y, ..
+            } => self.finger_down(finger_id, vec2(x * self.width, y * 720.0)),
+            Sdl::FingerMotion {
+                finger_id, x, y, ..
+            } => self.finger_moved(finger_id, vec2(x * self.width, y * 720.0)),
             Sdl::FingerUp { finger_id, .. } => self.finger_up(finger_id, false),
             Sdl::FingerCanceled { finger_id, .. } => self.finger_up(finger_id, true),
-            Sdl::Window { win_event: WindowEvent::FocusLost, .. } | Sdl::AppWillEnterBackground { .. } => {
-                self.release_all()
+            Sdl::Window {
+                win_event: WindowEvent::FocusLost,
+                ..
             }
+            | Sdl::AppWillEnterBackground { .. } => self.release_all(),
             _ => {}
         }
     }
@@ -549,7 +583,11 @@ impl InputState {
     }
     fn finger_moved(&mut self, id: u64, pos: Vec2) {
         self.touch.moved(id, pos);
-        let points = self.touch.fingers.iter().any(|f| f.id == id && f.role == Role::Pointer);
+        let points = self
+            .touch
+            .fingers
+            .iter()
+            .any(|f| f.id == id && f.role == Role::Pointer);
         if points {
             self.pointer = Some(pos);
         }
@@ -601,10 +639,13 @@ impl InputState {
                 at(Action::Grapple),
                 at(Action::Dodge),
             );
-            (i.fire, i.aim, i.melee, i.heal) =
-                (at(Action::Fire), at(Action::Aim), at(Action::Melee), at(Action::Heal));
-            (i.walk, i.crouch, i.lamp) =
-                (at(Action::Walk), at(Action::Crouch), at(Action::Lamp));
+            (i.fire, i.aim, i.melee, i.heal) = (
+                at(Action::Fire),
+                at(Action::Aim),
+                at(Action::Melee),
+                at(Action::Heal),
+            );
+            (i.walk, i.crouch, i.lamp) = (at(Action::Walk), at(Action::Crouch), at(Action::Lamp));
         } else {
             let keys = vec2(
                 on(Action::NavRight) - on(Action::NavLeft),
@@ -628,7 +669,10 @@ impl InputState {
         // Directions may stay held: nobody wants to press W again after closing a menu.
         self.stale = Action::ALL.map(|a| !a.is_direction());
         self.hits.clear();
-        self.nav = Repeater { dir: Vec2::ZERO, wait: NAV_DELAY };
+        self.nav = Repeater {
+            dir: Vec2::ZERO,
+            wait: NAV_DELAY,
+        };
         self.touch.aim_on = false;
         self.touch.drag = Vec2::ZERO;
         for f in &mut self.touch.fingers {
@@ -654,18 +698,33 @@ impl InputState {
         self.stale[n] &= now;
         now &= !self.stale[n];
         let before = std::mem::replace(&mut self.held[n], now);
-        Btn { held: now, pressed: now && (hit || !before), released: before && !now }
+        Btn {
+            held: now,
+            pressed: now && (hit || !before),
+            released: before && !now,
+        }
     }
 
     fn pad_stick(&self, x: Axis, y: Axis, exponent: f32) -> Vec2 {
-        shape_stick(vec2(self.axes[x as usize], -self.axes[y as usize]), exponent)
+        shape_stick(
+            vec2(self.axes[x as usize], -self.axes[y as usize]),
+            exponent,
+        )
     }
 
     fn look(&mut self, dt: f32, aiming: bool) -> Vec2 {
         let stick = self.pad_stick(Axis::RightX, Axis::RightY, 1.9);
         let at_edge = stick.length() > 0.97 && !aiming;
-        self.look_edge = if at_edge { (self.look_edge + dt / 0.45).min(1.0) } else { 0.0 };
-        let speed = if aiming { PAD_AIM_SLOWDOWN } else { 1.0 + PAD_LOOK_BOOST * self.look_edge };
+        self.look_edge = if at_edge {
+            (self.look_edge + dt / 0.45).min(1.0)
+        } else {
+            0.0
+        };
+        let speed = if aiming {
+            PAD_AIM_SLOWDOWN
+        } else {
+            1.0 + PAD_LOOK_BOOST * self.look_edge
+        };
         let pad = stick * PAD_LOOK_SPEED * speed * dt;
         let mouse = vec2(self.mouse.x, -self.mouse.y) * MOUSE_SPEED;
         pad + mouse + self.touch.take_look(dt)
@@ -692,7 +751,10 @@ impl InputState {
             Action::Aim => self.touch.aim_on,
             _ => self.down.contains(&Source::Touch(a)),
         };
-        let down = touch::BUTTONS.iter().enumerate().fold(0, |m, (n, b)| m | (pressed(b.action) as u32) << n);
+        let down = touch::BUTTONS
+            .iter()
+            .enumerate()
+            .fold(0, |m, (n, b)| m | (pressed(b.action) as u32) << n);
         TouchView {
             active: self.device == Device::Touch,
             stick: self.touch.stick(),
@@ -729,30 +791,87 @@ mod tests {
         let (timestamp, window_id, keymod) = (0, 0, sdl3::keyboard::Mod::empty());
         let (keycode, scancode, repeat, which, raw) = (None, Some(k), false, 0, 0);
         if down {
-            Sdl::KeyDown { timestamp, window_id, keycode, scancode, keymod, repeat, which, raw }
+            Sdl::KeyDown {
+                timestamp,
+                window_id,
+                keycode,
+                scancode,
+                keymod,
+                repeat,
+                which,
+                raw,
+            }
         } else {
-            Sdl::KeyUp { timestamp, window_id, keycode, scancode, keymod, repeat, which, raw }
+            Sdl::KeyUp {
+                timestamp,
+                window_id,
+                keycode,
+                scancode,
+                keymod,
+                repeat,
+                which,
+                raw,
+            }
         }
     }
     /// `pos` in virtual pixels.
     fn finger(id: u64, pos: Vec2, down: bool) -> Sdl {
         let (x, y) = (pos.x / 1600.0, pos.y / 720.0);
         if down {
-            Sdl::FingerDown { timestamp: 0, touch_id: 1, finger_id: id, x, y, dx: 0.0, dy: 0.0, pressure: 1.0, window_id: 0 }
+            Sdl::FingerDown {
+                timestamp: 0,
+                touch_id: 1,
+                finger_id: id,
+                x,
+                y,
+                dx: 0.0,
+                dy: 0.0,
+                pressure: 1.0,
+                window_id: 0,
+            }
         } else {
-            Sdl::FingerUp { timestamp: 0, touch_id: 1, finger_id: id, x, y, dx: 0.0, dy: 0.0, pressure: 0.0, window_id: 0 }
+            Sdl::FingerUp {
+                timestamp: 0,
+                touch_id: 1,
+                finger_id: id,
+                x,
+                y,
+                dx: 0.0,
+                dy: 0.0,
+                pressure: 0.0,
+                window_id: 0,
+            }
         }
     }
     fn slide(id: u64, pos: Vec2) -> Sdl {
         let (x, y) = (pos.x / 1600.0, pos.y / 720.0);
-        Sdl::FingerMotion { timestamp: 0, touch_id: 1, finger_id: id, x, y, dx: 0.0, dy: 0.0, pressure: 1.0, window_id: 0 }
+        Sdl::FingerMotion {
+            timestamp: 0,
+            touch_id: 1,
+            finger_id: id,
+            x,
+            y,
+            dx: 0.0,
+            dy: 0.0,
+            pressure: 1.0,
+            window_id: 0,
+        }
     }
     fn axis(axis: Axis, value: f32) -> Sdl {
         let value = (value * 32767.0) as i16;
-        Sdl::GamepadAxisMotion { timestamp: 0, which: JoystickId::new(1), axis, value }
+        Sdl::GamepadAxisMotion {
+            timestamp: 0,
+            which: JoystickId::new(1),
+            axis,
+            value,
+        }
     }
     fn pad(button: Button) -> Sdl {
-        Sdl::GamepadButtonDown { timestamp: 0, which: JoystickId::new(1), button }
+        Sdl::GamepadButtonDown {
+            timestamp: 0,
+            which: JoystickId::new(1),
+            button,
+        }
     }
     fn feed(s: &mut InputState, events: impl IntoIterator<Item = Sdl>) {
         events.into_iter().for_each(|e| s.event(&e, WINDOW));
@@ -763,7 +882,10 @@ mod tests {
         s
     }
     fn button_at(a: Action) -> Vec2 {
-        let b = touch::BUTTONS.iter().find(|b| b.action == a).expect("touch button");
+        let b = touch::BUTTONS
+            .iter()
+            .find(|b| b.action == a)
+            .expect("touch button");
         touch::center(b, 1600.0)
     }
 
@@ -804,7 +926,10 @@ mod tests {
         feed(&mut s, [key(Scancode::Space, true), key(Scancode::W, true)]);
         assert!(s.poll(DT, false).confirm.pressed);
         let i = s.poll(DT, true);
-        assert!(!i.jump.held && !i.jump.pressed, "jump must wait for a new press");
+        assert!(
+            !i.jump.held && !i.jump.pressed,
+            "jump must wait for a new press"
+        );
         assert_eq!(i.mv, vec2(0.0, 1.0), "movement continues at once");
         feed(&mut s, [key(Scancode::Space, false)]);
         s.poll(DT, true);
@@ -819,7 +944,9 @@ mod tests {
         feed(&mut s, [key(Scancode::S, true)]);
         let first = s.poll(DT, false);
         assert_eq!((first.nav, first.mv), (vec2(0.0, -1.0), Vec2::ZERO));
-        let steps = (0..60).filter(|_| s.poll(DT, false).nav != Vec2::ZERO).count();
+        let steps = (0..60)
+            .filter(|_| s.poll(DT, false).nav != Vec2::ZERO)
+            .count();
         assert!((4..=8).contains(&steps), "{steps} repeats in a second");
     }
 
@@ -829,7 +956,10 @@ mod tests {
             let mut s = playing();
             feed(&mut s, [key(k, true)]);
             assert!(s.poll(DT, true).pause.pressed);
-            assert!(!s.poll(DT, false).back.pressed, "{k:?} must not also leave the pause menu");
+            assert!(
+                !s.poll(DT, false).back.pressed,
+                "{k:?} must not also leave the pause menu"
+            );
             feed(&mut s, [key(k, false)]);
             s.poll(DT, false);
             feed(&mut s, [key(k, true)]);
@@ -841,7 +971,10 @@ mod tests {
     fn sticks_have_dead_zone_and_reach_full_speed() {
         assert_eq!(shape_stick(vec2(0.1, 0.1), 1.0), Vec2::ZERO);
         assert!((shape_stick(vec2(0.0, 0.96), 1.7).y - 1.0).abs() < 1e-4);
-        let (soft, hard) = (shape_stick(vec2(0.5, 0.0), 1.9).x, shape_stick(vec2(0.5, 0.0), 1.0).x);
+        let (soft, hard) = (
+            shape_stick(vec2(0.5, 0.0), 1.9).x,
+            shape_stick(vec2(0.5, 0.0), 1.0).x,
+        );
         assert!(soft < hard && soft > 0.0);
         let mut s = playing();
         feed(&mut s, [axis(Axis::LeftY, -1.0), axis(Axis::RightX, 1.0)]);
@@ -876,7 +1009,11 @@ mod tests {
             yrel: 0.0,
         };
         feed(&mut s, [nudge(1.0)]);
-        assert_eq!(s.poll(DT, true).device, Device::Gamepad, "vibration is ignored");
+        assert_eq!(
+            s.poll(DT, true).device,
+            Device::Gamepad,
+            "vibration is ignored"
+        );
         feed(&mut s, [nudge(20.0)]);
         assert_eq!(s.poll(DT, true).device, Device::KeyboardMouse);
         feed(&mut s, [finger(1, vec2(100.0, 500.0), true)]);
@@ -888,9 +1025,22 @@ mod tests {
     fn fingers_move_look_and_press_at_the_same_time() {
         let mut s = playing();
         let (stick, look) = (vec2(250.0, 500.0), vec2(900.0, 300.0));
-        feed(&mut s, [finger(1, stick, true), finger(2, look, true), finger(3, button_at(Action::Jump), true)]);
+        feed(
+            &mut s,
+            [
+                finger(1, stick, true),
+                finger(2, look, true),
+                finger(3, button_at(Action::Jump), true),
+            ],
+        );
         assert!(s.poll(DT, true).jump.pressed);
-        feed(&mut s, [slide(1, stick - vec2(0.0, 78.0)), slide(2, look + vec2(20.0, 0.0))]);
+        feed(
+            &mut s,
+            [
+                slide(1, stick - vec2(0.0, 78.0)),
+                slide(2, look + vec2(20.0, 0.0)),
+            ],
+        );
         let i = s.poll(DT, true);
         assert!(i.mv.y > 0.99 && i.mv.x.abs() < 1e-3, "{:?}", i.mv);
         assert!(i.look.x > 0.05 && i.look.y == 0.0 && i.jump.held);
@@ -898,7 +1048,10 @@ mod tests {
         feed(&mut s, [finger(2, look, false)]);
         let i = s.poll(DT, true);
         assert!(i.look == Vec2::ZERO && i.mv.y > 0.99 && i.jump.held);
-        feed(&mut s, [finger(3, Vec2::ZERO, false), finger(1, Vec2::ZERO, false)]);
+        feed(
+            &mut s,
+            [finger(3, Vec2::ZERO, false), finger(1, Vec2::ZERO, false)],
+        );
         let i = s.poll(DT, true);
         assert!(i.jump.released && i.mv == Vec2::ZERO);
     }
@@ -907,10 +1060,22 @@ mod tests {
     fn the_stick_follows_a_drifting_thumb() {
         let mut s = playing();
         let start = vec2(250.0, 500.0);
-        feed(&mut s, [finger(1, start, true), slide(1, start + vec2(300.0, 0.0))]);
+        feed(
+            &mut s,
+            [finger(1, start, true), slide(1, start + vec2(300.0, 0.0))],
+        );
         assert!(s.poll(DT, true).mv.x > 0.99);
-        feed(&mut s, [slide(1, start + vec2(300.0 - 2.0 * touch::STICK_RADIUS, 0.0))]);
-        assert!(s.poll(DT, true).mv.x < -0.99, "turning back responds at once");
+        feed(
+            &mut s,
+            [slide(
+                1,
+                start + vec2(300.0 - 2.0 * touch::STICK_RADIUS, 0.0),
+            )],
+        );
+        assert!(
+            s.poll(DT, true).mv.x < -0.99,
+            "turning back responds at once"
+        );
     }
 
     #[test]
@@ -925,8 +1090,14 @@ mod tests {
         feed(&mut s, [finger(2, button_at(Action::Fire), true)]);
         let i = s.poll(DT, true);
         assert!(i.fire.pressed && i.aim.held);
-        feed(&mut s, [slide(2, button_at(Action::Fire) - vec2(30.0, 0.0))]);
-        assert!(s.poll(DT, true).look.x < 0.0, "the firing thumb also turns the camera");
+        feed(
+            &mut s,
+            [slide(2, button_at(Action::Fire) - vec2(30.0, 0.0))],
+        );
+        assert!(
+            s.poll(DT, true).look.x < 0.0,
+            "the firing thumb also turns the camera"
+        );
     }
 
     #[test]
@@ -937,11 +1108,26 @@ mod tests {
         s.poll(DT, false);
         feed(&mut s, [finger(1, vec2(700.0, 300.0), false)]);
         s.poll(DT, false);
-        assert_eq!(s.touch().pointer, None, "the finger that paused does not click");
-        feed(&mut s, [finger(2, vec2(700.0, 300.0), true), finger(2, vec2(700.0, 300.0), false)]);
+        assert_eq!(
+            s.touch().pointer,
+            None,
+            "the finger that paused does not click"
+        );
+        feed(
+            &mut s,
+            [
+                finger(2, vec2(700.0, 300.0), true),
+                finger(2, vec2(700.0, 300.0), false),
+            ],
+        );
         s.poll(DT, false);
-        let near = |p: Option<(Vec2, bool)>, down| p.is_some_and(|(p, d)| p.distance(vec2(700.0, 300.0)) < 0.1 && d == down);
-        assert!(near(s.touch().pointer, true), "even the shortest tap shows as a press");
+        let near = |p: Option<(Vec2, bool)>, down| {
+            p.is_some_and(|(p, d)| p.distance(vec2(700.0, 300.0)) < 0.1 && d == down)
+        };
+        assert!(
+            near(s.touch().pointer, true),
+            "even the shortest tap shows as a press"
+        );
         s.poll(DT, false);
         assert!(near(s.touch().pointer, false));
     }
@@ -949,9 +1135,19 @@ mod tests {
     #[test]
     fn losing_focus_releases_everything() {
         let mut s = playing();
-        feed(&mut s, [key(Scancode::W, true), finger(1, vec2(1000.0, 200.0), true)]);
+        feed(
+            &mut s,
+            [key(Scancode::W, true), finger(1, vec2(1000.0, 200.0), true)],
+        );
         s.poll(DT, true);
-        feed(&mut s, [Sdl::Window { timestamp: 0, window_id: 0, win_event: WindowEvent::FocusLost }]);
+        feed(
+            &mut s,
+            [Sdl::Window {
+                timestamp: 0,
+                window_id: 0,
+                win_event: WindowEvent::FocusLost,
+            }],
+        );
         assert_eq!(s.poll(DT, true).mv, Vec2::ZERO);
     }
 
@@ -959,21 +1155,93 @@ mod tests {
     fn rebinding_moves_a_key_between_actions() {
         let mut b = Bindings::default();
         b.rebind(Action::Jump, Source::Key(Scancode::F));
-        assert_eq!(b.first(Action::Jump, Device::KeyboardMouse), Some(Source::Key(Scancode::F)));
+        assert_eq!(
+            b.first(Action::Jump, Device::KeyboardMouse),
+            Some(Source::Key(Scancode::F))
+        );
         assert_eq!(b.first(Action::Melee, Device::KeyboardMouse), None);
-        assert_eq!(b.first(Action::Jump, Device::Gamepad), Some(Source::Pad(Button::South)));
-        assert!(b.sources(Action::Confirm).any(|s| s == Source::Key(Scancode::Space)), "menus keep their keys");
+        assert_eq!(
+            b.first(Action::Jump, Device::Gamepad),
+            Some(Source::Pad(Button::South))
+        );
+        assert!(
+            b.sources(Action::Confirm)
+                .any(|s| s == Source::Key(Scancode::Space)),
+            "menus keep their keys"
+        );
     }
 
     #[test]
     fn every_action_has_a_control_on_every_device() {
         let b = Bindings::default();
         for a in Action::ALL.into_iter().filter(|a| !a.is_direction()) {
-            assert!(b.first(a, Device::KeyboardMouse).is_some(), "{a:?} on keyboard");
+            assert!(
+                b.first(a, Device::KeyboardMouse).is_some(),
+                "{a:?} on keyboard"
+            );
             assert!(b.first(a, Device::Gamepad).is_some(), "{a:?} on gamepad");
-            if a.is_gameplay() || a == Action::Pause {
+            // Touch players walk by pushing the stick gently.
+            if (a.is_gameplay() && a != Action::Walk) || a == Action::Pause {
                 assert!(b.first(a, Device::Touch).is_some(), "{a:?} on touch");
             }
         }
+    }
+
+    /// Talks to the real SDL through a virtual gamepad. Ignored by default because SDL belongs to the
+    /// first thread that starts it: `cargo test --lib plugged -- --ignored`.
+    #[test]
+    #[ignore = "starts SDL"]
+    fn gamepads_can_be_plugged_and_unplugged() {
+        use sdl3::sys::joystick::*;
+        use std::sync::atomic::{AtomicU32, Ordering};
+        static RUMBLE: AtomicU32 = AtomicU32::new(0);
+        unsafe extern "C" fn rumble(_: *mut std::ffi::c_void, low: u16, _: u16) -> bool {
+            RUMBLE.store(low as u32, Ordering::Relaxed);
+            true
+        }
+        sdl3::hint::set("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1");
+        let sdl = sdl3::init().expect("SDL");
+        let mut s = InputState::new(Some(&sdl));
+        let mut pump = sdl.event_pump().expect("events");
+        let mut run = |s: &mut InputState| {
+            pump.pump_events();
+            pump.poll_iter().for_each(|e| s.event(&e, WINDOW));
+            s.poll(DT, true)
+        };
+        run(&mut s);
+        assert_eq!(s.pads.len(), 0);
+
+        let desc = SDL_VirtualJoystickDesc {
+            version: size_of::<SDL_VirtualJoystickDesc>() as u32,
+            r#type: SDL_JoystickType::GAMEPAD.0 as u16,
+            naxes: 6,
+            nbuttons: 15,
+            button_mask: (1 << 15) - 1,
+            axis_mask: (1 << 6) - 1,
+            Rumble: Some(rumble),
+            ..Default::default()
+        };
+        let id = unsafe { SDL_AttachVirtualJoystick(&desc) };
+        run(&mut s);
+        assert_eq!(s.pads.len(), 1, "opened when plugged in");
+        let stick = unsafe { SDL_GetJoystickFromID(id) };
+        unsafe {
+            SDL_SetJoystickVirtualButton(stick, Button::South as i32, true);
+            SDL_SetJoystickVirtualAxis(stick, Axis::LeftY as i32, -32768);
+            SDL_SetJoystickVirtualAxis(stick, Axis::TriggerRight as i32, 32767);
+        }
+        // The first report of an axis arrives one update later.
+        let first = run(&mut s);
+        let i = run(&mut s);
+        assert!(first.jump.pressed || i.jump.pressed);
+        assert!(i.jump.held && i.mv.y > 0.99 && i.fire.held, "{i:?}");
+        assert_eq!(i.device, Device::Gamepad);
+        s.rumble(0.5, 0.2);
+        assert!((32000..33000).contains(&RUMBLE.load(Ordering::Relaxed)));
+
+        unsafe { SDL_DetachVirtualJoystick(id) };
+        let i = run(&mut s);
+        assert!(s.pads.is_empty() && !i.jump.held && i.mv == Vec2::ZERO);
+        assert_ne!(i.device, Device::Gamepad);
     }
 }

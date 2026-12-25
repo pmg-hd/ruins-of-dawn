@@ -7,6 +7,8 @@ mod bank;
 mod dsp;
 mod engine;
 mod instruments;
+#[cfg(test)]
+mod lab;
 mod music;
 mod sample;
 mod score;
@@ -17,7 +19,7 @@ mod synth;
 mod tests;
 mod themes;
 
-use crate::types::*;
+use crate::{types::*, voice::Line};
 use bank::Bank;
 use engine::{Command, Controls, Engine};
 use sdl3::audio::{AudioCallback, AudioFormat, AudioSpec, AudioStream, AudioStreamWithCallback};
@@ -57,9 +59,18 @@ impl Audio {
 
     /// Starts an effect at a world position.
     pub fn play(&mut self, s: Sfx, at: Vec3) {
+        self.send(Command::Play(s, at), at);
+    }
+
+    /// Kaia speaks; a new line cuts off the previous one.
+    pub fn say(&mut self, line: Line, at: Vec3) {
+        self.send(Command::Say(line, at), at);
+    }
+
+    fn send(&mut self, c: Command, at: Vec3) {
         if let Some(o) = self.out.as_ref().filter(|o| !o.suspended && at.is_finite()) {
             // A full queue means hundreds of pending sounds: losing one is inaudible.
-            let _ = o.commands.try_send(Command::Play(s, at));
+            let _ = o.commands.try_send(c);
         }
     }
 
@@ -147,9 +158,12 @@ impl AudioCallback<f32> for Speaker {
 pub struct Take {
     pub seconds: f32,
     pub music: Music,
+    /// Where the first track starts.
+    pub from_beat: f32,
+    /// Effects by time in seconds; the listener stands at the origin with its right along +X.
     pub sounds: Vec<(f32, Sfx, Vec3)>,
-    /// Track changes at a time.
-    pub cues: Vec<(f32, Music)>,
+    /// Later track changes by time.
+    pub changes: Vec<(f32, Music)>,
     pub music_volume: f32,
     pub sfx_volume: f32,
 }
@@ -165,14 +179,15 @@ fn render_with(bank: Arc<Bank>, take: &Take) -> Vec<f32> {
     controls.set_music(take.music);
     let (commands, inbox) = sync_channel(QUEUE);
     let mut engine = Engine::new(bank, controls.clone(), inbox);
+    engine.seek(take.music, take.from_beat);
     let mut out = vec![0.0; (take.seconds * dsp::RATE) as usize * 2];
-    let (mut sounds, mut cues) = (take.sounds.iter().peekable(), take.cues.iter().peekable());
+    let (mut sounds, mut changes) = (take.sounds.iter().peekable(), take.changes.iter().peekable());
     for (i, chunk) in out.chunks_mut(2 * dsp::BLOCK).enumerate() {
         let now = (i * dsp::BLOCK) as f32 / dsp::RATE;
         while let Some(&(_, s, at)) = sounds.next_if(|s| s.0 <= now) {
             let _ = commands.try_send(Command::Play(s, at));
         }
-        while let Some(&(_, m)) = cues.next_if(|c| c.0 <= now) {
+        while let Some(&(_, m)) = changes.next_if(|c| c.0 <= now) {
             controls.set_music(m);
         }
         engine.fill(chunk);

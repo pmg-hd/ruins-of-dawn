@@ -11,10 +11,18 @@ struct Canvas {
     px: Vec<Vec3>,
 }
 fn to_linear(v: f32) -> f32 {
-    if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+    if v <= 0.04045 {
+        v / 12.92
+    } else {
+        ((v + 0.055) / 1.055).powf(2.4)
+    }
 }
 fn to_srgb(v: f32) -> f32 {
-    if v <= 0.0031308 { v * 12.92 } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 }
+    if v <= 0.0031308 {
+        v * 12.92
+    } else {
+        1.055 * v.powf(1.0 / 2.4) - 0.055
+    }
 }
 
 impl Canvas {
@@ -24,13 +32,20 @@ impl Canvas {
             let (x, y) = ((i % w) as f32 / h as f32, (i / w) as f32 / h as f32);
             let hill = 0.62 + 0.05 * (x * 4.0).sin() + 0.02 * (x * 13.0).sin();
             let cloud = ((x * 5.0 + (y * 9.0).sin()).sin() * (y * 14.0 + x).sin()).max(0.0) * 0.5;
-            let sky = vec3(0.20, 0.50, 0.88).lerp(vec3(0.80, 0.92, 0.98), y / 0.62).lerp(Vec3::ONE, cloud);
+            let sky = vec3(0.20, 0.50, 0.88)
+                .lerp(vec3(0.80, 0.92, 0.98), y / 0.62)
+                .lerp(Vec3::ONE, cloud);
             let blades = 0.9 + 0.1 * (x * 190.0 + (y * 60.0).sin() * 3.0).sin();
-            let grass = vec3(0.45, 0.68, 0.32).lerp(vec3(0.20, 0.42, 0.24), (y - hill) * 2.0) * blades;
+            let grass =
+                vec3(0.45, 0.68, 0.32).lerp(vec3(0.20, 0.42, 0.24), (y - hill) * 2.0) * blades;
             let c = if y < hill { sky } else { grass };
             c.map(to_linear) * brightness
         };
-        Self { w, h, px: (0..w * h).map(texel).collect() }
+        Self {
+            w,
+            h,
+            px: (0..w * h).map(texel).collect(),
+        }
     }
     /// Straight-alpha blending in linear space, like an sRGB render target.
     fn draw(&mut self, ui: &UiFrame, tex: &TextureData) {
@@ -48,13 +63,19 @@ impl Canvas {
             return;
         }
         let min = p[0].min(p[1]).min(p[2]).max(Vec2::ZERO);
-        let max = p[0].max(p[1]).max(p[2]).min(vec2(self.w as f32, self.h as f32));
+        let max = p[0]
+            .max(p[1])
+            .max(p[2])
+            .min(vec2(self.w as f32, self.h as f32));
         for y in min.y as u32..max.y.ceil() as u32 {
             for x in min.x as u32..max.x.ceil() as u32 {
                 let q = vec2(x as f32, y as f32) + 0.5;
                 let edge = |a: usize, b: usize| (p[b] - p[a]).perp_dot(q - p[a]) / area;
                 let k = [edge(1, 2), edge(2, 0), edge(0, 1)];
-                if k.iter().zip([(1, 2), (2, 0), (0, 1)]).all(|(k, e)| *k > 0.0 || (*k == 0.0 && owns(p[e.0], p[e.1], area))) {
+                if k.iter()
+                    .zip([(1, 2), (2, 0), (0, 1)])
+                    .all(|(k, e)| *k > 0.0 || (*k == 0.0 && owns(p[e.0], p[e.1], area)))
+                {
                     self.blend((y * self.w + x) as usize, t, k, tex);
                 }
             }
@@ -62,14 +83,24 @@ impl Canvas {
     }
     fn blend(&mut self, i: usize, t: &[UiVertex], k: [f32; 3], tex: &TextureData) {
         let uv: Vec2 = (0..3).map(|n| Vec2::from(t[n].uv) * k[n]).sum();
-        let c: Vec4 = (0..3).map(|n| Vec4::from(t[n].color.map(|v| v as f32 / 255.0)) * k[n]).sum();
-        let alpha = c.w * sample(tex, uv);
-        self.px[i] = self.px[i].lerp(c.truncate().map(to_linear), alpha);
+        let linear = |c: [u8; 4]| {
+            let c = Vec4::from(c.map(|v| v as f32 / 255.0));
+            c.truncate().map(to_linear).extend(c.w)
+        };
+        let c: Vec4 = (0..3).map(|n| linear(t[n].color) * k[n]).sum();
+        self.px[i] = self.px[i].lerp(c.truncate(), c.w * sample(tex, uv));
     }
     fn save(&self, path: &Path) {
-        let bytes: Vec<u8> =
-            self.px.iter().flat_map(|c| c.to_array().map(|v| (to_srgb(v.clamp(0.0, 1.0)) * 255.0).round() as u8)).collect();
-        image::save_buffer(path, &bytes, self.w, self.h, image::ColorType::Rgb8).expect("write preview");
+        let bytes: Vec<u8> = self
+            .px
+            .iter()
+            .flat_map(|c| {
+                c.to_array()
+                    .map(|v| (to_srgb(v.clamp(0.0, 1.0)) * 255.0).round() as u8)
+            })
+            .collect();
+        image::save_buffer(path, &bytes, self.w, self.h, image::ColorType::Rgb8)
+            .expect("write preview");
     }
 }
 /// Tie-break so that a pixel on a shared edge is covered exactly once.
@@ -129,14 +160,27 @@ impl Shot {
         }
     }
     fn size(self, w: u32, h: u32) -> Self {
-        Self { size: (w, h), ..self }
+        Self {
+            size: (w, h),
+            ..self
+        }
     }
     fn es(self) -> Self {
-        Self { lang: Lang::Es, ..self }
+        Self {
+            lang: Lang::Es,
+            ..self
+        }
     }
     fn device(self, device: Device) -> Self {
-        let touch = TouchView { active: device == Device::Touch, ..self.touch };
-        Self { device, touch, ..self }
+        let touch = TouchView {
+            active: device == Device::Touch,
+            ..self.touch
+        };
+        Self {
+            device,
+            touch,
+            ..self
+        }
     }
     fn at(self, seconds: f32) -> Self {
         Self { seconds, ..self }
@@ -152,11 +196,25 @@ impl Shot {
     fn take(&self, folder: &Path) {
         i18n::set(self.lang);
         let (fonts, tex) = font::Fonts::new(self.size.1, 8192);
-        let mut ui = Ui::build(fonts, TexId(0), Settings { lang: self.lang, ..Default::default() });
+        let mut ui = Ui::build(
+            fonts,
+            TexId(0),
+            Settings {
+                lang: self.lang,
+                ..Default::default()
+            },
+        );
         ui.screen = self.screen;
         let aspect = self.size.0 as f32 / self.size.1 as f32;
-        let touch = TouchView { height_px: self.size.1, pad: self.pad, ..self.touch };
-        let input = Input { device: self.device, ..Default::default() };
+        let touch = TouchView {
+            height_px: self.size.1,
+            pad: self.pad,
+            ..self.touch
+        };
+        let input = Input {
+            device: self.device,
+            ..Default::default()
+        };
         let mut frame = UiFrame::default();
         let steps = (self.seconds * 60.0) as u32;
         for n in 0..steps {
@@ -186,7 +244,7 @@ fn shots() -> Vec<Shot> {
     };
     let talk = |u: &mut Ui| {
         u.say("ui.credits.art_text");
-        u.hint("ui.footer");
+        u.hint("ui.controls.melee");
     };
     let controls = |u: &mut Ui| u.open_page(Controls);
     let pad_controls = |u: &mut Ui| {
@@ -198,7 +256,13 @@ fn shots() -> Vec<Shot> {
         u.tab = 2;
     };
     let ended = |u: &mut Ui| {
-        u.stats = Some(Stats { shots: 412, hits: 301, kills: 17, deaths: 4, seconds: 1534.0 });
+        u.stats = Some(Stats {
+            shots: 412,
+            hits: 301,
+            kills: 17,
+            deaths: 4,
+            seconds: 1534.0,
+        });
     };
     let can_continue = |u: &mut Ui| u.set_checkpoint(Some(2));
     let prompt = |h: &mut Hud| h.prompt = Some("ui.controls.interact");
@@ -211,35 +275,87 @@ fn shots() -> Vec<Shot> {
     vec![
         Shot::new("title", Title).prepare(can_continue),
         Shot::new("title_early", Title).at(1.1),
-        Shot::new("title_es_4x3", Title).size(800, 600).es().prepare(can_continue),
+        Shot::new("title_es_4x3", Title)
+            .size(800, 600)
+            .es()
+            .prepare(can_continue),
         Shot::new("title_21x9", Title).size(1260, 540),
         Shot::new("title_square", Title).size(600, 600),
-        Shot::new("hud", Play).hud(prompt),
+        Shot::new("hud", Play).hud(prompt).prepare(|u| {
+            u.hint("ui.controls.move");
+            u.grapple_mark = Some(vec2(900.0, 180.0));
+        }),
         Shot::new("hud_fight", Play).hud(fight),
-        Shot { pad: PadStyle::PlayStation, ..Shot::new("hud_talk_es", Play).es().device(Gamepad).hud(prompt).prepare(talk).at(2.6) },
-        Shot::new("hud_talk_4x3", Play).size(800, 600).prepare(talk).hud(fight).at(2.6),
-        Shot::new("hud_touch", Play).size(1200, 540).device(Touch).prepare(talk).hud(prompt).at(4.0),
-        Shot { touch: pressed, ..Shot::new("hud_touch_16x9", Play).device(Touch).es().prepare(talk).hud(fight).at(4.0) },
+        Shot {
+            pad: PadStyle::PlayStation,
+            ..Shot::new("hud_talk_es", Play)
+                .es()
+                .device(Gamepad)
+                .hud(prompt)
+                .prepare(talk)
+                .at(2.6)
+        },
+        Shot::new("hud_talk_4x3", Play)
+            .size(800, 600)
+            .prepare(talk)
+            .hud(fight)
+            .at(2.6),
+        Shot::new("hud_touch", Play)
+            .size(1200, 540)
+            .device(Touch)
+            .prepare(talk)
+            .hud(prompt)
+            .at(4.0),
+        Shot {
+            touch: pressed,
+            ..Shot::new("hud_touch_16x9", Play)
+                .device(Touch)
+                .es()
+                .prepare(talk)
+                .hud(fight)
+                .at(4.0)
+        },
         Shot::new("pause", Pause),
         Shot::new("pause_es_4x3", Pause).size(800, 600).es(),
         Shot::new("options", Options),
-        Shot::new("options_es_20x9", Options).size(1200, 540).es().device(Touch),
+        Shot::new("options_es_20x9", Options)
+            .size(1200, 540)
+            .es()
+            .device(Touch),
         Shot::new("controls", Pause).prepare(controls),
-        Shot::new("controls_pad_es", Pause).es().device(Gamepad).prepare(pad_controls),
-        Shot::new("controls_touch_4x3", Pause).size(800, 600).device(Touch).prepare(touch_controls),
+        Shot::new("controls_pad_es", Pause)
+            .es()
+            .device(Gamepad)
+            .prepare(pad_controls),
+        Shot::new("controls_touch_4x3", Pause)
+            .size(800, 600)
+            .device(Touch)
+            .prepare(touch_controls),
         Shot::new("credits", Credits),
         Shot::new("credits_es_4x3", Credits).size(800, 600).es(),
-        Shot { brightness: 0.0, ..Shot::new("dead", Dead) },
-        Shot { brightness: 0.0, ..Shot::new("dead_es_4x3", Dead).size(800, 600).es() },
+        Shot {
+            brightness: 0.0,
+            ..Shot::new("dead", Dead)
+        },
+        Shot {
+            brightness: 0.0,
+            ..Shot::new("dead_es_4x3", Dead).size(800, 600).es()
+        },
         Shot::new("ending", Ending).prepare(ended).at(6.0),
-        Shot::new("ending_es_4x3", Ending).size(800, 600).es().prepare(ended).at(6.0),
+        Shot::new("ending_es_4x3", Ending)
+            .size(800, 600)
+            .es()
+            .prepare(ended)
+            .at(6.0),
     ]
 }
 
 #[test]
 #[ignore = "writes images for a person to look at"]
 fn gallery() {
-    let Some(folder) = std::env::var_os("UI_OUT") else { panic!("set UI_OUT to an existing folder") };
+    let Some(folder) = std::env::var_os("UI_OUT") else {
+        panic!("set UI_OUT to an existing folder")
+    };
     let only = std::env::var("UI_ONLY").unwrap_or_default();
     for s in shots().iter().filter(|s| s.name.contains(&only)) {
         s.take(Path::new(&folder));

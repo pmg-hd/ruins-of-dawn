@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 import numpy as np
 from PIL import Image
 
-FORMAT_VERSION = 2
+FORMAT_VERSION = 3
 
 # ---------------------------------------------------------------- source files
 
@@ -102,6 +102,7 @@ class Chain:
     radius: float
     air: float
     limit: float
+    sewn: bool = False
 
 @dataclass
 class Mesh:
@@ -206,15 +207,13 @@ def join(*meshes):
     cat = lambda f: np.concatenate([getattr(m, f) for m in meshes])
     return Mesh(cat('pos'), cat('nrm'), cat('uv'), cat('joints'), cat('weights'), np.concatenate(tris))
 
-def bound(n, joint):
-    """Rigid weights: every vertex follows one joint."""
-    return np.tile((joint, 0, 0, 0), (n, 1)), np.tile((1.0, 0, 0, 0), (n, 1))
-
 class Limb:
     """Axis through a body part, along world axis `along`; positions on it are given by that coordinate. Angle 0 is forward (up
     for the arms) and grows towards her left (forward for the arms)."""
 
-    def __init__(self, surface, start, end, along=1):
+    def __init__(self, surface, start, end, along=1, swap=None):
+        """`swap` maps joints whose motion the gear should not follow to the ones it follows instead."""
+        self.swap = swap or {}
         self.surface, self.start, self.end, self.along = surface, np.array(start, float), np.array(end, float), along
         self.front, self.side = (np.eye(3)[2], np.eye(3)[0]) if along == 1 else (np.eye(3)[1], np.eye(3)[2])
 
@@ -226,7 +225,8 @@ class Limb:
         return self.front * np.cos(angle) + self.side * np.sin(angle)
 
     def cast(self, c, angle):
-        return self.surface.cast(self.at(c), self.out(angle))
+        t, joints, weights = self.surface.cast(self.at(c), self.out(angle))
+        return t, *blend_weights(np.array([self.swap.get(int(j), int(j)) for j in joints]), weights)
 
     def spot(self, c, angle, height=0.0):
         """Point over the skin, its outward frame and skin weights, to attach rigid gear."""
@@ -335,6 +335,11 @@ def tube(path, radius, texture, joints, weights, sides=5):
     if inside: m.tri = m.tri[:, ::-1]
     return m
 
+def travelled(grid_points, axis):
+    """Share of the average length covered at each row or column, so textures do not stretch."""
+    steps = np.linalg.norm(np.diff(grid_points, axis=axis), axis=-1).mean(1 - axis)
+    return np.append(0, np.cumsum(steps)) / steps.sum()
+
 def cloth(outer, thickness, area, joints, weights):
     """Closed sheet from a grid of points (rows down, columns across). `area` is (u0, v0, u1, v1) for the outside; the lining
     uses the same area one half further down the texture."""
@@ -342,7 +347,7 @@ def cloth(outer, thickness, area, joints, weights):
     down, across = np.gradient(outer, axis=0), np.gradient(outer, axis=1)
     normal = unit(np.cross(down, across))
     inner = outer - normal * thickness
-    u, v = np.meshgrid(np.linspace(area[0], area[2], cols), np.linspace(area[1], area[3], rows))
+    u, v = np.meshgrid(lerp(area[0], area[2], travelled(outer, 1)), lerp(area[1], area[3], travelled(outer, 0)))
     index = np.arange(rows * cols).reshape(rows, cols)
     quads = [(index[i, j], index[i + 1, j], index[i + 1, j + 1], index[i, j + 1]) for i in range(rows - 1) for j in range(cols - 1)]
     border = np.concatenate([index[:-1, 0], index[-1, :-1], index[:0:-1, -1], index[0, :0:-1]])
@@ -364,12 +369,14 @@ DEG = np.pi / 180
 def strap_profile(low, high, height):
     return [(low, 0.0005), (low + 0.002, height), (high - 0.002, height), (high, 0.0005)]
 
-def outfit(rig, body, collar):
+def outfit(rig, body, collar, hair):
     """Leather, metal and cloth over the suit. Returns {material: mesh}."""
+    skin_count = len(body.pos)
     body = join(body, collar)
     centre = body.pos[body.tri].mean(1)
     x, y = centre[:, 0], centre[:, 1]
-    torso = Limb(Surface(body, (np.abs(x) < 0.17) & (y > 0.8) & (y < 1.36)), (0, 0.9, 0.004), (0, 1.3, 0.012))
+    torso = Limb(Surface(body, (np.abs(x) < 0.17) & (y > 0.8) & (y < 1.36)), (0, 0.9, 0.004), (0, 1.3, 0.012),
+                 swap={rig.index[side + 'UpperLeg']: rig.index['hips'] for side in ('left', 'right')})
     legs = {}
     for name, sign in (('left', 1), ('right', -1)):
         hip, knee, foot = (rig.at(name + part) for part in ('UpperLeg', 'LowerLeg', 'Foot'))
@@ -380,8 +387,12 @@ def outfit(rig, body, collar):
     gear = belts(torso) + sum((holster(rig, name, *legs[name]) + boot(name, legs[name][1]) for name in legs), [])
     gear += sum((glove(name, arms[name]) for name in arms), []) + grapple(arms['left'])
     jewel, light = pendant(torso)
-    capes = [cape(rig, body)] + [tail(rig, torso, name) for name in ('left', 'right')]
-    return {'gear': join(*gear, *jewel), 'cloth': join(*capes), 'glow': join(*light)}
+    mantle, clasp = cape(rig, body, skin_count)
+    for metal, gem in (brooch(*clasp), hairpin(rig, hair)):
+        jewel += metal
+        light += gem
+    cloths = [mantle] + [tail(rig, torso, name) for name in ('left', 'right')]
+    return {'gear': join(*gear, *jewel), 'cloth': join(*cloths), 'glow': join(*light)}
 
 def belts(torso):
     tilt = lambda a: 0.016 * np.sin(a)
@@ -391,11 +402,13 @@ def belts(torso):
            wrap(torso, strap_profile(1.142, 1.152, 0.010), 'gold', steps=36, ease=8)]
     p, axes, j, w = torso.spot(0.982, 0, 0.012)
     out += [block((0.062, 0.05, 0.010), 0.004, 'gold', p, axes, j, w), block((0.036, 0.026, 0.013), 0.003, 'dark', p, axes, j, w)]
-    for angle, size in ((148, (0.078, 0.07, 0.036)), (-128, (0.062, 0.082, 0.034)), (-48, (0.05, 0.056, 0.026))):
+    # None at her back left, where the cape hangs.
+    for angle, size in ((66, (0.066, 0.066, 0.030)), (-128, (0.062, 0.082, 0.034)), (-48, (0.05, 0.056, 0.026))):
         out += pouch(torso, 0.955 + tilt(angle * DEG), angle * DEG, size)
+    p, axes, j, w = torso.spot(1.112, 0, 0.012)
+    out.append(block((0.046, 0.066, 0.012), 0.005, 'navy', p, axes, j, w))
     for k in (-1, 0, 1):
-        p, axes, j, w = torso.spot(1.112 + k * 0.019, 0, 0.011)
-        out.append(block((0.034, 0.008, 0.006), 0.002, 'gold', p, axes, j, w))
+        out.append(block((0.060, 0.007, 0.007), 0.002, 'gold', p + axes @ (0, k * 0.018, 0.006), axes, j, w))
     return out
 
 def pouch(torso, height, angle, size):
@@ -413,16 +426,17 @@ def holster(rig, name, thigh, _shin):
     side = 90 * DEG * sign
     lean = lambda a: 0.008 * np.cos(a - side)
     out = [wrap(thigh, strap_profile(y, y + 0.024, 0.006), 'strap', lean, steps=22, tile=4, ease=3) for y in (0.742, 0.672)]
-    p, axes, joints, weights = thigh.spot(0.72, side * 0.96, 0.019)
+    # Upright and deep enough for the barrel, which combat draws straight down from the holster joint.
+    p, axes, _, _ = thigh.spot(0.72, side * 0.96, 0.029)
     joints, weights = np.array((rig.index[name + 'UpperLeg'], 0, 0, 0)), np.array((1.0, 0, 0, 0))
-    axes = axes @ rotation_z(-0.10 * sign)
-    taper = lambda q: q * (1 - 0.28 * smooth(0.02, -0.09, q[1]), 1, 1)
-    out.append(block((0.062, 0.165, 0.034), 0.011, 'leather', p, axes, joints, weights, taper))
-    out.append(block((0.068, 0.030, 0.040), 0.008, 'strap', p + axes @ (0, 0.066, 0), axes, joints, weights))
-    out.append(block((0.040, 0.012, 0.038), 0.004, 'gold', p + axes @ (0, -0.078, 0), axes, joints, weights))
-    out.append(block((0.014, 0.014, 0.010), 0.003, 'gold', p + axes @ (0, 0.066, 0.02), axes, joints, weights))
-    out.append(block((0.026, 0.135, 0.006), 0.002, 'strap', p + axes @ (0, 0.145, -0.012), axes, joints, weights))
+    taper = lambda q: q * (1 - 0.26 * smooth(0.02, -0.09, q[1]), 1, 1 - 0.18 * smooth(0.02, -0.09, q[1]))
+    for size, radius, texture, at in (((0.070, 0.165, 0.056), 0.012, 'leather', (0, 0, 0)), ((0.076, 0.030, 0.062), 0.009, 'strap', (0, 0.066, 0)),
+                                      ((0.056, 0.012, 0.050), 0.004, 'gold', (0, -0.078, 0)), ((0.014, 0.014, 0.010), 0.003, 'gold', (0, 0.066, 0.031)),
+                                      ((0.026, 0.135, 0.006), 0.002, 'strap', (0, 0.145, -0.022))):
+        shape = taper if texture == 'leather' else lambda q: q
+        out.append(block(size, radius, texture, p + axes @ at, axes, joints, weights, shape))
     rig.add(name + 'Holster', name + 'UpperLeg', p + axes @ (0, 0.07, 0))
+    rig.colliders.append((name + 'UpperLeg', p + axes @ (0, 0.07, 0), p + axes @ (0, -0.07, 0), 0.040))
     p, axes, j, w = thigh.spot(0.684, 12 * DEG * sign, 0.006)
     out.append(block((0.026, 0.030, 0.007), 0.002, 'gold', p, axes, j, w))
     return out
@@ -437,6 +451,9 @@ def boot(name, shin):
     out = [wrap(shin, [(0.150, 0.004), (0.165, 0.011), (0.30, 0.009), (0.435, 0.010)], 'leather', steps=22, tile=3, ease=2),
            wrap(shin, [(0.398, 0.010), (0.396, 0.017), (0.452, 0.021), (0.460, 0.014), (0.450, 0.003)], 'strap', cuff, steps=22, tile=3, ease=2),
            wrap(shin, strap_profile(0.392, 0.400, 0.019), 'gold', cuff, steps=22, ease=2)]
+    for start in (-1, 1):
+        rungs = [shin.spot(y, start * side * 13 * DEG, 0.0125) for y, side in zip(np.linspace(0.165, 0.385, 10), (-1, 1) * 5)]
+        out.append(tube([r[0] for r in rungs], 0.0024, 'white', [r[2] for r in rungs], [r[3] for r in rungs], sides=4))
     for y in (0.205, 0.300):
         out.append(wrap(shin, strap_profile(y, y + 0.022, 0.015), 'dark', steps=22, tile=3, ease=2))
         p, axes, j, w = shin.spot(y + 0.011, 62 * DEG * sign, 0.017)
@@ -452,90 +469,134 @@ def glove(name, arm):
     return out
 
 def grapple(arm):
-    """Compact launcher on the left forearm."""
-    p, axes, j, w = arm.spot(0.418, 0, 0.012)
-    out = [wrap(arm, strap_profile(x, x + 0.016, 0.006), 'strap', steps=18, tile=2, ease=2) for x in (0.388, 0.434)]
-    out += [block((0.034, 0.085, 0.020), 0.006, 'dark', p, axes, j, w), block((0.018, 0.060, 0.024), 0.004, 'gold', p, axes, j, w)]
-    out.append(block((0.016, 0.022, 0.016), 0.005, 'gold', p + axes @ (0, 0.050, 0.002), axes, j, w))
-    return out
+    """Straps for the launcher that combat draws on the left forearm."""
+    return [wrap(arm, strap_profile(x, x + 0.014, 0.005), 'strap', steps=18, tile=2, ease=2) for x in (0.392, 0.436)]
+
+def crystal(at, axes, size, depth, texture, joints, weights, points=4, waist=0.62):
+    """Faceted flat gem or star: `points` tips, `waist` is the width of a gem or the inner radius of a star."""
+    if points == 4:
+        rim = np.array(((0, size, 0), (size * waist, 0, 0), (0, -size, 0), (-size * waist, 0, 0)))
+    else:
+        turn = np.arange(points * 2) * np.pi / points
+        long = np.where(np.arange(points * 2) % 4 == 0, 1.0, 0.68)
+        radius = np.where(np.arange(points * 2) % 2 == 0, long, waist) * size
+        rim = np.stack([np.sin(turn) * radius, np.cos(turn) * radius, turn * 0], 1)
+    n = len(rim)
+    corners = np.concatenate([rim, ((0, 0, depth), (0, 0, -depth))])
+    tri = np.array([t for k in range(n) for t in ((k, n, (k + 1) % n), (k, (k + 1) % n, n + 1))])
+    flat = corners[tri].reshape(-1, 3)
+    joints, weights = np.tile(joints, (len(flat), 1)), np.tile(weights, (len(flat), 1))
+    uv = strip(texture, np.zeros(len(flat)), np.tile((0.1, 0.9, 0.5), len(tri)))
+    m = make(at + flat @ np.asarray(axes).T, uv, joints, weights, np.arange(len(flat)).reshape(-1, 3))
+    return m if ((m.pos - at) * m.nrm).sum() > 0 else flipped(m)
 
 def pendant(torso):
     """Gold setting and glowing crystal under the collar."""
-    p, axes, j, w = torso.spot(1.262, 0, 0.012)
-    def crystal(size, depth, texture):
-        points = np.array(((0, size, 0), (size * 0.62, 0, 0), (0, -size, 0), (-size * 0.62, 0, 0), (0, 0, depth), (0, 0, -depth)))
-        tri = np.array([t for k in range(4) for t in ((k, 4, (k + 1) % 4), (k, (k + 1) % 4, 5))])
-        flat = points[tri].reshape(-1, 3)
-        joints, weights = np.tile(j, (24, 1)), np.tile(w, (24, 1))
-        m = make(p + flat @ axes.T, strip(texture, np.zeros(24), np.tile((0.1, 0.9, 0.5), 8)), joints, weights, np.arange(24).reshape(-1, 3))
-        return m if ((m.pos - p) * m.nrm).sum() > 0 else flipped(m)
+    p, axes, j, w = torso.spot(1.262, 0, 0.010)
     cord = []
     for sign in (-1, 1):
         path, js, ws = [], [], []
-        for t in np.linspace(0, 1, 7):
-            q, _, a, b = torso.spot(1.29 + 0.065 * t, sign * 48 * DEG * t ** 0.8, 0.004)
+        for t in np.linspace(0, 1, 9):
+            q, _, a, b = torso.spot(1.29 + 0.065 * t, sign * 48 * DEG * t ** 0.8, 0.003)
             path.append(q), js.append(a), ws.append(b)
-        cord.append(tube(path, 0.0022, 'gold', js, ws))
-    return cord + [crystal(0.030, 0.008, 'gold')], [crystal(0.021, 0.014, 'glow')]
+        cord.append(tube(path, 0.0017, 'gold', js, ws))
+    return cord + [crystal(p, axes, 0.030, 0.008, 'gold', j, w)], [crystal(p, axes, 0.021, 0.014, 'glow', j, w)]
+
+def brooch(at, forward, joints, weights):
+    """Star of Dawn that pins the cape."""
+    axes = frame(forward)
+    at = at + axes[:, 2] * 0.004
+    return [crystal(at, axes, 0.026, 0.007, 'gold', joints, weights, points=8, waist=0.42)], [crystal(at, axes, 0.010, 0.012, 'glow', joints, weights)]
+
+def hairpin(rig, hair):
+    """Small star over her left temple."""
+    head = rig.at('head')
+    centre, out = head + (0, 0.115, 0.0), unit(np.array((0.82, 0.10, 0.62)))
+    t, _, _ = Surface(hair, slice(None)).cast(centre, out)
+    j, w = (rig.index['head'], 0, 0, 0), (1.0, 0, 0, 0)
+    axes = frame(out) @ rotation_z(0.25)
+    at = centre + out * (t + 0.002)
+    return [crystal(at, axes, 0.024, 0.007, 'gold', j, w, points=8, waist=0.42)], [crystal(at, axes, 0.009, 0.011, 'glow', j, w)]
 
 # ---------------------------------------------------------------- cape and coat tails
+
+# Mesh columns between two strands of a cloth.
+COLUMNS = 3
 
 def panel(rig, name, anchor, head_rows, top, fall, area, segments, spring):
     """Cloth sheet hanging from `top` (one point per strand). `head_rows` are rows above it that move with the body, given as
     (points, joints, weights); `fall` gives the drop vector of every strand."""
-    strands_, across = len(top), 2 * len(top) - 1
-    wide = lambda rows: np.stack([np.interp(np.arange(across) / 2, np.arange(strands_), rows[:, k]) for k in range(rows.shape[1])], 1)
+    strips, across = len(top), COLUMNS * (len(top) - 1) + 1
+    wide = lambda rows: curve(rows, across)
     top, fall = np.asarray(top, float), np.asarray(fall, float)
-    for k in range(strands_):
+    for k in range(strips):
         joints, parent = [], anchor
         for i in range(segments):
             parent = rig.add(f'{name}{k}_{i}', parent, top[k] + fall[k] * i / segments)
             joints.append(parent)
-        rig.chains.append(Chain(joints, top[k] + fall[k], **spring))
+        rig.chains.append(Chain(joints, top[k] + fall[k], **spring, sewn=k > 0))
     points, js, ws = [], [], []
     for row, joints, weights in head_rows:
         points.append(row), js.append(joints), ws.append(weights)
     for r in range(2 * segments + 1):
         t = r / (2 * segments)
-        wave = 0.011 * smooth(0, 0.7, t) * np.cos(np.arange(across) * np.pi)
+        wave = 0.010 * smooth(0, 0.7, t) * np.cos(np.arange(across) * 2 * np.pi / COLUMNS)
         points.append(wide(top) + wide(fall) * t + unit(np.cross(fall.mean(0), top[-1] - top[0])) * wave[:, None])
         for c in range(across):
             owners = {}
-            for k in {c // 2, (c + 1) // 2}:
+            k, part = divmod(c, COLUMNS)
+            for strip_index, share in ((k, 1 - part / COLUMNS), (k + 1, part / COLUMNS)):
+                if share == 0: continue
                 # At a joint both neighbours give the same position; sharing it smooths the shading.
-                for i in {min(r // 2, segments - 1), max(0, (r - 1) // 2)}:
-                    j = rig.index[f'{name}{k}_{i}']
-                    owners[j] = owners.get(j, 0) + 1
+                for i in (min(r // 2, segments - 1), max(0, (r - 1) // 2)):
+                    j = rig.index[f'{name}{strip_index}_{i}']
+                    owners[j] = owners.get(j, 0) + share
             j, w = blend_weights(np.array(list(owners)), np.array(list(owners.values()), float))
             js.append(j[None]), ws.append(w[None])
     pad = lambda a, value: np.concatenate([np.pad(q, ((0, 0), (0, 4 - q.shape[1])), constant_values=value) for q in a])
     return cloth(np.stack(points), 0.004, area, pad(js, 0), pad(ws, 0))
 
-CAPE = dict(stiffness=46, damping=2.6, gravity=6, radius=0.022, air=1.7, limit=0.9)
-TAIL = dict(stiffness=60, damping=2.6, gravity=6, radius=0.02, air=1.5, limit=0.8)
+CAPE = dict(stiffness=30, damping=2.2, gravity=8, radius=0.02, air=1.1, limit=0.5)
+TAIL = dict(stiffness=30, damping=2.2, gravity=8, radius=0.02, air=1.0, limit=0.42)
 
-def cape(rig, body):
+def cape(rig, body, skin_count):
     """Short cape pinned at the left collarbone; it covers the left shoulder and slants across the back."""
-    near = np.nonzero((body.pos[:, 1] > 1.2) & (np.abs(body.pos[:, 0]) < 0.2))[0]
+    skin = slice(0, skin_count)
+    x, y, _ = np.abs(body.pos[skin]).T
+    # Without the neck, whose normals would fold the inner edge.
+    near = np.nonzero((y > 1.2) & (x < 0.2) & ~((y > 1.385) & (x < 0.06)))[0]
     def over(points, height):
         """Moves each point to `height` over the skin around it."""
         pos, joints, weights = [], [], []
         for p in points:
-            i = near[np.argsort(((body.pos[near] - p) ** 2).sum(1))[:4]]
-            n = unit(body.nrm[i].mean(0))
+            distance = ((body.pos[near] - p) ** 2).sum(1)
+            order = np.argsort(distance)
+            i, wide = near[order[:4]], order[:14]
+            n = unit((body.nrm[near[wide]] * np.exp(-distance[wide] / 0.02 ** 2)[:, None]).sum(0))
             pos.append(p + n * (height - (p - body.pos[i].mean(0)) @ n))
             j, w = steady(rig, body.joints[i].ravel(), body.weights[i].ravel())
             joints.append(j), weights.append(w)
         return np.stack(pos), np.stack(joints), np.stack(weights)
-    def line(*points):
-        points = np.array(points)
-        return np.stack([np.interp(np.arange(9) / 2, np.arange(5), points[:, k]) for k in range(3)], 1)
-    head = [over(line((0.130, 1.355, 0.055), (0.105, 1.36, 0.06), (0.075, 1.365, 0.06), (0.052, 1.385, 0.045), (0.03, 1.40, 0.0)), 0.009),
-            over(line((0.142, 1.375, 0.022), (0.112, 1.385, 0.025), (0.082, 1.39, 0.02), (0.052, 1.40, 0.0), (0.012, 1.40, -0.035)), 0.012),
-            over(line((0.146, 1.380, -0.015), (0.112, 1.39, -0.02), (0.075, 1.395, -0.03), (0.035, 1.39, -0.045), (-0.015, 1.375, -0.06)), 0.014)]
+    lines = np.array([((0.130, 1.350, 0.054), (0.108, 1.346, 0.066), (0.085, 1.346, 0.071), (0.066, 1.358, 0.064), (0.056, 1.374, 0.040)),
+                      ((0.142, 1.375, 0.022), (0.115, 1.382, 0.024), (0.090, 1.384, 0.018), (0.068, 1.385, 0.000), (0.045, 1.386, -0.034)),
+                      ((0.146, 1.380, -0.015), (0.112, 1.388, -0.020), (0.078, 1.388, -0.032), (0.040, 1.378, -0.050), (-0.010, 1.362, -0.066))])
+    across = np.stack([curve(line, COLUMNS * 4 + 1) for line in lines])
+    rows = np.stack([curve(across[:, c], 6) for c in range(across.shape[1])], 1)
+    head = [over(row, height) for row, height in zip(rows, np.linspace(0.010, 0.017, len(rows)))]
     top = over(np.array(((0.142, 1.355, -0.045), (0.108, 1.36, -0.06), (0.068, 1.36, -0.07), (0.022, 1.35, -0.08), (-0.032, 1.33, -0.085))), 0.018)[0]
-    fall = [(0.060, -0.34, -0.030), (0.050, -0.41, -0.055), (0.02, -0.43, -0.06), (-0.010, -0.37, -0.055), (-0.04, -0.27, -0.045)]
-    return panel(rig, 'cape', 'upperChest', head, top, fall, (0.0, 0.0, 0.5, 0.5), 5, CAPE)
+    fall = [(0.045, -0.32, -0.075), (0.040, -0.40, -0.075), (0.02, -0.43, -0.07), (-0.010, -0.38, -0.06), (-0.04, -0.29, -0.05)]
+    mantle = panel(rig, 'cape', 'upperChest', head, top, fall, (0.0, 0.0, 0.5, 0.5), 5, CAPE)
+    pos, joints, weights = head[0]
+    return mantle, (pos[-3], unit(np.array((0.35, 0.35, 1.0))), joints[-3], weights[-3])
+
+def curve(points, n):
+    """Catmull-Rom spline through `points`, sampled `n` times."""
+    p = np.asarray(points, float)
+    p = np.concatenate([[2 * p[0] - p[1]], p, [2 * p[-1] - p[-2]]])
+    t = np.linspace(0, len(p) - 3 - 1e-9, n)
+    i, f = t.astype(int), (t % 1)[:, None]
+    a, b, c, d = (p[i + k] for k in range(4))
+    return b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a)))
 
 def steady(rig, joints, weights):
     """Hands the upper arm's share to the shoulder, so the mantle does not swing with the arm."""
@@ -550,7 +611,7 @@ def tail(rig, torso, name):
     top = [torso.spot(0.965, a, 0.010)[0] for a in angles]
     head = []
     for y in (1.0,):
-        spots = [torso.spot(y, a, 0.007) for a in np.interp(np.arange(5) / 2, np.arange(3), angles)]
+        spots = [torso.spot(y, a, 0.007) for a in np.interp(np.linspace(0, 2, COLUMNS * 2 + 1), np.arange(3), angles)]
         head.append(tuple(np.stack([q[k] for q in spots]) for k in (0, 2, 3)))
     drop = {100: 0.35, 136: 0.46, 176: 0.41}
     fall = [np.array((np.sin(a) * 0.12, -drop[round(abs(a / DEG))], np.cos(a) * 0.13)) for a in angles]
@@ -592,6 +653,10 @@ def grow(mask, r):
         m = np.max([np.roll(m, k, axis) for k in range(-r, r + 1)], 0)
     return m > 0.5
 
+def shifted_max(a, r):
+    """Brightest value `r` pixels above or below: finds thin dark lines."""
+    return np.maximum(np.roll(a, r, 0), np.roll(a, -r, 0))
+
 def halve(a):
     return (a[::2, ::2] + a[1::2, ::2] + a[::2, 1::2] + a[1::2, 1::2]) / 4
 
@@ -623,14 +688,23 @@ def eye_space(w, h):
     x, y = grid(w, h)
     return ((x + 0.0005) % 0.5 - 0.25) / EYE_RADIUS[0], (y - 0.5) / EYE_RADIUS[1]
 
+def fair(skin):
+    """Lighter and cooler skin: the sun of the game adds the warmth."""
+    return (lerp(skin, rgb('#fff1f2'), 0.42) * (1.0, 1.012, 1.10)).clip(0, 1)
+
 def paint_face(vita):
     """Vita's skin without her circuit marks, plus blush and a hint of lip colour."""
     c = pixels(vita.image('F00_000_Face_00'))[..., :3]
     marks = (c[..., 2] > c[..., 0] - 0.05) | (c[..., 1] > c[..., 0])
     c = inpaint(c, grow(marks, 12))
     x, y = grid(1024, 1024)
+    # The painted lid crease is too hard for a close-up.
+    crease = (np.abs(np.abs(x - 0.5) - 0.125) < 0.085) & (np.abs(y - 0.485) < 0.032)
+    c = lerp(c, inpaint(c, crease), 0.6)
+    lum = c.mean(-1)
+    line = smooth(0.015, 0.09, shifted_max(lum, 7) - lum) * smooth(0.05, 0.03, np.abs(x - 0.5)) * (np.abs(y - 0.752) < 0.022)
+    c = lerp(fair(c), rgb('#a8505a'), (0.45 * line)[..., None])
     spot = lambda cx, cy, rx, ry: np.exp(-(((np.abs(x - 0.5) - cx) / rx) ** 2 + ((y - cy) / ry) ** 2))
-    c = lerp(c, c * rgb('#ffe9e4') * 1.02, 0.6)
     c = lerp(c, rgb('#ff9d94'), 0.34 * spot(0.185, 0.645, 0.075, 0.04)[..., None])
     c = lerp(c, rgb('#ffb7a6'), 0.30 * spot(0.0, 0.672, 0.018, 0.02)[..., None])
     c = lerp(c, rgb('#ef8f92'), 0.42 * spot(0.0, 0.762, 0.036, 0.011)[..., None])
@@ -640,12 +714,12 @@ def paint_iris():
     """Violet under the lid to luminous teal below, round pupil."""
     x, y = eye_space(1024, 512)
     r = np.hypot(x, y)
-    c = ramp((y + 1) / 2, (0.0, '#2b2170'), (0.28, '#4a3fc4'), (0.5, '#3f7fe0'), (0.72, '#27c8d6'), (1.0, '#8ffbe6'))
+    c = ramp((y + 1) / 2, (0.0, '#2b2170'), (0.3, '#5a3fd0'), (0.52, '#4a78ea'), (0.74, '#2cbfe6'), (1.0, '#86f2f4'))
     turn = np.arctan2(y, x) / (2 * np.pi) + 0.5
     fibres = streaks(turn, 3, (17, 31, 53)) * smooth(0.35, 0.6, r) * smooth(1.0, 0.8, r)
     c = c + ((fibres - 0.25 * smooth(0.35, 0.6, r)) * 0.22)[..., None]
     glow = np.exp(-(((x) / 0.62) ** 2 + ((y - 0.62) / 0.3) ** 2))
-    c = c + glow[..., None] * rgb('#5affe0') * 0.42
+    c = c + glow[..., None] * rgb('#4fe6f0') * 0.4
     lilac = np.exp(-((r - 0.5) / 0.1) ** 2) * smooth(-0.1, 0.5, y)
     c = c + lilac[..., None] * rgb('#a884ff') * 0.4
     c = lerp(c, rgb('#17114a'), (0.92 * smooth(0.44, 0.34, np.hypot(x, y + 0.02)))[..., None])
@@ -671,14 +745,14 @@ def paint_brow(vita):
     """Vita's brows, thinned from below."""
     p = pixels(vita.image('F00_000_FaceBrow_00'))
     alpha = np.minimum(p[..., 3], np.roll(p[..., 3], -9, 0))
-    return np.broadcast_to(rgb('#8c8fb6'), p[..., :3].shape), alpha
+    return np.broadcast_to(rgb('#767aa6'), p[..., :3].shape), alpha
 
 def paint_hair():
     """Left half: long locks, silver to turquoise. Right half: fringe, with only a breath of colour at the tips."""
     u, v = grid(1024, 1024)
     half, u = u > 0.5, (u * 2) % 1
-    long = ramp(v, (0, '#c3cbe2'), (0.1, '#e4e9f6'), (0.55, '#eff3fb'), (0.72, '#cdf0f3'), (0.87, '#63d5dd'), (1, '#1ba5c6'))
-    fringe = ramp(v, (0, '#c3cbe2'), (0.12, '#e6ebf7'), (0.72, '#f1f5fc'), (0.92, '#cdeff2'), (1, '#8fe0e8'))
+    long = ramp(v, (0, '#c3cbe2'), (0.1, '#dfe6f8'), (0.55, '#e9effe'), (0.72, '#c9eaf8'), (0.87, '#5fcde2'), (1, '#1b9fca'))
+    fringe = ramp(v, (0, '#c3cbe2'), (0.12, '#e0e7f8'), (0.72, '#eaf0fe'), (0.92, '#cbebf7'), (1, '#8cd9ea'))
     c = np.where(half[..., None], fringe, long)
     strands = streaks(u + 0.012 * np.sin(v * 9), 7, (6, 13, 29, 61)) - 0.5
     c = c * (1 + strands * 0.2)[..., None]
@@ -716,7 +790,7 @@ def paint_gear():
     return out
 
 def trim(c, edge, width):
-    """Gold braid a little inside the border of a cloth panel. `edge` is the distance to the border, in panel units."""
+    """Gold braid a little inside the border of a cloth panel. `edge` is the distance to the border in metres."""
     braid = smooth(width * 0.75, width, edge) * smooth(width * 2.1, width * 1.85, edge)
     return lerp(c, rgb('#e3b35a'), braid[..., None])
 
@@ -738,12 +812,13 @@ def paint_cloth():
     white = ramp(v, (0, '#eef2fb'), (0.5, '#f7f9fe'), (0.72, '#bfecef'), (1, '#37b4c6'))
     navy = ramp(v, (0, '#222b63'), (0.45, '#26397d'), (0.75, '#2c7fae'), (1, '#43c3cf'))
     c = np.where(is_cape[..., None], white, navy) * folds[..., None]
-    side = np.minimum(x, 1 - x)
-    edge = np.minimum(side * np.where(is_cape, 1.0, 0.45), (1 - v) * 1.0)
-    c = trim(c, edge, 0.035)
-    star = sunburst((x - 0.34) * 0.75, v - 0.66, 0.15)
+    # Distances to the border in metres.
+    across = np.minimum(x, 1 - x) * np.where(is_cape, 0.24, 0.20)
+    down = np.where(is_cape, np.minimum(v, 1 - v) * 0.52, (1 - v) * 0.46)
+    c = trim(c, np.minimum(across, down), 0.008)
+    star = sunburst((x - 0.40) * 0.24, (v - 0.70) * 0.52, 0.052)
     c = lerp(c, rgb('#e3b35a'), (star * is_cape)[..., None])
-    lining = np.where(is_cape[..., None], ramp(v, (0, '#1f6f92'), (1, '#2fa3b8')), ramp(v, (0, '#d5deef'), (1, '#f2f6fd'))) * folds[..., None]
+    lining = np.where(is_cape[..., None], ramp(v, (0, '#1f6f92'), (1, '#2fa3b8')), ramp(v, (0, '#8fb0c8'), (1, '#b9d6e4'))) * folds[..., None]
     return np.where(outside[..., None], c, lining)
 
 def paint_suit(vita):
@@ -798,7 +873,7 @@ def paint_body(vita, body):
     glowing = original[..., 1] > original[..., 0] + 0.02
     small = original[::2, ::2]
     skin = np.asarray(Image.fromarray((inpaint(small, grow((dressed | glowing)[::2, ::2], 6)).clip(0, 1) * 255).astype('u1')).resize((size, size), Image.BICUBIC)) / 255
-    c = lerp(skin, skin * rgb('#ffe9e4') * 1.02, 0.6)
+    c = fair(skin)
 
     arm, leg = ax > 0.15, y < 0.80
     torso = ~arm & ~leg
@@ -851,7 +926,7 @@ def paint_all(vita, shino, parts, out):
     save(out / 'face.png', paint_face(vita))
     save(out / 'iris.png', *paint_iris())
     save(out / 'eye_light.png', *paint_eye_light(), size=(512, 256))
-    save(out / 'eye_white.png', pixels(vita.image('F00_000_EyeWhite_00'))[..., :3], size=(512, 256))
+    save(out / 'eye_white.png', pixels(vita.image('F00_000_EyeWhite_00'))[..., :3] * (0.95, 0.98, 1.07), size=(512, 256))
     save(out / 'mouth.png', pixels(vita.image('F00_000_FaceMouth_00'))[..., :3], size=(256, 256))
     save(out / 'eyeline.png', *tint_line(shino.image('F00_000_FaceEyeline_00'), '#140e2c', '#6d5f9e'))
     save(out / 'lash.png', *tint_line(shino.image('F00_000_FaceEyelash_00'), '#140e2c', '#3f3474'))
@@ -897,7 +972,7 @@ def write_model(path, rig, parts):
         out += [text(name), sparse_morph(parts, source)]
     for c in rig.chains:
         ids = [rig.index[j] for j in c.joints]
-        out.append(struct.pack(f'<B{len(ids)}B3f6f', len(ids), *ids, *c.tip, c.stiffness, c.damping, c.gravity, c.radius, c.air, c.limit))
+        out.append(struct.pack(f'<B{len(ids)}B3f6fB', len(ids), *ids, *c.tip, c.stiffness, c.damping, c.gravity, c.radius, c.air, c.limit, c.sewn))
     for joint, a, b, radius in rig.colliders:
         out.append(struct.pack('<B7f', rig.index[joint], *a, *b, radius))
     path.write_bytes(b''.join(out))
@@ -930,6 +1005,14 @@ def body_rig(vita):
     walk(vita.names.index('hips'), None)
     return rig
 
+def flow(p):
+    """Longer back hair that leaves room for the cape under it."""
+    p = np.array(p, float)
+    y = p[..., 1]
+    p[..., 2] -= 0.035 * smooth(1.44, 1.28, y) * smooth(0.02, -0.06, p[..., 2])
+    p[..., 1] = np.where(y < 1.42, 1.42 - (1.42 - y) * 1.32, y)
+    return p
+
 def add_hair_joints(rig, shino):
     """Shino's hair chains, moved by the distance between both heads. Returns {old name: new name} and the offset."""
     head = shino.names.index('head')
@@ -938,7 +1021,7 @@ def add_hair_joints(rig, shino):
     for k, node in enumerate(c for c in shino.nodes[head]['children'] if shino.names[c].startswith('HairJoint')):
         joints, parent = [], 'head'
         while True:
-            parent = rig.add(f'hair{k:02d}_{len(joints)}', parent, shino.world[node] + offset)
+            parent = rig.add(f'hair{k:02d}_{len(joints)}', parent, flow(shino.world[node] + offset))
             renamed[shino.names[node]] = parent
             joints.append(parent)
             if not shino.nodes[node].get('children'): break
@@ -950,8 +1033,8 @@ def hair_chain(rig, joints):
     points = [rig.at(j) for j in joints]
     tip = points[-1] + unit(points[-1] - points[-2]) * 0.05
     fringe = points[-1][1] > rig.at('head')[1] + 0.02
-    if fringe: return Chain(joints, tip, stiffness=420, damping=9, gravity=2, radius=0.01, air=0.5, limit=0.25)
-    return Chain(joints, tip, stiffness=70, damping=3.5, gravity=7, radius=0.018, air=1.2, limit=0.8)
+    if fringe: return Chain(joints, tip, stiffness=420, damping=9, gravity=2, radius=0.01, air=0.5, limit=0.22)
+    return Chain(joints, tip, stiffness=42, damping=2.6, gravity=8, radius=0.02, air=0.9, limit=0.5)
 
 def strands(mesh):
     """Vertex indices of each connected lock."""
@@ -969,20 +1052,21 @@ def strands(mesh):
 
 def style_hair(hair, head):
     """Pointed locks instead of the blunt school-style cut, and separate texture halves for fringe and long hair."""
+    hair.pos = flow(hair.pos)
+    rng = np.random.default_rng(4)
     for lock in strands(hair):
         pos, t = hair.pos[lock], hair.uv[lock, 1]
         fringe = pos[t > 0.95, 1].mean() > head[1] + 0.05
         rings = np.unique(np.round(t, 3))
         ring = np.searchsorted(rings, np.round(t, 3))
         centre = np.stack([np.bincount(ring, pos[:, k]) for k in range(3)], 1) / np.bincount(ring)[:, None]
-        start = 0.62 if fringe else 0.7
-        thin = 1 - 0.93 * smooth(start, 1.0, t) ** 1.2
+        thin = 1 - (0.95 * smooth(rng.uniform(0.42, 0.6), 1.0, t) if fringe else 0.86 * smooth(0.74, 1.0, t))
         pos = centre[ring] + (pos - centre[ring]) * thin[:, None]
         if fringe:
             # Longer towards the temples and swept to her left.
-            drop = smooth(0.5, 1.0, t)
-            pos[:, 1] -= drop * (0.26 * np.abs(centre[-1, 0]) - 0.004)
-            pos[:, 0] += drop * 0.016
+            drop = smooth(0.45, 1.0, t)
+            pos[:, 1] -= drop * (0.26 * np.abs(centre[-1, 0]) - 0.004 + rng.uniform(-0.008, 0.013))
+            pos[:, 0] += drop * rng.uniform(0.006, 0.030)
         hair.pos[lock] = pos
         hair.uv[lock, 0] = np.clip(hair.uv[lock, 0], 0.01, 0.99) * 0.5 + (0.5 if fringe else 0)
     return hair
@@ -1018,7 +1102,8 @@ def build(src, out):
     face = lambda part: vita.mesh('Face.baked', part, rig)
     body = vita.mesh('Body.baked', '_Body_', rig)
     neck = collar(vita.mesh('Body.baked', '_Tops_', rig))
-    worn = outfit(rig, body, neck)
+    hair = style_hair(shino.mesh('Hair001.baked', '_HAIR_01', rig, rename, offset), rig.at('head'))
+    worn = outfit(rig, body, neck, hair)
     parts = [
         ('skin', body.finish(0.6)),
         ('face', face('_Face_').finish(0.3)),
@@ -1026,7 +1111,7 @@ def build(src, out):
         ('eye_white', face('_EyeWhite_').finish(0)),
         ('iris', face('_EyeIris_').finish(0)),
         ('scalp', shino.mesh('Body.baked', '_HairBack_', rig, rename, offset).finish(0)),
-        ('hair', style_hair(shino.mesh('Hair001.baked', '_HAIR_01', rig, rename, offset), rig.at('head')).finish(0.6)),
+        ('hair', hair.finish(0.6)),
         ('suit', neck.finish(0.8)),
         ('boots', vita.mesh('Body.baked', '_Shoes_', rig).finish(1.0)),
         ('gear', worn['gear'].finish(0.8)),

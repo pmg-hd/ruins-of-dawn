@@ -1,17 +1,14 @@
 #!/usr/bin/env python3
 """Bakes every body animation into assets/anims/clips.bin (needs numpy).
 
-  python3 tools/build_anims.py [--source Rogue.glb]
+  python3 tools/build_anims.py
 
 Most clips are authored here as key poses on a small control rig: hips, spine, head, FK or IK arms and planted feet.
 Controls are interpolated first and solved to bone rotations afterwards, so hands and feet travel on clean arcs and planted
-feet really stay planted. A few reactions are retargeted from the CC0 KayKit rig when --source points to its GLB; their
-result is cached in assets/anims/retarget.npz so the bake also works without the source file.
-
-Conventions: metres and degrees, Y up, character facing +Z, her left is +X. Sideways values of paired controls (hands, feet,
-elbows) are "outwards", so the same numbers mirror on both sides.
+feet really stay planted.
+No motion-capture or third-party clips are used.
 """
-import argparse, json, pathlib, struct
+import json, pathlib, struct
 import numpy as np
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -22,16 +19,17 @@ BONES = ['hips', 'spine', 'chest', 'upperChest', 'neck', 'head',
          'leftUpperLeg', 'leftLowerLeg', 'leftFoot', 'leftToes', 'rightUpperLeg', 'rightLowerLeg', 'rightFoot', 'rightToes']
 B = {n: i for i, n in enumerate(BONES)}
 PARENT = [-1, 0, 1, 2, 3, 4, 3, 6, 7, 8, 3, 10, 11, 12, 0, 14, 15, 16, 0, 18, 19, 20]
-# Joint positions of the T-pose, left side only (the right side mirrors X). Proportions of the lead's body, 1.6 m tall.
-REST_L = {'hips': (0, .935, .007), 'spine': (0, .988, .017), 'chest': (0, 1.102, .031), 'upperChest': (0, 1.228, .017), 'neck': (0, 1.343, -.0165),
-          'head': (0, 1.4165, -.007), 'leftShoulder': (.0224, 1.3154, -.0105), 'leftUpperArm': (.1087, 1.3005, -.005),
-          'leftLowerArm': (.3277, 1.2903, -.0033), 'leftHand': (.5413, 1.2899, .0143), 'leftUpperLeg': (.0771, .8953, .0019),
-          'leftLowerLeg': (.0562, .5299, -.0051), 'leftFoot': (.0455, .1049, -.0274), 'leftToes': (.047, .0404, .0831)}
+# Joint positions of the T-pose, left side only (the right side mirrors X). Must match assets/kaia/kaia.bin, see `check_rig`.
+REST_L = {'hips': (0, .983, .0074), 'spine': (0, 1.0359, .0172), 'chest': (0, 1.1499, .0314), 'upperChest': (0, 1.2772, .0174), 'neck': (0, 1.3918, -.016),
+          'head': (0, 1.4663, -.0066), 'leftShoulder': (.0224, 1.3644, -.010), 'leftUpperArm': (.1087, 1.3496, -.0047),
+          'leftLowerArm': (.3277, 1.3394, -.0028), 'leftHand': (.5413, 1.3389, .0148), 'leftUpperLeg': (.0771, .9434, .0018),
+          'leftLowerLeg': (.0558, .5713, -.0056), 'leftFoot': (.0450, .1410, -.0285), 'leftToes': (.0464, .0760, .0820)}
 REST = np.array([REST_L[n] if n in REST_L else np.multiply(REST_L['left' + n[5:]], (-1, 1, 1)) for n in BONES], float)
 OFFSET = np.array([REST[i] - (REST[p] if p >= 0 else 0) for i, p in enumerate(PARENT)])
 ANKLE = REST_L['leftFoot'][1]
 HEEL, BALL = -.055, REST_L['leftToes'][2] - REST_L['leftFoot'][2]   # pivots of the foot, relative to the ankle along Z
 FOOT_X = REST_L['leftFoot'][0]
+CHEST_AT = np.array([0, 1.228, .017])   # chest-space hand targets are written as if the upper chest rested here
 
 # ---------- Quaternions, arrays of (x, y, z, w) ----------
 def qmul(a, b):
@@ -131,15 +129,50 @@ def pchip(tk, vk, t, loop):
     return a + (b - a) * (3 * u**2 - 2 * u**3) + h[i] * (m[i] * (u**3 - 2 * u**2 + u) + m[i + 1] * (u**3 - u**2))
 
 def times(dur): return np.arange(int(round(dur * FPS)) + 1) / FPS
-def keyed(keys, loop=False, lag=None):
-    """`keys` = [(seconds, pose)]. `lag` delays groups of channels by name prefix to get overlapping action."""
-    T = times(keys[-1][0]); tk = [k for k, _ in keys]; end = keys[-1][0]; out = {}
+def keyed(keys, loop=False, lag=None, over=None, head='root', hands='chest'):
+    """`keys` = [(seconds, pose)]. `lag` delays groups of channels by name prefix ('a' = whole arms) to get overlapping action.
+    `over` = {channel: curve} replaces a channel; `head`/`hands` = space of the head angles and of the hand targets."""
+    T = times(keys[-1][0]); tk = np.array([k for k, _ in keys]); end = tk[-1]; lag = lag or {}
+    at = {c: np.array([p[c] for _, p in keys], float) for c in CHANNELS}
+    for c, curve in (over or {}).items(): at[c] = np.interp(tk, T, curve)
+    def shifted(d): return (T - d) % end if loop else np.clip(T - d, 0, end)
+    _, _, P, G = solve({**at, 'space': (head, hands)})
+    out = {'space': (head, hands)}
+    for s, S in (('L', 'left'), ('R', 'right')): join_arms(at, out, s, S, tk, shifted(lag.get('a', 0)), P, G, hands); join_legs(at, out, s, S, tk, T, P, G)
     for c in CHANNELS:
-        d = next((v for k, v in (lag or {}).items() if c.startswith(k) or c[1:].startswith(k)), 0)
-        t = (T - d) % end if loop else np.maximum(T - d, 0) if d >= 0 else np.minimum(T - d, end)
-        out[c] = pchip(tk, [p[c] for _, p in keys], t, loop)
+        if c[1:] in ('ik', 'gw'): continue
+        arm = c[0] in 'LR' and c[1:] in SIDE[:SIDE.index('fx')]
+        d = lag.get('a', 0) if arm else next((v for k, v in lag.items() if k != 'a' and (c.startswith(k) or c[1:].startswith(k))), 0)
+        out[c] = pchip(tk, at[c], shifted(d), loop)
         if loop: out[c][-1] = out[c][0]
+    out.update(over or {})
     return out
+def segment(tk, t):
+    """Index of the key before each time and eased progress to the next one."""
+    i = np.clip(np.searchsorted(tk, t, 'right') - 1, 0, max(len(tk) - 2, 0)); j = np.minimum(i + 1, len(tk) - 1)
+    u = np.clip((t - tk[i]) / np.maximum(tk[j] - tk[i], 1e-6), 0, 1); return i, j, u * u * (3 - 2 * u)
+def join_arms(at, out, s, S, tk, t, P, G, space):
+    """Keys may mix FK and IK arms, and free and fixed hands. Interpolating the raw controls between two kinds makes no sense, so
+    FK keys get the equivalent IK target, and hands turn from one key to the next in quaternion space."""
+    up, low, hand = (B[S + x] for x in ('UpperArm', 'LowerArm', 'Hand')); sg = 1 if s == 'L' else -1; fk = at[s + 'ik'] < .5
+    chest, origin = G[:, B['upperChest']], P[:, B['upperChest']]
+    local = (lambda v: qrot(qinv(chest), v)) if space == 'chest' else (lambda v: v)
+    wrist = local(P[:, hand] - origin) + CHEST_AT if space == 'chest' else P[:, hand]
+    along = unit(P[:, hand] - P[:, up]); pole = P[:, low] - P[:, up]; pole = local(unit(pole - along * np.sum(pole * along, -1, keepdims=True)))
+    for k, (a, b) in enumerate(zip(('px', 'py', 'pz'), ('ex', 'ey', 'ez'))):
+        m = sg if k == 0 else 1
+        at[s + a] = np.where(fk, wrist[:, k] * m, at[s + a]); at[s + b] = np.where(fk, pole[:, k] * m, at[s + b])
+    i, j, e = segment(tk, t)
+    out[s + 'ik'] = np.where(fk[i] & fk[j], 0., 1.)
+    turn = qmul(qinv(G[:, low]), G[:, hand]); out[s + 'hq'] = slerp(turn[i], turn[j], e)
+    fixed = at[s + 'gw'] > .5; out[s + 'gw'] = np.where(fixed[i] & fixed[j], 1., 0.)
+def join_legs(at, out, s, S, tk, T, P, G):
+    """Between a key planted in root space and one that follows the hips, blends the two tracks instead of the numbers."""
+    foot = B[S + 'Foot']; hips = G[:, 0]; free = at[s + 'ff'] > .5; i, j, e = segment(tk, T); ankle, sole = P[:, foot], G[:, foot]
+    near, turned = qrot(qinv(hips), ankle - P[:, 0]), qmul(qinv(hips), sole)
+    out[s + 'mix'] = np.where(free[i] != free[j], 1., 0.); w = np.where(free[j], e, 1 - e); out[s + 'follow'] = w
+    lerp = lambda v: v[i] + (v[j] - v[i]) * e[:, None]
+    out[s + 'tracks'] = lerp(ankle), lerp(near), slerp(turned[i], turned[j], e)   # the sole always turns with the pelvis
 
 # ---------- Solver: controls -> normalised pose ----------
 def two_bone(root, target, a, b, pole):
@@ -149,8 +182,8 @@ def two_bone(root, target, a, b, pole):
     p = unit(pole - n * np.sum(pole * n, -1, keepdims=True))
     c = (a * a + L * L - b * b) / (2 * a * L); s = np.sqrt(np.clip(1 - c * c, 0, 1))
     return root + a * (n * c + p * s), root + n * L, np.cross(p, n)
-def solve(c, head='root', hands='chest'):
-    """`head`/`hands`: space of the head angles and of the hand targets ('root' or 'chest')."""
+def solve(c):
+    head, hands = c.get('space', ('root', 'chest'))
     n = len(c['hx']); G = np.zeros((n, 22, 4)); G[..., 3] = 1; P = np.zeros((n, 22, 3))
     def child(b, q): i = B[b]; p = PARENT[i]; G[:, i] = qnorm(q); P[:, i] = P[:, p] + qrot(G[:, p], OFFSET[i])
     g = lambda b: G[:, B[b]]
@@ -174,7 +207,7 @@ def arm(c, s, S, sg, child, g, G, P, space):
     origin = P[:, B['upperChest']] if space == 'chest' else 0
     space_q = chest if space == 'chest' else ident
     target = side_vec(c, s, sg, ('px', 'py', 'pz'))
-    target = origin + qrot(space_q, target - REST[B['upperChest']]) if space == 'chest' else target
+    target = origin + qrot(space_q, target - CHEST_AT) if space == 'chest' else target
     # Raising the arm lifts the clavicle: without it an overhead reach looks dislocated.
     sh0 = P[:, B['upperChest']] + qrot(chest, REST[iu] - REST[B['upperChest']])
     reach = qrot(qinv(chest), unit(target - sh0))
@@ -196,6 +229,7 @@ def arm(c, s, S, sg, child, g, G, P, space):
     fingers, palm = side_vec(c, s, sg, ('gx', 'gy', 'gz')), side_vec(c, s, sg, ('nx', 'ny', 'nz'))
     fingers, palm = qrot(space_q, fingers), qrot(space_q, palm)
     fixed = align(along, (0, -1, 0), fingers, palm)
+    if s + 'hq' in c: local = qmul(low, c[s + 'hq'])
     hand = slerp(local, fixed, c[s + 'gw'])
     rel = qmul(qinv(low), hand); twist = qnorm(np.stack([rel[:, 0], 0 * rel[:, 0], 0 * rel[:, 0], rel[:, 3]], -1) + 1e-9)
     low = qmul(low, slerp(ident, twist, .5))
@@ -209,20 +243,21 @@ def leg(c, s, S, sg, child, g, P):
     foot = qmul(yaw, qmul(rx(pitch), rz(sg * c[s + 'fr'])))
     base = side_vec(c, s, sg, ('fx', 'fy', 'fz')) + np.array([0, ANKLE, REST[ih][2]])
     ankle = base + qrot(yaw, pivot) - qrot(foot, pivot)
-    follow = slerp(np.broadcast_to(np.array([0, 0, 0, 1.]), hips.shape), hips, c[s + 'ff'])
     ankle = ankle * (1 - w) + (P[:, 0] + qrot(hips, ankle - REST[0])) * w
-    foot = qmul(follow, foot)
-    # The knee points between the pelvis and the foot.
-    a = sg * (c[s + 'fw'] * .6 + c[s + 'kn'])
-    half = slerp(hips, foot, .3); fwd = qrot(half, np.array([0, 0, 1.])); fwd = fwd * [1, 0, 1] * (1 - w) + fwd * w
-    down = unit(ankle - hip); pole = unit(fwd - down * np.sum(fwd * down, -1, keepdims=True)); side = np.cross(down, pole)
-    pole = pole * np.cos(np.radians(a))[:, None] - side * np.sin(np.radians(a))[:, None]
+    foot = np.where(w > .5, qmul(hips, foot), foot)
+    if s + 'mix' in c:
+        a, near, turned = c[s + 'tracks']; f = c[s + 'follow'][:, None]; m = c[s + 'mix'][:, None] > .5
+        ankle = np.where(m, a * (1 - f) + (P[:, 0] + qrot(hips, near)) * f, ankle); foot = np.where(m, qmul(hips, turned), foot)
+    # The knee bends around the side axis of the pelvis, turned halfway towards the foot. The bias decides when the leg points sideways.
+    a = sg * (c[s + 'fw'] * .55 + c[s + 'kn']); down = unit(ankle - hip)
+    side = qrot(hips, qrot(ry(a), np.array([1., 0, 0]))); ahead = qrot(hips, qrot(ry(a), np.array([0, 0, 1.])))
+    pole = np.cross(down, side) + (.2 + .9 * np.abs(np.sum(down * side, -1, keepdims=True)) ** 2) * ahead
     mid, end, hinge = two_bone(hip, ankle, np.linalg.norm(OFFSET[il]), np.linalg.norm(OFFSET[ih]), pole)
     child(S + 'UpperLeg', align(OFFSET[il], (1, 0, 0), mid - hip, hinge))
     child(S + 'LowerLeg', align(OFFSET[ih], (1, 0, 0), end - mid, hinge))
     child(S + 'Foot', foot)
     # Toes stay flat on the ground while the heel lifts, and relax in the air.
-    ground = (1 - np.clip(c[s + 'fy'] / .07, 0, 1)) * (1 - c[s + 'ff'])
+    ground = (1 - np.clip(c[s + 'fy'] / .25, 0, 1)) * (1 - c[s + 'ff'])
     child(S + 'Toes', qmul(foot, rx(-np.clip(pitch, 0, 65) * ground + np.clip(pitch, 0, 30) * .25 * (1 - ground))))
 
 # ---------- Locomotion ----------
@@ -233,7 +268,7 @@ def gait(cycle, speed, duty, front, lift, heel_up, strike, direction=(0, 1), tra
 
     front = how far ahead of the hips the foot lands; lift = swing clearance; heel_up / strike = foot pitch when pushing off / landing;
     arms = (swing forward, swing back, elbow when forward, elbow when back)."""
-    T = times(cycle); ph = T / cycle; tau = 2 * np.pi; ctl = {k: np.full(len(T), float(v)) for k, v in (base or neutral()).items()}
+    T = times(cycle); ph = T / cycle; tau = 2 * np.pi; ctl = {k: np.full(len(T), float(v)) for k, v in (base or neutral()).items()}; ctl['space'] = ('root', 'chest')
     travel = speed * cycle * duty
     for s, off, sg in (('L', 0, 1), ('R', .5, -1)):
         p = (ph - off) % 1; stance = p < duty; u = np.clip(p / duty, 0, 1); w = np.clip((p - duty) / (1 - duty), 0, 1)
@@ -242,8 +277,8 @@ def gait(cycle, speed, duty, front, lift, heel_up, strike, direction=(0, 1), tra
         early = np.sin(np.pi * np.clip(w, 0, 1) ** .72); late = np.clip(w - .5, 0, .5) * 2
         y = np.where(stance, 0, lift * early ** 1.5 * (1 - .35 * late))
         # Landing foot flattens quickly; heel peels off during the last part of the stance.
-        roll = np.where(stance, strike * np.clip(1 - u / .22, 0, 1) ** 2 + heel_up * .72 * np.clip((u - .55) / .45, 0, 1) ** 2,
-                        np.interp(w, [0, .22, .5, .8, 1], [heel_up * .72, heel_up, heel_up * .45, strike * .8, strike]))
+        roll = np.where(stance, strike * np.clip(1 - u / .22, 0, 1) ** 2 + heel_up * .72 * np.clip((u - .4) / .6, 0, 1) ** 1.7,
+                        np.interp(w, [0, .22, .5, .8, 1], [heel_up * .72, heel_up, heel_up * .5, strike * .8 + heel_up * .06, strike]))
         ctl[s + 'fx'] = np.full(len(T), track) + z * direction[0] * sg
         ctl[s + 'fz'] = z * direction[1] - (0 if direction[1] else .0); ctl[s + 'fy'] = y; ctl[s + 'fp'] = roll; ctl[s + 'fw'] = np.full(len(T), float(toe_out))
         # Arms mirror the opposite leg with a soft delay in the forearm.
@@ -261,31 +296,291 @@ def gait(cycle, speed, duty, front, lift, heel_up, strike, direction=(0, 1), tra
 
 # ---------- Clips ----------
 CLIPS = {}
-def clip(name, ctl, loop=False, speed=0., duty=0., **space):
-    rot, hips, _, _ = solve(ctl, **space)
+def clip(name, ctl, loop=False, speed=0., duty=0.):
+    rot, hips, _, _ = solve(ctl)
     if loop: rot[-1] = rot[0] * np.where(np.sum(rot[-1] * rot[0], -1, keepdims=True) < 0, -1, 1); hips[-1] = hips[0]
     CLIPS[name] = dict(rot=rot, hips=hips, loop=loop, speed=speed, duty=duty)
 
+# --- Standing ---
+def relaxed(side=1):
+    """Weight on one leg, hip out, shoulders level. side=1 loads her right leg."""
+    p = pose(hip=(-.045, -.014, -.005), hr=(-6, 4, -7), sp=(-5, 7, 9), hd=(0, 2, 3), Rf=(.045, 0, -.03, 0, 7), Lf=(.095, 0, .075, 0, 17), Lk=8,
+             La=(6, 15, 16, 24), Ra=(-3, 13, 12, 13), Bw=(8, 0, 14))
+    return p if side > 0 else mirrored(p)
+def standing():
+    a, b = relaxed(1), relaxed(-1)
+    mid = pose(hip=(0, -.004, 0), hr=(0, 4, 0), Lf=(.07, 0, .02, 0, 10), Rf=(.07, 0, .02, 0, 10))
+    b2 = pose(b, La=(1, 12, 14, 16), Ra=(6, 14, 18, 24), hd=(-1, -4, -2))
+    clip('idle', keyed([(0, a), (4.2, pose(a, hd=(1, 5, 2), hip=(-.049, -.017, -.002))), (5.2, pose(mid, Lf=(.075, .0, .03, 14, 12))), (6.1, b2),
+                        (10, pose(b2, hip=(.049, -.017, 0), hd=(0, 3, -1))), (11.1, pose(mid, Rf=(.075, 0, .03, 14, 12))), (12, a)], True,
+                       lag={'n': .10, 'a': .08, 'w': .12, 's': .05}), True)
+    # Looks around with the whole upper body following the eyes.
+    lookl = pose(a, hd=(-3, 52, 3), sp=(-6, 18, 6), hr=(0, 4, -4), La=(8, 12, 14, 22))
+    lookr = pose(a, hd=(-6, -48, -3), sp=(-6, -14, 6), hr=(-7, 4, -5), Rh=(.17, 1.00, .07), Re=(1, .1, -.7), Rw=(35, 10, 0))
+    clip('idle_look', keyed([(0, a), (.7, lookl), (1.5, pose(lookl, hd=(-8, 58, 2))), (2.3, lookr), (3.3, pose(lookr, hd=(-2, -56, -4))), (4.2, a)], lag={'a': .08, 'w': .12, 'sp': .08, 'sy': .1, 'p': .06}))
+    # Tucks a strand of hair behind her ear.
+    brush = pose(a, hd=(4, 10, 12), sp=(-4, 8, 6), Rh=(.150, 1.345, .115), Re=(.8, -1, .15), Rg=(-.45, 1, -.25, -.75, -.2, -.8))
+    behind = pose(brush, hd=(2, 16, 14), sp=(-6, 10, 6), Rh=(.165, 1.36, .02), Re=(1, -.8, -.1), Rg=(-.25, 1, -.35, -.95, -.2, 0))
+    away = pose(a, hd=(0, 4, -4), sp=(-7, 3, 8), Rh=(.27, 1.20, .12), Re=(.6, -1, -.3), Rg=(.3, 1, .3, -.8, .2, .3))
+    clip('idle_hair', keyed([(0, a), (.65, brush), (1.0, pose(brush, Rh=(.155, 1.36, .07))), (1.45, behind), (1.85, away), (2.8, pose(a, Rg=(0, -1, .1, -1, 0, 0)))], lag={'n': .06, 'w': .08}))
+    # Rolls the shoulders and stretches the arms overhead.
+    up = pose(a, hip=(0, .004, 0), hr=(0, 0, 0), sp=(-14, 0, 0), hd=(-16, 0, 0), Lh=(.045, 1.80, .0), Rh=(.045, 1.80, .0), Be=(1, .2, .1), Bg=(.1, 1, 0, -.2, .1, 1), Lf=(.07, 0, .02, 0, 9), Rf=(.06, 0, -.01, 0, 8))
+    front = pose(up, sp=(-2, 0, 0), hd=(2, 0, 0), Lh=(.05, 1.25, .36), Rh=(.05, 1.25, .36), Be=(1, -.3, 0), Bg=(-.4, .3, 1, 0, -.3, 1), hr=(0, 3, 0))
+    clip('idle_stretch', keyed([(0, a), (.6, front), (1.35, up), (2.0, pose(up, sp=(-15, 0, 9), hip=(-.03, .0, 0))), (2.7, pose(up, sp=(-15, 0, -9), hip=(.03, 0, 0))), (3.7, a)], lag={'n': .08}))
+    # Brakes on the front foot when she stops running.
+    brake = pose(a, hip=(0, -.075, -.05), hr=(-10, -5, 0), sp=(2, 14, 0), hd=(3, 0, 0), Lf=(.07, 0, .20, -12, 8), Rf=(.07, 0, -.24, 28, 14), Las=-20, Laa=22, Lae=45, Ras=28, Raa=20, Rae=60)
+    clip('stop', keyed([(0, brake), (.12, pose(brake, hip=(0, -.10, -.02), hr=(-8, 2, 0), sp=(9, 10, 0), Lf=(.07, 0, .20, 0, 8))),
+                        (.38, pose(a, hip=(0, -.03, 0), Lf=(.08, 0, .10, 0, 12), Rf=(.05, .05, -.10, 22, 10), sp=(-3, 6, 2))), (.62, a)], lag={'n': .03, 'a': .03, 'w': .05}))
+
+# --- Walking and running ---
+READY = dict(Bh=(.085, 1.27, .40), Be=(.75, -1, -.1), Bg=(0, .02, 1, -1, 0, 0), sp=(1, 0, 0), hd=(0, 0, 0))
+def flipped(name, source):
+    """Mirror image of a finished clip."""
+    c = CLIPS[source]; swap = [B[n.replace('left', '#').replace('right', 'left').replace('#', 'right')] for n in BONES]
+    CLIPS[name] = {**c, 'rot': c['rot'][:, swap] * [1, -1, -1, 1], 'hips': c['hips'] * [-1, 1, 1]}
+
 def locomotion():
     def add(name, cycle, speed, duty, *a, **k): clip(name, gait(cycle, speed, duty, *a, **k), True, speed, duty)
-    add('walk', 1.0, 1.45, .62, .30, .045, 55, -20)
+    add('walk', .88, 1.8, .60, .35, .05, 58, -20, bob=.018, sway=.016, tilt=5, twist=8, lean=5, arms=(26, -20, 34, 20))
     add('jog', .72, 3.3, .40, .32, .20, 75, -8, bob=-.03, drop=-.055, twist=8, lean=8, arms=(35, -35, 95, 75), abduct=14)
-    add('run', .62, 5.2, .31, .36, .34, 95, -4, bob=-.035, drop=-.06, twist=10, lean=12, arms=(48, -52, 105, 80), abduct=16)
+    add('run', .62, 5.2, .31, .36, .34, 84, -4, bob=-.035, drop=-.06, twist=10, lean=12, arms=(48, -52, 105, 80), abduct=16)
+    add('sprint', .54, 7.2, .25, .40, .42, 92, -2, bob=-.035, drop=-.07, twist=12, lean=17, chest=3, arms=(62, -66, 100, 75), abduct=14)
+    # Aiming keeps the pistols steady, so only the legs and the pelvis move.
+    def aimed(name, cycle, speed, duty, front, lift, heel, strike, direction, turn=0):
+        c = gait(cycle, speed, duty, front, lift, heel, strike, direction, track=.06, bob=-.014, drop=-.065, sway=.012, twist=5, tilt=2.5, lean=5, base=pose(**READY))
+        steady = keyed([(0, pose(**READY)), (cycle, pose(**READY))])
+        for k in CHANNELS:
+            if k[1:] in ('as', 'aa', 'ae', 'wf', 'sf') or k in ('np', 'ny', 'nr'): c[k] = steady[k]
+        # Sideways she turns the pelvis into the run and twists the torso back towards the target.
+        c['hyaw'] += turn; c['Lfw'] += turn; c['Rfw'] -= turn
+        c['sy'] = turn * .1 - c['hyaw']; c['sr'] = -c['hroll']; c['sp'] = 1 - (c['hpitch'] - 5) * .8
+        clip(name, c, True, speed, duty)
+    aimed('aim_f', .62, 3.2, .42, .36, .13, 58, -8, (0, 1))
+    aimed('aim_b', .60, 3.2, .44, .36, .12, 22, 25, (0, -1))
+    aimed('aim_l', .60, 3.2, .42, .36, .12, 45, -6, (1, 0), 48)
+    aimed('aim_r', .60, 3.2, .42, .36, .12, 45, -6, (-1, 0), -48)
+    stance = pose(**READY, hip=(0, -.06, 0), hr=(-14, 5, 0), Lf=(.075, 0, .13, 0, 4), Rf=(.075, 0, -.13, 8, 24))
+    stance.update(sy=14)
+    # Crouched, hands ready near the ground.
+    low = dict(La=(26, 26, 26, 62), Ra=(14, 26, 26, 70), hd=(-4, 0, 0))
+    add('crouch_walk', .92, 1.6, .62, .30, .07, 42, -10, bob=.012, drop=-.31, sway=.02, twist=6, tilt=3, lean=30, chest=16, arms=(34, 6, 72, 55), abduct=24, track=.05)
+    CLIPS['crouch_walk']['rot'][:, B['head']] = qmul(CLIPS['crouch_walk']['rot'][:, B['head']], rx(-6))
+    c = pose(**low, hip=(0, -.36, -.04), hr=(-12, 30, 0), sp=(16, 8, 0), Lf=(.09, 0, .15, 0, 10), Rf=(.09, 0, -.17, 36, 16), Bk=8)
+    clip('crouch', keyed([(0, c), (1.5, pose(c, hip=(.01, -.37, -.04), hd=(-4, 8, 0))), (3.2, pose(c, hd=(-3, -8, 0))), (4.4, c)], True, lag={'a': .1}), True)
+    clip('aim_idle', keyed([(0, stance), (1.6, pose(stance, hip=(0, -.066, .004))), (3.2, stance)], True), True)
 
-def standing():
-    a = neutral()
-    clip('idle', keyed([(0, a), (2, a)], True), True)
+# --- Airborne, landings and dodges ---
+def spin(keys, dur):
+    """Samples (seconds, degrees) keys linearly smoothed: a somersault must not slow down at every key."""
+    T = times(dur); fine = np.interp(np.linspace(0, dur, 200), *zip(*keys)); k = np.ones(25) / 25
+    return np.interp(T, np.linspace(0, dur, 200), np.convolve(np.pad(fine, 12, 'edge'), k, 'valid'))
+def airborne():
+    push = pose(hip=(0, .01, .02), hr=(-6, 10, 0), sp=(-4, 8, 0), hd=(-6, 0, 0), Lf=(.05, .22, .16, 20, 4), Rf=(.05, .03, -.26, 62, 6), La=(-30, 20, 0, 40), Ra=(70, 18, 10, 50))
+    apex = pose(push, hr=(-8, 16, 0), sp=(4, 12, 0), hd=(4, 0, 0), Lf=(.06, .40, .28, 12, 4), Rf=(.06, .22, -.30, 60, 8), La=(5, 62, 0, 35), Ra=(60, 45, 10, 35))
+    clip('jump', keyed([(0, push), (.22, apex), (.55, pose(apex, Lf=(.07, .30, .20, 22, 6), Rf=(.07, .20, -.22, 55, 8), La=(15, 66, 0, 30), Ra=(40, 58, 5, 30)))], lag={'a': .03, 'w': .05}))
+    f = pose(hip=(0, 0, 0), hr=(-4, 8, 0), sp=(6, 6, 0), hd=(14, 0, 0), Lf=(.08, .20, .13, 28, 8), Rf=(.08, .14, -.12, 40, 10), La=(22, 70, 0, 32), Ra=(28, 66, 0, 36), Bw=(-14, 0, 0))
+    f2 = pose(f, hr=(2, 9, 0), sp=(5, 2, 2), Lf=(.08, .16, .08, 32, 8), Rf=(.08, .19, -.07, 34, 10), La=(34, 58, 0, 40), Ra=(16, 78, 0, 28))
+    clip('fall', keyed([(0, f), (.4, f2), (.8, f)], True, lag={'w': .06}), True)
+    # Long drop: arms windmill, legs run in the air.
+    w1 = pose(f, hr=(0, 14, 5), hd=(26, 0, 0), La=(130, 40, 0, 40), Ra=(-20, 75, 0, 30), Lf=(.09, .34, .22, 20, 8), Rf=(.09, .20, -.25, 50, 10), Bw=(-20, 0, 0))
+    w2 = pose(f, hr=(0, 12, 0), hd=(24, 0, 0), La=(60, 85, 0, 30), Ra=(50, 85, 0, 30), Lf=(.09, .24, .02, 30, 8), Rf=(.09, .28, .0, 35, 10), Bw=(-20, 0, 0))
+    clip('fall_long', keyed([(0, w1), (.2, w2), (.4, mirrored(w1)), (.6, mirrored(w2)), (.8, w1)], True), True)
+
+    a = relaxed()
+    crouch = pose(hip=(0, -.20, -.03), hr=(-6, 22, 0), sp=(14, 6, 0), hd=(8, 0, 0), Lf=(.09, 0, .09, 0, 10), Rf=(.09, 0, -.10, 18, 14), Bk=6, La=(-8, 38, 10, 45), Ra=(12, 40, 10, 50))
+    clip('land', keyed([(0, pose(crouch, hip=(0, -.05, 0), hr=(-4, 10, 0), sp=(4, 4, 0), La=(10, 55, 0, 30), Ra=(20, 55, 0, 30))), (.09, crouch), (.24, pose(a, hip=(-.01, -.07, 0), hr=(-4, 10, -2), Lf=(.09, 0, .085, 0, 14), Rf=(.07, 0, -.06, 4, 10))), (.45, a)], lag={'n': .03, 'a': .04, 'w': .05}))
+    # Hard landing: absorbs with one hand on the ground, holds a beat and rises.
+    low = pose(hip=(0, -.47, -.06), hr=(-12, 42, 0), sp=(26, -8, 0), hd=(20, 0, 0), Lf=(.13, 0, .20, 0, 16), Rf=(.10, 0, -.24, 46, 12), Lk=14, Rk=10,
+               Rh=(.16, .13, .30), Re=(1, .4, -.4), Rg=(-.25, -.35, 1, 0, -1, -.3), La=(-34, 48, 0, 42), Bs=(6, 0))
+    clip('land_hard', keyed([(0, pose(crouch, hip=(0, -.12, 0))), (.10, low), (.18, pose(low, hip=(0, -.50, -.05), hd=(24, 0, 0))), (.42, pose(low, hip=(0, -.48, -.06), hd=(-4, 6, 0))),
+                             (.72, pose(crouch, hip=(-.01, -.20, -.02), Rf=(.09, 0, -.14, 24, 12), hd=(4, 0, 0), Lf=(.10, 0, .14, 0, 14))), (1.05, a)], lag={'n': .04}, hands='root'))
+
+    # Forward roll over the right shoulder.
+    dive = pose(hip=(0, -.26, .05), hr=(0, 0, 0), sp=(34, 0, 0), hd=(28, 0, 0), Bh=(.17, 1.12, .52), Be=(1, -.4, 0), Bg=(-.2, 1, .5, 0, 0, 1), Lf=(.07, .02, .16, 0, 4), Rf=(.07, .05, -.36, 62, 6))
+    ball = pose(dive, hip=(0, -.60, .0), sp=(62, 0, 0), hd=(58, 0, 0), Bh=(.15, .98, .40), Be=(1, 0, .3), Bw=(25, 0, 10), Bf=(.08, .44, .30, 25, 0), Bff=1)
+    out = pose(hip=(0, -.40, -.05), hr=(0, 0, 0), sp=(30, 0, 0), hd=(16, 0, 0), Lf=(.08, 0, .18, 0, 6), Rf=(.08, 0, -.12, 38, 8), La=(20, 24, 0, 60), Ra=(30, 24, 0, 60))
+    c = keyed([(0, pose(dive, hip=(0, -.10, .02), sp=(14, 0, 0), Bh=(.17, 1.25, .45))), (.10, dive), (.20, pose(ball, hip=(0, -.42, .02))), (.30, ball), (.40, pose(ball, hip=(0, -.64, -.02))), (.50, out), (.70, pose(relaxed(), hip=(0, -.06, 0), hr=(0, 8, 0), Lf=(.08, 0, .10, 0, 8), Rf=(.07, 0, -.08, 10, 10)))],
+              over={'hpitch': spin([(0, 14), (.08, 45), (.44, 385), (.52, 392), (.70, 368)], .70)}, head='chest')
+    clip('roll', settle(c, .14, .48))
+    # Cartwheel to her left; mirrored for the right.
+    star = pose(sp=(-4, 0, 0), hd=(-14, 0, 0), Bh=(.19, 1.74, .03), Be=(1, 0, .2), Bg=(.25, 1, 0, 0, 0, 1), Bff=1, Bf=(.40, .10, 0, 40, 10), Bs=(8, 0))
+    reach = pose(star, hip=(.06, -.10, 0), Lf=(.32, 0, 0, 0, 30), Rf=(.14, .10, 0, 30, 10), Bff=0)
+    c = keyed([(0, pose(reach, hip=(0, -.06, 0), Bh=(.30, 1.50, .1), Lf=(.10, 0, 0, 0, 10), Rf=(.08, 0, 0, 10, 10))), (.13, reach), (.24, pose(star, hip=(0, -.10, 0))), (.36, pose(star, hip=(0, -.03, 0), Bf=(.46, .16, 0, 45, 10))), (.48, pose(star, hip=(0, -.12, 0))),
+               (.60, pose(hip=(0, -.12, 0), hd=(0, 0, 0), Bh=(.34, 1.45, .12), Lf=(.10, 0, 0, 12, 12), Rf=(.16, 0, 0, 0, 14))), (.75, pose(hip=(0, -.03, 0), Lf=(.09, 0, .03, 0, 10), Rf=(.08, 0, -.03, 0, 10)))],
+              over={'hroll': spin([(0, 0), (.08, -12), (.58, -352), (.75, -360)], .75)}, head='chest')
+    clip('cartwheel_l', c); flipped('cartwheel_r', 'cartwheel_l')
+    # Back flip in a tuck.
+    load = pose(hip=(0, -.20, -.05), hr=(0, 14, 0), sp=(6, 0, 0), hd=(0, 0, 0), Bf=(.07, 0, 0, 0, 6), Ba=(24, 20, 0, 30))
+    leap = pose(load, hip=(0, .08, -.04), sp=(-14, 0, 0), hd=(-12, 0, 0), Bf=(.06, .09, .01, 45, 4), Ba=(122, 18, 0, 18))
+    tuck = pose(leap, hip=(0, .28, 0), sp=(34, 0, 0), hd=(24, 0, 0), Bff=1, Bf=(.09, .42, .28, 30, 0), Bh=(.13, .86, .30), Be=(1, .1, -.3))
+    c = keyed([(0, load), (.09, pose(load, hip=(0, -.24, -.06), Ba=(60, 18, 0, 30))), (.20, leap), (.30, pose(tuck, hip=(0, .22, 0), Bh=(.17, 1.22, .36), sp=(14, 0, 0), Bf=(.08, .30, .20, 34, 0))), (.38, tuck), (.48, pose(tuck, hip=(0, .18, 0))), (.58, pose(load, hip=(0, -.06, -.02), Bf=(.08, .02, .04, 6, 8), Ba=(40, 40, 0, 40), Bff=0)), (.66, pose(load, hip=(0, -.20, -.03), Ba=(20, 36, 0, 40))), (.85, relaxed())],
+              over={'hpitch': spin([(0, 14), (.12, 0), (.18, -20), (.56, -345), (.64, -346), (.85, -356)], .85)}, head='chest')
+    clip('backflip', c)
+
+def settle(ctl, t0, t1, blend=.08):
+    """Moves the hips so the lowest part of the body just touches the ground between t0 and t1."""
+    radius = np.full(22, .07); radius[[B['head']]] = .02; radius[0] = .12; radius[[B[x] for x in ('leftHand', 'rightHand')]] = .03
+    radius[[B[x] for x in ('leftFoot', 'rightFoot')]] = .08
+    T = np.arange(len(ctl['hy'])) / FPS; w = np.clip((T - t0) / blend + 1, 0, 1) * np.clip((t1 - T) / blend + 1, 0, 1)
+    for _ in range(3):
+        _, _, P, G = solve(ctl)
+        crown = P[:, B['head']] + qrot(G[:, B['head']], np.array([0, .16, 0])); low = np.minimum((P[..., 1] - radius).min(1), crown[:, 1] - .07)
+        ctl['hy'] = ctl['hy'] - low * w
+    return ctl
+
+# --- Ledges, walls, poles and rope: hand targets are wrists in root space ---
+OVER = (0, 1, .55, 0, -.45, 1)       # fingers hooked over an edge
+TAUT, EDGE = 1.868, .295             # wrist of a hang with nearly straight arms: grips 1.95 up and 0.34 ahead of the root
+def hanging():
+    legs = dict(Lf=(.05, .075, -.01, 34, 4), Rf=(.045, .10, -.05, 42, 6))
+    h = pose(hip=(0, .055, .0), hr=(0, 3, 0), sp=(-5, 0, 0), hd=(-14, 0, 0), Bh=(.19, TAUT, EDGE), Be=(1, -.5, -.35), Bg=OVER, Bs=(6, 0), **legs)
+    sway = pose(h, hip=(.012, .049, -.01), hr=(4, 2, 1.5), sp=(-6, -3, -1), Lf=(.055, .085, -.035, 38, 4), Rf=(.05, .09, .0, 36, 6))
+    sway2 = pose(h, hip=(-.012, .059, .005), hr=(-4, 4, -1.5), sp=(-4, 3, 1), Lf=(.05, .07, .02, 32, 4), Rf=(.05, .14, -.10, 48, 6), hd=(-10, -6, 0))
+    clip('hang', keyed([(0, h), (1.1, sway), (2.4, sway2), (3.4, h)], True, lag={'f': .15, 'k': .1}, hands='root'), True)
+
+    # One cycle moves the body half a metre to her left: the leading hand reaches out, the other one closes.
+    step = .5; T = times(1.0); ph = T
+    def hand(off, x0, duty=.66):
+        p = (ph - off) % 1; w = np.clip((p - duty) / (1 - duty), 0, 1); e = w * w * (3 - 2 * w)
+        return x0 + np.where(p < duty, step * duty / 2 - step * p, -step * duty / 2 + step * duty * e), np.where(p < duty, 0, np.sin(np.pi * w))
+    c = {k: np.full(len(T), v) for k, v in h.items()}; tau = 2 * np.pi
+    lx, lift = hand(.34, .20); rx_, rift = hand(0.0, -.20)
+    c['space'] = ('root', 'root'); c['Lpx'] = lx; c['Rpx'] = -rx_; c['Lpy'] = TAUT + .055 * lift; c['Rpy'] = TAUT + .055 * rift; c['Lpz'] = EDGE - .03 * lift; c['Rpz'] = EDGE - .03 * rift
+    c['hx'] = .035 * np.sin(tau * (ph - .1)); c['hy'] = .045 + .02 * np.cos(2 * tau * (ph - .2)); c['hroll'] = 7 * np.sin(tau * (ph - .30)); c['hyaw'] = 6 + 5 * np.sin(tau * (ph - .1))
+    c['sr'] = -5 * np.sin(tau * (ph - .2)); c['ny'] = np.full(len(T), 34.); c['np'] = np.full(len(T), -10.); c['sy'] = np.full(len(T), 4.)
+    for s, d in (('L', .0), ('R', .12)):
+        swing = np.sin(tau * (ph - .45 - d)); c[s + 'fx'] = c[s + 'fx'] + .07 * swing * (1 if s == 'L' else -1); c[s + 'fy'] = .10 + .03 * swing; c[s + 'fz'] = -.03 - .04 * np.cos(tau * (ph - d))
+    clip('shimmy_l', c, True, step); flipped('shimmy_r', 'shimmy_l')
+
+    # Loses the left hand and dangles from the right one until she recovers or falls.
+    drop = pose(h, hip=(-.09, .03, -.04), hr=(26, 4, 9), sp=(-4, 10, 4), hd=(4, 26, 8), La=(-12, 32, 0, 22), Rh=(.155, TAUT, EDGE), Lf=(.10, .14, .18, 30, 6), Rf=(.03, .08, -.12, 46, 6))
+    kick = pose(drop, hip=(-.10, .015, -.06), hr=(36, 0, 12), hd=(10, 34, 10), La=(-38, 48, 0, 30), Lf=(.14, .26, -.10, 40, 8), Rf=(.05, .20, .18, 20, 6))
+    swipe = pose(drop, hip=(-.07, .04, -.02), hr=(14, 4, 5), La=(118, 30, 0, 40), hd=(-20, 18, 6), Lf=(.06, .22, .14, 24, 6), Rf=(.05, .08, -.14, 46, 6))
+    clip('slip', keyed([(0, h), (.20, drop), (.42, kick), (.64, swipe), (.78, pose(kick, La=(20, 60, 0, 20))), (1.0, drop)], lag={'n': .04, 'Lf': .05, 'Rf': .08}, hands='root'))
+
+    # Straight up a wall: opposite hand and foot move together. One cycle climbs 0.7 m.
+    rise = .7; duty = .6
+    def limb(off, top):
+        p = (ph - off) % 1; w = np.clip((p - duty) / (1 - duty), 0, 1); e = w * w * (3 - 2 * w)
+        return top - rise * duty + np.where(p < duty, rise * (duty - p), rise * duty * e), np.where(p < duty, 0, np.sin(np.pi * w))
+    c = {k: np.full(len(T), v) for k, v in pose(h, hip=(0, .0, .02), hr=(0, 6, 0), sp=(-2, 0, 0), hd=(-24, 0, 0), Bg=(0, 1, .35, 0, -.3, 1), Bk=26).items()}
+    c['space'] = ('root', 'root')
+    for s, off in (('L', 0), ('R', .5)):
+        y, l = limb(off, 1.80); c[s + 'py'] = y; c[s + 'pz'] = .27 - .06 * l; c[s + 'px'] = .19 + .03 * l
+        y, l = limb((off + .5) % 1, .62); c[s + 'fy'] = y; c[s + 'fz'] = .13 - .05 * l; c[s + 'fx'] = .11 + .03 * l; c[s + 'fp'] = np.full(len(T), -6.) + 14 * l; c[s + 'fw'] = np.full(len(T), 26.)
+    c['hx'] = .035 * np.cos(tau * (ph - .28)); c['hroll'] = -7 * np.cos(tau * (ph - .28)); c['hyaw'] = 8 * np.cos(tau * (ph - .05)); c['sr'] = 9 * np.cos(tau * (ph - .25)); c['hy'] = .02 * np.cos(2 * tau * (ph - .1)); c['ny'] = 8 * np.cos(tau * (ph - .85))
+    clip('wall', c, True, rise)
+
+def climbing():
+    """Pull-up onto the ledge. Written with the edge at the origin; `path` is the root motion the player controller applies."""
+    start, end = np.array([0, -1.95, -.34]), np.array([0, 0, .40])
+    ss = lambda x: (lambda t: t * t * (3 - 2 * t))(np.clip(x, 0, 1))
+    def path(p): return start + (end - start) * np.stack([0 * p, ss(p / .68), ss((p - .42) / .58)], -1)
+    dur = 1.0; k = lambda y, z: (0, y - start[1], z - start[2]); up = -start[1]
+    hang = pose(hip=k(-1.895, -.34), hr=(0, 3, 0), sp=(-5, 0, 0), hd=(-14, 0, 0), Bh=(.19, TAUT, EDGE), Be=(1, -.5, -.35), Bg=OVER, Lf=(.05, .075, -.01, 34, 4), Rf=(.045, .10, -.05, 42, 6))
+    pull = pose(hang, hip=k(-1.50, -.36), hr=(0, 10, 0), sp=(6, 0, 0), hd=(-18, 0, 0), Lf=(.07, .56, .09, 44, 6), Rf=(.07, .40, -.07, 56, 6), Be=(1, -1, -.6))
+    over = pose(hang, hip=k(-1.12, -.30), hr=(0, 26, 0), sp=(22, 0, 0), hd=(6, 0, 0), Bh=(.21, up + .06, .37), Bg=(-.35, -.1, 1, 0, -1, 0), Be=(1, .7, -1), Lf=(.07, .78, -.13, 60, 6), Rf=(.07, .98, -.02, 50, 6))
+    press = pose(over, hip=k(-.80, -.14), hr=(-6, 44, 0), sp=(24, 0, 0), hd=(8, 0, 0), Bh=(.22, up + .06, .41), Be=(1, .1, -.6), Lf=(.07, 1.01, -.23, 64, 6), Rf=(.12, 1.68, .21, 26, 16), Rk=18)
+    plant = pose(press, hip=k(-.52, .10), hr=(-8, 46, 0), sp=(22, 0, 0), hd=(-6, 0, 0), Rf=(.10, up, .52, 0, 12), Lf=(.07, 1.61, -.02, 60, 6), Bh=(.23, up + .07, .45), Rk=14)
+    rise = pose(hip=k(-.24, .30), hr=(-4, 26, 0), sp=(12, 0, 0), hd=(-6, 0, 0), Rf=(.09, up, .56, 0, 10), Lf=(.08, up + .10, .40, 30, 8), Ba=(18, 20, 10, 42), Bw=(6, 0, 14))
+    there = end[2] - start[2]
+    stand = pose(relaxed(), hip=(0, up - .02, there)); stand.update({q: stand[q] + v for s in 'LR' for q, v in ((s + 'fy', up), (s + 'fz', there))})
+    c = keyed([(0, hang), (.22, pull), (.40, over), (.56, press), (.72, plant), (.87, rise), (dur, stand)], lag={'n': .03}, hands='root')
+    move = path(times(dur) / dur) - start
+    for i, ax in ((1, 'y'), (2, 'z')):
+        c['h' + ax] = c['h' + ax] - move[:, i]
+        for s in 'LR': c[s + 'p' + ax] = c[s + 'p' + ax] - move[:, i]; c[s + 'f' + ax] = c[s + 'f' + ax] - move[:, i]
+    clip('climb', c)
+
+def swinging():
+    """Not played in time: the runtime picks a frame from the swing, legs behind (first) to legs ahead (last)."""
+    bar = dict(Bh=(.16, TAUT, -.03), Be=(1, -.2, -.6), Bg=(0, 1, .5, 0, -.5, 1), Bs=(8, 0))   # the root sits a little low, so the hips ride up
+    back = pose(**bar, hip=(0, .06, -.06), hr=(0, 20, 0), sp=(-20, 0, 0), hd=(-2, 0, 0), Bf=(.045, .10, -.44, 62, 2))
+    down = pose(**bar, hip=(0, .05, 0), hr=(0, 0, 0), sp=(-4, 0, 0), hd=(0, 0, 0), Bf=(.045, .04, -.04, 40, 2))
+    fore = pose(**bar, hip=(0, .09, .10), hr=(0, -26, 0), sp=(16, 0, 0), hd=(14, 0, 0), Bf=(.045, .34, .60, 26, 2))
+    clip('pole', keyed([(0, back), (.5, down), (1, fore)], hands='root'))
+    rope = dict(Rh=(.035, TAUT + .06, -.02), Lh=(.02, TAUT - .12, .0), Re=(1, -.3, -.4), Le=(1, -.8, -.2), Bg=(-.15, 1, .55, -1, 0, -.1), Bs=(6, 0))
+    back = pose(**rope, hip=(0, .11, -.10), hr=(8, 14, 0), sp=(-14, 0, 0), hd=(-4, 0, 0), Lf=(.05, .30, -.36, 58, 4), Rf=(.04, .10, -.42, 64, 4))
+    down = pose(**rope, hip=(0, .10, -.05), hr=(6, 2, 0), sp=(-4, 0, 0), hd=(0, 0, 0), Lf=(.06, .34, .06, 40, 6), Rf=(.045, .06, -.14, 48, 4))
+    fore = pose(**rope, hip=(0, .13, .03), hr=(0, -22, 0), sp=(12, 0, 0), hd=(12, 0, 0), Lf=(.06, .46, .50, 20, 4), Rf=(.05, .30, .46, 30, 4))
+    clip('rope', keyed([(0, back), (.5, down), (1, fore)], hands='root'))
+
+# --- Interaction and combat ---
+def working():
+    # The hands lie flat on the block, half a metre ahead.
+    at = dict(Bh=(.23, 1.09, .47), Be=(1, -.7, -.3), Bg=(-.1, 1, .15, 0, -.1, 1))
+    c = gait(1.0, 1.3, .64, .14, .06, 58, -8, bob=.008, drop=-.19, sway=.02, twist=5, tilt=3, lean=27, base=pose(**at, sp=(8, 0, 0)))
+    c['sp'] += 12; c['np'] += 4; c['hz'] -= .10
+    for s in 'LR': c[s + 'fz'] = c[s + 'fz'] - .24
+    c['space'] = ('root', 'root'); clip('push', c, True, 1.3, .64)
+    c = gait(1.0, 1.1, .64, .30, .06, 20, 22, (0, -1), bob=.008, drop=-.16, sway=.02, twist=4, tilt=3, lean=-10, base=pose(**at))
+    c['sp'] += 12; c['np'] += 4; c['hz'] -= .08
+    c['space'] = ('root', 'root'); clip('pull', c, True, 1.1, .64)
+    ready = pose(relaxed(), hr=(-4, 6, -2), Lf=(.08, 0, .14, 0, 8), Rf=(.08, 0, -.10, 6, 14))
+    grab = pose(ready, hip=(0, -.05, .05), hr=(-4, 14, 0), sp=(6, 0, 0), hd=(12, 0, 0), Lh=(.05, 1.16, .43), Rh=(.05, 1.20, .43), Be=(1, -.8, -.2), Bg=(-.5, .15, 1, -.6, -1, .2))
+    pull = pose(grab, hip=(0, -.14, -.05), hr=(-6, 26, 0), sp=(12, 0, 0), hd=(14, 0, 0), Lh=(.05, .80, .42), Rh=(.05, .83, .42), Bg=(-.5, -.5, 1, -.6, -1, -.4))
+    clip('lever', keyed([(0, ready), (.30, grab), (.42, pose(grab, hip=(0, -.02, .04), sp=(2, 0, 0))), (.72, pull), (.90, pose(pull, hip=(0, -.15, -.05))), (1.25, pose(ready, Bh=(.24, .87, .0), Bg=(.05, -1, .15, -1, 0, 0), Be=(.6, -.3, -1)))], lag={'n': .05}, hands='root'))
+
+GUARD = dict(La=(32, 24, 22, 98), Ra=(18, 26, 22, 108), Bw=(4, 0, 0))
+def fighting():
+    g = pose(**GUARD, hip=(0, -.05, 0), hr=(-16, 6, 0), sp=(4, 10, 0), hd=(0, 0, 0), Lf=(.07, 0, .14, 0, 6), Rf=(.07, 0, -.15, 14, 20))
+    # 1: right front kick.
+    chamber = pose(g, hip=(.03, -.03, .02), hr=(4, -4, -3), sp=(10, 2, 2), Rf=(.06, .62, .16, 10, 0), Lf=(.03, 0, .10, 0, 10), La=(40, 24, 20, 95), Ra=(-20, 28, 0, 70))
+    snap = pose(chamber, hip=(.03, -.01, .06), hr=(14, -20, -3), sp=(14, -6, 2), hd=(6, 0, 0), Rf=(.02, .98, .74, -30, 0), Lf=(.03, 0, .10, 8, 14), La=(30, 34, 10, 80), Ra=(-42, 34, 0, 40))
+    clip('kick_1', keyed([(0, g), (.10, chamber), (.18, snap), (.24, pose(snap, hip=(.03, -.012, .055))), (.33, chamber), (.52, pose(g, hr=(12, 6, 0), sp=(4, -8, 0), Rf=(.07, 0, .16, 0, 6), Lf=(.07, 0, -.12, 14, 20)))], lag={'n': .02, 'a': .02}))
+    # 2: left roundhouse at head height, pivoting on the right foot.
+    m = pose(g, hr=(12, 6, 0), sp=(4, -8, 0), Rf=(.07, 0, .16, 0, 6), Lf=(.07, 0, -.12, 14, 20), Ra=GUARD['La'], La=GUARD['Ra'])
+    knee = pose(m, hip=(-.05, -.02, .04), hr=(-30, -4, 14), sp=(4, 4, -4), hd=(0, 0, 0), Lf=(.30, .72, .02, 30, 0), Lk=30, Rf=(.03, 0, .10, 6, 50), La=(-10, 40, 0, 60))
+    round_ = pose(knee, hip=(-.09, .0, .07), hr=(-78, -8, 34), sp=(4, 34, -14), hd=(2, 0, 4), Lf=(-.05, 1.18, .66, 42, -40), Lk=30, Rf=(.02, 0, .10, 14, 92), La=(-46, 46, 0, 25), Ra=(44, 24, 30, 105))
+    clip('kick_2', keyed([(0, m), (.13, knee), (.23, round_), (.29, pose(round_, hr=(-92, -8, 32), Lf=(-.14, 1.12, .60, 42, -40))), (.40, pose(knee, hr=(-70, 0, 8), Lf=(.12, .50, .20, 30, 0), Rf=(.03, 0, .10, 0, 70))), (.60, pose(g, hr=(-24, 6, 0), sp=(4, 16, 0)))], lag={'n': .02, 'a': .02}))
+    # 3: spinning hook kick with the right heel: she turns away over her right shoulder and the leg sweeps across the front.
+    dur, hitting = .86, .40
+    wind = pose(g, hip=(0, -.12, 0), sp=(8, -20, 0), hd=(0, 0, 0), Lf=(.06, 0, .10, 0, 0), Rf=(.07, 0, -.13, 20, 10), La=(50, 26, 40, 90), Ra=(20, 40, 30, 80))
+    # The torso leans away from the kicking leg.
+    tilt = np.interp(times(dur), [0, .22, hitting, .54, dur], [0, 0, 1, 0, 0])
+    turn = spin([(0, -16), (.08, -4), (hitting, -266), (.56, -362), (.66, -376), (dur, -376)], dur)
+    c = keyed([(0, g), (.12, wind), (.26, pose(wind, hip=(.02, -.06, 0), sp=(6, -14, 0), Bff=1, Lf=(.05, .02, 0, 0, 0), Rf=(.07, .30, -.10, 30, 0), La=(20, 60, 0, 30), Ra=(0, 60, 0, 30))),
+               (hitting, pose(g, hip=(.05, -.02, 0), hr=(0, 0, 0), sp=(6, 0, 0), Bff=1, Lf=(.05, -.01, 0, 0, 0), Rf=(.62, .86, .10, -10, 40), La=(10, 75, 0, 20), Ra=(-10, 60, 0, 20))),
+               (.54, pose(wind, hip=(.02, -.05, 0), Bff=1, sp=(6, 10, 0), Lf=(.05, 0, 0, 0, 0), Rf=(.20, .40, .05, 20, 10), La=(20, 50, 0, 50), Ra=(10, 50, 0, 50))), (.68, pose(g, hip=(0, -.12, 0), sp=(10, 10, 0), hd=(0, 6, 0))), (dur, pose(g, hd=(0, 6, 0)))],
+              over={'hyaw': turn, 'hroll': -24 * tilt}, head='chest')
+    clip('kick_3', c)
+
+    hit = pose(g, hip=(0, -.08, -.10), hr=(14, -10, 4), sp=(-10, 16, -6), hd=(-14, 14, -8), La=(30, 60, 0, 35), Ra=(-24, 52, 0, 45), Lf=(.08, 0, .10, -10, 8), Rf=(.09, 0, -.26, 24, 16), Bw=(-20, 0, 0))
+    fold = pose(hit, hip=(0, -.13, -.09), hr=(6, 16, 2), sp=(20, 6, 0), hd=(20, 6, 0), La=(34, 18, 50, 100), Ra=(10, 40, 10, 60), Lf=(.08, 0, .10, 0, 8))
+    clip('hurt', keyed([(0, pose(hit, hip=(0, -.03, -.03), sp=(-2, 6, 0))), (.07, hit), (.22, fold), (.45, pose(relaxed(), Lf=(.08, 0, .09, 0, 10), Rf=(.07, 0, -.08, 6, 12)))], lag={'n': .03, 'a': .03, 'w': .05}))
+
+    # Staggers, drops to her knees and falls onto her right side.
+    knees = pose(hip=(0, -.44, -.02), hr=(4, 4, 0), sp=(12, 0, 0), hd=(26, 4, 4), Bf=(.08, .085, -.40, 82, 4), Bk=4, La=(6, 14, 20, 30), Ra=(4, 14, 20, 24))
+    topple = pose(knees, hip=(-.20, -.62, .02), hr=(8, 6, 48), sp=(10, -6, -6), hd=(20, 10, 30), Bf=(.05, .08, -.42, 84, 0), Ra=(52, 34, 0, 40), Rw=(-25, 0, 0), La=(30, 20, 30, 50))
+    lying = pose(topple, hip=(-.42, -.84, .02), hr=(6, 2, 86), sp=(16, -12, -2), hd=(18, 16, 84), Lf=(-.10, .10, -.30, 80, 10), Rf=(.22, .05, -.20, 80, 0), Ra=(84, 2, 0, 38), Rw=(0, 0, 0), La=(52, -6, 30, 62), Lk=-10)
+    c = keyed([(0, pose(hit, hip=(0, -.05, -.05))), (.12, hit), (.40, pose(fold, hip=(0, -.20, -.06))), (.72, knees), (.98, pose(knees, hip=(-.03, -.45, 0), hr=(5, 5, 8), hd=(30, 6, 14))),
+               (1.32, topple), (1.62, lying), (1.72, pose(lying, hip=(-.42, -.83, .02))), (1.85, lying)], lag={'n': .05}, hands='root')
+    clip('death', settle(c, 1.2, 1.9, .3))
+
+    r = relaxed(-1)
+    lift = pose(r, hd=(-14, -6, 4), sp=(-9, -6, -7), Rh=(.17, 1.80, .13), Re=(1, -.4, .2), Rg=(-.1, 1, .2, -.2, -.1, 1), Lh=(.175, 1.00, .03), Le=(1, .1, -.9), Lw=(30, 0, 0))
+    crouch = pose(r, hip=(.02, -.13, 0), hr=(4, 14, 3), sp=(8, 0, 0), hd=(10, 0, 0), Rh=(.12, 1.12, .27), Re=(1, -.7, -.2), Rg=(-.6, .6, .8, -.6, .2, -.6), Lh=(.175, 1.00, .03), Le=(1, .1, -.9), Lw=(30, 0, 0))
+    hug = pose(r, hd=(12, -10, -8), sp=(-3, 0, 4), Rh=(.05, 1.23, .22), Re=(1, -.9, -.2), Rg=(-1, .45, .2, -.1, .2, -1), Lh=(.03, 1.16, .23), Le=(1, -.9, -.2), Lg=(-1, .45, .15, -.1, .2, -1))
+    clip('victory', keyed([(0, r), (.45, crouch), (.85, pose(lift, hip=(.045, .006, 0), Rh=(.16, 1.83, .11))), (1.05, lift), (2.4, pose(lift, hd=(-16, -2, 3))), (3.1, hug), (3.5, pose(hug, hd=(14, -12, -9)))], lag={'n': .06}))
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0]); ap.add_argument('--source', help='KayKit Rogue.glb'); args = ap.parse_args()
-    build(args.source); OUT.mkdir(parents=True, exist_ok=True); size = pack(OUT / 'clips.bin')
+    check_rig(); build(); OUT.mkdir(parents=True, exist_ok=True); size = pack(OUT / 'clips.bin')
     print(f'{len(CLIPS)} clips, {sum(len(c["hips"]) for c in CLIPS.values()) / FPS:.1f} s, {size} bytes')
-def build(source=None):
-    standing(); locomotion()
+def check_rig():
+    """The clips only fit a body with these proportions: warn when the character has changed."""
+    path = ROOT / 'assets/kaia/kaia.bin'
+    if not path.exists(): return
+    data = path.read_bytes(); count = struct.unpack_from('<8I', data, 4)[1]; at = 36
+    for _ in range(count):
+        n = data[at]; name = data[at + 1:at + 1 + n].decode(); pos = struct.unpack_from('<3f', data, at + 3 + n); at += 15 + n
+        if name in B and np.abs(REST[B[name]] - pos).max() > .003: print(f'warning: {name} rests at {np.round(pos, 4)}, clips expect {REST[B[name]]}')
+def build():
+    standing(); locomotion(); airborne(); hanging(); climbing(); swinging(); working(); fighting()
 def pack(path):
     """'RDA1', u32 header size, JSON header, then i16 frames: hips (1/8000 m) and 22 quaternions (1/32767)."""
-    head = dict(fps=FPS, offset=OFFSET.round(5).tolist(), rest_hips=REST[0].round(5).tolist(),
-                clips=[dict(name=n, frames=len(c['hips']), looped=c['loop'], speed=c['speed'], duty=c['duty']) for n, c in CLIPS.items()])
+    edge = pose(hip=(0, .055, 0), Bh=(.19, TAUT, EDGE), Be=(1, -.5, -.35), Bg=OVER); hand = B['leftHand']
+    _, _, P, G = solve({**{k: np.array([v]) for k, v in edge.items()}, 'space': ('root', 'root')}); ledge = P[0, hand] + qrot(G[0, hand], (.078, -.02, 0))
+    head = dict(fps=FPS, ledge=round(float(ledge[1]), 4), offset=OFFSET.round(5).tolist(), clips=[dict(name=n, frames=len(c['hips']), looped=c['loop'], speed=c['speed'], duty=c['duty']) for n, c in CLIPS.items()])
     text = json.dumps(head, separators=(',', ':')).encode(); text += b' ' * (-len(text) % 4); body = b''
     for c in CLIPS.values():
         hips = np.clip(c['hips'] * 8000, -32767, 32767).round(); rot = (c['rot'].reshape(len(hips), -1) * 32767).round()

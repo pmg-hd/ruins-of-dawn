@@ -136,11 +136,12 @@ impl Layouts {
                     entry(0, BOTH, uniform::<Globals>(false)),
                     entry(1, FRAG, texture(wgpu::TextureSampleType::Depth)),
                     entry(2, FRAG, COMPARE),
-                    // Same atlas read as raw depth: GLSL cannot `textureLoad` a shadow sampler.
+                    // Same atlas read as raw depth: GLSL cannot read a shadow sampler without comparing.
                     entry(3, FRAG, texture(RAW)),
                     entry(4, FRAG, texture(COLOR)),
                     entry(5, FRAG, texture(COLOR)),
                     entry(6, FRAG, LINEAR),
+                    entry(7, FRAG, BindingType::Sampler(wgpu::SamplerBindingType::NonFiltering)),
                 ],
             ),
             globals_depth: make("globals depth", &[entry(0, BOTH, uniform::<Globals>(false))]),
@@ -262,9 +263,10 @@ impl Pipelines {
         }
     }
 
-    /// Drops the pipelines that no longer match; `ensure_*` rebuilds them.
-    pub fn configure(&mut self, samples: u32, shadow_taps: u32, target_format: wgpu::TextureFormat) {
-        if (samples, shadow_taps) != (self.samples, self.shadow_taps) {
+    /// Drops the pipelines that no longer match; `ensure_*` rebuilds them. Returns true if the mesh ones are gone.
+    pub fn configure(&mut self, samples: u32, shadow_taps: u32, target_format: wgpu::TextureFormat) -> bool {
+        let stale = (samples, shadow_taps) != (self.samples, self.shadow_taps);
+        if stale {
             (self.samples, self.shadow_taps) = (samples, shadow_taps);
             self.meshes.clear();
             self.sky = None;
@@ -275,6 +277,7 @@ impl Pipelines {
             self.post.clear();
             self.ui = None;
         }
+        stale
     }
 
     pub fn ensure_fixed(&mut self, gpu: &Gpu) {

@@ -5,5 +5,7 @@
 | Kaia (base body, face, suit) | VRoid sample model "Vita", pixiv, via github.com/madjin/vrm-samples; heavily modified | CC0 1.0 |
 | Animation clips | KayKit Adventurers, Kay Lousberg (kaylousberg.com); retargeted | CC0 1.0 |
 | Temple kit | KayKit Dungeon Remastered, Kay Lousberg (kaylousberg.com); recoloured | CC0 1.0 |
+| Kaia's voice: jumps, attacks, pain, healing | "Female RPG Voice Starter Pack", Cici Fyre (cicifyre.itch.io) | CC0 1.0 |
+| Kaia's voice: efforts, falls | "Female Hurt Grunts & Groans", AuraVoice, via opengameart.org | CC0 1.0 |
 
-Fonts and any further source are listed in the `CREDITS.txt` of each asset folder. Music and sound effects are synthesised by the game.
+Fonts and any further source are listed in the `CREDITS.txt` of each asset folder. Music and all other sound effects are synthesised by the game.

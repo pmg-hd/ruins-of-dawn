@@ -1,6 +1,14 @@
 //! One-shot sounds placed in the world around the listener.
-use super::{bank::Bank, dsp::*, sfx::Cue};
-use crate::types::{Sfx, Vec3};
+use super::{
+    bank::Bank,
+    dsp::*,
+    sample::{Playhead, read_recording},
+    sfx::{Cue, Mix},
+};
+use crate::{
+    types::{Sfx, Vec3},
+    voice::Line,
+};
 
 const SHOTS: usize = 32;
 /// Above this many, the quietest one fades out to keep a slot free.
@@ -19,15 +27,35 @@ pub struct Listener {
     pub right: Vec3,
 }
 
+/// Kaia's recorded lines; they come much louder than the synthesised effects.
+const SPEECH: Mix = Mix { gain: 0.42, reach: Some(8.0), reverb: 0.8, duck: 0.0, wander: 0.0, variants: 1 };
+
+#[derive(Clone, Copy)]
+enum Source {
+    Cue(Cue, usize),
+    Line(Line),
+}
+impl Source {
+    fn read(&self, bank: &Bank, pos: &mut Playhead, step: f32, out: &mut Block) -> bool {
+        match self {
+            Self::Cue(cue, variant) => bank.cue(*cue).and_then(|v| v.get(*variant)).is_some_and(|s| s.read(pos, step, out)),
+            Self::Line(l) => read_recording(l.pcm, pos, step, out),
+        }
+    }
+    fn is(&self, cue: Cue) -> bool {
+        matches!(self, Self::Cue(c, _) if *c == cue)
+    }
+}
+
 #[derive(Clone, Copy)]
 struct Shot {
     on: bool,
     dying: bool,
-    cue: Cue,
-    variant: usize,
+    source: Source,
+    mix: Mix,
     at: Vec3,
-    pos: f64,
-    step: f64,
+    pos: Playhead,
+    step: f32,
     gain: Frame2,
     send: f32,
     filter: OnePole,
@@ -37,10 +65,10 @@ impl Shot {
     const OFF: Self = Self {
         on: false,
         dying: false,
-        cue: Cue::Drip,
-        variant: 0,
+        source: Source::Cue(Cue::Drip, 0),
+        mix: SPEECH,
         at: Vec3::ZERO,
-        pos: 0.0,
+        pos: Playhead::START,
         step: 1.0,
         gain: [0.0; 2],
         send: 0.0,
@@ -57,8 +85,7 @@ struct Heard {
     tone: f32,
 }
 
-fn hear(cue: Cue, at: Vec3, ears: &Listener) -> Heard {
-    let mix = cue.mix();
+fn hear(mix: &Mix, at: Vec3, ears: &Listener) -> Heard {
     let Some(reach) = mix.reach else { return Heard { gain: [mix.gain; 2], send: mix.gain * mix.reverb, tone: 1.0 } };
     let d = at - ears.pos;
     let dist = d.length();
@@ -98,14 +125,13 @@ impl Shots {
 
     pub fn play(&mut self, bank: &Bank, cue: Cue, at: Vec3) {
         let Some(variants) = bank.cue(cue) else { return };
-        let heard = hear(cue, at, &self.ears);
+        let mix = cue.mix();
+        let heard = hear(&mix, at, &self.ears);
         let audible = heard.gain[0].max(heard.gain[1]) > 0.002;
-        if !audible || self.shots.iter().any(|s| s.on && s.cue == cue && s.age < ECHO) {
+        if !audible || self.shots.iter().any(|s| s.on && s.source.is(cue) && s.age < ECHO) {
             return;
         }
         self.make_room(cue);
-        let Some(slot) = self.shots.iter().position(|s| !s.on) else { return };
-        let mix = cue.mix();
         // Never the same variant twice in a row.
         let mut variant = self.rng.bits() as usize % variants.len();
         if variant == self.last_variant {
@@ -113,12 +139,24 @@ impl Shots {
         }
         self.last_variant = variant;
         let semitones = self.rng.signed() * mix.wander / 100.0 + self.gem_run(cue);
-        self.shots[slot] =
-            Shot { on: true, cue, variant, at, step: (semitones / 12.0).exp2() as f64, gain: heard.gain, send: heard.send, ..Shot::OFF };
+        self.start(Source::Cue(cue, variant), mix, (semitones / 12.0).exp2(), at);
         let near = (heard.gain[0] + heard.gain[1]) / (2.0 * mix.gain);
         if mix.duck * near > self.duck {
             self.duck = mix.duck * near;
             self.duck_hold = 0.25;
+        }
+    }
+
+    /// Kaia has one mouth: a new line cuts off the previous one.
+    pub fn say(&mut self, line: Line, at: Vec3) {
+        self.shots.iter_mut().filter(|s| matches!(s.source, Source::Line(_))).for_each(|s| s.dying = true);
+        self.start(Source::Line(line), Mix { gain: SPEECH.gain * line.gain, ..SPEECH }, line.rate, at);
+    }
+
+    fn start(&mut self, source: Source, mix: Mix, step: f32, at: Vec3) {
+        let heard = hear(&mix, at, &self.ears);
+        if let Some(slot) = self.shots.iter_mut().find(|s| !s.on) {
+            *slot = Shot { on: true, source, mix, at, step, gain: heard.gain, send: heard.send, ..Shot::OFF };
         }
     }
 
@@ -132,9 +170,10 @@ impl Shots {
     }
 
     fn make_room(&mut self, cue: Cue) {
-        let copies = self.shots.iter().filter(|s| s.on && !s.dying && s.cue == cue).count();
+        let copies = self.shots.iter().filter(|s| s.on && !s.dying && s.source.is(cue)).count();
         if copies >= COPIES {
-            let oldest = self.shots.iter_mut().filter(|s| s.on && !s.dying && s.cue == cue).max_by(|a, b| a.age.total_cmp(&b.age));
+            let oldest =
+                self.shots.iter_mut().filter(|s| s.on && !s.dying && s.source.is(cue)).max_by(|a, b| a.age.total_cmp(&b.age));
             oldest.into_iter().for_each(|s| s.dying = true);
         } else if self.active() >= CROWD {
             let level = |s: &Shot| s.gain[0] + s.gain[1];
@@ -160,7 +199,7 @@ impl Shots {
             self.duck *= 1.0 - block_rate(0.45);
         }
         for s in self.shots.iter_mut().filter(|s| s.on) {
-            let heard = hear(s.cue, s.at, &self.ears);
+            let heard = hear(&s.mix, s.at, &self.ears);
             let goal = if s.dying { [0.0; 2] } else { heard.gain };
             let goal_send = if s.dying { 0.0 } else { heard.send };
             // Follows a moving listener without zipper noise.
@@ -168,8 +207,7 @@ impl Shots {
             let to = [s.gain[0] + (goal[0] - s.gain[0]) * ease, s.gain[1] + (goal[1] - s.gain[1]) * ease];
             let to_send = s.send + (goal_send - s.send) * ease;
             let mut x = SILENCE;
-            let sample = bank.cue(s.cue).and_then(|v| v.get(s.variant));
-            let more = sample.is_some_and(|sample| sample.read(&mut s.pos, s.step, &mut x));
+            let more = s.source.read(bank, &mut s.pos, s.step, &mut x);
             for (i, ((x, dry), space)) in x.iter().zip(dry.iter_mut()).zip(space.iter_mut()).enumerate() {
                 let k = i as f32 / BLOCK as f32;
                 let y = if heard.tone < 0.93 { s.filter.low(x[0], heard.tone) } else { x[0] };

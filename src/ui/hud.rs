@@ -46,7 +46,10 @@ struct Counter {
 }
 impl Default for Counter {
     fn default() -> Self {
-        Self { value: 0, since: f32::MAX }
+        Self {
+            value: 0,
+            since: f32::MAX,
+        }
     }
 }
 impl Counter {
@@ -98,8 +101,18 @@ impl HudState {
         approach(&mut self.hp_lag, h.hp, lag, dt);
         approach(&mut self.focus, h.focus, 10.0, dt);
         approach(&mut self.heat, h.heat, 16.0, dt);
-        approach(&mut self.reticle, if h.reticle { 1.0 } else { 0.0 }, 14.0, dt);
-        approach(&mut self.lock, if h.lock.is_some() { 1.0 } else { 0.0 }, 12.0, dt);
+        approach(
+            &mut self.reticle,
+            if h.reticle { 1.0 } else { 0.0 },
+            14.0,
+            dt,
+        );
+        approach(
+            &mut self.lock,
+            if h.lock.is_some() { 1.0 } else { 0.0 },
+            12.0,
+            dt,
+        );
         self.medkits.update(h.medkits, dt);
         self.gems.update(h.gems, dt);
         self.secrets.update(h.secrets, dt);
@@ -112,19 +125,62 @@ impl HudState {
         self.update_boss(dt, h);
     }
     fn update_boss(&mut self, dt: f32, h: &Hud) {
-        let (name, hp, phase) = h.boss.map_or((None, 0.0, 0), |(n, hp, phase)| (Some(n), hp, phase));
+        let (name, hp, phase) = h
+            .boss
+            .map_or((None, 0.0, 0), |(n, hp, phase)| (Some(n), hp, phase));
         if name.is_some() && self.boss.shown < 0.01 {
             // The bar fills up while it appears.
             (self.boss_hp, self.boss_lag, self.boss_phase) = (0.0, 0.0, phase);
         }
         self.boss.update(name, 5.0, dt);
-        let (fall, trail) = if hp > self.boss_hp { (3.0, 3.0) } else { (14.0, 1.8) };
+        let (fall, trail) = if hp > self.boss_hp {
+            (3.0, 3.0)
+        } else {
+            (14.0, 1.8)
+        };
         approach(&mut self.boss_hp, hp, fall, dt);
         approach(&mut self.boss_lag, hp, trail, dt);
         self.boss_phase_age += dt;
         if name.is_some() && phase != self.boss_phase {
             self.boss_phase = phase;
             self.boss_phase_age = 0.0;
+        }
+    }
+    /// State that has finished easing, for screenshots taken without the frames before them.
+    pub fn settled(h: &Hud, time: f32) -> Self {
+        let shown = |on: bool| if on { 1.0 } else { 0.0 };
+        let still = |value| Counter {
+            value,
+            ..Default::default()
+        };
+        let (boss, boss_hp, phase) = h
+            .boss
+            .map_or((None, 0.0, 1), |(n, hp, phase)| (Some(n), hp, phase));
+        Self {
+            time,
+            hp: h.hp,
+            hp_lag: h.hp,
+            focus: h.focus,
+            heat: h.heat,
+            medkits: still(h.medkits),
+            gems: still(h.gems),
+            secrets: still(h.secrets),
+            objective: h.objective,
+            objective_age: 2.0,
+            prompt: Lingering {
+                value: h.prompt,
+                shown: shown(h.prompt.is_some()),
+            },
+            lock: shown(h.lock.is_some()),
+            reticle: shown(h.reticle),
+            boss: Lingering {
+                value: boss,
+                shown: shown(boss.is_some()),
+            },
+            boss_hp,
+            boss_lag: boss_hp,
+            boss_phase: phase,
+            boss_phase_age: 10.0,
         }
     }
     /// The objective toast returns when play resumes, as a reminder.
@@ -146,16 +202,26 @@ impl HudState {
         p.glow(c, Vec2::splat(R * 2.0), theme::ABYSS.with_w(0.5));
         p.disc(c, R - 13.0, theme::NIGHT.with_w(0.62));
         let color = theme::health_color(self.hp);
-        let danger = if self.hp < LOW_HEALTH { 0.5 + 0.5 * (self.time * 6.0).sin() } else { 0.0 };
+        let danger = if self.hp < LOW_HEALTH {
+            0.5 + 0.5 * (self.time * 6.0).sin()
+        } else {
+            0.0
+        };
         if danger > 0.0 {
             p.glow(c, Vec2::splat(R * 1.9), theme::DANGER.with_w(0.5 * danger));
         }
         let at = |v: f32| GAUGE_START + GAUGE_SWEEP * v.clamp(0.0, 1.0);
         p.arc(c, R, at(0.0), at(1.0), 8.0, |_| theme::NIGHT.with_w(0.78));
-        p.arc(c, R, at(self.hp), at(self.hp_lag), 5.0, |_| theme::IVORY.with_w(0.75));
+        p.arc(c, R, at(self.hp), at(self.hp_lag), 5.0, |_| {
+            theme::IVORY.with_w(0.75)
+        });
         let deep = theme::mix(color, theme::NIGHT, 0.25);
-        p.arc(c, R, at(0.0), at(self.hp), 5.0, |t| theme::mix(deep, color, t));
-        p.arc(c, R + 5.6, at(0.0), at(1.0), 1.1, |_| theme::GOLD.with_w(0.85));
+        p.arc(c, R, at(0.0), at(self.hp), 5.0, |t| {
+            theme::mix(deep, color, t)
+        });
+        p.arc(c, R + 5.6, at(0.0), at(1.0), 1.1, |_| {
+            theme::GOLD.with_w(0.85)
+        });
         for end in [0.0, 1.0] {
             p.diamond(c + Vec2::from_angle(at(end)) * (R + 5.6), 3.2, theme::GOLD);
         }
@@ -166,19 +232,32 @@ impl HudState {
     }
     fn draw_focus(&self, p: &mut Painter, c: Vec2, r: f32) {
         let end = GAUGE_START + GAUGE_SWEEP * self.focus.clamp(0.0, 1.0);
-        p.arc(c, r, GAUGE_START, GAUGE_START + GAUGE_SWEEP, 2.6, |_| theme::AETHER.with_w(0.18));
+        p.arc(c, r, GAUGE_START, GAUGE_START + GAUGE_SWEEP, 2.6, |_| {
+            theme::AETHER.with_w(0.18)
+        });
         p.arc(c, r, GAUGE_START, end, 2.6, |_| theme::AETHER);
         if self.focus > 0.98 {
             let pulse = 0.5 + 0.5 * (self.time * 3.0).sin();
-            p.arc(c, r, GAUGE_START, end, 7.0, |_| theme::AETHER.with_w(0.14 + 0.16 * pulse));
+            p.arc(c, r, GAUGE_START, end, 7.0, |_| {
+                theme::AETHER.with_w(0.14 + 0.16 * pulse)
+            });
         }
     }
     fn draw_counters(&self, p: &mut Painter, origin: Vec2) {
         for i in 0..MAX_MEDKITS {
             let full = i < self.medkits.value;
-            let pop = if i + 1 == self.medkits.value { self.medkits.pop() } else { 1.0 };
+            let pop = if i + 1 == self.medkits.value {
+                self.medkits.pop()
+            } else {
+                1.0
+            };
             p.with_alpha(if full { 0.95 } else { 0.55 }, |p| {
-                icons::medkit(p, origin + vec2(8.0 + i as f32 * 25.0, 0.0), 9.0 * pop, full);
+                icons::medkit(
+                    p,
+                    origin + vec2(8.0 + i as f32 * 25.0, 0.0),
+                    9.0 * pop,
+                    full,
+                );
             });
         }
         let style = sans(20.0).shadow(0.8);
@@ -210,19 +289,44 @@ impl HudState {
         let show = ease_out(ramp(age, 0.3, 0.5));
         // After the toast only a faint reminder stays.
         let rest = ease_in_out(ramp(age, OBJECTIVE_SECONDS, 1.2));
-        let text = Paragraph::new(p.fonts, icons, t(self.objective), sans(19.0).shadow(0.8), 300.0);
+        let text = Paragraph::new(
+            p.fonts,
+            icons,
+            t(self.objective),
+            sans(19.0).shadow(0.8),
+            300.0,
+        );
         p.with_alpha(show * (1.0 - 0.45 * rest), |p| {
             p.with_offset(vec2((show - 1.0) * 30.0, 0.0), |p| {
                 let toast = 1.0 - rest;
                 let bottom = at.y + 16.0 + text.height();
-                let shade = theme::ABYSS.with_w(0.42 * toast);
-                let clear = shade.with_w(0.0);
-                p.gradient(Rect::new(at.x - 18.0, at.y - 18.0, 400.0, bottom - at.y + 30.0), [shade, clear, clear, shade]);
+                let middle = vec2(at.x + 120.0, (at.y + bottom) * 0.5);
+                let radii = vec2(330.0, bottom - at.y + 50.0);
+                p.glow(middle, radii, theme::ABYSS.with_w(0.5 * toast));
                 p.star(vec2(at.x, at.y), 9.0, 0.0, theme::GOLD);
-                let label = display(16.0).color(theme::GOLD).tracking(0.14).shadow(0.7);
-                p.text(vec2(at.x + 18.0, at.y), Align::Left, &label, t("ui.hud.objective"));
-                p.line(vec2(at.x, at.y + 14.0), vec2(at.x, bottom), 1.2, theme::GOLD.with_w(0.55));
-                p.paragraph(vec2(at.x + 18.0, at.y + 14.0), Align::Left, &text, usize::MAX, icons);
+                let label = display(17.0)
+                    .color(theme::GOLD_BRIGHT)
+                    .tracking(0.12)
+                    .shadow(0.95);
+                p.text(
+                    vec2(at.x + 18.0, at.y),
+                    Align::Left,
+                    &label,
+                    t("ui.hud.objective"),
+                );
+                p.line(
+                    vec2(at.x, at.y + 14.0),
+                    vec2(at.x, bottom),
+                    1.2,
+                    theme::GOLD.with_w(0.55),
+                );
+                p.paragraph(
+                    vec2(at.x + 18.0, at.y + 14.0),
+                    Align::Left,
+                    &text,
+                    usize::MAX,
+                    icons,
+                );
             });
         });
     }
@@ -235,7 +339,9 @@ impl HudState {
             }
             None if self.reticle > 0.02 => {
                 let c = vec2(p.w, p.h) * 0.5;
-                p.with_alpha(self.reticle, |p| draw_crosshair(p, c, 1.0 + self.heat * 0.7));
+                p.with_alpha(self.reticle, |p| {
+                    draw_crosshair(p, c, 1.0 + self.heat * 0.7)
+                });
                 self.draw_heat(p, c);
             }
             None => {}
@@ -248,12 +354,21 @@ impl HudState {
             p.ring(c, r, 5.0, theme::ABYSS.with_w(0.35));
             p.ring(c, r, 1.2, theme::IVORY.with_w(0.5));
             let start = -PI * 0.5;
-            p.arc(c, r, start, start + TAU * hp.clamp(0.0, 1.0), 3.2, |_| theme::DANGER);
+            p.arc(c, r, start, start + TAU * hp.clamp(0.0, 1.0), 3.2, |_| {
+                theme::DANGER
+            });
             for i in 0..4 {
                 let dir = Vec2::from_angle(spin + i as f32 * PI * 0.5);
                 let side = dir.perp();
                 let tip = c + dir * (r + 5.0);
-                p.fill(&[tip, tip + dir * 9.0 + side * 5.0, tip + dir * 9.0 - side * 5.0], theme::GOLD);
+                p.fill(
+                    &[
+                        tip,
+                        tip + dir * 9.0 + side * 5.0,
+                        tip + dir * 9.0 - side * 5.0,
+                    ],
+                    theme::GOLD,
+                );
             }
             p.star(c, 7.0, 0.0, theme::IVORY.with_w(0.9));
         });
@@ -263,28 +378,53 @@ impl HudState {
         if self.heat < 0.03 {
             return;
         }
-        let hot = ramp(self.heat, 0.55, 0.4);
-        let blink = if self.heat > 0.95 { 0.6 + 0.4 * (self.time * 22.0).sin() } else { 1.0 };
-        let color = theme::mix(theme::AETHER, theme::DANGER, hot).with_w(blink);
+        // Red is kept for the overheated state, when the pistols refuse to fire.
+        let over = self.heat > 0.95;
+        let blink = if over {
+            0.6 + 0.4 * (self.time * 22.0).sin()
+        } else {
+            1.0
+        };
+        let warm = theme::mix(theme::IVORY, theme::WARNING, ramp(self.heat, 0.3, 0.5));
+        let color = if over { theme::DANGER } else { warm }.with_w(blink);
         let (r, from, to) = (46.0, PI * 0.28, -PI * 0.28);
         p.with_alpha(ramp(self.heat, 0.03, 0.1), |p| {
             p.arc(c, r, from, to, 6.0, |_| theme::ABYSS.with_w(0.45));
-            p.arc(c, r, from, from + (to - from) * self.heat.min(1.0), 3.4, |_| color);
+            p.arc(
+                c,
+                r,
+                from,
+                from + (to - from) * self.heat.min(1.0),
+                3.4,
+                |_| color,
+            );
         });
     }
 
     fn draw_boss(&self, p: &mut Painter) {
-        let Some(name) = self.boss.value.filter(|_| self.boss.shown > 0.01) else { return };
+        let Some(name) = self.boss.value.filter(|_| self.boss.shown > 0.01) else {
+            return;
+        };
         let show = self.boss.shown;
         let width = (p.w - 620.0).clamp(340.0, 620.0) * (0.55 + 0.45 * show);
         let c = vec2(p.w * 0.5, 66.0);
         p.with_alpha(show, |p| {
-            p.glow(c - vec2(0.0, 14.0), vec2(width * 0.7, 66.0), theme::ABYSS.with_w(0.5));
-            let style = display(23.0).tracking(0.16).shadow(0.8).fit(p.fonts, t(name), width);
+            p.glow(
+                c - vec2(0.0, 14.0),
+                vec2(width * 0.7, 66.0),
+                theme::ABYSS.with_w(0.5),
+            );
+            let style = display(23.0)
+                .tracking(0.16)
+                .shadow(0.8)
+                .fit(p.fonts, t(name), width);
             p.text(c - vec2(0.0, 27.0), Align::Center, &style, t(name));
             let bar = Rect::centered(c, width, 9.0);
             p.rounded(bar.grow(2.0), 6.0, |_| theme::NIGHT.with_w(0.85));
-            let part = |v: f32| Rect { max: vec2(bar.min.x + width * v.clamp(0.0, 1.0), bar.max.y), ..bar };
+            let part = |v: f32| Rect {
+                max: vec2(bar.min.x + width * v.clamp(0.0, 1.0), bar.max.y),
+                ..bar
+            };
             if self.boss_lag > 0.005 {
                 p.rounded(part(self.boss_lag), 4.5, |_| theme::IVORY.with_w(0.8));
             }
@@ -292,11 +432,18 @@ impl HudState {
                 let flash = 1.0 - ramp(self.boss_phase_age, 0.0, 0.8);
                 let hot = theme::mix(theme::DANGER, theme::IVORY, flash);
                 let warm = theme::mix(theme::WARNING, theme::IVORY, flash);
-                p.rounded(part(self.boss_hp), 4.5, |v| theme::mix(hot, warm, (v.x - bar.min.x) / width));
+                p.rounded(part(self.boss_hp), 4.5, |v| {
+                    theme::mix(hot, warm, (v.x - bar.min.x) / width)
+                });
             }
             p.rounded_outline(bar.grow(3.0), 7.0, 1.2, theme::GOLD.with_w(0.9));
             for side in [-1.0, 1.0] {
-                p.star(c + vec2(side * (width * 0.5 + 14.0), 0.0), 10.0, 0.0, theme::GOLD);
+                p.star(
+                    c + vec2(side * (width * 0.5 + 14.0), 0.0),
+                    10.0,
+                    0.0,
+                    theme::GOLD,
+                );
             }
             self.draw_phases(p, c + vec2(0.0, 19.0));
         });
@@ -307,22 +454,43 @@ impl HudState {
         for i in 0..phases {
             let at = c + vec2((i as f32 - (phases - 1) as f32 * 0.5) * 22.0, 0.0);
             let current = i + 1 == self.boss_phase.clamp(1, phases);
-            let pop = if current { ease_back(ramp(self.boss_phase_age, 0.0, 0.5)) } else { 1.0 };
+            let pop = if current {
+                ease_back(ramp(self.boss_phase_age, 0.0, 0.5))
+            } else {
+                1.0
+            };
             p.diamond(at, 6.5 * pop, theme::NIGHT.with_w(0.9));
             if i + 1 >= self.boss_phase {
-                p.diamond(at, 4.6 * pop, if current { theme::GOLD_BRIGHT } else { theme::GOLD_DEEP });
+                p.diamond(
+                    at,
+                    4.6 * pop,
+                    if current {
+                        theme::GOLD_BRIGHT
+                    } else {
+                        theme::GOLD_DEEP
+                    },
+                );
             } else {
                 p.diamond(at, 2.0, theme::MIST.with_w(0.7));
             }
         }
     }
 
+    /// Beside Kaia so that it never covers her; on touch screens above the buttons it refers to.
     fn draw_prompt(&self, p: &mut Painter, icons: &IconSet) {
-        let Some(key) = self.prompt.value.filter(|_| self.prompt.shown > 0.02) else { return };
+        let Some(key) = self.prompt.value.filter(|_| self.prompt.shown > 0.02) else {
+            return;
+        };
         let show = self.prompt.shown;
-        let c = vec2(p.w * 0.5, p.h - 218.0);
+        let (at, side) = if icons.device == Device::Touch {
+            (touch::prompt_corner(p.w), Align::Right)
+        } else {
+            (vec2(p.w * 0.5 + 132.0, p.h * 0.5 + 40.0), Align::Left)
+        };
         p.with_alpha(show, |p| {
-            p.with_offset(vec2(0.0, (1.0 - show) * 12.0), |p| prompt_pill(p, icons, key, c));
+            p.with_offset(vec2(0.0, (1.0 - show) * 12.0), |p| {
+                prompt_pill(p, icons, key, at, side)
+            });
         });
     }
 }
@@ -332,14 +500,22 @@ impl HudState {
 pub fn prompt_action(key: &str) -> Action {
     let named = |name: &str| match Icon::from_name(name) {
         Some(Icon::Do(a)) => Some(a),
+        _ if matches!(name, "climb" | "launch" | "leap" | "release_rope") => Some(Action::Jump),
+        _ if name.contains("yank") => Some(Action::Grapple),
         _ => None,
     };
-    let in_text = t(key).split('{').skip(1).find_map(|s| named(s.split('}').next()?));
-    in_text.or_else(|| key.rsplit('.').next().and_then(named)).unwrap_or(Action::Interact)
+    let in_text = t(key)
+        .split('{')
+        .skip(1)
+        .find_map(|s| named(s.split('}').next()?));
+    in_text
+        .or_else(|| key.rsplit('.').next().and_then(named))
+        .unwrap_or(Action::Interact)
 }
 
 const PROMPT_STYLE: Style = sans(21.0);
-fn prompt_pill(p: &mut Painter, icons: &IconSet, key: &str, c: Vec2) {
+/// `at` is the middle of its left or right end.
+fn prompt_pill(p: &mut Painter, icons: &IconSet, key: &str, at: Vec2, side: Align) {
     const ICON: f32 = 34.0;
     let icon = Icon::Do(prompt_action(key));
     // The icon leads the pill, so a token inside the text would repeat it.
@@ -349,15 +525,27 @@ fn prompt_pill(p: &mut Painter, icons: &IconSet, key: &str, c: Vec2) {
         _ => raw.to_owned(),
     };
     let label = label.split_whitespace().collect::<Vec<_>>().join(" ");
-    let style = PROMPT_STYLE.fit(p.fonts, &label, 420.0);
+    let style = PROMPT_STYLE.fit(p.fonts, &label, 250.0);
     let icon_w = icons.width(p.fonts, icon, ICON);
     let text_w = p.fonts.width(&style, &label);
-    let r = Rect::centered(c, icon_w + text_w + 50.0, 48.0);
+    let width = icon_w + text_w + 50.0;
+    let left = if side == Align::Right {
+        at.x - width
+    } else {
+        at.x
+    };
+    let r = Rect::new(left, at.y - 24.0, width, 48.0);
+    let c = r.center();
     p.glow(c, vec2(r.size().x * 0.7, 52.0), theme::ABYSS.with_w(0.4));
     p.rounded(r, 24.0, |_| theme::NIGHT.with_w(0.8));
     p.rounded_outline(r.grow(-3.0), 21.0, 1.1, theme::GOLD.with_w(0.7));
     icons.draw(p, icon, vec2(r.min.x + 13.0, c.y), ICON);
-    p.text(vec2(r.min.x + 13.0 + icon_w + 13.0, c.y), Align::Left, &style, &label);
+    p.text(
+        vec2(r.min.x + 13.0 + icon_w + 13.0, c.y),
+        Align::Left,
+        &style,
+        &label,
+    );
 }
 
 fn draw_crosshair(p: &mut Painter, c: Vec2, spread: f32) {
@@ -371,10 +559,35 @@ fn draw_crosshair(p: &mut Painter, c: Vec2, spread: f32) {
     }
 }
 
+/// Ring over the point the grapple would catch now.
+pub fn draw_grapple_mark(p: &mut Painter, c: Vec2, icons: &IconSet, time: f32) {
+    let beat = 0.5 + 0.5 * (time * 4.0).sin();
+    let r = 21.0 + 2.5 * beat;
+    p.glow(c, Vec2::splat(r * 2.2), theme::AETHER.with_w(0.35));
+    p.ring(c, r, 5.0, theme::ABYSS.with_w(0.4));
+    p.ring(c, r, 2.2, theme::AETHER);
+    for i in 0..4 {
+        p.diamond(
+            c + Vec2::from_angle(i as f32 * PI * 0.5) * (r + 6.0),
+            3.6,
+            theme::GOLD_BRIGHT,
+        );
+    }
+    let (icon, h) = (Icon::Do(Action::Grapple), 27.0);
+    let w = icons.width(p.fonts, icon, h);
+    icons.draw(p, icon, c - vec2(w * 0.5, 0.0), h);
+}
+
 /// "12:07", for the ending.
 pub fn play_time(seconds: f32) -> String {
     let s = seconds.max(0.0) as u32;
-    tf("ui.stats.clock", &[("m", &(s / 60).to_string()), ("s", &format!("{:02}", s % 60))])
+    tf(
+        "ui.stats.clock",
+        &[
+            ("m", &(s / 60).to_string()),
+            ("s", &format!("{:02}", s % 60)),
+        ],
+    )
 }
 
 #[cfg(test)]
@@ -386,17 +599,29 @@ mod tests {
         assert_eq!(prompt_action("prompt.grapple"), Action::Grapple);
         assert_eq!(prompt_action("prompt.climb.jump"), Action::Jump);
         assert_eq!(prompt_action("prompt.push"), Action::Interact);
+        assert_eq!(prompt_action("prompt.launch"), Action::Jump);
+        assert_eq!(prompt_action("prompt.release_block"), Action::Interact);
     }
 
     #[test]
     fn values_ease_towards_the_game() {
         let mut s = HudState::default();
-        let h = Hud { hp: 0.5, medkits: 2, gems: 3, boss: Some(("enemy.boss", 0.8, 1)), ..Default::default() };
+        let h = Hud {
+            hp: 0.5,
+            medkits: 2,
+            gems: 3,
+            boss: Some(("enemy.boss", 0.8, 1)),
+            ..Default::default()
+        };
         for _ in 0..240 {
             s.update(1.0 / 60.0, &h);
         }
         assert!((s.hp - 0.5).abs() < 0.01 && (s.boss_hp - 0.8).abs() < 0.02);
         s.update(1.0 / 60.0, &Hud { boss: None, ..h });
-        assert_eq!(s.boss.value, Some("enemy.boss"), "the bar keeps its name while it fades");
+        assert_eq!(
+            s.boss.value,
+            Some("enemy.boss"),
+            "the bar keeps its name while it fades"
+        );
     }
 }

@@ -11,10 +11,20 @@ use rig::Body;
 use std::f32::consts::PI;
 
 /// Grip point in front of the wrist: along the fingers and towards the palm.
-const GRIP: Vec2 = vec2(0.075, 0.018);
-/// Planted feet are allowed to drift this far (metres, radians) from where the clip wants them before they step.
-const LOCK_DISTANCE: f32 = 0.14;
-const LOCK_ANGLE: f32 = 0.6;
+const GRIP: Vec2 = vec2(0.078, 0.02);
+/// Ball of the foot relative to the ankle, on the sole.
+const BALL: Vec3 = vec3(0.0, -0.125, 0.11);
+/// Point the foot rolls over when the heel rises.
+const PIVOT: Vec3 = vec3(0.0, -0.141, 0.1105);
+/// A planted foot may drift this far (metres, radians) from where the clip wants it before she takes a step.
+const LOCK_DISTANCE: f32 = 0.16;
+const LOCK_ANGLE: f32 = 0.55;
+/// Half-life in seconds of position or heading jumps of the root (snapping to a ledge, letting go of a rope).
+const ROOT_HALF_LIFE: f32 = 0.045;
+/// Strides per second she never exceeds.
+const MAX_CADENCE: f32 = 2.1;
+/// Seconds of standing still between two fidgets.
+const PATIENCE: f32 = 7.5;
 
 #[derive(Default)]
 pub struct Animator {
@@ -22,37 +32,60 @@ pub struct Animator {
     pub face: Face,
     /// Footsteps taken this frame (0 left, 1 right), for sound and dust.
     pub footsteps: Vec<u8>,
-    /// Where the eyes point relative to the face: x = towards her left, y = up, in radians.
+    /// Where the eyes should point relative to the face, beyond what the head reaches: x towards her left, y up, in radians.
     pub gaze: Vec2,
     /// Hand that fires the next shot (0 left, 1 right).
     pub next_gun: u8,
+    /// Walks crouched. `AnimInput` has no field for it, so the owner sets it before `update`.
+    pub crouching: bool,
 
     motion: Option<Motion>,
+    /// Seconds since `motion` started.
     clock: f32,
-    last_t: f32,
-    time: f32,
-    last_pos: Option<Vec3>,
-    /// Measured velocity in body axes: x towards her left, y up, z forward.
-    vel: Vec3,
+    last: (MoveState, f32),
+    root: Option<Root>,
+    dodge: Option<C>,
+    /// Smoothed speed, its rate of change, and recent top speed.
     speed: f32,
     accel: f32,
+    momentum: f32,
+    moving: f32,
+    /// Weights of the strafing gaits: forward, back, left, right.
+    ways: [f32; 4],
+    turning: f32,
+    /// Fraction of the current stride; the left foot lands at 0.
     phase: f32,
+    /// Cycles climbed or shuffled along a wall or ledge.
     travel: f32,
+    braking: bool,
     still: f32,
-    gestures: u32,
+    fidget: Option<C>,
+    fidgets: usize,
     effort: f32,
     breath: f32,
+    drop: f32,
+    /// Where the clip holds on, in root space.
+    grips: [Vec3; 2],
+    /// Frame of the pull-up to start from: low ledges skip the hang.
+    climb_from: f32,
+    climb_time: f32,
 
     out: Body,
     out_vel: rig::Delta,
     inertia: rig::Inertia,
-    feet: [FootLock; 2],
-    aim: f32,
+    root_gap: (Vec3, Vec3),
+    feet: [Foot; 2],
+    dip: Spring,
+    crouch: Spring,
+    drag: Spring,
+    lean: [Spring; 2],
+    aim: Spring,
     aim_dir: Vec3,
     recoil: [Spring; 2],
     grip: [f32; 2],
+    hang: Vec3,
+    sole: f32,
     look: [Spring; 2],
-    lean: Spring,
     fingers: [Fingers; 2],
     mood: face::Mood,
 }
@@ -66,38 +99,53 @@ enum Motion {
     Play(C),
     /// Clip driven by the distance travelled along a wall or ledge.
     Travel(C),
+    /// Clip driven by the position in the swing.
+    Swing(C),
 }
+
+/// Character root as seen last step.
+#[derive(Clone, Copy, Debug)]
+struct Root { pos: Vec3, rot: Quat, /// World velocity.
+    vel: Vec3 }
 
 /// Critically damped spring.
 #[derive(Clone, Copy, Debug, Default)]
 struct Spring { x: f32, v: f32 }
 impl Spring {
     fn to(&mut self, goal: f32, half_life: f32, dt: f32) -> f32 {
-        let y = 2.0 * std::f32::consts::LN_2 / half_life.max(1e-4);
-        let (j0, e) = (self.x - goal, (-y * dt).exp());
-        let j1 = self.v + j0 * y;
-        self.x = e * (j0 + j1 * dt) + goal;
-        self.v = e * (self.v - j1 * y * dt);
+        let y = 2.0 * std::f32::consts::LN_2 / half_life;
+        let gap = self.x - goal;
+        let j = self.v + gap * y;
+        let e = (-y * dt).exp();
+        self.x = e * (gap + j * dt) + goal;
+        self.v = e * (self.v - j * y * dt);
         self.x
     }
 }
-fn ease(x: &mut f32, goal: f32, half_life: f32, dt: f32) -> f32 { *x += (goal - *x) * (1.0 - (-std::f32::consts::LN_2 * dt / half_life).exp()); *x }
+fn fade(half_life: f32, dt: f32) -> f32 { (-std::f32::consts::LN_2 * dt / half_life).exp() }
+fn ease(x: &mut f32, goal: f32, half_life: f32, dt: f32) { *x = goal + (*x - goal) * fade(half_life, dt) }
 fn smooth(a: f32, b: f32, x: f32) -> f32 { let t = ((x - a) / (b - a)).clamp(0.0, 1.0); t * t * (3.0 - 2.0 * t) }
+fn wrap(a: f32) -> f32 { (a + PI).rem_euclid(2.0 * PI) - PI }
+fn yaw_pitch(d: Vec3) -> (f32, f32) { (d.x.atan2(d.z), d.y.atan2(vec2(d.x, d.z).length())) }
+/// +1 for the left hand or foot, -1 for the right one.
+fn side(h: usize) -> f32 { 1.0 - 2.0 * h as f32 }
 
 /// Curl of each finger (thumb to little, 0..1) and sideways spread.
 #[derive(Clone, Copy, Debug, Default)]
 struct Fingers { curl: [f32; 5], spread: f32 }
 impl Fingers {
-    const RELAXED: Self = Self { curl: [0.25, 0.22, 0.28, 0.33, 0.38], spread: 0.25 };
-    const FIST: Self = Self { curl: [0.6, 0.62, 0.68, 0.72, 0.75], spread: 0.0 };
+    const RELAXED: Self = Self { curl: [0.25, 0.20, 0.27, 0.33, 0.38], spread: 0.25 };
+    const LOOSE_FIST: Self = Self { curl: [0.45, 0.45, 0.52, 0.56, 0.6], spread: 0.0 };
+    const FIST: Self = Self { curl: [0.75, 0.9, 0.95, 0.95, 0.95], spread: 0.0 };
     const PISTOL: Self = Self { curl: [0.55, 0.42, 0.85, 0.88, 0.9], spread: 0.0 };
-    const LEDGE: Self = Self { curl: [0.2, 0.42, 0.42, 0.42, 0.42], spread: 0.1 };
-    const ROPE: Self = Self { curl: [0.7, 0.85, 0.88, 0.9, 0.9], spread: 0.0 };
+    const LEDGE: Self = Self { curl: [0.25, 0.42, 0.42, 0.42, 0.42], spread: 0.15 };
+    const BAR: Self = Self { curl: [0.7, 0.85, 0.88, 0.9, 0.9], spread: 0.0 };
     const FLAT: Self = Self { curl: [0.05, 0.06, 0.05, 0.05, 0.06], spread: 0.6 };
     const OPEN: Self = Self { curl: [0.0, 0.1, 0.14, 0.18, 0.2], spread: 1.0 };
+
     fn approach(&mut self, goal: &Self, dt: f32) {
-        for k in 0..5 { ease(&mut self.curl[k], goal.curl[k], 0.05, dt); }
-        ease(&mut self.spread, goal.spread, 0.05, dt);
+        for (c, g) in self.curl.iter_mut().zip(goal.curl) { ease(c, g, 0.04, dt) }
+        ease(&mut self.spread, goal.spread, 0.04, dt);
     }
     /// Writes the 15 finger bones of one hand; `s` is +1 for the left hand.
     fn write(&self, s: f32, rot: &mut [Quat]) {
@@ -106,9 +154,8 @@ impl Fingers {
         rot[1] = Quat::from_rotation_y(s * 0.75 * t);
         rot[2] = Quat::from_rotation_y(s * 0.9 * t);
         for f in 1..5 {
-            let c = self.curl[f];
-            let side = (2.2 - f as f32) * 0.09 * self.spread;
-            rot[f * 3] = Quat::from_rotation_y(-s * side) * Quat::from_rotation_z(-s * 1.45 * c);
+            let (c, sideways) = (self.curl[f], (2.2 - f as f32) * 0.09 * self.spread);
+            rot[f * 3] = Quat::from_rotation_y(-s * sideways) * Quat::from_rotation_z(-s * 1.45 * c);
             rot[f * 3 + 1] = Quat::from_rotation_z(-s * 1.75 * c);
             rot[f * 3 + 2] = Quat::from_rotation_z(-s * 1.1 * c);
         }
@@ -117,7 +164,19 @@ impl Fingers {
 
 /// Keeps a planted foot where it touched the ground.
 #[derive(Clone, Copy, Debug, Default)]
-struct FootLock { planted: bool, at: Vec3, yaw: f32, offset: Vec3, turn: f32, step: f32, step_len: f32 }
+struct Foot {
+    /// The clip has this foot on the ground.
+    planted: bool,
+    /// World position and heading it is held at.
+    held: Option<(Vec3, f32)>,
+    /// Correction applied to the clip, in world space.
+    offset: Vec3,
+    turn: f32,
+    /// Remaining part of a corrective step while standing, 1..0.
+    step: f32,
+    /// Smoothed height of the ground below it, relative to the root.
+    height: f32,
+}
 
 impl Animator {
     pub fn new() -> Self { Self { aim_dir: Vec3::Z, next_gun: 1, fingers: [Fingers::RELAXED; 2], ..Self::default() } }
@@ -128,18 +187,23 @@ impl Animator {
         self.footsteps.clear();
         self.measure(dt, pos, rot, i);
         let motion = self.choose(i);
-        let restarted = i.t + 1e-4 < self.last_t && !matches!(motion, Motion::Locomotion | Motion::Strafe);
+        let continuous = matches!(motion, Motion::Locomotion | Motion::Strafe | Motion::Travel(_) | Motion::Swing(_));
+        let restarted = i.state == self.last.0 && i.t + 1e-4 < self.last.1 && !continuous;
         let changed = self.motion != Some(motion) || restarted;
-        self.last_t = i.t;
+        self.last = (i.state, i.t);
         if changed { self.clock = 0.0 } else { self.clock += dt }
-        let mut body = self.sample(motion, dt, i);
-        if changed && self.motion.is_some() { self.inertia.start(&self.out, &self.out_vel, &body, transition(self.motion, motion)) }
+        let mut body = self.sample(motion, dt, rot, i);
+        // Taken before the seam is blended: hands still on their way must not drag the body along.
+        let own = body.world();
+        self.grips = std::array::from_fn(|h| rig::grip(&own, h));
+        if let Some(from) = self.motion.filter(|_| changed) { self.inertia.start(&self.out, &self.out_vel, &body, transition(from, motion)) }
         self.motion = Some(motion);
         self.inertia.apply(&mut body, dt);
         self.out_vel = rig::Delta::between(&self.out, &body, dt);
         self.out = body.clone();
 
-        self.ground(&mut body, dt, pos, rot, i);
+        self.absorb_root(&mut body, dt, rot);
+        self.stand(&mut body, dt, pos, rot, i);
         self.breathe(&mut body, dt, i);
         self.aim_guns(&mut body, dt, pos, rot, i);
         self.hold(&mut body, dt, pos, rot, i);
@@ -152,20 +216,40 @@ impl Animator {
     /// Moves the mouth while she talks.
     pub fn set_talking(&mut self, on: bool) { self.mood.talking = on }
 
+    /// Tracks speed, turning, exertion and jumps of the root.
     fn measure(&mut self, dt: f32, pos: Vec3, rot: Quat, i: &AnimInput) {
-        self.time += dt;
-        let step = pos - self.last_pos.unwrap_or(pos);
-        self.last_pos = Some(pos);
-        // A jump this long is a respawn, not movement.
-        let teleported = step.length() > 1.5;
-        if teleported { self.feet = Default::default(); }
-        let v = if teleported { Vec3::ZERO } else { rot.inverse() * step / dt };
-        self.vel += (v - self.vel) * 0.35;
-        let before = self.speed;
-        ease(&mut self.speed, i.speed, 0.045, dt);
-        ease(&mut self.accel, (self.speed - before) / dt, 0.05, dt);
+        let last = self.root.unwrap_or(Root { pos, rot, vel: Vec3::ZERO });
+        let step = pos - last.pos;
+        let mut vel = step / dt;
+        let jump = step - last.vel * dt;
+        let spin = (last.rot * rot.inverse()).normalize();
+        let spin = if spin.w < 0.0 { -spin } else { spin }.to_scaled_axis();
+        if step.length() > 1.5 {
+            // This far in one step is a respawn, not movement.
+            self.feet = Default::default();
+            self.root_gap = Default::default();
+            vel = Vec3::ZERO;
+        } else {
+            if jump.length() > 0.1 { self.root_gap.0 -= jump; vel = last.vel }
+            if spin.length() > 0.35 { self.root_gap.1 += spin }
+        }
+        self.root = Some(Root { pos, rot, vel });
+        let turn = if spin.length() > 0.35 { 0.0 } else { -spin.y / dt };
+        ease(&mut self.turning, turn, 0.06, dt);
+
         let grounded = i.state == MoveState::Ground;
-        self.still = if grounded && i.speed < 0.1 && i.aim.is_none() { self.still + dt } else { 0.0 };
+        let before = self.speed;
+        ease(&mut self.speed, i.speed, 0.04, dt);
+        ease(&mut self.accel, if grounded { (self.speed - before) / dt } else { 0.0 }, 0.05, dt);
+        self.momentum = if grounded { i.speed.max(self.momentum - 14.0 * dt) } else { 0.0 };
+        self.braking = grounded && i.aim.is_none() && i.speed < 0.4 && (self.momentum > 2.4 || (self.braking && self.clock < clips().info(C::Stop).seconds));
+        self.wait(dt, grounded && i.speed < 0.1 && i.aim.is_none() && !self.braking);
+        if self.braking || self.fidget.is_some() { for f in &mut self.feet { f.planted = !self.braking } }
+        if matches!(i.state, MoveState::Jump | MoveState::Fall) { self.drop = i.vy } else if self.drop < 0.0 {
+            // Touch-down compresses the legs, whatever comes next.
+            self.dip.v += (self.drop * 0.11).max(-1.1);
+            self.drop = 0.0;
+        }
         let hard = match i.state {
             MoveState::Ground => smooth(2.0, 6.0, i.speed) * 0.7,
             MoveState::LedgeClimb | MoveState::LedgeSlip | MoveState::Melee | MoveState::Dodge | MoveState::Push | MoveState::WallClimb => 0.9,
@@ -176,57 +260,229 @@ impl Animator {
         ease(&mut self.effort, hard, half_life, dt);
     }
 
-    /// Maps the simulation state to a clip.
-    fn choose(&self, i: &AnimInput) -> Motion {
-        use Motion::*;
-        match i.state {
-            MoveState::Ground if i.aim.is_some() => Strafe,
-            MoveState::Ground => match gesture(self.still, self.gestures) { Some(c) => Play(c), None => Locomotion },
-            _ => Play(C::Idle),
+    /// Plays a fidget now and then while she waits.
+    fn wait(&mut self, dt: f32, waiting: bool) {
+        const FIDGETS: [C; 4] = [C::IdleLook, C::IdleHair, C::IdleStretch, C::IdleLook];
+        if !waiting { self.still = 0.0; self.fidget = None; return }
+        self.still += dt;
+        match self.fidget {
+            Some(c) if self.motion == Some(Motion::Play(c)) && self.clock >= clips().info(c).seconds => { self.fidget = None; self.still = 0.0 }
+            None if self.still > PATIENCE => { self.fidget = Some(FIDGETS[self.fidgets % FIDGETS.len()]); self.fidgets += 1 }
+            _ => {}
         }
     }
 
-    fn sample(&mut self, m: Motion, dt: f32, i: &AnimInput) -> Body {
+    /// Velocity in body axes: x towards her left, y up, z forward.
+    fn velocity(&self) -> Vec3 { self.root.map_or(Vec3::ZERO, |r| r.rot.inverse() * r.vel) }
+
+    /// Maps the simulation state to a clip.
+    fn choose(&mut self, i: &AnimInput) -> Motion {
+        use Motion::*;
+        if i.state != MoveState::Dodge { self.dodge = None }
+        match i.state {
+            MoveState::Ground if self.finishing(i) => self.motion.unwrap_or(Locomotion),
+            MoveState::Ground if i.aim.is_some() => Strafe,
+            MoveState::Ground if self.braking => Play(C::Stop),
+            MoveState::Ground => self.fidget.map_or(Locomotion, Play),
+            MoveState::Jump => Play(C::Jump),
+            MoveState::Fall if i.vy < -9.5 => Play(C::FallLong),
+            MoveState::Fall => Play(C::Fall),
+            MoveState::Land if i.aim.is_some() => Strafe,
+            MoveState::Land if i.speed > 1.5 => Locomotion,
+            MoveState::Land => Play(C::Land),
+            MoveState::HardLand => Play(C::LandHard),
+            MoveState::Dodge => {
+                let v = i.local_vel;
+                Play(*self.dodge.get_or_insert(if v.x.abs() > v.y.abs() { if v.x > 0.0 { C::CartwheelR } else { C::CartwheelL } } else if v.y < 0.0 { C::Backflip } else { C::Roll }))
+            }
+            MoveState::LedgeHang => Play(C::Hang),
+            MoveState::LedgeShimmy => {
+                let v = self.velocity().x;
+                let left = if v.abs() > 0.05 { v > 0.0 } else { i.shimmy < 0.0 };
+                Travel(if left { C::ShimmyL } else { C::ShimmyR })
+            }
+            MoveState::LedgeClimb => Play(C::Climb),
+            MoveState::LedgeSlip => Play(C::Slip),
+            MoveState::WallClimb => Travel(C::Wall),
+            MoveState::PoleSwing => Swing(C::Pole),
+            MoveState::GrappleSwing => Swing(C::Rope),
+            MoveState::Push => Travel(if i.local_vel.y < -0.05 || (i.local_vel.y < 0.05 && self.motion == Some(Travel(C::Pull))) { C::Pull } else { C::Push }),
+            MoveState::Interact => Play(C::Lever),
+            MoveState::Melee => Play([C::Kick1, C::Kick2, C::Kick3][i.combo as usize % 3]),
+            MoveState::Hurt => Play(C::Hurt),
+            MoveState::Dead => Play(C::Death),
+            MoveState::Victory => Play(C::Victory),
+        }
+    }
+
+    /// The controller is already free to move, but standing still she completes the recovery of landings, kicks and the like.
+    fn finishing(&self, i: &AnimInput) -> bool {
+        use C::*;
+        let Some(Motion::Play(c @ (Land | LandHard | Roll | CartwheelL | CartwheelR | Backflip | Kick1 | Kick2 | Kick3 | Lever | Hurt))) = self.motion else { return false };
+        i.aim.is_none() && i.speed < 0.6 && !self.crouching && self.clock * rate(c) < clips().info(c).seconds
+    }
+
+    fn sample(&mut self, m: Motion, dt: f32, rot: Quat, i: &AnimInput) -> Body {
+        let lib = clips();
         match m {
             Motion::Locomotion => self.locomotion(dt),
-            Motion::Strafe => self.locomotion(dt),
-            Motion::Play(c) => clips().at(c, self.clock),
-            Motion::Travel(c) => { let _ = i; clips().phase(c, self.travel) }
+            Motion::Strafe => self.strafe(dt, i),
+            Motion::Play(C::Climb) => lib.phase(C::Climb, self.climb(i)),
+            Motion::Play(c) => lib.at(c, self.clock * rate(c)),
+            Motion::Travel(c) => {
+                let v = self.velocity();
+                let along = match c { C::ShimmyL => v.x, C::ShimmyR => -v.x, C::Push => v.z, C::Pull => -v.z, _ => if v.y.abs() >= v.x.abs() { v.y } else { v.x.abs() } };
+                self.travel = (self.travel + along * dt / lib.info(c).stride()).rem_euclid(1.0);
+                lib.phase(c, self.travel)
+            }
+            Motion::Swing(c) => {
+                // Ahead of the pivot the feet lead, and at speed they trail.
+                let up = Quat::from_rotation_y(-yaw_pitch(rot * Vec3::Z).0) * rot * Vec3::Y;
+                let goal = 0.5 + 0.55 * (-up.z).atan2(up.y) - 0.07 * self.velocity().z.clamp(-7.0, 7.0);
+                if self.clock == 0.0 { self.travel = goal }
+                ease(&mut self.travel, goal.clamp(0.0, 1.0), 0.08, dt);
+                lib.phase(c, self.travel)
+            }
         }
+    }
+
+    /// Progress of the pull-up. The controller takes 0.42 s plus 0.2 s per metre and follows the path of `climbing` in build_anims.py.
+    fn climb(&mut self, i: &AnimInput) -> f32 {
+        let lib = clips();
+        if self.clock == 0.0 {
+            let height = i.hands.zip(self.root).map_or(lib.ledge_height(), |(h, r)| h[0].y - r.pos.y).clamp(0.0, lib.ledge_height());
+            let above = |p: f32| lib.ledge_height() * (1.0 - smooth(0.0, 0.68, p));
+            self.climb_from = (0..34).map(|k| k as f32 / 50.0).find(|p| above(*p) <= height).unwrap_or(0.68);
+            self.climb_time = 0.42 + 0.2 * height;
+        }
+        self.climb_from + (1.0 - self.climb_from) * (self.clock / self.climb_time).min(1.0)
     }
 
     /// Idle, walk, jog, run and sprint blended by speed. The cadence follows from speed / stride, so feet match the ground.
     fn locomotion(&mut self, dt: f32) -> Body {
-        const GAITS: [C; 3] = [C::Walk, C::Jog, C::Run];
+        const GAITS: [C; 4] = [C::Walk, C::Jog, C::Run, C::Sprint];
         let lib = clips();
         let v = self.speed;
-        let idle = lib.at(C::Idle, self.time);
-        let first = lib.info(GAITS[0]).speed;
         let k = GAITS.iter().rposition(|g| lib.info(*g).speed <= v).unwrap_or(0).min(GAITS.len() - 2);
         let (a, b) = (lib.info(GAITS[k]), lib.info(GAITS[k + 1]));
         let w = ((v - a.speed) / (b.speed - a.speed)).clamp(0.0, 1.0);
-        let moving = smooth(0.05, first * 0.8, v);
-        let stride = (a.stride() + (b.stride() - a.stride()) * w) * moving.max(0.15);
-        let duty = a.duty + (b.duty - a.duty) * w;
-        if moving > 0.0 { self.advance(v / stride, dt, duty, moving > 0.3) } else { self.phase = 0.8 }
-        let gait = lib.phase(GAITS[k], self.phase).blend(&lib.phase(GAITS[k + 1], self.phase), w);
-        idle.blend(&gait, moving)
+        let moving = self.set_off(dt);
+        let gait = Stride { length: a.stride() + (b.stride() - a.stride()) * w, duty: a.duty + (b.duty - a.duty) * w };
+        let low = self.crouch.to(self.crouching as u8 as f32, 0.07, dt).clamp(0.0, 1.0);
+        let sneak = lib.info(C::CrouchWalk);
+        let gait = Stride { length: gait.length + (sneak.stride() - gait.length) * low, duty: gait.duty + (sneak.duty - gait.duty) * low };
+        self.advance(v, moving, gait, dt);
+        let legs = lib.phase(GAITS[k], self.phase).blend(&lib.phase(GAITS[k + 1], self.phase), w);
+        let upright = lib.at(C::Idle, self.still).blend(&legs, moving);
+        if low < 1e-3 { return upright }
+        upright.blend(&lib.at(C::Crouch, self.breath * 4.4).blend(&lib.phase(C::CrouchWalk, self.phase), moving), low)
     }
 
-    /// Advances the gait and reports the contacts crossed on the way.
-    fn advance(&mut self, cadence: f32, dt: f32, duty: f32, audible: bool) {
-        let before = self.phase;
-        self.phase = (self.phase + cadence * dt).fract();
-        for (foot, at) in [(0u8, 0.02), (1u8, 0.52)] {
-            if audible && (before - at).rem_euclid(1.0) > (self.phase - at).rem_euclid(1.0) { self.footsteps.push(foot) }
+    /// Forward, backward and sideways steps blended by direction while the upper body stays on target.
+    fn strafe(&mut self, dt: f32, i: &AnimInput) -> Body {
+        let lib = clips();
+        let moving = self.set_off(dt);
+        let v = vec2(-i.local_vel.x, i.local_vel.y);
+        if v.length() > 0.2 {
+            let d = v / (v.x.abs() + v.y.abs());
+            let goals = [d.y.max(0.0), (-d.y).max(0.0), d.x.max(0.0), (-d.x).max(0.0)];
+            // From standing the direction is free; while moving it has to turn over.
+            let snap = moving < 0.15;
+            for (w, goal) in self.ways.iter_mut().zip(goals) { if snap { *w = goal } else { ease(w, goal, 0.05, dt) } }
         }
-        self.feet[0].planted = self.phase < duty;
-        self.feet[1].planted = (self.phase + 0.5).fract() < duty;
+        let total = self.ways.iter().sum::<f32>().max(1e-3);
+        let (mut legs, mut sum, mut length, mut duty) = (lib.phase(C::AimF, self.phase), 0.0, Vec2::ZERO, 0.0);
+        for (k, c) in [C::AimF, C::AimB, C::AimL, C::AimR].into_iter().enumerate() {
+            let (w, info) = (self.ways[k] / total, lib.info(c));
+            if w < 1e-3 { continue }
+            sum += w;
+            legs = legs.blend(&lib.phase(c, self.phase), w / sum);
+            length += info.stride() * w * if k < 2 { Vec2::Y } else { Vec2::X };
+            duty += info.duty * w;
+        }
+        self.advance(self.speed, moving, Stride { length: length.length().max(0.4), duty }, dt);
+        lib.at(C::AimIdle, self.clock).blend(&legs, moving)
     }
 
-    /// Leans the body and keeps planted feet still in the world.
-    fn ground(&mut self, body: &mut Body, dt: f32, pos: Vec3, rot: Quat, i: &AnimInput) {
-        let _ = (body, dt, pos, rot, i);
+    /// Weight of the gait against standing. It lags behind the speed, because the controller reaches full speed in a few frames.
+    fn set_off(&mut self, dt: f32) -> f32 {
+        let goal = smooth(0.05, 1.1, self.speed);
+        ease(&mut self.moving, goal, 0.04, dt);
+        if goal == 0.0 && self.moving < 0.01 { self.moving = 0.0 }
+        self.moving
+    }
+
+    /// Advances the gait at ground speed `v` and reports the contacts crossed on the way.
+    fn advance(&mut self, v: f32, moving: f32, gait: Stride, dt: f32) {
+        if moving <= 0.0 {
+            // Next start swings the left leg first.
+            self.phase = 0.62;
+            for f in &mut self.feet { f.planted = true }
+            return;
+        }
+        let before = self.phase;
+        self.phase = (before + (v / (gait.length * moving.max(0.2))).min(MAX_CADENCE) * dt).fract();
+        for (foot, at) in [(0u8, 0.02), (1u8, 0.52)] {
+            if moving > 0.3 && (before - at).rem_euclid(1.0) > (self.phase - at).rem_euclid(1.0) { self.footsteps.push(foot) }
+        }
+        for (h, f) in self.feet.iter_mut().enumerate() { f.planted = (self.phase + 0.5 * h as f32).fract() < gait.duty * 0.96 }
+    }
+
+    /// Hides sudden jumps of the root by letting the body catch up.
+    fn absorb_root(&mut self, body: &mut Body, dt: f32, rot: Quat) {
+        let (gap, spin) = self.root_gap;
+        if gap == Vec3::ZERO && spin == Vec3::ZERO { return }
+        body.hips += rot.inverse() * gap.clamp_length_max(1.0);
+        body.rot[0] = rot.inverse() * Quat::from_scaled_axis(spin) * rot * body.rot[0];
+        let keep = fade(ROOT_HALF_LIFE, dt);
+        self.root_gap = if gap.length() + spin.length() < 1e-3 { Default::default() } else { (gap * keep, spin * keep) };
+    }
+
+    /// Leans into turns (positive `lean` = towards her left) and keeps planted feet still in the world, on uneven ground too.
+    fn stand(&mut self, body: &mut Body, dt: f32, pos: Vec3, rot: Quat, i: &AnimInput) {
+        let walking = matches!(self.motion, Some(Motion::Locomotion | Motion::Strafe | Motion::Play(C::Idle | C::Stop | C::IdleLook | C::IdleHair | C::IdleStretch)));
+        let dip = self.dip.to(0.0, 0.09, dt).max(-0.22);
+        let g = if walking { 1.0 } else { 0.0 };
+        let roll = self.lean[0].to(g * i.lean.clamp(-0.3, 0.3), 0.05, dt);
+        let pitch = self.lean[1].to(g * (self.accel * 0.011).clamp(-0.2, 0.2), 0.09, dt);
+        if !walking {
+            for f in &mut self.feet { f.held = None; f.planted = false; f.step = 0.0; f.offset *= fade(0.05, dt); f.turn *= fade(0.05, dt); ease(&mut f.height, 0.0, 0.05, dt) }
+            if i.state != MoveState::Land && self.feet.iter().all(|f| f.offset.length() < 1e-3) { return }
+        }
+        let w = body.world();
+        let standing = self.speed < 0.15;
+        let soles: [Quat; 2] = std::array::from_fn(|h| w.rot[rig::UPPER_LEG[h] + 2]);
+        let mut ankles: [Vec3; 2] = std::array::from_fn(|h| w.pos[rig::UPPER_LEG[h] + 2]);
+        let other_steps = [self.feet[1].step > 0.0, self.feet[0].step > 0.0];
+        for (h, f) in self.feet.iter_mut().enumerate() {
+            let heading = yaw_pitch(rot * soles[h] * Vec3::Z).0;
+            // The pivot is the ball: the heel is free to rise.
+            let ball = soles[h] * PIVOT;
+            f.hold(pos + rot * (ankles[h] + ball), heading, standing, other_steps[h], dt);
+            ankles[h] += ball - Quat::from_rotation_y(f.turn) * ball;
+            let ground = i.feet.filter(|_| walking).map_or(0.0, |t| (t[h].y - pos.y).clamp(-0.35, 0.35));
+            ease(&mut f.height, ground, 0.04, dt);
+            ankles[h] += rot.inverse() * f.offset + Vec3::Y * (f.height + 0.06 * (f.step * PI).sin());
+        }
+
+        // Tilt around the ground point below the hips, then let the legs reach back to their footholds.
+        let tilt = Quat::from_rotation_z(-roll) * Quat::from_rotation_x(pitch);
+        let rest = clips().offset[0];
+        body.hips = tilt * (rest + body.hips) - rest + Vec3::Y * (dip + self.feet[0].height.min(self.feet[1].height).min(0.0));
+        body.rot[0] = tilt * body.rot[0];
+        let mut w = body.world();
+        let reach = |w: &rig::World| (0..2).map(|h| ankles[h].distance(w.pos[rig::UPPER_LEG[h]])).fold(0.0, f32::max);
+        for _ in 0..3 {
+            let excess = reach(&w) - clips().leg_length();
+            if excess <= 0.0 { break }
+            body.hips.y -= excess * 1.1;
+            w = body.world();
+        }
+        for h in 0..2 {
+            let hinge = w.rot[rig::UPPER_LEG[h]] * Vec3::X;
+            let sole = Quat::from_rotation_y(self.feet[h].turn) * soles[h];
+            body.reach(&mut w, rig::UPPER_LEG[h], ankles[h], hinge, sole, 1.0);
+        }
     }
 
     fn breathe(&mut self, body: &mut Body, dt: f32, i: &AnimInput) {
@@ -234,42 +490,215 @@ impl Animator {
         self.breath = (self.breath + dt * (0.24 + 0.5 * self.effort)).fract();
         // Inhaling is quicker than exhaling.
         let p = self.breath;
-        let air = if p < 0.4 { 0.5 - 0.5 * (p / 0.4 * PI).cos() } else { 0.5 + 0.5 * ((p - 0.4) / 0.6 * PI).cos() } * (0.8 + 1.2 * self.effort);
-        body.turn(rig::CHEST, Quat::from_rotation_x(-0.012 * air));
-        body.turn(rig::UPPER_CHEST, Quat::from_rotation_x(-0.022 * air));
-        body.turn(rig::NECK, Quat::from_rotation_x(0.026 * air));
-        for (b, s) in [(rig::SHOULDER[0], 1.0), (rig::SHOULDER[1], -1.0)] { body.turn(b, Quat::from_rotation_z(s * 0.035 * air)); }
+        let air = if p < 0.4 { 0.5 - 0.5 * (p / 0.4 * PI).cos() } else { 0.5 + 0.5 * ((p - 0.4) / 0.6 * PI).cos() } * (1.0 + 1.2 * self.effort);
+        body.turn(rig::CHEST, Quat::from_rotation_x(-0.014 * air));
+        body.turn(rig::UPPER_CHEST, Quat::from_rotation_x(-0.026 * air));
+        body.turn(rig::NECK, Quat::from_rotation_x(0.03 * air));
+        for h in 0..2 { body.turn(rig::SHOULDER[h], Quat::from_rotation_z(side(h) * 0.04 * air)) }
     }
 
-    fn aim_guns(&mut self, _body: &mut Body, _dt: f32, _pos: Vec3, _rot: Quat, _i: &AnimInput) {}
-    fn hold(&mut self, _body: &mut Body, _dt: f32, _pos: Vec3, _rot: Quat, _i: &AnimInput) {}
+    /// Turns the torso to the target and points both pistols at it.
+    fn aim_guns(&mut self, body: &mut Body, dt: f32, pos: Vec3, rot: Quat, i: &AnimInput) {
+        let able = matches!(i.state, MoveState::Ground | MoveState::Jump | MoveState::Fall | MoveState::Land);
+        let target = i.aim.filter(|_| able).map(|p| rot.inverse() * (p - pos));
+        let weight = smooth(0.0, 1.0, self.aim.to(target.is_some() as u8 as f32, 0.05, dt));
+        for r in &mut self.recoil { r.to(0.0, 0.05, dt); }
+        if i.fired { self.recoil[self.next_gun as usize].v += 26.0; self.next_gun ^= 1 }
+        if weight < 1e-3 { return }
 
-    /// Turns neck and head towards `look_at` (or the aim point) with limits.
+        let mut w = body.world();
+        let eye = (w.pos[rig::UPPER_ARM[0]] + w.pos[rig::UPPER_ARM[1]]) * 0.5;
+        if let Some(t) = target {
+            let (yaw, pitch) = yaw_pitch(t - eye);
+            let wanted = Quat::from_rotation_y(yaw.clamp(-1.9, 1.9)) * Quat::from_rotation_x(-pitch.clamp(-1.2, 1.2)) * Vec3::Z;
+            self.aim_dir = if weight < 0.05 { wanted } else { self.aim_dir.lerp(wanted, 1.0 - fade(0.025, dt)).normalize_or(wanted) };
+        }
+        let (yaw, pitch) = yaw_pitch(self.aim_dir);
+        let facing = yaw_pitch(w.rot[rig::UPPER_CHEST] * Vec3::Z).0;
+        const TORSO: [(usize, f32); 3] = [(rig::SPINE, 0.3), (rig::CHEST, 0.35), (rig::UPPER_CHEST, 0.35)];
+        let kick = self.recoil[0].x + self.recoil[1].x;
+        body.bend(&TORSO, Quat::from_rotation_y(wrap(yaw.clamp(-1.15, 1.15) - facing) * weight));
+        body.bend(&TORSO, Quat::from_axis_angle(yaw_dir(yaw + PI / 2.0), (-0.45 * pitch - 0.05 * kick) * weight));
+
+        w = body.world();
+        let eye = (w.pos[rig::UPPER_ARM[0]] + w.pos[rig::UPPER_ARM[1]]) * 0.5;
+        let across = Vec3::Y.cross(self.aim_dir).normalize_or(Vec3::X);
+        for h in 0..2 {
+            let (s, r) = (side(h), self.recoil[h].x);
+            let wrist = eye + self.aim_dir * (0.40 - 0.07 * r) + across * (s * 0.085) + Vec3::Y * (0.02 * r - 0.015);
+            let barrel = target.map_or(self.aim_dir, |t| (t - wrist).normalize_or(self.aim_dir));
+            let barrel = Quat::from_axis_angle(across, -0.38 * r) * if barrel.dot(self.aim_dir) > 0.9 { barrel } else { self.aim_dir };
+            let hinge = (across * (s * 0.75) - Vec3::Y).cross(wrist - w.pos[rig::UPPER_ARM[h]]);
+            body.reach(&mut w, rig::UPPER_ARM[h], wrist, hinge, rig::hand(h, barrel, -across * s), weight);
+        }
+    }
+
+    /// Hands on ledges, walls, ropes, blocks and levers; the body hangs from where they really are.
+    fn hold(&mut self, body: &mut Body, dt: f32, pos: Vec3, rot: Quat, i: &AnimInput) {
+        let gripping = self.gripping(i);
+        for h in 0..2 { ease(&mut self.grip[h], if i.hands.is_some() { gripping[h] } else { 0.0 }, 0.03, dt) }
+        let Some(hands) = i.hands.filter(|_| self.grip[0] + self.grip[1] > 0.01) else { self.hang *= fade(0.05, dt); body.hips += self.hang; return };
+        let goals = hands.map(|p| rot.inverse() * (p - pos));
+        let total = (self.grip[0] + self.grip[1]).max(1.0);
+        let shift = (0..2).map(|h| (goals[h] - self.grips[h]) * self.grip[h] / total).sum::<Vec3>();
+        let shift = match i.state {
+            MoveState::Push => vec3(shift.x, 0.0, shift.z).clamp_length_max(0.2),
+            MoveState::LedgeClimb => shift.clamp_length_max(0.12),
+            _ => shift.clamp_length_max(0.45),
+        };
+        self.hang = shift + (self.hang - shift) * fade(0.03, dt);
+        body.hips += self.hang;
+        if i.state == MoveState::GrappleSwing {
+            // Sideways motion drags the legs behind, pivoting on the hands.
+            let pivot = (goals[0] + goals[1]) * 0.5 - clips().offset[0];
+            let drag = Quat::from_rotation_z(self.drag.to(i.lean * 0.9, 0.12, dt));
+            body.hips = pivot + drag * (body.hips - pivot);
+            body.rot[0] = drag * body.rot[0];
+        }
+        let mut w = body.world();
+        for h in 0..2 {
+            let turn = w.rot[rig::UPPER_ARM[h] + 2];
+            let wrist = goals[h] - turn * rig::grip_offset(h);
+            let hinge = w.rot[rig::UPPER_ARM[h]] * rig::rest_hinge(rig::UPPER_ARM[h]);
+            body.reach(&mut w, rig::UPPER_ARM[h], wrist, hinge, turn, self.grip[h]);
+        }
+        let toes = i.feet.is_some() && matches!(i.state, MoveState::LedgeHang | MoveState::LedgeShimmy | MoveState::WallClimb);
+        ease(&mut self.sole, toes as u8 as f32, 0.06, dt);
+        if let Some(feet) = i.feet.filter(|_| self.sole > 0.01) {
+            for (h, foot) in feet.iter().enumerate() {
+                let leg = rig::UPPER_LEG[h];
+                // Ball of the foot on the wall, toes out a little.
+                let sole = w.rot[leg + 2].slerp(Quat::from_rotation_y(side(h) * 0.35) * Quat::from_rotation_x(-0.15), self.sole);
+                let hinge = w.rot[leg] * Vec3::X - Vec3::Y * (side(h) * 0.35 * self.sole);
+                body.reach(&mut w, leg, rot.inverse() * (*foot - pos) - sole * BALL, hinge, sole, self.sole);
+            }
+        }
+    }
+
+    /// How firmly each hand holds in the current state, 0..1.
+    fn gripping(&self, i: &AnimInput) -> [f32; 2] {
+        let t = self.clock;
+        match i.state {
+            MoveState::LedgeHang | MoveState::LedgeShimmy | MoveState::WallClimb | MoveState::PoleSwing | MoveState::GrappleSwing | MoveState::Push => [1.0; 2],
+            MoveState::LedgeClimb => [(t < self.climb_time * 0.7) as u8 as f32; 2],
+            MoveState::LedgeSlip => [(t < 0.04) as u8 as f32, 1.0],
+            _ => [0.0; 2],
+        }
+    }
+
+    /// Turns neck and head towards `look_at` (or the aim point) within comfortable limits.
     fn look(&mut self, body: &mut Body, dt: f32, pos: Vec3, rot: Quat, i: &AnimInput) {
-        let _ = (body, dt, pos, rot, i);
+        let busy = matches!(i.state, MoveState::Dead | MoveState::Dodge | MoveState::Hurt | MoveState::LedgeClimb | MoveState::LedgeSlip | MoveState::Melee);
+        let w = body.world();
+        let (chest, _) = yaw_pitch(w.rot[rig::UPPER_CHEST] * Vec3::Z);
+        let (yaw, pitch) = yaw_pitch(w.rot[rig::HEAD] * Vec3::Z);
+        let goal = i.look_at.or(i.aim).filter(|_| !busy).map(|p| yaw_pitch(rot.inverse() * (p - pos) - w.pos[rig::HEAD] - vec3(0.0, 0.07, 0.0)));
+        let goal = goal.filter(|g| wrap(g.0 - chest).abs() < 2.1);
+        let (dy, dp) = goal.map_or((if busy { 0.0 } else { (self.turning * 0.14).clamp(-0.4, 0.4) }, 0.0), |(y, p)| {
+            (wrap(chest + wrap(y - chest).clamp(-1.1, 1.1) - yaw), p.clamp(-0.7, 0.75) - pitch)
+        });
+        let (dy, dp) = (self.look[0].to(dy, 0.1, dt), self.look[1].to(dp, 0.1, dt));
+        const NECK: [(usize, f32); 2] = [(rig::NECK, 0.4), (rig::HEAD, 0.6)];
+        body.bend(&NECK, Quat::from_rotation_y(dy));
+        body.bend(&NECK, Quat::from_axis_angle(yaw_dir(yaw + dy + PI / 2.0), -dp));
+        self.gaze = goal.map_or(Vec2::ZERO, |(y, p)| vec2(wrap(y - yaw - dy), p - pitch - dp).clamp(Vec2::splat(-0.35), Vec2::splat(0.35)));
     }
 
     fn write(&mut self, body: &Body, dt: f32, i: &AnimInput) {
-        let _ = i;
         self.pose.hips = body.hips;
         self.pose.rot[..rig::BODY].copy_from_slice(&body.rot);
-        for (h, s) in [(0, 1.0), (1, -1.0)] {
-            self.fingers[h].approach(&Fingers::RELAXED, dt);
+        let shapes = self.hand_shapes(i);
+        for h in 0..2 {
+            self.fingers[h].approach(&shapes[h], dt);
             let first = rig::BODY + 15 * h;
-            self.fingers[h].write(s, &mut self.pose.rot[first..first + 15]);
+            self.fingers[h].write(side(h), &mut self.pose.rot[first..first + 15]);
         }
         for q in &mut self.pose.rot { *q = q.normalize() }
     }
+
+    fn hand_shapes(&self, i: &AnimInput) -> [Fingers; 2] {
+        if self.aim.x > 0.3 { return [Fingers::PISTOL; 2] }
+        let both = |f| [f, f];
+        match i.state {
+            MoveState::Ground if self.speed > 2.4 => both(Fingers::LOOSE_FIST),
+            MoveState::Fall | MoveState::Hurt => both(Fingers::OPEN),
+            MoveState::LedgeHang | MoveState::LedgeShimmy | MoveState::WallClimb => both(Fingers::LEDGE),
+            MoveState::LedgeClimb if self.clock < 0.3 => both(Fingers::LEDGE),
+            MoveState::LedgeSlip => [Fingers::OPEN, Fingers::LEDGE],
+            MoveState::PoleSwing | MoveState::GrappleSwing | MoveState::Interact => both(Fingers::BAR),
+            MoveState::Push | MoveState::HardLand | MoveState::LedgeClimb => both(Fingers::FLAT),
+            MoveState::Dodge if self.dodge != Some(C::Roll) => both(Fingers::FLAT),
+            MoveState::Melee => both(Fingers::FIST),
+            MoveState::Victory => [Fingers::RELAXED, Fingers::LEDGE],
+            _ => both(Fingers::RELAXED),
+        }
+    }
 }
 
-/// Occasional fidget while she waits.
-fn gesture(_still: f32, _played: u32) -> Option<C> { None }
+struct Stride { length: f32, duty: f32 }
+
+impl Foot {
+    /// Updates the correction that keeps the foot at its foothold. `at` and `heading` are where the clip wants it, in the world.
+    fn hold(&mut self, at: Vec3, heading: f32, standing: bool, other_steps: bool, dt: f32) {
+        if self.step > 0.0 {
+            self.step = (self.step - dt / 0.26).max(0.0);
+            self.offset *= fade(0.05, dt);
+            self.turn *= fade(0.05, dt);
+            return;
+        }
+        if !self.planted {
+            self.held = None;
+            self.offset *= fade(0.05, dt);
+            self.turn *= fade(0.05, dt);
+            return;
+        }
+        let (place, facing) = *self.held.get_or_insert((at + self.offset, heading + self.turn));
+        let (gap, turn) = (vec3(place.x - at.x, 0.0, place.z - at.z), wrap(facing - heading));
+        if gap.length() > LOCK_DISTANCE || turn.abs() > LOCK_ANGLE {
+            // Too far: standing, she takes a step (one foot at a time); moving, the foot just lets go until its next contact.
+            if standing { if !other_steps { self.step = 1.0; self.held = None } } else { self.planted = false; self.held = None }
+            self.offset = gap.clamp_length_max(LOCK_DISTANCE * 1.5);
+            self.turn = turn.clamp(-LOCK_ANGLE * 1.5, LOCK_ANGLE * 1.5);
+            return;
+        }
+        self.offset = gap;
+        self.turn = turn;
+    }
+}
+
+/// Playback rate that fits a clip into the time the controller gives it.
+fn rate(c: C) -> f32 {
+    match c {
+        C::Roll => 1.3,
+        C::CartwheelL | C::CartwheelR => 1.35,
+        C::Backflip => 1.45,
+        C::LandHard | C::Land => 1.15,
+        C::Lever => 1.3,
+        C::Kick2 => 1.1,
+        C::Kick3 => 1.05,
+        _ => 1.0,
+    }
+}
+
 /// Half-life in seconds of the seam between two motions.
-fn transition(_from: Option<Motion>, _to: Motion) -> f32 { 0.07 }
+fn transition(from: Motion, to: Motion) -> f32 {
+    use Motion::*;
+    match (from, to) {
+        (_, Play(C::Hurt | C::Kick1 | C::Kick2 | C::Kick3)) => 0.035,
+        (_, Play(C::Roll | C::CartwheelL | C::CartwheelR | C::Backflip | C::Land | C::LandHard)) => 0.045,
+        (_, Play(C::Jump | C::Climb | C::Slip)) => 0.05,
+        (Play(C::Idle | C::IdleLook | C::IdleHair | C::IdleStretch), Locomotion) | (Locomotion, Play(C::IdleLook | C::IdleHair | C::IdleStretch)) => 0.14,
+        (Strafe, Locomotion) | (Locomotion, Strafe) => 0.09,
+        (Play(C::Climb | C::LandHard), _) => 0.11,
+        (_, Play(C::Fall | C::FallLong)) => 0.13,
+        _ => 0.075,
+    }
+}
 
 /// Baked clips.
 mod clip {
-    use super::rig::{BODY, Body};
+    use super::rig::{self, BODY, Body};
+    const LEG: usize = rig::UPPER_LEG[0];
     use crate::types::*;
     use std::sync::LazyLock;
 
@@ -279,20 +708,26 @@ mod clip {
             pub const ALL: &[(C, &str)] = &[$((C::$id, $name)),*];
         };
     }
-    clip_ids!(Idle "idle", Walk "walk", Jog "jog", Run "run");
+    clip_ids!(Idle "idle", IdleLook "idle_look", IdleHair "idle_hair", IdleStretch "idle_stretch", Stop "stop",
+        Walk "walk", Jog "jog", Run "run", Sprint "sprint", AimIdle "aim_idle", AimF "aim_f", AimB "aim_b", AimL "aim_l", AimR "aim_r",
+        Jump "jump", Fall "fall", FallLong "fall_long", Land "land", LandHard "land_hard",
+        Crouch "crouch", CrouchWalk "crouch_walk",
+        Roll "roll", CartwheelL "cartwheel_l", CartwheelR "cartwheel_r", Backflip "backflip",
+        Hang "hang", ShimmyL "shimmy_l", ShimmyR "shimmy_r", Slip "slip", Climb "climb", Wall "wall", Pole "pole", Rope "rope",
+        Push "push", Pull "pull", Lever "lever", Kick1 "kick_1", Kick2 "kick_2", Kick3 "kick_3", Hurt "hurt", Death "death", Victory "victory");
 
-    #[derive(serde::Deserialize)] struct Header { fps: f32, offset: Vec<[f32; 3]>, clips: Vec<Info> }
+    #[derive(serde::Deserialize)] struct Header { fps: f32, ledge: f32, offset: Vec<[f32; 3]>, clips: Vec<Info> }
     #[derive(serde::Deserialize, Clone, Debug, Default)]
     pub struct Info { name: String, pub frames: usize, pub looped: bool, /// Ground speed of a gait at normal rate.
         pub speed: f32, /// Fraction of the cycle each foot is planted.
         pub duty: f32, #[serde(skip)] pub seconds: f32, #[serde(skip)] first: usize }
     impl Info { pub fn stride(&self) -> f32 { self.speed * self.seconds } }
 
-    pub struct Library { pub offset: [Vec3; BODY], infos: Vec<Info>, frames: Vec<Body> }
+    pub struct Library { pub offset: [Vec3; BODY], infos: Vec<Info>, frames: Vec<Body>, ledge: f32 }
     pub fn clips() -> &'static Library {
         static LIB: LazyLock<Library> = LazyLock::new(|| Library::parse(crate::assets::load("anims/clips.bin")).unwrap_or_else(|| {
             log::error!("anims/clips.bin is damaged: she will stay in T-pose");
-            Library { offset: [Vec3::ZERO; BODY], infos: vec![Info { frames: 1, seconds: 1.0, ..Default::default() }; ALL.len()], frames: vec![Body::default()] }
+            Library { offset: [Vec3::ZERO; BODY], infos: vec![Info { frames: 1, seconds: 1.0, ..Default::default() }; ALL.len()], frames: vec![Body::default()], ledge: 0.0 }
         }));
         &LIB
     }
@@ -310,9 +745,13 @@ mod clip {
             for c in &mut all { c.first = first; first += c.frames; c.seconds = (c.frames.max(2) - 1) as f32 / head.fps }
             if first != frames.len() || head.offset.len() != BODY { return None }
             let infos = ALL.iter().map(|(_, n)| all.iter().find(|c| c.name == *n).cloned()).collect::<Option<Vec<_>>>()?;
-            Some(Self { offset: std::array::from_fn(|b| Vec3::from_array(head.offset[b])), infos, frames })
+            Some(Self { offset: std::array::from_fn(|b| Vec3::from_array(head.offset[b])), infos, frames, ledge: head.ledge })
         }
         pub fn info(&self, c: C) -> &Info { &self.infos[c as usize] }
+        /// Longest usable distance between hip and ankle.
+        pub fn leg_length(&self) -> f32 { (self.offset[LEG + 1].length() + self.offset[LEG + 2].length()) * 0.998 }
+        /// Height of the edge above the root in the hanging clips.
+        pub fn ledge_height(&self) -> f32 { self.ledge }
         /// Pose at `t` seconds: loops wrap, the rest hold their last frame.
         pub fn at(&self, c: C, t: f32) -> Body { self.phase(c, t / self.info(c).seconds) }
         /// Pose at a fraction of the clip.
@@ -332,6 +771,7 @@ mod rig {
     use crate::types::*;
 
     pub const BODY: usize = 22;
+    pub const SPINE: usize = 1;
     pub const CHEST: usize = 2;
     pub const UPPER_CHEST: usize = 3;
     pub const NECK: usize = 4;
@@ -362,6 +802,13 @@ mod rig {
             }
             w
         }
+        /// Applies a global rotation spread over consecutive bones; the weights add up to 1.
+        pub fn bend(&mut self, chain: &[(usize, f32)], q: Quat) {
+            for (bone, share) in chain {
+                let parent = self.world().rot[PARENT[*bone]];
+                self.rot[*bone] = parent.inverse() * Quat::IDENTITY.slerp(q, *share) * parent * self.rot[*bone];
+            }
+        }
         /// Sets a bone from its global rotation.
         pub fn set_global(&mut self, w: &mut World, bone: usize, q: Quat) {
             self.rot[bone] = w.rot[PARENT[bone]].inverse() * q;
@@ -383,12 +830,24 @@ mod rig {
             let up = w.rot[upper].slerp(frame(mid, axis) * frame(off[lower], rest).inverse(), weight);
             let low = w.rot[lower].slerp(frame(dir * len - mid, axis) * frame(off[tip], rest).inverse(), weight);
             let end = w.rot[tip].slerp(end, weight);
+            // The forearm takes half of the roll of the hand, or the wrist would look wrung.
+            let rel = low.inverse() * end;
+            let roll = Quat::from_xyzw(rel.x, 0.0, 0.0, rel.w);
+            let low = if upper < UPPER_LEG[0] && roll.length_squared() > 1e-6 { low * Quat::IDENTITY.slerp(roll.normalize(), 0.5 * weight) } else { low };
             self.set_global(w, upper, up);
             self.set_global(w, lower, low);
             self.set_global(w, tip, end);
             for k in [lower, tip] { w.pos[k] = w.pos[PARENT[k]] + w.rot[PARENT[k]] * off[k] }
         }
     }
+    /// Global rotation of a hand with the given finger and palm directions.
+    pub fn hand(h: usize, fingers: Vec3, palm: Vec3) -> Quat {
+        let along = if h == 0 { Vec3::X } else { Vec3::NEG_X };
+        frame(fingers, palm) * frame(along, Vec3::NEG_Y).inverse()
+    }
+    /// From the wrist to the point the hand holds, in hand axes.
+    pub fn grip_offset(h: usize) -> Vec3 { vec3(super::side(h) * super::GRIP.x, -super::GRIP.y, 0.0) }
+    pub fn grip(w: &World, h: usize) -> Vec3 { w.pos[UPPER_ARM[h] + 2] + w.rot[UPPER_ARM[h] + 2] * grip_offset(h) }
     /// Axis a positive flexion of the elbow or knee turns around, in T-pose.
     pub fn rest_hinge(upper: usize) -> Vec3 {
         if upper == UPPER_ARM[0] { Vec3::NEG_Y } else if upper == UPPER_ARM[1] { Vec3::Y } else { Vec3::X }
@@ -470,8 +929,27 @@ mod face {
     }
     /// Expression that goes with what the body is doing.
     fn expression(i: &AnimInput, effort: f32, t: f32) -> Face {
-        let _ = (i, effort, t);
-        Face::default()
+        let calm = Face { fun: 0.12, ..Default::default() };
+        let strain = |k: f32| Face { angry: 0.45 * k, blink: 0.22 * k, mouth_a: 0.1 * k, ..Default::default() };
+        let pant = 0.22 * smooth(0.45, 0.8, effort);
+        match i.state {
+            MoveState::Ground | MoveState::Land if i.aim.is_some() => Face { angry: 0.35, blink: 0.06, ..Default::default() },
+            MoveState::Ground | MoveState::Land => Face { mouth_a: pant, sorrow: 0.35 * smooth(0.35, 0.1, i.hp), ..calm },
+            MoveState::Jump => Face { mouth_a: 0.3 * smooth(0.35, 0.1, t), fun: 0.25, ..Default::default() },
+            MoveState::Fall if i.vy < -9.5 => Face { surprised: 0.85, mouth_o: 0.6, ..Default::default() },
+            MoveState::Fall => Face { surprised: 0.2, mouth_o: 0.12, ..Default::default() },
+            MoveState::HardLand => { let k = smooth(0.8, 0.3, t); Face { sorrow: 0.5 * k, blink: 0.65 * k, mouth_a: 0.25 * k, ..Default::default() } }
+            MoveState::Dodge => Face { angry: 0.3, mouth_a: 0.15, ..Default::default() },
+            MoveState::LedgeHang | MoveState::LedgeShimmy | MoveState::WallClimb => strain(0.4),
+            MoveState::LedgeClimb | MoveState::Push | MoveState::Interact => strain(1.0),
+            MoveState::LedgeSlip if t < 0.7 => Face { surprised: 0.9, mouth_a: 0.55, ..Default::default() },
+            MoveState::LedgeSlip => strain(1.0),
+            MoveState::PoleSwing | MoveState::GrappleSwing => Face { fun: 0.6, mouth_a: 0.18, ..Default::default() },
+            MoveState::Melee => Face { angry: 0.65, mouth_a: 0.35 * smooth(0.4, 0.2, t), ..Default::default() },
+            MoveState::Hurt => Face { sorrow: 0.6, blink: 0.75, mouth_a: 0.45, ..Default::default() },
+            MoveState::Dead => Face { sorrow: 0.5, blink: smooth(0.6, 1.3, t), mouth_a: 0.15 * smooth(1.6, 0.8, t), ..Default::default() },
+            MoveState::Victory => Face { fun: 0.9, joy: smooth(3.0, 3.4, t), ..Default::default() },
+        }
     }
 }
 
@@ -479,6 +957,68 @@ mod face {
 mod tests {
     use super::*;
     const DT: f32 = 1.0 / 60.0;
+    const EVERY: [MoveState; 19] = [MoveState::Ground, MoveState::Jump, MoveState::Fall, MoveState::Land, MoveState::HardLand, MoveState::Dodge,
+        MoveState::LedgeHang, MoveState::LedgeShimmy, MoveState::LedgeClimb, MoveState::LedgeSlip, MoveState::WallClimb, MoveState::PoleSwing,
+        MoveState::GrappleSwing, MoveState::Push, MoveState::Interact, MoveState::Melee, MoveState::Hurt, MoveState::Dead, MoveState::Victory];
+
+    /// Moves a character the way the controller does and keeps the previous pose to compare.
+    struct Stage { a: Animator, pos: Vec3, yaw: f32, vel: Vec2, i: AnimInput, before: Pose, worst: f32, at: String }
+    impl Stage {
+        fn new() -> Self {
+            let mut s = Self { a: Animator::new(), pos: Vec3::ZERO, yaw: 0.0, vel: Vec2::ZERO, i: AnimInput::default(), before: Pose::default(), worst: 0.0, at: String::new() };
+            s.a.update(DT, s.pos, Quat::IDENTITY, &s.i);
+            s.before = s.a.pose.clone();
+            s
+        }
+        fn rot(&self) -> Quat { Quat::from_rotation_y(self.yaw) }
+        fn enter(&mut self, m: MoveState) { self.i = AnimInput { state: m, ..Default::default() } }
+        /// One step towards `right`, `forward` m/s in body axes, with the acceleration of the controller.
+        fn step(&mut self, right: f32, forward: f32, turn: f32) {
+            self.yaw += turn * DT;
+            self.vel += (vec2(right, forward) - self.vel).clamp_length_max(34.0 * DT);
+            self.pos += self.rot() * vec3(-self.vel.x, 0.0, self.vel.y) * DT;
+            self.i.local_vel = self.vel;
+            self.i.speed = self.vel.length();
+            self.a.update(DT, self.pos, self.rot(), &self.i);
+            self.i.t += DT;
+            for b in 0..BONES {
+                let q = self.a.pose.rot[b];
+                assert!(q.is_finite() && (q.length() - 1.0).abs() < 1e-3 && self.a.pose.hips.is_finite(), "{} in {:?}", BONE_NAMES[b], self.i.state);
+                let step = q.angle_between(self.before.rot[b]);
+                if step > self.worst { self.worst = step; self.at = format!("{} in {:?} at {:.2}", BONE_NAMES[b], self.i.state, self.i.t) }
+            }
+            self.before = self.a.pose.clone();
+        }
+        fn run(&mut self, seconds: f32, right: f32, forward: f32, turn: f32) { for _ in 0..(seconds / DT).round() as usize { self.step(right, forward, turn) } }
+        fn world(&self) -> rig::World { Body { hips: self.a.pose.hips, rot: std::array::from_fn(|b| self.a.pose.rot[b]) }.world() }
+        /// Hand and foot targets like those of the controller. On walls the limbs step in turns while `up` m/s.
+        fn reach(&mut self, up: f32) {
+            if self.i.state == MoveState::WallClimb { self.pos.y += up * DT }
+            let (pos, rot) = (self.pos, self.rot());
+            let at = move |x: f32, y: f32, z: f32| pos + rot * vec3(x, y, z);
+            // Height above her feet of a rung that stays put in the world.
+            let climbed = move |k: f32, y: f32| ((pos.y + y) / 0.35 + k).floor() * 0.35 - (k - 0.5) * 0.35 - pos.y;
+            self.i.hands = match self.i.state {
+                MoveState::LedgeHang | MoveState::LedgeSlip => Some([at(0.2, 1.95, 0.34), at(-0.2, 1.95, 0.34)]),
+                MoveState::WallClimb => Some([at(0.24, climbed(0.0, 1.66), 0.34), at(-0.24, climbed(0.5, 1.66), 0.34)]),
+                MoveState::PoleSwing => Some([at(0.17, 1.95, 0.0), at(-0.17, 1.95, 0.0)]),
+                MoveState::GrappleSwing => Some([at(0.0, 1.83, 0.0), at(0.0, 2.01, 0.0)]),
+                MoveState::Push => Some([at(0.24, 1.15, 0.5), at(-0.24, 1.15, 0.5)]),
+                _ => None,
+            };
+            self.i.feet = match self.i.state {
+                MoveState::LedgeHang => Some([at(0.13, 0.42, 0.28), at(-0.13, 0.30, 0.28)]),
+                MoveState::WallClimb => Some([at(0.16, climbed(0.5, 0.37), 0.28), at(-0.16, climbed(0.0, 0.37), 0.28)]),
+                _ => None,
+            };
+        }
+        /// Ball of a foot on the sole, in the world.
+        fn ball(&self, h: usize) -> Vec3 {
+            let w = self.world();
+            let foot = rig::UPPER_LEG[h] + 2;
+            self.pos + self.rot() * (w.pos[foot] + w.rot[foot] * PIVOT)
+        }
+    }
 
     #[test]
     fn every_clip_is_present_and_finite() {
@@ -491,15 +1031,147 @@ mod tests {
         assert!(clips().info(C::Walk).frames > 5);
     }
     #[test]
-    fn walking_is_finite_and_steps() {
-        let mut a = Animator::new();
-        let (mut pos, mut steps) = (Vec3::ZERO, 0);
-        for _ in 0..240 {
-            pos.z += 1.45 * DT;
-            a.update(DT, pos, Quat::IDENTITY, &AnimInput { speed: 1.45, local_vel: vec2(0.0, 1.45), ..Default::default() });
-            steps += a.footsteps.len();
-            assert!(a.pose.rot.iter().all(|q| q.is_finite() && (q.length() - 1.0).abs() < 1e-3));
+    fn every_transition_is_continuous() {
+        for from in EVERY {
+            for to in EVERY {
+                let mut s = Stage::new();
+                s.enter(from);
+                s.run(0.35, 0.0, 1.0, 0.0);
+                s.worst = 0.0;
+                s.enter(to);
+                s.run(0.6, 0.0, 1.0, 0.0);
+                assert!(s.worst < 0.7, "{from:?} -> {to:?}: {:.2} rad in one step, {}", s.worst, s.at);
+            }
         }
-        assert!((6..=9).contains(&steps), "{steps} steps in 4 s");
+    }
+    #[test]
+    fn running_starts_turns_and_stops_smoothly() {
+        let mut s = Stage::new();
+        for (time, speed, turn) in [(0.5, 0.0, 0.0), (0.4, 1.9, 0.0), (0.8, 5.2, 0.0), (0.5, 5.2, 4.0), (0.8, 0.0, 0.0), (0.5, 5.2, -6.0), (0.3, 1.0, 0.0), (9.0, 0.0, 0.0)] { s.run(time, 0.0, speed, turn) }
+        assert!(s.worst < 0.75, "{:.2} rad in one step, {}", s.worst, s.at);
+    }
+    #[test]
+    fn strafes_reverse_smoothly() {
+        let mut s = Stage::new();
+        s.i.aim = Some(vec3(0.0, 1.4, 50.0));
+        for (right, forward) in [(0.0, 0.0), (3.2, 0.0), (-3.2, 0.0), (0.0, -3.2), (0.0, 3.2), (2.2, -2.2), (0.0, 0.0)] { s.run(0.6, right, forward, 0.0) }
+        assert!(s.worst < 0.75, "{:.2} rad in one step, {}", s.worst, s.at);
+    }
+    #[test]
+    fn planted_feet_do_not_slide_or_sink() {
+        for (right, forward, aim, low) in [(0.0, 0.6, false, false), (0.0, 1.9, false, false), (0.0, 3.4, false, false), (0.0, 5.2, false, false), (0.0, 1.6, false, true),
+            (3.2, 0.0, true, false), (-3.2, 0.0, true, false), (0.0, -3.2, true, false), (0.0, 3.2, true, false), (2.2, 2.2, true, false)] {
+            let mut s = Stage::new();
+            s.a.crouching = low;
+            s.i.aim = aim.then_some(vec3(0.0, 1.4, 500.0));
+            s.run(1.0, right, forward, 0.0);
+            let (mut slid, mut planted, mut last) = (0.0f32, 0, [None; 2]);
+            for _ in 0..180 {
+                s.step(right, forward, 0.0);
+                for h in 0..2 {
+                    let p = s.ball(h);
+                    assert!(p.y > -0.03, "foot {h} sinks to {:.3} at {right} {forward}", p.y);
+                    let down = s.a.feet[h].planted;
+                    if let Some(q) = last[h].filter(|_| down) { slid = slid.max((p - q as Vec3).with_y(0.0).length()); planted += 1 }
+                    last[h] = down.then_some(p);
+                }
+            }
+            assert!(planted > 60 && slid < 0.012, "slides {:.1} mm per step at {right} {forward}", slid * 1000.0);
+        }
+    }
+    #[test]
+    fn footsteps_follow_the_gait() {
+        let mut s = Stage::new();
+        let mut steps = vec![];
+        for _ in 0..240 { s.step(0.0, 1.8, 0.0); steps.extend(s.a.footsteps.iter().copied()) }
+        assert!((7..=11).contains(&steps.len()) && steps.windows(2).all(|w| w[0] != w[1]), "{steps:?}");
+        s.run(1.0, 0.0, 0.0, 0.0);
+        for _ in 0..60 { s.step(0.0, 0.0, 0.0); assert!(s.a.footsteps.is_empty()) }
+    }
+    #[test]
+    fn pistols_point_at_the_target() {
+        for target in [vec3(0.0, 1.3, 8.0), vec3(5.0, 3.0, 5.0), vec3(-6.0, 0.3, 4.0), vec3(3.0, 5.0, 4.0)] {
+            let mut s = Stage::new();
+            s.i.aim = Some(target);
+            s.run(0.8, 0.0, 0.0, 0.0);
+            let w = s.world();
+            for h in 0..2 {
+                let hand = rig::UPPER_ARM[h] + 2;
+                let barrel = w.rot[hand] * Vec3::X * side(h);
+                let off = barrel.angle_between(target - w.pos[hand]);
+                assert!(off < 0.05, "hand {h} is {off:.2} rad off {target}");
+                assert!((w.rot[hand] * Vec3::Z).y > 0.4, "the pistol lies on its side");
+            }
+        }
+    }
+    #[test]
+    fn hands_hold_the_ledge() {
+        let mut s = Stage::new();
+        s.enter(MoveState::LedgeHang);
+        let edge = [vec3(0.2, 1.95, 0.34), vec3(-0.2, 1.95, 0.34)];
+        s.i.hands = Some(edge);
+        s.run(0.6, 0.0, 0.0, 0.0);
+        let w = s.world();
+        for h in 0..2 { assert!(rig::grip(&w, h).distance(edge[h]) < 0.015, "{} vs {}", rig::grip(&w, h), edge[h]) }
+    }
+    #[test]
+    fn grabbing_a_ledge_does_not_lift_the_body() {
+        let mut s = Stage::new();
+        s.enter(MoveState::Fall);
+        s.run(0.3, 0.0, 0.0, 0.0);
+        s.enter(MoveState::LedgeHang);
+        let mut top = f32::MIN;
+        for _ in 0..40 { s.reach(0.0); s.step(0.0, 0.0, 0.0); top = top.max(s.a.pose.hips.y) }
+        assert!(top < s.a.pose.hips.y + 0.08, "peaks {:.2} m above the hang", top - s.a.pose.hips.y);
+    }
+    #[test]
+    fn one_arm_hangs_when_she_slips() {
+        let mut s = Stage::new();
+        s.enter(MoveState::LedgeSlip);
+        s.i.hands = Some([vec3(0.2, 1.95, 0.34), vec3(-0.2, 1.95, 0.34)]);
+        s.run(0.4, 0.0, 0.0, 0.0);
+        let w = s.world();
+        assert!(rig::grip(&w, 1).distance(vec3(-0.2, 1.95, 0.34)) < 0.02 && rig::grip(&w, 0).y < 1.5);
+    }
+    #[test]
+    fn head_turns_with_limits_and_eyes_blink() {
+        let mut s = Stage::new();
+        s.i.look_at = Some(vec3(4.0, 1.5, 4.0));
+        s.run(1.0, 0.0, 0.0, 0.0);
+        let yaw = |s: &Stage| yaw_pitch(s.world().rot[rig::HEAD] * Vec3::Z).0;
+        assert!((yaw(&s) - PI / 4.0).abs() < 0.12, "{}", yaw(&s));
+        s.i.look_at = Some(vec3(0.5, 1.5, -4.0));
+        s.run(1.0, 0.0, 0.0, 0.0);
+        assert!(yaw(&s).abs() < 1.3);
+        let mut blinks = 0;
+        for _ in 0..600 { let b = s.a.face.blink; s.step(0.0, 0.0, 0.0); blinks += (b < 0.5 && s.a.face.blink >= 0.5) as u32 }
+        assert!((2..=7).contains(&blinks), "{blinks} blinks in 10 s");
+    }
+
+    /// Writes the frames of a scene for an external viewer: ANIM_SCENE=run ANIM_OUT=run.json cargo test --lib dump_scene -- --ignored
+    #[test]
+    #[ignore]
+    fn dump_scene() {
+        let (Ok(scene), Ok(out)) = (std::env::var("ANIM_SCENE"), std::env::var("ANIM_OUT")) else { return };
+        let mut s = Stage::new();
+        let mut frames = vec![];
+        for part in scene.split(';') {
+            // STATE,seconds,right,forward,turn[,aim_x,aim_y,aim_z]
+            let f: Vec<&str> = part.split(',').collect();
+            let n: Vec<f32> = f[1..].iter().map(|x| x.parse().unwrap()).collect();
+            let state = EVERY.into_iter().find(|m| format!("{m:?}") == f[0]).unwrap();
+            let same = s.i.state == state;
+            if !same { s.enter(state) }
+            s.i.aim = (n.len() > 6).then(|| vec3(n[4], n[5], n[6]));
+            for _ in 0..(n[0] / DT) as usize {
+                s.i.fired = s.i.aim.is_some() && frames.len() % 14 == 0;
+                s.i.vy = if state == MoveState::Fall { -6.0 } else { 0.0 };
+                s.reach(n[2]);
+                s.step(n[1], if state == MoveState::WallClimb { 0.0 } else { n[2] }, n[3]);
+                let q = s.rot();
+                frames.push(serde_json::json!({"rot": s.a.pose.rot.map(|q| q.to_array()).as_slice(), "hips": s.a.pose.hips.to_array(), "root": s.pos.to_array(), "q": q.to_array(), "state": f[0]}));
+            }
+        }
+        std::fs::write(out, serde_json::json!({"bones": BONE_NAMES.as_slice(), "frames": frames}).to_string()).unwrap();
     }
 }

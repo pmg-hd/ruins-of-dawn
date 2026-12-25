@@ -1,14 +1,369 @@
-//! Stone temple guardians and the Colossus.
-use crate::{gpu::Gpu, render::Renderer, types::*, world::{World, physics::Physics}};
-#[derive(Default)] pub struct Enemies;
-impl Enemies {
-    pub fn new(_gpu: &Gpu, _r: &mut Renderer) -> Self { Self }
-    pub fn update(&mut self, _dt: f32, _player: Vec3, _w: &World, _ph: &Physics, _ev: &mut Vec<Event>) {}
-    pub fn targets(&self) -> Vec<Target> { vec![] }
-    pub fn alive(&self) -> usize { 0 }
-    pub fn in_combat(&self) -> bool { false }
-    /// (name as i18n key, health 0..1, phase)
-    pub fn boss(&self) -> Option<(&'static str, f32, u8)> { None }
-    pub fn reset(&mut self, _checkpoint: u32) {}
-    pub fn draw(&self, _f: &mut Frame) {}
+//! Stone temple guardians and the Colossus: encounters, attack tokens, damage routing, drops and drawing.
+mod bodies;
+pub mod colossus;
+pub mod forge;
+pub mod guardian;
+pub mod hazards;
+pub mod models;
+pub mod rig;
+pub mod steer;
+
+use crate::{
+    gpu::Gpu,
+    render::Renderer,
+    types::*,
+    world::{Spawn, SpawnKind, World, physics::Physics},
+};
+use colossus::Colossus;
+use guardian::Guardian;
+use hazards::Hazards;
+use models::Models;
+
+/// At most this many guardians attack at the same time.
+pub const MAX_ATTACKERS: usize = 2;
+const ATTACK_GAP: f32 = 0.5;
+/// Ids leave room for the weak points of each body.
+const ID_STEP: u32 = 16;
+
+/// Turns to attack. A guardian holds a token from the approach to the end of its blow.
+#[derive(Clone, Debug, Default)]
+pub struct Tokens {
+    holders: Vec<u32>,
+    gap: f32,
 }
+impl Tokens {
+    pub fn take(&mut self, id: u32) -> bool {
+        if self.holds(id) {
+            return true;
+        }
+        if self.gap > 0.0 || self.holders.len() >= MAX_ATTACKERS {
+            return false;
+        }
+        self.gap = ATTACK_GAP;
+        self.holders.push(id);
+        true
+    }
+    pub fn release(&mut self, id: u32) {
+        self.holders.retain(|h| *h != id);
+    }
+    pub fn holds(&self, id: u32) -> bool {
+        self.holders.contains(&id)
+    }
+    pub fn count(&self) -> usize {
+        self.holders.len()
+    }
+}
+
+/// What a guardian perceives and touches during one step.
+pub struct Field<'a> {
+    pub dt: f32,
+    pub player: Vec3,
+    pub player_vel: Vec3,
+    pub ph: &'a Physics,
+    /// Boss arena: centre and radius.
+    pub arena: Option<(Vec3, f32)>,
+    pub ev: &'a mut Vec<Event>,
+    pub near_miss: &'a mut bool,
+    hints: &'a mut Vec<&'static str>,
+}
+impl Field<'_> {
+    pub fn hurt(&mut self, amount: f32, from: Vec3) {
+        *self.near_miss = true;
+        self.ev.push(Event::HurtPlayer { amount, from });
+    }
+    pub fn sfx(&mut self, s: Sfx, at: Vec3) {
+        self.ev.push(Event::Sfx(s, at));
+    }
+    pub fn burst(&mut self, b: Burst, at: Vec3, dir: Vec3) {
+        self.ev.push(Event::Burst(b, at, dir));
+    }
+    /// Heavy blow on the floor.
+    pub fn quake(&mut self, at: Vec3, force: f32) {
+        let near = (1.0 - self.player.distance(at) / 30.0).clamp(0.2, 1.0);
+        self.sfx(Sfx::BossSlam, at);
+        self.burst(Burst::Explosion, at, Vec3::Y * 0.4);
+        self.burst(Burst::Dust, at, Vec3::Y);
+        self.ev.push(Event::Shake(force * near));
+        self.ev.push(Event::Rumble(force * near, 0.35));
+    }
+    /// Each hint is shown once per game.
+    pub fn hint(&mut self, key: &'static str) {
+        if !self.hints.contains(&key) {
+            self.hints.push(key);
+            self.ev.push(Event::Hint(key));
+        }
+    }
+}
+
+/// Reward that floats for a moment and then flies to the player.
+#[derive(Clone, Debug)]
+struct Loot {
+    kind: Pickup,
+    pos: Vec3,
+    vel: Vec3,
+    t: f32,
+}
+
+/// State of one trigger zone.
+#[derive(Clone, Copy, Debug, Default)]
+struct Encounter {
+    zone: u32,
+    active: bool,
+    /// Checkpoint that was current when the last guardian fell.
+    cleared: Option<u32>,
+}
+
+#[derive(Default)]
+pub struct Enemies {
+    models: Models,
+    guardians: Vec<Guardian>,
+    boss: Option<Colossus>,
+    hazards: Hazards,
+    tokens: Tokens,
+    drops: Vec<Loot>,
+    encounters: Vec<Encounter>,
+    spawns: Vec<Spawn>,
+    checkpoint: u32,
+    hints: Vec<&'static str>,
+    player: Vec3,
+    near_miss: bool,
+    time: f32,
+}
+
+impl Enemies {
+    pub fn new(gpu: &Gpu, r: &mut Renderer) -> Self {
+        Self { models: Models::new(gpu, r), ..Default::default() }
+    }
+
+    pub fn update(&mut self, dt: f32, player: Vec3, w: &World, ph: &Physics, ev: &mut Vec<Event>) {
+        if self.spawns.len() != w.spawns.len() {
+            self.populate(&w.spawns);
+        }
+        let arena = (w.boss_radius > 1.0).then_some((w.boss_center, w.boss_radius));
+        self.simulate(dt, player, arena, ph, ev);
+    }
+
+    /// One fixed step without a `World`, so tests can run it on its own.
+    fn simulate(&mut self, dt: f32, player: Vec3, arena: Option<(Vec3, f32)>, ph: &Physics, ev: &mut Vec<Event>) {
+        self.time += dt;
+        self.near_miss = false;
+        self.tokens.gap -= dt;
+        // A jump of several metres in one step is a teleport, not a velocity.
+        let moved = player - self.player;
+        let player_vel = if moved.length() < 1.0 { moved / dt } else { Vec3::ZERO };
+        self.player = player;
+        let inbox = self.read_events(ev);
+
+        let mut f = Field { dt, player, player_vel, ph, arena, ev, near_miss: &mut self.near_miss, hints: &mut self.hints };
+        for zone in inbox.zones {
+            if let Some(e) = self.encounters.iter_mut().find(|e| e.zone == zone && !e.active && e.cleared.is_none()) {
+                e.active = true;
+                self.guardians.iter_mut().filter(|g| g.zone == zone).for_each(|g| g.wake(&mut f));
+                self.boss.iter_mut().filter(|b| b.zone == zone).for_each(|b| b.wake(&mut f));
+            }
+        }
+        for h in inbox.hits {
+            if let Some(g) = self.guardians.iter_mut().find(|g| g.id == h.id) {
+                g.damage(&mut f, &mut self.tokens, &mut self.hazards, h.amount, h.at, h.dir);
+            } else if let Some(b) = self.boss.as_mut().filter(|b| (b.id..b.id + ID_STEP).contains(&h.id)) {
+                b.damage(&mut f, &mut self.hazards, h.id - b.id, h.amount, h.at, h.dir);
+            }
+        }
+        let crowd = crowding(&self.guardians);
+        for (g, push) in self.guardians.iter_mut().zip(crowd) {
+            g.update(&mut f, push, &mut self.tokens, &mut self.hazards);
+        }
+        if let Some(b) = &mut self.boss {
+            b.update(&mut f, &mut self.hazards);
+        }
+        self.hazards.update(&mut f);
+        self.drops.retain_mut(|d| d.advance(&mut f));
+        self.close_encounters();
+        self.reward(dt, ev);
+    }
+
+    fn populate(&mut self, spawns: &[Spawn]) {
+        self.spawns = spawns.to_vec();
+        self.encounters.clear();
+        for s in spawns {
+            if !self.encounters.iter().any(|e| e.zone == s.zone) {
+                self.encounters.push(Encounter { zone: s.zone, ..Default::default() });
+            }
+        }
+        self.respawn();
+    }
+    /// Rebuilds every guardian whose encounter is not cleared.
+    fn respawn(&mut self) {
+        self.guardians.clear();
+        self.boss = None;
+        for (k, s) in self.spawns.iter().enumerate() {
+            let cleared = self.encounters.iter().any(|e| e.zone == s.zone && e.cleared.is_some());
+            let id = (k as u32 + 1) * ID_STEP;
+            match s.kind {
+                _ if cleared => {}
+                SpawnKind::Colossus => self.boss = Some(Colossus::new(id, s.zone, s.pos, s.yaw)),
+                kind => self.guardians.push(Guardian::new(id, kind, s.zone, s.pos, s.yaw)),
+            }
+        }
+    }
+
+    /// Hits are consumed here: the event list may live for several fixed steps and must not count twice.
+    fn read_events(&mut self, ev: &mut Vec<Event>) -> Inbox {
+        let mut inbox = Inbox::default();
+        ev.retain(|e| match e {
+            Event::HitEnemy { id, amount, at, dir } => {
+                inbox.hits.push(Blow { id: *id, amount: *amount, at: *at, dir: *dir });
+                false
+            }
+            Event::Trigger(zone) => {
+                inbox.zones.push(*zone);
+                true
+            }
+            Event::Checkpoint(id) => {
+                self.checkpoint = *id;
+                true
+            }
+            _ => true,
+        });
+        inbox
+    }
+
+    fn close_encounters(&mut self) {
+        for e in self.encounters.iter_mut().filter(|e| e.active && e.cleared.is_none()) {
+            let standing = self.guardians.iter().any(|g| g.zone == e.zone && g.awake());
+            let boss = self.boss.as_ref().is_some_and(|b| b.zone == e.zone && b.awake());
+            if !standing && !boss {
+                e.active = false;
+                e.cleared = Some(self.checkpoint);
+            }
+        }
+    }
+
+    /// Drops for the guardians that fell in this step. The last one of a group leaves a medkit.
+    fn reward(&mut self, dt: f32, ev: &[Event]) {
+        for e in ev {
+            let Event::EnemyDied(id) = e else { continue };
+            let Some(g) = self.guardians.iter().find(|g| g.id == *id && g.mode == guardian::Mode::Dying && g.t < dt * 1.5) else { continue };
+            let last = !self.guardians.iter().any(|o| o.zone == g.zone && o.awake());
+            let kind = if last || g.kind == SpawnKind::Brute { Pickup::Medkit } else { Pickup::Gem };
+            self.drops.push(Loot { kind, pos: g.center(), vel: Vec3::Y * 3.5, t: 0.0 });
+        }
+    }
+
+    // ---------- Queries ----------
+
+    pub fn targets(&self) -> Vec<Target> {
+        let mut v: Vec<_> = self.guardians.iter().filter(|g| g.awake() && g.mode != guardian::Mode::Assemble).map(Guardian::target).collect();
+        if let Some(b) = &self.boss {
+            b.targets(&mut v);
+        }
+        v
+    }
+    /// Guardians that woke up and still stand.
+    pub fn alive(&self) -> usize {
+        self.guardians.iter().filter(|g| g.awake()).count() + self.boss.iter().filter(|b| b.awake()).count()
+    }
+    pub fn in_combat(&self) -> bool {
+        let close = |g: &Guardian| g.hunting() && g.pos.distance(self.player) < 34.0;
+        self.guardians.iter().any(close) || self.boss.as_ref().is_some_and(Colossus::fighting)
+    }
+    /// (name as i18n key, health 0..1, phase)
+    pub fn boss(&self) -> Option<(&'static str, f32, u8)> {
+        self.boss.as_ref().filter(|b| b.fighting()).map(|b| ("enemy.colossus", b.health(), b.phase))
+    }
+    /// Whether hitting that target deals extra damage or is the only thing that works right now.
+    pub fn is_weak_point(&self, id: u32) -> bool {
+        self.boss.as_ref().is_some_and(|b| id > b.id && id < b.id + ID_STEP)
+    }
+    /// An attack swept past the player during the last step, whether it hit or not. Feeds the perfect dodge.
+    pub fn near_miss(&self) -> bool {
+        self.near_miss
+    }
+    /// Loose chest plates that the grapple can hook.
+    pub fn grapple_anchor(&self) -> Option<Vec3> {
+        self.boss.as_ref().and_then(Colossus::anchor)
+    }
+    /// Pulls the plates open; does nothing if they are not loose any more.
+    pub fn yank(&mut self, ph: &Physics, ev: &mut Vec<Event>) {
+        if let Some(b) = &mut self.boss {
+            let (player, player_vel) = (self.player, Vec3::ZERO);
+            b.yank(&mut Field { dt: 0.0, player, player_vel, ph, arena: None, ev, near_miss: &mut self.near_miss, hints: &mut self.hints });
+        }
+    }
+    /// How far a body of that radius standing at `p` has to move to leave the stone bodies.
+    pub fn push_out(&self, p: Vec3, radius: f32) -> Vec3 {
+        let boss = self.boss.iter().flat_map(Colossus::columns);
+        let bodies = self.guardians.iter().filter(|g| g.awake()).map(|g| (g.pos, g.radius() * 0.75));
+        boss.chain(bodies).fold(Vec3::ZERO, |push, (c, r)| {
+            let d = steer::flat(p - c);
+            let depth = r + radius - d.length();
+            let level = p.y < c.y + r.max(1.2) && p.y > c.y - 3.0;
+            if depth > 0.0 && level { push + d.normalize_or(Vec3::Z) * depth } else { push }
+        })
+    }
+
+    /// Back to a checkpoint: encounters cleared before reaching it stay cleared, the rest start over.
+    pub fn reset(&mut self, checkpoint: u32) {
+        self.checkpoint = checkpoint;
+        for e in &mut self.encounters {
+            e.active = false;
+            e.cleared = e.cleared.filter(|at| *at < checkpoint);
+        }
+        if checkpoint == 0 {
+            self.hints.clear();
+        }
+        self.tokens = Tokens::default();
+        self.hazards.clear();
+        self.drops.clear();
+        self.near_miss = false;
+        self.respawn();
+    }
+}
+
+#[derive(Default)]
+struct Inbox {
+    zones: Vec<u32>,
+    hits: Vec<Blow>,
+}
+struct Blow {
+    id: u32,
+    amount: f32,
+    at: Vec3,
+    dir: Vec3,
+}
+
+/// Mutual repulsion so guardians do not stack.
+fn crowding(all: &[Guardian]) -> Vec<Vec3> {
+    let push = |a: &Guardian, b: &Guardian| {
+        let d = steer::flat(a.pos - b.pos);
+        let gap = a.radius() + b.radius() + 0.9;
+        d.normalize_or(yaw_dir(a.id as f32)) * (gap - d.length()).clamp(0.0, 1.0) * 2.4
+    };
+    all.iter().map(|a| all.iter().filter(|b| b.id != a.id && b.awake()).map(|b| push(a, b)).sum()).collect()
+}
+
+impl Loot {
+    fn advance(&mut self, f: &mut Field) -> bool {
+        self.t += f.dt;
+        let to = f.player + Vec3::Y - self.pos;
+        if self.t < 0.8 {
+            self.vel *= (-f.dt * 4.0).exp();
+        } else {
+            self.vel = to.normalize_or_zero() * (4.0 + 14.0 * (self.t - 0.8));
+        }
+        self.pos += self.vel * f.dt;
+        if self.t < 0.8 || to.length() > 0.7 {
+            return true;
+        }
+        f.ev.push(Event::Pickup(self.kind));
+        f.sfx(if self.kind == Pickup::Gem { Sfx::Gem } else { Sfx::Heal }, self.pos);
+        f.burst(if self.kind == Pickup::Gem { Burst::Sparkle } else { Burst::Heal }, self.pos, Vec3::ZERO);
+        false
+    }
+}
+
+mod view;
+#[cfg(test)]
+mod tests;
+#[cfg(test)]
+mod gallery;

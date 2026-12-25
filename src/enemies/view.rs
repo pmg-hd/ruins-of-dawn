@@ -1,0 +1,217 @@
+//! Turns the state of the encounters into draws, lights and glow sprites.
+use super::{
+    Enemies, Loot, bodies, colossus::{self, Colossus, piece},
+    guardian::{Guardian, Mode},
+    hazards::{Bolt, Hazards, Shape, Wave},
+    models::{CRIMSON, Models, Piece, TURQUOISE},
+    rig::Rig,
+};
+use crate::{types::*, world::SpawnKind};
+
+const GEM: Vec3 = Vec3::new(1.0, 0.85, 0.4);
+const LIFE: Vec3 = Vec3::new(0.45, 1.0, 0.6);
+
+fn glow(f: &mut Frame, pos: Vec3, size: f32, color: Vec3, alpha: f32) {
+    f.particles.push(Particle { pos, size, rot: 0.0, color: color.extend(alpha), sprite: Sprite::Soft, additive: true, stretch: Vec3::ZERO });
+}
+fn sprite(f: &mut Frame, sprite: Sprite, pos: Vec3, size: f32, rot: f32, color: Vec4) {
+    f.particles.push(Particle { pos, size, rot, color, sprite, additive: true, stretch: Vec3::ZERO });
+}
+fn beam(f: &mut Frame, from: Vec3, to: Vec3, width: f32, color: Vec4) {
+    f.particles.push(Particle { pos: from, size: width, rot: 0.0, color, sprite: Sprite::Beam, additive: true, stretch: to - from });
+}
+fn mood(angry: bool) -> (usize, Vec3) {
+    if angry { (1, CRIMSON) } else { (0, TURQUOISE) }
+}
+
+impl Enemies {
+    pub fn draw(&self, f: &mut Frame) {
+        for g in self.guardians.iter().filter(|g| g.mode != Mode::Gone) {
+            draw_guardian(&self.models, g, self.time, f);
+        }
+        if let Some(b) = self.boss.as_ref().filter(|b| b.mode != colossus::Mode::Gone) {
+            draw_colossus(&self.models, b, self.time, f);
+        }
+        draw_hazards(&self.models, &self.hazards, self.time, f);
+        for d in &self.drops {
+            draw_loot(d, self.time, f);
+        }
+    }
+}
+
+fn draw_pieces(f: &mut Frame, rig: &Rig, pieces: &[Piece], mood: impl Fn(usize) -> usize, flash: f32, dissolve: f32) {
+    for (k, p) in pieces.iter().enumerate() {
+        f.draws.push(Draw { flash, dissolve, ..Draw::new(p[mood(k)], rig.joint(k).mat()) });
+    }
+}
+
+fn draw_guardian(m: &Models, g: &Guardian, time: f32, f: &mut Frame) {
+    let pieces = match g.kind {
+        SpawnKind::Archer => &m.archer,
+        SpawnKind::Brute => &m.brute,
+        _ => &m.sentinel,
+    };
+    let charge = g.charge();
+    // Turquoise while calm, crimson from the instant a blow is announced.
+    let (tone, color) = mood(charge > 0.0 || g.mode == Mode::Engage);
+    let dissolve = g.dissolve();
+    draw_pieces(f, &g.rig, pieces, |_| tone, g.flash * 0.7, dissolve);
+    if let Some((dir, k)) = g.cutting() {
+        draw_cut(m, g.pos + Vec3::Y * 1.2, g.yaw, dir, 1.95, k, f);
+    }
+    let core = g.rig.joint(0);
+    let front = core.point(Vec3::new(0.0, 0.06, 0.24));
+    match g.mode {
+        Mode::Dormant => return glow(f, g.pos + Vec3::Y * 0.35, 0.5, TURQUOISE, 0.16 + 0.08 * (time * 1.4 + g.id as f32).sin()),
+        Mode::Dying => return glow(f, core.pos, 1.2, TURQUOISE, 0.5 * (1.0 - dissolve)),
+        _ => {}
+    }
+    glow(f, front, 0.34 + 0.26 * charge, color, 0.32 + 0.33 * charge);
+    f.lights.push(PointLight { pos: front + yaw_dir(g.yaw) * 0.5, color: color * (0.22 + 0.4 * charge), radius: 3.0 + charge });
+    if g.kind == SpawnKind::Archer {
+        draw_bow(g, m, time, f);
+    } else if g.kind == SpawnKind::Sentinel && charge > 0.5 {
+        let tip = g.blade_tip();
+        let k = (charge - 0.5) * 2.0;
+        sprite(f, Sprite::Star, tip, 0.16 + 0.3 * k, time * 5.0, CRIMSON.lerp(Vec3::ONE, 0.5).extend(k));
+    } else if g.kind == SpawnKind::Brute {
+        let back = core.point(vec3(0.0, 0.14, -0.62));
+        glow(f, back, 0.8, color, 0.5 + 0.2 * (time * 4.0).sin());
+    }
+}
+
+/// Trail behind a sweeping blow. `dir` = 1 from right to left; `k` 0..1 = progress of the cut and its afterglow.
+fn draw_cut(m: &Models, center: Vec3, yaw: f32, dir: f32, radius: f32, k: f32, f: &mut Frame) {
+    let sweep = Quat::from_rotation_y(yaw + dir * (k * 1.5 - 0.95));
+    let tilt = Quat::from_rotation_z(0.3 * dir);
+    let mut d = Draw::new(m.cut, Mat4::from_scale_rotation_translation(vec3(dir, 1.0, 1.0) * radius, sweep * tilt, center));
+    d.tint.w = (k * 5.0).min(1.0) * (1.0 - k * k) * 1.6;
+    f.draws.push(d);
+}
+
+/// Bowstring, growing bolt and the warning line that turns solid when the aim locks.
+fn draw_bow(g: &Guardian, m: &Models, time: f32, f: &mut Frame) {
+    let grip = g.muzzle();
+    let hand = g.rig.joint(bodies::archer::FORE + 1).point(Vec3::Y * -0.25);
+    let tips = [0, 1].map(|k| g.rig.joint(bodies::archer::LIMB + k).point(vec3(0.0, 0.5, -0.2)));
+    let left = g.drawing();
+    for tip in tips {
+        // The string follows the hand only once it has reached the bow.
+        let mid = ((tips[0] + tips[1]) * 0.5).lerp(hand, ((g.charge() - 0.3) * 4.0).clamp(0.0, 1.0));
+        beam(f, tip, mid, 0.02, TURQUOISE.lerp(Vec3::ONE, 0.4).extend(0.8));
+    }
+    let Some(left) = left else { return };
+    let charge = g.charge();
+    let dir = (g.aim - grip).normalize_or(Vec3::Z);
+    let bolt = Quat::from_rotation_arc(Vec3::Z, dir);
+    f.draws.push(Draw::new(m.bolt, Mat4::from_scale_rotation_translation(Vec3::splat(0.3 + 0.8 * charge), bolt, hand + dir * 0.35)));
+    sprite(f, Sprite::Star, grip, 0.25 + 0.35 * charge, time * 3.0, CRIMSON.extend(charge));
+    let locked = left < 0.3;
+    let (width, alpha) = if locked { (0.055, 0.95) } else { (0.025, 0.25 + 0.35 * charge) };
+    let end = g.aim + dir * 3.0;
+    beam(f, grip + dir * 0.4, end, width, CRIMSON.lerp(Vec3::ONE, if locked { 0.45 } else { 0.1 }).extend(alpha));
+    sprite(f, Sprite::Ring, g.aim, 0.32 + 1.1 * (1.0 - charge), 0.0, CRIMSON.extend(0.35 + 0.5 * charge));
+}
+
+fn draw_colossus(m: &Models, b: &Colossus, time: f32, f: &mut Frame) {
+    use piece::*;
+    let charge = b.charge();
+    let rage = charge > 0.0 || b.phase == 3 && b.mode != colossus::Mode::Overload;
+    let weak = |k: usize| match k {
+        HEART => b.heart_open() || b.mode == colossus::Mode::Dying,
+        k if (CORE..WRIST).contains(&k) => b.core_alive(k - CORE),
+        k if k >= WRIST => b.stuck_hand() == Some(k - WRIST),
+        _ => false,
+    };
+    let tone = |k: usize| usize::from(weak(k) || (rage && k < CORE && k != HEART));
+    let dissolve = b.dissolve();
+    draw_pieces(f, &b.rig, &m.colossus, tone, b.flash * 0.35, dissolve);
+    if dissolve > 0.0 {
+        return;
+    }
+    let pulse = 0.5 + 0.5 * (time * 7.0).sin();
+    for k in (HEART..COUNT).filter(|&k| weak(k)) {
+        let j = b.rig.joint(k);
+        let at = if k >= WRIST { j.pos } else { j.point(Vec3::Z * 0.35) };
+        glow(f, at, 1.5 + 0.4 * pulse, CRIMSON, 0.55);
+        sprite(f, Sprite::Ring, at, 0.85 + 0.35 * pulse, 0.0, CRIMSON.lerp(Vec3::ONE, 0.4).extend(0.9 - 0.5 * pulse));
+    }
+    if let Some((dir, k)) = b.sweeping() {
+        draw_cut(m, b.pos + Vec3::Y, b.yaw, dir, 7.6, k, f);
+    }
+    let (_, color) = mood(rage);
+    let heart = b.rig.joint(HEART).pos;
+    glow(f, heart, 1.3 + 0.7 * charge, color, 0.22 + 0.3 * charge);
+    f.lights.push(PointLight { pos: heart + yaw_dir(b.yaw) * 2.2, color: color * (0.25 + 0.5 * charge), radius: 7.0 });
+    for s in [-0.2, 0.2] {
+        glow(f, b.rig.joint(HEAD).point(vec3(s, 0.05, 0.6)), 0.3 + 0.25 * charge, color, 0.8);
+    }
+    if let Some(a) = b.anchor() {
+        let a = a + yaw_dir(b.yaw) * 0.7;
+        let k = (time * 1.6).fract();
+        sprite(f, Sprite::Ring, a, 0.6, 0.0, vec4(0.6, 1.0, 1.0, 1.0));
+        sprite(f, Sprite::Ring, a, 0.6 + 2.0 * (1.0 - k), 0.0, vec4(0.4, 1.0, 1.0, k));
+        sprite(f, Sprite::Star, a, 0.9, time, vec4(0.6, 1.0, 1.0, 0.9));
+    }
+    if b.mode == colossus::Mode::Dying {
+        let k = (b.t / 4.0).min(1.0);
+        beam(f, heart, heart + Vec3::Y * 45.0 * k, 0.6 + 1.6 * k, vec4(0.7, 1.0, 1.0, 0.7 * k));
+        glow(f, heart, 2.0 + 5.0 * k, vec3(0.8, 1.0, 1.0), 0.8 * k);
+    }
+}
+
+fn draw_hazards(m: &Models, h: &Hazards, time: f32, f: &mut Frame) {
+    for k in &h.markers {
+        let mesh = if k.shape == Shape::Circle { m.disc } else { m.sector };
+        let lift = Vec3::Y * 0.07;
+        let spin = if k.shape == Shape::Circle { time * 0.3 } else { k.yaw };
+        let put = |r: f32, y: f32| Mat4::from_scale_rotation_translation(vec3(r, 1.0, r), Quat::from_rotation_y(spin), k.center + lift + Vec3::Y * y);
+        let grow = (k.t / k.time).min(1.0);
+        let appear = (k.t * 6.0).min(1.0);
+        let mut rim = Draw::new(mesh, put(k.radius, 0.0));
+        rim.tint.w = 0.75 * appear;
+        let mut fill = Draw::new(mesh, put(k.radius * grow, 0.02));
+        fill.tint.w = 0.55 + 0.45 * grow * grow;
+        f.draws.extend([rim, fill]);
+    }
+    for w in &h.waves {
+        draw_wave(m, w, f);
+    }
+    for b in &h.bolts {
+        draw_bolt(m, b, f);
+    }
+    for b in &h.boulders {
+        f.draws.push(Draw::new(m.boulder, Mat4::from_scale_rotation_translation(Vec3::splat(b.radius), b.rot, b.pos)));
+        glow(f, b.pos, b.radius * 2.4, CRIMSON, 0.3);
+    }
+}
+
+fn draw_wave(m: &Models, w: &Wave, f: &mut Frame) {
+    let k = w.fade();
+    let mut d = Draw::new(m.wave, Mat4::from_scale_rotation_translation(vec3(w.radius, 0.9 * (0.4 + 0.6 * k), w.radius), Quat::IDENTITY, w.center + Vec3::Y * 0.03));
+    d.tint.w = k;
+    f.draws.push(d);
+    let n = (w.radius * 5.0) as u32;
+    for i in 0..n {
+        let h = super::forge::hash(i * 13 + (w.center.x * 10.0) as i32 as u32);
+        let at = w.center + yaw_dir((i as f32 + h) / n as f32 * std::f32::consts::TAU) * (w.radius - 0.1 * h) + Vec3::Y * (0.1 + 0.35 * h);
+        f.particles.push(Particle {
+            pos: at, size: 0.34 + 0.3 * h, rot: h * 6.0 + w.radius, color: vec4(0.80, 0.70, 0.58, 0.45 * k), sprite: Sprite::Smoke, additive: false, stretch: Vec3::ZERO,
+        });
+    }
+}
+
+fn draw_bolt(m: &Models, b: &Bolt, f: &mut Frame) {
+    let dir = b.vel.normalize_or(Vec3::Z);
+    f.draws.push(Draw::new(m.bolt, Mat4::from_rotation_translation(Quat::from_rotation_arc(Vec3::Z, dir), b.pos)));
+    beam(f, b.pos, b.pos - dir * 1.8, 0.12, CRIMSON.lerp(Vec3::ONE, 0.35).extend(0.8));
+    glow(f, b.pos, 0.6, CRIMSON, 0.7);
+    f.lights.push(PointLight { pos: b.pos, color: CRIMSON * 1.5, radius: 4.0 });
+}
+
+fn draw_loot(d: &Loot, time: f32, f: &mut Frame) {
+    let color = if d.kind == Pickup::Gem { GEM } else { LIFE };
+    sprite(f, Sprite::Star, d.pos, 0.34, time * 4.0, color.lerp(Vec3::ONE, 0.4).extend(1.0));
+    glow(f, d.pos, 0.6, color, 0.7);
+    beam(f, d.pos, d.pos - d.vel * 0.06, 0.1, color.extend(0.6));
+}

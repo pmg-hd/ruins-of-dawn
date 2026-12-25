@@ -1,0 +1,9 @@
+Kaia's voice. Trimmed, high-passed and levelled by tools/build_voice.py.
+
+jump, attack, hurt, heal
+  "Female RPG Voice Starter Pack" (voice type 3), Cici Fyre (cicifyre), CC0 1.0
+  https://opengameart.org/content/female-rpg-voice-starter-pack   https://cicifyre.itch.io/
+
+effort, fall, death
+  "Female Hurt Grunts & Groans", AuraVoice, CC0 1.0
+  https://opengameart.org/content/female-hurt-grunts-groans   https://www.fiverr.com/auravoice

@@ -121,16 +121,26 @@ impl Line {
     }
     #[inline]
     fn read_frac(&self, at: usize, delay: f32) -> f32 {
-        let (i, f) = (delay as usize, delay.fract());
+        let i = delay as usize;
+        let f = delay - i as f32;
         let (a, b) = (self.read(at, i), self.read(at, i + 1));
         a + (b - a) * f
     }
 }
 
 const LINES: usize = 8;
-/// Mutually prime lengths, 31 to 83 ms: dense without audible periodicity.
-const LINE_LEN: [f32; LINES] = [1493.0, 1777.0, 2129.0, 2423.0, 2767.0, 3109.0, 3533.0, 3989.0];
+/// Mutually prime lengths, 37 to 100 ms: dense without audible periodicity.
+const LINE_LEN: [f32; LINES] = [1789.0, 2131.0, 2557.0, 2909.0, 3319.0, 3733.0, 4241.0, 4787.0];
 const DIFFUSER_LEN: [[usize; 3]; 2] = [[229, 347, 613], [251, 379, 577]];
+
+/// The character of a room.
+#[derive(Clone, Copy, Debug)]
+pub struct Room {
+    /// Time to decay by 60 dB.
+    pub seconds: f32,
+    pub damping_hz: f32,
+    pub pre_delay_ms: f32,
+}
 
 /// Eight-line feedback delay network with diffusion, damping and slow modulation.
 pub struct Reverb {
@@ -146,7 +156,7 @@ pub struct Reverb {
     lfo: f32,
 }
 impl Reverb {
-    pub fn new(seconds: f32, damping_hz: f32, pre_delay_ms: f32) -> Self {
+    pub fn new(room: Room) -> Self {
         let line = |n: usize| Line::new(n + 64);
         let mut r = Self {
             at: 0,
@@ -160,17 +170,17 @@ impl Reverb {
             damping: 1.0,
             lfo: 0.0,
         };
-        r.shape(seconds, damping_hz, pre_delay_ms);
+        r.shape(room);
         r
     }
 
     /// Changes the room; safe while running.
-    pub fn shape(&mut self, seconds: f32, damping_hz: f32, pre_delay_ms: f32) {
+    pub fn shape(&mut self, room: Room) {
         for (g, len) in self.feedback.iter_mut().zip(LINE_LEN) {
-            *g = 10f32.powf(-3.0 * len / (seconds * RATE));
+            *g = 10f32.powf(-3.0 * len / (room.seconds * RATE));
         }
-        self.damping = OnePole::coef(damping_hz);
-        self.pre_delay = ((pre_delay_ms * RATE / 1000.0) as usize).clamp(1, 9600);
+        self.damping = OnePole::coef(room.damping_hz);
+        self.pre_delay = ((room.pre_delay_ms * RATE / 1000.0) as usize).clamp(1, 9600);
     }
 
     /// Adds the wet signal of `input` to `out`.
@@ -298,10 +308,8 @@ pub fn inverse_fft(re: &mut [f32], im: &mut [f32]) {
             im.swap(i, j);
         }
     }
-    let twiddle: Vec<(f32, f32)> = (0..n / 2)
-        .map(|k| (std::f64::consts::TAU * k as f64 / n as f64).sin_cos())
-        .map(|(s, c)| (c as f32, s as f32))
-        .collect();
+    let twiddle: Vec<(f32, f32)> =
+        (0..n / 2).map(|k| (std::f64::consts::TAU * k as f64 / n as f64).sin_cos()).map(|(s, c)| (c as f32, s as f32)).collect();
     let mut half = 1;
     while half < n {
         let stride = n / (2 * half);

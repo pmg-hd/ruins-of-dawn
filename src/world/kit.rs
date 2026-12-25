@@ -1,0 +1,127 @@
+//! Loads `assets/kit/kit.bin` (packed dungeon pieces) and turns every `Mat` into a renderer material.
+use super::level::{
+    build::{Area, Builder, Mat, Model},
+    shapes::{Buf, Frame3},
+};
+use crate::{assets, gpu::Gpu, render::Renderer, types::*};
+use std::{collections::BTreeMap, sync::LazyLock};
+
+static PIECES: LazyLock<BTreeMap<String, Buf>> = LazyLock::new(|| {
+    if !assets::exists("kit/kit.bin") {
+        return BTreeMap::new();
+    }
+    unpack(assets::load("kit/kit.bin")).unwrap_or_else(|| panic!("corrupt kit/kit.bin"))
+});
+
+/// See `tools/build_kit.py` for the format.
+fn unpack(data: &[u8]) -> Option<BTreeMap<String, Buf>> {
+    let mut at = 0;
+    let mut take = |n: usize| {
+        let s = data.get(at..at + n)?;
+        at += n;
+        Some(s)
+    };
+    let mut out = BTreeMap::new();
+    let count = u32::from_le_bytes(take(4)?.try_into().ok()?);
+    for _ in 0..count {
+        let name = take(32)?;
+        let end = name.iter().position(|c| *c == 0)?;
+        let name = std::str::from_utf8(&name[..end]).ok()?.to_owned();
+        let head = take(8)?;
+        let size = |k: usize| Some(u32::from_le_bytes(head.get(k..k + 4)?.try_into().ok()?) as usize);
+        let (nv, ni) = (size(0)?, size(4)?);
+        let mut g = Buf::default();
+        for v in take(nv * 16)?.chunks_exact(16) {
+            let short = |k: usize| i16::from_le_bytes([v[k], v[k + 1]]) as f32;
+            let byte = |k: usize| v[k] as i8 as f32 / 127.0;
+            let unit = |k: usize| u16::from_le_bytes([v[k], v[k + 1]]) as f32 / 65535.0;
+            g.verts.push(Vertex {
+                pos: [short(0) / 4096.0, short(2) / 4096.0, short(4) / 4096.0],
+                normal: [byte(6), byte(7), byte(8)],
+                uv: [unit(10), unit(12)],
+                color: [255, 255, 255, 0],
+            });
+        }
+        g.idx = take(ni * 2)?.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]]) as u32).collect();
+        out.insert(name, g);
+    }
+    Some(out)
+}
+
+pub fn piece(name: &str) -> Option<&'static Buf> {
+    PIECES.get(name)
+}
+
+/// Adds a decorative piece to the static geometry.
+pub fn place(b: &mut Builder, name: &str, f: Frame3, scale: f32) {
+    let Some(p) = piece(name) else { return };
+    let mat = if b.area.indoors() { Mat::KitDeep } else { Mat::Kit };
+    b.buf(mat, f.at).append(p, Mat4::from_scale_rotation_translation(Vec3::splat(scale), f.rot, f.at));
+}
+
+pub fn model_of(name: &str, area: Area) -> Model {
+    let mat = if area.indoors() { Mat::KitDeep } else { Mat::Kit };
+    piece(name).map(|p| Model::from([(mat, p.clone())])).unwrap_or_default()
+}
+
+fn texture(gpu: &Gpu, r: &mut Renderer, name: &str, repeat: bool) -> Option<TexId> {
+    let path = format!("kit/{name}");
+    if !assets::exists(&path) {
+        return None;
+    }
+    let img = image::load_from_memory(assets::load(&path)).ok()?.to_rgba8();
+    let (w, h) = img.dimensions();
+    Some(r.add_texture(gpu, &TextureData { w, h, rgba: img.into_raw(), srgb: true, repeat }))
+}
+
+/// One renderer material per `Mat`.
+pub fn materials(gpu: &Gpu, r: &mut Renderer) -> BTreeMap<Mat, MatId> {
+    let mut tex = |n: &str, rep: bool| texture(gpu, r, n, rep);
+    let stone = tex("stone.jpg", true);
+    let paving = tex("paving.jpg", true);
+    let rock = tex("rock.jpg", true);
+    let ground = tex("ground.jpg", true);
+    let gold = tex("gold.jpg", true);
+    let wood = tex("wood.jpg", true);
+    let kit = tex("kit_out.png", false);
+    let kit_deep = tex("kit_deep.png", false);
+    let mural = tex("mural.png", false);
+    let mural_glow = tex("mural_glow.png", false);
+    let leaf = tex("leaf.png", false);
+    let ivy = tex("ivy.png", false);
+    let shaft = tex("shaft.png", false);
+    let mist = tex("mist.png", true);
+    let streak = tex("streak.png", false);
+    let frieze = tex("frieze.jpg", true);
+    let look = |m: Mat| -> Material {
+        let base = Material::default();
+        let aether = vec3(0.3, 0.95, 0.95);
+        match m {
+            Mat::Stone => Material { base: stone, color: vec4(0.9, 0.97, 0.95, 1.0), shade: vec3(0.58, 0.68, 0.86), ..base },
+            Mat::StoneDeep => Material { base: stone, color: vec4(0.6, 0.71, 0.82, 1.0), shade: vec3(0.5, 0.57, 0.76), ..base },
+            Mat::Paving => Material { base: paving, color: vec4(0.98, 0.98, 0.94, 1.0), shade: vec3(0.6, 0.68, 0.88), ..base },
+            Mat::PavingDeep => Material { base: paving, color: vec4(0.64, 0.75, 0.84, 1.0), shade: vec3(0.5, 0.57, 0.76), ..base },
+            Mat::Rock => Material { base: rock, shade: vec3(0.56, 0.62, 0.86), ..base },
+            Mat::Ground | Mat::Path => Material { base: ground, shade: vec3(0.5, 0.66, 0.72), ..base },
+            Mat::Trim => Material { color: vec4(1.0, 0.97, 0.86, 1.0), emissive: vec3(0.3, 0.27, 0.18), shade: vec3(0.78, 0.76, 0.86), outline: 0.012, ..base },
+            Mat::Gold => Material { base: gold, color: vec4(1.0, 0.93, 0.76, 1.0), shade: vec3(0.76, 0.68, 0.7), emissive: vec3(0.05, 0.035, 0.01), ..base },
+            Mat::Frieze => Material { base: frieze, shade: vec3(0.74, 0.62, 0.62), emissive: vec3(0.04, 0.03, 0.01), ..base },
+            Mat::Wood => Material { base: wood, shade: vec3(0.55, 0.52, 0.72), ..base },
+            Mat::Kit => Material { base: kit, double_sided: true, ..base },
+            Mat::KitDeep => Material { base: kit_deep, double_sided: true, shade: vec3(0.48, 0.54, 0.84), ..base },
+            Mat::Glow => Material { color: aether.extend(1.0), emissive: aether * 1.7, shading: Shading::Unlit, ..base },
+            Mat::Ember => Material { color: vec4(1.0, 0.8, 0.45, 1.0), emissive: vec3(1.5, 0.8, 0.3), shading: Shading::Unlit, ..base },
+            Mat::Mural => Material { base: mural, emissive_tex: mural_glow, emissive: vec3(1.5, 1.5, 1.5), ..base },
+            Mat::Rune => Material { color: vec4(0.2, 0.32, 0.5, 1.0), emissive: vec3(0.0, 0.03, 0.05), ..base },
+            Mat::Leaf => Material { base: leaf, shading: Shading::Foliage, alpha: Alpha::Cutout, double_sided: true, shade: vec3(0.46, 0.62, 0.74), ..base },
+            Mat::Vine => Material { base: ivy, shading: Shading::Foliage, alpha: Alpha::Cutout, double_sided: true, shade: vec3(0.5, 0.64, 0.74), ..base },
+            Mat::Grass => Material { shading: Shading::Foliage, double_sided: true, shade: vec3(0.5, 0.68, 0.72), ..base },
+            Mat::Water => Material { color: vec4(0.75, 0.95, 1.0, 0.85), shading: Shading::Water, alpha: Alpha::Blend, double_sided: true, ..base },
+            Mat::Streak => Material { base: streak, color: vec4(0.95, 1.0, 1.0, 0.8), shading: Shading::Unlit, alpha: Alpha::Blend, double_sided: true, ..base },
+            Mat::Shaft => Material { base: shaft, color: vec4(0.8, 0.93, 1.0, 0.34), shading: Shading::Unlit, alpha: Alpha::Blend, double_sided: true, ..base },
+            Mat::Mist => Material { base: mist, color: vec4(0.24, 0.62, 0.8, 0.6), shading: Shading::Unlit, alpha: Alpha::Blend, double_sided: true, ..base },
+        }
+    };
+    let list: Vec<(Mat, Material)> = Mat::ALL.into_iter().map(|m| (m, look(m))).collect();
+    list.into_iter().map(|(m, d)| (m, r.add_material(gpu, &d))).collect()
+}

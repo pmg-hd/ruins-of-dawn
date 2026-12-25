@@ -45,12 +45,18 @@ struct Stored {
     checkpoint: Option<u32>,
 }
 
-const QUALITIES: [(&str, Quality); 3] =
-    [("low", Quality::Low), ("medium", Quality::Medium), ("high", Quality::High)];
+const QUALITIES: [(&str, Quality); 3] = [
+    ("low", Quality::Low),
+    ("medium", Quality::Medium),
+    ("high", Quality::High),
+];
 
 impl Settings {
     fn to_json(&self) -> String {
-        let quality = QUALITIES.iter().find(|(_, q)| *q == self.quality).map(|(n, _)| n.to_string());
+        let quality = QUALITIES
+            .iter()
+            .find(|(_, q)| *q == self.quality)
+            .map(|(n, _)| n.to_string());
         let stored = Stored {
             lang: Some(self.lang.code().into()),
             quality,
@@ -64,14 +70,24 @@ impl Settings {
     }
     /// Values missing from `json` keep their current value.
     fn merge_json(&mut self, json: &str) {
-        let Ok(s) = serde_json::from_str::<Stored>(json) else { return };
+        let Ok(s) = serde_json::from_str::<Stored>(json) else {
+            return;
+        };
         let volume = |v: f32| v.clamp(0.0, 1.0);
-        self.lang = s.lang.and_then(|c| Lang::from_code(&c)).unwrap_or(self.lang);
-        let quality = s.quality.and_then(|n| QUALITIES.iter().find(|(k, _)| *k == n));
+        self.lang = s
+            .lang
+            .and_then(|c| Lang::from_code(&c))
+            .unwrap_or(self.lang);
+        let quality = s
+            .quality
+            .and_then(|n| QUALITIES.iter().find(|(k, _)| *k == n));
         self.quality = quality.map_or(self.quality, |(_, q)| *q);
         self.music = s.music.map_or(self.music, volume);
         self.sfx = s.sfx.map_or(self.sfx, volume);
-        self.sensitivity = s.sensitivity.unwrap_or(self.sensitivity).clamp(SENSITIVITY.0, SENSITIVITY.1);
+        self.sensitivity = s
+            .sensitivity
+            .unwrap_or(self.sensitivity)
+            .clamp(SENSITIVITY.0, SENSITIVITY.1);
         self.invert_y = s.invert_y.unwrap_or(self.invert_y);
         self.checkpoint = s.checkpoint;
     }
@@ -93,7 +109,9 @@ impl Settings {
 }
 
 fn path() -> Option<PathBuf> {
-    sdl3::filesystem::get_pref_path("RuinsOfDawn", "ruins-of-dawn").ok().map(|p| p.join("settings.json"))
+    sdl3::filesystem::get_pref_path("RuinsOfDawn", "ruins-of-dawn")
+        .ok()
+        .map(|p| p.join("settings.json"))
 }
 
 #[cfg(test)]
@@ -121,6 +139,13 @@ mod tests {
         let mut s = Settings::default();
         s.merge_json("not json");
         s.merge_json(r#"{"lang":"xx","quality":"ultra","music":9,"sensitivity":-4}"#);
-        assert_eq!(s, Settings { music: 1.0, sensitivity: SENSITIVITY.0, ..Default::default() });
+        assert_eq!(
+            s,
+            Settings {
+                music: 1.0,
+                sensitivity: SENSITIVITY.0,
+                ..Default::default()
+            }
+        );
     }
 }

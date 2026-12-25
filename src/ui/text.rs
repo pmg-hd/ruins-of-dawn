@@ -20,14 +20,26 @@ pub struct Style {
     pub color: Vec4,
     /// Extra space between letters, in em.
     pub tracking: f32,
-    /// Opacity of the drop shadow, for text straight over the 3D scene.
+    /// Opacity of the drop shadow, for text straight over the 3D scene. From 0.8 up it also outlines the text.
     pub shadow: f32,
 }
 pub const fn display(size: f32) -> Style {
-    Style { face: Face::Display, size, color: theme::IVORY, tracking: 0.02, shadow: 0.0 }
+    Style {
+        face: Face::Display,
+        size,
+        color: theme::IVORY,
+        tracking: 0.02,
+        shadow: 0.0,
+    }
 }
 pub const fn sans(size: f32) -> Style {
-    Style { face: Face::Sans, size, color: theme::IVORY, tracking: 0.0, shadow: 0.0 }
+    Style {
+        face: Face::Sans,
+        size,
+        color: theme::IVORY,
+        tracking: 0.0,
+        shadow: 0.0,
+    }
 }
 impl Style {
     pub const fn color(self, color: Vec4) -> Self {
@@ -45,7 +57,14 @@ impl Style {
     /// Same style, small enough for `text` to fit in `max` on one line.
     pub fn fit(self, fonts: &Fonts, text: &str, max: f32) -> Self {
         let width = fonts.width(&self, text);
-        if width <= max { self } else { Self { size: self.size * max / width, ..self } }
+        if width <= max {
+            self
+        } else {
+            Self {
+                size: self.size * max / width,
+                ..self
+            }
+        }
     }
 }
 
@@ -61,6 +80,9 @@ impl Fonts {
     }
 }
 
+/// Shadows at least this strong also get an outline.
+const HALO: f32 = 0.8;
+
 impl Painter<'_> {
     /// One line. `pos.y` is the vertical middle of the capitals, so text lines up with icons and boxes.
     pub fn text(&mut self, pos: Vec2, align: Align, s: &Style, text: &str) {
@@ -72,7 +94,20 @@ impl Painter<'_> {
         let baseline = vec2(x, pos.y + self.fonts.cap_height(s.face) * s.size * 0.5);
         if s.shadow > 0.0 {
             let dark = theme::ABYSS.with_w(s.shadow * s.color.w);
-            self.glyphs(baseline + vec2(0.0, s.size * 0.05 + 0.6), s, text, dark);
+            let drop = vec2(0.0, s.size * 0.05 + 0.6);
+            self.glyphs(baseline + drop, s, text, dark);
+            if s.shadow >= HALO {
+                // Four faint copies around the letters read as a soft outline, even over white marble.
+                for side in [
+                    vec2(-1.0, -0.6),
+                    vec2(1.0, -0.6),
+                    vec2(-1.0, 1.0),
+                    vec2(1.0, 1.0),
+                ] {
+                    let offset = side * (s.size * 0.035 + 0.7);
+                    self.glyphs(baseline + offset, s, text, dark.with_w(dark.w * 0.5));
+                }
+            }
         }
         self.glyphs(baseline, s, text, s.color);
     }
@@ -82,14 +117,28 @@ impl Painter<'_> {
         while let Some(c) = chars.next() {
             if let Some(g) = self.fonts.glyph(s.face, s.size, c).copied() {
                 let min = vec2(x, baseline.y) + g.min * s.size;
-                self.sprite(Rect { min, max: min + g.size * s.size }, g.sprite, color);
+                self.sprite(
+                    Rect {
+                        min,
+                        max: min + g.size * s.size,
+                    },
+                    g.sprite,
+                    color,
+                );
             }
             x += (self.fonts.advance(s.face, c, chars.peek().copied()) + s.tracking) * s.size;
         }
     }
 
     /// Draws the first `visible` characters; `top.y` is the top of the block.
-    pub fn paragraph(&mut self, top: Vec2, align: Align, text: &Paragraph, visible: usize, icons: &IconSet) {
+    pub fn paragraph(
+        &mut self,
+        top: Vec2,
+        align: Align,
+        text: &Paragraph,
+        visible: usize,
+        icons: &IconSet,
+    ) {
         let s = &text.style;
         let mut left = visible;
         for (n, line) in text.lines.iter().enumerate() {
@@ -108,7 +157,9 @@ impl Painter<'_> {
                         let end = t.char_indices().nth(left).map_or(t.len(), |(i, _)| i);
                         self.text(vec2(x + dx, y), Align::Left, s, &t[..end]);
                     }
-                    Piece::Icon(i) => icons.draw(self, *i, vec2(x + dx, y), icon_height(s)),
+                    Piece::Icon(i) => {
+                        icons.draw(self, *i, vec2(x + dx + icon_margin(s), y), icon_height(s))
+                    }
                 }
                 left = left.saturating_sub(piece.chars());
             }
@@ -144,14 +195,21 @@ pub struct Paragraph {
 fn icon_height(s: &Style) -> f32 {
     s.size * 1.28
 }
+fn icon_margin(s: &Style) -> f32 {
+    s.size * 0.12
+}
 
 /// Splits `word` at `{name}` tokens; unknown names stay as text.
 fn split_icons(word: &str) -> Vec<Piece> {
     let mut pieces = vec![];
     let mut rest = word;
     while let Some(start) = rest.find('{') {
-        let Some(len) = rest[start..].find('}') else { break };
-        let Some(icon) = Icon::from_name(&rest[start + 1..start + len]) else { break };
+        let Some(len) = rest[start..].find('}') else {
+            break;
+        };
+        let Some(icon) = Icon::from_name(&rest[start + 1..start + len]) else {
+            break;
+        };
         if start > 0 {
             pieces.push(Piece::Text(rest[..start].into()));
         }
@@ -167,14 +225,42 @@ fn split_icons(word: &str) -> Vec<Piece> {
 impl Paragraph {
     /// Wraps at spaces and explicit line breaks. Words wider than the line are cut.
     pub fn new(fonts: &Fonts, icons: &IconSet, text: &str, style: Style, max: f32) -> Self {
-        let mut w = Wrapper { fonts, icons, style, max, lines: vec![Line::default()] };
+        let mut w = Wrapper {
+            fonts,
+            icons,
+            style,
+            max,
+            lines: vec![Line::default()],
+        };
         for (n, row) in text.split('\n').enumerate() {
             if n > 0 {
                 w.lines.push(Line::default());
             }
-            row.split_whitespace().for_each(|word| w.word(word));
+            // Only plain spaces break lines, so U+00A0 and U+2003 keep words together.
+            row.split(' ')
+                .filter(|word| !word.is_empty())
+                .for_each(|word| w.word(word));
         }
-        Self { lines: w.lines, style }
+        Self {
+            lines: w.lines,
+            style,
+        }
+    }
+    /// Like `new`, but with lines of similar length: centred text never ends in a lonely word.
+    pub fn balanced(fonts: &Fonts, icons: &IconSet, text: &str, style: Style, max: f32) -> Self {
+        let widest = Self::new(fonts, icons, text, style, max);
+        let (mut low, mut high) = (max * 0.4, widest.width() + 0.1);
+        let mut best = widest;
+        for _ in 0..7 {
+            let middle = (low + high) * 0.5;
+            let p = Self::new(fonts, icons, text, style, middle);
+            if p.lines.len() <= best.lines.len() {
+                (high, best) = (middle, p);
+            } else {
+                low = middle;
+            }
+        }
+        best
     }
     pub fn width(&self) -> f32 {
         self.lines.iter().map(|l| l.width).fold(0.0, f32::max)
@@ -184,7 +270,11 @@ impl Paragraph {
     }
     /// Characters to reveal; an icon counts as one.
     pub fn chars(&self) -> usize {
-        self.lines.iter().flat_map(|l| &l.pieces).map(|(_, p)| p.chars()).sum()
+        self.lines
+            .iter()
+            .flat_map(|l| &l.pieces)
+            .map(|(_, p)| p.chars())
+            .sum()
     }
 }
 
@@ -198,8 +288,13 @@ struct Wrapper<'a> {
 impl Wrapper<'_> {
     fn piece_width(&self, p: &Piece) -> f32 {
         match p {
-            Piece::Text(t) => self.fonts.width(&self.style, t) + self.style.tracking * self.style.size,
-            Piece::Icon(i) => self.icons.width(self.fonts, *i, icon_height(&self.style)),
+            Piece::Text(t) => {
+                self.fonts.width(&self.style, t) + self.style.tracking * self.style.size
+            }
+            Piece::Icon(i) => {
+                self.icons.width(self.fonts, *i, icon_height(&self.style))
+                    + 2.0 * icon_margin(&self.style)
+            }
         }
     }
     fn word(&mut self, word: &str) {
@@ -218,7 +313,9 @@ impl Wrapper<'_> {
         let width = self.piece_width(&piece);
         let used = self.lines.last().map_or(0.0, |l| l.width);
         match piece {
-            Piece::Text(t) if used + width > self.max && t.chars().count() > 1 => self.append_cut(&t),
+            Piece::Text(t) if used + width > self.max && t.chars().count() > 1 => {
+                self.append_cut(&t)
+            }
             piece => {
                 if let Some(line) = self.lines.last_mut() {
                     line.pieces.push((line.width, piece));
@@ -231,7 +328,11 @@ impl Wrapper<'_> {
     fn append_cut(&mut self, text: &str) {
         for c in text.chars() {
             let width = self.piece_width(&Piece::Text(c.into()));
-            if self.lines.last().is_some_and(|l| l.width > 0.0 && l.width + width > self.max) {
+            if self
+                .lines
+                .last()
+                .is_some_and(|l| l.width > 0.0 && l.width + width > self.max)
+            {
                 self.lines.push(Line::default());
             }
             self.append(Piece::Text(c.into()));
@@ -249,7 +350,10 @@ mod tests {
             Piece::Text(t) => t.clone(),
             Piece::Icon(i) => format!("<{i:?}>"),
         };
-        p.lines.iter().map(|l| l.pieces.iter().map(|(_, p)| text(p)).collect()).collect()
+        p.lines
+            .iter()
+            .map(|l| l.pieces.iter().map(|(_, p)| text(p)).collect())
+            .collect()
     }
     fn fonts() -> Fonts {
         Fonts::new(720, 4096).0
@@ -264,10 +368,32 @@ mod tests {
             for style in [sans(17.0), sans(24.0), display(30.0).tracking(0.1)] {
                 let p = Paragraph::new(&f, &IconSet::test(), long, style, max);
                 assert!(p.width() <= max + 0.01, "{} > {max}", p.width());
-                let letters = |s: &str| s.chars().filter(|c| !c.is_whitespace()).collect::<String>();
-                assert_eq!(letters(&plain(&p).concat()), letters(long), "text got lost at {max}");
+                let letters =
+                    |s: &str| s.chars().filter(|c| !c.is_whitespace()).collect::<String>();
+                assert_eq!(
+                    letters(&plain(&p).concat()),
+                    letters(long),
+                    "text got lost at {max}"
+                );
             }
         }
+    }
+
+    #[test]
+    fn balanced_text_keeps_its_line_count_and_evens_the_lines() {
+        let f = fonts();
+        let text = "But dawn always comes back. Take a breath and try again.";
+        let (plain, even) = (
+            Paragraph::new(&f, &IconSet::test(), text, sans(21.0), 520.0),
+            Paragraph::balanced(&f, &IconSet::test(), text, sans(21.0), 520.0),
+        );
+        assert_eq!(plain.lines.len(), even.lines.len());
+        let shortest = even.lines.iter().map(|l| l.width).fold(f32::MAX, f32::min);
+        assert!(
+            shortest > even.width() * 0.7,
+            "{shortest} of {}",
+            even.width()
+        );
     }
 
     #[test]
@@ -286,9 +412,18 @@ mod tests {
     #[test]
     fn explicit_breaks_and_icons() {
         let f = fonts();
-        let p = Paragraph::new(&f, &IconSet::test(), "Press {jump}, then\n({nope}) {move}", sans(20.0), 900.0);
+        let p = Paragraph::new(
+            &f,
+            &IconSet::test(),
+            "Press {jump}, then\n({nope}) {move}",
+            sans(20.0),
+            900.0,
+        );
         let jump = format!("<{:?}>", Icon::Do(Action::Jump));
-        assert_eq!(plain(&p), [format!("Press {jump}, then"), "({nope}) <Move>".to_string()]);
+        assert_eq!(
+            plain(&p),
+            [format!("Press {jump}, then"), "({nope}) <Move>".to_string()]
+        );
         assert_eq!(p.chars(), "Press _, then({nope}) _".chars().count());
     }
 

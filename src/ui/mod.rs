@@ -13,7 +13,7 @@ use crate::{
     render::{Quality, Renderer},
     types::*,
 };
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 mod dialogue;
 mod font;
@@ -60,7 +60,10 @@ pub enum UiAction {
     QuitToTitle,
     Exit,
     Quality(Quality),
-    Volume { music: f32, sfx: f32 },
+    Volume {
+        music: f32,
+        sfx: f32,
+    },
     Sensitivity(f32),
     InvertY(bool),
     Language(Lang),
@@ -97,6 +100,8 @@ pub struct Ui {
     pub screen: Screen,
     /// Control names shown by prompts; keep it equal to `InputState::bindings` if keys are ever rebound.
     pub bindings: Bindings,
+    /// Point the grapple would catch now, in virtual pixels; set it every frame, `None` hides the marker.
+    pub grapple_mark: Option<Vec2>,
     /// Set it when the relic is taken; without it the ending only counts collectables.
     pub stats: Option<Stats>,
     settings: Settings,
@@ -119,20 +124,31 @@ pub struct Ui {
     dialogue: dialogue::Dialogue,
     hints: dialogue::Hints,
     seen: RefCell<View>,
+    /// Updates since the last `draw`; more than a few mean that `seen` is out of date (screenshots).
+    undrawn: Cell<u32>,
 }
 
 impl Default for Ui {
     /// Interface without a GPU, for tests.
     fn default() -> Self {
-        Self::build(font::Fonts::new(720, 4096).0, TexId::default(), Settings::default())
+        Self::build(
+            font::Fonts::new(720, 4096).0,
+            TexId::default(),
+            Settings::default(),
+        )
     }
 }
 
 impl Ui {
     pub fn new(gpu: &Gpu, r: &mut Renderer) -> Self {
-        let (fonts, atlas) = font::Fonts::new(gpu.size.1, gpu.device.limits().max_texture_dimension_2d);
+        let (fonts, atlas) =
+            font::Fonts::new(gpu.size.1, gpu.device.limits().max_texture_dimension_2d);
         let tex = r.add_texture(gpu, &atlas);
-        let launch = Settings { lang: i18n::current(), quality: r.quality, ..Default::default() };
+        let launch = Settings {
+            lang: i18n::current(),
+            quality: r.quality,
+            ..Default::default()
+        };
         let mut ui = Self::build(fonts, tex, launch.clone());
         ui.persistent = gpu.surface.is_some();
         if ui.persistent && ui.settings.load() {
@@ -155,6 +171,7 @@ impl Ui {
         Self {
             screen: Screen::Title,
             bindings: Bindings::default(),
+            grapple_mark: None,
             stats: None,
             settings,
             persistent: false,
@@ -171,7 +188,11 @@ impl Ui {
             hud: hud::HudState::default(),
             dialogue: dialogue::Dialogue::default(),
             hints: dialogue::Hints::default(),
-            seen: RefCell::new(View { aspect: 16.0 / 9.0, ..Default::default() }),
+            seen: RefCell::new(View {
+                aspect: 16.0 / 9.0,
+                ..Default::default()
+            }),
+            undrawn: Cell::new(0),
         }
     }
 
@@ -219,6 +240,7 @@ impl Ui {
             out.push(self.volume());
         }
         self.time += dt;
+        self.undrawn.set(self.undrawn.get().saturating_add(1));
         if self.shown != self.screen {
             self.entered(self.screen);
         }
@@ -289,7 +311,11 @@ impl Ui {
             Command::Moved => Some(Sfx::UiMove),
             Command::Activate(item) => {
                 self.activate(item, view, out);
-                Some(if item == Item::Back { Sfx::UiBack } else { Sfx::UiAccept })
+                Some(if item == Item::Back {
+                    Sfx::UiBack
+                } else {
+                    Sfx::UiAccept
+                })
             }
             Command::Adjust(item, step) => self.adjust(item, step, out).then_some(Sfx::UiMove),
             Command::Set(item, at) => self.set(item, at, out).then_some(Sfx::UiMove),
@@ -311,7 +337,10 @@ impl Ui {
             }
             Item::Options => self.open_page(Screen::Options),
             Item::Controls => {
-                self.tab = screens::TABS.iter().position(|(d, _)| *d == view.device).unwrap_or(0);
+                self.tab = screens::TABS
+                    .iter()
+                    .position(|(d, _)| *d == view.device)
+                    .unwrap_or(0);
                 self.open_page(Screen::Controls);
             }
             Item::Credits => self.open_page(Screen::Credits),
@@ -359,7 +388,10 @@ impl Ui {
     }
 
     fn volume(&self) -> UiAction {
-        UiAction::Volume { music: self.settings.music, sfx: self.settings.sfx }
+        UiAction::Volume {
+            music: self.settings.music,
+            sfx: self.settings.sfx,
+        }
     }
     /// Emits the action that applies the current value of an option.
     fn apply(&self, item: Item, out: &mut Vec<UiAction>) {
@@ -382,11 +414,19 @@ impl Ui {
             Item::Language => s.lang = cycle(&Lang::ALL, s.lang, step),
             Item::Quality => s.quality = cycle(&QUALITIES, s.quality, step),
             Item::InvertY => s.invert_y = !s.invert_y,
-            Item::Tabs => self.tab = (self.tab as i32 + step).rem_euclid(screens::TABS.len() as i32) as usize,
-            Item::Music | Item::Effects => return self.set(item, self.fraction(item) + step as f32 * 0.05, out),
+            Item::Tabs => {
+                self.tab = (self.tab as i32 + step).rem_euclid(screens::TABS.len() as i32) as usize
+            }
+            Item::Music | Item::Effects => {
+                return self.set(item, self.fraction(item) + step as f32 * 0.05, out);
+            }
             Item::Sensitivity => {
                 let (min, max) = settings::SENSITIVITY;
-                return self.set(item, self.fraction(item) + step as f32 * 0.1 / (max - min), out);
+                return self.set(
+                    item,
+                    self.fraction(item) + step as f32 * 0.1 / (max - min),
+                    out,
+                );
             }
             _ => {}
         }
@@ -402,8 +442,12 @@ impl Ui {
         match item {
             Item::Music => self.settings.music = percent,
             Item::Effects => self.settings.sfx = percent,
-            Item::Sensitivity => self.settings.sensitivity = ((min + at * (max - min)) * 10.0).round() / 10.0,
-            Item::Tabs => self.tab = ((at * screens::TABS.len() as f32) as usize).min(screens::TABS.len() - 1),
+            Item::Sensitivity => {
+                self.settings.sensitivity = ((min + at * (max - min)) * 10.0).round() / 10.0
+            }
+            Item::Tabs => {
+                self.tab = ((at * screens::TABS.len() as f32) as usize).min(screens::TABS.len() - 1)
+            }
             _ => {}
         }
         let changed = before != (self.settings.clone(), self.tab);
@@ -446,8 +490,17 @@ impl Ui {
     }
 
     pub fn draw(&self, f: &mut UiFrame, aspect: f32, hud: &Hud, touch: &TouchView, device: Device) {
-        let view = View { hud: hud.clone(), aspect, touch: *touch, device };
-        let icons = icons::IconSet { bindings: &self.bindings, device, pad: touch.pad };
+        let view = View {
+            hud: hud.clone(),
+            aspect,
+            touch: *touch,
+            device,
+        };
+        let icons = icons::IconSet {
+            bindings: &self.bindings,
+            device,
+            pad: touch.pad,
+        };
         let mut p = Painter::new(f, &self.fonts, self.tex, aspect, touch.height_px);
         match self.screen {
             Screen::Play => self.draw_play(&mut p, &view, &icons),
@@ -455,21 +508,51 @@ impl Ui {
         }
         p.finish();
         self.seen.replace(view);
+        self.undrawn.set(0);
     }
 
     fn draw_play(&self, p: &mut Painter, view: &View, icons: &icons::IconSet) {
-        self.hud.draw(p, &view.hud, icons);
+        if self.undrawn.get() > 4 {
+            hud::HudState::settled(&view.hud, self.time).draw(p, &view.hud, icons);
+        } else {
+            self.hud.draw(p, &view.hud, icons);
+        }
+        if let Some(at) = self.grapple_mark {
+            hud::draw_grapple_mark(p, at / p.scale(), icons, self.time);
+        }
         let touching = view.touch.active;
         if touching {
-            let ctx = touch::Context { prompt: view.hud.prompt.map(hud::prompt_action), medkits: view.hud.medkits };
+            let ctx = touch::Context {
+                prompt: view.hud.prompt.map(hud::prompt_action),
+                medkits: view.hud.medkits,
+            };
             touch::draw(p, &view.touch, &ctx, self.time);
         }
-        let center = p.w * 0.5;
         // Thumbs cover the lower corners of a touch screen.
-        let subtitles = if touching { (p.w - 800.0).max(380.0) } else { 760.0 };
-        self.dialogue.draw(p, icons, vec2(center, p.h - 38.0), subtitles);
-        let top = if view.hud.boss.is_some() { 118.0 } else { 44.0 };
-        self.hints.draw(p, icons, vec2(center, top), (p.w - 560.0).clamp(420.0, 620.0));
+        let (from, to) = if touching {
+            touch::free_span(p.w)
+        } else {
+            (0.0, p.w)
+        };
+        self.dialogue.draw(
+            p,
+            icons,
+            vec2((from + to) * 0.5, p.h - 38.0),
+            (to - from).min(760.0),
+        );
+        let center = p.w * 0.5;
+        // Below the boss bar, and on narrow screens also below the objective beside it.
+        let top = match view.hud.boss {
+            None => 44.0,
+            Some(_) if p.w < 1200.0 => 236.0,
+            Some(_) => 118.0,
+        };
+        self.hints.draw(
+            p,
+            icons,
+            vec2(center, top),
+            (p.w - 540.0).clamp(420.0, 760.0),
+        );
     }
 }
 

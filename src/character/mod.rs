@@ -1,4 +1,6 @@
 //! Kaia: skinned model, expressions, and hair and coat-tail physics.
+#[cfg(test)]
+mod demo;
 mod face;
 mod look;
 mod model;
@@ -75,7 +77,7 @@ impl Kaia {
 
     /// World matrix of a bone (`BONE_NAMES`), for weapons and effects.
     ///
-    /// Also takes `leftEye` and `rightEye`. Unknown names give the head.
+    /// Also takes any other joint of the model, such as `leftEye` or `rightHolster`. Unknown names give the head.
     pub fn bone(&self, name: &str) -> Mat4 {
         self.skeleton.world(self.joints.iter().position(|j| j == name).unwrap_or(self.head))
     }

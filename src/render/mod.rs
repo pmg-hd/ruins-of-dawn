@@ -39,9 +39,13 @@ struct Settings {
     shadow_size: u32,
     shadow_taps: u32,
     render_scale: f32,
+    /// Limit for the render height, so that very dense phone screens stay affordable.
+    max_height: u32,
     samples: u32,
     bloom_levels: u32,
     shafts: bool,
+    /// Samples per pixel of the clouds below the horizon.
+    sea_steps: u32,
     /// Grass disappears beyond this many metres.
     grass_range: f32,
     /// Objects with a smaller radius / distance ratio are skipped.
@@ -55,9 +59,11 @@ impl Settings {
                 shadow_size: 1024,
                 shadow_taps: 1,
                 render_scale: 0.67,
+                max_height: 600,
                 samples: 1,
                 bloom_levels: 3,
                 shafts: false,
+                sea_steps: 3,
                 grass_range: 32.0,
                 min_size: 0.006,
             },
@@ -65,9 +71,11 @@ impl Settings {
                 shadow_size: 1536,
                 shadow_taps: 4,
                 render_scale: 0.8,
+                max_height: 864,
                 samples: 4,
                 bloom_levels: 4,
                 shafts: true,
+                sea_steps: 5,
                 grass_range: 50.0,
                 min_size: 0.004,
             },
@@ -75,9 +83,11 @@ impl Settings {
                 shadow_size: 2048,
                 shadow_taps: 9,
                 render_scale: 1.0,
+                max_height: 1440,
                 samples: 4,
                 bloom_levels: 5,
                 shafts: true,
+                sea_steps: 9,
                 grass_range: 80.0,
                 min_size: 0.002,
             },
@@ -221,8 +231,11 @@ pub struct Renderer {
     clouds_sun: Option<Vec3>,
     linear: wgpu::Sampler,
     repeat: wgpu::Sampler,
+    nearest: wgpu::Sampler,
     compare: wgpu::Sampler,
     msaa: bool,
+    /// How many static and skinned meshes already have their pipelines.
+    warmed: (usize, usize),
 }
 
 impl Renderer {
@@ -253,8 +266,10 @@ impl Renderer {
             screen: None,
             linear: filter(wgpu::AddressMode::ClampToEdge, None),
             repeat: filter(wgpu::AddressMode::Repeat, None),
+            nearest: gpu.device.create_sampler(&Default::default()),
             compare: filter(wgpu::AddressMode::ClampToEdge, Some(wgpu::CompareFunction::LessEqual)),
             msaa,
+            warmed: (0, 0),
             layouts,
         }
     }
@@ -269,7 +284,9 @@ impl Renderer {
     /// `target` has `gpu.size` and `gpu.format`; both may change between frames.
     pub fn render(&mut self, gpu: &Gpu, target: &wgpu::TextureView, f: &Frame) {
         let settings = Settings::new(self.quality, self.msaa, gpu.device.limits().max_texture_dimension_2d);
-        self.pipelines.configure(settings.samples, settings.shadow_taps, gpu.format);
+        if self.pipelines.configure(settings.samples, settings.shadow_taps, gpu.format) {
+            self.warmed = (0, 0);
+        }
         self.pipelines.ensure_fixed(gpu);
         self.resize(gpu, settings);
         let Some(size) = self.screen.as_ref().map(|s| s.targets.size) else { return };
@@ -278,7 +295,7 @@ impl Renderer {
         let globals = view::globals(f, size, &cascades, &settings);
         let scene = Scene::build(f, &self.store, &self.islands.draws(&f.camera), &Mat4::from_cols_array_2d(&globals.view_proj), &cascades, &settings);
         self.prepare_pipelines(gpu, &scene);
-        self.upload(gpu, f, &scene, &globals);
+        self.upload(gpu, f, &scene, &globals, settings.samples == 1);
 
         let mut enc = gpu.device.create_command_encoder(&Default::default());
         self.paint_clouds(gpu, &mut enc, &f.env);
@@ -335,6 +352,7 @@ impl Renderer {
                 wgpu::BindGroupEntry { binding: 4, resource: R::TextureView(&noise.view) },
                 wgpu::BindGroupEntry { binding: 5, resource: R::TextureView(clouds) },
                 wgpu::BindGroupEntry { binding: 6, resource: R::Sampler(&self.repeat) },
+                wgpu::BindGroupEntry { binding: 7, resource: R::Sampler(&self.nearest) },
             ],
         })
     }
@@ -354,17 +372,17 @@ impl Renderer {
         self.clouds_sun = Some(sun);
     }
 
-    /// Builds every pipeline the scene needs, because render passes only borrow them.
+    /// Builds the pipelines of every mesh added since the last call, so that nothing compiles in the middle of the game.
     fn prepare_pipelines(&mut self, gpu: &Gpu, scene: &Scene) {
-        let statics = |b: &scene::Batch| self.store.meshes[b.mesh].parts.iter().map(|p| (p.mat, false, b.mirrored)).collect::<Vec<_>>();
-        let mut used: Vec<(MatId, bool, bool)> = scene.opaque.iter().chain(&scene.backdrop).chain(scene.shadows.iter().flatten()).flat_map(statics).collect();
-        for t in &scene.transparent {
-            if let Transparent::Mesh { batch, part } = t {
-                used.push((self.store.meshes[batch.mesh].parts[*part].mat, false, batch.mirrored));
-            }
-        }
-        for s in &scene.skinned {
-            used.extend(self.store.skinned[s.mesh].parts.iter().map(|p| (p.mat, true, false)));
+        let (meshes, skinned) = (&self.store.meshes[self.warmed.0..], &self.store.skinned[self.warmed.1..]);
+        let mut used: Vec<(MatId, bool, bool)> = meshes.iter().flat_map(|m| &m.parts).map(|p| (p.mat, false, false)).collect();
+        used.extend(skinned.iter().flat_map(|m| &m.parts).map(|p| (p.mat, true, false)));
+        self.warmed = (self.store.meshes.len(), self.store.skinned.len());
+        // Mirrored instances are rare: their pipelines are built on demand.
+        let batches = scene.opaque.iter().chain(&scene.backdrop).chain(scene.shadows.iter().flatten());
+        let blended = scene.transparent.iter().filter_map(|t| if let Transparent::Mesh { batch, .. } = t { Some(batch) } else { None });
+        for b in batches.chain(blended).filter(|b| b.mirrored) {
+            used.extend(self.store.meshes[b.mesh].parts.iter().map(|p| (p.mat, false, true)));
         }
         used.sort_by_key(|(m, s, f)| (m.0, *s, *f));
         used.dedup();
@@ -378,7 +396,7 @@ impl Renderer {
         }
     }
 
-    fn upload(&mut self, gpu: &Gpu, f: &Frame, scene: &Scene, globals: &Globals) {
+    fn upload(&mut self, gpu: &Gpu, f: &Frame, scene: &Scene, globals: &Globals, smooth_edges: bool) {
         for item in &scene.skinned {
             self.store.skinned[item.mesh].blend_morphs(gpu, item.slot, &f.skinned[item.source].morphs);
         }
@@ -403,7 +421,7 @@ impl Renderer {
                 inv_view_proj: globals.inv_view_proj,
                 eye: globals.eye,
                 fx: [f.hurt, f.slowmo, f.fade, 1.0],
-                flags: [encode, 1.0, f.env.indoor, aspect],
+                flags: [encode, 1.0, f.env.indoor, if smooth_edges { 1.0 } else { 0.0 }],
             }],
         );
     }

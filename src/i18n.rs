@@ -72,6 +72,33 @@ mod tests {
             }
         }
     }
+    /// Quoted strings that look like keys, outside comments.
+    fn keys_in(source: &str) -> Vec<&str> {
+        const PREFIXES: [&str; 8] = ["ui.", "game.", "say.", "hint.", "prompt.", "objective.", "enemy.", "combat."];
+        let code = source.lines().map(|l| l.split("//").next().unwrap_or_default());
+        let quoted = code.flat_map(|l| l.split('"').skip(1).step_by(2));
+        let plain = |s: &&str| s.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '.' || c == '_') && !s.ends_with('.');
+        quoted.filter(|s| PREFIXES.iter().any(|p| s.starts_with(p))).filter(plain).collect()
+    }
+    fn sources(folder: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+        for e in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+            let p = e.path();
+            if p.is_dir() { sources(&p, out) } else if p.extension().is_some_and(|e| e == "rs") { out.push(p) }
+        }
+    }
+    #[test]
+    fn every_key_in_the_code_has_a_text() {
+        let mut files = vec![];
+        sources(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut files);
+        assert!(files.len() > 10);
+        for f in files {
+            let source = std::fs::read_to_string(&f).unwrap_or_default();
+            // Test modules use made-up keys.
+            let shipped = source.split("#[cfg(test)]").next().unwrap_or_default();
+            let missing: Vec<_> = keys_in(shipped).into_iter().filter(|k| !TABLES[0].contains_key(*k)).collect();
+            assert!(f.ends_with("tests.rs") || missing.is_empty(), "{}: no text for {missing:?}", f.display());
+        }
+    }
     #[test]
     fn region_codes_resolve() { assert_eq!(Lang::from_code("es-AR"), Some(Lang::Es)); assert_eq!(Lang::from_code("fr"), None) }
 }

@@ -47,23 +47,53 @@ fn cirrus(c: vec3f, d: vec3f, s: f32) -> vec3f {
     return mix(c, g.sun_color.rgb * 1.02 + pow(s, 8.0) * 0.3, a);
 }
 
+// Height of the cloud tops in 0..1: rounded billows on a slow swell.
 fn sea_height(p: vec2f, detail: f32) -> f32 {
-    return noise(p * 0.5).r * 0.40 + noise(p).g * 0.42 + noise(p * 3.1).g * 0.24 * detail;
+    let swell = noise(p * 0.37).r;
+    let puffs = noise(p + 0.17).g;
+    let small = noise(p * 2.9).g;
+    let h = swell * 0.60 + puffs * 0.40 + (small - 0.5) * 0.26 * detail;
+    return clamp((h - 0.16) * 1.55, 0.0, 1.0);
 }
 
-// Clouds under the floating islands, on a plane far below the level.
+// Clouds under the floating islands: a height field marched for a few steps, flat in the distance.
 fn cloud_sea(d: vec3f) -> vec3f {
-    let height = clamp(g.eye.y + 95.0, 35.0, 260.0);
-    let t = height / max(-d.y, 1e-3);
-    let p = (g.eye.xz + d.xz * t) * 0.0011 + g.eye.w * vec2f(0.0004, 0.0002);
-    let sun = normalize(g.sun_dir.xz + vec2f(1e-4, 0.0)) * 0.014;
-    let detail = 1.0 - smoothstep(300.0, 1500.0, t);
-    let f = sea_height(p, detail);
-    let light = clamp(0.52 + (f - sea_height(p + sun, detail)) * 3.4 + (f - 0.45) * 0.9, 0.0, 1.0);
-    let haze = smoothstep(350.0, 2600.0, t);
-    let gap = smoothstep(0.30, 0.14, f) * (1.0 - haze) * 0.5;
-    let clouds = cloud_colors(light, 0.12, 0.0);
-    return mix(mix(clouds, mix(g.sky_top.rgb, g.sky_horizon.rgb, 0.45), gap), fog_color(d), haze);
+    let height = clamp(g.eye.y + 70.0, 30.0, 260.0);
+    let down = max(-d.y, 1e-3);
+    let start = height / down;
+    let detail = 1.0 - smoothstep(120.0, 900.0, start);
+    let thick = 52.0 * detail;
+    let scale = 0.0015;
+    let origin = g.eye.xz * scale + g.eye.w * vec2f(0.0005, 0.0003);
+    let steps = i32(g.misc.y);
+    let slice = 1.0 / f32(steps);
+    var t = start;
+    var h = sea_height(origin + d.xz * t * scale, detail);
+    var level = 1.0;
+    var gap_before = level - h;
+    for (var i = 0; i < steps && thick > 0.5; i++) {
+        let next = level - slice;
+        let far = start + thick * (1.0 - next) / down;
+        let below = sea_height(origin + d.xz * far * scale, detail);
+        if below >= next {
+            // Crossing point between the last two samples.
+            let k = gap_before / max(gap_before + below - next, 1e-4);
+            t = mix(t, far, k);
+            h = sea_height(origin + d.xz * t * scale, detail);
+            break;
+        }
+        gap_before = next - below;
+        level = next;
+        t = far;
+        h = below;
+    }
+    let p = origin + d.xz * t * scale;
+    let sun = normalize(g.sun_dir.xz + vec2f(1e-4, 0.0)) * 0.017;
+    let slope = h - sea_height(p + sun, detail);
+    let grain = (noise(p * 8.0).g - 0.5) * 0.22 * detail;
+    let light = clamp(0.24 + h * 0.58 + slope * 1.7 + grain, 0.0, 1.0);
+    let clouds = cloud_colors(light, 0.10, 0.0);
+    return mix(clouds, fog_color(d), smoothstep(150.0, 1900.0, t));
 }
 
 @fragment fn fs_sky(in: SkyOut) -> @location(0) vec4f {

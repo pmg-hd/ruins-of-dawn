@@ -3,7 +3,7 @@ struct Post {
     inv_view_proj: mat4x4f,
     eye: vec4f,
     fx: vec4f,     // hurt, slowmo, fade, bloom
-    flags: vec4f,  // manual sRGB, shafts, indoor, aspect
+    flags: vec4f,  // manual sRGB, shafts, indoor, edge smoothing
 }
 @group(0) @binding(0) var<uniform> post: Post;
 @group(0) @binding(1) var a_tex: texture_2d<f32>;
@@ -55,16 +55,53 @@ fn tone_map(c: vec3f) -> vec3f {
     return mix(kept, vec3f(mapped), smoothstep(1.0, 6.0, peak) * 0.75);
 }
 
+// Livens up muted colours and holds back the ones that are already vivid.
+fn vibrance(c: vec3f) -> vec3f {
+    let hi = max(c.r, max(c.g, c.b));
+    let lo = min(c.r, min(c.g, c.b));
+    let vivid = (hi - lo) / max(hi, 1e-3);
+    return max(mix(vec3f(luma(c)), c, mix(1.20, 0.90, smoothstep(0.35, 1.0, vivid))), vec3f(0.0));
+}
+
 fn encode(c: vec3f) -> vec3f {
     return select(1.055 * pow(c, vec3f(1.0 / 2.4)) - 0.055, c * 12.92, c <= vec3f(0.0031308));
 }
 
+// Perceived brightness for edge detection, compressed so that HDR pixels do not dominate.
+fn edge_luma(c: vec3f) -> f32 {
+    let l = luma(c);
+    return sqrt(l / (1.0 + l));
+}
+
+// FXAA for the quality level without MSAA: blurs along the direction of the local edge.
+fn antialiased(uv: vec2f) -> vec3f {
+    let t = texel();
+    let mid = tap(uv);
+    let nw = edge_luma(tap(uv + vec2f(-0.75, -0.75) * t));
+    let ne = edge_luma(tap(uv + vec2f(0.75, -0.75) * t));
+    let sw = edge_luma(tap(uv + vec2f(-0.75, 0.75) * t));
+    let se = edge_luma(tap(uv + vec2f(0.75, 0.75) * t));
+    let m = edge_luma(mid);
+    let lo = min(m, min(min(nw, ne), min(sw, se)));
+    let hi = max(m, max(max(nw, ne), max(sw, se)));
+    if hi - lo < 0.04 { return mid; }
+    var dir = vec2f((sw + se) - (nw + ne), (nw + sw) - (ne + se));
+    let shorter = min(abs(dir.x), abs(dir.y)) + max((nw + ne + sw + se) * 0.03, 0.008);
+    dir = clamp(dir / shorter, vec2f(-6.0), vec2f(6.0)) * t;
+    let near = 0.5 * (tap(uv - dir / 6.0) + tap(uv + dir / 6.0));
+    let wide = near * 0.5 + 0.25 * (tap(uv - dir * 0.5) + tap(uv + dir * 0.5));
+    let l = edge_luma(wide);
+    return select(wide, near, l < lo || l > hi);
+}
+
 @fragment fn fs_composite(in: Out) -> @location(0) vec4f {
-    var c = max(textureSampleLevel(a_tex, smp, in.uv, 0.0).rgb, vec3f(0.0));
+    var c = tap(in.uv);
+    if post.flags.w > 0.5 { c = antialiased(in.uv); }
+    c = max(c, vec3f(0.0));
     c += textureSampleLevel(b_tex, smp, in.uv, 0.0).rgb * 0.35 * post.fx.w;
     c += textureSampleLevel(c_tex, smp, in.uv, 0.0).rgb * post.flags.y;
     c = tone_map(c);
-    c = mix(vec3f(luma(c)), c, 1.12);
+    c = vibrance(c);
     let q = in.uv * 2.0 - 1.0;
     let r = dot(q, q) * 0.5;
     c *= 1.0 - 0.16 * smoothstep(0.35, 1.0, r);

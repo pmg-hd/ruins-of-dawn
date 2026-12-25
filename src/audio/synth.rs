@@ -20,14 +20,38 @@ pub fn ring(out: &mut [f32], hz: f32, amp: f32, t60: f32, phase: f32) {
     }
 }
 
+/// White noise through a band-pass, scaled so that its level does not depend on the width of the band.
+pub struct NoiseBand {
+    rng: Rng,
+    filter: Svf,
+    q: f32,
+    gain: f32,
+}
+impl NoiseBand {
+    pub fn new(hz: f32, q: f32, seed: u32) -> Self {
+        let mut n = Self { rng: Rng::new(seed), filter: Svf::default(), q, gain: 0.0 };
+        n.tune(hz);
+        n
+    }
+    pub fn tune(&mut self, hz: f32) {
+        self.filter.tune(hz, self.q);
+        let width = (std::f32::consts::FRAC_PI_2 * hz / self.q).min(RATE * 0.5);
+        self.gain = 0.5 * (3.0 * RATE * 0.5 / width).sqrt();
+    }
+    #[inline]
+    pub fn next(&mut self) -> f32 {
+        self.filter.run(self.rng.signed()).1 * self.gain
+    }
+}
+
 /// Adds a short noise burst around `hz`: the sound of the hammer, finger or stick.
 pub fn knock(out: &mut [f32], hz: f32, q: f32, amp: f32, t60: f32, seed: u32) {
-    let (mut rng, mut f) = (Rng::new(seed), Svf::new(hz, q));
+    let mut noise = NoiseBand::new(hz, q, seed);
     let decay = 10f32.powf(-3.0 / (t60 * RATE));
     let mut e = amp;
     let n = out.len().min((t60 * 1.33 * RATE) as usize);
     for o in &mut out[..n] {
-        *o += f.run(rng.signed()).1 * e;
+        *o += noise.next() * e;
         e *= decay;
     }
 }

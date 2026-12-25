@@ -8,7 +8,10 @@ use super::{
     shots::Shots,
     themes::MUSIC,
 };
-use crate::types::{Music, Sfx, Vec3};
+use crate::{
+    types::{Music, Sfx, Vec3},
+    voice::Line,
+};
 use std::sync::{
     Arc,
     atomic::{AtomicU8, AtomicU32, Ordering::Relaxed},
@@ -62,6 +65,7 @@ impl Controls {
 #[derive(Clone, Copy, Debug)]
 pub enum Command {
     Play(Sfx, Vec3),
+    Say(Line, Vec3),
     /// Restarts from silence after the app returns to the foreground.
     FadeIn,
 }
@@ -85,6 +89,12 @@ pub struct Engine {
     ready_at: usize,
 }
 
+/// Effects sit above the music when both sliders are at the same place.
+const WORLD_GAIN: f32 = 1.9;
+/// Where the orchestra plays; the other two are where the game happens.
+pub const HALL: Room = Room { seconds: 2.4, damping_hz: 5_200.0, pre_delay_ms: 24.0 };
+pub const OUTDOORS: Room = Room { seconds: 0.7, damping_hz: 4_500.0, pre_delay_ms: 12.0 };
+pub const TEMPLE: Room = Room { seconds: 4.2, damping_hz: 4_200.0, pre_delay_ms: 30.0 };
 const OUTDOOR_WET: f32 = 0.16;
 const INDOOR_WET: f32 = 0.62;
 
@@ -97,8 +107,8 @@ impl Engine {
             orchestra: Orchestra::new(),
             shots: Shots::new(),
             ambience: Ambience::new(),
-            hall: Reverb::new(2.4, 5_200.0, 24.0),
-            space: Reverb::new(0.7, 4_500.0, 12.0),
+            hall: Reverb::new(HALL),
+            space: Reverb::new(OUTDOORS),
             chorus: Chorus::new(),
             limiter: Limiter::new(),
             gains: [0.0; 2],
@@ -150,12 +160,13 @@ impl Engine {
         };
         if indoors != self.indoors {
             self.indoors = indoors;
-            if indoors { self.space.shape(3.4, 3_600.0, 30.0) } else { self.space.shape(0.7, 4_500.0, 12.0) }
+            self.space.shape(if indoors { TEMPLE } else { OUTDOORS });
         }
         [self.shots.ears.pos, self.shots.ears.right] = self.controls.ears();
         while let Ok(c) = self.commands.try_recv() {
             match c {
                 Command::Play(s, at) => self.shots.play(&self.bank, Cue::Game(s), at),
+                Command::Say(line, at) => self.shots.say(line, at),
                 Command::FadeIn => self.fade = 0.0,
             }
         }
@@ -164,7 +175,7 @@ impl Engine {
     /// Applies volumes, ducking and the fade-in, all without steps.
     fn balance(&mut self, music: &Block, world: &Block) -> Block {
         let [music_volume, world_volume] = self.controls.volumes();
-        let goal = [music_volume * (1.0 - self.shots.duck()), world_volume];
+        let goal = [music_volume * (1.0 - self.shots.duck()), world_volume * WORLD_GAIN];
         let (from, fade_from) = (self.gains, self.fade);
         for (g, goal) in self.gains.iter_mut().zip(goal) {
             *g += (goal - *g) * block_rate(0.03);
@@ -179,10 +190,8 @@ impl Engine {
         })
     }
 
-    pub fn playing(&self) -> Music {
-        self.orchestra.playing()
-    }
-    pub fn voices(&self) -> usize {
-        self.orchestra.active_voices() + self.shots.active()
+    /// The next time `m` starts, it does so from `beat`.
+    pub fn seek(&mut self, m: Music, beat: f32) {
+        self.orchestra.seek(m, beat);
     }
 }

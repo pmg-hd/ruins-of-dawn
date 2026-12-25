@@ -103,7 +103,7 @@ pub fn globals(f: &Frame, size: (u32, u32), cascades: &[Cascade; CASCADES], s: &
         screen: [w, h, 1.0 / w, 1.0 / h],
         shadow: [1.0 / s.shadow_size as f32, cascades[0].texel, cascades[1].texel, far.radius],
         shadow_center: far.center.extend(lights.len() as f32).to_array(),
-        misc: [(f.camera.fov_y * 0.5).tan() / 0.45f32.tan(), 0.0, 0.0, 0.0],
+        misc: [(f.camera.fov_y * 0.5).tan() / 0.45f32.tan(), s.sea_steps as f32, 0.0, 0.0],
         lights: all,
     }
 }

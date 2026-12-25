@@ -59,13 +59,21 @@ pub struct Fonts {
 
 /// Every character the fonts provide: Latin-1 plus typographic punctuation.
 fn charset() -> impl Iterator<Item = char> {
-    ('!'..='~').chain('\u{a1}'..='\u{ff}').chain("–—‘’“”…•".chars()).filter(|c| *c != '\u{ad}')
+    ('!'..='~')
+        .chain('\u{a1}'..='\u{ff}')
+        .chain("–—‘’“”…•".chars())
+        .filter(|c| *c != '\u{ad}')
 }
 /// Letters of the logo in every language.
 fn logo_charset() -> BTreeSet<char> {
     i18n::Lang::ALL
         .into_iter()
-        .flat_map(|l| i18n::t_in(l, "game.title").to_uppercase().chars().collect::<Vec<_>>())
+        .flat_map(|l| {
+            i18n::t_in(l, "game.title")
+                .to_uppercase()
+                .chars()
+                .collect::<Vec<_>>()
+        })
         .filter(|c| !c.is_whitespace())
         .collect()
 }
@@ -96,17 +104,25 @@ fn pack(bitmaps: &[Bitmap]) -> Packed {
         x += b.w + PADDING;
         row = row.max(b.h);
     }
-    Packed { height: (y + row + PADDING).next_power_of_two(), places }
+    Packed {
+        height: (y + row + PADDING).next_power_of_two(),
+        places,
+    }
 }
 
 fn soft_disc() -> Bitmap {
     let half = SOFT_SIZE as f32 / 2.0;
     let texel = |i: u32| {
         let p = vec2((i % SOFT_SIZE) as f32 + 0.5, (i / SOFT_SIZE) as f32 + 0.5) - half;
-        let edge = (1.0 - p.length() / (half - 1.0)).max(0.0);
-        (edge * edge * (3.0 - 2.0 * edge) * 255.0).round() as u8
+        let d = (p.length() / (half - 1.0)).min(1.0);
+        // Gaussian, bent to reach zero exactly at the border.
+        ((-4.0 * d * d).exp() * (1.0 - d.powi(4)) * 255.0).round() as u8
     };
-    Bitmap { w: SOFT_SIZE, h: SOFT_SIZE, alpha: (0..SOFT_SIZE * SOFT_SIZE).map(texel).collect() }
+    Bitmap {
+        w: SOFT_SIZE,
+        h: SOFT_SIZE,
+        alpha: (0..SOFT_SIZE * SOFT_SIZE).map(texel).collect(),
+    }
 }
 
 impl Typeface {
@@ -115,7 +131,10 @@ impl Typeface {
             .unwrap_or_else(|e| panic!("bad font {asset}: {e}"));
         let em = |c| font.metrics(c, 1.0);
         Self {
-            advance: charset().chain([' ']).map(|c| (c, em(c).advance_width)).collect(),
+            advance: charset()
+                .chain([' '])
+                .map(|c| (c, em(c).advance_width))
+                .collect(),
             cap: em('H').bounds.height,
             rasters: vec![],
             font,
@@ -123,7 +142,11 @@ impl Typeface {
     }
     /// Smallest raster that covers `size` and has the character.
     fn glyph(&self, c: char, size: f32) -> Option<&Glyph> {
-        let fits = self.rasters.iter().filter(|r| r.size >= size * 0.98).find_map(|r| r.glyphs.get(&c));
+        let fits = self
+            .rasters
+            .iter()
+            .filter(|r| r.size >= size * 0.98)
+            .find_map(|r| r.glyphs.get(&c));
         fits.or_else(|| self.rasters.iter().rev().find_map(|r| r.glyphs.get(&c)))
     }
 }
@@ -142,21 +165,43 @@ impl Fonts {
     }
 
     fn rasterise(density: f32) -> (Self, TextureData) {
-        let mut faces = [Typeface::load("ui/dawn-display.ttf"), Typeface::load("ui/dawn-sans.ttf")];
-        let mut bitmaps = vec![Bitmap { w: 8, h: 8, alpha: vec![255; 64] }, soft_disc()];
+        let mut faces = [
+            Typeface::load("ui/dawn-display.ttf"),
+            Typeface::load("ui/dawn-sans.ttf"),
+        ];
+        let mut bitmaps = vec![
+            Bitmap {
+                w: 8,
+                h: 8,
+                alpha: vec![255; 64],
+            },
+            soft_disc(),
+        ];
         let mut origins = vec![];
         let mut add = |face: usize, size: f32, c: char, faces: &[Typeface; 2]| {
             let (m, alpha) = faces[face].font.rasterize(c, size * density);
             let em = size * density;
             let min = vec2(m.xmin as f32, -(m.ymin as f32) - m.height as f32) / em;
-            origins.push((face, size, c, min, vec2(m.width as f32, m.height as f32) / em));
-            bitmaps.push(Bitmap { w: m.width as u32, h: m.height as u32, alpha });
+            origins.push((
+                face,
+                size,
+                c,
+                min,
+                vec2(m.width as f32, m.height as f32) / em,
+            ));
+            bitmaps.push(Bitmap {
+                w: m.width as u32,
+                h: m.height as u32,
+                alpha,
+            });
         };
         for c in charset() {
             DISPLAY_SIZES.iter().for_each(|s| add(0, *s, c, &faces));
             SANS_SIZES.iter().for_each(|s| add(1, *s, c, &faces));
         }
-        logo_charset().into_iter().for_each(|c| add(0, LOGO_SIZE, c, &faces));
+        logo_charset()
+            .into_iter()
+            .for_each(|c| add(0, LOGO_SIZE, c, &faces));
 
         let packed = pack(&bitmaps);
         let atlas_size = vec2(ATLAS_WIDTH as f32, packed.height as f32);
@@ -164,21 +209,37 @@ impl Fonts {
             let (x, y) = packed.places[i];
             let min = vec2(x as f32, y as f32);
             let size = vec2(bitmaps[i].w as f32, bitmaps[i].h as f32);
-            Sprite { uv_min: min / atlas_size, uv_max: (min + size) / atlas_size }
+            Sprite {
+                uv_min: min / atlas_size,
+                uv_max: (min + size) / atlas_size,
+            }
         };
         for (face, sizes) in [(0, &DISPLAY_SIZES[..]), (1, &SANS_SIZES[..])] {
             let logo = (face == 0).then_some(LOGO_SIZE);
             let rasters = sizes.iter().copied().chain(logo);
-            faces[face].rasters = rasters.map(|size| Raster { size, glyphs: HashMap::new() }).collect();
+            faces[face].rasters = rasters
+                .map(|size| Raster {
+                    size,
+                    glyphs: HashMap::new(),
+                })
+                .collect();
         }
         for (n, (face, size, c, min, extent)) in origins.into_iter().enumerate() {
-            let glyph = Glyph { min, size: extent, sprite: sprite(n + 2) };
+            let glyph = Glyph {
+                min,
+                size: extent,
+                sprite: sprite(n + 2),
+            };
             if let Some(r) = faces[face].rasters.iter_mut().find(|r| r.size == size) {
                 r.glyphs.insert(c, glyph);
             }
         }
         let white = sprite(0);
-        let fonts = Self { faces, white: (white.uv_min + white.uv_max) * 0.5, soft: sprite(1) };
+        let fonts = Self {
+            faces,
+            white: (white.uv_min + white.uv_max) * 0.5,
+            soft: sprite(1),
+        };
         (fonts, compose(&bitmaps, &packed))
     }
 
@@ -187,16 +248,29 @@ impl Fonts {
     }
     /// Characters without a glyph fall back to `?` so that they are noticed but never fatal.
     pub fn glyph(&self, face: Face, size: f32, c: char) -> Option<&Glyph> {
-        if c == ' ' {
+        if c.is_whitespace() {
             return None;
         }
-        self.face(face).glyph(c, size).or_else(|| self.face(face).glyph('?', size))
+        self.face(face)
+            .glyph(c, size)
+            .or_else(|| self.face(face).glyph('?', size))
     }
     /// Pen movement from `c` to `next`, in em.
     pub fn advance(&self, face: Face, c: char, next: Option<char>) -> f32 {
         let f = self.face(face);
-        let base = f.advance.get(&c).or_else(|| f.advance.get(&'?')).copied().unwrap_or(0.5);
-        base + next.and_then(|n| f.font.horizontal_kern(c, n, 1.0)).unwrap_or(0.0)
+        let c = if c == '\u{a0}' { ' ' } else { c };
+        if c == '\u{2003}' {
+            return 1.0;
+        }
+        let base = f
+            .advance
+            .get(&c)
+            .or_else(|| f.advance.get(&'?'))
+            .copied()
+            .unwrap_or(0.5);
+        base + next
+            .and_then(|n| f.font.horizontal_kern(c, n, 1.0))
+            .unwrap_or(0.0)
     }
     /// Height of capital letters, in em.
     pub fn cap_height(&self, face: Face) -> f32 {
@@ -214,7 +288,13 @@ fn compose(bitmaps: &[Bitmap], packed: &Packed) -> TextureData {
             }
         }
     }
-    TextureData { w: ATLAS_WIDTH, h: packed.height, rgba, srgb: true, repeat: false }
+    TextureData {
+        w: ATLAS_WIDTH,
+        h: packed.height,
+        rgba,
+        srgb: true,
+        repeat: false,
+    }
 }
 
 #[cfg(test)]
@@ -226,7 +306,10 @@ mod tests {
         let (fonts, texture) = Fonts::new(1080, 4096);
         for c in "ÁÉÍÓÚÜÑáéíóúüñ¿¡«»°ªº·…–—’".chars() {
             for face in [Face::Display, Face::Sans] {
-                assert!(fonts.face(face).glyph(c, 20.0).is_some(), "{face:?} lacks {c}");
+                assert!(
+                    fonts.face(face).glyph(c, 20.0).is_some(),
+                    "{face:?} lacks {c}"
+                );
             }
         }
         assert!(texture.h <= 2048, "atlas is {}x{}", texture.w, texture.h);
@@ -236,7 +319,10 @@ mod tests {
     fn kerning_is_available() {
         let (fonts, _) = Fonts::new(720, 4096);
         for face in [Face::Display, Face::Sans] {
-            assert!(fonts.advance(face, 'A', Some('V')) < fonts.advance(face, 'A', None) - 0.01, "{face:?}");
+            assert!(
+                fonts.advance(face, 'A', Some('V')) < fonts.advance(face, 'A', None) - 0.01,
+                "{face:?}"
+            );
         }
     }
 
@@ -244,14 +330,24 @@ mod tests {
     fn cap_heights_are_sane() {
         let (fonts, _) = Fonts::new(720, 4096);
         for face in [Face::Display, Face::Sans] {
-            assert!((0.6..0.8).contains(&fonts.cap_height(face)), "{face:?}: {}", fonts.cap_height(face));
+            assert!(
+                (0.6..0.8).contains(&fonts.cap_height(face)),
+                "{face:?}: {}",
+                fonts.cap_height(face)
+            );
         }
     }
 
     #[test]
     fn packed_sprites_do_not_overlap() {
         let sizes = (0..300u32).map(|i| (5 + i * 37 % 90, 5 + i * 53 % 110));
-        let bitmaps: Vec<_> = sizes.map(|(w, h)| Bitmap { w, h, alpha: vec![] }).collect();
+        let bitmaps: Vec<_> = sizes
+            .map(|(w, h)| Bitmap {
+                w,
+                h,
+                alpha: vec![],
+            })
+            .collect();
         let packed = pack(&bitmaps);
         for (i, a) in bitmaps.iter().enumerate() {
             let (ax, ay) = packed.places[i];

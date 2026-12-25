@@ -3,12 +3,12 @@
 //! The speaker comes from the key: `say.kaia.*` shows `ui.speaker.kaia`. Keys without a known speaker
 //! belong to Kaia, who does most of the talking.
 use super::{
-    icons::IconSet,
+    icons::{Icon, IconSet},
     paint::{Painter, Rect},
     text::{Align, Paragraph, display, sans},
     theme::{self, ease_out, ramp},
 };
-use crate::{i18n, types::*};
+use crate::{i18n, input::Action, types::*};
 use std::collections::VecDeque;
 
 const CHARS_PER_SECOND: f32 = 40.0;
@@ -24,7 +24,10 @@ fn speaker(key: &str) -> &'static str {
         ("voice", "ui.speaker.voice"),
     ];
     let id = key.split('.').nth(1).unwrap_or_default();
-    KNOWN.iter().find(|(n, _)| *n == id).map_or("ui.speaker.kaia", |(_, k)| k)
+    KNOWN
+        .iter()
+        .find(|(n, _)| *n == id)
+        .map_or("ui.speaker.kaia", |(_, k)| k)
 }
 
 #[derive(Default)]
@@ -52,7 +55,8 @@ impl Dialogue {
     }
     /// Kaia's mouth is moving.
     pub fn talking(&self) -> bool {
-        self.line.is_some_and(|k| speaker(k) == "ui.speaker.kaia" && self.age < Self::typing_time(k))
+        self.line
+            .is_some_and(|k| speaker(k) == "ui.speaker.kaia" && self.age < Self::typing_time(k))
     }
     pub fn update(&mut self, dt: f32, ev: &mut Vec<Event>) {
         let Some(key) = self.line else {
@@ -71,19 +75,23 @@ impl Dialogue {
         }
     }
 
-    /// `max` is the widest a line may be; the block grows upwards from `bottom`.
+    /// `max` is the widest a line may be; the block grows upwards from `bottom`, its middle.
     pub fn draw(&self, p: &mut Painter, icons: &IconSet, bottom: Vec2, max: f32) {
         let Some(key) = self.line else { return };
         let end = Self::typing_time(key) + Self::reading_time(key);
         let alpha = ramp(self.age, 0.0, 0.15) * (1.0 - ramp(self.age, end, FADE));
-        let text = Paragraph::new(p.fonts, icons, i18n::t(key), sans(23.0).shadow(0.85), max);
+        let text = Paragraph::balanced(p.fonts, icons, i18n::t(key), sans(23.0).shadow(0.85), max);
         let name = i18n::t(speaker(key));
         let name_style = display(20.0).color(theme::GOLD).tracking(0.12).shadow(0.8);
         let top = bottom.y - text.height();
         p.with_alpha(alpha, |p| {
             let width = text.width().max(220.0);
             let middle = vec2(bottom.x, (top - 34.0 + bottom.y) * 0.5);
-            p.glow(middle, vec2(width * 0.8 + 90.0, text.height() * 0.9 + 74.0), theme::ABYSS.with_w(0.62));
+            p.glow(
+                middle,
+                vec2(width * 0.95 + 110.0, text.height() + 100.0),
+                theme::ABYSS.with_w(0.85),
+            );
             let head = vec2(bottom.x, top - 18.0);
             p.text(head, Align::Center, &name_style, name);
             let reach = p.fonts.width(&name_style, name) * 0.5 + 18.0;
@@ -91,11 +99,32 @@ impl Dialogue {
                 let start = head + vec2(side * reach, 0.0);
                 p.star(start, 6.0, 0.0, theme::GOLD);
                 let tail = start + vec2(side * 74.0, 0.0);
-                p.stroke(&[start + vec2(side * 9.0, 0.0), tail], false, 1.2, |t| theme::GOLD.with_w(0.8 * (1.0 - t)));
+                p.stroke(&[start + vec2(side * 9.0, 0.0), tail], false, 1.2, |t| {
+                    theme::GOLD.with_w(0.8 * (1.0 - t))
+                });
             }
             let visible = (self.age * CHARS_PER_SECOND) as usize;
             p.paragraph(vec2(bottom.x, top), Align::Center, &text, visible, icons);
         });
+    }
+}
+
+/// Controls a hint is about, from the last part of its key (`hint.grapple`, `combat.hint_dodge`).
+fn hint_controls(key: &str) -> &'static [Icon] {
+    use {Action::*, Icon::*};
+    let topic = key.rsplit('.').next().unwrap_or_default();
+    match topic.trim_start_matches("hint_") {
+        "move" => &[Move, Look],
+        "shimmy" => &[Move],
+        "ledge" | "ledge_jump" | "platforms" | "pole" | "vines" | "wave" => &[Do(Jump)],
+        "push" | "reset" | "slippery" => &[Do(Interact)],
+        "shoot" | "boss" | "wrist" | "heart" | "cores" => &[Do(Aim), Do(Fire)],
+        "focus" => &[Do(Aim), Do(Melee)],
+        "heat" => &[Do(Melee)],
+        name => Icon::NAMES
+            .iter()
+            .find(|(n, _)| *n == name)
+            .map_or(&[], |(_, i)| std::slice::from_ref(i)),
     }
 }
 
@@ -130,14 +159,45 @@ impl Hints {
         let Some(key) = self.line else { return };
         let show = ease_out(ramp(self.age, 0.0, HINT_FADE));
         let alpha = show * (1.0 - ramp(self.age, Self::lifetime(key) - HINT_FADE, HINT_FADE));
-        let text = Paragraph::new(p.fonts, icons, i18n::t(key), sans(20.0), max - 100.0);
-        let size = vec2(text.width() + 100.0, text.height() + 30.0);
+        let raw = i18n::t(key);
+        // Texts that name their controls inline do not need them repeated on the side.
+        let controls = if raw.contains('{') {
+            &[]
+        } else {
+            hint_controls(key)
+        };
+        const ICON: f32 = 34.0;
+        let widths: Vec<f32> = controls
+            .iter()
+            .map(|i| icons.width(p.fonts, *i, ICON) + 8.0)
+            .collect();
+        let side = if controls.is_empty() {
+            0.0
+        } else {
+            widths.iter().sum::<f32>() + 28.0
+        };
+        let text = Paragraph::balanced(p.fonts, icons, raw, sans(20.0), max - 100.0 - side);
+        let size = vec2(side + text.width() + 100.0, text.height().max(ICON) + 30.0);
         let r = Rect::new(top.x - size.x * 0.5, top.y, size.x, size.y);
         p.with_alpha(alpha, |p| {
             p.with_offset(vec2(0.0, (show - 1.0) * 14.0), |p| {
                 ribbon_panel(p, r);
                 p.star(vec2(top.x, r.min.y), 9.0, 0.0, theme::GOLD);
-                p.paragraph(vec2(top.x, r.min.y + 15.0), Align::Center, &text, usize::MAX, icons);
+                let middle = r.center().y;
+                let mut x = r.min.x + 50.0;
+                for (icon, width) in controls.iter().zip(&widths) {
+                    icons.draw(p, *icon, vec2(x, middle), ICON);
+                    x += width;
+                }
+                if side > 0.0 {
+                    let (a, b) = (vec2(x + 5.0, r.min.y + 10.0), vec2(x + 5.0, r.max.y - 10.0));
+                    p.fading_line(a, b, 1.2, theme::GOLD.with_w(0.8));
+                }
+                let start = vec2(
+                    r.min.x + 50.0 + side + text.width() * 0.5,
+                    middle - text.height() * 0.5,
+                );
+                p.paragraph(start, Align::Center, &text, usize::MAX, icons);
             });
         });
     }
@@ -145,7 +205,7 @@ impl Hints {
 
 /// Dark band that dissolves sideways between two gold rules.
 pub fn ribbon_panel(p: &mut Painter, r: Rect) {
-    let (solid, clear) = (theme::NIGHT.with_w(0.8), theme::NIGHT.with_w(0.0));
+    let (solid, clear) = (theme::NIGHT.with_w(0.9), theme::NIGHT.with_w(0.0));
     let fade = (r.size().x * 0.22).min(90.0);
     let (a, b) = (r.min.x + fade, r.max.x - fade);
     let (y, h) = (r.min.y, r.size().y);
@@ -153,7 +213,12 @@ pub fn ribbon_panel(p: &mut Painter, r: Rect) {
     p.rect(Rect::new(a, y, b - a, h), solid);
     p.gradient(Rect::new(b, y, fade, h), [solid, clear, clear, solid]);
     for y in [r.min.y, r.max.y] {
-        p.fading_line(vec2(r.min.x, y), vec2(r.max.x, y), 1.4, theme::GOLD.with_w(0.9));
+        p.fading_line(
+            vec2(r.min.x, y),
+            vec2(r.max.x, y),
+            1.4,
+            theme::GOLD.with_w(0.9),
+        );
     }
 }
 
@@ -174,7 +239,10 @@ mod tests {
             d.update(1.0 / 60.0, &mut ev);
         }
         assert_eq!(d.line, Some("ui.credits"), "the repeated line is dropped");
-        assert!(ev.iter().any(|e| matches!(e, Event::Sfx(Sfx::DialogueTick, _))));
+        assert!(
+            ev.iter()
+                .any(|e| matches!(e, Event::Sfx(Sfx::DialogueTick, _)))
+        );
         for _ in 0..60 * 4 {
             d.update(1.0 / 60.0, &mut ev);
         }
@@ -185,5 +253,16 @@ mod tests {
     fn speakers_come_from_the_key() {
         assert_eq!(speaker("say.colossus.wake"), "ui.speaker.colossus");
         assert_eq!(speaker("say.intro"), "ui.speaker.kaia");
+    }
+
+    #[test]
+    fn hints_show_the_controls_they_teach() {
+        assert_eq!(hint_controls("hint.move"), [Icon::Move, Icon::Look]);
+        assert_eq!(
+            hint_controls("combat.hint_dodge"),
+            [Icon::Do(Action::Dodge)]
+        );
+        assert_eq!(hint_controls("combat.hint_heat"), [Icon::Do(Action::Melee)]);
+        assert!(hint_controls("hint.block_climb").is_empty());
     }
 }

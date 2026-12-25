@@ -48,8 +48,9 @@ pub struct Song {
     pub sections: Vec<f32>,
     pub notes: Vec<Note>,
     pub chords: Vec<Chord>,
-    /// Every instrument that plays, once.
+    /// Every instrument that plays, and those needed for the first two sections: enough to start while the rest gets ready.
     pub instruments: Vec<Inst>,
+    pub opening: Vec<Inst>,
     /// Copy of the lead parts, for the harmony tests.
     pub melody: Vec<Note>,
     hairpin: (f32, f32),
@@ -129,7 +130,13 @@ impl Song {
                 if name != "r" {
                     let key = (parse_key(name) as i32 + 12 * self.octave) as u8;
                     // The first beat of the bar leads, off-beats step back.
-                    let accent = if t == 0.0 { 1.06 } else if t % 1.0 == 0.0 { 1.0 } else { 0.92 };
+                    let accent = if t == 0.0 {
+                        1.06
+                    } else if t % 1.0 == 0.0 {
+                        1.0
+                    } else {
+                        0.92
+                    };
                     self.push(inst, key, bar_start + t, len, vel * accent);
                 }
                 t += len;
@@ -171,7 +178,13 @@ impl Song {
             let accent = token.ends_with('!');
             let rung = token.trim_end_matches('!').parse().unwrap_or_else(|_| panic!("bad step: {token}"));
             let len = if rings { c.at + c.len - start - at } else { held as f32 * step };
-            let weight = if accent { 1.25 } else if at % 1.0 == 0.0 { 1.0 } else { 0.86 };
+            let weight = if accent {
+                1.25
+            } else if at % 1.0 == 0.0 {
+                1.0
+            } else {
+                0.86
+            };
             self.push(inst, c.ladder(lowest, rung), at, len, vel * weight);
         }
         self
@@ -209,14 +222,19 @@ impl Song {
     pub fn finish(mut self) -> Self {
         self.notes.sort_by(|a, b| a.at.total_cmp(&b.at));
         self.melody.sort_by(|a, b| a.at.total_cmp(&b.at));
+        let opening_end = self.sections.get(2).copied().unwrap_or(self.beats);
         for n in &self.notes {
             if !self.instruments.contains(&n.inst) {
                 self.instruments.push(n.inst);
+                if n.at < opening_end {
+                    self.opening.push(n.inst);
+                }
             }
         }
         self
     }
 
+    #[cfg(test)]
     pub fn chord_at(&self, beat: f32) -> Option<&Chord> {
         self.chords.iter().rev().find(|c| c.at <= beat + 0.01)
     }
