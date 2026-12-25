@@ -488,7 +488,11 @@ impl HudState {
         }
         const LEAVES: Vec4 = vec4(0.03, 0.13, 0.10, 0.75);
         for x in [0.0, p.w] {
-            p.glow(vec2(x, p.h * 0.5), vec2(210.0, p.h * 0.85), LEAVES.with_w(LEAVES.w * show));
+            p.glow(
+                vec2(x, p.h * 0.5),
+                vec2(210.0, p.h * 0.85),
+                LEAVES.with_w(LEAVES.w * show),
+            );
         }
         p.with_alpha(show, |p| {
             const ICON: f32 = 26.0;
@@ -506,6 +510,14 @@ impl HudState {
             return;
         };
         let show = self.prompt.shown;
+        if icons.minimal {
+            // The other prompts are the label of the context button.
+            if thumb_action(key) == Action::Jump {
+                let at = (touch::jump_label(p.w), Align::Center);
+                p.with_alpha(show, |p| pill(p, None, t(key), at, (144.0, 44.0)));
+            }
+            return;
+        }
         let (at, side) = if icons.device == Device::Touch {
             (touch::prompt_corner(p.w), Align::Right)
         } else {
@@ -537,11 +549,18 @@ pub fn prompt_action(key: &str) -> Action {
         .unwrap_or(Action::Interact)
 }
 
+/// The same on a touch screen with only the useful buttons, where any tap holds on and jump says so.
+pub fn thumb_action(key: &str) -> Action {
+    if key == "prompt.recover" {
+        Action::Jump
+    } else {
+        prompt_action(key)
+    }
+}
+
 const PROMPT_STYLE: Style = sans(21.0);
 /// `at` is the middle of its left or right end.
 fn prompt_pill(p: &mut Painter, icons: &IconSet, key: &str, at: Vec2, side: Align) {
-    const ICON: f32 = 34.0;
-    let icon = Icon::Do(prompt_action(key));
     // The icon leads the pill, so a token inside the text would repeat it.
     let raw = t(key);
     let label = match (raw.find('{'), raw.find('}')) {
@@ -549,27 +568,46 @@ fn prompt_pill(p: &mut Painter, icons: &IconSet, key: &str, at: Vec2, side: Alig
         _ => raw.to_owned(),
     };
     let label = label.split_whitespace().collect::<Vec<_>>().join(" ");
-    let style = PROMPT_STYLE.fit(p.fonts, &label, 250.0);
-    let icon_w = icons.width(p.fonts, icon, ICON);
-    let text_w = p.fonts.width(&style, &label);
-    let width = icon_w + text_w + 50.0;
-    let left = if side == Align::Right {
-        at.x - width
+    let icon = Icon::Do(prompt_action(key));
+    let max = icons.width(p.fonts, icon, PROMPT_ICON) + 300.0;
+    pill(p, Some((icons, icon)), &label, (at, side), (max, 48.0));
+}
+const PROMPT_ICON: f32 = 34.0;
+/// Rounded label, with or without the icon of a control. `side` says which point of it is at `at`; `max` is its largest width.
+pub(super) fn pill(
+    p: &mut Painter,
+    icon: Option<(&IconSet, Icon)>,
+    label: &str,
+    (at, side): (Vec2, Align),
+    (max, height): (f32, f32),
+) {
+    let icon_w = icon.map_or(0.0, |(set, i)| set.width(p.fonts, i, PROMPT_ICON));
+    let (before, after) = if icon.is_some() {
+        (26.0 + icon_w, 24.0)
     } else {
-        at.x
+        (20.0, 20.0)
     };
-    let r = Rect::new(left, at.y - 24.0, width, 48.0);
+    let style = PROMPT_STYLE.fit(p.fonts, label, max - before - after);
+    let width = before + p.fonts.width(&style, label) + after;
+    let left = match side {
+        Align::Left => at.x,
+        Align::Center => at.x - width * 0.5,
+        Align::Right => at.x - width,
+    };
+    let r = Rect::new(left, at.y - height * 0.5, width, height);
     let c = r.center();
-    p.glow(c, vec2(r.size().x * 0.7, 52.0), theme::ABYSS.with_w(0.4));
-    p.rounded(r, 24.0, |_| theme::NIGHT.with_w(0.8));
-    p.rounded_outline(r.grow(-3.0), 21.0, 1.1, theme::GOLD.with_w(0.7));
-    icons.draw(p, icon, vec2(r.min.x + 13.0, c.y), ICON);
-    p.text(
-        vec2(r.min.x + 13.0 + icon_w + 13.0, c.y),
-        Align::Left,
-        &style,
-        &label,
+    p.glow(c, vec2(width * 0.7, height + 4.0), theme::ABYSS.with_w(0.4));
+    p.rounded(r, height * 0.5, |_| theme::NIGHT.with_w(0.8));
+    p.rounded_outline(
+        r.grow(-3.0),
+        height * 0.5 - 3.0,
+        1.1,
+        theme::GOLD.with_w(0.7),
     );
+    if let Some((set, i)) = icon {
+        set.draw(p, i, vec2(r.min.x + 13.0, c.y), PROMPT_ICON);
+    }
+    p.text(vec2(r.min.x + before, c.y), Align::Left, &style, label);
 }
 
 fn draw_crosshair(p: &mut Painter, c: Vec2, spread: f32) {

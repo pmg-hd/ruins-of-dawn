@@ -3,9 +3,9 @@ use super::shapes::{Buf, Frame3};
 use crate::{
     types::*,
     world::{
-        CameraHint, Checkpoint, ClimbWall, GrapplePoint, Ledge, Pole, Spawn, SpawnKind, Usable, UseKind,
+        CameraHint, Checkpoint, ClimbWall, GrapplePoint, Ledge, Pole, Spawn, SpawnKind, Usable, UseKind, Watch,
         physics::Surface,
-        terrain::{Lawn, Waterfall},
+        terrain::{Lawn, Thicket, Waterfall},
     },
 };
 use std::collections::BTreeMap;
@@ -290,6 +290,8 @@ pub enum Action {
     Hint(&'static str),
     Objective(&'static str),
     Checkpoint(u32),
+    /// Calls the guardians of a zone.
+    Wake(u32),
 }
 #[derive(Clone, Copy, Debug)]
 pub struct TriggerDef {
@@ -355,6 +357,7 @@ pub struct Level {
     pub chunks: Vec<Chunk>,
     pub models: Vec<Model>,
     pub lawns: Vec<(Area, Lawn)>,
+    pub thickets: Vec<(Area, Thicket)>,
     pub colliders: Vec<Collider>,
     pub ledges: Vec<Ledge>,
     pub walls: Vec<ClimbWall>,
@@ -362,6 +365,8 @@ pub struct Level {
     pub poles: Vec<Pole>,
     pub usables: Vec<Usable>,
     pub spawns: Vec<Spawn>,
+    /// Index in `spawns` and duty of the guardians on watch.
+    pub watches: Vec<(usize, Watch)>,
     pub checkpoints: Vec<Checkpoint>,
     pub camera_hints: Vec<CameraHint>,
     pub gates: Vec<Gate>,
@@ -587,6 +592,12 @@ impl Builder {
     }
     pub fn spawn(&mut self, kind: SpawnKind, pos: Vec3, yaw: f32, zone: u32) {
         self.level.spawns.push(Spawn { kind, pos, yaw, zone });
+    }
+    /// Guardian on watch: it does not know about her until it sees or hears her.
+    pub fn sentry(&mut self, kind: SpawnKind, pos: Vec3, zone: u32, watch: Watch) {
+        let (Watch::Round(a, _) | Watch::Post(a, _)) = watch;
+        self.level.watches.push((self.level.spawns.len(), watch));
+        self.spawn(kind, pos, dir_yaw(a - pos), zone);
     }
     pub fn usable(&mut self, kind: UseKind, pos: Vec3, facing: Vec3, enabled: bool) -> u32 {
         let id = self.level.usables.len() as u32;

@@ -135,7 +135,10 @@ fn continue_appears_with_a_checkpoint() {
             .any(|r| r.item == Item::Continue)
     };
     assert!(!has(&b));
-    b.ui.set_run(Some(Run { checkpoint: 3, ..Default::default() }));
+    b.ui.set_run(Some(Run {
+        checkpoint: 3,
+        ..Default::default()
+    }));
     assert!(has(&b));
     assert!(
         b.choose(Item::Continue)
@@ -327,7 +330,10 @@ fn text_stays_on_screen_at_every_aspect_and_language() {
             deaths: 9999,
             seconds: 99999.0,
         });
-        b.ui.set_run(Some(Run { checkpoint: 1, ..Default::default() }));
+        b.ui.set_run(Some(Run {
+            checkpoint: 1,
+            ..Default::default()
+        }));
         for aspect in [
             4.0 / 3.0,
             16.0 / 10.0,
@@ -367,6 +373,7 @@ fn credits_stay_inside_their_card() {
         bindings: &ui.bindings,
         device: Device::KeyboardMouse,
         pad: Default::default(),
+        minimal: false,
     };
     let card = paint::Rect::new(300.0, 234.0, 276.0, 360.0);
     for lang in Lang::ALL {
@@ -397,6 +404,7 @@ fn menu_labels_keep_a_readable_size() {
             let ctx = Context {
                 can_continue: true,
                 can_exit: true,
+                touch: true,
             };
             for r in menu::rows(screen, &ctx, 960.0, 720.0) {
                 let (style, room) = if r.item.is_value() {
@@ -414,4 +422,150 @@ fn menu_labels_keep_a_readable_size() {
             }
         }
     }
+}
+
+/// The options for fingers only bother those who use them.
+#[test]
+fn touch_options_appear_with_the_first_finger() {
+    let mut b = Bench::new(Screen::Options);
+    b.wait(0.1);
+    let items = |b: &Bench| {
+        b.ui.rows(1280.0, 720.0)
+            .iter()
+            .map(|r| r.item)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(items(&b).len(), 7, "six options and the way back");
+    b.touch.active = true;
+    b.wait(0.1);
+    assert_eq!(items(&b).len(), 9);
+    b.touch.active = false;
+    b.wait(0.1);
+    assert_eq!(items(&b).len(), 9, "they stay for the session");
+
+    b.click(Item::TouchButtons);
+    assert_eq!(b.ui.settings().touch, TouchLayout::Full);
+    b.select(Item::Stick);
+    b.step(&nav(1.0, 0.0));
+    assert_eq!(b.ui.settings().stick, StickView::WhenTouched);
+    b.step(&nav(1.0, 0.0));
+    assert_eq!(b.ui.settings().stick, StickView::Always);
+    b.step(&nav(1.0, 0.0));
+    assert_eq!(b.ui.settings().stick, StickView::Hidden);
+}
+
+#[test]
+fn option_rows_are_big_enough_for_fingers() {
+    for touch in [false, true] {
+        let ctx = Context {
+            can_continue: true,
+            can_exit: true,
+            touch,
+        };
+        for width in [960.0, 1280.0, 1560.0, 1680.0] {
+            let rows = menu::rows(Screen::Options, &ctx, width, 720.0);
+            let panel = menu::page_panel(width, 720.0);
+            for pair in rows.windows(2) {
+                assert!(
+                    pair[1].rect.min.y >= pair[0].rect.max.y,
+                    "{:?}",
+                    pair[1].item
+                );
+            }
+            for r in rows {
+                assert!(r.rect.size().y >= 48.0, "{:?}", r.item);
+                let inside = r.rect.min.cmpge(panel.min).all() && r.rect.max.cmple(panel.max).all();
+                assert!(inside, "{:?} at {width}", r.item);
+            }
+        }
+    }
+}
+
+#[test]
+fn the_invisible_stick_is_shown_until_it_is_found() {
+    let mut b = Bench::new(Screen::Play);
+    b.touch.active = true;
+    let vertices = |b: &mut Bench| b.draw().verts.len();
+    b.wait(1.0);
+    let lesson = vertices(&mut b);
+    b.touch.stick = Some((vec2(200.0, 500.0), vec2(205.0, 500.0)));
+    b.wait(1.5);
+    assert!(!b.ui.settings().stick_known, "resting a thumb is no walk");
+    b.touch.stick = Some((vec2(200.0, 500.0), vec2(200.0, 440.0)));
+    b.wait(1.2);
+    assert!(b.ui.settings().stick_known);
+    let walking = vertices(&mut b);
+    b.touch.stick = None;
+    b.wait(0.1);
+    assert_eq!(
+        vertices(&mut b),
+        walking,
+        "nothing is drawn under the thumb"
+    );
+    assert!(walking < lesson);
+    // A second game does not teach it again.
+    b.ui.screen = Screen::Title;
+    b.wait(0.1);
+    b.ui.screen = Screen::Play;
+    b.wait(1.0);
+    assert!(b.ui.settings().stick_known);
+}
+
+#[test]
+fn touch_buttons_and_their_names_stay_on_screen() {
+    use touch::{Situation, tests::CALM};
+    const PROMPTS: [&str; 12] = [
+        "combat.prompt_yank",
+        "prompt.chest",
+        "prompt.climb",
+        "prompt.focus",
+        "prompt.grapple",
+        "prompt.launch",
+        "prompt.lever",
+        "prompt.push",
+        "prompt.release_block",
+        "prompt.release_rope",
+        "prompt.relic",
+        "prompt.shrine",
+    ];
+    for lang in Lang::ALL {
+        let _guard = in_language(lang);
+        let mut b = Bench::new(Screen::Play);
+        b.touch.active = true;
+        b.touch.near = true;
+        for aspect in [4.0 / 3.0, 16.0 / 9.0, 1560.0 / 720.0, 21.0 / 9.0] {
+            for prompt in PROMPTS {
+                b.aspect = aspect;
+                b.hud.prompt = Some(prompt);
+                let all = Situation {
+                    prompt: Some(prompt),
+                    fight: true,
+                    burst: true,
+                    hp: 0.2,
+                    ..CALM
+                };
+                b.touch.buttons = Default::default();
+                for (slot, want) in b.touch.buttons.iter_mut().zip(touch::wanted(&all, false)) {
+                    slot.update(0.0, want);
+                    slot.update(1.0, want);
+                }
+                b.skip(0.5);
+                let frame = b.draw();
+                let (min, max) = text_bounds(&b.ui, &frame);
+                let fits =
+                    min.min_element() >= 2.0 && max.x <= 720.0 * aspect - 2.0 && max.y <= 718.0;
+                assert!(fits, "{prompt} {} at {aspect:.2}: {min} {max}", lang.code());
+            }
+        }
+    }
+}
+
+/// `t` shows the key itself when a text is missing, and a hint nobody sends would never be seen.
+#[test]
+fn touch_hints_replace_real_ones() {
+    for (key, own) in dialogue::TOUCH_HINTS {
+        assert!(t(key) != key && t(own) != own, "{key} {own}");
+        assert_eq!(dialogue::touch_hint(key), own);
+    }
+    assert_eq!(dialogue::touch_hint("hint.jump"), "hint.jump");
 }

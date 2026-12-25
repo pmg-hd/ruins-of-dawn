@@ -6,6 +6,7 @@ use super::{
     logo,
     menu::{self, Item, Row},
     paint::{Painter, Rect},
+    settings::TouchLayout,
     text::{Align, Paragraph, display, sans},
     theme::{self, ease_back, ease_in_out, ease_out, ramp},
 };
@@ -30,6 +31,19 @@ const CONTROLS: [(Icon, &str); 14] = [
     (Icon::Do(Action::Crouch), "ui.controls.crouch"),
     (Icon::Do(Action::Walk), "ui.controls.walk"),
     (Icon::Do(Action::Lamp), "ui.controls.lamp"),
+    (Icon::Do(Action::Pause), "ui.controls.pause"),
+];
+/// The same for a touch screen that only shows the useful buttons.
+const CONTROLS_MINIMAL: [(Icon, &str); 10] = [
+    (Icon::Move, "ui.controls.touch_move"),
+    (Icon::Look, "ui.controls.touch_look"),
+    (Icon::Do(Action::Jump), "ui.controls.jump"),
+    (Icon::Do(Action::Interact), "ui.controls.touch_use"),
+    (Icon::Do(Action::Grapple), "ui.controls.grapple"),
+    (Icon::Do(Action::Fire), "ui.controls.touch_fire"),
+    (Icon::Do(Action::Melee), "ui.controls.touch_melee"),
+    (Icon::Do(Action::Dodge), "ui.controls.touch_dodge"),
+    (Icon::Do(Action::Heal), "ui.controls.touch_heal"),
     (Icon::Do(Action::Pause), "ui.controls.pause"),
 ];
 pub const TABS: [(Device, &str); 3] = [
@@ -235,11 +249,16 @@ impl Ui {
         let panel = menu::page_panel(p.w, p.h);
         let (left, top) = (panel.min.x + 60.0, panel.min.y + 164.0);
         let width = (panel.size().x - 120.0) * 0.5;
-        let half = CONTROLS.len() / 2;
-        const PITCH: f32 = 52.0;
-        for (i, (icon, label)) in CONTROLS.iter().enumerate() {
+        let minimal = self.settings.touch == TouchLayout::Minimal;
+        let (list, pitch): (&[_], f32) = if icons.device == Device::Touch && minimal {
+            (&CONTROLS_MINIMAL, 70.0)
+        } else {
+            (&CONTROLS, 52.0)
+        };
+        let half = list.len() / 2;
+        for (i, (icon, label)) in list.iter().enumerate() {
             let x = left + (i / half) as f32 * width;
-            let y = top + (i % half) as f32 * PITCH + PITCH * 0.5;
+            let y = top + (i % half) as f32 * pitch + pitch * 0.5;
             const ICONS: f32 = 146.0;
             let h = if icons.device == Device::Touch {
                 40.0
@@ -251,7 +270,7 @@ impl Ui {
             let style = sans(20.0).fit(p.fonts, t(label), width - ICONS - 24.0);
             p.text(vec2(x + ICONS + 14.0, y), Align::Left, &style, t(label));
             if i % half + 1 < half {
-                let line_y = y + PITCH * 0.5;
+                let line_y = y + pitch * 0.5;
                 p.fading_line(
                     vec2(x + 8.0, line_y),
                     vec2(x + width - 16.0, line_y),
@@ -313,6 +332,7 @@ impl Ui {
                 bindings: &self.bindings,
                 device: Device::KeyboardMouse,
                 pad: Default::default(),
+                minimal: false,
             };
             let text = Paragraph::balanced(
                 p.fonts,

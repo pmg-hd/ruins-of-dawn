@@ -42,6 +42,8 @@ pub enum Pass {
     Blend,
     Outline,
     Shadow,
+    /// Lines of the face once more, faint and in front of the fringe.
+    Veiled,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -170,6 +172,9 @@ impl Layouts {
         }
     }
 }
+
+/// Depth is reversed in the scene passes, see `view::view_proj`.
+const NEARER: wgpu::CompareFunction = wgpu::CompareFunction::GreaterEqual;
 
 /// Color, stencil-free depth attachment state.
 fn depth(write: bool, compare: wgpu::CompareFunction, bias: wgpu::DepthBiasState) -> Option<wgpu::DepthStencilState> {
@@ -342,7 +347,7 @@ impl Pipelines {
             (true, _) => "vs_skinned",
         };
         let fs = match k.pass {
-            Pass::Opaque | Pass::Blend => Some("fs_main"),
+            Pass::Opaque | Pass::Blend | Pass::Veiled => Some("fs_main"),
             Pass::Outline => Some("fs_outline"),
             Pass::Shadow => k.cutout.then_some("fs_shadow_cutout"),
         };
@@ -362,10 +367,12 @@ impl Pipelines {
         } else {
             Default::default()
         };
+        let blended = matches!(k.pass, Pass::Blend | Pass::Veiled);
         let constants = [
             ("SHADING", k.shading as f64),
             ("CUTOUT", k.cutout as u8 as f64),
-            ("BLENDED", (k.pass == Pass::Blend) as u8 as f64),
+            ("BLENDED", blended as u8 as f64),
+            ("VEILED", (k.pass == Pass::Veiled) as u8 as f64),
             ("SHADOW_TAPS", self.shadow_taps as f64),
         ];
         let desc = Desc {
@@ -377,9 +384,9 @@ impl Pipelines {
             constants: &constants,
             buffers: if k.skinned { &skinned_buffers } else { &static_buffers },
             cull,
-            depth: depth(k.pass != Pass::Blend, wgpu::CompareFunction::LessEqual, bias),
+            depth: depth(!blended, if shadow { wgpu::CompareFunction::LessEqual } else { NEARER }, bias),
             samples: if shadow { 1 } else { self.samples },
-            target: if shadow { None } else { self.hdr_target((k.pass == Pass::Blend).then_some(PREMULTIPLIED)) },
+            target: if shadow { None } else { self.hdr_target(blended.then_some(PREMULTIPLIED)) },
         };
         build(&gpu.device, desc)
     }
@@ -396,7 +403,7 @@ impl Pipelines {
                 constants: &[],
                 buffers: &[],
                 cull: None,
-                depth: depth(false, wgpu::CompareFunction::LessEqual, Default::default()),
+                depth: depth(false, NEARER, Default::default()),
                 samples: self.samples,
                 target: self.hdr_target(None),
             },
@@ -421,7 +428,7 @@ impl Pipelines {
                 constants: &[],
                 buffers: &buffers,
                 cull: None,
-                depth: depth(false, wgpu::CompareFunction::LessEqual, Default::default()),
+                depth: depth(false, NEARER, Default::default()),
                 samples: self.samples,
                 target: self.hdr_target(Some(PREMULTIPLIED)),
             },

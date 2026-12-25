@@ -2,7 +2,7 @@
 use crate::types::*;
 
 const MAGIC: &[u8] = b"KAIA";
-const VERSION: u32 = 3;
+const VERSION: u32 = 4;
 
 #[derive(Clone, Debug)]
 pub struct Joint {
@@ -28,6 +28,8 @@ pub struct Chain {
     pub air: f32,
     /// Largest bend of one joint, in radians.
     pub limit: f32,
+    /// Share of the way she travels that it follows rigidly. At 0 a run would blow it flat; at 1 it would look frozen.
+    pub carry: f32,
     /// Sewn to the previous chain, as neighbouring strips of the same cloth.
     pub sewn: bool,
 }
@@ -191,9 +193,9 @@ impl<'a> Reader<'a> {
         let n = self.u8()? as usize;
         let joints = self.list(n, |r| Ok(r.u8()? as usize))?;
         let tip = self.vec3()?;
-        let [stiffness, damping, gravity, radius, air, limit] = self.floats()?;
+        let [stiffness, damping, gravity, radius, air, limit, carry] = self.floats()?;
         let sewn = self.u8()? != 0;
-        Ok(Chain { joints, tip, stiffness, damping, gravity, radius, air, limit, sewn })
+        Ok(Chain { joints, tip, stiffness, damping, gravity, radius, air, limit, carry, sewn })
     }
     fn collider(&mut self) -> Result<Collider, String> {
         Ok(Collider { joint: self.u8()? as usize, a: self.vec3()?, b: self.vec3()?, radius: self.f32()? })

@@ -21,7 +21,7 @@ mod view;
 use crate::{gpu::Gpu, types::*};
 use bytemuck::Pod;
 use pipelines::{Layouts, Pass, Pipelines, PostPass};
-use scene::{Scene, Transparent};
+use scene::{FaceView, Scene, Transparent};
 use store::Store;
 use targets::Targets;
 use uniforms::*;
@@ -31,6 +31,19 @@ pub enum Quality {
     Low,
     Medium,
     High,
+}
+
+/// What the player chose on top of the preset. `None` leaves it to the preset.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Tuning {
+    /// Size of the rendered picture relative to the window. Lifts the preset's limit for dense screens too.
+    pub scale: Option<f32>,
+    pub shadows: Option<Quality>,
+    /// Multisampling. Without it edges are smoothed afterwards, which is cheaper.
+    pub antialiasing: Option<bool>,
+    pub grass: Option<Quality>,
+    /// Light shafts.
+    pub shafts: Option<bool>,
 }
 
 /// What each quality level changes.
@@ -53,8 +66,29 @@ struct Settings {
 }
 
 impl Settings {
-    fn new(q: Quality, msaa: bool, max_texture: u32) -> Self {
-        let mut s = match q {
+    fn new(q: Quality, t: Tuning, msaa: bool, max_texture: u32) -> Self {
+        let mut s = Self::preset(q);
+        if let Some(scale) = t.scale {
+            (s.render_scale, s.max_height) = (scale.clamp(0.25, 2.0), max_texture);
+        }
+        if let Some(q) = t.shadows {
+            let other = Self::preset(q);
+            (s.shadow_size, s.shadow_taps) = (other.shadow_size, other.shadow_taps);
+        }
+        if let Some(q) = t.grass {
+            s.grass_range = Self::preset(q).grass_range;
+        }
+        s.shafts = t.shafts.unwrap_or(s.shafts);
+        s.samples = t.antialiasing.map_or(s.samples, |on| if on { 4 } else { 1 });
+        s.shadow_size = s.shadow_size.min(max_texture / CASCADES as u32);
+        if !msaa {
+            s.samples = 1;
+        }
+        s
+    }
+
+    fn preset(q: Quality) -> Self {
+        match q {
             Quality::Low => Self {
                 shadow_size: 1024,
                 shadow_taps: 1,
@@ -91,12 +125,7 @@ impl Settings {
                 grass_range: 80.0,
                 min_size: 0.002,
             },
-        };
-        s.shadow_size = s.shadow_size.min(max_texture / CASCADES as u32);
-        if !msaa {
-            s.samples = 1;
         }
-        s
     }
 }
 
@@ -142,7 +171,7 @@ impl Stream {
 /// Buffers and bind groups rewritten every frame.
 struct PerFrame {
     globals: Stream,
-    /// Same as `globals` with a projection that spends its depth range on the distant scenery.
+    /// For the sky and the distant scenery: the light outdoors, and a projection that spends its depth range far away.
     backdrop_globals: Stream,
     cascade_globals: [Stream; CASCADES],
     cascade_groups: [wgpu::BindGroup; CASCADES],
@@ -219,6 +248,8 @@ struct Screen {
 pub struct Renderer {
     /// May change at any time; takes effect on the next frame.
     pub quality: Quality,
+    /// Like `quality`.
+    pub tuning: Tuning,
     layouts: Layouts,
     pipelines: Pipelines,
     store: Store,
@@ -256,6 +287,7 @@ impl Renderer {
         let mut store = Store::new(gpu, &layouts);
         Self {
             quality,
+            tuning: Tuning::default(),
             pipelines: Pipelines::new(gpu, &layouts, hdr),
             per_frame: PerFrame::new(gpu, &layouts),
             noise: store.add_texture(gpu, &layouts, &noise::texture()),
@@ -283,7 +315,7 @@ impl Renderer {
 
     /// `target` has `gpu.size` and `gpu.format`; both may change between frames.
     pub fn render(&mut self, gpu: &Gpu, target: &wgpu::TextureView, f: &Frame) {
-        let settings = Settings::new(self.quality, self.msaa, gpu.device.limits().max_texture_dimension_2d);
+        let settings = Settings::new(self.quality, self.tuning, self.msaa, gpu.device.limits().max_texture_dimension_2d);
         if self.pipelines.configure(settings.samples, settings.shadow_taps, gpu.format) {
             self.warmed = (0, 0);
         }
@@ -295,10 +327,11 @@ impl Renderer {
         let globals = view::globals(f, size, &cascades, &settings);
         let scene = Scene::build(f, &self.store, &self.islands.draws(&f.camera), &Mat4::from_cols_array_2d(&globals.view_proj), &cascades, &settings);
         self.prepare_pipelines(gpu, &scene);
-        self.upload(gpu, f, &scene, &globals, settings.samples == 1);
+        let outside = view::outside(&f.env);
+        self.upload(gpu, f, &scene, &globals, &outside, settings.samples == 1);
 
         let mut enc = gpu.device.create_command_encoder(&Default::default());
-        self.paint_clouds(gpu, &mut enc, &f.env);
+        self.paint_clouds(gpu, &mut enc, &outside);
         self.shadow_pass(&mut enc, &scene, settings.shadow_size);
         self.scene_pass(&mut enc, &scene);
         self.post_passes(&mut enc, target, settings.shafts);
@@ -360,9 +393,9 @@ impl Renderer {
     fn paint_clouds(&mut self, gpu: &Gpu, enc: &mut wgpu::CommandEncoder, env: &Environment) {
         let sun = view::to_sun(env);
         let moved = self.clouds_sun.is_none_or(|old| old.dot(sun) < 0.985);
-        let Some(screen) = self.screen.as_ref().filter(|_| moved && env.indoor < 1.0) else { return };
+        let Some(screen) = self.screen.as_ref().filter(|_| moved) else { return };
         // The panorama cannot be read while it is being painted.
-        let group = self.globals_group(gpu, &self.per_frame.globals, &screen.targets.shadow, &self.store.white.view);
+        let group = self.globals_group(gpu, &self.per_frame.backdrop_globals, &screen.targets.shadow, &self.store.white.view);
         let pipeline = self.pipelines.build_clouds(gpu, CLOUDS_FORMAT);
         let mut pass = color_pass(enc, &self.clouds, wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT));
         pass.set_pipeline(&pipeline);
@@ -388,7 +421,7 @@ impl Renderer {
         used.dedup();
         for (mat, skinned, mirrored) in used {
             let m = &self.store.materials[mat.0 as usize];
-            for pass in [Pass::Opaque, Pass::Blend, Pass::Outline, Pass::Shadow] {
+            for pass in [Pass::Opaque, Pass::Blend, Pass::Veiled, Pass::Outline, Pass::Shadow] {
                 if let Some(k) = scene::key(m, pass, skinned, mirrored) {
                     self.pipelines.ensure_mesh(gpu, k);
                 }
@@ -396,7 +429,7 @@ impl Renderer {
         }
     }
 
-    fn upload(&mut self, gpu: &Gpu, f: &Frame, scene: &Scene, globals: &Globals, smooth_edges: bool) {
+    fn upload(&mut self, gpu: &Gpu, f: &Frame, scene: &Scene, globals: &Globals, outside: &Environment, smooth_edges: bool) {
         for item in &scene.skinned {
             self.store.skinned[item.mesh].blend_morphs(gpu, item.slot, &f.skinned[item.source].morphs);
         }
@@ -405,8 +438,8 @@ impl Renderer {
         let pf = &mut self.per_frame;
         pf.globals.write(gpu, &[*globals]);
         let far_view = Camera { near: f.camera.far * 0.12, ..f.camera };
-        let view_proj = crate::game::view_proj(&far_view, aspect).to_cols_array_2d();
-        pf.backdrop_globals.write(gpu, &[Globals { view_proj, ..*globals }]);
+        let view_proj = view::view_proj(&far_view, aspect).to_cols_array_2d();
+        pf.backdrop_globals.write(gpu, &[Globals { view_proj, ..globals.with(outside) }]);
         for (stream, view_proj) in pf.cascade_globals.iter_mut().zip(globals.cascades) {
             stream.write(gpu, &[Globals { view_proj, ..*globals }]);
         }
@@ -431,7 +464,7 @@ impl Renderer {
         let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("shadow"),
             color_attachments: &[],
-            depth_stencil_attachment: Some(clear_depth(&screen.targets.shadow, wgpu::StoreOp::Store)),
+            depth_stencil_attachment: Some(clear_depth(&screen.targets.shadow, 1.0, wgpu::StoreOp::Store)),
             ..Default::default()
         });
         for (i, batches) in scene.shadows.iter().enumerate() {
@@ -460,7 +493,7 @@ impl Renderer {
                 resolve_target,
                 ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store },
             })],
-            depth_stencil_attachment: Some(clear_depth(&t.depth, wgpu::StoreOp::Discard)),
+            depth_stencil_attachment: Some(clear_depth(&t.depth, 0.0, wgpu::StoreOp::Discard)),
             ..Default::default()
         });
         pass.set_bind_group(0, &screen.globals_group, &[]);
@@ -471,14 +504,14 @@ impl Renderer {
         // Scenery is squeezed into the last slice of depth, so that the level always covers it.
         let (w, h) = (t.size.0 as f32, t.size.1 as f32);
         pass.set_bind_group(0, &screen.backdrop_group, &[]);
-        pass.set_viewport(0.0, 0.0, w, h, 0.9998, 0.99998);
+        pass.set_viewport(0.0, 0.0, w, h, 1e-7, 2e-6);
         self.draw_batches(&mut pass, &scene.backdrop, Pass::Opaque);
-        pass.set_bind_group(0, &screen.globals_group, &[]);
         pass.set_viewport(0.0, 0.0, w, h, 0.0, 1.0);
         if let Some(p) = self.pipelines.sky() {
             pass.set_pipeline(p);
             pass.draw(0..3, 0..1);
         }
+        pass.set_bind_group(0, &screen.globals_group, &[]);
         for t in &scene.transparent {
             self.draw_transparent(&mut pass, scene, t);
         }
@@ -491,7 +524,12 @@ impl Renderer {
                 self.bind_static(pass, mesh, batch);
                 self.draw_part(pass, &mesh.parts[*part], Pass::Blend, false, batch.mirrored, 0..1);
             }
-            Transparent::Skinned(i) => self.draw_skinned_item(pass, scene, *i, Pass::Blend),
+            Transparent::Skinned(i) => {
+                self.draw_skinned_item(pass, scene, *i, Pass::Blend);
+                if scene.skinned[*i].face == FaceView::Close {
+                    self.draw_skinned_item(pass, scene, *i, Pass::Veiled);
+                }
+            }
             Transparent::Particles(run) => {
                 if let Some(p) = self.pipelines.particles() {
                     let stride = size_of::<ParticleU>() as u64;
@@ -547,7 +585,8 @@ impl Renderer {
         pass.set_vertex_buffer(1, slot.buffer.slice(..));
         pass.set_index_buffer(mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
         pass.set_bind_group(2, &self.per_frame.skin_group, &[(i * self.per_frame.skin_stride) as u32]);
-        for part in &mesh.parts {
+        let shown = |p: &&Part| item.face != FaceView::Hidden || self.store.materials[p.mat.0 as usize].shading != Shading::Eye;
+        for part in mesh.parts.iter().filter(shown) {
             self.draw_part(pass, part, kind, true, false, 0..1);
         }
     }
@@ -613,10 +652,10 @@ fn color_pass<'a>(enc: &'a mut wgpu::CommandEncoder, view: &wgpu::TextureView, l
     })
 }
 
-fn clear_depth(view: &wgpu::TextureView, store: wgpu::StoreOp) -> wgpu::RenderPassDepthStencilAttachment<'_> {
+fn clear_depth(view: &wgpu::TextureView, far: f32, store: wgpu::StoreOp) -> wgpu::RenderPassDepthStencilAttachment<'_> {
     wgpu::RenderPassDepthStencilAttachment {
         view,
-        depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store }),
+        depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(far), store }),
         stencil_ops: None,
     }
 }

@@ -57,6 +57,8 @@ pub struct IconSet<'a> {
     pub bindings: &'a Bindings,
     pub device: Device,
     pub pad: PadStyle,
+    /// Touch screen with only the useful buttons: firing aims, and prompts sit on the buttons themselves.
+    pub minimal: bool,
 }
 
 const MOVE_KEYS: [Action; 4] = [
@@ -75,6 +77,7 @@ impl IconSet<'_> {
             bindings: &BINDINGS,
             device: Device::KeyboardMouse,
             pad: PadStyle::Xbox,
+            minimal: false,
         }
     }
 
@@ -385,6 +388,19 @@ pub fn touch_button(p: &mut Painter, c: Vec2, r: f32, a: Action, pressed: bool) 
         a,
         if pressed { theme::NIGHT } else { theme::IVORY },
     );
+}
+
+/// Button that lets the full focus loose: the star of its gauge.
+pub fn burst_button(p: &mut Painter, c: Vec2, r: f32, pressed: bool) {
+    touch_button_base(p, c, r, pressed);
+    let color = if pressed {
+        theme::NIGHT
+    } else {
+        p.glow(c, Vec2::splat(r * 1.1), theme::AETHER.with_w(0.35));
+        theme::AETHER
+    };
+    p.star(c, r * 0.62, 0.0, color);
+    p.star(c, r * 0.36, TAU / 8.0, color);
 }
 
 /// Maps the unit square around an icon to the screen.

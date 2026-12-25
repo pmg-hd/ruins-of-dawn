@@ -398,7 +398,7 @@ fn bot_finds_every_secret() {
             vec![
                 (Walk, vec3(2.6, Y, 322.0)),
                 (Swing, ring),
-                (Swing, vec3(14.2, Y, 322.0)),
+                (Swing, vec3(13.4, Y, 322.0)),
                 (Walk, vec3(15.4, Y, 322.0)),
                 (Walk, vec3(13.6, Y, 322.0)),
                 (Swing, ring),

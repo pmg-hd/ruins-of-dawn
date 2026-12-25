@@ -29,6 +29,9 @@ pub struct Models {
     pub wave: MeshId,
     /// Trail of a cut: flat arc around +Y, front at +Z.
     pub cut: MeshId,
+    /// Mark over the head, filled little by little, facing +Z.
+    pub doubt: Vec<MeshId>,
+    pub alarm: MeshId,
 }
 
 struct Kiln<'a> {
@@ -64,7 +67,10 @@ impl Models {
         let marker = fx_material(gpu, r, &marker_texture(), vec3(1.0, 0.30, 0.22));
         let wall = fx_material(gpu, r, &wave_texture(), vec3(1.0, 0.62, 0.34));
         let blade = fx_material(gpu, r, &slash_texture(), vec3(1.0, 0.42, 0.40));
+        let plain = r.add_material(gpu, &Material { shading: Shading::Unlit, double_sided: true, ..Default::default() });
         Self {
+            doubt: (0..=MARK_STEPS).map(|k| r.add_mesh(gpu, &doubt(k as f32 / MARK_STEPS as f32, plain))).collect(),
+            alarm: r.add_mesh(gpu, &alarm(plain)),
             sentinel, archer, brute, colossus, boulder, bolt,
             disc: r.add_mesh(gpu, &disc(PI, marker)),
             sector: r.add_mesh(gpu, &disc(SWEEP_HALF, marker)),
@@ -441,6 +447,62 @@ fn wave_ring(mat: MatId) -> MeshData {
     }
     m.parts.push(Part { start: 0, count: m.indices.len() as u32, mat });
     m
+}
+
+const MARK_STEPS: usize = 16;
+
+/// Flat figures one in front of the other, one unit tall.
+#[derive(Default)]
+struct Card(MeshData);
+impl Card {
+    /// Shape symmetric around X = 0, given from the bottom up as (height, half width).
+    fn figure(&mut self, z: f32, color: Vec3, rows: &[(f32, f32)]) {
+        let base = self.0.verts.len() as u32;
+        let [r, g, b] = color.to_array().map(|c| (c * 255.0) as u8);
+        for &(y, w) in rows {
+            self.0.verts.extend([-w, w].map(|x| Vertex { pos: [x, y, z], normal: [0.0, 0.0, 1.0], uv: [0.0; 2], color: [r, g, b, 0] }));
+        }
+        for k in 0..rows.len() as u32 - 1 {
+            let i = base + k * 2;
+            self.0.indices.extend([i, i + 1, i + 3, i, i + 3, i + 2]);
+        }
+    }
+    /// Diamond of that size, filled up to the height `top`.
+    fn diamond(&mut self, z: f32, color: Vec3, size: f32, top: f32) {
+        const BELT: (f32, f32) = (0.08, 0.32);
+        let rim = |y: f32| if y < BELT.0 { (y + 0.5) / (BELT.0 + 0.5) * BELT.1 } else { (0.5 - y) / (0.5 - BELT.0) * BELT.1 };
+        let mut rows = vec![(-0.5, 0.0)];
+        if top > BELT.0 {
+            rows.push(BELT);
+        }
+        rows.push((top, rim(top)));
+        rows.iter_mut().for_each(|(y, w)| (*y, *w) = (*y * size, *w * size));
+        self.figure(z, color, &rows);
+    }
+    fn build(mut self, mat: MatId) -> MeshData {
+        self.0.parts.push(Part { start: 0, count: self.0.indices.len() as u32, mat });
+        self.0
+    }
+}
+const INK: Vec3 = vec3(0.09, 0.11, 0.2);
+const AMBER: Vec3 = vec3(1.0, 0.72, 0.16);
+
+fn doubt(level: f32, mat: MatId) -> MeshData {
+    let mut c = Card::default();
+    c.diamond(0.0, AMBER.lerp(Vec3::ONE, 0.35), 1.12, 0.5);
+    c.diamond(0.01, INK, 0.97, 0.5);
+    if level > 0.0 {
+        c.diamond(0.02, AMBER, 0.8, level - 0.5);
+    }
+    c.build(mat)
+}
+fn alarm(mat: MatId) -> MeshData {
+    let mut c = Card::default();
+    c.diamond(0.0, Vec3::ONE, 1.14, 0.5);
+    c.diamond(0.01, vec3(0.93, 0.1, 0.14), 1.0, 0.5);
+    c.figure(0.02, Vec3::ONE, &[(-0.05, 0.035), (0.26, 0.065)]);
+    c.figure(0.02, Vec3::ONE, &[(-0.19, 0.04), (-0.11, 0.04)]);
+    c.build(mat)
 }
 
 fn texture(w: u32, h: u32, repeat: bool, f: impl Fn(f32, f32) -> Vec4) -> TextureData {

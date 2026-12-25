@@ -98,9 +98,14 @@ fn arena(b: &mut Builder) {
             b.hull_at(Frame3::yaw(c, mid_a), vec3(3.0, 3.0, 0.4), Surface::Stone);
         }
     }
-    for s in [-1.0, 1.0] {
-        b.solid(Mat::Stone, vec3(s * 4.4 - 2.0, Y, 382.4), vec3(s * 4.4 + 2.0, Y + 3.0, 385.0));
-        b.solid(Mat::Stone, vec3(s * 4.4 - 2.0, Y, 423.0), vec3(s * 4.4 + 2.0, Y + 3.0, 426.0));
+    // From the gates to the columns where the parapet begins. Nobody slips through between them, nor is thrown over.
+    for s in [-1.0f32, 1.0] {
+        for (z0, z1) in [(382.6, 385.0), (423.0, 425.8)] {
+            let (inner, outer) = (s * 2.4, s * 8.4);
+            b.solid(Mat::Stone, vec3(inner.min(outer), Y, z0), vec3(inner.max(outer), Y + 3.0, z1));
+            let c = vec3(s * 7.4, Y + 4.5, (z0 + z1) * 0.5);
+            b.hull(c - vec3(1.4, 1.5, 0.6), c + vec3(1.4, 1.5, 0.6), Surface::Stone);
+        }
     }
     // Stumps to hide behind.
     for (x, z) in [(-9.5, -5.5), (9.5, -5.5), (-9.5, 6.5), (9.5, 6.5)] {

@@ -27,6 +27,8 @@ pub const WALL_GAP: f32 = 0.34;
 /// Distance from the feet to the hands with the arms stretched up; ropes and poles use it.
 pub const ARMS_UP: f32 = 1.95;
 
+/// On touch screens, how far the stick may be pushed without running off an edge.
+const GENTLE: f32 = 0.45;
 const WALK: f32 = 1.9;
 const CROUCH: f32 = 1.6;
 const STRAFE: f32 = 3.2;
@@ -46,7 +48,7 @@ const DODGE_SPEED: f32 = 8.6;
 const DODGE_SAFE: f32 = 0.36;
 /// Falls: hard landing, first damage and death, in metres.
 const HARD_FALL: f32 = 4.2;
-const HURT_FALL: f32 = 5.5;
+pub const HURT_FALL: f32 = 5.5;
 const DEADLY_FALL: f32 = 13.0;
 const SHIMMY: f32 = 1.35;
 const CLIMB: f32 = 1.6;
@@ -425,14 +427,22 @@ impl Player {
             c.ev.push(Event::Burst(Burst::Heal, self.chest(), Vec3::Y));
         }
         self.grapple_at = self.find_grapple(c);
-        let can =
-            matches!(self.act, Act::Free | Act::Rope(_) | Act::Pole(_)) && !matches!(self.state, MoveState::Hurt | MoveState::HardLand);
-        if can
-            && c.i.grapple.pressed
+        if c.i.grapple.pressed
+            && self.can_throw()
             && let Some(p) = self.grapple_at
         {
             self.throw_rope(c, p)
         }
+    }
+    /// Her hands are free for the rope. It still needs a ring: `grapple_at`.
+    pub fn can_throw(&self) -> bool {
+        let free = matches!(self.act, Act::Free | Act::Rope(_) | Act::Pole(_));
+        free && self.alive() && !matches!(self.state, MoveState::Hurt | MoveState::HardLand)
+    }
+    /// She is falling and will land badly unless she rolls. `floor`: metres left to the ground.
+    pub fn falls_hard(&self, floor: f32) -> bool {
+        let fallen = self.peak - self.pos.y;
+        self.state == MoveState::Fall && fallen > 0.9 && (HARD_FALL..DEADLY_FALL).contains(&(fallen + floor))
     }
 
     fn die(&mut self, ev: &mut Vec<Event>) {
@@ -653,7 +663,12 @@ impl Player {
     }
 
     fn leave_ground(&mut self, c: &mut Ctx) {
-        if self.crouching {
+        // Nobody feels the edge of a stick drawn on glass, so there a gentle push stops at a drop, as crouching does.
+        let careful = c.i.device == Device::Touch
+            && self.state == MoveState::Ground
+            && c.wish.length() < GENTLE
+            && c.ph.ray(self.pos + Vec3::Y * 0.3, Vec3::NEG_Y, 1.5).is_none();
+        if self.crouching || careful {
             // Sneaking never falls: she lowers herself to the ledge, or stops at the edge.
             if let Some(h) = self.ledge_below(c) {
                 return self.lower(c, h);
@@ -674,7 +689,8 @@ impl Player {
 
     fn jump(&mut self, c: &mut Ctx) {
         (self.jump_buf, self.coyote) = (0.0, 0.0);
-        self.committed = self.leaps_at_something(c);
+        // A tap on glass is too short to hold the button on purpose: every jump goes to full height.
+        self.committed = c.i.device == Device::Touch || self.leaps_at_something(c);
         let up = (2.0 * G_UP * JUMP_HEIGHT).sqrt();
         if self.grounded {
             self.vel += self.carrier.with_y(self.carrier.y.max(0.0))
@@ -2489,6 +2505,84 @@ mod tests {
         r.ledge(vec3(-2.0, 4.0, 2.0), vec3(2.0, 4.0, 2.0), Vec3::Z);
         r.until(LedgeHang, 60, FWD).run(45, IDLE);
         assert!((r.p.pos.z - (2.0 + WALL_GAP)).abs() < 0.02 && yaw_dir(r.p.yaw).z < -0.99);
+    }
+
+    #[test]
+    fn a_gentle_push_on_glass_stops_at_a_drop() {
+        let rig = |device| {
+            let mut r = Rig::new(vec3(0.0, 4.0, 0.0));
+            r.solid(vec3(-2.0, 0.0, -2.0), vec3(2.0, 4.0, 2.0));
+            r.held.device = device;
+            r
+        };
+        let (gentle, run) = ((0.0, 0.35), FWD);
+        let mut r = rig(Device::Touch);
+        r.run(250, gentle);
+        assert!(r.p.on_ground() && r.p.pos.z > 1.5 && r.p.pos.y > 3.9, "{}", r.p.pos);
+        r.run(60, run);
+        assert!(r.p.pos.y < 3.9, "a firm push goes over the edge");
+        let mut r = rig(Device::Touch);
+        r.ledge(vec3(-2.0, 4.0, 2.0), vec3(2.0, 4.0, 2.0), Vec3::Z);
+        r.until(LedgeHang, 250, gentle);
+        let mut r = rig(Device::KeyboardMouse);
+        r.run(250, gentle);
+        assert!(r.p.pos.y < 0.1, "other devices keep walking off");
+
+        // Low steps are walked down, and nothing holds her over a floor that is gone.
+        let mut r = Rig::new(vec3(0.0, 0.9, 0.0));
+        r.solid(vec3(-2.0, 0.0, -2.0), vec3(2.0, 0.9, 2.0));
+        r.held.device = Device::Touch;
+        r.run(250, gentle);
+        assert!(r.p.pos.y < 0.1 && r.p.pos.z > 2.0, "{}", r.p.pos);
+        let mut r = Rig::void(vec3(0.0, 0.0, 0.0));
+        let slab = r.solid(vec3(-2.0, -1.0, -2.0), vec3(2.0, 0.0, 2.0));
+        r.held.device = Device::Touch;
+        r.run(10, IDLE);
+        r.ph.set_enabled(slab, false);
+        r.run(30, IDLE);
+        assert!(r.p.pos.y < -0.5, "{}", r.p.pos);
+    }
+    #[test]
+    fn a_short_tap_on_glass_is_a_whole_jump() {
+        let peak = |device| {
+            let mut r = Rig::new(Vec3::ZERO);
+            r.solid(vec3(-2.0, 0.0, 2.0), vec3(2.0, 1.0, 6.0));
+            r.held.device = device;
+            r.run(5, IDLE).press(jump).run(1, FWD).let_go(jump);
+            let mut peak = 0.0f32;
+            for _ in 0..70 {
+                r.run(1, FWD);
+                peak = peak.max(r.p.pos.y);
+                if r.p.on_ground() {
+                    break;
+                }
+            }
+            (peak, r.p.pos.y)
+        };
+        let ((touch, on), (key, _)) = (peak(Device::Touch), peak(Device::KeyboardMouse));
+        assert!((touch - JUMP_HEIGHT).abs() < 0.08 && (on - 1.0).abs() < 0.02, "{touch} {on}");
+        assert!(key < 0.9, "{key}");
+    }
+    #[test]
+    fn only_long_falls_are_announced() {
+        let announced = |height: f32| {
+            let mut r = Rig::new(vec3(0.0, height, 0.0));
+            r.p.state = Fall;
+            r.p.grounded = false;
+            let mut frames = 0;
+            for _ in 0..200 {
+                r.run(1, IDLE);
+                frames += r.p.falls_hard(r.p.pos.y) as u32;
+            }
+            frames
+        };
+        assert_eq!(announced(1.3), 0);
+        assert!(announced(6.0) >= 18 && announced(10.0) > 30, "{} {}", announced(6.0), announced(10.0));
+        let mut r = Rig::void(vec3(0.0, 9.0, 0.0));
+        r.p.state = Fall;
+        r.p.grounded = false;
+        r.run(60, IDLE);
+        assert!(!r.p.falls_hard(40.0), "nothing below");
     }
 
     #[test]

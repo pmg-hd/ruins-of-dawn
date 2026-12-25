@@ -2,7 +2,13 @@
 //!
 //! Every physical control is a `Source`; `Bindings` maps sources to actions, so rebinding is a table edit.
 //! Edges are latched between polls: a tap shorter than a frame still yields one held frame.
-use crate::{types::*, ui::touch};
+use crate::{
+    types::*,
+    ui::{
+        thumbs::{Cue, Thumbs},
+        touch::{self, Buttons, Situation},
+    },
+};
 use sdl3::{
     event::{Event as Sdl, WindowEvent},
     gamepad::{Axis, Button, Gamepad, GamepadType},
@@ -10,6 +16,7 @@ use sdl3::{
     keyboard::Scancode,
     mouse::MouseButton,
 };
+use std::{cell::Cell, rc::Rc};
 
 /// Radians per mouse count, before the player's sensitivity setting.
 const MOUSE_SPEED: f32 = 0.0021;
@@ -163,7 +170,7 @@ impl Default for Bindings {
         all.extend(keys.map(|(a, k)| (a, Source::Key(k))));
         all.extend(pad.map(|(a, b)| (a, Source::Pad(b))));
         all.extend(
-            touch::BUTTONS
+            touch::FULL
                 .iter()
                 .map(|b| (b.action, Source::Touch(b.action))),
         );
@@ -215,19 +222,24 @@ impl PadStyle {
 }
 
 /// What the interface needs besides `Input`: touch controls, menu pointer and screen density.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct TouchView {
     /// The touch controls are in use.
     pub active: bool,
     /// Stick centre and position, in virtual pixels.
     pub stick: Option<(Vec2, Vec2)>,
-    /// Mask of pressed buttons, in `ui::touch::BUTTONS` order.
-    pub down: u32,
+    /// All the buttons are on screen, see `ui::touch::table`.
+    pub full: bool,
+    pub buttons: Buttons,
+    /// A tap on the attack button would kick.
+    pub near: bool,
     /// Mouse or menu finger in virtual pixels, and whether it is pressing.
     pub pointer: Option<(Vec2, bool)>,
     pub pad: PadStyle,
     /// Height of the window in physical pixels; 0 = unknown.
     pub height_px: u32,
+    /// The game answers here with what can be done now, and the next `InputState::poll` shows the buttons for it.
+    pub situation: Rc<Cell<Option<Situation>>>,
 }
 
 /// Radial dead zone rescaled to 0..1, then a power curve for fine control near the centre.
@@ -262,96 +274,6 @@ impl Repeater {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Role {
-    Stick,
-    Look,
-    Button(usize),
-    Pointer,
-    /// The screen changed under the finger: ignored until lifted.
-    Stale,
-}
-#[derive(Clone, Copy, Debug)]
-struct Finger {
-    id: u64,
-    role: Role,
-    pos: Vec2,
-}
-
-#[derive(Default)]
-struct Touch {
-    fingers: Vec<Finger>,
-    /// Centre of the floating stick; it follows a thumb that drifts away.
-    stick: Vec2,
-    drag: Vec2,
-    aim_on: bool,
-}
-impl Touch {
-    fn role(&self, pos: Vec2, width: f32, gameplay: bool) -> Role {
-        if !gameplay {
-            return Role::Pointer;
-        }
-        if let Some(i) = touch::hit(pos, width) {
-            return Role::Button(i);
-        }
-        let stick_free = !self.fingers.iter().any(|f| f.role == Role::Stick);
-        if pos.x < width * touch::STICK_ZONE && stick_free {
-            Role::Stick
-        } else {
-            Role::Look
-        }
-    }
-    fn down(&mut self, id: u64, pos: Vec2, width: f32, gameplay: bool) -> Role {
-        self.fingers.retain(|f| f.id != id);
-        let role = self.role(pos, width, gameplay);
-        if role == Role::Stick {
-            self.stick = touch::clamp_stick(pos);
-        }
-        self.fingers.push(Finger { id, role, pos });
-        role
-    }
-    fn moved(&mut self, id: u64, pos: Vec2) {
-        let Some(f) = self.fingers.iter_mut().find(|f| f.id == id) else {
-            return;
-        };
-        let delta = pos - f.pos;
-        f.pos = pos;
-        match f.role {
-            Role::Look => self.drag += delta,
-            Role::Button(i) if touch::BUTTONS[i].drags => self.drag += delta,
-            Role::Stick => {
-                let away = pos - self.stick;
-                self.stick += away - away.clamp_length_max(touch::STICK_RADIUS);
-            }
-            _ => {}
-        }
-    }
-    fn up(&mut self, id: u64) -> Option<Finger> {
-        let i = self.fingers.iter().position(|f| f.id == id)?;
-        Some(self.fingers.remove(i))
-    }
-    fn stick(&self) -> Option<(Vec2, Vec2)> {
-        self.fingers
-            .iter()
-            .find(|f| f.role == Role::Stick)
-            .map(|f| (self.stick, f.pos))
-    }
-    /// Movement, x right and y forward.
-    fn movement(&self) -> Vec2 {
-        self.stick().map_or(Vec2::ZERO, |(c, p)| {
-            let v = (p - c) / touch::STICK_RADIUS;
-            shape_stick(vec2(v.x, -v.y), 1.0)
-        })
-    }
-    /// Fast swipes turn further than slow ones, so half a screen can cover a full turn.
-    fn take_look(&mut self, dt: f32) -> Vec2 {
-        let drag = std::mem::take(&mut self.drag);
-        let speed = drag.length() / dt.max(1e-3);
-        let gain = 1.0 + ((speed - 350.0) / 1600.0).clamp(0.0, 1.0) * 1.3;
-        vec2(drag.x, -drag.y) * TOUCH_LOOK_SPEED * gain
-    }
-}
-
 pub struct InputState {
     pub bindings: Bindings,
     device: Device,
@@ -374,7 +296,10 @@ pub struct InputState {
     axes: [f32; 6],
     look_edge: f32,
     nav: Repeater,
-    touch: Touch,
+    thumbs: Thumbs,
+    situation: Rc<Cell<Option<Situation>>>,
+    /// Finger that points at a menu.
+    pointing: Option<u64>,
     pads: Vec<(JoystickId, Gamepad)>,
     pad_style: PadStyle,
     pad_system: Option<sdl3::GamepadSubsystem>,
@@ -405,7 +330,9 @@ impl Default for InputState {
             axes: [0.0; 6],
             look_edge: 0.0,
             nav: Repeater::default(),
-            touch: Touch::default(),
+            thumbs: Thumbs::default(),
+            situation: Rc::default(),
+            pointing: None,
             pads: vec![],
             pad_style: PadStyle::default(),
             pad_system: None,
@@ -493,7 +420,10 @@ impl InputState {
     }
 
     fn press(&mut self, s: Source) {
-        self.device = s.device();
+        // The back gesture of a phone arrives as a key.
+        if s != Source::Key(Scancode::AcBack) {
+            self.device = s.device();
+        }
         if !self.down.contains(&s) {
             self.down.push(s);
             self.hits.push(s);
@@ -508,7 +438,8 @@ impl InputState {
         self.axes = [0.0; 6];
         self.pointer_down = false;
         self.pointer_hit = false;
-        self.touch = Touch::default();
+        self.thumbs = Thumbs::default();
+        self.pointing = None;
     }
 
     fn mouse_moved(&mut self, pos: Vec2, rel: Vec2) {
@@ -569,40 +500,40 @@ impl InputState {
 
     fn finger_down(&mut self, id: u64, pos: Vec2) {
         self.device = Device::Touch;
-        match self.touch.down(id, pos, self.width, self.gameplay) {
-            Role::Button(i) => {
-                let action = touch::BUTTONS[i].action;
-                if action == Action::Aim {
-                    self.touch.aim_on = !self.touch.aim_on;
-                }
-                self.press(Source::Touch(action));
-            }
-            Role::Pointer => self.point(pos, true),
-            _ => {}
+        if self.gameplay {
+            let cue = self.thumbs.down(id, pos, self.width);
+            self.act(cue);
+        } else {
+            self.pointing = Some(id);
+            self.point(pos, true);
         }
     }
     fn finger_moved(&mut self, id: u64, pos: Vec2) {
-        self.touch.moved(id, pos);
-        let points = self
-            .touch
-            .fingers
-            .iter()
-            .any(|f| f.id == id && f.role == Role::Pointer);
-        if points {
+        if self.pointing == Some(id) {
             self.pointer = Some(pos);
         }
+        let cue = self.thumbs.moved(id, pos);
+        self.act(cue);
     }
     fn finger_up(&mut self, id: u64, cancelled: bool) {
-        match self.touch.up(id).map(|f| f.role) {
-            Some(Role::Button(i)) => self.release(Source::Touch(touch::BUTTONS[i].action)),
-            Some(Role::Pointer) => {
-                self.pointer_down = false;
-                if cancelled {
-                    self.pointer = None;
-                    self.pointer_hit = false;
-                }
+        if self.pointing == Some(id) {
+            self.pointing = None;
+            self.pointer_down = false;
+            if cancelled {
+                self.pointer = None;
+                self.pointer_hit = false;
             }
-            _ => {}
+        }
+        let cue = self.thumbs.up(id, cancelled);
+        self.act(cue);
+    }
+    fn act(&mut self, cue: Option<Cue>) {
+        match cue {
+            Some(Cue::Press(a)) => self.press(Source::Touch(a)),
+            Some(Cue::Release(a)) => self.release(Source::Touch(a)),
+            // One held frame, like any tap that is shorter than that.
+            Some(Cue::Pulse(a)) => self.hits.push(Source::Touch(a)),
+            None => {}
         }
     }
 
@@ -613,6 +544,9 @@ impl InputState {
         if gameplay != self.gameplay {
             self.change_mode(gameplay);
         }
+        let now = self.situation.get().filter(|_| gameplay);
+        let cue = self.thumbs.update(dt, now.as_ref());
+        self.act(cue);
         let mut btn = [Btn::default(); Action::COUNT];
         for a in Action::ALL {
             btn[a as usize] = self.button(a);
@@ -630,7 +564,7 @@ impl InputState {
                 on(Action::Right) - on(Action::Left),
                 on(Action::Forward) - on(Action::Backward),
             );
-            i.mv = (keys + self.pad_stick(Axis::LeftX, Axis::LeftY, 1.2) + self.touch.movement())
+            i.mv = (keys + self.pad_stick(Axis::LeftX, Axis::LeftY, 1.2) + self.thumb_stick())
                 .clamp_length_max(1.0);
             i.look = self.look(dt, at(Action::Aim).held);
             (i.jump, i.interact, i.grapple, i.dodge) = (
@@ -673,11 +607,9 @@ impl InputState {
             dir: Vec2::ZERO,
             wait: NAV_DELAY,
         };
-        self.touch.aim_on = false;
-        self.touch.drag = Vec2::ZERO;
-        for f in &mut self.touch.fingers {
-            f.role = Role::Stale;
-        }
+        // Fingers that are still down mean nothing in the new screen.
+        self.thumbs = Thumbs::default();
+        self.pointing = None;
         self.down.retain(|s| s.device() != Device::Touch);
         self.pointer_down = false;
         self.pointer_hit = false;
@@ -690,17 +622,20 @@ impl InputState {
         let n = a as usize;
         let hit = self.bindings.sources(a).any(|s| self.hits.contains(&s));
         let mut now = hit || self.bindings.sources(a).any(|s| self.down.contains(&s));
-        // Aiming is a toggle on touch screens, and firing implies aiming: thumbs are scarce.
-        if a == Action::Aim && self.device == Device::Touch {
-            let firing = self.down.contains(&Source::Touch(Action::Fire));
-            now = self.touch.aim_on || firing;
+        let thumbs = self.device == Device::Touch;
+        match a {
+            Action::Aim if thumbs => now = self.thumbs.aiming(),
+            Action::Crouch if thumbs => now |= self.thumbs.crouching(),
+            _ => {}
         }
         self.stale[n] &= now;
         now &= !self.stale[n];
         let before = std::mem::replace(&mut self.held[n], now);
+        // Firing with a thumb also aims, but only the aim button itself asks for another target.
+        let begins = !before && !(thumbs && a == Action::Aim);
         Btn {
             held: now,
-            pressed: now && (hit || !before),
+            pressed: now && (hit || begins),
             released: before && !now,
         }
     }
@@ -710,6 +645,18 @@ impl InputState {
             vec2(self.axes[x as usize], -self.axes[y as usize]),
             exponent,
         )
+    }
+
+    /// Movement of the left thumb, x right and y forward.
+    fn thumb_stick(&self) -> Vec2 {
+        shape_stick(self.thumbs.push() * vec2(1.0, -1.0), 1.0)
+    }
+    /// Fast swipes turn further than slow ones, so half a screen can cover a full turn.
+    fn thumb_look(&mut self, dt: f32) -> Vec2 {
+        let drag = self.thumbs.take_drag();
+        let speed = drag.length() / dt.max(1e-3);
+        let gain = 1.0 + ((speed - 350.0) / 1600.0).clamp(0.0, 1.0) * 1.3;
+        vec2(drag.x, -drag.y) * TOUCH_LOOK_SPEED * gain
     }
 
     fn look(&mut self, dt: f32, aiming: bool) -> Vec2 {
@@ -727,7 +674,7 @@ impl InputState {
         };
         let pad = stick * PAD_LOOK_SPEED * speed * dt;
         let mouse = vec2(self.mouse.x, -self.mouse.y) * MOUSE_SPEED;
-        pad + mouse + self.touch.take_look(dt)
+        pad + mouse + self.thumb_look(dt)
     }
 
     /// `strength` 0..1. Does nothing without a gamepad that can shake.
@@ -747,24 +694,19 @@ impl InputState {
     }
     /// For drawing the touch controls and pointing at menus.
     pub fn touch(&self) -> TouchView {
-        let pressed = |a: Action| match a {
-            Action::Aim => self.touch.aim_on,
-            _ => self.down.contains(&Source::Touch(a)),
-        };
-        let down = touch::BUTTONS
-            .iter()
-            .enumerate()
-            .fold(0, |m, (n, b)| m | (pressed(b.action) as u32) << n);
         TouchView {
             active: self.device == Device::Touch,
-            stick: self.touch.stick(),
-            down,
+            stick: self.thumbs.stick(),
+            full: self.thumbs.full(),
+            buttons: self.thumbs.buttons(),
+            near: self.thumbs.near(),
             pointer: self
                 .pointer
                 .filter(|_| !self.gameplay && self.device != Device::Gamepad)
                 .map(|p| (p, self.pointer_shown)),
             pad: self.pad_style,
             height_px: self.height_px,
+            situation: self.situation.clone(),
         }
     }
 }
@@ -781,8 +723,9 @@ fn nav_direction(v: Vec2) -> Vec2 {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
+    use crate::ui::touch::tests::CALM;
 
     const WINDOW: (u32, u32) = (1600, 720);
     const DT: f32 = 1.0 / 60.0;
@@ -815,7 +758,7 @@ mod tests {
         }
     }
     /// `pos` in virtual pixels.
-    fn finger(id: u64, pos: Vec2, down: bool) -> Sdl {
+    pub fn finger(id: u64, pos: Vec2, down: bool) -> Sdl {
         let (x, y) = (pos.x / 1600.0, pos.y / 720.0);
         if down {
             Sdl::FingerDown {
@@ -843,7 +786,7 @@ mod tests {
             }
         }
     }
-    fn slide(id: u64, pos: Vec2) -> Sdl {
+    pub fn slide(id: u64, pos: Vec2) -> Sdl {
         let (x, y) = (pos.x / 1600.0, pos.y / 720.0);
         Sdl::FingerMotion {
             timestamp: 0,
@@ -876,13 +819,18 @@ mod tests {
     fn feed(s: &mut InputState, events: impl IntoIterator<Item = Sdl>) {
         events.into_iter().for_each(|e| s.event(&e, WINDOW));
     }
-    fn playing() -> InputState {
+    fn during(situation: Situation) -> InputState {
         let mut s = InputState::default();
-        s.poll(DT, true);
+        s.touch().situation.set(Some(situation));
+        (0..30).for_each(|_| drop(s.poll(DT, true)));
         s
     }
+    /// With all the buttons of the full layout.
+    fn playing() -> InputState {
+        during(Situation { full: true, ..CALM })
+    }
     fn button_at(a: Action) -> Vec2 {
-        let b = touch::BUTTONS
+        let b = touch::FULL
             .iter()
             .find(|b| b.action == a)
             .expect("touch button");
@@ -965,6 +913,19 @@ mod tests {
             feed(&mut s, [key(k, true)]);
             assert!(s.poll(DT, false).back.pressed);
         }
+    }
+
+    /// Pausing with the back gesture is still playing by touch.
+    #[test]
+    fn android_back_is_no_keyboard() {
+        let mut s = playing();
+        feed(&mut s, [finger(1, vec2(900.0, 300.0), true)]);
+        s.poll(DT, true);
+        feed(&mut s, [key(Scancode::AcBack, true)]);
+        let i = s.poll(DT, true);
+        assert!(i.pause.pressed && i.device == Device::Touch && s.touch().active);
+        feed(&mut s, [key(Scancode::Escape, true)]);
+        assert_eq!(s.poll(DT, true).device, Device::KeyboardMouse);
     }
 
     #[test]
@@ -1100,6 +1061,131 @@ mod tests {
         );
     }
 
+    fn minimal_at(slot: usize) -> Vec2 {
+        touch::center(&touch::MINIMAL[slot], 1600.0)
+    }
+    fn tap(s: &mut InputState, slot: usize) {
+        let at = minimal_at(slot);
+        feed(s, [finger(9, at, true), finger(9, at, false)]);
+    }
+
+    #[test]
+    fn taps_shorter_than_a_frame_count() {
+        let fight = Situation {
+            fight: true,
+            grapple: true,
+            hp: 0.4,
+            ..CALM
+        };
+        let mut s = during(fight);
+        for (slot, button) in [
+            (touch::JUMP, (|i| i.jump) as fn(&Input) -> Btn),
+            (touch::DODGE, |i| i.dodge),
+            (touch::ATTACK, |i| i.fire),
+            (touch::CONTEXT, |i| i.grapple),
+            (touch::HEAL, |i| i.heal),
+            (touch::PAUSE, |i| i.pause),
+        ] {
+            tap(&mut s, slot);
+            assert!(button(&s.poll(DT, true)).pressed, "{slot}");
+            assert!(button(&s.poll(DT, true)).released, "{slot}");
+        }
+    }
+
+    #[test]
+    fn the_attack_button_kicks_aims_and_unleashes() {
+        let close = Situation {
+            fight: true,
+            near: true,
+            burst: true,
+            ..CALM
+        };
+        let mut s = during(close);
+        for _ in 0..3 {
+            tap(&mut s, touch::ATTACK);
+            let i = s.poll(DT, true);
+            assert!(i.melee.pressed && !i.fire.held && !i.aim.held);
+            assert!(!s.poll(DT, true).melee.held);
+        }
+        tap(&mut s, touch::CONTEXT);
+        let i = s.poll(DT, true);
+        assert!(
+            i.melee.pressed && i.aim.held,
+            "the burst needs both at once"
+        );
+
+        let mut s = during(Situation {
+            near: false,
+            ..close
+        });
+        tap(&mut s, touch::ATTACK);
+        let i = s.poll(DT, true);
+        assert!(i.fire.pressed && i.aim.held && !i.aim.pressed);
+        assert!((0..50).all(|_| s.poll(DT, true).aim.held));
+        (0..10).for_each(|_| drop(s.poll(DT, true)));
+        assert!(!s.poll(DT, true).aim.held);
+    }
+
+    #[test]
+    fn hiding_holds_the_crouch() {
+        let mut s = during(Situation { hide: true, ..CALM });
+        tap(&mut s, touch::CONTEXT);
+        assert!(s.poll(DT, true).crouch.pressed);
+        assert!((0..60).all(|_| s.poll(DT, true).crouch.held));
+        s.poll(DT, false);
+        assert!(!s.poll(DT, true).crouch.held, "the pause ends it");
+    }
+
+    /// Whatever the touch buttons do, the other devices never notice.
+    #[test]
+    fn other_devices_ignore_the_touch_layout() {
+        let play = |situation: Option<Situation>| {
+            let mut s = InputState::default();
+            s.touch().situation.set(situation);
+            let mut seen = vec![];
+            let mut run = |s: &mut InputState, events: Vec<Sdl>| {
+                feed(s, events);
+                (0..3).for_each(|_| seen.push(format!("{:?}", s.poll(DT, true))));
+            };
+            for k in [
+                Scancode::W,
+                Scancode::Space,
+                Scancode::C,
+                Scancode::F,
+                Scancode::E,
+                Scancode::Q,
+            ] {
+                run(&mut s, vec![key(k, true)]);
+                run(&mut s, vec![key(k, false)]);
+            }
+            run(
+                &mut s,
+                vec![axis(Axis::LeftY, -1.0), axis(Axis::RightX, 0.7)],
+            );
+            run(
+                &mut s,
+                vec![axis(Axis::TriggerLeft, 1.0), axis(Axis::TriggerRight, 1.0)],
+            );
+            run(
+                &mut s,
+                vec![pad(Button::South), pad(Button::East), pad(Button::West)],
+            );
+            seen
+        };
+        let plain = play(None);
+        let busy = Situation {
+            fight: true,
+            near: true,
+            hide: true,
+            grapple: true,
+            hp: 0.2,
+            ..CALM
+        };
+        for s in [CALM, busy, Situation { full: true, ..busy }] {
+            assert_eq!(play(Some(s)), plain);
+        }
+    }
+
     #[test]
     fn fingers_point_in_menus_and_never_carry_over() {
         let mut s = playing();
@@ -1149,6 +1235,32 @@ mod tests {
             }],
         );
         assert_eq!(s.poll(DT, true).mv, Vec2::ZERO);
+
+        let mut s = during(Situation {
+            hide: true,
+            fight: true,
+            ..CALM
+        });
+        tap(&mut s, touch::ATTACK);
+        tap(&mut s, touch::CONTEXT);
+        let walk = vec2(200.0, 500.0);
+        feed(
+            &mut s,
+            [finger(1, walk, true), slide(1, walk + vec2(60.0, 0.0))],
+        );
+        let i = s.poll(DT, true);
+        assert!(i.mv.x > 0.0 && i.aim.held && i.crouch.held);
+        feed(
+            &mut s,
+            [Sdl::Window {
+                timestamp: 0,
+                window_id: 0,
+                win_event: WindowEvent::FocusLost,
+            }],
+        );
+        let i = s.poll(DT, true);
+        assert!(i.mv == Vec2::ZERO && !i.aim.held && !i.crouch.held);
+        assert!(s.touch().stick.is_none());
     }
 
     #[test]

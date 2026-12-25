@@ -1,40 +1,81 @@
-//! Secondary motion of hair and cloth: Verlet strands in world space, pulled towards their rest shape and kept out of the body.
+//! Secondary motion of hair, cloth, hanging gear and soft parts: Verlet strands in world space, pulled towards their rest shape.
+//! They stay out of the body and the floor, and hair stays outside the cloth.
 use super::{
     model::{Chain, Collider, Model},
     skeleton::Skeleton,
 };
 use crate::types::*;
+use std::f32::consts::TAU;
 
-/// Share of the root motion that strands follow rigidly. At 0 a run would blow the hair flat; at 1 it would look frozen.
-const CARRY: f32 = 0.74;
 /// Fastest wind that her own movement can cause, m/s. Keeps long falls from turning the cape inside out.
 const MAX_DRAUGHT: f32 = 1.7;
 /// Longest root jump in one step that still counts as movement.
 const TELEPORT: f32 = 1.5;
 const MAX_SPEED: f32 = 12.0;
+/// Largest change of speed in one step that swings gear and soft parts, m/s.
+const MAX_JOLT: f32 = 6.0;
+/// Share of a push that does not turn into speed: a passing elbow moves a tail aside instead of launching it.
+const SOFT_CONTACT: f32 = 0.6;
+/// How much of the pull that keeps a segment at its length the joint above it feels. Without it every joint would follow the one
+/// above for free, and a strand would crack like a whip.
+const REACTION: f32 = 0.9;
 /// Restoring the length after a push can sink the point again; a few passes converge.
-const CONTACT_PASSES: u32 = 4;
+const CONTACT_PASSES: u32 = 8;
 /// Sewn strips may move apart or together this much of their rest distance.
 const SEAM: (f32, f32) = (0.7, 1.12);
 const SEAM_PASSES: u32 = 3;
+/// Strands of hair stay within this share of their rest distance plus some metres, even if that sinks them into a limb: a tail
+/// must not part around an arm. Cloth lies over the limb, so there the contact wins.
+const BUNDLE: (f32, f32) = (1.15, 0.006);
+const BUNDLE_PASSES: u32 = 6;
+/// Cosine from which a limb counts as lying under the cloth.
+const UNDER: f32 = 0.6;
+/// Distance that hair keeps from cloth: the locks are thicker than the strands that move them.
+const COVER: f32 = 0.07;
+/// The push fades with depth: hair this deep has gone round the edge of the cloth and must not be torn back through it.
+const COVER_DEPTH: f32 = 0.08;
+/// Largest push of one pass. Cloth is soft; a firm wall would part the strands of a tail.
+const COVER_PUSH: f32 = 0.006;
+/// Cloth points farther away than this say nothing about the surface.
+const COVER_REACH: f32 = 0.17;
+/// Ripples that run down a strand in moving air: speed as a share of the air's, phase between two joints and fastest air that
+/// still adds to them.
+const RIPPLE: f32 = 0.5;
+const RIPPLE_LAG: f32 = 0.75;
+const RIPPLE_AIR: f32 = 1.8;
 
 pub struct Springs {
-    strands: Vec<Strand>,
+    /// Cloth comes first, because hair lies on top of it.
+    sheets: Vec<Sheet>,
     colliders: Vec<Collider>,
-    seams: Vec<Seam>,
     root: Option<(Vec3, Quat)>,
+    /// Phase of the ripples.
+    beat: f32,
+}
+
+/// Neighbouring strands sewn together, or a single loose one.
+struct Sheet {
+    strands: Vec<Strand>,
+    seams: Vec<Seam>,
+    /// Outer side of cloth; hair has none.
+    studs: Vec<Stud>,
+    phase: f32,
 }
 
 struct Strand {
     nodes: Vec<Node>,
     /// Body joint that holds the strand.
     anchor: usize,
+    /// The frame it rode on in the last step, and how fast that moved.
+    last: (Vec3, Quat),
+    speed: Option<Vec3>,
     stiffness: f32,
     damping: f32,
     gravity: f32,
+    radius: f32,
     air: f32,
     limit: f32,
-    sheet: bool,
+    carry: f32,
 }
 
 /// One joint, simulated by the point at its far end.
@@ -47,32 +88,79 @@ struct Node {
     sag: Vec3,
     pos: Vec3,
     prev: Vec3,
-    /// (collider, distance to keep). Never more than the rest distance, so the modelled shape is always reachable.
-    keep: Vec<(usize, f32)>,
+    keep: Vec<Contact>,
+    /// (sheet of cloth, distance to keep from it), for hair.
+    cover: Vec<(usize, f32)>,
 }
 
-/// Keeps two points of neighbouring strips together.
+struct Contact {
+    collider: usize,
+    /// Never more than the rest distance, so the modelled shape is always reachable.
+    distance: f32,
+    /// Outer side of cloth that covers this limb: it is always pushed that way.
+    out: Option<Vec3>,
+}
+
+/// Keeps two points of neighbouring strips together: (strand, node) of each.
 struct Seam {
     a: (usize, usize),
     b: (usize, usize),
     len: f32,
 }
 
+/// Point of a sheet that knows which way is out.
+struct Stud {
+    joint: usize,
+    /// At rest, in model space.
+    at: Vec3,
+    out: Vec3,
+}
+
+/// What strands stay out of, in world space.
+struct Obstacles {
+    capsules: Vec<(Vec3, Vec3)>,
+    /// Points and outward directions of each sheet of cloth.
+    cloth: Vec<Vec<(Vec3, Vec3)>>,
+    floor: f32,
+}
+
+/// Obstacles as one bundle of hair sees them.
+#[derive(Clone, Copy)]
+struct Around<'a> {
+    obstacles: &'a Obstacles,
+    /// Middle of the bundle at each row; empty for anything else. A limb pushes all its strands to that side.
+    middle: &'a [Vec3],
+    /// Closing a gap goes before limbs and cloth, and may bend the hair more than its own motion does.
+    closing: bool,
+}
+
+/// Points with `normal · p < height` are out of bounds.
+#[derive(Clone, Copy)]
+struct HalfSpace {
+    normal: Vec3,
+    height: f32,
+}
+
 impl Springs {
     pub fn new(model: &Model) -> Self {
-        let mut strands: Vec<_> = model.chains.iter().map(|c| Strand::new(model, c)).collect();
-        let mut seams = vec![];
-        for (k, c) in model.chains.iter().enumerate().filter(|(_, c)| c.sewn) {
-            (strands[k - 1].sheet, strands[k].sheet) = (true, true);
-            let rows = c.joints.len().min(strands[k - 1].nodes.len());
-            // Straight across, plus both diagonals so that the sheet does not shear.
-            let pairs = (0..rows).flat_map(|i| [(i, i), (i, i + 1), (i + 1, i)]).filter(|(i, j)| i.max(j) < &rows);
-            for (i, j) in pairs {
-                let len = strands[k - 1].nodes[i].pos.distance(strands[k].nodes[j].pos);
-                seams.push(Seam { a: (k - 1, i), b: (k, j), len });
+        let mut groups: Vec<Vec<&Chain>> = vec![];
+        for c in &model.chains {
+            match groups.last_mut().filter(|_| c.sewn) {
+                Some(group) => group.push(c),
+                None => groups.push(vec![c]),
             }
         }
-        Self { strands, colliders: model.colliders.clone(), seams, root: None }
+        let head = model.joint("head");
+        let hair = |g: &Vec<&Chain>| model.joints[g[0].joints[0]].parent == head;
+        // Stable, so everything else keeps the order of the file.
+        groups.sort_by_key(hair);
+        let mut sheets: Vec<Sheet> = groups.iter().enumerate().map(|(k, g)| Sheet::new(model, g, !hair(g), k as f32 * 1.7)).collect();
+        let cloth: Vec<_> = sheets.iter().map(|s| s.studs.iter().map(|p| (p.at, p.out)).collect::<Vec<_>>()).collect();
+        for node in sheets.iter_mut().filter(|s| s.studs.is_empty()).flat_map(|s| &mut s.strands).filter(|s| Some(s.anchor) == head).flat_map(|s| &mut s.nodes) {
+            let over = |(k, studs): (usize, &Vec<_>)| surface(studs, node.pos, f32::MAX).map(|s| (k, (s.normal.dot(node.pos) - s.height).min(COVER)));
+            node.cover = cloth.iter().enumerate().filter_map(over).filter(|(_, d)| *d > 0.0).collect();
+        }
+        Self { sheets, colliders: model.colliders.clone(), root: None, beat: 0.0 }
     }
 
     /// The next step starts from the rest shape, at rest.
@@ -80,34 +168,145 @@ impl Springs {
         self.root = None;
     }
 
-    /// `s` holds the solved body; the joints of every strand are written back to it.
+    /// `s` holds the solved body; the joints of every strand are written back to it. `root` is at her feet, on the floor.
     pub fn step(&mut self, h: f32, s: &mut Skeleton, root: (Vec3, Quat), wind: Vec3) {
         let last = self.root.replace(root).filter(|last| last.0.distance(root.0) < TELEPORT);
-        let colliders: Vec<_> = self.colliders.iter().map(|c| (s.point(c.joint, c.a), s.point(c.joint, c.b))).collect();
-        for strand in &mut self.strands {
-            match last {
-                Some(last) => strand.carry(last, root, h),
-                None => strand.settle(s),
+        let draught = last.map_or(0.0, |last| (root.0.distance(last.0) / h).min(6.0) * 0.25) + wind.length().min(3.0);
+        self.beat = (self.beat + h * TAU * (0.45 + 0.3 * draught)) % (TAU * 64.0);
+        let mut obstacles = Obstacles {
+            capsules: self.colliders.iter().map(|c| (s.point(c.joint, c.a), s.point(c.joint, c.b))).collect(),
+            cloth: Vec::with_capacity(self.sheets.len()),
+            floor: root.0.y,
+        };
+        for sheet in &mut self.sheets {
+            for strand in &mut sheet.strands {
+                strand.ride(last.is_some(), s, root, h);
             }
-            strand.advance(h, s, wind, &colliders);
+            let middle = sheet.middle();
+            for strand in &mut sheet.strands {
+                strand.advance(h, s, wind, self.beat + sheet.phase, Around { obstacles: &obstacles, middle: &middle, closing: false });
+            }
+            sheet.sew(s, &obstacles);
+            obstacles.cloth.push(sheet.studs.iter().map(|p| (s.point(p.joint, p.at), s.rot(p.joint) * p.out)).collect());
+        }
+    }
+}
+
+impl Sheet {
+    fn new(model: &Model, chains: &[&Chain], cloth: bool, phase: f32) -> Self {
+        let mut strands: Vec<_> = chains.iter().map(|c| Strand::new(model, c)).collect();
+        let mut seams = vec![];
+        for (k, pair) in strands.windows(2).enumerate() {
+            let rows = pair[0].nodes.len().min(pair[1].nodes.len());
+            // Straight across, plus both diagonals so that the sheet does not shear.
+            let pairs = (0..rows).flat_map(|i| [(i, i), (i, i + 1), (i + 1, i)]).filter(|(i, j)| i.max(j) < &rows);
+            seams.extend(pairs.map(|(i, j)| Seam { a: (k, i), b: (k + 1, j), len: pair[0].nodes[i].pos.distance(pair[1].nodes[j].pos) }));
+        }
+        let studs = if cloth && strands.len() > 1 { Self::studs(model, &strands) } else { vec![] };
+        // The part of the body that carries the sheet; only limbs beyond it can swing through the cloth.
+        let trunk: Vec<_> = std::iter::successors(Some(strands[0].anchor), |&j| model.joints[j].parent).collect();
+        for n in strands.iter_mut().flat_map(|strand| &mut strand.nodes) {
+            let Some(stud) = studs.iter().find(|p| p.joint == n.joint) else { continue };
+            for contact in &mut n.keep {
+                let k = &model.colliders[contact.collider];
+                let under = (n.pos - closest(k.a, k.b, n.pos)).normalize_or_zero().dot(stud.out) > UNDER;
+                contact.out = (under && !trunk.contains(&k.joint)).then_some(stud.out);
+            }
+        }
+        Self { strands, seams, studs, phase }
+    }
+
+    fn studs(model: &Model, strands: &[Strand]) -> Vec<Stud> {
+        let mut studs = vec![];
+        for (k, strand) in strands.iter().enumerate() {
+            let (left, right) = (&strands[k.saturating_sub(1)], &strands[(k + 1).min(strands.len() - 1)]);
+            for (i, n) in strand.nodes.iter().enumerate() {
+                let across = right.nodes[i].pos - left.nodes[i].pos;
+                let out = n.dir.cross(across).normalize_or(Vec3::NEG_Z);
+                // Away from the middle of the body.
+                let out = if out.dot(n.pos.with_y(0.0)) < 0.0 { -out } else { out };
+                if i == 0 {
+                    studs.push(Stud { joint: n.joint, at: model.joints[n.joint].pos, out });
+                }
+                studs.push(Stud { joint: n.joint, at: n.pos, out });
+            }
+        }
+        studs
+    }
+
+    fn is_bundle(&self) -> bool {
+        self.studs.is_empty() && self.strands.len() > 1
+    }
+
+    fn middle(&self) -> Vec<Vec3> {
+        if !self.is_bundle() {
+            return vec![];
+        }
+        let rows = self.strands.iter().map(|strand| strand.nodes.len()).min().unwrap_or(0);
+        (0..rows).map(|i| self.strands.iter().map(|strand| strand.nodes[i].pos).sum::<Vec3>() / self.strands.len() as f32).collect()
+    }
+
+    /// Pulls the strips back together.
+    fn sew(&mut self, s: &mut Skeleton, obstacles: &Obstacles) {
+        if self.seams.is_empty() {
+            return;
         }
         for _ in 0..SEAM_PASSES {
-            self.pull_seams();
-            for strand in self.strands.iter_mut().filter(|s| s.sheet) {
-                strand.constrain(s, &colliders);
+            for Seam { a, b, len } in &self.seams {
+                let fix = self.gap(*a, *b, len * SEAM.0, len * SEAM.1) * 0.5;
+                self.strands[a.0].nodes[a.1].pos += fix;
+                self.strands[b.0].nodes[b.1].pos -= fix;
+            }
+            let middle = self.middle();
+            self.strands.iter_mut().for_each(|strand| strand.constrain(s, Around { obstacles, middle: &middle, closing: false }));
+        }
+        if self.is_bundle() {
+            self.bundle(s, obstacles);
+        }
+    }
+
+    /// Closes the gaps of a parted bundle from the root down: every row hangs from one that is already together.
+    fn bundle(&mut self, s: &mut Skeleton, obstacles: &Obstacles) {
+        let rows = self.strands.iter().map(|strand| strand.nodes.len()).max().unwrap_or(0);
+        let mut parted = false;
+        let middle = self.middle();
+        let around = Around { obstacles, middle: &middle, closing: false };
+        for row in 0..rows {
+            if parted {
+                self.strands.iter_mut().filter(|strand| row < strand.nodes.len()).for_each(|strand| {
+                    strand.constrain_node(row, s, around);
+                });
+            }
+            for _ in 0..BUNDLE_PASSES {
+                let mut calm = true;
+                for Seam { a, b, len } in self.seams.iter().filter(|q| q.a.1.max(q.b.1) == row) {
+                    let gap = self.gap(*a, *b, 0.0, len * BUNDLE.0 + BUNDLE.1);
+                    if gap == Vec3::ZERO {
+                        continue;
+                    }
+                    calm = false;
+                    // The rows above are settled; only this one moves.
+                    let share = if a.1 == b.1 { 0.5 } else { 1.0 };
+                    for (end, fix) in [(a, gap * share), (b, -gap * share)] {
+                        if end.1 == row {
+                            self.strands[end.0].nodes[row].pos += fix;
+                            self.strands[end.0].constrain_node(row, s, Around { closing: true, ..around });
+                        }
+                    }
+                }
+                if calm {
+                    break;
+                }
+                parted = true;
             }
         }
     }
 
-    fn pull_seams(&mut self) {
-        for Seam { a, b, len } in &self.seams {
-            let (pa, pb) = (self.strands[a.0].nodes[a.1].pos, self.strands[b.0].nodes[b.1].pos);
-            let d = pb - pa;
-            let now = d.length().max(1e-6);
-            let fix = d * (0.5 * (1.0 - now.clamp(len * SEAM.0, len * SEAM.1) / now));
-            self.strands[a.0].nodes[a.1].pos += fix;
-            self.strands[b.0].nodes[b.1].pos -= fix;
-        }
+    /// How far `a` has to move towards `b` for their distance to be between `low` and `high`.
+    fn gap(&self, a: (usize, usize), b: (usize, usize), low: f32, high: f32) -> Vec3 {
+        let d = self.strands[b.0].nodes[b.1].pos - self.strands[a.0].nodes[a.1].pos;
+        let now = d.length().max(1e-6);
+        if (low..=high).contains(&now) { Vec3::ZERO } else { d * (1.0 - now.clamp(low, high) / now) }
     }
 }
 
@@ -118,25 +317,53 @@ impl Strand {
             let offset = end - model.joints[joint].pos;
             let dir = offset.normalize_or(Vec3::NEG_Y);
             let reach = |k: &Collider| (k.radius + c.radius).min(end.distance(closest(k.a, k.b, end)));
-            let keep = model.colliders.iter().map(reach).enumerate().filter(|(_, d)| *d > 0.01).collect();
-            Node { joint, dir, len: offset.length().max(1e-3), sag: Vec3::NEG_Y.reject_from_normalized(dir), pos: end, prev: end, keep }
+            let contact = |(collider, distance)| Contact { collider, distance, out: None };
+            let keep = model.colliders.iter().map(reach).enumerate().filter(|(_, d)| *d > 0.01).map(contact).collect();
+            Node { joint, dir, len: offset.length().max(1e-3), sag: Vec3::NEG_Y.reject_from_normalized(dir), pos: end, prev: end, keep, cover: vec![] }
         };
         Self {
             nodes: c.joints.iter().zip(ends).map(node).collect(),
             anchor: model.joints[c.joints[0]].parent.unwrap_or(0),
+            last: Default::default(),
+            speed: None,
             stiffness: c.stiffness,
             damping: c.damping,
             gravity: c.gravity,
+            radius: c.radius,
             air: c.air,
             limit: c.limit,
-            sheet: false,
+            carry: c.carry,
         }
     }
 
-    fn carry(&mut self, from: (Vec3, Quat), to: (Vec3, Quat), h: f32) {
+    /// Soft parts and gear on a single joint. They bend gently towards their limit instead of stopping dead.
+    fn is_short(&self) -> bool {
+        self.nodes.len() == 1
+    }
+
+    /// Moves the strand along with her body, or puts it in its rest shape when there is no `past` to continue.
+    fn ride(&mut self, past: bool, s: &Skeleton, root: (Vec3, Quat), h: f32) {
+        let n = &self.nodes[0];
+        let to = if self.is_short() { (s.point(self.anchor, s.rest(n.joint) + n.dir * n.len), s.rot(self.anchor)) } else { root };
+        let from = std::mem::replace(&mut self.last, to);
+        if !past {
+            self.speed = None;
+            for n in &mut self.nodes {
+                n.pos = s.point(self.anchor, s.rest(n.joint) + n.dir * n.len);
+                n.prev = n.pos;
+            }
+        } else if self.is_short() {
+            self.ride_along(from, to, h);
+        } else {
+            self.trail_behind(from, to, h);
+        }
+    }
+
+    /// Long strands follow a share of the way she travels, so moving air is what they feel of a steady run.
+    fn trail_behind(&mut self, from: (Vec3, Quat), to: (Vec3, Quat), h: f32) {
         let travel = to.0.distance(from.0);
-        let share = CARRY.max(1.0 - MAX_DRAUGHT * h / travel.max(1e-6));
-        let (shift, turn) = ((to.0 - from.0) * share, Quat::IDENTITY.slerp(to.1 * from.1.inverse(), CARRY));
+        let share = self.carry.max(1.0 - MAX_DRAUGHT * h / travel.max(1e-6));
+        let (shift, turn) = ((to.0 - from.0) * share, Quat::IDENTITY.slerp(to.1 * from.1.inverse(), self.carry));
         for n in &mut self.nodes {
             for p in [&mut n.pos, &mut n.prev] {
                 *p = from.0 + turn * (*p - from.0) + shift;
@@ -144,54 +371,141 @@ impl Strand {
         }
     }
 
-    fn settle(&mut self, s: &Skeleton) {
-        for n in &mut self.nodes {
-            n.pos = s.point(self.anchor, s.rest(n.joint) + n.dir * n.len);
-            n.prev = n.pos;
-        }
+    /// Short ones move with the joint that holds them. Only a change of its speed swings them, never a steady run.
+    fn ride_along(&mut self, from: (Vec3, Quat), to: (Vec3, Quat), h: f32) {
+        let speed = (to.0 - from.0) / h;
+        let jolt = self.speed.replace(speed).map_or(Vec3::ZERO, |old| (speed - old).clamp_length_max(MAX_JOLT)) * (1.0 - self.carry);
+        let turn = to.1 * from.1.inverse();
+        let n = &mut self.nodes[0];
+        let drift = turn * (n.pos - n.prev) - jolt * h;
+        n.pos = to.0 + turn * (n.pos - from.0);
+        n.prev = n.pos - drift;
     }
 
     /// Integrates one step and leaves the strand in a valid shape.
-    fn advance(&mut self, h: f32, s: &mut Skeleton, wind: Vec3, colliders: &[(Vec3, Vec3)]) {
+    fn advance(&mut self, h: f32, s: &mut Skeleton, wind: Vec3, beat: f32, around: Around) {
         let keep_speed = (-self.damping * h).exp();
         let body = s.rot(self.anchor);
+        let count = self.nodes.len() as f32;
+        // Gear and soft parts swing with her, not with the wind.
+        let ripples = if self.is_short() { 0.0 } else { RIPPLE * (self.damping + self.air) };
         for i in 0..self.nodes.len() {
             let n = &mut self.nodes[i];
             let (base, frame) = s.follow(n.joint);
             let speed = ((n.pos - n.prev) / h).clamp_length_max(MAX_SPEED) * keep_speed;
             let pull = (base + frame * n.dir * n.len - n.pos) * self.stiffness;
             let weight = (Vec3::NEG_Y - body * n.sag) * self.gravity;
+            // The loose end is lighter, so the air holds it back more.
+            let depth = (i + 1) as f32 / count;
+            let flow = wind - speed;
+            let along = (n.pos - base).normalize_or(Vec3::NEG_Y);
+            let across = flow.cross(along).clamp_length_max(RIPPLE_AIR);
+            let (sin, cos) = (beat - i as f32 * RIPPLE_LAG).sin_cos();
+            let ripple = (across * sin + across.cross(along) * (0.6 * cos)) * (ripples * depth);
             n.prev = n.pos;
-            n.pos += (speed + (pull + weight + (wind - speed) * self.air) * h) * h;
-            self.constrain_node(i, s, colliders);
+            n.pos += (speed + (pull + weight + flow * ((0.5 + depth) * self.air) + ripple) * h) * h;
+            let tug = self.constrain_node(i, s, around);
+            if i > 0 {
+                // The modelled shape already accounts for the weight it carries.
+                self.nodes[i - 1].prev += (tug + weight * (h * h)) * REACTION;
+            }
         }
     }
 
-    fn constrain(&mut self, s: &mut Skeleton, colliders: &[(Vec3, Vec3)]) {
+    fn constrain(&mut self, s: &mut Skeleton, around: Around) {
         for i in 0..self.nodes.len() {
-            self.constrain_node(i, s, colliders);
+            self.constrain_node(i, s, around);
         }
     }
 
-    /// Length, bend and contacts of one node; then its joint follows.
-    fn constrain_node(&mut self, i: usize, s: &mut Skeleton, colliders: &[(Vec3, Vec3)]) {
+    /// Length, bend and contacts of one node; then its joint follows. Returns how far length and bend moved it.
+    fn constrain_node(&mut self, i: usize, s: &mut Skeleton, around: Around) -> Vec3 {
+        let short = self.is_short();
         let n = &mut self.nodes[i];
         let (base, frame) = s.follow(n.joint);
         let rest = frame * n.dir;
-        let mut to = limit_angle(rest, n.pos - base, self.limit) * n.len;
-        for _ in 0..CONTACT_PASSES {
-            for &(k, distance) in &n.keep {
-                let (a, b) = colliders[k];
-                let near = closest(a, b, base + to);
-                let out = base + to - near;
-                if out.length_squared() < distance * distance {
-                    to = (near + out.normalize_or(rest) * distance - base).normalize_or(rest) * n.len;
+        let limit = if short || around.closing { self.limit * 3.0 } else { self.limit };
+        let free = limit_angle(rest, n.pos - base, limit) * n.len;
+        let tug = base + free - n.pos;
+        let mut to = free;
+        if !around.closing {
+            to = around.obstacles.push_out(base, to, rest, s.rot(self.anchor), n, around.middle.get(i));
+            n.prev += (to - free) * SOFT_CONTACT;
+        }
+        // The floor has the last word. Locks and hems are thicker than the strands that carry them.
+        let ground = around.obstacles.floor + self.radius * 2.0 - base.y;
+        if to.y < ground {
+            to = lay_down(to, ground, rest, n.len);
+        }
+        n.pos = base + to;
+        let mut turn = Quat::from_rotation_arc(rest, to / n.len);
+        if short {
+            let (axis, angle) = turn.to_axis_angle();
+            turn = Quat::from_axis_angle(axis, self.limit * (angle / self.limit).tanh());
+        }
+        s.set(n.joint, base, turn * frame);
+        tug
+    }
+}
+
+impl Obstacles {
+    /// Turns the segment `to`, which starts at `base`, until its end is clear.
+    fn push_out(&self, base: Vec3, mut to: Vec3, rest: Vec3, body: Quat, n: &Node, middle: Option<&Vec3>) -> Vec3 {
+        let end = base + to;
+        for &(k, distance) in &n.cover {
+            if let Some(w) = surface(&self.cloth[k], end, COVER_REACH) {
+                let missing = w.height + distance - w.normal.dot(end);
+                let hold = 1.0 - (missing - distance).max(0.0) / COVER_DEPTH;
+                if missing > 0.0 && hold > 0.0 {
+                    to = (to + w.normal * (missing.min(COVER_PUSH) * hold)).normalize_or(rest) * n.len;
                 }
             }
         }
-        n.pos = base + to;
-        s.set(n.joint, base, Quat::from_rotation_arc(rest, to / n.len) * frame);
+        for _ in 0..CONTACT_PASSES {
+            let mut clear = true;
+            for &Contact { collider, distance, out: outer } in &n.keep {
+                let (a, b) = self.capsules[collider];
+                let near = closest(a, b, base + to);
+                let mut out = base + to - near;
+                if out.length_squared() < distance * distance {
+                    let side = outer.map(|o| body * o).or_else(|| middle.map(|&m| m - closest(a, b, m)));
+                    if let Some(side) = side.filter(|side| side.dot(out) < 0.0) {
+                        out = side;
+                    }
+                    to = (near + out.normalize_or(rest) * distance - base).normalize_or(rest) * n.len;
+                    clear = false;
+                }
+            }
+            if clear {
+                break;
+            }
+        }
+        to
     }
+}
+
+/// Plane that best fits the part of a sheet around `p`, if any of its points is within `reach`.
+fn surface(points: &[(Vec3, Vec3)], p: Vec3, reach: f32) -> Option<HalfSpace> {
+    let (mut total, mut normal, mut height) = (0.0, Vec3::ZERO, 0.0);
+    for &(at, out) in points {
+        let d2 = p.distance_squared(at);
+        if d2 < reach * reach {
+            let near = 1.0 - d2 / (reach * reach);
+            let w = near * near / (d2 + 1e-4);
+            total += w;
+            normal += out * w;
+            height += out.dot(p - at) * w;
+        }
+    }
+    let normal = normal.try_normalize()?;
+    Some(HalfSpace { normal, height: normal.dot(p) - height / total })
+}
+
+/// Lifts the end of a segment of length `len` to height `y` and spreads the rest of it over the floor.
+fn lay_down(to: Vec3, y: f32, rest: Vec3, len: f32) -> Vec3 {
+    let y = y.min(len);
+    let flat = to.with_y(0.0).try_normalize().or(rest.with_y(0.0).try_normalize()).unwrap_or(Vec3::NEG_Z);
+    flat * (len * len - y * y).sqrt() + Vec3::Y * y
 }
 
 /// Unit vector along `v`, at most `limit` radians away from `rest`.
@@ -231,19 +545,22 @@ mod tests {
             self.s.pose(pos, rot, pose);
             self.springs.step(H, &mut self.s, (pos, rot), wind);
         }
+        fn strands(&self) -> impl Iterator<Item = &Strand> {
+            self.springs.sheets.iter().flat_map(|s| &s.strands)
+        }
         fn ends(&self) -> Vec<Vec3> {
-            self.springs.strands.iter().flat_map(|s| s.nodes.iter().map(|n| n.pos)).collect()
+            self.strands().flat_map(|s| s.nodes.iter().map(|n| n.pos)).collect()
         }
         /// Largest distance between a simulated point and where the unbent model would put it.
         fn stretch(&self) -> f32 {
-            let rest = self.springs.strands.iter().flat_map(|s| s.nodes.iter().map(|n| self.s.point(s.anchor, self.s.rest(n.joint) + n.dir * n.len)));
+            let rest = self.strands().flat_map(|s| s.nodes.iter().map(|n| self.s.point(s.anchor, self.s.rest(n.joint) + n.dir * n.len)));
             self.ends().iter().zip(rest).map(|(a, b)| a.distance(b)).fold(0.0, f32::max)
         }
         /// Deepest penetration into the body, beyond what the rest shape already has.
         fn depth(&self) -> f32 {
             let mut deepest = 0.0f32;
-            for n in self.springs.strands.iter().flat_map(|s| &s.nodes) {
-                for &(i, distance) in &n.keep {
+            for n in self.strands().flat_map(|s| &s.nodes) {
+                for &Contact { collider: i, distance, .. } in &n.keep {
                     let c = &self.springs.colliders[i];
                     let near = closest(self.s.point(c.joint, c.a), self.s.point(c.joint, c.b), n.pos);
                     deepest = deepest.max(distance - near.distance(n.pos));
@@ -303,14 +620,14 @@ mod tests {
     #[test]
     fn sewn_strips_stay_together() {
         let mut r = Rig::new();
-        assert!(!r.springs.seams.is_empty());
+        assert!(r.springs.sheets.iter().any(|s| !s.seams.is_empty()));
         for n in 0..600u32 {
             let t = n as f32 * H;
             let turn = Quat::from_rotation_y((t * 2.0).sin() * 2.0);
             let gust = vec3((t * 3.0).sin(), 0.4, (t * 1.7).cos()) * 5.0;
             r.step(vec3(0.0, (t * 4.0).sin().abs(), t * 5.0), turn, &Pose::default(), gust);
-            for s in &r.springs.seams {
-                let (a, b) = (r.springs.strands[s.a.0].nodes[s.a.1].pos, r.springs.strands[s.b.0].nodes[s.b.1].pos);
+            for (sheet, s) in r.springs.sheets.iter().flat_map(|sheet| sheet.seams.iter().map(move |s| (sheet, s))) {
+                let (a, b) = (sheet.strands[s.a.0].nodes[s.a.1].pos, sheet.strands[s.b.0].nodes[s.b.1].pos);
                 assert!(a.distance(b) < s.len * 1.4 + 0.02, "torn at step {n}: {} instead of {}", a.distance(b), s.len);
             }
         }
@@ -332,5 +649,66 @@ mod tests {
                 assert!(r.stretch() < 0.02, "whiplash of {}", r.stretch());
             }
         }
+    }
+
+    #[test]
+    fn soft_parts_answer_jolts_but_not_the_wind() {
+        let model = Model::parse(crate::assets::load("kaia/kaia.bin")).unwrap();
+        for name in ["leftBust", "rightBust"] {
+            let joint = model.joint(name).unwrap();
+            let parent = model.joints[joint].parent.unwrap();
+            let angle = |r: &Rig| r.s.rot(joint).angle_between(r.s.rot(parent)).to_degrees();
+            let mut r = Rig::new();
+            let mut pos = vec3(0.0, 9.0, 0.0);
+            for _ in 0..120 {
+                r.step(pos, Quat::IDENTITY, &Pose::default(), vec3(4.0, 0.0, 3.0));
+                assert!(angle(&r) < 0.3, "{name} moves in the wind: {}", angle(&r));
+            }
+            for _ in 0..30 {
+                pos.y -= 6.0 * H;
+                r.step(pos, Quat::IDENTITY, &Pose::default(), Vec3::ZERO);
+            }
+            let mut peak = 0.0f32;
+            for _ in 0..24 {
+                r.step(pos, Quat::IDENTITY, &Pose::default(), Vec3::ZERO);
+                peak = peak.max(angle(&r));
+            }
+            assert!((1.0..5.0).contains(&peak), "{name} swings {peak} degrees on landing");
+            assert!(angle(&r) < 0.4, "{name} still at {} degrees after 0.4 s", angle(&r));
+        }
+    }
+
+    #[test]
+    fn nothing_hangs_through_the_floor() {
+        let mut r = Rig::new();
+        let mut lowest = f32::MAX;
+        // Crouches, stands up and drops again.
+        for n in 0..400u32 {
+            let down = 0.5 - 0.5 * (n as f32 * H * 4.0).cos();
+            let pose = Pose { hips: Vec3::NEG_Y * 0.55 * down, ..Default::default() };
+            r.step(Vec3::Y * 2.0, Quat::IDENTITY, &pose, vec3(1.0, 0.0, 0.0));
+            lowest = r.ends().iter().fold(lowest, |low, p| low.min(p.y - 2.0));
+        }
+        assert!(lowest > -0.005, "{lowest} below the floor");
+    }
+
+    #[test]
+    fn cloth_lifts_the_hair_on_it() {
+        // A sheet in the plane z = 0 that faces +Z, and a lock hanging in front of it.
+        let sheet = (0..25).map(|k| (vec3((k % 5) as f32 * 0.1 - 0.2, (k / 5) as f32 * -0.1 + 0.2, 0.0), Vec3::Z)).collect();
+        let o = Obstacles { capsules: vec![], cloth: vec![sheet], floor: -9.0 };
+        let n = Node { joint: 0, dir: Vec3::NEG_Y, len: 0.1, sag: Vec3::ZERO, pos: Vec3::ZERO, prev: Vec3::ZERO, keep: vec![], cover: vec![(0, 0.05)] };
+        let settle = |z: f32| {
+            let base = vec3(0.02, 0.05, z);
+            let mut to = Vec3::NEG_Y * n.len;
+            for _ in 0..40 {
+                to = o.push_out(base, to, Vec3::NEG_Y, Quat::IDENTITY, &n, None);
+            }
+            (base + to).z
+        };
+        assert!(settle(0.03) > 0.045, "still at {}", settle(0.03));
+        assert!(settle(-0.01) > 0.0, "still under the cloth: {}", settle(-0.01));
+        assert_eq!(settle(-0.12), -0.12, "hair that went round the edge is pulled back through the cloth");
+        assert_eq!(settle(0.08), 0.08, "clear hair is moved");
     }
 }

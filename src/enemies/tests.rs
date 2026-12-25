@@ -103,6 +103,7 @@ fn brute_shield_covers_the_front_and_breaks() {
     let mut b = Bench::new(&[spawn(SpawnKind::Brute, 0.0, 9.0, 1)]);
     b.trigger(1);
     b.run(1.4);
+    b.player = vec3(0.0, 0.0, 22.0);
     let id = b.e.targets()[0].id;
     b.hit(id, 10.0, Vec3::Z);
     assert_eq!(b.e.targets()[0].hp, 1.0, "the shield takes frontal shots");
@@ -302,4 +303,193 @@ fn same_input_same_fight() {
         (sum, b.log.len())
     };
     assert_eq!(fight(), fight());
+}
+
+// ---------- On watch ----------
+
+/// A post at (0, 0, 10) with its eyes on the origin, awake and at ease.
+fn on_watch(kinds: &[(SpawnKind, f32)]) -> Bench {
+    let spawns: Vec<_> = kinds.iter().map(|&(kind, x)| spawn(kind, x, 10.0, 1)).collect();
+    let mut b = Bench::new(&[]);
+    b.e.watches = kinds.iter().enumerate().map(|(k, &(_, x))| (k, Watch::Post(vec3(x, 0.0, 0.0), vec3(x, 0.0, 0.0)))).collect();
+    b.e.populate(&spawns);
+    b.player = vec3(0.0, 0.0, -25.0);
+    b.trigger(1);
+    b.run(1.5);
+    assert_eq!((b.e.targets().len(), b.e.alive(), b.e.in_combat()), (kinds.len(), 0, false));
+    b
+}
+fn hide(b: &mut Bench, at: Vec3, crouching: bool, cover: f32) {
+    (b.player, b.e.crouching, b.e.cover) = (at, crouching, cover);
+}
+/// Seconds until a sentinel on watch finds whoever stays there.
+fn noticed(at: Vec3, crouching: bool, cover: f32) -> Option<f32> {
+    let mut b = on_watch(&[(SpawnKind::Sentinel, 0.0)]);
+    hide(&mut b, at, crouching, cover);
+    let start = b.e.time;
+    b.run_until(12.0, |b| b.e.in_combat()).then(|| b.e.time - start)
+}
+
+#[test]
+fn eyes_need_time_distance_and_a_clear_view() {
+    let front = |d: f32| vec3(0.0, 0.0, 10.0 - d);
+    let (near, far) = (noticed(front(4.0), false, 0.0).unwrap(), noticed(front(11.0), false, 0.0).unwrap());
+    assert!(near > 0.4 && near < 1.5 && far > near * 1.5, "{near} {far}");
+    assert!(noticed(front(4.0), true, 0.0).unwrap() > near, "crouching buys time");
+    assert_eq!(noticed(front(15.0), false, 0.0), None, "too far");
+    assert_eq!(noticed(front(10.0), true, 0.0), None, "too far for somebody that crouches");
+    assert_eq!(noticed(front(3.0), true, 1.0), None, "in the grass");
+    assert!(noticed(front(1.2), true, 1.0).is_some(), "at arm's length no grass helps");
+    assert_eq!(noticed(front(-3.0), false, 0.0), None, "behind its back");
+
+    let mut b = on_watch(&[(SpawnKind::Sentinel, 0.0)]);
+    b.ph.add_box(vec3(0.0, 1.0, 7.0), vec3(6.0, 2.0, 0.2), Quat::IDENTITY, Surface::Stone);
+    b.ph.step(STEP);
+    b.player = front(5.0);
+    assert!(!b.run_until(8.0, |b| b.e.in_combat()), "behind a wall");
+}
+
+#[test]
+fn noise_turns_heads_but_does_not_give_her_away() {
+    let mut b = on_watch(&[(SpawnKind::Sentinel, 0.0)]);
+    let doubt = |b: &Bench| b.e.guardians[0].senses.suspicion;
+    // Behind it: crouching is silent, running is not.
+    let mut lap = |crouching: bool, speed: f32| {
+        hide(&mut b, vec3(-3.0, 0.0, 14.0), crouching, 0.0);
+        b.run(4.0);
+        for _ in 0..40 {
+            b.player.x += speed * STEP;
+            b.step(vec![]);
+        }
+        doubt(&b)
+    };
+    assert_eq!(lap(true, 1.6), 0.0);
+    assert!(lap(false, 5.0) > senses::CURIOUS);
+
+    let mut b = on_watch(&[(SpawnKind::Sentinel, 0.0)]);
+    b.player = vec3(0.0, 0.0, -25.0);
+    b.step(vec![Event::Sfx(Sfx::Shot, vec3(9.0, 1.0, 14.0))]);
+    assert!(b.run_until(3.0, |b| b.e.guardians[0].mode == Mode::Search), "goes to look");
+    assert!(b.run_until(6.0, |b| b.e.guardians[0].pos.distance(vec3(9.0, 0.0, 14.0)) < 3.0));
+    assert!(b.run_until(12.0, |b| b.e.guardians[0].mode == Mode::Patrol) && !b.e.in_combat(), "and forgets");
+    assert!(b.run_until(12.0, |b| b.e.guardians[0].pos.distance(vec3(0.0, 0.0, 10.0)) < 0.6), "back to its post");
+}
+
+#[test]
+fn hiding_ends_the_chase_after_a_search() {
+    for watch in [true, false] {
+        let mut b = on_watch(&[(SpawnKind::Sentinel, 0.0), (SpawnKind::Archer, 5.0)]);
+        if !watch {
+            b.e.watches.clear();
+            b.e.populate(&b.e.spawns.clone());
+            b.trigger(1);
+        }
+        hide(&mut b, vec3(0.0, 0.0, 4.0), false, 0.0);
+        assert!(b.run_until(6.0, |b| b.e.guardians.iter().all(|g| g.mode != Mode::Assemble && g.hunting())), "one calls the other");
+        assert_eq!((b.e.alive(), b.e.in_combat()), (2, true));
+        hide(&mut b, vec3(-9.0, 0.0, -4.0), true, 1.0);
+        assert!(b.run_until(6.0, |b| b.e.guardians.iter().all(|g| g.mode == Mode::Search)));
+        assert!(b.e.in_combat() && b.e.tokens.count() == 0, "still after her");
+        let blows = b.hurts();
+        assert!(b.run_until(16.0, |b| !b.e.in_combat()), "gives up");
+        assert_eq!((b.e.alive(), b.hurts()), (if watch { 0 } else { 2 }, blows));
+        hide(&mut b, vec3(0.0, 0.0, 4.0), false, 0.0);
+        assert!(b.run_until(14.0, |b| b.e.in_combat()), "finds her again in the open");
+    }
+}
+
+/// Alerts whoever is on watch and leads it from its post to that place, without shaking it off.
+fn lead_away(b: &mut Bench, to: Vec3) {
+    hide(b, vec3(0.0, 0.0, 4.0), false, 0.0);
+    assert!(b.run_until(6.0, |b| b.e.in_combat()));
+    while b.player.distance(to) > 0.1 {
+        b.player += (to - b.player).clamp_length_max(3.5 * STEP);
+        b.step(vec![]);
+    }
+}
+
+#[test]
+fn far_from_its_post_it_fights_on_as_long_as_it_sees_her() {
+    for (kind, blow) in [(SpawnKind::Sentinel, Sfx::MeleeSwing), (SpawnKind::Archer, Sfx::EnemyShot)] {
+        let mut b = on_watch(&[(kind, 0.0)]);
+        lead_away(&mut b, vec3(0.0, 0.0, -14.0));
+        b.log.retain(|e| matches!(e, Event::Sfx(Sfx::EnemyAlert, _)));
+        assert!(!b.run_until(12.0, |b| b.e.guardians[0].mode == Mode::Search), "{kind:?} loses her in plain sight");
+        let count = |s: Sfx| b.log.iter().filter(|e| matches!(e, Event::Sfx(x, _) if *x == s)).count();
+        assert_eq!(count(Sfx::EnemyAlert), 1, "one alarm is enough");
+        assert!(count(blow) >= 2, "{kind:?} forgets to attack");
+
+        // Out of its reach it lets her go and walks back.
+        b.player = vec3(25.0, 0.0, 10.0);
+        assert!(b.run_until(3.0, |b| b.e.guardians[0].mode == Mode::Search));
+        assert!(b.run_until(12.0, |b| !b.e.in_combat()));
+        assert!(b.run_until(30.0, |b| b.e.guardians[0].pos.distance(vec3(0.0, 0.0, 10.0)) < 0.6), "back to its post");
+    }
+}
+
+#[test]
+fn it_searches_the_place_where_she_hid_however_far_that_is() {
+    let mut b = on_watch(&[(SpawnKind::Sentinel, 0.0)]);
+    let last = vec3(-12.0, 0.0, -12.0);
+    lead_away(&mut b, last);
+    hide(&mut b, last + vec3(-6.0, 0.0, 0.0), true, 1.0);
+    assert!(b.run_until(8.0, |b| b.e.guardians[0].mode == Mode::Search));
+    assert!(b.run_until(6.0, |b| b.e.guardians[0].pos.distance(last) < 1.0), "goes to look");
+    while b.e.in_combat() {
+        b.step(vec![]);
+        assert!(b.e.guardians[0].pos.distance(last) < 3.5, "leaves too early");
+    }
+    assert!(b.run_until(30.0, |b| b.e.guardians[0].pos.distance(vec3(0.0, 0.0, 10.0)) < 0.6), "back to its post");
+}
+
+#[test]
+fn an_ambush_never_loses_her_in_the_open() {
+    let mut b = Bench::new(&[spawn(SpawnKind::Sentinel, 0.0, 6.0, 1), spawn(SpawnKind::Archer, 5.0, 9.0, 1)]);
+    b.ph.add_box(vec3(0.0, 1.0, 3.0), vec3(4.0, 2.0, 0.2), Quat::IDENTITY, Surface::Stone);
+    b.ph.step(STEP);
+    b.e.crouching = true;
+    b.trigger(1);
+    assert!(!b.run_until(20.0, |b| b.e.guardians.iter().any(|g| g.mode == Mode::Search)));
+}
+
+#[test]
+fn an_unseen_kick_fells_a_regular_guardian_in_silence() {
+    let kick = |id: u32| vec![Event::HitEnemy { id, amount: 18.0, at: Vec3::Y, dir: Vec3::Z }, Event::Sfx(Sfx::MeleeHit, vec3(0.0, 1.0, 10.0))];
+    let alerts = |b: &Bench| b.log.iter().filter(|e| matches!(e, Event::Sfx(Sfx::EnemyAlert, _))).count();
+    let mut b = on_watch(&[(SpawnKind::Sentinel, 0.0), (SpawnKind::Archer, 5.0), (SpawnKind::Sentinel, -5.0)]);
+    for id in b.e.targets().iter().map(|t| t.id).collect::<Vec<_>>() {
+        b.step(kick(id));
+        b.run(1.0);
+        assert!(!b.e.targets().iter().any(|t| t.id == id));
+        assert_eq!((alerts(&b), b.e.alive(), b.e.in_combat()), (0, 0, false));
+    }
+    assert_eq!(b.log.iter().filter(|e| matches!(e, Event::EnemyDied(_))).count(), 3);
+
+    // A shot does not get that far, and neither does a kick once it knows about her.
+    let mut b = on_watch(&[(SpawnKind::Sentinel, 0.0)]);
+    b.player = vec3(0.0, 0.0, 22.0);
+    let id = b.e.targets()[0].id;
+    b.hit(id, 10.0, Vec3::Z);
+    assert!(b.e.in_combat() && alerts(&b) == 1);
+    b.step(kick(id));
+    assert!((b.e.targets()[0].hp - 82.0 / 110.0).abs() < 1e-3);
+}
+
+#[test]
+fn a_guardian_is_heard_in_tall_grass() {
+    let mut ph = Physics::new();
+    let w = World::from_level(crate::world::level::build(), &mut ph);
+    ph.step(STEP);
+    let mut b = Enemies::default();
+    let her = vec3(0.0, 18.0, 152.0);
+    let mut wade = |at: Vec3| {
+        let mut ev = vec![Event::Trigger(w.spawns[w.watches[0].0].zone)];
+        (0..180).for_each(|_| {
+            b.guardians.iter_mut().filter(|g| g.watch.is_some()).for_each(|g| g.pos = at);
+            b.update(STEP, her, &w, &ph, &mut ev);
+        });
+        ev.iter().filter(|e| matches!(e, Event::Sfx(Sfx::Rustle, p) if p.distance(at) < 1.0)).count()
+    };
+    assert_eq!(wade(vec3(13.2, 18.0, 175.4)), 0, "on the path");
+    assert!(wade(vec3(15.0, 17.9, 180.6)) >= 3);
 }

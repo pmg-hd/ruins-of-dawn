@@ -27,7 +27,7 @@ const STEPS = 12;
 
 @fragment fn fs_shafts(in: Out) -> @location(0) vec4f {
     let ndc = vec2f(in.uv.x, 1.0 - in.uv.y) * 2.0 - 1.0;
-    let far = g.inv_view_proj * vec4f(ndc, 1.0, 1.0);
+    let far = g.inv_view_proj * vec4f(ndc, 0.0, 1.0);
     let d = normalize(far.xyz / far.w - g.eye.xyz);
     let size = vec2f(textureDimensions(scene_tex));
     let dist = textureLoad(scene_tex, vec2i(in.uv * size), 0).a;

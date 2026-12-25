@@ -2,12 +2,15 @@
 use super::{
     Settings,
     pipelines::{Cull, MeshKey, Pass},
-    store::{GpuMaterial, Mesh, Store},
+    store::{FaceAnchor, GpuMaterial, Mesh, Store},
     uniforms::*,
-    view::{Cascade, Frustum},
+    view::{Cascade, Frustum, to_sun},
 };
 use crate::types::*;
-use std::ops::Range;
+use std::{
+    f32::consts::{FRAC_PI_2, PI},
+    ops::Range,
+};
 
 /// Consecutive instances of one mesh in the instance buffer.
 #[derive(Clone, Debug, PartialEq)]
@@ -34,7 +37,22 @@ pub struct SkinnedItem {
     /// Which morph slot of the mesh it uses.
     pub slot: usize,
     pub visible: bool,
+    pub face: FaceView,
 }
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum FaceView {
+    /// Seen from behind: eyes and mouth need no drawing.
+    Hidden,
+    Plain,
+    /// Close and towards the camera: brows and lashes show through the fringe.
+    Close,
+}
+
+/// From the middle of the face to that of the head, in metres.
+const HEAD: Vec3 = vec3(0.0, 0.02, -0.035);
+/// How far from the camera the lines of the face still show through the hair, in metres.
+const CLOSE_FACE: f32 = 6.0;
 
 #[derive(Default)]
 pub struct Scene {
@@ -57,6 +75,7 @@ struct Item<'a> {
     mesh: usize,
     /// Vertical scale of distant grass.
     grow: f32,
+    distance: f32,
 }
 
 impl Scene {
@@ -75,9 +94,10 @@ impl Scene {
             let distance = (bounds.center.distance(eye) - bounds.radius).max(0.0);
             let grass = mesh.foliage && bounds.radius < GRASS_RADIUS;
             if mesh.has_opaque && !grass && draw.dissolve < 0.6 {
-                for (volume, list) in volumes.iter().zip(&mut casters) {
-                    if volume.casts_into(&bounds) {
-                        list.push(Item { draw, mesh: id, grow: 1.0 });
+                for ((volume, cascade), list) in volumes.iter().zip(cascades).zip(&mut casters) {
+                    // The filter swallows a shadow of a few texels anyway.
+                    if bounds.radius > 3.0 * cascade.texel && volume.casts_into(&bounds) {
+                        list.push(Item { draw, mesh: id, grow: 1.0, distance });
                     }
                 }
             }
@@ -86,38 +106,41 @@ impl Scene {
                 continue;
             }
             if mesh.has_opaque {
-                seen.push(Item { draw, mesh: id, grow });
+                seen.push(Item { draw, mesh: id, grow, distance });
             }
             if mesh.has_blend {
                 scene.push_blended(&mut blended, draw, id, mesh, store, bounds.center.distance(eye), bounds.radius);
             }
         }
-        if f.env.indoor < 0.999 {
-            let visible = |d: &&Draw| store.meshes.get(d.mesh.0 as usize).is_some_and(|m| frustum.contains(&m.bounds.transform(&d.xf)));
-            let items = scenery.iter().filter(visible).map(|draw| Item { draw, mesh: draw.mesh.0 as usize, grow: 1.0 });
-            scene.backdrop = scene.push_batches(items.collect());
-        }
+        let visible = |d: &&Draw| store.meshes.get(d.mesh.0 as usize).is_some_and(|m| frustum.contains(&m.bounds.transform(&d.xf)));
+        let items = scenery.iter().filter(visible).map(|draw| Item { draw, mesh: draw.mesh.0 as usize, grow: 1.0, distance: 0.0 });
+        scene.backdrop = scene.push_batches(items.collect());
         scene.opaque = scene.push_batches(seen);
         scene.shadows = casters.map(|list| scene.push_batches(list));
-        scene.push_skinned(f, store, &frustum, &mut blended);
+        scene.push_skinned(f, store, &frustum, to_sun(&f.env), &mut blended);
         scene.push_particles(f, &frustum, blended);
         scene
     }
 
+    /// Batches come front to back, so that the depth test spares the shading of what lies behind.
     fn push_batches(&mut self, mut items: Vec<Item>) -> Vec<Batch> {
         let mirrored = |d: &Draw| d.xf.determinant() < 0.0;
         items.sort_by_key(|i| (i.mesh, mirrored(i.draw)));
-        let mut batches: Vec<Batch> = vec![];
+        let mut batches: Vec<(f32, Batch)> = vec![];
         for i in items {
             let n = self.instances.len() as u32;
             self.instances.push(instance(i.draw, i.grow));
             let flip = mirrored(i.draw);
             match batches.last_mut() {
-                Some(b) if b.mesh == i.mesh && b.mirrored == flip => b.instances.end = n + 1,
-                _ => batches.push(Batch { mesh: i.mesh, instances: n..n + 1, mirrored: flip }),
+                Some((near, b)) if b.mesh == i.mesh && b.mirrored == flip => {
+                    b.instances.end = n + 1;
+                    *near = near.min(i.distance);
+                }
+                _ => batches.push((i.distance, Batch { mesh: i.mesh, instances: n..n + 1, mirrored: flip })),
             }
         }
-        batches
+        batches.sort_by(|a, b| a.0.total_cmp(&b.0));
+        batches.into_iter().map(|(_, b)| b).collect()
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -135,7 +158,7 @@ impl Scene {
         }
     }
 
-    fn push_skinned(&mut self, f: &Frame, store: &Store, frustum: &Frustum, blended: &mut Vec<(f32, Transparent)>) {
+    fn push_skinned(&mut self, f: &Frame, store: &Store, frustum: &Frustum, sun: Vec3, blended: &mut Vec<(f32, Transparent)>) {
         for (source, d) in f.skinned.iter().enumerate() {
             let id = d.mesh.0 as usize;
             let Some(mesh) = store.skinned.get(id).filter(|m| !m.parts.is_empty()) else { continue };
@@ -150,12 +173,13 @@ impl Scene {
                 mesh: id,
                 slot: self.skinned.iter().filter(|s| s.mesh == id).count(),
                 visible: frustum.contains(&bounds),
+                face: face_view(d, mesh.face, f.camera.eye),
             };
             if item.visible && mesh.parts.iter().any(|p| store.materials[p.mat.0 as usize].blends()) {
                 let distance = bounds.center.distance(f.camera.eye);
                 blended.push((distance, Transparent::Skinned(self.skinned.len())));
             }
-            self.skins.push(skin(d, mesh.face));
+            self.skins.push(skin(d, mesh.face, sun));
             self.skinned.push(item);
         }
     }
@@ -195,12 +219,16 @@ impl Scene {
 /// Pipeline for one part, or `None` when the material does not take part in that pass.
 pub fn key(m: &GpuMaterial, pass: Pass, skinned: bool, mirrored: bool) -> Option<MeshKey> {
     let takes_part = match pass {
-        Pass::Opaque | Pass::Shadow => !m.blends(),
+        Pass::Opaque => !m.blends(),
+        // Eyes sit inside the head.
+        Pass::Shadow => !m.blends() && m.shading != Shading::Eye,
         Pass::Blend => m.blends(),
+        // Not the lights in the eyes: they would shine through closed lids.
+        Pass::Veiled => m.blends() && m.shading == Shading::Eye && !m.glows,
         Pass::Outline => m.outline && !m.blends(),
     };
     let outline = pass == Pass::Outline;
-    let cull = match (m.double_sided && !outline, mirrored != outline) {
+    let cull = match (m.double_sided && !outline && pass != Pass::Veiled, mirrored != outline) {
         (true, _) => Cull::None,
         (_, true) => Cull::Front,
         (_, false) => Cull::Back,
@@ -219,17 +247,35 @@ fn instance(d: &Draw, grow: f32) -> Instance {
     }
 }
 
-fn skin(d: &SkinnedDraw, face: Option<super::store::FaceAnchor>) -> SkinU {
+fn face_view(d: &SkinnedDraw, face: Option<FaceAnchor>, eye: Vec3) -> FaceView {
+    let Some(center) = face.and_then(|a| Some(d.palette.get(a.joint)?.transform_point3(a.center))) else { return FaceView::Plain };
+    let to_eye = eye - center;
+    match (to_eye.normalize_or_zero().dot(d.head_fwd.normalize_or_zero()), to_eye.length()) {
+        (facing, _) if facing < -0.35 => FaceView::Hidden,
+        (facing, distance) if facing > 0.1 && distance < CLOSE_FACE => FaceView::Close,
+        _ => FaceView::Plain,
+    }
+}
+
+/// See `SkinU::face_sun`; `sun` is the direction towards it in the space of the head: x = left, y = up, z = forward.
+fn face_sun(sun: Vec3) -> Vec3 {
+    // Light from above reaches the face like light from the front.
+    let turn = sun.x.abs().atan2(sun.z + 0.35 * sun.y.max(0.0));
+    vec3(if sun.x >= 0.0 { 1.0 } else { 0.0 }, turn / PI, sun.y.clamp(0.0, 1.0).asin() / FRAC_PI_2)
+}
+
+fn skin(d: &SkinnedDraw, face: Option<FaceAnchor>, sun: Vec3) -> SkinU {
     let mut u = SkinU {
-        head_fwd: d.head_fwd.normalize_or(Vec3::Z).extend(d.flash).to_array(),
-        face_center: [0.0; 4],
+        face_sun: [1.0, 0.0, 1.0, d.flash],
+        head: [0.0; 4],
         joints: [rows(&Mat4::IDENTITY); MAX_JOINTS],
     };
     for (out, m) in u.joints.iter_mut().zip(&d.palette) {
         *out = rows(m);
     }
     if let Some((a, m)) = face.and_then(|a| d.palette.get(a.joint).map(|m| (a, m))) {
-        u.face_center = m.transform_point3(a.center).extend(1.0).to_array();
+        u.head = m.transform_point3(a.center + HEAD).extend(1.0).to_array();
+        u.face_sun = face_sun(m.transpose().transform_vector3(sun)).extend(d.flash).to_array();
     }
     u
 }
@@ -246,4 +292,17 @@ fn particle(p: &Particle) -> ParticleU {
 fn smoothstep(a: f32, b: f32, x: f32) -> f32 {
     let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn face_knows_where_the_sun_is() {
+        let [front, left, behind] = [Vec3::Z, Vec3::X, -Vec3::Z].map(face_sun);
+        assert!(front.y < 0.01 && (left.y - 0.5).abs() < 0.01 && behind.y > 0.99);
+        assert!(left.x == 1.0 && face_sun(-Vec3::X).x == 0.0);
+        assert!(face_sun(Vec3::Y).z > 0.99 && face_sun(Vec3::Y).y < 0.01);
+    }
 }

@@ -9,7 +9,7 @@ use crate::{
     types::*,
     world::{
         UseKind, World, kit, puzzles,
-        terrain::{GRASS_KINDS, Lawn, Waterfall, hash, plant_models, strand_model},
+        terrain::{GRASS_KINDS, Lawn, Waterfall, hash, plant_models, reed_models, strand_model},
     },
 };
 use std::{collections::BTreeMap, f32::consts::TAU};
@@ -42,6 +42,7 @@ pub struct Scene {
     pieces: Vec<Piece>,
     lawns: Vec<(Area, Lawn)>,
     plants: Vec<[MeshId; 2]>,
+    pub(super) reeds: Vec<[MeshId; 2]>,
     models: Vec<MeshId>,
     props: Props,
 }
@@ -73,6 +74,7 @@ impl Scene {
             pieces.push(Piece { mesh: add(&c.model), area: c.area, center, radius });
         }
         let plants = plant_models().iter().map(|[near, far]| [add(near), add(far)]).collect();
+        let reeds = reed_models().iter().map(|[near, far]| [add(near), add(far)]).collect();
         let models = std::mem::take(&mut level.models).iter().map(&mut add).collect();
         let props = Props {
             gem: add(&props::gem()),
@@ -88,12 +90,12 @@ impl Scene {
             waystone: [add(&props::waystone(false)), add(&props::waystone(true))],
             strand: add(&strand_model()),
         };
-        Self { pieces, lawns: std::mem::take(&mut level.lawns), plants, models, props }
+        Self { pieces, lawns: std::mem::take(&mut level.lawns), plants, reeds, models, props }
     }
 }
 
 /// View cone that contains the whole screen, up to very wide aspects.
-struct Cone {
+pub(super) struct Cone {
     eye: Vec3,
     dir: Vec3,
     sin: f32,
@@ -104,7 +106,7 @@ impl Cone {
         let half = ((c.fov_y * 0.5).tan() * 2.6).atan();
         Self { eye: c.eye, dir: (c.target - c.eye).normalize_or(Vec3::Z), sin: half.sin(), cos: half.cos() }
     }
-    fn sees(&self, center: Vec3, radius: f32) -> bool {
+    pub(super) fn sees(&self, center: Vec3, radius: f32) -> bool {
         let v = center - self.eye;
         let along = v.dot(self.dir);
         let side = (v.length_squared() - along * along).max(0.0).sqrt();
@@ -130,6 +132,7 @@ impl World {
             f.draws.push(Draw::new(p.mesh, Mat4::IDENTITY));
         }
         self.paint_lawns(f, &seen, &cone);
+        self.paint_thickets(f, &seen, &cone);
         let near = |p: Vec3, d: f32| (p - eye).length() < d && cone.sees(p, 4.0);
         self.paint_machinery(f, &near);
         self.paint_items(f, &near);

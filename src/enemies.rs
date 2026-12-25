@@ -6,22 +6,26 @@ pub mod guardian;
 pub mod hazards;
 pub mod models;
 pub mod rig;
+pub mod senses;
 pub mod steer;
 
 use crate::{
     gpu::Gpu,
     render::Renderer,
     types::*,
-    world::{Spawn, SpawnKind, World, physics::Physics},
+    world::{Spawn, SpawnKind, Watch, World, physics::Physics},
 };
 use colossus::Colossus;
 use guardian::Guardian;
 use hazards::Hazards;
 use models::Models;
+use senses::Noise;
 
 /// At most this many guardians attack at the same time.
 pub const MAX_ATTACKERS: usize = 2;
 const ATTACK_GAP: f32 = 0.5;
+/// How far the alarm of a guardian reaches others on watch.
+const CALL: f32 = 12.0;
 /// Ids leave room for the weak points of each body.
 const ID_STEP: u32 = 16;
 
@@ -59,6 +63,10 @@ pub struct Field<'a> {
     pub dt: f32,
     pub player: Vec3,
     pub player_vel: Vec3,
+    pub crouching: bool,
+    /// See `World::cover`.
+    pub cover: f32,
+    pub noises: &'a [Noise],
     pub ph: &'a Physics,
     /// Boss arena: centre and radius.
     pub arena: Option<(Vec3, f32)>,
@@ -123,6 +131,10 @@ pub struct Enemies {
     drops: Vec<Loot>,
     encounters: Vec<Encounter>,
     spawns: Vec<Spawn>,
+    /// Duties by index in `spawns`.
+    watches: Vec<(usize, Watch)>,
+    crouching: bool,
+    cover: f32,
     checkpoint: u32,
     hints: Vec<&'static str>,
     player: Vec3,
@@ -137,10 +149,17 @@ impl Enemies {
 
     pub fn update(&mut self, dt: f32, player: Vec3, w: &World, ph: &Physics, ev: &mut Vec<Event>) {
         if self.spawns.len() != w.spawns.len() {
+            self.watches = w.watches.clone();
             self.populate(&w.spawns);
         }
+        (self.crouching, self.cover) = (w.guest.crouching, w.cover());
         let arena = (w.boss_radius > 1.0).then_some((w.boss_center, w.boss_radius));
         self.simulate(dt, player, arena, ph, ev);
+        for g in self.guardians.iter_mut().filter(|g| g.awake()) {
+            if w.overgrown(g.pos) && g.wade(dt) {
+                ev.push(Event::Sfx(Sfx::Rustle, g.pos + Vec3::Y * 0.6));
+            }
+        }
     }
 
     /// One fixed step without a `World`, so tests can run it on its own.
@@ -154,7 +173,10 @@ impl Enemies {
         self.player = player;
         let inbox = self.read_events(ev);
 
-        let mut f = Field { dt, player, player_vel, ph, arena, ev, near_miss: &mut self.near_miss, hints: &mut self.hints };
+        let mut f = Field {
+            dt, player, player_vel, crouching: self.crouching, cover: self.cover, noises: &inbox.noises, ph, arena, ev, near_miss: &mut self.near_miss,
+            hints: &mut self.hints,
+        };
         for zone in inbox.zones {
             if let Some(e) = self.encounters.iter_mut().find(|e| e.zone == zone && !e.active && e.cleared.is_none()) {
                 e.active = true;
@@ -164,7 +186,7 @@ impl Enemies {
         }
         for h in inbox.hits {
             if let Some(g) = self.guardians.iter_mut().find(|g| g.id == h.id) {
-                g.damage(&mut f, &mut self.tokens, &mut self.hazards, h.amount, h.at, h.dir);
+                g.damage(&mut f, &mut self.tokens, &mut self.hazards, h);
             } else if let Some(b) = self.boss.as_mut().filter(|b| (b.id..b.id + ID_STEP).contains(&h.id)) {
                 b.damage(&mut f, &mut self.hazards, h.id - b.id, h.amount, h.at, h.dir);
             }
@@ -173,6 +195,8 @@ impl Enemies {
         for (g, push) in self.guardians.iter_mut().zip(crowd) {
             g.update(&mut f, push, &mut self.tokens, &mut self.hazards);
         }
+        pass_the_alarm(&mut self.guardians, player, dt);
+        teach(&self.guardians, &mut f);
         if let Some(b) = &mut self.boss {
             b.update(&mut f, &mut self.hazards);
         }
@@ -202,17 +226,23 @@ impl Enemies {
             match s.kind {
                 _ if cleared => {}
                 SpawnKind::Colossus => self.boss = Some(Colossus::new(id, s.zone, s.pos, s.yaw)),
-                kind => self.guardians.push(Guardian::new(id, kind, s.zone, s.pos, s.yaw)),
+                kind => {
+                    let watch = self.watches.iter().find(|(i, _)| *i == k).map(|(_, w)| *w);
+                    let mut g = Guardian::new(id, kind, s.zone, s.pos, s.yaw);
+                    g.watch = watch;
+                    self.guardians.push(g);
+                }
             }
         }
     }
 
     /// Hits are consumed here: the event list may live for several fixed steps and must not count twice.
     fn read_events(&mut self, ev: &mut Vec<Event>) -> Inbox {
-        let mut inbox = Inbox::default();
+        let by_hand = ev.iter().any(|e| matches!(e, Event::Sfx(Sfx::MeleeHit, _)));
+        let mut inbox = Inbox { noises: ev.iter().filter_map(senses::noise).collect(), ..Default::default() };
         ev.retain(|e| match e {
             Event::HitEnemy { id, amount, at, dir } => {
-                inbox.hits.push(Blow { id: *id, amount: *amount, at: *at, dir: *dir });
+                inbox.hits.push(Blow { id: *id, amount: *amount, at: *at, dir: *dir, by_hand });
                 false
             }
             Event::Trigger(zone) => {
@@ -259,9 +289,9 @@ impl Enemies {
         }
         v
     }
-    /// Guardians that woke up and still stand.
+    /// Guardians that woke up to fight and still stand. The ones on watch only count while they are after her.
     pub fn alive(&self) -> usize {
-        self.guardians.iter().filter(|g| g.awake()).count() + self.boss.iter().filter(|b| b.awake()).count()
+        self.guardians.iter().filter(|g| g.awake() && !g.unaware()).count() + self.boss.iter().filter(|b| b.awake()).count()
     }
     pub fn in_combat(&self) -> bool {
         let close = |g: &Guardian| g.hunting() && g.pos.distance(self.player) < 34.0;
@@ -287,7 +317,10 @@ impl Enemies {
     pub fn yank(&mut self, ph: &Physics, ev: &mut Vec<Event>) {
         if let Some(b) = &mut self.boss {
             let (player, player_vel) = (self.player, Vec3::ZERO);
-            b.yank(&mut Field { dt: 0.0, player, player_vel, ph, arena: None, ev, near_miss: &mut self.near_miss, hints: &mut self.hints });
+            b.yank(&mut Field {
+                dt: 0.0, player, player_vel, crouching: false, cover: 0.0, noises: &[], ph, arena: None, ev, near_miss: &mut self.near_miss,
+                hints: &mut self.hints,
+            });
         }
     }
     /// How far a body of that radius standing at `p` has to move to leave the stone bodies.
@@ -324,12 +357,36 @@ impl Enemies {
 struct Inbox {
     zones: Vec<u32>,
     hits: Vec<Blow>,
+    noises: Vec<Noise>,
 }
-struct Blow {
+/// `dir` is the direction of travel.
+pub struct Blow {
     id: u32,
     amount: f32,
     at: Vec3,
     dir: Vec3,
+    /// Not a shot.
+    by_hand: bool,
+}
+
+/// Whoever finds her calls the others on watch: they come to look.
+fn pass_the_alarm(all: &mut [Guardian], her: Vec3, dt: f32) {
+    for k in 0..all.len() {
+        let from = all[k].pos;
+        if all[k].raised_alarm(dt) {
+            all.iter_mut().filter(|o| o.unaware() && o.awake() && o.pos.distance(from) < CALL).for_each(|o| o.senses.hear(her, 1.0));
+        }
+    }
+}
+
+/// Explains how to hide, and what to do with it, next to the first guardian on watch.
+fn teach(all: &[Guardian], f: &mut Field) {
+    let near = |d: f32| all.iter().any(|g| g.on_rounds() && g.pos.distance(f.player) < d);
+    if near(9.0) && f.cover > senses::HIDDEN {
+        f.hint("stealth.melee");
+    } else if near(18.0) {
+        f.hint("stealth.crouch");
+    }
 }
 
 /// Mutual repulsion so guardians do not stack.

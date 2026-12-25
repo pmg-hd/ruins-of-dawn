@@ -112,5 +112,7 @@ fn antialiased(uv: vec2f) -> vec3f {
     c *= 1.0 - clamp(post.fx.z, 0.0, 1.0);
     c = clamp(c, vec3f(0.0), vec3f(1.0));
     if post.flags.x > 0.5 { c = encode(c); }
-    return vec4f(c, 1.0);
+    // Half a step of noise breaks up the bands in skies and fog.
+    let grain = fract(52.9829189 * fract(dot(in.clip.xy, vec2f(0.06711056, 0.00583715))));
+    return vec4f(c + (grain - 0.5) / 255.0, 1.0);
 }

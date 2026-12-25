@@ -44,7 +44,7 @@ Bust motion stays subtle and natural: high stiffness, strong damping, a few degr
 | world | `src/world/`, `assets/kit/` | `World`: geometry, collision, ledges, puzzles, checkpoints |
 | player | `src/player.rs`, `src/camera.rs` | `Player`, `CameraRig` |
 | combat | `src/combat.rs`, `src/enemies.rs` | `Combat`, `Enemies`: guardians and Colossus |
-| interface | `src/ui/`, `src/input.rs`, `assets/ui/`, `assets/i18n/` | `Ui`, `InputState`: HUD, menus, touch, gamepad |
+| interface | `src/ui/`, `src/input.rs`, `assets/ui/`, `assets/i18n/` | `Ui`, `InputState`: HUD, menus, touch, gamepad. `Game::situation` tells the touch buttons what helps right now: `ui/touch.rs` decides which ones there are, `ui/thumbs.rs` what a finger on them means |
 | audio | `src/audio/` | `Audio`: mixes recorded effects, ambience, voice and the score |
 | music | `src/music/`, `src/mood.rs`, `assets/music/` | `Score`, `Player`: adaptive score; `mood::Reader` tells it what happens |
 | game | `src/game.rs`, `src/app.rs` | ties everything together |

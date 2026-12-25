@@ -1,18 +1,33 @@
 //! Sentinel, Archer and Brute: decisions, movement and damage.
 use super::{
-    Field, Tokens,
+    Blow, Field, Tokens,
     bodies::{self, Act, Attack, Stance},
     forge::hash,
     hazards::{Bolt, Hazards},
     rig::{Joint, Rig, Stepper, heap, smooth},
+    senses::{self, CURIOUS, HIDDEN, Senses, TOUCH},
     steer::{self, angle_diff, flat, turn_towards},
 };
-use crate::{types::*, world::SpawnKind};
+use crate::{
+    types::*,
+    world::{SpawnKind, Watch},
+};
 
 const ASSEMBLE: f32 = 1.25;
 const DYING: f32 = 1.9;
 const SIGHT: f32 = 17.0;
 const LEASH: f32 = 42.0;
+/// Noises and calls do not draw a guardian on watch further from its post than this.
+const BEAT: f32 = 12.6;
+/// Whoever was on watch loses her once she is this far ahead. It has to be further than its eyes reach (`senses::range`): otherwise
+/// it would find her again at once.
+const AWAY: f32 = 22.0;
+/// Seconds without seeing her before a guardian admits that it lost her.
+const LOSE: f32 = 1.5;
+/// Damage of a blow that nobody saw coming: enough for a sentinel or an archer.
+const TAKEDOWN: f32 = 7.0;
+/// Seconds that the red mark of the alarm stays.
+const ALARM: f32 = 1.3;
 /// Extra reach that still counts as a close call for the perfect dodge.
 const NEAR: f32 = 1.3;
 pub const BOLT_SPEED: f32 = 23.0;
@@ -64,6 +79,8 @@ pub enum Mode {
     Dormant,
     Assemble,
     Patrol,
+    /// Looks around the place where it noticed her last.
+    Search,
     Hunt,
     /// Owns an attack token and closes in.
     Engage,
@@ -92,6 +109,17 @@ pub struct Guardian {
     /// Point the archer shoots at.
     pub aim: Vec3,
     pub rig: Rig,
+    /// Duty before it knows about her. Without one it is an ambush: it wakes up for a fight.
+    pub watch: Option<Watch>,
+    pub senses: Senses,
+    /// Knows about her and wants her dead, even if it lost sight of her.
+    hostile: bool,
+    alarm: f32,
+    /// Which end of the round or place of the search comes next, and how long it has been there.
+    stop: u32,
+    pause: f32,
+    /// Way through tall grass since it rustled last.
+    waded: f32,
     home: Vec3,
     vel: Vec3,
     poise: f32,
@@ -116,7 +144,8 @@ impl Guardian {
         let spread = if kind == SpawnKind::Brute { 1.3 } else { 0.75 };
         let mut g = Self {
             id, kind, zone, home, yaw, pos: home, mode: Mode::Dormant, hp: s.hp, shield: s.shield, attack: Attack::Swipe, t: 0.0, flash: 0.0,
-            aim: home, rig: Rig::new(&heap(count, home, spread, id), home), vel: Vec3::ZERO, poise: s.poise, guard: 0.0, cooldown: 0.0,
+            aim: home, rig: Rig::new(&heap(count, home, spread, id), home), watch: None, senses: Senses::default(), hostile: false,
+            alarm: 0.0, stop: 0, pause: 0.0, waded: 0.0, vel: Vec3::ZERO, poise: s.poise, guard: 0.0, cooldown: 0.0,
             clock: id as f32 * 1.7, side: 1.0, strafe: 1.0, rolls: id, hit_done: false,
             stepper: Stepper::new([home; 2], 0.32, 0.3, 0.42),
         };
@@ -133,13 +162,44 @@ impl Guardian {
     fn go(&mut self, mode: Mode) {
         self.mode = mode;
         self.t = 0.0;
+        match mode {
+            Mode::Patrol => (self.hostile, self.senses.suspicion, self.stop, self.pause) = (false, 0.0, 0, 0.0),
+            Mode::Search => (self.stop, self.pause) = (0, 0.0),
+            Mode::Hunt => (self.hostile, self.senses.suspicion) = (true, 1.0),
+            _ => {}
+        }
     }
 
     pub fn awake(&self) -> bool {
         !matches!(self.mode, Mode::Dormant | Mode::Dying | Mode::Gone)
     }
     pub fn hunting(&self) -> bool {
-        self.awake() && self.mode != Mode::Patrol
+        self.awake() && self.hostile
+    }
+    /// On watch, without knowing that she is there.
+    pub fn unaware(&self) -> bool {
+        self.watch.is_some() && !self.hostile
+    }
+    /// Walking its round in peace.
+    pub fn on_rounds(&self) -> bool {
+        self.watch.is_some() && self.mode == Mode::Patrol
+    }
+    /// Found her in the step that just ended.
+    pub fn raised_alarm(&self, dt: f32) -> bool {
+        self.watch.is_some() && self.alarm > ALARM - dt * 1.5
+    }
+    /// What the mark over its head shows: how sure it is that she is there, and whether it has just found out.
+    pub fn mark(&self) -> Option<(f32, bool)> {
+        let doubt = matches!(self.mode, Mode::Patrol | Mode::Search) && self.senses.suspicion > 0.03;
+        if self.alarm > 0.0 && self.awake() { Some((self.alarm / ALARM, true)) } else { doubt.then_some((self.senses.suspicion, false)) }
+    }
+    pub fn crown(&self) -> Vec3 {
+        let head = match self.kind {
+            SpawnKind::Archer => bodies::archer::HEAD,
+            SpawnKind::Brute => bodies::brute::HEAD,
+            _ => bodies::sentinel::HEAD,
+        };
+        self.rig.joint(head).pos
     }
     pub fn center(&self) -> Vec3 {
         if self.awake() && self.mode != Mode::Assemble { self.rig.joint(0).pos } else { self.pos + Vec3::Y * stats(self.kind).center }
@@ -198,7 +258,8 @@ impl Guardian {
     pub fn wake(&mut self, f: &mut Field) {
         if self.mode == Mode::Dormant {
             self.go(Mode::Assemble);
-            f.sfx(Sfx::EnemyAlert, self.pos);
+            self.hostile = self.watch.is_none();
+            f.sfx(if self.hostile { Sfx::EnemyAlert } else { Sfx::EnemyStep }, self.pos);
             f.burst(Burst::Magic, self.pos + Vec3::Y * 0.8, Vec3::Y);
             f.burst(Burst::Dust, self.pos, Vec3::Y);
         }
@@ -209,6 +270,7 @@ impl Guardian {
         self.clock += f.dt;
         self.cooldown -= f.dt;
         self.guard -= f.dt;
+        self.alarm -= f.dt;
         self.flash = (self.flash - f.dt * 11.0).max(0.0);
         self.poise = (self.poise + f.dt * 9.0).min(stats(self.kind).poise);
         match self.mode {
@@ -216,10 +278,11 @@ impl Guardian {
             Mode::Assemble if self.t > ASSEMBLE => {
                 self.cooldown = 0.3 + 0.7 * self.roll();
                 let far = flat(f.player - self.pos).length() > SIGHT;
-                self.go(if far { Mode::Patrol } else { Mode::Hunt });
+                self.go(if far || self.watch.is_some() { Mode::Patrol } else { Mode::Hunt });
             }
             Mode::Assemble => {}
             Mode::Patrol => self.patrol(f, crowd),
+            Mode::Search => self.search(f, crowd),
             Mode::Hunt => self.hunt(f, crowd, tokens, hz),
             Mode::Engage => self.engage(f, crowd, tokens, hz),
             Mode::Windup => self.windup(f, tokens),
@@ -249,16 +312,51 @@ impl Guardian {
         self.animate(f);
     }
 
+    /// Moves on through tall grass. True when that is heard.
+    pub fn wade(&mut self, dt: f32) -> bool {
+        // On the spot it still sways.
+        self.waded += (flat(self.vel).length() + 1.2) * dt;
+        let heard = self.waded > 1.0;
+        if heard {
+            self.waded = 0.0;
+        }
+        heard
+    }
+
     // ---------- Decisions ----------
 
     fn patrol(&mut self, f: &mut Field, crowd: Vec3) {
-        let to = f.player - self.pos;
-        if flat(to).length() < SIGHT && to.y.abs() < 5.0 && steer::visible(f.ph, self.center(), f.player + Vec3::Y * 1.4) {
-            f.sfx(Sfx::EnemyAlert, self.center());
-            self.rig.kick(Vec3::Y * 1.6);
-            return self.go(Mode::Hunt);
+        self.attend(f, 0.25);
+        let doubt = self.senses.suspicion;
+        if doubt >= 1.0 {
+            return self.find(f);
         }
-        // Slow rounds between two points, with a pause to look around at each end.
+        if doubt > CURIOUS {
+            self.brake(f);
+            self.face(f, dir_yaw(self.senses.place - self.pos), 2.6);
+            if self.senses.quiet > 0.8 {
+                self.go(Mode::Search);
+            }
+            return;
+        }
+        // Back from a chase it walks faster.
+        let pace = if flat(self.home - self.pos).length() > 9.0 { 2.3 } else { 1.3 };
+        match self.watch {
+            Some(Watch::Round(a, b)) => {
+                let end = if self.stop.is_multiple_of(2) { a } else { b };
+                self.visit(f, end, pace, 2.8, crowd);
+            }
+            Some(Watch::Post(a, b)) => {
+                if self.visit(f, self.home, pace, 4.5, crowd) {
+                    let view = if self.stop.is_multiple_of(2) { a } else { b };
+                    self.face(f, dir_yaw(view - self.pos), 1.2);
+                }
+            }
+            None => self.wander(f, crowd),
+        }
+    }
+    /// Slow rounds between two points, with a pause to look around at each end.
+    fn wander(&mut self, f: &mut Field, crowd: Vec3) {
         let leg = (self.clock * 0.22).fract();
         let end = if (self.clock * 0.22) as u32 % 2 == 0 { 1.0 } else { -1.0 };
         let goal = self.home + yaw_dir(self.id as f32 * 1.9) * 2.8 * end;
@@ -270,12 +368,102 @@ impl Guardian {
         }
     }
 
-    fn hunt(&mut self, f: &mut Field, crowd: Vec3, tokens: &mut Tokens, hz: &mut Hazards) {
-        let to = flat(f.player - self.pos);
-        let dist = to.length();
-        if dist > LEASH {
+    /// Goes over the place where it noticed her, then around it, until the doubt is gone.
+    fn search(&mut self, f: &mut Field, crowd: Vec3) {
+        self.attend(f, 0.12);
+        if self.senses.suspicion >= 1.0 {
+            return self.find(f);
+        }
+        if self.senses.suspicion <= 0.0 {
             return self.go(Mode::Patrol);
         }
+        if self.senses.quiet < 0.5 {
+            // Something moved again: that comes first.
+            (self.stop, self.pause) = (0, 0.0);
+            self.brake(f);
+            return self.face(f, dir_yaw(self.senses.place - self.pos), 3.2);
+        }
+        let around = if self.stop == 0 { Vec3::ZERO } else { yaw_dir(self.id as f32 + self.stop as f32 * 2.4) * 1.7 };
+        let mut way = flat(self.senses.place + around - self.home);
+        if !self.hostile {
+            way = way.clamp_length_max(BEAT);
+        }
+        self.visit(f, self.home + way, 2.3, 1.1, crowd);
+    }
+
+    /// Walks to a place and stays there for a while before the next stop. True while it is there.
+    fn visit(&mut self, f: &mut Field, place: Vec3, speed: f32, stay: f32, crowd: Vec3) -> bool {
+        let d = flat(place - self.pos);
+        let there = d.length() < if self.pause > 0.0 { 1.0 } else { 0.45 };
+        self.walk(f, if there { Vec3::ZERO } else { d.normalize_or_zero() * speed + crowd });
+        // Something in the way counts as having arrived.
+        if there || self.vel.length() < 0.15 && self.t > 1.0 {
+            self.pause += f.dt;
+            if self.pause > stay {
+                (self.stop, self.pause) = (self.stop + 1, 0.0);
+            }
+        } else {
+            self.face(f, dir_yaw(d), 2.6);
+        }
+        there
+    }
+
+    /// Looks and listens. An ambusher that lost her recognises her at once; one on watch has to make sure.
+    fn attend(&mut self, f: &Field, calm: f32) {
+        if self.watch.is_some() {
+            return self.senses.attend(f, self.crown(), self.gaze(), senses::range(self.kind), calm);
+        }
+        let to = f.player - self.pos;
+        let near = flat(to).length() < if f.cover > HIDDEN { TOUCH } else { SIGHT };
+        if near && to.y.abs() < 5.0 && steer::visible(f.ph, self.center(), f.player + Vec3::Y * 1.4) {
+            self.senses.suspicion = 1.0;
+        } else {
+            self.senses.quiet += f.dt;
+            self.senses.suspicion = (self.senses.suspicion - calm * f.dt).max(0.0);
+        }
+    }
+    fn find(&mut self, f: &mut Field) {
+        self.alert(f);
+        self.rig.kick(Vec3::Y * 1.6);
+    }
+    /// Raises the alarm and goes after her. Whoever was on watch needs a moment before the first blow.
+    fn alert(&mut self, f: &mut Field) {
+        f.sfx(Sfx::EnemyAlert, self.center());
+        self.alarm = ALARM;
+        self.senses = Senses { suspicion: 1.0, place: f.player, quiet: 0.0 };
+        if self.watch.is_some() {
+            self.cooldown = self.cooldown.max(0.6);
+        }
+        self.go(Mode::Hunt);
+    }
+
+    /// Follows her with the eyes during a fight. False once it has no idea where she is.
+    fn track(&mut self, f: &Field) -> bool {
+        let gap = flat(f.player - self.pos).length();
+        let away = || gap > AWAY || !steer::visible(f.ph, self.crown(), f.player + Vec3::Y * if f.crouching { 0.8 } else { 1.3 });
+        if gap > TOUCH && (f.cover > HIDDEN || self.watch.is_some() && away()) {
+            self.senses.quiet += f.dt;
+        } else {
+            (self.senses.place, self.senses.quiet) = (f.player, 0.0);
+        }
+        self.senses.quiet < LOSE
+    }
+    fn give_chase_up(&mut self, tokens: &mut Tokens) {
+        tokens.release(self.id);
+        self.senses.suspicion = 0.95;
+        self.go(Mode::Search);
+    }
+
+    fn hunt(&mut self, f: &mut Field, crowd: Vec3, tokens: &mut Tokens, hz: &mut Hazards) {
+        if flat(f.player - self.pos).length() > LEASH {
+            return self.go(Mode::Patrol);
+        }
+        if !self.track(f) {
+            return self.give_chase_up(tokens);
+        }
+        // Out of sight it goes for the place where it saw her last.
+        let to = flat(self.senses.place - self.pos);
+        let dist = to.length();
         let dir = to.normalize_or(yaw_dir(self.yaw));
         self.face(f, dir_yaw(dir), 5.0);
         let tangent = Vec3::Y.cross(dir) * self.strafe;
@@ -299,8 +487,10 @@ impl Guardian {
         }
         match self.kind {
             SpawnKind::Archer => {
-                let sees = dist < 28.0 && steer::visible(f.ph, self.muzzle(), f.player + Vec3::Y * 1.2);
-                if sees && tokens.take(self.id) {
+                // On watch it lets go whoever hangs over the void.
+                let fair = self.watch.is_none() || steer::ground(f.ph, f.player, 4.0).is_some();
+                let sees = dist < 28.0 && self.senses.quiet == 0.0 && steer::visible(f.ph, self.muzzle(), f.player + Vec3::Y * 1.2);
+                if sees && fair && tokens.take(self.id) {
                     self.aim = f.player + Vec3::Y * 1.1;
                     self.begin(Attack::Bolt, f, hz);
                 }
@@ -316,11 +506,14 @@ impl Guardian {
 
     /// Sentinel charge towards the player.
     fn engage(&mut self, f: &mut Field, crowd: Vec3, tokens: &mut Tokens, hz: &mut Hazards) {
-        let to = flat(f.player - self.pos);
+        if !self.track(f) {
+            return self.give_chase_up(tokens);
+        }
+        let to = flat(self.senses.place - self.pos);
         let dir = to.normalize_or(yaw_dir(self.yaw));
         self.face(f, dir_yaw(dir), 7.0);
-        self.walk(f, dir * self.speed() * 1.15 + crowd * 0.4);
-        if to.length() < 2.3 {
+        self.walk(f, dir * self.speed() * 1.15 * to.length().min(1.0) + crowd * 0.4);
+        if to.length() < 2.3 && self.senses.quiet == 0.0 {
             self.begin(Attack::Swipe, f, hz);
         } else if self.t > 3.2 || (f.player.y - self.pos.y).abs() > 2.2 {
             tokens.release(self.id);
@@ -447,20 +640,27 @@ impl Guardian {
 
     // ---------- Damage ----------
 
-    /// Applies a hit and returns the damage dealt. `dir` is the direction of travel.
-    pub fn damage(&mut self, f: &mut Field, tokens: &mut Tokens, hz: &mut Hazards, amount: f32, at: Vec3, dir: Vec3) -> f32 {
+    /// Applies a hit and returns the damage dealt.
+    pub fn damage(&mut self, f: &mut Field, tokens: &mut Tokens, hz: &mut Hazards, hit: Blow) -> f32 {
+        let Blow { amount, at, dir, by_hand, .. } = hit;
         if matches!(self.mode, Mode::Dormant | Mode::Assemble | Mode::Dying | Mode::Gone) {
             return 0.0;
         }
-        if self.mode == Mode::Patrol {
-            f.sfx(Sfx::EnemyAlert, self.center());
-            self.go(Mode::Hunt);
+        let surprised = matches!(self.mode, Mode::Patrol | Mode::Search);
+        let ambushed = surprised && by_hand;
+        let strength = if ambushed { TAKEDOWN } else { 1.0 };
+        if surprised && amount * strength < self.hp {
+            self.alert(f);
         }
         if self.blocks(dir) {
             return self.hit_shield(f, tokens, hz, amount, at, dir);
         }
+        if ambushed {
+            f.burst(Burst::Sparkle, at, Vec3::Y);
+            f.ev.push(Event::SlowMo(0.3));
+        }
         let from_behind = self.kind == SpawnKind::Brute && flat(dir).normalize_or_zero().dot(yaw_dir(self.yaw)) > 0.3;
-        let dealt = amount * if from_behind { 1.7 } else { 1.0 };
+        let dealt = amount * strength * if from_behind { 1.7 } else { 1.0 };
         self.hp -= dealt;
         self.flash = 1.0;
         self.rig.kick(dir * (1.2 + amount * 0.05));
@@ -597,6 +797,16 @@ impl Guardian {
         self.rig.follow(f.dt, &pose, self.pos, self.pos.y, stiff);
     }
 
+    /// Direction of the eyes while it does not know where she is: from side to side, or fixed on what it has just noticed.
+    fn gaze(&self) -> f32 {
+        let news = self.senses.suspicion > 0.1 && self.senses.quiet < 0.8;
+        if news {
+            let to = dir_yaw(self.senses.place - self.pos);
+            return self.yaw + steer::angle_diff(self.yaw, to).clamp(-1.2, 1.2);
+        }
+        self.yaw + (self.clock * 0.7).sin() * 0.7
+    }
+
     fn pose(&self, player: Vec3) -> Vec<Joint> {
         let time = self.timing();
         let (act, span) = match self.mode {
@@ -608,8 +818,8 @@ impl Guardian {
         };
         let rot = Quat::from_rotation_y(self.yaw);
         let v = rot.inverse() * self.vel;
-        let calm = self.mode == Mode::Patrol;
-        let ahead = self.pos + yaw_dir(self.yaw + (self.clock * 0.7).sin() * 0.7) * 6.0 + Vec3::Y * 1.3;
+        let calm = matches!(self.mode, Mode::Patrol | Mode::Search);
+        let ahead = self.pos + yaw_dir(self.gaze()) * 6.0 + Vec3::Y * 1.3;
         let look = if self.attack == Attack::Bolt && act != Act::Idle { self.aim } else if calm { ahead } else { player + Vec3::Y * 1.3 };
         let s = Stance {
             root: Joint::new(self.pos, rot), clock: self.clock, vel: vec2(v.x, v.z), act, attack: self.attack, k: (self.t / span).min(1.0), look,

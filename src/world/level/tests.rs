@@ -2,7 +2,7 @@
 use super::build::{Flag, Level, Move, Shape};
 use crate::{
     types::*,
-    world::{World, physics::Physics, puzzles},
+    world::{World, physics::{Physics, Surface}, puzzles},
 };
 use std::collections::{HashSet, VecDeque};
 
@@ -260,6 +260,91 @@ fn fights_open_their_gates_and_the_relic_ends_the_game() {
     assert!(w.state.has(Flag::BossWon));
     w.use_item(relic, &mut ev);
     assert!(ev.iter().any(|e| matches!(e, Event::RelicTaken)));
+}
+
+#[test]
+fn tall_grass_keeps_out_of_the_way() {
+    let (w, ph) = world();
+    assert!(w.level.thickets.len() >= 10);
+    for (_, t) in &w.level.thickets {
+        assert!(t.density(t.center) > 0.8, "the patch at {} hides nobody", t.center);
+        for p in t.reeds.iter().map(|r| r.foot()) {
+            let hit = ph.ray(p + Vec3::Y, -Vec3::Y, 3.0).expect("ground");
+            assert!((hit.point.y - p.y).abs() < 0.2 && hit.surface == Surface::Grass, "{p} grows on {:?}", hit.surface);
+            let far = |q: Vec3, d: f32| flat(q - p) > d || (q.y - p.y).abs() > 3.0;
+            assert!(w.level.items.iter().all(|i| far(i.pos, 1.2)), "{p} hides a pickup");
+            assert!(w.checkpoints.iter().all(|c| far(c.pos, 2.0)) && w.usables.iter().all(|u| far(u.pos, 1.5)));
+            assert!(w.ledges.iter().all(|l| far(p.clamp(l.a.min(l.b), l.a.max(l.b)), 1.0)), "{p} hides a ledge");
+            for a in (0..8).map(|k| k as f32 / 8.0 * std::f32::consts::TAU) {
+                assert!(ground(&ph, p + vec3(a.sin(), 0.0, a.cos())).is_some(), "{p} hides the rim");
+            }
+        }
+    }
+}
+
+#[test]
+fn crouching_in_tall_grass_hides_her() {
+    let (mut w, mut ph) = world();
+    let t = &w.level.thickets[0].1;
+    let (center, edge, outside) = (t.center, t.center + Vec3::X * t.radius, t.center + Vec3::X * (t.radius + 2.0));
+    let mut cover = |pos: Vec3, speed: f32, crouching: bool, seconds: f32| {
+        w.guest = Presence { pos, vel: Vec3::X * speed, crouching };
+        let mut most = 0.0f32;
+        for _ in 0..(seconds * 60.0) as u32 {
+            let before = w.cover();
+            w.update(1.0 / 60.0, &mut ph, pos, 0, &mut vec![]);
+            most = most.max((w.cover() - before).abs());
+        }
+        assert!(most < 0.1, "jumps by {most}");
+        w.cover()
+    };
+    assert_eq!(cover(center, 0.0, false, 1.0), 0.0, "standing");
+    assert!(cover(center, 0.0, true, 0.1) < 0.5, "takes a moment");
+    assert_eq!(cover(center, 0.0, true, 1.0), 1.0);
+    assert!(cover(center, 1.6, true, 1.0) > 0.7, "crawling");
+    assert!(cover(center, 4.0, true, 1.0) < 0.1, "rushing");
+    let e = cover(edge, 0.0, true, 1.0);
+    assert!(e < 0.2, "{e} at the edge");
+    assert_eq!(cover(outside, 0.0, true, 1.0), 0.0);
+}
+
+#[test]
+fn guardians_on_watch_have_a_clear_round_and_get_up_after_the_ambush() {
+    let (mut w, mut ph) = world();
+    let clear = |p: Vec3| {
+        let y = ground(&ph, p).unwrap_or(f32::MIN);
+        assert!((y - p.y).abs() < 0.3, "no ground at {p}");
+        assert!(ph.capsule_free(p.with_y(y + 0.5), 0.5, 1.5), "blocked at {p}");
+    };
+    for (k, watch) in &w.watches {
+        clear(w.spawns[*k].pos);
+        if let crate::world::Watch::Round(a, b) = watch {
+            assert!((0..=20).map(|k| a.lerp(*b, k as f32 / 20.0)).all(|p| flat(p - *a) < 14.0));
+            (0..=20).for_each(|k| clear(a.lerp(*b, k as f32 / 20.0)));
+        }
+    }
+    let guards: Vec<(u32, Vec3)> = w.watches.iter().map(|(k, _)| (w.spawns[*k].zone, w.spawns[*k].pos)).collect();
+    let camp = Flag::ClearingWon.done_by();
+    let mut woken = |id: u32, at: Vec3| -> HashSet<u32> {
+        w.restore(id, &mut ph);
+        let mut ev = vec![];
+        (0..3).for_each(|_| w.update(1.0 / 60.0, &mut ph, at, 1, &mut ev));
+        ev.iter().filter_map(|e| if let Event::Trigger(zone) = e { Some(*zone) } else { None }).collect()
+    };
+    for (id, up) in [(camp - 1, false), (camp, true), (camp, true), (camp + 1, false)] {
+        let zones = woken(id, vec3(0.0, 18.06, 168.0));
+        assert!(guards.iter().all(|(z, _)| zones.contains(z) == up), "checkpoint {id}");
+    }
+    // Wherever the ambush ends, both sides get up at once, and nobody does next to her.
+    for (x, z) in (-14..=14).flat_map(|i| (0..13).map(move |j| (i as f32 * 2.0, 152.0 + j as f32 * 4.0))) {
+        let at = vec3(x, 18.0, z);
+        let zones = woken(camp, at);
+        let fight = x.abs() <= 12.0 && (166.0..=190.0).contains(&z);
+        for (zone, home) in &guards {
+            assert!(!fight || zones.contains(zone), "zone {zone} sleeps on while she is at {at}");
+            assert!(!zones.contains(zone) || flat(*home - at) > 6.0, "gets up next to her at {at}");
+        }
+    }
 }
 
 #[test]

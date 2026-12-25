@@ -221,6 +221,7 @@ impl World {
                     ev.push(Event::Burst(Burst::Magic, player + Vec3::Y, Vec3::Y));
                 }
                 Action::Checkpoint(_) => {}
+                Action::Wake(zone) => ev.push(Event::Trigger(zone)),
             }
         }
     }
@@ -383,6 +384,7 @@ impl World {
                     }
                 }
                 Action::Checkpoint(id) => *fired = id <= checkpoint,
+                Action::Wake(_) => *fired = past,
             }
         }
         for (e, f) in self.level.encounters.iter().zip(&mut s.fights) {

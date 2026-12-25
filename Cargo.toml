@@ -33,6 +33,10 @@ lewton = "0.10.2"
 # Records the score, see src/music/compose.
 tono-core = { version = "1.13", default-features = false }
 
+[build-dependencies]
+# The icon and version of the Windows executable.
+embed-resource = "3"
+
 # Desktop links SDL statically: one self-contained executable.
 [target.'cfg(not(target_os = "android"))'.dependencies]
 sdl3 = { version = "0.24", features = ["build-from-source-static", "raw-window-handle"] }

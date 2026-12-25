@@ -6,7 +6,7 @@ use super::{
 };
 use crate::{
     types::*,
-    world::{SpawnKind, physics::Surface, terrain, terrain::Island},
+    world::{SpawnKind, Watch, physics::Surface, terrain, terrain::Island},
 };
 use std::f32::consts::{PI, TAU};
 
@@ -19,6 +19,7 @@ pub fn build(b: &mut Builder) {
     let isle = meadow();
     plaza(b, &isle);
     fight(b);
+    patrols(b, &isle);
     super::seals::build(b, &isle);
     b.area = Area::Exterior;
     facade(b);
@@ -45,6 +46,13 @@ fn meadow() -> Island {
             (vec![vec2(0.0, 182.0), vec2(0.0, 198.0)], 2.2),
             (vec![vec2(-11.0, 176.0), vec2(-18.0, 184.0), vec2(-24.0, 187.0)], 1.0),
             (vec![vec2(11.0, 175.5), vec2(24.0, 175.0)], 1.0),
+        ],
+        thickets: vec![
+            (vec2(15.0, 180.6), 2.2),
+            (vec2(17.2, 178.3), 2.3),
+            (vec2(-18.4, 179.4), 2.5),
+            (vec2(-15.6, 186.4), 2.2),
+            (vec2(-15.2, 174.2), 2.0),
         ],
         depth: 34.0,
         seed: 5.0,
@@ -116,6 +124,23 @@ fn fight(b: &mut Builder) {
     let sky = Aabb::new(vec3(-80.0, Y - 4.0, 150.0), vec3(80.0, Y + 14.0, 202.0));
     b.trigger_after(sky, Action::Say("say.door_opens"), Some(Flag::DoorOpen));
     b.trigger_after(sky, Action::Objective("objective.enter_temple"), Some(Flag::DoorOpen));
+}
+
+/// Guardians on watch beside the tall grass, on the way to both side islands. They get up with their backs to Kaia as soon as the fight
+/// is over, unless she stands next to them.
+fn patrols(b: &mut Builder, isle: &Island) {
+    let on = |x: f32, z: f32| vec3(x, isle.height(vec2(x, z)), z);
+    let (east, west) = (6, 7);
+    b.sentry(SpawnKind::Sentinel, on(19.0, 175.2), east, Watch::Round(on(21.6, 175.1), on(14.2, 175.4)));
+    b.sentry(SpawnKind::Sentinel, on(-19.2, 184.1), west, Watch::Round(on(-21.4, 185.9), on(-14.6, 180.2)));
+    b.sentry(SpawnKind::Archer, on(-21.4, 176.8), west, Watch::Post(on(-19.5, 185.0), on(-10.0, 174.0)));
+    // The whole clearing except the surroundings of the places where they rest, which lie outside the ring of columns.
+    let (lo, hi) = (vec3(-32.0, Y - 4.0, 150.0), vec3(32.0, Y + 8.0, 202.0));
+    for (zone, a, c) in [(east, vec2(12.0, 168.5), vec2(26.0, 182.0)), (west, vec2(-28.0, 170.0), vec2(-12.5, 191.0))] {
+        for around in [(lo, hi.with_x(a.x)), (lo.with_x(c.x), hi), (lo, hi.with_z(a.y)), (lo.with_z(c.y), hi)] {
+            b.trigger_after(Aabb::new(around.0, around.1), Action::Wake(zone), Some(Flag::ClearingWon));
+        }
+    }
 }
 
 fn facade(b: &mut Builder) {

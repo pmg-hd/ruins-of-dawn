@@ -28,11 +28,12 @@ mod screens;
 mod settings;
 mod text;
 mod theme;
+pub mod thumbs;
 pub mod touch;
 
 use menu::{Command, Context, Item, Menu, Row};
 use paint::Painter;
-pub use settings::{Run, Settings};
+pub use settings::{Run, Settings, StickView, TouchLayout};
 
 /// Hidden secrets in the level.
 pub const SECRETS_TOTAL: u32 = 5;
@@ -125,6 +126,11 @@ pub struct Ui {
     hud: hud::HudState,
     dialogue: dialogue::Dialogue,
     hints: dialogue::Hints,
+    glow: touch::Glow,
+    /// Fingers have been used: the options for them appear.
+    touched: bool,
+    /// Seconds that the thumb has moved Kaia, until the stick is known.
+    steered: f32,
     seen: RefCell<View>,
     /// Updates since the last `draw`; more than a few mean that `seen` is out of date (screenshots).
     undrawn: Cell<u32>,
@@ -190,6 +196,9 @@ impl Ui {
             hud: hud::HudState::default(),
             dialogue: dialogue::Dialogue::default(),
             hints: dialogue::Hints::default(),
+            glow: touch::Glow::default(),
+            touched: cfg!(target_os = "android"),
+            steered: 0.0,
             seen: RefCell::new(View {
                 aspect: 16.0 / 9.0,
                 ..Default::default()
@@ -207,7 +216,12 @@ impl Ui {
     /// Queues a tutorial hint. `line` is an i18n key.
     pub fn hint(&mut self, line: &'static str) {
         if self.screen != Screen::Title {
-            self.hints.show(line);
+            let few = self.minimal(&self.seen.borrow());
+            self.hints.show(if few {
+                dialogue::touch_hint(line)
+            } else {
+                line
+            });
         }
     }
     /// Kaia is speaking right now (lip sync).
@@ -258,6 +272,11 @@ impl Ui {
         self.logo_age += dt;
         self.menu.animate(dt);
         let view = self.seen.get_mut().clone();
+        self.touched |= view.touch.active;
+        if self.screen == Screen::Play && view.touch.active {
+            self.learn_stick(dt, &view.touch);
+            self.glow_buttons(dt, &view);
+        }
         if matches!(self.screen, Screen::Play | Screen::Ending) {
             self.hud.update(dt, &view.hud);
             self.dialogue.update(dt, ev);
@@ -269,6 +288,42 @@ impl Ui {
             self.run(c, &view, &mut out, ev);
         }
         out
+    }
+
+    /// Only the useful touch buttons are on screen.
+    fn minimal(&self, view: &View) -> bool {
+        view.touch.active && self.settings.touch == TouchLayout::Minimal
+    }
+    /// Stops showing where the stick is once the player has walked with it.
+    fn learn_stick(&mut self, dt: f32, view: &TouchView) {
+        let pushed = view
+            .stick
+            .is_some_and(|(c, thumb)| c.distance(thumb) > touch::STICK_RADIUS * 0.2);
+        if !pushed || self.settings.stick_known {
+            return;
+        }
+        self.steered += dt;
+        if self.steered > 1.0 {
+            self.settings.stick_known = true;
+            self.save();
+        }
+    }
+    fn glow_buttons(&mut self, dt: f32, view: &View) {
+        let prompt = self.touch_context(view).prompt;
+        self.glow
+            .update(dt, &view.touch, prompt, |a| self.hints.names(a));
+    }
+    fn touch_context(&self, view: &View) -> touch::Context {
+        touch::Context {
+            prompt: view.hud.prompt.map(if self.minimal(view) {
+                hud::thumb_action
+            } else {
+                hud::prompt_action
+            }),
+            medkits: view.hud.medkits,
+            stick: self.settings.stick,
+            stick_known: self.settings.stick_known,
+        }
     }
 
     /// Reacts to a screen change, made here or by the game.
@@ -297,6 +352,7 @@ impl Ui {
         let ctx = Context {
             can_continue: self.settings.run.is_some(),
             can_exit: !cfg!(target_os = "android"),
+            touch: self.touched,
         };
         menu::rows(self.screen, &ctx, w, h)
     }
@@ -424,6 +480,14 @@ impl Ui {
             Item::Language => s.lang = cycle(&Lang::ALL, s.lang, step),
             Item::Quality => s.quality = cycle(&QUALITIES, s.quality, step),
             Item::InvertY => s.invert_y = !s.invert_y,
+            Item::TouchButtons => {
+                s.touch = cycle(&[TouchLayout::Minimal, TouchLayout::Full], s.touch, step)
+            }
+            Item::Stick => {
+                const VIEWS: [StickView; 3] =
+                    [StickView::Hidden, StickView::WhenTouched, StickView::Always];
+                s.stick = cycle(&VIEWS, s.stick, step)
+            }
             Item::Tabs => {
                 self.tab = (self.tab as i32 + step).rem_euclid(screens::TABS.len() as i32) as usize
             }
@@ -490,6 +554,17 @@ impl Ui {
             Item::Effects => percent(s.sfx),
             Item::Sensitivity => format!("{:.1}", s.sensitivity),
             Item::InvertY => t(if s.invert_y { "ui.on" } else { "ui.off" }).into(),
+            Item::TouchButtons => t(match s.touch {
+                TouchLayout::Minimal => "ui.touch.minimal",
+                TouchLayout::Full => "ui.touch.full",
+            })
+            .into(),
+            Item::Stick => t(match s.stick {
+                StickView::Hidden => "ui.stick.hidden",
+                StickView::WhenTouched => "ui.stick.touched",
+                StickView::Always => "ui.stick.always",
+            })
+            .into(),
             _ => String::new(),
         }
     }
@@ -503,13 +578,14 @@ impl Ui {
         let view = View {
             hud: hud.clone(),
             aspect,
-            touch: *touch,
+            touch: touch.clone(),
             device,
         };
         let icons = icons::IconSet {
             bindings: &self.bindings,
             device,
             pad: touch.pad,
+            minimal: device == Device::Touch && self.minimal(&view),
         };
         let mut p = Painter::new(f, &self.fonts, self.tex, aspect, touch.height_px);
         match self.screen {
@@ -532,15 +608,12 @@ impl Ui {
         }
         let touching = view.touch.active;
         if touching {
-            let ctx = touch::Context {
-                prompt: view.hud.prompt.map(hud::prompt_action),
-                medkits: view.hud.medkits,
-            };
-            touch::draw(p, &view.touch, &ctx, self.time);
+            let ctx = self.touch_context(view);
+            touch::draw(p, &view.touch, &ctx, &self.glow, self.time);
         }
         // Thumbs cover the lower corners of a touch screen.
         let (from, to) = if touching {
-            touch::free_span(p.w)
+            touch::free_span(p.w, view.touch.full)
         } else {
             (0.0, p.w)
         };

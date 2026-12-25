@@ -1,6 +1,9 @@
 //! Renders interface states to PNG on the CPU, to judge them without a GPU or a running game:
-//! `UI_OUT=/some/folder cargo test --lib ui::preview -- --ignored`. `UI_ONLY=pause` filters by name.
-use super::*;
+//! `UI_OUT=/some/folder cargo test --lib ui::preview -- --ignored`. `UI_ONLY=pause` filters by name and `UI_LANG=en` sets the language of all.
+use super::{
+    touch::{ATTACK, Situation, tests::CALM},
+    *,
+};
 use crate::{input::PadStyle, types::TextureData};
 use std::path::Path;
 
@@ -133,6 +136,8 @@ struct Shot {
     hud: Hud,
     touch: TouchView,
     prepare: fn(&mut Ui),
+    /// On a touch screen, what could be done.
+    situation: Situation,
 }
 impl Shot {
     fn new(name: &'static str, screen: Screen) -> Self {
@@ -157,6 +162,7 @@ impl Shot {
             hud,
             touch: TouchView::default(),
             prepare: |_| {},
+            situation: CALM,
         }
     }
     fn size(self, w: u32, h: u32) -> Self {
@@ -164,6 +170,9 @@ impl Shot {
             size: (w, h),
             ..self
         }
+    }
+    fn screen(self, screen: Screen) -> Self {
+        Self { screen, ..self }
     }
     fn es(self) -> Self {
         Self {
@@ -174,13 +183,21 @@ impl Shot {
     fn device(self, device: Device) -> Self {
         let touch = TouchView {
             active: device == Device::Touch,
-            ..self.touch
+            ..self.touch.clone()
         };
         Self {
             device,
             touch,
             ..self
         }
+    }
+    fn doing(self, situation: Situation) -> Self {
+        Self { situation, ..self }
+    }
+    /// A finger on that button.
+    fn pressing(mut self, slot: usize) -> Self {
+        self.touch.buttons[slot].down = true;
+        self
     }
     fn at(self, seconds: f32) -> Self {
         Self { seconds, ..self }
@@ -206,10 +223,17 @@ impl Shot {
         );
         ui.screen = self.screen;
         let aspect = self.size.0 as f32 / self.size.1 as f32;
-        let touch = TouchView {
+        let want = if self.situation.full {
+            touch::everything()
+        } else {
+            touch::wanted(&self.situation, false)
+        };
+        let mut touch = TouchView {
+            full: self.situation.full,
+            near: self.situation.near,
             height_px: self.size.1,
             pad: self.pad,
-            ..self.touch
+            ..self.touch.clone()
         };
         let input = Input {
             device: self.device,
@@ -221,7 +245,15 @@ impl Shot {
             if n == 1 {
                 (self.prepare)(&mut ui);
             }
+            for (slot, want) in touch.buttons.iter_mut().zip(want) {
+                slot.update(1.0 / 60.0, want);
+            }
             frame = UiFrame::default();
+            ui.settings.touch = if self.situation.full {
+                TouchLayout::Full
+            } else {
+                TouchLayout::Minimal
+            };
             ui.draw(&mut frame, aspect, &self.hud, &touch, self.device);
             ui.update(1.0 / 60.0, &input, &mut vec![]);
         }
@@ -234,6 +266,13 @@ impl Shot {
 
 fn shots() -> Vec<Shot> {
     use {Device::*, Screen::*};
+    fn known(u: &mut Ui) {
+        u.settings.stick_known = true;
+    }
+    fn talk(u: &mut Ui) {
+        u.say("ui.credits.art_text");
+        u.hint("ui.controls.melee");
+    }
     let fight = |h: &mut Hud| {
         h.hp = 0.24;
         h.focus = 1.0;
@@ -242,10 +281,7 @@ fn shots() -> Vec<Shot> {
         h.lock = Some((vec2(780.0, 300.0), 0.6));
         h.reticle = true;
     };
-    let talk = |u: &mut Ui| {
-        u.say("ui.credits.art_text");
-        u.hint("ui.controls.melee");
-    };
+
     let controls = |u: &mut Ui| u.open_page(Controls);
     let pad_controls = |u: &mut Ui| {
         u.open_page(Controls);
@@ -264,12 +300,25 @@ fn shots() -> Vec<Shot> {
             seconds: 1534.0,
         });
     };
-    let can_continue = |u: &mut Ui| u.set_run(Some(Run { checkpoint: 2, ..Default::default() }));
+    let can_continue = |u: &mut Ui| {
+        u.set_run(Some(Run {
+            checkpoint: 2,
+            ..Default::default()
+        }))
+    };
     let prompt = |h: &mut Hud| h.prompt = Some("ui.controls.interact");
-    let pressed = TouchView {
+
+    let phone = |name| Shot::new(name, Play).size(1560, 720).device(Touch).es();
+    let battle = Situation {
+        fight: true,
+        near: true,
+        burst: true,
+        hp: 0.24,
+        ..CALM
+    };
+    let held = TouchView {
         active: true,
         stick: Some((vec2(190.0, 540.0), vec2(230.0, 500.0))),
-        down: 0b110,
         ..Default::default()
     };
     vec![
@@ -301,37 +350,126 @@ fn shots() -> Vec<Shot> {
             .prepare(talk)
             .hud(fight)
             .at(2.6),
-        Shot::new("hud_touch", Play)
-            .size(1200, 540)
-            .device(Touch)
-            .prepare(talk)
+        phone("touch_calm").doing(CALM).prepare(known),
+        phone("touch_first_time").prepare(|u| u.hint("hint.move")),
+        phone("touch_hanging")
+            .doing(Situation {
+                state: MoveState::LedgeHang,
+                hp: 0.4,
+                floor: 2.0,
+                ..CALM
+            })
+            .hud(|h| (h.prompt, h.hp) = (Some("prompt.climb"), 0.4))
+            .prepare(known)
+            .at(1.5),
+        phone("touch_slip")
+            .doing(Situation {
+                state: MoveState::LedgeSlip,
+                ..CALM
+            })
+            .hud(|h| h.prompt = Some("prompt.recover"))
+            .prepare(|u| {
+                known(u);
+                u.hint("hint.slippery");
+            }),
+        phone("touch_focus")
+            .doing(Situation {
+                near: false,
+                ..battle
+            })
+            .hud(fight)
+            .prepare(|u| {
+                known(u);
+                u.hint("combat.hint_focus");
+            }),
+        phone("touch_grapple")
+            .doing(Situation {
+                grapple: true,
+                ..CALM
+            })
+            .hud(|h| h.prompt = Some("prompt.grapple"))
+            .prepare(|u| {
+                known(u);
+                u.hint("hint.grapple");
+                u.grapple_mark = Some(vec2(900.0, 180.0));
+            }),
+        phone("touch_lever")
+            .doing(Situation {
+                prompt: Some("prompt.lever"),
+                ..CALM
+            })
+            .hud(|h| h.prompt = Some("prompt.lever"))
+            .prepare(known),
+        phone("touch_fight")
+            .doing(battle)
+            .hud(fight)
+            .prepare(|u| {
+                known(u);
+                u.hint("hint.shoot");
+                u.say("ui.credits.art_text");
+            })
+            .at(2.0),
+        phone("touch_boss")
+            .doing(Situation {
+                prompt: Some("combat.prompt_yank"),
+                hp: 0.4,
+                near: false,
+                ..battle
+            })
+            .hud(fight)
+            .prepare(|u| {
+                known(u);
+                u.hint("combat.hint_grapple");
+            })
+            .pressing(ATTACK),
+        phone("touch_fight_4x3")
+            .size(960, 720)
+            .doing(battle)
+            .hud(fight)
+            .prepare(|u| {
+                known(u);
+                u.say("ui.credits.art_text");
+            }),
+        phone("touch_hide_4x3")
+            .size(960, 720)
+            .doing(Situation { hide: true, ..CALM })
+            .prepare(known),
+        Shot {
+            touch: held,
+            ..phone("touch_stick").prepare(|u| {
+                known(u);
+                u.settings.stick = StickView::WhenTouched;
+            })
+        },
+        phone("touch_full")
+            .doing(Situation { full: true, ..CALM })
+            .prepare(|u| {
+                talk(u);
+                u.settings.stick = StickView::Always;
+            })
             .hud(prompt)
             .at(4.0),
-        Shot {
-            touch: pressed,
-            ..Shot::new("hud_touch_16x9", Play)
-                .device(Touch)
-                .es()
-                .prepare(talk)
-                .hud(fight)
-                .at(4.0)
-        },
+        phone("options_touch").screen(Options),
+        phone("options_touch_4x3").size(960, 720).screen(Options),
+        phone("controls_touch")
+            .screen(Pause)
+            .prepare(touch_controls),
+        phone("controls_touch_4x3")
+            .size(960, 720)
+            .screen(Pause)
+            .prepare(touch_controls),
+        phone("controls_touch_full")
+            .doing(Situation { full: true, ..CALM })
+            .screen(Pause)
+            .prepare(touch_controls),
         Shot::new("pause", Pause),
         Shot::new("pause_es_4x3", Pause).size(800, 600).es(),
         Shot::new("options", Options),
-        Shot::new("options_es_20x9", Options)
-            .size(1200, 540)
-            .es()
-            .device(Touch),
         Shot::new("controls", Pause).prepare(controls),
         Shot::new("controls_pad_es", Pause)
             .es()
             .device(Gamepad)
             .prepare(pad_controls),
-        Shot::new("controls_touch_4x3", Pause)
-            .size(800, 600)
-            .device(Touch)
-            .prepare(touch_controls),
         Shot::new("credits", Credits),
         Shot::new("credits_es_4x3", Credits).size(800, 600).es(),
         Shot {
@@ -358,7 +496,10 @@ fn gallery() {
         panic!("set UI_OUT to an existing folder")
     };
     let only = std::env::var("UI_ONLY").unwrap_or_default();
-    for s in shots().iter().filter(|s| s.name.contains(&only)) {
+    let forced = std::env::var("UI_LANG").ok();
+    let forced = forced.and_then(|l| Lang::from_code(&l));
+    for mut s in shots().into_iter().filter(|s| s.name.contains(&only)) {
+        s.lang = forced.unwrap_or(s.lang);
         s.take(Path::new(&folder));
     }
 }

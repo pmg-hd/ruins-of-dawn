@@ -20,6 +20,7 @@ pub struct GpuMaterial {
     pub alpha: Alpha,
     pub double_sided: bool,
     pub outline: bool,
+    pub glows: bool,
 }
 
 impl GpuMaterial {
@@ -27,6 +28,8 @@ impl GpuMaterial {
     pub fn blends(&self) -> bool {
         self.alpha == Alpha::Blend || self.shading == Shading::Water
     }
+
+    fn solid(&self) -> bool { self.alpha == Alpha::Opaque && self.shading == Shading::Toon }
 }
 
 /// Bounding sphere in object space.
@@ -162,6 +165,7 @@ impl Store {
             alpha: m.alpha,
             double_sided: m.double_sided,
             outline: m.outline > 0.0,
+            glows: m.emissive != Vec3::ZERO,
         });
         MatId(self.materials.len() as u32 - 1)
     }
@@ -172,11 +176,18 @@ impl Store {
         let indices = wound(&m.indices, |i| m.verts.get(i).map(|v| (v.pos.into(), v.normal.into())));
         let outlined = mats().any(|x| x.outline);
         let smooth = if outlined { smooth_normals(&m.verts) } else { vec![[0i8; 4]; m.verts.len()] };
+        let bounds = Sphere::of(m.verts.iter().map(|v| Vec3::from(v.pos)));
+        let mut verts = std::borrow::Cow::from(&m.verts);
+        if bounds.radius > SCENERY {
+            for p in parts.iter().filter(|p| self.materials[p.mat.0 as usize].solid()) {
+                lift_details(verts.to_mut(), &indices[p.start as usize..(p.start + p.count) as usize]);
+            }
+        }
         let mesh = Mesh {
-            verts: vertex_buffer(gpu, bytemuck::cast_slice(&m.verts)),
+            verts: vertex_buffer(gpu, bytemuck::cast_slice(&verts)),
             smooth: vertex_buffer(gpu, bytemuck::cast_slice(&smooth)),
             indices: index_buffer(gpu, &indices),
-            bounds: Sphere::of(m.verts.iter().map(|v| Vec3::from(v.pos))),
+            bounds,
             has_opaque: mats().any(|x| !x.blends()),
             has_blend: mats().any(|x| x.blends()),
             foliage: !parts.is_empty() && mats().all(|x| x.shading == Shading::Foliage),
@@ -397,19 +408,77 @@ fn half_size(w: usize, h: usize, src: &[u8], decode: &[f32], encode: &[u8]) -> M
     (nw as u32, nh as u32, out)
 }
 
+/// Meshes with a larger radius, in metres, are scenery: many pieces in one mesh, which often lie on the same plane.
+const SCENERY: f32 = 4.0;
+
+/// Coplanar surfaces flicker. Every piece of the part therefore grows by a few millimetres, small ones more than large ones, so that
+/// a moulding always covers its wall and a slab the rock below it.
+fn lift_details(verts: &mut [Vertex], indices: &[u32]) {
+    let mut corners: HashMap<[i32; 3], usize> = HashMap::new();
+    let mut used: Vec<u32> = indices.to_vec();
+    used.sort_unstable();
+    used.dedup();
+    let corner: HashMap<u32, usize> = used
+        .iter()
+        .map(|&i| {
+            let next = corners.len();
+            (i, *corners.entry(corner_key(&verts[i as usize])).or_insert(next))
+        })
+        .collect();
+    // Pieces are the sets of corners that triangles connect.
+    let mut parent: Vec<usize> = (0..corners.len()).collect();
+    fn root(parent: &mut [usize], mut i: usize) -> usize {
+        while parent[i] != i {
+            parent[i] = parent[parent[i]];
+            i = parent[i];
+        }
+        i
+    }
+    for t in indices.chunks_exact(3) {
+        let [a, b, c] = [t[0], t[1], t[2]].map(|i| root(&mut parent, corner[&i]));
+        parent[b] = a;
+        let c = root(&mut parent, c);
+        parent[c] = root(&mut parent, a);
+    }
+    let mut boxes = vec![(Vec3::INFINITY, Vec3::NEG_INFINITY); parent.len()];
+    let mut normals: Vec<Vec<Vec3>> = vec![vec![]; parent.len()];
+    for i in &used {
+        let (v, k) = (&verts[*i as usize], corner[i]);
+        let piece = &mut boxes[root(&mut parent, k)];
+        *piece = (piece.0.min(v.pos.into()), piece.1.max(v.pos.into()));
+        add_direction(&mut normals[k], v);
+    }
+    for i in &used {
+        let (v, k) = (&mut verts[*i as usize], corner[i]);
+        let (lo, hi) = boxes[root(&mut parent, k)];
+        // Two pieces of the same size still need different heights: their place decides.
+        let place = lo.to_array().iter().zip(hi.to_array()).fold(0u32, |h, (a, b)| (h.rotate_left(5) ^ a.to_bits() ^ b.to_bits()).wrapping_mul(0x9E37_79B1));
+        let size = (hi - lo).max(Vec3::splat(0.02)).element_product().cbrt();
+        let lift = 0.001 * (6.0 - size.log2()).max(0.0) + 0.00008 * (place >> 29) as f32;
+        // Moves every face that meets here by `lift`, so that edges stay closed.
+        let sum: Vec3 = normals[k].iter().sum();
+        let miter = sum * (normals[k].len() as f32 / sum.length_squared().max(0.5));
+        v.pos = (Vec3::from(v.pos) + miter * lift).to_array();
+    }
+}
+
+fn corner_key(v: &Vertex) -> [i32; 3] { v.pos.map(|c| (c * 2048.0).round() as i32) }
+
+/// Counts each direction once: a face split in many triangles must not outweigh the others.
+fn add_direction(normals: &mut Vec<Vec3>, v: &Vertex) {
+    let n = Vec3::from(v.normal).normalize_or_zero();
+    if !normals.iter().any(|m| m.dot(n) > 0.99) {
+        normals.push(n);
+    }
+}
+
 /// Averages the normals of coincident vertices so that hard edges do not split the outline hull.
 fn smooth_normals(verts: &[Vertex]) -> Vec<[i8; 4]> {
-    let key = |v: &Vertex| v.pos.map(|c| (c * 2048.0).round() as i32);
     let mut sums: HashMap<[i32; 3], Vec<Vec3>> = HashMap::new();
     for v in verts {
-        let normals = sums.entry(key(v)).or_default();
-        let n = Vec3::from(v.normal).normalize_or_zero();
-        // Count each direction once: a face split in many triangles must not outweigh the others.
-        if !normals.iter().any(|m| m.dot(n) > 0.99) {
-            normals.push(n);
-        }
+        add_direction(sums.entry(corner_key(v)).or_default(), v);
     }
-    let average = |v: &Vertex| sums[&key(v)].iter().sum::<Vec3>().normalize_or(Vec3::from(v.normal));
+    let average = |v: &Vertex| sums[&corner_key(v)].iter().sum::<Vec3>().normalize_or(Vec3::from(v.normal));
     verts.iter().map(|v| (average(v) * 127.0).extend(0.0).to_array().map(|c| c as i8)).collect()
 }
 
@@ -447,6 +516,17 @@ mod tests {
         let facing = |n: Vec3| wound(&[0, 1, 2], |i| p.get(i).map(|p| (*p, n)));
         assert_eq!((facing(Vec3::Z), facing(-Vec3::Z)), (vec![0, 1, 2], vec![0, 2, 1]));
         assert_eq!(wound(&[0, 1, 9], |i| p.get(i).map(|p| (*p, Vec3::Z))), [0, 0, 0]);
+    }
+
+    #[test]
+    fn details_rise_above_the_surface_they_lie_on() {
+        // A tile flush with a large floor, both facing up.
+        let square = |half: f32| [[-half, -half], [half, -half], [half, half], [-half, half]].map(|[x, z]| Vertex { pos: [x, 2.0, z], normal: [0.0, 1.0, 0.0], ..Default::default() });
+        let mut verts = [square(12.0), square(0.4)].concat();
+        lift_details(&mut verts, &[0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+        let height = |i: usize| verts[i].pos[1] - 2.0;
+        assert!((0..4).all(|i| height(i) == height(0)) && (4..8).all(|i| height(i) == height(4)));
+        assert!(height(4) > height(0) + 0.001 && height(4) < 0.015, "{} {}", height(0), height(4));
     }
 
     #[test]

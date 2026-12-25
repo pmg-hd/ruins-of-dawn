@@ -46,6 +46,7 @@ fn east(b: &mut Builder) {
     let isle = Island {
         discs: vec![(vec3(46.5, Y, z), 8.0)],
         flats: vec![(vec2(44.0, z), 6.5, Y - 0.04)],
+        thickets: vec![(vec2(42.2, z + 4.0), 1.7), (vec2(41.8, z - 3.9), 1.8)],
         bumps: 0.15,
         depth: 15.0,
         seed: 11.0,
@@ -111,6 +112,7 @@ fn west(b: &mut Builder) {
     let isle = Island {
         discs: vec![(vec3(-59.0, WEST_Y, z), 7.8)],
         flats: vec![(vec2(-56.0, z), 6.5, WEST_Y - 0.04)],
+        thickets: vec![(vec2(-55.0, z + 4.1), 2.1)],
         bumps: 0.15,
         depth: 16.0,
         seed: 12.0,

@@ -20,6 +20,8 @@ pub enum Item {
     Effects,
     Sensitivity,
     InvertY,
+    TouchButtons,
+    Stick,
     /// Device tabs of the controls page.
     Tabs,
 }
@@ -42,6 +44,8 @@ impl Item {
             Item::Effects => "ui.options.effects",
             Item::Sensitivity => "ui.options.sensitivity",
             Item::InvertY => "ui.options.invert_y",
+            Item::TouchButtons => "ui.options.touch_buttons",
+            Item::Stick => "ui.options.stick",
         }
     }
     pub fn is_slider(self) -> bool {
@@ -52,7 +56,12 @@ impl Item {
         self.is_slider()
             || matches!(
                 self,
-                Item::Language | Item::Quality | Item::InvertY | Item::Tabs
+                Item::Language
+                    | Item::Quality
+                    | Item::InvertY
+                    | Item::TouchButtons
+                    | Item::Stick
+                    | Item::Tabs
             )
     }
 }
@@ -88,6 +97,8 @@ impl Row {
 pub struct Context {
     pub can_continue: bool,
     pub can_exit: bool,
+    /// The game is or has been played with fingers.
+    pub touch: bool,
 }
 
 const ROW: f32 = 50.0;
@@ -134,12 +145,17 @@ pub fn rows(screen: Screen, ctx: &Context, w: f32, h: f32) -> Vec<Row> {
             400.0,
         ),
         Screen::Options => {
-            let items = [Language, Quality, Music, Effects, Sensitivity, InvertY];
-            let mut rows = column(&items, w * 0.5, panel.min.y + 128.0, panel.size().x - 90.0);
-            // Taller rows: these are dragged and tapped more precisely.
+            let mut items = vec![Language, Quality, Music, Effects, Sensitivity, InvertY];
+            // Taller rows where they fit: these are dragged and tapped more precisely.
+            let (mut top, mut pitch, mut height) = (122.0, 64.0, 58.0);
+            if ctx.touch {
+                items.extend([TouchButtons, Stick]);
+                (top, pitch, height) = (106.0, 54.0, 50.0);
+            }
+            let mut rows = column(&items, w * 0.5, 0.0, panel.size().x - 90.0);
             for (i, r) in rows.iter_mut().enumerate() {
-                let y = panel.min.y + 122.0 + i as f32 * 64.0;
-                r.rect = Rect::new(r.rect.min.x, y, r.rect.size().x, 58.0);
+                let y = panel.min.y + top + i as f32 * pitch;
+                r.rect = Rect::new(r.rect.min.x, y, r.rect.size().x, height);
             }
             back(&mut rows);
             rows
@@ -311,6 +327,7 @@ mod tests {
     const CTX: Context = Context {
         can_continue: true,
         can_exit: true,
+        touch: true,
     };
 
     fn press() -> Btn {

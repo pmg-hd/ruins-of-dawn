@@ -37,6 +37,7 @@ fn meadow(b: &mut Builder) {
         discs: vec![(vec3(0.0, 0.0, -8.0), 11.0), (vec3(1.0, 0.1, 8.0), 12.5)],
         flats: vec![(vec2(0.0, -6.0), 2.0, 0.1), (vec2(0.0, 17.0), 3.0, 0.42), (vec2(-9.0, -13.5), 1.0, 0.3)],
         paths: vec![(vec![vec2(0.0, -8.0), vec2(1.8, 0.0), vec2(-0.6, 9.0), vec2(0.0, 18.0)], 1.1)],
+        thickets: vec![(vec2(-6.0, 6.8), 2.2), (vec2(5.6, 3.6), 2.3)],
         seed: 1.0,
         ..Default::default()
     };
@@ -91,6 +92,7 @@ pub fn finish_island(b: &mut Builder, isle: &Island, bushes: u32) {
         terrain::bush(b, at, rng.range(0.45, 0.85), rng.range(0.0, 0.5), left * 13 + isle.seed as u32);
     }
     isle.build(b);
+    terrain::grow_thickets(b, isle);
     terrain::grow_grass(b, isle);
 }
 fn blocked(b: &Builder, p: Vec2) -> bool {
@@ -195,6 +197,7 @@ fn terrace(b: &mut Builder) {
         discs: vec![(vec3(-1.0, TERRACE, 62.5), 9.5), (vec3(8.5, TERRACE, 67.0), 9.0)],
         flats: vec![(vec2(0.0, 56.0), 6.5, TERRACE - 0.03), (vec2(9.0, 74.0), 3.5, TERRACE - 0.03), (vec2(-6.5, 66.0), 2.5, TERRACE + 0.1)],
         paths: vec![(vec![vec2(-5.5, 55.0), vec2(-1.0, 60.0), vec2(4.0, 65.5), vec2(9.0, 73.0)], 1.1)],
+        thickets: vec![(vec2(9.4, 64.4), 2.2), (vec2(-4.6, 62.4), 1.9)],
         depth: 22.0,
         seed: 3.0,
         ..Default::default()

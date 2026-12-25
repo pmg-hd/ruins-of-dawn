@@ -1,6 +1,6 @@
 //! Ties the systems together: fixed 60 Hz step, event dispatch and `Frame` assembly.
 use crate::{anim::Animator, audio::{Audio, Surroundings}, camera::CameraRig, character::Kaia, combat::Combat, enemies::Enemies, gpu::Gpu, input::TouchView, mood::{Facts, NEAR, Reader},
-    player::Player, render::{Quality, Renderer}, types::*, ui::{Hud, Run, Screen, Ui, UiAction}, voice::Voice, world::{World, physics::Physics}};
+    player::Player, render::{Quality, Renderer}, types::*, ui::{Hud, Run, Screen, TouchLayout, Ui, UiAction, touch::Situation}, voice::Voice, world::{World, physics::Physics}};
 
 pub const STEP: f32 = 1.0 / 60.0;
 
@@ -12,6 +12,8 @@ pub struct Game {
     pub anim: Animator, pub ui: Ui, pub checkpoint: u32, pub particles: crate::particles::Particles,
     time: f32, acc: f32, slowmo: f32, hurt: f32, fade: f32, dead_t: f32, fps: f32, mood: Reader, voice: Voice, stats: Stats, /// Input that waits for the next fixed step: above 60 Hz many frames run none.
     pending: Input,
+    /// Where she last rustled through high grass.
+    grass: Option<Vec3>,
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)] #[serde(default)] pub struct Stats { pub shots: u32, pub hits: u32, pub kills: u32, pub deaths: u32, pub seconds: f32 }
 
@@ -23,7 +25,7 @@ impl Game {
         let c = world.checkpoints[0];
         Self { enemies: Enemies::new(gpu, r), combat: Combat::new(gpu, r), kaia: Kaia::new(gpu, r), ui: Ui::new(gpu, r), anim: Animator::new(),
             player: Player::new(c.pos, c.yaw), cam: CameraRig::new(c.yaw), world, ph, checkpoint: 0, particles: Default::default(),
-            time: 0.0, acc: 0.0, slowmo: 0.0, hurt: 0.0, fade: 1.0, dead_t: 0.0, fps: 60.0, mood: Reader::default(), voice: Voice::default(), stats: Stats::default(), pending: Input::default() }
+            time: 0.0, acc: 0.0, slowmo: 0.0, hurt: 0.0, fade: 1.0, dead_t: 0.0, fps: 60.0, mood: Reader::default(), voice: Voice::default(), stats: Stats::default(), pending: Input::default(), grass: None }
     }
 
     /// Jumps to a checkpoint with a consistent world (also used by tests).
@@ -89,17 +91,17 @@ impl Game {
             self.slowmo = (self.slowmo - dt).max(0.0);
             self.acc += dt * scale;
             let mut inp = if self.ui.screen == Screen::Play { i.clone() } else { Input::default() };
-            if self.ui.screen == Screen::Play { inp.carry(&self.pending) }
-            // The first step sees the whole turn of the frame, to tell a flick from slow aiming; the camera applies it once.
+            // The first step sees the whole turn since the last one, to tell a flick from slow aiming; the camera applies it once.
             let look = inp.look * self.cam.sensitivity;
             inp.look = look;
+            if self.ui.screen == Screen::Play { inp.carry(&self.pending) }
             while self.acc >= STEP {
                 self.acc -= STEP;
                 self.step(&inp, &mut ev);
                 inp.consume();
-                inp.look = Vec2::ZERO;
             }
-            inp.look = Vec2::ZERO;
+            // The flick of the mouse was tuned without the turns of the frames between two steps.
+            if inp.device != Device::Touch { inp.look = Vec2::ZERO }
             self.pending = inp.clone();
             inp.look = look;
             let lock = self.combat.locked.and_then(|id| self.enemies.targets().into_iter().find(|t| t.id == id)).map(|t| t.pos);
@@ -172,6 +174,33 @@ impl Game {
         }
     }
 
+    /// What a thumb could do right now; it decides which touch buttons there are.
+    fn situation(&self) -> Option<Situation> {
+        if self.ui.screen != Screen::Play { return None }
+        const FAR: f32 = 40.0;
+        /// Enemies this close are a fight, or soon will be: the pistols lock on from here.
+        const THREAT: f32 = 36.0;
+        let (p, c) = (&self.player, &self.combat);
+        // While she stands only the rustling tells where the grass is, and she walks this far between two rustles.
+        const PATCH: f32 = 1.8;
+        let hide = if p.crouching { self.world.cover() > 0.1 } else { self.grass.is_some_and(|at| at.distance(p.pos) < PATCH) };
+        let floor = self.ph.ray(p.pos + Vec3::Y * 0.3, Vec3::NEG_Y, FAR).map_or(FAR, |h| h.t - 0.3);
+        Some(Situation {
+            full: self.ui.settings().touch == TouchLayout::Full,
+            state: p.state,
+            prompt: c.prompt.or(p.prompt),
+            grapple: p.grapple_at.is_some() && p.can_throw(),
+            burst: c.can_burst(p.state),
+            hide,
+            fight: self.enemies.in_combat() || self.enemies.targets().iter().any(|t| t.pos.distance(p.chest()) < THREAT),
+            near: c.near,
+            hard_landing: p.falls_hard(floor),
+            floor,
+            hp: p.hp,
+            medkits: p.medkits,
+        })
+    }
+
     /// One fixed simulation step.
     fn step(&mut self, i: &Input, ev: &mut Vec<Event>) {
         self.time += STEP;
@@ -183,6 +212,7 @@ impl Game {
         self.player.update(STEP, i, self.cam.yaw, self.combat.aim, &mut self.world, &mut self.ph, ev);
         self.enemies.update(STEP, self.player.pos, &self.world, &self.ph, ev);
         self.world.hear(ev);
+        self.notice_grass(ev);
         let (pos, rot) = (self.player.pos, self.player.rot());
         self.anim.set_talking(self.ui.talking());
         self.anim.crouching = self.player.crouching;
@@ -200,6 +230,12 @@ impl Game {
             self.player.hurt(a, f, ev);
             if self.player.hp < before { self.hurt = 1.0 }
         }
+    }
+
+    /// High grass tells where it is by rustling at her knees. Animals rustle on the ground.
+    fn notice_grass(&mut self, ev: &[Event]) {
+        let hers = |e: &Event| matches!(e, Event::Sfx(Sfx::Rustle, at) if at.distance(self.player.pos + Vec3::Y * 0.6) < 0.4);
+        if ev.iter().any(hers) { self.grass = Some(self.player.pos) }
     }
 
     fn dispatch(&mut self, ev: Vec<Event>, audio: &mut Audio, req: &mut Vec<Request>) {
@@ -235,6 +271,7 @@ impl Game {
         let hud = Hud { hp: self.player.hp, medkits: self.player.medkits, gems: self.player.gems, secrets: self.player.secrets, focus: self.combat.focus,
             heat: self.combat.heat, prompt: self.combat.prompt.or(self.player.prompt), objective: self.world.objective, boss: self.enemies.boss(), lock, cover: self.world.cover(),
             reticle: self.combat.aim.is_some(), fps: self.fps };
+        touch.situation.set(self.situation());
         self.ui.grapple_mark = self.player.grapple_at.and_then(|p| project(&self.cam.cam, aspect, p));
         self.ui.draw(&mut f.ui, aspect, &hud, touch, device);
         f
@@ -301,5 +338,272 @@ mod tests {
 
         b.leave(None);
         assert_eq!(b.ui.saved_run().map(|r| r.left), Some(None), "closed on purpose");
+    }
+    use crate::{input::{InputState, tests::{finger, slide}}, ui::touch::{self, ATTACK, CONTEXT, DODGE, JUMP, PAUSE}};
+
+    /// A phone: fingers go in like on the real one and the game answers through `TouchView`, as in the main loop.
+    struct Phone { gpu: Gpu, r: Renderer, g: Game, input: InputState, audio: Audio, frame: Frame, dt: f32 }
+    /// What the helpers of the input tests take for the window.
+    const WINDOW: (u32, u32) = (1600, 720);
+    const THUMB: Vec2 = vec2(230.0, 520.0);
+
+    impl Phone {
+        fn new(size: (u32, u32), q: Quality) -> Option<Self> {
+            let gpu = Gpu::new(None, size).ok()?;
+            let mut r = Renderer::new(&gpu, q);
+            let mut g = Game::new(&gpu, &mut r);
+            g.ui.screen = Screen::Play;
+            Some(Self { gpu, r, g, input: InputState::default(), audio: Audio::new(None), frame: Frame::default(), dt: STEP + 1e-6 })
+        }
+        fn run(&mut self, frames: u32) {
+            for _ in 0..frames {
+                let i = self.input.poll(self.dt, self.g.ui.screen == Screen::Play);
+                self.g.update(self.dt, &i, &mut self.audio);
+                self.frame = self.g.frame(self.gpu.size, &self.input.touch(), i.device);
+            }
+        }
+        fn start(&mut self, checkpoint: u32) {
+            self.g.ui.screen = Screen::Play;
+            self.g.warp(checkpoint);
+            self.walk(Vec2::ZERO);
+            self.run(30);
+        }
+        fn place(&mut self, at: Vec3, yaw: f32) {
+            self.g.player.respawn(at, yaw);
+            self.g.cam.snap(at, yaw);
+            self.run(20);
+        }
+        fn slide(&mut self, id: u64, to: Vec2) { self.input.event(&slide(id, to), WINDOW) }
+        /// The nearest enemy, once the guardians of the clearing are awake.
+        fn fight(&mut self) -> Target {
+            self.start(3);
+            self.walk(Vec2::Y);
+            assert!(self.until(600, |p| p.g.enemies.in_combat()), "no fight at {}", self.g.player.pos);
+            self.walk(Vec2::ZERO);
+            assert!(self.until(300, |p| p.g.enemies.targets().len() > 1 && p.shows(ATTACK) && p.shows(DODGE)));
+            let away = |t: &Target| t.pos.distance(self.g.player.pos);
+            self.g.enemies.targets().into_iter().min_by(|a, b| away(a).total_cmp(&away(b))).expect("an enemy")
+        }
+        fn down(&mut self, id: u64, at: Vec2) { self.input.event(&finger(id, at, true), WINDOW) }
+        fn up(&mut self, id: u64) { self.input.event(&finger(id, Vec2::ZERO, false), WINDOW) }
+        /// Pushes the left thumb, x right and y forward; zero lifts it.
+        fn walk(&mut self, dir: Vec2) {
+            self.up(1);
+            if dir != Vec2::ZERO {
+                self.down(1, THUMB);
+                self.slide(1, THUMB + dir * vec2(78.0, -78.0));
+            }
+        }
+        fn at(slot: usize) -> Vec2 { touch::center(&touch::MINIMAL[slot], 1600.0) }
+        fn tap(&mut self, slot: usize) {
+            self.down(2, Self::at(slot));
+            self.run(3);
+            self.up(2);
+            self.run(1);
+        }
+        fn shows(&self, slot: usize) -> bool { self.input.touch().buttons[slot].now.is_some() }
+        fn until(&mut self, frames: u32, done: impl Fn(&Self) -> bool) -> bool {
+            (0..frames).any(|_| { self.run(1); done(self) })
+        }
+        fn state(&self) -> MoveState { self.g.player.state }
+        fn save(&mut self, name: &str) {
+            let Some(out) = std::env::var_os("THUMBS_OUT") else { return };
+            let tex = self.gpu.offscreen();
+            self.r.render(&self.gpu, &tex.create_view(&Default::default()), &self.frame);
+            self.gpu.save_png(&tex, &std::path::Path::new(&out).join(format!("{name}_{}.png", self.gpu.size.0))).expect("a writable folder");
+        }
+    }
+
+    #[test]
+    fn two_thumbs_play_the_game() {
+        let Some(mut p) = Phone::new((156, 72), Quality::Low) else { return eprintln!("no GPU: skipped") };
+        let from = p.g.player.pos;
+        p.down(9, vec2(800.0, 200.0));
+        p.up(9);
+        p.run(30);
+        let on = |p: &Phone| (0..touch::MINIMAL.len()).filter(|&i| p.shows(i)).collect::<Vec<_>>();
+        assert_eq!(on(&p), [JUMP, PAUSE], "a calm start");
+        p.walk(Vec2::Y);
+        p.run(60);
+        assert!(p.g.player.pos.z > from.z + 2.0, "{}", p.g.player.pos);
+        p.tap(JUMP);
+        assert_eq!(p.state(), MoveState::Jump);
+        p.walk(Vec2::ZERO);
+        p.down(2, Phone::at(PAUSE));
+        p.run(2);
+        p.up(2);
+        assert_eq!(p.g.ui.screen, Screen::Pause);
+        p.g.ui.screen = Screen::Play;
+        p.run(60);
+
+        // The guardians of the clearing bring the fight buttons, and firing with the thumb locks on.
+        p.fight();
+        p.down(2, Phone::at(ATTACK));
+        assert!(p.until(90, |p| p.g.combat.locked.is_some() && p.g.stats.shots > 0));
+        p.up(2);
+        p.tap(DODGE);
+        assert_eq!(p.state(), MoveState::Dodge);
+        assert!(p.g.combat.locked.is_some(), "the lock outlasts the shot");
+    }
+
+    #[test]
+    fn high_grass_offers_to_hide_her() {
+        let Some(mut p) = Phone::new((156, 72), Quality::Low) else { return eprintln!("no GPU: skipped") };
+        p.start(0);
+        p.g.notice_grass(&[Event::Sfx(Sfx::Rustle, p.g.player.pos + vec3(0.5, 0.0, 0.5))]);
+        assert!(p.g.grass.is_none(), "a rabbit");
+        // Right through a patch, and back into the middle of it.
+        p.place(vec3(-6.0, 0.1, 3.4), 0.0);
+        p.walk(Vec2::Y);
+        assert!(p.until(120, |p| p.shows(CONTEXT)), "nothing at {}", p.g.player.pos);
+        p.run(15);
+        p.walk(Vec2::ZERO);
+        p.run(15);
+        p.tap(CONTEXT);
+        p.run(40);
+        assert!(p.g.player.crouching && p.g.anim.crouching && p.g.world.cover() > 0.5, "{}", p.g.player.pos);
+        assert!(p.shows(CONTEXT));
+        // Out of the grass there is nothing to hide in.
+        p.walk(Vec2::Y);
+        assert!(p.until(300, |p| !p.g.player.crouching), "{}", p.g.player.pos);
+        assert!(p.g.player.pos.z < 11.0, "{}", p.g.player.pos);
+        p.start(0);
+        assert!(!p.shows(CONTEXT));
+    }
+
+    #[test]
+    fn a_camera_drag_never_drops_her() {
+        let Some(mut p) = Phone::new((156, 72), Quality::Low) else { return eprintln!("no GPU: skipped") };
+        p.down(9, vec2(800.0, 200.0));
+        p.up(9);
+        p.start(0);
+        p.place(vec3(2.4, 0.9, 47.0), 0.0);
+        p.walk(Vec2::Y);
+        p.run(14);
+        p.tap(JUMP);
+        assert!(p.until(90, |p| p.state() == MoveState::LedgeHang), "{:?} at {}", p.state(), p.g.player.pos);
+        p.walk(Vec2::ZERO);
+        p.run(20);
+        assert!(p.shows(DODGE));
+        let (yaw, hold) = (p.g.cam.yaw, p.g.player.pos);
+        p.down(2, Phone::at(DODGE));
+        for n in 1..20 {
+            p.slide(2, Phone::at(DODGE) - vec2(n as f32 * 6.0, 0.0));
+            p.run(1);
+        }
+        p.up(2);
+        p.run(30);
+        assert!(p.state() == MoveState::LedgeHang && p.g.player.pos.distance(hold) < 0.05);
+        assert!((p.g.cam.yaw - yaw).abs() > 0.3, "it turned the view");
+        p.tap(DODGE);
+        assert!(p.until(60, |p| p.g.player.on_ground()));
+    }
+
+    #[test]
+    fn a_kick_after_a_shot_keeps_the_focus() {
+        let Some(mut p) = Phone::new((156, 72), Quality::Low) else { return eprintln!("no GPU: skipped") };
+        let t = p.fight();
+        let side = (p.g.player.pos - t.pos).with_y(0.0).normalize();
+        p.place(t.pos.with_y(p.g.player.pos.y) + side * (t.radius + 1.0), dir_yaw(-side));
+        p.g.player.hp = 1.0;
+        p.g.combat.focus = 1.0;
+        p.down(2, Phone::at(ATTACK));
+        p.run(20);
+        p.up(2);
+        p.run(6);
+        assert!(p.g.combat.near, "{:?}", p.state());
+        p.tap(ATTACK);
+        assert_eq!((p.state(), p.g.combat.focus), (MoveState::Melee, 1.0));
+    }
+
+    #[test]
+    fn holding_the_button_moves_a_block() {
+        let Some(mut p) = Phone::new((156, 72), Quality::Low) else { return eprintln!("no GPU: skipped") };
+        p.start(5);
+        let b = p.g.world.blocks[0];
+        p.place(b.pos - vec3(0.0, b.half.y - 0.05, b.half.z + 0.5), 0.0);
+        assert!(p.shows(CONTEXT));
+        p.down(2, Phone::at(CONTEXT));
+        p.walk(Vec2::Y);
+        p.run(120);
+        let moved = p.g.world.blocks[0].pos.distance(b.pos);
+        assert!(p.state() == MoveState::Push && moved > 1.0, "{:?} {moved}", p.state());
+    }
+
+    /// Above 60 Hz many frames run no step; what the thumb did in them counts all the same.
+    #[test]
+    fn a_swipe_changes_the_target_at_every_frame_rate() {
+        let Some(mut p) = Phone::new((156, 72), Quality::Low) else { return eprintln!("no GPU: skipped") };
+        for hz in [60, 90, 120] {
+            p.dt = STEP + 1e-6;
+            p.fight();
+            p.down(2, Phone::at(ATTACK));
+            assert!(p.until(90, |p| p.g.combat.locked.is_some()));
+            p.dt = 1.0 / hz as f32;
+            let first = p.g.combat.locked;
+            // The other one may stand on either side.
+            let changed = [1.0, -1.0].into_iter().any(|side| {
+                let frames = hz / 10;
+                for n in 1..=frames {
+                    p.slide(2, Phone::at(ATTACK) + vec2(side * 65.0 * n as f32 / frames as f32, 0.0));
+                    p.run(1);
+                }
+                let changed = p.g.combat.locked != first;
+                p.slide(2, Phone::at(ATTACK));
+                p.run(hz / 2);
+                changed
+            });
+            p.up(2);
+            assert!(changed, "at {hz} Hz");
+        }
+    }
+
+    /// Pictures of the game as it looks on a phone: `THUMBS_OUT=dir cargo test --lib thumbs_gallery -- --ignored`, in Spanish with `THUMBS_LANG=es`.
+    #[test]
+    #[ignore = "writes images for a person to look at"]
+    fn thumbs_gallery() {
+        if let Some(l) = std::env::var("THUMBS_LANG").ok().and_then(|l| crate::i18n::Lang::from_code(&l)) { crate::i18n::set(l) }
+        for size in [(1560, 720), (960, 720)] {
+            let mut p = Phone::new(size, Quality::Medium).expect("a GPU");
+            p.down(9, vec2(800.0, 200.0));
+            p.up(9);
+            p.start(0);
+            p.save("first_time");
+            p.walk(Vec2::Y);
+            p.run(80);
+            let block = p.g.world.blocks[0].pos - vec3(0.0, p.g.world.blocks[0].half.y - 0.05, p.g.world.blocks[0].half.z + 1.2);
+            // Where she starts, and when she jumps.
+            for (name, checkpoint, from, jumps) in [
+                ("cliff", 0, vec3(0.0, 0.1, 10.0), &[][..]),
+                ("ledge", 0, vec3(2.4, 0.9, 47.0), &[14]),
+                ("ring", 2, vec3(2.0, 15.3, 110.0), &[25]),
+                ("vines", 1, vec3(9.4, 8.5, 97.0), &[]),
+                ("pole", 2, vec3(2.0, 15.3, 129.5), &[12]),
+                ("clearing", 3, vec3(0.0, 18.1, 158.0), &[]),
+                ("puzzle", 5, block, &[]),
+                ("shaft", 8, Vec3::ZERO, &[]),
+                ("arena", 9, Vec3::ZERO, &[]),
+            ] {
+                p.start(checkpoint);
+                if from != Vec3::ZERO { p.place(from, 0.0) }
+                p.walk(Vec2::Y);
+                let (mut last, mut shots) = (vec![], 0);
+                for n in 0..420 {
+                    if jumps.contains(&n) { p.down(2, Phone::at(JUMP)) }
+                    p.run(1);
+                    if jumps.contains(&(n - 6)) { p.up(2) }
+                    if name == "ring" && n == 48 { p.down(3, Phone::at(CONTEXT)) }
+                    if name == "ring" && n == 60 { p.up(3) }
+                    if name == "puzzle" && n == 60 { p.walk(Vec2::ZERO); p.tap(CONTEXT) }
+                    // One picture for each new set of buttons, once it has faded in.
+                    let slots = p.input.touch().buttons;
+                    let on: Vec<_> = slots.iter().map(|i| i.now.map(|n| n.want.icon)).collect();
+                    if on != last && shots < 5 && slots.iter().filter_map(|b| b.now).all(|n| n.age > 0.3) {
+                        p.save(&format!("{name}_{n:03}_{:?}", p.state()));
+                        (last, shots) = (on, shots + 1);
+                    }
+                }
+            }
+        }
     }
 }

@@ -116,12 +116,13 @@ impl Input {
         [&mut self.jump, &mut self.interact, &mut self.grapple, &mut self.dodge, &mut self.fire, &mut self.aim, &mut self.melee, &mut self.heal,
             &mut self.walk, &mut self.crouch, &mut self.lamp]
     }
-    /// Adds the presses and releases of an earlier frame that no fixed step has seen.
+    /// Adds the presses, releases and turning of an earlier frame that no fixed step has seen.
     pub fn carry(&mut self, old: &Input) {
+        self.look += old.look;
         for (b, o) in self.actions().into_iter().zip(old.clone().actions()) { b.pressed |= o.pressed; b.released |= o.released }
     }
-    /// Marks every press and release as seen.
-    pub fn consume(&mut self) { for b in self.actions() { b.pressed = false; b.released = false } }
+    /// Marks every press, release and turn as seen.
+    pub fn consume(&mut self) { self.look = Vec2::ZERO; for b in self.actions() { b.pressed = false; b.released = false } }
 }
 
 // ---------- Movement and animation ----------
@@ -192,9 +193,10 @@ mod tests {
     fn a_press_waits_for_a_step() {
         let tap = Btn { held: true, pressed: true, released: false };
         let mut frame = Input::default();
-        frame.carry(&Input { jump: tap, ..Default::default() });
-        assert!(frame.jump.pressed && !frame.jump.held && !frame.fire.pressed);
+        frame.look = Vec2::X;
+        frame.carry(&Input { jump: tap, look: Vec2::X, ..Default::default() });
+        assert!(frame.jump.pressed && !frame.jump.held && !frame.fire.pressed && frame.look.x == 2.0);
         frame.consume();
-        assert!(!frame.jump.pressed);
+        assert!(!frame.jump.pressed && frame.look == Vec2::ZERO);
     }
 }

@@ -28,6 +28,7 @@ impl Enemies {
     pub fn draw(&self, f: &mut Frame) {
         for g in self.guardians.iter().filter(|g| g.mode != Mode::Gone) {
             draw_guardian(&self.models, g, self.time, f);
+            draw_mark(&self.models, g, f);
         }
         if let Some(b) = self.boss.as_ref().filter(|b| b.mode != colossus::Mode::Gone) {
             draw_colossus(&self.models, b, self.time, f);
@@ -78,6 +79,25 @@ fn draw_guardian(m: &Models, g: &Guardian, time: f32, f: &mut Frame) {
         let back = core.point(vec3(0.0, 0.14, -0.62));
         glow(f, back, 0.8, color, 0.5 + 0.2 * (time * 4.0).sin());
     }
+}
+
+/// Mark over the head, always turned to the camera and readable from afar: it fills with doubt and turns red with the alarm.
+fn draw_mark(m: &Models, g: &Guardian, f: &mut Frame) {
+    let Some((k, alarm)) = g.mark() else { return };
+    let head = g.crown();
+    let to = f.camera.eye - head;
+    let size = 0.3 + 0.017 * to.length();
+    let (mesh, size) = if alarm {
+        // Pops up and settles, then shrinks away.
+        let age = 1.0 - k;
+        (m.alarm, size * 1.2 * (1.0 + 0.7 * (1.0 - age * 7.0).max(0.0)) * (k * 6.0).min(1.0))
+    } else {
+        let Some(full) = m.doubt.len().checked_sub(1) else { return };
+        (m.doubt[((k * full as f32).ceil() as usize).min(full)], size * (k * 12.0).min(1.0))
+    };
+    let at = head + Vec3::Y * (0.5 + size * 0.5);
+    let tilt = Quat::from_rotation_y(dir_yaw(to)) * Quat::from_rotation_x(-to.y.atan2(to.with_y(0.0).length()));
+    f.draws.push(Draw::new(mesh, Mat4::from_scale_rotation_translation(Vec3::splat(size), tilt, at)));
 }
 
 /// Trail behind a sweeping blow. `dir` = 1 from right to left; `k` 0..1 = progress of the cut and its afterglow.

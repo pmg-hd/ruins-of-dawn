@@ -9,19 +9,21 @@ const LEATHER_SHADE: Vec3 = vec3(0.60, 0.50, 0.62);
 
 struct Look {
     texture: Option<&'static str>,
+    /// Shading data instead of colours: the shadow shape of the face, the ring of light on the hair.
+    map: Option<&'static str>,
     material: Material,
 }
 
 fn look(part: &str) -> Look {
     let m = Material::default();
-    let hair = Material { shading: Shading::Hair, color: vec4(1.06, 1.045, 1.0, 1.0), shade: vec3(0.93, 0.82, 0.66), outline_color: vec3(0.42, 0.24, 0.1), ..m.clone() };
+    let hair = Material { shading: Shading::Hair, color: vec4(1.06, 1.045, 1.0, 1.0), shade: vec3(0.95, 0.83, 0.71), outline_color: vec3(0.42, 0.24, 0.1), ..m.clone() };
     let eye = Material { shading: Shading::Eye, shade: vec3(0.8, 0.82, 0.92), ..m.clone() };
     let line = Material { shading: Shading::Eye, alpha: Alpha::Blend, double_sided: true, ..m.clone() };
     let cloth = Material { shading: Shading::Skin, shade: vec3(0.74, 0.65, 0.67), outline: LINE, outline_color: PLUM, ..m.clone() };
     let (texture, material) = match part {
         "skin" => ("skin", Material { shading: Shading::Skin, shade: vec3(0.90, 0.70, 0.70), outline: LINE, outline_color: vec3(0.45, 0.2, 0.24), ..m }),
         "face" => ("face", Material { shading: Shading::Face, shade: vec3(0.94, 0.77, 0.76), outline: LINE, outline_color: vec3(0.45, 0.2, 0.24), ..m }),
-        "mouth" => ("mouth", Material { shading: Shading::Unlit, ..m }),
+        "mouth" => ("mouth", eye),
         "eye_white" => ("eye_white", eye),
         "iris" => ("iris", Material { alpha: Alpha::Cutout, ..eye }),
         "eye_light" => ("eye_light", Material { emissive: Vec3::splat(0.4), ..line }),
@@ -35,9 +37,14 @@ fn look(part: &str) -> Look {
         "gear" => ("gear", Material { shade: LEATHER_SHADE, ..cloth }),
         "cloth" => ("cloth", cloth),
         "glow" => ("gear", Material { shading: Shading::Unlit, emissive: vec3(0.35, 0.9, 0.9), outline: LINE, ..m }),
-        _ => return Look { texture: None, material: cloth },
+        _ => return Look { texture: None, map: None, material: cloth },
     };
-    Look { texture: Some(texture), material }
+    let map = match part {
+        "face" => Some("face_map"),
+        "hair" => Some("hair_map"),
+        _ => None,
+    };
+    Look { texture: Some(texture), map, material }
 }
 
 /// Registers materials, sharing the textures that several parts use.
@@ -48,8 +55,10 @@ pub struct Wardrobe {
 
 impl Wardrobe {
     pub fn material(&mut self, gpu: &Gpu, r: &mut Renderer, part: &str) -> MatId {
-        let Look { texture, mut material } = look(part);
-        material.base = texture.map(|name| *self.textures.entry(name).or_insert_with(|| r.add_texture(gpu, &decode(name))));
+        let Look { texture, map, mut material } = look(part);
+        let mut load = |name| *self.textures.entry(name).or_insert_with(|| r.add_texture(gpu, &decode(name)));
+        material.base = texture.map(&mut load);
+        material.emissive_tex = map.map(&mut load);
         r.add_material(gpu, &material)
     }
 }
@@ -61,7 +70,7 @@ fn decode(name: &str) -> TextureData {
         Ok(i) => {
             let i = i.into_rgba8();
             // Straps wrap the gear texture several times around a limb.
-            TextureData { w: i.width(), h: i.height(), rgba: i.into_raw(), srgb: true, repeat: name == "gear" }
+            TextureData { w: i.width(), h: i.height(), rgba: i.into_raw(), srgb: !name.ends_with("_map"), repeat: name == "gear" }
         }
         Err(e) => {
             log::error!("kaia/{name}.png: {e}");

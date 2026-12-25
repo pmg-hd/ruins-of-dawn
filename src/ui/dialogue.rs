@@ -109,12 +109,31 @@ impl Dialogue {
     }
 }
 
+/// Hints that read differently where only the useful buttons are on screen: there they name what the player sees.
+pub(super) const TOUCH_HINTS: [(&str, &str); 9] = [
+    ("hint.move", "hint.touch.move"),
+    ("hint.grapple", "hint.touch.grapple"),
+    ("hint.push", "hint.touch.push"),
+    ("hint.slippery", "hint.touch.slippery"),
+    ("hint.shoot", "hint.touch.shoot"),
+    ("hint.dodge", "hint.touch.dodge"),
+    ("combat.hint_focus", "hint.touch.focus"),
+    ("combat.hint_heat", "hint.touch.heat"),
+    ("combat.hint_grapple", "hint.touch.plates"),
+];
+pub fn touch_hint(key: &'static str) -> &'static str {
+    let own = TOUCH_HINTS.iter().find(|(k, _)| *k == key);
+    own.map_or(key, |(_, k)| k)
+}
+
 /// Controls a hint is about, from the last part of its key (`hint.grapple`, `combat.hint_dodge`).
 fn hint_controls(key: &str) -> &'static [Icon] {
     use {Action::*, Icon::*};
     let topic = key.rsplit('.').next().unwrap_or_default();
     match topic.trim_start_matches("hint_") {
         "move" => &[Move, Look],
+        // These say in words where to touch.
+        _ if key.starts_with("hint.touch.") => &[],
         "shimmy" => &[Move],
         "ledge" | "ledge_jump" | "platforms" | "pole" | "vines" | "wave" => &[Do(Jump)],
         "push" | "reset" | "slippery" => &[Do(Interact)],
@@ -143,6 +162,16 @@ impl Hints {
     pub fn clear(&mut self) {
         *self = Self::default();
     }
+    /// The hint on screen is about this control.
+    pub fn names(&self, a: Action) -> bool {
+        let inline = |k: &str| {
+            Icon::NAMES
+                .iter()
+                .any(|(n, i)| *i == Icon::Do(a) && i18n::t(k).contains(&format!("{{{n}}}")))
+        };
+        self.line
+            .is_some_and(|k| hint_controls(k).contains(&Icon::Do(a)) || inline(k))
+    }
     fn lifetime(key: &str) -> f32 {
         4.0 + i18n::t(key).chars().count() as f32 * 0.045
     }
@@ -161,11 +190,14 @@ impl Hints {
         let alpha = show * (1.0 - ramp(self.age, Self::lifetime(key) - HINT_FADE, HINT_FADE));
         let raw = i18n::t(key);
         // Texts that name their controls inline do not need them repeated on the side.
-        let controls = if raw.contains('{') {
-            &[]
+        let mut controls = if raw.contains('{') {
+            vec![]
         } else {
-            hint_controls(key)
+            hint_controls(key).to_vec()
         };
+        if icons.minimal {
+            controls.retain(|c| *c != Icon::Do(Action::Aim));
+        }
         const ICON: f32 = 34.0;
         let widths: Vec<f32> = controls
             .iter()
@@ -224,7 +256,7 @@ pub fn ribbon_panel(p: &mut Painter, r: Rect) {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{super::touch, *};
 
     #[test]
     fn lines_queue_and_finish() {
@@ -264,5 +296,25 @@ mod tests {
         );
         assert_eq!(hint_controls("combat.hint_heat"), [Icon::Do(Action::Melee)]);
         assert!(hint_controls("hint.block_climb").is_empty());
+    }
+
+    /// With only the useful buttons on screen, a hint must not show a control that is not there.
+    #[test]
+    fn touch_hints_only_name_what_is_on_screen() {
+        for (_, key) in TOUCH_HINTS {
+            let inline = i18n::t(key).split('{').skip(1);
+            let inline = inline.filter_map(|s| Icon::from_name(s.split('}').next()?));
+            for icon in hint_controls(key).iter().copied().chain(inline) {
+                let there = match icon {
+                    Icon::Do(a) => {
+                        touch::MINIMAL.iter().any(|b| b.action == a) || a == Action::Grapple
+                    }
+                    Icon::Move | Icon::Look => key == "hint.touch.move",
+                };
+                assert!(there, "{key}: {icon:?}");
+            }
+        }
+        assert!(hint_controls("hint.touch.slippery").is_empty());
+        assert!(hint_controls("hint.touch.focus").is_empty());
     }
 }

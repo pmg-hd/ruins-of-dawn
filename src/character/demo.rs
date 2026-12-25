@@ -1,11 +1,13 @@
 //! Portraits of Kaia with the real renderer, to judge model, materials and physics without the rest of the game:
 //! `KAIA_DEMO=directory cargo test --lib character::demo`. Without the variable it is a plain smoke test.
+//! `KAIA_SHOTS=face,back` picks some of the shots; `KAIA_LIGHT` is where the sun stands (degrees to her left, 180 = behind her),
+//! `shade` or `temple`.
 use super::Kaia;
 use crate::{gpu::Gpu, render::{Quality, Renderer}, types::*};
 use std::path::Path;
 
 /// (name, eye, target, seconds of simulation before the shot, motion)
-const SHOTS: [(&str, Vec3, Vec3, f32, Motion); 15] = [
+const SHOTS: [(&str, Vec3, Vec3, f32, Motion); 16] = [
     ("front", vec3(0.0, 1.05, 3.9), vec3(0.0, 0.87, 0.0), 1.0, Motion::Stand),
     ("back", vec3(-1.0, 1.25, -3.8), vec3(0.0, 0.87, 0.0), 1.0, Motion::Stand),
     ("side", vec3(3.9, 1.05, 0.4), vec3(0.0, 0.87, 0.0), 1.0, Motion::Stand),
@@ -16,6 +18,7 @@ const SHOTS: [(&str, Vec3, Vec3, f32, Motion); 15] = [
     ("smile", vec3(-0.3, 1.56, 0.95), vec3(0.0, 1.535, 0.0), 1.0, Motion::Smile),
     ("shoulder", vec3(0.9, 1.75, 1.0), vec3(0.05, 1.34, 0.0), 1.0, Motion::Stand),
     ("waist", vec3(1.0, 1.1, 1.5), vec3(0.0, 0.92, 0.0), 1.0, Motion::Stand),
+    ("nape", vec3(-0.35, 1.85, -1.15), vec3(0.0, 1.48, 0.0), 1.0, Motion::Stand),
     ("boots", vec3(0.7, 0.6, 1.3), vec3(0.0, 0.24, 0.0), 1.0, Motion::Stand),
     ("run_back", vec3(-1.2, 1.5, -3.6), vec3(0.0, 0.9, 0.0), 1.52, Motion::Run),
     ("run_side", vec3(3.8, 1.2, 0.8), vec3(0.0, 0.87, 0.0), 1.36, Motion::Run),
@@ -82,8 +85,28 @@ fn root(motion: Motion, t: f32) -> (Vec3, Quat) {
     }
 }
 
+/// Sun, sky and lamps around her. In the shade a canopy hangs over her.
+fn light(frame: &mut Frame, canopy: MeshId, name: &str) {
+    let overhead = Draw::new(canopy, Mat4::from_translation(vec3(0.0, 7.0, frame.player_pos.z)));
+    match name {
+        "shade" => frame.draws.push(overhead),
+        "temple" => {
+            frame.env = crate::world::level::sky::environment(vec3(0.0, 20.0, 240.0));
+            frame.draws.push(overhead);
+            for x in [-3.2, 3.2] {
+                let pos = frame.player_pos + vec3(x, 1.4, 1.6);
+                frame.lights.push(PointLight { pos, color: vec3(1.0, 0.7, 0.4) * 1.05, radius: 8.0 });
+            }
+        }
+        _ => {
+            let azimuth = name.parse::<f32>().unwrap_or(34.0).to_radians();
+            frame.env.sun_dir = -(yaw_dir(azimuth) * 0.8 + Vec3::Y * 0.6);
+        }
+    }
+}
+
 fn ground(gpu: &Gpu, r: &mut Renderer) -> MeshId {
-    let mat = r.add_material(gpu, &Material { color: vec4(0.55, 0.66, 0.45, 1.0), ..Default::default() });
+    let mat = r.add_material(gpu, &Material { color: vec4(0.55, 0.66, 0.45, 1.0), double_sided: true, ..Default::default() });
     let corner = |x: f32, z: f32| Vertex { pos: [x * 60.0, 0.0, z * 60.0], normal: [0.0, 1.0, 0.0], uv: [0.0; 2], color: [255, 255, 255, 0] };
     let verts = vec![corner(-1.0, -1.0), corner(-1.0, 1.0), corner(1.0, 1.0), corner(1.0, -1.0)];
     r.add_mesh(gpu, &MeshData { verts, indices: vec![0, 1, 2, 0, 2, 3], parts: vec![Part { start: 0, count: 6, mat }] })
@@ -93,6 +116,7 @@ fn ground(gpu: &Gpu, r: &mut Renderer) -> MeshId {
 fn renders_portraits() {
     let out = std::env::var("KAIA_DEMO").ok();
     let only = std::env::var("KAIA_SHOTS").unwrap_or_default();
+    let sun = std::env::var("KAIA_LIGHT").unwrap_or_default();
     let size = if out.is_some() { (620, 900) } else { (64, 96) };
     let Ok(gpu) = Gpu::new(None, size) else { return eprintln!("no GPU: skipped") };
     let mut r = Renderer::new(&gpu, Quality::High);
@@ -114,7 +138,7 @@ fn renders_portraits() {
         }
         let (pos, _) = root(motion, seconds);
         let mut frame = Frame { player_pos: pos, ..Default::default() };
-        frame.env.sun_dir = vec3(-0.45, -0.6, -0.66);
+        light(&mut frame, floor, &sun);
         frame.camera = Camera { eye: eye + pos, target: target + pos, fov_y: 0.46, ..Default::default() };
         frame.draws.push(Draw::new(floor, Mat4::IDENTITY));
         frame.skinned.push(kaia.draw(0.0));

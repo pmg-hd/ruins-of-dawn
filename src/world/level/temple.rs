@@ -104,6 +104,9 @@ fn nave(b: &mut Builder) {
     b.show(Mat::Gold, vec3(-1.6, Y - 0.05, z0 + 1.0), vec3(-1.45, Y + 0.012, z1 - 1.0));
     b.show(Mat::Gold, vec3(1.45, Y - 0.05, z0 + 1.0), vec3(1.6, Y + 0.012, z1 - 1.0));
     b.portal_wall((-w - 1.0, w + 1.0), (Y, top), (243.0, 247.0), vec2(4.4, 6.2));
+    // The next room is wider than this one.
+    plain_wall(b, vec3(w + 1.0, Y - 0.6, 243.0), vec3(15.0, top, 247.0));
+    plain_wall(b, vec3(-15.0, Y - 0.6, 243.0), vec3(-w - 1.0, top, 247.0));
     b.floor(vec3(-3.0, Y - 0.6, 243.0), vec3(3.0, Y, 247.0));
     for s in [-1.0, 1.0] {
         b.guardian(vec3(s * 5.6, Y, 240.9), PI, 1.15);

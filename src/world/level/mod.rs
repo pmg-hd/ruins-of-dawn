@@ -1,5 +1,6 @@
 //! The whole level as data. Sections are laid out along +Z; heights and depths live next to the code that uses them.
 pub mod build;
+pub mod cover;
 pub mod decor;
 pub mod parts;
 pub mod props;
@@ -13,6 +14,8 @@ mod arena;
 mod bot;
 mod clearing;
 mod cliffs;
+#[cfg(test)]
+mod gaps;
 mod seals;
 mod temple;
 #[cfg(test)]

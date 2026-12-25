@@ -33,8 +33,9 @@ const MAGNET: f32 = 0.16;
 const HOLD: f32 = 0.9;
 /// Aiming again this soon after letting go moves the lock to the next target.
 const DOUBLE_TAP: f32 = 0.35;
-/// Accumulated look, in radians, that counts as a flick.
+/// Accumulated look, in radians, that counts as a flick. A thumb that aims drifts further than a mouse.
 const FLICK: f32 = 0.13;
+const FLICK_TOUCH: f32 = 0.26;
 
 const PERFECT_WINDOW: f32 = 0.38;
 const PERFECT_FOCUS: f32 = 0.34;
@@ -58,6 +59,11 @@ const COMBO: [Kick; 3] = [
     Kick { contact: 0.23, chain: 0.40, end: 0.50, damage: 20.0, reach: 1.8 },
     Kick { contact: 0.38, chain: 0.60, end: 0.54, damage: 44.0, reach: 2.1 },
 ];
+
+/// How far from the surface of an enemy she still steps in to connect.
+const STEP_IN: f32 = 3.4;
+/// Within this the step of a kick is sure to connect; the second value applies while `near` is already on, so that it does not flicker.
+const KICKABLE: [f32; 2] = [2.4, 2.7];
 
 const YANK_FLIGHT: f32 = 0.2;
 const YANK_PULL: f32 = 0.55;
@@ -116,6 +122,8 @@ pub struct Combat {
     pub overheated: bool,
     /// Action this system offers right now (i18n key).
     pub prompt: Option<&'static str>,
+    /// A kick would land now. On touch screens it decides what a tap on the attack button does.
+    pub near: bool,
 
     armory: Armory,
     next_shot: f32,
@@ -187,7 +195,7 @@ impl Combat {
     }
     fn lower(&mut self) {
         (self.aim, self.locked, self.melee, self.yank, self.prompt) = (None, None, None, None, None);
-        self.hold = 0.0;
+        (self.hold, self.near) = (0.0, false);
     }
 
     /// Stone bodies are solid: slides the player out of them without crossing walls.
@@ -235,8 +243,12 @@ impl Combat {
             ev.push(Event::Hint(key));
         }
     }
+    /// Aiming and striking at once would release the focus burst.
+    pub fn can_burst(&self, s: MoveState) -> bool {
+        self.focus >= 1.0 && self.burst <= 0.0 && can_shoot(s)
+    }
     fn start_burst(&mut self, i: &Input, p: &Player, ev: &mut Vec<Event>) {
-        if self.focus < 1.0 || self.burst > 0.0 || !(i.aim.held && i.melee.pressed) || !can_shoot(p.state) {
+        if !(self.can_burst(p.state) && i.aim.held && i.melee.pressed) {
             return;
         }
         self.burst = BURST_TIME;
@@ -251,6 +263,8 @@ impl Combat {
     // ---------- Melee ----------
 
     fn kick(&mut self, dt: f32, i: &Input, p: &mut Player, cam: &Camera, e: &Enemies, ev: &mut Vec<Event>) {
+        let on_foot = matches!(p.state, MoveState::Ground | MoveState::Land | MoveState::Melee);
+        self.near = on_foot && kick_target(p, kick_wish(i, p, cam), e, KICKABLE[self.near as usize]).is_some_and(|t| level_with(p, &t));
         let pressed = i.melee.pressed && self.burst < BURST_TIME;
         let Some(mut m) = self.melee else {
             if pressed && matches!(p.state, MoveState::Ground | MoveState::Land) {
@@ -280,14 +294,12 @@ impl Combat {
     }
 
     fn start_kick(&mut self, step: usize, i: &Input, p: &mut Player, cam: &Camera, e: &Enemies, ev: &mut Vec<Event>) {
-        let fwd = flat(cam.target - cam.eye).normalize_or(yaw_dir(p.yaw));
-        let stick = fwd * i.mv.y + fwd.cross(Vec3::Y) * i.mv.x;
-        let wish = if stick.length() > 0.3 { stick.normalize() } else { yaw_dir(p.yaw) };
-        let near = e.targets().into_iter().filter(|t| t.pos.y - p.pos.y < 2.6).map(|t| (flat(t.pos - p.pos), t.radius))
-            .filter(|(d, r)| d.length() - r < 3.4 && angle_diff(dir_yaw(wish), dir_yaw(*d)).abs() < 1.7)
-            .min_by(|a, b| a.0.length().total_cmp(&b.0.length()));
+        let wish = kick_wish(i, p, cam);
         // Steps in just enough to connect. The player brakes at 14 m/s2, hence the root.
-        let (dir, gap) = near.map_or((wish, 0.35), |(d, r)| (d.normalize_or(wish), (d.length() - r - 0.75).clamp(0.0, 2.2)));
+        let (dir, gap) = kick_target(p, wish, e, STEP_IN).map_or((wish, 0.35), |t| {
+            let d = flat(t.pos - p.pos);
+            (d.normalize_or(wish), (d.length() - t.radius - 0.75).clamp(0.0, 2.2))
+        });
         p.state = MoveState::Melee;
         p.anim.combo = step as u8;
         p.vel = dir * (28.0 * gap).sqrt();
@@ -301,9 +313,8 @@ impl Combat {
         let width = if m.step == 2 { 2.2 } else { 1.2 };
         let mut hit = false;
         for t in e.targets() {
-            let d = t.pos - p.chest();
-            let flat_d = flat(d);
-            let reachable = flat_d.length() - t.radius < k.reach && d.y.abs() < 1.1 + t.radius;
+            let flat_d = flat(t.pos - p.chest());
+            let reachable = flat_d.length() - t.radius < k.reach && level_with(p, &t);
             if reachable && angle_diff(m.yaw, dir_yaw(flat_d)).abs() < width {
                 hit = true;
                 let at = t.pos - flat_d.normalize_or(front) * t.radius * 0.8;
@@ -407,11 +418,12 @@ impl Combat {
         } else if self.boss_reveals_weak_point(e, targets) {
             self.locked = ranked(None).or(current);
         }
+        let limit = if i.device == Device::Touch { FLICK_TOUCH } else { FLICK };
         self.flick = self.flick * (-dt * 9.0).exp() + i.look.x;
-        if self.flick.abs() < FLICK * 0.4 {
+        if self.flick.abs() < limit * 0.4 {
             self.flick_ready = true;
         }
-        if self.flick.abs() > FLICK && self.flick_ready {
+        if self.flick.abs() > limit && self.flick_ready {
             self.flick_ready = false;
             self.switch(view, targets, self.flick.signum(), &seen);
         }
@@ -488,6 +500,24 @@ impl Combat {
             self.hint_once(4, "combat.hint_heat", ev);
         }
     }
+}
+
+/// Where she would kick: the way the player pushes, or else the way she faces.
+fn kick_wish(i: &Input, p: &Player, cam: &Camera) -> Vec3 {
+    let fwd = flat(cam.target - cam.eye).normalize_or(yaw_dir(p.yaw));
+    let stick = fwd * i.mv.y + fwd.cross(Vec3::Y) * i.mv.x;
+    if stick.length() > 0.3 { stick.normalize() } else { yaw_dir(p.yaw) }
+}
+/// Nearest enemy on that side whose surface is within `reach`.
+fn kick_target(p: &Player, wish: Vec3, e: &Enemies, reach: f32) -> Option<Target> {
+    let away = |t: &Target| flat(t.pos - p.pos);
+    e.targets().into_iter().filter(|t| t.pos.y - p.pos.y < 2.6 && away(t).length() - t.radius < reach)
+        .filter(|t| angle_diff(dir_yaw(wish), dir_yaw(away(t))).abs() < 1.7)
+        .min_by(|a, b| away(a).length().total_cmp(&away(b).length()))
+}
+/// Neither too high nor too low for a kick.
+fn level_with(p: &Player, t: &Target) -> bool {
+    (t.pos.y - p.chest().y).abs() < 1.1 + t.radius
 }
 
 fn can_shoot(s: MoveState) -> bool {
@@ -909,6 +939,67 @@ mod tests {
         assert_eq!(r.c.locked, None);
         r.run(1, &Input { aim: TAP, ..Default::default() });
         assert!(at(&r) > -2.0 && at(&r) < 98.0, "{}", at(&r));
+    }
+
+    /// On touch screens firing also aims, so lifting and pressing the attack button must not look for another target.
+    #[test]
+    fn a_thumb_that_fires_again_keeps_its_target() {
+        let mut r = Range::new(&[(SpawnKind::Archer, -3.0, 13.0), (SpawnKind::Archer, 0.5, 13.0)]);
+        let fire = Input { aim: HELD, fire: HELD, device: Device::Touch, ..Default::default() };
+        r.run(5, &fire);
+        let first = r.c.locked;
+        assert!(first.is_some());
+        for _ in 0..3 {
+            r.run(5, &Input { device: Device::Touch, ..Default::default() });
+            r.run(7, &fire);
+            assert_eq!(r.c.locked, first);
+        }
+    }
+    #[test]
+    fn a_flick_needs_more_with_a_thumb() {
+        for (device, turn, moves) in [(Device::KeyboardMouse, 0.2, true), (Device::Touch, 0.2, false), (Device::Touch, 0.35, true)] {
+            let mut r = Range::new(&[(SpawnKind::Archer, -3.0, 13.0), (SpawnKind::Archer, 0.5, 13.0)]);
+            let aim = Input { aim: HELD, device, ..Default::default() };
+            r.run(5, &aim);
+            let first = r.c.locked;
+            r.run(4, &Input { look: vec2(turn / 4.0, 0.0), ..aim });
+            assert_eq!(r.c.locked != first, moves, "{device:?} {turn}");
+        }
+    }
+
+    /// The attack button of touch screens promises a kick exactly when `near` is on.
+    #[test]
+    fn a_kick_lands_whenever_one_is_offered() {
+        let mut offered = 0;
+        for (kind, z) in [(SpawnKind::Sentinel, 9.0), (SpawnKind::Brute, 9.0), (SpawnKind::Archer, 9.0), (SpawnKind::Colossus, 12.0)] {
+            for (gap, around) in [(0.8, 0.0), (1.6, 0.0), (2.3, 0.0), (2.6, 0.0), (3.2, 0.0), (1.5, 1.4), (1.5, 3.0), (2.3, -1.2)] {
+                let mut r = Range::new(&[(kind, 0.0, z)]);
+                let Some(t) = r.e.targets().first().copied() else { continue };
+                r.p.pos = (t.pos - Vec3::Z * (gap + t.radius)).with_y(0.0);
+                r.p.yaw = around;
+                r.step(&Input::default());
+                let near = r.c.near;
+                assert!(!near || (gap < 2.7 && around < 1.7), "{kind:?} {gap} {around}");
+                offered += near as u32;
+                let mut ev = r.step(&Input { melee: TAP, ..Default::default() });
+                for _ in 0..20 {
+                    // What `Player` does with the speed of a kick.
+                    r.p.pos += r.p.vel * STEP;
+                    r.p.vel -= r.p.vel.clamp_length_max(14.0 * STEP);
+                    ev.extend(r.step(&Input::default()));
+                }
+                assert!(!near || !hits(&ev).is_empty(), "{kind:?} at {gap} m, turned {around}");
+            }
+        }
+        assert!(offered >= 12, "{offered}");
+        let mut r = Range::new(&[(SpawnKind::Sentinel, 0.0, 9.0)]);
+        r.p.pos = (r.e.targets()[0].pos - Vec3::Z * 1.5).with_y(0.0) + Vec3::Y * 3.0;
+        r.step(&Input::default());
+        assert!(!r.c.near, "far above it");
+        r.p.pos.y = 0.0;
+        r.p.state = MoveState::Jump;
+        r.step(&Input::default());
+        assert!(!r.c.near, "in the air");
     }
 
     #[test]

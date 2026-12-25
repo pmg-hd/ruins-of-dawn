@@ -78,6 +78,14 @@ pub struct Spawn {
     /// Activated by `Event::Trigger(zone)`.
     pub zone: u32,
 }
+/// Duty of a guardian that is on its feet before any fight. The others wait as a heap of stones for their ambush.
+#[derive(Clone, Copy, Debug)]
+pub enum Watch {
+    /// Walks to and fro between two places.
+    Round(Vec3, Vec3),
+    /// Stays where it is and looks towards one place and then the other.
+    Post(Vec3, Vec3),
+}
 #[derive(Clone, Copy, Debug)]
 pub struct Checkpoint {
     pub id: u32,
@@ -103,6 +111,8 @@ pub struct World {
     pub usables: Vec<Usable>,
     pub blocks: Vec<Block>,
     pub spawns: Vec<Spawn>,
+    /// Index in `spawns` and duty of the guardians on watch.
+    pub watches: Vec<(usize, Watch)>,
     pub checkpoints: Vec<Checkpoint>,
     pub camera_hints: Vec<CameraHint>,
     pub env: Environment,
@@ -118,6 +128,7 @@ pub struct World {
     state: puzzles::State,
     scene: level::scene::Scene,
     fauna: fauna::Fauna,
+    cover: level::cover::Cover,
 }
 
 fn closest(places: impl Iterator<Item = Vec3>, to: Vec3) -> Option<Vec3> {
@@ -153,6 +164,7 @@ impl World {
             usables: level.usables.clone(),
             blocks: level.blocks.iter().enumerate().map(block).collect(),
             spawns: level.spawns.clone(),
+            watches: level.watches.clone(),
             checkpoints: level.checkpoints.clone(),
             camera_hints: level.camera_hints.clone(),
             boss_center: level.boss.0,
@@ -170,10 +182,12 @@ impl World {
     /// Moves doors and platforms, detects zones, plates, gems and falls; reacts to `events` and appends its own.
     pub fn update(&mut self, dt: f32, ph: &mut Physics, player: Vec3, enemies_alive: usize, events: &mut Vec<Event>) {
         self.tick(dt, ph, player, enemies_alive, events);
+        self.cover.update(dt, &self.guest, &self.level.thickets, events);
         self.fauna.update(dt, &self.guest, self.wind, ph, events);
     }
-    /// Lets the animals notice what made noise in this step.
+    /// Lets the animals notice what made noise in this step, and the tall grass open where others rustle.
     pub fn hear(&mut self, events: &[Event]) {
+        self.cover.hear(events, self.guest.pos);
         self.fauna.hear(events);
     }
     pub fn use_item(&mut self, id: u32, events: &mut Vec<Event>) {
@@ -188,6 +202,7 @@ impl World {
     }
     /// Restores the world state for that checkpoint.
     pub fn restore(&mut self, checkpoint: u32, ph: &mut Physics) {
+        self.cover = Default::default();
         self.rewind(checkpoint, ph);
     }
     /// Forgets everything that happened; `restore` places the pieces again.
@@ -220,7 +235,7 @@ impl World {
 
     /// How well plants hide Kaia: 0 = in plain sight, 1 = out of sight.
     pub fn cover(&self) -> f32 {
-        0.0
+        self.cover.value
     }
 
     pub fn draw(&self, f: &mut Frame) {

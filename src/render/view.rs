@@ -1,7 +1,7 @@
 //! Camera frustum and sun shadow cascades.
 use super::{Settings, store::Sphere, uniforms::*};
 use crate::types::*;
-use glam::camera::rh::{proj::directx::orthographic, view::look_to_mat4};
+use glam::camera::rh::{proj::directx::{orthographic, perspective}, view::{look_at_mat4, look_to_mat4}};
 
 /// Clip volume as inward-facing planes (xyz = normal, w = distance).
 pub struct Frustum([Vec4; 6]);
@@ -75,13 +75,36 @@ fn pick_lights(f: &Frame) -> Vec<LightU> {
         .collect()
 }
 
+/// What openings show from inside: the level describes the light of its halls, but outdoors it is still day.
+/// Near a threshold the level blends in the light that waits there (day or dawn), so its own values take over.
+pub fn outside(env: &Environment) -> Environment {
+    let day = Environment::default();
+    let k = ((env.indoor - 0.3) * 2.5).clamp(0.0, 1.0);
+    let mix = |own: Vec3, day: Vec3| own.lerp(day, k);
+    Environment {
+        sun_dir: mix(env.sun_dir, day.sun_dir),
+        sun_color: mix(env.sun_color, day.sun_color),
+        ambient: mix(env.ambient, day.ambient),
+        sky_top: mix(env.sky_top, day.sky_top),
+        sky_horizon: mix(env.sky_horizon, day.sky_horizon),
+        fog_color: mix(env.fog_color, day.fog_color),
+        fog_density: env.fog_density + (day.fog_density - env.fog_density) * k,
+        indoor: 0.0,
+    }
+}
+
+/// Camera matrix with depth reversed: 1 at the near plane, 0 at the far one. Floats are densest around zero, which makes up for the
+/// coarse steps of perspective: surfaces a fraction of a millimetre apart stay apart anywhere in the level.
+pub fn view_proj(c: &Camera, aspect: f32) -> Mat4 {
+    perspective(c.fov_y, aspect, c.far, c.near) * look_at_mat4(c.eye, c.target, Vec3::Y)
+}
+
 /// Sunlight tints whites too much when taken literally: keep the brightness and part of the hue.
 fn soften(sun: Vec3) -> Vec3 { sun.lerp(Vec3::splat(sun.max_element()), 0.55) }
 
 pub fn globals(f: &Frame, size: (u32, u32), cascades: &[Cascade; CASCADES], s: &Settings) -> Globals {
     let aspect = size.0 as f32 / size.1.max(1) as f32;
-    let view_proj = crate::game::view_proj(&f.camera, aspect);
-    let env = &f.env;
+    let view_proj = view_proj(&f.camera, aspect);
     let lights = pick_lights(f);
     let mut all = [LightU::default(); MAX_LIGHTS];
     all[..lights.len()].copy_from_slice(&lights);
@@ -89,24 +112,43 @@ pub fn globals(f: &Frame, size: (u32, u32), cascades: &[Cascade; CASCADES], s: &
     let half_fov = (f.camera.fov_y * 0.5).tan();
     let thinnest_line = if s.samples == 1 { 1.1 * 2.0 * half_fov / h } else { 0.0 };
     let far = &cascades[CASCADES - 1];
-    Globals {
+    let globals = Globals {
         view_proj: view_proj.to_cols_array_2d(),
         inv_view_proj: view_proj.inverse().to_cols_array_2d(),
-        view: glam::camera::rh::view::look_at_mat4(f.camera.eye, f.camera.target, Vec3::Y).to_cols_array_2d(),
+        view: look_at_mat4(f.camera.eye, f.camera.target, Vec3::Y).to_cols_array_2d(),
         cascades: [0, 1].map(|i| cascades[i].view_proj.to_cols_array_2d()),
         eye: f.camera.eye.extend(f.time).to_array(),
-        player: f.player_pos.extend(env.indoor.clamp(0.0, 1.0)).to_array(),
-        sun_dir: to_sun(env).extend(0.0).to_array(),
-        sun_color: soften(lin(env.sun_color)).extend(0.0).to_array(),
-        ambient: lin(env.ambient).extend(0.0).to_array(),
-        sky_top: lin(env.sky_top).extend(0.0).to_array(),
-        sky_horizon: lin(env.sky_horizon).extend(0.0).to_array(),
-        fog: lin(env.fog_color).extend(env.fog_density.max(0.0)).to_array(),
+        player: f.player_pos.extend(0.0).to_array(),
+        sun_dir: [0.0; 4],
+        sun_color: [0.0; 4],
+        ambient: [0.0; 4],
+        sky_top: [0.0; 4],
+        sky_horizon: [0.0; 4],
+        fog: [0.0; 4],
         screen: [w, h, 1.0 / w, 1.0 / h],
         shadow: [1.0 / s.shadow_size as f32, cascades[0].texel, cascades[1].texel, far.radius],
         shadow_center: far.center.extend(lights.len() as f32).to_array(),
         misc: [half_fov / 0.45f32.tan(), s.sea_steps as f32, thinnest_line, 0.0],
         lights: all,
+    };
+    globals.with(&f.env)
+}
+
+impl Globals {
+    /// The same view under another light.
+    pub fn with(self, env: &Environment) -> Self {
+        let colour = |c: Vec3| lin(c).extend(0.0).to_array();
+        let [x, y, z, _] = self.player;
+        Self {
+            player: [x, y, z, env.indoor.clamp(0.0, 1.0)],
+            sun_dir: to_sun(env).extend(0.0).to_array(),
+            sun_color: soften(lin(env.sun_color)).extend(0.0).to_array(),
+            ambient: colour(env.ambient),
+            sky_top: colour(env.sky_top),
+            sky_horizon: colour(env.sky_horizon),
+            fog: lin(env.fog_color).extend(env.fog_density.max(0.0)).to_array(),
+            ..self
+        }
     }
 }
 
@@ -117,9 +159,24 @@ mod tests {
     #[test]
     fn frustum_keeps_what_is_in_front() {
         let c = Camera { eye: Vec3::ZERO, target: Vec3::Z, ..Default::default() };
-        let fr = Frustum::new(&crate::game::view_proj(&c, 1.5));
+        let fr = Frustum::new(&view_proj(&c, 1.5));
         let at = |x, z| fr.contains(&Sphere { center: vec3(x, 0.0, z), radius: 1.0 });
         assert!(at(0.0, 10.0) && !at(0.0, -5.0) && !at(40.0, 10.0) && !at(0.0, 700.0));
+    }
+
+    #[test]
+    fn depth_runs_from_one_to_zero() {
+        let c = Camera { eye: Vec3::ZERO, target: Vec3::Z, ..Default::default() };
+        let depth = |z: f32| view_proj(&c, 1.5).project_point3(Vec3::Z * z).z;
+        assert!((depth(c.near) - 1.0).abs() < 1e-4 && depth(c.far).abs() < 1e-6 && depth(5.0) > depth(6.0));
+    }
+
+    #[test]
+    fn openings_show_the_day_outside() {
+        let hall = Environment { sky_top: Vec3::ZERO, indoor: 1.0, ..Default::default() };
+        assert_eq!(outside(&hall).sky_top, Environment::default().sky_top);
+        let dusk = Environment { sky_top: Vec3::ZERO, ..Default::default() };
+        assert_eq!(outside(&dusk).sky_top, Vec3::ZERO);
     }
 
     #[test]

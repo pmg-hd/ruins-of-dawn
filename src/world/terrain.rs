@@ -76,10 +76,12 @@ pub struct Island {
     pub solid: bool,
     /// Density of the grass: 1 covers the ground.
     pub grass: f32,
+    /// Patches of grass tall enough to hide in: (centre, radius).
+    pub thickets: Vec<(Vec2, f32)>,
 }
 impl Default for Island {
     fn default() -> Self {
-        Self { discs: vec![], flats: vec![], paths: vec![], bumps: 0.35, depth: 26.0, seed: 0.0, step: 1.0, solid: true, grass: 1.0 }
+        Self { discs: vec![], flats: vec![], paths: vec![], bumps: 0.35, depth: 26.0, seed: 0.0, step: 1.0, solid: true, grass: 1.0, thickets: vec![] }
     }
 }
 
@@ -353,6 +355,160 @@ pub fn grow_grass(b: &mut Builder, isle: &Island) {
         l.center = l.tufts.iter().map(|t| t.xf.w_axis.truncate()).sum::<Vec3>() / l.tufts.len() as f32;
         (area, l)
     }));
+}
+
+// ---------- Tall grass ----------
+/// One plant of tall grass.
+#[derive(Clone, Copy, Debug)]
+pub struct Reed {
+    pub xf: Mat4,
+    pub tint: Vec3,
+    pub kind: usize,
+}
+impl Reed {
+    pub fn foot(&self) -> Vec3 {
+        self.xf.w_axis.truncate()
+    }
+}
+/// Patch of grass tall enough to hide in. It hides as well as it is drawn: gaps and edges give less cover.
+#[derive(Clone, Debug, Default)]
+pub struct Thicket {
+    pub center: Vec3,
+    pub radius: f32,
+    pub reeds: Vec<Reed>,
+}
+impl Thicket {
+    pub fn near(&self, p: Vec3, gap: f32) -> bool {
+        (p - self.center).with_y(0.0).length() < self.radius + gap && (p.y - self.center.y).abs() < 3.0
+    }
+    /// Plants around `p`: about 1 where they surround her, a half at the edge of a patch.
+    pub fn density(&self, p: Vec3) -> f32 {
+        if !self.near(p, AROUND) {
+            return 0.0;
+        }
+        let weight = |r: &Reed| {
+            let d = r.foot() - p;
+            if d.y.abs() < 0.8 { 1.0 - smooth(AROUND * 0.6, AROUND, d.with_y(0.0).length()) } else { 0.0 }
+        };
+        self.reeds.iter().map(weight).sum::<f32>() / SURROUNDED
+    }
+}
+pub const REED_KINDS: usize = 2;
+/// Metres between plants.
+const REED: f32 = 0.42;
+/// Plants within this distance hide her.
+const AROUND: f32 = 1.4;
+/// Weight of the plants within `AROUND` in the middle of a patch.
+const SURROUNDED: f32 = 22.5;
+/// Ground left open around pickups and before the rim.
+const CLEARANCE: f32 = 1.5;
+
+/// Plants the patches of an island, away from paths, solid things, pickups and the rim.
+pub fn grow_thickets(b: &mut Builder, isle: &Island) {
+    let mut patches: Vec<Thicket> = isle.thickets.iter().map(|(c, r)| Thicket { center: vec3(c.x, isle.height(*c), c.y), radius: *r, reeds: vec![] }).collect();
+    let mut planted = std::collections::HashSet::new();
+    for (k, (c, r)) in isle.thickets.iter().enumerate() {
+        let n = (r / REED) as i32 + 1;
+        let (ci, cj) = ((c.x / REED).round() as i32, (c.y / REED).round() as i32);
+        for (i, j) in (-n..=n).flat_map(|j| (-n..=n).map(move |i| (ci + i, cj + j))) {
+            let h = |s: i32| hash(i, j, s + 400 + isle.seed as i32 * 7);
+            let p = vec2(i as f32 + h(1) * 0.7 - 0.35, j as f32 + h(2) * 0.7 - 0.35) * REED;
+            let y = isle.height(p);
+            let ragged = noise(vec3(p.x, isle.seed, p.y) * 0.9) * 0.4;
+            let taken = b.level.items.iter().any(|i| vec2(i.pos.x - p.x, i.pos.z - p.y).length() < CLEARANCE);
+            let bare = isle.sdf(p) > -CLEARANCE || isle.path(p) > 0.02 || taken || b.footprints.iter().any(|f| covers(f, p, y));
+            if (p - *c).length() + ragged > *r || bare || !planted.insert((i, j)) {
+                continue;
+            }
+            let tint = Vec3::splat(0.94 + 0.12 * h(5)) * vec3(0.96 + 0.08 * h(6), 1.0, 1.0);
+            let kind = (h(4) * REED_KINDS as f32) as usize % REED_KINDS;
+            // Lower at the edge, so that a patch reads as one rounded clump.
+            let tall = (0.94 + 0.16 * h(7)) * (0.78 + 0.22 * smooth(0.0, 0.9, r - (p - *c).length() - ragged));
+            patches[k].reeds.push(Reed { xf: isle.rooted(p, y, h(3) * TAU, 1.0, tall), tint, kind });
+        }
+    }
+    let area = b.area;
+    b.level.thickets.extend(patches.into_iter().map(|t| (area, t)));
+}
+
+/// Clumps of long blades with seed heads: `[near, far]` per kind.
+pub fn reed_models() -> Vec<[Model; 2]> {
+    let clump = |kind: usize, far: bool| {
+        let mut m = Model::new();
+        let g = buf(&mut m, Mat::Grass);
+        let mut rng = Rng::new(kind as u32 * 53 + 11);
+        let (blades, ears, fat) = if far { (7, 2, 2.3) } else { (17, 5, 1.0) };
+        (0..blades).for_each(|_| long_blade(g, &mut rng, fat));
+        (0..ears).for_each(|_| ear(g, &mut rng, fat));
+        m
+    };
+    (0..REED_KINDS).map(|k| [clump(k, false), clump(k, true)]).collect()
+}
+
+const REED_ROOT: Vec3 = vec3(0.26, 0.46, 0.36);
+const REED_LEAF: Vec3 = vec3(0.47, 0.68, 0.4);
+const REED_TIP: Vec3 = vec3(0.78, 0.82, 0.48);
+
+/// Long arching blade.
+fn long_blade(g: &mut Buf, rng: &mut Rng, fat: f32) {
+    let base = scatter(rng, REED * 0.85);
+    let a = rng.range(0.0, TAU);
+    let out = vec3(a.cos(), 0.0, a.sin());
+    let side = vec3(-out.z, 0.0, out.x) * rng.range(0.014, 0.024) * fat;
+    let (h, lean) = (rng.range(0.95, 1.38), rng.range(0.12, 0.5));
+    let n = (Vec3::Y * 1.3 + out * 0.5).normalize();
+    let shade = rng.range(0.9, 1.08);
+    let at = |t: f32| base + Vec3::Y * h * (t - 0.12 * lean * t * t * t) + out * lean * t * t;
+    let color = |t: f32| (if t < 0.45 { REED_ROOT.lerp(REED_LEAF, t / 0.45) } else { REED_LEAF.lerp(REED_TIP, (t - 0.45) / 0.55) }) * shade;
+    let mut last = None;
+    for (t, w) in [(0.0, 0.8), (0.35, 1.0), (0.7, 0.75)] {
+        let row = [-w, w].map(|k| g.vert(at(t) + side * k, n, [0.0; 2], color(t), t * t));
+        if let Some([a, b]) = last.replace(row) {
+            g.idx.extend([a, b, row[1], a, row[1], row[0]]);
+        }
+    }
+    let tip = g.vert(at(1.0), n, [0.0; 2], color(1.0), 1.0);
+    if let Some([a, b]) = last {
+        g.idx.extend([a, b, tip]);
+    }
+}
+
+/// Thin stalk with a nodding ear of grain.
+fn ear(g: &mut Buf, rng: &mut Rng, fat: f32) {
+    let base = scatter(rng, REED * 0.7);
+    let a = rng.range(0.0, TAU);
+    let out = vec3(a.cos(), 0.0, a.sin());
+    let (h, lean) = (rng.range(1.18, 1.38), rng.range(0.1, 0.26));
+    let neck = base + Vec3::Y * h + out * lean;
+    let n = (Vec3::Y * 1.3 + out * 0.4).normalize();
+    let side = vec3(-out.z, 0.0, out.x);
+    let w = 0.007 * fat;
+    let stalk = [
+        g.vert(base - side * w, n, [0.0; 2], REED_ROOT, 0.0),
+        g.vert(base + side * w, n, [0.0; 2], REED_ROOT, 0.0),
+        g.vert(neck + side * w, n, [0.0; 2], REED_TIP, 0.9),
+        g.vert(neck - side * w, n, [0.0; 2], REED_TIP, 0.9),
+    ];
+    g.idx.extend([stalk[0], stalk[1], stalk[2], stalk[0], stalk[2], stalk[3]]);
+    // Grains in pairs along the tip; from afar one spindle says the same.
+    let along = (Vec3::Y + out * 0.8).normalize();
+    let long = rng.range(0.26, 0.36);
+    let grain = |g: &mut Buf, root: Vec3, d: Vec3, w: f32, light: f32| {
+        let (low, high) = (vec3(0.78, 0.63, 0.38), vec3(1.0, 0.9, 0.62));
+        let x = d.cross(out + side * 0.6).normalize_or(side) * w;
+        let v = [(root, 0.0), (root + d * 0.45 + x, 0.7), (root + d, 1.0), (root + d * 0.45 - x, 0.7)]
+            .map(|(p, k)| g.vert(p, n, [0.0; 2], low.lerp(high, k * light), 0.95));
+        g.idx.extend([v[0], v[1], v[2], v[0], v[2], v[3]]);
+    };
+    if fat > 1.0 {
+        return grain(g, neck - along * long * 0.5, along * long, 0.03 * fat, 1.0);
+    }
+    for k in 0..9 {
+        let t = k as f32 / 8.0;
+        let lean = [1.0, -1.0, 0.0][k % 3] * (0.55 - 0.45 * t);
+        let droop = out * 0.35 * t + Vec3::NEG_Y * 0.3 * t * t;
+        grain(g, neck + along * long * (t * 0.8 - 0.45), (along + side * lean + droop).normalize() * 0.115, 0.017, 0.75 + 0.25 * t);
+    }
 }
 
 impl Island {

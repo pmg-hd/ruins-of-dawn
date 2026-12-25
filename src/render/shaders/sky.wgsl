@@ -7,7 +7,7 @@ struct SkyOut {
 @vertex fn vs_sky(@builtin(vertex_index) i: u32) -> SkyOut {
     let p = vec2f(f32((i << 1u) & 2u), f32(i & 2u)) * 2.0 - 1.0;
     var o: SkyOut;
-    o.clip = vec4f(p, 1.0, 1.0);
+    o.clip = vec4f(p, 0.0, 1.0);
     o.ndc = p;
     return o;
 }
@@ -97,9 +97,8 @@ fn cloud_sea(d: vec3f) -> vec3f {
 }
 
 @fragment fn fs_sky(in: SkyOut) -> @location(0) vec4f {
-    let far = g.inv_view_proj * vec4f(in.ndc, 1.0, 1.0);
+    let far = g.inv_view_proj * vec4f(in.ndc, 0.0, 1.0);
     let d = normalize(far.xyz / far.w - g.eye.xyz);
-    if g.player.w >= 0.999 { return vec4f(g.fog.rgb, 2000.0); }
     let s = max(dot(d, g.sun_dir.xyz), 0.0);
     var c = sky_color(d);
     c = cirrus(c, d, s);
@@ -109,5 +108,5 @@ fn cloud_sea(d: vec3f) -> vec3f {
     // Haze band that joins the sky with the fogged horizon.
     c = mix(c, fog_color(d), exp(-max(d.y, 0.0) * 26.0) * 0.85);
     if d.y < 0.0 { c = mix(c, cloud_sea(d), smoothstep(0.0, -0.012, d.y)); }
-    return vec4f(mix(c, g.fog.rgb, g.player.w), 2000.0);
+    return vec4f(c, 2000.0);
 }

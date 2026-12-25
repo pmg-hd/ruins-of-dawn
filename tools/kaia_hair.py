@@ -37,13 +37,14 @@ class HairChain:
     radius: np.ndarray      # m, collision size
     air: float              # 1/s, drag of the wind
     limit: float            # radians per joint
+    carry: float = 0.74     # share of the way she travels that the strand follows rigidly
     sewn: bool = False      # held next to the previous chain, so that the tail moves as one mass
 
     def uniform(self):
         """Parameters of the whole strand, for a solver without per-joint values."""
         mean = lambda a: float(np.mean(a))
         return dict(stiffness=mean(self.stiffness), damping=mean(self.damping), gravity=mean(self.gravity), radius=mean(self.radius),
-                    air=self.air, limit=self.limit, sewn=self.sewn)
+                    air=self.air, limit=self.limit, carry=self.carry, sewn=self.sewn)
 
 @dataclass
 class Part:
@@ -179,7 +180,7 @@ class Bones:
         t = np.linspace(0, 1, n)
         ramp = lambda v: np.linspace(*v, n) if isinstance(v, tuple) else np.full(n, float(v))
         self.chains.append(HairChain([j.name for j in self.joints[-n:]], at[n], ramp(spring['stiffness']), ramp(spring['damping']),
-                                     ramp(spring['gravity']), ramp(spring['radius']), spring['air'], spring['limit'], sewn))
+                                     ramp(spring['gravity']), ramp(spring['radius']), spring['air'], spring['limit'], spring.get('carry', 0.74), sewn))
         self.lines[name] = (first, cuts, at)
         # A segment that points up falls over when gravity beats its stiffness: the strand would leave its shape by itself.
         mean, step = self.chains[-1].uniform(), np.diff(at, axis=0)
@@ -309,10 +310,16 @@ def clump_edges():
 
 TIE = (117, 27)     # azimuth and elevation of the left tie
 
-# Border of the left half of the cap: parting from the forehead to the nape, then the hairline back to the forehead.
-CAP_BORDER = ((0, 31), (0, 50), (0, 70), (0, 90), (180, 70), (180, 48), (180, 25), (180, 0), (180, -25), (180, -46), (163, -49), (146, -45),
-              (130, -30), (121, -12), (116, 4), (103, 15), (88, 17), (77, 8), (69, -4), (61, 6), (50, 17), (40, 24), (28, 29), (15, 31.5), (0, 31))
+# Border of the left half of the cap: parting from the forehead to the nape, then the hairline back to the forehead, where it
+# stays high enough to hide under the roots of the fringe.
+CAP_BORDER = ((0, 47), (0, 58), (0, 70), (0, 90), (180, 70), (180, 48), (180, 25), (180, 0), (180, -25), (180, -46), (163, -49), (146, -45),
+              (130, -30), (121, -12), (116, 4), (103, 15), (90, 20), (79, 15), (70, 5), (61, 15), (51, 25), (41, 35), (28, 43), (14, 47), (0, 47))
 PARTING_END = 9     # index of the nape in CAP_BORDER
+
+def hairline():
+    """The border as directions, and how far along it (0..1) each of them is."""
+    fine = unit(curve(np.array([direction(*p) for p in CAP_BORDER]), 900))
+    return fine, arc(fine) / arc(fine)[-1]
 
 def parting(elevation, back):
     """Sideways wander of the parting, in metres: a soft zigzag that starts behind the fringe."""
@@ -322,10 +329,8 @@ def parting(elevation, back):
 
 def cap(out, skull):
     """Hair combed over the skull, from the parting and the hairline to each tie."""
-    border = np.array([direction(*p) for p in CAP_BORDER])
-    fine = unit(curve(border, 900))
-    length = arc(fine) / arc(fine)[-1]
-    split = length[np.linalg.norm(fine - border[PARTING_END], axis=1).argmin()]
+    fine, length = hairline()
+    split = length[np.linalg.norm(fine - direction(*CAP_BORDER[PARTING_END]), axis=1).argmin()]
     edges, per = clump_edges(), 3
     u = np.concatenate([np.linspace(a, b, per, endpoint=False) for a, b in zip(edges, edges[1:])] + [[1.0]])
     hump = np.array(([-0.6, 0.45, 0.45] * CLUMPS) + [-0.6])
@@ -382,10 +387,10 @@ def cap_side(skull, start, v, hump, on_part):
 
 # ---------------------------------------------------------------- shape: fringe and side locks
 
-FRINGE_SPRING = dict(stiffness=2400, damping=36, gravity=5, radius=0.008, air=3, limit=0.12)
-SIDE_SPRING = dict(stiffness=(520, 420), damping=22, gravity=20, radius=0.010, air=5, limit=0.3)
+FRINGE_SPRING = dict(stiffness=2400, damping=36, gravity=5, radius=0.008, air=1.5, limit=0.12)
+SIDE_SPRING = dict(stiffness=(520, 420), damping=22, gravity=20, radius=0.010, air=1.0, limit=0.3)
 
-HIDDEN = 5      # locks of the under layer, listed first
+HIDDEN = 6      # locks of the under layer, listed first
 
 # (chain, half width, [(azimuth, elevation, height over the skin)...]). Only fine tips cross the brows; both eyes stay free.
 FRINGE = (
@@ -395,6 +400,7 @@ FRINGE = (
     ('fringeR', 0.0185, ((-9, 72, .005), (-23, 50, .012), (-29, 30, .014), (-31, 12, .013), (-27, -3, .011))),
     ('fringeL', 0.0165, ((14, 69, .005), (36, 48, .012), (43, 28, .014), (43, 11, .013), (39, -3, .011))),
     ('fringeR', 0.0165, ((-13, 69, .005), (-37, 47, .012), (-44, 27, .014), (-46, 10, .013), (-42, -4, .011))),
+    ('fringeR', 0.0150, ((-6, 73, .004), (-14, 52, .011), (-17, 37, .013), (-17, 25, .012))),
     # Over layer: five large shapes.
     ('fringeC', 0.0190, ((4, 76, .006), (11, 58, .019), (14, 40, .025), (11, 20, .024), (5, 3, .019), (-1, -10, .015), (-5.5, -18, .012))),
     ('fringeR', 0.0200, ((-5, 75, .006), (-18, 57, .019), (-26, 39, .025), (-29, 20, .024), (-27, 4, .020), (-20, -8, .015))),
@@ -447,26 +453,24 @@ def side_locks(out, skull, bones):
 # ---------------------------------------------------------------- shape: twin tails
 
 # Tuned so that a limb caught in a tail does not part its chains; less damping looks livelier but tears them.
-TAIL_SPRING = dict(stiffness=(55, 44), damping=19, gravity=31, radius=(0.034, 0.026), air=3.0, limit=0.22)
+TAIL_SPRING = dict(stiffness=(40, 30), damping=12, gravity=20, radius=(0.034, 0.026), air=1.2, limit=0.24, carry=0.74)
 TAIL_JOINTS = 10
 
 # Axis of the left tail from the tie, relative to it: over the shoulder, in at the waist, out at the thigh, in below the knee.
 TAIL_AXIS = ((0, 0, 0), (.030, .030, -.014), (.072, .028, -.034), (.112, -.032, -.052), (.132, -.150, -.070), (.124, -.310, -.100),
-             (.108, -.480, -.142), (.124, -.660, -.180), (.164, -.840, -.182), (.188, -1.000, -.152), (.170, -1.140, -.126), (.132, -1.240, -.122))
+             (.110, -.480, -.150), (.132, -.660, -.212), (.174, -.840, -.236), (.200, -1.000, -.222), (.184, -1.140, -.194), (.146, -1.240, -.176))
 # Radius of the whole tail along it: full right after the tie.
 TAIL_RADIUS = ((0, .012), (.04, .026), (.09, .045), (.18, .066), (.30, .069), (.48, .056), (.62, .056), (.78, .046), (.90, .030), (1, .014))
 
 # (angle around the axis, distance from it, half width, end, bend). Angle 0 is out from the body, 90 is forward.
 TAIL_LOCKS = (
-    (0, .00, .032, .72, 0.0),        # core
-    # Main locks: they carry the length and part at the ends.
-    (6, .56, .033, 1.00, 1.2), (58, .58, .031, .91, -1.2), (112, .56, .031, .80, 1.3), (170, .54, .029, .95, -1.0),
-    (232, .56, .031, .85, 1.2), (300, .58, .032, .97, -1.3),
+    (0, .00, .034, .74, 0.0),        # core
+    # Main locks: broad, they carry the length and end in a few large curved points.
+    (4, .56, .037, 1.00, 1.0), (76, .56, .036, .90, -1.0), (150, .54, .034, .80, 1.1), (222, .54, .034, .95, -1.0), (292, .56, .036, .84, 1.1),
     # Short layers on top: every one ends at its own height and breaks the outline.
-    (30, .90, .023, .66, 1.7), (86, .90, .020, .48, -1.6), (140, .82, .018, .73, 1.6), (204, .82, .019, .57, -1.6),
-    (264, .90, .022, .77, 1.7), (334, .92, .023, .53, -1.7),
-    # Thin strands along the outer edge.
-    (18, 1.06, .0100, .88, 2.2), (347, 1.08, .0095, .63, -2.2),
+    (40, .88, .028, .66, 1.3), (115, .84, .024, .54, -1.2), (255, .86, .027, .73, -1.3), (330, .90, .027, .57, 1.2),
+    # One loose strand on the outer edge.
+    (14, 1.04, .0125, .80, -1.7),
 )
 
 def tail_frame(axis):
@@ -502,11 +506,12 @@ def tails(out, skull, bones):
             q = s / end
             # Locks wind slowly around the axis and leave it at the tip.
             way, reach = around(angle + 30 * s + 16 * np.sin(5 * s + k), share)
-            lift = reach * (1 + 1.3 * smooth(0.62, 1.05, q) * (share > 0)) + 0.012 * abs(bend) * smooth(0.55, 1, q)
+            lift = reach * (1 + 0.8 * smooth(0.62, 1.05, q) * (share > 0)) + 0.010 * abs(bend) * smooth(0.6, 1, q)
             across = np.cross(way, unit(np.gradient(axis, axis=0)))
-            wave = 0.020 * bend * np.sin(2 * np.pi * (1.15 * q + 0.1)) * smooth(0.12, 0.7, q)
+            # A long S that grows towards the end and flicks the point sideways.
+            wave = 0.046 * bend * np.sin(2 * np.pi * (1.15 * q + 0.05)) * smooth(0.15, 0.9, q)
             line = axis + way * lift[:, None] + across * wave[:, None]
-            t = np.linspace(0, 1, 16 if k == 0 else 28 if end > 0.79 else 22)
+            t = np.linspace(0, 1, 16 if k == 0 else 30 if end > 0.75 else 24)
             # Shorter steps over the arch at the tie, where it bends most, and along the pointed end.
             pace = profile(t, (0, 0.35), (0.3, 0.4), (0.6, 1.6), (0.8, 1.5), (1, 0.6))
             at = end * np.cumsum(np.append(0, (pace[1:] + pace[:-1]) / 2))
@@ -514,7 +519,7 @@ def tails(out, skull, bones):
             t = at / end
             pick = lambda a: np.stack([np.interp(at, s, a[:, q]) for q in range(3)], 1)
             path, away = pick(line) * flip, unit(pick(way)) * flip
-            width = half * profile(t, (0, 0.40), (0.08, 0.78), (0.2, 1.1), (0.45, 1.12), (0.64, 0.92), (0.82, 0.50), (0.92, 0.22), (1, 0.0))
+            width = half * profile(t, (0, 0.38), (0.08, 0.75), (0.2, 1.05), (0.45, 1.12), (0.66, 1.05), (0.82, 0.74), (0.93, 0.34), (1, 0.0))
             thick = width * profile(t, (0, 0.7), (0.3, 0.5), (0.8, 0.5), (1, 0.6))
             if k == 0: away = np.broadcast_to(np.array((sign, 0, 0.3)), path.shape)
             low = int((angle % 360) // 120)
@@ -644,10 +649,13 @@ def paint_lock(w, h, seed, long, depth=1.0):
     soft = 1.1 / w
     c = ramp(v, (0, ROOT), (0.08, GOLD), (0.40, GOLD), (0.66, LIGHT), (0.92, TIP)) if long else \
         ramp(v, (0, ROOT), (0.25, GOLD), (0.65, LIGHT), (1, TIP))
-    c = lerp(c, rgb(LIGHT), (0.60 * strokes(u, v, rng, 5, 0.075, soft * 2, (0.5, 1.1)))[..., None])
-    c = lerp(c, rgb(SHADE), (0.50 * strokes(u, v, rng, 4, 0.040, soft, (0.45, 1.0)))[..., None])
-    c = lerp(c, rgb(LINE), (0.60 * strokes(u, v, rng, 4, 0.0095, soft, (0.35, 0.9)))[..., None])
-    c = lerp(c, rgb('#fff8e2'), (0.75 * strokes(u, v, rng, 4, 0.0100, soft, (0.25, 0.7)))[..., None])
+    # Few broad strands on the long locks: fine parallel lines turn to noise in the distance.
+    broad, shades, lines, glints = (3, 2, 2, 2) if long else (5, 4, 4, 4)
+    wide = 1.5 if long else 1.0
+    c = lerp(c, rgb(LIGHT), (0.60 * strokes(u, v, rng, broad, 0.075 * wide, soft * 2, (0.5, 1.1)))[..., None])
+    c = lerp(c, rgb(SHADE), (0.50 * strokes(u, v, rng, shades, 0.040 * wide, soft * wide, (0.45, 1.0)))[..., None])
+    c = lerp(c, rgb(LINE), (0.55 * strokes(u, v, rng, lines, 0.0095, soft, (0.30, 0.6)))[..., None])
+    c = lerp(c, rgb('#fff8e2'), (0.75 * strokes(u, v, rng, glints, 0.0110 * wide, soft, (0.25, 0.6)))[..., None])
     # Dark borders separate a lock from the ones below it.
     edge = np.minimum(u, 1 - u) + 0.02 * np.sin(v * 23 + seed) * np.sin(v * 7)
     c = lerp(c, rgb(SHADE), (0.60 * depth * smooth(0.13, 0.07, edge) * lerp(1, 0.55, v))[..., None])
@@ -665,11 +673,35 @@ def paint_cap(w, h):
         out[:, x0:x1] = paint_lock(x1 - x0, h, 100 + k, False, 0.65)
     tone = ramp(v, (0, '#f3cc88'), (0.05, '#fee0a2'), (0.45, '#ffecbc'), (0.8, '#fde0a4'), (1, '#efc582'))
     base = ramp(v, (0, ROOT), (0.25, GOLD), (0.65, LIGHT), (1, TIP))
-    return (out / base * tone).clip(0, 1)
+    # The temples lie in the shade of the locks before them.
+    fine, length = hairline()
+    height, ahead = (np.interp(u, length, fine[:, k]) for k in (1, 2))
+    temple = smooth(0.62, 0.35, height) * smooth(-0.25, 0.05, ahead) * smooth(0.75, 0.35, v)
+    return lerp(out / base * tone, out / base * tone * rgb('#e2b183'), temple[..., None]).clip(0, 1)
+
+def ring_lock(w, h, seed, strands):
+    """How far the ring of light reaches down each strand of a lock, 0..1: pointed, at irregular heights."""
+    rng = np.random.default_rng(seed)
+    u = (np.arange(w) + 0.5) / w
+    edges = np.concatenate([[0], np.cumsum(rng.uniform(0.5, 1.5, strands))])
+    k = np.searchsorted(edges / edges[-1], u) - 1
+    inside = (u * edges[-1] - edges[k]) / np.diff(edges)[k]
+    reach = rng.uniform(0.35, 1.0, strands)[k] * (1 - np.abs(2 * inside - 1) ** 1.6)
+    return np.broadcast_to(reach[None, :, None], (h, w, 3))
+
+def ring_cap(w, h):
+    x = np.round(clump_edges() * w).astype(int)
+    return np.concatenate([ring_lock(b - a, h, 200 + k, 3) for k, (a, b) in enumerate(zip(x, x[1:]))], 1)
+
+def paint_hair_map(size=512):
+    return atlas(size, np.zeros(3), lambda i: lambda w, h: ring_lock(w, h, 60 + i, 5), lambda i: lambda w, h: ring_lock(w, h, 80 + i, 5), ring_cap)
 
 def paint_hair(size=2048):
-    """Atlas: long locks, short locks (upper sheet) and the cap (lower sheet)."""
-    out = np.zeros((size, size, 3)) + rgb(GOLD)
+    return atlas(size, rgb(GOLD), lambda i: lambda w, h: paint_lock(w, h, 10 + i, True), lambda i: lambda w, h: paint_lock(w, h, 40 + i, False), paint_cap)
+
+def atlas(size, ground, long, short, cap):
+    """Sheet with the long locks, the short locks (upper half) and the cap (lower half)."""
+    out = np.zeros((size, size, 3)) + ground
     half = size // 2
     def put(cell, paint):
         x0, y0, x1, y1 = cell
@@ -677,21 +709,21 @@ def paint_hair(size=2048):
         a, b = int((x0 - PAD) * size), int((x1 + PAD) * size)
         top = 0 if y0 < 0.5 else half
         out[top:top + half, a:b] = paint(b - a, half)
-    for i in range(LONG): put(long_cell(i), lambda w, h: paint_lock(w, h, 10 + i, True))
-    for i in range(SHORT): put(short_cell(i), lambda w, h: paint_lock(w, h, 40 + i, False))
-    put(CAP_CELL, paint_cap)
+    for i in range(LONG): put(long_cell(i), long(i))
+    for i in range(SHORT): put(short_cell(i), short(i))
+    put(CAP_CELL, cap)
     return out
 
 def paint_ribbon(size=256):
-    """u runs across the ribbon: golden borders on turquoise silk."""
+    """u runs across the ribbon: golden borders on turquoise silk. Half transparent texels are metal."""
     u, v = pixel_grid(size, size)
     sheen = 0.5 + 0.5 * np.cos((u - 0.42) * 7)
     c = lerp(rgb('#1597ae'), rgb('#48d6d9'), (smooth(0.1, 0.95, sheen))[..., None])
     edge = np.minimum(u, 1 - u)
     c = lerp(c, rgb('#0f7f9c'), (0.7 * smooth(0.20, 0.17, edge))[..., None])
     gold = ramp(edge / 0.17, (0, '#c98a35'), (0.45, '#ffe49a'), (1, '#dda545'))
-    c = np.where((edge < 0.17)[..., None], gold, c)
-    return c
+    metal = edge < 0.17
+    return np.where(metal[..., None], gold, c), 1 - 0.5 * metal
 
 # ---------------------------------------------------------------- eyes
 
@@ -748,7 +780,8 @@ def paint(brow, lash, eyeline):
     """All textures as {file stem: (colour, alpha or None)}. The arguments are the line art of the face, RGBA in 0..1."""
     return {
         'hair': (paint_hair(), None),
-        'ribbon': (paint_ribbon(), None),
+        'hair_map': (paint_hair_map(), None),
+        'ribbon': paint_ribbon(),
         'iris': paint_iris(),
         'eye_light': paint_eye_light(),
         'brow': paint_brow(brow),

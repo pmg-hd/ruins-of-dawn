@@ -43,7 +43,8 @@ impl Reader {
                 Event::Pickup(Pickup::Secret) => (Sting::Secret, 1.0),
                 Event::Sfx(Sfx::DoorOpen, _) if self.door == 0.0 => { self.door = DOOR_REST; (Sting::PuzzleSolved, 0.8) }
                 Event::Sfx(Sfx::Death, _) => (Sting::Death, 0.0),
-                Event::EnemyDied(_) => { self.kills += 1; (Sting::EnemyDown, 0.0) }
+                // A guardian taken down unseen is no part of any fight.
+                Event::EnemyDied(_) => { self.kills += (f.hunted || self.hunted) as u32; (Sting::EnemyDown, 0.0) }
                 Event::RelicTaken => (Sting::Relic, 1.0),
                 _ => continue,
             };
@@ -118,6 +119,9 @@ mod tests {
         assert_eq!(r.read(STEP, calm(), &[]).1, [Sting::FightWon]);
         r.read(STEP, fight, &[]);
         assert_eq!(r.read(STEP, calm(), &[]).1, [], "she only got away");
+        assert_eq!(r.read(STEP, calm(), &[Event::EnemyDied(2)]).1, [Sting::EnemyDown], "nobody saw it");
+        r.read(STEP, fight, &[]);
+        assert_eq!(r.read(STEP, calm(), &[]).1, [], "the silent one before does not count");
         let door = [Event::Sfx(Sfx::DoorOpen, Vec3::ZERO)];
         assert_eq!(r.read(STEP, calm(), &door).1, [Sting::PuzzleSolved]);
         assert_eq!(r.read(STEP, calm(), &door).1, [], "the second leaf of the gate");

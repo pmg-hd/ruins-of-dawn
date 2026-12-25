@@ -10,6 +10,9 @@ fn main() {
     if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("android") {
         println!("cargo:rustc-link-arg-cdylib=-Wl,-z,max-page-size=16384");
     }
+    // Does nothing unless the target is Windows.
+    println!("cargo:rerun-if-changed=windows");
+    embed_resource::compile_for("windows/ruins-of-dawn.rc", ["ruins-of-dawn"], embed_resource::NONE).manifest_optional().unwrap();
     let root = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap()).join("assets");
     let mut files = Vec::new();
     walk(&root, &mut files);
