@@ -3,24 +3,22 @@ use super::{
     ambience::{Ambience, Surroundings},
     bank::Bank,
     dsp::*,
-    music::{Buses, Orchestra},
     sfx::Cue,
     shots::Shots,
-    themes::MUSIC,
 };
 use crate::{
-    types::{Music, Sfx, Vec3},
+    music::Player,
+    types::{Sfx, Vec3},
     voice::Line,
 };
 use std::sync::{
     Arc,
-    atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering::Relaxed},
+    atomic::{AtomicBool, AtomicU32, Ordering::Relaxed},
     mpsc::Receiver,
 };
 
 /// State the game overwrites at will; the engine reads the latest value every block.
 pub struct Controls {
-    music: AtomicU8,
     volumes: [AtomicU32; 2],
     ears: [AtomicU32; 6],
     indoors: AtomicBool,
@@ -29,7 +27,7 @@ pub struct Controls {
 }
 impl Default for Controls {
     fn default() -> Self {
-        let c = Self { music: AtomicU8::new(0), volumes: Default::default(), ears: Default::default(), indoors: Default::default(), sources: Default::default() };
+        let c = Self { volumes: Default::default(), ears: Default::default(), indoors: Default::default(), sources: Default::default() };
         c.set_surroundings(&Surroundings::default());
         c.set_volumes(0.8, 0.9);
         c.set_listener(Vec3::ZERO, Vec3::X);
@@ -37,9 +35,6 @@ impl Default for Controls {
     }
 }
 impl Controls {
-    pub fn set_music(&self, m: Music) {
-        self.music.store(m as u8, Relaxed);
-    }
     pub fn set_volumes(&self, music: f32, sfx: f32) {
         for (slot, v) in self.volumes.iter().zip([music, sfx]) {
             slot.store(v.clamp(0.0, 1.0).to_bits(), Relaxed);
@@ -64,9 +59,6 @@ impl Controls {
         let place = |i: usize| Some(Vec3::new(v(i), v(i + 1), v(i + 2))).filter(|p| p.is_finite());
         Surroundings { indoors: self.indoors.load(Relaxed), water: place(0), fire: place(3) }
     }
-    fn music(&self) -> Music {
-        MUSIC.get(self.music.load(Relaxed) as usize).copied().unwrap_or_default()
-    }
     fn volumes(&self) -> [f32; 2] {
         // Squared: the slider feels even to the ear.
         std::array::from_fn(|i| f32::from_bits(self.volumes[i].load(Relaxed)).powi(2))
@@ -90,12 +82,10 @@ pub struct Engine {
     bank: Arc<Bank>,
     controls: Arc<Controls>,
     commands: Receiver<Command>,
-    orchestra: Orchestra,
+    music: Player,
     shots: Shots,
     ambience: Ambience,
-    hall: Reverb,
     space: Reverb,
-    chorus: Chorus,
     limiter: Limiter,
     /// Smoothed music gain (with ducking), effects gain and fade-in.
     gains: [f32; 2],
@@ -107,25 +97,22 @@ pub struct Engine {
 
 /// Effects sit above the music when both sliders are at the same place.
 const WORLD_GAIN: f32 = 1.9;
-/// Where the orchestra plays; the other two are where the game happens.
-pub const HALL: Room = Room { seconds: 2.4, damping_hz: 5_200.0, pre_delay_ms: 24.0 };
+/// Where the game happens. The music brings its own hall.
 pub const OUTDOORS: Room = Room { seconds: 0.7, damping_hz: 4_500.0, pre_delay_ms: 12.0 };
 pub const TEMPLE: Room = Room { seconds: 4.2, damping_hz: 4_200.0, pre_delay_ms: 30.0 };
 const OUTDOOR_WET: f32 = 0.16;
 const INDOOR_WET: f32 = 0.62;
 
 impl Engine {
-    pub fn new(bank: Arc<Bank>, controls: Arc<Controls>, commands: Receiver<Command>) -> Self {
+    pub fn new(bank: Arc<Bank>, music: Player, controls: Arc<Controls>, commands: Receiver<Command>) -> Self {
         Self {
             bank,
             controls,
             commands,
-            orchestra: Orchestra::new(),
+            music,
             shots: Shots::new(),
             ambience: Ambience::new(),
-            hall: Reverb::new(HALL),
             space: Reverb::new(OUTDOORS),
-            chorus: Chorus::new(),
             limiter: Limiter::new(),
             gains: [0.0; 2],
             fade: 0.0,
@@ -149,10 +136,8 @@ impl Engine {
 
     fn block(&mut self) -> Block {
         self.obey();
-        let mut buses = Buses { dry: SILENCE, hall: SILENCE, chorus: SILENCE };
-        self.orchestra.run(&self.bank, &mut buses);
-        self.chorus.run(&buses.chorus, &mut buses.dry);
-        self.hall.run(&buses.hall, &mut buses.dry, 0.9);
+        let mut music = SILENCE;
+        self.music.fill(music.as_flattened_mut());
 
         let (mut world, mut space) = (SILENCE, SILENCE);
         self.ambience.run(&self.around, &self.bank, &mut self.shots, &mut world);
@@ -160,15 +145,13 @@ impl Engine {
         let inside = self.ambience.inside;
         self.space.run(&space, &mut world, OUTDOOR_WET + (INDOOR_WET - OUTDOOR_WET) * inside);
 
-        let mut out = self.balance(&buses.dry, &world);
+        let mut out = self.balance(&music, &world);
         self.limiter.run(&mut out);
         out
     }
 
     /// Takes in what the game asked for since the last block.
     fn obey(&mut self) {
-        let wanted = self.controls.music();
-        self.orchestra.request(wanted);
         let around = self.controls.surroundings();
         if around.indoors != self.around.indoors {
             self.space.shape(if around.indoors { TEMPLE } else { OUTDOORS });
@@ -200,10 +183,5 @@ impl Engine {
             let w = (from[1] + (self.gains[1] - from[1]) * k) * fade;
             [music[i][0] * m + world[i][0] * w, music[i][1] * m + world[i][1] * w]
         })
-    }
-
-    /// The next time `m` starts, it does so from `beat`.
-    pub fn seek(&mut self, m: Music, beat: f32) {
-        self.orchestra.seek(m, beat);
     }
 }

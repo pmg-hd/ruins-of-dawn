@@ -114,7 +114,7 @@
   "ui.credits.sound": "Sound",
   "ui.credits.sound_text": "rubberduck, Still North Media, Vehicle, qubodup, AntumDeluge, Kenney and many more, CC0. Birds and stream: Blender Foundation, CC BY 3.0, adapted.",
   "ui.credits.tools": "Technology",
-  "ui.credits.tools_text": "SDL3, wgpu, Rapier, glam, fontdue and lewton. Thank you to everyone who builds in the open.",
+  "ui.credits.tools_text": "SDL3, wgpu, Rapier, glam, fontdue, lewton and Tono, which recorded the music. Thank you to everyone who builds in the open.",
   "ui.credits.voice": "Voice",
   "ui.credits.voice_text": "Cici Fyre and AuraVoice. CC0 recordings.",
   "ui.dead.text": "But dawn always comes back. Take a breath and try again.",

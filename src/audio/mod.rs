@@ -1,26 +1,26 @@
 //! Music, effects and ambience, mixed into one SDL3 stream.
 //!
-//! `Bank` decodes the recorded effects and synthesises the instruments on background threads at start-up. `Engine` mixes them, plus Kaia's recorded lines from `crate::voice`, inside the audio callback. The game talks to it through atomics (state)
-//! and a bounded queue (one-shots), so neither side waits.
+//! `Bank` decodes the recorded effects on a background thread at start-up. `Engine` mixes them with Kaia's lines from `crate::voice` and
+//! the adaptive score of `crate::music` inside the audio callback. The game talks to it through atomics (state) and a bounded queue
+//! (one-shots), so neither side waits.
 mod ambience;
 mod bank;
 mod dsp;
 mod engine;
-mod instruments;
 #[cfg(test)]
 mod lab;
-mod music;
 mod recorded;
 mod sample;
-mod score;
 mod sfx;
 mod shots;
-mod synth;
 #[cfg(test)]
 mod tests;
-mod themes;
 
-use crate::{music::{Mood, Sting}, types::*, voice::Line};
+use crate::{
+    music::{self, Mood, Score, Sting},
+    types::*,
+    voice::Line,
+};
 pub use ambience::Surroundings;
 use bank::Bank;
 use engine::{Command, Controls, Engine};
@@ -43,6 +43,7 @@ struct Output {
     stream: AudioStreamWithCallback<Speaker>,
     controls: Arc<Controls>,
     commands: SyncSender<Command>,
+    score: Score,
     suspended: bool,
 }
 
@@ -88,10 +89,11 @@ impl Audio {
         }
     }
 
-    /// Tells the music what is going on.
-    pub fn score(&mut self, mood: Mood, _stings: &[Sting]) {
+    /// Tells the music what is going on and what just happened.
+    pub fn score(&mut self, mood: Mood, stings: &[Sting]) {
         if let Some(o) = &self.out {
-            o.controls.set_music(mood.scene);
+            o.score.set_mood(mood);
+            stings.iter().for_each(|&s| o.score.sting(s));
         }
     }
 
@@ -126,10 +128,11 @@ impl Output {
         let spec = AudioSpec { freq: Some(SAMPLE_RATE as i32), channels: Some(2), format: Some(AudioFormat::f32_sys()) };
         let controls = Arc::new(Controls::default());
         let (commands, inbox) = sync_channel(QUEUE);
-        let speaker = Speaker { engine: Engine::new(Bank::in_background(), controls.clone(), inbox) };
+        let (score, player) = music::open();
+        let speaker = Speaker { engine: Engine::new(Bank::in_background(), player, controls.clone(), inbox) };
         let stream = audio.open_playback_stream(&spec, speaker).map_err(|e| e.to_string())?;
         stream.resume().map_err(|e| e.to_string())?;
-        Ok(Self { stream, controls, commands, suspended: false })
+        Ok(Self { stream, controls, commands, score, suspended: false })
     }
 }
 
@@ -161,44 +164,43 @@ impl AudioCallback<f32> for Speaker {
     }
 }
 
-/// Offline rendering, used by the tests and the analysis tools: no device, fully reproducible.
+/// Offline rendering for the tests and the analysis tools: no device, fully reproducible.
+#[cfg(test)]
 #[derive(Clone, Debug, Default)]
-pub struct Take {
-    pub seconds: f32,
-    pub music: Music,
-    /// Where the first track starts.
-    pub from_beat: f32,
+struct Take {
+    seconds: f32,
+    mood: Mood,
     /// Effects by time in seconds; the listener stands at the origin with its right along +X.
-    pub sounds: Vec<(f32, Sfx, Vec3)>,
-    /// Later track changes by time.
-    pub changes: Vec<(f32, Music)>,
-    pub music_volume: f32,
-    pub sfx_volume: f32,
-    pub around: Surroundings,
+    sounds: Vec<(f32, Sfx, Vec3)>,
+    /// Later moods by time.
+    moods: Vec<(f32, Mood)>,
+    music_volume: f32,
+    sfx_volume: f32,
+    around: Surroundings,
 }
 
 /// Renders `take` as interleaved stereo at `SAMPLE_RATE`.
-pub fn render(take: &Take) -> Vec<f32> {
-    render_with(Bank::complete(), take)
-}
-
-fn render_with(bank: Arc<Bank>, take: &Take) -> Vec<f32> {
+#[cfg(test)]
+fn render(bank: Arc<Bank>, take: &Take) -> Vec<f32> {
     let controls = Arc::new(Controls::default());
     controls.set_volumes(take.music_volume, take.sfx_volume);
-    controls.set_music(take.music);
     controls.set_surroundings(&take.around);
+    let (score, player) = music::open();
+    while take.music_volume > 0.0 && !score.ready() {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    score.set_mood(take.mood);
     let (commands, inbox) = sync_channel(QUEUE);
-    let mut engine = Engine::new(bank, controls.clone(), inbox);
-    engine.seek(take.music, take.from_beat);
+    let mut engine = Engine::new(bank, player, controls, inbox);
     let mut out = vec![0.0; (take.seconds * dsp::RATE) as usize * 2];
-    let (mut sounds, mut changes) = (take.sounds.iter().peekable(), take.changes.iter().peekable());
+    let (mut sounds, mut moods) = (take.sounds.iter().peekable(), take.moods.iter().peekable());
     for (i, chunk) in out.chunks_mut(2 * dsp::BLOCK).enumerate() {
         let now = (i * dsp::BLOCK) as f32 / dsp::RATE;
         while let Some(&(_, s, at)) = sounds.next_if(|s| s.0 <= now) {
             let _ = commands.try_send(Command::Play(s, at));
         }
-        while let Some(&(_, m)) = changes.next_if(|c| c.0 <= now) {
-            controls.set_music(m);
+        while let Some(&(_, m)) = moods.next_if(|c| c.0 <= now) {
+            score.set_mood(m);
         }
         engine.fill(chunk);
     }

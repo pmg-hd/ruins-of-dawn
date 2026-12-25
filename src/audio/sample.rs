@@ -11,20 +11,18 @@ pub struct Sample {
     stereo: bool,
     looped: bool,
     frames: usize,
-    /// Pitch at which it was synthesised.
-    pub hz: f32,
     scale: f32,
 }
 
 impl Sample {
-    pub fn one_shot(x: &[f32], hz: f32) -> Self {
-        Self::pack(&[x], hz, false)
+    pub fn one_shot(x: &[f32]) -> Self {
+        Self::pack(&[x], false)
     }
-    pub fn looped(channels: &[&[f32]], hz: f32) -> Self {
-        Self::pack(channels, hz, true)
+    pub fn looped(channels: &[&[f32]]) -> Self {
+        Self::pack(channels, true)
     }
 
-    fn pack(channels: &[&[f32]], hz: f32, looped: bool) -> Self {
+    fn pack(channels: &[&[f32]], looped: bool) -> Self {
         let frames = channels.iter().map(|c| c.len()).min().unwrap_or(0);
         let peak = channels.iter().flat_map(|c| c.iter()).fold(1e-9f32, |m, x| m.max(x.abs()));
         let to_pcm = 32_767.0 / peak;
@@ -42,17 +40,14 @@ impl Sample {
             }
         }
         let level = NOMINAL_LEVEL / channels.iter().map(|c| loudness(c)).fold(1e-9, f32::max);
-        Self { pcm: pcm.into(), stereo: channels.len() == 2, looped, frames, hz, scale: level * peak / 32_767.0 }
+        Self { pcm: pcm.into(), stereo: channels.len() == 2, looped, frames, scale: level * peak / 32_767.0 }
     }
 
-    #[cfg(test)]
-    pub fn is_looped(&self) -> bool {
-        self.looped
-    }
     #[cfg(test)]
     pub fn seconds(&self) -> f32 {
         self.frames as f32 / RATE
     }
+    #[cfg(test)]
     pub fn frames(&self) -> usize {
         self.frames
     }
@@ -113,9 +108,6 @@ pub struct Playhead(u64);
 const ONE: f64 = (1u64 << 32) as f64;
 impl Playhead {
     pub const START: Self = Self(0);
-    pub fn at(frame: usize) -> Self {
-        Self((frame as u64) << 32)
-    }
 }
 
 /// Four-point, third-order interpolation between `y[1]` and `y[2]`.
@@ -142,7 +134,3 @@ pub fn loudness(x: &[f32]) -> f32 {
     weighted(x).chunks(2400).map(|c| (c.iter().map(|x| x * x).sum::<f32>() / 2400.0).sqrt()).fold(0.0, f32::max)
 }
 
-#[cfg(test)]
-pub fn weighted_rms(x: &[f32]) -> f32 {
-    (weighted(x).iter().map(|x| x * x).sum::<f32>() / x.len().max(1) as f32).sqrt()
-}

@@ -114,7 +114,7 @@
   "ui.credits.sound": "Sonido",
   "ui.credits.sound_text": "rubberduck, Still North Media, Vehicle, qubodup, AntumDeluge, Kenney y muchos más, CC0. Pájaros y arroyo: Blender Foundation, CC BY 3.0, adaptados.",
   "ui.credits.tools": "Tecnología",
-  "ui.credits.tools_text": "SDL3, wgpu, Rapier, glam, fontdue y lewton. Gracias a quienes construyen en abierto.",
+  "ui.credits.tools_text": "SDL3, wgpu, Rapier, glam, fontdue, lewton y Tono, con el que se grabó la música. Gracias a quienes construyen en abierto.",
   "ui.credits.voice": "Voz",
   "ui.credits.voice_text": "Cici Fyre y AuraVoice. Grabaciones CC0.",
   "ui.dead.text": "Pero el alba siempre vuelve. Respirá hondo y probá de nuevo.",

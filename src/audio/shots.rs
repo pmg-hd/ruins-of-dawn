@@ -27,8 +27,8 @@ pub struct Listener {
     pub right: Vec3,
 }
 
-/// Kaia's recorded lines; they come much louder than the synthesised effects.
-const SPEECH: Mix = Mix { gain: 0.42, reach: Some(8.0), reverb: 0.8, duck: 0.0, wander: 0.0, variants: 1 };
+/// Kaia's lines; they come much louder than the effects.
+const SPEECH: Mix = Mix { gain: 0.42, reach: Some(8.0), reverb: 0.8, duck: 0.0, wander: 0.0 };
 
 #[derive(Clone, Copy)]
 enum Source {

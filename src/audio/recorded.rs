@@ -3,23 +3,22 @@ use super::{ambience::Bed, dsp::*, sample::Sample, sfx::Cue};
 use lewton::{inside_ogg::OggStreamReader, samples::InterleavedSamples};
 use std::io::Cursor;
 
-/// Every take of a cue, or `None` when it has no recording.
-pub fn takes(cue: Cue) -> Option<Vec<Sample>> {
+/// Every take of a cue.
+pub fn takes(cue: Cue) -> Vec<Sample> {
     let name = match cue {
         Cue::Game(s) => snake_case(&format!("{s:?}")),
         other => snake_case(&format!("{other:?}")),
     };
-    let takes: Vec<Sample> = (1..)
+    (1..)
         .map(|take| format!("sfx/{name}_{take}.ogg"))
         .take_while(|file| crate::assets::exists(file))
-        .filter_map(|file| Some(Sample::one_shot(&decode(&file)?[0], 1.0)))
-        .collect();
-    (!takes.is_empty()).then_some(takes)
+        .filter_map(|file| Some(Sample::one_shot(&decode(&file)?[0])))
+        .collect()
 }
 
 pub fn bed(bed: Bed) -> Option<Sample> {
     let channels = decode(&format!("sfx/amb_{}.ogg", snake_case(&format!("{bed:?}"))))?;
-    Some(Sample::looped(&channels.iter().map(Vec::as_slice).collect::<Vec<_>>(), 1.0))
+    Some(Sample::looped(&channels.iter().map(Vec::as_slice).collect::<Vec<_>>()))
 }
 
 /// One vector per channel. A damaged file is reported and skipped: the game goes on without that sound.

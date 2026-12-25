@@ -10,14 +10,6 @@ pub const SILENCE: Block = [[0.0; 2]; BLOCK];
 /// Keeps feedback loops out of the slow denormal range.
 const DENORMAL_GUARD: f32 = 1e-18;
 
-pub fn key_hz(key: f32) -> f32 {
-    440.0 * ((key - 69.0) / 12.0).exp2()
-}
-
-pub fn cents(c: f32) -> f32 {
-    (c / 1200.0).exp2()
-}
-
 /// Equal-power pan; -1 = left, 1 = right. Unity at the centre.
 pub fn pan(p: f32) -> Frame2 {
     let a = (p.clamp(-1.0, 1.0) + 1.0) * PI / 4.0;
@@ -237,33 +229,6 @@ fn hadamard(v: &mut [f32; LINES]) {
     v.iter_mut().for_each(|x| *x *= 0.353_553_4);
 }
 
-/// Two slowly swept taps that widen pads.
-pub struct Chorus {
-    at: usize,
-    line: [Line; 2],
-    lfo: f32,
-}
-impl Chorus {
-    pub fn new() -> Self {
-        Self { at: 0, line: std::array::from_fn(|_| Line::new(2048)), lfo: 0.0 }
-    }
-    pub fn run(&mut self, input: &Block, out: &mut Block) {
-        let sweep = |p: f32| [780.0 + 150.0 * (TAU * p).sin(), 900.0 + 170.0 * (TAU * (p * 2.0 + 0.3)).cos()];
-        let from = sweep(self.lfo);
-        self.lfo = (self.lfo + BLOCK as f32 * 0.23 / RATE).fract();
-        let to = sweep(self.lfo);
-        for (n, (x, o)) in input.iter().zip(out).enumerate() {
-            let k = n as f32 / BLOCK as f32;
-            for c in 0..2 {
-                self.line[c].write(self.at, x[c]);
-                // Each side hears the opposite tap for extra width.
-                o[c] += x[c] * 0.8 + 0.5 * self.line[1 - c].read_frac(self.at, from[c] + (to[c] - from[c]) * k);
-            }
-            self.at = self.at.wrapping_add(1);
-        }
-    }
-}
-
 /// Look-ahead limiter: delays one block so the gain is already down when a peak arrives.
 pub struct Limiter {
     held: Block,
@@ -296,32 +261,3 @@ impl Limiter {
     }
 }
 
-/// In-place inverse FFT (radix 2, unnormalised).
-pub fn inverse_fft(re: &mut [f32], im: &mut [f32]) {
-    let n = re.len();
-    debug_assert!(n.is_power_of_two() && im.len() == n);
-    let bits = n.trailing_zeros();
-    for i in 0..n {
-        let j = i.reverse_bits() >> (usize::BITS - bits);
-        if j > i {
-            re.swap(i, j);
-            im.swap(i, j);
-        }
-    }
-    let twiddle: Vec<(f32, f32)> =
-        (0..n / 2).map(|k| (std::f64::consts::TAU * k as f64 / n as f64).sin_cos()).map(|(s, c)| (c as f32, s as f32)).collect();
-    let mut half = 1;
-    while half < n {
-        let stride = n / (2 * half);
-        for start in (0..n).step_by(2 * half) {
-            for k in 0..half {
-                let (wr, wi) = twiddle[k * stride];
-                let (a, b) = (start + k, start + k + half);
-                let (tr, ti) = (re[b] * wr - im[b] * wi, re[b] * wi + im[b] * wr);
-                (re[b], im[b]) = (re[a] - tr, im[a] - ti);
-                (re[a], im[a]) = (re[a] + tr, im[a] + ti);
-            }
-        }
-        half *= 2;
-    }
-}

@@ -45,7 +45,8 @@ Bust motion stays subtle and natural: high stiffness, strong damping, a few degr
 | player | `src/player.rs`, `src/camera.rs` | `Player`, `CameraRig` |
 | combat | `src/combat.rs`, `src/enemies.rs` | `Combat`, `Enemies`: guardians and Colossus |
 | interface | `src/ui/`, `src/input.rs`, `assets/ui/`, `assets/i18n/` | `Ui`, `InputState`: HUD, menus, touch, gamepad |
-| audio | `src/audio/` | `Audio`: synthesised music and effects |
+| audio | `src/audio/` | `Audio`: mixes recorded effects, ambience, voice and the score |
+| music | `src/music/`, `src/mood.rs`, `assets/music/` | `Score`, `Player`: adaptive score; `mood::Reader` tells it what happens |
 | game | `src/game.rs`, `src/app.rs` | ties everything together |
 
 ## Testing without a screen

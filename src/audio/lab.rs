@@ -1,18 +1,5 @@
-//! Mixing desk for whoever tunes the sound: ignored tests that export audio, scores and level tables.
-use super::{bank::Bank, tests::bank, *};
-
-/// Writes every track and effect as WAV into `AUDIO_OUT`, to be inspected with external tools.
-#[test]
-#[ignore = "tool: AUDIO_OUT=dir cargo test --release --lib audio::lab::export -- --ignored"]
-fn export() {
-    let Some(dir) = std::env::var_os("AUDIO_OUT").map(std::path::PathBuf::from) else { return };
-    for m in &themes::MUSIC[1..] {
-        let song = themes::compose(*m);
-        let seconds = song.beats * song.beat_secs() + 6.0;
-        let take = Take { seconds, music: *m, music_volume: 1.0, sfx_volume: 0.0, ..Default::default() };
-        write_wav(&dir.join(format!("music_{m:?}.wav")), &render_with(bank(), &take));
-    }
-}
+//! Mixing desk for whoever tunes the sound: ignored tests that export audio.
+use super::{tests::bank, *};
 
 /// Writes a minute of imaginary play into `AUDIO_OUT`: every transition, plus a dense layer of effects.
 #[test]
@@ -63,14 +50,20 @@ fn export_scene() {
     ];
     sounds.extend(story.map(|(t, s)| (t, s, vec3(0.0, 0.0, 6.0))));
     sounds.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let changes =
-        vec![(15.6, Music::Combat), (25.0, Music::Explore), (38.0, Music::Temple), (51.5, Music::Boss), (66.5, Music::Victory)];
+    let mood = |scene, danger| Mood { scene, danger, motion: 0.6, ..Default::default() };
+    let moods = vec![
+        (15.6, mood(Music::Combat, 0.7)),
+        (25.0, mood(Music::Explore, 0.0)),
+        (38.0, mood(Music::Temple, 0.0)),
+        (51.5, mood(Music::Boss, 0.9)),
+        (66.5, mood(Music::Victory, 0.0)),
+    ];
     let take =
-        Take { seconds: 85.0, music: Music::Explore, sounds, changes, music_volume: 0.8, sfx_volume: 0.9, ..Default::default() };
-    write_wav(&dir.join("scene.wav"), &render_with(bank(), &take));
+        Take { seconds: 85.0, mood: mood(Music::Explore, 0.0), sounds, moods, music_volume: 0.8, sfx_volume: 0.9, ..Default::default() };
+    write_wav(&dir.join("scene.wav"), &render(bank(), &take));
 }
 
-/// Writes a middle zone of every timbre and every variant of every effect as WAV into `AUDIO_OUT`.
+/// Writes every take of every effect as WAV into `AUDIO_OUT`.
 #[test]
 #[ignore = "tool: AUDIO_OUT=dir cargo test --lib audio::lab::export_samples -- --ignored"]
 fn export_samples() {
@@ -89,76 +82,11 @@ fn export_samples() {
         }
         write_wav(&dir.join(name), &x);
     };
-    for t in instruments::TIMBRES {
-        let zones = bank.timbre(t).unwrap_or_default();
-        write(format!("inst_{t:?}.wav"), &zones[zones.len() / 2]);
-    }
     for cue in sfx::Cue::all() {
         for (i, s) in bank.cue(cue).unwrap_or_default().iter().enumerate() {
             write(format!("sfx_{cue:?}_{i}.wav").replace(['(', ')'], ""), s);
         }
     }
-}
-
-/// Prints the score as CSV: track, bpm, kind, start, length, key or symbol, velocity, instrument.
-#[test]
-#[ignore = "tool: cargo test --lib audio::lab::print_score -- --ignored --nocapture"]
-fn print_score() {
-    for &m in &themes::MUSIC[1..] {
-        let song = themes::compose(m);
-        let beat = song.beat_secs();
-        for s in &song.sections {
-            println!("CSV,{m:?},{beat},section,{s},0,0,0,");
-        }
-        for c in &song.chords {
-            println!("CSV,{m:?},{beat},chord,{},{},{},0,{:?}", c.at, c.len, c.bass, c.tones);
-        }
-        for (kind, notes) in [("note", &song.notes), ("lead", &song.melody)] {
-            for n in notes {
-                println!("CSV,{m:?},{beat},{kind},{},{},{},{},{:?}", n.at, n.len, n.key, n.vel, n.inst);
-            }
-        }
-    }
-}
-
-/// Level of every instrument in every section, in dB: the view of a mixing desk.
-#[test]
-#[ignore = "tool: AUDIO_TRACK=Title cargo test --lib audio::lab::stems -- --ignored --nocapture"]
-fn stems() {
-    let only = std::env::var("AUDIO_TRACK").unwrap_or_default();
-    for &m in themes::MUSIC[1..].iter().filter(|m| only.is_empty() || only == format!("{m:?}")) {
-        let full = themes::compose(m);
-        let part = |name: String, keep: &dyn Fn(&score::Note) -> bool| {
-            let mut song = full.clone();
-            song.notes.retain(keep);
-            println!("{name:>11} {}", section_levels(m, song).iter().map(|l| format!("{l:7.1}")).collect::<String>());
-        };
-        let is_melody = |n: &score::Note| full.melody.iter().any(|l| l.at == n.at && l.key == n.key && l.inst == n.inst);
-        println!("\n{m:?}");
-        let mut instruments = full.instruments.clone();
-        instruments.sort_by_key(|i| *i as usize);
-        for inst in instruments {
-            part(format!("{inst:?}"), &|n| n.inst == inst);
-        }
-        part("= melody".into(), &is_melody);
-        part("= rest".into(), &|n| !is_melody(n));
-        part("= all".into(), &|_| true);
-    }
-}
-
-fn section_levels(m: Music, song: score::Song) -> Vec<f32> {
-    let (beat, end) = (song.beat_secs(), song.beats);
-    let sections = song.sections.clone();
-    let take = Take { seconds: end * beat, music: m, music_volume: 1.0, ..Default::default() };
-    let x = render_with(Bank::with_song(m, song), &take);
-    let mono: Vec<f32> = x.as_chunks::<2>().0.iter().map(|[l, r]| (l + r) * 0.5).collect();
-    let at = |beats: f32| ((beats * beat * dsp::RATE) as usize).min(mono.len());
-    (0..sections.len())
-        .map(|i| {
-            let part = &mono[at(sections[i])..at(sections.get(i + 1).copied().unwrap_or(end))];
-            20.0 * sample::weighted_rms(part).max(1e-6).log10()
-        })
-        .collect()
 }
 
 fn write_wav(path: &std::path::Path, x: &[f32]) {
@@ -189,7 +117,7 @@ fn export_ambience() {
     ];
     for (name, around) in places {
         let take = Take { seconds: 30.0, sfx_volume: 0.9, around, ..Default::default() };
-        write_wav(&dir.join(format!("ambience_{name}.wav")), &render_with(bank(), &take));
+        write_wav(&dir.join(format!("ambience_{name}.wav")), &render(bank(), &take));
     }
 }
 
@@ -216,12 +144,12 @@ fn through_sdl() {
     pause(900);
 }
 
-/// Writes the impulse responses of the concert hall and the two game spaces into `AUDIO_OUT`.
+/// Writes the impulse responses of the two game spaces into `AUDIO_OUT`.
 #[test]
 #[ignore = "tool: AUDIO_OUT=dir cargo test --lib audio::lab::export_reverbs -- --ignored"]
 fn export_reverbs() {
     let Some(dir) = std::env::var_os("AUDIO_OUT").map(std::path::PathBuf::from) else { return };
-    for (name, room) in [("hall", engine::HALL), ("outdoors", engine::OUTDOORS), ("temple", engine::TEMPLE)] {
+    for (name, room) in [("outdoors", engine::OUTDOORS), ("temple", engine::TEMPLE)] {
         let mut reverb = dsp::Reverb::new(room);
         let mut x = vec![];
         for i in 0..SAMPLE_RATE as usize * 4 / dsp::BLOCK {
@@ -233,20 +161,4 @@ fn export_reverbs() {
         }
         write_wav(&dir.join(format!("reverb_{name}.wav")), &x);
     }
-}
-
-/// Prints how long each piece of the bank takes to synthesise, in the order in which it happens.
-#[test]
-#[ignore = "tool: cargo test --release --lib audio::lab::synthesis_times -- --ignored --nocapture"]
-fn synthesis_times() {
-    let start = std::time::Instant::now();
-    let clock = |what: &dyn std::fmt::Debug| println!("{:6.0} ms  {what:?}", start.elapsed().as_secs_f32() * 1000.0);
-    themes::MUSIC.into_iter().for_each(|m| drop(themes::compose(m)));
-    clock(&"songs");
-    for t in instruments::TIMBRES {
-        t.synthesise();
-        clock(&t);
-    }
-    sfx::Cue::all().for_each(|c| drop(c.synthesise()));
-    clock(&"effects");
 }

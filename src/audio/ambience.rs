@@ -104,7 +104,7 @@ impl Ambience {
         self.recorded += (ready as u8 as f32 - self.recorded) * block_rate(1.0);
         let outside = 1.0 - self.inside;
         let from = |at: Option<Vec3>, gain: f32, reach: f32| {
-            let mix = Mix { gain, reach: Some(reach), reverb: 0.0, duck: 0.0, wander: 0.0, variants: 1 };
+            let mix = Mix { gain, reach: Some(reach), reverb: 0.0, duck: 0.0, wander: 0.0 };
             at.map_or([0.0; 2], |at| hear(&mix, at, &shots.ears).gain)
         };
         for (bed, l) in BEDS.into_iter().zip(&mut self.loops) {
