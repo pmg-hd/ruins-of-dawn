@@ -75,6 +75,9 @@ fn pick_lights(f: &Frame) -> Vec<LightU> {
         .collect()
 }
 
+/// Sunlight tints whites too much when taken literally: keep the brightness and part of the hue.
+fn soften(sun: Vec3) -> Vec3 { sun.lerp(Vec3::splat(sun.max_element()), 0.4) }
+
 pub fn globals(f: &Frame, size: (u32, u32), cascades: &[Cascade; CASCADES], s: &Settings) -> Globals {
     let aspect = size.0 as f32 / size.1.max(1) as f32;
     let view_proj = crate::game::view_proj(&f.camera, aspect);
@@ -92,7 +95,7 @@ pub fn globals(f: &Frame, size: (u32, u32), cascades: &[Cascade; CASCADES], s: &
         eye: f.camera.eye.extend(f.time).to_array(),
         player: f.player_pos.extend(env.indoor.clamp(0.0, 1.0)).to_array(),
         sun_dir: to_sun(env).extend(0.0).to_array(),
-        sun_color: lin(env.sun_color).extend(0.0).to_array(),
+        sun_color: soften(lin(env.sun_color)).extend(0.0).to_array(),
         ambient: lin(env.ambient).extend(0.0).to_array(),
         sky_top: lin(env.sky_top).extend(0.0).to_array(),
         sky_horizon: lin(env.sky_horizon).extend(0.0).to_array(),

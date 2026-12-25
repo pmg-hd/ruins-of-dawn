@@ -1,0 +1,17 @@
+Interface assets
+================
+
+dawn-display.ttf
+  Modified version of Marcellus Regular, Copyright (c) 2012 Brian J. Bonislawsky DBA Astigmatic (AOETI),
+  Reserved Font Names "Marcellus". SIL Open Font License 1.1, see OFL-Marcellus.txt.
+  Source: https://raw.githubusercontent.com/google/fonts/main/ofl/marcellus/Marcellus-Regular.ttf
+
+dawn-sans.ttf
+  Modified version of Nunito (weight 640), Copyright 2014 The Nunito Project Authors.
+  SIL Open Font License 1.1, see OFL-Nunito.txt.
+  Source: https://raw.githubusercontent.com/google/fonts/main/ofl/nunito/Nunito[wght].ttf
+
+Changes: subset to Latin-1 plus typographic punctuation, variable weight pinned, GPOS kerning copied to a
+`kern` table, renamed. Reproduce with src/ui/build_fonts.py.
+
+Icons, ornaments and touch controls are drawn by code in src/ui and use no external assets.

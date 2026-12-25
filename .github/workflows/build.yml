@@ -77,15 +77,74 @@ jobs:
         env:
           RUINS_KEYSTORE_PASSWORD: ${{ secrets.RUINS_KEYSTORE_PASSWORD }}
           RUINS_KEY_ALIAS: ${{ secrets.RUINS_KEY_ALIAS }}
+      - run: tools/check_apk.sh dist/ruins-of-dawn.apk arm64-v8a
       - uses: actions/upload-artifact@v7
         with:
           name: ruins-of-dawn-android
           path: dist/ruins-of-dawn.apk
           if-no-files-found: error
 
+  # Installs and plays the real APK on an emulated phone.
+  android-emulator:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target-android"
+      - name: Allow hardware virtualisation
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install the Android platform and NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" >/dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+      - run: tools/build_android.sh x86_64
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+          script: tools/test_android.sh dist/ruins-of-dawn.apk android.png
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshot-android
+          path: |
+            android.png
+            logcat.txt
+
+  # A fixed address with the latest build: releases/tag/nightly
+  nightly:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [test, windows, android, android-emulator]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          merge-multiple: true
+      - run: |
+          notes="Latest automatic build, from commit $GITHUB_SHA. On Android, allow installing apps from the browser."
+          gh release view nightly >/dev/null 2>&1 || gh release create nightly --prerelease --title "Nightly build" --notes "$notes"
+          gh release edit nightly --notes "$notes"
+          gh release upload nightly --clobber ruins-of-dawn.apk ruins-of-dawn.exe title.png android.png logcat.txt
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [test, windows, android]
+    needs: [test, windows, android, android-emulator]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

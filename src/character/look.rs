@@ -5,6 +5,7 @@ use std::collections::HashMap;
 /// Outline thickness in metres at 1 m.
 const LINE: f32 = 0.0016;
 const PLUM: Vec3 = vec3(0.16, 0.12, 0.26);
+const LEATHER_SHADE: Vec3 = vec3(0.56, 0.48, 0.68);
 
 struct Look {
     texture: Option<&'static str>,
@@ -30,7 +31,10 @@ fn look(part: &str) -> Look {
         "scalp" => ("scalp", Material { alpha: Alpha::Cutout, ..hair }),
         "hair" => ("hair", Material { double_sided: true, outline: LINE, ..hair }),
         "suit" => ("suit", Material { alpha: Alpha::Cutout, double_sided: true, ..cloth }),
-        "boots" => ("boots", Material { double_sided: true, ..cloth }),
+        "boots" => ("boots", Material { double_sided: true, shade: LEATHER_SHADE, ..cloth }),
+        "gear" => ("gear", Material { shade: LEATHER_SHADE, ..cloth }),
+        "cloth" => ("cloth", cloth),
+        "glow" => ("gear", Material { shading: Shading::Unlit, emissive: vec3(0.35, 0.9, 0.9), outline: LINE, ..m }),
         _ => return Look { texture: None, material: cloth },
     };
     Look { texture: Some(texture), material }
@@ -56,7 +60,8 @@ fn decode(name: &str) -> TextureData {
     match image::load_from_memory(png) {
         Ok(i) => {
             let i = i.into_rgba8();
-            TextureData { w: i.width(), h: i.height(), rgba: i.into_raw(), srgb: true, repeat: false }
+            // Straps wrap the gear texture several times around a limb.
+            TextureData { w: i.width(), h: i.height(), rgba: i.into_raw(), srgb: true, repeat: name == "gear" }
         }
         Err(e) => {
             log::error!("kaia/{name}.png: {e}");

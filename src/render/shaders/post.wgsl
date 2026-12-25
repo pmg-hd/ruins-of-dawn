@@ -42,7 +42,8 @@ fn box4(uv: vec2f, r: f32) -> vec3f {
 @fragment fn fs_down(in: Out) -> @location(0) vec4f { return vec4f(box4(in.uv, 1.0), 1.0); }
 @fragment fn fs_up(in: Out) -> @location(0) vec4f { return vec4f(box4(in.uv, 0.75) * 0.8, 1.0); }
 
-@fragment fn fs_shafts(in: Out) -> @location(0) vec4f { return vec4f(0.0, 0.0, 0.0, 1.0); }
+// Averages exactly one 4x4 dither cell, which cancels the pattern of the light shafts.
+@fragment fn fs_smooth(in: Out) -> @location(0) vec4f { return vec4f(box4(in.uv + texel() * 0.5, 1.0), 1.0); }
 
 // Identity up to the mid tones, then a soft shoulder that keeps hue.
 fn tone_map(c: vec3f) -> vec3f {
@@ -61,6 +62,7 @@ fn encode(c: vec3f) -> vec3f {
 @fragment fn fs_composite(in: Out) -> @location(0) vec4f {
     var c = max(textureSampleLevel(a_tex, smp, in.uv, 0.0).rgb, vec3f(0.0));
     c += textureSampleLevel(b_tex, smp, in.uv, 0.0).rgb * 0.35 * post.fx.w;
+    c += textureSampleLevel(c_tex, smp, in.uv, 0.0).rgb * post.flags.y;
     c = tone_map(c);
     c = mix(vec3f(luma(c)), c, 1.12);
     let q = in.uv * 2.0 - 1.0;

@@ -1,7 +1,8 @@
 //! Offscreen demo scene to judge the look without the rest of the game:
 //! `RENDER_DEMO=out.png cargo test --lib render::demo -- --nocapture`. Without the variable it is a plain smoke test.
+//! `RENDER_VIEW` picks a camera of `view` and `RENDER_KAIA=yaw` replaces the mannequin with Kaia.
 use super::{Quality, Renderer};
-use crate::{gpu::Gpu, types::*};
+use crate::{character::Kaia, gpu::Gpu, types::*};
 use std::path::Path;
 
 /// Small mesh builder for test geometry.
@@ -26,7 +27,7 @@ impl Builder {
                 let u = if axis == 1 { Vec3::X } else { Vec3::Y };
                 let (a, b) = (n.cross(u) * h, u * h);
                 let o = c + n * h;
-                self.quad([o - a - b, o - b + a, o + a + b, o - a + b].map(|p| p), [color; 4]);
+                self.quad([o + a - b, o - a - b, o - a + b, o + a + b], [color; 4]);
             }
         }
     }
@@ -135,6 +136,48 @@ impl Demo {
     }
 }
 
+/// Puts Kaia, in a relaxed pose, where the mannequin was.
+fn cast_kaia(gpu: &Gpu, r: &mut Renderer, frame: &mut Frame, yaw: f32) {
+    let mut kaia = Kaia::new(gpu, r);
+    let mut pose = Pose::default();
+    let mut set = |bone: &str, q: Quat| {
+        if let Some(i) = BONE_NAMES.iter().position(|n| *n == bone) {
+            pose.rot[i] = q;
+        }
+    };
+    set("leftUpperArm", Quat::from_rotation_z(-1.15));
+    set("rightUpperArm", Quat::from_rotation_z(1.15));
+    set("leftLowerArm", Quat::from_rotation_y(-0.35));
+    set("rightLowerArm", Quat::from_rotation_y(0.35));
+    set("chest", Quat::from_rotation_y(0.08));
+    let face = Face { joy: 0.25, ..Default::default() };
+    for _ in 0..90 {
+        kaia.update(1.0 / 60.0, Vec3::ZERO, Quat::from_rotation_y(yaw), &pose, &face, vec3(0.6, 0.0, 0.3));
+    }
+    frame.skinned = vec![kaia.draw(0.0)];
+}
+
+/// Named cameras for `RENDER_VIEW`.
+fn view(name: &str, frame: &mut Frame) {
+    let camera = |eye: Vec3, target: Vec3, fov_y| Camera { eye, target, fov_y, ..Default::default() };
+    frame.camera = match name {
+        "sky" => camera(vec3(-30.0, 14.0, -20.0), vec3(-28.0, 17.0, -10.0), 1.0),
+        "sun" => camera(vec3(-10.0, 3.0, 0.0), vec3(-10.0, 3.0, 0.0) + vec3(0.45, 0.5, -0.48), 1.1),
+        "abyss" => camera(vec3(-30.0, 30.0, 100.0), vec3(-30.0, 24.0, 120.0), 1.0),
+        "lake" => camera(vec3(3.0, 2.2, -4.0), vec3(12.0, 0.0, 4.0), 0.9),
+        "face" => camera(vec3(0.62, 1.55, -1.1), vec3(0.0, 1.45, 0.0), 0.5),
+        "kaia" => camera(vec3(0.5, 1.35, -2.6), vec3(0.1, 1.0, 0.0), 0.8),
+        "portrait" => camera(vec3(0.3, 1.52, -0.95), vec3(0.0, 1.46, 0.0), 0.5),
+        "back" => camera(vec3(-0.6, 1.8, -3.0), vec3(0.0, 1.25, 1.0), 0.9),
+        "indoor" => {
+            frame.env = Environment { indoor: 1.0, ambient: vec3(0.34, 0.36, 0.52), fog_color: vec3(0.16, 0.2, 0.32), fog_density: 0.012, ..frame.env };
+            frame.lights.push(PointLight { pos: vec3(-3.0, 1.6, 4.0), color: vec3(1.6, 0.9, 0.4), radius: 6.0 });
+            frame.camera
+        }
+        _ => frame.camera,
+    };
+}
+
 /// Ball-headed figure: enough to judge face, hair and cloth shading.
 fn mannequin(gpu: &Gpu, r: &mut Renderer, skin: MatId, hair: MatId, cloth: MatId) -> SkinnedDraw {
     let mut b = Builder::default();
@@ -175,6 +218,12 @@ fn renders_demo_scene() {
     let mut demo = Demo::new(&gpu, &mut r);
     let start = std::time::Instant::now();
     if let Some(path) = out {
+        let name = std::env::var("RENDER_VIEW").unwrap_or_default();
+        view(&name, &mut demo.frame);
+        if let Some(yaw) = std::env::var("RENDER_KAIA").ok().and_then(|v| v.parse().ok()) {
+            demo.frame.particles.clear();
+            cast_kaia(&gpu, &mut r, &mut demo.frame, yaw);
+        }
         let tex = gpu.offscreen();
         r.render(&gpu, &tex.create_view(&Default::default()), &demo.frame);
         gpu.save_png(&tex, Path::new(&path)).unwrap();

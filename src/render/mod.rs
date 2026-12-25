@@ -1,6 +1,6 @@
 //! Anime renderer: sun shadows, cel shading, outlines, painted sky, water, grass, particles, bloom and UI.
 //!
-//! One frame is: shadow atlas -> scene (opaque, outlines, sky, back-to-front transparents) -> light shafts -> bloom ->
+//! The sky panorama is painted on the first frame and whenever the sun moves. One frame is: shadow atlas -> scene (opaque, outlines, sky, back-to-front transparents) -> light shafts -> bloom ->
 //! composite -> UI. Colours in every public type are sRGB, see `uniforms`.
 //!
 //! Conventions for content authors:
@@ -9,6 +9,8 @@
 //! - `Material::shade` multiplies the base colour in shadow; the environment ambient tints it further.
 #[cfg(test)]
 mod demo;
+mod islands;
+mod noise;
 mod pipelines;
 mod scene;
 mod store;
@@ -88,6 +90,10 @@ impl Settings {
     }
 }
 
+/// Panorama of the sky; edges stay sharp because it stores a distance-like field.
+const CLOUDS_SIZE: (u32, u32) = (2048, 384);
+const CLOUDS_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+
 /// Buffer that is rewritten every frame and grows on demand.
 struct Stream {
     label: &'static str,
@@ -126,6 +132,8 @@ impl Stream {
 /// Buffers and bind groups rewritten every frame.
 struct PerFrame {
     globals: Stream,
+    /// Same as `globals` with a projection that spends its depth range on the distant scenery.
+    backdrop_globals: Stream,
     cascade_globals: [Stream; CASCADES],
     cascade_groups: [wgpu::BindGroup; CASCADES],
     instances: Stream,
@@ -149,6 +157,7 @@ impl PerFrame {
         let ui_uniform = uniform("ui", size_of::<UiU>());
         Self {
             globals: uniform("globals", size_of::<Globals>()),
+            backdrop_globals: uniform("backdrop", size_of::<Globals>()),
             cascade_groups: [0, 1].map(|i| buffer_group(gpu, &layouts.globals_depth, &cascade_globals[i].buffer, None)),
             cascade_globals,
             instances: Stream::new(gpu, "instances", U::VERTEX, 512 * size_of::<Instance>()),
@@ -188,10 +197,12 @@ fn buffer_group(gpu: &Gpu, layout: &wgpu::BindGroupLayout, buffer: &wgpu::Buffer
 struct Screen {
     targets: Targets,
     globals_group: wgpu::BindGroup,
+    backdrop_group: wgpu::BindGroup,
     /// Reads the scene and writes the first bloom level.
     scene_group: wgpu::BindGroup,
     /// `bloom_groups[i]` reads bloom level `i`.
     bloom_groups: Vec<wgpu::BindGroup>,
+    shafts_group: wgpu::BindGroup,
     composite_group: wgpu::BindGroup,
 }
 
@@ -203,7 +214,11 @@ pub struct Renderer {
     store: Store,
     per_frame: PerFrame,
     screen: Option<Screen>,
-    noise: wgpu::TextureView,
+    noise: TexId,
+    islands: islands::Islands,
+    clouds: wgpu::TextureView,
+    /// Sun direction the clouds were painted for.
+    clouds_sun: Option<Vec3>,
     linear: wgpu::Sampler,
     repeat: wgpu::Sampler,
     compare: wgpu::Sampler,
@@ -225,12 +240,15 @@ impl Renderer {
                 ..Default::default()
             })
         };
-        let store = Store::new(gpu, &layouts);
+        let mut store = Store::new(gpu, &layouts);
         Self {
             quality,
             pipelines: Pipelines::new(gpu, &layouts, hdr),
             per_frame: PerFrame::new(gpu, &layouts),
-            noise: store.white.view.clone(),
+            noise: store.add_texture(gpu, &layouts, &noise::texture()),
+            islands: islands::Islands::new(gpu, &mut store, &layouts),
+            clouds: targets::texture(gpu, "clouds", CLOUDS_SIZE, 1, CLOUDS_FORMAT),
+            clouds_sun: None,
             store,
             screen: None,
             linear: filter(wgpu::AddressMode::ClampToEdge, None),
@@ -258,11 +276,12 @@ impl Renderer {
 
         let cascades = view::cascades(f, settings.shadow_size);
         let globals = view::globals(f, size, &cascades, &settings);
-        let scene = Scene::build(f, &self.store, &Mat4::from_cols_array_2d(&globals.view_proj), &cascades, &settings);
+        let scene = Scene::build(f, &self.store, &self.islands.draws(&f.camera), &Mat4::from_cols_array_2d(&globals.view_proj), &cascades, &settings);
         self.prepare_pipelines(gpu, &scene);
         self.upload(gpu, f, &scene, &globals);
 
         let mut enc = gpu.device.create_command_encoder(&Default::default());
+        self.paint_clouds(gpu, &mut enc, &f.env);
         self.shadow_pass(&mut enc, &scene, settings.shadow_size);
         self.scene_pass(&mut enc, &scene);
         self.post_passes(&mut enc, target, settings.shafts);
@@ -291,36 +310,54 @@ impl Renderer {
         };
         let black = &self.store.white.view;
         let screen = Screen {
-            globals_group: self.globals_group(gpu, &targets.shadow),
+            globals_group: self.globals_group(gpu, &self.per_frame.globals, &targets.shadow, &self.clouds),
+            backdrop_group: self.globals_group(gpu, &self.per_frame.backdrop_globals, &targets.shadow, &self.clouds),
             scene_group: post(&targets.hdr, black, black),
             bloom_groups: targets.bloom.iter().map(|b| post(b, black, black)).collect(),
-            composite_group: post(&targets.hdr, targets.bloom.first().unwrap_or(black), &targets.shafts),
+            shafts_group: post(&targets.shafts, black, black),
+            composite_group: post(&targets.hdr, targets.bloom.first().unwrap_or(black), &targets.smooth_shafts),
             targets,
         };
         self.screen = Some(screen);
     }
 
-    fn globals_group(&self, gpu: &Gpu, shadow: &wgpu::TextureView) -> wgpu::BindGroup {
+    fn globals_group(&self, gpu: &Gpu, uniforms: &Stream, shadow: &wgpu::TextureView, clouds: &wgpu::TextureView) -> wgpu::BindGroup {
         use wgpu::BindingResource as R;
+        let noise = self.store.texture(Some(self.noise)).unwrap_or(&self.store.white);
         gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("globals"),
             layout: &self.layouts.globals,
             entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: self.per_frame.globals.buffer.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 0, resource: uniforms.buffer.as_entire_binding() },
                 wgpu::BindGroupEntry { binding: 1, resource: R::TextureView(shadow) },
                 wgpu::BindGroupEntry { binding: 2, resource: R::Sampler(&self.compare) },
                 wgpu::BindGroupEntry { binding: 3, resource: R::TextureView(shadow) },
-                wgpu::BindGroupEntry { binding: 4, resource: R::TextureView(&self.noise) },
-                wgpu::BindGroupEntry { binding: 5, resource: R::TextureView(&self.noise) },
+                wgpu::BindGroupEntry { binding: 4, resource: R::TextureView(&noise.view) },
+                wgpu::BindGroupEntry { binding: 5, resource: R::TextureView(clouds) },
                 wgpu::BindGroupEntry { binding: 6, resource: R::Sampler(&self.repeat) },
             ],
         })
     }
 
+    fn paint_clouds(&mut self, gpu: &Gpu, enc: &mut wgpu::CommandEncoder, env: &Environment) {
+        let sun = view::to_sun(env);
+        let moved = self.clouds_sun.is_none_or(|old| old.dot(sun) < 0.985);
+        let Some(screen) = self.screen.as_ref().filter(|_| moved && env.indoor < 1.0) else { return };
+        // The panorama cannot be read while it is being painted.
+        let group = self.globals_group(gpu, &self.per_frame.globals, &screen.targets.shadow, &self.store.white.view);
+        let pipeline = self.pipelines.build_clouds(gpu, CLOUDS_FORMAT);
+        let mut pass = color_pass(enc, &self.clouds, wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT));
+        pass.set_pipeline(&pipeline);
+        pass.set_bind_group(0, &group, &[]);
+        pass.draw(0..3, 0..1);
+        drop(pass);
+        self.clouds_sun = Some(sun);
+    }
+
     /// Builds every pipeline the scene needs, because render passes only borrow them.
     fn prepare_pipelines(&mut self, gpu: &Gpu, scene: &Scene) {
         let statics = |b: &scene::Batch| self.store.meshes[b.mesh].parts.iter().map(|p| (p.mat, false, b.mirrored)).collect::<Vec<_>>();
-        let mut used: Vec<(MatId, bool, bool)> = scene.opaque.iter().chain(scene.shadows.iter().flatten()).flat_map(statics).collect();
+        let mut used: Vec<(MatId, bool, bool)> = scene.opaque.iter().chain(&scene.backdrop).chain(scene.shadows.iter().flatten()).flat_map(statics).collect();
         for t in &scene.transparent {
             if let Transparent::Mesh { batch, part } = t {
                 used.push((self.store.meshes[batch.mesh].parts[*part].mat, false, batch.mirrored));
@@ -349,6 +386,9 @@ impl Renderer {
         let aspect = gpu.size.0 as f32 / gpu.size.1.max(1) as f32;
         let pf = &mut self.per_frame;
         pf.globals.write(gpu, &[*globals]);
+        let far_view = Camera { near: f.camera.far * 0.12, ..f.camera };
+        let view_proj = crate::game::view_proj(&far_view, aspect).to_cols_array_2d();
+        pf.backdrop_globals.write(gpu, &[Globals { view_proj, ..*globals }]);
         for (stream, view_proj) in pf.cascade_globals.iter_mut().zip(globals.cascades) {
             stream.write(gpu, &[Globals { view_proj, ..*globals }]);
         }
@@ -410,6 +450,13 @@ impl Renderer {
         self.draw_batches(&mut pass, &scene.opaque, Pass::Opaque);
         self.draw_skinned(&mut pass, scene, Pass::Outline);
         self.draw_batches(&mut pass, &scene.opaque, Pass::Outline);
+        // Scenery is squeezed into the last slice of depth, so that the level always covers it.
+        let (w, h) = (t.size.0 as f32, t.size.1 as f32);
+        pass.set_bind_group(0, &screen.backdrop_group, &[]);
+        pass.set_viewport(0.0, 0.0, w, h, 0.9998, 0.99998);
+        self.draw_batches(&mut pass, &scene.backdrop, Pass::Opaque);
+        pass.set_bind_group(0, &screen.globals_group, &[]);
+        pass.set_viewport(0.0, 0.0, w, h, 0.0, 1.0);
         if let Some(p) = self.pipelines.sky() {
             pass.set_pipeline(p);
             pass.draw(0..3, 0..1);
@@ -489,10 +536,11 @@ impl Renderer {
 
     fn post_passes(&self, enc: &mut wgpu::CommandEncoder, target: &wgpu::TextureView, shafts: bool) {
         let Some(s) = &self.screen else { return };
-        if shafts {
-            self.fullscreen(enc, PostPass::Shafts, &s.scene_group, &s.targets.shafts, wgpu::LoadOp::Clear(wgpu::Color::BLACK));
-        }
         let clear = wgpu::LoadOp::Clear(wgpu::Color::BLACK);
+        if shafts {
+            self.fullscreen(enc, PostPass::Shafts, &s.scene_group, &s.targets.shafts, clear);
+            self.fullscreen(enc, PostPass::Smooth, &s.shafts_group, &s.targets.smooth_shafts, clear);
+        }
         let bloom = &s.targets.bloom;
         for (i, level) in bloom.iter().enumerate() {
             let (pass, source) = if i == 0 { (PostPass::Bright, &s.scene_group) } else { (PostPass::Down, &s.bloom_groups[i - 1]) };
@@ -508,8 +556,12 @@ impl Renderer {
         let (Some(pipeline), Some(screen)) = (self.pipelines.post(kind), &self.screen) else { return };
         let mut pass = color_pass(enc, target, load);
         pass.set_pipeline(pipeline);
-        pass.set_bind_group(0, source, &[]);
-        pass.set_bind_group(1, &screen.globals_group, &[]);
+        if kind == PostPass::Shafts {
+            pass.set_bind_group(0, &screen.globals_group, &[]);
+            pass.set_bind_group(1, source, &[]);
+        } else {
+            pass.set_bind_group(0, source, &[]);
+        }
         pass.draw(0..3, 0..1);
     }
 

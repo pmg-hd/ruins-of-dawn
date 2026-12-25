@@ -143,8 +143,721 @@ class Mesh:
         self.outline = unit(smooth)
         return self
 
+def lerp(a, b, t):
+    return a + (b - a) * t
+
 def unit(v):
     return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
+
+# ---------------------------------------------------------------- gear geometry
+
+class Surface:
+    """Casts rays against part of the body, to fit gear on it and borrow its skin weights."""
+
+    def __init__(self, mesh, faces):
+        tri = mesh.tri[faces]
+        self.a, self.b, self.c = (mesh.pos[tri[:, k]] for k in range(3))
+        self.joints, self.weights = mesh.joints[tri], mesh.weights[tri]
+
+    def cast(self, origin, direction, reach=0.3):
+        """Farthest hit: (distance, joints, weights)."""
+        e1, e2 = self.b - self.a, self.c - self.a
+        h = np.cross(direction, e2)
+        det = (e1 * h).sum(1)
+        inv = 1 / np.where(np.abs(det) < 1e-12, np.inf, det)
+        s = origin - self.a
+        u = (s * h).sum(1) * inv
+        q = np.cross(s, e1)
+        v = (q @ direction) * inv
+        t = (e2 * q).sum(1) * inv
+        ok = (u >= -1e-4) & (v >= -1e-4) & (u + v <= 1 + 1e-4) & (t > 0) & (t < reach)
+        if not ok.any(): return None
+        i = np.nonzero(ok)[0][np.argmax(t[ok])]
+        bary = np.array((1 - u[i] - v[i], u[i], v[i])).clip(0)
+        return t[i], *blend_weights(self.joints[i].ravel(), (self.weights[i] * bary[:, None]).ravel())
+
+def blend_weights(joints, weights):
+    """Strongest four influences."""
+    total = np.bincount(joints, weights, minlength=4)
+    top = np.argsort(-total)[:4]
+    return top, total[top] / total[top].sum()
+
+# Horizontal bands of the gear texture; each tiles along u.
+STRIPS = ('strap', 'leather', 'dark', 'gold', 'white', 'navy', 'teal', 'glow')
+
+def strip(name, u, v):
+    row = STRIPS.index(name)
+    return np.stack([np.asarray(u, float), (row + 0.06 + 0.88 * np.clip(v, 0, 1)) / len(STRIPS)], -1)
+
+def make(pos, uv, joints, weights, tri, nrm=None):
+    pos, tri = np.asarray(pos, float), np.asarray(tri, int)
+    if nrm is None:
+        n = np.cross(pos[tri[:, 1]] - pos[tri[:, 0]], pos[tri[:, 2]] - pos[tri[:, 0]])
+        nrm = np.zeros_like(pos)
+        for k in range(3): np.add.at(nrm, tri[:, k], n)
+    weights = np.asarray(weights, float)
+    return Mesh(pos, unit(nrm), np.asarray(uv, float), np.asarray(joints, int), weights / weights.sum(-1, keepdims=True), tri)
+
+def join(*meshes):
+    base, tris = 0, []
+    for m in meshes:
+        tris.append(m.tri + base)
+        base += len(m.pos)
+    cat = lambda f: np.concatenate([getattr(m, f) for m in meshes])
+    return Mesh(cat('pos'), cat('nrm'), cat('uv'), cat('joints'), cat('weights'), np.concatenate(tris))
+
+def bound(n, joint):
+    """Rigid weights: every vertex follows one joint."""
+    return np.tile((joint, 0, 0, 0), (n, 1)), np.tile((1.0, 0, 0, 0), (n, 1))
+
+class Limb:
+    """Axis through a body part, along world axis `along`; positions on it are given by that coordinate. Angle 0 is forward (up
+    for the arms) and grows towards her left (forward for the arms)."""
+
+    def __init__(self, surface, start, end, along=1):
+        self.surface, self.start, self.end, self.along = surface, np.array(start, float), np.array(end, float), along
+        self.front, self.side = (np.eye(3)[2], np.eye(3)[0]) if along == 1 else (np.eye(3)[1], np.eye(3)[2])
+
+    def at(self, c):
+        k = self.along
+        return lerp(self.start, self.end, (c - self.start[k]) / (self.end[k] - self.start[k]))
+
+    def out(self, angle):
+        return self.front * np.cos(angle) + self.side * np.sin(angle)
+
+    def cast(self, c, angle):
+        return self.surface.cast(self.at(c), self.out(angle))
+
+    def spot(self, c, angle, height=0.0):
+        """Point over the skin, its outward frame and skin weights, to attach rigid gear."""
+        t, joints, weights = self.cast(c, angle)
+        out = self.out(angle)
+        return self.at(c) + out * (t + height), frame(out, np.eye(3)[1 if self.along == 1 else 0]), joints, weights
+
+def wrap(limb, profile, texture, tilt=lambda a: 0.0, steps=28, arc=(0, 2 * np.pi), tile=4.0, ease=1):
+    """Band around a limb. `profile` lists (position along the axis, height over the skin); every segment is flat shaded across
+    and smooth around. `ease` bridges hollows, as a taut strap would."""
+    closed = arc[1] - arc[0] > 2 * np.pi - 1e-6
+    angles = np.linspace(*arc, steps + 1)
+    rings = []
+    for c, height in profile:
+        hits = [limb.cast(c + tilt(a), a) for a in angles]
+        seen = [k for k, h in enumerate(hits) if h]
+        hits = [h or hits[min(seen, key=lambda q: abs(q - k))] for k, h in enumerate(hits)]
+        reach = taut = np.array([h[0] for h in hits])
+        for _ in range(ease): taut = np.maximum(reach, blur(taut, closed))
+        points = [limb.at(c + tilt(a)) + limb.out(a) * (r + height) for a, r in zip(angles, taut)]
+        rings.append((np.array(points), np.array([h[1] for h in hits]), np.array([h[2] for h in hits])))
+    lengths = [np.hypot(*np.subtract(b, a)) for a, b in zip(profile, profile[1:])]
+    along = np.concatenate([[0], np.cumsum(lengths)]) / sum(lengths)
+    n, u = steps + 1, np.linspace(0, tile, steps + 1)
+    quads = fan([(k, k + 1, n + k + 1, n + k) for k in range(steps)])
+    parts = []
+    for a, b, v0, v1 in zip(rings, rings[1:], along, along[1:]):
+        pos, joints, weights = (np.concatenate(pair) for pair in zip(a, b))
+        uv = np.concatenate([strip(texture, u, np.full(n, v)) for v in (v0, v1)])
+        parts.append(facing_out(make(pos, uv, joints, weights, quads), limb))
+    return join(*parts)
+
+def blur(a, closed):
+    if closed:
+        ring = a[:-1]
+        ring = (np.roll(ring, 1) + ring + np.roll(ring, -1)) / 3
+        return np.append(ring, ring[0])
+    padded = np.concatenate([a[:1], a, a[-1:]])
+    return (padded[:-2] + padded[1:-1] + padded[2:]) / 3
+
+def fan(quads):
+    return [t for a, b, c, d in quads for t in ((a, b, c), (a, c, d))]
+
+def facing_out(mesh, limb):
+    """Flips the band when its winding points at the axis. Caps have no radial side; the hidden one is never seen."""
+    axis = unit(limb.end - limb.start)
+    rel = mesh.pos - limb.start
+    radial = unit(rel - np.outer(rel @ axis, axis))
+    return mesh if (mesh.nrm * radial).sum(1).mean() > -0.05 else flipped(mesh)
+
+def flipped(mesh):
+    mesh.tri, mesh.nrm = mesh.tri[:, ::-1], -mesh.nrm
+    return mesh
+
+def frame(forward, up=(0, 1, 0)):
+    """Columns: right, up, forward."""
+    f = unit(np.asarray(forward, float))
+    r = unit(np.cross(up, f))
+    return np.stack([r, np.cross(f, r), f], 1)
+
+def block(size, radius, texture, at, axes, joints, weights, shape=lambda p: p):
+    """Rounded box of `size` (right, up, forward). `shape` can bend or taper it before placing."""
+    half = np.array(size, float) / 2
+    radius = min(radius, half.min() * 0.98)
+    pos, nrm, uv, tri = [], [], [], []
+    for axis in range(3):
+        for sign in (-1, 1):
+            u, v = (axis + 1) % 3, (axis + 2) % 3
+            cu, cv = ([-half[k], radius - half[k], half[k] - radius, half[k]] for k in (u, v))
+            base = len(pos)
+            for i in range(4):
+                for j in range(4):
+                    p = np.zeros(3)
+                    p[axis], p[u], p[v] = sign * half[axis], cu[i], cv[j]
+                    inner = np.clip(p, radius - half, half - radius)
+                    n = unit(p - inner)
+                    pos.append(inner + n * radius)
+                    nrm.append(n)
+                    uv.append(((p[0] / half[0] + 1) / 2, (1 - p[1] / half[1]) / 2))
+            for i in range(3):
+                for j in range(3):
+                    a, b, c, d = base + i * 4 + j, base + i * 4 + 4 + j, base + i * 4 + 5 + j, base + i * 4 + 1 + j
+                    tri += fan([(a, b, c, d) if sign > 0 else (a, d, c, b)])
+    pos = np.array([shape(p) for p in pos])
+    uv = np.array(uv)
+    n = len(pos)
+    j, w = np.tile(joints, (n, 1)), np.tile(weights, (n, 1))
+    return make(at + pos @ axes.T, strip(texture, uv[:, 0], uv[:, 1]), j, w, tri, np.array(nrm) @ axes.T)
+
+def tube(path, radius, texture, joints, weights, sides=5):
+    """Round cord along `path`."""
+    path = np.asarray(path, float)
+    n = len(path)
+    ahead = unit(np.gradient(path, axis=0))
+    side = unit(np.cross(ahead, (0.13, 1, 0.31)))
+    lift = np.cross(side, ahead)
+    turn = np.linspace(0, 2 * np.pi, sides, endpoint=False)
+    out = (side[:, None] * np.cos(turn)[None, :, None] + lift[:, None] * np.sin(turn)[None, :, None])
+    pos = (path[:, None] + out * radius).reshape(-1, 3)
+    quads = [(i * sides + k, i * sides + (k + 1) % sides, (i + 1) * sides + (k + 1) % sides, (i + 1) * sides + k)
+             for i in range(n - 1) for k in range(sides)]
+    uv = strip(texture, np.repeat(np.linspace(0, 6, n), sides), np.tile(np.linspace(0.2, 0.8, sides), n))
+    m = make(pos, uv, np.repeat(joints, sides, 0), np.repeat(weights, sides, 0), fan(quads), out.reshape(-1, 3))
+    a, b, c = (m.pos[m.tri[:, k]] for k in range(3))
+    inside = (np.cross(b - a, c - a) * m.nrm[m.tri[:, 0]]).sum(1).mean() < 0
+    if inside: m.tri = m.tri[:, ::-1]
+    return m
+
+def cloth(outer, thickness, area, joints, weights):
+    """Closed sheet from a grid of points (rows down, columns across). `area` is (u0, v0, u1, v1) for the outside; the lining
+    uses the same area one half further down the texture."""
+    rows, cols = outer.shape[:2]
+    down, across = np.gradient(outer, axis=0), np.gradient(outer, axis=1)
+    normal = unit(np.cross(down, across))
+    inner = outer - normal * thickness
+    u, v = np.meshgrid(np.linspace(area[0], area[2], cols), np.linspace(area[1], area[3], rows))
+    index = np.arange(rows * cols).reshape(rows, cols)
+    quads = [(index[i, j], index[i + 1, j], index[i + 1, j + 1], index[i, j + 1]) for i in range(rows - 1) for j in range(cols - 1)]
+    border = np.concatenate([index[:-1, 0], index[-1, :-1], index[:0:-1, -1], index[0, :0:-1]])
+    n = rows * cols
+    rim = [(a, n + a, n + b, b) for a, b in zip(border, np.roll(border, -1))]
+    face = np.array(fan(quads))
+    tri = np.concatenate([face, face[:, ::-1] + n])
+    pos = np.concatenate([outer.reshape(-1, 3), inner.reshape(-1, 3)])
+    uv = np.concatenate([np.stack([u, v], -1).reshape(-1, 2), np.stack([u, v + 0.5], -1).reshape(-1, 2)])
+    j, w = np.concatenate([joints, joints]), np.concatenate([weights, weights])
+    sheet = make(pos, uv, j, w, tri, np.concatenate([normal.reshape(-1, 3), -normal.reshape(-1, 3)]))
+    edge = make(pos, uv, j, w, fan(rim)).compact()
+    return join(sheet, edge)
+
+# ---------------------------------------------------------------- outfit
+
+DEG = np.pi / 180
+
+def strap_profile(low, high, height):
+    return [(low, 0.0005), (low + 0.002, height), (high - 0.002, height), (high, 0.0005)]
+
+def outfit(rig, body, collar):
+    """Leather, metal and cloth over the suit. Returns {material: mesh}."""
+    body = join(body, collar)
+    centre = body.pos[body.tri].mean(1)
+    x, y = centre[:, 0], centre[:, 1]
+    torso = Limb(Surface(body, (np.abs(x) < 0.17) & (y > 0.8) & (y < 1.36)), (0, 0.9, 0.004), (0, 1.3, 0.012))
+    legs = {}
+    for name, sign in (('left', 1), ('right', -1)):
+        hip, knee, foot = (rig.at(name + part) for part in ('UpperLeg', 'LowerLeg', 'Foot'))
+        surface = Surface(body, (x * sign > 0) & (y < 0.88))
+        legs[name] = (Limb(surface, knee, hip), Limb(surface, foot, knee))
+    arms = {name: Limb(Surface(body, x * sign > 0.12), rig.at(name + 'LowerArm'), rig.at(name + 'Hand'), along=0)
+            for name, sign in (('left', 1), ('right', -1))}
+    gear = belts(torso) + sum((holster(rig, name, *legs[name]) + boot(name, legs[name][1]) for name in legs), [])
+    gear += sum((glove(name, arms[name]) for name in arms), []) + grapple(arms['left'])
+    jewel, light = pendant(torso)
+    capes = [cape(rig, body)] + [tail(rig, torso, name) for name in ('left', 'right')]
+    return {'gear': join(*gear, *jewel), 'cloth': join(*capes), 'glow': join(*light)}
+
+def belts(torso):
+    tilt = lambda a: 0.016 * np.sin(a)
+    out = [wrap(torso, strap_profile(0.962, 1.002, 0.009), 'strap', tilt, steps=36, tile=6, ease=8),
+           wrap(torso, strap_profile(1.078, 1.146, 0.008), 'leather', steps=36, tile=6, ease=8),
+           wrap(torso, strap_profile(1.072, 1.082, 0.010), 'gold', steps=36, ease=8),
+           wrap(torso, strap_profile(1.142, 1.152, 0.010), 'gold', steps=36, ease=8)]
+    p, axes, j, w = torso.spot(0.982, 0, 0.012)
+    out += [block((0.062, 0.05, 0.010), 0.004, 'gold', p, axes, j, w), block((0.036, 0.026, 0.013), 0.003, 'dark', p, axes, j, w)]
+    for angle, size in ((148, (0.078, 0.07, 0.036)), (-128, (0.062, 0.082, 0.034)), (-48, (0.05, 0.056, 0.026))):
+        out += pouch(torso, 0.955 + tilt(angle * DEG), angle * DEG, size)
+    for k in (-1, 0, 1):
+        p, axes, j, w = torso.spot(1.112 + k * 0.019, 0, 0.011)
+        out.append(block((0.034, 0.008, 0.006), 0.002, 'gold', p, axes, j, w))
+    return out
+
+def pouch(torso, height, angle, size):
+    w, h, d = size
+    p, axes, joints, weights = torso.spot(height, angle, d / 2 + 0.006)
+    narrow = lambda q: q * (1 - 0.12 * (0.5 - q[1] / h), 1, 1 - 0.1 * (q[1] / h + 0.5))
+    bag = block(size, 0.009, 'leather', p, axes, joints, weights, narrow)
+    flap = block((w * 1.06, h * 0.46, d * 1.12), 0.008, 'strap', p + axes @ (0, h * 0.29, 0.001), axes, joints, weights)
+    clasp = block((0.014, 0.018, 0.008), 0.002, 'gold', p + axes @ (0, h * 0.07, d * 0.56), axes, joints, weights)
+    return [bag, flap, clasp]
+
+def holster(rig, name, thigh, _shin):
+    """Two straps, a holster on the outer thigh and the hanger that joins it to the belt."""
+    sign = 1 if name == 'left' else -1
+    side = 90 * DEG * sign
+    lean = lambda a: 0.008 * np.cos(a - side)
+    out = [wrap(thigh, strap_profile(y, y + 0.024, 0.006), 'strap', lean, steps=22, tile=4, ease=3) for y in (0.742, 0.672)]
+    p, axes, joints, weights = thigh.spot(0.72, side * 0.96, 0.019)
+    joints, weights = np.array((rig.index[name + 'UpperLeg'], 0, 0, 0)), np.array((1.0, 0, 0, 0))
+    axes = axes @ rotation_z(-0.10 * sign)
+    taper = lambda q: q * (1 - 0.28 * smooth(0.02, -0.09, q[1]), 1, 1)
+    out.append(block((0.062, 0.165, 0.034), 0.011, 'leather', p, axes, joints, weights, taper))
+    out.append(block((0.068, 0.030, 0.040), 0.008, 'strap', p + axes @ (0, 0.066, 0), axes, joints, weights))
+    out.append(block((0.040, 0.012, 0.038), 0.004, 'gold', p + axes @ (0, -0.078, 0), axes, joints, weights))
+    out.append(block((0.014, 0.014, 0.010), 0.003, 'gold', p + axes @ (0, 0.066, 0.02), axes, joints, weights))
+    out.append(block((0.026, 0.135, 0.006), 0.002, 'strap', p + axes @ (0, 0.145, -0.012), axes, joints, weights))
+    rig.add(name + 'Holster', name + 'UpperLeg', p + axes @ (0, 0.07, 0))
+    p, axes, j, w = thigh.spot(0.684, 12 * DEG * sign, 0.006)
+    out.append(block((0.026, 0.030, 0.007), 0.002, 'gold', p, axes, j, w))
+    return out
+
+def rotation_z(a):
+    return np.array(((np.cos(a), -np.sin(a), 0), (np.sin(a), np.cos(a), 0), (0, 0, 1)))
+
+def boot(name, shin):
+    """Knee-high leather shaft with a folded cuff and buckled straps, over the modelled shoe."""
+    sign = 1 if name == 'left' else -1
+    cuff = lambda a: 0.012 * np.cos(a)
+    out = [wrap(shin, [(0.150, 0.004), (0.165, 0.011), (0.30, 0.009), (0.435, 0.010)], 'leather', steps=22, tile=3, ease=2),
+           wrap(shin, [(0.398, 0.010), (0.396, 0.017), (0.452, 0.021), (0.460, 0.014), (0.450, 0.003)], 'strap', cuff, steps=22, tile=3, ease=2),
+           wrap(shin, strap_profile(0.392, 0.400, 0.019), 'gold', cuff, steps=22, ease=2)]
+    for y in (0.205, 0.300):
+        out.append(wrap(shin, strap_profile(y, y + 0.022, 0.015), 'dark', steps=22, tile=3, ease=2))
+        p, axes, j, w = shin.spot(y + 0.011, 62 * DEG * sign, 0.017)
+        out.append(block((0.024, 0.030, 0.008), 0.003, 'gold', p, axes, j, w))
+    return out
+
+def glove(name, arm):
+    sign = 1 if name == 'left' else -1
+    band = lambda a, b, h: [(sign * q, r) for q, r in strap_profile(a, b, h)]
+    out = [wrap(arm, [(sign * 0.532, 0.001), (sign * 0.528, 0.006), (sign * 0.468, 0.012), (sign * 0.462, 0.002)], 'leather', steps=18, tile=2, ease=2),
+           wrap(arm, band(0.460, 0.468, 0.014), 'gold', steps=18, ease=2),
+           wrap(arm, band(0.506, 0.520, 0.011), 'dark', steps=18, tile=2, ease=2)]
+    return out
+
+def grapple(arm):
+    """Compact launcher on the left forearm."""
+    p, axes, j, w = arm.spot(0.418, 0, 0.012)
+    out = [wrap(arm, strap_profile(x, x + 0.016, 0.006), 'strap', steps=18, tile=2, ease=2) for x in (0.388, 0.434)]
+    out += [block((0.034, 0.085, 0.020), 0.006, 'dark', p, axes, j, w), block((0.018, 0.060, 0.024), 0.004, 'gold', p, axes, j, w)]
+    out.append(block((0.016, 0.022, 0.016), 0.005, 'gold', p + axes @ (0, 0.050, 0.002), axes, j, w))
+    return out
+
+def pendant(torso):
+    """Gold setting and glowing crystal under the collar."""
+    p, axes, j, w = torso.spot(1.262, 0, 0.012)
+    def crystal(size, depth, texture):
+        points = np.array(((0, size, 0), (size * 0.62, 0, 0), (0, -size, 0), (-size * 0.62, 0, 0), (0, 0, depth), (0, 0, -depth)))
+        tri = np.array([t for k in range(4) for t in ((k, 4, (k + 1) % 4), (k, (k + 1) % 4, 5))])
+        flat = points[tri].reshape(-1, 3)
+        joints, weights = np.tile(j, (24, 1)), np.tile(w, (24, 1))
+        m = make(p + flat @ axes.T, strip(texture, np.zeros(24), np.tile((0.1, 0.9, 0.5), 8)), joints, weights, np.arange(24).reshape(-1, 3))
+        return m if ((m.pos - p) * m.nrm).sum() > 0 else flipped(m)
+    cord = []
+    for sign in (-1, 1):
+        path, js, ws = [], [], []
+        for t in np.linspace(0, 1, 7):
+            q, _, a, b = torso.spot(1.29 + 0.065 * t, sign * 48 * DEG * t ** 0.8, 0.004)
+            path.append(q), js.append(a), ws.append(b)
+        cord.append(tube(path, 0.0022, 'gold', js, ws))
+    return cord + [crystal(0.030, 0.008, 'gold')], [crystal(0.021, 0.014, 'glow')]
+
+# ---------------------------------------------------------------- cape and coat tails
+
+def panel(rig, name, anchor, head_rows, top, fall, area, segments, spring):
+    """Cloth sheet hanging from `top` (one point per strand). `head_rows` are rows above it that move with the body, given as
+    (points, joints, weights); `fall` gives the drop vector of every strand."""
+    strands_, across = len(top), 2 * len(top) - 1
+    wide = lambda rows: np.stack([np.interp(np.arange(across) / 2, np.arange(strands_), rows[:, k]) for k in range(rows.shape[1])], 1)
+    top, fall = np.asarray(top, float), np.asarray(fall, float)
+    for k in range(strands_):
+        joints, parent = [], anchor
+        for i in range(segments):
+            parent = rig.add(f'{name}{k}_{i}', parent, top[k] + fall[k] * i / segments)
+            joints.append(parent)
+        rig.chains.append(Chain(joints, top[k] + fall[k], **spring))
+    points, js, ws = [], [], []
+    for row, joints, weights in head_rows:
+        points.append(row), js.append(joints), ws.append(weights)
+    for r in range(2 * segments + 1):
+        t = r / (2 * segments)
+        wave = 0.011 * smooth(0, 0.7, t) * np.cos(np.arange(across) * np.pi)
+        points.append(wide(top) + wide(fall) * t + unit(np.cross(fall.mean(0), top[-1] - top[0])) * wave[:, None])
+        for c in range(across):
+            owners = {}
+            for k in {c // 2, (c + 1) // 2}:
+                # At a joint both neighbours give the same position; sharing it smooths the shading.
+                for i in {min(r // 2, segments - 1), max(0, (r - 1) // 2)}:
+                    j = rig.index[f'{name}{k}_{i}']
+                    owners[j] = owners.get(j, 0) + 1
+            j, w = blend_weights(np.array(list(owners)), np.array(list(owners.values()), float))
+            js.append(j[None]), ws.append(w[None])
+    pad = lambda a, value: np.concatenate([np.pad(q, ((0, 0), (0, 4 - q.shape[1])), constant_values=value) for q in a])
+    return cloth(np.stack(points), 0.004, area, pad(js, 0), pad(ws, 0))
+
+CAPE = dict(stiffness=46, damping=2.6, gravity=6, radius=0.022, air=1.7, limit=0.9)
+TAIL = dict(stiffness=60, damping=2.6, gravity=6, radius=0.02, air=1.5, limit=0.8)
+
+def cape(rig, body):
+    """Short cape pinned at the left collarbone; it covers the left shoulder and slants across the back."""
+    near = np.nonzero((body.pos[:, 1] > 1.2) & (np.abs(body.pos[:, 0]) < 0.2))[0]
+    def over(points, height):
+        """Moves each point to `height` over the skin around it."""
+        pos, joints, weights = [], [], []
+        for p in points:
+            i = near[np.argsort(((body.pos[near] - p) ** 2).sum(1))[:4]]
+            n = unit(body.nrm[i].mean(0))
+            pos.append(p + n * (height - (p - body.pos[i].mean(0)) @ n))
+            j, w = steady(rig, body.joints[i].ravel(), body.weights[i].ravel())
+            joints.append(j), weights.append(w)
+        return np.stack(pos), np.stack(joints), np.stack(weights)
+    def line(*points):
+        points = np.array(points)
+        return np.stack([np.interp(np.arange(9) / 2, np.arange(5), points[:, k]) for k in range(3)], 1)
+    head = [over(line((0.130, 1.355, 0.055), (0.105, 1.36, 0.06), (0.075, 1.365, 0.06), (0.052, 1.385, 0.045), (0.03, 1.40, 0.0)), 0.009),
+            over(line((0.142, 1.375, 0.022), (0.112, 1.385, 0.025), (0.082, 1.39, 0.02), (0.052, 1.40, 0.0), (0.012, 1.40, -0.035)), 0.012),
+            over(line((0.146, 1.380, -0.015), (0.112, 1.39, -0.02), (0.075, 1.395, -0.03), (0.035, 1.39, -0.045), (-0.015, 1.375, -0.06)), 0.014)]
+    top = over(np.array(((0.142, 1.355, -0.045), (0.108, 1.36, -0.06), (0.068, 1.36, -0.07), (0.022, 1.35, -0.08), (-0.032, 1.33, -0.085))), 0.018)[0]
+    fall = [(0.060, -0.34, -0.030), (0.050, -0.41, -0.055), (0.02, -0.43, -0.06), (-0.010, -0.37, -0.055), (-0.04, -0.27, -0.045)]
+    return panel(rig, 'cape', 'upperChest', head, top, fall, (0.0, 0.0, 0.5, 0.5), 5, CAPE)
+
+def steady(rig, joints, weights):
+    """Hands the upper arm's share to the shoulder, so the mantle does not swing with the arm."""
+    swap = {rig.index[side + 'UpperArm']: rig.index[side + 'Shoulder'] for side in ('left', 'right')}
+    return blend_weights(np.array([swap.get(j, j) for j in joints]), weights)
+
+def tail(rig, torso, name):
+    """Coat tail from the belt to above the knee, open at the front."""
+    sign = 1 if name == 'left' else -1
+    angles = np.array((100, 136, 176)) * DEG * sign
+    if sign < 0: angles = angles[::-1]
+    top = [torso.spot(0.965, a, 0.010)[0] for a in angles]
+    head = []
+    for y in (1.0,):
+        spots = [torso.spot(y, a, 0.007) for a in np.interp(np.arange(5) / 2, np.arange(3), angles)]
+        head.append(tuple(np.stack([q[k] for q in spots]) for k in (0, 2, 3)))
+    drop = {100: 0.35, 136: 0.46, 176: 0.41}
+    fall = [np.array((np.sin(a) * 0.12, -drop[round(abs(a / DEG))], np.cos(a) * 0.13)) for a in angles]
+    u = 0.5 if sign > 0 else 0.75
+    return panel(rig, name + 'Tail', 'hips', head, top, fall, (u, 0.0, u + 0.25, 0.5), 4, TAIL)
+
+# ---------------------------------------------------------------- painting
+
+def rgb(code):
+    return np.array([int(code[i:i + 2], 16) for i in (1, 3, 5)]) / 255
+
+def smooth(lo, hi, x):
+    t = np.clip((x - lo) / (hi - lo), 0, 1)
+    return t * t * (3 - 2 * t)
+
+def ramp(t, *stops):
+    """Colour gradient; `stops` are (position, '#rrggbb')."""
+    xs = [x for x, _ in stops]
+    cs = np.array([rgb(c) for _, c in stops])
+    return np.stack([np.interp(t, xs, cs[:, k]) for k in range(3)], -1)
+
+def pixels(image):
+    return np.asarray(image, float) / 255
+
+def save(path, colour, alpha=None, size=None):
+    a = np.ones(colour.shape[:2]) if alpha is None else alpha
+    im = Image.fromarray(np.round(np.dstack([colour, a]).clip(0, 1) * 255).astype('u1'), 'RGBA')
+    if size: im = im.resize(size, Image.LANCZOS)
+    (im.convert('RGB') if alpha is None else im).save(path, optimize=True)
+
+def grid(w, h):
+    """Pixel centres in 0..1."""
+    return np.meshgrid((np.arange(w) + 0.5) / w, (np.arange(h) + 0.5) / h)
+
+def grow(mask, r):
+    """Dilates by `r` pixels."""
+    m = mask.astype(float)
+    for axis in (0, 1):
+        m = np.max([np.roll(m, k, axis) for k in range(-r, r + 1)], 0)
+    return m > 0.5
+
+def halve(a):
+    return (a[::2, ::2] + a[1::2, ::2] + a[::2, 1::2] + a[1::2, 1::2]) / 4
+
+def inpaint(colour, hole):
+    """Fills `hole` with a smooth continuation of its surroundings (pull-push pyramid, then relaxation)."""
+    def fill(c, w):
+        if min(w.shape) <= 2: return c / np.maximum(w, 1e-6)[..., None]
+        coarse = fill(halve(c), halve(w)).repeat(2, 0).repeat(2, 1)
+        return c + coarse * (1 - w)[..., None]
+    known = (~hole).astype(float)
+    out = fill(colour * known[..., None], known)
+    out[~hole] = colour[~hole]
+    for _ in range(300):
+        near = (np.roll(out, 1, 0) + np.roll(out, -1, 0) + np.roll(out, 1, 1) + np.roll(out, -1, 1)) / 4
+        out[hole] = near[hole]
+    return out
+
+def streaks(x, seed, octaves=(5, 11, 23, 47)):
+    """Smooth 1D noise in 0..1 that tiles over x in 0..1."""
+    rng = np.random.default_rng(seed)
+    total = sum(np.sin(2 * np.pi * (f * x + rng.random())) * rng.uniform(0.5, 1) for f in octaves)
+    return 0.5 + total / (2 * len(octaves))
+
+# Eye layout shared by every VRoid face: two ellipses on a 2:1 sheet.
+EYE_RADIUS = np.array((0.1148, 0.258))
+
+def eye_space(w, h):
+    """Coordinates where each iris is the unit circle, x right and y down."""
+    x, y = grid(w, h)
+    return ((x + 0.0005) % 0.5 - 0.25) / EYE_RADIUS[0], (y - 0.5) / EYE_RADIUS[1]
+
+def paint_face(vita):
+    """Vita's skin without her circuit marks, plus blush and a hint of lip colour."""
+    c = pixels(vita.image('F00_000_Face_00'))[..., :3]
+    marks = (c[..., 2] > c[..., 0] - 0.05) | (c[..., 1] > c[..., 0])
+    c = inpaint(c, grow(marks, 12))
+    x, y = grid(1024, 1024)
+    spot = lambda cx, cy, rx, ry: np.exp(-(((np.abs(x - 0.5) - cx) / rx) ** 2 + ((y - cy) / ry) ** 2))
+    c = lerp(c, c * rgb('#ffe9e4') * 1.02, 0.6)
+    c = lerp(c, rgb('#ff9d94'), 0.34 * spot(0.185, 0.645, 0.075, 0.04)[..., None])
+    c = lerp(c, rgb('#ffb7a6'), 0.30 * spot(0.0, 0.672, 0.018, 0.02)[..., None])
+    c = lerp(c, rgb('#ef8f92'), 0.42 * spot(0.0, 0.762, 0.036, 0.011)[..., None])
+    return c
+
+def paint_iris():
+    """Violet under the lid to luminous teal below, round pupil."""
+    x, y = eye_space(1024, 512)
+    r = np.hypot(x, y)
+    c = ramp((y + 1) / 2, (0.0, '#2b2170'), (0.28, '#4a3fc4'), (0.5, '#3f7fe0'), (0.72, '#27c8d6'), (1.0, '#8ffbe6'))
+    turn = np.arctan2(y, x) / (2 * np.pi) + 0.5
+    fibres = streaks(turn, 3, (17, 31, 53)) * smooth(0.35, 0.6, r) * smooth(1.0, 0.8, r)
+    c = c + ((fibres - 0.25 * smooth(0.35, 0.6, r)) * 0.22)[..., None]
+    glow = np.exp(-(((x) / 0.62) ** 2 + ((y - 0.62) / 0.3) ** 2))
+    c = c + glow[..., None] * rgb('#5affe0') * 0.42
+    lilac = np.exp(-((r - 0.5) / 0.1) ** 2) * smooth(-0.1, 0.5, y)
+    c = c + lilac[..., None] * rgb('#a884ff') * 0.4
+    c = lerp(c, rgb('#17114a'), (0.92 * smooth(0.44, 0.34, np.hypot(x, y + 0.02)))[..., None])
+    c = lerp(c, rgb('#1d1650'), (0.95 * smooth(0.82, 0.96, r))[..., None])
+    c = lerp(c, rgb('#1d1650'), (0.55 * smooth(-0.35, -0.95, y))[..., None])
+    return c, smooth(1.02, 0.985, r)
+
+def paint_eye_light():
+    x, y = eye_space(1024, 512)
+    def dot(cx, cy, rx, ry, tilt=0.0):
+        u, v = x - cx, y - cy
+        u, v = u * np.cos(tilt) + v * np.sin(tilt), v * np.cos(tilt) - u * np.sin(tilt)
+        return smooth(1.06, 0.92, np.hypot(u / rx, v / ry))
+    a = np.maximum.reduce([dot(-0.36, -0.46, 0.27, 0.2, -0.35), dot(0.42, 0.42, 0.12, 0.1), dot(0.22, 0.62, 0.06, 0.05)])
+    return np.ones((512, 1024, 3)), a
+
+def tint_line(source, dark, light, gamma=1.3):
+    """Greyscale line art to final colours, keeping its alpha."""
+    p = pixels(source)
+    return lerp(rgb(dark), rgb(light), p[..., :1] ** gamma), p[..., 3]
+
+def paint_brow(vita):
+    """Vita's brows, thinned from below."""
+    p = pixels(vita.image('F00_000_FaceBrow_00'))
+    alpha = np.minimum(p[..., 3], np.roll(p[..., 3], -9, 0))
+    return np.broadcast_to(rgb('#8c8fb6'), p[..., :3].shape), alpha
+
+def paint_hair():
+    """Left half: long locks, silver to turquoise. Right half: fringe, with only a breath of colour at the tips."""
+    u, v = grid(1024, 1024)
+    half, u = u > 0.5, (u * 2) % 1
+    long = ramp(v, (0, '#c3cbe2'), (0.1, '#e4e9f6'), (0.55, '#eff3fb'), (0.72, '#cdf0f3'), (0.87, '#63d5dd'), (1, '#1ba5c6'))
+    fringe = ramp(v, (0, '#c3cbe2'), (0.12, '#e6ebf7'), (0.72, '#f1f5fc'), (0.92, '#cdeff2'), (1, '#8fe0e8'))
+    c = np.where(half[..., None], fringe, long)
+    strands = streaks(u + 0.012 * np.sin(v * 9), 7, (6, 13, 29, 61)) - 0.5
+    c = c * (1 + strands * 0.2)[..., None]
+    fine = smooth(0.66, 0.8, streaks(u, 11, (9, 21, 43)))
+    return lerp(c, c * rgb('#b9c4e0'), (0.45 * fine)[..., None])
+
+def paint_scalp(shino):
+    p = pixels(shino.image('F00_000_HairBack_00'))
+    return lerp(rgb('#aab4d2'), rgb('#f2f5fc'), p[..., :1] ** 0.8), p[..., 3]
+
+def paint_gear():
+    """Horizontal strips: v runs across each strap, stitches along its edges."""
+    w, h = 512, 1024
+    u, v = grid(w, h)
+    row = np.minimum((v * len(STRIPS)).astype(int), len(STRIPS) - 1)
+    t = np.clip(((v * len(STRIPS)) % 1 - 0.06) / 0.88, 0, 1)
+    grain = streaks(u, 5, (3, 7, 13)) * 0.5 + streaks(t * 0.5 + u * 0.13, 8, (9, 17)) * 0.5 - 0.5
+    edge = np.minimum(t, 1 - t)
+    out = np.zeros((h, w, 3))
+    def put(name, colour): out[row == STRIPS.index(name)] = colour[row == STRIPS.index(name)]
+    def leather(light, dark, stitch=None):
+        c = lerp(rgb(dark), rgb(light), smooth(0.0, 0.22, edge)[..., None]) * (1 + grain * 0.16)[..., None]
+        if stitch:
+            dash = (np.abs(edge - 0.17) < 0.022) & ((u * 48) % 1 < 0.6)
+            c = np.where(dash[..., None], rgb(stitch), c)
+        return c
+    put('strap', leather('#8a5531', '#5a3220', '#e2b878'))
+    put('leather', leather('#744527', '#4c2a1c'))
+    put('dark', leather('#3a2a35', '#241a28'))
+    put('gold', ramp(t, (0, '#9a6424'), (0.25, '#e6b557'), (0.42, '#fff0b8'), (0.55, '#e9b956'), (1, '#a86f2a')))
+    put('white', ramp(t, (0, '#dfe5f3'), (0.5, '#f8fafe'), (1, '#dfe5f3')))
+    put('navy', ramp(t, (0, '#1a2150'), (0.5, '#27306b'), (1, '#1a2150')))
+    put('teal', ramp(t, (0, '#2b8fa8'), (0.5, '#45bfcd'), (1, '#2b8fa8')))
+    put('glow', ramp(t, (0, '#dffff8'), (0.5, '#7df5ec'), (1, '#2fd0dc')))
+    return out
+
+def trim(c, edge, width):
+    """Gold braid a little inside the border of a cloth panel. `edge` is the distance to the border, in panel units."""
+    braid = smooth(width * 0.75, width, edge) * smooth(width * 2.1, width * 1.85, edge)
+    return lerp(c, rgb('#e3b35a'), braid[..., None])
+
+def sunburst(x, y, r):
+    """Eight-pointed star of Dawn with a ring; 1 inside."""
+    def star(u, v, size): return np.sqrt(np.abs(u / size)) + np.sqrt(np.abs(v / size))
+    c = np.sqrt(0.5)
+    points = np.minimum(star(x, y, r), star((x + y) * c, (x - y) * c, r * 0.62))
+    ring = np.abs(np.hypot(x, y) - r * 0.52) < r * 0.045
+    return np.maximum(smooth(1.02, 0.97, points), ring)
+
+def paint_cloth():
+    """Upper half: outsides, lower half: linings. Columns: cape, left tail, right tail."""
+    u, v = grid(1024, 1024)
+    outside, v = v < 0.5, (v * 2) % 1
+    is_cape = u < 0.5
+    x = np.where(is_cape, u * 2, (u * 4) % 1)
+    folds = 1 + 0.07 * np.sin(x * np.pi * np.where(is_cape, 9, 5) + 0.6) * smooth(0.15, 0.8, v)
+    white = ramp(v, (0, '#eef2fb'), (0.5, '#f7f9fe'), (0.72, '#bfecef'), (1, '#37b4c6'))
+    navy = ramp(v, (0, '#222b63'), (0.45, '#26397d'), (0.75, '#2c7fae'), (1, '#43c3cf'))
+    c = np.where(is_cape[..., None], white, navy) * folds[..., None]
+    side = np.minimum(x, 1 - x)
+    edge = np.minimum(side * np.where(is_cape, 1.0, 0.45), (1 - v) * 1.0)
+    c = trim(c, edge, 0.035)
+    star = sunburst((x - 0.34) * 0.75, v - 0.66, 0.15)
+    c = lerp(c, rgb('#e3b35a'), (star * is_cape)[..., None])
+    lining = np.where(is_cape[..., None], ramp(v, (0, '#1f6f92'), (1, '#2fa3b8')), ramp(v, (0, '#d5deef'), (1, '#f2f6fd'))) * folds[..., None]
+    return np.where(outside[..., None], c, lining)
+
+def paint_suit(vita):
+    """Collar and chest straps: navy to turquoise with pale gold piping in place of the neon."""
+    p = pixels(vita.image('F00_002_Onepiece_01'))
+    _, v = grid(2048, 2048)
+    glow = smooth(0.62, 0.95, p[..., 0])
+    bright = p[..., :3].max(-1)
+    c = lerp(ramp(bright, (0.2, '#1c2454'), (0.4, '#263a7c'), (0.72, '#2d86b4'), (0.95, '#45bfcd')), rgb('#f3dfa6'), glow[..., None])
+    return c, p[..., 3]
+
+def bake(mesh, size):
+    """Model position of every texel, for painting in 3D. Returns (positions, covered)."""
+    out, seen = np.zeros((size, size, 3)), np.zeros((size, size), bool)
+    for tri in mesh.tri:
+        p = mesh.uv[tri] * size - 0.5
+        lo = np.maximum(np.floor(p.min(0)).astype(int), 0)
+        hi = np.minimum(np.ceil(p.max(0)).astype(int) + 1, size)
+        x, y = np.meshgrid(np.arange(lo[0], hi[0]), np.arange(lo[1], hi[1]))
+        (ax, ay), (bx, by), (cx, cy) = p
+        area = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay)
+        if abs(area) < 1e-9 or x.size == 0: continue
+        b = ((x - ax) * (cy - ay) - (cx - ax) * (y - ay)) / area
+        c = ((bx - ax) * (y - ay) - (x - ax) * (by - ay)) / area
+        a = 1 - b - c
+        hit = (a > -0.02) & (b > -0.02) & (c > -0.02)
+        q = a[..., None] * mesh.pos[tri[0]] + b[..., None] * mesh.pos[tri[1]] + c[..., None] * mesh.pos[tri[2]]
+        out[y[hit], x[hit]], seen[y[hit], x[hit]] = q[hit], True
+    return out, seen
+
+def bleed(colour, seen):
+    """Extends colours past the UV islands so mipmaps do not pick up the background."""
+    for _ in range(6):
+        for axis, step in ((0, 1), (0, -1), (1, 1), (1, -1)):
+            near = np.roll(seen, step, axis) & ~seen
+            colour[near] = np.roll(colour, step, axis)[near]
+            seen = seen | near
+    return colour
+
+SUIT = ((0.78, '#1c2454'), (1.0, '#232c66'), (1.14, '#27468a'), (1.25, '#2d86b4'), (1.36, '#45bfcd'))
+SLEEVE = ((0.2, '#45bfcd'), (0.3, '#2f8fb8'), (0.42, '#263a7c'), (0.55, '#1f2658'))
+STOCKING = ((0.3, '#1f2658'), (0.45, '#263a7c'), (0.55, '#2f8fb8'), (0.635, '#45bfcd'))
+
+def paint_body(vita, body):
+    """Skin from Vita, everything worn repainted from 3D positions so lines stay straight over the UV seams."""
+    size = 2048
+    pos, seen = bake(body, size)
+    x, y, z = np.moveaxis(pos, -1, 0)
+    ax = np.abs(x)
+    original = pixels(vita.image('F00_002_Body_00'))[..., :3]
+    dressed = original[..., 2] > original[..., 0] - 0.02
+    glowing = original[..., 1] > original[..., 0] + 0.02
+    small = original[::2, ::2]
+    skin = np.asarray(Image.fromarray((inpaint(small, grow((dressed | glowing)[::2, ::2], 6)).clip(0, 1) * 255).astype('u1')).resize((size, size), Image.BICUBIC)) / 255
+    c = lerp(skin, skin * rgb('#ffe9e4') * 1.02, 0.6)
+
+    arm, leg = ax > 0.15, y < 0.80
+    torso = ~arm & ~leg
+    line = lambda d, half: smooth(half + 0.0012, half, np.abs(d))
+    def wear(mask, colour): c[mask] = colour[mask]
+    def draw(mask, d, half, colour):
+        c[:] = lerp(c, rgb(colour), (line(d, half) * mask)[..., None])
+
+    wear(torso & ((y < 1.245) | dressed), ramp(y, *SUIT))
+    seam = 0.062 + 0.030 * np.cos((y - 1.02) * 14)
+    panels = torso & (y < 1.2)
+    c[:] = lerp(c, c * 0.80, (smooth(seam - 0.002, seam + 0.002, ax) * panels)[..., None])
+    draw(panels, ax - seam, 0.0016, '#5fd0d8')
+    draw(~arm & (y < 0.9) & (y > 0.75), y - 0.812, 0.004, '#e3b35a')
+
+    wear(arm & (ax > 0.205) & (ax < 0.52), ramp(ax, *SLEEVE))
+    draw(arm, ax - 0.211, 0.006, '#f4f7fd')
+    draw(arm, ax - 0.2185, 0.0018, '#e3b35a')
+    draw(arm & (ax > 0.22) & (ax < 0.47), y - 1.339 - 0.010 * np.sin((ax - 0.22) * 18), 0.0013, '#7fe3e6')
+
+    wear(leg & (y < 0.635), ramp(y, *STOCKING))
+    draw(leg, y - 0.628, 0.007, '#f4f7fd')
+    draw(leg, y - 0.6185, 0.0018, '#e3b35a')
+
+    thumb = (z > 0.045) & (ax < 0.625)
+    covered = np.where(thumb, (ax - 0.545) + (z - 0.035) * 1.3 < 0.078, ax < 0.6315)
+    grain = 1 + 0.05 * np.sin(ax * 900) * np.sin(z * 700)
+    wear(arm & (ax > 0.50) & covered, rgb('#7a4a2b') * grain[..., None])
+    rim = np.where(thumb, (ax - 0.545) + (z - 0.035) * 1.3 - 0.078, ax - 0.6315)
+    draw(arm & (ax > 0.56), rim + 0.002, 0.002, '#4c2a1c')
+    return bleed(c, seen)
+
+def paint_boots(boots):
+    """Leather upper, gold welt and a dark rubber sole."""
+    pos, seen = bake(boots, 512)
+    x, y, z = np.moveaxis(pos, -1, 0)
+    c = ramp(y, (0.045, '#54301f'), (0.09, '#7a4a2b'), (0.17, '#6a3f25'))
+    c = lerp(c, rgb('#4c2a1c'), (smooth(0.055, 0.075, z) * smooth(0.105, 0.095, y) * 0.8)[..., None])
+    c = lerp(c, rgb('#2a2130'), smooth(0.047, 0.045, y)[..., None])
+    c = lerp(c, rgb('#e3b35a'), (smooth(0.0045, 0.0032, np.abs(y - 0.049)))[..., None])
+    return bleed(c, seen)
+
+def paint_all(vita, shino, parts, out):
+    parts = dict(parts)
+    save(out / 'skin.png', paint_body(vita, parts['skin']))
+    save(out / 'boots.png', paint_boots(parts['boots']))
+    save(out / 'suit.png', *paint_suit(vita), size=(1024, 1024))
+    save(out / 'gear.png', paint_gear())
+    save(out / 'cloth.png', paint_cloth())
+    save(out / 'face.png', paint_face(vita))
+    save(out / 'iris.png', *paint_iris())
+    save(out / 'eye_light.png', *paint_eye_light(), size=(512, 256))
+    save(out / 'eye_white.png', pixels(vita.image('F00_000_EyeWhite_00'))[..., :3], size=(512, 256))
+    save(out / 'mouth.png', pixels(vita.image('F00_000_FaceMouth_00'))[..., :3], size=(256, 256))
+    save(out / 'eyeline.png', *tint_line(shino.image('F00_000_FaceEyeline_00'), '#140e2c', '#6d5f9e'))
+    save(out / 'lash.png', *tint_line(shino.image('F00_000_FaceEyelash_00'), '#140e2c', '#3f3474'))
+    save(out / 'brow.png', *paint_brow(vita))
+    save(out / 'hair.png', paint_hair())
+    save(out / 'scalp.png', *paint_scalp(shino))
 
 # ---------------------------------------------------------------- output
 
@@ -240,6 +953,40 @@ def hair_chain(rig, joints):
     if fringe: return Chain(joints, tip, stiffness=420, damping=9, gravity=2, radius=0.01, air=0.5, limit=0.25)
     return Chain(joints, tip, stiffness=70, damping=3.5, gravity=7, radius=0.018, air=1.2, limit=0.8)
 
+def strands(mesh):
+    """Vertex indices of each connected lock."""
+    _, group = np.unique(np.round(mesh.pos, 5), axis=0, return_inverse=True)
+    group = group.ravel()
+    root = np.arange(group.max() + 1)
+    edges = group[mesh.tri]
+    while True:
+        low = root[edges].min(1)
+        before = root.copy()
+        for k in range(3): np.minimum.at(root, edges[:, k], low)
+        root = root[root]
+        if (root == before).all(): break
+    return [np.nonzero(root[group] == r)[0] for r in np.unique(root)]
+
+def style_hair(hair, head):
+    """Pointed locks instead of the blunt school-style cut, and separate texture halves for fringe and long hair."""
+    for lock in strands(hair):
+        pos, t = hair.pos[lock], hair.uv[lock, 1]
+        fringe = pos[t > 0.95, 1].mean() > head[1] + 0.05
+        rings = np.unique(np.round(t, 3))
+        ring = np.searchsorted(rings, np.round(t, 3))
+        centre = np.stack([np.bincount(ring, pos[:, k]) for k in range(3)], 1) / np.bincount(ring)[:, None]
+        start = 0.62 if fringe else 0.7
+        thin = 1 - 0.93 * smooth(start, 1.0, t) ** 1.2
+        pos = centre[ring] + (pos - centre[ring]) * thin[:, None]
+        if fringe:
+            # Longer towards the temples and swept to her left.
+            drop = smooth(0.5, 1.0, t)
+            pos[:, 1] -= drop * (0.26 * np.abs(centre[-1, 0]) - 0.004)
+            pos[:, 0] += drop * 0.016
+        hair.pos[lock] = pos
+        hair.uv[lock, 0] = np.clip(hair.uv[lock, 0], 0.01, 0.99) * 0.5 + (0.5 if fringe else 0)
+    return hair
+
 def add_colliders(rig):
     at = rig.at
     def capsule(joint, a, b, radius): rig.colliders.append((joint, np.array(a), np.array(b), radius))
@@ -257,6 +1004,11 @@ def add_colliders(rig):
         capsule(side + 'UpperArm', shoulder, elbow, 0.045)
         capsule(side + 'LowerArm', elbow, at(side + 'Hand'), 0.036)
 
+def collar(tops):
+    """Only the high collar and the crossed straps over the chest; tails, arm rings and ribbons go."""
+    centre = tops.pos[tops.tri].mean(1)
+    return tops.keep((centre[:, 1] > 1.135) & (np.abs(centre[:, 0]) < 0.19))
+
 def build(src, out):
     vita, shino = Vrm(src / 'Vita.vrm'), Vrm(src / 'Sendagaya_Shino.vrm')
     rig = body_rig(vita)
@@ -264,16 +1016,22 @@ def build(src, out):
     add_colliders(rig)
     rename = lambda n: hair_names.get(n, n)
     face = lambda part: vita.mesh('Face.baked', part, rig)
+    body = vita.mesh('Body.baked', '_Body_', rig)
+    neck = collar(vita.mesh('Body.baked', '_Tops_', rig))
+    worn = outfit(rig, body, neck)
     parts = [
-        ('skin', vita.mesh('Body.baked', '_Body_', rig).finish(0.6)),
+        ('skin', body.finish(0.6)),
         ('face', face('_Face_').finish(0.3)),
         ('mouth', face('_FaceMouth_').finish(0)),
         ('eye_white', face('_EyeWhite_').finish(0)),
         ('iris', face('_EyeIris_').finish(0)),
         ('scalp', shino.mesh('Body.baked', '_HairBack_', rig, rename, offset).finish(0)),
-        ('hair', shino.mesh('Hair001.baked', '_HAIR_01', rig, rename, offset).finish(0.6)),
-        ('suit', vita.mesh('Body.baked', '_Tops_', rig).finish(0.8)),
+        ('hair', style_hair(shino.mesh('Hair001.baked', '_HAIR_01', rig, rename, offset), rig.at('head')).finish(0.6)),
+        ('suit', neck.finish(0.8)),
         ('boots', vita.mesh('Body.baked', '_Shoes_', rig).finish(1.0)),
+        ('gear', worn['gear'].finish(0.8)),
+        ('cloth', worn['cloth'].finish(0.9)),
+        ('glow', worn['glow'].finish(0.5)),
         ('eye_light', face('_EyeHighlight_').finish(0)),
         ('eyeline', face('_FaceEyeline_').finish(0)),
         ('lash', face('_FaceEyelash_').finish(0)),
@@ -281,6 +1039,7 @@ def build(src, out):
     ]
     out.mkdir(parents=True, exist_ok=True)
     write_model(out / 'kaia.bin', rig, parts)
+    paint_all(vita, shino, parts, out)
 
 if __name__ == '__main__':
     args = argparse.ArgumentParser(description=__doc__)

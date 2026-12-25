@@ -1,0 +1,189 @@
+//! Subtitles with a typewriter effect, and tutorial hints. Both queue i18n keys.
+//!
+//! The speaker comes from the key: `say.kaia.*` shows `ui.speaker.kaia`. Keys without a known speaker
+//! belong to Kaia, who does most of the talking.
+use super::{
+    icons::IconSet,
+    paint::{Painter, Rect},
+    text::{Align, Paragraph, display, sans},
+    theme::{self, ease_out, ramp},
+};
+use crate::{i18n, types::*};
+use std::collections::VecDeque;
+
+const CHARS_PER_SECOND: f32 = 40.0;
+const CHARS_PER_TICK: usize = 3;
+const FADE: f32 = 0.25;
+const HINT_FADE: f32 = 0.45;
+
+/// Name shown above a line, as an i18n key.
+fn speaker(key: &str) -> &'static str {
+    const KNOWN: [(&str, &str); 3] = [
+        ("kaia", "ui.speaker.kaia"),
+        ("colossus", "ui.speaker.colossus"),
+        ("voice", "ui.speaker.voice"),
+    ];
+    let id = key.split('.').nth(1).unwrap_or_default();
+    KNOWN.iter().find(|(n, _)| *n == id).map_or("ui.speaker.kaia", |(_, k)| k)
+}
+
+#[derive(Default)]
+pub struct Dialogue {
+    queue: VecDeque<&'static str>,
+    line: Option<&'static str>,
+    age: f32,
+}
+impl Dialogue {
+    pub fn say(&mut self, key: &'static str) {
+        let last = self.queue.back().copied().or(self.line);
+        if last != Some(key) {
+            self.queue.push_back(key);
+        }
+    }
+    pub fn clear(&mut self) {
+        *self = Self::default();
+    }
+    fn typing_time(key: &str) -> f32 {
+        i18n::t(key).chars().count() as f32 / CHARS_PER_SECOND
+    }
+    /// Seconds the finished line stays, longer for longer lines.
+    fn reading_time(key: &str) -> f32 {
+        1.5 + Self::typing_time(key) * 0.9
+    }
+    /// Kaia's mouth is moving.
+    pub fn talking(&self) -> bool {
+        self.line.is_some_and(|k| speaker(k) == "ui.speaker.kaia" && self.age < Self::typing_time(k))
+    }
+    pub fn update(&mut self, dt: f32, ev: &mut Vec<Event>) {
+        let Some(key) = self.line else {
+            self.line = self.queue.pop_front();
+            self.age = 0.0;
+            return;
+        };
+        let ticks = |age: f32| (age * CHARS_PER_SECOND) as usize / CHARS_PER_TICK;
+        let before = ticks(self.age);
+        self.age += dt;
+        if self.age < Self::typing_time(key) && ticks(self.age) != before {
+            ev.push(Event::Sfx(Sfx::DialogueTick, Vec3::ZERO));
+        }
+        if self.age > Self::typing_time(key) + Self::reading_time(key) + FADE {
+            self.line = None;
+        }
+    }
+
+    /// `max` is the widest a line may be; the block grows upwards from `bottom`.
+    pub fn draw(&self, p: &mut Painter, icons: &IconSet, bottom: Vec2, max: f32) {
+        let Some(key) = self.line else { return };
+        let end = Self::typing_time(key) + Self::reading_time(key);
+        let alpha = ramp(self.age, 0.0, 0.15) * (1.0 - ramp(self.age, end, FADE));
+        let text = Paragraph::new(p.fonts, icons, i18n::t(key), sans(23.0).shadow(0.85), max);
+        let name = i18n::t(speaker(key));
+        let name_style = display(20.0).color(theme::GOLD).tracking(0.12).shadow(0.8);
+        let top = bottom.y - text.height();
+        p.with_alpha(alpha, |p| {
+            let width = text.width().max(220.0);
+            let middle = vec2(bottom.x, (top - 34.0 + bottom.y) * 0.5);
+            p.glow(middle, vec2(width * 0.8 + 90.0, text.height() * 0.9 + 74.0), theme::ABYSS.with_w(0.62));
+            let head = vec2(bottom.x, top - 18.0);
+            p.text(head, Align::Center, &name_style, name);
+            let reach = p.fonts.width(&name_style, name) * 0.5 + 18.0;
+            for side in [-1.0, 1.0] {
+                let start = head + vec2(side * reach, 0.0);
+                p.star(start, 6.0, 0.0, theme::GOLD);
+                let tail = start + vec2(side * 74.0, 0.0);
+                p.stroke(&[start + vec2(side * 9.0, 0.0), tail], false, 1.2, |t| theme::GOLD.with_w(0.8 * (1.0 - t)));
+            }
+            let visible = (self.age * CHARS_PER_SECOND) as usize;
+            p.paragraph(vec2(bottom.x, top), Align::Center, &text, visible, icons);
+        });
+    }
+}
+
+#[derive(Default)]
+pub struct Hints {
+    queue: VecDeque<&'static str>,
+    line: Option<&'static str>,
+    age: f32,
+}
+impl Hints {
+    pub fn show(&mut self, key: &'static str) {
+        if self.line != Some(key) && !self.queue.contains(&key) {
+            self.queue.push_back(key);
+        }
+    }
+    pub fn clear(&mut self) {
+        *self = Self::default();
+    }
+    fn lifetime(key: &str) -> f32 {
+        4.0 + i18n::t(key).chars().count() as f32 * 0.045
+    }
+    pub fn update(&mut self, dt: f32) {
+        match self.line {
+            Some(key) if self.age < Self::lifetime(key) => self.age += dt,
+            _ => {
+                self.line = self.queue.pop_front();
+                self.age = 0.0;
+            }
+        }
+    }
+    pub fn draw(&self, p: &mut Painter, icons: &IconSet, top: Vec2, max: f32) {
+        let Some(key) = self.line else { return };
+        let show = ease_out(ramp(self.age, 0.0, HINT_FADE));
+        let alpha = show * (1.0 - ramp(self.age, Self::lifetime(key) - HINT_FADE, HINT_FADE));
+        let text = Paragraph::new(p.fonts, icons, i18n::t(key), sans(20.0), max - 100.0);
+        let size = vec2(text.width() + 100.0, text.height() + 30.0);
+        let r = Rect::new(top.x - size.x * 0.5, top.y, size.x, size.y);
+        p.with_alpha(alpha, |p| {
+            p.with_offset(vec2(0.0, (show - 1.0) * 14.0), |p| {
+                ribbon_panel(p, r);
+                p.star(vec2(top.x, r.min.y), 9.0, 0.0, theme::GOLD);
+                p.paragraph(vec2(top.x, r.min.y + 15.0), Align::Center, &text, usize::MAX, icons);
+            });
+        });
+    }
+}
+
+/// Dark band that dissolves sideways between two gold rules.
+pub fn ribbon_panel(p: &mut Painter, r: Rect) {
+    let (solid, clear) = (theme::NIGHT.with_w(0.8), theme::NIGHT.with_w(0.0));
+    let fade = (r.size().x * 0.22).min(90.0);
+    let (a, b) = (r.min.x + fade, r.max.x - fade);
+    let (y, h) = (r.min.y, r.size().y);
+    p.gradient(Rect::new(r.min.x, y, fade, h), [clear, solid, solid, clear]);
+    p.rect(Rect::new(a, y, b - a, h), solid);
+    p.gradient(Rect::new(b, y, fade, h), [solid, clear, clear, solid]);
+    for y in [r.min.y, r.max.y] {
+        p.fading_line(vec2(r.min.x, y), vec2(r.max.x, y), 1.4, theme::GOLD.with_w(0.9));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lines_queue_and_finish() {
+        let mut d = Dialogue::default();
+        let mut ev = vec![];
+        d.say("game.title");
+        d.say("game.title");
+        d.say("ui.credits");
+        d.update(0.016, &mut ev);
+        assert!(d.talking());
+        for _ in 0..60 * 4 {
+            d.update(1.0 / 60.0, &mut ev);
+        }
+        assert_eq!(d.line, Some("ui.credits"), "the repeated line is dropped");
+        assert!(ev.iter().any(|e| matches!(e, Event::Sfx(Sfx::DialogueTick, _))));
+        for _ in 0..60 * 4 {
+            d.update(1.0 / 60.0, &mut ev);
+        }
+        assert!(d.line.is_none() && !d.talking());
+    }
+
+    #[test]
+    fn speakers_come_from_the_key() {
+        assert_eq!(speaker("say.colossus.wake"), "ui.speaker.colossus");
+        assert_eq!(speaker("say.intro"), "ui.speaker.kaia");
+    }
+}

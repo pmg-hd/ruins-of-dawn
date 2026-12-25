@@ -1,0 +1,247 @@
+//! Renders interface states to PNG on the CPU, to judge them without a GPU or a running game:
+//! `UI_OUT=/some/folder cargo test --lib ui::preview -- --ignored`. `UI_ONLY=pause` filters by name.
+use super::*;
+use crate::{input::PadStyle, types::TextureData};
+use std::path::Path;
+
+struct Canvas {
+    w: u32,
+    h: u32,
+    /// Linear RGB.
+    px: Vec<Vec3>,
+}
+fn to_linear(v: f32) -> f32 {
+    if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+}
+fn to_srgb(v: f32) -> f32 {
+    if v <= 0.0031308 { v * 12.92 } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 }
+}
+
+impl Canvas {
+    /// Stand-in for the 3D scene: bright sky over grass, the hardest background for white text.
+    fn scene(w: u32, h: u32, brightness: f32) -> Self {
+        let texel = |i: u32| {
+            let (x, y) = ((i % w) as f32 / h as f32, (i / w) as f32 / h as f32);
+            let hill = 0.62 + 0.05 * (x * 4.0).sin() + 0.02 * (x * 13.0).sin();
+            let cloud = ((x * 5.0 + (y * 9.0).sin()).sin() * (y * 14.0 + x).sin()).max(0.0) * 0.5;
+            let sky = vec3(0.20, 0.50, 0.88).lerp(vec3(0.80, 0.92, 0.98), y / 0.62).lerp(Vec3::ONE, cloud);
+            let blades = 0.9 + 0.1 * (x * 190.0 + (y * 60.0).sin() * 3.0).sin();
+            let grass = vec3(0.45, 0.68, 0.32).lerp(vec3(0.20, 0.42, 0.24), (y - hill) * 2.0) * blades;
+            let c = if y < hill { sky } else { grass };
+            c.map(to_linear) * brightness
+        };
+        Self { w, h, px: (0..w * h).map(texel).collect() }
+    }
+    /// Straight-alpha blending in linear space, like an sRGB render target.
+    fn draw(&mut self, ui: &UiFrame, tex: &TextureData) {
+        let scale = self.h as f32 / 720.0;
+        for b in &ui.batches {
+            for t in ui.verts[b.start as usize..(b.start + b.count) as usize].chunks_exact(3) {
+                self.triangle(t, tex, scale);
+            }
+        }
+    }
+    fn triangle(&mut self, t: &[UiVertex], tex: &TextureData, scale: f32) {
+        let p: [Vec2; 3] = std::array::from_fn(|i| Vec2::from(t[i].pos) * scale);
+        let area = (p[1] - p[0]).perp_dot(p[2] - p[0]);
+        if area.abs() < 1e-6 {
+            return;
+        }
+        let min = p[0].min(p[1]).min(p[2]).max(Vec2::ZERO);
+        let max = p[0].max(p[1]).max(p[2]).min(vec2(self.w as f32, self.h as f32));
+        for y in min.y as u32..max.y.ceil() as u32 {
+            for x in min.x as u32..max.x.ceil() as u32 {
+                let q = vec2(x as f32, y as f32) + 0.5;
+                let edge = |a: usize, b: usize| (p[b] - p[a]).perp_dot(q - p[a]) / area;
+                let k = [edge(1, 2), edge(2, 0), edge(0, 1)];
+                if k.iter().zip([(1, 2), (2, 0), (0, 1)]).all(|(k, e)| *k > 0.0 || (*k == 0.0 && owns(p[e.0], p[e.1], area))) {
+                    self.blend((y * self.w + x) as usize, t, k, tex);
+                }
+            }
+        }
+    }
+    fn blend(&mut self, i: usize, t: &[UiVertex], k: [f32; 3], tex: &TextureData) {
+        let uv: Vec2 = (0..3).map(|n| Vec2::from(t[n].uv) * k[n]).sum();
+        let c: Vec4 = (0..3).map(|n| Vec4::from(t[n].color.map(|v| v as f32 / 255.0)) * k[n]).sum();
+        let alpha = c.w * sample(tex, uv);
+        self.px[i] = self.px[i].lerp(c.truncate().map(to_linear), alpha);
+    }
+    fn save(&self, path: &Path) {
+        let bytes: Vec<u8> =
+            self.px.iter().flat_map(|c| c.to_array().map(|v| (to_srgb(v.clamp(0.0, 1.0)) * 255.0).round() as u8)).collect();
+        image::save_buffer(path, &bytes, self.w, self.h, image::ColorType::Rgb8).expect("write preview");
+    }
+}
+/// Tie-break so that a pixel on a shared edge is covered exactly once.
+fn owns(a: Vec2, b: Vec2, area: f32) -> bool {
+    let d = (b - a) * area.signum();
+    d.y > 0.0 || (d.y == 0.0 && d.x < 0.0)
+}
+fn sample(tex: &TextureData, uv: Vec2) -> f32 {
+    let p = uv * vec2(tex.w as f32, tex.h as f32) - 0.5;
+    let f = p - p.floor();
+    let at = |dx: i32, dy: i32| {
+        let x = (p.x.floor() as i32 + dx).clamp(0, tex.w as i32 - 1);
+        let y = (p.y.floor() as i32 + dy).clamp(0, tex.h as i32 - 1);
+        tex.rgba[(y as u32 * tex.w + x as u32) as usize * 4 + 3] as f32 / 255.0
+    };
+    let row = |dy: i32| at(0, dy) * (1.0 - f.x) + at(1, dy) * f.x;
+    row(0) * (1.0 - f.y) + row(1) * f.y
+}
+
+/// One state of the interface to photograph.
+struct Shot {
+    name: &'static str,
+    size: (u32, u32),
+    lang: Lang,
+    device: Device,
+    pad: PadStyle,
+    screen: Screen,
+    seconds: f32,
+    brightness: f32,
+    hud: Hud,
+    touch: TouchView,
+    prepare: fn(&mut Ui),
+}
+impl Shot {
+    fn new(name: &'static str, screen: Screen) -> Self {
+        let hud = Hud {
+            hp: 0.72,
+            medkits: 3,
+            gems: 27,
+            secrets: 2,
+            focus: 0.6,
+            objective: "ui.dead.text",
+            ..Default::default()
+        };
+        Self {
+            name,
+            size: (960, 540),
+            lang: Lang::En,
+            device: Device::KeyboardMouse,
+            pad: PadStyle::Xbox,
+            screen,
+            seconds: 3.6,
+            brightness: 1.0,
+            hud,
+            touch: TouchView::default(),
+            prepare: |_| {},
+        }
+    }
+    fn size(self, w: u32, h: u32) -> Self {
+        Self { size: (w, h), ..self }
+    }
+    fn es(self) -> Self {
+        Self { lang: Lang::Es, ..self }
+    }
+    fn device(self, device: Device) -> Self {
+        let touch = TouchView { active: device == Device::Touch, ..self.touch };
+        Self { device, touch, ..self }
+    }
+    fn at(self, seconds: f32) -> Self {
+        Self { seconds, ..self }
+    }
+    fn hud(mut self, edit: impl FnOnce(&mut Hud)) -> Self {
+        edit(&mut self.hud);
+        self
+    }
+    fn prepare(self, prepare: fn(&mut Ui)) -> Self {
+        Self { prepare, ..self }
+    }
+
+    fn take(&self, folder: &Path) {
+        i18n::set(self.lang);
+        let (fonts, tex) = font::Fonts::new(self.size.1, 8192);
+        let mut ui = Ui::build(fonts, TexId(0), Settings { lang: self.lang, ..Default::default() });
+        ui.screen = self.screen;
+        let aspect = self.size.0 as f32 / self.size.1 as f32;
+        let touch = TouchView { height_px: self.size.1, pad: self.pad, ..self.touch };
+        let input = Input { device: self.device, ..Default::default() };
+        let mut frame = UiFrame::default();
+        let steps = (self.seconds * 60.0) as u32;
+        for n in 0..steps {
+            if n == 1 {
+                (self.prepare)(&mut ui);
+            }
+            frame = UiFrame::default();
+            ui.draw(&mut frame, aspect, &self.hud, &touch, self.device);
+            ui.update(1.0 / 60.0, &input, &mut vec![]);
+        }
+        let mut canvas = Canvas::scene(self.size.0, self.size.1, self.brightness);
+        canvas.draw(&frame, &tex);
+        canvas.save(&folder.join(format!("{}.png", self.name)));
+        println!("{}: {} triangles", self.name, frame.verts.len() / 3);
+    }
+}
+
+fn shots() -> Vec<Shot> {
+    use {Device::*, Screen::*};
+    let fight = |h: &mut Hud| {
+        h.hp = 0.24;
+        h.focus = 1.0;
+        h.heat = 0.8;
+        h.boss = Some(("ui.speaker.colossus", 0.62, 2));
+        h.lock = Some((vec2(780.0, 300.0), 0.6));
+        h.reticle = true;
+    };
+    let talk = |u: &mut Ui| {
+        u.say("ui.credits.art_text");
+        u.hint("ui.footer");
+    };
+    let controls = |u: &mut Ui| u.open_page(Controls);
+    let pad_controls = |u: &mut Ui| {
+        u.open_page(Controls);
+        u.tab = 1;
+    };
+    let touch_controls = |u: &mut Ui| {
+        u.open_page(Controls);
+        u.tab = 2;
+    };
+    let ended = |u: &mut Ui| {
+        u.stats = Some(Stats { shots: 412, hits: 301, kills: 17, deaths: 4, seconds: 1534.0 });
+    };
+    let can_continue = |u: &mut Ui| u.set_checkpoint(Some(2));
+    let prompt = |h: &mut Hud| h.prompt = Some("ui.controls.interact");
+    let pressed = TouchView {
+        active: true,
+        stick: Some((vec2(190.0, 540.0), vec2(230.0, 500.0))),
+        down: 0b110,
+        ..Default::default()
+    };
+    vec![
+        Shot::new("title", Title).prepare(can_continue),
+        Shot::new("title_early", Title).at(1.1),
+        Shot::new("title_es_4x3", Title).size(800, 600).es().prepare(can_continue),
+        Shot::new("title_21x9", Title).size(1260, 540),
+        Shot::new("title_square", Title).size(600, 600),
+        Shot::new("hud", Play).hud(prompt),
+        Shot::new("hud_fight", Play).hud(fight),
+        Shot { pad: PadStyle::PlayStation, ..Shot::new("hud_talk_es", Play).es().device(Gamepad).hud(prompt).prepare(talk).at(2.6) },
+        Shot::new("hud_talk_4x3", Play).size(800, 600).prepare(talk).hud(fight).at(2.6),
+        Shot::new("hud_touch", Play).size(1200, 540).device(Touch).prepare(talk).hud(prompt).at(4.0),
+        Shot { touch: pressed, ..Shot::new("hud_touch_16x9", Play).device(Touch).es().prepare(talk).hud(fight).at(4.0) },
+        Shot::new("pause", Pause),
+        Shot::new("pause_es_4x3", Pause).size(800, 600).es(),
+        Shot::new("options", Options),
+        Shot::new("options_es_20x9", Options).size(1200, 540).es().device(Touch),
+        Shot::new("controls", Pause).prepare(controls),
+        Shot::new("controls_pad_es", Pause).es().device(Gamepad).prepare(pad_controls),
+        Shot::new("controls_touch_4x3", Pause).size(800, 600).device(Touch).prepare(touch_controls),
+        Shot::new("credits", Credits),
+        Shot::new("credits_es_4x3", Credits).size(800, 600).es(),
+        Shot { brightness: 0.0, ..Shot::new("dead", Dead) },
+        Shot { brightness: 0.0, ..Shot::new("dead_es_4x3", Dead).size(800, 600).es() },
+        Shot::new("ending", Ending).prepare(ended).at(6.0),
+        Shot::new("ending_es_4x3", Ending).size(800, 600).es().prepare(ended).at(6.0),
+    ]
+}
+
+#[test]
+#[ignore = "writes images for a person to look at"]
+fn gallery() {
+    let Some(folder) = std::env::var_os("UI_OUT") else { panic!("set UI_OUT to an existing folder") };
+    let only = std::env::var("UI_ONLY").unwrap_or_default();
+    for s in shots().iter().filter(|s| s.name.contains(&only)) {
+        s.take(Path::new(&folder));
+    }
+}

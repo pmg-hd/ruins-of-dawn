@@ -28,6 +28,11 @@ pub fn t(key: &str) -> &str {
     let tables: &'static [Table; 2] = &TABLES;
     tables[current() as usize].get(key).or_else(|| tables[0].get(key)).map_or(key, |s| s.as_str())
 }
+/// Text in a given language, whatever the current one is.
+pub fn t_in(l: Lang, key: &str) -> &str {
+    let tables: &'static [Table; 2] = &TABLES;
+    tables[l as usize].get(key).map_or(key, |s| s.as_str())
+}
 /// Replaces `{name}` placeholders: `tf("hud.gems", &[("n", "3")])`.
 pub fn tf(key: &str, args: &[(&str, &str)]) -> String {
     args.iter().fold(t(key).to_owned(), |s, (k, v)| s.replace(&format!("{{{k}}}"), v))

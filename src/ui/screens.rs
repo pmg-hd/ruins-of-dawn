@@ -1,0 +1,410 @@
+//! Drawing of the title, menus, death screen and ending.
+use super::{
+    SECRETS_TOTAL, Screen, Ui, View,
+    hud::play_time,
+    icons::{self, Icon, IconSet},
+    logo,
+    menu::{self, Item, Row},
+    paint::{Painter, Rect},
+    text::{Align, Paragraph, display, sans},
+    theme::{self, ease_back, ease_in_out, ease_out, ramp},
+};
+use crate::{
+    i18n::{t, tf},
+    input::Action,
+    types::*,
+};
+
+/// Icon and description of every line of the controls page.
+const CONTROLS: [(Icon, &str); 14] = [
+    (Icon::Move, "ui.controls.move"),
+    (Icon::Look, "ui.controls.look"),
+    (Icon::Do(Action::Jump), "ui.controls.jump"),
+    (Icon::Do(Action::Dodge), "ui.controls.dodge"),
+    (Icon::Do(Action::Interact), "ui.controls.interact"),
+    (Icon::Do(Action::Grapple), "ui.controls.grapple"),
+    (Icon::Do(Action::Fire), "ui.controls.fire"),
+    (Icon::Do(Action::Aim), "ui.controls.aim"),
+    (Icon::Do(Action::Melee), "ui.controls.melee"),
+    (Icon::Do(Action::Heal), "ui.controls.heal"),
+    (Icon::Do(Action::Crouch), "ui.controls.crouch"),
+    (Icon::Do(Action::Walk), "ui.controls.walk"),
+    (Icon::Do(Action::Lamp), "ui.controls.lamp"),
+    (Icon::Do(Action::Pause), "ui.controls.pause"),
+];
+pub const TABS: [(Device, &str); 3] = [
+    (Device::KeyboardMouse, "ui.controls.keyboard"),
+    (Device::Gamepad, "ui.controls.gamepad"),
+    (Device::Touch, "ui.controls.touch"),
+];
+/// Heading and body of each block of the credits.
+const CREDITS: [(&str, &str); 4] = [
+    ("ui.credits.game", "ui.credits.game_text"),
+    ("ui.credits.art", "ui.credits.art_text"),
+    ("ui.credits.fonts", "ui.credits.fonts_text"),
+    ("ui.credits.tools", "ui.credits.tools_text"),
+];
+
+/// Seconds before the ending accepts input, so that nobody skips it by accident.
+pub const ENDING_DELAY: f32 = 3.0;
+pub const DEAD_DELAY: f32 = 0.5;
+
+impl Ui {
+    pub(super) fn draw_screen(&self, p: &mut Painter, view: &View, icons: &IconSet) {
+        let show = ease_out(ramp(self.age, 0.0, 0.35));
+        match self.screen {
+            Screen::Play => {}
+            Screen::Title => self.draw_title(p),
+            Screen::Pause => self.draw_pause(p, view, icons, show),
+            Screen::Options => self.page(p, "ui.menu.options", show, |p, rows| {
+                rows.iter().for_each(|r| self.draw_row(p, r, rows));
+            }),
+            Screen::Controls => self.page(p, "ui.menu.controls", show, |p, rows| {
+                self.draw_controls(p, icons, rows);
+            }),
+            Screen::Credits => self.page(p, "ui.menu.credits", show, |p, rows| {
+                let panel = menu::page_panel(p.w, p.h);
+                let r = Rect { min: panel.min + vec2(60.0, 104.0), max: panel.max - vec2(60.0, 80.0) };
+                draw_credits(p, icons, r, 19.0);
+                rows.iter().for_each(|r| self.draw_row(p, r, rows));
+            }),
+            Screen::Dead => self.draw_dead(p, show),
+            Screen::Ending => self.draw_ending(p, view, icons),
+        }
+        if matches!(self.screen, Screen::Pause | Screen::Options | Screen::Controls | Screen::Credits) {
+            p.with_alpha(show, |p| draw_footer(p, icons));
+        }
+    }
+
+    fn draw_title(&self, p: &mut Painter) {
+        let c = menu::title_center(p.w);
+        let edge = c * 2.35;
+        let (dark, clear) = (theme::ABYSS.with_w(0.72), theme::ABYSS.with_w(0.0));
+        p.gradient(Rect::new(0.0, 0.0, edge, p.h), [dark, clear, clear, dark]);
+        let rows = self.rows(p.w, p.h);
+        let top = rows.first().map_or(p.h, |r| r.rect.min.y);
+        logo::draw(p, vec2(c, top * 0.5 - 4.0), (c * 1.72).min(560.0), t("game.title"), self.logo_age);
+        for (i, r) in rows.iter().enumerate() {
+            let show = ease_out(ramp(self.logo_age, logo::DURATION * 0.6 + i as f32 * 0.08, 0.5));
+            p.with_alpha(show, |p| {
+                p.with_offset(vec2((show - 1.0) * 26.0, 0.0), |p| self.draw_row(p, r, &rows));
+            });
+        }
+    }
+
+    fn draw_pause(&self, p: &mut Painter, view: &View, icons: &IconSet, show: f32) {
+        p.with_alpha(show, |p| {
+            backdrop(p, 0.5);
+            let c = menu::pause_center(p.w);
+            let (dark, clear) = (theme::ABYSS.with_w(0.6), theme::ABYSS.with_w(0.0));
+            p.gradient(Rect::new(0.0, 0.0, c * 2.4, p.h), [dark, clear, clear, dark]);
+            p.with_offset(vec2((show - 1.0) * 30.0, 0.0), |p| {
+                let rows = self.rows(p.w, p.h);
+                let top = rows.first().map_or(0.0, |r| r.rect.min.y);
+                heading(p, vec2(c, top - 74.0), "ui.pause.title", 340.0, self.age);
+                rows.iter().for_each(|r| self.draw_row(p, r, &rows));
+            });
+            p.with_offset(vec2((1.0 - show) * 30.0, 0.0), |p| draw_journal(p, view, icons));
+        });
+    }
+
+    /// Centred panel with a title, shared by options, controls and credits.
+    fn page(&self, p: &mut Painter, title: &str, show: f32, content: impl FnOnce(&mut Painter, &[Row])) {
+        p.with_alpha(show, |p| {
+            backdrop(p, 0.6);
+            p.with_offset(vec2(0.0, (1.0 - show) * 18.0), |p| {
+                let r = menu::page_panel(p.w, p.h);
+                panel(p, r);
+                heading(p, vec2(p.w * 0.5, r.min.y + 48.0), title, r.size().x * 0.5, self.age);
+                let rows = self.rows(p.w, p.h);
+                content(p, &rows);
+            });
+        });
+    }
+
+    fn draw_row(&self, p: &mut Painter, row: &Row, rows: &[Row]) {
+        let index = rows.iter().position(|r| r.item == row.item).unwrap_or(0);
+        let glow = self.menu.glow.get(index).copied().unwrap_or(0.0);
+        if row.item.is_value() {
+            self.draw_value_row(p, row, glow);
+        } else {
+            draw_button(p, row, glow, self.time);
+        }
+    }
+
+    fn draw_value_row(&self, p: &mut Painter, row: &Row, glow: f32) {
+        let (r, y) = (row.rect, row.rect.center().y);
+        let (on, off) = (theme::GOLD.with_w(0.20 * glow), theme::GOLD.with_w(0.0));
+        p.gradient(r, [on, off, off, on]);
+        p.fading_line(vec2(r.min.x, r.max.y + 3.0), vec2(r.max.x, r.max.y + 3.0), 1.0, theme::MIST.with_w(0.22));
+        p.star(vec2(r.min.x + 14.0, y), 9.0 * ease_back(glow), 0.0, theme::GOLD);
+        let color = theme::mix(theme::MIST, theme::IVORY, 0.4 + 0.6 * glow);
+        let v = row.value_rect();
+        let label = sans(22.0).color(color).fit(p.fonts, t(row.item.label()), v.min.x - r.min.x - 50.0);
+        p.text(vec2(r.min.x + 34.0, y), Align::Left, &label, t(row.item.label()));
+        let text = self.value_text(row.item);
+        if row.item.is_slider() {
+            draw_slider(p, row.slider_track(), self.fraction(row.item), glow);
+            p.text(vec2(v.max.x, y), Align::Right, &sans(19.0).color(color), &text);
+            return;
+        }
+        let style = sans(22.0).color(color).fit(p.fonts, &text, v.size().x - 80.0);
+        p.text(vec2(v.center().x, y), Align::Center, &style, &text);
+        for (side, x) in [(-1.0, v.min.x + 18.0), (1.0, v.max.x - 18.0)] {
+            let tip = vec2(x + side * 5.0, y);
+            let points = [tip + vec2(-side * 8.0, -8.0), tip, tip + vec2(-side * 8.0, 8.0)];
+            p.stroke(&points, false, 2.4, |_| theme::mix(theme::MIST, theme::GOLD, glow));
+        }
+    }
+
+    fn draw_controls(&self, p: &mut Painter, icons: &IconSet, rows: &[Row]) {
+        for r in rows {
+            if r.item == Item::Tabs { self.draw_tabs(p, r.rect) } else { self.draw_row(p, r, rows) }
+        }
+        let icons = IconSet { device: TABS[self.tab].0, ..*icons };
+        let panel = menu::page_panel(p.w, p.h);
+        let (left, top) = (panel.min.x + 60.0, panel.min.y + 164.0);
+        let width = (panel.size().x - 120.0) * 0.5;
+        let half = CONTROLS.len() / 2;
+        const PITCH: f32 = 52.0;
+        for (i, (icon, label)) in CONTROLS.iter().enumerate() {
+            let x = left + (i / half) as f32 * width;
+            let y = top + (i % half) as f32 * PITCH + PITCH * 0.5;
+            const ICONS: f32 = 128.0;
+            let w = icons.width(p.fonts, *icon, 33.0);
+            icons.draw(p, *icon, vec2(x + (ICONS - w) * 0.5, y), 33.0);
+            let style = sans(20.0).fit(p.fonts, t(label), width - ICONS - 24.0);
+            p.text(vec2(x + ICONS + 14.0, y), Align::Left, &style, t(label));
+            if i % half + 1 < half {
+                let line_y = y + PITCH * 0.5;
+                p.fading_line(vec2(x + 8.0, line_y), vec2(x + width - 16.0, line_y), 1.0, theme::MIST.with_w(0.2));
+            }
+        }
+    }
+    fn draw_tabs(&self, p: &mut Painter, r: Rect) {
+        let width = r.size().x / TABS.len() as f32;
+        p.fading_line(vec2(r.min.x, r.max.y), r.max, 1.2, theme::GOLD.with_w(0.6));
+        for (i, (_, label)) in TABS.iter().enumerate() {
+            let c = vec2(r.min.x + (i as f32 + 0.5) * width, r.center().y);
+            let active = i == self.tab;
+            let color = if active { theme::GOLD_BRIGHT } else { theme::MIST.with_w(0.75) };
+            if active {
+                p.glow(vec2(c.x, r.max.y), vec2(width * 0.55, 26.0), theme::GOLD.with_w(0.35));
+                p.star(vec2(c.x, r.max.y), 9.0, 0.0, theme::GOLD);
+            }
+            let style = display(21.0).color(color).fit(p.fonts, t(label), width - 24.0);
+            p.text(c, Align::Center, &style, t(label));
+        }
+    }
+
+    fn draw_dead(&self, p: &mut Painter, show: f32) {
+        backdrop(p, 0.55 * show);
+        let c = vec2(p.w * 0.5, p.h * 0.5 - 70.0);
+        let settle = ease_out(ramp(self.age, 0.0, 1.4));
+        p.glow(c, vec2(460.0, 230.0) * (0.8 + 0.2 * settle), theme::DANGER.with_w(0.20 * settle));
+        p.with_alpha(settle, |p| {
+            let title = display(54.0).tracking(0.10 + 0.10 * settle).shadow(0.8).fit(p.fonts, t("ui.dead.title"), p.w - 160.0);
+            p.text(c, Align::Center, &title, t("ui.dead.title"));
+            logo::rule(p, c + vec2(0.0, 50.0), 460.0, ramp(self.age, 0.3, 1.0));
+            let icons = IconSet { bindings: &self.bindings, device: Device::KeyboardMouse, pad: Default::default() };
+            let text = Paragraph::new(p.fonts, &icons, t("ui.dead.text"), sans(21.0).color(theme::MIST), 560.0);
+            p.paragraph(c + vec2(0.0, 72.0), Align::Center, &text, usize::MAX, &icons);
+        });
+        let rows = self.rows(p.w, p.h);
+        p.with_alpha(ramp(self.age, DEAD_DELAY, 0.6), |p| rows.iter().for_each(|r| self.draw_row(p, r, &rows)));
+    }
+
+    fn draw_ending(&self, p: &mut Painter, view: &View, icons: &IconSet) {
+        let show = ease_in_out(ramp(self.age, 0.4, 1.2));
+        let (dark, clear) = (theme::ABYSS.with_w(0.8 * show), theme::ABYSS.with_w(0.0));
+        p.gradient(Rect::new(0.0, 0.0, p.w, 230.0), [dark, dark, clear, clear]);
+        p.gradient(Rect::new(0.0, p.h - 200.0, p.w, 200.0), [clear, clear, dark, dark]);
+        let c = vec2(p.w * 0.5, 74.0);
+        p.with_alpha(show, |p| {
+            let title = display(42.0).color(theme::GOLD_BRIGHT).tracking(0.08).shadow(0.8);
+            let title = title.fit(p.fonts, t("ui.ending.title"), p.w - 120.0);
+            p.text(c, Align::Center, &title, t("ui.ending.title"));
+            logo::rule(p, c + vec2(0.0, 40.0), 620.0, ramp(self.age, 0.8, 1.2));
+            let sub = sans(20.0).shadow(0.8).fit(p.fonts, t("ui.ending.text"), p.w - 120.0);
+            p.text(c + vec2(0.0, 72.0), Align::Center, &sub, t("ui.ending.text"));
+        });
+        let width = ((p.w - 60.0) * 0.36).min(400.0);
+        let card = |x: f32| Rect::new(x, 184.0, width, 410.0);
+        let margin = super::touch::safe_margin(p.w) + 14.0;
+        let slide = |t: f32| ease_out(ramp(self.age, t, 0.8));
+        let left = slide(1.4);
+        p.with_alpha(left, |p| {
+            p.with_offset(vec2((left - 1.0) * 40.0, 0.0), |p| self.draw_stats(p, card(margin), view));
+        });
+        let right = slide(2.0);
+        p.with_alpha(right, |p| {
+            p.with_offset(vec2((1.0 - right) * 40.0, 0.0), |p| {
+                let r = card(p.w - margin - width);
+                panel(p, r);
+                p.text(vec2(r.center().x, r.min.y + 36.0), Align::Center, &display(25.0).color(theme::GOLD), t("ui.menu.credits"));
+                draw_credits(p, icons, Rect { min: r.min + vec2(24.0, 62.0), max: r.max - vec2(24.0, 18.0) }, 16.0);
+            });
+        });
+        let rows = self.rows(p.w, p.h);
+        p.with_alpha(ramp(self.age, ENDING_DELAY, 0.8), |p| rows.iter().for_each(|r| self.draw_row(p, r, &rows)));
+    }
+
+    fn draw_stats(&self, p: &mut Painter, r: Rect, view: &View) {
+        panel(p, r);
+        p.text(vec2(r.center().x, r.min.y + 36.0), Align::Center, &display(25.0).color(theme::GOLD), t("ui.stats.title"));
+        // Numbers count up while the card settles.
+        let count = ease_out(ramp(self.age, 1.8, 1.8));
+        let whole = |v: u32| ((v as f32 * count).round() as u32).to_string();
+        let mut lines = vec![
+            ("ui.stats.secrets", format!("{}/{SECRETS_TOTAL}", whole(view.hud.secrets))),
+            ("ui.stats.gems", whole(view.hud.gems)),
+        ];
+        if let Some(s) = self.stats {
+            let accuracy = s.hits as f32 / s.shots.max(1) as f32 * 100.0;
+            lines.insert(0, ("ui.stats.time", play_time(s.seconds * count)));
+            lines.push(("ui.stats.kills", whole(s.kills)));
+            lines.push(("ui.stats.accuracy", tf("ui.percent", &[("n", &whole(accuracy.min(100.0) as u32))])));
+            lines.push(("ui.stats.deaths", whole(s.deaths)));
+        }
+        const PITCH: f32 = 52.0;
+        for (i, (label, value)) in lines.iter().enumerate() {
+            let y = r.min.y + 88.0 + i as f32 * PITCH;
+            let value_style = display(26.0).color(theme::GOLD_BRIGHT);
+            let used = p.fonts.width(&value_style, value);
+            let label_style = sans(19.0).color(theme::MIST).fit(p.fonts, t(label), r.size().x - used - 68.0);
+            p.text(vec2(r.min.x + 28.0, y), Align::Left, &label_style, t(label));
+            p.text(vec2(r.max.x - 28.0, y), Align::Right, &value_style, value);
+            if i + 1 < lines.len() {
+                let line_y = y + PITCH * 0.5;
+                p.fading_line(vec2(r.min.x + 20.0, line_y), vec2(r.max.x - 20.0, line_y), 1.0, theme::MIST.with_w(0.25));
+            }
+        }
+    }
+}
+
+fn backdrop(p: &mut Painter, alpha: f32) {
+    let r = Rect::new(0.0, 0.0, p.w, p.h);
+    p.rect(r, theme::ABYSS.with_w(alpha));
+}
+
+/// Translucent dark blue card with a thin double gold frame and stars on its axis.
+pub fn panel(p: &mut Painter, r: Rect) {
+    p.glow(r.center(), r.size() * vec2(0.72, 0.78), theme::ABYSS.with_w(0.55));
+    let (top, bottom) = (theme::mix(theme::NIGHT, theme::MIST, 0.07), theme::ABYSS);
+    p.rounded(r, 14.0, |v| theme::mix(top, bottom, (v.y - r.min.y) / r.size().y).with_w(0.86));
+    p.rounded_outline(r, 14.0, 1.4, theme::GOLD.with_w(0.75));
+    p.rounded_outline(r.grow(-7.0), 9.0, 1.0, theme::GOLD.with_w(0.28));
+    for (side, y) in [(-1.0, r.min.y), (1.0, r.max.y)] {
+        let c = vec2(r.center().x, y);
+        p.star(c, 12.0, 0.0, theme::GOLD);
+        for x in [-1.0, 1.0] {
+            p.diamond(c + vec2(x * 22.0, side * 0.0), 3.6, theme::GOLD);
+        }
+    }
+}
+
+fn heading(p: &mut Painter, c: Vec2, key: &str, max: f32, age: f32) {
+    let style = display(40.0).tracking(0.10).fit(p.fonts, t(key), max);
+    p.text(c, Align::Center, &style, t(key));
+    logo::rule(p, c + vec2(0.0, 32.0), max, ramp(age, 0.05, 0.5));
+}
+
+fn draw_button(p: &mut Painter, row: &Row, glow: f32, time: f32) {
+    let (r, c) = (row.rect, row.rect.center());
+    if glow > 0.01 {
+        let band = Rect::centered(c, r.size().x, r.size().y - 8.0);
+        let (solid, clear) = (theme::GOLD.with_w(0.24 * glow), theme::GOLD.with_w(0.0));
+        p.gradient(Rect { max: vec2(c.x, band.max.y), ..band }, [clear, solid, solid, clear]);
+        p.gradient(Rect { min: vec2(c.x, band.min.y), ..band }, [solid, clear, clear, solid]);
+        for y in [band.min.y, band.max.y] {
+            p.fading_line(vec2(band.min.x, y), vec2(band.max.x, y), 1.3, theme::GOLD.with_w(0.9 * glow));
+        }
+    }
+    let color = theme::mix(theme::IVORY.with_w(0.86), theme::GOLD_BRIGHT, glow);
+    let label = t(row.item.label());
+    let style = display(27.0).color(color).tracking(0.05).shadow(0.6).fit(p.fonts, label, r.size().x - 84.0);
+    p.text(c, Align::Center, &style, label);
+    let reach = p.fonts.width(&style, label) * 0.5 + 24.0;
+    let beat = 1.0 + 0.10 * (time * 3.0).sin();
+    for side in [-1.0, 1.0] {
+        p.star(c + vec2(side * reach, 0.0), 9.0 * ease_back(glow) * beat, 0.0, theme::GOLD.with_w(glow));
+    }
+}
+
+fn draw_slider(p: &mut Painter, track: Rect, value: f32, glow: f32) {
+    let y = track.center().y;
+    let x = track.min.x + track.size().x * value.clamp(0.0, 1.0);
+    let bar = |from: f32, to: f32, h: f32| Rect::new(from, y - h * 0.5, to - from, h);
+    p.rounded(bar(track.min.x, track.max.x, 6.0), 3.0, |_| theme::MIST.with_w(0.26));
+    if value > 0.01 {
+        let start = track.min.x;
+        p.rounded(bar(start, x, 6.0), 3.0, |v| {
+            theme::mix(theme::GOLD_DEEP, theme::GOLD_BRIGHT, (v.x - start) / track.size().x)
+        });
+    }
+    p.glow(vec2(x, y), Vec2::splat(24.0), theme::GOLD.with_w(0.2 + 0.35 * glow));
+    p.star(vec2(x, y), 14.0 + 2.0 * glow, 0.0, theme::GOLD_BRIGHT);
+}
+
+/// Objective and collectables on the right side of the pause screen.
+fn draw_journal(p: &mut Painter, view: &View, icons: &IconSet) {
+    let width = (p.w * 0.36).clamp(330.0, 430.0);
+    let hud = &view.hud;
+    let objective = if hud.objective.is_empty() { "ui.pause.no_objective" } else { hud.objective };
+    let text = Paragraph::new(p.fonts, icons, t(objective), sans(21.0), width - 68.0);
+    let height = 218.0 + text.height();
+    let right = p.w - super::touch::safe_margin(p.w) - 44.0;
+    let r = Rect::new(right - width, p.h * 0.5 - height * 0.5, width, height);
+    panel(p, r);
+    let label = display(19.0).color(theme::GOLD).tracking(0.12);
+    p.text(vec2(r.min.x + 34.0, r.min.y + 42.0), Align::Left, &label, t("ui.hud.objective"));
+    p.paragraph(vec2(r.min.x + 34.0, r.min.y + 62.0), Align::Left, &text, usize::MAX, icons);
+    let y = r.min.y + 62.0 + text.height() + 26.0;
+    p.fading_line(vec2(r.min.x + 20.0, y), vec2(r.max.x - 20.0, y), 1.2, theme::GOLD.with_w(0.6));
+    type Draw = fn(&mut Painter, Vec2, f32);
+    let medkit: Draw = |p, c, r| icons::medkit(p, c, r, true);
+    let counters: [(Draw, String, &str); 3] = [
+        (medkit, hud.medkits.to_string(), "ui.pause.medkits"),
+        (icons::gem, hud.gems.to_string(), "ui.stats.gems"),
+        (icons::secret, format!("{}/{SECRETS_TOTAL}", hud.secrets), "ui.stats.secrets"),
+    ];
+    let column = (r.size().x - 40.0) / counters.len() as f32;
+    for (i, (icon, value, name)) in counters.iter().enumerate() {
+        let c = vec2(r.min.x + 20.0 + (i as f32 + 0.5) * column, y + 42.0);
+        icon(p, c, 17.0);
+        p.text(c + vec2(0.0, 38.0), Align::Center, &display(24.0), value);
+        let style = sans(16.0).color(theme::MIST).fit(p.fonts, t(name), column - 12.0);
+        p.text(c + vec2(0.0, 64.0), Align::Center, &style, t(name));
+    }
+}
+
+fn draw_credits(p: &mut Painter, icons: &IconSet, r: Rect, size: f32) {
+    let blocks: Vec<_> = CREDITS
+        .iter()
+        .map(|(head, body)| (*head, Paragraph::new(p.fonts, icons, t(body), sans(size), r.size().x)))
+        .collect();
+    let head_h = size * 1.7;
+    let used: f32 = blocks.iter().map(|(_, b)| b.height() + head_h).sum();
+    if used > r.size().y && size > 11.0 {
+        return draw_credits(p, icons, r, size - 0.5);
+    }
+    let gap = ((r.size().y - used) / blocks.len() as f32).min(size * 1.4);
+    let mut y = r.min.y + (r.size().y - used - gap * (blocks.len() - 1) as f32) * 0.5;
+    for (head, body) in &blocks {
+        let style = display(size * 1.08).color(theme::GOLD).tracking(0.1);
+        p.text(vec2(r.center().x, y + head_h * 0.45), Align::Center, &style, t(head));
+        p.paragraph(vec2(r.center().x, y + head_h), Align::Center, body, usize::MAX, icons);
+        y += head_h + body.height() + gap;
+    }
+}
+
+/// Which control selects and which goes back; fingers do not need to be told.
+fn draw_footer(p: &mut Painter, icons: &IconSet) {
+    if icons.device == Device::Touch {
+        return;
+    }
+    let style = sans(17.0).color(theme::MIST).shadow(0.7);
+    let text = Paragraph::new(p.fonts, icons, t("ui.footer"), style, p.w);
+    let at = vec2(p.w - super::touch::safe_margin(p.w) - 12.0, p.h - 34.0);
+    p.paragraph(at, Align::Right, &text, usize::MAX, icons);
+}

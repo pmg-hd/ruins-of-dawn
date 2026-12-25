@@ -15,10 +15,11 @@ pub struct Targets {
     /// Resolved scene: rgb = linear colour, a = distance to the camera.
     pub hdr: wgpu::TextureView,
     pub shafts: wgpu::TextureView,
+    pub smooth_shafts: wgpu::TextureView,
     pub bloom: Vec<wgpu::TextureView>,
 }
 
-fn texture(gpu: &Gpu, label: &str, size: (u32, u32), samples: u32, format: TextureFormat) -> wgpu::TextureView {
+pub fn texture(gpu: &Gpu, label: &str, size: (u32, u32), samples: u32, format: TextureFormat) -> wgpu::TextureView {
     let usage = if samples > 1 {
         TextureUsages::RENDER_ATTACHMENT
     } else {
@@ -43,6 +44,8 @@ impl Targets {
         let scaled = |v: u32| ((v as f32 * s.render_scale) as u32).max(1);
         let size = (scaled(gpu.size.0), scaled(gpu.size.1));
         let part = |k: u32| (size.0.div_ceil(k), size.1.div_ceil(k));
+        // One black pixel stands in for the effect when it is off.
+        let shafts = if s.shafts { part(4) } else { (1, 1) };
         Self {
             key: (gpu.size.0, gpu.size.1, s),
             size,
@@ -50,7 +53,8 @@ impl Targets {
             msaa: (s.samples > 1).then(|| texture(gpu, "msaa", size, s.samples, hdr)),
             depth: texture(gpu, "depth", size, s.samples, DEPTH_FORMAT),
             hdr: texture(gpu, "hdr", size, 1, hdr),
-            shafts: texture(gpu, "shafts", if s.shafts { part(4) } else { (1, 1) }, 1, hdr),
+            shafts: texture(gpu, "shafts", shafts, 1, hdr),
+            smooth_shafts: texture(gpu, "smooth shafts", shafts, 1, hdr),
             bloom: (1..=s.bloom_levels).map(|i| texture(gpu, "bloom", part(1 << i), 1, hdr)).collect(),
         }
     }

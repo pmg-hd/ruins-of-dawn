@@ -84,9 +84,12 @@ impl Script {
     }
 }
 
+/// Goes to logcat on Android and to stderr elsewhere.
+fn log(msg: &str) { sdl3::log::log(msg) }
+
 /// Shows the error to the user even without a console.
 pub fn fatal(msg: &str) {
-    eprintln!("error: {msg}");
+    log(&format!("fatal: {msg}"));
     let _ = sdl3::messagebox::show_simple_message_box(sdl3::messagebox::MessageBoxFlag::ERROR, t("game.title"), msg, None);
 }
 
@@ -115,7 +118,14 @@ fn headless(o: &Options, path: &std::path::Path) -> Result<(), String> {
     shoot(&g, &mut r, path)
 }
 
+/// Logged once reached: `tools/test_android.sh` waits for it.
+const STARTUP_FRAMES: u32 = 60;
+
 pub fn run(o: Options) -> Result<(), String> {
+    if cfg!(target_os = "android") {
+        // Panics would otherwise vanish: Android discards stderr.
+        std::panic::set_hook(Box::new(|p| log(&format!("fatal: {p}"))));
+    }
     i18n::set(o.lang.unwrap_or_else(|| if o.shot.is_some() { Lang::En } else { i18n::detect() }));
     if let Some(p) = &o.shot { return headless(&o, p) }
     let sdl = sdl3::init().map_err(|e| e.to_string())?;
@@ -127,13 +137,14 @@ pub fn run(o: Options) -> Result<(), String> {
     let window = b.build().map_err(|e| e.to_string())?;
     let mut gpu = Gpu::new(Some(&window), window.size_in_pixels())?;
     let info = gpu.adapter.get_info();
-    println!("GPU: {} ({:?})", info.name, info.backend);
+    log(&format!("GPU: {} ({:?}), {}x{}", info.name, info.backend, gpu.size.0, gpu.size.1));
     let mut r = Renderer::new(&gpu, o.quality.unwrap_or(if android { Quality::Medium } else { Quality::High }));
     let mut g = Game::new(&gpu, &mut r);
     let mut audio = Audio::new(Some(&sdl));
     let mut input = InputState::new(Some(&sdl));
     if let Some(w) = o.warp { g.ui.screen = Screen::Play; g.warp(w) }
     let mut events = sdl.event_pump().map_err(|e| e.to_string())?;
+    let started = Instant::now();
     let (mut last, mut n, mut active, mut full) = (Instant::now(), 0u32, true, android);
     'main: loop {
         for e in events.poll_iter() {
@@ -162,9 +173,10 @@ pub fn run(o: Options) -> Result<(), String> {
             gpu.queue.present(t);
         } else { std::thread::sleep(Duration::from_millis(8)) }
         n += 1;
+        if n == STARTUP_FRAMES { log(&format!("{n} frames in {:.1} s", started.elapsed().as_secs_f32())) }
         if o.frames.is_some_and(|f| n >= f) { break }
     }
-    println!("frames: {n}");
+    log(&format!("frames: {n}"));
     gpu.drop_surface();
     Ok(())
 }

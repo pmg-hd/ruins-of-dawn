@@ -67,7 +67,9 @@ pub enum PostPass {
     Bright,
     Down,
     Up,
+    /// Also reads the shadow atlas: group 0 holds the globals and group 1 the source.
     Shafts,
+    Smooth,
     Composite,
 }
 
@@ -75,6 +77,8 @@ pub struct Pipelines {
     mesh_module: wgpu::ShaderModule,
     sky_module: wgpu::ShaderModule,
     particle_module: wgpu::ShaderModule,
+    shafts_module: wgpu::ShaderModule,
+    clouds_module: wgpu::ShaderModule,
     post_module: wgpu::ShaderModule,
     ui_module: wgpu::ShaderModule,
     static_layout: wgpu::PipelineLayout,
@@ -83,6 +87,7 @@ pub struct Pipelines {
     skinned_depth_layout: wgpu::PipelineLayout,
     scene_layout: wgpu::PipelineLayout,
     post_layout: wgpu::PipelineLayout,
+    shafts_layout: wgpu::PipelineLayout,
     ui_layout: wgpu::PipelineLayout,
     pub hdr_format: wgpu::TextureFormat,
     samples: u32,
@@ -233,6 +238,8 @@ impl Pipelines {
             mesh_module: shader!(d, "common", "lighting", "mesh"),
             sky_module: shader!(d, "common", "sky"),
             particle_module: shader!(d, "common", "lighting", "particles"),
+            shafts_module: shader!(d, "common", "lighting", "shafts"),
+            clouds_module: shader!(d, "common", "clouds"),
             post_module: shader!(d, "post"),
             ui_module: shader!(d, "ui"),
             static_layout: layout("static", &[Some(globals), Some(material)]),
@@ -240,7 +247,8 @@ impl Pipelines {
             static_depth_layout: layout("static depth", &[Some(globals_depth), Some(material)]),
             skinned_depth_layout: layout("skinned depth", &[Some(globals_depth), Some(material), Some(skin)]),
             scene_layout: layout("scene", &[Some(globals)]),
-            post_layout: layout("post", &[Some(post), Some(globals)]),
+            post_layout: layout("post", &[Some(post)]),
+            shafts_layout: layout("shafts", &[Some(globals), Some(post)]),
             ui_layout: layout("ui", &[Some(ui), Some(ui_texture)]),
             hdr_format,
             samples: 1,
@@ -279,7 +287,7 @@ impl Pipelines {
         if self.ui.is_none() {
             self.ui = Some(self.build_ui(gpu));
         }
-        for pass in [PostPass::Bright, PostPass::Down, PostPass::Up, PostPass::Shafts, PostPass::Composite] {
+        for pass in [PostPass::Bright, PostPass::Down, PostPass::Up, PostPass::Shafts, PostPass::Smooth, PostPass::Composite] {
             if !self.post.contains_key(&pass) {
                 let p = self.build_post(gpu, pass);
                 self.post.insert(pass, p);
@@ -423,14 +431,16 @@ impl Pipelines {
             PostPass::Down => ("fs_down", self.hdr_format, None),
             PostPass::Up => ("fs_up", self.hdr_format, Some(ADDITIVE)),
             PostPass::Shafts => ("fs_shafts", self.hdr_format, None),
+            PostPass::Smooth => ("fs_smooth", self.hdr_format, None),
             PostPass::Composite => ("fs_composite", self.target_format, None),
         };
+        let shafts = pass == PostPass::Shafts;
         build(
             &gpu.device,
             Desc {
                 label: fs,
-                layout: &self.post_layout,
-                module: &self.post_module,
+                layout: if shafts { &self.shafts_layout } else { &self.post_layout },
+                module: if shafts { &self.shafts_module } else { &self.post_module },
                 vs: "vs_fullscreen",
                 fs: Some(fs),
                 constants: &[],
@@ -439,6 +449,26 @@ impl Pipelines {
                 depth: None,
                 samples: 1,
                 target: Some(wgpu::ColorTargetState { format, blend, write_mask: wgpu::ColorWrites::ALL }),
+            },
+        )
+    }
+
+    /// Pipeline that paints the cloud panorama, needed only when the sun moves.
+    pub fn build_clouds(&self, gpu: &Gpu, format: wgpu::TextureFormat) -> wgpu::RenderPipeline {
+        build(
+            &gpu.device,
+            Desc {
+                label: "clouds",
+                layout: &self.scene_layout,
+                module: &self.clouds_module,
+                vs: "vs_clouds",
+                fs: Some("fs_clouds"),
+                constants: &[],
+                buffers: &[],
+                cull: None,
+                depth: None,
+                samples: 1,
+                target: Some(format.into()),
             },
         )
     }

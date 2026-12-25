@@ -1,0 +1,88 @@
+//! All synthesised material. Filled once by background threads and read by the audio callback without locks.
+use super::{
+    instruments::{Inst, TIMBRES, Timbre},
+    sample::Sample,
+    score::Song,
+    sfx::{CUES, Cue},
+    themes::{MUSIC, compose},
+};
+use crate::types::Music;
+use std::{
+    sync::{Arc, OnceLock},
+    thread,
+};
+
+pub struct Bank {
+    timbres: [OnceLock<Vec<Sample>>; TIMBRES.len()],
+    cues: [OnceLock<Vec<Sample>>; CUES],
+    songs: [OnceLock<Song>; MUSIC.len()],
+}
+
+impl Default for Bank {
+    fn default() -> Self {
+        let empty = |_| OnceLock::new();
+        Self { timbres: std::array::from_fn(empty), cues: std::array::from_fn(empty), songs: std::array::from_fn(|_| OnceLock::new()) }
+    }
+}
+
+impl Bank {
+    /// Starts filling the bank in the background; each piece is usable as soon as it is ready.
+    pub fn in_background() -> Arc<Self> {
+        let bank = Arc::new(Self::default());
+        let jobs: [(&str, fn(&Bank)); 2] = [("audio-effects", Self::fill_cues), ("audio-music", Self::fill_music)];
+        for (name, job) in jobs {
+            let shared = bank.clone();
+            if thread::Builder::new().name(name.into()).spawn(move || job(&shared)).is_err() {
+                job(&bank);
+            }
+        }
+        bank
+    }
+
+    /// Blocks until everything is ready.
+    pub fn complete() -> Arc<Self> {
+        let bank = Arc::new(Self::default());
+        thread::scope(|s| {
+            s.spawn(|| bank.fill_cues());
+            s.spawn(|| bank.fill_music());
+        });
+        bank
+    }
+
+    fn fill_cues(&self) {
+        for cue in Cue::all() {
+            self.cues[cue.index()].get_or_init(|| cue.synthesise());
+        }
+    }
+    fn fill_music(&self) {
+        for (slot, music) in self.songs.iter().zip(MUSIC) {
+            slot.get_or_init(|| compose(music));
+        }
+        for t in TIMBRES {
+            self.timbres[t as usize].get_or_init(|| t.synthesise());
+        }
+    }
+
+    pub fn cue(&self, cue: Cue) -> Option<&[Sample]> {
+        self.cues[cue.index()].get().map(Vec::as_slice)
+    }
+    /// The zone of `inst` closest to `key`.
+    pub fn zone(&self, inst: Inst, key: u8) -> Option<&Sample> {
+        let timbre = inst.patch().timbre;
+        let zones = timbre.zones();
+        let nearest = (0..zones.len()).min_by_key(|&i| (zones[i] as i32 - key as i32).abs())?;
+        self.timbre(timbre)?.get(nearest)
+    }
+    pub fn timbre(&self, t: Timbre) -> Option<&[Sample]> {
+        self.timbres[t as usize].get().map(Vec::as_slice)
+    }
+    /// The song, once every instrument it needs is ready.
+    pub fn playable(&self, m: Music) -> Option<&Song> {
+        let song = self.songs[m as usize].get()?;
+        song.instruments.iter().all(|i| self.timbre(i.patch().timbre).is_some()).then_some(song)
+    }
+
+    pub fn bytes(&self) -> usize {
+        self.timbres.iter().chain(&self.cues).filter_map(OnceLock::get).flatten().map(Sample::bytes).sum()
+    }
+}

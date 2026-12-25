@@ -12,8 +12,8 @@ Runs on Windows (Vulkan, DirectX 12) and Android 8 or newer (Vulkan, OpenGL ES 3
 | Windows from Linux | `tools/build_windows.sh` | mingw-w64 |
 | Android | `tools/build_android.sh` | Android SDK 36, NDK r28+, JDK 17+, cargo-ndk |
 
-GitHub Actions builds the APK and the EXE on every push to `main` (Actions > Build > Artifacts). Pushing a tag such as `v0.1.0`
-publishes both as a release.
+GitHub Actions tests every push to `main`, plays the APK on an emulated phone and publishes the APK and the EXE at
+[releases/tag/nightly](https://github.com/pmg-hd/ruins-of-dawn/releases/tag/nightly). Pushing a tag such as `v0.1.0` publishes a release.
 
 SDL3 is compiled from source by Cargo. Every asset is embedded, so the result is a single executable or APK.
 

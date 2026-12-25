@@ -41,6 +41,8 @@ pub struct Scene {
     pub instances: Vec<Instance>,
     pub particles: Vec<ParticleU>,
     pub opaque: Vec<Batch>,
+    /// Distant scenery, drawn behind everything else.
+    pub backdrop: Vec<Batch>,
     pub transparent: Vec<Transparent>,
     pub shadows: [Vec<Batch>; CASCADES],
     pub skinned: Vec<SkinnedItem>,
@@ -58,7 +60,7 @@ struct Item<'a> {
 }
 
 impl Scene {
-    pub fn build(f: &Frame, store: &Store, view_proj: &Mat4, cascades: &[Cascade; CASCADES], s: &Settings) -> Self {
+    pub fn build(f: &Frame, store: &Store, scenery: &[Draw], view_proj: &Mat4, cascades: &[Cascade; CASCADES], s: &Settings) -> Self {
         let mut scene = Scene::default();
         let frustum = Frustum::new(view_proj);
         let volumes: Vec<Frustum> = cascades.iter().map(|c| Frustum::new(&c.view_proj)).collect();
@@ -89,6 +91,11 @@ impl Scene {
             if mesh.has_blend {
                 scene.push_blended(&mut blended, draw, id, mesh, store, bounds.center.distance(eye), bounds.radius);
             }
+        }
+        if f.env.indoor < 0.999 {
+            let visible = |d: &&Draw| store.meshes.get(d.mesh.0 as usize).is_some_and(|m| frustum.contains(&m.bounds.transform(&d.xf)));
+            let items = scenery.iter().filter(visible).map(|draw| Item { draw, mesh: draw.mesh.0 as usize, grow: 1.0 });
+            scene.backdrop = scene.push_batches(items.collect());
         }
         scene.opaque = scene.push_batches(seen);
         scene.shadows = casters.map(|list| scene.push_batches(list));
