@@ -193,7 +193,7 @@ fn draw_wave(m: &Models, w: &Wave, f: &mut Frame) {
     f.draws.push(d);
     let n = (w.radius * 5.0) as u32;
     for i in 0..n {
-        let h = super::forge::hash(i * 13 + (w.center.x * 10.0) as i32 as u32);
+        let h = super::forge::hash((i * 13).wrapping_add((w.center.x * 10.0) as i32 as u32));
         let at = w.center + yaw_dir((i as f32 + h) / n as f32 * std::f32::consts::TAU) * (w.radius - 0.1 * h) + Vec3::Y * (0.1 + 0.35 * h);
         f.particles.push(Particle {
             pos: at, size: 0.34 + 0.3 * h, rot: h * 6.0 + w.radius, color: vec4(0.80, 0.70, 0.58, 0.45 * k), sprite: Sprite::Smoke, additive: false, stretch: Vec3::ZERO,

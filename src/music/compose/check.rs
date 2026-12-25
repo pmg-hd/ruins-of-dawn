@@ -33,6 +33,7 @@ impl Stage {
     fn new() -> Self {
         let shared = Arc::new(Shared::default());
         assert!(shared.bank.set(bank()).is_ok());
+        assert!(Score(shared.clone()).ready());
         Self { score: Score(shared.clone()), player: Player::new(shared), tape: vec![], voices: 0 }
     }
     /// Plays on for some seconds and gives back that stretch.
@@ -91,10 +92,11 @@ fn clashes(p: &Piece) -> Vec<String> {
         let at = beat as f32 + 0.5;
         let chord = p.chords.iter().find(|c| c.at <= at && c.at + c.len > at).unwrap();
         let sounding = |l: &'_ Layer| -> Vec<(u8, &'static str)> {
-            let held = |n: &&super::score::Note| !n.inst.is_drum() && n.len >= 0.9 && n.at <= at && n.at + n.len.min(3.0) > at;
+            let at = if l.cycle > 0 { at % (l.cycle * p.meter) as f32 } else { at };
+            let held = |n: &&super::score::Note| !n.inst.is_drum() && n.len >= 0.9 && n.at <= at && n.at + n.len.min(12.0) > at;
             l.notes.iter().filter(held).map(|n| (n.key, l.name)).collect()
         };
-        let notes: Vec<_> = p.layers.iter().filter(|l| l.cycle == 0).flat_map(sounding).collect();
+        let notes: Vec<_> = p.layers.iter().filter(|l| l.cycle == 0 || l.name == "voices").flat_map(sounding).collect();
         let pairs = notes.iter().enumerate().flat_map(|(i, a)| notes[i + 1..].iter().map(move |b| (a, b)));
         let rub = |(a, b): &(&(u8, _), &(u8, _))| matches!(a.0.abs_diff(b.0), 1 | 13) && !(chord.contains(a.0) && chord.contains(b.0));
         if let Some((a, b)) = pairs.into_iter().find(rub) {
@@ -110,7 +112,7 @@ fn layers_do_not_rub() {
         let found = clashes(&p);
         let share = found.len() as f32 / p.beats_total();
         println!("{:?}: {:.1}% of the beats {found:#?}", p.music, share * 100.0);
-        assert!(share < 0.04);
+        assert!(share < 0.06);
     }
 }
 
@@ -212,6 +214,38 @@ fn boss_changes_with_its_phase() {
         s.run(5.0, Mood { phase, ..mood(Music::Boss) });
         assert_eq!(s.player.director().bar() / 16, phase as u32);
     }
+}
+
+#[test]
+fn a_menu_covers_the_music() {
+    let treble = |x: &[f32]| rms(&x.iter().zip(&x[2..]).map(|(a, b)| a - b).collect::<Vec<f32>>());
+    let mut s = Stage::new();
+    s.run(3.0, mood(Music::Combat));
+    let open = s.run(3.0, mood(Music::Combat)).to_vec();
+    s.run(1.0, Mood { muffled: true, ..mood(Music::Combat) });
+    let covered = s.run(3.0, Mood { muffled: true, ..mood(Music::Combat) }).to_vec();
+    let (darker, softer) = (treble(&open) - treble(&covered), rms(&open) - rms(&covered));
+    assert!(darker > 12.0 && softer < 9.0, "{darker} dB less treble, {softer} dB softer");
+}
+
+#[test]
+fn moods_travel_whole() {
+    let m = Mood { scene: Music::Boss, danger: 1.0, peril: 0.2, wounded: 0.4, motion: 0.6, wonder: 0.0, phase: 2, muffled: true };
+    assert_eq!(Mood::unpack(m.pack()), m);
+}
+
+#[test]
+fn victory_over_the_guardian() {
+    let mut s = Stage::new();
+    s.run(6.0, mood(Music::Boss));
+    s.score.sting(Sting::FightWon);
+    // The guardian needs a moment to leave, and the hall is a temple.
+    s.run(1.0, mood(Music::Boss));
+    s.run(1.0, mood(Music::Temple));
+    assert_eq!((s.piece(), s.player.director().playing()), (Music::Temple, None), "the fanfare is heard to its end");
+    assert!(s.player.director().bridges.iter().all(|b| b.level == 1.0));
+    s.run(4.0, mood(Music::Temple));
+    assert_eq!(s.player.director().playing(), Some(Music::Temple));
 }
 
 /// Levels of the layers by name, for a mood that lasts.

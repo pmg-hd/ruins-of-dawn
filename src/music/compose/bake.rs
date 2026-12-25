@@ -1,13 +1,14 @@
 //! Records the score: plays every distinct cell once, levels the layers and writes the assets of the player.
 //!
-//! `cargo test --release bake_score -- --ignored` rewrites `assets/music`. Set `MUSIC_CACHE` to a folder to keep recordings between runs.
+//! `cargo test --release bake_score -- --ignored` rewrites `assets/music`. Set `MUSIC_CACHE` to a folder to keep recordings between runs, and
+//! `MUSIC_FORGET` to the instruments (`Piano,Harp`) that sound different now.
 use super::{
     band::{self, Inst, Luck},
     cues, pieces,
     score::{Layer, Note},
 };
 use crate::music::{
-    bank::{self, Index, LEAD, Rate, TICKS},
+    bank::{self, Index, Rate, TICKS},
     codec::{
         Reader,
         encode::{Care, encode},
@@ -24,10 +25,13 @@ use std::{
 };
 use tono_core::dsp::loudness_lufs_gated;
 
+/// Every quantised recording starts this many ticks before its first beat, so that slow attacks and early players have room.
+const LEAD: u32 = TICKS / 25;
+
 /// Loudness of a layer written at 0 dB.
 const REFERENCE: f32 = -20.0;
 
-/// Count up after changing the orchestra or the way it is recorded, or old recordings in the cache live on.
+/// Count up after changing the way of recording, or old recordings in the cache live on.
 const SOUND: u64 = 1;
 
 /// Notes that are recorded together; equal takes share one recording.
@@ -180,7 +184,6 @@ pub fn draft(session: &mut Session) -> Index {
             duck: 10f32.powf(c.duck / 20.0),
             len: ticks(p.beats_total() * p.beat_secs()),
             alone: ticks(c.alone),
-            lead,
             layers: p.layers.iter().map(|l| layer(l, session.split(l, p.beat_secs(), p.meter, p.bars, lead))).collect(),
         }
     });
@@ -243,10 +246,12 @@ pub fn bake() -> (Index, Vec<u8>) {
     let mut index = draft(&mut session);
     let trims = trims();
     let cache = std::env::var("MUSIC_CACHE").ok();
+    let forget = std::env::var("MUSIC_FORGET").unwrap_or_default();
     let recordings = in_parallel(session.takes.len(), |i| {
         let take = &session.takes[i];
         let file = cache.as_ref().map(|dir| format!("{dir}/{:016x}.f32", take.seed() ^ SOUND));
-        if let Some(bytes) = file.as_ref().and_then(|f| std::fs::read(f).ok()) {
+        let stale = take.notes.iter().any(|n| forget.split(',').any(|f| f == format!("{:?}", n.inst)));
+        if let Some(bytes) = file.as_ref().filter(|_| !stale).and_then(|f| std::fs::read(f).ok()) {
             return bytes.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
         }
         let mut x = resample(&take.record(&trims), take.rate);

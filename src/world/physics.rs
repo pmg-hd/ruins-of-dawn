@@ -505,7 +505,8 @@ impl Physics {
             if d.y > 0.0 {
                 continue;
             }
-            let up = AIR_CLEARANCE + (from.y - m.pos.y).max(0.0);
+            // A little more than the clearance: resting on a lip, the feet are exactly that far below the floor.
+            let up = AIR_CLEARANCE + 0.03 + (from.y - m.pos.y).max(0.0);
             let Some(g) = self.ground(m.pos, b.foot(), up, if on_slope { early } else { 0.005 }).filter(|g| g.walkable) else { continue };
             m.pos.y = g.y;
             (m.grounded, m.ground_normal, m.surface) = (true, g.normal, g.surface);
@@ -693,6 +694,34 @@ mod tests {
             assert!(p.y < prev - 0.099 && m.wall.is_some(), "{m:?} after {prev}");
             prev = p.y
         }
+    }
+    #[test]
+    fn a_fall_never_hangs_on_a_lip() {
+        // Far from the origin, where rounding decides whether a ray that starts on the floor hits it.
+        let edge = vec3(28.75, 18.0, 175.0);
+        let ph = world(&[(edge + vec3(0.0, -0.5, 4.0), vec3(3.0, 0.5, 4.0))]);
+        let mut stuck = vec![];
+        for (speed, rise) in [(1.5f32, 0.02f32), (3.0, 0.3), (5.2, 0.8), (5.2, 1.6)] {
+            for k in 0..240 {
+                let mut p = edge + vec3(0.0, rise, 0.4 - k as f32 * 0.01);
+                let (mut fall, mut landed) = (0.0f32, false);
+                for _ in 0..60 {
+                    fall -= 20.0 * DT;
+                    let m = ph.move_capsule(p, R, H, vec3(0.0, fall, speed) * DT, false);
+                    // Like the player: whatever stops the body also stops its speed.
+                    fall = fall.max((m.pos.y - p.y) / DT);
+                    p = m.pos;
+                    if m.grounded {
+                        landed = true;
+                        break;
+                    }
+                }
+                if !landed && p.y > edge.y - 2.0 {
+                    stuck.push((speed, k, p));
+                }
+            }
+        }
+        assert!(stuck.is_empty(), "{} falls hang, first {:?}", stuck.len(), stuck[0]);
     }
     #[test]
     fn corners_stop_without_shaking() {

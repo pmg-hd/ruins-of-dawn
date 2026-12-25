@@ -262,7 +262,7 @@ impl Builder {
     pub fn grove(&mut self, isle: &terrain::Island, spots: &[(f32, f32, f32)], hue: f32) {
         for (k, (x, z, s)) in spots.iter().enumerate() {
             let p = vec3(*x, isle.height(vec2(*x, *z)), *z);
-            let seed = (x * 31.0 + z * 17.0) as i32 as u32 + k as u32;
+            let seed = ((x * 31.0 + z * 17.0) as i32 as u32).wrapping_add(k as u32);
             let h = hue + terrain::hash(seed as i32, 0, 0) * 0.35;
             terrain::tree(self, p, 2.6 * s, 1.75 * s, h, seed);
         }

@@ -154,7 +154,7 @@ impl Veil {
             self.state = [[0.0; 2]; 2];
             return;
         }
-        let cutoff = 18_000.0 * (620.0f32 / 18_000.0).powf(amount);
+        let cutoff = 18_000.0 * (430.0f32 / 18_000.0).powf(amount);
         let g = (std::f32::consts::PI * cutoff / 48_000.0).tan();
         let (k, wet) = (1.3, (amount * 20.0).min(1.0));
         let d = 1.0 / (1.0 + g * (g + k));
@@ -164,7 +164,7 @@ impl Veil {
                 let v1 = d * (*a + g * v3);
                 let v2 = *b + g * v1;
                 (*a, *b) = (2.0 * v1 - *a, 2.0 * v2 - *b);
-                *x += (v2 * (1.0 - 0.25 * amount) - *x) * wet;
+                *x += (v2 * (1.0 - 0.35 * amount) - *x) * wet;
             }
         }
     }

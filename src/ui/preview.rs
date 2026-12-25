@@ -286,6 +286,7 @@ fn shots() -> Vec<Shot> {
             u.grapple_mark = Some(vec2(900.0, 180.0));
         }),
         Shot::new("hud_fight", Play).hud(fight),
+        Shot::new("hud_hidden", Play).es().hud(|h| h.cover = 1.0),
         Shot {
             pad: PadStyle::PlayStation,
             ..Shot::new("hud_talk_es", Play)

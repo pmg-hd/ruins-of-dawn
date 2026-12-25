@@ -1,4 +1,5 @@
 //! Level: geometry, collision, ledges, interactive objects and environment.
+mod fauna;
 pub mod kit;
 pub mod level;
 pub mod physics;
@@ -110,10 +111,13 @@ pub struct World {
     pub objective: &'static str,
     pub boss_center: Vec3,
     pub boss_radius: f32,
+    /// Kaia, as of this step.
+    pub guest: Presence,
     level: Level,
     cols: Vec<ColId>,
     state: puzzles::State,
     scene: level::scene::Scene,
+    fauna: fauna::Fauna,
 }
 
 fn closest(places: impl Iterator<Item = Vec3>, to: Vec3) -> Option<Vec3> {
@@ -122,9 +126,11 @@ fn closest(places: impl Iterator<Item = Vec3>, to: Vec3) -> Option<Vec3> {
 
 impl World {
     pub fn new(gpu: &Gpu, r: &mut Renderer, ph: &mut Physics) -> Self {
-        let mut level = level::build();
-        let scene = level::scene::Scene::upload(gpu, r, &mut level);
-        Self { scene, ..Self::from_level(level, ph) }
+        // Uploading takes the lawns out of the level, and the animals choose their homes among the flowers.
+        let mut w = Self::from_level(level::build(), ph);
+        w.scene = level::scene::Scene::upload(gpu, r, &mut w.level);
+        w.fauna.upload(gpu, r);
+        w
     }
 
     /// World without graphics, enough for the simulation and the tests.
@@ -152,6 +158,7 @@ impl World {
             boss_center: level.boss.0,
             boss_radius: level.boss.1,
             state: puzzles::State::new(&level),
+            fauna: fauna::Fauna::new(&level, ph),
             level,
             cols,
             ..Default::default()
@@ -163,6 +170,11 @@ impl World {
     /// Moves doors and platforms, detects zones, plates, gems and falls; reacts to `events` and appends its own.
     pub fn update(&mut self, dt: f32, ph: &mut Physics, player: Vec3, enemies_alive: usize, events: &mut Vec<Event>) {
         self.tick(dt, ph, player, enemies_alive, events);
+        self.fauna.update(dt, &self.guest, self.wind, ph, events);
+    }
+    /// Lets the animals notice what made noise in this step.
+    pub fn hear(&mut self, events: &[Event]) {
+        self.fauna.hear(events);
     }
     pub fn use_item(&mut self, id: u32, events: &mut Vec<Event>) {
         self.activate(id, events);
@@ -177,6 +189,10 @@ impl World {
     /// Restores the world state for that checkpoint.
     pub fn restore(&mut self, checkpoint: u32, ph: &mut Physics) {
         self.rewind(checkpoint, ph);
+    }
+    /// Forgets everything that happened; `restore` places the pieces again.
+    pub fn renew(&mut self) {
+        self.state = puzzles::State::new(&self.level);
     }
     /// Items already collected, to save a run.
     pub fn taken(&self) -> Vec<u32> {
@@ -202,7 +218,13 @@ impl World {
         closest(self.level.fires.iter().map(|f| f.pos), ear)
     }
 
+    /// How well plants hide Kaia: 0 = in plain sight, 1 = out of sight.
+    pub fn cover(&self) -> f32 {
+        0.0
+    }
+
     pub fn draw(&self, f: &mut Frame) {
         self.paint(f);
+        self.fauna.draw(f);
     }
 }

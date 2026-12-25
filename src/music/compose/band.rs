@@ -326,7 +326,7 @@ impl Note {
 
     // ---------- Struck and plucked ----------
 
-    /// Felt grand: stretched partials, three strings per note and the two-stage decay of a real soundboard.
+    /// Grand piano, played softly: stretched partials, three strings per note and the two-stage decay of a real soundboard.
     fn piano(&mut self) -> Node {
         let (f0, v) = (self.hz, self.vel);
         let sustain = 13.0 * (110.0 / f0).powf(0.55);
@@ -338,14 +338,14 @@ impl Note {
                 break;
             }
             let hammer = (n * std::f32::consts::PI / 7.6).sin().abs() + 0.06;
-            let level = 0.34 * hammer / n.powf(0.85) * (-f / (1_100.0 + 2_400.0 * v)).exp();
+            let level = 0.34 * hammer / n.powf(0.85) * (-f / (1_700.0 + 3_600.0 * v)).exp();
             let t60 = (sustain / (1.0 + 0.16 * (n - 1.0) + (f / 3_800.0).powi(2))).max(0.12);
             strings.push(mode(f, level * 0.60, t60 * 0.34));
             strings.push(mode(f * cents(0.9), level * 0.25, t60));
             strings.push(mode(f * cents(-1.1), level * 0.19, t60 * 0.9));
         }
         let wood = vec![mode(98.0, 0.05, 0.12), mode(187.0, 0.05, 0.10), mode(412.0, 0.025, 0.06)];
-        let felt = puff(1_500.0, 0.7, 0.05, 0.05 * v);
+        let felt = puff(2_100.0, 0.6, 0.04, 0.07 * v);
         self.damped(mix([strike(strings), strike(wood), felt]), 0.4)
     }
 

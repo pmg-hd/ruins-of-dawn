@@ -86,6 +86,7 @@ pub struct HudState {
     prompt: Lingering<&'static str>,
     lock: f32,
     reticle: f32,
+    cover: f32,
     boss: Lingering<&'static str>,
     boss_hp: f32,
     boss_lag: f32,
@@ -113,6 +114,7 @@ impl HudState {
             12.0,
             dt,
         );
+        approach(&mut self.cover, h.cover, 5.0, dt);
         self.medkits.update(h.medkits, dt);
         self.gems.update(h.gems, dt);
         self.secrets.update(h.secrets, dt);
@@ -173,6 +175,7 @@ impl HudState {
             },
             lock: shown(h.lock.is_some()),
             reticle: shown(h.reticle),
+            cover: h.cover,
             boss: Lingering {
                 value: boss,
                 shown: shown(boss.is_some()),
@@ -190,6 +193,7 @@ impl HudState {
 
     pub fn draw(&self, p: &mut Painter, h: &Hud, icons: &IconSet) {
         let left = touch::safe_margin(p.w);
+        self.draw_cover(p, icons);
         self.draw_vitals(p, vec2(left + 58.0, 64.0));
         self.draw_objective(p, vec2(left + 18.0, 138.0), icons);
         self.draw_reticle(p, h);
@@ -474,6 +478,26 @@ impl HudState {
                 p.diamond(at, 2.0, theme::MIST.with_w(0.7));
             }
         }
+    }
+
+    /// The sides of the screen darken like leaves around the eyes while nobody can see her.
+    fn draw_cover(&self, p: &mut Painter, icons: &IconSet) {
+        let show = ((self.cover - 0.3) / 0.4).clamp(0.0, 1.0);
+        if show < 0.02 {
+            return;
+        }
+        const LEAVES: Vec4 = vec4(0.03, 0.13, 0.10, 0.75);
+        for x in [0.0, p.w] {
+            p.glow(vec2(x, p.h * 0.5), vec2(210.0, p.h * 0.85), LEAVES.with_w(LEAVES.w * show));
+        }
+        p.with_alpha(show, |p| {
+            const ICON: f32 = 26.0;
+            let (icon, style, label) = (Icon::Do(Action::Crouch), sans(18.0), t("ui.hud.hidden"));
+            let icon_w = icons.width(p.fonts, icon, ICON);
+            let left = (p.w - icon_w - 10.0 - p.fonts.width(&style, label)) * 0.5;
+            icons.draw(p, icon, vec2(left, 46.0), ICON);
+            p.text(vec2(left + icon_w + 10.0, 46.0), Align::Left, &style, label);
+        });
     }
 
     /// Beside Kaia so that it never covers her; on touch screens above the buttons it refers to.

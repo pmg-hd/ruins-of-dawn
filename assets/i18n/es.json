@@ -122,6 +122,7 @@
   "ui.ending.text": "Aethra despierta. Gracias por jugar.",
   "ui.ending.title": "El Corazón del Alba vuelve a brillar",
   "ui.footer": "{confirm} Elegir {back} Volver",
+  "ui.hud.hidden": "Oculta",
   "ui.hud.objective": "Objetivo",
   "ui.key.alt": "Alt",
   "ui.key.backspace": "Retroceso",

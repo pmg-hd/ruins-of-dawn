@@ -61,7 +61,8 @@ impl Reader {
 
     fn mood(&self, f: &Facts) -> Mood {
         let scene = if f.title { Music::Title } else if f.ending { Music::Victory } else if f.boss.is_some() { Music::Boss }
-            else if f.hunted { Music::Combat } else if f.indoor { Music::Temple } else { Music::Explore };
+            // With nobody close yet, the music of the place grows tense; the battle begins when one arrives.
+            else if f.hunted && f.near > 0 { Music::Combat } else if f.indoor { Music::Temple } else { Music::Explore };
         if f.title || f.ending { return Mood { scene, ..Mood::default() } }
         let crowd = 0.35 + 0.2 * f.near.saturating_sub(1) as f32;
         let danger = if f.boss.is_some() { crowd.max(0.75) } else if f.hunted { crowd } else { 0.0 };
@@ -89,6 +90,7 @@ mod tests {
         assert_eq!(scene(calm()), Music::Explore);
         assert_eq!(scene(Facts { indoor: true, ..calm() }), Music::Temple);
         assert_eq!(scene(Facts { indoor: true, hunted: true, near: 1, ..calm() }), Music::Combat);
+        assert_eq!(scene(Facts { hunted: true, ..calm() }), Music::Explore, "still far away");
         assert_eq!(scene(Facts { hunted: true, boss: Some(0), ..calm() }), Music::Boss);
     }
     #[test]
@@ -96,6 +98,7 @@ mod tests {
         let mut r = Reader::default();
         let mut danger = |near| r.read(STEP, Facts { hunted: near > 0, near, ..calm() }, &[]).0.danger;
         let d = [0, 1, 2, 3, 4, 9].map(|n| danger(n));
+        assert!(r.read(STEP, Facts { hunted: true, ..calm() }, &[]).0.danger > 0.3, "followed from afar");
         assert!(d[0] == 0.0 && d.is_sorted() && d[1] < d[3] && d[5] == 1.0, "{d:?}");
     }
     #[test]

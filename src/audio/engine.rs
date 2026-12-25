@@ -97,6 +97,7 @@ pub struct Engine {
 
 /// Effects sit above the music when both sliders are at the same place.
 const WORLD_GAIN: f32 = 1.9;
+const MUSIC_GAIN: f32 = 1.25;
 /// Where the game happens. The music brings its own hall.
 pub const OUTDOORS: Room = Room { seconds: 0.7, damping_hz: 4_500.0, pre_delay_ms: 12.0 };
 pub const TEMPLE: Room = Room { seconds: 4.2, damping_hz: 4_200.0, pre_delay_ms: 30.0 };
@@ -170,7 +171,7 @@ impl Engine {
     /// Applies volumes, ducking and the fade-in, all without steps.
     fn balance(&mut self, music: &Block, world: &Block) -> Block {
         let [music_volume, world_volume] = self.controls.volumes();
-        let goal = [music_volume * (1.0 - self.shots.duck()), world_volume * WORLD_GAIN];
+        let goal = [music_volume * MUSIC_GAIN * (1.0 - self.shots.duck()), world_volume * WORLD_GAIN];
         let (from, fade_from) = (self.gains, self.fade);
         for (g, goal) in self.gains.iter_mut().zip(goal) {
             *g += (goal - *g) * block_rate(0.03);

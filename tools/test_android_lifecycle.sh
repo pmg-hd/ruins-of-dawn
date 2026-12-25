@@ -6,7 +6,16 @@ app=com.ruinsofdawn.game
 failed=0
 pid() { adb shell pidof "$app" | tr -d '\r'; }
 open() { adb shell am start -n "$app/.MainActivity" >/dev/null; }
-fail() { echo "lifecycle: FAILED: $1"; failed=1; }
+fail() {
+    echo "lifecycle: FAILED: $1"
+    # What the game was doing, once: the stacks need a root shell, which the emulator has.
+    if [ "$failed" = 0 ]; then
+        adb logcat -d | grep -E " (SDL|AndroidRuntime|libc|DEBUG|ActivityManager)[/ :]|vulkan|Surface.*ruins" | tail -60
+        adb root >/dev/null 2>&1; sleep 3; adb wait-for-device
+        adb shell "debuggerd -b $(adb shell pidof $app | tr -d '\r')" | grep -A 22 -E '"(SDLThread|.*ruinsofdawn.*|SDL.*)"' | head -90
+    fi
+    failed=1
+}
 
 # check NAME: the same process still runs and draws again.
 check() {
@@ -44,6 +53,7 @@ adb shell settings put global always_finish_activities 1
 adb shell input keyevent KEYCODE_HOME; sleep 6; open; sleep 50
 [ -n "$(pid)" ] || fail "screen destroyed meanwhile: the game closed"
 adb exec-out screencap -p > recreated.png
+adb logcat -d -s SDL/APP | tail -4
 adb shell settings put global always_finish_activities 0
 
 # Close it from the list of recent apps.

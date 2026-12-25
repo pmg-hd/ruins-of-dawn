@@ -183,9 +183,9 @@ fn release() -> Piece {
 
 fn death() -> Piece {
     let mut s = sketch(66.0, "Dm Bbmaj7 | Gm6/D Dm");
-    let piano = s.layer(Layer::new("piano", 0.0).cell(2).hall(0.7));
+    let piano = s.layer(Layer::new("piano", -2.5).cell(2).hall(0.7));
     s.on(piano).line(Piano, 0.60, 0, "D5:.75 E5:.25 F5:1 E5:.5 D5:.5 A4:1 | Bb4:1 A4:3").line(Piano, 0.44, 0, "D3+A3:2 Bb2+F3:2 | G2+D3:1 D2+A2+F3:3");
-    let low = s.layer(Layer::new("low", -4.0).cell(2).rate(Low).hall(0.6).wide(0.6));
+    let low = s.layer(Layer::new("low", -7.0).cell(2).rate(Low).hall(0.6).wide(0.6));
     s.on(low).line(Strings, 0.50, 0, "D2+D3+A3:2 Bb2+F3:2 | G2+Bb3:1 D2+F3+A3:3").drum(Heart, 0.80, 0.5, "X.o.............");
     s
 }

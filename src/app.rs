@@ -1,7 +1,7 @@
 //! Main loop: SDL3 window, events, timing and screenshot mode.
 use crate::{audio::Audio, game::{Game, Request}, gpu::Gpu, i18n::{self, Lang, t}, input::{InputState, TouchView}, render::{Quality, Renderer}, types::*, ui::Screen};
 use sdl3::event::{Event as Sdl, WindowEvent};
-use std::{path::PathBuf, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
+use std::{path::PathBuf, sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed}, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
 
 #[derive(Debug, Clone)]
 pub struct Options {
@@ -123,6 +123,18 @@ const STARTUP_FRAMES: u32 = 20;
 /// The same after returning from another app, for `tools/test_android_lifecycle.sh`.
 const RETURN_FRAMES: u32 = 3;
 
+/// Whether another app covers the game, and how often one did.
+static AWAY: AtomicBool = AtomicBool::new(false);
+static TIMES_AWAY: AtomicU32 = AtomicU32::new(0);
+/// SDL tells this only to watchers, never through the event queue. The next poll after it blocks until the player returns.
+fn watch_for_leaving(e: Sdl) {
+    match e {
+        Sdl::AppWillEnterBackground { .. } => { AWAY.store(true, Relaxed); TIMES_AWAY.fetch_add(1, Relaxed); }
+        Sdl::AppDidEnterForeground { .. } => AWAY.store(false, Relaxed),
+        _ => {}
+    }
+}
+
 fn now() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs()) }
 
 pub fn run(o: Options) -> Result<(), String> {
@@ -150,24 +162,38 @@ pub fn run(o: Options) -> Result<(), String> {
     let mut input = InputState::new(Some(&sdl));
     if let Some(w) = o.warp { g.ui.screen = Screen::Play; g.warp(w) } else { g.reopen(now()) }
     let mut events = sdl.event_pump().map_err(|e| e.to_string())?;
+    // SDL forgets its watchers when the last user of the event system goes away: this one stays.
+    let event_system = sdl.event().map_err(|e| e.to_string())?;
+    let watch = event_system.add_event_watch(watch_for_leaving);
     let started = Instant::now();
     let (mut last, mut n, mut active, mut full) = (Instant::now(), 0u32, true, android);
-    let mut returned = None;
+    let (mut returned, mut times_away) = (None, 0);
     'main: loop {
         for e in events.poll_iter() {
             match &e {
-                Sdl::Quit { .. } => { g.leave(None); break 'main }
+                // Android also quits a game that waits in the background; that one was saved on leaving.
+                Sdl::Quit { .. } => { if active { g.leave(None) } break 'main }
                 Sdl::Window { win_event: WindowEvent::PixelSizeChanged(w, h), .. } => gpu.resize(*w as u32, *h as u32),
                 Sdl::Window { win_event: WindowEvent::FocusLost, .. } if g.ui.screen == Screen::Play && o.script.is_empty() => g.ui.screen = Screen::Pause,
                 Sdl::KeyDown { keycode: Some(sdl3::keyboard::Keycode::F11), repeat: false, .. } => { full = !full; let _ = window_fullscreen(&window, full); }
-                // From here on Android may end the process without telling: whatever matters is saved now.
-                Sdl::AppWillEnterBackground { .. } => { active = false; g.leave(Some(now())); audio.suspend(true); gpu.drop_surface() }
-                Sdl::AppDidEnterForeground { .. } => { active = true; audio.suspend(false); (last, returned) = (Instant::now(), Some(n)) }
                 _ => {}
             }
             input.event(&e, gpu.size);
         }
-        if !active { std::thread::sleep(Duration::from_millis(30)); continue }
+        if times_away != TIMES_AWAY.load(Relaxed) {
+            // From here on Android may end the process without telling: whatever matters is saved now.
+            (times_away, active) = (TIMES_AWAY.load(Relaxed), false);
+            g.leave(Some(now()));
+            audio.suspend(true);
+            gpu.drop_surface();
+            log(&format!("left after {n} frames"));
+        }
+        if !active {
+            if AWAY.load(Relaxed) { std::thread::sleep(Duration::from_millis(30)); continue }
+            active = true;
+            audio.suspend(false);
+            (last, returned) = (Instant::now(), Some(n));
+        }
         if let Err(e) = gpu.restore_surface(&window) {
             log(&format!("waiting for a window: {e}"));
             std::thread::sleep(Duration::from_millis(100));
@@ -195,9 +221,32 @@ pub fn run(o: Options) -> Result<(), String> {
     if android {
         // MainActivity ends the process next. Taking everything apart first only costs time and gives the GPU driver a chance to crash.
         audio.suspend(true);
-        std::mem::forget((events, input, audio, g, r, gpu, window, video, sdl));
+        std::mem::forget((events, watch, event_system, input, audio, g, r, gpu, window, video, sdl));
     }
     Ok(())
 }
 
 fn window_fullscreen(w: &sdl3::video::Window, on: bool) -> bool { unsafe { sdl3::sys::video::SDL_SetWindowFullscreen(w.raw(), on) } }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// SDL calls the watchers with these events and keeps them out of the queue on Android.
+    #[test]
+    fn leaving_and_returning_are_noticed() {
+        use sdl3::sys::events::*;
+        let sdl = sdl3::init().expect("SDL without any device");
+        let events = sdl.event().expect("events");
+        let _watch = events.add_event_watch(watch_for_leaving);
+        let send = |kind: SDL_EventType| {
+            let mut e = SDL_Event { r#type: kind.0 };
+            unsafe { SDL_PushEvent(&mut e) };
+        };
+        let before = TIMES_AWAY.load(Relaxed);
+        send(SDL_EVENT_WILL_ENTER_BACKGROUND);
+        assert!(AWAY.load(Relaxed) && TIMES_AWAY.load(Relaxed) == before + 1);
+        send(SDL_EVENT_DID_ENTER_FOREGROUND);
+        assert!(!AWAY.load(Relaxed));
+    }
+}

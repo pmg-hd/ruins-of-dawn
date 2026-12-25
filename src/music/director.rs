@@ -17,6 +17,11 @@ const LULL: f32 = 3.5;
 /// Seconds in another place before the music follows.
 const SETTLE: f32 = 1.5;
 
+/// Pieces of the places she explores, which follow each other without ceremony.
+fn calm(m: Music) -> bool {
+    matches!(m, Music::Explore | Music::Temple)
+}
+
 /// A piece on the turntable.
 #[derive(Clone, Copy, Debug)]
 pub struct Deck {
@@ -120,7 +125,11 @@ impl Director {
         }
         let goal = self.goal(mood);
         if goal != self.heading() && self.now >= self.hold {
-            self.go(bank, goal);
+            match &mut self.change {
+                // Already on the way to calmer music: only the place is another one.
+                Some(change) if calm(change.next) && calm(goal) => change.next = goal,
+                _ => self.go(bank, goal),
+            }
         }
         self.turn(bank, goal, mood.phase);
         self.play_decks(bank, mood.phase, &mut order);
@@ -198,8 +207,10 @@ impl Director {
         // A bridge to somewhere else is no longer needed.
         if self.change.take().is_some() {
             self.bridges.iter_mut().for_each(|b| b.leaving = true);
+            if from == Some(next) {
+                return;
+            }
         }
-        let calm = |m: Music| matches!(m, Music::Explore | Music::Temple);
         let (moment, out, fade) = match (from, next) {
             (_, Music::Combat | Music::Boss) => (Some(Moment::Pickup(next)), self.boundary(bank, 1.0), 0.5),
             (Some(Music::Combat | Music::Boss), n) if calm(n) => (Some(Moment::Release), self.boundary(bank, 4.0), 0.35),
@@ -279,7 +290,7 @@ impl Director {
         }
         self.change = None;
         // The situation may have moved on during a long bridge.
-        let next = if change.start - change.out > ticks(2.5) { goal } else { change.next };
+        let next = if calm(change.next) { goal } else { change.next };
         let Some(piece) = bank.piece(next) else { return };
         let written = &bank.index.pieces[piece];
         let plays = &mut self.plays[next as usize % 8];

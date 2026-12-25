@@ -2,7 +2,7 @@
 //!
 //! - Title (D major): the motif over IV-V-iii-vi. The phrase never rests on the tonic; it keeps asking.
 //! - Explore (G major, 3/4): the motif at half speed, with a detour through B flat in the strings.
-//! - Temple (D dorian): the motif in minor, on bells, over chords that slide by thirds.
+//! - Temple (D dorian): the motif in minor, on bells, over chords that never quite settle.
 //! - Combat (D minor): the motif as a horn call; its major form breaks through in the last section.
 //! - Boss (C minor): the motif corrupted with a flat second and fifth, answered by the pure one in E flat.
 //! - Victory (D major): the title phrase, at last with its full cadence.
@@ -90,7 +90,7 @@ fn explore() -> Piece {
     let lift = "Bb4:2 C5:1 | D5:3 | F5:2 D5:1 | C5:3 | A4:2 Bb4:1 | C5:2 F5:1 | D5:3 | r:2 D5:1
         | Eb5:2 F5:1 | G5:3 | A5:2 G5:1 | F5:2 C5:1 | D5:2 C5:1 | D5:3 | B4:2 D5:1 | G5:3";
     let mut s = Piece::new(Music::Explore, 112.0, 3);
-    s.db = -3.0;
+    s.db = -2.0;
     s.entries = vec![0, 24];
     let calm = |l: Layer| l.fade(Danger, 0.30, 0.10).fade(Wounded, 0.60, 0.35);
     let bed = s.layer(calm(Layer::new("bed", -6.0).rate(Low).cell(2).wide(0.8).hall(0.5)).fade(Peril, 1.5, 0.2));
@@ -211,19 +211,19 @@ fn explore() -> Piece {
     s
 }
 
-/// Bells and open voices on D, G and A, which fit every chord of the pieces around D.
+/// Bells on D, G and A, and voices on an open fifth: they fit nearly every chord of the calm pieces.
 fn wonder(s: &mut Piece, chords: &str, bells: &str, hold: f32) {
     s.free(chords);
     let glow = s.layer(Layer::new("glow", -9.0).cell(4).wide(0.3).pan(0.2).hall(0.7).fade(Wonder, 0.10, 0.50));
     s.on(glow).line(Chime, 0.46, 0, bells).octave(-1).line(Harp, 0.36, 0, bells);
     let voices = s.layer(Layer::new("voices", -8.0).rate(Low).cell(4).wide(0.8).hall(0.6).fade(Wonder, 0.20, 0.70));
     let bars = (hold / s.meter as f32) as u32;
-    s.on(voices).line(Choir, 0.36, 0, &format!("D4+G4+A4+D5:{hold}")).line(Choir, 0.36, bars, &format!("D4+A4+D5+A5:{hold}"));
+    s.on(voices).line(Choir, 0.36, 0, &format!("D4+A4+D5:{hold}")).line(Choir, 0.36, bars, &format!("D4+A4+D5+A5:{hold}"));
 }
 
 fn temple() -> Piece {
     let mut s = Piece::new(Music::Temple, 60.0, 4);
-    s.db = -5.0;
+    s.db = -4.0;
     let calm = |l: Layer| l.fade(Danger, 0.30, 0.10).fade(Wounded, 0.60, 0.35);
     let bed = s.layer(calm(Layer::new("bed", -5.0).rate(Low).wide(0.6).hall(0.6)).fade(Peril, 1.5, 0.2));
     let bowls = s.layer(calm(Layer::new("bowls", -6.0).pan(0.25).hall(0.7)));
@@ -256,13 +256,13 @@ fn temple() -> Piece {
     s.on(skins).drum(Rim, 0.30, 0.25, "............x..o|................").drum(FrameDrum, 0.40, 0.5, "x.....o.");
     s.on(pulse).arp(Bass, 0.46, "C2", 0.5, "0 . . 0 . . 2 .");
 
-    s.section("dark", "Dm9 | Bbm6 | Dm9 | Bbm6 | Gm9 | Ebmaj7 | Em7b5 | A7b9");
+    s.section("dark", "Dm9 | Ebmaj7 | Dm9 | Ebmaj7 | Gm9 | Bbmaj7 | Em7b5 | A7sus4");
     s.on(flute).line(
         Flute,
         0.64,
         0,
-        "A4:2 D5:1 E5:1 | F5:2 Db5:2 | A4:2 D5:1 F5:1 | G5:1.5 F5:.5 Db5:2
-        | D5:1.5 F5:.5 A5:2 | G5:3 F5:1 | E5:2 D5:1 Bb4:1 | C#5:2 E5:2",
+        "A4:2 D5:1 E5:1 | F5:2 Eb5:2 | A4:2 D5:1 F5:1 | G5:1.5 F5:.5 Eb5:2
+        | D5:1.5 F5:.5 A5:2 | G5:3 F5:1 | E5:2 D5:1 Bb4:1 | D5:2 E5:2",
     );
     s.on(choir).pad(Choir, 0.36, 3, "F3");
     s.on(bed).pad(Pad, 0.36, 3, "A3").arp(Strings, 0.38, "C2", 4.0, "0");
@@ -271,13 +271,13 @@ fn temple() -> Piece {
     s.on(pulse).arp(Bass, 0.46, "C2", 0.5, "0 . . 0 . . 2 .");
     s.on(bowls).line(Bell, 0.38, 0, "D4:4 | r:4 | r:4 | r:4 | G4:4 | r:4 | E4:4 | r:4");
 
-    s.section("light", "Dm9 | Am7 | C | Bbmaj7 | Gm7 | Am7 | Bbmaj7 | Asus4 A");
+    s.section("light", "Dm9 | Am7 | C | Bbmaj7 | Gm7 | Am7 | Bbmaj7 | A7sus4");
     s.on(solo).line(
         Celesta,
         0.70,
         0,
         "D5:1.5 E5:.5 F5:2 | A5:1.5 F5:.5 E5:2 | C5:1.5 D5:.5 E5:2 | F5:1.5 E5:.5 D5:2
-        | G5:1.5 A5:.5 Bb5:2 | C6:1.5 Bb5:.5 A5:2 | D6:1.5 C6:.5 Bb5:1 F5:1 | D5:2 C#5:2",
+        | G5:1.5 A5:.5 Bb5:2 | C6:1.5 Bb5:.5 A5:2 | D6:1.5 C6:.5 Bb5:1 F5:1 | D5:2 E5:2",
     );
     s.on(flute).line(Flute, 0.48, 0, "r:2 D4:1.5 E4:.5 | E4:2 A4:2 | G4:2 C4:1.5 D4:.5 | D4:2 F4:2 | G4:2 D5:2 | E5:2 C5:2 | D5:2 F5:2 | E5:4");
     s.on(bed).hairpin(0.8, 1.0).pad(Pad, 0.40, 4, "A3").arp(Strings, 0.38, "C2", 4.0, "0");

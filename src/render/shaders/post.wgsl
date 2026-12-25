@@ -105,8 +105,8 @@ fn antialiased(uv: vec2f) -> vec3f {
     let q = in.uv * 2.0 - 1.0;
     let r = dot(q, q) * 0.5;
     c *= 1.0 - 0.16 * smoothstep(0.35, 1.0, r);
-    let hurt = post.fx.x * smoothstep(0.15, 0.95, r);
-    c = mix(c, vec3f(0.62, 0.03, 0.05), hurt * 0.75);
+    let hurt = post.fx.x * smoothstep(0.45, 1.05, r);
+    c = mix(c, vec3f(0.62, 0.03, 0.05), hurt * 0.5);
     let slow = post.fx.y;
     c = mix(c, vec3f(luma(c)) * vec3f(0.72, 0.95, 1.18), slow * 0.4);
     c *= 1.0 - clamp(post.fx.z, 0.0, 1.0);

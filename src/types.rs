@@ -161,11 +161,17 @@ impl Default for Pose { fn default() -> Self { Self { hips: Vec3::ZERO, rot: [Qu
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Face { pub blink: f32, pub joy: f32, pub angry: f32, pub sorrow: f32, pub surprised: f32, pub fun: f32, pub mouth_a: f32, pub mouth_o: f32 }
 
+/// What the world and its creatures can notice of Kaia.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Presence { pub pos: Vec3, pub vel: Vec3, pub crouching: bool }
+
 // ---------- Events: any system emits them, another consumes them ----------
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Sfx { StepGrass, StepStone, Jump, Land, HardLand, LedgeGrab, Climb, Slip, Dodge, Shot, ShotHit, MeleeSwing, MeleeHit, Grapple, GrappleRelease,
     Hurt, Death, Heal, EnemyAlert, EnemyShot, EnemyStep, EnemyHit, EnemyDie, BossRoar, BossSlam, Lever, PlateDown, BlockPush, DoorOpen, Gem, Relic,
-    Checkpoint, UiMove, UiAccept, UiBack, DialogueTick }
+    Checkpoint, UiMove, UiAccept, UiBack, DialogueTick, /// Wings of birds that take off.
+    Flutter, /// Someone moves through high grass.
+    Rustle }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)] pub enum Music { #[default] None, Title, Explore, Temple, Combat, Boss, Victory }
 #[derive(Clone, Debug)]
 pub enum Event { Sfx(Sfx, Vec3), Shake(f32), Rumble(f32, f32), Burst(Burst, Vec3, Vec3), HurtPlayer { amount: f32, from: Vec3 },

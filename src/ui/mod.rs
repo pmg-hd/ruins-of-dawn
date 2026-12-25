@@ -84,6 +84,8 @@ pub struct Hud {
     /// Locked target in virtual pixels, and its health.
     pub lock: Option<(Vec2, f32)>,
     pub reticle: bool,
+    /// How well Kaia is hidden, 0..1.
+    pub cover: f32,
     pub fps: f32,
 }
 

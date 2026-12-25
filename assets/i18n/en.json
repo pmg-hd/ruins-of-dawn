@@ -122,6 +122,7 @@
   "ui.ending.text": "Aethra wakes up. Thank you for playing.",
   "ui.ending.title": "The Heart of Dawn shines again",
   "ui.footer": "{confirm} Select {back} Back",
+  "ui.hud.hidden": "Hidden",
   "ui.hud.objective": "Objective",
   "ui.key.alt": "Alt",
   "ui.key.backspace": "Bksp",

@@ -5,8 +5,6 @@ use serde::{Deserialize, Serialize};
 
 /// Ticks per second of the mix and of the transport.
 pub const TICKS: u32 = 24_000;
-/// Every quantised recording starts this many ticks before its first beat, so that slow attacks and early players have room.
-pub const LEAD: u32 = TICKS / 25;
 
 /// Part of the mood that a layer listens to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -135,8 +133,6 @@ pub struct Cue {
     pub len: u32,
     /// Ticks until the music may come back, for the cues that take the stage.
     pub alone: u32,
-    /// Ticks before the first beat.
-    pub lead: u32,
     pub layers: Vec<Layer>,
 }
 

@@ -1,7 +1,7 @@
-//! Recipes for the sound effects: small layered syntheses, each with a few variants.
+//! Everything the one-shot player can start, and how it sits in the mix.
 use crate::types::Sfx;
 
-pub const ALL: [Sfx; 36] = [
+pub const ALL: [Sfx; 38] = [
     Sfx::StepGrass,
     Sfx::StepStone,
     Sfx::Jump,
@@ -38,6 +38,8 @@ pub const ALL: [Sfx; 36] = [
     Sfx::UiAccept,
     Sfx::UiBack,
     Sfx::DialogueTick,
+    Sfx::Flutter,
+    Sfx::Rustle,
 ];
 
 /// Everything the one-shot player can start.
@@ -120,6 +122,8 @@ impl Cue {
             Sfx::UiAccept => screen(0.30),
             Sfx::UiBack => screen(0.28),
             Sfx::DialogueTick => Mix { wander: 80.0, reverb: 0.1, ..screen(0.07) },
+            Sfx::Flutter => Mix { wander: 150.0, ..world(0.34, 9.0) },
+            Sfx::Rustle => Mix { wander: 150.0, reverb: 0.4, ..world(0.15, 6.0) },
         }
     }
 }

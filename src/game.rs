@@ -44,6 +44,7 @@ impl Game {
         let c = self.world.checkpoints[0];
         self.player = Player::new(c.pos, c.yaw);
         self.stats = Stats::default();
+        self.world.renew();
         self.warp(c.id);
     }
     pub fn stats(&self) -> Stats { self.stats }
@@ -103,7 +104,8 @@ impl Game {
             inp.look = look;
             let lock = self.combat.locked.and_then(|id| self.enemies.targets().into_iter().find(|t| t.id == id)).map(|t| t.pos);
             self.cam.update(dt, &inp, &self.player, lock, &self.world, &self.ph);
-            if self.ui.screen == Screen::Title || self.ui.live_backdrop() { self.cam.yaw += dt * 0.05 }
+            // The title and the pages opened from it look around slowly.
+            if !matches!(self.ui.screen, Screen::Play | Screen::Ending | Screen::Dead) { self.cam.yaw += dt * 0.05 }
         }
         if live { self.voice.update(dt) }
         let (mood, stings) = self.mood.read(dt, self.facts(), &ev);
@@ -174,14 +176,18 @@ impl Game {
     fn step(&mut self, i: &Input, ev: &mut Vec<Event>) {
         self.time += STEP;
         self.stats.seconds += STEP;
+        self.world.guest = Presence { pos: self.player.pos, vel: self.player.vel, crouching: self.player.crouching };
         self.world.update(STEP, &mut self.ph, self.player.pos, self.enemies.alive(), ev);
         self.ph.step(STEP);
         self.combat.update(STEP, i, &mut self.player, &self.cam.cam, &mut self.enemies, &self.ph, ev);
         self.player.update(STEP, i, self.cam.yaw, self.combat.aim, &mut self.world, &mut self.ph, ev);
         self.enemies.update(STEP, self.player.pos, &self.world, &self.ph, ev);
+        self.world.hear(ev);
         let (pos, rot) = (self.player.pos, self.player.rot());
         self.anim.set_talking(self.ui.talking());
+        self.anim.crouching = self.player.crouching;
         self.anim.update(STEP, pos, rot, &self.player.anim);
+        self.player.animated_footsteps(&self.anim.footsteps, ev);
         self.kaia.look_at(self.player.anim.look_at);
         self.kaia.update(STEP, pos, rot, &self.anim.pose, &self.anim.face, self.world.wind);
         self.particles.update(STEP);
@@ -221,13 +227,13 @@ impl Game {
         self.world.draw(&mut f);
         self.enemies.draw(&mut f);
         self.combat.draw(&self.kaia, &self.player, &mut f);
-        f.skinned.push(self.kaia.draw(if self.player.invulnerable > 0.0 { self.hurt } else { 0.0 }));
+        f.skinned.push(self.kaia.draw((self.hurt - 0.75).max(0.0) * 1.4));
         self.particles.draw(&mut f);
         let aspect = size.0 as f32 / size.1.max(1) as f32;
         let lock = self.combat.locked.and_then(|id| self.enemies.targets().into_iter().find(|t| t.id == id))
             .and_then(|t| project(&self.cam.cam, aspect, t.pos).map(|p| (p, t.hp)));
         let hud = Hud { hp: self.player.hp, medkits: self.player.medkits, gems: self.player.gems, secrets: self.player.secrets, focus: self.combat.focus,
-            heat: self.combat.heat, prompt: self.combat.prompt.or(self.player.prompt), objective: self.world.objective, boss: self.enemies.boss(), lock,
+            heat: self.combat.heat, prompt: self.combat.prompt.or(self.player.prompt), objective: self.world.objective, boss: self.enemies.boss(), lock, cover: self.world.cover(),
             reticle: self.combat.aim.is_some(), fps: self.fps };
         self.ui.grapple_mark = self.player.grapple_at.and_then(|p| project(&self.cam.cam, aspect, p));
         self.ui.draw(&mut f.ui, aspect, &hud, touch, device);
@@ -249,6 +255,27 @@ pub fn project(c: &Camera, aspect: f32, p: Vec3) -> Option<Vec2> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Holding forward must not bend the path: only the player turns the view.
+    #[test]
+    fn the_view_stays_where_it_is_and_a_new_game_is_new() {
+        let Ok(gpu) = Gpu::new(None, (64, 64)) else { return eprintln!("no GPU: skipped") };
+        let mut r = Renderer::new(&gpu, Quality::Low);
+        let (mut g, mut audio) = (Game::new(&gpu, &mut r), Audio::new(None));
+        g.ui.screen = Screen::Play;
+        g.warp(5);
+        let (yaw, idle) = (g.cam.yaw, Input::default());
+        (0..180).for_each(|_| drop(g.update(STEP + 1e-6, &idle, &mut audio)));
+        assert!((g.cam.yaw - yaw).abs() < 0.01, "turned by {}", g.cam.yaw - yaw);
+
+        let crouch = Input { crouch: Btn { held: true, ..Default::default() }, ..Default::default() };
+        (0..10).for_each(|_| drop(g.update(STEP + 1e-6, &crouch, &mut audio)));
+        assert!(g.anim.crouching);
+
+        g.world.set_taken(&[0, 1]);
+        g.new_game();
+        assert!(g.world.taken().is_empty());
+    }
 
     /// A second game stands for the one that starts after Android ended the first.
     #[test]
