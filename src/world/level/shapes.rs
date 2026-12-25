@@ -63,12 +63,7 @@ impl Buf {
     }
 
     pub fn vert(&mut self, pos: Vec3, normal: Vec3, uv: [f32; 2], color: Vec3, wind: f32) -> u32 {
-        self.verts.push(Vertex {
-            pos: pos.to_array(),
-            normal: normal.to_array(),
-            uv,
-            color: rgba(color * self.tint, wind),
-        });
+        self.verts.push(Vertex { pos: pos.to_array(), normal: normal.to_array(), uv, color: rgba(color * self.tint, wind) });
         self.verts.len() as u32 - 1
     }
 
@@ -87,6 +82,28 @@ impl Buf {
         }
     }
 
+    /// Smooth parametric surface over u, v in 0..1. Its front is the side where u runs right and v runs up.
+    pub fn surface(&mut self, cols: usize, rows: usize, p: impl Fn(f32, f32) -> Vec3) {
+        const E: f32 = 2e-3;
+        let base = self.verts.len() as u32;
+        for r in 0..=rows {
+            for c in 0..=cols {
+                let (u, v) = (c as f32 / cols as f32, r as f32 / rows as f32);
+                let (du, dv) = (p(u + E, v) - p(u - E, v), p(u, (v + E).min(1.0)) - p(u, (v - E).max(0.0)));
+                let n = du.cross(dv).normalize_or(Vec3::Y);
+                let at = p(u, v);
+                self.vert(at, n, box_uv(at, n, self.uv_scale), Vec3::ONE, 0.0);
+            }
+        }
+        let w = cols as u32 + 1;
+        for r in 0..rows as u32 {
+            for c in 0..cols as u32 {
+                let i = base + r * w + c;
+                self.idx.extend([i, i + 1, i + w + 1, i, i + w + 1, i + w]);
+            }
+        }
+    }
+
     /// Copies `other` transformed by `xf`.
     pub fn append(&mut self, other: &Buf, xf: Mat4) {
         let base = self.verts.len() as u32;
@@ -96,12 +113,7 @@ impl Buf {
             let c = vec3(v.color[0] as f32, v.color[1] as f32, v.color[2] as f32) / 255.0 * tint;
             let mut color = rgba(c, 0.0);
             color[3] = v.color[3];
-            Vertex {
-                pos: xf.transform_point3(v.pos.into()).to_array(),
-                normal: (nm * Vec3::from(v.normal)).normalize_or(Vec3::Y).to_array(),
-                uv: v.uv,
-                color,
-            }
+            Vertex { pos: xf.transform_point3(v.pos.into()).to_array(), normal: (nm * Vec3::from(v.normal)).normalize_or(Vec3::Y).to_array(), uv: v.uv, color }
         }));
         self.idx.extend(other.idx.iter().map(|i| i + base));
     }
@@ -109,13 +121,7 @@ impl Buf {
     /// Box with chamfered edges; the chamfer interpolates normals, which reads as a painted edge highlight.
     pub fn bevel_box(&mut self, f: Frame3, half: Vec3, bevel: f32) {
         let b = bevel.min(half.min_element() * 0.6);
-        let sign = |i: usize| {
-            vec3(
-                if i & 1 == 0 { -1.0 } else { 1.0 },
-                if i & 2 == 0 { -1.0 } else { 1.0 },
-                if i & 4 == 0 { -1.0 } else { 1.0 },
-            )
-        };
+        let sign = |i: usize| vec3(if i & 1 == 0 { -1.0 } else { 1.0 }, if i & 2 == 0 { -1.0 } else { 1.0 }, if i & 4 == 0 { -1.0 } else { 1.0 });
         // One vertex per corner and axis: the faces keep exact normals.
         let mut id = [[0u32; 3]; 8];
         for (i, row) in id.iter_mut().enumerate() {
@@ -220,12 +226,7 @@ impl Buf {
         let f = Frame3::at(base);
         let (foot, cap) = (r * 0.9, r * 1.1);
         self.bevel_box(Frame3::at(base + Vec3::Y * foot * 0.25), vec3(r * 1.45, foot * 0.25, r * 1.45), 0.05);
-        self.lathe(
-            f,
-            &[(r * 1.35, foot * 0.5), (r * 1.38, foot * 0.75), (r * 1.12, foot)],
-            18,
-            true,
-        );
+        self.lathe(f, &[(r * 1.35, foot * 0.5), (r * 1.38, foot * 0.75), (r * 1.12, foot)], 18, true);
         self.flutes(f, r, foot, h - cap);
         let y = h - cap;
         self.lathe(f, &[(r * 0.9, y), (r * 1.08, y + cap * 0.12), (r * 0.95, y + cap * 0.24)], 18, true);

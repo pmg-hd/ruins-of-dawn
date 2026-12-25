@@ -393,10 +393,16 @@ impl Colossus {
         let dist = to.length();
         let dir = to.normalize_or(yaw_dir(self.yaw));
         self.face(f, 1.25);
-        if dist > 5.5 {
-            let d = steer::steer(f.ph, self.pos, dir, 1.6, &mut self.side);
-            self.vel += (d * if self.phase == 3 { 2.1 } else { 1.6 } - self.vel) * (1.0 - (-f.dt * 5.0).exp());
-        }
+        // Holds a distance where every blow can be read: comes closer, or gives ground when she is under its feet.
+        let speed = if self.phase == 3 { 2.1 } else { 1.6 };
+        let wish = if dist > 6.0 {
+            steer::steer(f.ph, self.pos, dir, 1.6, &mut self.side) * speed
+        } else if dist < 4.6 && steer::clear(f.ph, self.pos, -dir, 2.0) {
+            dir * -1.2
+        } else {
+            Vec3::ZERO
+        };
+        self.vel += (wish - self.vel) * (1.0 - (-f.dt * 5.0).exp());
         let facing = angle_diff(self.yaw, dir_yaw(dir)).abs() < 0.8;
         let patience = self.t > 3.0;
         if self.cooldown > 0.0 || !(facing || patience) || (dist > SLAM_REACH + 1.0 && !patience && self.phase != 2) {

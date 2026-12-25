@@ -1,6 +1,6 @@
 //! A bot that plays the main route with the real player controller.
-//! Slow and sensitive to the feel of the controls, so it only runs on demand: `cargo test bot -- --ignored --nocapture`.
-use super::build::{Leg, Move};
+//! It depends on the feel of the controls, so it only runs on demand: `cargo test bot -- --ignored --nocapture`.
+use super::build::{Flag, Leg, Move};
 use crate::{
     player::Player,
     types::*,
@@ -14,7 +14,7 @@ struct Bot {
     ph: Physics,
     p: Player,
     frames: u32,
-    log: Vec<String>,
+    secrets: usize,
 }
 
 fn flat(v: Vec3) -> Vec3 {
@@ -32,7 +32,7 @@ impl Bot {
         w.restore(last, &mut ph);
         ph.step(DT);
         let c = w.checkpoints[0];
-        Self { w, ph, p: Player::new(c.pos, c.yaw), frames: 0, log: vec![] }
+        Self { w, ph, p: Player::new(c.pos, c.yaw), frames: 0, secrets: 0 }
     }
 
     /// One step looking towards `dir`. `mv` is relative to that view.
@@ -41,6 +41,7 @@ impl Bot {
         set(&mut i);
         let mut ev = vec![];
         self.w.update(DT, &mut self.ph, self.p.pos, 0, &mut ev);
+        self.secrets += ev.iter().filter(|e| matches!(e, Event::Pickup(Pickup::Secret))).count();
         self.ph.step(DT);
         self.p.update(DT, &i, dir_yaw(dir), None, &mut self.w, &mut self.ph, &mut ev);
         self.frames += 1;
@@ -64,7 +65,7 @@ impl Bot {
             if done(self) {
                 return true;
             }
-            self.step(dir(self), mv, |_| {});
+            self.step(dir(self), mv, |i| i.jump.held = true);
         }
         done(self)
     }
@@ -79,6 +80,10 @@ impl Bot {
                 self.until(time, ahead, FWD, |b| b.grounded() && flat(to - b.p.pos).length() < 0.3)
             }
             Move::Drop => {
+                if self.grounded() {
+                    // Off an edge: forward until she lands lower down.
+                    return self.until(120, ahead, FWD, |b| b.grounded() && (b.p.pos.y - to.y).abs() < 0.2);
+                }
                 self.step(ahead(self), Vec2::ZERO, |i| i.crouch = press(true));
                 self.until(90, ahead, Vec2::ZERO, Self::grounded)
             }
@@ -109,7 +114,7 @@ impl Bot {
                 let wall = self.wall_at(to);
                 let along = (to - self.p.pos).with_y(0.0).dot(wall.cross(Vec3::Y));
                 let mv = vec2(along.signum(), 0.0);
-                self.until(600, |_| wall, mv, |b| flat(to - b.p.pos).dot(wall.cross(Vec3::Y)).abs() < 0.12 || b.p.state == MoveState::Dead);
+                self.until(600, |_| wall, mv, |b| flat(to - b.p.pos).dot(wall.cross(Vec3::Y)).abs() < 0.26 || b.p.state == MoveState::Dead);
                 self.settle() && self.hands(to) < 0.8
             }
             Move::Hop => {
@@ -125,11 +130,12 @@ impl Bot {
                 self.until(150, |_| wall, FWD, Self::grounded) && (self.p.pos.y - to.y).abs() < 0.2
             }
             Move::Vines => {
-                self.until(60, ahead, FWD, |b| b.p.state == MoveState::WallClimb);
+                let wall = ahead(self);
+                self.until(60, |_| wall, FWD, |b| b.p.state == MoveState::WallClimb);
                 if self.p.state != MoveState::WallClimb {
-                    self.step(ahead(self), FWD, |i| i.jump = press(true));
+                    self.step(wall, FWD, |i| i.jump = press(true));
                 }
-                self.until(600, |_| -Vec3::Z * -1.0, FWD, |b| b.grounded() && (b.p.pos.y - to.y).abs() < 0.3)
+                self.until(600, move |_| wall, FWD, |b| b.grounded() && (b.p.pos.y - to.y).abs() < 0.3)
             }
             Move::Swing if self.w.grapples.iter().any(|g| g.pos == to) => {
                 self.step(ahead(self), FWD, |i| i.jump = press(true));
@@ -171,7 +177,9 @@ impl Bot {
 
     /// Direction from her to the wall that carries the ledge at `p`.
     fn wall_at(&self, p: Vec3) -> Vec3 {
-        let on = |l: &&crate::world::Ledge| (p - l.a).dot((l.b - l.a).normalize()) > -0.1 && (p - l.b).dot((l.a - l.b).normalize()) > -0.1 && (l.a.y - p.y).abs() < 0.05;
+        let on = |l: &&crate::world::Ledge| {
+            (p - l.a).dot((l.b - l.a).normalize()) > -0.1 && (p - l.b).dot((l.a - l.b).normalize()) > -0.1 && (l.a.y - p.y).abs() < 0.05
+        };
         let gap = |l: &crate::world::Ledge| (p - l.a).dot(l.normal).abs();
         self.w.ledges.iter().filter(on).min_by(|a, b| gap(a).total_cmp(&gap(b))).map_or(Vec3::Z, |l| -l.normal)
     }
@@ -188,57 +196,232 @@ impl Bot {
         for _ in 0..1200 {
             let lane = |m: &&super::build::Mover| (to.z - m.a.z).abs() < 1.7 && (m.a.x - m.b.x).abs() > 1.0;
             let Some(m) = self.w.level.movers.iter().find(lane) else { return };
-            let soon = mover_pos(m, self.w.state.time + 0.4);
-            if (soon.x - self.p.pos.x).abs() < 0.9 {
+            let near = |ahead: f32| (mover_pos(m, self.w.state.time + ahead).x - self.p.pos.x).abs() < 1.0;
+            if near(0.0) && near(0.9) {
                 return;
             }
             self.step(Vec3::Z, Vec2::ZERO, |_| {});
         }
     }
-    /// Walks to the far edge of a moving slab, or waits for a lift to arrive.
+    /// Gets on the slab that passes between here and `to`, waits for it to stop by `to` and walks there.
     fn ride(&mut self, to: Vec3) -> bool {
-        if to.y > self.p.pos.y + 2.0 {
-            // Step on when the lift is down, then wait.
-            for _ in 0..900 {
-                let y = self.w.level.movers.iter().map(|m| mover_pos(m, self.w.state.time)).find(|p| p.y > 32.0).map_or(0.0, |p| p.y + 0.22);
-                if (y - self.p.pos.y).abs() < 0.05 {
-                    break;
-                }
-                self.step(Vec3::X, Vec2::ZERO, |_| {});
-            }
-            self.until(60, move |b| flat(to - b.p.pos).normalize_or(Vec3::X), vec2(0.0, 1.0), |b| (b.p.pos.x - to.x).abs() < 0.4);
-            return self.until(900, |_| Vec3::X, Vec2::ZERO, |b| (b.p.pos.y - to.y).abs() < 0.05);
-        }
-        self.until(60, |_| Vec3::Z, vec2(0.0, 1.0), |b| b.p.pos.z > to.z - 0.15);
-        self.grounded()
+        let from = self.p.pos;
+        let gap = |p: Vec3, q: Vec3| flat(p - q).abs().max_element();
+        let near = |m: &super::build::Mover, p: Vec3| gap(m.a, p).min(gap(m.b, p));
+        let score = |m: &super::build::Mover| near(m, from) + near(m, to) + (m.a.z - from.z).abs();
+        let Some(m) = self.w.level.movers.iter().min_by(|a, b| score(a).total_cmp(&score(b))).copied() else { return false };
+        let later = move |b: &Self, secs: f32| mover_pos(&m, b.w.state.time + secs) + Vec3::Y * 0.22;
+        let slab = move |b: &Self| later(b, 0.0);
+        let stop = if gap(m.a, to) + (m.a.y - to.y).abs() < gap(m.b, to) + (m.b.y - to.y).abs() { m.a } else { m.b } + Vec3::Y * 0.22;
+        let aboard = move |b: &Self| gap(slab(b), b.p.pos) < 1.0 && (slab(b).y - b.p.pos.y).abs() < 0.1;
+        self.until(
+            1500,
+            |_| Vec3::Z,
+            Vec2::ZERO,
+            |b| aboard(b) || [0.0, 0.8].iter().all(|t| gap(later(b, *t), from) < 3.0 && (later(b, *t).y - from.y).abs() < 0.1),
+        );
+        self.until(90, |b| flat(slab(b) - b.p.pos).normalize_or(Vec3::Z), vec2(0.0, 1.0), aboard);
+        self.until(1500, |_| Vec3::Z, Vec2::ZERO, |b| slab(b).distance(stop) < 0.05);
+        self.until(90, |b| flat(to - b.p.pos).normalize_or(Vec3::Z), vec2(0.0, 1.0), |b| flat(to - b.p.pos).length() < 0.3) && self.grounded()
+    }
+}
+
+/// What solving the block puzzle takes, using nothing but her controls.
+impl Bot {
+    fn at_checkpoint(id: u32) -> Self {
+        let mut b = Self::new();
+        b.w.restore(id, &mut b.ph);
+        b.ph.step(DT);
+        let c = b.w.checkpoints[id as usize];
+        b.p.respawn(c.pos, c.yaw);
+        b
+    }
+    fn walk(&mut self, x: f32, z: f32) {
+        let ahead = move |b: &Self| flat(vec3(x, 0.0, z) - b.p.pos).normalize_or(Vec3::Z);
+        let gap = move |b: &Self| flat(vec3(x, 0.0, z) - b.p.pos).length();
+        self.until(900, ahead, vec2(0.0, 1.0), |b| gap(b) < 1.0);
+        let there = self.until(200, ahead, vec2(0.0, 0.4), |b| gap(b) < 0.12);
+        assert!(there, "cannot walk to {x} {z}: {:?} at {:.2}", self.p.state, self.p.pos);
+    }
+    fn wait(&mut self, frames: u32) {
+        (0..frames).for_each(|_| self.step(Vec3::Z, Vec2::ZERO, |_| ()));
+    }
+    fn block(&self, id: usize) -> Vec3 {
+        self.w.blocks[id].pos
+    }
+    /// Holds the face seen when looking along `dir` and moves the block `metres` that way, or towards her if negative.
+    fn move_block(&mut self, id: usize, dir: Vec3, metres: f32) {
+        let from = self.block(id);
+        let hold = from - dir * (self.w.blocks[id].half.x + 0.55);
+        self.walk(hold.x, hold.z);
+        (0..12).for_each(|_| self.step(dir, vec2(0.0, 0.05), |_| ()));
+        self.step(dir, Vec2::ZERO, |i| i.interact = press(true));
+        assert_eq!(self.p.state, MoveState::Push, "cannot hold block {id} at {:.2} from {:.2}", self.block(id), self.p.pos);
+        let done = self.until(1500, |_| dir, vec2(0.0, metres.signum()), |b| (b.block(id) - from).dot(dir) * metres.signum() >= metres.abs());
+        assert!(done, "block {id} is stuck at {:.2}, {metres} m from {from:.2}", self.block(id));
+        self.wait(10);
+        self.step(dir, Vec2::ZERO, |i| i.interact = press(true));
+        self.wait(20);
+    }
+    fn pull_lever(&mut self, dir: Vec3) {
+        (0..8).for_each(|_| self.step(dir, vec2(0.0, 0.05), |_| ()));
+        self.step(dir, Vec2::ZERO, |i| i.interact = press(true));
+        assert_eq!(self.p.state, MoveState::Interact, "no lever within reach of {:.2}", self.p.pos);
+        self.wait(90);
     }
 }
 
 #[test]
-#[ignore = "slow, depends on the feel of the controls"]
+#[ignore = "depends on the feel of the controls"]
+fn bot_solves_the_puzzle() {
+    let mut b = Bot::at_checkpoint(Flag::PuzzleSolved.done_by() - 1);
+    b.walk(0.0, 252.0);
+    // The first block becomes a step under the balcony.
+    b.walk(1.4, 256.6);
+    b.move_block(0, -Vec3::X, 8.0);
+    b.walk(-9.6, 253.8);
+    b.move_block(0, Vec3::Z, 3.4);
+    // Up to the balcony, for the lever that opens the alcove.
+    b.walk(-8.2, 260.0);
+    let up = |b: &Bot, y: f32| b.grounded() && b.p.pos.y > y;
+    let (floor, west) = (b.p.pos.y, |_: &Bot| -Vec3::X);
+    b.step(-Vec3::X, vec2(0.0, 0.5), |i| i.jump = press(true));
+    b.until(90, west, vec2(0.0, 0.5), |b| b.p.pos.x < b.block(0).x + 0.4);
+    assert!(b.until(60, west, Vec2::ZERO, |b| up(b, floor + 0.9)), "cannot climb the block: {:?} at {:.2}", b.p.state, b.p.pos);
+    b.wait(20);
+    b.step(-Vec3::X, vec2(0.0, 1.0), |i| i.jump = press(true));
+    assert!(b.until(90, west, vec2(0.0, 0.4), Bot::hanging), "cannot reach the balcony: {:?} at {:.2}", b.p.state, b.p.pos);
+    b.wait(20);
+    assert!(b.until(150, west, vec2(0.0, 1.0), |b| up(b, floor + 4.0)), "cannot get onto the balcony: {:?} at {:.2}", b.p.state, b.p.pos);
+    b.walk(-12.0, 260.0);
+    b.pull_lever(-Vec3::X);
+    assert!(b.w.state.has(Flag::AlcoveOpen));
+    // Down beside the block and across to the alcove.
+    b.walk(-11.0, 258.0);
+    assert!(b.until(120, |_| Vec3::X, vec2(0.0, 1.0), |b| b.grounded() && b.p.pos.y < floor + 0.1), "cannot get down: {:.2}", b.p.pos);
+    b.walk(0.0, 257.0);
+    let side = b.block(1);
+    b.walk(12.0, side.z);
+    b.move_block(1, Vec3::X, 8.2 - side.x);
+    let plates = [0, 1].map(|k| b.w.level.plates[k].pos);
+    b.walk(6.4, 254.4);
+    b.walk(8.2, 254.2);
+    let far = plates[1].z - b.block(1).z;
+    b.move_block(1, Vec3::Z, far);
+    // The first block has to come back out from under the balcony.
+    b.walk(0.0, 258.0);
+    b.walk(-7.4, 260.0);
+    b.move_block(0, -Vec3::X, b.block(0).x - plates[0].x);
+    b.walk(-6.6, 257.6);
+    b.walk(plates[0].x, 257.6);
+    let far = plates[0].z - b.block(0).z;
+    b.move_block(0, Vec3::Z, far);
+    b.wait(60);
+    assert!(b.w.state.has(Flag::PlatesHeld), "blocks at {:.2} and {:.2}", b.block(0), b.block(1));
+    b.walk(0.0, 262.0);
+    b.walk(0.0, 270.2);
+    b.pull_lever(Vec3::Z);
+    assert!(b.w.state.has(Flag::PuzzleSolved));
+    b.wait(200);
+    b.walk(2.0, 271.4);
+    b.walk(0.6, 273.4);
+    b.walk(0.0, 280.0);
+    println!("puzzle solved in {:.0} s without thinking", b.frames as f32 * DT);
+}
+
+#[test]
+#[ignore = "depends on the feel of the controls"]
 fn bot_plays_the_main_route() {
     let mut b = Bot::new();
     let route = b.w.level.route.clone();
     let mut failures = vec![];
+    let mut resume = 0;
     for (k, leg) in route.iter().enumerate() {
+        if k < resume {
+            continue;
+        }
         let start = b.frames;
         let ok = b.play(leg);
         let state = b.p.state;
-        println!("{k:3} {:?} -> {:.1} {} in {:.1} s: {:?} at {:.2}", leg.how, leg.to, if ok { "ok" } else { "FAILED" }, (b.frames - start) as f32 * DT, state, b.p.pos);
+        println!(
+            "{k:3} {:?} -> {:.1} {} in {:.1} s: {:?} at {:.2}",
+            leg.how,
+            leg.to,
+            if ok { "ok" } else { "FAILED" },
+            (b.frames - start) as f32 * DT,
+            state,
+            b.p.pos
+        );
         if ok {
             continue;
         }
         failures.push(k);
         // Carry on from the next place where she stands on her feet.
         let Some(next) = route[k..].iter().find(|l| matches!(l.how, Move::Walk)) else { break };
+        println!("    carries on at {:.1}", next.from);
         b.p.respawn(next.from, 0.0);
-        b.log.push(format!("{leg:?}"));
-        if !std::ptr::eq(next, leg) {
-            // Skip the legs in between.
-            let to = next.from;
-            println!("    respawned at {to}");
-        }
+        resume = k + route[k..].iter().position(|l| std::ptr::eq(l, next)).unwrap_or(0);
     }
     println!("{:.0} s of pure movement, {} of {} legs failed: {failures:?}", b.frames as f32 * DT, failures.len(), route.len());
     assert!(failures.is_empty());
+}
+
+#[test]
+#[ignore = "depends on the feel of the controls"]
+fn bot_finds_every_secret() {
+    use Move::*;
+    const T: f32 = 7.5;
+    const Y: f32 = 19.2;
+    let ring = vec3(8.4, Y + 7.7, 322.0);
+    let ways: [(&str, Vec3, Vec<(Move, Vec3)>); 5] = [
+        ("meadow", vec3(-3.0, 0.4, -9.0), vec![(Walk, vec3(-3.4, 0.4, -14.0)), (Walk, vec3(-9.0, 0.4, -13.5))]),
+        (
+            "terrace slab",
+            vec3(12.0, 8.0, 63.6),
+            vec![(Walk, vec3(16.6, T, 63.6)), (Jump, vec3(21.0, T, 63.6)), (Walk, vec3(20.6, T, 63.6)), (Jump, vec3(16.6, 8.0, 63.6))],
+        ),
+        ("facade", vec3(-13.0, 19.4, 192.8), vec![(Walk, vec3(-20.0, Y, 192.8)), (Walk, vec3(-20.0, Y, 198.4)), (Walk, vec3(-17.6, Y, 198.4))]),
+        (
+            "niche",
+            vec3(-12.6, 23.7, 262.0),
+            vec![
+                (Walk, vec3(-12.8, 23.5, 263.6)),
+                (Grab, vec3(-13.7, 25.9, 263.6)),
+                (Shimmy, vec3(-13.7, 25.9, 270.5)),
+                (Drop, vec3(-13.4, 23.8, 270.5)),
+                (Walk, vec3(-12.4, 23.8, 272.4)),
+            ],
+        ),
+        (
+            "abyss",
+            vec3(0.0, 19.4, 322.0),
+            vec![
+                (Walk, vec3(2.6, Y, 322.0)),
+                (Swing, ring),
+                (Swing, vec3(14.2, Y, 322.0)),
+                (Walk, vec3(15.4, Y, 322.0)),
+                (Walk, vec3(13.6, Y, 322.0)),
+                (Swing, ring),
+                (Swing, vec3(1.0, Y, 322.0)),
+            ],
+        ),
+    ];
+    let mut failures = vec![];
+    for (name, start, legs) in ways {
+        let mut b = Bot::new();
+        b.p.respawn(start, 0.0);
+        b.wait(20);
+        for (how, to) in legs {
+            let ok = b.play(&Leg { how, from: b.p.pos, to });
+            println!("{name}: {how:?} -> {to:.1} {ok}: {:?} at {:.2}", b.p.state, b.p.pos);
+            if !ok {
+                failures.push(name);
+                break;
+            }
+        }
+        if b.secrets != 1 {
+            failures.push(name);
+        }
+    }
+    assert!(failures.is_empty(), "{failures:?}");
 }

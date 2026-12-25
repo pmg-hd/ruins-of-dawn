@@ -116,6 +116,10 @@ pub struct World {
     scene: level::scene::Scene,
 }
 
+fn closest(places: impl Iterator<Item = Vec3>, to: Vec3) -> Option<Vec3> {
+    places.min_by(|a, b| a.distance_squared(to).total_cmp(&b.distance_squared(to)))
+}
+
 impl World {
     pub fn new(gpu: &Gpu, r: &mut Renderer, ph: &mut Physics) -> Self {
         let mut level = level::build();
@@ -174,6 +178,21 @@ impl World {
     pub fn restore(&mut self, checkpoint: u32, ph: &mut Physics) {
         self.rewind(checkpoint, ph);
     }
+    /// Closest point of falling water, for the sound.
+    pub fn water_near(&self, ear: Vec3) -> Option<Vec3> {
+        let falls = self.level.waterfalls.iter().map(|w| {
+            let (top, foot) = (w.point(0.0, 0.0), w.point(0.0, 1.0));
+            let k = (ear - top).dot(foot - top) / (foot - top).length_squared().max(1e-3);
+            top.lerp(foot, k.clamp(0.0, 1.0))
+        });
+        closest(falls, ear)
+    }
+
+    /// Closest burning brazier, for the sound.
+    pub fn fire_near(&self, ear: Vec3) -> Option<Vec3> {
+        closest(self.level.fires.iter().map(|f| f.pos), ear)
+    }
+
     pub fn draw(&self, f: &mut Frame) {
         self.paint(f);
     }

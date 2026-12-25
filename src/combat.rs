@@ -31,6 +31,8 @@ const LOCK_CONE: f32 = 0.85;
 const MAGNET: f32 = 0.16;
 /// How long the pistols stay up after a shot from the hip.
 const HOLD: f32 = 0.9;
+/// Aiming again this soon after letting go moves the lock to the next target.
+const DOUBLE_TAP: f32 = 0.35;
 /// Accumulated look, in radians, that counts as a flick.
 const FLICK: f32 = 0.13;
 
@@ -119,6 +121,7 @@ pub struct Combat {
     next_shot: f32,
     since_shot: f32,
     hold: f32,
+    /// Hand of the last shot: 0 = left.
     hand: usize,
     flash: [f32; 2],
     tracers: Vec<Tracer>,
@@ -126,6 +129,8 @@ pub struct Combat {
     flick: f32,
     flick_ready: bool,
     since_aim: f32,
+    /// Target locked before the aim button was released.
+    last_locked: Option<u32>,
     melee: Option<Melee>,
     crescents: Vec<Crescent>,
     dodge_t: f32,
@@ -358,10 +363,14 @@ impl Combat {
         let targets = e.targets();
         if i.aim.held {
             self.update_lock(dt, i, &view, &targets, e, ph);
+            self.last_locked = self.locked;
             self.since_aim = 0.0;
         } else {
             self.locked = None;
             self.since_aim += dt;
+            if self.since_aim > DOUBLE_TAP {
+                self.last_locked = None;
+            }
         }
         if i.fire.held && !self.overheated {
             self.hold = HOLD;
@@ -389,10 +398,11 @@ impl Combat {
             targets.iter().filter(|t| Some(t.id) != skip && view.angle(t.pos) < LOCK_CONE && t.pos.distance(view.chest) < LOCK_RANGE && seen(t))
                 .min_by(|a, b| score(a).total_cmp(&score(b))).map(|t| t.id)
         };
-        // Tapping aim twice also goes to the next target, for devices without a quick look.
         let current = self.locked;
         if current.is_none() {
-            self.locked = ranked(None);
+            // A quick second tap skips the previous target: an alternative to the flick on touch screens.
+            let previous = self.last_locked.filter(|_| i.aim.pressed);
+            self.locked = ranked(previous).or_else(|| ranked(None));
             self.blind = 0.0;
         } else if self.boss_reveals_weak_point(e, targets) {
             self.locked = ranked(None).or(current);
@@ -447,6 +457,7 @@ impl Combat {
         self.next_shot = if burst { BURST_CADENCE } else { CADENCE };
         self.since_shot = 0.0;
         self.fired = true;
+        // `anim` alternates the recoil the same way, starting with the right arm.
         self.hand = 1 - self.hand;
         self.flash[self.hand] = 1.0;
         let side = if self.hand == 0 { 1.0 } else { -1.0 };
@@ -562,7 +573,7 @@ impl Combat {
         let side = if h == 0 { 1.0 } else { -1.0 };
         if !self.drawn() || (self.yank.is_some() && h == 0) {
             // Barrel down inside the holster. The grip points forward and a bit outwards, clear of the coat tails.
-            return holster(k, p, h, side) * at(0.004 * side, 0.052, 0.0) * turn(0.0, 180.0 + 22.0 * side, 0.0) * turn(90.0, 0.0, 0.0) * at(0.0, -0.05, 0.0);
+            return holster(k, p, h, side) * at(0.004 * side, 0.052, 0.004) * turn(-4.0, 0.0, 0.0) * turn(0.0, 180.0 + 22.0 * side, 0.0) * turn(90.0, 0.0, 0.0) * at(0.0, -0.05, 0.0);
         }
         let hand = bone(k, ["leftHand", "rightHand"][h], p, vec3(0.16 * side, 1.38, 0.5));
         // Barrel along the fingers, top towards the thumb (see the hand convention in `anim`).
@@ -593,7 +604,7 @@ impl Combat {
             push(Sprite::Star, 0.10 + 0.22 * k, self.time * 40.0 + h as f32, k, Vec3::ZERO);
             push(Sprite::Soft, 0.20 * k, 0.0, 0.9 * k, Vec3::ZERO);
             push(Sprite::Spark, 0.055 * k, 0.0, k, dir * (0.32 * k + 0.05));
-            f.lights.push(PointLight { pos: at, color: AETHER * 3.0 * k, radius: 4.5 });
+            f.lights.push(PointLight { pos: at, color: AETHER * 0.55 * k, radius: 3.0 });
         }
         if hot > 0.0 {
             let at = gun.transform_point3(vec3(0.0, 0.06, 0.09));
@@ -604,7 +615,7 @@ impl Combat {
     fn draw_crescent(&self, c: &Crescent, f: &mut Frame) {
         let k = c.t / 0.22;
         // Heights and tilts follow the three kicks: rising, roundhouse and spinning heel.
-        let (tilt, spin, size) = [(-62.0f32, 0.3f32, 1.25), (14.0, 1.0, 1.5), (-6.0, -1.0, 1.9)][c.step];
+        let (tilt, spin, size) = [(-62.0f32, 0.3f32, 1.08), (30.0, 1.0, 1.25), (-20.0, -1.0, 1.5)][c.step];
         let sweep = spin * (k * 1.6 - 0.7);
         let rot = Quat::from_rotation_y(c.yaw + sweep) * Quat::from_rotation_z(tilt.to_radians());
         let flip = if spin < 0.0 { -1.0 } else { 1.0 };
@@ -621,7 +632,7 @@ impl Combat {
             let pos = p.pos + yaw_dir(a) * 0.55 + Vec3::Y * lift * 1.9;
             f.particles.push(Particle { pos, size: 0.03, rot: 0.0, color: AETHER.extend(k * (1.0 - lift)), sprite: Sprite::Spark, additive: true, stretch: Vec3::Y * 0.28 });
         }
-        f.lights.push(PointLight { pos: p.chest(), color: AETHER * 1.6 * k, radius: 5.0 });
+        f.lights.push(PointLight { pos: p.chest(), color: AETHER * 0.5 * k, radius: 4.5 });
     }
 
     // ---------- Grapple ----------
@@ -777,5 +788,234 @@ fn hook(f: &mut Forge) {
         let around = turn(0.0, 0.0, n as f32 * 120.0);
         let prong = Solid::blade(&[(0.0, -0.005, 0.006, 0.0035), (0.026, 0.0, 0.010, 0.003), (0.040, -0.026, -0.018, 0.0015)]);
         f.lit(prong, around * at(0.0, 0.006, 0.024), 0.001, WHITE);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        game::STEP,
+        world::{Spawn, SpawnKind, physics::Surface},
+    };
+    use std::f32::consts::PI;
+
+    /// Player at the origin looking to +Z on a flat floor, with sleeping or awake guardians in front.
+    struct Range {
+        c: Combat,
+        p: Player,
+        e: Enemies,
+        ph: Physics,
+        cam: Camera,
+    }
+    impl Range {
+        fn new(spawns: &[(SpawnKind, f32, f32)]) -> Self {
+            let mut ph = Physics::new();
+            ph.add_box(vec3(0.0, -1.0, 0.0), vec3(40.0, 1.0, 40.0), Quat::IDENTITY, Surface::Stone);
+            ph.step(STEP);
+            let mut e = Enemies::default();
+            let spawns: Vec<Spawn> = spawns.iter().map(|&(kind, x, z)| Spawn { kind, pos: vec3(x, 0.0, z), yaw: PI, zone: 1 }).collect();
+            e.populate(&spawns);
+            let mut r = Self {
+                c: Combat { flick_ready: true, ..Default::default() },
+                p: Player::new(Vec3::ZERO, 0.0),
+                e,
+                ph,
+                cam: Camera { eye: vec3(0.0, 1.8, -3.5), target: vec3(0.0, 1.3, 6.0), ..Default::default() },
+            };
+            // Long enough to assemble, too short to reach the player.
+            let mut wake = vec![Event::Trigger(1)];
+            for _ in 0..80 {
+                r.e.simulate(STEP, Vec3::ZERO, None, &r.ph, &mut wake);
+                wake.clear();
+            }
+            r
+        }
+        fn step(&mut self, i: &Input) -> Vec<Event> {
+            let mut ev = vec![];
+            self.c.update(STEP, i, &mut self.p, &self.cam, &mut self.e, &self.ph, &mut ev);
+            ev
+        }
+        fn run(&mut self, frames: usize, i: &Input) -> Vec<Event> {
+            (0..frames).flat_map(|_| self.step(i)).collect()
+        }
+    }
+    const HELD: Btn = Btn { held: true, pressed: false, released: false };
+    const TAP: Btn = Btn { held: true, pressed: true, released: false };
+
+    fn hits(ev: &[Event]) -> Vec<(u32, f32)> {
+        ev.iter().filter_map(|e| if let Event::HitEnemy { id, amount, .. } = e { Some((*id, *amount)) } else { None }).collect()
+    }
+
+    #[test]
+    fn locked_shots_alternate_hands_and_hit() {
+        let mut r = Range::new(&[(SpawnKind::Archer, 3.0, 14.0)]);
+        let i = Input { aim: HELD, fire: HELD, ..Default::default() };
+        let mut hands = vec![];
+        let mut ev = vec![];
+        for _ in 0..60 {
+            ev.extend(r.step(&i));
+            if r.c.fired {
+                hands.push(r.c.hand);
+            }
+        }
+        assert_eq!(r.c.locked, Some(r.e.targets()[0].id));
+        assert!((6..=8).contains(&hands.len()), "{} shots per second", hands.len());
+        assert!(hands.windows(2).all(|w| w[0] != w[1]));
+        assert_eq!(hits(&ev).len(), hands.len());
+    }
+
+    #[test]
+    fn walls_stop_shots_and_locks() {
+        let mut r = Range::new(&[(SpawnKind::Archer, 0.0, 14.0)]);
+        r.ph.add_box(vec3(0.0, 3.0, 5.0), vec3(8.0, 3.0, 0.3), Quat::IDENTITY, Surface::Stone);
+        r.ph.step(STEP);
+        let ev = r.run(60, &Input { aim: HELD, fire: HELD, ..Default::default() });
+        assert_eq!(r.c.locked, None);
+        assert!(hits(&ev).is_empty());
+        assert!(ev.iter().any(|e| matches!(e, Event::Burst(Burst::Impact, at, _) if (at.z - 4.7).abs() < 0.05)));
+    }
+
+    #[test]
+    fn overheats_then_rearms() {
+        let mut r = Range::new(&[]);
+        let fire = Input { fire: HELD, ..Default::default() };
+        let limit = (0..600).find(|_| {
+            r.step(&fire);
+            r.c.overheated
+        });
+        assert!(limit.is_some_and(|n| n > 90), "{limit:?}");
+        assert!(!r.run(30, &fire).iter().any(|e| matches!(e, Event::Sfx(Sfx::Shot, _))));
+        r.run(90, &Input::default());
+        assert!(!r.c.overheated && r.c.heat < 0.3);
+        r.step(&fire);
+        assert!(r.c.fired);
+    }
+
+    #[test]
+    fn flick_and_double_tap_switch_the_target() {
+        let mut r = Range::new(&[(SpawnKind::Archer, -3.0, 13.0), (SpawnKind::Archer, 0.5, 13.0), (SpawnKind::Archer, 4.0, 13.0)]);
+        // The camera looks to +Z, so -X is on the right of the screen.
+        let at = |r: &Range| r.e.targets().iter().find(|t| Some(t.id) == r.c.locked).map_or(99.0, |t| t.pos.x);
+        let aim = Input { aim: HELD, ..Default::default() };
+        r.run(5, &aim);
+        let first = at(&r);
+        assert!((first - 0.5).abs() < 1.0, "{first}");
+        r.run(4, &Input { look: vec2(0.06, 0.0), ..aim });
+        assert!(at(&r) < -2.0, "{}", at(&r));
+        r.run(60, &aim);
+        assert!(at(&r) < -2.0, "a single flick moves once");
+        r.run(6, &Input::default());
+        assert_eq!(r.c.locked, None);
+        r.run(1, &Input { aim: TAP, ..Default::default() });
+        assert!(at(&r) > -2.0 && at(&r) < 98.0, "{}", at(&r));
+    }
+
+    #[test]
+    fn combo_connects_three_times_with_growing_damage() {
+        let mut r = Range::new(&[(SpawnKind::Sentinel, 0.0, 9.0)]);
+        let target = r.e.targets()[0].pos;
+        r.p.pos = (target - Vec3::Z * 1.5).with_y(0.0);
+        let mut ev = vec![];
+        let mut steps = vec![];
+        for n in 0..100 {
+            ev.extend(r.step(&Input { melee: if n % 12 == 0 && n < 60 { TAP } else { Btn::default() }, ..Default::default() }));
+            if r.p.state == MoveState::Melee {
+                steps.push(r.p.anim.combo);
+            }
+        }
+        steps.dedup();
+        assert_eq!(steps[..3], [0, 1, 2]);
+        let damage: Vec<f32> = hits(&ev).iter().map(|h| h.1).collect();
+        assert!(damage.len() >= 3 && damage[0] < damage[1] && damage[1] < damage[2], "{damage:?}");
+        assert!(ev.iter().any(|e| matches!(e, Event::SlowMo(_))));
+    }
+
+    #[test]
+    fn kick_misses_far_enemies() {
+        let mut r = Range::new(&[(SpawnKind::Archer, 0.0, 14.0)]);
+        let ev = r.run(40, &Input { melee: TAP, ..Default::default() });
+        assert!(hits(&ev).is_empty());
+    }
+
+    #[test]
+    fn focus_burst_needs_full_focus_and_does_not_overheat() {
+        let mut r = Range::new(&[(SpawnKind::Brute, 0.0, 14.0)]);
+        let go = Input { aim: HELD, melee: TAP, fire: HELD, ..Default::default() };
+        r.c.focus = 0.9;
+        r.step(&go);
+        assert_eq!(r.c.burst, 0.0);
+        r.p.state = MoveState::Ground;
+        r.run(60, &Input::default());
+        r.p.state = MoveState::Ground;
+        r.c.focus = 1.0;
+        let ev = r.step(&go);
+        assert!(ev.iter().any(|e| matches!(e, Event::SlowMo(t) if *t > 3.0)));
+        let shots = r.run((BURST_TIME / STEP) as usize - 2, &Input { aim: HELD, fire: HELD, ..Default::default() });
+        let count = shots.iter().filter(|e| matches!(e, Event::Sfx(Sfx::Shot, _))).count();
+        assert!(count >= 17, "{count}");
+        assert!(r.c.heat < 0.01 && !r.c.overheated);
+        r.run(5, &Input::default());
+        assert!(r.c.focus < 0.05);
+    }
+
+    /// Dodging right before the blade lands is rewarded once; walking is not.
+    #[test]
+    fn perfect_dodge_gives_focus_once() {
+        let mut r = Range::new(&[(SpawnKind::Sentinel, 0.0, 5.0)]);
+        let mut rewards = 0;
+        let mut dodge = 0.0;
+        for _ in 0..600 {
+            let mut ev = r.step(&Input::default());
+            rewards += ev.iter().filter(|e| matches!(e, Event::SlowMo(_))).count();
+            r.e.simulate(STEP, r.p.pos, None, &r.ph, &mut ev);
+            // The blow has just been emitted: she was already rolling.
+            dodge = if ev.iter().any(|e| matches!(e, Event::HurtPlayer { .. })) { 0.2 } else { dodge - STEP };
+            r.p.state = if dodge > 0.0 { MoveState::Dodge } else { MoveState::Ground };
+            if rewards > 0 {
+                break;
+            }
+        }
+        assert_eq!(rewards, 1);
+        assert!((r.c.focus - PERFECT_FOCUS).abs() < 1e-3);
+    }
+
+    /// Every phase falls with nothing but aim, fire and the offered grapple, in a reasonable time.
+    #[test]
+    fn colossus_can_be_beaten_with_player_inputs() {
+        let mut r = Range::new(&[(SpawnKind::Colossus, 0.0, 9.0)]);
+        let id = r.e.boss().map(|b| b.0);
+        assert_eq!(id, Some("enemy.colossus"));
+        let (mut phases, mut yanks, mut blows, mut closest) = (vec![], 0, 0, f32::MAX);
+        let end = (0..(240.0 / STEP) as u32).find(|_| {
+            let grapple = if r.c.prompt.is_some() { TAP } else { Btn::default() };
+            yanks += (r.c.prompt.is_some() && r.c.yank.is_none()) as u32;
+            r.p.hp = 1.0;
+            // The camera orbits to keep the boss in view, as the real one does while aiming.
+            let front = flat(r.e.boss.as_ref().map_or(Vec3::Z, |b| b.pos)).normalize_or(Vec3::Z);
+            (r.cam.eye, r.cam.target) = (Vec3::Y * 1.8 - front * 3.5, Vec3::Y * 2.0 + front * 6.0);
+            let mut ev = r.step(&Input { aim: HELD, fire: if r.c.heat < 0.9 { HELD } else { Btn::default() }, grapple, ..Default::default() });
+            r.e.simulate(STEP, r.p.pos, Some((Vec3::ZERO, 20.0)), &r.ph, &mut ev);
+            blows += ev.iter().filter(|e| matches!(e, Event::HurtPlayer { .. })).count();
+            phases.extend(r.e.boss().map(|b| b.2));
+            closest = r.e.boss.as_ref().map_or(closest, |b| closest.min(flat(b.pos - r.p.pos).length()));
+            r.e.alive() == 0
+        });
+        phases.dedup();
+        assert_eq!(phases, [1, 2, 3]);
+        assert!(closest > 3.0, "stands on top of the player: {closest} m");
+        assert!(yanks >= 1 && blows > 0, "{yanks} yanks, {blows} blows");
+        let seconds = end.expect("still standing") as f32 * STEP;
+        assert!((45.0..200.0).contains(&seconds), "{seconds} s");
+    }
+
+    #[test]
+    fn small_targets_win_over_the_body_around_them() {
+        let ph = Physics::new();
+        let target = |id, radius, z| Target { id, pos: vec3(0.0, 0.0, z), radius, boss: false, hp: 1.0 };
+        let all = [target(1, 1.5, 10.0), target(2, 0.4, 9.4)];
+        assert_eq!(trace(Vec3::ZERO, Vec3::Z, &all, &ph).target, Some(2));
+        assert_eq!(trace(vec3(1.0, 0.0, 0.0), Vec3::Z, &all, &ph).target, Some(1));
+        assert_eq!(trace(Vec3::ZERO, Vec3::X, &all, &ph).target, None);
     }
 }

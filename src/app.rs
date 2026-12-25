@@ -106,16 +106,16 @@ fn headless(o: &Options, path: &std::path::Path) -> Result<(), String> {
     if let Some(w) = o.warp { g.ui.screen = Screen::Play; g.warp(w) }
     let tex = gpu.offscreen();
     let view = tex.create_view(&Default::default());
-    let shoot = |g: &Game, r: &mut Renderer, p: &std::path::Path| { r.render(&gpu, &view, &g.frame(o.size, &TouchView::default(), Device::KeyboardMouse)); gpu.save_png(&tex, p) };
+    let shoot = |g: &mut Game, r: &mut Renderer, p: &std::path::Path| { r.render(&gpu, &view, &g.frame(o.size, &TouchView::default(), Device::KeyboardMouse)); gpu.save_png(&tex, p) };
     let total = o.frames.unwrap_or(60);
     let mut k = 0;
     for n in 0..total {
         g.update(crate::game::STEP + 1e-6, &o.script.at(n), &mut audio);
         if o.trace && n % 15 == 0 { trace(&g, n) }
-        if o.every.is_some_and(|e| n % e == e - 1) { k += 1; shoot(&g, &mut r, &path.with_file_name(format!("{}_{k:04}.png", path.file_stem().unwrap_or_default().to_string_lossy())))? }
+        if o.every.is_some_and(|e| n % e == e - 1) { k += 1; shoot(&mut g, &mut r, &path.with_file_name(format!("{}_{k:04}.png", path.file_stem().unwrap_or_default().to_string_lossy())))? }
     }
     if o.trace { trace(&g, total) }
-    shoot(&g, &mut r, path)
+    shoot(&mut g, &mut r, path)
 }
 
 /// Logged once reached: `tools/test_android.sh` waits for it.

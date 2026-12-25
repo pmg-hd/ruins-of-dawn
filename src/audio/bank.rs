@@ -1,6 +1,8 @@
-//! All synthesised material. Filled once by background threads and read by the audio callback without locks.
+//! All the material, recorded and synthesised. Filled once by background threads and read by the audio callback without locks.
 use super::{
+    ambience::{BEDS, Bed},
     instruments::{Inst, TIMBRES, Timbre},
+    recorded,
     sample::Sample,
     score::Song,
     sfx::{CUES, Cue},
@@ -15,6 +17,7 @@ use std::{
 pub struct Bank {
     timbres: [OnceLock<Vec<Sample>>; TIMBRES.len()],
     cues: [OnceLock<Vec<Sample>>; CUES],
+    beds: [OnceLock<Option<Sample>>; BEDS.len()],
     songs: [OnceLock<Song>; MUSIC.len()],
 }
 
@@ -24,6 +27,7 @@ impl Default for Bank {
         Self {
             timbres: std::array::from_fn(empty),
             cues: std::array::from_fn(empty),
+            beds: std::array::from_fn(|_| OnceLock::new()),
             songs: std::array::from_fn(|_| OnceLock::new()),
         }
     }
@@ -72,7 +76,10 @@ impl Bank {
         // Recorded lines are decoded here too, so that the first one does not stall a frame.
         crate::voice::preload();
         for cue in Cue::all() {
-            self.cues[cue.index()].get_or_init(|| cue.synthesise());
+            self.cues[cue.index()].get_or_init(|| recorded::takes(cue).unwrap_or_else(|| cue.synthesise()));
+        }
+        for bed in BEDS {
+            self.beds[bed as usize].get_or_init(|| recorded::bed(bed));
         }
     }
     fn fill_music(&self) {
@@ -86,6 +93,9 @@ impl Bank {
 
     pub fn cue(&self, cue: Cue) -> Option<&[Sample]> {
         self.cues[cue.index()].get().map(Vec::as_slice)
+    }
+    pub fn bed(&self, bed: Bed) -> Option<&Sample> {
+        self.beds[bed as usize].get()?.as_ref()
     }
     /// The zone of `inst` closest to `key`.
     pub fn zone(&self, inst: Inst, key: u8) -> Option<&Sample> {

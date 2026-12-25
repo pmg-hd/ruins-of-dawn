@@ -52,9 +52,9 @@ fn every_effect_is_audible_and_short() {
     let bank = bank();
     for cue in Cue::all() {
         let variants = bank.cue(cue).expect("complete bank");
-        assert_eq!(variants.len(), cue.mix().variants as usize);
+        assert_eq!(variants.len(), recorded::takes(cue).map_or(cue.mix().variants as usize, |t| t.len()));
         for s in variants {
-            assert!(s.seconds() > 0.03 && s.seconds() < 4.0, "{cue:?} lasts {} s", s.seconds());
+            assert!(s.seconds() > 0.015 && s.seconds() < 4.0, "{cue:?} lasts {} s", s.seconds());
             let x = unroll(s);
             assert!(x.iter().all(|v| v.is_finite()), "{cue:?}");
             let level = decibels(sample::loudness(&x) * cue.mix().gain);

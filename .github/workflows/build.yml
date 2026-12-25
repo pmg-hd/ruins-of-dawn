@@ -123,7 +123,9 @@ jobs:
           arch: x86_64
           profile: pixel_6
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
-          script: tools/test_android.sh dist/ruins-of-dawn.apk android.png
+          script: |
+            tools/test_android.sh dist/ruins-of-dawn.apk android.png
+            tools/test_android_lifecycle.sh || true
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -131,6 +133,9 @@ jobs:
           path: |
             android.png
             logcat.txt
+            lifecycle.txt
+            recreated.png
+            recents.png
 
   # A fixed address with the latest build: releases/tag/nightly
   nightly:

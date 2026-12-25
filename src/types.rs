@@ -110,6 +110,19 @@ pub struct Input { /// x right, y forward; length 0..1.
     pub mv: Vec2, /// Radians this frame; x right, y up.
     pub look: Vec2, pub jump: Btn, pub interact: Btn, pub grapple: Btn, pub dodge: Btn, pub fire: Btn, pub aim: Btn, pub melee: Btn,
     pub heal: Btn, pub walk: Btn, pub crouch: Btn, pub lamp: Btn, pub pause: Btn, pub confirm: Btn, pub back: Btn, pub nav: Vec2, pub device: Device }
+impl Input {
+    /// The buttons that drive Kaia.
+    fn actions(&mut self) -> [&mut Btn; 11] {
+        [&mut self.jump, &mut self.interact, &mut self.grapple, &mut self.dodge, &mut self.fire, &mut self.aim, &mut self.melee, &mut self.heal,
+            &mut self.walk, &mut self.crouch, &mut self.lamp]
+    }
+    /// Adds the presses and releases of an earlier frame that no fixed step has seen.
+    pub fn carry(&mut self, old: &Input) {
+        for (b, o) in self.actions().into_iter().zip(old.clone().actions()) { b.pressed |= o.pressed; b.released |= o.released }
+    }
+    /// Marks every press and release as seen.
+    pub fn consume(&mut self) { for b in self.actions() { b.pressed = false; b.released = false } }
+}
 
 // ---------- Movement and animation ----------
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
@@ -164,3 +177,18 @@ pub enum Event { Sfx(Sfx, Vec3), Shake(f32), Rumble(f32, f32), Burst(Burst, Vec3
 #[derive(Clone, Copy, Debug, PartialEq, Eq)] pub enum Pickup { Gem, Medkit, Secret }
 /// What combat and camera need from each enemy.
 #[derive(Clone, Copy, Debug)] pub struct Target { pub id: u32, pub pos: Vec3, pub radius: f32, pub hp: f32, pub boss: bool }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_press_waits_for_a_step() {
+        let tap = Btn { held: true, pressed: true, released: false };
+        let mut frame = Input::default();
+        frame.carry(&Input { jump: tap, ..Default::default() });
+        assert!(frame.jump.pressed && !frame.jump.held && !frame.fire.pressed);
+        frame.consume();
+        assert!(!frame.jump.pressed);
+    }
+}

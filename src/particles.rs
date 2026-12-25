@@ -85,7 +85,7 @@ const SLASH: &[Emitter] = &[
 ];
 const MAGIC: &[Emitter] = &[
     flash(fade(AETHER, 0.7), 0.8, 0.22),
-    ring(fade(AETHER, 0.8), 0.3, 6.0, 0.4),
+    ring(fade(AETHER, 0.55), 0.25, 4.0, 0.35),
     Emitter { gravity: -2.2, radius: 0.35, sway: 0.8, ..stars(9, PALE, fade(AETHER, 0.6), 0.10, 1.6, 0.95) },
     Emitter { count: 12, from: fade(AETHER, 0.9), to: fade(AETHER, 0.0), size: 0.07, grow: 0.3, speed: 1.5, life: 1.1, gravity: -1.8, radius: 0.4, sway: 1.0, ..BASE },
 ];

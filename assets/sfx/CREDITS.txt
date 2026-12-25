@@ -1,0 +1,103 @@
+Recorded sound effects, cut and layered by tools/build_sfx.py.
+
+100 CC0 metal and wood SFX, rubberduck, CC0 1.0
+  https://opengameart.org/content/100-cc0-metal-and-wood-sfx
+
+100 CC0 SFX, rubberduck, CC0 1.0
+  https://opengameart.org/content/100-cc0-sfx
+
+100 CC0 SFX #2, rubberduck, CC0 1.0
+  https://opengameart.org/content/100-cc0-sfx-2
+
+12 wet towel hitting/falling/punching floor sounds, Iwan 'qubodup' Gabovitch, CC0 1.0
+  https://opengameart.org/content/12-wet-towel-hittingfallingpunching-floor-sounds
+
+202 More Sound Effects, OwlishMedia, CC0 1.0
+  https://opengameart.org/content/202-more-sound-effects
+
+75 CC0 breaking / falling / hit sfx, rubberduck, CC0 1.0
+  https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx
+
+80 CC0 creature SFX, rubberduck, CC0 1.0
+  https://opengameart.org/content/80-cc0-creature-sfx
+
+80 CC0 creture SFX #2, rubberduck, CC0 1.0
+  https://opengameart.org/content/80-cc0-creture-sfx-2
+
+80 CC0 RPG SFX, rubberduck, CC0 1.0
+  https://opengameart.org/content/80-cc0-rpg-sfx
+
+Ambient Bird, Cricket and Frog, Blender Foundation, CC BY 3.0
+  https://opengameart.org/content/ambient-bird-cricket-and-frog
+
+Ambient Bird Sounds, isaiah658, CC0 1.0
+  https://opengameart.org/content/ambient-bird-sounds
+
+Ambient Mountain, River, Wind and Forest and Waterfall, Blender Foundation, CC BY 3.0
+  https://opengameart.org/content/ambient-mountain-river-wind-and-forest-and-waterfall
+
+Bird chirping sounds, syncopika, CC0 1.0
+  https://opengameart.org/content/bird-chirping-sounds
+
+Cave In, StarNinjas, CC0 1.0
+  https://opengameart.org/content/cave-in
+
+Fantasy Sound Effects (Tinysized SFX), Vehicle (Jan Schupke), CC0 1.0
+  https://opengameart.org/content/fantasy-sound-effects-tinysized-sfx
+
+Fantasy Weapons and Apparel SFX Library, Vehicle (Jan Schupke), CC0 1.0
+  https://opengameart.org/content/fantasy-weapons-and-apparel-sfx-library
+
+Fantozzi's Footsteps (Grass/Sand & Stone), Fantozzi, submitted by qubodup, CC0 1.0
+  https://opengameart.org/content/fantozzis-footsteps-grasssand-stone
+
+Fireplace Sound loop, PagDev, CC0 1.0
+  https://opengameart.org/content/fireplace-sound-loop
+
+Impact, Iwan 'qubodup' Gabovitch, CC0 1.0
+  https://opengameart.org/content/impact
+
+Impact Sounds, Kenney (www.kenney.nl), CC0 1.0
+  https://kenney.nl/assets/impact-sounds
+
+Magic Words + Healing Sound Effect, Spring Spring, CC0 1.0
+  https://opengameart.org/content/magic-words-healing-sound-effect
+
+Mechanical Sounds, BMacZero, CC0 1.0
+  https://opengameart.org/content/mechanical-sounds
+
+Medieval sound effects - Weapon Textures, Ben Jaszczak & Brian Nelson (Still North Media), submitted by MedicineStorm, CC0 1.0
+  https://opengameart.org/content/medieval-sound-effects-weapon-textures
+
+Muffled Distant Explosion, NenadSimic, CC0 1.0
+  https://opengameart.org/content/muffled-distant-explosion
+
+Park ambiences, Thimras, CC0 1.0
+  https://opengameart.org/content/park-ambiences
+
+Punch, Iwan 'qubodup' Gabovitch, CC0 1.0
+  https://opengameart.org/content/punch
+
+Scrapes, AntumDeluge, CC0 1.0
+  https://opengameart.org/content/scrapes
+
+Storm Arwen 2022, Tsorthan Grove, CC0 1.0
+  https://opengameart.org/content/storm-arwen-2022
+
+Swish - bamboo stick weapon swhoshes, Iwan 'qubodup' Gabovitch, CC0 1.0
+  https://opengameart.org/content/swish-bamboo-stick-weapon-swhoshes
+
+Teleport Spell, Ogrebane, CC0 1.0
+  https://opengameart.org/content/teleport-spell
+
+The Free Firearm Sound Library, Ben Jaszczak, Brian Nelson, Kevin Heras and Matthew Nanney, CC0 1.0
+  https://opengameart.org/content/the-free-firearm-sound-library
+
+Thwack Sounds, AntumDeluge (Jordan Irwin), CC0 1.0
+  https://opengameart.org/content/thwack-sounds
+
+UI Sound Effects (Button Clicks, User Feedback, Notifications), Robin Lamb, CC0 1.0
+  https://opengameart.org/content/ui-sound-effects-button-clicks-user-feedback-notifications
+
+Water Drops, CeoxBlackj, CC0 1.0
+  https://opengameart.org/content/water-drops

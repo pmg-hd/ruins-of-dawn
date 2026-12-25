@@ -30,12 +30,13 @@ struct SkinU {
 }
 @group(2) @binding(0) var<uniform> skin: SkinU;
 
+// Centroid: with MSAA, a plain value at the rim of a triangle is extrapolated and leaves black specks.
 struct VsOut {
     @builtin(position) clip: vec4f,
     @location(0) world: vec3f,
-    @location(1) normal: vec3f,
+    @location(1) @interpolate(perspective, centroid) normal: vec3f,
     @location(2) uv: vec2f,
-    @location(3) color: vec4f,   // tint; a = opacity
+    @location(3) @interpolate(perspective, centroid) color: vec4f,   // tint; a = opacity
     @location(4) fx: vec4f,      // flash, dissolve, phase, 1 = skinned
     @location(5) extra: vec4f,   // xyz = position from the face centre, w = wind weight
     @location(6) @interpolate(flat) head_fwd: vec3f,
@@ -161,12 +162,15 @@ fn skinned_vertex(v: SkinnedIn, b: Blend) -> VsOut {
     return extrude(o, normalize(rotate(b, v.outline.xyz) + vec3f(0.0, 1e-9, 0.0)), v.outline.w);
 }
 
-// Grows the hull so that the line keeps its width on screen up to 7 m, and thins out beyond.
+// Width of the line in metres: constant on screen up to 7 m, thinner beyond.
+fn line_width(dist: f32) -> f32 { return mat.outline.w * g.misc.x * min(dist, 7.0); }
+
 fn extrude(v: VsOut, n: vec3f, thickness: f32) -> VsOut {
     var o = v;
     let dist = distance(v.world, g.eye.xyz);
-    let width = mat.outline.w * thickness * g.misc.x * min(dist, 7.0);
-    o.world += n * width;
+    // Without MSAA a line thinner than a pixel breaks into dots.
+    let least = g.misc.z * dist * smoothstep(0.0, 0.2, thickness);
+    o.world += n * max(line_width(dist) * thickness, least);
     o.clip = g.view_proj * vec4f(o.world, 1.0);
     // Pushing the hull back hides the lines that would cross flat surfaces.
     o.clip.z += 0.00012 * o.clip.w;
@@ -210,12 +214,12 @@ fn character_ambient(n: vec3f) -> vec3f {
 }
 
 // Shade colour of the scenery, softened so that pale stone does not turn blue.
-fn scenery_shade() -> vec3f { return mix(mat.shade.rgb, vec3f(luma(mat.shade.rgb)), 0.38) * 1.04; }
+fn scenery_shade() -> vec3f { return mix(mat.shade.rgb, vec3f(luma(mat.shade.rgb)), 0.48) * 1.06; }
 
 // Shade colour of characters, lifted so that the dark side stays fresh instead of muddy.
 fn character_shade() -> vec3f {
     let c = mat.shade.rgb;
-    return min(mix(c, vec3f(luma(c)), 0.22) * 1.16, vec3f(1.0));
+    return min(mix(c, vec3f(luma(c)), 0.30) * 1.16, vec3f(1.0));
 }
 
 // Sunlight for characters, less yellow than on the ground.
@@ -255,11 +259,11 @@ fn foliage(in: VsOut, n0: vec3f, v: vec3f, s: Surface) -> vec3f {
     let lit = smoothstep(0.0, 0.45, dot(n, g.sun_dir.xyz)) * shadow;
     let tip = in.extra.w;
     let patches = noise(in.world.xz * 0.021).r - 0.5;
-    var albedo = saturation(s.albedo, 0.84) * (1.0 + vec3f(0.60, 0.22, -0.1) * patches) * mix(0.8, 1.08, tip);
+    var albedo = saturation(s.albedo, 0.92) * (1.0 + vec3f(0.60, 0.22, -0.1) * patches) * mix(0.8, 1.08, tip);
     let gust = smoothstep(0.55, 1.0, 0.5 + 0.5 * sin(in.world.x * 0.21 + in.world.z * 0.16 - g.eye.w * 1.3));
     albedo += albedo * vec3f(0.5, 0.5, 0.2) * gust * tip * 0.35;
     let dark = albedo * scenery_shade() * ambient_light(n);
-    let bright = albedo * g.sun_color.rgb * 0.98;
+    let bright = albedo * g.sun_color.rgb * 1.22;
     let through = pow(max(dot(-v, g.sun_dir.xyz), 0.0), 3.0) * shadow * tip;
     return mix(dark, max(bright, dark), lit) + albedo * vec3f(1.0, 0.9, 0.3) * through * 0.6;
 }
@@ -423,7 +427,11 @@ fn shade(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
     let burn = dissolve(in);
     let ink = mix(mat.outline.rgb, mat.outline.rgb * saturation(s.albedo, 1.6) * 2.2, 0.6);
     let light = clamp(luma(ambient_light(vec3f(0.0, 1.0, 0.0))), 0.25, 1.0);
-    return vec4f(apply_fog(ink * light, in.world) + burn, distance(in.world, g.eye.xyz));
+    // A line that had to be widened to one pixel loses contrast instead.
+    let dist = distance(in.world, g.eye.xyz);
+    let strength = clamp(line_width(dist) / max(g.misc.z * dist, 1e-6), 0.0, 1.0);
+    let line = mix(s.albedo * 0.7, ink, strength * strength) * light;
+    return vec4f(apply_fog(line, in.world) + burn, dist);
 }
 
 @fragment fn fs_shadow_cutout(in: VsOut) {

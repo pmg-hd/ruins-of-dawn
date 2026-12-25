@@ -1,10 +1,10 @@
 //! Models of the small interactive objects.
 use super::{
-    build::{Area, Mat, Model, buf},
+    build::{Mat, Model, buf},
     shapes::Frame3,
     temple::BLOCK_HALF,
 };
-use crate::{types::*, world::kit};
+use crate::types::*;
 use std::f32::consts::{PI, TAU};
 
 fn at0() -> Frame3 {
@@ -138,8 +138,4 @@ pub fn waystone(lit: bool) -> Model {
     let g = buf(&mut m, if lit { Mat::Glow } else { Mat::Rune });
     g.lathe(Frame3::at(Vec3::Y * 1.72), &[(0.0, -0.18), (0.1, 0.0), (0.0, 0.22)], 6, false);
     m
-}
-
-pub fn chest() -> Model {
-    kit::model_of("chest", Area::Puzzle)
 }

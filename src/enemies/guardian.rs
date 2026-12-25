@@ -209,7 +209,7 @@ impl Guardian {
         self.clock += f.dt;
         self.cooldown -= f.dt;
         self.guard -= f.dt;
-        self.flash = (self.flash - f.dt * 6.0).max(0.0);
+        self.flash = (self.flash - f.dt * 11.0).max(0.0);
         self.poise = (self.poise + f.dt * 9.0).min(stats(self.kind).poise);
         match self.mode {
             Mode::Dormant | Mode::Gone => {}

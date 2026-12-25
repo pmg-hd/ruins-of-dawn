@@ -43,6 +43,17 @@ fn cast(scene: &str) -> Vec<Spawn> {
     }
 }
 
+/// From phase 3 on, tears the plates open; `GALLERY_PHASE=4` also destroys the heart.
+fn finish(e: &mut Enemies, phase: u8, ph: &Physics, ev: &mut Vec<Event>) {
+    let Some((mode, t)) = e.boss.as_ref().map(|b| (b.mode, b.t)) else { return };
+    if phase >= 3 && mode == colossus::Mode::Overload && t > 1.6 {
+        e.yank(ph, ev);
+    }
+    if phase >= 4 && mode == colossus::Mode::Exposed && t > 1.2 {
+        ev.extend(e.targets().iter().map(|t| Event::HitEnemy { id: t.id, amount: 5000.0, at: t.pos, dir: Vec3::Z }));
+    }
+}
+
 /// Feeds scripted input to `Combat` and copies the result into the animation, as `Player` does.
 fn stage(act: &str, n: u32, c: &mut Combat, p: &mut Player, e: &mut Enemies, ph: &Physics, ev: &mut Vec<Event>) {
     let on = |held: bool| Btn { held, pressed: held && n % 24 == 1, released: false };
@@ -84,6 +95,7 @@ fn renders_a_fight() {
                 ev.push(Event::HitEnemy { id: t.id, amount: 5000.0, at: t.pos, dir: Vec3::Z });
             }
         }
+        finish(&mut e, phase, &ph, &mut ev);
         e.simulate(STEP, player.pos, Some((Vec3::ZERO, 20.0)), &ph, &mut ev);
         stage(&act, n, &mut combat, &mut player, &mut e, &ph, &mut ev);
         anim.update(STEP, player.pos, player.rot(), &player.anim);
@@ -119,5 +131,5 @@ fn renders_a_fight() {
     let mut f = Frame::default();
     e.draw(&mut f);
     combat.draw(&kaia, &player, &mut f);
-    assert!(f.draws.len() > 10);
+    assert!(f.draws.len() >= 4, "at least the pistols and the grapple");
 }

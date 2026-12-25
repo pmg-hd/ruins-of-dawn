@@ -1,8 +1,14 @@
 //! Offscreen demo scene to judge the look without the rest of the game:
 //! `RENDER_DEMO=out.png cargo test --lib render::demo -- --nocapture`. Without the variable it is a plain smoke test.
 //! `RENDER_VIEW` picks a camera of `view` and `RENDER_KAIA=yaw` replaces the mannequin with Kaia.
+//! `RENDER_EYE=x,y,z,tx,ty,tz` shows the real level instead, from `x,y,z` towards `tx,ty,tz`.
 use super::{Quality, Renderer};
-use crate::{character::Kaia, gpu::Gpu, types::*};
+use crate::{
+    character::Kaia,
+    gpu::Gpu,
+    types::*,
+    world::{World, physics::Physics},
+};
 use std::path::Path;
 
 /// Small mesh builder for test geometry.
@@ -157,6 +163,19 @@ fn cast_kaia(gpu: &Gpu, r: &mut Renderer, frame: &mut Frame, yaw: f32) {
     frame.skinned = vec![kaia.draw(0.0)];
 }
 
+/// The real level seen from `eye` towards `target`.
+fn level(gpu: &Gpu, r: &mut Renderer, eye: Vec3, target: Vec3) -> Frame {
+    let mut ph = Physics::new();
+    let mut world = World::new(gpu, r, &mut ph);
+    for _ in 0..30 {
+        world.update(1.0 / 60.0, &mut ph, target, 0, &mut vec![]);
+    }
+    let camera = Camera { eye, target, ..Default::default() };
+    let mut frame = Frame { time: 3.0, camera, env: world.env, player_pos: target, ..Default::default() };
+    world.draw(&mut frame);
+    frame
+}
+
 /// Named cameras for `RENDER_VIEW`.
 fn view(name: &str, frame: &mut Frame, yaw: f32) {
     let camera = |eye: Vec3, target: Vec3, fov_y| Camera { eye, target, fov_y, ..Default::default() };
@@ -234,6 +253,10 @@ fn renders_demo_scene() {
         let name = std::env::var("RENDER_VIEW").unwrap_or_default();
         let yaw = std::env::var("RENDER_KAIA").ok().and_then(|v| v.parse().ok());
         view(&name, &mut demo.frame, yaw.unwrap_or(2.6));
+        if let Ok(points) = std::env::var("RENDER_EYE") {
+            let v: Vec<f32> = points.split(',').filter_map(|n| n.trim().parse().ok()).collect();
+            demo.frame = level(&gpu, &mut r, Vec3::from_slice(&v[..3]), Vec3::from_slice(&v[3..6]));
+        }
         if let Some(yaw) = yaw {
             demo.frame.particles.clear();
             cast_kaia(&gpu, &mut r, &mut demo.frame, yaw);

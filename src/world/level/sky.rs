@@ -18,20 +18,14 @@ fn temple() -> Environment {
     }
 }
 fn abyss() -> Environment {
-    Environment {
-        sun_color: vec3(0.82, 0.95, 1.0),
-        ambient: vec3(0.42, 0.54, 0.74),
-        fog_color: vec3(0.08, 0.24, 0.34),
-        fog_density: 0.01,
-        ..temple()
-    }
+    Environment { sun_color: vec3(0.82, 0.95, 1.0), ambient: vec3(0.42, 0.54, 0.74), fog_color: vec3(0.08, 0.24, 0.34), fog_density: 0.01, ..temple() }
 }
 fn shaft() -> Environment {
     Environment {
         sun_dir: vec3(-0.08, -0.98, 0.12),
         sun_color: vec3(1.0, 0.95, 0.84),
-        ambient: vec3(0.52, 0.6, 0.76),
-        fog_color: vec3(0.2, 0.32, 0.44),
+        ambient: vec3(0.56, 0.58, 0.7),
+        fog_color: vec3(0.26, 0.33, 0.42),
         ..temple()
     }
 }
@@ -59,14 +53,8 @@ fn sanctuary() -> Environment {
 }
 
 /// (depth where it takes over, metres of transition, environment).
-const STOPS: [(f32, f32, fn() -> Environment); 6] = [
-    (-1e3, 1.0, outdoors),
-    (199.0, 9.0, temple),
-    (300.0, 8.0, abyss),
-    (355.0, 6.0, shaft),
-    (374.0, 9.0, dawn),
-    (424.0, 7.0, sanctuary),
-];
+const STOPS: [(f32, f32, fn() -> Environment); 6] =
+    [(-1e3, 1.0, outdoors), (199.0, 9.0, temple), (300.0, 8.0, abyss), (355.0, 6.0, shaft), (374.0, 9.0, dawn), (424.0, 7.0, sanctuary)];
 
 pub fn environment(p: Vec3) -> Environment {
     let mut env = outdoors();
@@ -110,7 +98,7 @@ pub fn kill_height(p: Vec3) -> f32 {
         z if z < 142.0 => 3.5,
         z if z < 302.0 => 6.0,
         z if z < 358.0 => 5.0,
-        z if z < 374.0 => 10.0,
+        z if z < 379.0 => 10.0,
         _ => 28.0,
     }
 }

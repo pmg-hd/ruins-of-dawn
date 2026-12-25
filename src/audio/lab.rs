@@ -175,13 +175,20 @@ fn write_wav(path: &std::path::Path, x: &[f32]) {
     std::fs::write(path, b).expect("write wav");
 }
 
-/// Writes half a minute of the ambient bed alone, outdoors and inside.
+/// Writes half a minute of the ambient bed alone in several places.
 #[test]
 #[ignore = "tool: AUDIO_OUT=dir cargo test --lib audio::lab::export_ambience -- --ignored"]
 fn export_ambience() {
     let Some(dir) = std::env::var_os("AUDIO_OUT").map(std::path::PathBuf::from) else { return };
-    for (name, music) in [("outdoors", Music::Explore), ("inside", Music::Temple)] {
-        let take = Take { seconds: 30.0, music, sfx_volume: 0.9, ..Default::default() };
+    let near = Some(vec3(2.0, 0.0, -5.0));
+    let places = [
+        ("outdoors", Surroundings::default()),
+        ("inside", Surroundings { indoors: true, ..Default::default() }),
+        ("waterfall", Surroundings { water: near, ..Default::default() }),
+        ("brazier", Surroundings { indoors: true, fire: near, ..Default::default() }),
+    ];
+    for (name, around) in places {
+        let take = Take { seconds: 30.0, sfx_volume: 0.9, around, ..Default::default() };
         write_wav(&dir.join(format!("ambience_{name}.wav")), &render_with(bank(), &take));
     }
 }

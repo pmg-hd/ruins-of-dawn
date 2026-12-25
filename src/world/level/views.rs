@@ -1,0 +1,54 @@
+//! Renders the level from free viewpoints, to judge the art without playing up to a place.
+//!
+//!     VIEWS="name:eye>target;name:eye>target>where_kaia_stands;..." VIEWS_OUT=dir cargo test views -- --ignored
+//!
+//! Every place is `x,y,z`.
+use crate::{
+    audio::Audio,
+    game::Game,
+    gpu::Gpu,
+    render::{Quality, Renderer},
+    types::*,
+    ui::Screen,
+};
+
+fn point(s: &str) -> Vec3 {
+    let mut n = s.split(',').map(|n| n.trim().parse::<f32>().expect("a number"));
+    let mut next = || n.next().expect("three numbers");
+    vec3(next(), next(), next())
+}
+
+#[test]
+#[ignore = "needs a GPU and the VIEWS variable"]
+fn views() {
+    let list = std::env::var("VIEWS").expect("VIEWS");
+    let out = std::path::PathBuf::from(std::env::var("VIEWS_OUT").expect("VIEWS_OUT"));
+    let size = (960, 540);
+    let gpu = Gpu::new(None, size).expect("a GPU");
+    let mut r = Renderer::new(&gpu, Quality::High);
+    let mut g = Game::new(&gpu, &mut r);
+    let mut audio = Audio::new(None);
+    let tex = gpu.offscreen();
+    let view = tex.create_view(&Default::default());
+    g.ui.screen = Screen::Play;
+    for shot in list.split(';').filter(|s| !s.trim().is_empty()) {
+        let (name, rest) = shot.split_once(':').expect("name:eye>target");
+        let p: Vec<_> = rest.split('>').map(point).collect();
+        let (eye, target) = (p[0], p[1]);
+        let stand = p.get(2).copied();
+        for _ in 0..90 {
+            g.player.respawn(stand.unwrap_or(eye), dir_yaw(target - eye));
+            g.update(crate::game::STEP + 1e-6, &Input::default(), &mut audio);
+        }
+        g.cam.cam.eye = eye;
+        g.cam.cam.target = target;
+        let mut f = g.frame(size, &crate::input::TouchView::default(), Device::KeyboardMouse);
+        if stand.is_none() {
+            f.skinned.clear();
+        }
+        f.ui = UiFrame::default();
+        r.render(&gpu, &view, &f);
+        gpu.save_png(&tex, &out.join(format!("{}.png", name.trim()))).expect("a writable folder");
+        println!("{name}: {} draws, {} lights, {} particles", f.draws.len(), f.lights.len(), f.particles.len());
+    }
+}

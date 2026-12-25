@@ -1,5 +1,5 @@
 //! Ties the systems together: fixed 60 Hz step, event dispatch and `Frame` assembly.
-use crate::{anim::Animator, audio::Audio, camera::CameraRig, character::Kaia, combat::Combat, enemies::Enemies, gpu::Gpu, input::TouchView,
+use crate::{anim::Animator, audio::{Audio, Surroundings}, camera::CameraRig, character::Kaia, combat::Combat, enemies::Enemies, gpu::Gpu, input::TouchView,
     player::Player, render::{Quality, Renderer}, types::*, ui::{Hud, Screen, Ui, UiAction}, voice::Voice, world::{World, physics::Physics}};
 
 pub const STEP: f32 = 1.0 / 60.0;
@@ -10,7 +10,8 @@ pub const STEP: f32 = 1.0 / 60.0;
 pub struct Game {
     pub world: World, pub ph: Physics, pub player: Player, pub cam: CameraRig, pub enemies: Enemies, pub combat: Combat, pub kaia: Kaia,
     pub anim: Animator, pub ui: Ui, pub checkpoint: u32, pub particles: crate::particles::Particles,
-    time: f32, acc: f32, slowmo: f32, hurt: f32, fade: f32, dead_t: f32, fps: f32, music: Music, voice: Voice, stats: Stats,
+    time: f32, acc: f32, slowmo: f32, hurt: f32, fade: f32, dead_t: f32, fps: f32, music: Music, voice: Voice, stats: Stats, /// Input that waits for the next fixed step: above 60 Hz many frames run none.
+    pending: Input,
 }
 #[derive(Clone, Copy, Debug, Default)] pub struct Stats { pub shots: u32, pub hits: u32, pub kills: u32, pub deaths: u32, pub seconds: f32 }
 
@@ -22,7 +23,7 @@ impl Game {
         let c = world.checkpoints[0];
         Self { enemies: Enemies::new(gpu, r), combat: Combat::new(gpu, r), kaia: Kaia::new(gpu, r), ui: Ui::new(gpu, r), anim: Animator::new(),
             player: Player::new(c.pos, c.yaw), cam: CameraRig::new(c.yaw), world, ph, checkpoint: 0, particles: Default::default(),
-            time: 0.0, acc: 0.0, slowmo: 0.0, hurt: 0.0, fade: 1.0, dead_t: 0.0, fps: 60.0, music: Music::None, voice: Voice::default(), stats: Stats::default() }
+            time: 0.0, acc: 0.0, slowmo: 0.0, hurt: 0.0, fade: 1.0, dead_t: 0.0, fps: 60.0, music: Music::None, voice: Voice::default(), stats: Stats::default(), pending: Input::default() }
     }
 
     /// Jumps to a checkpoint with a consistent world (also used by tests).
@@ -56,23 +57,28 @@ impl Game {
         if self.ui.screen == Screen::Play && i.pause.pressed { self.ui.screen = Screen::Pause; ev.push(Event::Sfx(Sfx::UiAccept, self.player.pos)); }
         else { for a in self.ui.update(dt, i, &mut ev) { self.ui_action(a, audio, &mut req) } }
 
-        let live = matches!(self.ui.screen, Screen::Play | Screen::Title | Screen::Ending | Screen::Dead);
+        let live = matches!(self.ui.screen, Screen::Play | Screen::Title | Screen::Ending | Screen::Dead) || self.ui.live_backdrop();
         if live {
             let scale = if self.slowmo > 0.0 { 0.35 } else { 1.0 };
             self.slowmo = (self.slowmo - dt).max(0.0);
             self.acc += dt * scale;
             let mut inp = if self.ui.screen == Screen::Play { i.clone() } else { Input::default() };
-            let look = inp.look; inp.look = Vec2::ZERO;
+            if self.ui.screen == Screen::Play { inp.carry(&self.pending) }
+            // The first step sees the whole turn of the frame, to tell a flick from slow aiming; the camera applies it once.
+            let look = inp.look * self.cam.sensitivity;
+            inp.look = look;
             while self.acc >= STEP {
                 self.acc -= STEP;
                 self.step(&inp, &mut ev);
-                for b in [&mut inp.jump, &mut inp.interact, &mut inp.grapple, &mut inp.dodge, &mut inp.fire, &mut inp.aim, &mut inp.melee, &mut inp.heal,
-                    &mut inp.walk, &mut inp.crouch, &mut inp.lamp] { b.pressed = false; b.released = false; }
+                inp.consume();
+                inp.look = Vec2::ZERO;
             }
-            inp.look = look * self.cam.sensitivity;
+            inp.look = Vec2::ZERO;
+            self.pending = inp.clone();
+            inp.look = look;
             let lock = self.combat.locked.and_then(|id| self.enemies.targets().into_iter().find(|t| t.id == id)).map(|t| t.pos);
             self.cam.update(dt, &inp, &self.player, lock, &self.world, &self.ph);
-            if self.ui.screen == Screen::Title { self.cam.yaw += dt * 0.05 }
+            if self.ui.screen == Screen::Title || self.ui.live_backdrop() { self.cam.yaw += dt * 0.05 }
         }
         if live { self.voice.update(dt) }
         self.dispatch(ev, audio, &mut req);
@@ -93,6 +99,12 @@ impl Game {
         if m != self.music { self.music = m; audio.music(m) }
         let d = (self.cam.cam.target - self.cam.cam.eye).normalize_or(Vec3::Z);
         audio.set_listener(self.cam.cam.eye, d.cross(Vec3::Y).normalize_or(Vec3::X));
+        let eye = self.cam.cam.eye;
+        audio.surroundings(Surroundings {
+            indoors: self.world.env.indoor > 0.5,
+            water: self.world.water_near(eye),
+            fire: self.world.fire_near(eye),
+        });
         audio.update(dt);
         req
     }
@@ -101,7 +113,11 @@ impl Game {
         match a {
             UiAction::NewGame => { self.new_game(); self.ui.screen = Screen::Play }
             UiAction::Resume => self.ui.screen = Screen::Play,
-            UiAction::RestartCheckpoint => { self.warp(self.checkpoint); self.ui.screen = Screen::Play }
+            // From the title screen this is "Continue".
+            UiAction::RestartCheckpoint => {
+                self.warp(if self.ui.screen == Screen::Title { self.ui.checkpoint().unwrap_or(self.checkpoint) } else { self.checkpoint });
+                self.ui.screen = Screen::Play
+            }
             UiAction::QuitToTitle => { self.new_game(); self.ui.screen = Screen::Title }
             UiAction::Exit => req.push(Request::Exit),
             UiAction::Quality(q) => req.push(Request::Quality(q)),
@@ -124,6 +140,7 @@ impl Game {
         let (pos, rot) = (self.player.pos, self.player.rot());
         self.anim.set_talking(self.ui.talking());
         self.anim.update(STEP, pos, rot, &self.player.anim);
+        self.kaia.look_at(self.player.anim.look_at);
         self.kaia.update(STEP, pos, rot, &self.anim.pose, &self.anim.face, self.world.wind);
         self.particles.update(STEP);
         for e in ev.iter() { match e { Event::Burst(b, p, d) => self.particles.burst(*b, *p, *d), Event::HurtPlayer { .. } => {} _ => {} } }
@@ -146,17 +163,17 @@ impl Game {
             Event::Shake(a) => self.cam.shake(a),
             Event::Rumble(s, t) => req.push(Request::Rumble(s, t)),
             Event::EnemyDied(_) => self.stats.kills += 1,
-            Event::Checkpoint(id) => self.checkpoint = id,
+            Event::Checkpoint(id) => { self.checkpoint = id; self.ui.set_checkpoint(Some(id)) }
             Event::Say(l) => self.ui.say(l),
             Event::Hint(l) => self.ui.hint(l),
             Event::Pickup(p) => match p { Pickup::Gem => self.player.gems += 1, Pickup::Medkit => self.player.medkits = (self.player.medkits + 1).min(5), Pickup::Secret => self.player.secrets += 1 },
             Event::SlowMo(t) => self.slowmo = self.slowmo.max(t),
-            Event::RelicTaken => self.ui.screen = Screen::Ending,
+            Event::RelicTaken => { self.ui.stats = Some(self.stats); self.ui.screen = Screen::Ending }
             Event::Trigger(_) | Event::HitEnemy { .. } | Event::HurtPlayer { .. } | Event::Burst(..) => {}
         } }
     }
 
-    pub fn frame(&self, size: (u32, u32), touch: &TouchView, device: Device) -> Frame {
+    pub fn frame(&mut self, size: (u32, u32), touch: &TouchView, device: Device) -> Frame {
         let mut f = Frame { time: self.time, camera: self.cam.cam, env: self.world.env, hurt: self.hurt, fade: self.fade, player_pos: self.player.pos,
             slowmo: if self.slowmo > 0.0 { 1.0 } else { 0.0 }, ..Default::default() };
         self.world.draw(&mut f);
@@ -168,8 +185,9 @@ impl Game {
         let lock = self.combat.locked.and_then(|id| self.enemies.targets().into_iter().find(|t| t.id == id))
             .and_then(|t| project(&self.cam.cam, aspect, t.pos).map(|p| (p, t.hp)));
         let hud = Hud { hp: self.player.hp, medkits: self.player.medkits, gems: self.player.gems, secrets: self.player.secrets, focus: self.combat.focus,
-            heat: self.combat.heat, prompt: self.player.prompt, objective: self.world.objective, boss: self.enemies.boss(), lock,
+            heat: self.combat.heat, prompt: self.combat.prompt.or(self.player.prompt), objective: self.world.objective, boss: self.enemies.boss(), lock,
             reticle: self.combat.aim.is_some(), fps: self.fps };
+        self.ui.grapple_mark = self.player.grapple_at.and_then(|p| project(&self.cam.cam, aspect, p));
         self.ui.draw(&mut f.ui, aspect, &hud, touch, device);
         f
     }

@@ -79,17 +79,7 @@ pub struct Island {
 }
 impl Default for Island {
     fn default() -> Self {
-        Self {
-            discs: vec![],
-            flats: vec![],
-            paths: vec![],
-            bumps: 0.35,
-            depth: 26.0,
-            seed: 0.0,
-            step: 1.0,
-            solid: true,
-            grass: 1.0,
-        }
+        Self { discs: vec![], flats: vec![], paths: vec![], bumps: 0.35, depth: 26.0, seed: 0.0, step: 1.0, solid: true, grass: 1.0 }
     }
 }
 
@@ -248,21 +238,26 @@ impl Island {
         for k in 0..RINGS.len() - 1 {
             let (t0, t1) = (RINGS[k], RINGS[k + 1]);
             let p = [self.cliff_point(a, t0), self.cliff_point(a, t1), self.cliff_point(b, t1), self.cliff_point(b, t0)];
-            let shade = |t: f32| {
-                let rock = vec3(1.0, 0.98, 0.95).lerp(vec3(0.5, 0.6, 0.82), smooth(0.05, 1.0, t));
-                if k == 0 { grass } else { rock }
-            };
+            let shade = |p: Vec3, t: f32| if k == 0 { grass } else { strata(p) * Vec3::ONE.lerp(vec3(0.52, 0.62, 0.84), smooth(0.08, 1.0, t)) };
             for tri in [[0, 1, 2], [0, 2, 3]] {
                 let n = (p[tri[1]] - p[tri[0]]).cross(p[tri[2]] - p[tri[0]]).normalize_or(Vec3::Y);
                 let ids = tri.map(|i| {
                     let t = if i == 0 || i == 3 { t0 } else { t1 };
                     let rim = if i < 2 { a } else { b };
-                    side.vert(p[i], self.cliff_normal(rim, t, n), box_uv(p[i], n, side.uv_scale), shade(t), 0.0)
+                    side.vert(p[i], self.cliff_normal(rim, t, n), box_uv(p[i], n, side.uv_scale), shade(p[i], t), 0.0)
                 });
                 side.tri(ids[0], ids[1], ids[2]);
             }
         }
     }
+}
+
+/// Beds of the cliffs: wavy layers of cream, rose and slate.
+fn strata(p: Vec3) -> Vec3 {
+    let y = p.y * 0.17 + noise(p * 0.05) * 0.9 + noise(p * 0.19) * 0.3;
+    let k = (y * TAU).sin() * 0.5 + 0.5;
+    let warm = vec3(1.0, 0.96, 0.9).lerp(vec3(0.99, 0.89, 0.84), smooth(0.3, 0.7, noise(p * 0.03 + Vec3::splat(4.0)) * 0.5 + 0.5));
+    warm.lerp(vec3(0.8, 0.84, 0.93), smooth(0.55, 0.95, k) * 0.75)
 }
 
 /// Grass colour ramp: teal in the hollows, warm lime on the rises.
@@ -437,11 +432,7 @@ fn flower(g: &mut Buf, kind: usize, rng: &mut Rng) {
     let head = at + lean + Vec3::Y * h;
     let s = vec3(0.012, 0.0, 0.0);
     let green = vec3(0.42, 0.68, 0.34);
-    let st = [
-        g.vert(at - s, Vec3::Y, [0.0; 2], green, 0.0),
-        g.vert(at + s, Vec3::Y, [0.0; 2], green, 0.0),
-        g.vert(head, Vec3::Y, [0.0; 2], green, 0.9),
-    ];
+    let st = [g.vert(at - s, Vec3::Y, [0.0; 2], green, 0.0), g.vert(at + s, Vec3::Y, [0.0; 2], green, 0.0), g.vert(head, Vec3::Y, [0.0; 2], green, 0.9)];
     g.tri(st[0], st[1], st[2]);
     let color = PETALS[kind.min(3)];
     let (r, turn) = (rng.range(0.055, 0.085), rng.range(0.0, TAU));
@@ -486,7 +477,7 @@ pub fn boulder(center: Vec3, size: Vec3, seed: i32) -> Buf {
                 let n = n.normalize();
                 let ids = t.map(|k| {
                     let h = ((q[k].y - center.y) / size.y * 0.5 + 0.5).clamp(0.0, 1.0);
-                    let c = vec3(0.7, 0.76, 0.86).lerp(vec3(1.0, 0.99, 0.95), h);
+                    let c = vec3(0.7, 0.76, 0.86).lerp(Vec3::ONE, h) * strata(q[k]);
                     let moss = smooth(0.55, 0.9, n.y) * smooth(0.5, 0.9, h);
                     g.vert(q[k], n, box_uv(q[k], n, 7.0), c.lerp(vec3(0.68, 0.84, 0.5), moss * 0.7), 0.0)
                 });
@@ -559,11 +550,8 @@ fn canopy(g: &mut Buf, c: Vec3, r: f32, mid: Vec3, reach: f32, hue: f32, rng: &m
 }
 fn leaf_colors(hue: f32) -> (Vec3, Vec3) {
     // 0 = green, 1 = golden, 2 = blossom.
-    let set = [
-        (vec3(0.18, 0.46, 0.4), vec3(0.68, 0.86, 0.36)),
-        (vec3(0.68, 0.42, 0.26), vec3(1.0, 0.86, 0.42)),
-        (vec3(0.66, 0.4, 0.62), vec3(1.0, 0.82, 0.86)),
-    ];
+    let set =
+        [(vec3(0.18, 0.46, 0.4), vec3(0.68, 0.86, 0.36)), (vec3(0.68, 0.42, 0.26), vec3(1.0, 0.86, 0.42)), (vec3(0.66, 0.4, 0.62), vec3(1.0, 0.82, 0.86))];
     let k = (hue.clamp(0.0, 1.999)) as usize;
     let t = hue.clamp(0.0, 2.0) - k as f32;
     (set[k].0.lerp(set[k + 1].0, t), set[k].1.lerp(set[k + 1].1, t))
@@ -613,9 +601,8 @@ fn leaf_card(g: &mut Buf, p: Vec3, normal: Vec3, size: f32, t: f32, rng: &mut Rn
     let color = vec3(0.72, 0.9, 0.42).lerp(vec3(0.34, 0.66, 0.4), t) * rng.range(0.9, 1.06);
     let k = (rng.unit() * 4.0).floor();
     let (u0, v0) = ((k % 2.0) * 0.5, (k / 2.0).floor() * 0.5);
-    let ids = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)].map(|(a, b): (f32, f32)| {
-        g.vert(p + (x * a + y * b) * size, n, [u0 + (a * 0.25 + 0.25), v0 + (b * 0.25 + 0.25)], color, 0.12)
-    });
+    let ids = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
+        .map(|(a, b): (f32, f32)| g.vert(p + (x * a + y * b) * size, n, [u0 + (a * 0.25 + 0.25), v0 + (b * 0.25 + 0.25)], color, 0.12));
     g.idx.extend([ids[0], ids[1], ids[2], ids[0], ids[2], ids[3]]);
 }
 
@@ -660,18 +647,20 @@ pub fn waterfall(b: &mut Builder, top: Vec3, out: Vec3, width: f32, drop: f32) {
     let w = Waterfall { top, out, width, drop };
     b.level.waterfalls.push(w);
     let side = Vec3::Y.cross(out);
-    let g = b.buf(Mat::Water, top);
-    const ROWS: usize = 16;
-    const COLS: usize = 8;
+    let g = b.buf(Mat::Fall, top);
+    const ROWS: usize = 18;
+    const COLS: usize = 10;
     let base = g.verts.len() as u32;
+    let repeats = (width / 3.0).round().max(1.0);
     for r in 0..=ROWS {
         let t = r as f32 / ROWS as f32;
         for c in 0..=COLS {
             let u = c as f32 / COLS as f32 - 0.5;
             let n = (out + Vec3::Y * 0.3 + side * u * 0.9).normalize();
-            // Foam at the edges, at the lip and towards the end of the fall.
-            let foam = 0.45 + 0.4 * (u.abs() * 2.0).powi(3) + 0.35 * t * t;
-            g.vert(w.point(u, t), n, [u + 0.5, t], vec3(0.72, 0.93, 1.0), foam);
+            // Ragged at the sides, dissolving into spray at the bottom.
+            let alpha = (1.0 - (u.abs() * 2.0).powi(6)) * (1.0 - t).powf(0.55) * (t * 30.0 + 0.4).min(1.0);
+            let color = vec3(0.6, 0.88, 0.98).lerp(Vec3::ONE, (0.25 + t).min(1.0));
+            g.vert(w.point(u, t), n, [(u + 0.5) * repeats, t * drop / 26.0], color, alpha);
         }
     }
     let stride = COLS as u32 + 1;

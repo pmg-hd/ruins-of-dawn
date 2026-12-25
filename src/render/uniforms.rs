@@ -37,7 +37,8 @@ pub struct Globals {
     pub shadow: [f32; 4],
     /// xyz = centre of the far cascade, w = number of point lights.
     pub shadow_center: [f32; 4],
-    /// x = outline scale for the current field of view, y = steps of the cloud sea.
+    /// x = outline scale for the current field of view, y = steps of the cloud sea,
+    /// z = thinnest outline at 1 m, in metres.
     pub misc: [f32; 4],
     pub lights: [LightU; MAX_LIGHTS],
 }
@@ -60,13 +61,16 @@ pub struct MaterialU {
     pub outline: [f32; 4],
 }
 
+/// Thicker outlines, in metres at 1 m, stop looking like ink.
+const MAX_OUTLINE: f32 = 0.0035;
+
 impl MaterialU {
     pub fn new(m: &Material) -> Self {
         Self {
             color: lin(m.color.truncate()).extend(m.color.w).to_array(),
             shade: lin(m.shade).extend(0.5).to_array(),
             emissive: lin(m.emissive).extend(0.0).to_array(),
-            outline: lin(m.outline_color).extend(m.outline).to_array(),
+            outline: lin(m.outline_color).extend(m.outline.min(MAX_OUTLINE)).to_array(),
         }
     }
 }

@@ -55,7 +55,7 @@ fn draw_guardian(m: &Models, g: &Guardian, time: f32, f: &mut Frame) {
     // Turquoise while calm, crimson from the instant a blow is announced.
     let (tone, color) = mood(charge > 0.0 || g.mode == Mode::Engage);
     let dissolve = g.dissolve();
-    draw_pieces(f, &g.rig, pieces, |_| tone, g.flash * 0.7, dissolve);
+    draw_pieces(f, &g.rig, pieces, |_| tone, g.flash * 0.2, dissolve);
     if let Some((dir, k)) = g.cutting() {
         draw_cut(m, g.pos + Vec3::Y * 1.2, g.yaw, dir, 1.95, k, f);
     }
@@ -110,7 +110,7 @@ fn draw_bow(g: &Guardian, m: &Models, time: f32, f: &mut Frame) {
     let (width, alpha) = if locked { (0.055, 0.95) } else { (0.025, 0.25 + 0.35 * charge) };
     let end = g.aim + dir * 3.0;
     beam(f, grip + dir * 0.4, end, width, CRIMSON.lerp(Vec3::ONE, if locked { 0.45 } else { 0.1 }).extend(alpha));
-    sprite(f, Sprite::Ring, g.aim, 0.32 + 1.1 * (1.0 - charge), 0.0, CRIMSON.extend(0.35 + 0.5 * charge));
+    sprite(f, Sprite::Ring, g.aim, 0.2 + 0.5 * (1.0 - charge), 0.0, CRIMSON.extend(0.15 + 0.45 * charge));
 }
 
 fn draw_colossus(m: &Models, b: &Colossus, time: f32, f: &mut Frame) {
@@ -120,12 +120,12 @@ fn draw_colossus(m: &Models, b: &Colossus, time: f32, f: &mut Frame) {
     let weak = |k: usize| match k {
         HEART => b.heart_open() || b.mode == colossus::Mode::Dying,
         k if (CORE..WRIST).contains(&k) => b.core_alive(k - CORE),
-        k if k >= WRIST => b.stuck_hand() == Some(k - WRIST),
+        k if k >= WRIST => b.phase == 1 && b.stuck_hand() == Some(k - WRIST),
         _ => false,
     };
     let tone = |k: usize| usize::from(weak(k) || (rage && k < CORE && k != HEART));
     let dissolve = b.dissolve();
-    draw_pieces(f, &b.rig, &m.colossus, tone, b.flash * 0.35, dissolve);
+    draw_pieces(f, &b.rig, &m.colossus, tone, b.flash * 0.22, dissolve);
     if dissolve > 0.0 {
         return;
     }
@@ -133,7 +133,7 @@ fn draw_colossus(m: &Models, b: &Colossus, time: f32, f: &mut Frame) {
     for k in (HEART..COUNT).filter(|&k| weak(k)) {
         let j = b.rig.joint(k);
         let at = if k >= WRIST { j.pos } else { j.point(Vec3::Z * 0.35) };
-        glow(f, at, 1.5 + 0.4 * pulse, CRIMSON, 0.55);
+        glow(f, at, 0.95 + 0.25 * pulse, CRIMSON, 0.4);
         sprite(f, Sprite::Ring, at, 0.85 + 0.35 * pulse, 0.0, CRIMSON.lerp(Vec3::ONE, 0.4).extend(0.9 - 0.5 * pulse));
     }
     if let Some((dir, k)) = b.sweeping() {

@@ -117,7 +117,7 @@ struct Encounter {
 pub struct Enemies {
     models: Models,
     guardians: Vec<Guardian>,
-    boss: Option<Colossus>,
+    pub(crate) boss: Option<Colossus>,
     hazards: Hazards,
     tokens: Tokens,
     drops: Vec<Loot>,
@@ -144,7 +144,7 @@ impl Enemies {
     }
 
     /// One fixed step without a `World`, so tests can run it on its own.
-    fn simulate(&mut self, dt: f32, player: Vec3, arena: Option<(Vec3, f32)>, ph: &Physics, ev: &mut Vec<Event>) {
+    pub(crate) fn simulate(&mut self, dt: f32, player: Vec3, arena: Option<(Vec3, f32)>, ph: &Physics, ev: &mut Vec<Event>) {
         self.time += dt;
         self.near_miss = false;
         self.tokens.gap -= dt;
@@ -182,7 +182,7 @@ impl Enemies {
         self.reward(dt, ev);
     }
 
-    fn populate(&mut self, spawns: &[Spawn]) {
+    pub(crate) fn populate(&mut self, spawns: &[Spawn]) {
         self.spawns = spawns.to_vec();
         self.encounters.clear();
         for s in spawns {

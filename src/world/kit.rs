@@ -1,6 +1,6 @@
 //! Loads `assets/kit/kit.bin` (packed dungeon pieces) and turns every `Mat` into a renderer material.
 use super::level::{
-    build::{Area, Builder, Mat, Model},
+    build::{Builder, Mat},
     shapes::{Buf, Frame3},
 };
 use crate::{assets, gpu::Gpu, render::Renderer, types::*};
@@ -53,15 +53,15 @@ pub fn piece(name: &str) -> Option<&'static Buf> {
 }
 
 /// Adds a decorative piece to the static geometry.
+/// Corners of the box that contains a piece.
+pub fn bounds(name: &str) -> Option<(Vec3, Vec3)> {
+    let v = &piece(name)?.verts;
+    Some(v.iter().map(|v| Vec3::from(v.pos)).fold((Vec3::MAX, Vec3::MIN), |(lo, hi), p| (lo.min(p), hi.max(p))))
+}
 pub fn place(b: &mut Builder, name: &str, f: Frame3, scale: f32) {
     let Some(p) = piece(name) else { return };
     let mat = if b.area.indoors() { Mat::KitDeep } else { Mat::Kit };
     b.buf(mat, f.at).append(p, Mat4::from_scale_rotation_translation(Vec3::splat(scale), f.rot, f.at));
-}
-
-pub fn model_of(name: &str, area: Area) -> Model {
-    let mat = if area.indoors() { Mat::KitDeep } else { Mat::Kit };
-    piece(name).map(|p| Model::from([(mat, p.clone())])).unwrap_or_default()
 }
 
 fn texture(gpu: &Gpu, r: &mut Renderer, name: &str, repeat: bool) -> Option<TexId> {
@@ -88,6 +88,8 @@ pub fn materials(gpu: &Gpu, r: &mut Renderer) -> BTreeMap<Mat, MatId> {
     let mural = tex("mural.png", false);
     let mural_glow = tex("mural_glow.png", false);
     let leaf = tex("leaf.png", false);
+    let banner = tex("banner.png", false);
+    let fall = tex("fall.png", true);
     let ivy = tex("ivy.png", false);
     let shaft = tex("shaft.png", false);
     let mist = tex("mist.png", true);
@@ -101,13 +103,14 @@ pub fn materials(gpu: &Gpu, r: &mut Renderer) -> BTreeMap<Mat, MatId> {
             Mat::StoneDeep => Material { base: stone, color: vec4(0.6, 0.71, 0.82, 1.0), shade: vec3(0.5, 0.57, 0.76), ..base },
             Mat::Paving => Material { base: paving, color: vec4(0.98, 0.98, 0.94, 1.0), shade: vec3(0.6, 0.68, 0.88), ..base },
             Mat::PavingDeep => Material { base: paving, color: vec4(0.64, 0.75, 0.84, 1.0), shade: vec3(0.5, 0.57, 0.76), ..base },
-            Mat::Rock => Material { base: rock, shade: vec3(0.56, 0.62, 0.86), ..base },
+            Mat::Rock => Material { base: rock, color: vec4(0.95, 0.96, 0.98, 1.0), shade: vec3(0.56, 0.62, 0.86), ..base },
             Mat::Ground | Mat::Path => Material { base: ground, shade: vec3(0.5, 0.66, 0.72), ..base },
-            Mat::Trim => Material { color: vec4(1.0, 0.97, 0.86, 1.0), emissive: vec3(0.3, 0.27, 0.18), shade: vec3(0.78, 0.76, 0.86), outline: 0.012, ..base },
+            Mat::Trim => Material { color: vec4(1.0, 0.97, 0.86, 1.0), emissive: vec3(0.52, 0.46, 0.3), shade: vec3(0.86, 0.8, 0.8), ..base },
+            Mat::Marble => Material { base: ground, color: vec4(0.84, 0.9, 0.9, 1.0), shade: vec3(0.58, 0.68, 0.86), double_sided: true, ..base },
             Mat::Gold => Material { base: gold, color: vec4(1.0, 0.93, 0.76, 1.0), shade: vec3(0.76, 0.68, 0.7), emissive: vec3(0.05, 0.035, 0.01), ..base },
             Mat::Frieze => Material { base: frieze, shade: vec3(0.74, 0.62, 0.62), emissive: vec3(0.04, 0.03, 0.01), ..base },
             Mat::Wood => Material { base: wood, shade: vec3(0.55, 0.52, 0.72), ..base },
-            Mat::Kit => Material { base: kit, double_sided: true, ..base },
+            Mat::Kit => Material { base: kit, color: vec4(0.88, 0.9, 0.9, 1.0), shade: vec3(0.6, 0.64, 0.84), double_sided: true, ..base },
             Mat::KitDeep => Material { base: kit_deep, double_sided: true, shade: vec3(0.48, 0.54, 0.84), ..base },
             Mat::Glow => Material { color: aether.extend(1.0), emissive: aether * 1.7, shading: Shading::Unlit, ..base },
             Mat::Ember => Material { color: vec4(1.0, 0.8, 0.45, 1.0), emissive: vec3(1.5, 0.8, 0.3), shading: Shading::Unlit, ..base },
@@ -115,9 +118,12 @@ pub fn materials(gpu: &Gpu, r: &mut Renderer) -> BTreeMap<Mat, MatId> {
             Mat::Rune => Material { color: vec4(0.2, 0.32, 0.5, 1.0), emissive: vec3(0.0, 0.03, 0.05), ..base },
             Mat::Leaf => Material { base: leaf, shading: Shading::Foliage, alpha: Alpha::Cutout, double_sided: true, shade: vec3(0.46, 0.62, 0.74), ..base },
             Mat::Vine => Material { base: ivy, shading: Shading::Foliage, alpha: Alpha::Cutout, double_sided: true, shade: vec3(0.5, 0.64, 0.74), ..base },
+            Mat::Banner => Material { base: banner, shading: Shading::Foliage, alpha: Alpha::Cutout, double_sided: true, shade: vec3(0.56, 0.6, 0.8), ..base },
             Mat::Grass => Material { shading: Shading::Foliage, double_sided: true, shade: vec3(0.5, 0.68, 0.72), ..base },
-            Mat::Water => Material { color: vec4(0.75, 0.95, 1.0, 0.85), shading: Shading::Water, alpha: Alpha::Blend, double_sided: true, ..base },
-            Mat::Streak => Material { base: streak, color: vec4(0.95, 1.0, 1.0, 0.8), shading: Shading::Unlit, alpha: Alpha::Blend, double_sided: true, ..base },
+            Mat::Fall => Material { base: fall, color: vec4(0.86, 0.98, 1.0, 0.92), shading: Shading::Unlit, alpha: Alpha::Blend, double_sided: true, ..base },
+            Mat::Streak => {
+                Material { base: streak, color: vec4(0.95, 1.0, 1.0, 0.8), shading: Shading::Unlit, alpha: Alpha::Blend, double_sided: true, ..base }
+            }
             Mat::Shaft => Material { base: shaft, color: vec4(0.8, 0.93, 1.0, 0.34), shading: Shading::Unlit, alpha: Alpha::Blend, double_sided: true, ..base },
             Mat::Mist => Material { base: mist, color: vec4(0.24, 0.62, 0.8, 0.6), shading: Shading::Unlit, alpha: Alpha::Blend, double_sided: true, ..base },
         }

@@ -21,6 +21,8 @@ pub enum Mat {
     Ground,
     Path,
     Trim,
+    /// Smooth carved stone of the statues.
+    Marble,
     Gold,
     /// Ornamental band; the texture repeats along U and fills V.
     Frieze,
@@ -34,14 +36,16 @@ pub enum Mat {
     Rune,
     Leaf,
     Vine,
+    Banner,
     Grass,
-    Water,
+    /// Standing sheet of a waterfall.
+    Fall,
     Streak,
     Shaft,
     Mist,
 }
 impl Mat {
-    pub const ALL: [Mat; 24] = [
+    pub const ALL: [Mat; 26] = [
         Mat::Stone,
         Mat::StoneDeep,
         Mat::Paving,
@@ -50,6 +54,7 @@ impl Mat {
         Mat::Ground,
         Mat::Path,
         Mat::Trim,
+        Mat::Marble,
         Mat::Gold,
         Mat::Frieze,
         Mat::Wood,
@@ -61,8 +66,9 @@ impl Mat {
         Mat::Rune,
         Mat::Leaf,
         Mat::Vine,
+        Mat::Banner,
         Mat::Grass,
-        Mat::Water,
+        Mat::Fall,
         Mat::Streak,
         Mat::Shaft,
         Mat::Mist,
@@ -97,14 +103,14 @@ impl Area {
         match self {
             Area::Cliffs => [(-1e3, 216.0), NONE],
             Area::Clearing => [(-1e3, 232.0), NONE],
-            Area::Exterior => [(-1e3, 262.0), NONE],
+            Area::Exterior => [(-1e3, 247.0), NONE],
             Area::Shell => [(-1e3, 203.4), (372.0, 1e3)],
             Area::Vista => [(-1e3, 216.0), (372.0, 1e3)],
-            Area::Nave => [(150.0, 262.0), NONE],
-            Area::Puzzle => [(214.0, 292.0), NONE],
-            Area::Guard => [(254.0, 330.0), NONE],
-            Area::Abyss => [(278.0, 366.0), NONE],
-            Area::Shaft => [(326.0, 392.0), NONE],
+            Area::Nave => [(150.0, 279.0), NONE],
+            Area::Puzzle => [(200.0, 303.0), NONE],
+            Area::Guard => [(244.0, 359.0), NONE],
+            Area::Abyss => [(275.0, 379.0), NONE],
+            Area::Shaft => [(299.0, 392.0), NONE],
             Area::Arena => [(358.0, 1e3), NONE],
             Area::Relic => [(384.0, 1e3), NONE],
         }
@@ -122,6 +128,7 @@ pub fn tile(mat: Mat) -> f32 {
         Mat::Rock => 7.0,
         Mat::Ground | Mat::Path => 9.0,
         Mat::Paving | Mat::PavingDeep => 5.0,
+        Mat::Marble => 3.0,
         Mat::Gold | Mat::Trim => 1.2,
         _ => 4.0,
     }
@@ -149,6 +156,9 @@ pub struct Chunk {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Flag {
     ClearingWon,
+    WestSeal,
+    EastSeal,
+    DoorOpen,
     AlcoveOpen,
     PlatesHeld,
     PuzzleSolved,
@@ -159,8 +169,11 @@ pub enum Flag {
     RelicTaken,
 }
 impl Flag {
-    pub const ALL: [Flag; 9] = [
+    pub const ALL: [Flag; 12] = [
         Flag::ClearingWon,
+        Flag::WestSeal,
+        Flag::EastSeal,
+        Flag::DoorOpen,
         Flag::AlcoveOpen,
         Flag::PlatesHeld,
         Flag::PuzzleSolved,
@@ -173,11 +186,16 @@ impl Flag {
     pub fn done_by(self) -> u32 {
         match self {
             Flag::ClearingWon => 4,
-            Flag::AlcoveOpen | Flag::PlatesHeld | Flag::PuzzleSolved => 5,
-            Flag::GuardSealed | Flag::GuardWon => 6,
-            Flag::ArenaSealed | Flag::BossWon => 9,
+            Flag::WestSeal | Flag::EastSeal | Flag::DoorOpen => 5,
+            Flag::AlcoveOpen | Flag::PlatesHeld | Flag::PuzzleSolved => 6,
+            Flag::GuardSealed | Flag::GuardWon => 7,
+            Flag::ArenaSealed | Flag::BossWon => 10,
             Flag::RelicTaken => u32::MAX,
         }
+    }
+    /// The ways to the seals cross the void: a fall on one of them must not put out the other seal.
+    pub fn outlives_a_fall(self) -> bool {
+        matches!(self, Flag::WestSeal | Flag::EastSeal | Flag::DoorOpen)
     }
 }
 
@@ -218,6 +236,21 @@ pub struct Gate {
     pub secs: f32,
 }
 /// Platform that travels between two points forever.
+/// What feeds a conduit.
+#[derive(Clone, Copy, Debug)]
+pub enum Power {
+    Plate(usize),
+    Flag(Flag),
+}
+/// Channel or emblem of light: asleep or running.
+#[derive(Clone, Debug)]
+pub struct Conduit {
+    pub models: [usize; 2],
+    pub at: Vec3,
+    /// Sparks run along it while it is lit.
+    pub path: Vec<Vec3>,
+    pub power: Power,
+}
 #[derive(Clone, Copy, Debug)]
 pub struct Mover {
     pub model: usize,
@@ -250,8 +283,6 @@ pub struct LeverDef {
 pub struct Item {
     pub kind: Pickup,
     pub pos: Vec3,
-    /// Hidden inside this chest until it is opened.
-    pub chest: Option<u32>,
 }
 #[derive(Clone, Copy, Debug)]
 pub enum Action {
@@ -345,6 +376,7 @@ pub struct Level {
     pub items: Vec<Item>,
     pub triggers: Vec<TriggerDef>,
     pub encounters: Vec<Encounter>,
+    pub conduits: Vec<Conduit>,
     pub fires: Vec<Fire>,
     /// Steady lights: crystals, murals, shafts.
     pub lamps: Vec<PointLight>,
@@ -509,13 +541,18 @@ impl Builder {
     }
     /// Ring to hook the grapple on, hanging from `anchor`.
     pub fn grapple(&mut self, pos: Vec3, rope: f32, anchor: Vec3) {
+        self.grapple_facing(pos, rope, anchor, Vec3::Z);
+    }
+    /// Same, for a crossing along `dir`.
+    pub fn grapple_facing(&mut self, pos: Vec3, rope: f32, anchor: Vec3, dir: Vec3) {
+        let side = Vec3::Y.cross(dir);
         self.level.grapples.push(GrapplePoint { pos, rope });
         self.buf(Mat::Gold, pos).tube(&[anchor, pos + Vec3::Y * 0.42], 0.05, 0.05, 8);
         let circle = |r: f32| -> Vec<Vec3> {
             (0..=20)
                 .map(|k| {
                     let a = k as f32 / 20.0 * std::f32::consts::TAU;
-                    pos + vec3(a.cos() * r, a.sin() * r, 0.0)
+                    pos + side * a.cos() * r + Vec3::Y * a.sin() * r
                 })
                 .collect()
         };
@@ -525,12 +562,16 @@ impl Builder {
 
     // ---------- Gameplay ----------
     pub fn checkpoint(&mut self, pos: Vec3, yaw: f32) {
+        let zone = Aabb::new(pos + vec3(-6.0, -1.5, -2.2), pos + vec3(6.0, 4.0, 2.6));
+        self.checkpoint_after(pos, yaw, zone, None);
+    }
+    /// Checkpoint reached anywhere in `zone`, once `needs` is set.
+    pub fn checkpoint_after(&mut self, pos: Vec3, yaw: f32, zone: Aabb, needs: Option<Flag>) {
         let id = self.level.checkpoints.len() as u32;
         self.stage = id;
         self.level.checkpoints.push(Checkpoint { id, pos, yaw });
         if id > 0 {
-            let zone = Aabb::new(pos + vec3(-6.0, -1.5, -2.2), pos + vec3(6.0, 4.0, 2.6));
-            self.trigger(zone, Action::Checkpoint(id));
+            self.trigger_after(zone, Action::Checkpoint(id), needs);
         }
     }
     pub fn trigger(&mut self, zone: Aabb, act: Action) {
@@ -553,7 +594,7 @@ impl Builder {
         id
     }
     pub fn item(&mut self, kind: Pickup, pos: Vec3) {
-        self.level.items.push(Item { kind, pos, chest: None });
+        self.level.items.push(Item { kind, pos });
     }
     /// Row of gems from `a` to `b`; the arc shows how high to jump.
     pub fn gems(&mut self, a: Vec3, b: Vec3, n: usize, arc: f32) {

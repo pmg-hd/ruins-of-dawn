@@ -2,7 +2,13 @@
 //!
 //! `Player::state` is what the rest of the game sees; the private `Act` says what she is holding on to and carries its data.
 //! While `Act::Free` she is a capsule driven by velocity. Every other act places her kinematically relative to what she holds.
-use crate::{types::*, world::{World, UseKind, physics::{Moved, Physics, Surface}}};
+use crate::{
+    types::*,
+    world::{
+        UseKind, World,
+        physics::{Moved, Physics, Surface},
+    },
+};
 use glam::FloatExt as _;
 use std::f32::consts::{PI, TAU};
 
@@ -58,66 +64,204 @@ const PUSH_GAP: f32 = 0.5;
 
 /// Something she hangs from. Indices point into the lists of `World`, which may move their elements.
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Hold { /// Metres from `a`.
-    Ledge { i: usize, s: f32 }, /// Feet position in the plane of the wall, from its centre.
-    Wall { i: usize, u: f32, v: f32 } }
-#[derive(Clone, Copy, Debug)] struct Spot { feet: Vec3, normal: Vec3 }
+enum Hold {
+    /// Metres from `a`.
+    Ledge { i: usize, s: f32 },
+    /// Feet position in the plane of the wall, from its centre.
+    Wall { i: usize, u: f32, v: f32 },
+}
+#[derive(Clone, Copy, Debug)]
+struct Spot {
+    feet: Vec3,
+    normal: Vec3,
+}
 /// Guided move between two holds: leaps and corners. The arc is added at mid-flight.
-#[derive(Clone, Copy, Debug)] struct Path { from: Vec3, yaw: f32, to: Hold, t: f32, dur: f32, arc: Vec3 }
-#[derive(Clone, Copy, Debug)] struct Mantle { from: Vec3, to: Vec3, normal: Vec3, t: f32, dur: f32 }
+#[derive(Clone, Copy, Debug)]
+struct Path {
+    from: Vec3,
+    yaw: f32,
+    to: Hold,
+    t: f32,
+    dur: f32,
+    arc: Vec3,
+}
+#[derive(Clone, Copy, Debug)]
+struct Mantle {
+    from: Vec3,
+    to: Vec3,
+    normal: Vec3,
+    t: f32,
+    dur: f32,
+}
 /// `angle` grows towards `dir`; zero hangs straight down.
-#[derive(Clone, Copy, Debug)] struct Swing { i: usize, s: f32, dir: Vec3, angle: f32, speed: f32, launch: bool }
-#[derive(Clone, Copy, Debug)] struct Rope { anchor: Vec3, len: f32, goal: f32, taut: bool, grounded: f32 }
+#[derive(Clone, Copy, Debug)]
+struct Swing {
+    i: usize,
+    s: f32,
+    dir: Vec3,
+    angle: f32,
+    speed: f32,
+    launch: bool,
+}
+#[derive(Clone, Copy, Debug)]
+struct Rope {
+    anchor: Vec3,
+    len: f32,
+    goal: f32,
+    taut: bool,
+    grounded: f32,
+}
 #[derive(Clone, Copy, Debug, Default)]
-enum Act { #[default] Free, Hang(Hold), Travel(Path), Mantle(Mantle), Pole(Swing), Rope(Rope), Push { id: u32, normal: Vec3, sound: f32 }, Use { id: u32, kind: UseKind, done: bool } }
+enum Act {
+    #[default]
+    Free,
+    Hang(Hold),
+    Travel(Path),
+    Mantle(Mantle),
+    Pole(Swing),
+    Rope(Rope),
+    Push {
+        id: u32,
+        normal: Vec3,
+        sound: f32,
+    },
+    Use {
+        id: u32,
+        kind: UseKind,
+        done: bool,
+    },
+}
 
 /// A hand or foot that stays put until the body has moved away, then steps.
-#[derive(Clone, Copy, Debug, Default)] struct Limb { at: Vec3, from: Vec3, to: Vec3, t: f32 }
+#[derive(Clone, Copy, Debug, Default)]
+struct Limb {
+    at: Vec3,
+    from: Vec3,
+    to: Vec3,
+    t: f32,
+}
 const LIMB_TIME: f32 = 0.16;
 impl Limb {
-    fn moving(&self) -> bool { self.t < 1.0 }
-    fn place(&mut self, p: Vec3) { *self = Self { at: p, from: p, to: p, t: 1.0 } }
-    fn step(&mut self, to: Vec3) { *self = Self { at: self.at, from: self.at, to, t: 0.0 } }
+    fn moving(&self) -> bool {
+        self.t < 1.0
+    }
+    fn place(&mut self, p: Vec3) {
+        *self = Self { at: p, from: p, to: p, t: 1.0 }
+    }
+    fn step(&mut self, to: Vec3) {
+        *self = Self { at: self.at, from: self.at, to, t: 0.0 }
+    }
     fn update(&mut self, dt: f32, out: Vec3) {
-        if !self.moving() { self.at = self.to; return }
+        if !self.moving() {
+            self.at = self.to;
+            return;
+        }
         self.t = (self.t + dt / LIMB_TIME).min(1.0);
         self.at = self.from.lerp(self.to, smooth(self.t)) + out * ((self.t * PI).sin() * 0.06);
     }
 }
 
 /// Everything one step needs, so the state functions stay short.
-struct Ctx<'a> { dt: f32, i: &'a Input, /// Camera-relative stick in world space, length 0..1.
-    wish: Vec3, cam: Vec3, aim: Option<Vec3>, w: &'a mut World, ph: &'a mut Physics, ev: &'a mut Vec<Event> }
+struct Ctx<'a> {
+    dt: f32,
+    i: &'a Input,
+    /// Camera-relative stick in world space, length 0..1.
+    wish: Vec3,
+    cam: Vec3,
+    aim: Option<Vec3>,
+    w: &'a mut World,
+    ph: &'a mut Physics,
+    ev: &'a mut Vec<Event>,
+}
 impl Ctx<'_> {
-    fn sfx(&mut self, s: Sfx, p: Vec3) { self.ev.push(Event::Sfx(s, p)) }
+    fn sfx(&mut self, s: Sfx, p: Vec3) {
+        self.ev.push(Event::Sfx(s, p))
+    }
     /// Stick relative to a wall she faces: x to her right, y up. Works from any camera angle.
     fn wall_stick(&self, normal: Vec3) -> Vec2 {
         let facing = self.cam.dot(-normal);
-        if facing.abs() > 0.5 { return self.i.mv * facing.signum() }
+        if facing.abs() > 0.5 {
+            return self.i.mv * facing.signum();
+        }
         vec2(self.wish.dot(right_of(-normal)), self.wish.dot(-normal))
     }
 }
 
-pub struct Player { pub pos: Vec3, pub vel: Vec3, pub yaw: f32, /// Full body tilt (swinging).
-    pub tilt: Quat, pub state: MoveState, pub hp: f32, pub medkits: u32, pub gems: u32, pub secrets: u32, pub invulnerable: f32,
-    pub anim: AnimInput, /// Grapple end while active.
-    pub rope: Option<Vec3>, /// Available action for the UI (i18n key).
-    pub prompt: Option<&'static str>, pub lamp: bool, /// Lower collision; the animation only sees the speed.
-    pub crouching: bool, /// Grapple point the button would use now, for a marker.
-    pub grapple_at: Option<Vec3>, /// Seconds in the current state.
+pub struct Player {
+    pub pos: Vec3,
+    pub vel: Vec3,
+    pub yaw: f32,
+    /// Full body tilt (swinging).
+    pub tilt: Quat,
+    pub state: MoveState,
+    pub hp: f32,
+    pub medkits: u32,
+    pub gems: u32,
+    pub secrets: u32,
+    pub invulnerable: f32,
+    pub anim: AnimInput,
+    /// Grapple end while active.
+    pub rope: Option<Vec3>,
+    /// Available action for the UI (i18n key).
+    pub prompt: Option<&'static str>,
+    pub lamp: bool,
+    /// Lower collision; the animation only sees the speed.
+    pub crouching: bool,
+    /// Grapple point the button would use now, for a marker.
+    pub grapple_at: Option<Vec3>,
+    /// Seconds in the current state.
     pub t: f32,
-    act: Act, last: MoveState, combo: u8, grounded: bool, surface: Surface, carrier: Vec3, coyote: f32, jump_buf: f32, dodge_buf: f32, dodge_dir: Vec3,
-    dodge_wait: f32, no_grab: f32, skip: Option<(usize, f32)>, /// Highest point since she left the ground.
-    peak: f32, jumped: bool, stride: f32, lean: f32, speed: f32, blend: Vec3, limbs: [Limb; 4], up_held: f32, heal_wait: f32, hurt_t: f32, wall_t: f32, /// Seconds left of an aimed leap, which steering only cancels by pulling back.
-    guided: f32, animated_steps: bool }
+    act: Act,
+    last: MoveState,
+    combo: u8,
+    grounded: bool,
+    surface: Surface,
+    carrier: Vec3,
+    coyote: f32,
+    jump_buf: f32,
+    dodge_buf: f32,
+    dodge_dir: Vec3,
+    dodge_wait: f32,
+    no_grab: f32,
+    skip: Option<(usize, f32)>,
+    /// Highest point since she left the ground.
+    peak: f32,
+    jumped: bool,
+    stride: f32,
+    lean: f32,
+    speed: f32,
+    blend: Vec3,
+    limbs: [Limb; 4],
+    up_held: f32,
+    heal_wait: f32,
+    hurt_t: f32,
+    wall_t: f32,
+    /// Seconds left of an aimed leap, which steering only cancels by pulling back.
+    guided: f32,
+    /// The current jump goes to full height even if the button is let go.
+    committed: bool,
+    animated_steps: bool,
+}
 
 // ---------- Small maths ----------
-fn smooth(t: f32) -> f32 { let t = t.clamp(0.0, 1.0); t * t * (3.0 - 2.0 * t) }
-fn flat(v: Vec3) -> Vec3 { vec3(v.x, 0.0, v.z) }
+fn smooth(t: f32) -> f32 {
+    let t = t.clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+fn flat(v: Vec3) -> Vec3 {
+    vec3(v.x, 0.0, v.z)
+}
 /// Right-hand side of someone facing `f`.
-fn right_of(f: Vec3) -> Vec3 { f.cross(Vec3::Y) }
-fn wrap(a: f32) -> f32 { (a + PI).rem_euclid(TAU) - PI }
-fn toward(from: Vec3, to: Vec3, max: f32) -> Vec3 { let d = to - from; if d.length() <= max { to } else { from + d.normalize() * max } }
+fn right_of(f: Vec3) -> Vec3 {
+    f.cross(Vec3::Y)
+}
+fn wrap(a: f32) -> f32 {
+    (a + PI).rem_euclid(TAU) - PI
+}
+fn toward(from: Vec3, to: Vec3, max: f32) -> Vec3 {
+    let d = to - from;
+    if d.length() <= max { to } else { from + d.normalize() * max }
+}
 /// Height after `t` seconds of a jump that starts at `vy`.
 fn rise_at(vy: f32, t: f32) -> f32 {
     let up = vy.max(0.0) / G_UP;
@@ -126,24 +270,78 @@ fn rise_at(vy: f32, t: f32) -> f32 {
 /// Velocity that covers `d` in `t` seconds.
 fn lob(d: Vec3, t: f32) -> Vec3 {
     let (mut lo, mut hi) = (-MAX_FALL, MAX_FALL);
-    for _ in 0..24 { let m = (lo + hi) * 0.5; if rise_at(m, t) < d.y { lo = m } else { hi = m } }
+    for _ in 0..24 {
+        let m = (lo + hi) * 0.5;
+        if rise_at(m, t) < d.y { lo = m } else { hi = m }
+    }
     (flat(d) / t).with_y(lo)
 }
-fn turn(from: f32, to: f32, max: f32) -> f32 { wrap(from + wrap(to - from).clamp(-max, max)) }
+fn turn(from: f32, to: f32, max: f32) -> f32 {
+    wrap(from + wrap(to - from).clamp(-max, max))
+}
 
 impl Player {
     pub fn new(pos: Vec3, yaw: f32) -> Self {
-        Self { pos, vel: Vec3::ZERO, yaw, tilt: Quat::IDENTITY, state: MoveState::Ground, hp: 1.0, medkits: 2, gems: 0, secrets: 0, invulnerable: 0.0,
-            anim: AnimInput::default(), rope: None, prompt: None, lamp: false, crouching: false, grapple_at: None, t: 0.0,
-            act: Act::Free, last: MoveState::Ground, combo: 0, grounded: true, surface: Surface::Stone, carrier: Vec3::ZERO, coyote: 0.0, jump_buf: 0.0,
-            dodge_buf: 0.0, dodge_dir: Vec3::ZERO, dodge_wait: 0.0, no_grab: 0.0, skip: None, peak: pos.y, jumped: false, stride: 0.0, lean: 0.0, speed: 0.0,
-            blend: Vec3::ZERO, limbs: Default::default(), up_held: 0.0, heal_wait: 0.0, hurt_t: 0.0, wall_t: 0.0, guided: 0.0, animated_steps: false }
+        Self {
+            pos,
+            vel: Vec3::ZERO,
+            yaw,
+            tilt: Quat::IDENTITY,
+            state: MoveState::Ground,
+            hp: 1.0,
+            medkits: 2,
+            gems: 0,
+            secrets: 0,
+            invulnerable: 0.0,
+            anim: AnimInput::default(),
+            rope: None,
+            prompt: None,
+            lamp: false,
+            crouching: false,
+            grapple_at: None,
+            t: 0.0,
+            act: Act::Free,
+            last: MoveState::Ground,
+            combo: 0,
+            grounded: true,
+            surface: Surface::Stone,
+            carrier: Vec3::ZERO,
+            coyote: 0.0,
+            jump_buf: 0.0,
+            dodge_buf: 0.0,
+            dodge_dir: Vec3::ZERO,
+            dodge_wait: 0.0,
+            no_grab: 0.0,
+            skip: None,
+            peak: pos.y,
+            jumped: false,
+            stride: 0.0,
+            lean: 0.0,
+            speed: 0.0,
+            blend: Vec3::ZERO,
+            limbs: Default::default(),
+            up_held: 0.0,
+            heal_wait: 0.0,
+            hurt_t: 0.0,
+            wall_t: 0.0,
+            guided: 0.0,
+            committed: false,
+            animated_steps: false,
+        }
     }
-    pub fn rot(&self) -> Quat { self.tilt * Quat::from_rotation_y(self.yaw) }
-    pub fn chest(&self) -> Vec3 { self.pos + self.tilt * (Vec3::Y * 1.15) }
+    pub fn rot(&self) -> Quat {
+        self.tilt * Quat::from_rotation_y(self.yaw)
+    }
+    pub fn chest(&self) -> Vec3 {
+        self.pos + self.tilt * (Vec3::Y * 1.15)
+    }
     /// Feet of the upright collision capsule. Unlike `pos` it does not swing with the legs, so the camera follows it.
-    pub fn body(&self) -> Vec3 { self.pos + (self.tilt * Vec3::Y - Vec3::Y) * CENTER }
-    pub fn on_ground(&self) -> bool { self.grounded }
+    pub fn body(&self) -> Vec3 {
+        self.pos + (self.tilt * Vec3::Y - Vec3::Y) * CENTER
+    }
+    pub fn on_ground(&self) -> bool {
+        self.grounded
+    }
 
     /// `cam_yaw` orients movement; `aim` comes from `Combat` and enables strafing.
     pub fn update(&mut self, dt: f32, i: &Input, cam_yaw: f32, aim: Option<Vec3>, w: &mut World, ph: &mut Physics, ev: &mut Vec<Event>) {
@@ -152,7 +350,9 @@ impl Player {
         let c = &mut Ctx { dt, i, wish: cam * mv.y + right_of(cam) * mv.x, cam, aim, w, ph, ev };
         let before = self.body();
         self.timers(c);
-        if self.alive() { self.anytime(c) }
+        if self.alive() {
+            self.anytime(c)
+        }
         match self.act {
             Act::Free => self.free(c),
             Act::Hang(h) => self.hang(c, h),
@@ -168,39 +368,77 @@ impl Player {
         self.fill_anim(c);
     }
 
-    fn alive(&self) -> bool { !matches!(self.state, MoveState::Dead | MoveState::Victory) }
-    fn set(&mut self, s: MoveState) { self.state = s; self.last = s; self.t = 0.0 }
+    fn alive(&self) -> bool {
+        !matches!(self.state, MoveState::Dead | MoveState::Victory)
+    }
+    fn set(&mut self, s: MoveState) {
+        self.state = s;
+        self.last = s;
+        self.t = 0.0
+    }
 
     fn timers(&mut self, c: &mut Ctx) {
         // Combat starts melee by writing `state` and `anim.combo` directly.
         if self.state != self.last || (self.state == MoveState::Melee && self.anim.combo != self.combo) {
-            if self.state == MoveState::Melee && !matches!(self.act, Act::Free) { self.state = self.last } else { self.last = self.state; self.t = 0.0 }
+            if self.state == MoveState::Melee && !matches!(self.act, Act::Free) {
+                self.state = self.last
+            } else {
+                self.last = self.state;
+                self.t = 0.0
+            }
         }
         self.combo = self.anim.combo;
         self.t += c.dt;
-        for t in [&mut self.coyote, &mut self.jump_buf, &mut self.dodge_buf, &mut self.dodge_wait, &mut self.no_grab, &mut self.invulnerable, &mut self.heal_wait,
-            &mut self.hurt_t, &mut self.guided] { *t = (*t - c.dt).max(0.0) }
+        for t in [
+            &mut self.coyote,
+            &mut self.jump_buf,
+            &mut self.dodge_buf,
+            &mut self.dodge_wait,
+            &mut self.no_grab,
+            &mut self.invulnerable,
+            &mut self.heal_wait,
+            &mut self.hurt_t,
+            &mut self.guided,
+        ] {
+            *t = (*t - c.dt).max(0.0)
+        }
         self.skip = self.skip.map(|(i, t)| (i, t - c.dt)).filter(|s| s.1 > 0.0);
-        if c.i.jump.pressed { self.jump_buf = JUMP_BUFFER }
-        if c.i.dodge.pressed { self.dodge_buf = 0.2 }
+        if c.i.jump.pressed {
+            self.jump_buf = JUMP_BUFFER
+        }
+        if c.i.dodge.pressed {
+            self.dodge_buf = 0.2
+        }
     }
 
     /// Actions available in every living state.
     fn anytime(&mut self, c: &mut Ctx) {
-        if self.hp <= 0.0 { return self.die(c.ev) }
-        if c.i.lamp.pressed { self.lamp = !self.lamp }
+        if self.hp <= 0.0 {
+            return self.die(c.ev);
+        }
+        if c.i.lamp.pressed {
+            self.lamp = !self.lamp
+        }
         if c.i.heal.pressed && self.medkits > 0 && self.hp < 1.0 && self.heal_wait <= 0.0 {
             (self.medkits, self.hp, self.heal_wait) = (self.medkits - 1, (self.hp + 0.5).min(1.0), 0.6);
             c.sfx(Sfx::Heal, self.pos);
             c.ev.push(Event::Burst(Burst::Heal, self.chest(), Vec3::Y));
         }
         self.grapple_at = self.find_grapple(c);
-        let can = matches!(self.act, Act::Free | Act::Rope(_) | Act::Pole(_)) && !matches!(self.state, MoveState::Hurt | MoveState::HardLand);
-        if can && c.i.grapple.pressed && let Some(p) = self.grapple_at { self.throw_rope(c, p) }
+        let can =
+            matches!(self.act, Act::Free | Act::Rope(_) | Act::Pole(_)) && !matches!(self.state, MoveState::Hurt | MoveState::HardLand);
+        if can
+            && c.i.grapple.pressed
+            && let Some(p) = self.grapple_at
+        {
+            self.throw_rope(c, p)
+        }
     }
 
     fn die(&mut self, ev: &mut Vec<Event>) {
-        if self.state == MoveState::Dead { return }
+        if self.state == MoveState::Dead {
+            return;
+        }
         self.hp = 0.0;
         self.let_go();
         self.set(MoveState::Dead);
@@ -209,14 +447,20 @@ impl Player {
 
     /// Takes `amount` of health (1 = all of it). Dodging and the moment after a hit are safe.
     pub fn hurt(&mut self, amount: f32, from: Vec3, ev: &mut Vec<Event>) {
-        if self.invulnerable > 0.0 || !self.alive() || amount <= 0.0 { return }
+        if self.invulnerable > 0.0 || !self.alive() || amount <= 0.0 {
+            return;
+        }
         self.hp = (self.hp - amount).max(0.0);
         self.invulnerable = 0.8;
         ev.extend([Event::Sfx(Sfx::Hurt, self.pos), Event::Shake(0.25 + amount), Event::Rumble(0.6, 0.2)]);
-        if self.hp <= 0.0 { return self.die(ev) }
+        if self.hp <= 0.0 {
+            return self.die(ev);
+        }
         // A light hit does not throw her off a ledge: falling to death from a scratch is not fun.
         let holding = !matches!(self.act, Act::Free | Act::Push { .. } | Act::Use { .. });
-        if holding && amount < 0.3 { return }
+        if holding && amount < 0.3 {
+            return;
+        }
         self.let_go();
         let away = flat(self.pos - from).normalize_or(-yaw_dir(self.yaw));
         self.vel = away * (2.8 + 5.0 * amount.min(0.5)) + Vec3::Y * if self.grounded { 2.0 } else { self.vel.y.min(1.0) };
@@ -226,49 +470,119 @@ impl Player {
         self.hurt_t = 0.34;
         self.set(MoveState::Hurt);
     }
-    pub fn respawn(&mut self, pos: Vec3, yaw: f32) { *self = Self { gems: self.gems, secrets: self.secrets, medkits: self.medkits.max(1), lamp: self.lamp, animated_steps: self.animated_steps, ..Self::new(pos, yaw) } }
+    pub fn respawn(&mut self, pos: Vec3, yaw: f32) {
+        *self = Self {
+            gems: self.gems,
+            secrets: self.secrets,
+            medkits: self.medkits.max(1),
+            lamp: self.lamp,
+            animated_steps: self.animated_steps,
+            ..Self::new(pos, yaw)
+        }
+    }
 
     // ---------- Free movement ----------
     fn free(&mut self, c: &mut Ctx) {
         match self.state {
             MoveState::Dodge => self.dodge(c),
-            MoveState::Hurt => { self.glide(c, 6.0); if self.hurt_t <= 0.0 { self.set(if self.grounded { MoveState::Ground } else { MoveState::Fall }) } }
+            MoveState::Hurt => {
+                self.glide(c, 6.0);
+                if self.hurt_t <= 0.0 {
+                    self.set(if self.grounded { MoveState::Ground } else { MoveState::Fall })
+                }
+            }
+            // Into the void: falls out of sight, not forever.
+            MoveState::Dead if !self.grounded && self.t > 2.5 => self.vel = Vec3::ZERO,
             MoveState::Dead | MoveState::Victory => self.glide(c, 10.0),
             MoveState::Melee => self.melee(c),
-            MoveState::HardLand => { self.glide(c, 30.0); if self.t > 0.55 { self.set(MoveState::Ground) } }
+            MoveState::HardLand => {
+                self.glide(c, 30.0);
+                if self.t > 0.55 {
+                    self.set(MoveState::Ground)
+                }
+            }
             _ if self.grounded => self.ground(c),
             _ => self.air(c),
         }
     }
 
     fn ground(&mut self, c: &mut Ctx) {
-        if self.state == MoveState::Land && (self.t > 0.18 || c.wish.length() > 0.3) || !matches!(self.state, MoveState::Land | MoveState::Ground) { self.set(MoveState::Ground) }
-        if self.jump_buf > 0.0 && self.stand(c) { return self.jump(c) }
-        if self.dodge_buf > 0.0 && self.dodge_wait <= 0.0 { return self.start_dodge(c) }
-        if c.i.interact.pressed && self.interact(c) { return }
-        if c.i.crouch.held { self.crouching = true } else { self.stand(c); }
-        if self.start_wall_climb(c) { return }
+        if self.state == MoveState::Land && (self.t > 0.18 || c.wish.length() > 0.3)
+            || !matches!(self.state, MoveState::Land | MoveState::Ground)
+        {
+            self.set(MoveState::Ground)
+        }
+        if self.jump_buf > 0.0 && self.stand(c) {
+            return self.jump(c);
+        }
+        if self.dodge_buf > 0.0 && self.dodge_wait <= 0.0 {
+            return self.start_dodge(c);
+        }
+        if c.i.interact.pressed && self.interact(c) {
+            return;
+        }
+        if c.i.crouch.held {
+            self.crouching = true
+        } else {
+            self.stand(c);
+        }
+        if self.start_wall_climb(c) {
+            return;
+        }
         self.run(c);
         let height = self.height();
         let step = self.shift(c, flat(self.vel) * c.dt, height);
-        if !step.grounded { self.leave_ground(c) }
+        if !step.grounded {
+            self.leave_ground(c)
+        }
     }
 
     /// Accelerates towards the stick and turns the body.
     fn run(&mut self, c: &mut Ctx) {
         let push = c.wish.length();
         let dir = c.wish.normalize_or_zero();
-        let top = if self.crouching { CROUCH } else if c.aim.is_some() { STRAFE } else if c.i.walk.held { WALK } else { RUN };
+        let top = if self.crouching {
+            CROUCH
+        } else if c.aim.is_some() {
+            STRAFE
+        } else if c.i.walk.held {
+            WALK
+        } else {
+            RUN
+        };
         // Half the stick is a walk; the rest blends up to the run.
-        let speed = if push < 0.12 { 0.0 } else if push < 0.55 { top.min(WALK) * (push / 0.55).max(0.4) } else { top.min(WALK).lerp(top, (push - 0.55) / 0.4) };
+        let speed = if push < 0.12 {
+            0.0
+        } else if push < 0.55 {
+            top.min(WALK) * (push / 0.55).max(0.4)
+        } else {
+            top.min(WALK).lerp(top, (push - 0.55) / 0.4)
+        };
         let speed = speed.min(top);
         let goal = dir * speed;
         let v = flat(self.vel);
         let reversing = goal.dot(v) < -1.0;
-        let rate = if goal == Vec3::ZERO { BRAKE } else if reversing { ACCEL * 1.5 } else { ACCEL };
+        let rate = if goal == Vec3::ZERO {
+            BRAKE
+        } else if reversing {
+            ACCEL * 1.5
+        } else {
+            ACCEL
+        };
         self.vel = toward(v, goal, rate * c.dt);
-        let face = match c.aim { Some(a) => flat(a - self.pos).normalize_or_zero(), None => if push > 0.12 { dir } else { Vec3::ZERO } };
-        if face != Vec3::ZERO { self.face(c.dt, dir_yaw(face), if v.length() < 1.0 || reversing { 18.0 } else { 11.0 }) }
+        let face = match c.aim {
+            Some(a) => flat(a - self.pos).normalize_or_zero(),
+            None => {
+                if push > 0.12 {
+                    dir
+                } else {
+                    Vec3::ZERO
+                }
+            }
+        };
+        if face != Vec3::ZERO {
+            self.face(c.dt, dir_yaw(face), if v.length() < 1.0 || reversing { 18.0 } else { 11.0 })
+        }
     }
     fn face(&mut self, dt: f32, yaw: f32, rate: f32) {
         let before = self.yaw;
@@ -278,10 +592,14 @@ impl Player {
         self.lean += (lean - self.lean) * (1.0 - (-dt * 9.0).exp());
     }
 
-    fn height(&self) -> f32 { if self.crouching { CROUCH_HEIGHT } else { HEIGHT } }
+    fn height(&self) -> f32 {
+        if self.crouching { CROUCH_HEIGHT } else { HEIGHT }
+    }
     /// Leaves the crouch if there is room above.
     fn stand(&mut self, c: &Ctx) -> bool {
-        if self.crouching && c.ph.capsule_free(self.pos, RADIUS * 0.9, HEIGHT) { self.crouching = false }
+        if self.crouching && c.ph.capsule_free(self.pos, RADIUS * 0.9, HEIGHT) {
+            self.crouching = false
+        }
         !self.crouching
     }
 
@@ -291,7 +609,10 @@ impl Player {
         self.carrier = m.platform / c.dt;
         let travelled = flat(m.pos - self.pos - m.platform);
         self.pos = m.pos;
-        if let Some(n) = m.wall { let n = flat(n).normalize_or_zero(); self.vel -= n * self.vel.dot(n).min(0.0) }
+        if let Some(n) = m.wall {
+            let n = flat(n).normalize_or_zero();
+            self.vel -= n * self.vel.dot(n).min(0.0)
+        }
         if m.grounded {
             (self.grounded, self.surface, self.vel.y, self.peak) = (true, m.surface, 0.0, self.pos.y);
             self.footsteps(c, travelled.length());
@@ -300,31 +621,48 @@ impl Player {
     }
     fn footsteps(&mut self, c: &mut Ctx, d: f32) {
         self.stride += d;
-        if d / c.dt < 0.3 { self.stride = 0.35; return }
-        if self.animated_steps || self.stride < if d / c.dt > 3.5 { 1.15 } else { 0.72 } { return }
+        if d / c.dt < 0.3 {
+            self.stride = 0.35;
+            return;
+        }
+        if self.animated_steps || self.stride < if d / c.dt > 3.5 { 1.15 } else { 0.72 } {
+            return;
+        }
         self.stride = 0.0;
         self.foot_down(self.pos, c.ev);
     }
     fn foot_down(&self, at: Vec3, ev: &mut Vec<Event>) {
         let grass = self.surface == Surface::Grass;
-        if !self.crouching { ev.push(Event::Sfx(if grass { Sfx::StepGrass } else { Sfx::StepStone }, at)) }
-        if self.speed > 4.0 && !grass { ev.push(Event::Burst(Burst::Dust, at, -flat(self.vel).normalize_or_zero() * 0.3)) }
+        if !self.crouching {
+            ev.push(Event::Sfx(if grass { Sfx::StepGrass } else { Sfx::StepStone }, at))
+        }
+        if self.speed > 4.0 && !grass {
+            ev.push(Event::Burst(Burst::Dust, at, -flat(self.vel).normalize_or_zero() * 0.3))
+        }
     }
     /// Steps heard exactly when the animation plants a foot (`Animator::footsteps`: 0 left, 1 right). Once the game calls this,
     /// the steps counted by distance stop.
     pub fn animated_footsteps(&mut self, feet: &[u8], ev: &mut Vec<Event>) {
         self.animated_steps = true;
-        if !self.grounded || self.speed < 0.3 { return }
-        for f in feet { self.foot_down(self.pos + right_of(yaw_dir(self.yaw)) * if *f == 0 { -0.1 } else { 0.1 }, ev) }
+        if !self.grounded || self.speed < 0.3 {
+            return;
+        }
+        for f in feet {
+            self.foot_down(self.pos + right_of(yaw_dir(self.yaw)) * if *f == 0 { -0.1 } else { 0.1 }, ev)
+        }
     }
 
     fn leave_ground(&mut self, c: &mut Ctx) {
         if self.crouching {
             // Sneaking never falls: she lowers herself to the ledge, or stops at the edge.
-            if let Some(h) = self.ledge_below(c) { return self.lower(c, h) }
+            if let Some(h) = self.ledge_below(c) {
+                return self.lower(c, h);
+            }
             let back = c.ph.move_capsule(self.pos, RADIUS, CROUCH_HEIGHT, -self.vel * c.dt * 1.5, true);
             (self.pos, self.vel) = (back.pos, Vec3::ZERO);
-            if back.grounded { return }
+            if back.grounded {
+                return;
+            }
         }
         self.grounded = false;
         self.coyote = COYOTE;
@@ -336,14 +674,34 @@ impl Player {
 
     fn jump(&mut self, c: &mut Ctx) {
         (self.jump_buf, self.coyote) = (0.0, 0.0);
+        self.committed = self.leaps_at_something(c);
         let up = (2.0 * G_UP * JUMP_HEIGHT).sqrt();
-        if self.grounded { self.vel += self.carrier.with_y(self.carrier.y.max(0.0)) }
+        if self.grounded {
+            self.vel += self.carrier.with_y(self.carrier.y.max(0.0))
+        }
         // From a standstill the stick still gives a useful hop.
-        if c.wish.length() > 0.3 && flat(self.vel).dot(c.wish) < 2.6 { self.vel = c.wish.normalize() * 2.6 }
+        if c.wish.length() > 0.3 && flat(self.vel).dot(c.wish) < 2.6 {
+            self.vel = c.wish.normalize() * 2.6
+        }
         self.vel.y = up + if self.grounded { self.carrier.y.max(0.0) } else { 0.0 };
         self.carrier = Vec3::ZERO;
         self.take_off(MoveState::Jump);
         c.sfx(Sfx::Jump, self.pos);
+    }
+    /// Whether there is a gap, a bar or a ledge ahead. Whoever taps jump there wants to get across;
+    /// only hops on open ground are cut short by letting go of the button.
+    fn leaps_at_something(&self, c: &Ctx) -> bool {
+        let dir = if c.wish.length() > 0.3 { c.wish.normalize() } else { yaw_dir(self.yaw) };
+        let gap =
+            c.wish.length() > 0.3 && [1.0, 2.2].iter().any(|k| c.ph.ray(self.pos + dir * *k + Vec3::Y * 0.5, Vec3::NEG_Y, 1.6).is_none());
+        let above = |a: Vec3, b: Vec3| {
+            let line = b - a;
+            let q = a + line * ((self.pos + dir * 1.5 - a).dot(line) / line.length_squared().max(1e-4)).clamp(0.0, 1.0);
+            let d = q - self.pos;
+            let ahead = d.dot(dir);
+            (-0.3..3.6).contains(&ahead) && flat(d - dir * ahead).length() < 1.0 && (1.4..3.6).contains(&d.y)
+        };
+        gap || c.w.poles.iter().any(|p| above(p.a, p.b)) || c.w.ledges.iter().any(|l| above(l.a, l.b))
     }
     fn take_off(&mut self, s: MoveState) {
         (self.grounded, self.jumped, self.peak, self.crouching) = (false, true, self.pos.y, false);
@@ -351,88 +709,143 @@ impl Player {
     }
 
     fn air(&mut self, c: &mut Ctx) {
-        if self.coyote > 0.0 && self.jump_buf > 0.0 { return self.jump(c) }
-        if self.no_grab <= 0.0 {
-            if let Some(h) = self.find_ledge(c) { return self.grab(c, h) }
-            if let Some(h) = self.find_wall(c, 0.45) { return self.grab(c, h) }
-            if let Some(s) = self.find_pole(c) { return self.grab_pole(c, s) }
+        if self.coyote > 0.0 && self.jump_buf > 0.0 {
+            return self.jump(c);
         }
-        if self.guided > 0.0 && c.wish.dot(self.vel) >= 0.0 { self.face(c.dt, dir_yaw(self.vel), 6.0); return self.fly(c) }
+        if self.no_grab <= 0.0 {
+            if let Some(h) = self.find_ledge(c) {
+                return self.grab(c, h);
+            }
+            if let Some(h) = self.find_wall(c, 0.45) {
+                return self.grab(c, h);
+            }
+            if let Some(s) = self.find_pole(c) {
+                return self.grab_pole(c, s);
+            }
+        }
+        if self.guided > 0.0 && c.wish.dot(self.vel) >= 0.0 {
+            self.face(c.dt, dir_yaw(self.vel), 6.0);
+            return self.fly(c);
+        }
         let goal = c.wish * RUN;
         let v = flat(self.vel);
         // Steering never brakes someone who leaves a swing faster than she runs.
         let keep = v.length() > RUN && c.wish.dot(v) > 0.0;
-        let v = if c.wish == Vec3::ZERO { toward(v, Vec3::ZERO, 1.2 * c.dt) } else if keep { toward(v, goal.normalize() * v.length(), AIR_ACCEL * 0.6 * c.dt) }
-            else { toward(v, goal, AIR_ACCEL * c.dt) };
+        let v = if c.wish == Vec3::ZERO {
+            toward(v, Vec3::ZERO, 1.2 * c.dt)
+        } else if keep {
+            toward(v, goal.normalize() * v.length(), AIR_ACCEL * 0.6 * c.dt)
+        } else {
+            toward(v, goal, AIR_ACCEL * c.dt)
+        };
         self.vel = v.with_y(self.vel.y);
-        if c.wish.length() > 0.2 { self.face(c.dt, dir_yaw(c.wish), 6.0) }
+        if c.wish.length() > 0.2 {
+            self.face(c.dt, dir_yaw(c.wish), 6.0)
+        }
         self.fly(c);
     }
 
     /// Gravity, collision and landing.
     fn fly(&mut self, c: &mut Ctx) {
         let before = self.vel.y;
-        let cut = if self.state == MoveState::Jump && self.jumped && !c.i.jump.held { CUT } else { 1.0 };
+        let cut = if self.state == MoveState::Jump && self.jumped && !self.committed && !c.i.jump.held { CUT } else { 1.0 };
         self.vel.y = (self.vel.y - if self.vel.y > 0.0 { G_UP * cut } else { G_DOWN } * c.dt).max(-MAX_FALL);
         let d = self.vel.with_y((before + self.vel.y) * 0.5) * c.dt;
         let body = self.body();
         let m = c.ph.move_capsule(body, RADIUS, HEIGHT, d, false);
         self.pos += m.pos - body;
-        if let Some(n) = m.wall { self.vel -= n * self.vel.dot(n).min(0.0) }
-        if m.ceiling { self.vel.y = self.vel.y.min(0.0) }
+        if let Some(n) = m.wall {
+            self.vel -= n * self.vel.dot(n).min(0.0)
+        }
+        if m.ceiling {
+            self.vel.y = self.vel.y.min(0.0)
+        }
         self.peak = self.peak.max(self.pos.y);
         if m.pos.distance(body) < 0.002 && self.vel.y < -1.0 && !m.grounded {
             // Wedged between steep rocks: nothing to stand on and nowhere to fall. A jump always gets her out.
             (self.vel, self.coyote, self.peak) = (Vec3::ZERO, COYOTE, self.pos.y);
         }
-        if m.grounded { self.surface = m.surface; self.land(c) }
-        else if self.vel.y < -0.5 && self.state == MoveState::Jump { self.set(MoveState::Fall) }
+        if m.grounded {
+            self.surface = m.surface;
+            self.land(c)
+        } else if self.vel.y < -0.5 && self.state == MoveState::Jump {
+            self.set(MoveState::Fall)
+        }
     }
 
     fn land(&mut self, c: &mut Ctx) {
         let fall = self.peak - self.pos.y;
         (self.grounded, self.vel.y, self.peak, self.carrier) = (true, 0.0, self.pos.y, Vec3::ZERO);
         self.stride = 0.0;
-        if !self.alive() { return }
+        if !self.alive() {
+            return;
+        }
         let damage = ((fall - HURT_FALL) / (DEADLY_FALL - HURT_FALL)).max(0.0);
         // A dodge pressed right before the ground turns a bad landing into a roll.
         let roll = self.dodge_buf > 0.0 && fall < DEADLY_FALL;
         let burst = if self.surface == Surface::Grass { Burst::Leaves } else { Burst::Dust };
-        if fall > 0.5 { c.ev.push(Event::Burst(burst, self.pos, Vec3::Y * 0.2)) }
+        if fall > 0.5 {
+            c.ev.push(Event::Burst(burst, self.pos, Vec3::Y * 0.2))
+        }
         if damage > 0.0 {
             self.hp = (self.hp - damage * if roll { 0.5 } else { 1.0 }).max(0.0);
             c.sfx(Sfx::Hurt, self.pos);
-            if self.hp <= 0.0 { return self.die(c.ev) }
+            if self.hp <= 0.0 {
+                return self.die(c.ev);
+            }
         }
-        if self.state == MoveState::Hurt { return }
-        if roll { return self.start_dodge(c) }
+        if self.state == MoveState::Hurt {
+            return;
+        }
+        if roll {
+            return self.start_dodge(c);
+        }
         if fall > HARD_FALL {
             self.vel = Vec3::ZERO;
             self.set(MoveState::HardLand);
             c.ev.extend([Event::Sfx(Sfx::HardLand, self.pos), Event::Shake(0.35), Event::Rumble(0.7, 0.2)]);
         } else {
-            if fall > 0.3 { c.sfx(Sfx::Land, self.pos) }
+            if fall > 0.3 {
+                c.sfx(Sfx::Land, self.pos)
+            }
             self.set(MoveState::Land);
         }
     }
 
     /// Uncontrolled movement that slows down: knockback, melee, death.
     fn glide(&mut self, c: &mut Ctx, brake: f32) {
-        if !self.grounded { return self.fly(c) }
+        if !self.grounded {
+            return self.fly(c);
+        }
         self.vel = toward(flat(self.vel), Vec3::ZERO, brake * c.dt);
         let height = self.height();
-        if !self.shift(c, flat(self.vel) * c.dt, height).grounded { self.grounded = false; self.peak = self.pos.y }
+        if !self.shift(c, flat(self.vel) * c.dt, height).grounded {
+            self.grounded = false;
+            self.peak = self.pos.y
+        }
     }
     fn melee(&mut self, c: &mut Ctx) {
         self.glide(c, 14.0);
-        if self.t > 0.12 && self.grounded && self.dodge_buf > 0.0 && self.dodge_wait <= 0.0 { return self.start_dodge(c) }
-        if self.t > 0.55 { self.set(if self.grounded { MoveState::Ground } else { MoveState::Fall }) }
+        if self.t > 0.12 && self.grounded && self.dodge_buf > 0.0 && self.dodge_wait <= 0.0 {
+            return self.start_dodge(c);
+        }
+        if self.t > 0.55 {
+            self.set(if self.grounded { MoveState::Ground } else { MoveState::Fall })
+        }
     }
 
     fn start_dodge(&mut self, c: &mut Ctx) {
         self.dodge_buf = 0.0;
-        self.dodge_dir = if c.wish.length() > 0.2 { c.wish.normalize() } else if c.aim.is_some() { -yaw_dir(self.yaw) } else { yaw_dir(self.yaw) };
-        if c.aim.is_none() { self.yaw = dir_yaw(self.dodge_dir) }
+        self.dodge_dir = if c.wish.length() > 0.2 {
+            c.wish.normalize()
+        } else if c.aim.is_some() {
+            -yaw_dir(self.yaw)
+        } else {
+            yaw_dir(self.yaw)
+        };
+        if c.aim.is_none() {
+            self.yaw = dir_yaw(self.dodge_dir)
+        }
         self.invulnerable = self.invulnerable.max(DODGE_SAFE);
         self.crouching = true;
         self.set(MoveState::Dodge);
@@ -444,22 +857,41 @@ impl Player {
         self.vel = self.dodge_dir * DODGE_SPEED.lerp(RUN * 0.6, smooth((k - 0.25) / 0.75));
         let m = self.shift(c, self.vel * c.dt, CROUCH_HEIGHT);
         self.dodge_wait = 0.18;
-        if !m.grounded { self.crouching = false; return self.leave_ground(c) }
-        if k > 0.55 && self.jump_buf > 0.0 && self.stand(c) { return self.jump(c) }
-        if k >= 1.0 { self.stand(c); self.set(MoveState::Ground) }
+        if !m.grounded {
+            self.crouching = false;
+            return self.leave_ground(c);
+        }
+        if k > 0.55 && self.jump_buf > 0.0 && self.stand(c) {
+            return self.jump(c);
+        }
+        if k >= 1.0 {
+            self.stand(c);
+            self.set(MoveState::Ground)
+        }
     }
 
     // ---------- Ledges and walls ----------
     fn spot(&self, w: &World, h: Hold) -> Option<Spot> {
         match h {
-            Hold::Ledge { i, s } => { let l = w.ledges.get(i)?; let q = l.a + (l.b - l.a).normalize_or_zero() * s; Some(Spot { feet: q + l.normal * WALL_GAP - Vec3::Y * HANG_DROP, normal: l.normal }) }
-            Hold::Wall { i, u, v } => { let l = w.walls.get(i)?; Some(Spot { feet: l.center + right_of(-l.normal) * u + Vec3::Y * v + l.normal * WALL_GAP, normal: l.normal }) }
+            Hold::Ledge { i, s } => {
+                let l = w.ledges.get(i)?;
+                let q = l.a + (l.b - l.a).normalize_or_zero() * s;
+                Some(Spot { feet: q + l.normal * WALL_GAP - Vec3::Y * HANG_DROP, normal: l.normal })
+            }
+            Hold::Wall { i, u, v } => {
+                let l = w.walls.get(i)?;
+                Some(Spot { feet: l.center + right_of(-l.normal) * u + Vec3::Y * v + l.normal * WALL_GAP, normal: l.normal })
+            }
         }
     }
     /// Keeps the hands inside of the ledge or wall.
     fn clamp_hold(w: &World, h: Hold) -> Hold {
         match h {
-            Hold::Ledge { i, s } => { let len = w.ledges[i].a.distance(w.ledges[i].b); let m = HAND_ROOM.min(len * 0.5); Hold::Ledge { i, s: s.clamp(m, len - m) } }
+            Hold::Ledge { i, s } => {
+                let len = w.ledges[i].a.distance(w.ledges[i].b);
+                let m = HAND_ROOM.min(len * 0.5);
+                Hold::Ledge { i, s: s.clamp(m, len - m) }
+            }
             Hold::Wall { i, u, v } => {
                 let l = &w.walls[i];
                 let side = (l.half_w - 0.2).max(0.0);
@@ -468,11 +900,23 @@ impl Player {
         }
     }
     /// Closest hold on ledge `i` to the point `p` (hands height).
-    fn on_ledge(w: &World, i: usize, p: Vec3) -> Hold { let l = &w.ledges[i]; Self::clamp_hold(w, Hold::Ledge { i, s: (p - l.a).dot((l.b - l.a).normalize_or_zero()) }) }
-    fn on_wall(w: &World, i: usize, feet: Vec3) -> Hold { let l = &w.walls[i]; let d = feet - l.center; Self::clamp_hold(w, Hold::Wall { i, u: d.dot(right_of(-l.normal)), v: d.y }) }
-    fn fits(ph: &Physics, s: Spot) -> bool { ph.capsule_free(s.feet, HANG_RADIUS, HEIGHT - 0.1) }
+    fn on_ledge(w: &World, i: usize, p: Vec3) -> Hold {
+        let l = &w.ledges[i];
+        Self::clamp_hold(w, Hold::Ledge { i, s: (p - l.a).dot((l.b - l.a).normalize_or_zero()) })
+    }
+    fn on_wall(w: &World, i: usize, feet: Vec3) -> Hold {
+        let l = &w.walls[i];
+        let d = feet - l.center;
+        Self::clamp_hold(w, Hold::Wall { i, u: d.dot(right_of(-l.normal)), v: d.y })
+    }
+    fn fits(ph: &Physics, s: Spot) -> bool {
+        ph.capsule_free(s.feet, HANG_RADIUS, HEIGHT - 0.1)
+    }
     /// Nothing solid between two points, ignoring what is right next to the second one.
-    fn clear(ph: &Physics, a: Vec3, b: Vec3) -> bool { let d = b - a; ph.ray(a, d, d.length()).is_none_or(|h| h.t > d.length() - 0.3) }
+    fn clear(ph: &Physics, a: Vec3, b: Vec3) -> bool {
+        let d = b - a;
+        ph.ray(a, d, d.length()).is_none_or(|h| h.t > d.length() - 0.3)
+    }
 
     /// Ledge within reach while in the air.
     fn find_ledge(&self, c: &Ctx) -> Option<Hold> {
@@ -481,22 +925,38 @@ impl Player {
         let rise = if self.vel.y > 0.0 { self.vel.y * self.vel.y / (2.0 * G_UP) } else { 0.0 };
         let mut best: Option<(f32, Hold)> = None;
         for (i, l) in c.w.ledges.iter().enumerate() {
-            if self.skip.is_some_and(|s| s.0 == i) { continue }
+            if self.skip.is_some_and(|s| s.0 == i) {
+                continue;
+            }
             let (axis, len) = ((l.b - l.a).normalize_or_zero(), l.a.distance(l.b));
             let along = (p - l.a).dot(axis);
-            if along < -0.25 || along > len + 0.25 { continue }
+            if along < -0.25 || along > len + 0.25 {
+                continue;
+            }
             let q = l.a + axis * along.clamp(0.0, len);
             let (h, out) = (q.y - p.y, (p - q).dot(l.normal));
-            if !(0.35..=REACH).contains(&h) || !(-0.25..=WALL_GAP + 0.42).contains(&out) { continue }
+            if !(0.35..=REACH).contains(&h) || !(-0.25..=WALL_GAP + 0.42).contains(&out) {
+                continue;
+            }
             let wants = forward.dot(-l.normal) > 0.3 || c.wish.dot(-l.normal) > 0.3;
-            if !wants || c.wish.dot(l.normal) > 0.4 { continue }
+            if !wants || c.wish.dot(l.normal) > 0.4 {
+                continue;
+            }
             // Still rising and about to clear it: let her land on top instead.
-            if l.top && rise > h - 0.02 { continue }
+            if l.top && rise > h - 0.02 {
+                continue;
+            }
             let hold = Self::on_ledge(c.w, i, p);
             let score = out.abs() + (h - 1.9).abs() * 0.5;
-            if best.is_some_and(|b| b.0 <= score) { continue }
-            if !Self::clear(c.ph, p + Vec3::Y * 1.0, q + l.normal * 0.12 + Vec3::Y * 0.04) { continue }
-            if !Self::fits(c.ph, self.spot(c.w, hold)?) && self.mantle_from(c, hold, p).is_none() { continue }
+            if best.is_some_and(|b| b.0 <= score) {
+                continue;
+            }
+            if !Self::clear(c.ph, p + Vec3::Y * 1.0, q + l.normal * 0.12 + Vec3::Y * 0.04) {
+                continue;
+            }
+            if !Self::fits(c.ph, self.spot(c.w, hold)?) && self.mantle_from(c, hold, p).is_none() {
+                continue;
+            }
             best = Some((score, hold));
         }
         best.map(|b| b.1)
@@ -523,15 +983,24 @@ impl Player {
     }
     /// Walking against a climbable wall starts the climb.
     fn start_wall_climb(&mut self, c: &mut Ctx) -> bool {
-        let Some(h) = self.find_wall(c, 0.12).filter(|_| c.wish.length() > 0.5) else { self.wall_t = 0.0; return false };
+        let Some(h) = self.find_wall(c, 0.12).filter(|_| c.wish.length() > 0.5) else {
+            self.wall_t = 0.0;
+            return false;
+        };
         self.wall_t += c.dt;
-        if self.wall_t < 0.12 { return false }
+        if self.wall_t < 0.12 {
+            return false;
+        }
         self.wall_t = 0.0;
         self.grab(c, h);
         true
     }
 
-    fn let_go(&mut self) { self.act = Act::Free; self.rope = None; self.up_held = 0.0 }
+    fn let_go(&mut self) {
+        self.act = Act::Free;
+        self.rope = None;
+        self.up_held = 0.0
+    }
 
     /// Takes hold, or climbs straight up when the edge is low.
     fn grab(&mut self, c: &mut Ctx, h: Hold) {
@@ -545,19 +1014,29 @@ impl Player {
             let l = c.w.ledges[i];
             let height = s.feet.y + HANG_DROP - body.y;
             let cramped = !Self::fits(c.ph, s);
-            if l.top && (cramped || (height < 1.1 && falling > -9.0)) && let Some(m) = self.mantle_from(c, h, body) {
+            if l.top
+                && (cramped || (height < 1.1 && falling > -9.0))
+                && let Some(m) = self.mantle_from(c, h, body)
+            {
                 c.sfx(Sfx::LedgeGrab, self.pos);
                 (self.pos, self.act) = (body, Act::Mantle(m));
                 return self.set(MoveState::LedgeClimb);
             }
-            if cramped { self.pos = body; return self.fall(Some(h)) }
+            if cramped {
+                self.pos = body;
+                return self.fall(Some(h));
+            }
         }
         self.pos = s.feet;
         self.blend = body - s.feet;
         self.act = Act::Hang(h);
         self.plant(c, h);
         let slippery = matches!(h, Hold::Ledge { i, .. } if c.w.ledges[i].slippery);
-        self.set(match h { Hold::Wall { .. } => MoveState::WallClimb, _ if slippery => MoveState::LedgeSlip, _ => MoveState::LedgeHang });
+        self.set(match h {
+            Hold::Wall { .. } => MoveState::WallClimb,
+            _ if slippery => MoveState::LedgeSlip,
+            _ => MoveState::LedgeHang,
+        });
         c.sfx(if slippery { Sfx::Slip } else { Sfx::LedgeGrab }, s.feet + Vec3::Y * HANG_DROP);
     }
 
@@ -567,15 +1046,27 @@ impl Player {
         (self.vel, self.grounded, self.crouching, self.stride) = (Vec3::ZERO, false, false, 0.0);
         self.plant(c, h);
         c.sfx(Sfx::Climb, self.pos);
-        self.start_path(Path { from: self.pos, yaw: self.yaw, to: h, t: 0.0, dur: 0.5, arc: s.normal * 0.25 + Vec3::Y * 0.2 }, MoveState::LedgeHang, 0.0);
+        self.start_path(
+            Path { from: self.pos, yaw: self.yaw, to: h, t: 0.0, dur: 0.5, arc: s.normal * 0.25 + Vec3::Y * 0.2 },
+            MoveState::LedgeHang,
+            0.0,
+        );
     }
 
     fn hang(&mut self, c: &mut Ctx, h: Hold) {
         let Some(s) = self.hold_at(c, h) else { return self.fall(None) };
-        if self.state == MoveState::LedgeSlip { return self.slipping(c, h) }
+        if self.state == MoveState::LedgeSlip {
+            return self.slipping(c, h);
+        }
         let stick = c.wall_stick(s.normal);
-        if c.i.crouch.pressed || c.i.dodge.pressed { self.dodge_buf = 0.0; return self.fall(Some(h)) }
-        if self.jump_buf > 0.0 { self.jump_buf = 0.0; return self.jump_from(c, h, s, stick) }
+        if c.i.crouch.pressed || c.i.dodge.pressed {
+            self.dodge_buf = 0.0;
+            return self.fall(Some(h));
+        }
+        if self.jump_buf > 0.0 {
+            self.jump_buf = 0.0;
+            return self.jump_from(c, h, s, stick);
+        }
         match h {
             Hold::Ledge { i, s: at } => self.shimmy(c, i, at, s, stick),
             Hold::Wall { i, u, v } => self.climb(c, i, u, v, stick),
@@ -589,10 +1080,16 @@ impl Player {
         self.yaw = turn(self.yaw, dir_yaw(-s.normal), 14.0 * c.dt);
         Some(s)
     }
-    fn hold_pos(&mut self, w: &World, h: Hold) { if let Some(s) = self.spot(w, h) { self.pos = s.feet + self.blend } }
+    fn hold_pos(&mut self, w: &World, h: Hold) {
+        if let Some(s) = self.spot(w, h) {
+            self.pos = s.feet + self.blend
+        }
+    }
     /// Drops from whatever she holds.
     fn fall(&mut self, from: Option<Hold>) {
-        if let Some(Hold::Ledge { i, .. }) = from { self.skip = Some((i, 0.8)) }
+        if let Some(Hold::Ledge { i, .. }) = from {
+            self.skip = Some((i, 0.8))
+        }
         self.let_go();
         (self.vel, self.no_grab, self.peak, self.jumped, self.blend) = (Vec3::ZERO, 0.3, self.pos.y, false, Vec3::ZERO);
         self.set(MoveState::Fall);
@@ -604,12 +1101,17 @@ impl Player {
             c.sfx(Sfx::LedgeGrab, self.pos + Vec3::Y * HANG_DROP);
             return self.set(MoveState::LedgeHang);
         }
-        if self.t > SLIP_TIME { c.sfx(Sfx::Slip, self.pos); self.fall(Some(h)) }
+        if self.t > SLIP_TIME {
+            c.sfx(Sfx::Slip, self.pos);
+            self.fall(Some(h))
+        }
     }
 
     fn shimmy(&mut self, c: &mut Ctx, i: usize, at: f32, s: Spot, stick: Vec2) {
         self.up_held = if stick.y > 0.6 && stick.x.abs() < 0.5 { self.up_held + c.dt } else { 0.0 };
-        if self.up_held > 0.3 && self.t > 0.3 && self.pull_up(c, Hold::Ledge { i, s: at }) { return }
+        if self.up_held > 0.3 && self.t > 0.3 && self.pull_up(c, Hold::Ledge { i, s: at }) {
+            return;
+        }
         let moving = stick.x.abs() > 0.35;
         let side = stick.x.signum();
         let l = c.w.ledges[i];
@@ -619,14 +1121,25 @@ impl Player {
         if moving {
             let next = Self::clamp_hold(c.w, Hold::Ledge { i, s: at + sign * SHIMMY * stick.x.abs() * c.dt });
             let free = next != Hold::Ledge { i, s: at } && self.spot(c.w, next).is_some_and(|s| Self::fits(c.ph, s));
-            if free { self.act = Act::Hang(next); self.hold_pos(c.w, next); speed = SHIMMY * side }
-            else if let Some(p) = self.corner(c, i, sign, s).or_else(|| self.near(c, Hold::Ledge { i, s: at }, s, right_of(-s.normal) * side)) { return self.start_path(p, MoveState::LedgeShimmy, side) }
+            if free {
+                self.act = Act::Hang(next);
+                self.hold_pos(c.w, next);
+                speed = SHIMMY * side
+            } else if let Some(p) =
+                self.corner(c, i, sign, s).or_else(|| self.near(c, Hold::Ledge { i, s: at }, s, right_of(-s.normal) * side))
+            {
+                return self.start_path(p, MoveState::LedgeShimmy, side);
+            }
         }
         self.anim.shimmy = if speed != 0.0 { side } else { 0.0 };
         self.swap(if speed != 0.0 { MoveState::LedgeShimmy } else { MoveState::LedgeHang });
         self.limbs_follow(c, Hold::Ledge { i, s: at }, right_of(-s.normal) * speed);
     }
-    fn swap(&mut self, s: MoveState) { if self.state != s { self.set(s) } }
+    fn swap(&mut self, s: MoveState) {
+        if self.state != s {
+            self.set(s)
+        }
+    }
 
     /// Ledge that continues around the corner at the end `sign` points to.
     fn corner(&self, c: &Ctx, i: usize, sign: f32, s: Spot) -> Option<Path> {
@@ -639,12 +1152,24 @@ impl Player {
         c.w.ledges.iter().enumerate().filter(|(j, _)| *j != i).find_map(|(j, k)| {
             let (dir, len) = ((k.b - k.a).normalize_or_zero(), k.a.distance(k.b));
             let near = (end - k.a).dot(dir).clamp(0.0, len);
-            if (k.a + dir * near).distance(end) > 0.45 { return None }
+            if (k.a + dir * near).distance(end) > 0.45 {
+                return None;
+            }
             let (facing, along) = (k.normal.dot(axis), dir.dot(l.normal).signum());
-            let offset = if facing > 0.3 { -along * HAND_ROOM } else if facing < -0.3 { along * (WALL_GAP + 0.06) } else if l.normal.dot(k.normal) > 0.7 { dir.dot(axis).signum() * HAND_ROOM } else { return None };
+            let offset = if facing > 0.3 {
+                -along * HAND_ROOM
+            } else if facing < -0.3 {
+                along * (WALL_GAP + 0.06)
+            } else if l.normal.dot(k.normal) > 0.7 {
+                dir.dot(axis).signum() * HAND_ROOM
+            } else {
+                return None;
+            };
             let to = Self::clamp_hold(c.w, Hold::Ledge { i: j, s: near + offset });
             let t = self.spot(c.w, to)?;
-            if !Self::fits(c.ph, t) { return None }
+            if !Self::fits(c.ph, t) {
+                return None;
+            }
             let arc = if facing > 0.3 { (l.normal + k.normal).normalize_or_zero() * 0.22 } else { Vec3::ZERO };
             Some(Path { from: self.pos, yaw: self.yaw, to, t: 0.0, dur: 0.42, arc })
         })
@@ -659,27 +1184,51 @@ impl Player {
         let l = c.w.walls[i];
         let stick = if stick.length() < 0.25 { Vec2::ZERO } else { stick };
         let at = Hold::Wall { i, u, v };
-        if stick.y > 0.5 && v > l.half_h - 1.45 && l.top_exit && self.pull_up(c, at) { return }
         let Some(from) = self.spot(c.w, at) else { return };
-        if stick.y < -0.4 && let Some(g) = c.ph.ray(from.feet + Vec3::Y * 0.3, Vec3::NEG_Y, 0.36) {
+        let go = |du: f32, dv: f32| {
+            let h = Self::clamp_hold(c.w, Hold::Wall { i, u: u + du, v: v + dv });
+            self.spot(c.w, h).filter(|s| Self::fits(c.ph, *s)).map(|_| h)
+        };
+        // An overhanging rim may stop her head a little before the top.
+        let at_top = v > l.half_h - 1.45 || (v > l.half_h - 2.0 && go(0.0, 0.05).is_none());
+        if stick.y > 0.5 && at_top && self.pull_up(c, self.ledge_on_top(c.w, i, from).unwrap_or(at)) {
+            return;
+        }
+        if stick.y < -0.4
+            && let Some(g) = c.ph.ray(from.feet + Vec3::Y * 0.3, Vec3::NEG_Y, 0.36)
+        {
             self.let_go();
             self.pos.y = g.point.y;
             (self.grounded, self.peak) = (true, self.pos.y);
             return self.set(MoveState::Ground);
         }
-        let go = |du: f32, dv: f32| { let h = Self::clamp_hold(c.w, Hold::Wall { i, u: u + du, v: v + dv }); self.spot(c.w, h).filter(|s| Self::fits(c.ph, *s)).map(|_| h) };
+        let go = |du: f32, dv: f32| {
+            let h = Self::clamp_hold(c.w, Hold::Wall { i, u: u + du, v: v + dv });
+            self.spot(c.w, h).filter(|s| Self::fits(c.ph, *s)).map(|_| h)
+        };
         let (du, dv) = (stick.x * CLIMB * 0.85 * c.dt, stick.y * CLIMB * c.dt);
         let next = go(du, dv).or_else(|| go(0.0, dv)).or_else(|| go(du, 0.0)).unwrap_or(at);
         let vel = self.spot(c.w, next).map_or(Vec3::ZERO, |s| (s.feet - from.feet) / c.dt);
         if vel.length() < 0.05 && stick != Vec2::ZERO {
             let dir = right_of(-l.normal) * stick.x + Vec3::Y * stick.y;
-            if let Some(p) = self.near(c, at, from, dir.normalize()) { return self.start_path(p, MoveState::WallClimb, 0.0) }
+            if let Some(p) = self.near(c, at, from, dir.normalize()) {
+                return self.start_path(p, MoveState::WallClimb, 0.0);
+            }
         }
         self.act = Act::Hang(next);
         self.hold_pos(c.w, next);
         self.vel = vel;
         self.anim.shimmy = stick.x.clamp(-1.0, 1.0);
         self.limbs_follow(c, next, vel);
+    }
+
+    /// Climbable ledge along the top of a wall.
+    fn ledge_on_top(&self, w: &World, i: usize, s: Spot) -> Option<Hold> {
+        let top = (s.feet - s.normal * WALL_GAP).with_y(w.walls[i].center.y + w.walls[i].half_h);
+        (0..w.ledges.len()).filter(|k| w.ledges[*k].top).map(|k| Self::on_ledge(w, k, top)).find(|h| {
+            self.spot(w, *h)
+                .is_some_and(|l| l.normal.dot(s.normal) > 0.7 && (l.feet + Vec3::Y * HANG_DROP - l.normal * WALL_GAP).distance(top) < 0.5)
+        })
     }
 
     fn pull_up(&mut self, c: &mut Ctx, h: Hold) -> bool {
@@ -694,13 +1243,30 @@ impl Player {
     fn mantle_from(&self, c: &Ctx, h: Hold, from: Vec3) -> Option<Mantle> {
         let s = self.spot(c.w, h)?;
         let edge = match h {
-            Hold::Ledge { i, .. } => { if !c.w.ledges[i].top { return None } s.feet.y + HANG_DROP }
-            Hold::Wall { i, v, .. } => { let l = c.w.walls[i]; if !l.top_exit || v < l.half_h - 2.0 { return None } l.center.y + l.half_h }
+            Hold::Ledge { i, .. } => {
+                if !c.w.ledges[i].top {
+                    return None;
+                }
+                s.feet.y + HANG_DROP
+            }
+            Hold::Wall { i, v, .. } => {
+                let l = c.w.walls[i];
+                if !l.top_exit || v < l.half_h - 2.0 {
+                    return None;
+                }
+                l.center.y + l.half_h
+            }
         };
         let top = (s.feet - s.normal * (WALL_GAP + RADIUS + 0.08)).with_y(edge);
         let floor = c.ph.ray(top + Vec3::Y * 0.6, Vec3::NEG_Y, 1.0).filter(|g| g.normal.y > 0.6)?;
         let to = top.with_y(floor.point.y);
-        c.ph.capsule_free(to, RADIUS * 0.9, CROUCH_HEIGHT).then(|| Mantle { from, to, normal: s.normal, t: 0.0, dur: 0.42 + 0.2 * (to.y - from.y).clamp(0.0, 2.2) })
+        c.ph.capsule_free(to, RADIUS * 0.9, CROUCH_HEIGHT).then(|| Mantle {
+            from,
+            to,
+            normal: s.normal,
+            t: 0.0,
+            dur: 0.42 + 0.2 * (to.y - from.y).clamp(0.0, 2.2),
+        })
     }
     fn mantle(&mut self, c: &mut Ctx, mut m: Mantle) {
         m.t += c.dt;
@@ -711,7 +1277,9 @@ impl Player {
         self.vel = (self.pos - before) / c.dt;
         self.yaw = turn(self.yaw, dir_yaw(-m.normal), 14.0 * c.dt);
         self.act = Act::Mantle(m);
-        if k < 1.0 { return }
+        if k < 1.0 {
+            return;
+        }
         self.let_go();
         self.pos = m.to;
         (self.grounded, self.peak, self.crouching) = (true, self.pos.y, true);
@@ -726,20 +1294,32 @@ impl Player {
         let right = right_of(-s.normal);
         if stick.x.abs() > 0.5 && stick.x.abs() > stick.y.abs() {
             let dir = right * stick.x.signum();
-            if let Some(to) = self.best_hold(c, h, s, dir, 0.6..3.5, -2.2..1.1) { return self.leap(c, to, s) }
+            if let Some(to) = self.best_hold(c, h, s, dir, 0.6..3.5, -2.2..1.55) {
+                return self.leap(c, to, s);
+            }
             return self.launch(c, h, dir * 4.4 + s.normal * 0.6 + Vec3::Y * 4.8);
         }
         if stick.y > -0.4 {
-            if self.pull_up(c, h) { return }
-            if let Some(to) = self.best_hold(c, h, s, Vec3::Y, 0.5..2.3, 0.0..0.0) { return self.leap(c, to, s) }
+            if self.pull_up(c, h) {
+                return;
+            }
+            if let Some(to) = self.best_hold(c, h, s, Vec3::Y, 0.5..2.3, 0.0..0.0) {
+                return self.leap(c, to, s);
+            }
             if let Hold::Wall { i, u, v } = h {
                 let to = Self::clamp_hold(c.w, Hold::Wall { i, u, v: v + 1.0 });
-                if self.spot(c.w, to).is_some_and(|t| t.feet.y > s.feet.y + 0.2 && Self::fits(c.ph, t)) { return self.leap(c, to, s) }
+                if self.spot(c.w, to).is_some_and(|t| t.feet.y > s.feet.y + 0.2 && Self::fits(c.ph, t)) {
+                    return self.leap(c, to, s);
+                }
             }
             // Nothing above: a plain jump away needs an explicit pull back, so she does not leap into the void by accident.
-            if stick.y > 0.3 || matches!(h, Hold::Ledge { .. }) { return }
+            if stick.y > 0.3 || matches!(h, Hold::Ledge { .. }) {
+                return;
+            }
         }
-        if let Some(to) = self.best_hold(c, h, s, s.normal, 1.0..5.0, -2.4..1.2) { return self.leap(c, to, s) }
+        if let Some(to) = self.best_hold(c, h, s, s.normal, 1.0..5.0, -2.4..1.2) {
+            return self.leap(c, to, s);
+        }
         self.launch(c, h, s.normal * 5.0 + Vec3::Y * 5.2);
     }
     /// Leaves the hold with a free jump.
@@ -762,19 +1342,32 @@ impl Player {
         let walls = (0..c.w.walls.len()).map(|i| Self::on_wall(c.w, i, aim));
         let mut best: Option<(f32, Hold)> = None;
         for h in ledges.chain(walls) {
-            let same = match (h, from) { (Hold::Ledge { i, .. }, Hold::Ledge { i: j, .. }) | (Hold::Wall { i, .. }, Hold::Wall { i: j, .. }) => i == j, _ => false };
-            if same { continue }
+            let same = match (h, from) {
+                (Hold::Ledge { i, .. }, Hold::Ledge { i: j, .. }) | (Hold::Wall { i, .. }, Hold::Wall { i: j, .. }) => i == j,
+                _ => false,
+            };
+            if same {
+                continue;
+            }
             let Some(t) = self.spot(c.w, h) else { continue };
             let d = t.feet - s.feet;
             let (a, off) = (d.dot(dir), if vertical { flat(d).length() } else { flat(d - dir * d.dot(dir)).length() });
-            if !along.contains(&a) || off > if vertical { 0.9 } else { 1.3 } || (!vertical && !rise.contains(&d.y)) { continue }
+            if !along.contains(&a) || off > if vertical { 0.9 } else { 1.3 } || (!vertical && !rise.contains(&d.y)) {
+                continue;
+            }
             let turned = t.normal.dot(s.normal);
-            if if back { turned > -0.3 } else { turned < if vertical { 0.5 } else { -0.2 } } { continue }
+            if if back { turned > -0.3 } else { turned < if vertical { 0.5 } else { -0.2 } } {
+                continue;
+            }
             // Around a corner is where shimmying leads; a leap prefers what faces the same way.
             let score = a + off * 1.5 + d.y.abs() * if vertical { 0.0 } else { 0.5 } + if back { 0.0 } else { (1.0 - turned) * 2.5 };
-            if best.is_some_and(|b| b.0 <= score) || !Self::fits(c.ph, t) { continue }
+            if best.is_some_and(|b| b.0 <= score) || !Self::fits(c.ph, t) {
+                continue;
+            }
             let (from, to) = (s.feet + s.normal * 0.25 + Vec3::Y * 1.2, t.feet + t.normal * 0.25 + Vec3::Y * 1.2);
-            if Self::clear(c.ph, from, to) { best = Some((score, h)) }
+            if Self::clear(c.ph, from, to) {
+                best = Some((score, h))
+            }
         }
         best.map(|b| b.1)
     }
@@ -790,7 +1383,9 @@ impl Player {
         self.anim.shimmy = shimmy;
         self.blend = Vec3::ZERO;
         self.swap(s);
-        if s == MoveState::Jump { self.t = 0.0 }
+        if s == MoveState::Jump {
+            self.t = 0.0
+        }
     }
     fn travel(&mut self, c: &mut Ctx, mut p: Path) {
         let Some(s) = self.spot(c.w, p.to) else { return self.fall(None) };
@@ -803,10 +1398,14 @@ impl Player {
         let yaw = if jumping && k < 0.7 && flat(self.vel).length() > 2.0 { dir_yaw(self.vel) } else { dir_yaw(-s.normal) };
         self.yaw = if jumping { turn(self.yaw, yaw, 13.0 * c.dt) } else { wrap(p.yaw + wrap(yaw - p.yaw) * smooth(k)) };
         self.act = Act::Travel(p);
-        if !jumping { self.limbs_follow(c, p.to, Vec3::ZERO) }
+        if !jumping {
+            self.limbs_follow(c, p.to, Vec3::ZERO)
+        }
         if k >= 1.0 {
             let slippery = matches!(p.to, Hold::Ledge { i, .. } if c.w.ledges[i].slippery);
-            if jumping || slippery { self.grab(c, p.to) } else {
+            if jumping || slippery {
+                self.grab(c, p.to)
+            } else {
                 self.act = Act::Hang(p.to);
                 self.set(if matches!(p.to, Hold::Wall { .. }) { MoveState::WallClimb } else { MoveState::LedgeHang });
             }
@@ -822,11 +1421,18 @@ impl Player {
         let (right, wall) = (right_of(-s.normal), s.feet - s.normal * WALL_GAP);
         let at = |x: f32, y: f32, out: f32| wall + right * x + Vec3::Y * y + s.normal * out;
         match h {
-            Hold::Ledge { .. } => [at(-0.2, HANG_DROP, 0.0), at(0.2, HANG_DROP, 0.0), at(-0.13, 0.42, 0.06 - recess), at(0.13, 0.3, 0.06 - recess)],
+            Hold::Ledge { .. } => {
+                [at(-0.2, HANG_DROP, 0.0), at(0.2, HANG_DROP, 0.0), at(-0.13, 0.42, 0.06 - recess), at(0.13, 0.3, 0.06 - recess)]
+            }
             Hold::Wall { .. } => [at(-0.24, 1.72, 0.03), at(0.24, 1.6, 0.03), at(-0.16, 0.3, 0.06), at(0.16, 0.45, 0.06)],
         }
     }
-    fn plant(&mut self, c: &Ctx, h: Hold) { let g = self.grips(c, h); for (l, p) in self.limbs.iter_mut().zip(g) { l.place(p) } }
+    fn plant(&mut self, c: &Ctx, h: Hold) {
+        let g = self.grips(c, h);
+        for (l, p) in self.limbs.iter_mut().zip(g) {
+            l.place(p)
+        }
+    }
     /// Steps the limb that is furthest behind, one of each diagonal pair at a time.
     fn limbs_follow(&mut self, c: &mut Ctx, h: Hold, vel: Vec3) {
         let ideal = self.grips(c, h);
@@ -837,30 +1443,48 @@ impl Player {
             let behind = self.limbs[k].at.distance(ideal[k]);
             // At rest they come back only from awkward places.
             let limit = if vel == Vec3::ZERO { 0.24 } else { 0.2 };
-            if behind > 0.9 { self.limbs[k].place(ideal[k]) }
-            else if !self.limbs[k].moving() && !self.limbs[mate].moving() && behind > limit {
+            if behind > 0.9 {
+                self.limbs[k].place(ideal[k])
+            } else if !self.limbs[k].moving() && !self.limbs[mate].moving() && behind > limit {
                 self.limbs[k].step(ideal[k] + lead);
-                if k < 2 { c.sfx(Sfx::Climb, ideal[k]) }
+                if k < 2 {
+                    c.sfx(Sfx::Climb, ideal[k])
+                }
             }
         }
-        for l in &mut self.limbs { l.update(c.dt, normal) }
+        for l in &mut self.limbs {
+            l.update(c.dt, normal)
+        }
     }
 
     // ---------- Poles ----------
     fn find_pole(&self, c: &Ctx) -> Option<Swing> {
-        if self.vel.y > 4.0 { return None }
+        if self.vel.y > 4.0 {
+            return None;
+        }
         let hands = self.body() + Vec3::Y * ARMS_UP;
         c.w.poles.iter().enumerate().find_map(|(i, p)| {
             let (axis, len) = ((p.b - p.a).normalize_or_zero(), p.a.distance(p.b));
             let s = (hands - p.a).dot(axis);
-            if s < -0.2 || s > len + 0.2 { return None }
+            if s < -0.2 || s > len + 0.2 {
+                return None;
+            }
             let room = 0.3f32.min(len * 0.5);
             let d = p.a + axis * s.clamp(0.0, len) - hands;
-            if flat(d).length() > 0.65 || !(-0.9..0.5).contains(&d.y) { return None }
+            if flat(d).length() > 0.65 || !(-0.9..0.5).contains(&d.y) {
+                return None;
+            }
             let across = flat(axis.cross(Vec3::Y)).normalize_or(Vec3::Z);
             let way = if flat(self.vel).length() > 1.0 { self.vel } else { yaw_dir(self.yaw) };
             let dir = across * if across.dot(way) < 0.0 { -1.0 } else { 1.0 };
-            Some(Swing { i, s: s.clamp(room, len - room), dir, angle: (-d.dot(dir) / ARMS_UP).clamp(-1.0, 1.0).asin(), speed: self.vel.dot(dir) / ARMS_UP, launch: false })
+            Some(Swing {
+                i,
+                s: s.clamp(room, len - room),
+                dir,
+                angle: (-d.dot(dir) / ARMS_UP).clamp(-1.0, 1.0).asin(),
+                speed: self.vel.dot(dir) / ARMS_UP,
+                launch: false,
+            })
         })
     }
     /// Way from the centre of the body to a comfortable grab of the next pole in the direction of the swing.
@@ -868,13 +1492,18 @@ impl Player {
         let hands = self.body() + Vec3::Y * ARMS_UP;
         let from = w.poles.get(s.i)?;
         let here = from.a + (from.b - from.a).normalize_or_zero() * s.s;
-        w.poles.iter().enumerate().filter(|(j, _)| *j != s.i).filter_map(|(_, p)| {
-            let (axis, len) = ((p.b - p.a).normalize_or_zero(), p.a.distance(p.b));
-            let q = p.a + axis * (here - p.a).dot(axis).clamp(0.3f32.min(len * 0.5), (len - 0.3).max(len * 0.5));
-            let d = q - here;
-            let side = flat(d - s.dir * d.dot(s.dir)).length();
-            ((1.5..5.6).contains(&d.dot(s.dir)) && side < 1.0 && (-3.0..1.6).contains(&d.y)).then_some(q - hands)
-        }).min_by(|a, b| a.length().total_cmp(&b.length()))
+        w.poles
+            .iter()
+            .enumerate()
+            .filter(|(j, _)| *j != s.i)
+            .filter_map(|(_, p)| {
+                let (axis, len) = ((p.b - p.a).normalize_or_zero(), p.a.distance(p.b));
+                let q = p.a + axis * (here - p.a).dot(axis).clamp(0.3f32.min(len * 0.5), (len - 0.3).max(len * 0.5));
+                let d = q - here;
+                let side = flat(d - s.dir * d.dot(s.dir)).length();
+                ((1.5..5.6).contains(&d.dot(s.dir)) && side < 1.0 && (-3.0..1.6).contains(&d.y)).then_some(q - hands)
+            })
+            .min_by(|a, b| a.length().total_cmp(&b.length()))
     }
     fn grab_pole(&mut self, c: &mut Ctx, s: Swing) {
         let body = self.body();
@@ -899,12 +1528,26 @@ impl Player {
         let Some(axis) = self.place_on_pole(c.w, s) else { return self.fall(None) };
         self.pos += self.blend;
         self.yaw = turn(self.yaw, dir_yaw(s.dir), 12.0 * c.dt);
-        if c.i.crouch.pressed || c.i.dodge.pressed { self.dodge_buf = 0.0; return self.fall(None) }
-        if self.jump_buf > 0.0 { self.jump_buf = 0.0; s.launch = true }
+        if c.i.crouch.pressed || c.i.dodge.pressed {
+            self.dodge_buf = 0.0;
+            return self.fall(None);
+        }
+        if self.jump_buf > 0.0 {
+            self.jump_buf = 0.0;
+            s.launch = true
+        }
         // Turning around keeps the motion, seen from the other side.
-        if c.wish.dot(s.dir) < -0.6 && s.angle.abs() < 0.5 { (s.dir, s.angle, s.speed) = (-s.dir, -s.angle, -s.speed) }
+        if c.wish.dot(s.dir) < -0.6 && s.angle.abs() < 0.5 {
+            (s.dir, s.angle, s.speed) = (-s.dir, -s.angle, -s.speed)
+        }
         if s.launch && s.speed > 0.0 && s.angle > 0.3 {
-            (self.vel, self.guided) = match self.next_pole(c.w, s) { Some(d) => { let t = (flat(d).length() / 5.4).max(0.5); (lob(d, t), t) } None => (s.dir * 6.0 + Vec3::Y * 6.0, 0.0) };
+            (self.vel, self.guided) = match self.next_pole(c.w, s) {
+                Some(d) => {
+                    let t = (flat(d).length() / 5.4).max(0.5);
+                    (lob(d, t), t)
+                }
+                None => (s.dir * 6.0 + Vec3::Y * 6.0, 0.0),
+            };
             self.no_grab = 0.3;
             self.act = Act::Free;
             self.take_off(MoveState::Jump);
@@ -938,7 +1581,10 @@ impl Player {
         };
         let mut found: Vec<_> = c.w.grapples.iter().filter_map(|g| Some((score(g.pos)?, g.pos))).collect();
         found.sort_by(|a, b| a.0.total_cmp(&b.0));
-        found.into_iter().map(|f| f.1).find(|p| { let d = *p - chest; c.ph.ray(chest, d, d.length()).is_none_or(|h| h.t > d.length() - 0.7) })
+        found.into_iter().map(|f| f.1).find(|p| {
+            let d = *p - chest;
+            c.ph.ray(chest, d, d.length()).is_none_or(|h| h.t > d.length() - 0.7)
+        })
     }
     fn throw_rope(&mut self, c: &mut Ctx, anchor: Vec3) {
         let hands = self.body() + Vec3::Y * CENTER;
@@ -947,7 +1593,10 @@ impl Player {
         // The arc must clear the ground under the anchor.
         let floor = c.ph.ray(anchor - Vec3::Y * 0.8, Vec3::NEG_Y, 40.0).map_or(f32::MAX, |h| h.t + 0.8 - CENTER - 0.4);
         let goal = if designed > 0.5 { designed } else { far }.min(floor).min(far).max(1.5);
-        if self.grounded { self.vel.y = 3.2; self.pos.y += 0.02 }
+        if self.grounded {
+            self.vel.y = 3.2;
+            self.pos.y += 0.02
+        }
         self.act = Act::Rope(Rope { anchor, len: far, goal, taut: false, grounded: 0.0 });
         self.rope = Some(anchor);
         self.crouching = false;
@@ -959,16 +1608,26 @@ impl Player {
     /// Pendulum of the centre of mass: free flight, then the rope pulls it back onto the sphere without stealing energy.
     fn swing(&mut self, c: &mut Ctx, mut r: Rope) {
         let center = self.body() + Vec3::Y * CENTER;
-        if self.jump_buf > 0.0 { self.jump_buf = 0.0; return self.release(c, true) }
-        if c.i.crouch.pressed || c.i.dodge.pressed { self.dodge_buf = 0.0; return self.release(c, false) }
+        if self.jump_buf > 0.0 {
+            self.jump_buf = 0.0;
+            return self.release(c, true);
+        }
+        if c.i.crouch.pressed || c.i.dodge.pressed {
+            self.dodge_buf = 0.0;
+            return self.release(c, false);
+        }
         r.len = (r.len - 7.0 * c.dt).max(r.goal);
         let out = (center - r.anchor).normalize_or(Vec3::NEG_Y);
         let tangent = |v: Vec3| v - out * v.dot(out);
         let mut acc = Vec3::NEG_Y * G_UP;
         // Pumping works with the motion and only below 70 degrees; across it the stick turns the plane of the swing.
         let pump = tangent(c.wish);
-        if out.y < -0.34 { acc += pump * if pump.dot(self.vel) >= -0.5 { 2.8 } else { 2.2 } }
-        if c.wish == Vec3::ZERO { self.vel *= 1.0 - 0.12 * c.dt }
+        if out.y < -0.34 {
+            acc += pump * if pump.dot(self.vel) >= -0.5 { 2.8 } else { 2.2 }
+        }
+        if c.wish == Vec3::ZERO {
+            self.vel *= 1.0 - 0.12 * c.dt
+        }
         let v = self.vel + acc * c.dt;
         let mut next = center + (self.vel + v) * 0.5 * c.dt;
         self.vel = v;
@@ -986,9 +1645,18 @@ impl Player {
             }
         }
         let m = c.ph.move_capsule(center - Vec3::Y * CENTER, RADIUS, HEIGHT, next - center, false);
-        if let Some(n) = m.wall { self.vel -= n * self.vel.dot(n).min(0.0) * 1.25 }
-        if m.ceiling { self.vel.y = self.vel.y.min(0.0) }
-        r.grounded = if m.grounded { self.vel.y = self.vel.y.max(0.0); r.grounded + c.dt } else { 0.0 };
+        if let Some(n) = m.wall {
+            self.vel -= n * self.vel.dot(n).min(0.0) * 1.25
+        }
+        if m.ceiling {
+            self.vel.y = self.vel.y.min(0.0)
+        }
+        r.grounded = if m.grounded {
+            self.vel.y = self.vel.y.max(0.0);
+            r.grounded + c.dt
+        } else {
+            0.0
+        };
         self.vel = self.vel.clamp_length_max(16.0);
         let feet = m.pos;
         let up = (r.anchor - feet - Vec3::Y * CENTER).normalize_or(Vec3::Y);
@@ -996,9 +1664,15 @@ impl Player {
         self.tilt_to(feet, self.tilt.slerp(Quat::from_rotation_arc(Vec3::Y, Vec3::Y.lerp(up, 0.9).normalize_or(Vec3::Y)), k));
         self.peak = feet.y;
         let goal = if c.wish.length() > 0.3 { c.wish } else { flat(self.vel) };
-        if goal.length() > 0.5 { self.yaw = turn(self.yaw, dir_yaw(goal), 5.0 * c.dt) }
+        if goal.length() > 0.5 {
+            self.yaw = turn(self.yaw, dir_yaw(goal), 5.0 * c.dt)
+        }
         self.act = Act::Rope(r);
-        if r.grounded > 0.15 && self.t > 0.5 { self.release(c, false); self.surface = m.surface; self.land(c) }
+        if r.grounded > 0.15 && self.t > 0.5 {
+            self.release(c, false);
+            self.surface = m.surface;
+            self.land(c)
+        }
     }
     fn release(&mut self, c: &mut Ctx, boost: bool) {
         self.let_go();
@@ -1014,7 +1688,10 @@ impl Player {
         self.jumped = false;
     }
     /// Changes the tilt around the centre of mass instead of the feet.
-    fn tilt_to(&mut self, feet: Vec3, tilt: Quat) { self.tilt = tilt; self.pos = feet + (Vec3::Y - tilt * Vec3::Y) * CENTER }
+    fn tilt_to(&mut self, feet: Vec3, tilt: Quat) {
+        self.tilt = tilt;
+        self.pos = feet + (Vec3::Y - tilt * Vec3::Y) * CENTER
+    }
 
     // ---------- Blocks and usables ----------
     fn interact(&mut self, c: &mut Ctx) -> bool {
@@ -1046,30 +1723,45 @@ impl Player {
         w.blocks.iter().find_map(|b| {
             let d = self.pos - b.pos;
             let normal = if d.x.abs() - b.half.x > d.z.abs() - b.half.z { Vec3::X * d.x.signum() } else { Vec3::Z * d.z.signum() };
-            let (gap, side) = (d.dot(normal) - b.half.dot(normal.abs()), d.dot(right_of(normal)).abs() - b.half.dot(right_of(normal).abs()));
+            let (gap, side) =
+                (d.dot(normal) - b.half.dot(normal.abs()), d.dot(right_of(normal)).abs() - b.half.dot(right_of(normal).abs()));
             let level = self.pos.y > b.pos.y - b.half.y - 0.3 && self.pos.y < b.pos.y + b.half.y - 0.4;
             (level && gap < 0.75 && side < -0.05 && forward.dot(normal) < -0.6).then_some((b.id, normal))
         })
     }
     fn push(&mut self, c: &mut Ctx, id: u32, normal: Vec3, mut sound: f32) {
         let block = c.w.blocks.iter().copied().find(|b| b.id == id);
-        let Some(b) = block.filter(|_| !(c.i.interact.pressed || c.i.jump.pressed || c.i.crouch.pressed || c.i.dodge.pressed) || self.t < 0.1) else {
+        let Some(b) =
+            block.filter(|_| !(c.i.interact.pressed || c.i.jump.pressed || c.i.crouch.pressed || c.i.dodge.pressed) || self.t < 0.1)
+        else {
             (self.jump_buf, self.dodge_buf) = (0.0, 0.0);
             self.let_go();
             return self.set(MoveState::Ground);
         };
         self.yaw = turn(self.yaw, dir_yaw(-normal), 12.0 * c.dt);
         let along = c.wish.dot(-normal);
-        let goal = if along > 0.3 { 1.35 } else if along < -0.3 { -1.05 } else { 0.0 };
+        let goal = if along > 0.3 {
+            1.35
+        } else if along < -0.3 {
+            -1.05
+        } else {
+            0.0
+        };
         self.speed += (goal - self.speed).clamp(-5.0 * c.dt, 3.5 * c.dt);
         let mut d = -normal * self.speed * c.dt;
         if self.speed < 0.0 {
             // Pulling needs room behind her first.
             let m = c.ph.move_capsule(self.pos, RADIUS, HEIGHT, d, true);
-            d = if m.grounded && (m.pos.y - self.pos.y).abs() < 0.05 { normal * flat(m.pos - self.pos).dot(normal).max(0.0) } else { Vec3::ZERO };
+            d = if m.grounded && (m.pos.y - self.pos.y).abs() < 0.05 {
+                normal * flat(m.pos - self.pos).dot(normal).max(0.0)
+            } else {
+                Vec3::ZERO
+            };
         }
         let moved = if d.length() > 1e-5 { c.w.push_block(id, d, c.ph) } else { Vec3::ZERO };
-        if d.length() > 1e-5 && moved.length() < d.length() * 0.3 { self.speed = 0.0 }
+        if d.length() > 1e-5 && moved.length() < d.length() * 0.3 {
+            self.speed = 0.0
+        }
         // Eases to arm's length of the face, then travels with the block.
         let gap = (self.pos - b.pos).dot(normal) - b.half.dot(normal.abs());
         let settle = normal * (PUSH_GAP - gap).clamp(-1.5 * c.dt, 1.5 * c.dt);
@@ -1080,13 +1772,28 @@ impl Player {
         self.vel = moved / c.dt;
         if moved.length() > 1e-4 {
             sound -= c.dt;
-            if sound <= 0.0 { sound = 0.45; c.ev.extend([Event::Sfx(Sfx::BlockPush, b.pos), Event::Burst(Burst::Dust, b.pos - Vec3::Y * b.half.y - normal * b.half.dot(normal.abs()), Vec3::Y * 0.2)]) }
+            if sound <= 0.0 {
+                sound = 0.45;
+                c.ev.extend([
+                    Event::Sfx(Sfx::BlockPush, b.pos),
+                    Event::Burst(Burst::Dust, b.pos - Vec3::Y * b.half.y - normal * b.half.dot(normal.abs()), Vec3::Y * 0.2),
+                ])
+            }
         }
         self.act = Act::Push { id, normal, sound };
-        if !m.grounded || (b.pos.y - b.half.y - self.pos.y).abs() > 0.6 { self.let_go(); self.set(MoveState::Fall); self.grounded = m.grounded }
+        if !m.grounded || (b.pos.y - b.half.y - self.pos.y).abs() > 0.6 {
+            self.let_go();
+            self.set(MoveState::Fall);
+            self.grounded = m.grounded
+        }
     }
     fn using(&mut self, c: &mut Ctx, id: u32, kind: UseKind, done: bool) {
-        let (trigger, total) = match kind { UseKind::Lever => (0.45, 0.95), UseKind::Chest => (0.6, 1.2), UseKind::Shrine => (0.6, 1.3), UseKind::Relic => (1.0, 1.6) };
+        let (trigger, total) = match kind {
+            UseKind::Lever => (0.45, 0.95),
+            UseKind::Chest => (0.6, 1.2),
+            UseKind::Shrine => (0.6, 1.3),
+            UseKind::Relic => (1.0, 1.6),
+        };
         if let Some(u) = c.w.usables.iter().copied().find(|u| u.id == id) {
             // Walks to the front of the object while the animation starts.
             let front = flat(u.facing).normalize_or(-yaw_dir(self.yaw));
@@ -1100,9 +1807,14 @@ impl Player {
             c.w.use_item(id, c.ev);
             self.act = Act::Use { id, kind, done: true };
             // The world decides what the relic does; this only guarantees that the game can end.
-            if kind == UseKind::Relic && !c.ev[first..].iter().any(|e| matches!(e, Event::RelicTaken)) { c.ev.push(Event::RelicTaken) }
+            if kind == UseKind::Relic && !c.ev[first..].iter().any(|e| matches!(e, Event::RelicTaken)) {
+                c.ev.push(Event::RelicTaken)
+            }
         }
-        if self.t > total { self.let_go(); self.set(if kind == UseKind::Relic { MoveState::Victory } else { MoveState::Ground }) }
+        if self.t > total {
+            self.let_go();
+            self.set(if kind == UseKind::Relic { MoveState::Victory } else { MoveState::Ground })
+        }
     }
 
     // ---------- End of the step ----------
@@ -1118,11 +1830,21 @@ impl Player {
             let moved = flat(self.body() - before).length() / c.dt - flat(self.carrier).length() * if self.grounded { 1.0 } else { 0.0 };
             let v = flat(self.vel).length().min(moved.max(0.0) + 0.4);
             self.speed += (v - self.speed) * (1.0 - (-c.dt * 30.0).exp());
-            if self.speed < 0.02 { self.speed = 0.0 }
+            if self.speed < 0.02 {
+                self.speed = 0.0
+            }
         }
-        if c.wish.length() < 0.1 || !self.grounded { self.lean *= (-c.dt * 8.0).exp() }
-        if !(self.pos.is_finite() && self.vel.is_finite()) { self.pos = before; self.vel = Vec3::ZERO; self.tilt = Quat::IDENTITY }
-        if self.pos.y < c.w.kill_y(self.pos) && self.alive() { self.die(c.ev) }
+        if c.wish.length() < 0.1 || !self.grounded {
+            self.lean *= (-c.dt * 8.0).exp()
+        }
+        if !(self.pos.is_finite() && self.vel.is_finite()) {
+            self.pos = before;
+            self.vel = Vec3::ZERO;
+            self.tilt = Quat::IDENTITY
+        }
+        if self.pos.y < c.w.kill_y(self.pos) && self.alive() {
+            self.die(c.ev)
+        }
     }
 
     fn find_prompt(&self, c: &Ctx) -> Option<&'static str> {
@@ -1137,9 +1859,16 @@ impl Player {
         }
         if self.grounded && matches!(self.state, MoveState::Ground | MoveState::Land) {
             if let Some(k) = self.find_usable(c.w) {
-                return Some(match c.w.usables[k].kind { UseKind::Lever => "prompt.lever", UseKind::Chest => "prompt.chest", UseKind::Shrine => "prompt.shrine", UseKind::Relic => "prompt.relic" });
+                return Some(match c.w.usables[k].kind {
+                    UseKind::Lever => "prompt.lever",
+                    UseKind::Chest => "prompt.chest",
+                    UseKind::Shrine => "prompt.shrine",
+                    UseKind::Relic => "prompt.relic",
+                });
             }
-            if self.find_block(c.w).is_some() { return Some("prompt.push") }
+            if self.find_block(c.w).is_some() {
+                return Some("prompt.push");
+            }
         }
         self.grapple_at.map(|_| "prompt.grapple")
     }
@@ -1154,38 +1883,79 @@ impl Player {
             hands = Some([self.limbs[0].at, self.limbs[1].at]);
             // Free-hanging ledges have no wall for the feet.
             let wall = c.ph.ray(self.pos + Vec3::Y * 0.36, forward, WALL_GAP + 0.4).is_some();
-            if wall { feet = Some([self.limbs[2].at, self.limbs[3].at]) }
+            if wall {
+                feet = Some([self.limbs[2].at, self.limbs[3].at])
+            }
         }
         match self.act {
-            Act::Mantle(m) if m.t < m.dur * 0.72 => { let (e, r) = ((m.to + m.normal * (RADIUS + 0.02)).with_y(m.to.y), right_of(-m.normal) * 0.2); hands = Some([e - r, e + r]) }
-            Act::Pole(s) => if let Some(p) = c.w.poles.get(s.i) {
-                let axis = (p.b - p.a).normalize_or_zero();
-                let (at, r) = (p.a + axis * s.s, axis * 0.17 * right_of(s.dir).dot(axis).signum());
-                hands = Some([at - r, at + r]);
-            },
-            Act::Rope(r) => { let at = self.pos + self.tilt * Vec3::Y * ARMS_UP; let d = (r.anchor - at).normalize_or(Vec3::Y); hands = Some([at - d * 0.12, at + d * 0.06]) }
-            Act::Push { id, normal, .. } => if let Some(b) = c.w.blocks.iter().find(|b| b.id == id) {
-                let face = (self.pos - normal * ((self.pos - b.pos).dot(normal) - b.half.dot(normal.abs()))).with_y(self.pos.y + 1.15f32.min(b.half.y * 2.0 - 0.1));
-                let r = right_of(-normal) * 0.24;
-                hands = Some([face - r, face + r]);
-            },
+            Act::Mantle(m) if m.t < m.dur * 0.72 => {
+                let (e, r) = ((m.to + m.normal * (RADIUS + 0.02)).with_y(m.to.y), right_of(-m.normal) * 0.2);
+                hands = Some([e - r, e + r])
+            }
+            Act::Pole(s) => {
+                if let Some(p) = c.w.poles.get(s.i) {
+                    let axis = (p.b - p.a).normalize_or_zero();
+                    let (at, r) = (p.a + axis * s.s, axis * 0.17 * right_of(s.dir).dot(axis).signum());
+                    hands = Some([at - r, at + r]);
+                }
+            }
+            Act::Rope(r) => {
+                let at = self.pos + self.tilt * Vec3::Y * ARMS_UP;
+                let d = (r.anchor - at).normalize_or(Vec3::Y);
+                hands = Some([at - d * 0.12, at + d * 0.06])
+            }
+            Act::Push { id, normal, .. } => {
+                if let Some(b) = c.w.blocks.iter().find(|b| b.id == id) {
+                    let face = (self.pos - normal * ((self.pos - b.pos).dot(normal) - b.half.dot(normal.abs())))
+                        .with_y(self.pos.y + 1.15f32.min(b.half.y * 2.0 - 0.1));
+                    let r = right_of(-normal) * 0.24;
+                    hands = Some([face - r, face + r]);
+                }
+            }
             _ => {}
         }
-        let lean = match self.act { Act::Rope(_) => (self.vel.dot(right_of(forward)) * 0.05).clamp(-0.4, 0.4), _ => self.lean };
-        self.anim = AnimInput { state: self.state, t: self.t, speed: self.speed, local_vel: vec2(v.dot(right_of(forward)), v.dot(forward)), vy: self.vel.y, aim: c.aim, hands, feet,
-            combo: self.anim.combo, shimmy: if on_wall { self.anim.shimmy } else { 0.0 }, lean, look_at: self.look_at(c), fired: self.anim.fired, hp: self.hp };
+        let lean = match self.act {
+            Act::Rope(_) => (self.vel.dot(right_of(forward)) * 0.05).clamp(-0.4, 0.4),
+            _ => self.lean,
+        };
+        self.anim = AnimInput {
+            state: self.state,
+            t: self.t,
+            speed: self.speed,
+            local_vel: vec2(v.dot(right_of(forward)), v.dot(forward)),
+            vy: self.vel.y,
+            aim: c.aim,
+            hands,
+            feet,
+            combo: self.anim.combo,
+            shimmy: if on_wall { self.anim.shimmy } else { 0.0 },
+            lean,
+            look_at: self.look_at(c),
+            fired: self.anim.fired,
+            hp: self.hp,
+        };
     }
     /// Curiosity: she glances at things that can be used, and at where she is about to go.
     fn look_at(&self, c: &Ctx) -> Option<Vec3> {
-        if c.aim.is_some() { return c.aim }
+        if c.aim.is_some() {
+            return c.aim;
+        }
         let head = self.pos + Vec3::Y * 1.5;
         if let Act::Hang(h) = self.act {
             let s = self.spot(c.w, h)?;
             let stick = c.wall_stick(s.normal);
             return (stick.length() > 0.3).then(|| head + right_of(-s.normal) * stick.x * 2.0 + Vec3::Y * stick.y * 1.5 - s.normal * 0.6);
         }
-        let seen = |p: Vec3, far: f32| { let d = p - head; (d.length() < far && flat(d).normalize_or_zero().dot(yaw_dir(self.yaw)) > 0.3).then_some(p) };
-        let usable = c.w.usables.iter().filter(|u| u.enabled).filter_map(|u| seen(u.pos + Vec3::Y * 0.8, 4.5)).min_by(|a, b| a.distance(head).total_cmp(&b.distance(head)));
+        let seen = |p: Vec3, far: f32| {
+            let d = p - head;
+            (d.length() < far && flat(d).normalize_or_zero().dot(yaw_dir(self.yaw)) > 0.3).then_some(p)
+        };
+        let usable =
+            c.w.usables
+                .iter()
+                .filter(|u| u.enabled)
+                .filter_map(|u| seen(u.pos + Vec3::Y * 0.8, 4.5))
+                .min_by(|a, b| a.distance(head).total_cmp(&b.distance(head)));
         usable.or_else(|| self.grapple_at.and_then(|p| seen(p, GRAPPLE_RANGE)))
     }
 }
@@ -1198,52 +1968,122 @@ mod tests {
     const DT: f32 = 1.0 / 60.0;
 
     /// Small world plus scripted input. The camera looks towards +Z unless `cam` says otherwise.
-    struct Rig { w: World, ph: Physics, p: Player, ev: Vec<Event>, cam: f32, aim: Option<Vec3>, seen: Vec<MoveState>, held: Input }
+    struct Rig {
+        w: World,
+        ph: Physics,
+        p: Player,
+        ev: Vec<Event>,
+        cam: f32,
+        aim: Option<Vec3>,
+        seen: Vec<MoveState>,
+        held: Input,
+    }
     impl Rig {
         fn new(start: Vec3) -> Self {
             let mut ph = Physics::new();
             ph.add_box(vec3(0.0, -0.5, 0.0), vec3(60.0, 0.5, 60.0), Quat::IDENTITY, Surface::Stone);
-            Self { w: World::default(), ph, p: Player::new(start, 0.0), ev: vec![], cam: 0.0, aim: None, seen: vec![], held: Input::default() }
+            Self {
+                w: World::default(),
+                ph,
+                p: Player::new(start, 0.0),
+                ev: vec![],
+                cam: 0.0,
+                aim: None,
+                seen: vec![],
+                held: Input::default(),
+            }
         }
         /// Same without the floor.
-        fn void(start: Vec3) -> Self { let mut r = Self::new(start); r.ph.set_enabled(crate::world::physics::ColId(0), false); r }
-        fn solid(&mut self, min: Vec3, max: Vec3) -> crate::world::physics::ColId { self.ph.add_box((min + max) * 0.5, (max - min) * 0.5, Quat::IDENTITY, Surface::Stone) }
+        fn void(start: Vec3) -> Self {
+            let mut r = Self::new(start);
+            r.ph.set_enabled(crate::world::physics::ColId(0), false);
+            r
+        }
+        fn solid(&mut self, min: Vec3, max: Vec3) -> crate::world::physics::ColId {
+            self.ph.add_box((min + max) * 0.5, (max - min) * 0.5, Quat::IDENTITY, Surface::Stone)
+        }
         /// Box with a grabbable edge on the four sides of its top.
         fn block(&mut self, min: Vec3, max: Vec3) {
             self.solid(min, max);
             let y = max.y;
-            for (a, b, n) in [((min.x, min.z), (max.x, min.z), -Vec3::Z), ((max.x, min.z), (max.x, max.z), Vec3::X), ((max.x, max.z), (min.x, max.z), Vec3::Z), ((min.x, max.z), (min.x, min.z), -Vec3::X)] {
+            for (a, b, n) in [
+                ((min.x, min.z), (max.x, min.z), -Vec3::Z),
+                ((max.x, min.z), (max.x, max.z), Vec3::X),
+                ((max.x, max.z), (min.x, max.z), Vec3::Z),
+                ((min.x, max.z), (min.x, min.z), -Vec3::X),
+            ] {
                 self.ledge(vec3(a.0, y, a.1), vec3(b.0, y, b.1), n);
             }
         }
-        fn ledge(&mut self, a: Vec3, b: Vec3, normal: Vec3) { self.w.ledges.push(Ledge { a, b, normal, top: true, slippery: false, col: None }) }
+        fn ledge(&mut self, a: Vec3, b: Vec3, normal: Vec3) {
+            self.w.ledges.push(Ledge { a, b, normal, top: true, slippery: false, col: None })
+        }
         fn run(&mut self, n: usize, mv: (f32, f32)) -> &mut Self {
             for _ in 0..n {
                 self.held.mv = vec2(mv.0, mv.1);
                 self.ph.step(DT);
                 self.p.update(DT, &self.held.clone(), self.cam, self.aim, &mut self.w, &mut self.ph, &mut self.ev);
-                for b in [&mut self.held.jump, &mut self.held.dodge, &mut self.held.interact, &mut self.held.grapple, &mut self.held.crouch, &mut self.held.heal] { b.pressed = false; b.released = false }
+                for b in [
+                    &mut self.held.jump,
+                    &mut self.held.dodge,
+                    &mut self.held.interact,
+                    &mut self.held.grapple,
+                    &mut self.held.crouch,
+                    &mut self.held.heal,
+                ] {
+                    b.pressed = false;
+                    b.released = false
+                }
                 assert!(self.p.pos.is_finite() && self.p.vel.is_finite() && self.p.rot().is_finite());
                 assert_eq!(self.p.anim.state, self.p.state);
-                if self.seen.last() != Some(&self.p.state) { self.seen.push(self.p.state) }
+                if self.seen.last() != Some(&self.p.state) {
+                    self.seen.push(self.p.state)
+                }
             }
             self
         }
-        fn press(&mut self, b: fn(&mut Input) -> &mut Btn) -> &mut Self { *b(&mut self.held) = Btn { held: true, pressed: true, released: false }; self }
-        fn let_go(&mut self, b: fn(&mut Input) -> &mut Btn) -> &mut Self { *b(&mut self.held) = Btn { held: false, pressed: false, released: true }; self }
+        fn press(&mut self, b: fn(&mut Input) -> &mut Btn) -> &mut Self {
+            *b(&mut self.held) = Btn { held: true, pressed: true, released: false };
+            self
+        }
+        fn let_go(&mut self, b: fn(&mut Input) -> &mut Btn) -> &mut Self {
+            *b(&mut self.held) = Btn { held: false, pressed: false, released: true };
+            self
+        }
         fn until(&mut self, s: MoveState, max: usize, mv: (f32, f32)) -> &mut Self {
-            for _ in 0..max { if self.p.state == s { return self } self.run(1, mv); }
+            for _ in 0..max {
+                if self.p.state == s {
+                    return self;
+                }
+                self.run(1, mv);
+            }
             panic!("never reached {s:?}; saw {:?}, at {:?}", self.seen, self.p.pos)
         }
-        fn heard(&self, s: Sfx) -> bool { self.ev.iter().any(|e| matches!(e, Event::Sfx(k, _) if *k == s)) }
+        fn heard(&self, s: Sfx) -> bool {
+            self.ev.iter().any(|e| matches!(e, Event::Sfx(k, _) if *k == s))
+        }
     }
-    fn jump(i: &mut Input) -> &mut Btn { &mut i.jump }
-    fn dodge(i: &mut Input) -> &mut Btn { &mut i.dodge }
-    fn crouch(i: &mut Input) -> &mut Btn { &mut i.crouch }
-    fn interact(i: &mut Input) -> &mut Btn { &mut i.interact }
-    fn grapple(i: &mut Input) -> &mut Btn { &mut i.grapple }
-    fn heal(i: &mut Input) -> &mut Btn { &mut i.heal }
-    fn walk(i: &mut Input) -> &mut Btn { &mut i.walk }
+    fn jump(i: &mut Input) -> &mut Btn {
+        &mut i.jump
+    }
+    fn dodge(i: &mut Input) -> &mut Btn {
+        &mut i.dodge
+    }
+    fn crouch(i: &mut Input) -> &mut Btn {
+        &mut i.crouch
+    }
+    fn interact(i: &mut Input) -> &mut Btn {
+        &mut i.interact
+    }
+    fn grapple(i: &mut Input) -> &mut Btn {
+        &mut i.grapple
+    }
+    fn heal(i: &mut Input) -> &mut Btn {
+        &mut i.heal
+    }
+    fn walk(i: &mut Input) -> &mut Btn {
+        &mut i.walk
+    }
     const FWD: (f32, f32) = (0.0, 1.0);
     const IDLE: (f32, f32) = (0.0, 0.0);
 
@@ -1261,8 +2101,35 @@ mod tests {
         assert!(r.heard(Sfx::StepStone));
     }
     #[test]
+    fn a_tap_is_a_hop_on_open_ground_but_a_full_jump_at_a_gap() {
+        // Peak height and reach of a jump with the button let go after one frame.
+        let tap = |z: f32| {
+            let mut r = Rig::void(vec3(0.0, 0.0, z));
+            r.solid(vec3(-4.0, -1.0, -20.0), vec3(4.0, 0.0, 0.0));
+            r.solid(vec3(-4.0, -1.0, 3.0), vec3(4.0, 0.0, 9.0));
+            r.run(20, FWD);
+            let (from, mut peak) = (r.p.pos, 0.0f32);
+            r.press(jump);
+            for _ in 0..90 {
+                r.run(1, FWD);
+                r.let_go(jump);
+                peak = peak.max(r.p.pos.y);
+                if r.p.on_ground() || r.p.pos.y < -0.4 {
+                    break;
+                }
+            }
+            (peak, r.p.pos.z - from.z)
+        };
+        let (hop, _) = tap(-12.0);
+        let (leap, reach) = tap(-2.0);
+        assert!(hop < 0.8, "{hop}");
+        assert!((leap - JUMP_HEIGHT).abs() < 0.08 && reach > 4.0, "{leap} {reach}");
+    }
+    #[test]
     fn stick_follows_the_camera_and_right_is_right() {
-        for (cam, mv, want) in [(0.0, (1.0, 0.0), -Vec3::X), (PI * 0.5, (0.0, 1.0), Vec3::X), (PI, (-1.0, 0.0), -Vec3::X), (PI * 0.5, (1.0, 0.0), Vec3::Z)] {
+        for (cam, mv, want) in
+            [(0.0, (1.0, 0.0), -Vec3::X), (PI * 0.5, (0.0, 1.0), Vec3::X), (PI, (-1.0, 0.0), -Vec3::X), (PI * 0.5, (1.0, 0.0), Vec3::Z)]
+        {
             let mut r = Rig::new(Vec3::ZERO);
             r.cam = cam;
             r.run(40, mv);
@@ -1304,7 +2171,13 @@ mod tests {
         let z = r.p.pos.z;
         r.press(jump);
         let mut top = 0.0f32;
-        loop { r.run(1, FWD); top = top.max(r.p.pos.y); if r.p.on_ground() { break } }
+        loop {
+            r.run(1, FWD);
+            top = top.max(r.p.pos.y);
+            if r.p.on_ground() {
+                break;
+            }
+        }
         assert!((top - JUMP_HEIGHT).abs() < 0.02, "height {top}");
         assert!((r.p.pos.z - z - 4.2).abs() < 0.12, "distance {}", r.p.pos.z - z);
         assert!(r.seen.contains(&Jump) && r.seen.contains(&Fall) && r.heard(Sfx::Jump) && r.heard(Sfx::Land));
@@ -1312,7 +2185,10 @@ mod tests {
         let mut r = Rig::new(Vec3::ZERO);
         r.press(jump).run(3, IDLE).let_go(jump);
         let mut top = 0.0f32;
-        for _ in 0..40 { r.run(1, IDLE); top = top.max(r.p.pos.y) }
+        for _ in 0..40 {
+            r.run(1, IDLE);
+            top = top.max(r.p.pos.y)
+        }
         assert!((0.35..0.8).contains(&top), "short hop {top}");
     }
     #[test]
@@ -1338,7 +2214,10 @@ mod tests {
             probe.p.grounded = false;
             probe.p.set(Fall);
             let mut n = 0;
-            while !probe.p.on_ground() { probe.run(1, IDLE); n += 1 }
+            while !probe.p.on_ground() {
+                probe.run(1, IDLE);
+                n += 1
+            }
             r.run(n - early, IDLE).press(jump).run(early + 3, IDLE);
             assert_eq!(r.p.vel.y > 3.0, ok, "{early} frames early");
         }
@@ -1348,16 +2227,29 @@ mod tests {
         for (h, state, hp) in [(2.0, Land, 1.0..=1.0), (5.0, HardLand, 1.0..=1.0), (9.0, HardLand, 0.3..=0.7), (14.0, Dead, 0.0..=0.0)] {
             let mut r = Rig::new(vec3(0.0, h, 0.0));
             (r.p.grounded, r.p.state) = (false, Fall);
-            for _ in 0..200 { if r.p.on_ground() { break } r.run(1, IDLE); }
+            for _ in 0..200 {
+                if r.p.on_ground() {
+                    break;
+                }
+                r.run(1, IDLE);
+            }
             assert_eq!(r.p.state, state, "{h}");
             assert!(hp.contains(&r.p.hp), "{h}: {}", r.p.hp);
-            if state == HardLand { assert!(r.heard(Sfx::HardLand)); r.until(Ground, 60, FWD); }
-            if state == Dead { r.run(30, FWD); assert!(r.p.state == Dead && r.heard(Sfx::Death)) }
+            if state == HardLand {
+                assert!(r.heard(Sfx::HardLand));
+                r.until(Ground, 60, FWD);
+            }
+            if state == Dead {
+                r.run(30, FWD);
+                assert!(r.p.state == Dead && r.heard(Sfx::Death))
+            }
         }
         // Rolling softens it.
         let mut r = Rig::new(vec3(0.0, 9.0, 0.0));
         (r.p.grounded, r.p.state) = (false, Fall);
-        while r.p.pos.y > 1.2 { r.run(1, FWD); }
+        while r.p.pos.y > 1.2 {
+            r.run(1, FWD);
+        }
         r.press(dodge).until(Dodge, 20, FWD);
         assert!(r.p.hp > 0.7);
     }
@@ -1404,8 +2296,16 @@ mod tests {
 
     // ---------- Ledges ----------
     /// Block 3 m high in front of her, from z = 2.
-    fn cliff(height: f32) -> Rig { let mut r = Rig::new(Vec3::ZERO); r.block(vec3(-2.0, 0.0, 2.0), vec3(2.0, height, 6.0)); r }
-    fn hanging() -> Rig { let mut r = cliff(3.2); r.run(18, FWD).press(jump).until(LedgeHang, 60, FWD).run(30, IDLE); r }
+    fn cliff(height: f32) -> Rig {
+        let mut r = Rig::new(Vec3::ZERO);
+        r.block(vec3(-2.0, 0.0, 2.0), vec3(2.0, height, 6.0));
+        r
+    }
+    fn hanging() -> Rig {
+        let mut r = cliff(3.2);
+        r.run(18, FWD).press(jump).until(LedgeHang, 60, FWD).run(30, IDLE);
+        r
+    }
 
     #[test]
     fn grabs_hangs_and_climbs() {
@@ -1437,9 +2337,16 @@ mod tests {
         for h in [0.6, 1.0, 1.4, 1.8, 2.1] {
             let mut r = cliff(h);
             r.run(12, FWD).press(jump).run(8, FWD);
-            for _ in 0..90 { if r.p.on_ground() { break } r.run(1, FWD); }
+            for _ in 0..90 {
+                if r.p.on_ground() {
+                    break;
+                }
+                r.run(1, FWD);
+            }
             assert!((r.p.pos.y - h).abs() < 1e-3 && r.p.pos.z > 2.0, "{h}: {:?} {}", r.seen, r.p.pos);
-            if h < 1.1 { assert!(!r.seen.contains(&LedgeClimb), "{h} should be cleared by the jump") }
+            if h < 1.1 {
+                assert!(!r.seen.contains(&LedgeClimb), "{h} should be cleared by the jump")
+            }
             assert!(!r.seen.contains(&LedgeHang) || h > 1.9, "{h}: {:?}", r.seen);
         }
     }
@@ -1454,7 +2361,11 @@ mod tests {
                 r.run(1, (side, 0.0));
                 assert!(matches!(r.p.state, LedgeShimmy | LedgeHang), "{:?} at {}", r.p.state, r.p.pos);
                 let n = -yaw_dir(r.p.yaw);
-                if let Some(k) = [-Vec3::Z, Vec3::X, Vec3::Z, -Vec3::X].iter().position(|a| a.dot(n) > 0.99) { if faces.last() != Some(&k) { faces.push(k) } }
+                if let Some(k) = [-Vec3::Z, Vec3::X, Vec3::Z, -Vec3::X].iter().position(|a| a.dot(n) > 0.99) {
+                    if faces.last() != Some(&k) {
+                        faces.push(k)
+                    }
+                }
             }
             assert!(faces.len() >= 5 && faces[4] == 0, "{side}: {faces:?}");
             assert!((r.p.pos.y - (3.2 - HANG_DROP)).abs() < 0.01 && r.heard(Sfx::Climb));
@@ -1467,8 +2378,16 @@ mod tests {
         r.solid(vec3(-6.0, 0.0, -4.0), vec3(-2.0, 3.2, 2.0));
         r.ledge(vec3(-2.0, 3.2, -4.0), vec3(-2.0, 3.2, 2.0), Vec3::X);
         r.run(18, FWD).press(jump).until(LedgeHang, 60, FWD).run(10, IDLE);
-        for _ in 0..240 { r.cam = r.p.yaw; r.run(1, (1.0, 0.0)); }
-        assert!(yaw_dir(r.p.yaw).x < -0.99 && (r.p.pos.x - (-2.0 + WALL_GAP)).abs() < 0.02 && r.p.pos.z < 1.5, "{:?} {}", r.p.state, r.p.pos);
+        for _ in 0..240 {
+            r.cam = r.p.yaw;
+            r.run(1, (1.0, 0.0));
+        }
+        assert!(
+            yaw_dir(r.p.yaw).x < -0.99 && (r.p.pos.x - (-2.0 + WALL_GAP)).abs() < 0.02 && r.p.pos.z < 1.5,
+            "{:?} {}",
+            r.p.state,
+            r.p.pos
+        );
         assert!(r.p.anim.shimmy > 0.0);
     }
     #[test]
@@ -1514,7 +2433,10 @@ mod tests {
     fn hops_to_a_ledge_above() {
         let mut r = Rig::new(Vec3::ZERO);
         r.solid(vec3(-3.0, 0.0, 2.0), vec3(3.0, 9.0, 6.0));
-        for y in [2.9, 4.4, 6.2] { r.ledge(vec3(-2.0, y, 2.0), vec3(2.0, y, 2.0), -Vec3::Z); r.w.ledges.last_mut().unwrap().top = false }
+        for y in [2.9, 4.4, 6.2] {
+            r.ledge(vec3(-2.0, y, 2.0), vec3(2.0, y, 2.0), -Vec3::Z);
+            r.w.ledges.last_mut().unwrap().top = false
+        }
         r.run(18, FWD).press(jump).until(LedgeHang, 60, FWD).run(10, IDLE);
         assert_eq!(r.p.prompt, None);
         for y in [4.4, 6.2] {
@@ -1526,7 +2448,12 @@ mod tests {
     }
     #[test]
     fn slippery_ledge_needs_a_reaction() {
-        let slip = || { let mut r = cliff(3.2); r.w.ledges[0].slippery = true; r.run(18, FWD).press(jump).until(LedgeSlip, 60, FWD); r };
+        let slip = || {
+            let mut r = cliff(3.2);
+            r.w.ledges[0].slippery = true;
+            r.run(18, FWD).press(jump).until(LedgeSlip, 60, FWD);
+            r
+        };
         let mut r = slip();
         assert!(r.p.prompt == Some("prompt.recover") && r.heard(Sfx::Slip));
         r.run(20, IDLE).press(interact).run(1, IDLE);
@@ -1540,7 +2467,13 @@ mod tests {
     #[test]
     fn ledges_may_move() {
         let mut r = hanging();
-        for _ in 0..60 { for l in &mut r.w.ledges { l.a.x += 0.02; l.b.x += 0.02 } r.run(1, IDLE); }
+        for _ in 0..60 {
+            for l in &mut r.w.ledges {
+                l.a.x += 0.02;
+                l.b.x += 0.02
+            }
+            r.run(1, IDLE);
+        }
         assert!((r.p.pos.x - 1.2).abs() < 0.03 && r.p.state == LedgeHang);
         r.w.ledges.clear();
         r.run(1, IDLE);
@@ -1572,8 +2505,17 @@ mod tests {
     #[test]
     fn wedged_between_rocks_she_can_jump_out() {
         let mut r = Rig::void(vec3(0.0, 0.8, 0.0));
-        let (v, t) = ([vec3(-2.0, 4.0, -5.0), vec3(0.0, 0.0, -5.0), vec3(2.0, 4.0, -5.0), vec3(-2.0, 4.0, 5.0), vec3(0.0, 0.0, 5.0), vec3(2.0, 4.0, 5.0)],
-            [0, 1, 4, 0, 4, 3, 1, 2, 5, 1, 5, 4]);
+        let (v, t) = (
+            [
+                vec3(-2.0, 4.0, -5.0),
+                vec3(0.0, 0.0, -5.0),
+                vec3(2.0, 4.0, -5.0),
+                vec3(-2.0, 4.0, 5.0),
+                vec3(0.0, 0.0, 5.0),
+                vec3(2.0, 4.0, 5.0),
+            ],
+            [0, 1, 4, 0, 4, 3, 1, 2, 5, 1, 5, 4],
+        );
         r.ph.add_mesh(&v, &t, Surface::Stone);
         (r.p.grounded, r.p.state) = (false, Fall);
         r.run(90, IDLE);
@@ -1595,7 +2537,13 @@ mod tests {
     fn vines(bottom: f32, top: f32) -> Rig {
         let mut r = Rig::new(Vec3::ZERO);
         r.solid(vec3(-4.0, 0.0, 2.0), vec3(4.0, top, 8.0));
-        r.w.walls.push(ClimbWall { center: vec3(0.0, (bottom + top) * 0.5, 2.0), normal: -Vec3::Z, half_w: 1.5, half_h: (top - bottom) * 0.5, top_exit: true });
+        r.w.walls.push(ClimbWall {
+            center: vec3(0.0, (bottom + top) * 0.5, 2.0),
+            normal: -Vec3::Z,
+            half_w: 1.5,
+            half_h: (top - bottom) * 0.5,
+            top_exit: true,
+        });
         r
     }
     #[test]
@@ -1638,7 +2586,9 @@ mod tests {
         let mut r = Rig::void(vec3(0.0, 0.0, 0.0));
         r.solid(vec3(-2.0, -1.0, -4.0), vec3(2.0, 0.0, 1.0));
         r.w.poles.push(Pole { a: vec3(-1.5, 2.6, 3.6), b: vec3(1.5, 2.6, 3.6) });
-        while r.p.pos.z < 0.9 { r.run(1, FWD); }
+        while r.p.pos.z < 0.9 {
+            r.run(1, FWD);
+        }
         r.press(jump).until(PoleSwing, 60, FWD);
         assert!(r.p.prompt == Some("prompt.launch"));
         let mut top = 0.0f32;
@@ -1653,7 +2603,11 @@ mod tests {
         r.press(jump).until(Jump, 130, FWD);
         let from = r.p.body();
         let mut last = from;
-        while r.p.body().y > 0.6 { r.run(1, FWD); assert!(r.p.body().distance(last) < 0.3, "popped"); last = r.p.body() }
+        while r.p.body().y > 0.6 {
+            r.run(1, FWD);
+            assert!(r.p.body().distance(last) < 0.3, "popped");
+            last = r.p.body()
+        }
         assert!(last.z - from.z > 4.5, "launch of {}", last.z - from.z);
         assert!(r.p.tilt.angle_between(Quat::IDENTITY) < 0.1);
     }
@@ -1662,8 +2616,13 @@ mod tests {
         for (dz, dy) in [(3.2, 0.3), (2.6, 0.0), (4.5, -0.5), (4.0, 1.0), (5.2, -2.0)] {
             let mut r = Rig::void(vec3(0.0, 0.0, 0.0));
             r.solid(vec3(-2.0, -1.0, -4.0), vec3(2.0, 0.0, 1.0));
-            for k in 0..3 { let k = k as f32; r.w.poles.push(Pole { a: vec3(-1.5, 2.8 + dy * k, 3.2 + dz * k), b: vec3(1.5, 2.8 + dy * k, 3.2 + dz * k) }) }
-            while r.p.pos.z < 0.9 { r.run(1, FWD); }
+            for k in 0..3 {
+                let k = k as f32;
+                r.w.poles.push(Pole { a: vec3(-1.5, 2.8 + dy * k, 3.2 + dz * k), b: vec3(1.5, 2.8 + dy * k, 3.2 + dz * k) })
+            }
+            while r.p.pos.z < 0.9 {
+                r.run(1, FWD);
+            }
             r.press(jump).until(PoleSwing, 60, FWD);
             for k in 1..3 {
                 r.press(jump).until(Jump, 150, FWD).until(PoleSwing, 90, FWD);
@@ -1683,7 +2642,9 @@ mod tests {
         let mut r = Rig::void(vec3(0.0, 0.0, 0.0));
         r.solid(vec3(-3.0, -1.0, -4.0), vec3(3.0, 0.0, 1.0));
         r.w.grapples.push(GrapplePoint { pos: vec3(0.0, 8.0, 6.0), rope: len });
-        while r.p.pos.z < 0.8 { r.run(1, FWD); }
+        while r.p.pos.z < 0.8 {
+            r.run(1, FWD);
+        }
         assert_eq!(r.p.prompt, Some("prompt.grapple"));
         r.press(jump).run(14, FWD).press(grapple).run(1, FWD);
         assert!(r.p.state == GrappleSwing && r.p.rope == Some(vec3(0.0, 8.0, 6.0)) && r.heard(Sfx::Grapple));
@@ -1713,13 +2674,20 @@ mod tests {
             let mut r = rope(6.0);
             r.run(60, IDLE);
             let mut far = 0.0f32;
-            for _ in 0..420 { let s = if pump { r.p.vel.z.signum() } else { 0.0 }; r.run(1, (0.0, s)); far = far.max((r.p.body().z - 6.0).abs()) }
+            for _ in 0..420 {
+                let s = if pump { r.p.vel.z.signum() } else { 0.0 };
+                r.run(1, (0.0, s));
+                far = far.max((r.p.body().z - 6.0).abs())
+            }
             assert!(r.p.body().y + CENTER < 8.0, "over the anchor");
             far
         };
         assert!(amplitude(true) > amplitude(false) + 0.8, "{} {}", amplitude(true), amplitude(false));
         let mut r = rope(6.0);
-        while r.p.pos.z < 8.0 || r.p.vel.z < 2.0 { r.run(1, FWD); assert!(r.seen.len() < 9 && r.p.t < 12.0) }
+        while r.p.pos.z < 8.0 || r.p.vel.z < 2.0 {
+            r.run(1, FWD);
+            assert!(r.seen.len() < 9 && r.p.t < 12.0)
+        }
         let v = r.p.vel;
         r.press(jump).run(1, FWD);
         assert!(r.p.state == Jump && r.p.rope.is_none() && r.p.vel.z >= v.z - 0.01 && r.p.vel.y > 3.0 && r.heard(Sfx::GrappleRelease));
@@ -1734,7 +2702,12 @@ mod tests {
             r.w.grapples.push(GrapplePoint { pos: vec3(0.0, 7.7, 5.4), rope: 5.5 });
             r.run(30 + wait, FWD).press(jump).run(8, FWD).press(grapple).run(1, FWD);
             assert_eq!(r.p.state, GrappleSwing);
-            for _ in 0..400 { r.run(1, FWD); if r.p.vel.z > 0.0 && r.p.pos.z > 7.6 { break } }
+            for _ in 0..400 {
+                r.run(1, FWD);
+                if r.p.vel.z > 0.0 && r.p.pos.z > 7.6 {
+                    break;
+                }
+            }
             r.press(jump).until(Land, 90, FWD);
             assert!(r.p.pos.y.abs() < 0.01 && (11.0..15.8).contains(&r.p.pos.z), "{:?} {}", r.seen, r.p.pos);
         }
@@ -1744,13 +2717,17 @@ mod tests {
         let try_at = |p: Vec3, wall: bool, cam: f32| {
             let mut r = Rig::new(Vec3::ZERO);
             r.w.grapples.push(GrapplePoint { pos: p, rope: 6.0 });
-            if wall { r.solid(vec3(-3.0, 2.0, 2.0), vec3(3.0, 9.0, 3.0)); }
+            if wall {
+                r.solid(vec3(-3.0, 2.0, 2.0), vec3(3.0, 9.0, 3.0));
+            }
             r.cam = cam;
             r.run(1, IDLE).press(grapple).run(2, IDLE);
             r.p.state == GrappleSwing
         };
         assert!(try_at(vec3(0.0, 8.0, 5.0), false, 0.0));
-        assert!(!try_at(vec3(0.0, 8.0, 5.0), true, 0.0) && !try_at(vec3(0.0, 8.0, 14.0), false, 0.0) && !try_at(vec3(0.0, 8.0, 5.0), false, PI));
+        assert!(
+            !try_at(vec3(0.0, 8.0, 5.0), true, 0.0) && !try_at(vec3(0.0, 8.0, 14.0), false, 0.0) && !try_at(vec3(0.0, 8.0, 5.0), false, PI)
+        );
         // From the floor she is lifted and swings clear of it; crouch lets go.
         let mut r = Rig::new(Vec3::ZERO);
         r.w.grapples.push(GrapplePoint { pos: vec3(0.0, 8.0, 5.0), rope: 20.0 });
@@ -1795,6 +2772,358 @@ mod tests {
         r.until(Ground, 60, IDLE);
         r.aim = Some(vec3(0.0, 1.0, 10.0));
         r.run(60, (1.0, 0.0));
-        assert!(r.p.anim.local_vel.x > 2.5 && r.p.anim.local_vel.y.abs() < 1.5 && yaw_dir(r.p.yaw).z > 0.8, "strafe {:?}", r.p.anim.local_vel);
+        assert!(
+            r.p.anim.local_vel.x > 2.5 && r.p.anim.local_vel.y.abs() < 1.5 && yaw_dir(r.p.yaw).z > 0.8,
+            "strafe {:?}",
+            r.p.anim.local_vel
+        );
+    }
+
+    // ---------- The real level ----------
+    /// Plays the main route of the level leg by leg with nothing but the stick and the buttons.
+    /// Ignored by default because it depends on the level: `cargo test --lib main_route -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn plays_the_main_route() {
+        // With the last checkpoint active every gate is open.
+        let var = |name| std::env::var(name).ok().and_then(|v| v.parse::<usize>().ok());
+        let (from, legs) = (var("ROUTE_FROM"), var("ROUTE_LEGS").unwrap_or(usize::MAX));
+        let last = crate::world::level::build().checkpoints.len() - 1;
+        let mut b = Bot::new(from.unwrap_or(last) as u32, from.unwrap_or(0));
+        let route = b.route.clone();
+        let start = b.r.p.pos;
+        let first = (0..route.len()).min_by(|x, y| route[*x].to.distance(start).total_cmp(&route[*y].to.distance(start))).unwrap();
+        let mut failed = vec![];
+        for (k, leg) in route.iter().enumerate().skip(if from.is_some() { first } else { 0 }).take(legs) {
+            let start = b.r.seen.len();
+            match b.go(k) {
+                Ok(n) => println!(
+                    "{k:3} {:?} ok in {:.1} s, frame {} at {:.2} hp {:.2}",
+                    leg.how,
+                    n as f32 * DT,
+                    b.log.len(),
+                    b.r.p.pos,
+                    b.r.p.hp
+                ),
+                Err(e) => {
+                    println!(
+                        "{k:3} {:?} FAILED {e}: from {} to {}, at {:.2} {:?} {:?}",
+                        leg.how,
+                        leg.from,
+                        leg.to,
+                        b.r.p.pos,
+                        b.r.p.state,
+                        &b.r.seen[start..]
+                    );
+                    failed.push(k);
+                    b.recover(k);
+                }
+            }
+        }
+        println!(
+            "{} frames, the view was blocked in {}, too close in {}: {:?}",
+            b.log.len(),
+            b.blind,
+            b.tight.len(),
+            b.tight.chunk_by(|a, b| b - a < 30).map(|c| (c[0], c.len())).collect::<Vec<_>>()
+        );
+        if let Ok(path) = std::env::var("ROUTE_SCRIPT") {
+            std::fs::write(path, b.script()).unwrap()
+        }
+        assert!(failed.is_empty() && b.blind == 0, "failed legs: {failed:?}");
+    }
+    use crate::world::level::build::{Leg, Move};
+    /// With `rig` it plays through the real camera and `log` keeps a script for `--script` that repeats the run on screen:
+    /// `ROUTE_SCRIPT=out.txt ROUTE_FROM=2 ROUTE_LEGS=8 cargo test --lib main_route -- --ignored`, then `--warp 2 --script "$(cat out.txt)"`.
+    struct Bot {
+        r: Rig,
+        route: Vec<Leg>,
+        rig: crate::camera::CameraRig,
+        log: Vec<(Vec2, Vec<(&'static str, bool)>)>,
+        blind: usize,
+        /// Frames with the camera so close that she does not fit in the picture.
+        tight: Vec<usize>,
+    }
+    impl Bot {
+        fn new(checkpoint: u32, start: usize) -> Self {
+            let level = crate::world::level::build();
+            let route = level.route.clone();
+            let mut ph = Physics::new();
+            let mut w = World::from_level(level, &mut ph);
+            w.restore(checkpoint, &mut ph);
+            ph.step(DT);
+            ph.step(DT);
+            let c = w.checkpoints[start];
+            let mut rig = crate::camera::CameraRig::new(c.yaw);
+            rig.snap(c.pos, c.yaw);
+            Self {
+                r: Rig { w, ph, p: Player::new(c.pos, c.yaw), ev: vec![], cam: 0.0, aim: None, seen: vec![], held: Input::default() },
+                route,
+                rig,
+                log: vec![],
+                blind: 0,
+                tight: vec![],
+            }
+        }
+        /// Puts her where the leg `k` ends, to carry on after a failure.
+        fn recover(&mut self, k: usize) {
+            let p = self.route[k].to;
+            let floor = self.r.ph.ray(p + Vec3::Y * 0.5, Vec3::NEG_Y, 1.0);
+            let ledge = (0..self.r.w.ledges.len()).map(|i| Player::on_ledge(&self.r.w, i, p)).find(|h| {
+                self.r.p.spot(&self.r.w, *h).is_some_and(|s| (s.feet + Vec3::Y * HANG_DROP - s.normal * WALL_GAP).distance(p) < 0.4)
+            });
+            self.r.p.respawn(floor.map_or(p, |f| f.point), dir_yaw(p - self.route[k].from));
+            let walk = matches!(self.route[k].how, Move::Walk | Move::Jump | Move::Drop | Move::Mantle | Move::Ride);
+            if let Some(h) = ledge.filter(|_| !walk) {
+                let s = self.r.p.spot(&self.r.w, h).unwrap();
+                self.r.p.pos = s.feet;
+                self.r.p.grounded = false;
+                self.r.p.yaw = dir_yaw(-s.normal);
+                self.r.p.act = Act::Hang(h);
+                self.r.p.set(LedgeHang)
+            }
+        }
+        fn hands(&self) -> Vec3 {
+            self.r.p.pos + Vec3::Y * HANG_DROP + yaw_dir(self.r.p.yaw) * WALL_GAP
+        }
+        /// Whether there will be ground at `p` in `t` seconds, following whatever moves near it.
+        fn slab_arrives(&self, p: Vec3, t: f32) -> bool {
+            (-30..=30).any(|k| {
+                let q = p + Vec3::X * (k as f32 * 0.2);
+                self.r
+                    .ph
+                    .ray(q + Vec3::Y * 0.4, Vec3::NEG_Y, 0.8)
+                    .is_some_and(|h| (q + self.r.ph.motion(h.col, h.point) * (t / DT) - p).x.abs() < 0.12)
+            })
+        }
+        fn hanging(&self) -> bool {
+            matches!(self.r.p.act, Act::Hang(_))
+        }
+        /// Runs one frame with the world alive, looking towards `look`.
+        fn frame(&mut self, look: Vec3, mv: (f32, f32)) {
+            let at = self.r.p.pos;
+            self.r.cam = self.rig.yaw;
+            let mv = self.stick(look, mv);
+            self.r.w.update(DT, &mut self.r.ph, at, 0, &mut self.r.ev);
+            if self.r.p.state == LedgeSlip {
+                self.r.press(interact);
+            }
+            let i = &self.r.held;
+            let names = [("jump", i.jump), ("grapple", i.grapple), ("interact", i.interact), ("crouch", i.crouch)];
+            self.log.push((mv, names.into_iter().filter(|b| b.1.pressed || b.1.held).map(|b| (b.0, b.1.pressed)).collect()));
+            self.r.run(1, (mv.x, mv.y));
+            for b in [&mut self.r.held.jump, &mut self.r.held.grapple, &mut self.r.held.interact] {
+                if self.r.p.t > 0.4 {
+                    *b = Btn::default()
+                }
+            }
+            self.rig.update(DT + 1e-6, &Input::default(), &self.r.p, None, &self.r.w, &self.r.ph);
+            let (head, eye) = (self.r.p.body() + Vec3::Y * 1.4, self.rig.cam.eye);
+            if self.r.ph.ray(head, eye - head, head.distance(eye)).is_some() {
+                self.blind += 1
+            }
+            if head.distance(eye) < 1.3 {
+                self.tight.push(self.log.len())
+            }
+        }
+        /// Stick that means `mv` for someone looking towards `look`, seen from the real camera. Rounded like the script.
+        fn stick(&self, look: Vec3, mv: (f32, f32)) -> Vec2 {
+            let (cam, f) = (yaw_dir(self.rig.yaw), flat(look).normalize_or(yaw_dir(self.rig.yaw)));
+            let world = f * mv.1 + right_of(f) * mv.0;
+            let on_wall = matches!(self.r.p.act, Act::Hang(_)) && cam.dot(f).abs() > 0.5;
+            let v = if on_wall { vec2(mv.0, mv.1) * cam.dot(f).signum() } else { vec2(world.dot(right_of(cam)), world.dot(cam)) };
+            (v * 100.0).round() / 100.0
+        }
+        fn script(&self) -> String {
+            let mut out: Vec<String> = vec![];
+            let mut n = 0;
+            while n < self.log.len() {
+                let same = self.log[n..].iter().take_while(|l| l.0 == self.log[n].0).count();
+                let v = self.log[n].0;
+                if v != Vec2::ZERO {
+                    out.push(format!("{n}-{}:mv={:.2},{:.2}", n + same - 1, v.x, v.y))
+                }
+                n += same;
+            }
+            for b in ["jump", "grapple", "interact", "crouch"] {
+                let on = |k: usize| self.log.get(k).and_then(|l| l.1.iter().find(|x| x.0 == b)).map(|x| x.1);
+                let mut k = 0;
+                while k < self.log.len() {
+                    if on(k).is_none() {
+                        k += 1;
+                        continue;
+                    }
+                    let a = k;
+                    k += 1;
+                    while on(k) == Some(false) {
+                        k += 1
+                    }
+                    // A new press right after a hold needs a frame with the button up in between.
+                    let end = if on(k) == Some(true) { k.saturating_sub(2) } else { k - 1 };
+                    out.push(format!("{a}-{}:{b}", end.max(a)));
+                }
+            }
+            out.join(";")
+        }
+        fn go(&mut self, k: usize) -> Result<usize, String> {
+            let leg = self.route[k];
+            let (from, to) = (leg.from, leg.to);
+            let limit = match leg.how {
+                Move::Walk => 1800,
+                Move::Ride => 1500,
+                _ => 700,
+            };
+            let mut pressed = false;
+            let ring = |r: &Rig| r.w.grapples.iter().any(|g| g.pos.distance(to) < 0.1);
+            for n in 0..limit {
+                let p = &self.r.p;
+                let (pos, ground, state) = (p.pos, p.on_ground(), p.state);
+                if state == Dead {
+                    return Err("died".into());
+                }
+                let d = to - pos;
+                let near = flat(d).length();
+                let dir = flat(d).normalize_or_zero();
+                match leg.how {
+                    Move::Walk | Move::Drop => {
+                        if near < 0.3 && ground && d.y.abs() < 0.6 {
+                            return Ok(n);
+                        }
+                        if self.hanging() {
+                            self.r.press(crouch);
+                        } else {
+                            self.r.held.crouch = Btn::default()
+                        }
+                        self.frame(d, (0.0, if near < 1.0 { 0.45 } else { 1.0 }));
+                    }
+                    Move::Jump => {
+                        if pressed && ground && state != Jump {
+                            return if near < 1.6 { Ok(n) } else { Err(format!("landed {near:.2} m short")) };
+                        }
+                        let edge = self.r.ph.ray(pos + dir * 0.3 + Vec3::Y * 0.3, Vec3::NEG_Y, 0.8).is_none();
+                        if !pressed && ground && (edge || flat(pos - from).dot(dir) > 0.0 && d.y > 0.4) {
+                            // Moving slabs: waits for them.
+                            if !self.slab_arrives(to, 0.55) {
+                                self.frame(d, (0.0, 0.0));
+                                continue;
+                            }
+                            self.r.press(jump);
+                            pressed = true;
+                        }
+                        self.frame(d, (0.0, 1.0));
+                    }
+                    Move::Grab => {
+                        if self.hanging() && n > 3 {
+                            return Ok(n);
+                        }
+                        if ground && near < 1.0 && !pressed {
+                            self.r.press(jump);
+                            pressed = true
+                        }
+                        self.frame(d, (0.0, 1.0));
+                    }
+                    Move::Shimmy => {
+                        if !self.hanging() {
+                            return Err("not hanging".into());
+                        }
+                        let x = (to - self.hands()).dot(right_of(yaw_dir(self.r.p.yaw)));
+                        if x.abs() < 0.08 || (x.abs() < 0.3 && state == LedgeHang && n > 20) {
+                            return Ok(n);
+                        }
+                        let look = yaw_dir(self.r.p.yaw);
+                        self.frame(look, (x.signum(), 0.0));
+                    }
+                    Move::Hop => {
+                        let gap = to - self.hands();
+                        if self.hanging() && n > 0 && gap.length() < 0.75 && state != LedgeSlip {
+                            return Ok(n);
+                        }
+                        if pressed && ground {
+                            return Err("fell to the floor".into());
+                        }
+                        let f = yaw_dir(self.r.p.yaw);
+                        let x = gap.dot(right_of(f));
+                        let mv = if gap.dot(f) < -1.0 {
+                            (0.0, -1.0)
+                        } else if x.abs() > 0.8 {
+                            (x.signum(), 0.0)
+                        } else {
+                            (0.0, 1.0)
+                        };
+                        if self.hanging() && !pressed {
+                            self.r.press(jump);
+                            pressed = true
+                        }
+                        self.frame(f, if pressed { mv } else { (0.0, 0.0) });
+                    }
+                    Move::Mantle => {
+                        if ground && (pos.y - to.y).abs() < 0.3 {
+                            return Ok(n);
+                        }
+                        let f = yaw_dir(self.r.p.yaw);
+                        self.frame(f, (0.0, 1.0));
+                    }
+                    Move::Vines => {
+                        if ground && (pos.y - to.y).abs() < 0.3 || state == LedgeClimb {
+                            return Ok(n);
+                        }
+                        if ground {
+                            self.frame(d, (0.0, 1.0))
+                        } else {
+                            let f = yaw_dir(self.r.p.yaw);
+                            self.frame(f, (0.0, 1.0))
+                        }
+                    }
+                    Move::Swing if ring(&self.r) => {
+                        if state == GrappleSwing {
+                            return Ok(n);
+                        }
+                        if ground && !pressed {
+                            self.r.press(jump);
+                            pressed = true
+                        }
+                        if !ground && self.r.p.vel.y < 1.5 {
+                            self.r.press(grapple);
+                        }
+                        self.frame(d, (0.0, 1.0));
+                    }
+                    Move::Swing => {
+                        if ground && n > 0 {
+                            return if near < 4.0 && d.y.abs() < 0.5 { Ok(n) } else { Err(format!("landed {near:.2} m away")) };
+                        }
+                        let anchor = self.r.p.rope.unwrap_or(pos);
+                        if state == GrappleSwing && self.r.p.vel.dot(dir) > 0.0 && (pos - anchor).dot(dir) > 2.4 {
+                            self.r.press(jump);
+                        }
+                        self.frame(d, (0.0, 1.0));
+                    }
+                    Move::Pole => {
+                        let bar = self.r.w.poles.iter().any(|q| (q.a + q.b).distance(to * 2.0) < 1.0);
+                        if bar && matches!(self.r.p.act, Act::Pole(s) if (self.r.w.poles[s.i].a.z - to.z).abs() < 0.1) {
+                            return Ok(n);
+                        }
+                        if !bar && ground && n > 5 {
+                            return if (pos.y - to.y).abs() < 0.4 { Ok(n) } else { Err("missed the floor".into()) };
+                        }
+                        let edge = self.r.ph.ray(pos + dir * 0.3 + Vec3::Y * 0.3, Vec3::NEG_Y, 0.8).is_none();
+                        if !pressed && (state == PoleSwing || ground && edge) {
+                            self.r.press(jump);
+                            pressed = true
+                        }
+                        self.frame(d, (0.0, 1.0));
+                    }
+                    Move::Ride => {
+                        if ground && near < 1.2 && d.y.abs() < 0.4 {
+                            return Ok(n);
+                        }
+                        // Boards when the slab is close, then stands still on its middle.
+                        let ahead = self.r.ph.ray(pos + dir + Vec3::Y * 0.3, Vec3::NEG_Y, 0.7).is_some();
+                        let go = ahead && (near > 1.0 || d.y.abs() < 0.4);
+                        self.frame(d, (0.0, if go { 0.5 } else { 0.0 }));
+                    }
+                }
+            }
+            Err("took too long".into())
+        }
     }
 }

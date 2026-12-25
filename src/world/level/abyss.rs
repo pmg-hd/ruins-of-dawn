@@ -8,9 +8,9 @@ use super::{
 };
 use crate::{
     types::*,
-    world::{CameraHint, kit, physics::Surface},
+    world::{CameraHint, physics::Surface},
 };
-use std::f32::consts::{PI, TAU};
+use std::f32::consts::TAU;
 
 const Y: f32 = TEMPLE_Y;
 /// Floor after the poles, and bottom of the shaft.
@@ -79,6 +79,9 @@ fn abyss(b: &mut Builder) {
     chandelier(b, vec3(8.4, Y + 7.7, 322.0), top);
     b.floor(vec3(13.2, Y - 1.0, 319.0), vec3(w, Y, 325.0));
     b.item(Pickup::Secret, vec3(15.4, Y + 0.9, 322.0));
+    b.prop("coins", vec3(16.4, Y, 323.2), 1.2, 0.9);
+    b.prop("chest_gold", vec3(17.0, Y, 322.0), -1.57, 0.7);
+    b.candles(vec3(16.5, Y, 320.8), 0.0);
     b.crystals(vec3(16.2, Y, 324.0), 0.8, 71);
 
     // Poles.
@@ -96,10 +99,9 @@ fn abyss(b: &mut Builder) {
     b.near(vec3(0.0, F, 336.5), 3.0, Action::Say("say.platforms"));
     b.near(vec3(0.0, F, 337.5), 2.4, Action::Hint("hint.platforms"));
 
-    // Two slabs sliding across each other.
-    for (z, dir) in [(342.5, 1.0), (347.0, -1.0)] {
-        let a = vec3(-5.0 * dir, F, z);
-        sliding_slab(b, a, vec3(5.0 * dir, F, z), 9.0, 0.0);
+    // Two slabs that come and go from opposite sides; each one waits a moment on the line of the route.
+    for (z, side, phase) in [(342.5, 5.4, 0.0), (347.0, -5.4, 0.92)] {
+        sliding_slab(b, vec3(0.0, F, z), vec3(side, F, z), 8.0, phase);
     }
     b.go(Move::Walk, vec3(0.0, F, 338.7));
     b.go(Move::Jump, vec3(0.0, F, 341.4));
@@ -113,7 +115,7 @@ fn abyss(b: &mut Builder) {
     b.item(Pickup::Medkit, vec3(-3.8, F + 0.6, 353.4));
     for s in [-1.0, 1.0] {
         b.fire_bowl(vec3(s * 3.4, F, 354.0), 1.2, AETHER);
-        kit::place(b, "banner", Frame3::yaw(vec3(s * 4.4, F + 4.2, z1), PI), 1.5);
+        b.banner(vec3(s * 4.4, F + 8.6, z1), -Vec3::Z, 1.7, 5.4);
     }
     // End walls with the doorways; the shaft shares the north one.
     b.show(Mat::StoneDeep, vec3(-w, DEEP, z0 - 1.0), vec3(w, Y - 0.6, z0));
@@ -160,11 +162,12 @@ fn chandelier(b: &mut Builder, ring: Vec3, ceiling: f32) {
 }
 
 /// `a` and `b` are the centres of the top face at both ends.
-fn sliding_slab(b: &mut Builder, from: Vec3, to: Vec3, period: f32, phase: f32) {
+pub fn sliding_slab(b: &mut Builder, from: Vec3, to: Vec3, period: f32, phase: f32) {
     let half = vec3(1.6, 0.22, 1.6);
+    let (stone, paving) = (b.stone(), b.paving());
     let mut m = Model::new();
-    buf(&mut m, Mat::StoneDeep).bevel_box(Frame3::at(Vec3::ZERO), half, 0.06);
-    buf(&mut m, Mat::PavingDeep).bevel_box(Frame3::at(Vec3::Y * 0.02), vec3(1.35, 0.215, 1.35), 0.02);
+    buf(&mut m, stone).bevel_box(Frame3::at(Vec3::ZERO), half, 0.06);
+    buf(&mut m, paving).bevel_box(Frame3::at(Vec3::Y * 0.02), vec3(1.35, 0.215, 1.35), 0.02);
     let g = buf(&mut m, Mat::Gold);
     for (p, h) in [
         (vec3(0.0, 0.0, 1.6), vec3(1.5, 0.08, 0.05)),
@@ -195,8 +198,8 @@ fn shaft(b: &mut Builder) {
     b.checkpoint(vec3(0.0, F, 361.4), 0.0);
     b.near(vec3(0.0, F, 361.4), 3.0, Action::Say("say.shaft"));
     b.near(vec3(0.0, F, 361.4), 3.0, Action::Objective("objective.climb_shaft"));
-    b.fire_bowl(vec3(-6.6, F, 360.6), 1.2, AETHER);
-    b.fire_bowl(vec3(6.6, F, 373.4), 1.2, AETHER);
+    b.brazier(vec3(-6.6, F, 360.6), 1.2);
+    b.brazier(vec3(6.6, F, 373.4), 1.2);
     b.item(Pickup::Medkit, vec3(-6.4, F + 0.6, 373.0));
     lower_climb(b, w);
     upper_climb(b, w);
@@ -303,15 +306,15 @@ fn upper_climb(b: &mut Builder, w: f32) {
     b.go(Move::Jump, vec3(0.8, g4, 361.0));
     let edge = w - 0.3;
     let e = |z: f32, y: f32| vec3(edge, y, z);
-    b.shelf(e(361.0, 41.9), e(365.8, 41.9), -Vec3::X, false);
-    b.shelf(e(367.4, 43.2), e(371.2, 43.2), -Vec3::X, true);
+    b.shelf(e(361.0, 42.0), e(365.8, 42.0), -Vec3::X, false);
+    b.shelf(e(367.4, 42.95), e(371.2, 42.95), -Vec3::X, true);
     b.ledge(e(366.8, TOP), e(371.4, TOP), -Vec3::X, true);
     b.solid(Mat::StoneDeep, vec3(edge, TOP - 0.4, 366.6), vec3(w + 0.2, TOP - 0.005, 371.6));
     b.go(Move::Walk, vec3(6.6, g4, 362.0));
-    b.go(Move::Grab, e(362.0, 41.9));
-    b.go(Move::Shimmy, e(365.7, 41.9));
-    b.go(Move::Hop, e(367.5, 43.2));
-    b.go(Move::Shimmy, e(369.6, 43.2));
+    b.go(Move::Grab, e(362.0, 42.0));
+    b.go(Move::Shimmy, e(365.6, 42.0));
+    b.go(Move::Hop, e(367.6, 42.95));
+    b.go(Move::Shimmy, e(369.6, 42.95));
     b.go(Move::Hop, e(369.6, TOP));
     b.go(Move::Mantle, vec3(8.9, TOP, 369.6));
     b.floor(vec3(-w, TOP - 0.6, 371.6), vec3(w + 0.1, TOP, 375.0));
@@ -338,7 +341,7 @@ fn armillary(b: &mut Builder, c: Vec3) {
     }
     b.buf(Mat::Glow, c).lathe(Frame3::at(c), &[(0.0, -0.7), (0.5, -0.35), (0.7, 0.0), (0.5, 0.35), (0.0, 0.7)], 8, false);
     b.buf(Mat::Gold, c).tube(&[c + Vec3::Y * 2.6, vec3(c.x, 56.0, c.z)], 0.06, 0.06, 6);
-    b.level.lamps.push(PointLight { pos: c, color: AETHER * 2.0, radius: 16.0 });
+    b.level.lamps.push(PointLight { pos: c, color: vec3(1.0, 0.82, 0.55) * 1.5, radius: 14.0 });
 }
 
 /// Round opening in the roof.

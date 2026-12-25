@@ -167,6 +167,7 @@ fn relic(b: &mut Builder) {
         }
     }
     b.ring(c + Vec3::Y * 5.7, r - 0.45, 0.4);
+    outer_dome(b, c, r + 0.9);
     // Altar.
     b.buf(Mat::StoneDeep, c).lathe(f, &[(2.2, 0.0), (2.2, 0.2), (1.7, 0.2), (1.7, 0.4), (0.0, 0.4)], 32, false);
     b.buf(Mat::Gold, c).lathe(f, &[(0.7, 0.4), (0.3, 0.6), (0.24, 0.95), (0.55, 1.25), (0.62, 1.32), (0.0, 1.22)], 20, true);
@@ -184,6 +185,32 @@ fn relic(b: &mut Builder) {
     b.near(c - Vec3::Z * 3.4, 2.6, Action::Say("say.relic_2"));
     b.go(Move::Walk, vec3(0.0, Y, 428.6));
     b.go(Move::Walk, c - Vec3::Z * 1.9);
+}
+
+/// Gilded shell seen from the arena, with a lantern over the oculus.
+fn outer_dome(b: &mut Builder, c: Vec3, r: f32) {
+    let f = Frame3::at(c);
+    b.area = Area::Arena;
+    let drum = [(r - 2.0, -9.0), (r, -3.0), (r, 5.4), (r + 0.35, 5.4), (r + 0.35, 6.2), (r, 6.2)];
+    // Open where the corridor comes in.
+    let gap = 0.4;
+    b.buf(Mat::Stone, c).lathe_arc(f, &drum, 48, false, -PI + gap, PI - gap);
+    let curve: Vec<(f32, f32)> = (0..=10)
+        .map(|k| {
+            let a = k as f32 / 10.0 * 1.34;
+            (r * a.cos(), 6.2 + r * 0.86 * a.sin())
+        })
+        .collect();
+    b.buf(Mat::Gold, c).lathe(f, &curve, 48, true);
+    for k in 0..12 {
+        let a = (k as f32 + 0.5) / 12.0 * TAU;
+        let d = vec3(a.sin(), 0.0, a.cos());
+        let rib: Vec<Vec3> = curve.iter().map(|(x, y)| c + d * (x + 0.05) + Vec3::Y * *y).collect();
+        b.buf(Mat::Stone, c).tube(&rib, 0.24, 0.16, 6);
+    }
+    let (eye, top) = (r * 1.34f32.cos(), 6.2 + r * 0.86 * 1.34f32.sin());
+    b.buf(Mat::Stone, c).lathe(f, &[(eye + 0.25, top - 0.2), (eye + 0.25, top + 0.35), (eye - 0.15, top + 0.35), (eye - 0.15, top - 0.2)], 24, false);
+    b.area = Area::Relic;
 }
 
 fn horizon(b: &mut Builder) {

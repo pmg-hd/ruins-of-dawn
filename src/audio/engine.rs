@@ -1,6 +1,6 @@
 //! The mixer: pulls every source together block by block. Runs inside the audio callback, so it never locks or allocates.
 use super::{
-    ambience::Ambience,
+    ambience::{Ambience, Surroundings},
     bank::Bank,
     dsp::*,
     music::{Buses, Orchestra},
@@ -14,7 +14,7 @@ use crate::{
 };
 use std::sync::{
     Arc,
-    atomic::{AtomicU8, AtomicU32, Ordering::Relaxed},
+    atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering::Relaxed},
     mpsc::Receiver,
 };
 
@@ -23,10 +23,14 @@ pub struct Controls {
     music: AtomicU8,
     volumes: [AtomicU32; 2],
     ears: [AtomicU32; 6],
+    indoors: AtomicBool,
+    /// Position of the closest water and fire; not a number when there is none.
+    sources: [AtomicU32; 6],
 }
 impl Default for Controls {
     fn default() -> Self {
-        let c = Self { music: AtomicU8::new(0), volumes: Default::default(), ears: Default::default() };
+        let c = Self { music: AtomicU8::new(0), volumes: Default::default(), ears: Default::default(), indoors: Default::default(), sources: Default::default() };
+        c.set_surroundings(&Surroundings::default());
         c.set_volumes(0.8, 0.9);
         c.set_listener(Vec3::ZERO, Vec3::X);
         c
@@ -47,6 +51,18 @@ impl Controls {
                 slot.store(v.to_bits(), Relaxed);
             }
         }
+    }
+    pub fn set_surroundings(&self, s: &Surroundings) {
+        self.indoors.store(s.indoors, Relaxed);
+        let places = [s.water, s.fire].map(|p| p.unwrap_or(Vec3::NAN).to_array());
+        for (slot, v) in self.sources.iter().zip(places.into_iter().flatten()) {
+            slot.store(v.to_bits(), Relaxed);
+        }
+    }
+    fn surroundings(&self) -> Surroundings {
+        let v = |i: usize| f32::from_bits(self.sources[i].load(Relaxed));
+        let place = |i: usize| Some(Vec3::new(v(i), v(i + 1), v(i + 2))).filter(|p| p.is_finite());
+        Surroundings { indoors: self.indoors.load(Relaxed), water: place(0), fire: place(3) }
     }
     fn music(&self) -> Music {
         MUSIC.get(self.music.load(Relaxed) as usize).copied().unwrap_or_default()
@@ -84,7 +100,7 @@ pub struct Engine {
     /// Smoothed music gain (with ducking), effects gain and fade-in.
     gains: [f32; 2],
     fade: f32,
-    indoors: bool,
+    around: Surroundings,
     ready: Block,
     ready_at: usize,
 }
@@ -113,7 +129,7 @@ impl Engine {
             limiter: Limiter::new(),
             gains: [0.0; 2],
             fade: 0.0,
-            indoors: false,
+            around: Surroundings::default(),
             ready: SILENCE,
             ready_at: BLOCK,
         }
@@ -139,7 +155,7 @@ impl Engine {
         self.hall.run(&buses.hall, &mut buses.dry, 0.9);
 
         let (mut world, mut space) = (SILENCE, SILENCE);
-        self.ambience.run(self.indoors, &self.bank, &mut self.shots, &mut world);
+        self.ambience.run(&self.around, &self.bank, &mut self.shots, &mut world);
         self.shots.run(&self.bank, &mut world, &mut space);
         let inside = self.ambience.inside;
         self.space.run(&space, &mut world, OUTDOOR_WET + (INDOOR_WET - OUTDOOR_WET) * inside);
@@ -153,15 +169,11 @@ impl Engine {
     fn obey(&mut self) {
         let wanted = self.controls.music();
         self.orchestra.request(wanted);
-        let indoors = match wanted {
-            Music::Temple | Music::Boss => true,
-            Music::Title | Music::Explore => false,
-            _ => self.indoors,
-        };
-        if indoors != self.indoors {
-            self.indoors = indoors;
-            self.space.shape(if indoors { TEMPLE } else { OUTDOORS });
+        let around = self.controls.surroundings();
+        if around.indoors != self.around.indoors {
+            self.space.shape(if around.indoors { TEMPLE } else { OUTDOORS });
         }
+        self.around = around;
         [self.shots.ears.pos, self.shots.ears.right] = self.controls.ears();
         while let Ok(c) = self.commands.try_recv() {
             match c {

@@ -179,14 +179,21 @@ fn first_wall(b: &mut Builder) {
     finish_island(b, &isle, 4);
 }
 
+/// What is left of her mother's camp: a table, a trunk and the candles she never came back to light.
+fn camp(b: &mut Builder) {
+    let at = |x: f32, z: f32| vec3(x, TERRACE, z);
+    b.prop("table", at(-5.9, 57.2), 0.3, 0.85);
+    b.prop("stool", at(-5.0, 56.7), 1.1, 0.8);
+    b.prop("trunk", at(-7.1, 56.0), 1.9, 0.95);
+    b.prop("crate", at(-7.2, 57.5), 0.5, 0.8);
+    b.prop("barrel_small", at(-7.3, 54.9), 0.0, 0.85);
+    b.candles(at(-5.95, 57.25) + Vec3::Y * 0.85, 0.7);
+}
+
 fn terrace(b: &mut Builder) {
     let isle = Island {
         discs: vec![(vec3(-1.0, TERRACE, 62.5), 9.5), (vec3(8.5, TERRACE, 67.0), 9.0)],
-        flats: vec![
-            (vec2(0.0, 56.0), 6.5, TERRACE - 0.03),
-            (vec2(9.0, 74.0), 3.5, TERRACE - 0.03),
-            (vec2(-6.5, 66.0), 2.5, TERRACE + 0.1),
-        ],
+        flats: vec![(vec2(0.0, 56.0), 6.5, TERRACE - 0.03), (vec2(9.0, 74.0), 3.5, TERRACE - 0.03), (vec2(-6.5, 66.0), 2.5, TERRACE + 0.1)],
         paths: vec![(vec![vec2(-5.5, 55.0), vec2(-1.0, 60.0), vec2(4.0, 65.5), vec2(9.0, 73.0)], 1.1)],
         depth: 22.0,
         seed: 3.0,
@@ -194,6 +201,7 @@ fn terrace(b: &mut Builder) {
     };
     b.checkpoint(vec3(-2.0, TERRACE, 54.2), 0.45);
     b.near(vec3(-2.0, TERRACE, 54.2), 5.0, Action::Say("say.terrace"));
+    camp(b);
     // Small shrine with a view of the void.
     b.guardian(vec3(-6.5, TERRACE, 66.0), 2.3, 0.75);
     b.fire_bowl(vec3(-4.6, isle.height(vec2(-4.6, 67.4)), 67.4), 1.0, AETHER);
@@ -280,7 +288,7 @@ fn vine_wall(b: &mut Builder) {
 /// First grapple: a ring under a giant broken arch, next to a waterfall.
 fn swing(b: &mut Builder) {
     let isle = Island {
-        discs: vec![(vec3(8.0, HIGH, 105.5), 6.5), (vec3(2.5, HIGH, 107.0), 5.5)],
+        discs: vec![(vec3(8.0, HIGH, 107.4), 6.3), (vec3(2.5, HIGH, 107.0), 5.5)],
         flats: vec![(vec2(9.0, 101.0), 6.0, HIGH - 0.03), (vec2(2.0, 111.0), 4.5, HIGH - 0.03)],
         paths: vec![(vec![vec2(9.0, 102.0), vec2(6.5, 106.0), vec2(2.0, 111.0)], 1.1)],
         bumps: 0.2,

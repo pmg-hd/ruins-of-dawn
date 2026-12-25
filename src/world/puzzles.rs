@@ -2,7 +2,7 @@
 use super::{
     Usable, UseKind, World,
     level::{
-        build::{Aabb, Action, Flag, Gate, Level, Mover},
+        build::{Aabb, Action, Flag, Gate, Level, Mover, Power},
         sky,
     },
     physics::Physics,
@@ -80,6 +80,12 @@ impl State {
     pub fn has(&self, f: Flag) -> bool {
         self.flags.contains(&f)
     }
+    pub fn powered(&self, p: Power) -> bool {
+        match p {
+            Power::Plate(k) => self.plates[k],
+            Power::Flag(f) => self.has(f),
+        }
+    }
 }
 
 /// Reading time of a line, so that lines never step on each other.
@@ -95,6 +101,9 @@ impl World {
         self.settle_blocks(dt, ph);
         self.press_plates(player, ev);
         self.run_fights(dt, player, alive, ev);
+        if self.state.has(Flag::WestSeal) && self.state.has(Flag::EastSeal) {
+            self.state.flags.insert(Flag::DoorOpen);
+        }
         self.run_triggers(player, ev);
         self.collect(player, ev);
         self.talk(dt, ev);
@@ -357,8 +366,9 @@ impl World {
             self.state = State::new(&self.level);
         }
         let s = &mut self.state;
+        let respawn = s.checkpoint == checkpoint;
         s.checkpoint = checkpoint;
-        s.flags = Flag::ALL.into_iter().filter(|f| f.done_by() <= checkpoint).collect();
+        s.flags = Flag::ALL.into_iter().filter(|f| f.done_by() <= checkpoint || (respawn && f.outlives_a_fall() && s.flags.contains(f))).collect();
         (s.says.clear(), s.hints.clear());
         (s.say_wait, s.hint_wait) = (0.6, 1.2);
         self.objective = "objective.cross_cliffs";

@@ -7,7 +7,7 @@ use super::{
 };
 use crate::{
     types::*,
-    world::{SpawnKind, UseKind, kit, physics::Surface},
+    world::{SpawnKind, UseKind, physics::Surface},
 };
 use std::f32::consts::PI;
 
@@ -79,11 +79,26 @@ fn nave(b: &mut Builder) {
         b.light_shaft(vec3(8.6, 33.6, z - 3.0), vec3(-2.6, Y + 0.1, z + 5.0), 2.6);
     }
     for (z, s) in [(212.0, 1.0), (212.0, -1.0), (224.0, 1.0), (224.0, -1.0), (236.0, 1.0), (236.0, -1.0)] {
-        b.fire_bowl(vec3(s * 4.2, Y, z + 0.0), 1.15, AETHER);
+        b.brazier(vec3(s * 4.2, Y, z), 1.15);
     }
     for (i, (s, z, say)) in [(-1.0, 218.0, "say.mural_1"), (1.0, 224.0, "say.mural_2"), (-1.0, 230.0, "say.mural_3")].into_iter().enumerate() {
         b.mural(vec3(s * w, Y + 3.7, z), vec3(-s, 0.0, 0.0), vec2(2.0, 2.7), i);
         b.near(vec3(s * 6.8, Y, z), 2.6, Action::Say(say));
+    }
+    for (name, x, z, yaw, s) in [
+        ("crate", -8.0, 205.2, 0.2, 0.9),
+        ("crate", -7.0, 204.6, 0.7, 0.75),
+        ("barrel", 7.9, 205.0, 0.0, 0.62),
+        ("barrel_small", 6.9, 204.5, 0.4, 0.8),
+        ("box", 7.9, 217.8, 0.15, 0.8),
+        ("trunk", -7.9, 236.4, 1.5, 1.0),
+    ] {
+        b.prop(name, vec3(x, Y, z), yaw, s);
+    }
+    b.prop("rubble", vec3(-9.0, Y, 224.0), 0.0, 0.55);
+    for (s, z) in [(-1.0, 218.0), (1.0, 224.0), (-1.0, 230.0)] {
+        b.candles(vec3(s * 8.3, Y, z - 2.0), 0.4);
+        b.candles(vec3(s * 8.3, Y, z + 2.0), 2.1);
     }
     // Carpet of light leading north.
     b.show(Mat::Gold, vec3(-1.6, Y - 0.05, z0 + 1.0), vec3(-1.45, Y + 0.012, z1 - 1.0));
@@ -92,7 +107,10 @@ fn nave(b: &mut Builder) {
     b.floor(vec3(-3.0, Y - 0.6, 243.0), vec3(3.0, Y, 247.0));
     for s in [-1.0, 1.0] {
         b.guardian(vec3(s * 5.6, Y, 240.9), PI, 1.15);
-        kit::place(b, "banner", Frame3::yaw(vec3(s * 3.6, Y + 5.0, 243.0), PI), 1.3);
+        b.banner(vec3(s * 3.7, Y + 8.6, 243.0), -Vec3::Z, 1.5, 4.6);
+        for z in [215.0, 227.0] {
+            b.banner(vec3(s * 4.85, Y + 11.0, z), vec3(-s, 0.0, 0.0), 1.5, 4.8);
+        }
     }
     b.item(Pickup::Medkit, vec3(7.4, Y + 0.6, 239.6));
     b.gems(vec3(-7.3, Y, 212.0), vec3(-7.3, Y, 236.0), 4, 0.0);
@@ -154,6 +172,7 @@ fn puzzle(b: &mut Builder) {
     b.trigger_after(room, Action::Say("say.alcove"), Some(Flag::AlcoveOpen));
     b.trigger_after(room, Action::Say("say.plates_done"), Some(Flag::PlatesHeld));
     b.trigger_after(room, Action::Say("say.gate_opens"), Some(Flag::PuzzleSolved));
+    b.trigger_after(room, Action::Objective("objective.pass_gate"), Some(Flag::PuzzleSolved));
     b.item(Pickup::Medkit, vec3(11.8, Y + 0.6, 262.0));
     b.go(Move::Walk, vec3(0.0, Y, 256.0));
     b.go(Move::Walk, vec3(0.0, Y, 269.6));
@@ -173,12 +192,15 @@ fn balcony(b: &mut Builder) {
     let lever = b.usable(UseKind::Lever, vec3(-13.0, BALCONY, 260.0), Vec3::X, true);
     b.level.levers.push(LeverDef { usable: lever, sets: Flag::AlcoveOpen, needs: None });
     b.near(vec3(-9.2, Y, 260.0), 2.4, Action::Hint("hint.block_climb"));
-    // Secret niche: a ledge route from the balcony, high on the west wall.
-    let e = |z: f32, y: f32| vec3(-13.7, y, z);
-    b.shelf(e(262.8, BALCONY + 2.4), e(267.4, BALCONY + 2.4), Vec3::X, false);
-    b.floor(vec3(-14.0, BALCONY + 0.6, 268.8), vec3(-10.8, BALCONY + 1.2, 274.4));
-    b.item(Pickup::Secret, vec3(-12.4, BALCONY + 2.0, 272.0));
-    b.crystals(vec3(-13.2, BALCONY + 1.2, 273.6), 0.7, 61);
+    // Secret niche: a ledge leads there from the balcony, and she drops off its far end.
+    let e = |z: f32| vec3(-13.7, BALCONY + 2.4, z);
+    let niche = BALCONY + 0.3;
+    b.shelf(e(262.8), e(270.9), Vec3::X, false);
+    b.floor(vec3(-14.0, niche - 0.6, 269.6), vec3(-10.8, niche, 274.4));
+    b.item(Pickup::Secret, vec3(-12.4, niche + 0.8, 272.6));
+    b.prop("coins", vec3(-13.2, niche, 272.2), 0.4, 0.9);
+    b.candles(vec3(-11.4, niche, 273.8), 0.2);
+    b.crystals(vec3(-13.2, niche, 273.6), 0.7, 61);
 }
 
 fn blocks_and_plates(b: &mut Builder) {
@@ -195,6 +217,10 @@ fn blocks_and_plates(b: &mut Builder) {
     b.level.block_walls.push(Aabb::around(vec3(0.0, Y + 1.0, 271.4), vec3(0.6, 1.0, 0.6)));
     for (x, z) in [(-8.2, 268.8), (8.2, 268.8)] {
         b.level.plates.push(PlateDef { pos: vec3(x, Y, z), half: 0.95 });
+    }
+    for (k, s) in [(0, -1.0), (1, 1.0)] {
+        let path = [vec3(s * 7.25, Y, 268.8), vec3(s * 2.4, Y, 268.8), vec3(s * 0.6, Y, 270.6)];
+        b.conduit(&path, k);
     }
     // The alcove gate drops into the floor.
     let mut m = Model::new();
@@ -260,7 +286,14 @@ fn guard_hall(b: &mut Builder) {
         b.brazier(vec3(s * 3.6, Y, 280.4), 1.3);
         b.brazier(vec3(s * 3.6, Y, 297.6), 1.3);
         b.ruins(vec3(s * 8.2, Y - 0.05, 286.2), 0.9, 3, (s * 3.0 + 90.0) as u32);
-        kit::place(b, "banner", Frame3::yaw(vec3(s * w, Y + 3.4, 291.8), -s * PI * 0.5), 1.4);
+        for z in [286.2, 291.8] {
+            b.banner(vec3(s * w, Y + 6.2, z), vec3(-s, 0.0, 0.0), 1.7, 4.4);
+        }
+    }
+    for (name, x, z, yaw, s) in
+        [("barrel", 9.0, 280.6, 0.0, 0.62), ("crate", 9.1, 282.0, 0.3, 0.8), ("box", -9.0, 288.9, 0.1, 0.75), ("coins", 9.2, 288.9, 0.0, 0.7)]
+    {
+        b.prop(name, vec3(x, Y, z), yaw, s);
     }
     b.portal_wall((-w - 1.0, w + 1.0), (Y, top), (299.0, 303.0), vec2(4.4, 6.2));
     b.floor(vec3(-3.0, Y - 0.6, 299.0), vec3(3.0, Y, 303.0));

@@ -9,7 +9,7 @@ use crate::{
 };
 use std::f32::consts::{PI, TAU};
 
-pub const FLAME: Vec3 = vec3(1.0, 0.62, 0.26);
+pub const FLAME: Vec3 = vec3(1.0, 0.7, 0.4);
 pub const AETHER: Vec3 = vec3(0.32, 0.95, 0.95);
 
 impl Builder {
@@ -57,7 +57,7 @@ impl Builder {
         let bowl = [(0.1, h * 0.72), (0.4, h * 0.8), (0.56, h * 0.96), (0.6, h), (0.5, h), (0.42, h * 0.93), (0.0, h * 0.9)];
         self.buf(Mat::Gold, at).lathe(f, &bowl, 18, true);
         self.buf(Mat::Ember, at).lathe(f, &[(0.46, h * 0.95), (0.25, h * 1.02), (0.0, h * 1.05)], 12, true);
-        let light = if color == FLAME { 1.5 } else { 0.7 };
+        let light = if color == FLAME { 1.05 } else { 0.7 };
         self.level.fires.push(Fire { pos: at + Vec3::Y * (h + 0.1), size: 1.0, color, light });
         self.hull(at - vec3(0.45, 0.0, 0.45), at + vec3(0.45, h, 0.45), Surface::Stone);
     }
@@ -156,40 +156,6 @@ impl Builder {
         }
     }
 
-    /// Tall slab statue of the winged guardian of the dawn, built from simple volumes.
-    pub fn guardian(&mut self, at: Vec3, yaw: f32, s: f32) {
-        let mat = self.stone();
-        let f = Frame3::yaw(at, yaw);
-        self.show_at(mat, Frame3::yaw(f.p(Vec3::Y * 0.35 * s), yaw), vec3(0.95, 0.35, 0.95) * s, Vec3::ONE);
-        let robe = [(0.78, 0.7), (0.62, 1.1), (0.5, 1.9), (0.42, 2.7), (0.58, 3.4), (0.62, 3.75), (0.24, 4.05), (0.17, 4.2)];
-        let robe = robe.map(|(r, y)| (r * s, y * s));
-        self.buf(mat, at).lathe(f, &robe, 14, true);
-        let head = [(0.0, 4.15), (0.2, 4.2), (0.27, 4.45), (0.2, 4.72), (0.0, 4.82)].map(|(r, y)| (r * s, y * s));
-        self.buf(mat, at).lathe(f, &head, 12, true);
-        // Halo and sword.
-        let ring: Vec<Vec3> = (0..=24)
-            .map(|k| {
-                let a = k as f32 / 24.0 * TAU;
-                f.p(vec3(a.sin() * 0.62, 4.55 + a.cos() * 0.62, -0.18) * s)
-            })
-            .collect();
-        self.buf(Mat::Gold, at).tube(&ring, 0.05 * s, 0.05 * s, 6);
-        self.show_at(Mat::Gold, Frame3::yaw(f.p(vec3(0.0, 2.05, 0.62) * s), yaw), vec3(0.09, 1.35, 0.03) * s, Vec3::ONE);
-        self.show_at(Mat::Gold, Frame3::yaw(f.p(vec3(0.0, 3.3, 0.62) * s), yaw), vec3(0.42, 0.06, 0.06) * s, Vec3::ONE);
-        for side in [-1.0, 1.0] {
-            for k in 0..5 {
-                let t = k as f32 / 4.0;
-                let rot = f.rot * Quat::from_rotation_z(side * (0.35 + t * 0.75));
-                let root = f.p(vec3(side * 0.42, 3.35 - t * 0.5, -0.32) * s);
-                let half = vec3(0.13, 1.05 - t * 0.35, 0.045) * s;
-                self.show_at(mat, Frame3 { at: root + rot * Vec3::Y * half.y, rot: rot * Quat::from_rotation_y(0.0) }, half, Vec3::ONE);
-            }
-            let arm = [vec3(side * 0.5, 3.5, 0.05), vec3(side * 0.62, 2.9, 0.3), vec3(side * 0.1, 3.0, 0.62)].map(|v| f.p(v * s));
-            self.buf(mat, at).tube(&arm, 0.15 * s, 0.1 * s, 8);
-        }
-        self.hull(at - vec3(0.95, 0.0, 0.95) * s, at + vec3(0.95, 4.6, 0.95) * s, Surface::Stone);
-    }
-
     /// Ornamental golden band along a wall. `a`-`b` is its lower edge.
     pub fn gold_band(&mut self, a: Vec3, b: Vec3, normal: Vec3, h: f32) {
         let along = (b - a).normalize();
@@ -278,7 +244,8 @@ impl Builder {
             let f = Frame3::yaw(vec3(c.x, y.0, *wz), PI * 0.5);
             let b = self.buf(mat, f.at);
             b.ground_shade = 0.3;
-            b.arched_wall(f, half * 2.0, y.1 - y.0, thick, width, sill, spring);
+            // A little taller than asked: no light may leak under the ceiling.
+            b.arched_wall(f, half * 2.0, y.1 - y.0 + 0.3, thick, width, sill, spring);
             b.ground_shade = 0.0;
             for (a, e) in [(edges[k], wz - half), (wz + half, edges[k + 1])] {
                 if e - a > 0.02 {

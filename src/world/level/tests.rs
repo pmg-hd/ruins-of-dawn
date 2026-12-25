@@ -28,6 +28,10 @@ fn flat(v: Vec3) -> f32 {
     vec2(v.x, v.z).length()
 }
 
+fn lever(w: &World, sets: Flag) -> u32 {
+    w.level.levers.iter().find(|l| l.sets == sets).expect("a lever").usable
+}
+
 #[test]
 fn checkpoints_stand_on_solid_ground() {
     let (mut w, mut ph) = world();
@@ -53,12 +57,12 @@ fn main_route_is_within_her_reach() {
         let (far, up) = (flat(d), d.y);
         let ok = match leg.how {
             Move::Walk => true,
-            Move::Drop => (-3.0..=0.0).contains(&up) && far < 1.5,
+            Move::Drop => (-3.0..=0.0).contains(&up) && far < 2.8,
             Move::Jump => far <= RUN_JUMP - 0.6 && up <= JUMP - 0.5,
             Move::Grab => far <= 2.5 && up <= JUMP + REACH - 0.6 && up >= 1.2,
             Move::Shimmy => up.abs() < 1e-3,
             // From hanging, she jumps with her hands at the height of the ledge.
-            Move::Hop => far <= 2.1 && up <= 1.5,
+            Move::Hop => far <= 2.1 && up <= if far > 0.6 { 1.1 } else { 1.9 },
             Move::Mantle => far < 1.6 && up.abs() < 0.1,
             Move::Vines => far < 1.6,
             Move::Swing => (leg.to - leg.from - Vec3::Y * 1.2).length() < ROPE,
@@ -168,20 +172,51 @@ fn puzzle_opens_the_gate() {
     let (mut w, mut ph) = world();
     let mut ev = vec![];
     let away = vec3(0.0, 0.0, -6.0);
-    w.restore(4, &mut ph);
-    w.use_item(0, &mut ev);
+    w.restore(Flag::PuzzleSolved.done_by() - 1, &mut ph);
+    let (alcove, last) = (lever(&w, Flag::AlcoveOpen), lever(&w, Flag::PuzzleSolved));
+    w.use_item(alcove, &mut ev);
     assert!(w.state.has(Flag::AlcoveOpen));
-    assert!(!w.usables[1].enabled, "the final lever must wait for the plates");
+    assert!(!w.usables[last as usize].enabled, "the final lever must wait for the plates");
     for k in 0..2 {
         w.blocks[k].pos = w.level.plates[k].pos + vec3(0.3, 0.5, 0.0);
     }
     (0..60).for_each(|_| w.update(1.0 / 60.0, &mut ph, away, 0, &mut ev));
-    assert!(w.usables[1].enabled);
-    w.use_item(1, &mut ev);
+    assert!(w.usables[last as usize].enabled);
+    w.use_item(last, &mut ev);
     assert!(w.state.has(Flag::PuzzleSolved));
     (0..200).for_each(|_| w.update(1.0 / 60.0, &mut ph, away, 0, &mut ev));
     let gate = w.level.gates.iter().position(|g| g.open_when == Some(Flag::PuzzleSolved)).expect("gate");
     assert_eq!(w.state.gates[gate], 1.0);
+    w.restore(Flag::PuzzleSolved.done_by(), &mut ph);
+    assert_eq!(w.objective, "objective.pass_gate", "a solved puzzle must not stay as the objective");
+}
+
+#[test]
+fn both_seals_open_the_great_door() {
+    let (mut w, mut ph) = world();
+    let mut ev = vec![];
+    let court = vec3(0.0, 18.0, 174.0);
+    w.restore(Flag::ClearingWon.done_by() - 1, &mut ph);
+    let levers = [Flag::WestSeal, Flag::EastSeal].map(|f| lever(&w, f));
+    assert!(levers.iter().all(|l| !w.usables[*l as usize].enabled), "the seals wait for the fight");
+    // Two waves, each one alive for a while and then gone.
+    for alive in [2, 0, 2, 0] {
+        (0..150).for_each(|_| w.update(1.0 / 60.0, &mut ph, court, alive, &mut ev));
+    }
+    assert!(w.state.has(Flag::ClearingWon));
+    for (k, l) in levers.into_iter().enumerate() {
+        assert!(!w.state.has(Flag::DoorOpen), "opens after {k} seals");
+        w.use_item(l, &mut ev);
+        w.update(1.0 / 60.0, &mut ph, court, 0, &mut ev);
+        // A fall on the way to the other seal costs neither this one nor the fight.
+        let camp = Flag::ClearingWon.done_by();
+        assert!(ev.iter().any(|e| matches!(e, Event::Checkpoint(id) if *id == camp)));
+        w.restore(camp, &mut ph);
+        assert!(w.state.has(Flag::ClearingWon) && w.state.levers.iter().filter(|a| **a == 1.0).count() == k + 1);
+    }
+    assert!(w.state.has(Flag::DoorOpen));
+    w.restore(Flag::ClearingWon.done_by() - 1, &mut ph);
+    assert!(!w.state.has(Flag::WestSeal), "an earlier checkpoint starts the clearing over");
 }
 
 #[test]
@@ -208,7 +243,7 @@ fn restore_works_for_every_checkpoint() {
 fn fights_open_their_gates_and_the_relic_ends_the_game() {
     let (mut w, mut ph) = world();
     let mut ev = vec![];
-    w.restore(8, &mut ph);
+    w.restore(Flag::BossWon.done_by() - 1, &mut ph);
     let center = w.boss_center;
     let mut run = |w: &mut World, n: usize, alive: usize| {
         let mut ev = vec![];

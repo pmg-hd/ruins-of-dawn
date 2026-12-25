@@ -10,14 +10,16 @@ use crate::{
 };
 use std::f32::consts::{PI, TAU};
 
-const Y: f32 = 18.0;
+pub const Y: f32 = 18.0;
 pub const TEMPLE_Y: f32 = 19.2;
 const CENTER: Vec3 = vec3(0.0, Y, 174.0);
 
 pub fn build(b: &mut Builder) {
     b.area = Area::Clearing;
-    plaza(b);
+    let isle = meadow();
+    plaza(b, &isle);
     fight(b);
+    super::seals::build(b, &isle);
     b.area = Area::Exterior;
     facade(b);
     b.area = Area::Shell;
@@ -25,8 +27,9 @@ pub fn build(b: &mut Builder) {
     mountain(b);
 }
 
-fn plaza(b: &mut Builder) {
-    let isle = Island {
+/// Terrain of the clearing.
+fn meadow() -> Island {
+    Island {
         discs: vec![(vec3(0.0, Y, 166.5), 12.0), (vec3(0.0, Y, 177.0), 25.0)],
         flats: vec![
             (vec2(0.0, 153.0), 5.0, Y - 0.03),
@@ -34,16 +37,22 @@ fn plaza(b: &mut Builder) {
             (vec2(0.0, 194.0), 12.0, Y - 0.03),
             (vec2(-15.0, 194.0), 7.0, Y - 0.03),
             (vec2(15.0, 194.0), 7.0, Y - 0.03),
+            (vec2(24.0, 175.0), 4.0, Y - 0.03),
+            (vec2(-23.0, 187.0), 4.0, Y - 0.03),
         ],
         paths: vec![
             (vec![vec2(0.0, 156.0), vec2(0.0, 166.0)], 1.9),
             (vec![vec2(0.0, 182.0), vec2(0.0, 198.0)], 2.2),
-            (vec![vec2(-11.0, 176.0), vec2(-19.0, 184.0), vec2(-19.5, 193.0)], 0.9),
+            (vec![vec2(-11.0, 176.0), vec2(-18.0, 184.0), vec2(-24.0, 187.0)], 1.0),
+            (vec![vec2(11.0, 175.5), vec2(24.0, 175.0)], 1.0),
         ],
         depth: 34.0,
         seed: 5.0,
         ..Default::default()
-    };
+    }
+}
+
+fn plaza(b: &mut Builder, isle: &Island) {
     b.checkpoint(vec3(0.0, Y, 155.0), 0.0);
     // Round paved court with a sun in the middle.
     let f = Frame3::at(CENTER);
@@ -72,30 +81,19 @@ fn plaza(b: &mut Builder) {
     for (x, z, s) in [(-8.0, 164.5, 1.5), (8.6, 183.0, 1.4), (17.5, 171.0, 1.5)] {
         b.ruins(vec3(x, isle.height(vec2(x, z)) - 0.05, z), s, 5, (x * 7.0 + z) as u32);
     }
-    b.grove(
-        &isle,
-        &[
-            (-10.5, 158.0, 1.3),
-            (10.8, 160.0, 1.45),
-            (-20.5, 170.0, 1.5),
-            (20.6, 180.0, 1.55),
-            (-19.0, 188.0, 1.2),
-            (18.5, 163.6, 1.0),
-        ],
-        0.7,
-    );
+    b.grove(isle, &[(-10.5, 158.0, 1.3), (10.8, 160.0, 1.45), (-20.5, 171.0, 1.5), (20.6, 180.0, 1.55), (-15.4, 189.4, 1.2), (18.5, 163.6, 1.0)], 0.7);
     b.crystals(vec3(-16.0, isle.height(vec2(-16.0, 163.0)) - 0.1, 163.0), 1.5, 21);
     b.crystals(vec3(21.5, isle.height(vec2(21.5, 172.0)) - 0.1, 172.0), 1.2, 22);
     b.near(vec3(0.0, Y, 156.0), 4.0, Action::Say("say.clearing"));
     b.near(vec3(0.0, Y, 156.0), 4.0, Action::Objective("objective.reach_temple"));
-    // Secret: behind the left colossus of the facade.
-    b.item(Pickup::Secret, vec3(-20.4, isle.height(vec2(-20.4, 193.6)) + 0.8, 193.6));
+    // Secret: between the left colossus and the facade.
+    b.item(Pickup::Secret, vec3(-17.0, TEMPLE_Y + 0.8, 198.4));
     b.item(Pickup::Medkit, vec3(9.4, Y + 0.6, 161.0));
     b.item(Pickup::Medkit, vec3(-13.0, isle.height(vec2(-13.0, 182.0)) + 0.6, 182.0));
     b.gems(vec3(-12.0, Y, 177.0), vec3(-19.0, isle.height(vec2(-19.0, 186.0)), 186.0), 4, 0.0);
     b.go(Move::Walk, vec3(0.0, Y, 164.0));
     b.go(Move::Walk, vec3(0.0, Y, 186.0));
-    super::cliffs::finish_island(b, &isle, 12);
+    super::cliffs::finish_island(b, isle, 12);
 }
 
 fn fight(b: &mut Builder) {
@@ -112,8 +110,12 @@ fn fight(b: &mut Builder) {
     b.trigger(zone, Action::Hint("hint.shoot"));
     b.trigger(zone, Action::Objective("objective.defeat_guardians"));
     let after = Aabb::new(vec3(-30.0, Y - 2.0, 150.0), vec3(30.0, Y + 8.0, 202.0));
-    b.trigger_after(after, Action::Say("say.door_opens"), Some(Flag::ClearingWon));
-    b.trigger_after(after, Action::Objective("objective.enter_temple"), Some(Flag::ClearingWon));
+    b.checkpoint_after(vec3(0.0, Y + 0.06, 168.0), 0.0, after, Some(Flag::ClearingWon));
+    b.trigger_after(after, Action::Say("say.seals"), Some(Flag::ClearingWon));
+    b.trigger_after(after, Action::Objective("objective.light_seals"), Some(Flag::ClearingWon));
+    let sky = Aabb::new(vec3(-80.0, Y - 4.0, 150.0), vec3(80.0, Y + 14.0, 202.0));
+    b.trigger_after(sky, Action::Say("say.door_opens"), Some(Flag::DoorOpen));
+    b.trigger_after(sky, Action::Objective("objective.enter_temple"), Some(Flag::DoorOpen));
 }
 
 fn facade(b: &mut Builder) {
@@ -146,12 +148,13 @@ fn facade(b: &mut Builder) {
         tower(b, vec3(s * 17.4, TEMPLE_Y, 204.0), 4.0, 27.0);
         for k in 0..2 {
             let bx = s * (10.6 + 0.01 * k as f32);
-            crate::world::kit::place(b, "banner", Frame3 { at: vec3(bx, TEMPLE_Y + 3.4, 200.4), rot: Quat::from_rotation_y(PI) }, 2.0);
+            b.banner(vec3(bx, TEMPLE_Y + 10.4, 200.4), -Vec3::Z, 2.3, 7.0);
         }
     }
     b.gold_band(vec3(-x, top - 1.6, 200.0), vec3(x, top - 1.6, 200.0), -Vec3::Z, 0.9);
     b.show(Mat::Stone, vec3(-x - 0.5, top, 199.4), vec3(x + 0.5, top + 0.8, 204.0));
     door(b);
+    super::seals::door_emblems(b, vec3(0.0, TEMPLE_Y + 11.1, 199.98), 1.5);
     b.near(vec3(0.0, TEMPLE_Y, 197.0), 4.0, Action::Say("say.threshold"));
     b.go(Move::Walk, vec3(0.0, Y, 190.6));
     b.go(Move::Walk, vec3(0.0, TEMPLE_Y, 196.0));
@@ -222,7 +225,13 @@ fn massing(b: &mut Builder) {
     b.dome(vec3(13.0, 35.0, 262.0), 6.0, 2.5);
     b.dome(vec3(0.0, 35.0, 284.0), 7.0, 3.0);
     for z in [212.0, 226.0, 240.0, 256.0, 272.0, 288.0, 308.0, 324.0, 340.0] {
-        let w = if z < 245.0 { 19.0 } else if z < 300.0 { 23.0 } else { 21.0 };
+        let w = if z < 245.0 {
+            19.0
+        } else if z < 300.0 {
+            23.0
+        } else {
+            21.0
+        };
         for side in [-1.0, 1.0] {
             let c = vec3(side * (w + 0.8), 0.0, z);
             b.show(s, vec3(c.x - 1.1, -8.0, z - 1.3), vec3(c.x + 1.1, 30.0, z + 1.3));
@@ -242,12 +251,7 @@ fn massing(b: &mut Builder) {
 
 fn mountain(b: &mut Builder) {
     let isle = Island {
-        discs: vec![
-            (vec3(0.0, 14.0, 222.0), 34.0),
-            (vec3(0.0, 15.0, 300.0), 37.0),
-            (vec3(0.0, 21.0, 360.0), 38.0),
-            (vec3(0.0, 24.0, 404.0), 36.0),
-        ],
+        discs: vec![(vec3(0.0, 14.0, 222.0), 34.0), (vec3(0.0, 15.0, 300.0), 37.0), (vec3(0.0, 21.0, 360.0), 38.0), (vec3(0.0, 24.0, 404.0), 36.0)],
         bumps: 2.4,
         depth: 90.0,
         seed: 7.0,
@@ -296,6 +300,6 @@ fn door(b: &mut Builder) {
     let model = b.model(m);
     let pos = vec3(0.0, TEMPLE_Y + 4.85, 201.5);
     let col = b.hull(pos - half, pos + half, Surface::Stone);
-    b.level.gates.push(Gate { model, col, pos, travel: Vec3::Y * -9.9, open_when: Some(Flag::ClearingWon), shut_when: None, secs: 4.0 });
+    b.level.gates.push(Gate { model, col, pos, travel: Vec3::Y * -9.9, open_when: Some(Flag::DoorOpen), shut_when: None, secs: 4.0 });
     b.level.lamps.push(PointLight { pos: pos + vec3(0.0, 1.9, -1.5), color: AETHER, radius: 7.0 });
 }

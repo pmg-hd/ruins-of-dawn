@@ -78,14 +78,14 @@ impl Shot {
 }
 
 /// What the listener hears of a sound at some place.
-struct Heard {
-    gain: Frame2,
+pub struct Heard {
+    pub gain: Frame2,
     send: f32,
     /// Low-pass coefficient: air dulls distant sounds.
     tone: f32,
 }
 
-fn hear(mix: &Mix, at: Vec3, ears: &Listener) -> Heard {
+pub fn hear(mix: &Mix, at: Vec3, ears: &Listener) -> Heard {
     let Some(reach) = mix.reach else { return Heard { gain: [mix.gain; 2], send: mix.gain * mix.reverb, tone: 1.0 } };
     let d = at - ears.pos;
     let dist = d.length();

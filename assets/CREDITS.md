@@ -6,6 +6,7 @@
 | Animation clips | KayKit Adventurers, Kay Lousberg (kaylousberg.com); retargeted | CC0 1.0 |
 | Temple kit | KayKit Dungeon Remastered, Kay Lousberg (kaylousberg.com); recoloured | CC0 1.0 |
 | Kaia's voice: jumps, attacks, pain, healing | "Female RPG Voice Starter Pack", Cici Fyre (cicifyre.itch.io) | CC0 1.0 |
+| Sound effects and ambience | 34 packs from opengameart.org, listed in `sfx/CREDITS.txt`; cut, layered and filtered by `tools/build_sfx.py` | CC0 1.0; birds and stream by the Blender Foundation, CC BY 3.0 |
 | Kaia's voice: efforts, falls | "Female Hurt Grunts & Groans", AuraVoice, via opengameart.org | CC0 1.0 |
 
-Fonts and any further source are listed in the `CREDITS.txt` of each asset folder. Music and all other sound effects are synthesised by the game.
+Fonts and any further source are listed in the `CREDITS.txt` of each asset folder. The music is synthesised by the game.

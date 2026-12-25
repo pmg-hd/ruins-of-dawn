@@ -7,7 +7,10 @@ use crate::{
     gpu::Gpu,
     render::Renderer,
     types::*,
-    world::{UseKind, World, kit, puzzles, terrain::{GRASS_KINDS, Lawn, Waterfall, hash, plant_models, strand_model}},
+    world::{
+        UseKind, World, kit, puzzles,
+        terrain::{GRASS_KINDS, Lawn, Waterfall, hash, plant_models, strand_model},
+    },
 };
 use std::{collections::BTreeMap, f32::consts::TAU};
 
@@ -172,6 +175,12 @@ impl World {
         for (p, down) in self.level.plates.iter().zip(&self.state.plates).filter(|(p, _)| near(p.pos, 60.0)) {
             put(s.props.plate[*down as usize], p.pos - Vec3::Y * if *down { 0.045 } else { 0.0 }, Quat::IDENTITY);
         }
+        for c in &self.level.conduits {
+            // Emblems and their beams show from afar.
+            if (c.path.is_empty() && self.env.indoor < 0.9) || near(c.at, 70.0) {
+                put(s.models[c.models[self.state.powered(c.power) as usize]], Vec3::ZERO, Quat::IDENTITY);
+            }
+        }
         for (u, angle) in self.levers().filter(|(u, _)| near(u.pos, 60.0)) {
             let rot = Quat::from_rotation_y(dir_yaw(u.facing));
             put(s.props.lever_base, u.pos, rot);
@@ -247,6 +256,12 @@ impl World {
             self.strands(&mut f.draws, w, t);
             spray(&mut f.particles, w, t);
         }
+        for c in self.level.conduits.iter().filter(|c| !c.path.is_empty() && self.state.powered(c.power) && near(c.at, 60.0)) {
+            for i in 0..8 {
+                let p = along(&c.path, (t * 0.22 + i as f32 / 8.0).fract());
+                f.particles.push(glow(p + Vec3::Y * 0.06, 0.3, vec3(0.5, 1.0, 1.0), 0.8));
+            }
+        }
         for (k, (top, floor, w)) in self.level.shafts.iter().enumerate().filter(|(_, s)| near(s.1, 45.0)) {
             for i in 0..14 {
                 let h = |s: i32| hash(i, k as i32, s);
@@ -294,6 +309,20 @@ impl World {
             f.particles.push(leaf);
         }
     }
+}
+
+/// Point at the fraction `t` of a polyline.
+fn along(path: &[Vec3], t: f32) -> Vec3 {
+    let total: f32 = path.windows(2).map(|p| p[0].distance(p[1])).sum();
+    let mut left = t * total;
+    for p in path.windows(2) {
+        let len = p[0].distance(p[1]);
+        if left <= len {
+            return p[0].lerp(p[1], left / len.max(1e-3));
+        }
+        left -= len;
+    }
+    path[path.len() - 1]
 }
 
 fn glow(pos: Vec3, size: f32, color: Vec3, alpha: f32) -> Particle {

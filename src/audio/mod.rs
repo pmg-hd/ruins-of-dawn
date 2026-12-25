@@ -1,7 +1,7 @@
-//! Synthesised music and effects, mixed into one SDL3 stream.
+//! Music, effects and ambience, mixed into one SDL3 stream.
 //!
-//! Nothing is loaded from disk. `Bank` synthesises instruments and effects on background threads at start-up; `Engine` mixes them
-//! inside the audio callback. The game talks to it through atomics (state) and a bounded queue (one-shots), so neither side waits.
+//! `Bank` decodes the recorded effects and synthesises the instruments on background threads at start-up. `Engine` mixes them, plus Kaia's recorded lines from `crate::voice`, inside the audio callback. The game talks to it through atomics (state)
+//! and a bounded queue (one-shots), so neither side waits.
 mod ambience;
 mod bank;
 mod dsp;
@@ -10,6 +10,7 @@ mod instruments;
 #[cfg(test)]
 mod lab;
 mod music;
+mod recorded;
 mod sample;
 mod score;
 mod sfx;
@@ -20,6 +21,7 @@ mod tests;
 mod themes;
 
 use crate::{types::*, voice::Line};
+pub use ambience::Surroundings;
 use bank::Bank;
 use engine::{Command, Controls, Engine};
 use sdl3::audio::{AudioCallback, AudioFormat, AudioSpec, AudioStream, AudioStreamWithCallback};
@@ -77,6 +79,12 @@ impl Audio {
     pub fn set_listener(&mut self, pos: Vec3, right: Vec3) {
         if let Some(o) = &self.out {
             o.controls.set_listener(pos, right);
+        }
+    }
+
+    pub fn surroundings(&mut self, s: Surroundings) {
+        if let Some(o) = &self.out {
+            o.controls.set_surroundings(&s);
         }
     }
 
@@ -166,6 +174,7 @@ pub struct Take {
     pub changes: Vec<(f32, Music)>,
     pub music_volume: f32,
     pub sfx_volume: f32,
+    pub around: Surroundings,
 }
 
 /// Renders `take` as interleaved stereo at `SAMPLE_RATE`.
@@ -177,6 +186,7 @@ fn render_with(bank: Arc<Bank>, take: &Take) -> Vec<f32> {
     let controls = Arc::new(Controls::default());
     controls.set_volumes(take.music_volume, take.sfx_volume);
     controls.set_music(take.music);
+    controls.set_surroundings(&take.around);
     let (commands, inbox) = sync_channel(QUEUE);
     let mut engine = Engine::new(bank, controls.clone(), inbox);
     engine.seek(take.music, take.from_beat);

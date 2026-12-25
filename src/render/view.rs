@@ -76,7 +76,7 @@ fn pick_lights(f: &Frame) -> Vec<LightU> {
 }
 
 /// Sunlight tints whites too much when taken literally: keep the brightness and part of the hue.
-fn soften(sun: Vec3) -> Vec3 { sun.lerp(Vec3::splat(sun.max_element()), 0.4) }
+fn soften(sun: Vec3) -> Vec3 { sun.lerp(Vec3::splat(sun.max_element()), 0.55) }
 
 pub fn globals(f: &Frame, size: (u32, u32), cascades: &[Cascade; CASCADES], s: &Settings) -> Globals {
     let aspect = size.0 as f32 / size.1.max(1) as f32;
@@ -86,6 +86,8 @@ pub fn globals(f: &Frame, size: (u32, u32), cascades: &[Cascade; CASCADES], s: &
     let mut all = [LightU::default(); MAX_LIGHTS];
     all[..lights.len()].copy_from_slice(&lights);
     let (w, h) = (size.0 as f32, size.1 as f32);
+    let half_fov = (f.camera.fov_y * 0.5).tan();
+    let thinnest_line = if s.samples == 1 { 1.1 * 2.0 * half_fov / h } else { 0.0 };
     let far = &cascades[CASCADES - 1];
     Globals {
         view_proj: view_proj.to_cols_array_2d(),
@@ -103,7 +105,7 @@ pub fn globals(f: &Frame, size: (u32, u32), cascades: &[Cascade; CASCADES], s: &
         screen: [w, h, 1.0 / w, 1.0 / h],
         shadow: [1.0 / s.shadow_size as f32, cascades[0].texel, cascades[1].texel, far.radius],
         shadow_center: far.center.extend(lights.len() as f32).to_array(),
-        misc: [(f.camera.fov_y * 0.5).tan() / 0.45f32.tan(), s.sea_steps as f32, 0.0, 0.0],
+        misc: [half_fov / 0.45f32.tan(), s.sea_steps as f32, thinnest_line, 0.0],
         lights: all,
     }
 }

@@ -38,10 +38,11 @@ pub const TABS: [(Device, &str); 3] = [
     (Device::Touch, "ui.controls.touch"),
 ];
 /// Heading and body of each block of the credits.
-const CREDITS: [(&str, &str); 5] = [
+const CREDITS: [(&str, &str); 6] = [
     ("ui.credits.game", "ui.credits.game_text"),
     ("ui.credits.art", "ui.credits.art_text"),
     ("ui.credits.voice", "ui.credits.voice_text"),
+    ("ui.credits.sound", "ui.credits.sound_text"),
     ("ui.credits.fonts", "ui.credits.fonts_text"),
     ("ui.credits.tools", "ui.credits.tools_text"),
 ];

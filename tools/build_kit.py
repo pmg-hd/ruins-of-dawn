@@ -11,11 +11,9 @@ from PIL import Image, ImageDraw, ImageFilter
 
 OUT = pathlib.Path(__file__).resolve().parent.parent / "assets/kit"
 PIECES = {
-    "banner": "banner_patternB_blue", "banner_thin": "banner_thin_blue", "banner_triple": "banner_triple_blue",
-    "rubble_half": "rubble_half", "rubble_large": "rubble_large", "torch": "torch_mounted", "candles": "candle_triple",
-    "candle_lit": "candle_thin_lit", "barrel": "barrel_large", "barrel_small": "barrel_small", "box": "box_large",
+    "rubble": "rubble_half", "candles": "candle_triple", "barrel": "barrel_large", "barrel_small": "barrel_small", "box": "box_large",
     "crate": "box_small", "trunk": "trunk_medium_A", "chest_gold": "chest_gold", "coins": "coin_stack_medium",
-    "grate": "floor_tile_big_grate", "pillar": "pillar_decorated", "stool": "stool", "table": "table_small",
+    "stool": "stool", "table": "table_small",
 }
 
 
@@ -164,19 +162,36 @@ def paving():
     save("paving.jpg", crack(masonry(n, rects, 1.8, 0.02, 1.35), n, 6, 10))
 
 
+def worley(n, cells, squash):
+    """Distances to the nearest and second nearest points of a torus, and the index of the nearest."""
+    pts = rng.uniform(0, 1, (cells, 2))
+    yy, xx = np.meshgrid(np.arange(n) / n, np.arange(n) / n, indexing="ij")
+    xx, yy = xx + tile_noise(n, 30) * 0.02, yy + tile_noise(n, 30) * 0.02
+    best, second, idx = np.full((n, n), 9.0), np.full((n, n), 9.0), np.zeros((n, n), int)
+    for i, (px, py) in enumerate(pts):
+        dx, dy = np.abs(xx - px) % 1, np.abs(yy - py) % 1
+        d = np.hypot(np.minimum(dx, 1 - dx) * squash, np.minimum(dy, 1 - dy))
+        closer = d < best
+        second = np.where(closer, best, np.minimum(second, d))
+        idx, best = np.where(closer, i, idx), np.where(closer, d, best)
+    return best, second, idx
+
+
 def rock():
-    """Cliff: broad vertical planes of flat colour, as if painted with a wide dry brush."""
+    """Cliff: broad chiselled planes and a few beds, flat colours with crisp lit edges."""
     n = 512
-    relief = tile_noise(n, 34, (1.0, 2.6)) + 0.45 * tile_noise(n, 13, (1.0, 2.2)) + 0.18 * tile_noise(n, 5, (1.0, 3.0))
-    light = np.roll(relief, 3, 1) - np.roll(relief, -3, 1) + 0.5 * (np.roll(relief, 3, 0) - np.roll(relief, -3, 0))
-    light = light / np.abs(light).max() * 1.5 + 0.35 * relief
-    # Posterise with soft steps: planes instead of gradients.
-    steps = light * 2.6
-    plane = np.floor(steps) + np.clip((steps - np.floor(steps)) * 5.0, 0, 1)
-    tone = np.clip(0.52 + plane * 0.13, 0, 1)
-    img = ramp(tone, [(0.55, 0.55, 0.62), (0.7, 0.68, 0.68), (0.82, 0.77, 0.7), (0.93, 0.88, 0.8), (0.98, 0.95, 0.88)])
-    img *= 1 + 0.05 * tile_noise(n, 60)[..., None] * np.array([1.0, 0.4, -0.6]) + 0.03 * tile_noise(n, 4, (1.0, 4.0))[..., None]
-    save("rock.jpg", crack(img, n, 5, 16))
+    y = np.arange(n)[:, None] / n
+    a, b, idx = worley(n, 30, 1.5)
+    c, d, small = worley(n, 110, 1.5)
+    plane = rng.normal(0, 0.5, 30)[idx] + a / a.max() * rng.uniform(-0.8, 0.8, 30)[idx]
+    plane += 0.35 * rng.normal(0, 0.5, 120)[small]
+    beds = np.sin((y + 0.03 * tile_noise(n, 40)) * 2 * np.pi * 3)
+    tone = 0.62 + 0.13 * plane + 0.05 * beds + 0.05 * tile_noise(n, 6, (1.0, 0.5))
+    img = ramp(tone, [(0.56, 0.57, 0.66), (0.72, 0.71, 0.73), (0.85, 0.81, 0.76), (0.94, 0.9, 0.83), (1.0, 0.97, 0.92)])
+    for near, second, wide, power in ((a, b, 0.012, 0.12), (c, d, 0.006, 0.045)):
+        gap = np.exp(-(((second - near) / wide) ** 2))[..., None]
+        img = img * (1 - power * gap * np.array([1.0, 0.92, 0.78])) + np.roll(gap, (3, 2), (0, 1)) * (1 - gap) * power * 0.7
+    save("rock.jpg", crack(img, n, 4, 14))
 
 
 def ground():
@@ -284,6 +299,48 @@ def streak():
     fine = tile_noise(256, 2, (1.0, 16.0))[:, :w]
     a = np.clip(1 - np.abs(x) ** 2.5 + fine * 0.5 - 0.25, 0, 1) * np.clip(y * 5, 0, 1) * np.clip((1 - y) * 2.2, 0, 1)
     save("streak.png", np.dstack([np.ones((h, w, 3)), a]))
+
+
+def fall():
+    """Sheet of water: vertical ribbons, seamless both ways."""
+    n = 256
+    v = 0.55 + 0.42 * tile_noise(n, 3, (1.0, 22.0)) + 0.3 * tile_noise(n, 9, (1.0, 9.0))
+    v = np.clip(v, 0, 1)
+    rgb = lerp(np.array([0.62, 0.86, 0.97]), np.array([1.0, 1.0, 1.0]), np.clip(v * 1.5 - 0.35, 0, 1)[..., None])
+    save("fall.png", np.dstack([rgb, 0.45 + 0.55 * v]))
+
+
+def banner():
+    """Temple cloth: rising sun over waves, golden hem and swallow tail."""
+    w, h, s = 160, 512, 3
+    img, mask = Image.new("RGB", (w * s, h * s), (36, 74, 150)), Image.new("L", (w * s, h * s), 255)
+    d, m = ImageDraw.Draw(img), ImageDraw.Draw(mask)
+    pts = lambda *p: [(x * s, y * s) for x, y in p]
+    gold_ = (244, 206, 122)
+    d.rectangle([0, 0, w * s, 30 * s], fill=(24, 50, 112))
+    m.polygon(pts((0, h), (0, h - 1), (w / 2, h - 66), (w, h - 1), (w, h)), fill=0)
+    hem = [(8, 8), (8, h - 34), (w / 2, h - 88), (w - 8, h - 34), (w - 8, 8), (8, 8)]
+    d.line(pts(*hem), fill=gold_, width=6 * s, joint="curve")
+    inner = [(17, 36), (17, h - 54), (w / 2, h - 102), (w - 17, h - 54), (w - 17, 36), (17, 36)]
+    d.line(pts(*inner), fill=(110, 170, 226), width=2 * s, joint="curve")
+    cx, cy = w / 2, 178
+    for i in range(16):
+        a = i / 16 * 2 * np.pi
+        c, side = np.array([np.cos(a), np.sin(a)]), np.array([-np.sin(a), np.cos(a)])
+        far = 56 if i % 2 == 0 else 44
+        ray = [np.array([cx, cy]) + c * 31 + side * 4, np.array([cx, cy]) + c * far, np.array([cx, cy]) + c * 31 - side * 4]
+        d.polygon(pts(*[tuple(q) for q in ray]), fill=gold_)
+    for r, color in ((27, gold_), (20, (36, 74, 150)), (14, (236, 250, 255))):
+        d.ellipse([(cx - r) * s, (cy - r) * s, (cx + r) * s, (cy + r) * s], fill=color)
+    for k, y in enumerate((272, 290, 308)):
+        wave = [(x, y + np.sin((x - 24) / 112 * 4 * np.pi + k) * 5) for x in np.linspace(28, w - 28, 50)]
+        d.line(pts(*wave), fill=(gold_, (150, 205, 240), (110, 170, 226))[k], width=(5 - k) * s, joint="curve")
+    d.polygon(pts((cx, 336), (cx + 12, 356), (cx, 384), (cx - 12, 356)), fill=(150, 232, 240))
+    rgb = np.asarray(img.resize((w, h), Image.LANCZOS), float) / 255
+    a = np.asarray(mask.resize((w, h), Image.LANCZOS), float) / 255
+    n = tile_noise(512, 26, (1.0, 5.0))[:, :w]
+    rgb = rgb * (1 + 0.07 * n + 0.03 * tile_noise(512, 2)[:, :w])[..., None]
+    save("banner.png", np.dstack([rgb, a]))
 
 
 # ---------- Murals ----------
@@ -422,7 +479,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     pack_pieces(assets / "gltf")
     regrade(assets / "texture/dungeon_texture.png")
-    for paint in (stone, paving, rock, ground, gold, wood, frieze, light_shaft, mist, streak, murals):
+    for paint in (stone, paving, rock, ground, gold, wood, frieze, light_shaft, mist, streak, fall, banner, murals):
         paint()
     leaf_sheet("leaf.png", 34, 0.115, 0.42, (188, 196, 188), (255, 255, 250), False)
     leaf_sheet("ivy.png", 9, 0.2, 0.62, (186, 200, 176), (255, 255, 244), True)
