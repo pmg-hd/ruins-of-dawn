@@ -144,7 +144,7 @@ jobs:
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
           script: |
             tools/test_android.sh dist/ruins-of-dawn.apk android.png
-            tools/test_android_lifecycle.sh || echo "::warning::the game does not survive leaving it, see the log"
+            tools/test_android_lifecycle.sh
       - uses: actions/upload-artifact@v7
         if: always()
         with:
