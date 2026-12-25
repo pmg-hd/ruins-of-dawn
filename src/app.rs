@@ -389,11 +389,14 @@ pub fn run(o: Options) -> Result<(), String> {
             audio.suspend(false);
             (last, returned) = (Instant::now(), Some(n));
         }
+        let lost = gpu.surface.is_none();
         if let Err(e) = gpu.restore_surface(&window.sdl) {
             log(&format!("waiting for a window: {e}"));
             std::thread::sleep(Duration::from_millis(100));
             continue
         }
+        // SDL tells nothing of an absence shorter than a frame, but Android may have replaced the window meanwhile.
+        if lost { returned = Some(n) }
         // Switching to full screen takes the focus away for a moment on some systems.
         if unfocused.is_some_and(|t| t.elapsed() > Duration::from_millis(150)) && g.ui.screen == Screen::Play && o.script.is_empty() { g.ui.screen = Screen::Pause }
         if !ANDROID { window.track() }

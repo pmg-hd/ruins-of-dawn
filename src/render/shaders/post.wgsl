@@ -132,8 +132,11 @@ fn contact_shadow(uv: vec2f, c: vec3f) -> vec3f {
     c = mix(c, vec3f(luma(c)) * vec3f(0.72, 0.95, 1.18), slow * 0.4);
     c *= 1.0 - clamp(post.fx.z, 0.0, 1.0);
     c = clamp(c, vec3f(0.0), vec3f(1.0));
+    // Noise of one step of the display breaks up the bands in skies and fog. The steps are finer in the dark: the factor is about the
+    // slope of the sRGB curve, and zero for black.
+    let grain = fract(52.9829189 * fract(dot(in.clip.xy, vec2f(0.06711056, 0.00583715)))) - 0.5;
+    let root = sqrt(c);
+    c = max(c + root * (1.55 + 0.75 * root) * grain / 255.0, vec3f(0.0));
     if post.flags.x > 0.5 { c = encode(c); }
-    // Half a step of noise breaks up the bands in skies and fog.
-    let grain = fract(52.9829189 * fract(dot(in.clip.xy, vec2f(0.06711056, 0.00583715))));
-    return vec4f(c + (grain - 0.5) / 255.0, 1.0);
+    return vec4f(c, 1.0);
 }

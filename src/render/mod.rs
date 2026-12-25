@@ -356,7 +356,7 @@ impl Renderer {
         globals.surround(&self.rooms.boxes, &movers::boxes(f, &self.store, settings.movers));
         let scene = Scene::build(f, &self.store, &self.islands.draws(&f.camera), &Mat4::from_cols_array_2d(&globals.view_proj), &cascades, &settings);
         self.prepare_pipelines(gpu, &scene);
-        let outside = view::outside(&f.env);
+        let outside = view::outside(&f.env, f.camera.eye);
         self.upload(gpu, f, &scene, &globals, &outside, settings.samples == 1);
 
         let mut enc = gpu.device.create_command_encoder(&Default::default());

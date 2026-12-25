@@ -257,11 +257,15 @@ fn face_view(d: &SkinnedDraw, face: Option<FaceAnchor>, eye: Vec3) -> FaceView {
     }
 }
 
+/// The shadow of the fringe grows down to this height of the sun, see `SkinU::face_sun`. Higher ones would drop it over the eyes.
+const FRINGE_REACH: f32 = 0.42;
+
 /// See `SkinU::face_sun`; `sun` is the direction towards it in the space of the head: x = left, y = up, z = forward.
 fn face_sun(sun: Vec3) -> Vec3 {
     // Light from above reaches the face like light from the front.
     let turn = sun.x.abs().atan2(sun.z + 0.35 * sun.y.max(0.0));
-    vec3(if sun.x >= 0.0 { 1.0 } else { 0.0 }, turn / PI, sun.y.clamp(0.0, 1.0).asin() / FRAC_PI_2)
+    let height = sun.y.clamp(0.0, 1.0).asin() / FRAC_PI_2;
+    vec3(if sun.x >= 0.0 { 1.0 } else { 0.0 }, turn / PI, height.min(FRINGE_REACH))
 }
 
 fn skin(d: &SkinnedDraw, face: Option<FaceAnchor>, sun: Vec3) -> SkinU {
@@ -303,6 +307,6 @@ mod tests {
         let [front, left, behind] = [Vec3::Z, Vec3::X, -Vec3::Z].map(face_sun);
         assert!(front.y < 0.01 && (left.y - 0.5).abs() < 0.01 && behind.y > 0.99);
         assert!(left.x == 1.0 && face_sun(-Vec3::X).x == 0.0);
-        assert!(face_sun(Vec3::Y).z > 0.99 && face_sun(Vec3::Y).y < 0.01);
+        assert!(front.z == 0.0 && face_sun(Vec3::Y).z == FRINGE_REACH && face_sun(Vec3::Y).y < 0.01);
     }
 }

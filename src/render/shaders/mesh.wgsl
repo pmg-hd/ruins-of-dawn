@@ -401,13 +401,17 @@ fn skin_or_cloth(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
     let shadow = sun_visibility(in.world, n, 0.10);
     let lit = smoothstep(0.0, 0.10, ndl) * shadow;
     let ambient = character_ambient(n);
-    var c = two_tone(s.albedo, character_shade(), ambient, s.albedo * character_sun() * 1.04, lit);
-    if !CUTOUT && !BLENDED && SHADING == SKIN {
-        // Polished: a bright band where the surface looks up, a dark one below the horizon.
-        let up = dot(n, normalize(vec3f(g.view[0].y, g.view[1].y, g.view[2].y)));
-        let polish = 0.62 + 0.38 * smoothstep(-0.15, 0.05, up) + 0.9 * smoothstep(0.30, 0.38, up) * smoothstep(0.75, 0.6, up);
-        c = mix(c, c * polish, clamp(2.0 - 2.0 * s.alpha, 0.0, 1.0));
-    }
+    let sun = character_sun() * 1.04;
+    var metal = 0.0;
+    if !CUTOUT && !BLENDED && SHADING == SKIN { metal = clamp(2.0 - 2.0 * s.alpha, 0.0, 1.0); }
+    // Gold stays warm in the shade.
+    let shade = mix(character_shade(), vec3f(0.98, 0.78, 0.55), metal);
+    var c = two_tone(s.albedo, shade, ambient, s.albedo * sun, lit);
+    // Polished: it mirrors the sky where it looks up, and the ground below the horizon.
+    let up = dot(n, vec3f(g.view[0].y, g.view[1].y, g.view[2].y));
+    let ground = 0.20 * smoothstep(0.05, -0.15, up);
+    let glint = smoothstep(0.30, 0.38, up) * smoothstep(0.75, 0.6, up);
+    c += metal * (mix(ambient * 0.5, sun * 0.6, lit) * (0.15 + s.albedo) * glint - c * ground);
     return c + rim(n, v, shadow) * (0.35 + s.albedo);
 }
 
@@ -439,9 +443,11 @@ fn hair(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
     let crown = max(head, 0.8 * smoothstep(-0.35, -0.10, in.extra.y));
     // A little below white, which leaves headroom for the shine.
     let bright = s.albedo * character_sun() * 0.90;
-    let c = two_tone(s.albedo, mat.shade.rgb, character_ambient(n), bright, lit);
-    let shine = ring * crown * (0.45 + 0.55 * lit);
-    return mix(c, max(c, character_sun() * vec3f(1.0, 0.97, 0.86) * (0.62 + 0.38 * lit)), shine * 0.75) + rim(n, v, shadow) * (0.3 + s.albedo);
+    let ambient = character_ambient(n);
+    let c = two_tone(s.albedo, mat.shade.rgb, ambient, bright, lit);
+    // Cream in the light around her, so that it stands out in the shade as well.
+    let cream = mix(ambient * vec3f(1.0, 0.92, 0.76), character_sun() * vec3f(1.0, 0.97, 0.86), lit);
+    return mix(c, max(c, cream), ring * crown * 0.75) + rim(n, v, shadow) * (0.3 + s.albedo);
 }
 
 // Eyes gather light: they are always a little brighter than the face around them.

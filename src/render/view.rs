@@ -1,6 +1,6 @@
 //! Camera frustum and sun shadow cascades.
 use super::{Settings, light::MAX_ROOMS, movers::MAX_MOVERS, store::Sphere, uniforms::*};
-use crate::types::*;
+use crate::{types::*, world::level::sky};
 use glam::camera::rh::{proj::directx::{orthographic, perspective}, view::{look_at_mat4, look_to_mat4}};
 
 /// Clip volume as inward-facing planes (xyz = normal, w = distance).
@@ -75,23 +75,16 @@ fn pick_lights(f: &Frame) -> Vec<LightU> {
         .collect()
 }
 
-/// What openings show from inside: the level describes the light of its halls, but outdoors it is still day.
-/// Near a threshold the level blends in the light that waits there (day or dawn), so its own values take over.
-pub fn outside(env: &Environment) -> Environment {
-    let day = Environment::default();
-    let k = ((env.indoor - 0.3) * 2.5).clamp(0.0, 1.0);
-    let mix = |own: Vec3, day: Vec3| own.lerp(day, k);
-    Environment {
-        sun_dir: mix(env.sun_dir, day.sun_dir),
-        sun_color: mix(env.sun_color, day.sun_color),
-        ambient: mix(env.ambient, day.ambient),
-        // The level says which sky shows through the openings of a hall.
-        sky_top: env.sky_top,
-        sky_horizon: env.sky_horizon,
-        fog_color: mix(env.fog_color, day.fog_color),
-        fog_density: env.fog_density + (day.fog_density - env.fog_density) * k,
-        indoor: 0.0,
+/// What openings show from inside: the light of the nearest place outdoors. Looks back first and far, because the doorways of the temple
+/// are in line: the day at its entrance shows from the abyss. The halls beyond get the dawn that waits ahead.
+pub fn outside(env: &Environment, eye: Vec3) -> Environment {
+    if env.indoor <= 0.0 {
+        return *env;
     }
+    let steps = |way: f32| (0..40).map(move |k| eye + Vec3::Z * (k as f32 * 4.0 * way));
+    let open = steps(-1.0).chain(steps(1.0)).map(sky::environment).find(|e| e.indoor <= 0.0).unwrap_or_default();
+    // Blended over the first steps past a threshold, where the light of the hall takes over.
+    sky::blend(env, &open, (env.indoor * 8.0).min(1.0))
 }
 
 /// Camera matrix with depth reversed: 1 at the near plane, 0 at the far one. Floats are densest around zero, which makes up for the
@@ -182,12 +175,12 @@ mod tests {
     }
 
     #[test]
-    fn openings_show_the_day_outside() {
-        let hall = Environment { sky_top: Vec3::X, fog_color: Vec3::ZERO, indoor: 1.0, ..Default::default() };
-        assert_eq!(outside(&hall).sky_top, Vec3::X, "its own sky");
-        assert_eq!(outside(&hall).fog_color, Environment::default().fog_color, "without the haze of the hall");
-        let dusk = Environment { fog_color: Vec3::ZERO, ..Default::default() };
-        assert_eq!(outside(&dusk).fog_color, Vec3::ZERO);
+    fn openings_show_the_sky_outside() {
+        let at = |z: f32| outside(&sky::environment(Vec3::Z * z), Vec3::Z * z);
+        let (day, dawn) = (sky::environment(Vec3::ZERO), sky::environment(Vec3::Z * 400.0));
+        for (z, sky) in [(205.0, day), (240.0, day), (310.0, day), (353.0, day), (361.0, dawn), (376.0, dawn), (400.0, dawn), (428.0, dawn), (440.0, dawn)] {
+            assert!(at(z).sky_top.distance(sky.sky_top) < 0.02 && at(z).sun_dir.distance(sky.sun_dir) < 0.05, "{z}");
+        }
     }
 
     #[test]

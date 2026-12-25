@@ -85,7 +85,7 @@ impl MaterialU {
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub struct SkinU {
     /// Where the sun stands as seen from the face: x = 1 when to the left, y = turn away from the front (0..1 is 0..180 degrees),
-    /// z = height (0..1 is 0..90 degrees). w = damage flash.
+    /// z = height (0..1 is 0..90 degrees), limited to `scene::FRINGE_REACH`. w = damage flash.
     pub face_sun: [f32; 4],
     /// Centre of the head in world space; w = 1 when the mesh has a face.
     pub head: [f32; 4],
