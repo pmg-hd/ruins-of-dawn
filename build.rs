@@ -7,6 +7,9 @@ fn walk(d: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 fn main() {
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("android") {
+        println!("cargo:rustc-link-arg-cdylib=-Wl,-z,max-page-size=16384");
+    }
     let root = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap()).join("assets");
     let mut files = Vec::new();
     walk(&root, &mut files);

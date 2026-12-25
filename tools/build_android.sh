@@ -8,6 +8,8 @@ cd "$(dirname "$0")/.."
 command -v cargo-ndk >/dev/null || cargo install cargo-ndk --locked
 libs=android/app/src/main/jniLibs
 export CARGO_TARGET_DIR="$PWD/target-android"
+# Phones with 16 KB memory pages refuse libraries aligned to 4 KB. CMake reads this for libSDL3.so; build.rs covers libmain.so.
+export LDFLAGS="-Wl,-z,max-page-size=16384 ${LDFLAGS:-}"
 for abi in "$@"; do
     case $abi in
         arm64-v8a) triple=aarch64-linux-android ;;
