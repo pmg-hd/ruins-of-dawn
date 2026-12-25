@@ -17,6 +17,18 @@ fail() {
     failed=1
 }
 
+# The title screen always moves: two pictures of a game that draws are never the same.
+drawing() {
+    sleep "$1"
+    adb exec-out screencap -p > first.png
+    for _ in $(seq 10); do
+        sleep 3
+        adb exec-out screencap -p > second.png
+        cmp -s first.png second.png || return 0
+    done
+    return 1
+}
+
 # check NAME: the same process still runs and draws again.
 check() {
     now=$(pid)
@@ -28,7 +40,9 @@ check() {
             drawn=$(adb logcat -d -s SDL/APP | grep -c "back after")
             [ "$drawn" -gt "$returns" ] && break
         done
-        if [ "$drawn" -gt "$returns" ]; then echo "lifecycle: ok: $1"; else fail "$1: no new frames"; fi
+        if [ "$drawn" -le "$returns" ]; then fail "$1: no new frames"
+        elif drawing 3; then echo "lifecycle: ok: $1"
+        else fail "$1: the screen stands still"; fi
         returns=$drawn
     fi
     before=$(pid)
@@ -40,7 +54,9 @@ returns=0
 
 adb shell input keyevent KEYCODE_HOME; sleep 6; open; check "home and back"
 adb shell am start -a android.settings.SETTINGS >/dev/null; sleep 6; open; check "another app and back"
-adb shell cmd statusbar expand-notifications; sleep 4; adb shell cmd statusbar collapse; check "notifications"
+adb shell cmd statusbar expand-notifications; sleep 4; adb shell cmd statusbar collapse
+# The game stays open behind the notifications: it only has to go on.
+if [ "$(pid)" = "$before" ] && drawing 10; then echo "lifecycle: ok: notifications"; else fail "notifications"; fi
 adb shell input keyevent KEYCODE_SLEEP; sleep 4; adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard; check "screen off and on"
 
 adb shell input keyevent KEYCODE_HOME; sleep 4
@@ -56,10 +72,16 @@ adb exec-out screencap -p > recreated.png
 adb logcat -d -s SDL/APP | tail -4
 adb shell settings put global always_finish_activities 0
 
-# Close it from the list of recent apps.
-adb shell input keyevent KEYCODE_APP_SWITCH; sleep 5
-adb exec-out screencap -p > recents.png
-adb shell input swipe 1200 600 1200 20 150; sleep 12
+# What swiping it away from the list of recent apps does, first while it waits and then while it plays.
+close() {
+    task=$(adb shell am stack list | tr -d '\r' | sed -n "s/.*taskId=\([0-9]*\): $app.*/\1/p" | head -1)
+    adb shell am stack remove "$task"; sleep 12
+    if [ -z "$(pid)" ]; then echo "lifecycle: ok: $1"; else fail "$1: still running"; fi
+}
+adb shell input keyevent KEYCODE_HOME; sleep 5; close "closed while waiting"
+open; sleep 45
+[ -n "$(pid)" ] || fail "opened after closing: the game closed"
+close "closed while open"
 
 echo "lifecycle: how the game ended each time:"
 adb shell dumpsys activity exit-info "$app" | grep -E "ApplicationExitInfo|reason=|description=" | tee exits.txt
