@@ -1,9 +1,24 @@
 //! Player options and progress, kept in the per-user folder of the platform.
-use crate::{i18n::Lang, render::Quality};
+use crate::{game::Stats, i18n::Lang, render::Quality};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
 pub const SENSITIVITY: (f32, f32) = (0.3, 2.5);
+
+/// A run in progress: what it takes to go on from its last checkpoint.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Run {
+    pub checkpoint: u32,
+    pub gems: u32,
+    pub secrets: u32,
+    pub medkits: u32,
+    /// Items that are no longer in the world.
+    pub taken: Vec<u32>,
+    pub stats: Stats,
+    /// When the player went to another app in the middle of the game, in seconds since 1970.
+    pub left: Option<u64>,
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
@@ -15,8 +30,8 @@ pub struct Settings {
     pub sfx: f32,
     pub sensitivity: f32,
     pub invert_y: bool,
-    /// Last checkpoint reached, offered as "Continue" on the title screen.
-    pub checkpoint: Option<u32>,
+    /// Offered as "Continue" on the title screen.
+    pub run: Option<Run>,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -27,7 +42,7 @@ impl Default for Settings {
             sfx: 0.85,
             sensitivity: 1.0,
             invert_y: false,
-            checkpoint: None,
+            run: None,
         }
     }
 }
@@ -42,7 +57,7 @@ struct Stored {
     sfx: Option<f32>,
     sensitivity: Option<f32>,
     invert_y: Option<bool>,
-    checkpoint: Option<u32>,
+    run: Option<Run>,
 }
 
 const QUALITIES: [(&str, Quality); 3] = [
@@ -64,7 +79,7 @@ impl Settings {
             sfx: Some(self.sfx),
             sensitivity: Some(self.sensitivity),
             invert_y: Some(self.invert_y),
-            checkpoint: self.checkpoint,
+            run: self.run.clone(),
         };
         serde_json::to_string_pretty(&stored).unwrap_or_default()
     }
@@ -89,7 +104,7 @@ impl Settings {
             .unwrap_or(self.sensitivity)
             .clamp(SENSITIVITY.0, SENSITIVITY.1);
         self.invert_y = s.invert_y.unwrap_or(self.invert_y);
-        self.checkpoint = s.checkpoint;
+        self.run = s.run;
     }
 
     /// Applies the saved options, if any.
@@ -102,7 +117,10 @@ impl Settings {
     }
     pub fn save(&self) {
         let Some(path) = path() else { return };
-        if let Err(e) = std::fs::write(&path, self.to_json()) {
+        // Written aside first: the process may end halfway.
+        let draft = path.with_extension("tmp");
+        let written = std::fs::write(&draft, self.to_json()).and_then(|()| std::fs::rename(&draft, &path));
+        if let Err(e) = written {
             eprintln!("options not saved to {}: {e}", path.display());
         }
     }
@@ -127,7 +145,13 @@ mod tests {
             sfx: 0.0,
             sensitivity: 1.7,
             invert_y: true,
-            checkpoint: Some(3),
+            run: Some(Run {
+                checkpoint: 3,
+                gems: 12,
+                taken: vec![0, 4, 9],
+                left: Some(1_800_000_000),
+                ..Default::default()
+            }),
         };
         let mut b = Settings::default();
         b.merge_json(&a.to_json());

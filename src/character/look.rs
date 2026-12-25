@@ -14,7 +14,7 @@ struct Look {
 
 fn look(part: &str) -> Look {
     let m = Material::default();
-    let hair = Material { shading: Shading::Hair, shade: vec3(0.84, 0.79, 0.78), outline_color: vec3(0.26, 0.3, 0.42), ..m.clone() };
+    let hair = Material { shading: Shading::Hair, color: vec4(1.06, 1.045, 1.0, 1.0), shade: vec3(0.93, 0.82, 0.66), outline_color: vec3(0.42, 0.24, 0.1), ..m.clone() };
     let eye = Material { shading: Shading::Eye, shade: vec3(0.8, 0.82, 0.92), ..m.clone() };
     let line = Material { shading: Shading::Eye, alpha: Alpha::Blend, double_sided: true, ..m.clone() };
     let cloth = Material { shading: Shading::Skin, shade: vec3(0.74, 0.65, 0.67), outline: LINE, outline_color: PLUM, ..m.clone() };
@@ -28,8 +28,8 @@ fn look(part: &str) -> Look {
         "eyeline" => ("eyeline", line),
         "lash" => ("lash", line),
         "brow" => ("brow", line),
-        "scalp" => ("scalp", Material { alpha: Alpha::Cutout, ..hair }),
         "hair" => ("hair", Material { double_sided: true, outline: LINE, ..hair }),
+        "ribbon" => ("ribbon", Material { shade: vec3(0.58, 0.62, 0.86), double_sided: true, outline: LINE * 0.8, ..cloth }),
         "suit" => ("suit", Material { alpha: Alpha::Cutout, double_sided: true, ..cloth }),
         "boots" => ("boots", Material { double_sided: true, shade: LEATHER_SHADE, ..cloth }),
         "gear" => ("gear", Material { shade: LEATHER_SHADE, ..cloth }),

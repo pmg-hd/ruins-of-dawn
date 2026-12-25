@@ -293,7 +293,7 @@ fn volume_zero_is_silence() {
 fn survives_without_a_device() {
     let mut a = Audio::new(None);
     a.volumes(1.0, 1.0);
-    a.music(Music::Boss);
+    a.score(Mood { scene: Music::Boss, ..Default::default() }, &[Sting::Death]);
     a.set_listener(Vec3::ZERO, Vec3::X);
     a.play(Sfx::Shot, Vec3::NAN);
     a.suspend(true);

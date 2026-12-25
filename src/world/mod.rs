@@ -178,6 +178,15 @@ impl World {
     pub fn restore(&mut self, checkpoint: u32, ph: &mut Physics) {
         self.rewind(checkpoint, ph);
     }
+    /// Items already collected, to save a run.
+    pub fn taken(&self) -> Vec<u32> {
+        (0..).zip(&self.state.taken).filter(|(_, taken)| **taken).map(|(id, _)| id).collect()
+    }
+    pub fn set_taken(&mut self, ids: &[u32]) {
+        for (id, taken) in (0..).zip(&mut self.state.taken) {
+            *taken = ids.contains(&id);
+        }
+    }
     /// Closest point of falling water, for the sound.
     pub fn water_near(&self, ear: Vec3) -> Option<Vec3> {
         let falls = self.level.waterfalls.iter().map(|w| {

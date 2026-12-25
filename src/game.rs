@@ -1,6 +1,6 @@
 //! Ties the systems together: fixed 60 Hz step, event dispatch and `Frame` assembly.
-use crate::{anim::Animator, audio::{Audio, Surroundings}, camera::CameraRig, character::Kaia, combat::Combat, enemies::Enemies, gpu::Gpu, input::TouchView,
-    player::Player, render::{Quality, Renderer}, types::*, ui::{Hud, Screen, Ui, UiAction}, voice::Voice, world::{World, physics::Physics}};
+use crate::{anim::Animator, audio::{Audio, Surroundings}, camera::CameraRig, character::Kaia, combat::Combat, enemies::Enemies, gpu::Gpu, input::TouchView, mood::{Facts, NEAR, Reader},
+    player::Player, render::{Quality, Renderer}, types::*, ui::{Hud, Run, Screen, Ui, UiAction}, voice::Voice, world::{World, physics::Physics}};
 
 pub const STEP: f32 = 1.0 / 60.0;
 
@@ -10,10 +10,10 @@ pub const STEP: f32 = 1.0 / 60.0;
 pub struct Game {
     pub world: World, pub ph: Physics, pub player: Player, pub cam: CameraRig, pub enemies: Enemies, pub combat: Combat, pub kaia: Kaia,
     pub anim: Animator, pub ui: Ui, pub checkpoint: u32, pub particles: crate::particles::Particles,
-    time: f32, acc: f32, slowmo: f32, hurt: f32, fade: f32, dead_t: f32, fps: f32, music: Music, voice: Voice, stats: Stats, /// Input that waits for the next fixed step: above 60 Hz many frames run none.
+    time: f32, acc: f32, slowmo: f32, hurt: f32, fade: f32, dead_t: f32, fps: f32, mood: Reader, voice: Voice, stats: Stats, /// Input that waits for the next fixed step: above 60 Hz many frames run none.
     pending: Input,
 }
-#[derive(Clone, Copy, Debug, Default)] pub struct Stats { pub shots: u32, pub hits: u32, pub kills: u32, pub deaths: u32, pub seconds: f32 }
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)] #[serde(default)] pub struct Stats { pub shots: u32, pub hits: u32, pub kills: u32, pub deaths: u32, pub seconds: f32 }
 
 impl Game {
     pub fn new(gpu: &Gpu, r: &mut Renderer) -> Self {
@@ -23,7 +23,7 @@ impl Game {
         let c = world.checkpoints[0];
         Self { enemies: Enemies::new(gpu, r), combat: Combat::new(gpu, r), kaia: Kaia::new(gpu, r), ui: Ui::new(gpu, r), anim: Animator::new(),
             player: Player::new(c.pos, c.yaw), cam: CameraRig::new(c.yaw), world, ph, checkpoint: 0, particles: Default::default(),
-            time: 0.0, acc: 0.0, slowmo: 0.0, hurt: 0.0, fade: 1.0, dead_t: 0.0, fps: 60.0, music: Music::None, voice: Voice::default(), stats: Stats::default(), pending: Input::default() }
+            time: 0.0, acc: 0.0, slowmo: 0.0, hurt: 0.0, fade: 1.0, dead_t: 0.0, fps: 60.0, mood: Reader::default(), voice: Voice::default(), stats: Stats::default(), pending: Input::default() }
     }
 
     /// Jumps to a checkpoint with a consistent world (also used by tests).
@@ -47,6 +47,31 @@ impl Game {
         self.warp(c.id);
     }
     pub fn stats(&self) -> Stats { self.stats }
+
+    fn progress(&self, left: Option<u64>) -> Run {
+        let p = &self.player;
+        Run { checkpoint: self.checkpoint, gems: p.gems, secrets: p.secrets, medkits: p.medkits, taken: self.world.taken(), stats: self.stats, left }
+    }
+    fn resume(&mut self, run: &Run) {
+        self.warp(run.checkpoint);
+        self.world.set_taken(&run.taken);
+        (self.player.gems, self.player.secrets, self.player.medkits) = (run.gems, run.secrets, run.medkits.max(1));
+        self.stats = run.stats;
+    }
+
+    /// Pauses and saves. `at`: the player went to another app and may come back; `None`: the game closes.
+    pub fn leave(&mut self, at: Option<u64>) {
+        if self.ui.in_game() { self.ui.set_run(Some(self.progress(at))) }
+        else if let Some(run) = self.ui.saved_run().cloned() { self.ui.set_run(Some(Run { left: None, ..run })) }
+        if self.ui.screen == Screen::Play { self.ui.screen = Screen::Pause }
+    }
+    /// Android ends waiting apps when it needs their memory. After a short absence the player finds the game as it was, not the title.
+    pub fn reopen(&mut self, now: u64) {
+        const SHORT: u64 = 60 * 60;
+        let Some(run) = self.ui.saved_run().filter(|r| r.left.is_some_and(|t| now.saturating_sub(t) < SHORT)).cloned() else { return };
+        self.resume(&run);
+        self.ui.screen = Screen::Pause;
+    }
 
     /// Real frame `dt`. Edge-triggered input is consumed by the first fixed step.
     pub fn update(&mut self, dt: f32, i: &Input, audio: &mut Audio) -> Vec<Request> {
@@ -81,6 +106,8 @@ impl Game {
             if self.ui.screen == Screen::Title || self.ui.live_backdrop() { self.cam.yaw += dt * 0.05 }
         }
         if live { self.voice.update(dt) }
+        let (mood, stings) = self.mood.read(dt, self.facts(), &ev);
+        audio.score(mood, &stings);
         self.dispatch(ev, audio, &mut req);
         self.hurt = (self.hurt - dt * 1.6).max(0.0);
 
@@ -92,11 +119,6 @@ impl Game {
         let goal = if dying && self.dead_t > 1.4 { 1.0 } else { 0.0 };
         self.fade += (goal - self.fade) * (1.0 - (-dt * 3.5f32).exp());
 
-        let m = match self.ui.screen {
-            Screen::Title => Music::Title, Screen::Ending => Music::Victory,
-            _ if self.enemies.boss().is_some() => Music::Boss, _ if self.enemies.in_combat() => Music::Combat,
-            _ if self.world.env.indoor > 0.5 => Music::Temple, _ => Music::Explore };
-        if m != self.music { self.music = m; audio.music(m) }
         let d = (self.cam.cam.target - self.cam.cam.eye).normalize_or(Vec3::Z);
         audio.set_listener(self.cam.cam.eye, d.cross(Vec3::Y).normalize_or(Vec3::X));
         let eye = self.cam.cam.eye;
@@ -115,16 +137,36 @@ impl Game {
             UiAction::Resume => self.ui.screen = Screen::Play,
             // From the title screen this is "Continue".
             UiAction::RestartCheckpoint => {
-                self.warp(if self.ui.screen == Screen::Title { self.ui.checkpoint().unwrap_or(self.checkpoint) } else { self.checkpoint });
+                match self.ui.saved_run().cloned() { Some(run) if self.ui.screen == Screen::Title => self.resume(&run), _ => self.warp(self.checkpoint) }
                 self.ui.screen = Screen::Play
             }
-            UiAction::QuitToTitle => { self.new_game(); self.ui.screen = Screen::Title }
+            UiAction::QuitToTitle => { self.leave(None); self.new_game(); self.ui.screen = Screen::Title }
             UiAction::Exit => req.push(Request::Exit),
             UiAction::Quality(q) => req.push(Request::Quality(q)),
             UiAction::Volume { music, sfx } => audio.volumes(music, sfx),
             UiAction::Sensitivity(s) => self.cam.sensitivity = s,
             UiAction::InvertY(b) => self.cam.invert_y = b,
             UiAction::Language(l) => crate::i18n::set(l),
+        }
+    }
+
+    /// What the music should know about this frame.
+    fn facts(&self) -> Facts {
+        let p = &self.player;
+        let chest = p.chest();
+        const FAR: f32 = 40.0;
+        Facts {
+            title: self.ui.screen == Screen::Title,
+            ending: self.ui.screen == Screen::Ending,
+            menu: !matches!(self.ui.screen, Screen::Play | Screen::Title | Screen::Ending),
+            state: p.state,
+            speed: p.vel.with_y(0.0).length(),
+            hp: p.hp,
+            drop: self.ph.ray(chest, Vec3::NEG_Y, FAR).map_or(FAR, |h| h.t),
+            indoor: self.world.env.indoor > 0.5,
+            hunted: self.enemies.in_combat(),
+            near: self.enemies.targets().iter().filter(|t| t.pos.distance(chest) < NEAR).count(),
+            boss: self.enemies.boss().map(|b| b.2.saturating_sub(1)),
         }
     }
 
@@ -163,7 +205,7 @@ impl Game {
             Event::Shake(a) => self.cam.shake(a),
             Event::Rumble(s, t) => req.push(Request::Rumble(s, t)),
             Event::EnemyDied(_) => self.stats.kills += 1,
-            Event::Checkpoint(id) => { self.checkpoint = id; self.ui.set_checkpoint(Some(id)) }
+            Event::Checkpoint(id) => { self.checkpoint = id; self.ui.set_run(Some(self.progress(None))) }
             Event::Say(l) => self.ui.say(l),
             Event::Hint(l) => self.ui.hint(l),
             Event::Pickup(p) => match p { Pickup::Gem => self.player.gems += 1, Pickup::Medkit => self.player.medkits = (self.player.medkits + 1).min(5), Pickup::Secret => self.player.secrets += 1 },
@@ -202,4 +244,35 @@ pub fn view_proj(c: &Camera, aspect: f32) -> Mat4 {
 pub fn project(c: &Camera, aspect: f32, p: Vec3) -> Option<Vec2> {
     let q = view_proj(c, aspect) * p.extend(1.0);
     (q.w > 0.01).then(|| vec2((q.x / q.w * 0.5 + 0.5) * 720.0 * aspect, (0.5 - q.y / q.w * 0.5) * 720.0))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A second game stands for the one that starts after Android ended the first.
+    #[test]
+    fn a_run_survives_the_end_of_the_process() {
+        let Ok(gpu) = Gpu::new(None, (64, 64)) else { return eprintln!("no GPU: skipped") };
+        let mut r = Renderer::new(&gpu, Quality::Low);
+        let mut a = Game::new(&gpu, &mut r);
+        a.ui.screen = Screen::Play;
+        a.warp(3);
+        (a.player.gems, a.player.medkits) = (7, 1);
+        a.world.set_taken(&[0, 2]);
+        a.leave(Some(1000));
+        assert_eq!(a.ui.screen, Screen::Pause);
+        let run = a.ui.saved_run().cloned();
+
+        let mut b = Game::new(&gpu, &mut r);
+        b.ui.set_run(run.clone());
+        b.reopen(1000 + 2 * 60 * 60);
+        assert_eq!(b.ui.screen, Screen::Title, "yesterday's game waits behind Continue");
+        b.reopen(1060);
+        assert_eq!((b.ui.screen, b.checkpoint, b.player.gems, b.player.medkits), (Screen::Pause, 3, 7, 1));
+        assert_eq!(b.world.taken(), [0, 2]);
+
+        b.leave(None);
+        assert_eq!(b.ui.saved_run().map(|r| r.left), Some(None), "closed on purpose");
+    }
 }

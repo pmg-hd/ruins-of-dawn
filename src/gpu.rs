@@ -32,6 +32,11 @@ impl Gpu {
             ..Default::default()
         }))
         .map_err(|e| format!("could not open the GPU: {e}"))?;
+        if window.is_some() {
+            // By default wgpu panics, which would close the game over a single bad frame.
+            device.on_uncaptured_error(std::sync::Arc::new(|e: wgpu::Error| sdl3::log::log(&format!("GPU: {e}"))));
+            device.set_device_lost_callback(|why, msg| sdl3::log::log(&format!("GPU lost: {why:?} {msg}")));
+        }
         let mut gpu = Self {
             adapter, device, queue, instance, surface,
             format: wgpu::TextureFormat::Rgba8UnormSrgb,
@@ -55,31 +60,43 @@ impl Gpu {
         let mut c = surface
             .get_default_config(&self.adapter, self.size.0, self.size.1)
             .ok_or("the surface is not supported by the GPU")?;
-        c.format = caps.formats.iter().copied().find(|f| f.has_srgb_suffix()).unwrap_or(caps.formats[0]);
+        c.format = caps.formats.iter().copied().find(|f| f.has_srgb_suffix()).unwrap_or(c.format);
         c.present_mode = wgpu::PresentMode::AutoVsync;
         self.format = c.format;
-        surface.configure(&self.device, &c);
         self.config = Some(c);
-        Ok(())
+        self.apply_config()
+    }
+
+    fn apply_config(&self) -> Result<(), String> {
+        let (Some(surface), Some(c)) = (&self.surface, &self.config) else { return Ok(()) };
+        let scope = self.device.push_error_scope(wgpu::ErrorFilter::Validation);
+        surface.configure(&self.device, c);
+        pollster::block_on(scope.pop()).map_or(Ok(()), |e| Err(e.to_string()))
     }
 
     pub fn resize(&mut self, w: u32, h: u32) {
         if w == 0 || h == 0 { return }
         self.size = (w, h);
-        if let (Some(s), Some(c)) = (&self.surface, &mut self.config) {
-            c.width = w;
-            c.height = h;
-            s.configure(&self.device, c);
+        if let Some(c) = &mut self.config { (c.width, c.height) = (w, h) }
+        self.renew()
+    }
+
+    /// Configures the surface again. One that cannot be configured is gone: `restore_surface` makes another.
+    fn renew(&mut self) {
+        if let Err(e) = self.apply_config() {
+            sdl3::log::log(&format!("the surface is gone: {e}"));
+            self.surface = None;
         }
     }
 
     /// Android destroys the native window when going to the background.
     pub fn drop_surface(&mut self) { self.surface = None; }
 
-    pub fn recreate_surface(&mut self, w: &sdl3::video::Window) -> Result<(), String> {
-        self.surface = None;
+    /// Makes a new surface if the last one is gone. Fails while Android has no window for the game: try again later.
+    pub fn restore_surface(&mut self, w: &sdl3::video::Window) -> Result<(), String> {
+        if self.surface.is_some() { return Ok(()) }
         self.surface = Some(Self::make_surface(&self.instance, w)?);
-        self.configure()
+        self.configure().inspect_err(|_| self.surface = None)
     }
 
     /// `None` = skip this frame.
@@ -87,8 +104,9 @@ impl Gpu {
         use wgpu::CurrentSurfaceTexture as T;
         match self.surface.as_ref()?.get_current_texture() {
             T::Success(t) => Some(t),
-            T::Suboptimal(t) => { drop(t); self.resize(self.size.0, self.size.1); None }
-            T::Outdated | T::Lost => { self.resize(self.size.0, self.size.1); None }
+            T::Suboptimal(t) => { drop(t); self.renew(); None }
+            T::Outdated => { self.renew(); None }
+            T::Lost => { self.surface = None; None }
             _ => None,
         }
     }

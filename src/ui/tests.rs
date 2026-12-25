@@ -135,7 +135,7 @@ fn continue_appears_with_a_checkpoint() {
             .any(|r| r.item == Item::Continue)
     };
     assert!(!has(&b));
-    b.ui.set_checkpoint(Some(3));
+    b.ui.set_run(Some(Run { checkpoint: 3, ..Default::default() }));
     assert!(has(&b));
     assert!(
         b.choose(Item::Continue)
@@ -327,7 +327,7 @@ fn text_stays_on_screen_at_every_aspect_and_language() {
             deaths: 9999,
             seconds: 99999.0,
         });
-        b.ui.set_checkpoint(Some(1));
+        b.ui.set_run(Some(Run { checkpoint: 1, ..Default::default() }));
         for aspect in [
             4.0 / 3.0,
             16.0 / 10.0,

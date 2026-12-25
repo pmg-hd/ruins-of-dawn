@@ -32,7 +32,7 @@ pub mod touch;
 
 use menu::{Command, Context, Item, Menu, Row};
 use paint::Painter;
-pub use settings::Settings;
+pub use settings::{Run, Settings};
 
 /// Hidden secrets in the level.
 pub const SECRETS_TOTAL: u32 = 5;
@@ -215,14 +215,22 @@ impl Ui {
     pub fn settings(&self) -> &Settings {
         &self.settings
     }
-    /// Checkpoint that "Continue" on the title screen refers to; remembered between sessions.
-    pub fn checkpoint(&self) -> Option<u32> {
-        self.settings.checkpoint
+    /// The run that "Continue" on the title screen refers to; remembered between sessions.
+    pub fn saved_run(&self) -> Option<&Run> {
+        self.settings.run.as_ref()
     }
-    pub fn set_checkpoint(&mut self, id: Option<u32>) {
-        if self.settings.checkpoint != id {
-            self.settings.checkpoint = id;
+    pub fn set_run(&mut self, run: Option<Run>) {
+        if self.settings.run != run {
+            self.settings.run = run;
             self.save();
+        }
+    }
+    /// A run is going on, even if a menu covers it.
+    pub fn in_game(&self) -> bool {
+        match self.screen {
+            Screen::Title | Screen::Ending => false,
+            Screen::Options | Screen::Controls | Screen::Credits => self.parent.0 != Screen::Title,
+            _ => true,
         }
     }
     /// The 3D scene behind the current screen should keep moving: title and the pages opened from it.
@@ -285,7 +293,7 @@ impl Ui {
 
     fn rows(&self, w: f32, h: f32) -> Vec<Row> {
         let ctx = Context {
-            can_continue: self.settings.checkpoint.is_some(),
+            can_continue: self.settings.run.is_some(),
             can_exit: !cfg!(target_os = "android"),
         };
         menu::rows(self.screen, &ctx, w, h)

@@ -10,6 +10,7 @@ import argparse, io, json, pathlib, struct
 from dataclasses import dataclass, field
 import numpy as np
 from PIL import Image
+import kaia_hair
 
 FORMAT_VERSION = 3
 
@@ -924,15 +925,10 @@ def paint_all(vita, shino, parts, out):
     save(out / 'gear.png', paint_gear())
     save(out / 'cloth.png', paint_cloth())
     save(out / 'face.png', paint_face(vita))
-    save(out / 'iris.png', *paint_iris())
-    save(out / 'eye_light.png', *paint_eye_light(), size=(512, 256))
     save(out / 'eye_white.png', pixels(vita.image('F00_000_EyeWhite_00'))[..., :3] * (0.95, 0.98, 1.07), size=(512, 256))
     save(out / 'mouth.png', pixels(vita.image('F00_000_FaceMouth_00'))[..., :3], size=(256, 256))
-    save(out / 'eyeline.png', *tint_line(shino.image('F00_000_FaceEyeline_00'), '#140e2c', '#6d5f9e'))
-    save(out / 'lash.png', *tint_line(shino.image('F00_000_FaceEyelash_00'), '#140e2c', '#3f3474'))
-    save(out / 'brow.png', *paint_brow(vita))
-    save(out / 'hair.png', paint_hair())
-    save(out / 'scalp.png', *paint_scalp(shino))
+    art = [pixels(source.image(name)) for source, name in ((vita, 'F00_000_FaceBrow_00'), (shino, 'F00_000_FaceEyelash_00'), (shino, 'F00_000_FaceEyeline_00'))]
+    for name, (colour, alpha) in kaia_hair.paint(*art).items(): save(out / f'{name}.png', colour, alpha)
 
 # ---------------------------------------------------------------- output
 
@@ -1071,6 +1067,14 @@ def style_hair(hair, head):
         hair.uv[lock, 0] = np.clip(hair.uv[lock, 0], 0.01, 0.99) * 0.5 + (0.5 if fringe else 0)
     return hair
 
+def hair_parts(rig, body, face):
+    """Adds the hair's joints and springs to the rig. Returns [(material, mesh)]."""
+    skin = join(body, face)
+    hair = kaia_hair.build(rig.at('head'), skin.pos, skin.tri)
+    for j in hair.joints: rig.add(j.name, j.parent, j.pos)
+    for c in hair.chains: rig.chains.append(Chain(c.joints, c.tip, **c.uniform()))
+    return [(p.material, Mesh(p.pos, p.nrm, p.uv, p.joint_ids(rig.index), p.weights, p.tri, width=p.width, outline=p.outline)) for p in hair.parts]
+
 def add_colliders(rig):
     at = rig.at
     def capsule(joint, a, b, radius): rig.colliders.append((joint, np.array(a), np.array(b), radius))
@@ -1096,22 +1100,19 @@ def collar(tops):
 def build(src, out):
     vita, shino = Vrm(src / 'Vita.vrm'), Vrm(src / 'Sendagaya_Shino.vrm')
     rig = body_rig(vita)
-    hair_names, offset = add_hair_joints(rig, shino)
     add_colliders(rig)
-    rename = lambda n: hair_names.get(n, n)
     face = lambda part: vita.mesh('Face.baked', part, rig)
     body = vita.mesh('Body.baked', '_Body_', rig)
     neck = collar(vita.mesh('Body.baked', '_Tops_', rig))
-    hair = style_hair(shino.mesh('Hair001.baked', '_HAIR_01', rig, rename, offset), rig.at('head'))
-    worn = outfit(rig, body, neck, hair)
+    hair = hair_parts(rig, body, face('_Face_'))
+    worn = outfit(rig, body, neck, dict(hair)['hair'])
     parts = [
         ('skin', body.finish(0.6)),
         ('face', face('_Face_').finish(0.3)),
         ('mouth', face('_FaceMouth_').finish(0)),
         ('eye_white', face('_EyeWhite_').finish(0)),
         ('iris', face('_EyeIris_').finish(0)),
-        ('scalp', shino.mesh('Body.baked', '_HairBack_', rig, rename, offset).finish(0)),
-        ('hair', hair.finish(0.6)),
+        *hair,
         ('suit', neck.finish(0.8)),
         ('boots', vita.mesh('Body.baked', '_Shoes_', rig).finish(1.0)),
         ('gear', worn['gear'].finish(0.8)),

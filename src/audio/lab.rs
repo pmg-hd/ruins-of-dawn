@@ -202,7 +202,7 @@ fn through_sdl() {
     let mut audio = Audio::new(Some(&sdl));
     assert!(audio.out.is_some(), "no audio device");
     audio.volumes(0.8, 0.9);
-    audio.music(Music::Title);
+    audio.score(Mood { scene: Music::Title, ..Default::default() }, &[]);
     let pause = |ms| std::thread::sleep(std::time::Duration::from_millis(ms));
     pause(1500);
     for i in 0..60 {

@@ -264,7 +264,7 @@ fn shots() -> Vec<Shot> {
             seconds: 1534.0,
         });
     };
-    let can_continue = |u: &mut Ui| u.set_checkpoint(Some(2));
+    let can_continue = |u: &mut Ui| u.set_run(Some(Run { checkpoint: 2, ..Default::default() }));
     let prompt = |h: &mut Hud| h.prompt = Some("ui.controls.interact");
     let pressed = TouchView {
         active: true,

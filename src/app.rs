@@ -1,7 +1,7 @@
 //! Main loop: SDL3 window, events, timing and screenshot mode.
 use crate::{audio::Audio, game::{Game, Request}, gpu::Gpu, i18n::{self, Lang, t}, input::{InputState, TouchView}, render::{Quality, Renderer}, types::*, ui::Screen};
 use sdl3::event::{Event as Sdl, WindowEvent};
-use std::{path::PathBuf, time::{Duration, Instant}};
+use std::{path::PathBuf, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
 
 #[derive(Debug, Clone)]
 pub struct Options {
@@ -120,6 +120,10 @@ fn headless(o: &Options, path: &std::path::Path) -> Result<(), String> {
 
 /// Logged once reached: `tools/test_android.sh` waits for it.
 const STARTUP_FRAMES: u32 = 20;
+/// The same after returning from another app, for `tools/test_android_lifecycle.sh`.
+const RETURN_FRAMES: u32 = 3;
+
+fn now() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs()) }
 
 pub fn run(o: Options) -> Result<(), String> {
     if cfg!(target_os = "android") {
@@ -144,24 +148,31 @@ pub fn run(o: Options) -> Result<(), String> {
     let mut g = Game::new(&gpu, &mut r);
     let mut audio = Audio::new(Some(&sdl));
     let mut input = InputState::new(Some(&sdl));
-    if let Some(w) = o.warp { g.ui.screen = Screen::Play; g.warp(w) }
+    if let Some(w) = o.warp { g.ui.screen = Screen::Play; g.warp(w) } else { g.reopen(now()) }
     let mut events = sdl.event_pump().map_err(|e| e.to_string())?;
     let started = Instant::now();
     let (mut last, mut n, mut active, mut full) = (Instant::now(), 0u32, true, android);
+    let mut returned = None;
     'main: loop {
         for e in events.poll_iter() {
             match &e {
-                Sdl::Quit { .. } => break 'main,
+                Sdl::Quit { .. } => { g.leave(None); break 'main }
                 Sdl::Window { win_event: WindowEvent::PixelSizeChanged(w, h), .. } => gpu.resize(*w as u32, *h as u32),
                 Sdl::Window { win_event: WindowEvent::FocusLost, .. } if g.ui.screen == Screen::Play && o.script.is_empty() => g.ui.screen = Screen::Pause,
                 Sdl::KeyDown { keycode: Some(sdl3::keyboard::Keycode::F11), repeat: false, .. } => { full = !full; let _ = window_fullscreen(&window, full); }
-                Sdl::AppWillEnterBackground { .. } => { active = false; audio.suspend(true); gpu.drop_surface(); if g.ui.screen == Screen::Play { g.ui.screen = Screen::Pause } }
-                Sdl::AppDidEnterForeground { .. } => { gpu.recreate_surface(&window)?; audio.suspend(false); active = true; last = Instant::now() }
+                // From here on Android may end the process without telling: whatever matters is saved now.
+                Sdl::AppWillEnterBackground { .. } => { active = false; g.leave(Some(now())); audio.suspend(true); gpu.drop_surface() }
+                Sdl::AppDidEnterForeground { .. } => { active = true; audio.suspend(false); (last, returned) = (Instant::now(), Some(n)) }
                 _ => {}
             }
             input.event(&e, gpu.size);
         }
         if !active { std::thread::sleep(Duration::from_millis(30)); continue }
+        if let Err(e) = gpu.restore_surface(&window) {
+            log(&format!("waiting for a window: {e}"));
+            std::thread::sleep(Duration::from_millis(100));
+            continue
+        }
         let dt = last.elapsed().as_secs_f32(); last = Instant::now();
         let play = g.ui.screen == Screen::Play;
         sdl.mouse().set_relative_mouse_mode(&window, play && input.wants_mouse_capture());
@@ -175,11 +186,17 @@ pub fn run(o: Options) -> Result<(), String> {
             gpu.queue.present(t);
         } else { std::thread::sleep(Duration::from_millis(8)) }
         n += 1;
+        if returned.is_some_and(|r| n == r + RETURN_FRAMES) { log(&format!("back after {n} frames, {:?}", g.ui.screen)) }
         if n == STARTUP_FRAMES { log(&format!("{n} frames in {:.1} s", started.elapsed().as_secs_f32())) }
         if o.frames.is_some_and(|f| n >= f) { break }
     }
     log(&format!("frames: {n}"));
     gpu.drop_surface();
+    if android {
+        // MainActivity ends the process next. Taking everything apart first only costs time and gives the GPU driver a chance to crash.
+        audio.suspend(true);
+        std::mem::forget((events, input, audio, g, r, gpu, window, video, sdl));
+    }
     Ok(())
 }
 

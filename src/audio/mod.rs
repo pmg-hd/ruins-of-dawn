@@ -20,7 +20,7 @@ mod synth;
 mod tests;
 mod themes;
 
-use crate::{types::*, voice::Line};
+use crate::{music::{Mood, Sting}, types::*, voice::Line};
 pub use ambience::Surroundings;
 use bank::Bank;
 use engine::{Command, Controls, Engine};
@@ -88,10 +88,10 @@ impl Audio {
         }
     }
 
-    /// Cross-fades to `m` on the next musical boundary.
-    pub fn music(&mut self, m: Music) {
+    /// Tells the music what is going on.
+    pub fn score(&mut self, mood: Mood, _stings: &[Sting]) {
         if let Some(o) = &self.out {
-            o.controls.set_music(m);
+            o.controls.set_music(mood.scene);
         }
     }
 

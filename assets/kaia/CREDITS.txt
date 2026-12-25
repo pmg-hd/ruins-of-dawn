@@ -1,6 +1,7 @@
 Kaia is built by tools/build_kaia.py from two VRoid Studio sample models published by pixiv Inc. under CC0 1.0:
   Vita             face, body, suit and boots
-  Sendagaya Shino  long hair
+  Sendagaya Shino  line art of the lashes and eyelids
+The hair, ribbons, irises and brow colours are made from scratch by tools/kaia_hair.py.
 Downloaded from https://github.com/madjin/vrm-samples (vroid/beta), commit e16eb187100149a315ad92c3c9968f1d5baa6c7d.
 Licence: https://creativecommons.org/publicdomain/zero/1.0/ (see also the VRoid help page linked in that repository's README).
 Added geometry, retouched textures, eyes and rig changes were made for this project.

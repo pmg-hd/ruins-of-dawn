@@ -3099,7 +3099,9 @@ mod tests {
                     }
                     Move::Pole => {
                         let bar = self.r.w.poles.iter().any(|q| (q.a + q.b).distance(to * 2.0) < 1.0);
-                        if bar && matches!(self.r.p.act, Act::Pole(s) if (self.r.w.poles[s.i].a.z - to.z).abs() < 0.1) {
+                        if bar
+                            && matches!(self.r.p.act, Act::Pole(s) if (self.r.w.poles[s.i].a + self.r.w.poles[s.i].b).distance(to * 2.0) < 1.0)
+                        {
                             return Ok(n);
                         }
                         if !bar && ground && n > 5 {
@@ -3116,10 +3118,19 @@ mod tests {
                         if ground && near < 1.2 && d.y.abs() < 0.4 {
                             return Ok(n);
                         }
-                        // Boards when the slab is close, then stands still on its middle.
-                        let ahead = self.r.ph.ray(pos + dir + Vec3::Y * 0.3, Vec3::NEG_Y, 0.7).is_some();
-                        let go = ahead && (near > 1.0 || d.y.abs() < 0.4);
-                        self.frame(d, (0.0, if go { 0.5 } else { 0.0 }));
+                        // Boards when the slab is close, then stands still on its middle. A slab may dock with a small gap.
+                        let floor = |k: f32| self.r.ph.ray(pos + dir * k + Vec3::Y * 0.3, Vec3::NEG_Y, 0.7).is_some();
+                        let wanted = near > 1.0 || d.y.abs() < 0.4;
+                        let speed = if !wanted {
+                            0.0
+                        } else if floor(1.0) {
+                            0.5
+                        } else if floor(1.5) {
+                            1.0
+                        } else {
+                            0.0
+                        };
+                        self.frame(d, (0.0, speed));
                     }
                 }
             }
