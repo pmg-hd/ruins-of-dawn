@@ -1,0 +1,166 @@
+//! Types shared by every module. Metres, Y up, right-handed.
+//! yaw = 0 faces +Z; direction = (sin yaw, 0, cos yaw).
+pub use glam::{Mat4, Quat, Vec2, Vec3, Vec4, vec2, vec3, vec4};
+use bytemuck::{Pod, Zeroable};
+
+pub fn yaw_dir(yaw: f32) -> Vec3 { vec3(yaw.sin(), 0.0, yaw.cos()) }
+pub fn dir_yaw(d: Vec3) -> f32 { d.x.atan2(d.z) }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)] pub struct TexId(pub u32);
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)] pub struct MatId(pub u32);
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)] pub struct MeshId(pub u32);
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)] pub struct SkinId(pub u32);
+
+// ---------- Geometry ----------
+#[repr(C)] #[derive(Clone, Copy, Pod, Zeroable, Debug, Default)]
+pub struct Vertex {
+    pub pos: [f32; 3],
+    pub normal: [f32; 3],
+    pub uv: [f32; 2],
+    /// RGB = tint (sRGB), A = wind weight (0 = rigid, 255 = tip).
+    pub color: [u8; 4],
+}
+#[repr(C)] #[derive(Clone, Copy, Pod, Zeroable, Debug, Default)]
+pub struct SkinVertex {
+    pub pos: [f32; 3],
+    pub normal: [f32; 3],
+    pub uv: [f32; 2],
+    pub joints: [u16; 4],
+    pub weights: [f32; 4],
+    /// Smoothed normal for the outline in xyz; w = thickness 0..1.
+    pub outline: [f32; 4],
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Shading { #[default] Toon, Skin, Face, Hair, Eye, Foliage, Water, Unlit }
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Alpha { #[default] Opaque, Cutout, Blend }
+#[derive(Clone, Debug)]
+pub struct TextureData { pub w: u32, pub h: u32, pub rgba: Vec<u8>, pub srgb: bool, pub repeat: bool }
+#[derive(Clone, Debug)]
+pub struct Material {
+    pub base: Option<TexId>,
+    pub emissive_tex: Option<TexId>,
+    pub color: Vec4,
+    pub shade: Vec3,
+    pub emissive: Vec3,
+    pub shading: Shading,
+    pub alpha: Alpha,
+    pub double_sided: bool,
+    /// Thickness in metres at 1 m distance; 0 = no outline.
+    pub outline: f32,
+    pub outline_color: Vec3,
+}
+impl Default for Material {
+    fn default() -> Self {
+        Self { base: None, emissive_tex: None, color: Vec4::ONE, shade: vec3(0.62, 0.66, 0.85), emissive: Vec3::ZERO,
+            shading: Shading::Toon, alpha: Alpha::Opaque, double_sided: false, outline: 0.0, outline_color: vec3(0.12, 0.1, 0.2) }
+    }
+}
+#[derive(Clone, Debug)] pub struct Part { pub start: u32, pub count: u32, pub mat: MatId }
+#[derive(Clone, Debug, Default)] pub struct MeshData { pub verts: Vec<Vertex>, pub indices: Vec<u32>, pub parts: Vec<Part> }
+/// Sparse deltas of one facial expression.
+#[derive(Clone, Debug, Default)] pub struct Morph { pub name: String, pub deltas: Vec<(u32, [f32; 3], [f32; 3])> }
+#[derive(Clone, Debug, Default)]
+pub struct SkinnedMeshData { pub verts: Vec<SkinVertex>, pub indices: Vec<u32>, pub parts: Vec<Part>, pub morphs: Vec<Morph>, pub joints: usize }
+
+// ---------- What the simulation hands to the renderer every frame ----------
+#[derive(Clone, Copy, Debug)]
+pub struct Camera { pub eye: Vec3, pub target: Vec3, pub fov_y: f32, pub near: f32, pub far: f32 }
+impl Default for Camera { fn default() -> Self { Self { eye: vec3(0.0, 2.0, -5.0), target: Vec3::Y, fov_y: 0.9, near: 0.1, far: 600.0 } } }
+#[derive(Clone, Copy, Debug)]
+pub struct Draw { pub mesh: MeshId, pub xf: Mat4, pub tint: Vec4, /// 0..1: white flash when damaged.
+    pub flash: f32, /// 0..1: dissolves into particles.
+    pub dissolve: f32 }
+impl Draw { pub fn new(mesh: MeshId, xf: Mat4) -> Self { Self { mesh, xf, tint: Vec4::ONE, flash: 0.0, dissolve: 0.0 } } }
+#[derive(Clone, Debug)]
+pub struct SkinnedDraw { pub mesh: SkinId, /// joint_world * inverse_bind, in world space.
+    pub palette: Vec<Mat4>, pub morphs: Vec<f32>, /// Direction the face points at (face shading).
+    pub head_fwd: Vec3, pub flash: f32 }
+#[derive(Clone, Copy, Debug)] pub struct PointLight { pub pos: Vec3, pub color: Vec3, pub radius: f32 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)] pub enum Sprite { Soft, Spark, Ring, Leaf, Smoke, Star, Beam }
+#[derive(Clone, Copy, Debug)]
+pub struct Particle { pub pos: Vec3, pub size: f32, pub rot: f32, pub color: Vec4, pub sprite: Sprite, pub additive: bool,
+    /// Non-zero: the quad stretches from `pos` to `pos + stretch`.
+    pub stretch: Vec3 }
+#[derive(Clone, Copy, Debug)]
+pub struct Environment { pub sun_dir: Vec3, pub sun_color: Vec3, pub ambient: Vec3, pub sky_top: Vec3, pub sky_horizon: Vec3,
+    pub fog_color: Vec3, pub fog_density: f32, /// 0 = outdoors, 1 = indoors without sky.
+    pub indoor: f32 }
+impl Default for Environment {
+    fn default() -> Self { Self { sun_dir: vec3(-0.45, -0.75, 0.48), sun_color: vec3(1.0, 0.95, 0.84), ambient: vec3(0.56, 0.64, 0.82),
+        sky_top: vec3(0.16, 0.45, 0.86), sky_horizon: vec3(0.74, 0.9, 0.98), fog_color: vec3(0.7, 0.86, 0.95), fog_density: 0.0045, indoor: 0.0 } }
+}
+/// UI in virtual pixels: fixed height 720, width follows the aspect. (0,0) is top-left.
+#[repr(C)] #[derive(Clone, Copy, Pod, Zeroable, Debug)]
+pub struct UiVertex { pub pos: [f32; 2], pub uv: [f32; 2], pub color: [u8; 4] }
+#[derive(Clone, Copy, Debug)] pub struct UiBatch { pub tex: Option<TexId>, pub start: u32, pub count: u32 }
+#[derive(Clone, Debug, Default)] pub struct UiFrame { pub verts: Vec<UiVertex>, pub batches: Vec<UiBatch> }
+#[derive(Clone, Debug, Default)]
+pub struct Frame { pub time: f32, pub camera: Camera, pub env: Environment, pub draws: Vec<Draw>, pub skinned: Vec<SkinnedDraw>,
+    pub lights: Vec<PointLight>, pub particles: Vec<Particle>, pub ui: UiFrame, /// 0..1: red vignette / slow motion.
+    pub hurt: f32, pub slowmo: f32, /// 0..1: fade to black.
+    pub fade: f32, /// Lets the grass bend around her.
+    pub player_pos: Vec3 }
+
+// ---------- Input ----------
+#[derive(Clone, Copy, Debug, Default)] pub struct Btn { pub held: bool, pub pressed: bool, pub released: bool }
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)] pub enum Device { #[default] KeyboardMouse, Gamepad, Touch }
+#[derive(Clone, Debug, Default)]
+pub struct Input { /// x right, y forward; length 0..1.
+    pub mv: Vec2, /// Radians this frame; x right, y up.
+    pub look: Vec2, pub jump: Btn, pub interact: Btn, pub grapple: Btn, pub dodge: Btn, pub fire: Btn, pub aim: Btn, pub melee: Btn,
+    pub heal: Btn, pub walk: Btn, pub crouch: Btn, pub lamp: Btn, pub pause: Btn, pub confirm: Btn, pub back: Btn, pub nav: Vec2, pub device: Device }
+
+// ---------- Movement and animation ----------
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
+pub enum MoveState { #[default] Ground, Jump, Fall, Land, HardLand, Dodge, LedgeHang, LedgeShimmy, LedgeClimb, LedgeSlip, WallClimb, PoleSwing,
+    GrappleSwing, Push, Interact, Melee, Hurt, Dead, Victory }
+#[derive(Clone, Debug)]
+pub struct AnimInput { pub state: MoveState, /// Seconds since the state started.
+    pub t: f32, /// Planar m/s.
+    pub speed: f32, /// Velocity in body axes: x right, y forward.
+    pub local_vel: Vec2, pub vy: f32, /// Point the pistols aim at.
+    pub aim: Option<Vec3>, /// World space: [left, right].
+    pub hands: Option<[Vec3; 2]>, pub feet: Option<[Vec3; 2]>, /// Combo hit index.
+    pub combo: u8, /// -1..1: direction while moving along a ledge.
+    pub shimmy: f32, /// Lean when turning or swinging, in radians.
+    pub lean: f32, /// Where the head looks.
+    pub look_at: Option<Vec3>, pub fired: bool, pub hp: f32 }
+impl Default for AnimInput {
+    fn default() -> Self { Self { state: MoveState::Ground, t: 0.0, speed: 0.0, local_vel: Vec2::ZERO, vy: 0.0, aim: None, hands: None, feet: None,
+        combo: 0, shimmy: 0.0, lean: 0.0, look_at: None, fired: false, hp: 1.0 } }
+}
+pub const BONES: usize = 52;
+/// Humanoid bone order (VRM names) used by `Pose::rot`.
+pub const BONE_NAMES: [&str; BONES] = ["hips", "spine", "chest", "upperChest", "neck", "head",
+    "leftShoulder", "leftUpperArm", "leftLowerArm", "leftHand", "rightShoulder", "rightUpperArm", "rightLowerArm", "rightHand",
+    "leftUpperLeg", "leftLowerLeg", "leftFoot", "leftToes", "rightUpperLeg", "rightLowerLeg", "rightFoot", "rightToes",
+    "leftThumbProximal", "leftThumbIntermediate", "leftThumbDistal", "leftIndexProximal", "leftIndexIntermediate", "leftIndexDistal",
+    "leftMiddleProximal", "leftMiddleIntermediate", "leftMiddleDistal", "leftRingProximal", "leftRingIntermediate", "leftRingDistal",
+    "leftLittleProximal", "leftLittleIntermediate", "leftLittleDistal",
+    "rightThumbProximal", "rightThumbIntermediate", "rightThumbDistal", "rightIndexProximal", "rightIndexIntermediate", "rightIndexDistal",
+    "rightMiddleProximal", "rightMiddleIntermediate", "rightMiddleDistal", "rightRingProximal", "rightRingIntermediate", "rightRingDistal",
+    "rightLittleProximal", "rightLittleIntermediate", "rightLittleDistal"];
+/// Normalised pose: identity = T-pose facing +Z with world-aligned axes, for any skeleton.
+#[derive(Clone, Debug)] pub struct Pose { /// Hips offset from rest, in metres.
+    pub hips: Vec3, pub rot: [Quat; BONES] }
+impl Default for Pose { fn default() -> Self { Self { hips: Vec3::ZERO, rot: [Quat::IDENTITY; BONES] } } }
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Face { pub blink: f32, pub joy: f32, pub angry: f32, pub sorrow: f32, pub surprised: f32, pub fun: f32, pub mouth_a: f32, pub mouth_o: f32 }
+
+// ---------- Events: any system emits them, another consumes them ----------
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Sfx { StepGrass, StepStone, Jump, Land, HardLand, LedgeGrab, Climb, Slip, Dodge, Shot, ShotHit, MeleeSwing, MeleeHit, Grapple, GrappleRelease,
+    Hurt, Death, Heal, EnemyAlert, EnemyShot, EnemyStep, EnemyHit, EnemyDie, BossRoar, BossSlam, Lever, PlateDown, BlockPush, DoorOpen, Gem, Relic,
+    Checkpoint, UiMove, UiAccept, UiBack, DialogueTick }
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)] pub enum Music { #[default] None, Title, Explore, Temple, Combat, Boss, Victory }
+#[derive(Clone, Debug)]
+pub enum Event { Sfx(Sfx, Vec3), Shake(f32), Rumble(f32, f32), Burst(Burst, Vec3, Vec3), HurtPlayer { amount: f32, from: Vec3 },
+    HitEnemy { id: u32, amount: f32, at: Vec3, dir: Vec3 }, EnemyDied(u32), Checkpoint(u32), Trigger(u32),
+    /// i18n keys, see `crate::i18n`.
+    Say(&'static str), Hint(&'static str),
+    Pickup(Pickup), SlowMo(f32), RelicTaken }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)] pub enum Burst { Dust, Muzzle, Impact, Slash, Magic, Explosion, Leaves, Heal, Sparkle }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)] pub enum Pickup { Gem, Medkit, Secret }
+/// What combat and camera need from each enemy.
+#[derive(Clone, Copy, Debug)] pub struct Target { pub id: u32, pub pos: Vec3, pub radius: f32, pub hp: f32, pub boss: bool }

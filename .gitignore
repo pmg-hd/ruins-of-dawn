@@ -1,0 +1,9 @@
+target/
+target-*/
+*.apk
+*.keystore
+android/.gradle/
+android/**/build/
+android/local.properties
+android/app/src/main/jniLibs/
+dist/

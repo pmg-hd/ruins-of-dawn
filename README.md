@@ -1,1 +1,39 @@
-# ruins-of-dawn
+# Ruins of Dawn
+
+A third-person action adventure with an anime look, written in Rust on SDL3 and wgpu. Explore a floating island, climb ruins, solve
+the temple and face the Colossus as Kaia, an explorer with twin aether pistols and a grapple.
+
+Runs on Windows (Vulkan, DirectX 12) and Android 8 or newer (Vulkan, OpenGL ES 3.1), and on Linux for development. English and Spanish.
+
+## Build
+| Target | Command | Needs |
+|---|---|---|
+| Desktop | `cargo run --release` | Rust, CMake, a C compiler |
+| Windows from Linux | `tools/build_windows.sh` | mingw-w64 |
+| Android | `tools/build_android.sh` | Android SDK 36, NDK r28+, JDK 17+, cargo-ndk |
+
+GitHub Actions builds the APK and the EXE on every push to `main` (Actions > Build > Artifacts). Pushing a tag such as `v0.1.0`
+publishes both as a release.
+
+SDL3 is compiled from source by Cargo. Every asset is embedded, so the result is a single executable or APK.
+
+## Controls
+| Action | Keyboard and mouse |
+|---|---|
+| Move / look | WASD / mouse |
+| Jump, climb up | Space |
+| Interact, recover grip | E |
+| Grapple | Q |
+| Dodge | Shift |
+| Aim / fire | Right / left button |
+| Melee | F |
+| Medkit | H |
+| Walk / crouch / lamp | Ctrl / C / L |
+| Pause | Esc |
+
+Gamepads and touch are supported too; prompts change to match the device in use.
+
+## Project
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): design, module contracts, testing without a screen.
+- [assets/CREDITS.md](assets/CREDITS.md): sources and licences.
+- Add a language: copy `assets/i18n/en.json`, translate the values, add the language in `src/i18n.rs`. `cargo test` checks the keys.

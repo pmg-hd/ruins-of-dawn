@@ -1,0 +1,66 @@
+//! Materials of each named part of the model.
+use crate::{assets, gpu::Gpu, render::Renderer, types::*};
+use std::collections::HashMap;
+
+/// Outline thickness in metres at 1 m.
+const LINE: f32 = 0.0016;
+const PLUM: Vec3 = vec3(0.16, 0.12, 0.26);
+
+struct Look {
+    texture: Option<&'static str>,
+    material: Material,
+}
+
+fn look(part: &str) -> Look {
+    let m = Material::default();
+    let hair = Material { shading: Shading::Hair, shade: vec3(0.62, 0.72, 0.94), outline_color: vec3(0.3, 0.38, 0.55), ..m.clone() };
+    let eye = Material { shading: Shading::Eye, shade: vec3(0.8, 0.82, 0.92), ..m.clone() };
+    let line = Material { shading: Shading::Eye, alpha: Alpha::Blend, double_sided: true, ..m.clone() };
+    let cloth = Material { shade: vec3(0.56, 0.58, 0.82), outline: LINE, outline_color: PLUM, ..m.clone() };
+    let (texture, material) = match part {
+        "skin" => ("skin", Material { shading: Shading::Skin, shade: vec3(0.88, 0.68, 0.74), outline: LINE, outline_color: vec3(0.45, 0.2, 0.24), ..m }),
+        "face" => ("face", Material { shading: Shading::Face, shade: vec3(0.92, 0.74, 0.78), outline: LINE, outline_color: vec3(0.45, 0.2, 0.24), ..m }),
+        "mouth" => ("mouth", Material { shading: Shading::Unlit, ..m }),
+        "eye_white" => ("eye_white", eye),
+        "iris" => ("iris", Material { alpha: Alpha::Cutout, ..eye }),
+        "eye_light" => ("eye_light", Material { emissive: Vec3::splat(0.4), ..line }),
+        "eyeline" => ("eyeline", line),
+        "lash" => ("lash", line),
+        "brow" => ("brow", line),
+        "scalp" => ("scalp", Material { alpha: Alpha::Cutout, ..hair }),
+        "hair" => ("hair", Material { double_sided: true, outline: LINE, ..hair }),
+        "suit" => ("suit", Material { alpha: Alpha::Cutout, double_sided: true, ..cloth }),
+        "boots" => ("boots", Material { double_sided: true, ..cloth }),
+        _ => return Look { texture: None, material: cloth },
+    };
+    Look { texture: Some(texture), material }
+}
+
+/// Registers materials, sharing the textures that several parts use.
+#[derive(Default)]
+pub struct Wardrobe {
+    textures: HashMap<&'static str, TexId>,
+}
+
+impl Wardrobe {
+    pub fn material(&mut self, gpu: &Gpu, r: &mut Renderer, part: &str) -> MatId {
+        let Look { texture, mut material } = look(part);
+        material.base = texture.map(|name| *self.textures.entry(name).or_insert_with(|| r.add_texture(gpu, &decode(name))));
+        r.add_material(gpu, &material)
+    }
+}
+
+/// The files are embedded, so a failure here is a packaging mistake; pink makes it obvious without stopping the game.
+fn decode(name: &str) -> TextureData {
+    let png = assets::load(&format!("kaia/{name}.png"));
+    match image::load_from_memory(png) {
+        Ok(i) => {
+            let i = i.into_rgba8();
+            TextureData { w: i.width(), h: i.height(), rgba: i.into_raw(), srgb: true, repeat: false }
+        }
+        Err(e) => {
+            log::error!("kaia/{name}.png: {e}");
+            TextureData { w: 1, h: 1, rgba: vec![255, 0, 255, 255], srgb: true, repeat: false }
+        }
+    }
+}

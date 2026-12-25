@@ -1,0 +1,165 @@
+//! CPU mirrors of the WGSL uniform structs, plus the colour convention.
+//!
+//! Every colour handed to the renderer (`Environment`, `Material`, tints, lights, particles, UI) is a display-referred
+//! sRGB value, the way a colour picker shows it. Channels above 1 keep their hue and scale the linear intensity.
+use crate::types::*;
+use bytemuck::{Pod, Zeroable};
+
+pub const MAX_LIGHTS: usize = 16;
+pub const MAX_JOINTS: usize = 256;
+pub const CASCADES: usize = 2;
+
+type M4 = [[f32; 4]; 4];
+
+/// `Globals` in `common.wgsl`. All colours are linear.
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+pub struct Globals {
+    pub view_proj: M4,
+    pub inv_view_proj: M4,
+    pub view: M4,
+    pub cascades: [M4; CASCADES],
+    /// xyz = camera position, w = time in seconds.
+    pub eye: [f32; 4],
+    /// xyz = player position, w = 0 outdoors .. 1 indoors.
+    pub player: [f32; 4],
+    /// xyz = direction towards the sun.
+    pub sun_dir: [f32; 4],
+    pub sun_color: [f32; 4],
+    pub ambient: [f32; 4],
+    pub sky_top: [f32; 4],
+    pub sky_horizon: [f32; 4],
+    /// w = density per metre.
+    pub fog: [f32; 4],
+    /// Width, height and their inverses, in render pixels.
+    pub screen: [f32; 4],
+    /// x = 1 / cascade size, yz = metres per texel of each cascade, w = radius covered by the far cascade.
+    pub shadow: [f32; 4],
+    /// xyz = centre of the far cascade, w = number of point lights.
+    pub shadow_center: [f32; 4],
+    /// x = outline scale for the current field of view.
+    pub misc: [f32; 4],
+    pub lights: [LightU; MAX_LIGHTS],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable, Default)]
+pub struct LightU {
+    pub pos_radius: [f32; 4],
+    pub color: [f32; 4],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+pub struct MaterialU {
+    pub color: [f32; 4],
+    /// w = alpha cutoff.
+    pub shade: [f32; 4],
+    pub emissive: [f32; 4],
+    /// w = outline width in metres at 1 m.
+    pub outline: [f32; 4],
+}
+
+impl MaterialU {
+    pub fn new(m: &Material) -> Self {
+        Self {
+            color: lin(m.color.truncate()).extend(m.color.w).to_array(),
+            shade: lin(m.shade).extend(0.5).to_array(),
+            emissive: lin(m.emissive).extend(0.0).to_array(),
+            outline: lin(m.outline_color).extend(m.outline).to_array(),
+        }
+    }
+}
+
+/// One skinned draw. Joints are the three rows of each affine matrix: 256 of them fit the 16 KB uniform limit.
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+pub struct SkinU {
+    /// w = damage flash.
+    pub head_fwd: [f32; 4],
+    /// Centre of the face in world space; w = 1 when the mesh has a face.
+    pub face_center: [f32; 4],
+    pub joints: [[[f32; 4]; 3]; MAX_JOINTS],
+}
+
+/// Per-instance vertex data of static meshes.
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable, Debug)]
+pub struct Instance {
+    pub rows: [[f32; 4]; 3],
+    pub tint: [f32; 4],
+    /// x = flash, y = dissolve, z = random phase, w = unused.
+    pub fx: [f32; 4],
+}
+
+/// Per-instance vertex data of particles.
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable, Debug)]
+pub struct ParticleU {
+    /// w = size.
+    pub pos: [f32; 4],
+    /// w = rotation.
+    pub stretch: [f32; 4],
+    pub color: [f32; 4],
+    /// x = sprite kind, y = 1 when additive.
+    pub kind: [f32; 4],
+}
+
+/// `Post` in `post.wgsl`.
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+pub struct PostU {
+    pub inv_view_proj: M4,
+    /// xyz = camera, w = time.
+    pub eye: [f32; 4],
+    /// hurt, slowmo, fade, bloom strength.
+    pub fx: [f32; 4],
+    /// x = 1 when the target needs manual sRGB encoding, y = shaft strength, z = indoor, w = aspect.
+    pub flags: [f32; 4],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+pub struct UiU {
+    /// Virtual pixels to clip space; z = 1 when the target needs manual sRGB encoding.
+    pub scale: [f32; 4],
+}
+
+/// sRGB to linear, see the module docs.
+pub fn lin(c: Vec3) -> Vec3 {
+    let peak = c.max_element().max(1.0);
+    (c / peak).max(Vec3::ZERO).map(srgb_to_linear) * peak
+}
+
+pub fn srgb_to_linear(c: f32) -> f32 {
+    if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
+}
+
+pub fn linear_to_srgb(c: f32) -> f32 {
+    if c <= 0.0031308 { c * 12.92 } else { 1.055 * c.powf(1.0 / 2.4) - 0.055 }
+}
+
+/// The three rows of an affine matrix.
+pub fn rows(m: &Mat4) -> [[f32; 4]; 3] {
+    let t = m.transpose();
+    [t.x_axis.to_array(), t.y_axis.to_array(), t.z_axis.to_array()]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn colours_keep_hue_above_one() {
+        let c = lin(vec3(3.0, 1.5, 0.0));
+        assert!((c.x - 3.0).abs() < 1e-5 && c.z == 0.0);
+        assert!((c.y - 3.0 * srgb_to_linear(0.5)).abs() < 1e-4);
+        assert!((linear_to_srgb(srgb_to_linear(0.37)) - 0.37).abs() < 1e-5);
+    }
+
+    #[test]
+    fn uniforms_fit_downlevel_limits() {
+        let limit = wgpu::Limits::downlevel_defaults().max_uniform_buffer_binding_size as usize;
+        assert!(size_of::<SkinU>() <= limit && size_of::<Globals>() <= limit);
+    }
+}

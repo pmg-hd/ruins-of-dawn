@@ -1,0 +1,396 @@
+// Static and skinned meshes: toon surfaces, outlines and shadow casters.
+override SHADING: u32 = 0u;
+override CUTOUT: bool = false;
+override BLENDED: bool = false;
+
+const TOON = 0u;
+const SKIN = 1u;
+const FACE = 2u;
+const HAIR = 3u;
+const EYE = 4u;
+const FOLIAGE = 5u;
+const WATER = 6u;
+const UNLIT = 7u;
+
+struct MaterialU {
+    color: vec4f,
+    shade: vec4f,     // w = alpha cutoff
+    emissive: vec4f,
+    outline: vec4f,   // w = metres at 1 m
+}
+@group(1) @binding(0) var<uniform> mat: MaterialU;
+@group(1) @binding(1) var base_tex: texture_2d<f32>;
+@group(1) @binding(2) var emissive_tex: texture_2d<f32>;
+@group(1) @binding(3) var mat_smp: sampler;
+
+struct SkinU {
+    head_fwd: vec4f,     // w = flash
+    face_center: vec4f,  // w = 1 when valid
+    joints: array<vec4f, 768>,
+}
+@group(2) @binding(0) var<uniform> skin: SkinU;
+
+struct VsOut {
+    @builtin(position) clip: vec4f,
+    @location(0) world: vec3f,
+    @location(1) normal: vec3f,
+    @location(2) uv: vec2f,
+    @location(3) color: vec4f,   // tint; a = opacity
+    @location(4) fx: vec4f,      // flash, dissolve, phase, 1 = skinned
+    @location(5) extra: vec4f,   // xyz = position from the face centre, w = wind weight
+    @location(6) @interpolate(flat) head_fwd: vec3f,
+}
+
+fn srgb(c: vec3f) -> vec3f { return pow(c, vec3f(2.2)); }
+
+// ---------- Vertex ----------
+struct StaticIn {
+    @location(0) pos: vec3f,
+    @location(1) normal: vec3f,
+    @location(2) uv: vec2f,
+    @location(3) color: vec4f,
+    @location(4) smooth_normal: vec4f,
+    @location(5) row0: vec4f,
+    @location(6) row1: vec4f,
+    @location(7) row2: vec4f,
+    @location(8) tint: vec4f,
+    @location(9) fx: vec4f,
+}
+
+// Bends foliage with the wind and away from the player.
+fn sway(p: vec3f, weight: f32, phase: f32) -> vec3f {
+    let t = g.eye.w;
+    let gust = 0.55 + 0.45 * sin(p.x * 0.21 + p.z * 0.16 - t * 1.3);
+    let flutter = sin(p.x * 1.7 + p.z * 2.3 + t * 3.1 + phase * 6.28);
+    var q = p;
+    q.x += weight * (0.16 * gust + 0.045 * flutter);
+    q.z += weight * (0.10 * gust - 0.035 * flutter);
+    q.y -= weight * 0.05 * gust;
+    let away = p.xz - g.player.xz;
+    let d = length(away);
+    let near = smoothstep(1.05, 0.25, d) * smoothstep(1.6, 0.8, abs(p.y - g.player.y)) * weight;
+    q.x += away.x / max(d, 0.05) * near * 0.42;
+    q.z += away.y / max(d, 0.05) * near * 0.42;
+    q.y -= near * 0.22;
+    return q;
+}
+
+fn ripple(p: vec3f) -> f32 {
+    let t = g.eye.w;
+    return 0.035 * sin(p.x * 0.9 + t * 1.4) + 0.03 * sin(p.z * 1.1 - t * 1.1 + p.x * 0.4);
+}
+
+fn static_vertex(v: StaticIn) -> VsOut {
+    let p = vec4f(v.pos, 1.0);
+    var o: VsOut;
+    o.world = vec3f(dot(v.row0, p), dot(v.row1, p), dot(v.row2, p));
+    if SHADING == FOLIAGE { o.world = sway(o.world, v.color.a, v.fx.z); }
+    if SHADING == WATER { o.world.y += ripple(o.world); }
+    o.normal = instance_normal(v, v.normal);
+    o.uv = v.uv;
+    o.color = vec4f(srgb(v.color.rgb) * v.tint.rgb, v.tint.a);
+    o.fx = vec4f(v.fx.xyz, 0.0);
+    o.extra = vec4f(0.0, 0.0, 0.0, v.color.a);
+    o.head_fwd = vec3f(0.0, 0.0, 1.0);
+    o.clip = g.view_proj * vec4f(o.world, 1.0);
+    return o;
+}
+
+// Cofactor matrix: right for non-uniform scales; the sign undoes mirroring.
+fn instance_normal(v: StaticIn, n: vec3f) -> vec3f {
+    let c = cross(v.row1.xyz, v.row2.xyz);
+    let m = vec3f(dot(c, n), dot(cross(v.row2.xyz, v.row0.xyz), n), dot(cross(v.row0.xyz, v.row1.xyz), n));
+    return normalize(m * sign(dot(v.row0.xyz, c)) + vec3f(0.0, 1e-9, 0.0));
+}
+
+@vertex fn vs_static(v: StaticIn) -> VsOut { return static_vertex(v); }
+
+@vertex fn vs_static_outline(v: StaticIn) -> VsOut {
+    var o = static_vertex(v);
+    return extrude(o, instance_normal(v, v.smooth_normal.xyz), 1.0);
+}
+
+struct SkinnedIn {
+    @location(0) pos: vec3f,
+    @location(1) normal: vec3f,
+    @location(2) uv: vec2f,
+    @location(3) joints: vec4u,
+    @location(4) weights: vec4f,
+    @location(5) outline: vec4f,
+    @location(6) morph_pos: vec3f,
+    @location(7) morph_normal: vec3f,
+}
+
+struct Blend {
+    r0: vec4f,
+    r1: vec4f,
+    r2: vec4f,
+}
+
+fn skin_matrix(v: SkinnedIn) -> Blend {
+    let w = v.weights / max(dot(v.weights, vec4f(1.0)), 1e-5);
+    let j = min(v.joints, vec4u(255u)) * 3u;
+    var b: Blend;
+    b.r0 = skin.joints[j.x] * w.x + skin.joints[j.y] * w.y + skin.joints[j.z] * w.z + skin.joints[j.w] * w.w;
+    b.r1 = skin.joints[j.x + 1u] * w.x + skin.joints[j.y + 1u] * w.y + skin.joints[j.z + 1u] * w.z + skin.joints[j.w + 1u] * w.w;
+    b.r2 = skin.joints[j.x + 2u] * w.x + skin.joints[j.y + 2u] * w.y + skin.joints[j.z + 2u] * w.z + skin.joints[j.w + 2u] * w.w;
+    return b;
+}
+
+fn rotate(b: Blend, n: vec3f) -> vec3f { return vec3f(dot(b.r0.xyz, n), dot(b.r1.xyz, n), dot(b.r2.xyz, n)); }
+
+fn skinned_vertex(v: SkinnedIn, b: Blend) -> VsOut {
+    let p = vec4f(v.pos + v.morph_pos, 1.0);
+    var o: VsOut;
+    o.world = vec3f(dot(b.r0, p), dot(b.r1, p), dot(b.r2, p));
+    o.normal = normalize(rotate(b, v.normal + v.morph_normal) + vec3f(0.0, 1e-9, 0.0));
+    o.uv = v.uv;
+    o.color = vec4f(1.0);
+    o.fx = vec4f(skin.head_fwd.w, 0.0, 0.0, 1.0);
+    o.extra = vec4f(o.world - skin.face_center.xyz, 0.0);
+    o.head_fwd = skin.head_fwd.xyz;
+    o.clip = g.view_proj * vec4f(o.world, 1.0);
+    return o;
+}
+
+@vertex fn vs_skinned(v: SkinnedIn) -> VsOut { return skinned_vertex(v, skin_matrix(v)); }
+
+@vertex fn vs_skinned_outline(v: SkinnedIn) -> VsOut {
+    let b = skin_matrix(v);
+    var o = skinned_vertex(v, b);
+    return extrude(o, normalize(rotate(b, v.outline.xyz) + vec3f(0.0, 1e-9, 0.0)), v.outline.w);
+}
+
+// Grows the hull so that the line keeps its width on screen up to 7 m, and thins out beyond.
+fn extrude(v: VsOut, n: vec3f, thickness: f32) -> VsOut {
+    var o = v;
+    let dist = distance(v.world, g.eye.xyz);
+    let width = mat.outline.w * thickness * g.misc.x * min(dist, 7.0);
+    o.world += n * width;
+    o.clip = g.view_proj * vec4f(o.world, 1.0);
+    // Pushing the hull back hides the lines that would cross flat surfaces.
+    o.clip.z += 0.00012 * o.clip.w;
+    return o;
+}
+
+// ---------- Fragment ----------
+struct Surface {
+    albedo: vec3f,
+    alpha: f32,
+    emissive: vec3f,
+}
+
+fn surface(in: VsOut) -> Surface {
+    let t = textureSample(base_tex, mat_smp, in.uv);
+    var s: Surface;
+    s.albedo = t.rgb * mat.color.rgb * in.color.rgb;
+    s.alpha = t.a * mat.color.a * in.color.a;
+    s.emissive = textureSample(emissive_tex, mat_smp, in.uv).rgb * mat.emissive.rgb;
+    return s;
+}
+
+// Burning edge of dissolving objects; discards what is gone.
+fn dissolve(in: VsOut) -> vec3f {
+    if in.fx.y <= 0.0 { return vec3f(0.0); }
+    let n = noise(in.world.xy * 0.35 + in.world.zz * 0.27).r * 0.8 + noise(in.world.zy * 1.1).g * 0.2;
+    let edge = n - in.fx.y * 1.05;
+    if edge < 0.0 { discard; }
+    return vec3f(0.35, 1.6, 1.8) * smoothstep(0.09, 0.0, edge) * 2.0;
+}
+
+// Fades characters that get too close to the lens.
+fn near_fade(in: VsOut) {
+    if in.fx.w > 0.5 && distance(in.world, g.eye.xyz) < 0.3 + 0.5 * dither(in.clip.xy) { discard; }
+}
+
+// Light that never lets characters sink into the dark.
+fn character_ambient(n: vec3f) -> vec3f { return max(ambient_light(n), vec3f(0.42, 0.42, 0.46)); }
+
+fn warm_edge(albedo: vec3f, lit: f32) -> vec3f {
+    return saturation(albedo, 1.5) * vec3f(1.0, 0.42, 0.2) * (lit * (1.0 - lit) * 4.0) * 0.16;
+}
+
+fn rim(n: vec3f, v: vec3f, lit: f32) -> vec3f {
+    let f = 1.0 - max(dot(n, v), 0.0);
+    let facing = 0.35 + 0.65 * max(dot(n, g.sun_dir.xyz), 0.0);
+    let sky = mix(g.sky_horizon.rgb, g.ambient.rgb, g.player.w);
+    return (sky * 0.35 + g.sun_color.rgb * lit * 0.5) * smoothstep(0.62, 0.86, f) * facing;
+}
+
+fn toon(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
+    let ndl = dot(n, g.sun_dir.xyz);
+    let shadow = sun_visibility(in.world, n, 0.0);
+    let lit = smoothstep(0.02, 0.24, ndl) * shadow;
+    // Hand-painted variation so that large surfaces do not look flat.
+    let brush = noise(in.world.xz * 0.045 + in.world.yy * vec2f(0.031, 0.057)).r - 0.5;
+    let albedo = s.albedo * (1.0 + vec3f(0.16, 0.10, 0.02) * brush);
+    let dark = albedo * mat.shade.rgb * ambient_light(n);
+    let bright = albedo * g.sun_color.rgb * (0.86 + 0.26 * max(ndl, 0.0));
+    return mix(dark, max(bright, dark), lit) + warm_edge(albedo, lit) * 0.7 * (1.0 - g.player.w);
+}
+
+fn foliage(in: VsOut, n0: vec3f, v: vec3f, s: Surface) -> vec3f {
+    let n = normalize(mix(n0, vec3f(0.0, 1.0, 0.0), 0.65));
+    let shadow = sun_visibility(in.world, vec3f(0.0, 1.0, 0.0), 0.05);
+    let lit = smoothstep(0.0, 0.45, dot(n, g.sun_dir.xyz)) * shadow;
+    let tip = in.extra.w;
+    let patches = noise(in.world.xz * 0.021).r - 0.5;
+    var albedo = s.albedo * (1.0 + vec3f(0.55, 0.22, -0.2) * patches) * mix(0.8, 1.08, tip);
+    let gust = smoothstep(0.55, 1.0, 0.5 + 0.5 * sin(in.world.x * 0.21 + in.world.z * 0.16 - g.eye.w * 1.3));
+    albedo += albedo * vec3f(0.5, 0.5, 0.2) * gust * tip * 0.35;
+    let dark = albedo * mat.shade.rgb * ambient_light(n);
+    let bright = albedo * g.sun_color.rgb * 1.05;
+    let through = pow(max(dot(-v, g.sun_dir.xyz), 0.0), 3.0) * shadow * tip;
+    return mix(dark, max(bright, dark), lit) + albedo * vec3f(1.0, 0.9, 0.3) * through * 0.6;
+}
+
+fn skin_or_cloth(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
+    let ndl = dot(n, g.sun_dir.xyz);
+    // The lift skips noisy self-shadowing but keeps the shadows of the world.
+    let shadow = sun_visibility(in.world, n, 0.10);
+    let lit = smoothstep(-0.04, 0.10, ndl) * shadow;
+    let dark = s.albedo * mat.shade.rgb * character_ambient(n);
+    let bright = s.albedo * g.sun_color.rgb * 1.04;
+    return mix(dark, max(bright, dark), lit) + warm_edge(s.albedo, lit) + rim(n, v, lit) * (0.35 + s.albedo);
+}
+
+// Cylinder around the head: the terminator sweeps the face as one clean line, without nose or cheek shadows.
+fn face(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
+    let fwd = normalize(in.head_fwd + vec3f(0.0, 0.0, 1e-5));
+    let right = normalize(cross(vec3f(0.0, 1.0, 0.0), fwd) + vec3f(1e-5, 0.0, 0.0));
+    let p = in.extra.xyz;
+    let sun = g.sun_dir.xyz;
+    let l = normalize(vec2f(dot(sun, right), dot(sun, fwd)) + vec2f(0.0, 1e-4));
+    let c = normalize(vec2f(dot(p, right) * 1.15, max(dot(p, fwd), 0.0) + 0.045));
+    let lean = p.y * 1.2;
+    let shadow = sun_visibility(in.world, n, 0.38);
+    let lit = smoothstep(-0.02, 0.16, dot(c, l) + 0.10 - lean * (1.0 - l.y)) * shadow;
+    let dark = s.albedo * mat.shade.rgb * character_ambient(vec3f(0.0, 0.3, 0.0));
+    let bright = s.albedo * g.sun_color.rgb * 1.04;
+    return mix(dark, max(bright, dark), lit) + warm_edge(s.albedo, lit) * 0.7 + rim(n, v, lit) * 0.5;
+}
+
+fn hair(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
+    let shadow = sun_visibility(in.world, n, 0.30);
+    let lit = smoothstep(-0.08, 0.10, dot(n, g.sun_dir.xyz)) * shadow;
+    let dark = s.albedo * mat.shade.rgb * character_ambient(n);
+    let bright = s.albedo * g.sun_color.rgb * 1.04;
+    // Angel ring: a jagged band where the view-space normal tilts upwards.
+    let nv = (g.view * vec4f(n, 0.0)).xyz;
+    let jag = (noise(vec2f(in.uv.x * 3.0 + in.extra.x * 5.0, in.extra.z * 5.0)).a - 0.5) * 0.16;
+    let band = 1.0 - smoothstep(0.03, 0.12, abs(nv.y - 0.46 + jag));
+    let shine = band * smoothstep(0.35, 0.75, nv.z) * (0.25 + 0.75 * lit);
+    return mix(dark, max(bright, dark), lit) + warm_edge(s.albedo, lit) * 0.6
+        + (s.albedo * 0.5 + 0.18) * shine * g.sun_color.rgb * 0.55 + rim(n, v, lit) * (0.4 + s.albedo);
+}
+
+fn eye(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
+    let shadow = sun_visibility(in.world, n, 0.38);
+    let light = mix(character_ambient(n) * 0.86, g.sun_color.rgb * 1.06, 0.35 + 0.65 * shadow);
+    let h = normalize(v + vec3f(0.0, 0.55, 0.0) + g.sun_dir.xyz * 0.35);
+    let gloss = smoothstep(0.985, 0.995, dot(n, h));
+    return s.albedo * light * 1.06 + vec3f(0.35) * gloss;
+}
+
+struct Water {
+    color: vec3f,
+    alpha: f32,
+}
+
+// Metres of water below `p`, from the sun's depth map; large when unknown.
+fn water_depth(p: vec3f) -> f32 {
+    let c = cascade_pos(1, p);
+    if max(abs(c.x), abs(c.y)) > 0.97 { return 6.0; }
+    let uv = cascade_uv(1, c.xy) * vec2f(textureDimensions(shadow_raw));
+    let d = textureLoad(shadow_raw, vec2i(uv), 0).r - c.z;
+    // Length of the light's depth range in metres, see `view::cascades`.
+    let range = 160.0 + g.shadow.w * 1.6;
+    let fade = smoothstep(0.80, 0.97, max(abs(c.x), abs(c.y)));
+    return mix(select(d * range * g.sun_dir.y, 3.0, d < -0.0004), 6.0, fade);
+}
+
+fn water(in: VsOut, v: vec3f) -> Water {
+    let t = g.eye.w;
+    let p = in.world.xz;
+    let a = noise(p * 0.055 + vec2f(t * 0.012, t * 0.008));
+    let b = noise(p * 0.083 + vec2f(-t * 0.010, t * 0.013) + 0.37);
+    let n = normalize(vec3f((a.r + b.g - 1.0) * 0.35, 1.0, (a.g + b.r - 1.0) * 0.35));
+    let depth = water_depth(in.world);
+    let shadow = sun_visibility(in.world, vec3f(0.0, 1.0, 0.0), 0.0);
+    let light = mix(ambient_light(n) * 0.75, g.sun_color.rgb, shadow);
+
+    let shallow = mix(mat.color.rgb * in.color.rgb, vec3f(0.35, 0.95, 0.85), 0.25);
+    let deep = mat.color.rgb * in.color.rgb * mat.shade.rgb * 0.75;
+    var c = mix(shallow, deep, smoothstep(0.1, 2.6, depth)) * light;
+
+    // Web of light that drifts over the surface.
+    let web = min(noise(p * 0.11 + a.rg * 0.10 + t * 0.010).b, noise(p * 0.13 - b.rg * 0.10 - t * 0.012).b);
+    c += light * vec3f(0.55, 0.85, 0.85) * smoothstep(0.20, 0.05, web) * 0.16;
+
+    let r = reflect(-v, n);
+    let sky = mix(sky_color(normalize(vec3f(r.x, abs(r.y) + 0.02, r.z))), ambient_light(n) * g.fog.rgb, g.player.w);
+    let fresnel = 0.05 + 0.75 * pow(1.0 - max(dot(n, v), 0.0), 4.0);
+    c = mix(c, sky, fresnel);
+    let glint = pow(max(dot(r, g.sun_dir.xyz), 0.0), 220.0) * shadow;
+    c += g.sun_color.rgb * smoothstep(0.25, 0.6, glint) * 2.5;
+
+    // Shore foam: a solid edge plus rings that roll in.
+    let ragged = a.g * 0.22 + b.r * 0.20;
+    let edge = 1.0 - smoothstep(0.10, 0.16, depth - ragged * 0.75);
+    let ring = smoothstep(0.80, 0.9, fract(depth * 1.6 + t * 0.22 + ragged)) * (1.0 - smoothstep(0.35, 1.25, depth));
+    let foam = max(max(edge, ring * 0.75), smoothstep(0.75, 0.35, a.g + b.g * 0.4 + 0.35 - in.extra.w));
+    c = mix(c, light * vec3f(0.94, 0.99, 1.0), foam * 0.9);
+    let alpha = max(mix(0.45, 0.93, smoothstep(0.0, 2.2, depth)), max(foam * 0.95, fresnel));
+    var o: Water;
+    o.color = c;
+    o.alpha = alpha * mat.color.a * in.color.a;
+    return o;
+}
+
+fn shade(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
+    var c = s.albedo;
+    if SHADING == TOON { c = toon(in, n, v, s); }
+    else if SHADING == SKIN { c = skin_or_cloth(in, n, v, s); }
+    else if SHADING == FACE { c = face(in, n, v, s); }
+    else if SHADING == HAIR { c = hair(in, n, v, s); }
+    else if SHADING == EYE { c = eye(in, n, v, s); }
+    else if SHADING == FOLIAGE { c = foliage(in, n, v, s); }
+    if SHADING == UNLIT { return c; }
+    return c + s.albedo * point_lights(in.world, n, 0.35);
+}
+
+@fragment fn fs_main(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
+    let to_eye = g.eye.xyz - in.world;
+    let dist = length(to_eye);
+    let v = to_eye / dist;
+    if SHADING == WATER {
+        let w = water(in, v);
+        return vec4f(apply_fog(w.color, in.world) * w.alpha, w.alpha);
+    }
+    let s = surface(in);
+    if CUTOUT && s.alpha < mat.shade.w { discard; }
+    near_fade(in);
+    let burn = dissolve(in);
+    // Winding is reversed for mirrored instances, so trust the view direction instead of `front` alone.
+    var n = normalize(in.normal);
+    if !front && dot(n, v) < 0.0 { n = -n; }
+    var c = shade(in, n, v, s) + s.emissive + burn;
+    c = mix(c, vec3f(1.6, 1.5, 1.45), clamp(in.fx.x, 0.0, 1.0) * 0.8);
+    c = apply_fog(c, in.world);
+    if BLENDED { return vec4f(c * s.alpha, s.alpha); }
+    return vec4f(c, dist);
+}
+
+@fragment fn fs_outline(in: VsOut) -> @location(0) vec4f {
+    let s = surface(in);
+    if CUTOUT && s.alpha < mat.shade.w { discard; }
+    near_fade(in);
+    let burn = dissolve(in);
+    let ink = mix(mat.outline.rgb, mat.outline.rgb * saturation(s.albedo, 1.6) * 2.2, 0.6);
+    let light = clamp(luma(ambient_light(vec3f(0.0, 1.0, 0.0))), 0.25, 1.0);
+    return vec4f(apply_fog(ink * light, in.world) + burn, distance(in.world, g.eye.xyz));
+}
+
+@fragment fn fs_shadow_cutout(in: VsOut) {
+    if textureSample(base_tex, mat_smp, in.uv).a * mat.color.a < mat.shade.w { discard; }
+}

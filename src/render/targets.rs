@@ -1,0 +1,76 @@
+//! Render targets: shadow atlas, HDR scene, bloom chain. Rebuilt when the window or the quality changes.
+use super::{Settings, pipelines::DEPTH_FORMAT, uniforms::CASCADES};
+use crate::gpu::Gpu;
+use wgpu::{TextureFormat, TextureUsages};
+
+pub struct Targets {
+    key: (u32, u32, Settings),
+    /// Render size of the scene, before upscaling.
+    pub size: (u32, u32),
+    /// Cascades side by side.
+    pub shadow: wgpu::TextureView,
+    /// Multisampled colour, when MSAA is on.
+    pub msaa: Option<wgpu::TextureView>,
+    pub depth: wgpu::TextureView,
+    /// Resolved scene: rgb = linear colour, a = distance to the camera.
+    pub hdr: wgpu::TextureView,
+    pub shafts: wgpu::TextureView,
+    pub bloom: Vec<wgpu::TextureView>,
+}
+
+fn texture(gpu: &Gpu, label: &str, size: (u32, u32), samples: u32, format: TextureFormat) -> wgpu::TextureView {
+    let usage = if samples > 1 {
+        TextureUsages::RENDER_ATTACHMENT
+    } else {
+        TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING
+    };
+    let t = gpu.device.create_texture(&wgpu::TextureDescriptor {
+        label: Some(label),
+        size: wgpu::Extent3d { width: size.0.max(1), height: size.1.max(1), depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: samples,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage,
+        view_formats: &[],
+        texture_binding_view_dimension: None,
+    });
+    t.create_view(&Default::default())
+}
+
+impl Targets {
+    pub fn new(gpu: &Gpu, s: Settings, hdr: TextureFormat) -> Self {
+        let scaled = |v: u32| ((v as f32 * s.render_scale) as u32).max(1);
+        let size = (scaled(gpu.size.0), scaled(gpu.size.1));
+        let part = |k: u32| (size.0.div_ceil(k), size.1.div_ceil(k));
+        Self {
+            key: (gpu.size.0, gpu.size.1, s),
+            size,
+            shadow: texture(gpu, "shadow", (s.shadow_size * CASCADES as u32, s.shadow_size), 1, DEPTH_FORMAT),
+            msaa: (s.samples > 1).then(|| texture(gpu, "msaa", size, s.samples, hdr)),
+            depth: texture(gpu, "depth", size, s.samples, DEPTH_FORMAT),
+            hdr: texture(gpu, "hdr", size, 1, hdr),
+            shafts: texture(gpu, "shafts", if s.shafts { part(4) } else { (1, 1) }, 1, hdr),
+            bloom: (1..=s.bloom_levels).map(|i| texture(gpu, "bloom", part(1 << i), 1, hdr)).collect(),
+        }
+    }
+
+    pub fn matches(&self, gpu: &Gpu, s: &Settings) -> bool { self.key == (gpu.size.0, gpu.size.1, *s) }
+}
+
+/// Best renderable format for the scene, and whether it supports 4x MSAA. Old phones may lack half floats.
+pub fn pick_hdr_format(gpu: &Gpu) -> (TextureFormat, bool) {
+    let supports = |f: TextureFormat| {
+        let features = gpu.adapter.get_texture_format_features(f);
+        let usable = features.allowed_usages.contains(TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING)
+            && features.flags.contains(wgpu::TextureFormatFeatureFlags::BLENDABLE);
+        let msaa = features.flags.sample_count_supported(4)
+            && features.flags.contains(wgpu::TextureFormatFeatureFlags::MULTISAMPLE_RESOLVE)
+            && gpu.adapter.get_texture_format_features(DEPTH_FORMAT).flags.sample_count_supported(4);
+        (usable, msaa)
+    };
+    match supports(TextureFormat::Rgba16Float) {
+        (true, msaa) => (TextureFormat::Rgba16Float, msaa),
+        _ => (TextureFormat::Rgba8Unorm, supports(TextureFormat::Rgba8Unorm).1),
+    }
+}

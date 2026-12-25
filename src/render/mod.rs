@@ -1,0 +1,552 @@
+//! Anime renderer: sun shadows, cel shading, outlines, painted sky, water, grass, particles, bloom and UI.
+//!
+//! One frame is: shadow atlas -> scene (opaque, outlines, sky, back-to-front transparents) -> light shafts -> bloom ->
+//! composite -> UI. Colours in every public type are sRGB, see `uniforms`.
+//!
+//! Conventions for content authors:
+//! - `Shading::Water`: vertex colour alpha adds foam (0 = open water, 255 = shore); depth foam is automatic near the player.
+//! - `Shading::Foliage`: vertex colour alpha is the wind weight. Meshes smaller than ~1.6 m fade out with distance.
+//! - `Material::shade` multiplies the base colour in shadow; the environment ambient tints it further.
+#[cfg(test)]
+mod demo;
+mod pipelines;
+mod scene;
+mod store;
+mod targets;
+mod uniforms;
+mod view;
+
+use crate::{gpu::Gpu, types::*};
+use bytemuck::Pod;
+use pipelines::{Layouts, Pass, Pipelines, PostPass};
+use scene::{Scene, Transparent};
+use store::Store;
+use targets::Targets;
+use uniforms::*;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Quality {
+    Low,
+    Medium,
+    High,
+}
+
+/// What each quality level changes.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Settings {
+    shadow_size: u32,
+    shadow_taps: u32,
+    render_scale: f32,
+    samples: u32,
+    bloom_levels: u32,
+    shafts: bool,
+    /// Grass disappears beyond this many metres.
+    grass_range: f32,
+    /// Objects with a smaller radius / distance ratio are skipped.
+    min_size: f32,
+}
+
+impl Settings {
+    fn new(q: Quality, msaa: bool, max_texture: u32) -> Self {
+        let mut s = match q {
+            Quality::Low => Self {
+                shadow_size: 1024,
+                shadow_taps: 1,
+                render_scale: 0.67,
+                samples: 1,
+                bloom_levels: 3,
+                shafts: false,
+                grass_range: 32.0,
+                min_size: 0.006,
+            },
+            Quality::Medium => Self {
+                shadow_size: 1536,
+                shadow_taps: 4,
+                render_scale: 0.8,
+                samples: 4,
+                bloom_levels: 4,
+                shafts: true,
+                grass_range: 50.0,
+                min_size: 0.004,
+            },
+            Quality::High => Self {
+                shadow_size: 2048,
+                shadow_taps: 9,
+                render_scale: 1.0,
+                samples: 4,
+                bloom_levels: 5,
+                shafts: true,
+                grass_range: 80.0,
+                min_size: 0.002,
+            },
+        };
+        s.shadow_size = s.shadow_size.min(max_texture / CASCADES as u32);
+        if !msaa {
+            s.samples = 1;
+        }
+        s
+    }
+}
+
+/// Buffer that is rewritten every frame and grows on demand.
+struct Stream {
+    label: &'static str,
+    usage: wgpu::BufferUsages,
+    buffer: wgpu::Buffer,
+}
+
+impl Stream {
+    fn new(gpu: &Gpu, label: &'static str, usage: wgpu::BufferUsages, size: usize) -> Self {
+        Self { label, usage, buffer: Self::allocate(gpu, label, usage, size) }
+    }
+
+    fn allocate(gpu: &Gpu, label: &str, usage: wgpu::BufferUsages, size: usize) -> wgpu::Buffer {
+        gpu.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some(label),
+            size: size.next_multiple_of(256) as u64,
+            usage: usage | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        })
+    }
+
+    /// Returns true when the buffer was replaced, so bind groups that use it must be rebuilt.
+    fn write<T: Pod>(&mut self, gpu: &Gpu, data: &[T]) -> bool {
+        let bytes: &[u8] = bytemuck::cast_slice(data);
+        let grows = bytes.len() as u64 > self.buffer.size();
+        if grows {
+            self.buffer = Self::allocate(gpu, self.label, self.usage, bytes.len() * 3 / 2);
+        }
+        if !bytes.is_empty() {
+            gpu.queue.write_buffer(&self.buffer, 0, bytes);
+        }
+        grows
+    }
+}
+
+/// Buffers and bind groups rewritten every frame.
+struct PerFrame {
+    globals: Stream,
+    cascade_globals: [Stream; CASCADES],
+    cascade_groups: [wgpu::BindGroup; CASCADES],
+    instances: Stream,
+    particles: Stream,
+    skins: Stream,
+    skin_group: wgpu::BindGroup,
+    skin_stride: usize,
+    ui_vertices: Stream,
+    ui_uniform: Stream,
+    ui_group: wgpu::BindGroup,
+    post: Stream,
+}
+
+impl PerFrame {
+    fn new(gpu: &Gpu, layouts: &Layouts) -> Self {
+        use wgpu::BufferUsages as U;
+        let uniform = |label, size| Stream::new(gpu, label, U::UNIFORM, size);
+        let cascade_globals = [0, 1].map(|_| uniform("cascade", size_of::<Globals>()));
+        let align = gpu.device.limits().min_uniform_buffer_offset_alignment as usize;
+        let skins = uniform("skins", size_of::<SkinU>());
+        let ui_uniform = uniform("ui", size_of::<UiU>());
+        Self {
+            globals: uniform("globals", size_of::<Globals>()),
+            cascade_groups: [0, 1].map(|i| buffer_group(gpu, &layouts.globals_depth, &cascade_globals[i].buffer, None)),
+            cascade_globals,
+            instances: Stream::new(gpu, "instances", U::VERTEX, 512 * size_of::<Instance>()),
+            particles: Stream::new(gpu, "particles", U::VERTEX, 512 * size_of::<ParticleU>()),
+            skin_group: buffer_group(gpu, &layouts.skin, &skins.buffer, Some(size_of::<SkinU>())),
+            skins,
+            skin_stride: size_of::<SkinU>().next_multiple_of(align),
+            ui_vertices: Stream::new(gpu, "ui", U::VERTEX, 4096 * size_of::<UiVertex>()),
+            ui_group: buffer_group(gpu, &layouts.ui, &ui_uniform.buffer, None),
+            ui_uniform,
+            post: uniform("post", size_of::<PostU>()),
+        }
+    }
+
+    fn write_skins(&mut self, gpu: &Gpu, layouts: &Layouts, skins: &[SkinU]) {
+        let mut bytes = vec![0u8; self.skin_stride * skins.len()];
+        for (chunk, s) in bytes.chunks_mut(self.skin_stride).zip(skins) {
+            chunk[..size_of::<SkinU>()].copy_from_slice(bytemuck::bytes_of(s));
+        }
+        if self.skins.write(gpu, &bytes) {
+            self.skin_group = buffer_group(gpu, &layouts.skin, &self.skins.buffer, Some(size_of::<SkinU>()));
+        }
+    }
+}
+
+fn buffer_group(gpu: &Gpu, layout: &wgpu::BindGroupLayout, buffer: &wgpu::Buffer, window: Option<usize>) -> wgpu::BindGroup {
+    let size = window.and_then(|w| wgpu::BufferSize::new(w as u64));
+    let resource = wgpu::BindingResource::Buffer(wgpu::BufferBinding { buffer, offset: 0, size });
+    gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("uniforms"),
+        layout,
+        entries: &[wgpu::BindGroupEntry { binding: 0, resource }],
+    })
+}
+
+/// Target-dependent resources and the bind groups that read them.
+struct Screen {
+    targets: Targets,
+    globals_group: wgpu::BindGroup,
+    /// Reads the scene and writes the first bloom level.
+    scene_group: wgpu::BindGroup,
+    /// `bloom_groups[i]` reads bloom level `i`.
+    bloom_groups: Vec<wgpu::BindGroup>,
+    composite_group: wgpu::BindGroup,
+}
+
+pub struct Renderer {
+    /// May change at any time; takes effect on the next frame.
+    pub quality: Quality,
+    layouts: Layouts,
+    pipelines: Pipelines,
+    store: Store,
+    per_frame: PerFrame,
+    screen: Option<Screen>,
+    noise: wgpu::TextureView,
+    linear: wgpu::Sampler,
+    repeat: wgpu::Sampler,
+    compare: wgpu::Sampler,
+    msaa: bool,
+}
+
+impl Renderer {
+    pub fn new(gpu: &Gpu, quality: Quality) -> Self {
+        let layouts = Layouts::new(gpu);
+        let (hdr, msaa) = targets::pick_hdr_format(gpu);
+        let filter = |mode, compare| {
+            gpu.device.create_sampler(&wgpu::SamplerDescriptor {
+                address_mode_u: mode,
+                address_mode_v: mode,
+                mag_filter: wgpu::FilterMode::Linear,
+                min_filter: wgpu::FilterMode::Linear,
+                mipmap_filter: wgpu::MipmapFilterMode::Linear,
+                compare,
+                ..Default::default()
+            })
+        };
+        let store = Store::new(gpu, &layouts);
+        Self {
+            quality,
+            pipelines: Pipelines::new(gpu, &layouts, hdr),
+            per_frame: PerFrame::new(gpu, &layouts),
+            noise: store.white.view.clone(),
+            store,
+            screen: None,
+            linear: filter(wgpu::AddressMode::ClampToEdge, None),
+            repeat: filter(wgpu::AddressMode::Repeat, None),
+            compare: filter(wgpu::AddressMode::ClampToEdge, Some(wgpu::CompareFunction::LessEqual)),
+            msaa,
+            layouts,
+        }
+    }
+
+    pub fn add_texture(&mut self, gpu: &Gpu, t: &TextureData) -> TexId { self.store.add_texture(gpu, &self.layouts, t) }
+    /// Textures must be added before the materials that use them.
+    pub fn add_material(&mut self, gpu: &Gpu, m: &Material) -> MatId { self.store.add_material(gpu, &self.layouts, m) }
+    /// Materials must be added before the meshes that use them.
+    pub fn add_mesh(&mut self, gpu: &Gpu, m: &MeshData) -> MeshId { self.store.add_mesh(gpu, m) }
+    pub fn add_skinned(&mut self, gpu: &Gpu, m: &SkinnedMeshData) -> SkinId { self.store.add_skinned(gpu, m) }
+
+    /// `target` has `gpu.size` and `gpu.format`; both may change between frames.
+    pub fn render(&mut self, gpu: &Gpu, target: &wgpu::TextureView, f: &Frame) {
+        let settings = Settings::new(self.quality, self.msaa, gpu.device.limits().max_texture_dimension_2d);
+        self.pipelines.configure(settings.samples, settings.shadow_taps, gpu.format);
+        self.pipelines.ensure_fixed(gpu);
+        self.resize(gpu, settings);
+        let Some(size) = self.screen.as_ref().map(|s| s.targets.size) else { return };
+
+        let cascades = view::cascades(f, settings.shadow_size);
+        let globals = view::globals(f, size, &cascades, &settings);
+        let scene = Scene::build(f, &self.store, &Mat4::from_cols_array_2d(&globals.view_proj), &cascades, &settings);
+        self.prepare_pipelines(gpu, &scene);
+        self.upload(gpu, f, &scene, &globals);
+
+        let mut enc = gpu.device.create_command_encoder(&Default::default());
+        self.shadow_pass(&mut enc, &scene, settings.shadow_size);
+        self.scene_pass(&mut enc, &scene);
+        self.post_passes(&mut enc, target, settings.shafts);
+        self.ui_pass(&mut enc, target, &f.ui);
+        gpu.queue.submit([enc.finish()]);
+    }
+
+    fn resize(&mut self, gpu: &Gpu, settings: Settings) {
+        if self.screen.as_ref().is_some_and(|s| s.targets.matches(gpu, &settings)) {
+            return;
+        }
+        let targets = Targets::new(gpu, settings, self.pipelines.hdr_format);
+        let post = |a: &wgpu::TextureView, b: &wgpu::TextureView, c: &wgpu::TextureView| {
+            use wgpu::BindingResource as R;
+            gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("post"),
+                layout: &self.layouts.post,
+                entries: &[
+                    wgpu::BindGroupEntry { binding: 0, resource: self.per_frame.post.buffer.as_entire_binding() },
+                    wgpu::BindGroupEntry { binding: 1, resource: R::TextureView(a) },
+                    wgpu::BindGroupEntry { binding: 2, resource: R::TextureView(b) },
+                    wgpu::BindGroupEntry { binding: 3, resource: R::TextureView(c) },
+                    wgpu::BindGroupEntry { binding: 4, resource: R::Sampler(&self.linear) },
+                ],
+            })
+        };
+        let black = &self.store.white.view;
+        let screen = Screen {
+            globals_group: self.globals_group(gpu, &targets.shadow),
+            scene_group: post(&targets.hdr, black, black),
+            bloom_groups: targets.bloom.iter().map(|b| post(b, black, black)).collect(),
+            composite_group: post(&targets.hdr, targets.bloom.first().unwrap_or(black), &targets.shafts),
+            targets,
+        };
+        self.screen = Some(screen);
+    }
+
+    fn globals_group(&self, gpu: &Gpu, shadow: &wgpu::TextureView) -> wgpu::BindGroup {
+        use wgpu::BindingResource as R;
+        gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("globals"),
+            layout: &self.layouts.globals,
+            entries: &[
+                wgpu::BindGroupEntry { binding: 0, resource: self.per_frame.globals.buffer.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 1, resource: R::TextureView(shadow) },
+                wgpu::BindGroupEntry { binding: 2, resource: R::Sampler(&self.compare) },
+                wgpu::BindGroupEntry { binding: 3, resource: R::TextureView(shadow) },
+                wgpu::BindGroupEntry { binding: 4, resource: R::TextureView(&self.noise) },
+                wgpu::BindGroupEntry { binding: 5, resource: R::TextureView(&self.noise) },
+                wgpu::BindGroupEntry { binding: 6, resource: R::Sampler(&self.repeat) },
+            ],
+        })
+    }
+
+    /// Builds every pipeline the scene needs, because render passes only borrow them.
+    fn prepare_pipelines(&mut self, gpu: &Gpu, scene: &Scene) {
+        let statics = |b: &scene::Batch| self.store.meshes[b.mesh].parts.iter().map(|p| (p.mat, false, b.mirrored)).collect::<Vec<_>>();
+        let mut used: Vec<(MatId, bool, bool)> = scene.opaque.iter().chain(scene.shadows.iter().flatten()).flat_map(statics).collect();
+        for t in &scene.transparent {
+            if let Transparent::Mesh { batch, part } = t {
+                used.push((self.store.meshes[batch.mesh].parts[*part].mat, false, batch.mirrored));
+            }
+        }
+        for s in &scene.skinned {
+            used.extend(self.store.skinned[s.mesh].parts.iter().map(|p| (p.mat, true, false)));
+        }
+        used.sort_by_key(|(m, s, f)| (m.0, *s, *f));
+        used.dedup();
+        for (mat, skinned, mirrored) in used {
+            let m = &self.store.materials[mat.0 as usize];
+            for pass in [Pass::Opaque, Pass::Blend, Pass::Outline, Pass::Shadow] {
+                if let Some(k) = scene::key(m, pass, skinned, mirrored) {
+                    self.pipelines.ensure_mesh(gpu, k);
+                }
+            }
+        }
+    }
+
+    fn upload(&mut self, gpu: &Gpu, f: &Frame, scene: &Scene, globals: &Globals) {
+        for item in &scene.skinned {
+            self.store.skinned[item.mesh].blend_morphs(gpu, item.slot, &f.skinned[item.source].morphs);
+        }
+        let encode = if gpu.format.has_srgb_suffix() { 0.0 } else { 1.0 };
+        let aspect = gpu.size.0 as f32 / gpu.size.1.max(1) as f32;
+        let pf = &mut self.per_frame;
+        pf.globals.write(gpu, &[*globals]);
+        for (stream, view_proj) in pf.cascade_globals.iter_mut().zip(globals.cascades) {
+            stream.write(gpu, &[Globals { view_proj, ..*globals }]);
+        }
+        pf.instances.write(gpu, &scene.instances);
+        pf.particles.write(gpu, &scene.particles);
+        pf.write_skins(gpu, &self.layouts, &scene.skins);
+        pf.ui_vertices.write(gpu, &f.ui.verts);
+        pf.ui_uniform.write(gpu, &[UiU { scale: [2.0 / (720.0 * aspect), -2.0 / 720.0, encode, 0.0] }]);
+        pf.post.write(
+            gpu,
+            &[PostU {
+                inv_view_proj: globals.inv_view_proj,
+                eye: globals.eye,
+                fx: [f.hurt, f.slowmo, f.fade, 1.0],
+                flags: [encode, 1.0, f.env.indoor, aspect],
+            }],
+        );
+    }
+
+    fn shadow_pass(&self, enc: &mut wgpu::CommandEncoder, scene: &Scene, size: u32) {
+        let Some(screen) = &self.screen else { return };
+        let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("shadow"),
+            color_attachments: &[],
+            depth_stencil_attachment: Some(clear_depth(&screen.targets.shadow, wgpu::StoreOp::Store)),
+            ..Default::default()
+        });
+        for (i, batches) in scene.shadows.iter().enumerate() {
+            let s = size as f32;
+            pass.set_viewport(i as f32 * s, 0.0, s, s, 0.0, 1.0);
+            pass.set_scissor_rect(i as u32 * size, 0, size, size);
+            pass.set_bind_group(0, &self.per_frame.cascade_groups[i], &[]);
+            self.draw_batches(&mut pass, batches, Pass::Shadow);
+            self.draw_skinned(&mut pass, scene, Pass::Shadow);
+        }
+    }
+
+    fn scene_pass(&self, enc: &mut wgpu::CommandEncoder, scene: &Scene) {
+        let Some(screen) = &self.screen else { return };
+        let t = &screen.targets;
+        let (view, resolve_target) = match &t.msaa {
+            Some(m) => (m, Some(&t.hdr)),
+            None => (&t.hdr, None),
+        };
+        let store = if resolve_target.is_some() { wgpu::StoreOp::Discard } else { wgpu::StoreOp::Store };
+        let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("scene"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view,
+                depth_slice: None,
+                resolve_target,
+                ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store },
+            })],
+            depth_stencil_attachment: Some(clear_depth(&t.depth, wgpu::StoreOp::Discard)),
+            ..Default::default()
+        });
+        pass.set_bind_group(0, &screen.globals_group, &[]);
+        self.draw_skinned(&mut pass, scene, Pass::Opaque);
+        self.draw_batches(&mut pass, &scene.opaque, Pass::Opaque);
+        self.draw_skinned(&mut pass, scene, Pass::Outline);
+        self.draw_batches(&mut pass, &scene.opaque, Pass::Outline);
+        if let Some(p) = self.pipelines.sky() {
+            pass.set_pipeline(p);
+            pass.draw(0..3, 0..1);
+        }
+        for t in &scene.transparent {
+            self.draw_transparent(&mut pass, scene, t);
+        }
+    }
+
+    fn draw_transparent(&self, pass: &mut wgpu::RenderPass, scene: &Scene, t: &Transparent) {
+        match t {
+            Transparent::Mesh { batch, part } => {
+                let mesh = &self.store.meshes[batch.mesh];
+                self.bind_static(pass, mesh, batch);
+                self.draw_part(pass, &mesh.parts[*part], Pass::Blend, false, batch.mirrored, 0..1);
+            }
+            Transparent::Skinned(i) => self.draw_skinned_item(pass, scene, *i, Pass::Blend),
+            Transparent::Particles(run) => {
+                if let Some(p) = self.pipelines.particles() {
+                    let stride = size_of::<ParticleU>() as u64;
+                    pass.set_pipeline(p);
+                    pass.set_vertex_buffer(0, self.per_frame.particles.buffer.slice(run.start as u64 * stride..run.end as u64 * stride));
+                    pass.draw(0..6, 0..run.len() as u32);
+                }
+            }
+        }
+    }
+
+    fn draw_batches(&self, pass: &mut wgpu::RenderPass, batches: &[scene::Batch], kind: Pass) {
+        for b in batches {
+            let mesh = &self.store.meshes[b.mesh];
+            self.bind_static(pass, mesh, b);
+            for part in &mesh.parts {
+                self.draw_part(pass, part, kind, false, b.mirrored, 0..b.instances.len() as u32);
+            }
+        }
+    }
+
+    /// Offsets the instance buffer instead of using a base instance, which GLES 3.1 has to emulate.
+    fn bind_static(&self, pass: &mut wgpu::RenderPass, mesh: &store::Mesh, b: &scene::Batch) {
+        let stride = size_of::<Instance>() as u64;
+        let range = b.instances.start as u64 * stride..b.instances.end as u64 * stride;
+        pass.set_vertex_buffer(0, mesh.verts.slice(..));
+        pass.set_vertex_buffer(1, mesh.smooth.slice(..));
+        pass.set_vertex_buffer(2, self.per_frame.instances.buffer.slice(range));
+        pass.set_index_buffer(mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
+    }
+
+    fn draw_part(&self, pass: &mut wgpu::RenderPass, part: &Part, kind: Pass, skinned: bool, mirrored: bool, instances: std::ops::Range<u32>) {
+        let material = &self.store.materials[part.mat.0 as usize];
+        let Some(pipeline) = scene::key(material, kind, skinned, mirrored).and_then(|k| self.pipelines.mesh(&k)) else { return };
+        pass.set_pipeline(pipeline);
+        pass.set_bind_group(1, &material.group, &[]);
+        pass.draw_indexed(part.start..part.start + part.count, 0, instances);
+    }
+
+    fn draw_skinned(&self, pass: &mut wgpu::RenderPass, scene: &Scene, kind: Pass) {
+        for i in 0..scene.skinned.len() {
+            if scene.skinned[i].visible || kind == Pass::Shadow {
+                self.draw_skinned_item(pass, scene, i, kind);
+            }
+        }
+    }
+
+    fn draw_skinned_item(&self, pass: &mut wgpu::RenderPass, scene: &Scene, i: usize, kind: Pass) {
+        let item = &scene.skinned[i];
+        let mesh = &self.store.skinned[item.mesh];
+        let Some(slot) = mesh.morph_slots.get(item.slot) else { return };
+        pass.set_vertex_buffer(0, mesh.verts.slice(..));
+        pass.set_vertex_buffer(1, slot.buffer.slice(..));
+        pass.set_index_buffer(mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
+        pass.set_bind_group(2, &self.per_frame.skin_group, &[(i * self.per_frame.skin_stride) as u32]);
+        for part in &mesh.parts {
+            self.draw_part(pass, part, kind, true, false, 0..1);
+        }
+    }
+
+    fn post_passes(&self, enc: &mut wgpu::CommandEncoder, target: &wgpu::TextureView, shafts: bool) {
+        let Some(s) = &self.screen else { return };
+        if shafts {
+            self.fullscreen(enc, PostPass::Shafts, &s.scene_group, &s.targets.shafts, wgpu::LoadOp::Clear(wgpu::Color::BLACK));
+        }
+        let clear = wgpu::LoadOp::Clear(wgpu::Color::BLACK);
+        let bloom = &s.targets.bloom;
+        for (i, level) in bloom.iter().enumerate() {
+            let (pass, source) = if i == 0 { (PostPass::Bright, &s.scene_group) } else { (PostPass::Down, &s.bloom_groups[i - 1]) };
+            self.fullscreen(enc, pass, source, level, clear);
+        }
+        for i in (1..bloom.len()).rev() {
+            self.fullscreen(enc, PostPass::Up, &s.bloom_groups[i], &bloom[i - 1], wgpu::LoadOp::Load);
+        }
+        self.fullscreen(enc, PostPass::Composite, &s.composite_group, target, clear);
+    }
+
+    fn fullscreen(&self, enc: &mut wgpu::CommandEncoder, kind: PostPass, source: &wgpu::BindGroup, target: &wgpu::TextureView, load: wgpu::LoadOp<wgpu::Color>) {
+        let (Some(pipeline), Some(screen)) = (self.pipelines.post(kind), &self.screen) else { return };
+        let mut pass = color_pass(enc, target, load);
+        pass.set_pipeline(pipeline);
+        pass.set_bind_group(0, source, &[]);
+        pass.set_bind_group(1, &screen.globals_group, &[]);
+        pass.draw(0..3, 0..1);
+    }
+
+    fn ui_pass(&self, enc: &mut wgpu::CommandEncoder, target: &wgpu::TextureView, ui: &UiFrame) {
+        let Some(pipeline) = self.pipelines.ui().filter(|_| !ui.verts.is_empty()) else { return };
+        let mut pass = color_pass(enc, target, wgpu::LoadOp::Load);
+        pass.set_pipeline(pipeline);
+        pass.set_bind_group(0, &self.per_frame.ui_group, &[]);
+        pass.set_vertex_buffer(0, self.per_frame.ui_vertices.buffer.slice(..));
+        for b in &ui.batches {
+            let end = b.start.saturating_add(b.count).min(ui.verts.len() as u32);
+            if b.start < end {
+                let texture = self.store.texture(b.tex).unwrap_or(&self.store.white);
+                pass.set_bind_group(1, &texture.ui_group, &[]);
+                pass.draw(b.start..end, 0..1);
+            }
+        }
+    }
+}
+
+fn color_pass<'a>(enc: &'a mut wgpu::CommandEncoder, view: &wgpu::TextureView, load: wgpu::LoadOp<wgpu::Color>) -> wgpu::RenderPass<'a> {
+    enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some("fullscreen"),
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view,
+            depth_slice: None,
+            resolve_target: None,
+            ops: wgpu::Operations { load, store: wgpu::StoreOp::Store },
+        })],
+        ..Default::default()
+    })
+}
+
+fn clear_depth(view: &wgpu::TextureView, store: wgpu::StoreOp) -> wgpu::RenderPassDepthStencilAttachment<'_> {
+    wgpu::RenderPassDepthStencilAttachment {
+        view,
+        depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store }),
+        stencil_ops: None,
+    }
+}

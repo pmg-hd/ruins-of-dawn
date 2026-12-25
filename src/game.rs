@@ -1,0 +1,183 @@
+//! Ties the systems together: fixed 60 Hz step, event dispatch and `Frame` assembly.
+use crate::{anim::Animator, audio::Audio, camera::CameraRig, character::Kaia, combat::Combat, enemies::Enemies, gpu::Gpu, input::TouchView,
+    player::Player, render::{Quality, Renderer}, types::*, ui::{Hud, Screen, Ui, UiAction}, world::{World, physics::Physics}};
+
+pub const STEP: f32 = 1.0 / 60.0;
+
+/// Changes the platform layer has to apply.
+#[derive(Clone, Copy, Debug, PartialEq)] pub enum Request { Exit, Quality(Quality), Rumble(f32, f32) }
+
+pub struct Game {
+    pub world: World, pub ph: Physics, pub player: Player, pub cam: CameraRig, pub enemies: Enemies, pub combat: Combat, pub kaia: Kaia,
+    pub anim: Animator, pub ui: Ui, pub checkpoint: u32, pub particles: crate::particles::Particles,
+    time: f32, acc: f32, slowmo: f32, hurt: f32, fade: f32, dead_t: f32, fps: f32, music: Music, stats: Stats,
+}
+#[derive(Clone, Copy, Debug, Default)] pub struct Stats { pub shots: u32, pub hits: u32, pub kills: u32, pub deaths: u32, pub seconds: f32 }
+
+impl Game {
+    pub fn new(gpu: &Gpu, r: &mut Renderer) -> Self {
+        let mut ph = Physics::new();
+        let world = World::new(gpu, r, &mut ph);
+        ph.step(STEP);
+        let c = world.checkpoints[0];
+        Self { enemies: Enemies::new(gpu, r), combat: Combat::new(gpu, r), kaia: Kaia::new(gpu, r), ui: Ui::new(gpu, r), anim: Animator::new(),
+            player: Player::new(c.pos, c.yaw), cam: CameraRig::new(c.yaw), world, ph, checkpoint: 0, particles: Default::default(),
+            time: 0.0, acc: 0.0, slowmo: 0.0, hurt: 0.0, fade: 1.0, dead_t: 0.0, fps: 60.0, music: Music::None, stats: Stats::default() }
+    }
+
+    /// Jumps to a checkpoint with a consistent world (also used by tests).
+    pub fn warp(&mut self, id: u32) {
+        let c = self.world.checkpoints.iter().copied().find(|c| c.id == id).unwrap_or(self.world.checkpoints[0]);
+        self.checkpoint = c.id;
+        self.world.restore(c.id, &mut self.ph);
+        self.enemies.reset(c.id);
+        self.ph.step(STEP);
+        self.player.respawn(c.pos, c.yaw);
+        self.combat.aim = None; self.combat.locked = None;
+        self.cam.snap(c.pos, c.yaw);
+        self.kaia.reset_physics();
+        self.dead_t = 0.0; self.slowmo = 0.0; self.fade = 1.0;
+    }
+
+    pub fn new_game(&mut self) {
+        let c = self.world.checkpoints[0];
+        self.player = Player::new(c.pos, c.yaw);
+        self.stats = Stats::default();
+        self.warp(c.id);
+    }
+    pub fn stats(&self) -> Stats { self.stats }
+
+    /// Real frame `dt`. Edge-triggered input is consumed by the first fixed step.
+    pub fn update(&mut self, dt: f32, i: &Input, audio: &mut Audio) -> Vec<Request> {
+        let mut req = vec![];
+        let mut ev = vec![];
+        let dt = dt.clamp(0.0, 0.1);
+        self.fps += (1.0 / dt.max(1e-3) - self.fps) * 0.05;
+        if self.ui.screen == Screen::Play && i.pause.pressed { self.ui.screen = Screen::Pause; ev.push(Event::Sfx(Sfx::UiAccept, self.player.pos)); }
+        else { for a in self.ui.update(dt, i, &mut ev) { self.ui_action(a, audio, &mut req) } }
+
+        let live = matches!(self.ui.screen, Screen::Play | Screen::Title | Screen::Ending | Screen::Dead);
+        if live {
+            let scale = if self.slowmo > 0.0 { 0.35 } else { 1.0 };
+            self.slowmo = (self.slowmo - dt).max(0.0);
+            self.acc += dt * scale;
+            let mut inp = if self.ui.screen == Screen::Play { i.clone() } else { Input::default() };
+            let look = inp.look; inp.look = Vec2::ZERO;
+            while self.acc >= STEP {
+                self.acc -= STEP;
+                self.step(&inp, &mut ev);
+                for b in [&mut inp.jump, &mut inp.interact, &mut inp.grapple, &mut inp.dodge, &mut inp.fire, &mut inp.aim, &mut inp.melee, &mut inp.heal,
+                    &mut inp.walk, &mut inp.crouch, &mut inp.lamp] { b.pressed = false; b.released = false; }
+            }
+            inp.look = look * self.cam.sensitivity;
+            let lock = self.combat.locked.and_then(|id| self.enemies.targets().into_iter().find(|t| t.id == id)).map(|t| t.pos);
+            self.cam.update(dt, &inp, &self.player, lock, &self.world, &self.ph);
+            if self.ui.screen == Screen::Title { self.cam.yaw += dt * 0.05 }
+        }
+        self.dispatch(ev, audio, &mut req);
+        self.hurt = (self.hurt - dt * 1.6).max(0.0);
+
+        let dying = self.player.state == MoveState::Dead || self.player.hp <= 0.0;
+        if self.ui.screen == Screen::Play && dying {
+            self.dead_t += dt;
+            if self.dead_t > 2.2 { self.stats.deaths += 1; self.ui.screen = Screen::Dead }
+        }
+        let goal = if dying && self.dead_t > 1.4 { 1.0 } else { 0.0 };
+        self.fade += (goal - self.fade) * (1.0 - (-dt * 3.5f32).exp());
+
+        let m = match self.ui.screen {
+            Screen::Title => Music::Title, Screen::Ending => Music::Victory,
+            _ if self.enemies.boss().is_some() => Music::Boss, _ if self.enemies.in_combat() => Music::Combat,
+            _ if self.world.env.indoor > 0.5 => Music::Temple, _ => Music::Explore };
+        if m != self.music { self.music = m; audio.music(m) }
+        let d = (self.cam.cam.target - self.cam.cam.eye).normalize_or(Vec3::Z);
+        audio.set_listener(self.cam.cam.eye, d.cross(Vec3::Y).normalize_or(Vec3::X));
+        audio.update(dt);
+        req
+    }
+
+    fn ui_action(&mut self, a: UiAction, audio: &mut Audio, req: &mut Vec<Request>) {
+        match a {
+            UiAction::NewGame => { self.new_game(); self.ui.screen = Screen::Play }
+            UiAction::Resume => self.ui.screen = Screen::Play,
+            UiAction::RestartCheckpoint => { self.warp(self.checkpoint); self.ui.screen = Screen::Play }
+            UiAction::QuitToTitle => { self.new_game(); self.ui.screen = Screen::Title }
+            UiAction::Exit => req.push(Request::Exit),
+            UiAction::Quality(q) => req.push(Request::Quality(q)),
+            UiAction::Volume { music, sfx } => audio.volumes(music, sfx),
+            UiAction::Sensitivity(s) => self.cam.sensitivity = s,
+            UiAction::InvertY(b) => self.cam.invert_y = b,
+            UiAction::Language(l) => crate::i18n::set(l),
+        }
+    }
+
+    /// One fixed simulation step.
+    fn step(&mut self, i: &Input, ev: &mut Vec<Event>) {
+        self.time += STEP;
+        self.stats.seconds += STEP;
+        self.world.update(STEP, &mut self.ph, self.player.pos, self.enemies.alive(), ev);
+        self.ph.step(STEP);
+        self.combat.update(STEP, i, &mut self.player, &self.cam.cam, &mut self.enemies, &self.ph, ev);
+        self.player.update(STEP, i, self.cam.yaw, self.combat.aim, &mut self.world, &mut self.ph, ev);
+        self.enemies.update(STEP, self.player.pos, &self.world, &self.ph, ev);
+        let (pos, rot) = (self.player.pos, self.player.rot());
+        self.anim.set_talking(self.ui.talking());
+        self.anim.update(STEP, pos, rot, &self.player.anim);
+        self.kaia.update(STEP, pos, rot, &self.anim.pose, &self.anim.face, self.world.wind);
+        self.particles.update(STEP);
+        for e in ev.iter() { match e { Event::Burst(b, p, d) => self.particles.burst(*b, *p, *d), Event::HurtPlayer { .. } => {} _ => {} } }
+        // Damage resolves inside the step so dodge and hit share the same instant.
+        let hits: Vec<_> = ev.iter().filter_map(|e| if let Event::HurtPlayer { amount, from } = e { Some((*amount, *from)) } else { None }).collect();
+        ev.retain(|e| !matches!(e, Event::HurtPlayer { .. } | Event::Burst(..)));
+        for (a, f) in hits {
+            let before = self.player.hp;
+            self.player.hurt(a, f, ev);
+            if self.player.hp < before { self.hurt = 1.0 }
+        }
+    }
+
+    fn dispatch(&mut self, ev: Vec<Event>, audio: &mut Audio, req: &mut Vec<Request>) {
+        for e in ev { match e {
+            Event::Sfx(s, p) => { match s { Sfx::Shot => self.stats.shots += 1, Sfx::ShotHit => self.stats.hits += 1, _ => {} } audio.play(s, p) }
+            Event::Shake(a) => self.cam.shake(a),
+            Event::Rumble(s, t) => req.push(Request::Rumble(s, t)),
+            Event::EnemyDied(_) => self.stats.kills += 1,
+            Event::Checkpoint(id) => self.checkpoint = id,
+            Event::Say(l) => self.ui.say(l),
+            Event::Hint(l) => self.ui.hint(l),
+            Event::Pickup(p) => match p { Pickup::Gem => self.player.gems += 1, Pickup::Medkit => self.player.medkits = (self.player.medkits + 1).min(5), Pickup::Secret => self.player.secrets += 1 },
+            Event::SlowMo(t) => self.slowmo = self.slowmo.max(t),
+            Event::RelicTaken => self.ui.screen = Screen::Ending,
+            Event::Trigger(_) | Event::HitEnemy { .. } | Event::HurtPlayer { .. } | Event::Burst(..) => {}
+        } }
+    }
+
+    pub fn frame(&self, size: (u32, u32), touch: &TouchView, device: Device) -> Frame {
+        let mut f = Frame { time: self.time, camera: self.cam.cam, env: self.world.env, hurt: self.hurt, fade: self.fade, player_pos: self.player.pos,
+            slowmo: if self.slowmo > 0.0 { 1.0 } else { 0.0 }, ..Default::default() };
+        self.world.draw(&mut f);
+        self.enemies.draw(&mut f);
+        self.combat.draw(&self.kaia, &self.player, &mut f);
+        f.skinned.push(self.kaia.draw(if self.player.invulnerable > 0.0 { self.hurt } else { 0.0 }));
+        self.particles.draw(&mut f);
+        let aspect = size.0 as f32 / size.1.max(1) as f32;
+        let lock = self.combat.locked.and_then(|id| self.enemies.targets().into_iter().find(|t| t.id == id))
+            .and_then(|t| project(&self.cam.cam, aspect, t.pos).map(|p| (p, t.hp)));
+        let hud = Hud { hp: self.player.hp, medkits: self.player.medkits, gems: self.player.gems, secrets: self.player.secrets, focus: self.combat.focus,
+            heat: self.combat.heat, prompt: self.player.prompt, objective: self.world.objective, boss: self.enemies.boss(), lock,
+            reticle: self.combat.aim.is_some(), fps: self.fps };
+        self.ui.draw(&mut f.ui, aspect, &hud, touch, device);
+        f
+    }
+}
+
+pub fn view_proj(c: &Camera, aspect: f32) -> Mat4 {
+    use glam::camera::rh::{proj::directx::perspective, view::look_at_mat4};
+    // wgpu clip space follows the DirectX convention: Y up, Z in 0..1.
+    perspective(c.fov_y, aspect, c.near, c.far) * look_at_mat4(c.eye, c.target, Vec3::Y)
+}
+/// World -> virtual UI pixels; `None` when behind the camera.
+pub fn project(c: &Camera, aspect: f32, p: Vec3) -> Option<Vec2> {
+    let q = view_proj(c, aspect) * p.extend(1.0);
+    (q.w > 0.01).then(|| vec2((q.x / q.w * 0.5 + 0.5) * 720.0 * aspect, (0.5 - q.y / q.w * 0.5) * 720.0))
+}

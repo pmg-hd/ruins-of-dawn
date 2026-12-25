@@ -1,0 +1,101 @@
+//! Kaia: skinned model, expressions, and hair and coat-tail physics.
+mod face;
+mod look;
+mod model;
+mod skeleton;
+mod spring;
+
+use crate::{assets, gpu::Gpu, render::Renderer, types::*};
+use face::Expression;
+use model::Model;
+use skeleton::Skeleton;
+use spring::Springs;
+
+/// Longest step the springs take at once.
+const SPRING_STEP: f32 = 1.0 / 60.0;
+
+pub struct Kaia {
+    mesh: SkinId,
+    joints: Vec<String>,
+    skeleton: Skeleton,
+    springs: Springs,
+    expression: Expression,
+    head: usize,
+    eyes: [Option<usize>; 2],
+    look_at: Option<Vec3>,
+    time: f32,
+}
+
+impl Kaia {
+    pub fn new(gpu: &Gpu, r: &mut Renderer) -> Self {
+        let model = Model::parse(assets::load("kaia/kaia.bin")).unwrap_or_else(|e| {
+            log::error!("{e}");
+            Model::default()
+        });
+        let mut wardrobe = look::Wardrobe::default();
+        let parts = model.parts.iter().map(|p| Part { start: p.start, count: p.count, mat: wardrobe.material(gpu, r, &p.material) }).collect();
+        let (skeleton, springs, expression) = (Skeleton::new(&model), Springs::new(&model), Expression::new(&model.morphs));
+        let (head, eyes) = (model.joint("head").unwrap_or(0), [model.joint("leftEye"), model.joint("rightEye")]);
+        let mesh = r.add_skinned(gpu, &SkinnedMeshData {
+            verts: model.verts,
+            indices: model.indices,
+            parts,
+            morphs: model.morphs,
+            joints: model.joints.len(),
+        });
+        let joints = model.joints.into_iter().map(|j| j.name).collect();
+        Self { mesh, joints, skeleton, springs, expression, head, eyes, look_at: None, time: 0.0 }
+    }
+
+    /// `pos` = feet. Applies the pose, advances secondary physics and prepares the palette.
+    pub fn update(&mut self, dt: f32, pos: Vec3, rot: Quat, pose: &Pose, face: &Face, wind: Vec3) {
+        self.time += dt;
+        let look = self.look_at.map(|p| self.skeleton.rot(self.head).inverse() * (p - self.eye_level()));
+        self.expression.update(dt, face, look);
+        let eyes = self.expression.eyes;
+        for joint in self.eyes.into_iter().flatten() {
+            self.skeleton.local[joint] = Quat::from_rotation_y(eyes.x) * Quat::from_rotation_x(-eyes.y);
+        }
+        self.skeleton.pose(pos, rot, pose);
+        let steps = (dt / SPRING_STEP).round().clamp(1.0, 6.0);
+        for _ in 0..steps as u32 {
+            self.springs.step(dt / steps, &mut self.skeleton, (pos, rot), wind * gust(self.time));
+        }
+    }
+
+    /// World point her eyes follow; `None` lets them wander.
+    pub fn look_at(&mut self, point: Option<Vec3>) {
+        self.look_at = point;
+    }
+
+    /// Teleport or checkpoint: resets physics without whiplash.
+    pub fn reset_physics(&mut self) {
+        self.springs.reset();
+    }
+
+    /// World matrix of a bone (`BONE_NAMES`), for weapons and effects.
+    ///
+    /// Also takes `leftEye` and `rightEye`. Unknown names give the head.
+    pub fn bone(&self, name: &str) -> Mat4 {
+        self.skeleton.world(self.joints.iter().position(|j| j == name).unwrap_or(self.head))
+    }
+
+    pub fn draw(&self, flash: f32) -> SkinnedDraw {
+        SkinnedDraw {
+            mesh: self.mesh,
+            palette: self.skeleton.palette(),
+            morphs: self.expression.weights.clone(),
+            head_fwd: self.skeleton.rot(self.head) * Vec3::Z,
+            flash,
+        }
+    }
+
+    fn eye_level(&self) -> Vec3 {
+        self.skeleton.world(self.head).transform_point3(vec3(0.0, 0.065, 0.05))
+    }
+}
+
+/// Slow, never repeating swell between 0.35 and 1.
+fn gust(t: f32) -> f32 {
+    0.675 + 0.2 * (t * 1.3).sin() + 0.125 * (t * 3.1 + 1.0).sin()
+}

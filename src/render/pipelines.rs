@@ -1,0 +1,483 @@
+//! Bind group layouts, shader modules and the pipeline cache.
+use super::uniforms::{Globals, Instance, ParticleU, PostU, SkinU, UiU};
+use crate::{gpu::Gpu, types::*};
+use std::collections::HashMap;
+use wgpu::{BindingType, ShaderStages, vertex_attr_array};
+
+pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
+
+macro_rules! shader {
+    ($device:expr, $($file:literal),+) => {
+        shader_module($device, concat!($($file, " "),+), concat!($(include_str!(concat!("shaders/", $file, ".wgsl"))),+))
+    };
+}
+
+/// Like `create_shader_module`, but a mistake in the WGSL panics with its line and message.
+fn shader_module(device: &wgpu::Device, label: &str, source: &str) -> wgpu::ShaderModule {
+    let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
+    let source = wgpu::ShaderSource::Wgsl(source.into());
+    let module = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some(label), source });
+    if let Some(e) = pollster::block_on(scope.pop()) {
+        let info = pollster::block_on(module.get_compilation_info());
+        panic!("shader {label}: {e}\n{:#?}", info.messages);
+    }
+    module
+}
+
+pub struct Layouts {
+    /// Camera, lights, shadow atlas and shared noise.
+    pub globals: wgpu::BindGroupLayout,
+    /// Only the uniform block: for shadow passes, which render into the atlas.
+    pub globals_depth: wgpu::BindGroupLayout,
+    pub material: wgpu::BindGroupLayout,
+    pub skin: wgpu::BindGroupLayout,
+    pub post: wgpu::BindGroupLayout,
+    pub ui: wgpu::BindGroupLayout,
+    pub ui_texture: wgpu::BindGroupLayout,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Pass {
+    Opaque,
+    Blend,
+    Outline,
+    Shadow,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Cull {
+    None,
+    Back,
+    /// Mirrored instances flip their winding.
+    Front,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct MeshKey {
+    pub pass: Pass,
+    pub skinned: bool,
+    pub shading: u8,
+    pub cutout: bool,
+    pub cull: Cull,
+}
+
+/// Fullscreen passes of `post.wgsl`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum PostPass {
+    Bright,
+    Down,
+    Up,
+    Shafts,
+    Composite,
+}
+
+pub struct Pipelines {
+    mesh_module: wgpu::ShaderModule,
+    sky_module: wgpu::ShaderModule,
+    particle_module: wgpu::ShaderModule,
+    post_module: wgpu::ShaderModule,
+    ui_module: wgpu::ShaderModule,
+    static_layout: wgpu::PipelineLayout,
+    skinned_layout: wgpu::PipelineLayout,
+    static_depth_layout: wgpu::PipelineLayout,
+    skinned_depth_layout: wgpu::PipelineLayout,
+    scene_layout: wgpu::PipelineLayout,
+    post_layout: wgpu::PipelineLayout,
+    ui_layout: wgpu::PipelineLayout,
+    pub hdr_format: wgpu::TextureFormat,
+    samples: u32,
+    shadow_taps: u32,
+    meshes: HashMap<MeshKey, wgpu::RenderPipeline>,
+    sky: Option<wgpu::RenderPipeline>,
+    particles: Option<wgpu::RenderPipeline>,
+    post: HashMap<PostPass, wgpu::RenderPipeline>,
+    ui: Option<wgpu::RenderPipeline>,
+    /// Format of the window the composite and UI pipelines were built for.
+    target_format: wgpu::TextureFormat,
+}
+
+fn entry(binding: u32, visibility: ShaderStages, ty: BindingType) -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry { binding, visibility, ty, count: None }
+}
+
+fn uniform<T>(dynamic: bool) -> BindingType {
+    BindingType::Buffer {
+        ty: wgpu::BufferBindingType::Uniform,
+        has_dynamic_offset: dynamic,
+        min_binding_size: wgpu::BufferSize::new(size_of::<T>() as u64),
+    }
+}
+
+fn texture(sample_type: wgpu::TextureSampleType) -> BindingType {
+    BindingType::Texture { sample_type, view_dimension: wgpu::TextureViewDimension::D2, multisampled: false }
+}
+
+const COLOR: wgpu::TextureSampleType = wgpu::TextureSampleType::Float { filterable: true };
+const RAW: wgpu::TextureSampleType = wgpu::TextureSampleType::Float { filterable: false };
+const LINEAR: BindingType = BindingType::Sampler(wgpu::SamplerBindingType::Filtering);
+const COMPARE: BindingType = BindingType::Sampler(wgpu::SamplerBindingType::Comparison);
+
+impl Layouts {
+    pub fn new(gpu: &Gpu) -> Self {
+        let make = |label, entries: &[wgpu::BindGroupLayoutEntry]| {
+            gpu.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: Some(label), entries })
+        };
+        const FRAG: ShaderStages = ShaderStages::FRAGMENT;
+        const BOTH: ShaderStages = ShaderStages::VERTEX_FRAGMENT;
+        Self {
+            globals: make(
+                "globals",
+                &[
+                    entry(0, BOTH, uniform::<Globals>(false)),
+                    entry(1, FRAG, texture(wgpu::TextureSampleType::Depth)),
+                    entry(2, FRAG, COMPARE),
+                    // Same atlas read as raw depth: GLSL cannot `textureLoad` a shadow sampler.
+                    entry(3, FRAG, texture(RAW)),
+                    entry(4, FRAG, texture(COLOR)),
+                    entry(5, FRAG, texture(COLOR)),
+                    entry(6, FRAG, LINEAR),
+                ],
+            ),
+            globals_depth: make("globals depth", &[entry(0, BOTH, uniform::<Globals>(false))]),
+            material: make(
+                "material",
+                &[
+                    entry(0, BOTH, uniform::<super::uniforms::MaterialU>(false)),
+                    entry(1, FRAG, texture(COLOR)),
+                    entry(2, FRAG, texture(COLOR)),
+                    entry(3, FRAG, LINEAR),
+                ],
+            ),
+            skin: make("skin", &[entry(0, BOTH, uniform::<SkinU>(true))]),
+            post: make(
+                "post",
+                &[
+                    entry(0, FRAG, uniform::<PostU>(false)),
+                    entry(1, FRAG, texture(COLOR)),
+                    entry(2, FRAG, texture(COLOR)),
+                    entry(3, FRAG, texture(COLOR)),
+                    entry(4, FRAG, LINEAR),
+                ],
+            ),
+            ui: make("ui", &[entry(0, BOTH, uniform::<UiU>(false))]),
+            ui_texture: make("ui texture", &[entry(0, FRAG, texture(COLOR)), entry(1, FRAG, LINEAR)]),
+        }
+    }
+}
+
+/// Color, stencil-free depth attachment state.
+fn depth(write: bool, compare: wgpu::CompareFunction, bias: wgpu::DepthBiasState) -> Option<wgpu::DepthStencilState> {
+    Some(wgpu::DepthStencilState {
+        format: DEPTH_FORMAT,
+        depth_write_enabled: Some(write),
+        depth_compare: Some(compare),
+        stencil: Default::default(),
+        bias,
+    })
+}
+
+struct Desc<'a> {
+    label: &'a str,
+    layout: &'a wgpu::PipelineLayout,
+    module: &'a wgpu::ShaderModule,
+    vs: &'a str,
+    fs: Option<&'a str>,
+    constants: &'a [(&'a str, f64)],
+    buffers: &'a [Option<wgpu::VertexBufferLayout<'a>>],
+    cull: Option<wgpu::Face>,
+    depth: Option<wgpu::DepthStencilState>,
+    samples: u32,
+    target: Option<wgpu::ColorTargetState>,
+}
+
+fn build(device: &wgpu::Device, d: Desc) -> wgpu::RenderPipeline {
+    let compilation_options = wgpu::PipelineCompilationOptions { constants: d.constants, ..Default::default() };
+    let targets = [d.target];
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some(d.label),
+        layout: Some(d.layout),
+        vertex: wgpu::VertexState {
+            module: d.module,
+            entry_point: Some(d.vs),
+            compilation_options: compilation_options.clone(),
+            buffers: d.buffers,
+        },
+        primitive: wgpu::PrimitiveState { cull_mode: d.cull, ..Default::default() },
+        depth_stencil: d.depth,
+        multisample: wgpu::MultisampleState { count: d.samples, ..Default::default() },
+        fragment: d.fs.map(|f| wgpu::FragmentState {
+            module: d.module,
+            entry_point: Some(f),
+            compilation_options,
+            targets: if targets[0].is_some() { &targets } else { &[] },
+        }),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+const PREMULTIPLIED: wgpu::BlendState = wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING;
+
+impl Pipelines {
+    pub fn new(gpu: &Gpu, layouts: &Layouts, hdr_format: wgpu::TextureFormat) -> Self {
+        let d = &gpu.device;
+        let layout = |label, groups: &[Option<&wgpu::BindGroupLayout>]| {
+            d.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some(label),
+                bind_group_layouts: groups,
+                immediate_size: 0,
+            })
+        };
+        let Layouts { globals, globals_depth, material, skin, post, ui, ui_texture } = layouts;
+        Self {
+            mesh_module: shader!(d, "common", "lighting", "mesh"),
+            sky_module: shader!(d, "common", "sky"),
+            particle_module: shader!(d, "common", "lighting", "particles"),
+            post_module: shader!(d, "post"),
+            ui_module: shader!(d, "ui"),
+            static_layout: layout("static", &[Some(globals), Some(material)]),
+            skinned_layout: layout("skinned", &[Some(globals), Some(material), Some(skin)]),
+            static_depth_layout: layout("static depth", &[Some(globals_depth), Some(material)]),
+            skinned_depth_layout: layout("skinned depth", &[Some(globals_depth), Some(material), Some(skin)]),
+            scene_layout: layout("scene", &[Some(globals)]),
+            post_layout: layout("post", &[Some(post), Some(globals)]),
+            ui_layout: layout("ui", &[Some(ui), Some(ui_texture)]),
+            hdr_format,
+            samples: 1,
+            shadow_taps: 9,
+            meshes: HashMap::new(),
+            sky: None,
+            particles: None,
+            post: HashMap::new(),
+            ui: None,
+            target_format: gpu.format,
+        }
+    }
+
+    /// Drops the pipelines that no longer match; `ensure_*` rebuilds them.
+    pub fn configure(&mut self, samples: u32, shadow_taps: u32, target_format: wgpu::TextureFormat) {
+        if (samples, shadow_taps) != (self.samples, self.shadow_taps) {
+            (self.samples, self.shadow_taps) = (samples, shadow_taps);
+            self.meshes.clear();
+            self.sky = None;
+            self.particles = None;
+        }
+        if target_format != self.target_format {
+            self.target_format = target_format;
+            self.post.clear();
+            self.ui = None;
+        }
+    }
+
+    pub fn ensure_fixed(&mut self, gpu: &Gpu) {
+        if self.sky.is_none() {
+            self.sky = Some(self.build_sky(gpu));
+        }
+        if self.particles.is_none() {
+            self.particles = Some(self.build_particles(gpu));
+        }
+        if self.ui.is_none() {
+            self.ui = Some(self.build_ui(gpu));
+        }
+        for pass in [PostPass::Bright, PostPass::Down, PostPass::Up, PostPass::Shafts, PostPass::Composite] {
+            if !self.post.contains_key(&pass) {
+                let p = self.build_post(gpu, pass);
+                self.post.insert(pass, p);
+            }
+        }
+    }
+
+    pub fn ensure_mesh(&mut self, gpu: &Gpu, key: MeshKey) {
+        if !self.meshes.contains_key(&key) {
+            let p = self.build_mesh(gpu, key);
+            self.meshes.insert(key, p);
+        }
+    }
+
+    pub fn mesh(&self, key: &MeshKey) -> Option<&wgpu::RenderPipeline> { self.meshes.get(key) }
+    pub fn sky(&self) -> Option<&wgpu::RenderPipeline> { self.sky.as_ref() }
+    pub fn particles(&self) -> Option<&wgpu::RenderPipeline> { self.particles.as_ref() }
+    pub fn ui(&self) -> Option<&wgpu::RenderPipeline> { self.ui.as_ref() }
+    pub fn post(&self, pass: PostPass) -> Option<&wgpu::RenderPipeline> { self.post.get(&pass) }
+
+    fn hdr_target(&self, blend: Option<wgpu::BlendState>) -> Option<wgpu::ColorTargetState> {
+        // Alpha stores the view distance of opaque pixels: blended surfaces keep it.
+        let write_mask = if blend.is_some() { wgpu::ColorWrites::COLOR } else { wgpu::ColorWrites::ALL };
+        Some(wgpu::ColorTargetState { format: self.hdr_format, blend, write_mask })
+    }
+
+    fn build_mesh(&self, gpu: &Gpu, k: MeshKey) -> wgpu::RenderPipeline {
+        let static_verts = vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 3 => Unorm8x4];
+        let smooth = vertex_attr_array![4 => Snorm8x4];
+        let instance = vertex_attr_array![5 => Float32x4, 6 => Float32x4, 7 => Float32x4, 8 => Float32x4, 9 => Float32x4];
+        let skinned_verts = vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 3 => Uint16x4, 4 => Float32x4, 5 => Float32x4];
+        let morphs = vertex_attr_array![6 => Float32x3, 7 => Float32x3];
+        let slot = |stride: usize, step_mode, attributes| {
+            Some(wgpu::VertexBufferLayout { array_stride: stride as u64, step_mode, attributes })
+        };
+        use wgpu::VertexStepMode::{Instance as PerInstance, Vertex as PerVertex};
+        let static_buffers = [
+            slot(size_of::<Vertex>(), PerVertex, &static_verts[..]),
+            slot(4, PerVertex, &smooth),
+            slot(size_of::<Instance>(), PerInstance, &instance),
+        ];
+        let skinned_buffers =
+            [slot(size_of::<SkinVertex>(), PerVertex, &skinned_verts[..]), slot(24, PerVertex, &morphs)];
+        let shadow = k.pass == Pass::Shadow;
+        let vs = match (k.skinned, k.pass) {
+            (false, Pass::Outline) => "vs_static_outline",
+            (true, Pass::Outline) => "vs_skinned_outline",
+            (false, _) => "vs_static",
+            (true, _) => "vs_skinned",
+        };
+        let fs = match k.pass {
+            Pass::Opaque | Pass::Blend => Some("fs_main"),
+            Pass::Outline => Some("fs_outline"),
+            Pass::Shadow => k.cutout.then_some("fs_shadow_cutout"),
+        };
+        let layout = match (k.skinned, shadow) {
+            (false, false) => &self.static_layout,
+            (true, false) => &self.skinned_layout,
+            (false, true) => &self.static_depth_layout,
+            (true, true) => &self.skinned_depth_layout,
+        };
+        let cull = match k.cull {
+            Cull::None => None,
+            Cull::Back => Some(wgpu::Face::Back),
+            Cull::Front => Some(wgpu::Face::Front),
+        };
+        let bias = if shadow {
+            wgpu::DepthBiasState { constant: 2, slope_scale: 2.0, clamp: 0.0 }
+        } else {
+            Default::default()
+        };
+        let constants = [
+            ("SHADING", k.shading as f64),
+            ("CUTOUT", k.cutout as u8 as f64),
+            ("BLENDED", (k.pass == Pass::Blend) as u8 as f64),
+            ("SHADOW_TAPS", self.shadow_taps as f64),
+        ];
+        let desc = Desc {
+            label: "mesh",
+            layout,
+            module: &self.mesh_module,
+            vs,
+            fs,
+            constants: &constants,
+            buffers: if k.skinned { &skinned_buffers } else { &static_buffers },
+            cull,
+            depth: depth(k.pass != Pass::Blend, wgpu::CompareFunction::LessEqual, bias),
+            samples: if shadow { 1 } else { self.samples },
+            target: if shadow { None } else { self.hdr_target((k.pass == Pass::Blend).then_some(PREMULTIPLIED)) },
+        };
+        build(&gpu.device, desc)
+    }
+
+    fn build_sky(&self, gpu: &Gpu) -> wgpu::RenderPipeline {
+        build(
+            &gpu.device,
+            Desc {
+                label: "sky",
+                layout: &self.scene_layout,
+                module: &self.sky_module,
+                vs: "vs_sky",
+                fs: Some("fs_sky"),
+                constants: &[],
+                buffers: &[],
+                cull: None,
+                depth: depth(false, wgpu::CompareFunction::LessEqual, Default::default()),
+                samples: self.samples,
+                target: self.hdr_target(None),
+            },
+        )
+    }
+
+    fn build_particles(&self, gpu: &Gpu) -> wgpu::RenderPipeline {
+        let attributes = vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4];
+        let buffers = [Some(wgpu::VertexBufferLayout {
+            array_stride: size_of::<ParticleU>() as u64,
+            step_mode: wgpu::VertexStepMode::Instance,
+            attributes: &attributes,
+        })];
+        build(
+            &gpu.device,
+            Desc {
+                label: "particles",
+                layout: &self.scene_layout,
+                module: &self.particle_module,
+                vs: "vs_particle",
+                fs: Some("fs_particle"),
+                constants: &[],
+                buffers: &buffers,
+                cull: None,
+                depth: depth(false, wgpu::CompareFunction::LessEqual, Default::default()),
+                samples: self.samples,
+                target: self.hdr_target(Some(PREMULTIPLIED)),
+            },
+        )
+    }
+
+    fn build_post(&self, gpu: &Gpu, pass: PostPass) -> wgpu::RenderPipeline {
+        let (fs, format, blend) = match pass {
+            PostPass::Bright => ("fs_bright", self.hdr_format, None),
+            PostPass::Down => ("fs_down", self.hdr_format, None),
+            PostPass::Up => ("fs_up", self.hdr_format, Some(ADDITIVE)),
+            PostPass::Shafts => ("fs_shafts", self.hdr_format, None),
+            PostPass::Composite => ("fs_composite", self.target_format, None),
+        };
+        build(
+            &gpu.device,
+            Desc {
+                label: fs,
+                layout: &self.post_layout,
+                module: &self.post_module,
+                vs: "vs_fullscreen",
+                fs: Some(fs),
+                constants: &[],
+                buffers: &[],
+                cull: None,
+                depth: None,
+                samples: 1,
+                target: Some(wgpu::ColorTargetState { format, blend, write_mask: wgpu::ColorWrites::ALL }),
+            },
+        )
+    }
+
+    fn build_ui(&self, gpu: &Gpu) -> wgpu::RenderPipeline {
+        let attributes = vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Unorm8x4];
+        let buffers = [Some(wgpu::VertexBufferLayout {
+            array_stride: size_of::<UiVertex>() as u64,
+            step_mode: wgpu::VertexStepMode::Vertex,
+            attributes: &attributes,
+        })];
+        build(
+            &gpu.device,
+            Desc {
+                label: "ui",
+                layout: &self.ui_layout,
+                module: &self.ui_module,
+                vs: "vs_ui",
+                fs: Some("fs_ui"),
+                constants: &[],
+                buffers: &buffers,
+                cull: None,
+                depth: None,
+                samples: 1,
+                target: Some(wgpu::ColorTargetState {
+                    format: self.target_format,
+                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                    write_mask: wgpu::ColorWrites::ALL,
+                }),
+            },
+        )
+    }
+}
+
+const ADDITIVE: wgpu::BlendState = {
+    let add = wgpu::BlendComponent {
+        src_factor: wgpu::BlendFactor::One,
+        dst_factor: wgpu::BlendFactor::One,
+        operation: wgpu::BlendOperation::Add,
+    };
+    wgpu::BlendState { color: add, alpha: add }
+};

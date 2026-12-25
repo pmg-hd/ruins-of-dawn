@@ -1,0 +1,87 @@
+// Shared by every scene shader: globals, sky colour, fog and small helpers.
+struct Light {
+    pos_radius: vec4f,
+    color: vec4f,
+}
+struct Globals {
+    view_proj: mat4x4f,
+    inv_view_proj: mat4x4f,
+    view: mat4x4f,
+    cascades: array<mat4x4f, 2>,
+    eye: vec4f,            // xyz, w = time
+    player: vec4f,         // xyz, w = indoor
+    sun_dir: vec4f,        // towards the sun
+    sun_color: vec4f,
+    ambient: vec4f,
+    sky_top: vec4f,
+    sky_horizon: vec4f,
+    fog: vec4f,            // rgb, w = density
+    screen: vec4f,         // size, 1 / size
+    shadow: vec4f,         // 1 / cascade size, texel sizes in metres, far radius
+    shadow_center: vec4f,  // xyz, w = light count
+    misc: vec4f,           // x = outline scale for the field of view
+    lights: array<Light, 16>,
+}
+
+@group(0) @binding(0) var<uniform> g: Globals;
+@group(0) @binding(1) var shadow_map: texture_depth_2d;
+@group(0) @binding(2) var shadow_cmp: sampler_comparison;
+@group(0) @binding(3) var shadow_raw: texture_2d<f32>;
+// r = soft fbm, g = billows (inverted cells), b = cell edges, a = fine grain. Tiles.
+@group(0) @binding(4) var noise_tex: texture_2d<f32>;
+// Painted cloud panorama: r = light, g = depth layer, b = silver lining, a = coverage.
+@group(0) @binding(5) var cloud_tex: texture_2d<f32>;
+@group(0) @binding(6) var smp: sampler;
+
+const PI: f32 = 3.14159265;
+
+fn sq(x: f32) -> f32 { return x * x; }
+fn luma(c: vec3f) -> f32 { return dot(c, vec3f(0.2126, 0.7152, 0.0722)); }
+fn saturation(c: vec3f, s: f32) -> vec3f { return max(mix(vec3f(luma(c)), c, s), vec3f(0.0)); }
+
+// Ordered dither in 0..1 from the pixel position.
+fn dither(p: vec2f) -> f32 {
+    let q = vec2u(p) % vec2u(4u);
+    var m = array<f32, 16>(0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+    return (m[q.y * 4u + q.x] + 0.5) / 16.0;
+}
+
+// Sky without clouds, also used by fog and reflections.
+fn sky_color(d: vec3f) -> vec3f {
+    let h = max(d.y, 0.0);
+    let up = 1.0 - exp(-h * 2.6);
+    var c = mix(g.sky_horizon.rgb, g.sky_top.rgb, up);
+    let s = max(dot(d, g.sun_dir.xyz), 0.0);
+    c += g.sun_color.rgb * (pow(s, 6.0) * 0.10 + pow(s, 48.0) * 0.22) * (1.0 - 0.5 * up);
+    return c;
+}
+
+// Amount of fog between the camera and `p`: denser below, clear for the first metres.
+fn fog_amount(p: vec3f) -> f32 {
+    let v = p - g.eye.xyz;
+    let dist = length(v);
+    let k = 0.028;
+    let y0 = clamp(g.eye.y, -60.0, 120.0);
+    let y1 = clamp(p.y, -60.0, 120.0);
+    let dy = y1 - y0;
+    let e0 = exp(-k * y0);
+    let e1 = exp(-k * y1);
+    var height = 0.5 * (e0 + e1);
+    if abs(dy) > 0.5 { height = (e0 - e1) / (k * dy); }
+    height = mix(height, 1.0, g.player.w);
+    return 1.0 - exp(-g.fog.w * max(dist - 8.0, 0.0) * height);
+}
+
+fn fog_color(dir: vec3f) -> vec3f {
+    let flat_dir = normalize(vec3f(dir.x, max(dir.y, 0.02), dir.z));
+    let s = max(dot(dir, g.sun_dir.xyz), 0.0);
+    let outdoor = mix(g.fog.rgb, sky_color(flat_dir), 0.55) + g.sun_color.rgb * pow(s, 8.0) * 0.18;
+    return mix(outdoor, g.fog.rgb, g.player.w);
+}
+
+fn apply_fog(c: vec3f, p: vec3f) -> vec3f {
+    let dir = normalize(p - g.eye.xyz);
+    return mix(c, fog_color(dir), fog_amount(p));
+}
+
+fn noise(uv: vec2f) -> vec4f { return textureSampleLevel(noise_tex, smp, uv, 0.0); }

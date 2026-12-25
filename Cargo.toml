@@ -1,0 +1,46 @@
+[package]
+name = "ruins-of-dawn"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+name = "main"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "ruins-of-dawn"
+path = "src/bin/desktop.rs"
+
+[dependencies]
+wgpu = { version = "31", default-features = false, features = ["std", "wgsl", "vulkan", "dx12", "gles"] }
+glam = { version = "0.34", features = ["serde"] }
+bytemuck = { version = "1", features = ["derive"] }
+gltf = { version = "1.4", default-features = false, features = ["utils", "names", "extras"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+rapier3d = "0.36"
+pollster = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+log = "0.4"
+fontdue = "0.9"
+
+# Desktop links SDL statically: one self-contained executable.
+[target.'cfg(not(target_os = "android"))'.dependencies]
+sdl3 = { version = "0.24", features = ["build-from-source-static", "raw-window-handle"] }
+
+# Android needs libSDL3.so on its own: SDLActivity finds its JNI_OnLoad there.
+[target.'cfg(target_os = "android")'.dependencies]
+sdl3 = { version = "0.24", features = ["build-from-source", "raw-window-handle"] }
+
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 3
+debug = false
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true
