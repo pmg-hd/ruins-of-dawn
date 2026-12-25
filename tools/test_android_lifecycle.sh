@@ -55,6 +55,7 @@ echo "lifecycle: how the game ended each time:"
 adb shell dumpsys activity exit-info "$app" | grep -E "ApplicationExitInfo|reason=|description=" | tee exits.txt
 grep -Eq "CRASH|ANR" exits.txt && fail "Android recorded a crash"
 adb logcat -d > lifecycle.txt
+grep -E "SDL/APP" lifecycle.txt | tail -40
 grep -E "FATAL|Fatal signal|FORTIFY|fatal:|backtrace:|#[0-9][0-9] pc|Abort message" lifecycle.txt | head -40
 [ "$failed" = 0 ] && echo "lifecycle: all good"
 exit "$failed"

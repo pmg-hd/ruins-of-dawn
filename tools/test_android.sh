@@ -6,8 +6,9 @@ app=com.ruinsofdawn.game
 adb install -r "$1"
 # Without this, the "Viewing full screen" tip covers the first launch.
 adb shell settings put secure immersive_mode_confirmations confirmed
-# A slow emulator would cover the screenshot with "not responding" dialogs of other apps.
-adb shell settings put global hide_error_dialogs 1
+# Right after booting, the home screen of a slow emulator hangs and competes with the game for the focus.
+sleep 20
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
 adb logcat -c
 adb shell am start -W -n "$app/.MainActivity"
 status=timeout
@@ -19,9 +20,16 @@ for _ in $(seq 150); do
 done
 # Emulated graphics need a while to get through the opening fade.
 [ $status = ok ] && sleep 90
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
+sleep 2
 adb exec-out screencap -p > "$2"
 grep -E "SDL/APP|SDL/ERROR|DEBUG *:|AndroidRuntime" logcat.txt | tail -60 || true
-[ $status = ok ] || { echo "test_android: $status" >&2; exit 1; }
+if [ $status != ok ]; then
+    grep -E " SDL *:|ANR in|Displayed" logcat.txt | tail -40 || true
+    adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" || true
+    echo "test_android: $status" >&2
+    exit 1
+fi
 adb shell pidof "$app" >/dev/null || { echo "test_android: the game closed" >&2; exit 1; }
 # Bytes 16 to 23 of a PNG hold its width and height.
 set -- "$2" $(od -An -j16 -N8 -tu1 "$2")
