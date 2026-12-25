@@ -1,5 +1,8 @@
 plugins { id("com.android.application") }
 
+// Grows with every CI run, so Android sees each build as an update.
+val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toInt() ?: 1
+
 // tools/build_android.sh places libmain.so and libSDL3.so in src/main/jniLibs/<abi>.
 android {
     namespace = "com.ruinsofdawn.game"
@@ -8,8 +11,8 @@ android {
         applicationId = "com.ruinsofdawn.game"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = buildNumber
+        versionName = "0.1.0.$buildNumber"
     }
     signingConfigs {
         // Set RUINS_KEYSTORE, RUINS_KEYSTORE_PASSWORD and RUINS_KEY_ALIAS to sign a store build.

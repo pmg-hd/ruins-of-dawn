@@ -68,7 +68,13 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" >/dev/null
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
-      # Optional: with a fixed key, new versions install over the previous one. Otherwise each run signs with a fresh debug key.
+      # Android only installs a new version over the previous one when both have the same signature, so test builds share one debug key.
+      # The first run creates it. Store builds need their own key, kept in the secrets: a cache can be evicted.
+      - name: Keep the test key
+        uses: actions/cache@v6
+        with:
+          path: ~/.android/debug.keystore
+          key: android-test-key-1
       - name: Load the signing key
         if: env.KEYSTORE_BASE64 != ''
         run: |
@@ -79,6 +85,8 @@ jobs:
           RUINS_KEYSTORE_PASSWORD: ${{ secrets.RUINS_KEYSTORE_PASSWORD }}
           RUINS_KEY_ALIAS: ${{ secrets.RUINS_KEY_ALIAS }}
       - run: tools/check_apk.sh dist/ruins-of-dawn.apk arm64-v8a
+      - name: Show the signature
+        run: $(ls "$ANDROID_HOME"/build-tools/*/apksigner | tail -1) verify --print-certs dist/ruins-of-dawn.apk
       - uses: actions/upload-artifact@v7
         with:
           name: ruins-of-dawn-android
