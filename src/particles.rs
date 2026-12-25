@@ -2,7 +2,13 @@
 use crate::types::*;
 use std::f32::consts::TAU;
 
-const LIMIT: usize = 1100;
+const LIMIT: usize = 600;
+/// Half height of a round sprite on the screen, where 1 reaches from the bottom to the top. Smoke fades out between these two, so that
+/// it never hides the fight, and glows stop growing. Every layer that covers the screen costs as much as drawing the sky again.
+const SMOKE_VIEW: std::ops::Range<f32> = 0.3..0.65;
+const GLOW_VIEW: f32 = 0.5;
+/// Metres from the camera in which the segments of a circle fade: up close it would be a wall of light with corners.
+const HOOP_VIEW: std::ops::Range<f32> = 0.8..2.2;
 
 /// How an emitter gives direction to its particles.
 #[derive(Clone, Copy, Debug)]
@@ -13,6 +19,8 @@ enum Spread {
     Cone(f32),
     /// Flat ring on the ground.
     Ground,
+    /// The particles are the segments of one thin circle around the direction of the burst, or level with the ground.
+    Hoop,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -56,6 +64,10 @@ const fn fade(c: Vec4, alpha: f32) -> Vec4 {
 const fn flash(color: Vec4, size: f32, life: f32) -> Emitter {
     Emitter { from: color, to: color, size, grow: 1.5, life, ..BASE }
 }
+/// Thin circle that widens from `radius` at `speed` and settles.
+const fn hoop(count: u32, color: Vec4, width: f32, radius: f32, speed: f32, life: f32) -> Emitter {
+    Emitter { sprite: Sprite::Beam, count, from: color, to: fade(color, 0.0), size: width, speed, life, drag: 5.0, spread: Spread::Hoop, radius, ..BASE }
+}
 const fn ring(color: Vec4, size: f32, grow: f32, life: f32) -> Emitter {
     Emitter { sprite: Sprite::Ring, from: color, to: fade(color, 0.0), size, grow, life, ..BASE }
 }
@@ -84,16 +96,15 @@ const SLASH: &[Emitter] = &[
     stars(5, PALE, AETHER, 0.16, 3.0, 0.35),
 ];
 const MAGIC: &[Emitter] = &[
-    flash(fade(AETHER, 0.7), 0.8, 0.22),
-    ring(fade(AETHER, 0.55), 0.25, 4.0, 0.35),
-    Emitter { gravity: -2.2, radius: 0.35, sway: 0.8, ..stars(9, PALE, fade(AETHER, 0.6), 0.10, 1.6, 0.95) },
-    Emitter { count: 12, from: fade(AETHER, 0.9), to: fade(AETHER, 0.0), size: 0.07, grow: 0.3, speed: 1.5, life: 1.1, gravity: -1.8, radius: 0.4, sway: 1.0, ..BASE },
+    flash(fade(AETHER, 0.35), 0.18, 0.08),
+    hoop(20, fade(PALE, 0.95), 0.03, 0.2, 4.5, 0.28),
+    Emitter { gravity: -1.2, radius: 0.7, ..stars(6, PALE, fade(AETHER, 0.6), 0.07, 2.6, 0.5) },
 ];
 const EXPLOSION: &[Emitter] = &[
-    flash(vec4(1.0, 0.93, 0.78, 1.0), 1.5, 0.13),
-    ring(vec4(1.0, 0.9, 0.7, 0.8), 0.4, 6.5, 0.32),
-    Emitter { radius: 0.35, ..smoke(14, vec4(0.80, 0.74, 0.66, 0.75), 0.42, 2.7, 4.2, 1.05) },
-    Emitter { spread: Spread::Ground, radius: 0.4, ..smoke(12, vec4(0.88, 0.82, 0.70, 0.55), 0.34, 3.4, 5.5, 0.9) },
+    flash(vec4(1.0, 0.93, 0.78, 1.0), 1.1, 0.11),
+    hoop(40, vec4(1.0, 0.9, 0.7, 0.9), 0.06, 0.5, 12.0, 0.36),
+    Emitter { radius: 0.45, ..smoke(8, vec4(0.80, 0.74, 0.66, 0.8), 0.40, 2.3, 4.6, 0.95) },
+    Emitter { spread: Spread::Ground, radius: 0.5, ..smoke(8, vec4(0.88, 0.82, 0.70, 0.6), 0.32, 2.6, 6.0, 0.85) },
     Emitter { size: 0.035, gravity: 11.0, ..streaks(16, vec4(1.0, 0.92, 0.7, 1.0), vec4(1.0, 0.55, 0.3, 1.0), 9.5, 0.6) },
 ];
 const LEAVES: &[Emitter] = &[Emitter {
@@ -136,6 +147,8 @@ struct Mote {
     age: f32,
     life: f32,
     phase: f32,
+    /// Direction along the circle for the segments of a hoop.
+    arc: Vec3,
 }
 impl Mote {
     fn view(&self) -> Particle {
@@ -147,8 +160,14 @@ impl Mote {
         let ease = 1.0 - (1.0 - k) * (1.0 - k);
         let size = e.size * self.scale * (1.0 + (e.grow - 1.0) * ease);
         let twinkle = if e.sprite == Sprite::Star { 0.75 + 0.25 * (self.age * 26.0 + self.phase).sin() } else { 1.0 };
-        let stretch = if e.streak > 0.0 { self.vel * e.streak } else { Vec3::ZERO };
-        Particle { pos: self.pos, size: size * twinkle, rot: self.rot, color, sprite: e.sprite, additive: e.additive, stretch }
+        let stretch = if self.arc != Vec3::ZERO {
+            let radius = e.radius + e.speed * (1.0 - (-e.drag * self.age).exp()) / e.drag;
+            self.arc * (radius * TAU / e.count as f32 * 1.1)
+        } else {
+            self.vel * e.streak
+        };
+        let pos = if self.arc != Vec3::ZERO { self.pos - stretch * 0.5 } else { self.pos };
+        Particle { pos, size: size * twinkle, rot: self.rot, color, sprite: e.sprite, additive: e.additive, stretch }
     }
 }
 
@@ -172,11 +191,11 @@ impl Particles {
 
     pub fn burst(&mut self, b: Burst, at: Vec3, d: Vec3) {
         for e in emitters(b) {
-            for _ in 0..e.count {
+            for k in 0..e.count {
                 if self.v.len() >= LIMIT {
                     return;
                 }
-                let m = self.born(e, at, d);
+                let m = if matches!(e.spread, Spread::Hoop) { segment(e, k, at, d) } else { self.born(e, at, d) };
                 self.v.push(m);
             }
         }
@@ -186,7 +205,7 @@ impl Particles {
         let k = 0.45 + 0.55 * self.rnd();
         let ball = self.dir();
         let push = match e.spread {
-            Spread::Ball => ball + d * 0.9,
+            Spread::Ball | Spread::Hoop => ball + d * 0.9,
             Spread::Cone(w) if d.length() > 0.05 => (d.normalize() + ball * w).normalize_or(d) * d.length().max(0.6),
             Spread::Cone(_) => ball,
             Spread::Ground => vec3(ball.x, 0.12 + 0.2 * ball.y.abs(), ball.z).normalize_or(Vec3::Y) + vec3(d.x, d.y * 0.25, d.z) * 0.6,
@@ -195,7 +214,7 @@ impl Particles {
         Mote {
             e, pos: at + self.dir() * e.radius * self.rnd(), vel: push * e.speed * k, rot: if single { 0.0 } else { self.rnd() * TAU },
             spin: (self.rnd() - 0.5) * 5.0, scale: if single { 1.0 } else { 0.6 + 0.6 * self.rnd() }, age: 0.0,
-            life: if single { e.life } else { e.life * (0.6 + 0.5 * self.rnd()) }, phase: self.rnd() * TAU,
+            life: if single { e.life } else { e.life * (0.6 + 0.5 * self.rnd()) }, phase: self.rnd() * TAU, arc: Vec3::ZERO,
         }
     }
 
@@ -213,9 +232,48 @@ impl Particles {
         self.v.retain(|m| m.age < m.life);
     }
 
+    /// Call it last: it also keeps what other systems drew out of the face of the camera.
     pub fn draw(&self, f: &mut Frame) {
-        f.particles.extend(self.v.iter().map(Mote::view));
+        let eye = f.camera.eye;
+        f.particles.extend(self.v.iter().map(|m| {
+            let mut p = m.view();
+            if m.arc != Vec3::ZERO {
+                p.color.w *= rise(HOOP_VIEW, m.pos.distance(eye));
+            }
+            p
+        }));
+        clear_the_view(f);
     }
+}
+
+/// Segment `k` of a hoop.
+fn segment(e: &'static Emitter, k: u32, at: Vec3, d: Vec3) -> Mote {
+    let axis = d.normalize_or(Vec3::Y);
+    let side = axis.any_orthonormal_vector();
+    let (sin, cos) = (k as f32 * TAU / e.count as f32).sin_cos();
+    let out = side * cos + axis.cross(side) * sin;
+    Mote { e, pos: at + out * e.radius, vel: out * e.speed, rot: 0.0, spin: 0.0, scale: 1.0, age: 0.0, life: e.life, phase: 0.0, arc: axis.cross(out) }
+}
+
+/// 0 at the start of the range to 1 at its end.
+fn rise(range: std::ops::Range<f32>, x: f32) -> f32 {
+    ((x - range.start) / (range.end - range.start)).clamp(0.0, 1.0)
+}
+
+fn clear_the_view(f: &mut Frame) {
+    let (eye, lens) = (f.camera.eye, (f.camera.fov_y * 0.5).tan());
+    f.particles.retain_mut(|p| {
+        let height = p.size / (p.pos.distance(eye) * lens).max(1e-3);
+        if p.sprite == Sprite::Smoke {
+            // Smaller too: a pale layer costs as much as a dense one.
+            let left = 1.0 - rise(SMOKE_VIEW, height);
+            p.color.w *= left;
+            p.size *= left;
+        } else if p.stretch == Vec3::ZERO {
+            p.size *= (GLOW_VIEW / height.max(1e-3)).min(1.0);
+        }
+        p.color.w > 0.004
+    });
 }
 
 #[cfg(test)]
@@ -249,5 +307,23 @@ mod tests {
         let mut p = Particles::default();
         (0..100).for_each(|_| p.burst(Burst::Explosion, Vec3::ZERO, Vec3::Y));
         assert_eq!(p.v.len(), LIMIT);
+    }
+
+    /// Round sprites on top of each other, right in front of the camera, are what makes a frame expensive.
+    #[test]
+    fn no_burst_covers_the_view() {
+        for (b, away) in ALL.into_iter().flat_map(|b| [0.6, 2.0, 5.0].map(|away| (b, away))) {
+            let mut p = Particles::default();
+            p.burst(b, Vec3::ZERO, Vec3::Y);
+            for _ in 0..90 {
+                p.update(1.0 / 60.0);
+                let mut f = Frame { camera: Camera { eye: Vec3::Z * away, target: Vec3::ZERO, ..Default::default() }, ..Default::default() };
+                p.draw(&mut f);
+                let height = |q: &Particle| q.size / (q.pos.distance(f.camera.eye) * (f.camera.fov_y * 0.5).tan());
+                let tall: Vec<f32> = f.particles.iter().filter(|q| q.stretch == Vec3::ZERO).map(height).collect();
+                let screens = tall.iter().map(|h| h * h).sum::<f32>() * 9.0 / 16.0;
+                assert!(tall.iter().all(|h| *h <= GLOW_VIEW + 1e-3) && screens < 2.5, "{b:?} at {away} m: {screens:.1} screens");
+            }
+        }
     }
 }

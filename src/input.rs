@@ -6,7 +6,7 @@ use crate::{
     types::*,
     ui::{
         thumbs::{Cue, Thumbs},
-        touch::{self, Buttons, Situation},
+        touch::{self, Buttons, Layout, Situation},
     },
 };
 use sdl3::{
@@ -16,7 +16,6 @@ use sdl3::{
     keyboard::Scancode,
     mouse::MouseButton,
 };
-use std::{cell::Cell, rc::Rc};
 
 /// Radians per mouse count, before the player's sensitivity setting.
 const MOUSE_SPEED: f32 = 0.0021;
@@ -59,14 +58,17 @@ pub enum Action {
     NavDown,
     NavLeft,
     NavRight,
+    PrevTab,
+    NextTab,
 }
 impl Action {
-    pub const COUNT: usize = Action::NavRight as usize + 1;
+    pub const COUNT: usize = Action::NextTab as usize + 1;
     pub const ALL: [Action; Action::COUNT] = {
         use Action::*;
         [
             Forward, Backward, Left, Right, Jump, Interact, Grapple, Dodge, Fire, Aim, Melee, Heal,
-            Walk, Crouch, Lamp, Pause, Confirm, Back, NavUp, NavDown, NavLeft, NavRight,
+            Walk, Crouch, Lamp, Pause, Confirm, Back, NavUp, NavDown, NavLeft, NavRight, PrevTab,
+            NextTab,
         ]
     };
     fn is_direction(self) -> bool {
@@ -142,6 +144,9 @@ impl Default for Bindings {
             (NavDown, K::Down),
             (NavLeft, K::Left),
             (NavRight, K::Right),
+            (PrevTab, K::PageUp),
+            (NextTab, K::PageDown),
+            (NextTab, K::Tab),
         ];
         let pad = [
             (Jump, B::South),
@@ -160,6 +165,8 @@ impl Default for Bindings {
             (NavDown, B::DPadDown),
             (NavLeft, B::DPadLeft),
             (NavRight, B::DPadRight),
+            (PrevTab, B::LeftShoulder),
+            (NextTab, B::RightShoulder),
         ];
         let mut all = vec![
             (Fire, Source::Mouse(M::Left)),
@@ -228,8 +235,7 @@ pub struct TouchView {
     pub active: bool,
     /// Stick centre and position, in virtual pixels.
     pub stick: Option<(Vec2, Vec2)>,
-    /// All the buttons are on screen, see `ui::touch::table`.
-    pub full: bool,
+    pub layout: Layout,
     pub buttons: Buttons,
     /// A tap on the attack button would kick.
     pub near: bool,
@@ -238,8 +244,6 @@ pub struct TouchView {
     pub pad: PadStyle,
     /// Height of the window in physical pixels; 0 = unknown.
     pub height_px: u32,
-    /// The game answers here with what can be done now, and the next `InputState::poll` shows the buttons for it.
-    pub situation: Rc<Cell<Option<Situation>>>,
 }
 
 /// Radial dead zone rescaled to 0..1, then a power curve for fine control near the centre.
@@ -276,6 +280,10 @@ impl Repeater {
 
 pub struct InputState {
     pub bindings: Bindings,
+    /// What a thumb could do right now, see `Game::situation`; the next `poll` shows the buttons for it.
+    pub situation: Option<Situation>,
+    /// Physical pixels per unit of the mouse position. Some systems count the mouse in larger units on dense screens.
+    pub density: f32,
     device: Device,
     /// Virtual width; the virtual height is always 720.
     width: f32,
@@ -297,7 +305,6 @@ pub struct InputState {
     look_edge: f32,
     nav: Repeater,
     thumbs: Thumbs,
-    situation: Rc<Cell<Option<Situation>>>,
     /// Finger that points at a menu.
     pointing: Option<u64>,
     pads: Vec<(JoystickId, Gamepad)>,
@@ -310,6 +317,8 @@ impl Default for InputState {
     fn default() -> Self {
         Self {
             bindings: Bindings::default(),
+            situation: None,
+            density: 1.0,
             device: if cfg!(target_os = "android") {
                 Device::Touch
             } else {
@@ -331,7 +340,6 @@ impl Default for InputState {
             look_edge: 0.0,
             nav: Repeater::default(),
             thumbs: Thumbs::default(),
-            situation: Rc::default(),
             pointing: None,
             pads: vec![],
             pad_style: PadStyle::default(),
@@ -365,7 +373,7 @@ impl InputState {
     pub fn event(&mut self, e: &Sdl, window: (u32, u32)) {
         self.width = 720.0 * window.0 as f32 / window.1.max(1) as f32;
         self.height_px = window.1;
-        let to_virtual = 720.0 / window.1.max(1) as f32;
+        let to_virtual = 720.0 / window.1.max(1) as f32 * self.density;
         match *e {
             Sdl::KeyDown {
                 scancode: Some(k),
@@ -544,7 +552,7 @@ impl InputState {
         if gameplay != self.gameplay {
             self.change_mode(gameplay);
         }
-        let now = self.situation.get().filter(|_| gameplay);
+        let now = self.situation.filter(|_| gameplay);
         let cue = self.thumbs.update(dt, now.as_ref());
         self.act(cue);
         let mut btn = [Btn::default(); Action::COUNT];
@@ -589,6 +597,7 @@ impl InputState {
             i.nav = self.nav.step(dir, dt);
             i.confirm = at(Action::Confirm);
             i.back = at(Action::Back);
+            i.page = at(Action::NextTab).pressed as i32 - at(Action::PrevTab).pressed as i32;
         }
         self.mouse = Vec2::ZERO;
         self.pointer_shown = self.pointer_down || std::mem::take(&mut self.pointer_hit);
@@ -697,7 +706,7 @@ impl InputState {
         TouchView {
             active: self.device == Device::Touch,
             stick: self.thumbs.stick(),
-            full: self.thumbs.full(),
+            layout: self.thumbs.layout(),
             buttons: self.thumbs.buttons(),
             near: self.thumbs.near(),
             pointer: self
@@ -706,7 +715,6 @@ impl InputState {
                 .map(|p| (p, self.pointer_shown)),
             pad: self.pad_style,
             height_px: self.height_px,
-            situation: self.situation.clone(),
         }
     }
 }
@@ -725,7 +733,7 @@ fn nav_direction(v: Vec2) -> Vec2 {
 #[cfg(test)]
 pub mod tests {
     use super::*;
-    use crate::ui::touch::tests::CALM;
+    use crate::ui::touch::tests::{ALL, CALM};
 
     const WINDOW: (u32, u32) = (1600, 720);
     const DT: f32 = 1.0 / 60.0;
@@ -821,13 +829,13 @@ pub mod tests {
     }
     fn during(situation: Situation) -> InputState {
         let mut s = InputState::default();
-        s.touch().situation.set(Some(situation));
+        s.situation = Some(situation);
         (0..30).for_each(|_| drop(s.poll(DT, true)));
         s
     }
     /// With all the buttons of the full layout.
     fn playing() -> InputState {
-        during(Situation { full: true, ..CALM })
+        during(Situation { layout: ALL, ..CALM })
     }
     fn button_at(a: Action) -> Vec2 {
         let b = touch::FULL
@@ -1141,7 +1149,7 @@ pub mod tests {
     fn other_devices_ignore_the_touch_layout() {
         let play = |situation: Option<Situation>| {
             let mut s = InputState::default();
-            s.touch().situation.set(situation);
+            s.situation = situation;
             let mut seen = vec![];
             let mut run = |s: &mut InputState, events: Vec<Sdl>| {
                 feed(s, events);
@@ -1181,7 +1189,7 @@ pub mod tests {
             hp: 0.2,
             ..CALM
         };
-        for s in [CALM, busy, Situation { full: true, ..busy }] {
+        for s in [CALM, busy, Situation { layout: ALL, ..busy }] {
             assert_eq!(play(Some(s)), plain);
         }
     }

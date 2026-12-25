@@ -1,5 +1,5 @@
 //! Camera frustum and sun shadow cascades.
-use super::{Settings, store::Sphere, uniforms::*};
+use super::{Settings, light::MAX_ROOMS, movers::MAX_MOVERS, store::Sphere, uniforms::*};
 use crate::types::*;
 use glam::camera::rh::{proj::directx::{orthographic, perspective}, view::{look_at_mat4, look_to_mat4}};
 
@@ -85,8 +85,9 @@ pub fn outside(env: &Environment) -> Environment {
         sun_dir: mix(env.sun_dir, day.sun_dir),
         sun_color: mix(env.sun_color, day.sun_color),
         ambient: mix(env.ambient, day.ambient),
-        sky_top: mix(env.sky_top, day.sky_top),
-        sky_horizon: mix(env.sky_horizon, day.sky_horizon),
+        // The level says which sky shows through the openings of a hall.
+        sky_top: env.sky_top,
+        sky_horizon: env.sky_horizon,
         fog_color: mix(env.fog_color, day.fog_color),
         fog_density: env.fog_density + (day.fog_density - env.fog_density) * k,
         indoor: 0.0,
@@ -130,11 +131,20 @@ pub fn globals(f: &Frame, size: (u32, u32), cascades: &[Cascade; CASCADES], s: &
         shadow_center: far.center.extend(lights.len() as f32).to_array(),
         misc: [half_fov / 0.45f32.tan(), s.sea_steps as f32, thinnest_line, 0.0],
         lights: all,
+        rooms: [[[0.0, 0.0, 0.0, f32::MAX], [0.0; 4]]; MAX_ROOMS],
+        movers: [[[0.0; 4]; 2]; MAX_MOVERS],
     };
     globals.with(&f.env)
 }
 
 impl Globals {
+    /// Adds what keeps light away: the solved rooms and the boxes around everything that moves.
+    pub fn surround(&mut self, rooms: &[[[f32; 4]; 2]], movers: &[[[f32; 4]; 2]]) {
+        self.rooms[..rooms.len()].copy_from_slice(rooms);
+        self.movers[..movers.len()].copy_from_slice(movers);
+        self.misc[3] = movers.len() as f32;
+    }
+
     /// The same view under another light.
     pub fn with(self, env: &Environment) -> Self {
         let colour = |c: Vec3| lin(c).extend(0.0).to_array();
@@ -173,10 +183,11 @@ mod tests {
 
     #[test]
     fn openings_show_the_day_outside() {
-        let hall = Environment { sky_top: Vec3::ZERO, indoor: 1.0, ..Default::default() };
-        assert_eq!(outside(&hall).sky_top, Environment::default().sky_top);
-        let dusk = Environment { sky_top: Vec3::ZERO, ..Default::default() };
-        assert_eq!(outside(&dusk).sky_top, Vec3::ZERO);
+        let hall = Environment { sky_top: Vec3::X, fog_color: Vec3::ZERO, indoor: 1.0, ..Default::default() };
+        assert_eq!(outside(&hall).sky_top, Vec3::X, "its own sky");
+        assert_eq!(outside(&hall).fog_color, Environment::default().fog_color, "without the haze of the hall");
+        let dusk = Environment { fog_color: Vec3::ZERO, ..Default::default() };
+        assert_eq!(outside(&dusk).fog_color, Vec3::ZERO);
     }
 
     #[test]

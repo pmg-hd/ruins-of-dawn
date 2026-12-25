@@ -124,13 +124,13 @@ impl World {
         self.level.thickets.iter().any(|(_, t)| t.density(p) > INSIDE)
     }
 
-    pub(super) fn paint_thickets(&self, f: &mut Frame, seen: &impl Fn(Area) -> bool, cone: &Cone) {
+    pub(super) fn paint_thickets(&self, f: &mut Frame, seen: &impl Fn(Area, Vec3, f32) -> bool, cone: &Cone) {
         /// Beyond this the thinner clumps take over, and further on they are too small to matter.
         const THIN: f32 = 16.0;
         const LAST: f32 = 90.0;
         let (eye, her) = (f.camera.eye, f.player_pos);
         for (k, (area, t)) in self.level.thickets.iter().enumerate() {
-            if !seen(*area) || t.center.distance(eye) > LAST || !cone.sees(t.center + Vec3::Y * 0.6, t.radius + 1.0) {
+            if !seen(*area, t.center, t.radius) || t.center.distance(eye) > LAST || !cone.sees(t.center + Vec3::Y * 0.6, t.radius + 1.0) {
                 continue;
             }
             let bent = self.cover.bent.get(k).filter(|b| !b.is_empty());

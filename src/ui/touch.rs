@@ -1,6 +1,6 @@
 //! Touch controls: where the buttons are, when each one is there, and how they look.
 //!
-//! The tables are shared by `thumbs`, which turns fingers into presses, and by the drawing code. The minimal layout has
+//! `Layout` is shared by `thumbs`, which turns fingers into presses, and by the drawing code. The minimal layout has
 //! seven places that never move. Each one only appears while it is useful, see `wanted`.
 use super::{
     hud, icons,
@@ -101,8 +101,83 @@ const NAMED: f32 = 2.5;
 /// Below this Kaia is offered a medkit; each one gives back a half.
 const HEAL_BELOW: f32 = 0.55;
 
-pub fn table(full: bool) -> &'static [TouchButton] {
-    if full { &FULL } else { &MINIMAL }
+/// The buttons as the player wants them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Layout {
+    /// All the buttons of `FULL`, always.
+    pub full: bool,
+    /// Relative to the tables. The buttons grow away from their corner, so that they keep apart.
+    pub size: f32,
+}
+impl Default for Layout {
+    fn default() -> Self {
+        Self {
+            full: false,
+            size: 1.0,
+        }
+    }
+}
+impl Layout {
+    pub fn table(self) -> impl ExactSizeIterator<Item = TouchButton> {
+        let table: &[TouchButton] = if self.full { &FULL } else { &MINIMAL };
+        table.iter().map(move |b| self.sized(b))
+    }
+    /// Except for the gauge, which belongs to the HUD.
+    fn sized(self, b: &TouchButton) -> TouchButton {
+        let size = if b.corner == Corner::TopLeft {
+            1.0
+        } else {
+            self.size
+        };
+        TouchButton {
+            offset: b.offset * size,
+            radius: b.radius * size,
+            ..*b
+        }
+    }
+    pub fn slack(self, at: usize) -> Option<f32> {
+        self.table().nth(at).and_then(|b| b.slack)
+    }
+    /// Button under a finger, among those that are there; the closest one when two overlap.
+    pub fn hit(self, pos: Vec2, width: f32, buttons: &Buttons) -> Option<usize> {
+        let ready = |i: usize| buttons[i].now.is_some_and(|n| self.full || n.age >= SETTLE);
+        let distances = self
+            .table()
+            .map(|b| center(&b, width).distance(pos) - b.radius);
+        distances
+            .enumerate()
+            .filter(|&(i, d)| ready(i) && d <= SLOP)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(i, _)| i)
+    }
+    /// Horizontal span between the resting stick and the action buttons, free for subtitles.
+    pub fn free_span(self, width: f32) -> (f32, f32) {
+        let left = safe_margin(width) + 150.0 + STICK_RADIUS + 16.0;
+        let right = self
+            .table()
+            .filter(|b| b.offset.y < 300.0 && b.corner == Corner::BottomRight)
+            .map(|b| center(&b, width).x - b.radius);
+        (left, right.fold(width, f32::min) - 16.0)
+    }
+    /// Where the buttons of the top right corner begin.
+    pub fn top_span(self, width: f32) -> f32 {
+        let top = self.table().filter(|b| b.corner == Corner::TopRight);
+        top.map(|b| center(&b, width).x - b.radius)
+            .fold(width, f32::min)
+    }
+    /// Right end of the prompt in the full layout: above the thumb's arcs and left of the topmost button.
+    pub fn prompt_corner(self, width: f32) -> Vec2 {
+        let top = FULL.iter().filter(|b| b.corner == Corner::BottomRight);
+        let highest = top.max_by(|a, b| a.offset.y.total_cmp(&b.offset.y));
+        let highest = self.sized(highest.unwrap_or(&FULL[0]));
+        let c = center(&highest, width);
+        vec2(c.x - highest.radius - 16.0, c.y - 56.0)
+    }
+    /// Middle of the label over the jump button of the minimal layout.
+    pub fn jump_label(self, width: f32) -> Vec2 {
+        let jump = self.sized(&MINIMAL[JUMP]);
+        center(&jump, width) - vec2(0.0, jump.radius + 28.0)
+    }
 }
 /// Room for camera cut-outs and rounded corners, which only wide phone screens have.
 pub fn safe_margin(width: f32) -> f32 {
@@ -117,37 +192,6 @@ pub fn center(b: &TouchButton, width: f32) -> Vec2 {
         Corner::TopRight => vec2(right, b.offset.y),
         Corner::TopLeft => vec2(margin + b.offset.x, b.offset.y),
     }
-}
-/// Button under a finger, among those that are there; the closest one when two overlap.
-pub fn hit(pos: Vec2, width: f32, full: bool, buttons: &Buttons) -> Option<usize> {
-    let table = table(full);
-    let distance = |i: usize| center(&table[i], width).distance(pos) - table[i].radius;
-    let ready = |i: usize| buttons[i].now.is_some_and(|n| full || n.age >= SETTLE);
-    (0..table.len())
-        .filter(|&i| ready(i) && distance(i) <= SLOP)
-        .min_by(|&a, &b| distance(a).total_cmp(&distance(b)))
-}
-/// Horizontal span between the resting stick and the action buttons, free for subtitles.
-pub fn free_span(width: f32, full: bool) -> (f32, f32) {
-    let left = safe_margin(width) + 150.0 + STICK_RADIUS + 16.0;
-    let right = table(full)
-        .iter()
-        .filter(|b| b.offset.y < 300.0 && b.corner == Corner::BottomRight)
-        .map(|b| center(b, width).x - b.radius);
-    (left, right.fold(width, f32::min) - 16.0)
-}
-/// Right end of the prompt in the full layout: above the thumb's arcs and left of the topmost button.
-pub fn prompt_corner(width: f32) -> Vec2 {
-    let top = FULL.iter().filter(|b| b.corner == Corner::BottomRight);
-    let highest = top
-        .max_by(|a, b| a.offset.y.total_cmp(&b.offset.y))
-        .unwrap_or(&FULL[0]);
-    let c = center(highest, width);
-    vec2(c.x - highest.radius - 16.0, c.y - 56.0)
-}
-/// Middle of the label over the jump button of the minimal layout.
-pub fn jump_label(width: f32) -> Vec2 {
-    center(&MINIMAL[JUMP], width) - vec2(0.0, 90.0)
 }
 
 // ---------- When each button is there ----------
@@ -199,14 +243,13 @@ impl Slot {
         }
     }
 }
-/// In the order of `table`; the minimal layout leaves the last ones empty.
+/// In the order of `Layout::table`; the minimal layout leaves the last ones empty.
 pub type Buttons = [Slot; SLOTS];
 
 /// What the buttons need to know about this frame, see `Game::situation`.
 #[derive(Clone, Copy, Debug)]
 pub struct Situation {
-    /// The player prefers all the buttons of `FULL`.
-    pub full: bool,
+    pub layout: Layout,
     pub state: MoveState,
     pub prompt: Option<&'static str>,
     /// The rope could be thrown right now.
@@ -317,6 +360,8 @@ pub struct Context {
     /// Control of the current prompt.
     pub prompt: Option<Action>,
     pub medkits: u32,
+    /// Of the buttons, 0..1.
+    pub opacity: f32,
     pub stick: StickView,
     /// The player has already moved with the thumb and needs no lesson.
     pub stick_known: bool,
@@ -338,7 +383,7 @@ impl Glow {
         prompt: Option<Action>,
         hinted: impl Fn(Action) -> bool,
     ) {
-        for (i, b) in table(view.full).iter().enumerate() {
+        for (i, b) in view.layout.table().enumerate() {
             let icon = view.buttons[i].now.map_or(b.action, |n| n.want.icon);
             let named = hinted(icon) || (i == JUMP && prompt == Some(Action::Jump));
             approach(&mut self.named[i], if named { 1.0 } else { 0.0 }, 12.0, dt);
@@ -349,11 +394,13 @@ impl Glow {
 
 pub fn draw(p: &mut Painter, view: &TouchView, ctx: &Context, glow: &Glow, time: f32) {
     draw_stick(p, view, ctx, time);
-    if view.full {
-        draw_all(p, view, ctx, time);
-    } else {
-        draw_useful(p, view, glow, time);
-    }
+    p.with_alpha(ctx.opacity, |p| {
+        if view.layout.full {
+            draw_all(p, view, ctx, time);
+        } else {
+            draw_useful(p, view, glow, time);
+        }
+    });
 }
 
 fn halo(p: &mut Painter, c: Vec2, radius: f32, strength: f32, time: f32) {
@@ -366,7 +413,7 @@ fn halo(p: &mut Painter, c: Vec2, radius: f32, strength: f32, time: f32) {
 
 fn draw_all(p: &mut Painter, view: &TouchView, ctx: &Context, time: f32) {
     let width = p.w;
-    for (i, b) in FULL.iter().enumerate() {
+    for (i, b) in view.layout.table().enumerate() {
         let pressed = view.buttons[i].down;
         let suggested = ctx.prompt == Some(b.action);
         let useful = match b.action {
@@ -374,7 +421,7 @@ fn draw_all(p: &mut Painter, view: &TouchView, ctx: &Context, time: f32) {
             Action::Heal => ctx.medkits > 0,
             _ => true,
         };
-        let c = center(b, width);
+        let c = center(&b, width);
         if suggested {
             halo(p, c, b.radius, 1.0, time);
         }
@@ -393,21 +440,21 @@ fn draw_all(p: &mut Painter, view: &TouchView, ctx: &Context, time: f32) {
 
 fn draw_useful(p: &mut Painter, view: &TouchView, glow: &Glow, time: f32) {
     let width = p.w;
-    for (i, b) in MINIMAL.iter().enumerate() {
-        let (slot, c) = (&view.buttons[i], center(b, width));
+    for (i, b) in view.layout.table().enumerate() {
+        let (slot, c) = (&view.buttons[i], center(&b, width));
         let named = glow.named[i];
         if let Some(old) = slot.gone.filter(|g| g.age < 0.15) {
             let fade = ease_in_out(1.0 - old.age / 0.15);
-            p.with_alpha(fade * resting(i, 0.0), |p| face(p, i, b, c, &old, false));
+            p.with_alpha(fade * resting(i, 0.0), |p| face(p, i, &b, c, &old, false));
         }
         let Some(now) = slot.now else { continue };
         let show = ease_in_out(ramp(now.age, 0.05, SETTLE - 0.03));
         let suggested = if i == CONTEXT { 1.0 } else { named };
         halo(p, c, b.radius, suggested * show, time);
         let alpha = if slot.down { 1.0 } else { resting(i, named) };
-        p.with_alpha(show * alpha, |p| face(p, i, b, c, &now, slot.down));
+        p.with_alpha(show * alpha, |p| face(p, i, &b, c, &now, slot.down));
         if i == ATTACK {
-            p.with_alpha(show * glow.kick, |p| kick_badge(p, b, c));
+            p.with_alpha(show * glow.kick, |p| kick_badge(p, &b, c));
         }
     }
 }
@@ -515,9 +562,18 @@ pub mod tests {
     use super::*;
     use MoveState::*;
 
+    const SOME: Layout = Layout {
+        full: false,
+        size: 1.0,
+    };
+    /// With all the buttons of the full layout.
+    pub const ALL: Layout = Layout {
+        full: true,
+        size: 1.0,
+    };
     /// Walking around with nothing to do.
     pub const CALM: Situation = Situation {
-        full: false,
+        layout: SOME,
         state: Ground,
         prompt: None,
         grapple: false,
@@ -685,20 +741,25 @@ pub mod tests {
 
     #[test]
     fn buttons_stay_apart_and_on_screen() {
+        use crate::ui::settings::TOUCH_SIZE;
         for width in [960.0, 1280.0, 1560.0, 1680.0] {
-            for full in [false, true] {
-                let table = table(full);
+            for (full, size) in [false, true]
+                .into_iter()
+                .flat_map(|f| [TOUCH_SIZE.0, 1.0, TOUCH_SIZE.1].map(|s| (f, s)))
+            {
+                let table: Vec<_> = Layout { full, size }.table().collect();
                 for (i, a) in table.iter().enumerate() {
                     let (c, r) = (center(a, width), a.radius);
+                    let at = format!("{:?} x{size} at {width}", a.action);
                     let inside =
                         c.x - r >= 0.0 && c.x + r <= width && c.y - r >= 0.0 && c.y + r <= 720.0;
-                    assert!(inside, "{:?} at {width}", a.action);
+                    assert!(inside, "{at}");
                     let free = full || i == GAUGE || c.x - r - SLOP > width * STICK_ZONE;
-                    assert!(free, "{:?} at {width} covers the stick", a.action);
+                    assert!(free, "{at} covers the stick");
                     for b in &table[i + 1..] {
                         let gap = c.distance(center(b, width)) - r - b.radius;
-                        let least = if full { 0.0 } else { 20.0 };
-                        assert!(gap > least, "{:?} and {:?}: {gap}", a.action, b.action);
+                        let least = if full { 0.0 } else { 16.0 };
+                        assert!(gap > least, "{at} and {:?}: {gap}", b.action);
                     }
                 }
             }
@@ -710,7 +771,7 @@ pub mod tests {
         let mut b = Buttons::default();
         let at = center(&MINIMAL[CONTEXT], 1560.0);
         let offer = |key| Some(press(Action::Interact, Some(key)));
-        let ready = |b: &Buttons| hit(at, 1560.0, false, b) == Some(CONTEXT);
+        let ready = |b: &Buttons| SOME.hit(at, 1560.0, b) == Some(CONTEXT);
         b[CONTEXT].update(0.1, offer("prompt.push"));
         assert!(!ready(&b));
         b[CONTEXT].update(0.2, offer("prompt.push"));

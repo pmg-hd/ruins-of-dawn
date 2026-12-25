@@ -14,15 +14,30 @@ pub enum Item {
     QuitToTitle,
     Exit,
     Back,
-    Language,
+    // Options, see `Section`.
+    Fullscreen,
+    VSync,
+    FrameLimit,
+    ShowFps,
     Quality,
+    Scale,
+    Shadows,
+    Antialiasing,
+    Occlusion,
+    Grass,
+    Shafts,
     Music,
     Effects,
+    Voice,
     Sensitivity,
     InvertY,
     TouchButtons,
+    TouchSize,
+    TouchOpacity,
     Stick,
-    /// Device tabs of the controls page.
+    Language,
+    Subtitles,
+    /// Tabs of the options and controls pages.
     Tabs,
 }
 impl Item {
@@ -38,31 +53,118 @@ impl Item {
             Item::QuitToTitle => "ui.menu.quit",
             Item::Exit => "ui.menu.exit",
             Item::Back => "ui.menu.back",
-            Item::Language => "ui.options.language",
+            Item::Fullscreen => "ui.options.fullscreen",
+            Item::VSync => "ui.options.vsync",
+            Item::FrameLimit => "ui.options.frame_limit",
+            Item::ShowFps => "ui.options.show_fps",
             Item::Quality => "ui.options.quality",
+            Item::Scale => "ui.options.scale",
+            Item::Shadows => "ui.options.shadows",
+            Item::Antialiasing => "ui.options.antialiasing",
+            Item::Occlusion => "ui.options.occlusion",
+            Item::Grass => "ui.options.grass",
+            Item::Shafts => "ui.options.shafts",
             Item::Music => "ui.options.music",
             Item::Effects => "ui.options.effects",
+            Item::Voice => "ui.options.voice",
             Item::Sensitivity => "ui.options.sensitivity",
             Item::InvertY => "ui.options.invert_y",
             Item::TouchButtons => "ui.options.touch_buttons",
+            Item::TouchSize => "ui.options.touch_size",
+            Item::TouchOpacity => "ui.options.touch_opacity",
             Item::Stick => "ui.options.stick",
+            Item::Language => "ui.options.language",
+            Item::Subtitles => "ui.options.subtitles",
         }
     }
+    /// One line about the selected option, where its name does not say it all.
+    pub fn help(self) -> Option<&'static str> {
+        Some(match self {
+            Item::Fullscreen => "ui.help.fullscreen",
+            Item::VSync => "ui.help.vsync",
+            Item::FrameLimit => "ui.help.frame_limit",
+            Item::ShowFps => "ui.help.show_fps",
+            Item::Quality => "ui.help.quality",
+            Item::Scale => "ui.help.scale",
+            Item::Shadows => "ui.help.shadows",
+            Item::Antialiasing => "ui.help.antialiasing",
+            Item::Occlusion => "ui.help.occlusion",
+            Item::Grass => "ui.help.grass",
+            Item::Shafts => "ui.help.shafts",
+            Item::Voice => "ui.help.voice",
+            Item::TouchButtons => "ui.help.touch_buttons",
+            Item::Stick => "ui.help.stick",
+            Item::Subtitles => "ui.help.subtitles",
+            _ => return None,
+        })
+    }
     pub fn is_slider(self) -> bool {
-        matches!(self, Item::Music | Item::Effects | Item::Sensitivity)
+        use Item::*;
+        matches!(
+            self,
+            Scale | Music | Effects | Voice | Sensitivity | TouchSize | TouchOpacity
+        )
     }
     /// Left and right change it.
     pub fn is_value(self) -> bool {
-        self.is_slider()
-            || matches!(
-                self,
-                Item::Language
-                    | Item::Quality
-                    | Item::InvertY
-                    | Item::TouchButtons
-                    | Item::Stick
-                    | Item::Tabs
-            )
+        self as usize >= Item::Fullscreen as usize
+    }
+}
+
+/// A tab of the options page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Section {
+    Display,
+    Graphics,
+    Audio,
+    Controls,
+    Language,
+}
+impl Section {
+    /// A phone has no window, and its screen always waits for the refresh: little is left to choose, on a single page.
+    pub fn all(phone: bool) -> &'static [Section] {
+        use Section::*;
+        if phone {
+            &[Graphics, Audio, Controls, Language]
+        } else {
+            &[Display, Graphics, Audio, Controls, Language]
+        }
+    }
+    pub fn label(self) -> &'static str {
+        match self {
+            Section::Display => "ui.section.display",
+            Section::Graphics => "ui.section.graphics",
+            Section::Audio => "ui.section.audio",
+            Section::Controls => "ui.section.controls",
+            Section::Language => "ui.section.language",
+        }
+    }
+    fn items(self, ctx: &Context) -> &'static [Item] {
+        use Item::*;
+        match self {
+            Section::Display => &[Fullscreen, VSync, FrameLimit, ShowFps],
+            Section::Graphics if ctx.phone => &[Quality, Scale, FrameLimit, ShowFps],
+            Section::Graphics => &[
+                Quality,
+                Scale,
+                Shadows,
+                Occlusion,
+                Antialiasing,
+                Grass,
+                Shafts,
+            ],
+            Section::Audio => &[Music, Effects, Voice],
+            Section::Controls if ctx.touch => &[
+                Sensitivity,
+                InvertY,
+                TouchButtons,
+                TouchSize,
+                TouchOpacity,
+                Stick,
+            ],
+            Section::Controls => &[Sensitivity, InvertY],
+            Section::Language => &[Language, Subtitles],
+        }
     }
 }
 
@@ -83,25 +185,39 @@ impl Row {
             max: r.max - vec2(18.0, 0.0),
         }
     }
+    /// Room for the value beside its slider.
+    pub fn reading(&self) -> f32 {
+        // It also tells the resolution.
+        if self.item == Item::Scale {
+            190.0
+        } else {
+            74.0
+        }
+    }
     pub fn slider_track(&self) -> Rect {
         let v = self.value_rect();
         Rect {
             min: vec2(v.min.x + 8.0, v.min.y),
-            max: vec2(v.max.x - 74.0, v.max.y),
+            max: vec2(v.max.x - self.reading(), v.max.y),
         }
     }
 }
 
 /// What decides which rows a screen has.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct Context {
     pub can_continue: bool,
     pub can_exit: bool,
     /// The game is or has been played with fingers.
     pub touch: bool,
+    pub phone: bool,
+    /// Open tab of the options.
+    pub section: Section,
 }
 
 const ROW: f32 = 50.0;
+/// Options are dragged and tapped more precisely than buttons, so they stand further apart.
+const OPTION_PITCH: f32 = 56.0;
 
 /// Panel behind the options, controls and credits pages.
 pub fn page_panel(w: f32, h: f32) -> Rect {
@@ -145,32 +261,27 @@ pub fn rows(screen: Screen, ctx: &Context, w: f32, h: f32) -> Vec<Row> {
             400.0,
         ),
         Screen::Options => {
-            let mut items = vec![Language, Quality, Music, Effects, Sensitivity, InvertY];
-            // Taller rows where they fit: these are dragged and tapped more precisely.
-            let (mut top, mut pitch, mut height) = (122.0, 64.0, 58.0);
-            if ctx.touch {
-                items.extend([TouchButtons, Stick]);
-                (top, pitch, height) = (106.0, 54.0, 50.0);
-            }
-            let mut rows = column(&items, w * 0.5, 0.0, panel.size().x - 90.0);
-            for (i, r) in rows.iter_mut().enumerate() {
-                let y = panel.min.y + top + i as f32 * pitch;
-                r.rect = Rect::new(r.rect.min.x, y, r.rect.size().x, height);
-            }
+            let left = panel.min.x + 45.0;
+            let mut rows = vec![tabs(panel)];
+            let top = rows[0].rect.max.y + 14.0;
+            let items = ctx.section.items(ctx);
+            // Above the help and "Back".
+            let room = panel.max.y - 108.0 - top;
+            let pitch = OPTION_PITCH.min((room / items.len() as f32).floor());
+            rows.extend(items.iter().enumerate().map(|(i, item)| Row {
+                item: *item,
+                rect: Rect::new(
+                    left,
+                    top + i as f32 * pitch,
+                    panel.size().x - 90.0,
+                    ROW.min(pitch),
+                ),
+            }));
             back(&mut rows);
             rows
         }
         Screen::Controls => {
-            let tabs = Rect::new(
-                panel.min.x + 60.0,
-                panel.min.y + 96.0,
-                panel.size().x - 120.0,
-                ROW,
-            );
-            let mut rows = vec![Row {
-                item: Tabs,
-                rect: tabs,
-            }];
+            let mut rows = vec![tabs(panel)];
             back(&mut rows);
             rows
         }
@@ -181,6 +292,13 @@ pub fn rows(screen: Screen, ctx: &Context, w: f32, h: f32) -> Vec<Row> {
         }
         Screen::Dead => column(&[Restart, QuitToTitle], w * 0.5, h * 0.5 + 92.0, 440.0),
         Screen::Ending => column(&[QuitToTitle], w * 0.5, h - 84.0, 360.0),
+    }
+}
+fn tabs(panel: Rect) -> Row {
+    let min = panel.min + vec2(60.0, 96.0);
+    Row {
+        item: Item::Tabs,
+        rect: Rect::new(min.x, min.y, panel.size().x - 120.0, ROW),
     }
 }
 /// The title column stays left so that the scene remains visible.
@@ -261,6 +379,9 @@ impl Menu {
                 Command::Activate(item)
             });
         }
+        if i.page != 0 && rows[0].item == Item::Tabs {
+            out.push(Command::Adjust(Item::Tabs, i.page));
+        }
         if i.back.pressed || i.pause.pressed {
             out.push(Command::Back);
         }
@@ -328,6 +449,8 @@ mod tests {
         can_continue: true,
         can_exit: true,
         touch: true,
+        phone: false,
+        section: Section::Audio,
     };
 
     fn press() -> Btn {

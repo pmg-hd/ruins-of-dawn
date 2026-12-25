@@ -285,7 +285,7 @@ fn pale(m: Mat) -> bool {
 fn sites(spots: Vec<(Vec3, bool)>, dice: &mut Dice) -> Vec<Site> {
     const REACH: f32 = 3.4;
     let ground = |p: Vec3| spots.iter().filter(|q| (q.0 - p).with_y(0.0).length() < 3.0).map(|q| q.0.y).fold(f32::MAX, f32::min);
-    let mut order: Vec<(bool, usize)> = spots.iter().enumerate().map(|(k, p)| (p.0.y - ground(p.0) < 0.4, k)).collect();
+    let mut order: Vec<(bool, usize)> = spots.iter().enumerate().map(|(k, p)| (!p.1 || p.0.y - ground(p.0) < 0.4, k)).collect();
     order.sort();
     let mut spots = apart(order.into_iter().map(|(_, k)| spots[k]), 0.36, |p| p.0);
     let centers = apart(spots.iter().map(|p| p.0), 6.0, |p| *p);

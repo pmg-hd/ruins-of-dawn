@@ -1,5 +1,11 @@
 //! wgpu device + SDL3 surface. Also works without a window (screenshots and tests).
-use std::path::Path;
+use std::{
+    path::Path,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering::Relaxed},
+    },
+};
 
 pub struct Gpu {
     pub adapter: wgpu::Adapter,
@@ -7,9 +13,21 @@ pub struct Gpu {
     pub queue: wgpu::Queue,
     pub format: wgpu::TextureFormat,
     pub size: (u32, u32),
+    /// Height of the tallest monitor the window may move to: text is made for that once.
+    pub tallest: u32,
     pub surface: Option<wgpu::Surface<'static>>,
     config: Option<wgpu::SurfaceConfiguration>,
     instance: wgpu::Instance,
+    vsync: bool,
+    exhausted: Arc<AtomicBool>,
+}
+
+/// Waiting for the monitor never tears. Without waiting, a mode that replaces the waiting frame still serves where tearing is not offered.
+fn present_mode(offered: &[wgpu::PresentMode], vsync: bool) -> wgpu::PresentMode {
+    use wgpu::PresentMode::*;
+    let wanted: &[_] = if vsync { &[Fifo] } else { &[Immediate, Mailbox] };
+    // Every surface has this one.
+    wanted.iter().copied().find(|m| offered.contains(m)).unwrap_or(Fifo)
 }
 
 impl Gpu {
@@ -32,16 +50,24 @@ impl Gpu {
             ..Default::default()
         }))
         .map_err(|e| format!("could not open the GPU: {e}"))?;
+        let exhausted = Arc::new(AtomicBool::new(false));
         if window.is_some() {
             // By default wgpu panics, which would close the game over a single bad frame.
-            device.on_uncaptured_error(std::sync::Arc::new(|e: wgpu::Error| sdl3::log::log(&format!("GPU: {e}"))));
+            let flag = exhausted.clone();
+            device.on_uncaptured_error(Arc::new(move |e: wgpu::Error| {
+                if matches!(e, wgpu::Error::OutOfMemory { .. }) { flag.store(true, Relaxed) }
+                sdl3::log::log(&format!("GPU: {e}"))
+            }));
             device.set_device_lost_callback(|why, msg| sdl3::log::log(&format!("GPU lost: {why:?} {msg}")));
         }
         let mut gpu = Self {
             adapter, device, queue, instance, surface,
             format: wgpu::TextureFormat::Rgba8UnormSrgb,
             size: (size.0.max(1), size.1.max(1)),
+            tallest: 0,
             config: None,
+            vsync: true,
+            exhausted,
         };
         gpu.configure()?;
         Ok(gpu)
@@ -61,7 +87,7 @@ impl Gpu {
             .get_default_config(&self.adapter, self.size.0, self.size.1)
             .ok_or("the surface is not supported by the GPU")?;
         c.format = caps.formats.iter().copied().find(|f| f.has_srgb_suffix()).unwrap_or(c.format);
-        c.present_mode = wgpu::PresentMode::AutoVsync;
+        c.present_mode = present_mode(&caps.present_modes, self.vsync);
         self.format = c.format;
         self.config = Some(c);
         self.apply_config()
@@ -73,6 +99,16 @@ impl Gpu {
         surface.configure(&self.device, c);
         pollster::block_on(scope.pop()).map_or(Ok(()), |e| Err(e.to_string()))
     }
+
+    pub fn set_vsync(&mut self, on: bool) {
+        if self.vsync == on { return }
+        self.vsync = on;
+        if self.configure().is_err() { self.surface = None }
+        if let Some(c) = &self.config { sdl3::log::log(&format!("vertical sync {on}: {:?}", c.present_mode)) }
+    }
+
+    /// Memory ran out since the last call.
+    pub fn exhausted(&self) -> bool { self.exhausted.swap(false, Relaxed) }
 
     pub fn resize(&mut self, w: u32, h: u32) {
         if w == 0 || h == 0 { return }
@@ -109,6 +145,24 @@ impl Gpu {
             T::Lost => { self.surface = None; None }
             _ => None,
         }
+    }
+
+    /// Fills the window with one colour, so that it does not stay blank while the game loads.
+    pub fn fill(&mut self, color: wgpu::Color) {
+        let Some(t) = self.acquire() else { return };
+        let view = t.texture.create_view(&Default::default());
+        let mut enc = self.device.create_command_encoder(&Default::default());
+        enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: &view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations { load: wgpu::LoadOp::Clear(color), store: wgpu::StoreOp::Store },
+            })],
+            ..Default::default()
+        });
+        self.queue.submit([enc.finish()]);
+        self.queue.present(t);
     }
 
     pub fn offscreen(&self) -> wgpu::Texture {
@@ -150,5 +204,20 @@ impl Gpu {
             px.extend_from_slice(&data[s..s + w as usize * 4]);
         }
         image::save_buffer(path, &px, w, h, image::ColorType::Rgba8).map_err(|e| e.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use wgpu::PresentMode::*;
+
+    #[test]
+    fn missing_present_modes_fall_back() {
+        let all = [Fifo, FifoRelaxed, Immediate, Mailbox];
+        assert_eq!(present_mode(&all, true), Fifo);
+        assert_eq!(present_mode(&all, false), Immediate);
+        assert_eq!(present_mode(&[Fifo, Mailbox], false), Mailbox);
+        assert_eq!(present_mode(&[Fifo], false), Fifo);
     }
 }

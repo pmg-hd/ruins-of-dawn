@@ -1,8 +1,8 @@
 //! Temple clearing (first fight) and everything of the temple that is only seen from outside.
 use super::{
-    build::{Aabb, Action, Area, Builder, Encounter, Flag, Gate, Mat, Model, Move, buf},
+    build::{Aabb, Action, Area, Builder, Encounter, Flag, Footprint, Gate, Mat, Model, Move, PROUD, SUNK, buf},
     parts::AETHER,
-    shapes::Frame3,
+    shapes::{Buf, Frame3},
 };
 use crate::{
     types::*,
@@ -33,13 +33,13 @@ fn meadow() -> Island {
     Island {
         discs: vec![(vec3(0.0, Y, 166.5), 12.0), (vec3(0.0, Y, 177.0), 25.0)],
         flats: vec![
-            (vec2(0.0, 153.0), 5.0, Y - 0.03),
-            (vec2(0.0, 174.0), 12.5, Y - 0.05),
-            (vec2(0.0, 194.0), 12.0, Y - 0.03),
-            (vec2(-15.0, 194.0), 7.0, Y - 0.03),
-            (vec2(15.0, 194.0), 7.0, Y - 0.03),
-            (vec2(24.0, 175.0), 4.0, Y - 0.03),
-            (vec2(-23.0, 187.0), 4.0, Y - 0.03),
+            (vec2(0.0, 153.0), 5.0, Y - SUNK),
+            (vec2(0.0, 174.0), 12.5, Y - SUNK),
+            (vec2(0.0, 194.0), 12.0, Y - SUNK),
+            (vec2(-15.0, 194.0), 7.0, Y - SUNK),
+            (vec2(15.0, 194.0), 7.0, Y - SUNK),
+            (vec2(24.0, 175.0), 4.0, Y - SUNK),
+            (vec2(-23.0, 187.0), 4.0, Y - SUNK),
         ],
         paths: vec![
             (vec![vec2(0.0, 156.0), vec2(0.0, 166.0)], 1.9),
@@ -66,15 +66,18 @@ fn plaza(b: &mut Builder, isle: &Island) {
     let f = Frame3::at(CENTER);
     b.buf(Mat::Paving, CENTER).lathe(f, &[(9.6, 0.06), (0.0, 0.06)], 48, false);
     b.buf(Mat::Stone, CENTER).lathe(f, &[(10.6, -0.3), (10.6, 0.09), (9.6, 0.09)], 48, false);
-    b.buf(Mat::Gold, CENTER).lathe(f, &[(6.6, 0.075), (6.2, 0.075)], 48, false);
+    b.buf(Mat::Gold, CENTER).lathe(f, &[(6.6, 0.06 + PROUD), (6.2, 0.06 + PROUD)], 48, false);
     for k in 0..16 {
         let a = k as f32 / 16.0 * TAU;
         let len = if k % 2 == 0 { 2.6 } else { 1.6 };
-        let f = Frame3::yaw(CENTER + vec3(a.sin(), 0.0, a.cos()) * (2.0 + len * 0.5) + Vec3::Y * 0.05, a);
+        let f = Frame3::yaw(CENTER + vec3(a.sin(), 0.0, a.cos()) * (2.0 + len * 0.5) + Vec3::Y * 0.055, a);
         b.show_at(Mat::Gold, f, vec3(0.16, 0.03, len * 0.5), Vec3::ONE);
     }
     b.buf(Mat::Gold, CENTER).lathe(f, &[(1.7, 0.09), (0.0, 0.13)], 32, true);
-    b.hull(CENTER - vec3(9.6, 0.3, 9.6), CENTER + vec3(9.6, 0.06, 9.6), Surface::Stone);
+    let mut g = Buf::default();
+    g.lathe(f, &[(10.6, -0.3), (10.6, 0.09), (9.6, 0.09), (9.6, 0.06), (0.0, 0.06)], 32, false);
+    b.mesh_hull(&g, Surface::Stone);
+    b.footprints.push(Footprint { center: vec2(CENTER.x, CENTER.z), half: Vec2::splat(9.6), yaw: 0.0, y: Y + 0.06 });
 
     // Ring of columns, whole and broken: cover for the fight.
     for k in 0..12 {
@@ -167,16 +170,13 @@ fn facade(b: &mut Builder) {
     pediment(b, vec3(0.0, y + 1.7, 195.4), 14.6, 5.2, 5.4);
     // Main wall with the great door.
     b.portal_wall((-x, x), (TEMPLE_Y, top), (200.0, 203.0), vec2(6.4, 9.6));
-    b.show(Mat::Stone, vec3(-x, Y - 14.0, 200.0), vec3(x, TEMPLE_Y, 203.0));
+    b.show(Mat::Stone, vec3(-x, Y - 14.0, 200.0), vec3(x, TEMPLE_Y - 0.2, 203.0));
     for s in [-1.0, 1.0] {
-        b.show(Mat::Stone, vec3(s * 16.8 - 4.8, Y - 12.0, 199.2), vec3(s * 16.8 + 4.8, TEMPLE_Y + 0.4, 208.0));
-        tower(b, vec3(s * 17.4, TEMPLE_Y, 204.0), 4.0, 27.0);
-        for k in 0..2 {
-            let bx = s * (10.6 + 0.01 * k as f32);
-            b.banner(vec3(bx, TEMPLE_Y + 10.4, 200.4), -Vec3::Z, 2.3, 7.0);
-        }
+        b.solid(Mat::Stone, vec3(s * 16.8 - 4.8, Y - 12.0, 199.2), vec3(s * 16.8 + 4.8, TEMPLE_Y + 0.3, 208.0));
+        tower(b, vec3(s * 17.2, TEMPLE_Y, 203.8), 4.0, 27.0);
+        b.banner(vec3(s * 10.6, TEMPLE_Y + 10.4, 200.0), -Vec3::Z, 2.3, 7.0);
     }
-    b.gold_band(vec3(-x, top - 1.6, 200.0), vec3(x, top - 1.6, 200.0), -Vec3::Z, 0.9);
+    b.gold_band(vec3(-x + 0.1, top - 1.6, 200.0), vec3(x - 0.1, top - 1.6, 200.0), -Vec3::Z, 0.9);
     b.show(Mat::Stone, vec3(-x - 0.5, top, 199.4), vec3(x + 0.5, top + 0.8, 204.0));
     door(b);
     super::seals::door_emblems(b, vec3(0.0, TEMPLE_Y + 11.1, 199.98), 1.5);
@@ -218,12 +218,18 @@ fn tower(b: &mut Builder, base: Vec3, half: f32, h: f32) {
     let mut y = base.y;
     for (k, (w, seg)) in [(half, 0.5), (half * 0.88, 0.32), (half * 0.76, 0.18)].into_iter().enumerate() {
         let top = y + h * seg;
-        b.show(Mat::Stone, vec3(base.x - w, y, base.z - w), vec3(base.x + w, top, base.z + w));
+        let (lo, hi) = (vec3(base.x - w, y, base.z - w), vec3(base.x + w, top, base.z + w));
+        b.show(Mat::Stone, lo, hi);
+        if k == 0 {
+            b.hull(lo, hi, Surface::Stone);
+        }
         b.show(Mat::Stone, vec3(base.x - w - 0.3, top - 0.5, base.z - w - 0.3), vec3(base.x + w + 0.3, top, base.z + w + 0.3));
-        b.gold_band(vec3(base.x - w, top - 1.4, base.z - w), vec3(base.x + w, top - 1.4, base.z - w), -Vec3::Z, 0.6);
+        // The frieze reaches the cornice: a strip of wall between them would be thinner than a pixel from afar.
+        let y0 = top - 1.05;
+        b.gold_band(vec3(base.x - w, y0, base.z - w), vec3(base.x + w, y0, base.z - w), -Vec3::Z, 0.6);
         for s in [-1.0, 1.0] {
             let n = vec3(s, 0.0, 0.0);
-            b.gold_band(vec3(base.x + s * w, top - 1.4, base.z - w), vec3(base.x + s * w, top - 1.4, base.z + w), n, 0.6);
+            b.gold_band(vec3(base.x + s * w, y0, base.z - w), vec3(base.x + s * w, y0, base.z + w), n, 0.6);
         }
         if k < 2 {
             let f = Frame3::at(vec3(base.x, y + (top - y) * 0.45, base.z - w - 0.02));
@@ -240,11 +246,11 @@ fn massing(b: &mut Builder) {
     let s = Mat::Stone;
     for side in [-1.0f32, 1.0] {
         let (a, c) = (side * 10.05, side * 19.0);
-        b.show(s, vec3(a.min(c), 0.0, 203.0), vec3(a.max(c), 37.5, 245.0));
+        b.show(s, vec3(a.min(c), 0.0, 203.0), vec3(a.max(c), 37.4, 245.0));
     }
-    b.show(s, vec3(-19.0, 35.9, 203.0), vec3(19.0, 37.5, 245.0));
-    b.show(s, vec3(-23.0, -4.0, 245.0), vec3(23.0, 35.0, 300.0));
-    b.show(s, vec3(-21.0, -6.0, 300.0), vec3(21.0, 42.0, 357.0));
+    b.show(s, vec3(-19.1, 35.9, 203.0), vec3(19.1, 37.5, 245.1));
+    b.show(s, vec3(-23.0, -4.0, 245.0), vec3(23.0, 35.3, 300.0));
+    b.show(s, vec3(-21.0, -6.0, 300.0), vec3(21.0, 42.3, 357.0));
     b.dome(vec3(0.0, 37.5, 226.0), 11.0, 5.0);
     b.dome(vec3(-13.0, 35.0, 262.0), 6.0, 2.5);
     b.dome(vec3(13.0, 35.0, 262.0), 6.0, 2.5);
@@ -323,7 +329,8 @@ fn door(b: &mut Builder) {
     g.lathe(f, &[(1.5, 0.0), (1.42, 0.14), (1.1, 0.16), (1.02, 0.08)], 32, true);
     buf(&mut m, Mat::Glow).lathe(f, &[(0.62, 0.05), (0.5, 0.2), (0.0, 0.28)], 24, true);
     let model = b.model(m);
-    let pos = vec3(0.0, TEMPLE_Y + 4.85, 201.5);
+    // Close behind the frame: a deep reveal is a slit thinner than a pixel from the other end of the clearing.
+    let pos = vec3(0.0, TEMPLE_Y + 4.85, 200.62);
     let col = b.hull(pos - half, pos + half, Surface::Stone);
     b.level.gates.push(Gate { model, col, pos, travel: Vec3::Y * -9.9, open_when: Some(Flag::DoorOpen), shut_when: None, secs: 4.0 });
     b.level.lamps.push(PointLight { pos: pos + vec3(0.0, 1.9, -1.5), color: AETHER, radius: 7.0 });

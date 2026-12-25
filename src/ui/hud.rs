@@ -5,7 +5,7 @@ use super::{
     paint::{Painter, Rect},
     text::{Align, Paragraph, Style, display, sans},
     theme::{self, approach, ease_back, ease_in_out, ease_out, ramp},
-    touch,
+    touch::{self, Layout},
 };
 use crate::{
     i18n::{t, tf},
@@ -72,8 +72,10 @@ impl Counter {
 /// Eased copies of the values in `Hud`.
 #[derive(Default)]
 pub struct HudState {
+    /// It has seen the game. Until then nothing may ease from zero, or a healthy Kaia seems to recover.
+    pub started: bool,
     time: f32,
-    hp: f32,
+    pub hp: f32,
     /// Trails behind `hp` to show how much a hit took.
     hp_lag: f32,
     focus: f32,
@@ -87,6 +89,7 @@ pub struct HudState {
     lock: f32,
     reticle: f32,
     cover: f32,
+    fight: f32,
     boss: Lingering<&'static str>,
     boss_hp: f32,
     boss_lag: f32,
@@ -96,6 +99,9 @@ pub struct HudState {
 
 impl HudState {
     pub fn update(&mut self, dt: f32, h: &Hud) {
+        if !self.started {
+            *self = Self::starting(h);
+        }
         self.time += dt;
         approach(&mut self.hp, h.hp, 12.0, dt);
         let lag = if h.hp > self.hp_lag { 12.0 } else { 2.2 };
@@ -115,6 +121,7 @@ impl HudState {
             dt,
         );
         approach(&mut self.cover, h.cover, 5.0, dt);
+        approach(&mut self.fight, if h.fight { 1.0 } else { 0.0 }, 5.0, dt);
         self.medkits.update(h.medkits, dt);
         self.gems.update(h.gems, dt);
         self.secrets.update(h.secrets, dt);
@@ -148,25 +155,32 @@ impl HudState {
             self.boss_phase_age = 0.0;
         }
     }
-    /// State that has finished easing, for screenshots taken without the frames before them.
-    pub fn settled(h: &Hud, time: f32) -> Self {
-        let shown = |on: bool| if on { 1.0 } else { 0.0 };
+    /// What she brings along into the first frame; everything else appears as usual.
+    pub fn starting(h: &Hud) -> Self {
         let still = |value| Counter {
             value,
             ..Default::default()
         };
+        Self {
+            started: true,
+            hp: h.hp,
+            hp_lag: h.hp,
+            focus: h.focus,
+            medkits: still(h.medkits),
+            gems: still(h.gems),
+            secrets: still(h.secrets),
+            ..Default::default()
+        }
+    }
+    /// State that has finished easing, for screenshots taken without the frames before them.
+    pub fn settled(h: &Hud, time: f32) -> Self {
+        let shown = |on: bool| if on { 1.0 } else { 0.0 };
         let (boss, boss_hp, phase) = h
             .boss
             .map_or((None, 0.0, 1), |(n, hp, phase)| (Some(n), hp, phase));
         Self {
             time,
-            hp: h.hp,
-            hp_lag: h.hp,
-            focus: h.focus,
             heat: h.heat,
-            medkits: still(h.medkits),
-            gems: still(h.gems),
-            secrets: still(h.secrets),
             objective: h.objective,
             objective_age: 2.0,
             prompt: Lingering {
@@ -176,6 +190,7 @@ impl HudState {
             lock: shown(h.lock.is_some()),
             reticle: shown(h.reticle),
             cover: h.cover,
+            fight: shown(h.fight),
             boss: Lingering {
                 value: boss,
                 shown: shown(boss.is_some()),
@@ -184,6 +199,7 @@ impl HudState {
             boss_lag: boss_hp,
             boss_phase: phase,
             boss_phase_age: 10.0,
+            ..Self::starting(h)
         }
     }
     /// The objective toast returns when play resumes, as a reminder.
@@ -191,14 +207,17 @@ impl HudState {
         self.objective_age = self.objective_age.min(OBJECTIVE_SECONDS - 3.0).max(0.6);
     }
 
-    pub fn draw(&self, p: &mut Painter, h: &Hud, icons: &IconSet) {
+    pub fn draw(&self, p: &mut Painter, h: &Hud, icons: &IconSet, layout: Layout) {
+        if !self.started {
+            return Self::starting(h).draw(p, h, icons, layout);
+        }
         let left = touch::safe_margin(p.w);
-        self.draw_cover(p, icons);
+        self.draw_cover(p, corner(p, icons.device, layout));
         self.draw_vitals(p, vec2(left + 58.0, 64.0));
         self.draw_objective(p, vec2(left + 18.0, 138.0), icons);
         self.draw_reticle(p, h);
         self.draw_boss(p);
-        self.draw_prompt(p, icons);
+        self.draw_prompt(p, icons, layout);
     }
 
     fn draw_vitals(&self, p: &mut Painter, c: Vec2) {
@@ -300,13 +319,16 @@ impl HudState {
             sans(19.0).shadow(0.8),
             300.0,
         );
-        p.with_alpha(show * (1.0 - 0.45 * rest), |p| {
+        p.with_alpha(show * (1.0 - 0.1 * rest), |p| {
             p.with_offset(vec2((show - 1.0) * 30.0, 0.0), |p| {
-                let toast = 1.0 - rest;
                 let bottom = at.y + 16.0 + text.height();
-                let middle = vec2(at.x + 120.0, (at.y + bottom) * 0.5);
-                let radii = vec2(330.0, bottom - at.y + 50.0);
-                p.glow(middle, radii, theme::ABYSS.with_w(0.5 * toast));
+                // Dark plate that fades out to the right, or pale text gets lost before clouds and sunlit stone.
+                let plate = Rect::new(at.x - 14.0, at.y - 18.0, 372.0, bottom - at.y + 30.0);
+                let dark = 0.84 - 0.16 * rest;
+                p.rounded(plate, 10.0, |v| {
+                    let across = (v.x - plate.min.x) / plate.size().x;
+                    theme::ABYSS.with_w(dark * (2.0 - 2.0 * across).min(1.0))
+                });
                 p.star(vec2(at.x, at.y), 9.0, 0.0, theme::GOLD);
                 let label = display(17.0)
                     .color(theme::GOLD_BRIGHT)
@@ -480,9 +502,9 @@ impl HudState {
         }
     }
 
-    /// The sides of the screen darken like leaves around the eyes while nobody can see her.
-    fn draw_cover(&self, p: &mut Painter, icons: &IconSet) {
-        let show = ((self.cover - 0.3) / 0.4).clamp(0.0, 1.0);
+    /// The sides of the screen darken like leaves around the eyes while nobody can see her. A fight matters more.
+    fn draw_cover(&self, p: &mut Painter, right: f32) {
+        let show = ((self.cover - 0.3) / 0.4).clamp(0.0, 1.0) * (1.0 - 0.65 * self.fight);
         if show < 0.02 {
             return;
         }
@@ -495,17 +517,29 @@ impl HudState {
             );
         }
         p.with_alpha(show, |p| {
-            const ICON: f32 = 26.0;
-            let (icon, style, label) = (Icon::Do(Action::Crouch), sans(18.0), t("ui.hud.hidden"));
-            let icon_w = icons.width(p.fonts, icon, ICON);
-            let left = (p.w - icon_w - 10.0 - p.fonts.width(&style, label)) * 0.5;
-            icons.draw(p, icon, vec2(left, 46.0), ICON);
-            p.text(vec2(left + icon_w + 10.0, 46.0), Align::Left, &style, label);
+            let (style, label) = (sans(19.0).color(theme::HEALTH), t("ui.hud.hidden"));
+            let width = p.fonts.width(&style, label) + 66.0;
+            let r = Rect::new(right - width, 36.0, width, 40.0);
+            p.glow(
+                r.center(),
+                vec2(width * 0.75, 44.0),
+                theme::ABYSS.with_w(0.5),
+            );
+            p.rounded(r, 20.0, |_| LEAVES.with_w(0.88));
+            p.rounded_outline(r.grow(-3.0), 17.0, 1.1, theme::HEALTH.with_w(0.65));
+            let icon = vec2(r.min.x + 28.0, r.center().y);
+            icons::leaf(p, icon, 13.0, theme::HEALTH);
+            p.text(
+                vec2(r.min.x + 48.0, r.center().y),
+                Align::Left,
+                &style,
+                label,
+            );
         });
     }
 
     /// Beside Kaia so that it never covers her; on touch screens above the buttons it refers to.
-    fn draw_prompt(&self, p: &mut Painter, icons: &IconSet) {
+    fn draw_prompt(&self, p: &mut Painter, icons: &IconSet, layout: Layout) {
         let Some(key) = self.prompt.value.filter(|_| self.prompt.shown > 0.02) else {
             return;
         };
@@ -513,13 +547,13 @@ impl HudState {
         if icons.minimal {
             // The other prompts are the label of the context button.
             if thumb_action(key) == Action::Jump {
-                let at = (touch::jump_label(p.w), Align::Center);
+                let at = (layout.jump_label(p.w), Align::Center);
                 p.with_alpha(show, |p| pill(p, None, t(key), at, (144.0, 44.0)));
             }
             return;
         }
         let (at, side) = if icons.device == Device::Touch {
-            (touch::prompt_corner(p.w), Align::Right)
+            (layout.prompt_corner(p.w), Align::Right)
         } else {
             (vec2(p.w * 0.5 + 132.0, p.h * 0.5 + 40.0), Align::Left)
         };
@@ -528,6 +562,42 @@ impl HudState {
                 prompt_pill(p, icons, key, at, side)
             });
         });
+    }
+}
+
+/// Right end of what is shown in the top right corner; on a touch screen the buttons there come first.
+fn corner(p: &Painter, device: Device, layout: Layout) -> f32 {
+    if device == Device::Touch {
+        layout.top_span(p.w) - 14.0
+    } else {
+        p.w - touch::safe_margin(p.w) - 8.0
+    }
+}
+
+/// Counts frames over half a second at a time, so that the number can be read.
+#[derive(Default)]
+pub struct Fps {
+    frames: u32,
+    time: f32,
+    shown: f32,
+}
+impl Fps {
+    pub fn update(&mut self, dt: f32) {
+        (self.frames, self.time) = (self.frames + 1, self.time + dt);
+        if self.time >= 0.5 {
+            *self = Self {
+                shown: self.frames as f32 / self.time,
+                ..Default::default()
+            };
+        }
+    }
+    pub fn draw(&self, p: &mut Painter, device: Device, layout: Layout) {
+        if self.shown == 0.0 {
+            return;
+        }
+        let text = tf("ui.fps", &[("n", &format!("{:.0}", self.shown))]);
+        let at = vec2(corner(p, device, layout), 18.0);
+        p.text(at, Align::Right, &sans(16.0).shadow(0.95), &text);
     }
 }
 
@@ -675,6 +745,10 @@ mod tests {
             boss: Some(("enemy.boss", 0.8, 1)),
             ..Default::default()
         };
+        s.update(1.0 / 60.0, &Hud { hp: 0.5, ..h });
+        assert_eq!((s.hp, s.medkits.alpha()), (0.5, 0.0), "no news at first");
+        s.update(1.0 / 60.0, &Hud { hp: 1.0, ..h });
+        assert!(s.hp > 0.5 && s.hp < 0.9);
         for _ in 0..240 {
             s.update(1.0 / 60.0, &h);
         }

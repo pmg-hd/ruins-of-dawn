@@ -3,6 +3,14 @@ struct Light {
     pos_radius: vec4f,
     color: vec4f,
 }
+struct Room {
+    lo: vec4f,      // corner, w = depth where the room takes over
+    scale: vec4f,   // cells per metre
+}
+struct Mover {
+    center: vec4f,  // w = radius around the core
+    core: vec4f,    // half the size, w = squared distance from the centre where its effect ends
+}
 struct Globals {
     view_proj: mat4x4f,
     inv_view_proj: mat4x4f,
@@ -19,8 +27,10 @@ struct Globals {
     screen: vec4f,         // size, 1 / size
     shadow: vec4f,         // 1 / cascade size, texel sizes in metres, far radius
     shadow_center: vec4f,  // xyz, w = light count
-    misc: vec4f,           // x = outline scale for the field of view, y = steps of the cloud sea, z = thinnest outline at 1 m, in metres
+    misc: vec4f,           // x = outline scale for the field of view, y = steps of the cloud sea, z = thinnest outline at 1 m, in metres, w = number of movers
     lights: array<Light, 16>,
+    rooms: array<Room, 16>,
+    movers: array<Mover, 12>,
 }
 
 @group(0) @binding(0) var<uniform> g: Globals;
@@ -33,6 +43,9 @@ struct Globals {
 @group(0) @binding(5) var cloud_tex: texture_2d<f32>;
 @group(0) @binding(6) var smp: sampler;
 @group(0) @binding(7) var nearest_smp: sampler;
+// Ambient light of the scenery in cells, see `light.rs`: colour, and the side it comes from with the openness in alpha.
+@group(0) @binding(8) var room_color: texture_3d<f32>;
+@group(0) @binding(9) var room_from: texture_3d<f32>;
 
 const PI: f32 = 3.14159265;
 

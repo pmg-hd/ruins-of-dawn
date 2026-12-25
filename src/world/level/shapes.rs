@@ -307,8 +307,12 @@ impl Buf {
                 s.quad(q.map(|v| f.p(v.extend(hz * side))), n, uv, shade);
             };
             let x = w * 0.5;
-            poly(self, [vec2(-x, 0.0), vec2(-r, 0.0), vec2(-r, h), vec2(-x, h)]);
-            poly(self, [vec2(r, 0.0), vec2(x, 0.0), vec2(x, h), vec2(r, h)]);
+            // Split where the pieces of the middle meet: along edges that do not match, light gets through.
+            for (a, b, y) in [(-x, -r, rim[0].y), (r, x, rim[N].y)] {
+                for (y0, y1) in [(0.0, sill), (sill, y), (y, h)].into_iter().filter(|(y0, y1)| y1 > y0) {
+                    poly(self, [vec2(a, y0), vec2(b, y0), vec2(b, y1), vec2(a, y1)]);
+                }
+            }
             if sill > 0.0 {
                 poly(self, [vec2(-r, 0.0), vec2(r, 0.0), vec2(r, sill), vec2(-r, sill)]);
             }
@@ -316,6 +320,13 @@ impl Buf {
                 let (a, b) = (rim[k], rim[k + 1]);
                 poly(self, [a, b, vec2(b.x, h), vec2(a.x, h)]);
             }
+        }
+        // Ends and top, for the walls that stand alone.
+        let (x, scale) = (w * 0.5, self.uv_scale);
+        for (a, b, n) in [(vec2(x, 0.0), vec2(x, h), Vec3::X), (vec2(-x, h), vec2(-x, 0.0), -Vec3::X), (vec2(x, h), vec2(-x, h), Vec3::Y)] {
+            let p = [a.extend(-hz), a.extend(hz), b.extend(hz), b.extend(-hz)];
+            let shade = p.map(|v| 1.0 - self.ground_shade * (1.0 - v.y / h));
+            self.quad(p.map(|v| f.p(v)), f.rot * n, p.map(|v| box_uv(v + f.rot.inverse() * f.at, n, scale)), shade);
         }
         // Reveal: the inner faces of the opening.
         let mut path = vec![vec2(-r, sill)];

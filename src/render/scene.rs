@@ -1,6 +1,6 @@
 //! Turns the draws of a `Frame` into culled, instanced and sorted batches.
 use super::{
-    Settings,
+    Settings, movers,
     pipelines::{Cull, MeshKey, Pass},
     store::{FaceAnchor, GpuMaterial, Mesh, Store},
     uniforms::*,
@@ -243,7 +243,7 @@ fn instance(d: &Draw, grow: f32) -> Instance {
     Instance {
         rows: rows(&xf),
         tint: lin(d.tint.truncate()).extend(d.tint.w).to_array(),
-        fx: [d.flash, d.dissolve, phase, 0.0],
+        fx: [d.flash, d.dissolve, phase, movers::moves(d) as u8 as f32],
     }
 }
 

@@ -72,7 +72,17 @@ pub enum PostPass {
     /// Also reads the shadow atlas: group 0 holds the globals and group 1 the source.
     Shafts,
     Smooth,
+    Occlude,
+    Soften,
     Composite,
+}
+
+/// The pipelines that depend on the antialiasing and on the shadows.
+#[derive(Default)]
+struct ScenePipelines {
+    meshes: HashMap<MeshKey, wgpu::RenderPipeline>,
+    sky: Option<wgpu::RenderPipeline>,
+    particles: Option<wgpu::RenderPipeline>,
 }
 
 pub struct Pipelines {
@@ -94,9 +104,9 @@ pub struct Pipelines {
     pub hdr_format: wgpu::TextureFormat,
     samples: u32,
     shadow_taps: u32,
-    meshes: HashMap<MeshKey, wgpu::RenderPipeline>,
-    sky: Option<wgpu::RenderPipeline>,
-    particles: Option<wgpu::RenderPipeline>,
+    scene: ScenePipelines,
+    /// Those of the settings used before, by samples and shadow taps: going back to them is immediate.
+    unused: HashMap<(u32, u32), ScenePipelines>,
     post: HashMap<PostPass, wgpu::RenderPipeline>,
     ui: Option<wgpu::RenderPipeline>,
     /// Format of the window the composite and UI pipelines were built for.
@@ -119,6 +129,7 @@ fn texture(sample_type: wgpu::TextureSampleType) -> BindingType {
     BindingType::Texture { sample_type, view_dimension: wgpu::TextureViewDimension::D2, multisampled: false }
 }
 
+const VOLUME: BindingType = BindingType::Texture { sample_type: COLOR, view_dimension: wgpu::TextureViewDimension::D3, multisampled: false };
 const COLOR: wgpu::TextureSampleType = wgpu::TextureSampleType::Float { filterable: true };
 const RAW: wgpu::TextureSampleType = wgpu::TextureSampleType::Float { filterable: false };
 const LINEAR: BindingType = BindingType::Sampler(wgpu::SamplerBindingType::Filtering);
@@ -142,8 +153,10 @@ impl Layouts {
                     entry(3, FRAG, texture(RAW)),
                     entry(4, FRAG, texture(COLOR)),
                     entry(5, FRAG, texture(COLOR)),
-                    entry(6, FRAG, LINEAR),
+                    entry(6, BOTH, LINEAR),
                     entry(7, FRAG, BindingType::Sampler(wgpu::SamplerBindingType::NonFiltering)),
+                    entry(8, BOTH, VOLUME),
+                    entry(9, BOTH, VOLUME),
                 ],
             ),
             globals_depth: make("globals depth", &[entry(0, BOTH, uniform::<Globals>(false))]),
@@ -165,6 +178,7 @@ impl Layouts {
                     entry(2, FRAG, texture(COLOR)),
                     entry(3, FRAG, texture(COLOR)),
                     entry(4, FRAG, LINEAR),
+                    entry(5, FRAG, texture(COLOR)),
                 ],
             ),
             ui: make("ui", &[entry(0, BOTH, uniform::<UiU>(false))]),
@@ -246,7 +260,7 @@ impl Pipelines {
             particle_module: shader!(d, "common", "lighting", "particles"),
             shafts_module: shader!(d, "common", "lighting", "shafts"),
             clouds_module: shader!(d, "common", "clouds"),
-            post_module: shader!(d, "post"),
+            post_module: shader!(d, "post", "occlusion"),
             ui_module: shader!(d, "ui"),
             static_layout: layout("static", &[Some(globals), Some(material)]),
             skinned_layout: layout("skinned", &[Some(globals), Some(material), Some(skin)]),
@@ -259,23 +273,22 @@ impl Pipelines {
             hdr_format,
             samples: 1,
             shadow_taps: 9,
-            meshes: HashMap::new(),
-            sky: None,
-            particles: None,
+            scene: ScenePipelines::default(),
+            unused: HashMap::new(),
             post: HashMap::new(),
             ui: None,
             target_format: gpu.format,
         }
     }
 
-    /// Drops the pipelines that no longer match; `ensure_*` rebuilds them. Returns true if the mesh ones are gone.
+    /// Puts away the pipelines that no longer match; `ensure_*` builds what is missing. Returns true if the mesh ones changed.
     pub fn configure(&mut self, samples: u32, shadow_taps: u32, target_format: wgpu::TextureFormat) -> bool {
         let stale = (samples, shadow_taps) != (self.samples, self.shadow_taps);
         if stale {
+            let next = self.unused.remove(&(samples, shadow_taps)).unwrap_or_default();
+            let last = std::mem::replace(&mut self.scene, next);
+            self.unused.insert((self.samples, self.shadow_taps), last);
             (self.samples, self.shadow_taps) = (samples, shadow_taps);
-            self.meshes.clear();
-            self.sky = None;
-            self.particles = None;
         }
         if target_format != self.target_format {
             self.target_format = target_format;
@@ -286,16 +299,16 @@ impl Pipelines {
     }
 
     pub fn ensure_fixed(&mut self, gpu: &Gpu) {
-        if self.sky.is_none() {
-            self.sky = Some(self.build_sky(gpu));
+        if self.scene.sky.is_none() {
+            self.scene.sky = Some(self.build_sky(gpu));
         }
-        if self.particles.is_none() {
-            self.particles = Some(self.build_particles(gpu));
+        if self.scene.particles.is_none() {
+            self.scene.particles = Some(self.build_particles(gpu));
         }
         if self.ui.is_none() {
             self.ui = Some(self.build_ui(gpu));
         }
-        for pass in [PostPass::Bright, PostPass::Down, PostPass::Up, PostPass::Shafts, PostPass::Smooth, PostPass::Composite] {
+        for pass in [PostPass::Bright, PostPass::Down, PostPass::Up, PostPass::Shafts, PostPass::Smooth, PostPass::Occlude, PostPass::Soften, PostPass::Composite] {
             if !self.post.contains_key(&pass) {
                 let p = self.build_post(gpu, pass);
                 self.post.insert(pass, p);
@@ -304,15 +317,15 @@ impl Pipelines {
     }
 
     pub fn ensure_mesh(&mut self, gpu: &Gpu, key: MeshKey) {
-        if !self.meshes.contains_key(&key) {
+        if !self.scene.meshes.contains_key(&key) {
             let p = self.build_mesh(gpu, key);
-            self.meshes.insert(key, p);
+            self.scene.meshes.insert(key, p);
         }
     }
 
-    pub fn mesh(&self, key: &MeshKey) -> Option<&wgpu::RenderPipeline> { self.meshes.get(key) }
-    pub fn sky(&self) -> Option<&wgpu::RenderPipeline> { self.sky.as_ref() }
-    pub fn particles(&self) -> Option<&wgpu::RenderPipeline> { self.particles.as_ref() }
+    pub fn mesh(&self, key: &MeshKey) -> Option<&wgpu::RenderPipeline> { self.scene.meshes.get(key) }
+    pub fn sky(&self) -> Option<&wgpu::RenderPipeline> { self.scene.sky.as_ref() }
+    pub fn particles(&self) -> Option<&wgpu::RenderPipeline> { self.scene.particles.as_ref() }
     pub fn ui(&self) -> Option<&wgpu::RenderPipeline> { self.ui.as_ref() }
     pub fn post(&self, pass: PostPass) -> Option<&wgpu::RenderPipeline> { self.post.get(&pass) }
 
@@ -343,6 +356,7 @@ impl Pipelines {
         let vs = match (k.skinned, k.pass) {
             (false, Pass::Outline) => "vs_static_outline",
             (true, Pass::Outline) => "vs_skinned_outline",
+            (false, Pass::Shadow) => "vs_static_shadow",
             (false, _) => "vs_static",
             (true, _) => "vs_skinned",
         };
@@ -442,6 +456,8 @@ impl Pipelines {
             PostPass::Up => ("fs_up", self.hdr_format, Some(ADDITIVE)),
             PostPass::Shafts => ("fs_shafts", self.hdr_format, None),
             PostPass::Smooth => ("fs_smooth", self.hdr_format, None),
+            PostPass::Occlude => ("fs_occlude", self.hdr_format, None),
+            PostPass::Soften => ("fs_soften", self.hdr_format, None),
             PostPass::Composite => ("fs_composite", self.target_format, None),
         };
         let shafts = pass == PostPass::Shafts;

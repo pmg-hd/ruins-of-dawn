@@ -1,21 +1,92 @@
 //! Ties the systems together: fixed 60 Hz step, event dispatch and `Frame` assembly.
+//!
+//! The screen has its own beat. A step runs as soon as its time begins, and each frame shows the moment it stands for between the last
+//! two steps (`Motion`): movement stays even at every frame rate and in slow motion.
 use crate::{anim::Animator, audio::{Audio, Surroundings}, camera::CameraRig, character::Kaia, combat::Combat, enemies::Enemies, gpu::Gpu, input::TouchView, mood::{Facts, NEAR, Reader},
-    player::Player, render::{Quality, Renderer}, types::*, ui::{Hud, Run, Screen, TouchLayout, Ui, UiAction, touch::Situation}, voice::Voice, world::{World, physics::Physics}};
+    player::Player, render::Renderer, types::*, ui::{Hud, Run, Screen, TouchLayout, Ui, UiAction, Video, touch::{Layout, Situation}}, voice::{Line, Voice}, world::{World, physics::Physics}};
+use std::collections::HashMap;
 
 pub const STEP: f32 = 1.0 / 60.0;
+/// Frames that last hardly longer than a step, in seconds, do not make the next one start.
+const SLACK: f32 = 1e-4;
 
 /// Changes the platform layer has to apply.
-#[derive(Clone, Copy, Debug, PartialEq)] pub enum Request { Exit, Quality(Quality), Rumble(f32, f32) }
+#[derive(Clone, Copy, Debug, PartialEq)] pub enum Request { Exit, Video(Video), Rumble(f32, f32) }
 
 pub struct Game {
     pub world: World, pub ph: Physics, pub player: Player, pub cam: CameraRig, pub enemies: Enemies, pub combat: Combat, pub kaia: Kaia,
     pub anim: Animator, pub ui: Ui, pub checkpoint: u32, pub particles: crate::particles::Particles,
-    time: f32, acc: f32, slowmo: f32, hurt: f32, fade: f32, dead_t: f32, fps: f32, mood: Reader, voice: Voice, stats: Stats, /// Input that waits for the next fixed step: above 60 Hz many frames run none.
+    time: f32, /// How far the picture is ahead of the simulation; mostly negative.
+    acc: f32, motion: Motion, slowmo: f32, hurt: f32, fade: f32, dead_t: f32, mood: Reader, voice: Voice, voice_gain: f32, stats: Stats, /// Input that waits for the next fixed step: above 60 Hz many frames run none.
     pending: Input,
     /// Where she last rustled through high grass.
     grass: Option<Vec3>,
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)] #[serde(default)] pub struct Stats { pub shots: u32, pub hits: u32, pub kills: u32, pub deaths: u32, pub seconds: f32 }
+
+/// How far everything went in the last step.
+#[derive(Default)]
+struct Motion {
+    /// Present place, and what leads back to the one before.
+    draws: HashMap<MeshId, Vec<(Mat4, Mat4)>>,
+    /// The same with the direction of streaks.
+    sprites: HashMap<Sprite, Vec<([Vec3; 2], [Vec3; 2])>>,
+    skinned: Vec<SkinnedDraw>,
+    /// Position and tilt of Kaia one step ago.
+    player: Option<(Vec3, Quat)>,
+    targets: Vec<Target>,
+}
+impl Motion {
+    /// Both frames come from the same camera, which makes them list the same things in the same order.
+    fn between(old: Frame, new: &Frame) -> Self {
+        /// Metres per step: whatever goes farther was put there.
+        const LEAP: f32 = 1.0;
+        let mut m = Self::default();
+        let same = |a: &Draw, b: &Draw| a.mesh == b.mesh && a.xf.w_axis.distance_squared(b.xf.w_axis) < LEAP * LEAP;
+        pairs(&old.draws, &new.draws, same, |a, b| {
+            if a.xf != b.xf { m.draws.entry(b.mesh).or_default().push((b.xf, a.xf - b.xf)) }
+        });
+        let same = |a: &Particle, b: &Particle| (a.sprite, a.additive) == (b.sprite, b.additive) && a.pos.distance_squared(b.pos) < LEAP * LEAP * 0.25;
+        pairs(&old.particles, &new.particles, same, |a, b| {
+            if a.pos != b.pos { m.sprites.entry(b.sprite).or_default().push(([b.pos, b.stretch], [a.pos - b.pos, a.stretch - b.stretch])) }
+        });
+        m.skinned = old.skinned;
+        m
+    }
+    /// Takes the picture back by a part of a step, 0..1.
+    fn rewind(&self, late: f32, f: &mut Frame) {
+        if late <= 0.0 { return }
+        for d in &mut f.draws {
+            let Some(all) = self.draws.get(&d.mesh) else { continue };
+            // What turns to the camera is not quite where it was seen before.
+            let near = |(at, _): &&(Mat4, Mat4)| at.w_axis.distance_squared(d.xf.w_axis) < 0.01;
+            if let Some((_, back)) = all.iter().find(|(at, _)| *at == d.xf).or_else(|| all.iter().find(near)) { d.xf += *back * late }
+        }
+        for p in &mut f.particles {
+            let Some(all) = self.sprites.get(&p.sprite) else { continue };
+            if let Some((_, back)) = all.iter().find(|(at, _)| at[0].distance_squared(p.pos) < 1e-6) { p.pos += back[0] * late; p.stretch += back[1] * late }
+        }
+        for (d, old) in f.skinned.iter_mut().zip(&self.skinned).filter(|(d, old)| d.mesh == old.mesh) {
+            let leap = d.palette.first().zip(old.palette.first()).is_none_or(|(a, b)| a.w_axis.distance(b.w_axis) > 1.0);
+            if leap { continue }
+            for (a, b) in d.palette.iter_mut().zip(&old.palette) { *a += (*b - *a) * late }
+            for (a, b) in d.morphs.iter_mut().zip(&old.morphs) { *a += (*b - *a) * late }
+            d.head_fwd = d.head_fwd.lerp(old.head_fwd, late).normalize_or(d.head_fwd);
+        }
+    }
+}
+/// Calls `f` with everything in `new` and the same thing in `old`. Some may have gone or come.
+fn pairs<T>(old: &[T], new: &[T], same: impl Fn(&T, &T) -> bool, mut f: impl FnMut(&T, &T)) {
+    if old.len() == new.len() { return old.iter().zip(new).filter(|(a, b)| same(a, b)).for_each(|(a, b)| f(a, b)) }
+    /// Pieces of the largest creature.
+    const GONE: usize = 64;
+    let mut rest = old;
+    for b in new {
+        let Some(k) = rest.iter().take(GONE).position(|a| same(a, b)) else { continue };
+        f(&rest[k], b);
+        rest = &rest[k + 1..];
+    }
+}
 
 impl Game {
     pub fn new(gpu: &Gpu, r: &mut Renderer) -> Self {
@@ -25,7 +96,7 @@ impl Game {
         let c = world.checkpoints[0];
         Self { enemies: Enemies::new(gpu, r), combat: Combat::new(gpu, r), kaia: Kaia::new(gpu, r), ui: Ui::new(gpu, r), anim: Animator::new(),
             player: Player::new(c.pos, c.yaw), cam: CameraRig::new(c.yaw), world, ph, checkpoint: 0, particles: Default::default(),
-            time: 0.0, acc: 0.0, slowmo: 0.0, hurt: 0.0, fade: 1.0, dead_t: 0.0, fps: 60.0, mood: Reader::default(), voice: Voice::default(), stats: Stats::default(), pending: Input::default(), grass: None }
+            time: 0.0, acc: 0.0, motion: Motion::default(), slowmo: 0.0, hurt: 0.0, fade: 1.0, dead_t: 0.0, mood: Reader::default(), voice: Voice::default(), voice_gain: 1.0, stats: Stats::default(), pending: Input::default(), grass: None }
     }
 
     /// Jumps to a checkpoint with a consistent world (also used by tests).
@@ -40,6 +111,7 @@ impl Game {
         self.cam.snap(c.pos, c.yaw);
         self.kaia.reset_physics();
         self.dead_t = 0.0; self.slowmo = 0.0; self.fade = 1.0;
+        (self.acc, self.motion) = (0.0, Motion::default());
     }
 
     pub fn new_game(&mut self) {
@@ -67,6 +139,7 @@ impl Game {
         if self.ui.in_game() { self.ui.set_run(Some(self.progress(at))) }
         else if let Some(run) = self.ui.saved_run().cloned() { self.ui.set_run(Some(Run { left: None, ..run })) }
         if self.ui.screen == Screen::Play { self.ui.screen = Screen::Pause }
+        self.ui.save();
     }
     /// Android ends waiting apps when it needs their memory. After a short absence the player finds the game as it was, not the title.
     pub fn reopen(&mut self, now: u64) {
@@ -81,7 +154,6 @@ impl Game {
         let mut req = vec![];
         let mut ev = vec![];
         let dt = dt.clamp(0.0, 0.1);
-        self.fps += (1.0 / dt.max(1e-3) - self.fps) * 0.05;
         if self.ui.screen == Screen::Play && i.pause.pressed { self.ui.screen = Screen::Pause; ev.push(Event::Sfx(Sfx::UiAccept, self.player.pos)); }
         else { for a in self.ui.update(dt, i, &mut ev) { self.ui_action(a, audio, &mut req) } }
 
@@ -95,17 +167,24 @@ impl Game {
             let look = inp.look * self.cam.sensitivity;
             inp.look = look;
             if self.ui.screen == Screen::Play { inp.carry(&self.pending) }
-            while self.acc >= STEP {
+            while self.acc > SLACK {
                 self.acc -= STEP;
+                // Only a picture between two steps needs both.
+                let old = (self.acc < -SLACK).then(|| (self.scene(), (self.player.pos, self.player.tilt), self.enemies.targets()));
                 self.step(&inp, &mut ev);
+                self.motion = old.map_or_else(Motion::default, |(f, player, targets)| Motion { player: Some(player), targets, ..Motion::between(f, &self.scene()) });
                 inp.consume();
             }
             // The flick of the mouse was tuned without the turns of the frames between two steps.
             if inp.device != Device::Touch { inp.look = Vec2::ZERO }
             self.pending = inp.clone();
             inp.look = look;
-            let lock = self.combat.locked.and_then(|id| self.enemies.targets().into_iter().find(|t| t.id == id)).map(|t| t.pos);
+            let lock = self.lock().map(|t| t.pos);
+            // The camera moves with every frame, so it follows her as she is seen.
+            let seen = self.seen_player();
+            let real = (std::mem::replace(&mut self.player.pos, seen.0), std::mem::replace(&mut self.player.tilt, seen.1));
             self.cam.update(dt, &inp, &self.player, lock, &self.world, &self.ph);
+            (self.player.pos, self.player.tilt) = real;
             // The title and the pages opened from it look around slowly.
             if !matches!(self.ui.screen, Screen::Play | Screen::Ending | Screen::Dead) { self.cam.yaw += dt * 0.05 }
         }
@@ -146,8 +225,13 @@ impl Game {
             }
             UiAction::QuitToTitle => { self.leave(None); self.new_game(); self.ui.screen = Screen::Title }
             UiAction::Exit => req.push(Request::Exit),
-            UiAction::Quality(q) => req.push(Request::Quality(q)),
-            UiAction::Volume { music, sfx } => audio.volumes(music, sfx),
+            UiAction::Video(v) => req.push(Request::Video(v)),
+            UiAction::Volume { music, sfx, voice } => {
+                // The engine mixes her voice into the effects: her lines make up for the difference, so the effects never go quite silent.
+                let sfx = if voice > 0.0 { sfx.max(0.02) } else { sfx };
+                self.voice_gain = (voice / sfx.max(0.02)).powi(2);
+                audio.volumes(music, sfx)
+            }
             UiAction::Sensitivity(s) => self.cam.sensitivity = s,
             UiAction::InvertY(b) => self.cam.invert_y = b,
             UiAction::Language(l) => crate::i18n::set(l),
@@ -175,7 +259,7 @@ impl Game {
     }
 
     /// What a thumb could do right now; it decides which touch buttons there are.
-    fn situation(&self) -> Option<Situation> {
+    pub fn situation(&self) -> Option<Situation> {
         if self.ui.screen != Screen::Play { return None }
         const FAR: f32 = 40.0;
         /// Enemies this close are a fight, or soon will be: the pistols lock on from here.
@@ -186,7 +270,7 @@ impl Game {
         let hide = if p.crouching { self.world.cover() > 0.1 } else { self.grass.is_some_and(|at| at.distance(p.pos) < PATCH) };
         let floor = self.ph.ray(p.pos + Vec3::Y * 0.3, Vec3::NEG_Y, FAR).map_or(FAR, |h| h.t - 0.3);
         Some(Situation {
-            full: self.ui.settings().touch == TouchLayout::Full,
+            layout: Layout { full: self.ui.settings().touch == TouchLayout::Full, size: self.ui.settings().touch_size },
             state: p.state,
             prompt: c.prompt.or(p.prompt),
             grapple: p.grapple_at.is_some() && p.can_throw(),
@@ -242,7 +326,7 @@ impl Game {
         for e in ev { match e {
             Event::Sfx(s, p) => { match s { Sfx::Shot => self.stats.shots += 1, Sfx::ShotHit => self.stats.hits += 1, _ => {} }
                 audio.play(s, p);
-                if let Some(l) = self.voice.react(s, p, self.player.pos) { audio.say(l, self.player.chest()) }
+                if let Some(l) = self.voice.react(s, p, self.player.pos) { audio.say(Line { gain: l.gain * self.voice_gain, ..l }, self.player.chest()) }
             }
             Event::Shake(a) => self.cam.shake(a),
             Event::Rumble(s, t) => req.push(Request::Rumble(s, t)),
@@ -257,21 +341,43 @@ impl Game {
         } }
     }
 
-    pub fn frame(&mut self, size: (u32, u32), touch: &TouchView, device: Device) -> Frame {
-        let mut f = Frame { time: self.time, camera: self.cam.cam, env: self.world.env, hurt: self.hurt, fade: self.fade, player_pos: self.player.pos,
-            slowmo: if self.slowmo > 0.0 { 1.0 } else { 0.0 }, ..Default::default() };
+    /// The part of a step by which the picture is behind the simulation, 0..1.
+    fn late(&self) -> f32 { (-self.acc / STEP).clamp(0.0, 1.0) }
+    /// Position and tilt of Kaia in the picture.
+    fn seen_player(&self) -> (Vec3, Quat) {
+        let (pos, tilt) = (self.player.pos, self.player.tilt);
+        match self.motion.player { Some((p, t)) if p.distance(pos) < 1.0 => (pos.lerp(p, self.late()), tilt.slerp(t, self.late())), _ => (pos, tilt) }
+    }
+    /// The enemy she aims at, where the picture shows it.
+    fn lock(&self) -> Option<Target> {
+        let id = self.combat.locked?;
+        let now = self.enemies.targets().into_iter().find(|t| t.id == id)?;
+        let old = self.motion.targets.iter().find(|t| t.id == id && t.pos.distance(now.pos) < 1.0).unwrap_or(&now);
+        Some(Target { pos: now.pos.lerp(old.pos, self.late()), ..now })
+    }
+
+    /// The world as of the last step.
+    fn scene(&self) -> Frame {
+        let mut f = Frame { time: self.time, camera: self.cam.cam, env: self.world.env, player_pos: self.player.pos, ..Default::default() };
         self.world.draw(&mut f);
         self.enemies.draw(&mut f);
         self.combat.draw(&self.kaia, &self.player, &mut f);
         f.skinned.push(self.kaia.draw((self.hurt - 0.75).max(0.0) * 1.4));
         self.particles.draw(&mut f);
+        f
+    }
+
+    pub fn frame(&mut self, size: (u32, u32), touch: &TouchView, device: Device) -> Frame {
+        let mut f = self.scene();
+        self.motion.rewind(self.late(), &mut f);
+        f.time -= self.late() * STEP;
+        f.player_pos = self.seen_player().0;
+        (f.hurt, f.fade, f.slowmo) = (self.hurt, self.fade, if self.slowmo > 0.0 { 1.0 } else { 0.0 });
         let aspect = size.0 as f32 / size.1.max(1) as f32;
-        let lock = self.combat.locked.and_then(|id| self.enemies.targets().into_iter().find(|t| t.id == id))
-            .and_then(|t| project(&self.cam.cam, aspect, t.pos).map(|p| (p, t.hp)));
+        let lock = self.lock().and_then(|t| project(&self.cam.cam, aspect, t.pos).map(|p| (p, t.hp)));
         let hud = Hud { hp: self.player.hp, medkits: self.player.medkits, gems: self.player.gems, secrets: self.player.secrets, focus: self.combat.focus,
             heat: self.combat.heat, prompt: self.combat.prompt.or(self.player.prompt), objective: self.world.objective, boss: self.enemies.boss(), lock, cover: self.world.cover(),
-            reticle: self.combat.aim.is_some(), fps: self.fps };
-        touch.situation.set(self.situation());
+            fight: self.enemies.in_combat(), reticle: self.combat.aim.is_some() };
         self.ui.grapple_mark = self.player.grapple_at.and_then(|p| project(&self.cam.cam, aspect, p));
         self.ui.draw(&mut f.ui, aspect, &hud, touch, device);
         f
@@ -292,6 +398,7 @@ pub fn project(c: &Camera, aspect: f32, p: Vec3) -> Option<Vec2> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::render::Quality;
 
     /// Holding forward must not bend the path: only the player turns the view.
     #[test]
@@ -312,6 +419,47 @@ mod tests {
         g.world.set_taken(&[0, 1]);
         g.new_game();
         assert!(g.world.taken().is_empty());
+    }
+
+    /// Mean change of her speed on the screen from one frame to the next, in pixels of the 720 lines.
+    fn unevenness(g: &mut Game, audio: &mut Audio, dt: f32, frames: u32, i: &Input) -> f32 {
+        let mut seen: Vec<Vec2> = vec![];
+        for _ in 0..frames {
+            g.update(dt, i, audio);
+            let f = g.frame((1280, 720), &TouchView::default(), Device::KeyboardMouse);
+            seen.push(project(&f.camera, 16.0 / 9.0, f.skinned[0].palette[0].transform_point3(Vec3::Y)).expect("in view"));
+        }
+        seen.windows(3).map(|p| (p[2] - 2.0 * p[1] + p[0]).length()).sum::<f32>() / (frames - 2) as f32
+    }
+
+    #[test]
+    fn she_moves_evenly_at_every_frame_rate() {
+        let Ok(gpu) = Gpu::new(None, (64, 64)) else { return eprintln!("no GPU: skipped") };
+        let mut r = Renderer::new(&gpu, Quality::Low);
+        let (mut g, mut audio) = (Game::new(&gpu, &mut r), Audio::new(None));
+        g.ui.screen = Screen::Play;
+        let aside = Input { mv: Vec2::X, ..Default::default() };
+        for (fps, slow) in [(60.0, 0.0), (59.94, 0.0), (90.0, 0.0), (120.0, 0.0), (144.0, 0.0), (40.0, 0.0), (60.0, 9.0), (144.0, 9.0)] {
+            g.warp(3);
+            unevenness(&mut g, &mut audio, 1.0 / fps, fps as u32 / 2, &aside);
+            g.slowmo = slow;
+            let jolt = unevenness(&mut g, &mut audio, 1.0 / fps, fps as u32 / 3, &aside);
+            assert!(g.player.vel.length() > 3.0 && jolt < 2.0, "{jolt:.2} px at {fps} fps, slow motion {slow}");
+        }
+    }
+
+    /// Something gone or new does not confuse the rest.
+    #[test]
+    fn everything_keeps_its_way_between_two_steps() {
+        let draw = |mesh, x: f32| Draw::new(MeshId(mesh), Mat4::from_translation(Vec3::X * x));
+        let glow = |x: f32| Particle { pos: Vec3::X * x, size: 1.0, rot: 0.0, color: Vec4::ONE, sprite: Sprite::Soft, additive: true, stretch: Vec3::ZERO };
+        let frame = |draws: &[Draw], glows: &[f32]| Frame { draws: draws.to_vec(), particles: glows.iter().map(|x| glow(*x)).collect(), ..Default::default() };
+        let old = frame(&[draw(1, 0.0), draw(1, 5.0), draw(1, 10.0), draw(2, 3.0)], &[1.0, 2.0]);
+        let new = frame(&[draw(1, 0.0), draw(1, 10.2), draw(2, 3.4)], &[1.1, 7.0]);
+        let mut seen = new.clone();
+        Motion::between(old, &new).rewind(0.5, &mut seen);
+        let places: Vec<f32> = seen.draws.iter().map(|d| d.xf.w_axis.x).chain(seen.particles.iter().map(|p| p.pos.x)).collect();
+        assert!(places.iter().zip([0.0, 10.1, 3.2, 1.05, 7.0]).all(|(a, b)| (a - b).abs() < 1e-4), "{places:?}");
     }
 
     /// A second game stands for the one that starts after Android ended the first.
@@ -341,7 +489,7 @@ mod tests {
     }
     use crate::{input::{InputState, tests::{finger, slide}}, ui::touch::{self, ATTACK, CONTEXT, DODGE, JUMP, PAUSE}};
 
-    /// A phone: fingers go in like on the real one and the game answers through `TouchView`, as in the main loop.
+    /// A phone: fingers go in like on the real one and the game answers with its situation, as in the main loop.
     struct Phone { gpu: Gpu, r: Renderer, g: Game, input: InputState, audio: Audio, frame: Frame, dt: f32 }
     /// What the helpers of the input tests take for the window.
     const WINDOW: (u32, u32) = (1600, 720);
@@ -359,6 +507,7 @@ mod tests {
             for _ in 0..frames {
                 let i = self.input.poll(self.dt, self.g.ui.screen == Screen::Play);
                 self.g.update(self.dt, &i, &mut self.audio);
+                self.input.situation = self.g.situation();
                 self.frame = self.g.frame(self.gpu.size, &self.input.touch(), i.device);
             }
         }

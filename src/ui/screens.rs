@@ -73,7 +73,7 @@ impl Ui {
             Screen::Title => self.draw_title(p),
             Screen::Pause => self.draw_pause(p, view, icons, show),
             Screen::Options => self.page(p, "ui.menu.options", show, |p, rows| {
-                rows.iter().for_each(|r| self.draw_row(p, r, rows));
+                self.draw_options(p, icons, rows);
             }),
             Screen::Controls => self.page(p, "ui.menu.controls", show, |p, rows| {
                 self.draw_controls(p, icons, rows);
@@ -178,6 +178,17 @@ impl Ui {
         }
     }
 
+    fn draw_options(&self, p: &mut Painter, icons: &IconSet, rows: &[Row]) {
+        let labels: Vec<_> = self.sections().iter().map(|s| s.label()).collect();
+        draw_tabs(p, icons, rows[0].rect, &labels, self.section);
+        rows[1..].iter().for_each(|r| self.draw_row(p, r, rows));
+        if let Some(help) = rows.get(self.menu.selected).and_then(|r| r.item.help()) {
+            let at = vec2(p.w * 0.5, rows[rows.len() - 1].rect.min.y - 26.0);
+            let style = sans(18.0).color(theme::MIST);
+            p.text(at, Align::Center, &style, t(help));
+        }
+    }
+
     fn draw_value_row(&self, p: &mut Painter, row: &Row, glow: f32) {
         let (r, y) = (row.rect, row.rect.center().y);
         let (on, off) = (theme::GOLD.with_w(0.20 * glow), theme::GOLD.with_w(0.0));
@@ -237,7 +248,7 @@ impl Ui {
     fn draw_controls(&self, p: &mut Painter, icons: &IconSet, rows: &[Row]) {
         for r in rows {
             if r.item == Item::Tabs {
-                self.draw_tabs(p, r.rect)
+                draw_tabs(p, icons, r.rect, &TABS.map(|(_, label)| label), self.tab)
             } else {
                 self.draw_row(p, r, rows)
             }
@@ -278,31 +289,6 @@ impl Ui {
                     theme::MIST.with_w(0.2),
                 );
             }
-        }
-    }
-    fn draw_tabs(&self, p: &mut Painter, r: Rect) {
-        let width = r.size().x / TABS.len() as f32;
-        p.fading_line(vec2(r.min.x, r.max.y), r.max, 1.2, theme::GOLD.with_w(0.6));
-        for (i, (_, label)) in TABS.iter().enumerate() {
-            let c = vec2(r.min.x + (i as f32 + 0.5) * width, r.center().y);
-            let active = i == self.tab;
-            let color = if active {
-                theme::GOLD_BRIGHT
-            } else {
-                theme::MIST.with_w(0.75)
-            };
-            if active {
-                p.glow(
-                    vec2(c.x, r.max.y),
-                    vec2(width * 0.55, 26.0),
-                    theme::GOLD.with_w(0.35),
-                );
-                p.star(vec2(c.x, r.max.y), 9.0, 0.0, theme::GOLD);
-            }
-            let style = display(21.0)
-                .color(color)
-                .fit(p.fonts, t(label), width - 24.0);
-            p.text(c, Align::Center, &style, t(label));
         }
     }
 
@@ -527,6 +513,40 @@ fn heading(p: &mut Painter, c: Vec2, key: &str, max: f32, age: f32) {
     let style = display(40.0).tracking(0.10).fit(p.fonts, t(key), max);
     p.text(c, Align::Center, &style, t(key));
     logo::rule(p, c + vec2(0.0, 32.0), max, ramp(age, 0.05, 0.5));
+}
+
+/// Tabs across the page, between the buttons that turn it.
+fn draw_tabs(p: &mut Painter, icons: &IconSet, r: Rect, labels: &[&str], active: usize) {
+    let width = r.size().x / labels.len() as f32;
+    p.fading_line(vec2(r.min.x, r.max.y), r.max, 1.2, theme::GOLD.with_w(0.6));
+    for (i, label) in labels.iter().enumerate() {
+        let c = vec2(r.min.x + (i as f32 + 0.5) * width, r.center().y);
+        let color = if i == active {
+            theme::GOLD_BRIGHT
+        } else {
+            theme::MIST.with_w(0.75)
+        };
+        if i == active {
+            p.glow(
+                vec2(c.x, r.max.y),
+                vec2(width * 0.55, 26.0),
+                theme::GOLD.with_w(0.35),
+            );
+            p.star(vec2(c.x, r.max.y), 9.0, 0.0, theme::GOLD);
+        }
+        let style = display(21.0)
+            .color(color)
+            .fit(p.fonts, t(label), width - 24.0);
+        p.text(c, Align::Center, &style, t(label));
+    }
+    if icons.device == Device::Gamepad {
+        let y = r.center().y;
+        for (action, middle) in [(Action::PrevTab, r.min.x), (Action::NextTab, r.max.x)] {
+            let (icon, h) = (Icon::Do(action), 28.0);
+            let left = middle - icons.width(p.fonts, icon, h) * 0.5;
+            icons.draw(p, icon, vec2(left, y), h);
+        }
+    }
 }
 
 fn draw_button(p: &mut Painter, row: &Row, glow: f32, time: f32) {

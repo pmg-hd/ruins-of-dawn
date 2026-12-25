@@ -39,8 +39,9 @@ struct VsOut {
     @location(2) uv: vec2f,
     @location(3) @interpolate(perspective, centroid) color: vec4f,   // tint; a = opacity
     @location(4) fx: vec4f,      // flash, dissolve, phase, 1 = skinned
-    @location(5) extra: vec4f,   // xyz = position from the centre of the head, w = wind weight
+    @location(5) extra: vec4f,   // characters: xyz = position from the centre of the head; others: x = 1 if it can move, y = 1 in a crown of leaves, w = wind weight
     @location(6) @interpolate(flat) face_sun: vec3f,
+    @location(7) @interpolate(perspective, centroid) around: vec4f,  // foliage: light of the room, and what is left of the lamps
 }
 
 fn srgb(c: vec3f) -> vec3f { return pow(c, vec3f(2.2)); }
@@ -77,6 +78,67 @@ fn sway(p: vec3f, weight: f32, phase: f32) -> vec3f {
     return q;
 }
 
+// Colour of the soil below a tuft, whose own colour is the lush one of the tips. The same as `turf` in terrain.rs, in linear light.
+fn soil(lush: vec3f) -> vec3f { return mix(pow(lush, vec3f(1.0 / 2.2)) * 0.69, lush, 0.5) * 0.83; }
+
+// Blades of grass, see `Blade` in terrain.rs. uv.x = 1 along the edges; uv.y = share of the colour that comes from the soil, plus 2 or 4
+// for the blades that the distant models of the lawn and of the tall grass lack. Those are gone right before the distant models take over,
+// see `THIN` in `paint_lawns` and `paint_thickets`.
+fn blade(v: StaticIn, stands: VsOut) -> VsOut {
+    var o = stands;
+    let late = floor(v.uv.y * 0.5);
+    let root = v.uv.y - 2.0 * late;
+    let dist = distance(o.world, g.eye.xyz);
+    let gone = select(23.0, 15.0, late > 1.5);
+    if late > 0.0 { o.world.y -= 1.5 * smoothstep(gone * 0.6, gone, dist); }
+    // Wide enough for the pixels at any distance: thin blades would flicker.
+    let right = vec3f(g.view[0].x, g.view[1].x, g.view[2].x);
+    let pixel = 0.966 * g.misc.x * g.screen.w * dist;
+    o.world += right * sign(dot(o.normal, right)) * v.uv.x * pixel * 0.4;
+    if root > 0.0 {
+        let earth = soil(v.tint.rgb);
+        // From afar all blades of a tuft melt into one colour.
+        let own = mix(o.color.rgb, mix(earth, v.tint.rgb, 0.7), 0.7 * smoothstep(10.0, 45.0, dist));
+        o.color = vec4f(mix(own, earth, root), o.color.a);
+    }
+    o.uv = vec2f(0.0);
+    return o;
+}
+
+// Cards of leaves lie flat on the crown. This one turns towards the viewer, or the sun in its shadow map, so that no card shows its
+// edge and the outline of the tree stays full. See `Cluster` in terrain.rs for `uv`.
+fn turn_card(v: StaticIn, flat: VsOut) -> VsOut {
+    var o = flat;
+    let whole = floor(v.uv) - 2.0;
+    let corner = whole % 2.0;
+    let size = fract(v.uv.x) * 2.0;
+    let spin = fract(v.uv.y) * 2.0 * PI;
+    let k = (corner * 2.0 - 1.0) * size;
+    let n = v.normal;
+    // The same axes as `any_orthonormal_pair` of glam.
+    let s = select(-1.0, 1.0, n.z >= 0.0);
+    let a = -1.0 / (s + n.z);
+    let b = n.x * n.y * a;
+    let x = vec3f(1.0 + s * n.x * n.x * a, s * b, -s * n.x);
+    let y = vec3f(b, s + n.y * n.y * a, -n.y);
+    let t = vec2f(cos(spin), sin(spin));
+    let arm = x * (k.x * t.x - k.y * t.y) + y * (k.x * t.y + k.y * t.x);
+    let p = vec4f(v.pos - arm, 1.0);
+    let middle = sway(vec3f(dot(v.row0, p), dot(v.row1, p), dot(v.row2, p)), v.color.a, v.fx.z);
+    let out_arm = vec3f(dot(v.row0.xyz, arm), dot(v.row1.xyz, arm), dot(v.row2.xyz, arm));
+    // Only shadow maps have a projection without perspective.
+    let parallel = abs(g.view_proj[0].w) + abs(g.view_proj[1].w) + abs(g.view_proj[2].w) < 1e-6;
+    let viewer = select(normalize(g.eye.xyz - middle), g.sun_dir.xyz, parallel);
+    let c = normalize(mix(o.normal, viewer, 0.62));
+    let turned = out_arm - (o.normal + c) * (dot(out_arm, c) / max(1.0 + dot(o.normal, c), 1e-3));
+    let rustle = 0.07 * sin(g.eye.w * 2.1 + dot(middle, vec3f(1.9, 1.3, 2.3)));
+    o.world = middle + turned + cross(c, turned) * rustle;
+    // Bulges a little, so that the light runs on from card to card.
+    o.normal = normalize(o.normal + turned * 0.35);
+    o.uv = (floor(whole * 0.5) + corner) * 0.5;
+    return o;
+}
+
 fn ripple(p: vec3f) -> f32 {
     let t = g.eye.w;
     return 0.035 * sin(p.x * 0.9 + t * 1.4) + 0.03 * sin(p.z * 1.1 - t * 1.1 + p.x * 0.4);
@@ -86,14 +148,22 @@ fn static_vertex(v: StaticIn) -> VsOut {
     let p = vec4f(v.pos, 1.0);
     var o: VsOut;
     o.world = vec3f(dot(v.row0, p), dot(v.row1, p), dot(v.row2, p));
-    if SHADING == FOLIAGE { o.world = sway(o.world, v.color.a, v.fx.z); }
     if SHADING == WATER { o.world.y += ripple(o.world); }
     o.normal = instance_normal(v, v.normal);
     o.uv = v.uv;
     o.color = vec4f(srgb(v.color.rgb) * v.tint.rgb, v.tint.a);
     o.fx = vec4f(v.fx.xyz, 0.0);
-    o.extra = vec4f(0.0, 0.0, 0.0, v.color.a);
+    o.extra = vec4f(v.fx.w, 0.0, 0.0, v.color.a);
     o.face_sun = vec3f(0.0);
+    if SHADING == FOLIAGE {
+        o.world = sway(o.world, v.color.a, v.fx.z);
+        if !CUTOUT { o = blade(v, o); }
+        else if v.uv.x > 1.0 {
+            // Part of a crown: a card, or else the core, which is a closed ball.
+            o.extra.y = 1.0;
+            if v.uv.x >= 2.0 { o = turn_card(v, o); } else { o.uv.x -= 1.0; }
+        }
+    }
     o.clip = g.view_proj * vec4f(o.world, 1.0);
     return o;
 }
@@ -105,7 +175,21 @@ fn instance_normal(v: StaticIn, n: vec3f) -> vec3f {
     return normalize(m * sign(dot(v.row0.xyz, c)) + vec3f(0.0, 1e-9, 0.0));
 }
 
-@vertex fn vs_static(v: StaticIn) -> VsOut { return static_vertex(v); }
+@vertex fn vs_static(v: StaticIn) -> VsOut {
+    var o = static_vertex(v);
+    // Leaves and blades are small and lie on top of each other: once per corner is enough for them.
+    if SHADING == FOLIAGE { o.around = scenery_light(o.world, normalize(o.normal + vec3f(0.0, 2.0, 0.0))); }
+    return o;
+}
+
+// Light of the room for things without a character, and in w how much lamps add: they hardly reach into corners.
+fn scenery_light(p: vec3f, n: vec3f) -> vec4f {
+    let around = room_light(p, n);
+    let left = contact(p, n);
+    return vec4f(around.light * mix(vec3f(0.0, 0.03, 0.10), vec3f(1.0), left), mix(0.4, 1.0, around.open) * mix(0.4, 1.0, left));
+}
+
+@vertex fn vs_static_shadow(v: StaticIn) -> VsOut { return static_vertex(v); }
 
 @vertex fn vs_static_outline(v: StaticIn) -> VsOut {
     var o = static_vertex(v);
@@ -214,9 +298,13 @@ fn near_fade(in: VsOut) {
     if in.fx.w > 0.5 && distance(in.world, g.eye.xyz) < 0.3 + 0.5 * dither(in.clip.xy) { discard; }
 }
 
+// Light of the room for characters. They take on its colour and its glow but none of its darkness: whoever is played has to stand out
+// in every corner.
+var<private> room_tint: vec3f = vec3f(1.0);
+
 // Skylight for characters: closer to neutral, so that skin keeps its hue, and never too dark to read.
 fn character_ambient(n: vec3f) -> vec3f {
-    let a = ambient_light(n);
+    let a = ambient_light(n) * room_tint;
     return max(mix(vec3f(luma(a)), a, 0.3) * 1.06, vec3f(0.44, 0.44, 0.48));
 }
 
@@ -250,19 +338,42 @@ fn rim(n: vec3f, v: vec3f, shadow: f32) -> vec3f {
         + sky * 0.34 * (1.0 - sunny) * above * smoothstep(0.70, 0.80, grazing);
 }
 
-fn toon(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
+fn toon(in: VsOut, n: vec3f, v: vec3f, s: Surface, around: vec3f) -> vec3f {
     let ndl = dot(n, g.sun_dir.xyz);
     let shadow = sun_visibility(in.world, n, 0.0);
     let lit = smoothstep(0.02, 0.24, ndl) * shadow;
     // Hand-painted variation so that large surfaces do not look flat.
     let brush = noise(in.world.xz * 0.045 + in.world.yy * vec2f(0.031, 0.057)).r - 0.5;
     let albedo = s.albedo * (1.0 + vec3f(0.16, 0.10, 0.02) * brush);
-    let dark = albedo * scenery_shade() * ambient_light(n);
+    let dark = albedo * scenery_shade() * ambient_light(n) * around;
     let bright = albedo * g.sun_color.rgb * (0.78 + 0.22 * max(ndl, 0.0));
     return mix(dark, max(bright, dark), lit) + warm_edge(albedo, lit) * 0.7 * (1.0 - g.player.w);
 }
 
-fn foliage(in: VsOut, n0: vec3f, v: vec3f, s: Surface) -> vec3f {
+// Leaves of a tree or bush. The light follows the round crown in three painted tones, whose borders run along the leaves.
+fn crown(in: VsOut, v: vec3f, s: Surface, around: vec3f) -> vec3f {
+    let n = normalize(in.normal);
+    let leaf = s.albedo.g / max(in.color.g, 1e-3) - 0.8;
+    // The lift skips the shadows of the neighbouring leaves, which would only speckle; the rest falls leaf by leaf, not across the flat cards.
+    let shadow = sun_visibility(in.world + vec3f(0.0, 2.0 * leaf, 0.0), n, 1.3);
+    let facing = dot(normalize(n + vec3f(0.0, 0.4, 0.0)), g.sun_dir.xyz) + leaf * 0.6;
+    let lit = smoothstep(-0.05, 0.25, facing) * shadow;
+    let top = smoothstep(0.70, 0.88, facing) * shadow;
+    let patches = noise(in.world.xz * 0.021).r - 0.5;
+    let albedo = saturation(s.albedo, 0.95) * (1.0 + vec3f(0.60, 0.22, -0.1) * patches);
+    let bright = albedo * g.sun_color.rgb * mix(1.0, 1.3, top);
+    // Against the sun the leaves let some light through, most of all at the thin border of the crown.
+    let against = smoothstep(0.1, 0.8, dot(-v, g.sun_dir.xyz)) * shadow;
+    let border = smoothstep(0.3, 0.9, 1.0 - max(dot(n, v), 0.0));
+    // Green turns cool in the shade, gold and blossom stay warm.
+    let tint = mix(vec3f(0.56, 0.42, 0.50), mat.shade.rgb * 1.7, smoothstep(-0.05, 0.10, in.color.g - in.color.r));
+    let dark = albedo * tint * ambient_light(n) * around;
+    let glow = albedo * g.sun_color.rgb * vec3f(1.1, 1.0, 0.45) * against * (0.2 + border);
+    return mix(dark, max(bright, dark), lit) + glow;
+}
+
+fn foliage(in: VsOut, n0: vec3f, v: vec3f, s: Surface, around: vec3f) -> vec3f {
+    if in.extra.y > 0.5 { return crown(in, v, s, around); }
     let n = normalize(mix(n0, vec3f(0.0, 1.0, 0.0), 0.65));
     let shadow = sun_visibility(in.world, vec3f(0.0, 1.0, 0.0), 0.05);
     let lit = smoothstep(0.0, 0.45, dot(n, g.sun_dir.xyz)) * shadow;
@@ -271,7 +382,7 @@ fn foliage(in: VsOut, n0: vec3f, v: vec3f, s: Surface) -> vec3f {
     var albedo = saturation(s.albedo, 0.92) * (1.0 + vec3f(0.60, 0.22, -0.1) * patches) * mix(0.8, 1.08, tip);
     let gust = smoothstep(0.55, 1.0, 0.5 + 0.5 * sin(in.world.x * 0.21 + in.world.z * 0.16 - g.eye.w * 1.3));
     albedo += albedo * vec3f(0.5, 0.5, 0.2) * gust * tip * 0.35;
-    let dark = albedo * scenery_shade() * ambient_light(n);
+    let dark = albedo * scenery_shade() * ambient_light(n) * around;
     let bright = albedo * g.sun_color.rgb * 1.22;
     let through = pow(max(dot(-v, g.sun_dir.xyz), 0.0), 3.0) * shadow * tip;
     return mix(dark, max(bright, dark), lit) + albedo * vec3f(1.0, 0.9, 0.3) * through * 0.6;
@@ -403,18 +514,41 @@ fn water(in: VsOut, v: vec3f) -> Water {
     return o;
 }
 
+// Coloured light on vivid paint: gold trims stay gold next to a turquoise crystal instead of turning green.
+fn kept_hue(light: vec3f, albedo: vec3f) -> vec3f {
+    let high = max(albedo.r, max(albedo.g, albedo.b));
+    let vivid = 1.0 - min(albedo.r, min(albedo.g, albedo.b)) / max(high, 1e-3);
+    return mix(light, vec3f(luma(light)), 0.7 * vivid * vivid * g.player.w);
+}
+
 fn shade(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
     var c = s.albedo;
+    if SHADING == UNLIT { return c; }
+    var around = vec4f(1.0);
+    if in.fx.w > 0.5 {
+        let light = room_light(in.world, n).light;
+        let level = luma(light);
+        room_tint = mix(vec3f(1.0), light / max(level, 0.05), 0.2) * (1.0 + 0.12 * g.player.w + 0.3 * clamp(level - 1.0, 0.0, 0.5));
+    } else {
+        if SHADING == FOLIAGE { around = in.around; } else { around = scenery_light(in.world, n); }
+        // Indoors lamps draw pools of light on floors and walls.
+        around.w *= 1.0 + 0.8 * g.player.w;
+        // Things to fight, push or pick up stand out from the walls of a dark hall.
+        if in.extra.x > 0.5 { around = max(around, vec4f(0.62, 0.66, 0.74, 0.0)); }
+        around = vec4f(kept_hue(around.rgb, s.albedo), around.w);
+    }
     if SHADING == TOON {
-        if in.fx.w > 0.5 { c = skin_or_cloth(in, n, v, s); } else { c = toon(in, n, v, s); }
+        if in.fx.w > 0.5 { c = skin_or_cloth(in, n, v, s); } else { c = toon(in, n, v, s, around.rgb); }
     } else if SHADING == SKIN { c = skin_or_cloth(in, n, v, s); }
     else if SHADING == FACE { c = face(in, n, v, s); }
     else if SHADING == HAIR { c = hair(in, n, v, s); }
     else if SHADING == EYE { c = eye(in, n, v, s); }
-    else if SHADING == FOLIAGE { c = foliage(in, n, v, s); }
-    if SHADING == UNLIT { return c; }
+    else if SHADING == FOLIAGE { c = foliage(in, n, v, s, around.rgb); }
     // Lamps wrap around the face, which has to stay clean.
-    return c + s.albedo * point_lights(in.world, n, select(0.35, 1.0, SHADING == FACE || SHADING == EYE));
+    let wrap = select(0.35, 1.0, SHADING == FACE || SHADING == EYE);
+    var lamps = point_lights(in.world, n, wrap, g.player.w * (1.0 - in.fx.w)) * around.w;
+    if in.fx.w < 0.5 { lamps = kept_hue(lamps, s.albedo); }
+    return c + s.albedo * lamps;
 }
 
 @fragment fn fs_main(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {

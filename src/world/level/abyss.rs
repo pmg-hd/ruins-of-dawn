@@ -1,6 +1,6 @@
 //! Bottomless hall crossed by swinging, and the climbing shaft that follows it.
 use super::{
-    build::{Aabb, Action, Area, Builder, Mat, Model, Move, Mover, buf},
+    build::{Aabb, Action, Area, Builder, Mat, Model, Move, Mover, PROUD, buf},
     clearing::TEMPLE_Y,
     parts::AETHER,
     shapes::Frame3,
@@ -30,8 +30,8 @@ fn abyss(b: &mut Builder) {
     let (w, top, z0, z1) = (17.0, 42.0, 303.0, 355.0);
     for s in [-1.0f32, 1.0] {
         let (a, c) = (s * w, s * (w + 1.0));
-        plain_wall(b, vec3(a.min(c), DEEP, z0), vec3(a.max(c), Y + 9.0, z1));
-        plain_wall(b, vec3(a.min(c), Y + 9.0, z0), vec3(a.max(c), top, z1));
+        plain_wall(b, vec3(a.min(c), DEEP, z0 - 0.1), vec3(a.max(c), Y + 9.0, z1 + 0.1));
+        plain_wall(b, vec3(a.min(c), Y + 9.0, z0 - 0.1), vec3(a.max(c), top, z1 + 0.1));
         for y in [Y - 9.0, Y - 0.6, Y + 9.0] {
             b.gold_band(vec3(s * w, y, z0), vec3(s * w, y, z1), vec3(-s, 0.0, 0.0), 0.6);
         }
@@ -58,6 +58,7 @@ fn abyss(b: &mut Builder) {
 
     // Launch platform.
     b.floor(vec3(-7.0, Y - 1.2, z0), vec3(7.0, Y, 309.0));
+    brink(b, vec3(0.0, Y, 308.7), 6.3);
     pier(b, vec3(0.0, Y - 1.2, 306.0), vec2(5.0, 2.6));
     for s in [-1.0, 1.0] {
         b.parapet(vec3(s * 6.7, Y, 303.6), vec3(s * 6.7, Y, 308.7));
@@ -94,6 +95,8 @@ fn abyss(b: &mut Builder) {
         b.go(Move::Pole, vec3(0.0, y, z));
     }
     b.floor(vec3(-4.0, F - 1.0, 334.2), vec3(4.0, F, 339.0));
+    brink(b, vec3(0.0, F, 334.5), 3.7);
+    brink(b, vec3(0.0, F, 338.7), 3.7);
     pier(b, vec3(0.0, F - 1.0, 336.6), vec2(3.0, 1.8));
     b.go(Move::Pole, vec3(0.0, F, 335.0));
     b.near(vec3(0.0, F, 336.5), 3.0, Action::Say("say.platforms"));
@@ -111,19 +114,26 @@ fn abyss(b: &mut Builder) {
     b.go(Move::Ride, vec3(0.0, F, 348.3));
     b.go(Move::Jump, vec3(0.0, F, 349.4));
     b.floor(vec3(-5.0, F - 1.2, 349.0), vec3(5.0, F, z1));
+    brink(b, vec3(0.0, F, 349.3), 4.3);
     pier(b, vec3(0.0, F - 1.2, 352.0), vec2(3.6, 2.4));
     b.item(Pickup::Medkit, vec3(-3.8, F + 0.6, 353.4));
     for s in [-1.0, 1.0] {
+        b.parapet(vec3(s * 4.7, F, 349.4), vec3(s * 4.7, F, 354.7));
         b.fire_bowl(vec3(s * 3.4, F, 354.0), 1.2, AETHER);
         b.banner(vec3(s * 4.4, F + 8.6, z1), -Vec3::Z, 1.7, 5.4);
     }
     // End walls with the doorways; the shaft shares the north one.
-    b.show(Mat::StoneDeep, vec3(-w, DEEP, z0 - 1.0), vec3(w, Y - 0.6, z0));
-    b.show(Mat::StoneDeep, vec3(-w, DEEP, z1), vec3(w, F - 0.6, z1 + 1.0));
+    plain_wall(b, vec3(-w - 0.5, DEEP, z0 - 1.0), vec3(w + 0.5, Y - 0.4, z0 - PROUD));
+    plain_wall(b, vec3(-w - 0.5, DEEP, z1 + PROUD), vec3(w + 0.5, F - 0.4, z1 + 1.0));
     b.portal_wall((-w - 1.0, w + 1.0), (Y, top), (302.6, 303.0), vec2(4.4, 6.2));
     b.portal_wall((-w - 1.0, w + 1.0), (F, 56.0), (z1, 359.0), vec2(4.0, 5.4));
     b.floor(vec3(-3.0, F - 0.8, z1), vec3(3.0, F, 359.0));
     b.go(Move::Walk, vec3(0.0, F, 361.0));
+}
+
+/// Gold inlay in a floor, along an edge that is there to jump from.
+fn brink(b: &mut Builder, at: Vec3, half: f32) {
+    b.show(Mat::Gold, at - vec3(half, 0.05, 0.09), at + vec3(half, PROUD, 0.09));
 }
 
 /// Tapering support that vanishes in the mist.
@@ -132,7 +142,7 @@ fn pier(b: &mut Builder, top: Vec3, half: Vec2) {
     for (k, s) in [(0.0, 1.0), (0.12, 0.82), (0.3, 0.68)] {
         let y1 = top.y - h * k;
         let y0 = if k < 0.3 { top.y - h * (k + 0.2) } else { DEEP };
-        b.show(Mat::StoneDeep, vec3(top.x - half.x * s, y0, top.z - half.y * s), vec3(top.x + half.x * s, y1, top.z + half.y * s));
+        b.solid(Mat::StoneDeep, vec3(top.x - half.x * s, y0, top.z - half.y * s), vec3(top.x + half.x * s, y1, top.z + half.y * s));
     }
 }
 
@@ -145,10 +155,11 @@ fn round_pillar(b: &mut Builder, top: Vec3, r: f32) {
     g.lathe(f, &side, 32, false);
     g.ground_shade = 0.0;
     b.buf(Mat::PavingDeep, top).lathe(f, &[(r, y), (0.0, y)], 32, false);
-    b.buf(Mat::Gold, top).lathe(f, &[(r * 0.72, y + 0.012), (r * 0.64, y + 0.012)], 32, false);
+    b.buf(Mat::Gold, top).lathe(f, &[(r * 0.72, y + PROUD), (r * 0.64, y + PROUD)], 32, false);
     b.ring(vec3(top.x, y - 0.75, top.z), r, 0.4);
     let mut g = super::shapes::Buf::default();
-    g.lathe(f, &[(r * 0.9, y - 2.0), (r, y - 1.0), (r, y), (0.0, y)], 24, false);
+    g.lathe(f, &side, 32, false);
+    g.lathe(f, &[(r, y), (0.0, y)], 32, false);
     b.mesh_hull(&g, Surface::Stone);
 }
 
@@ -166,8 +177,8 @@ pub fn sliding_slab(b: &mut Builder, from: Vec3, to: Vec3, period: f32, phase: f
     let half = vec3(1.6, 0.22, 1.6);
     let (stone, paving) = (b.stone(), b.paving());
     let mut m = Model::new();
-    buf(&mut m, stone).bevel_box(Frame3::at(Vec3::ZERO), half, 0.06);
-    buf(&mut m, paving).bevel_box(Frame3::at(Vec3::Y * 0.02), vec3(1.35, 0.215, 1.35), 0.02);
+    buf(&mut m, stone).bevel_box(Frame3::at(Vec3::Y * -0.02), half - Vec3::Y * 0.02, 0.06);
+    buf(&mut m, paving).bevel_box(Frame3::at(Vec3::Y * 0.12), vec3(1.35, 0.1, 1.35), 0.02);
     let g = buf(&mut m, Mat::Gold);
     for (p, h) in [
         (vec3(0.0, 0.0, 1.6), vec3(1.5, 0.08, 0.05)),
@@ -214,24 +225,26 @@ fn shaft_walls(b: &mut Builder, w: f32, z0: f32, z1: f32, roof: f32) {
     e(b, 29.4, TOP - 0.5, z0, z1);
     e(b, TOP - 0.5, 49.0, z0, 366.4);
     e(b, 49.0, roof, z0, z1);
-    plain_wall(b, vec3(w + 3.4, 24.0, 363.0), vec3(w + 4.2, 30.4, z1 + 0.6));
-    plain_wall(b, vec3(w + 3.4, 43.0, 366.0), vec3(w + 4.2, 50.0, z1 + 0.6));
+    plain_wall(b, vec3(w + 3.4, 24.0, 363.0), vec3(w + 4.1, 30.4, z1 + 0.6));
+    plain_wall(b, vec3(w + 3.4, 43.0, 366.0), vec3(w + 4.1, 50.0, z1 + 0.6));
     for (y, z) in [(25.2, 363.6), (TOP, 366.4)] {
-        b.show(Mat::StoneDeep, vec3(w, y - 0.5, z - 0.6), vec3(w + 3.6, y + 4.6, z));
-        b.show(Mat::StoneDeep, vec3(w, y + 4.2, z), vec3(w + 3.6, y + 5.0, z1));
+        plain_wall(b, vec3(w + 0.95, y - 0.5, z - 0.6), vec3(w + 3.45, y + 4.6, z));
+        plain_wall(b, vec3(w + 0.95, y + 4.2, z), vec3(w + 3.45, y + 5.0, z1 + 0.05));
         b.floor(vec3(w - 0.0, y - 0.5, z), vec3(w + 3.4, y, z1));
         b.column(vec3(w + 0.5, y, z + 0.25), 4.2, 0.26);
         b.column(vec3(w + 0.5, y, 371.9), 4.2, 0.26);
     }
     // North wall, with the loggia above the vines and the way out at the top.
     plain_wall(b, vec3(-w - 1.0, F - 0.6, z1), vec3(w + 4.2, 31.9, z1 + 4.4));
-    plain_wall(b, vec3(2.2, 31.9, z1), vec3(w + 4.2, TOP - 0.6, z1 + 4.4));
-    plain_wall(b, vec3(-w - 1.0, 36.8, z1), vec3(2.2, TOP - 0.6, z1 + 4.4));
+    plain_wall(b, vec3(2.2, 31.9, z1), vec3(w + 4.2, TOP - 0.4, z1 + 4.4));
+    plain_wall(b, vec3(-w - 1.0, 36.8, z1), vec3(2.2, TOP - 0.4, z1 + 4.4));
     plain_wall(b, vec3(-w - 1.0, 31.9, z1 + 3.6), vec3(2.2, 36.8, z1 + 4.4));
-    b.floor(vec3(-w - 1.0, 31.9, z1), vec3(2.2, 32.4, z1 + 3.6));
-    b.portal_wall((-w - 1.0, w + 4.2), (TOP, roof), (z1, z1 + 1.2), vec2(4.0, 5.2));
+    b.floor(vec3(-w - 0.9, 31.9, z1), vec3(2.2, 32.4, z1 + 3.6));
+    plain_wall(b, vec3(-w - 0.95, 31.8, z1), vec3(-w, 36.9, z1 + 3.7));
+    b.portal_wall((-w - 1.05, w + 4.25), (TOP, roof), (z1, z1 + 1.2), vec2(4.0, 5.2));
     for s in [-1.0, 1.0] {
-        for z in [z0 + 0.7, 367.0] {
+        // Clear of the murals to the west and of the climb to the east.
+        for z in [z0 + 0.7, if s > 0.0 { 373.9 } else { 370.3 }] {
             pilaster(b, s * w, -s, (F, if s > 0.0 { 24.7 } else { roof }), z);
         }
     }
@@ -251,7 +264,7 @@ fn lower_climb(b: &mut Builder, w: f32) {
     b.shelf(e(365.2, 23.7), e(371.0, 23.7), -Vec3::X, false);
     let g1 = 25.2;
     b.ledge(e(364.0, g1), e(371.4, g1), -Vec3::X, true);
-    b.solid(Mat::StoneDeep, vec3(edge, g1 - 0.4, 363.8), vec3(w + 0.2, g1 - 0.005, 371.6));
+    b.lip(vec3(edge, g1 - 0.4, 363.8), vec3(w, g1, 371.6), Vec3::ONE);
     b.go(Move::Walk, vec3(6.6, F, 363.5));
     b.go(Move::Grab, e(363.5, 22.2));
     b.go(Move::Shimmy, e(366.0, 22.2));
@@ -309,7 +322,7 @@ fn upper_climb(b: &mut Builder, w: f32) {
     b.shelf(e(361.0, 42.0), e(365.8, 42.0), -Vec3::X, false);
     b.shelf(e(367.4, 42.95), e(371.2, 42.95), -Vec3::X, true);
     b.ledge(e(366.8, TOP), e(371.4, TOP), -Vec3::X, true);
-    b.solid(Mat::StoneDeep, vec3(edge, TOP - 0.4, 366.6), vec3(w + 0.2, TOP - 0.005, 371.6));
+    b.lip(vec3(edge, TOP - 0.4, 366.6), vec3(w, TOP, 371.6), Vec3::ONE);
     b.go(Move::Walk, vec3(6.6, g4, 362.0));
     b.go(Move::Grab, e(362.0, 42.0));
     b.go(Move::Shimmy, e(365.6, 42.0));

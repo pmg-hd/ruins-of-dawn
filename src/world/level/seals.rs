@@ -2,7 +2,7 @@
 //! Both must be lit before the great door opens, and both routes work in the two directions.
 use super::{
     abyss::sliding_slab,
-    build::{Action, Builder, Conduit, Flag, LeverDef, Mat, Model, Move, Power, buf},
+    build::{Action, Builder, Conduit, Flag, LeverDef, Mat, Model, Move, PROUD, Power, SUNK, buf},
     parts::AETHER,
     shapes::Frame3,
 };
@@ -45,7 +45,7 @@ fn east(b: &mut Builder) {
     b.grapple_facing(ring, 5.5, roof, Vec3::X);
     let isle = Island {
         discs: vec![(vec3(46.5, Y, z), 8.0)],
-        flats: vec![(vec2(44.0, z), 6.5, Y - 0.04)],
+        flats: vec![(vec2(44.0, z), 6.5, Y - SUNK)],
         thickets: vec![(vec2(42.2, z + 4.0), 1.7), (vec2(41.8, z - 3.9), 1.8)],
         bumps: 0.15,
         depth: 15.0,
@@ -53,18 +53,17 @@ fn east(b: &mut Builder) {
         ..Default::default()
     };
     let (face, top) = (48.0, Y + 5.0);
-    b.solid(Mat::Stone, vec3(face, Y - 3.0, z - 4.0), vec3(face + 5.0, top, z + 4.0));
-    b.show(Mat::Paving, vec3(face + 0.3, top - 0.1, z - 3.7), vec3(face + 4.7, top + 0.01, z + 3.7));
+    b.floor(vec3(face, Y - 3.0, z - 4.0), vec3(face + 5.0, top, z + 4.0));
     for s in [-1.0, 1.0] {
         let c = vec3(face + 0.35, 0.0, z + s * 3.75);
-        b.show(Mat::Stone, vec3(c.x - 0.75, Y - 1.0, c.z - 0.5), vec3(c.x + 0.5, top + 0.35, c.z + 0.5));
+        b.solid(Mat::Stone, vec3(c.x - 0.75, Y - 1.0, c.z - 0.5), vec3(c.x + 0.5, top + 0.35, c.z + 0.5));
         b.gold_band(vec3(c.x - 0.75, top - 0.5, c.z + 0.5), vec3(c.x - 0.75, top - 0.5, c.z - 0.5), -Vec3::X, 0.4);
     }
     terrain::hanging_vines(b, vec3(face, top - 0.6, z - 3.1), vec3(face, top - 0.6, z - 1.7), -Vec3::X, 1.6, 78);
     let edge = face - 0.3;
     b.shelf(vec3(edge, Y + 2.4, z - 2.8), vec3(edge, Y + 2.4, z + 2.0), -Vec3::X, false);
     b.shelf(vec3(edge, Y + 3.8, z - 1.6), vec3(edge, Y + 3.8, z + 3.0), -Vec3::X, false);
-    b.solid(Mat::Stone, vec3(edge, top - 0.4, z - 3.4), vec3(face + 0.2, top - 0.005, z + 3.4));
+    b.lip(vec3(edge, top - 0.4, z - 3.2), vec3(face + 0.1, top, z + 3.2), Vec3::ONE);
     b.ledge(vec3(edge, top, z - 3.2), vec3(edge, top, z + 3.2), -Vec3::X, true);
     // Step to come down on the side.
     b.solid(Mat::Stone, vec3(face, Y - 2.0, z + 4.0), vec3(face + 2.6, Y + 2.6, z + 6.4));
@@ -111,7 +110,7 @@ fn west(b: &mut Builder) {
     sliding_slab(b, vec3(-43.75, WEST_Y, z), vec3(-50.25, WEST_Y, z), 11.0, 0.0);
     let isle = Island {
         discs: vec![(vec3(-59.0, WEST_Y, z), 7.8)],
-        flats: vec![(vec2(-56.0, z), 6.5, WEST_Y - 0.04)],
+        flats: vec![(vec2(-56.0, z), 6.5, WEST_Y - SUNK)],
         thickets: vec![(vec2(-55.0, z + 4.1), 2.1)],
         bumps: 0.15,
         depth: 16.0,
@@ -120,8 +119,7 @@ fn west(b: &mut Builder) {
     };
     b.floating_slab(vec3(-56.0, WEST_Y - 0.7, z - 2.0), vec3(-52.0, WEST_Y, z + 2.0), 77);
     let (face, top) = (-60.0, WEST_Y + 5.4);
-    b.solid(Mat::Stone, vec3(face - 5.4, Y - 3.0, z - 3.6), vec3(face, top, z + 3.6));
-    b.show(Mat::Paving, vec3(face - 5.1, top - 0.1, z - 3.3), vec3(face - 0.3, top + 0.01, z + 3.3));
+    b.floor(vec3(face - 5.4, Y - 3.0, z - 3.6), vec3(face, top, z + 3.6));
     b.vines(vec3(face, WEST_Y + 2.75, z), Vec3::X, 1.7, 2.65, true);
     b.ledge(vec3(face, top, z - 2.0), vec3(face, top, z + 1.9), Vec3::X, true);
     b.solid(Mat::Stone, vec3(face, Y - 2.0, z + 2.0), vec3(face + 2.4, WEST_Y + 2.7, z + 4.6));
@@ -163,10 +161,10 @@ fn seal(b: &mut Builder, foot: Vec3, facing: Vec3, flag: Flag) {
     b.level.levers.push(LeverDef { usable: lever, sets: flag, needs: Some(Flag::ClearingWon) });
     b.level.lamps.push(PointLight { pos: foot + Vec3::Y * 1.6, color: AETHER * 0.6, radius: 6.0 });
     let back = foot - facing * 1.1;
-    b.buf(Mat::Gold, back).lathe(Frame3::at(back), &[(1.15, 0.012), (0.95, 0.012)], 32, false);
+    b.buf(Mat::Gold, back).lathe(Frame3::at(back), &[(1.15, PROUD), (0.95, PROUD)], 32, false);
     let disc = |mat: Mat| {
         let mut m = Model::new();
-        buf(&mut m, mat).lathe(Frame3::at(back), &[(0.86, 0.014), (0.3, 0.014)], 32, false);
+        buf(&mut m, mat).lathe(Frame3::at(back), &[(0.86, PROUD), (0.3, PROUD)], 32, false);
         m
     };
     let mut lit = disc(Mat::Glow);

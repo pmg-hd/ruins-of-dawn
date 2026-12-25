@@ -60,8 +60,65 @@ fn ambient_light(n: vec3f) -> vec3f {
     return tint * bounce;
 }
 
-// Point lights with a soft two-step falloff.
-fn point_lights(p: vec3f, n: vec3f, wrap: f32) -> vec3f {
+struct Ambient {
+    light: vec3f,   // times `ambient_light`
+    open: f32,      // 1 = nothing near
+}
+
+const ROOM_CELLS = vec3f(56.0, 36.0, 64.0);
+const ROOM_PEAK = 4.0;
+
+// What a surface at `p` sees of its surroundings.
+fn room_light(p: vec3f, n: vec3f) -> Ambient {
+    var i = 0u;
+    if p.z >= g.rooms[8].lo.w { i = 8u; }
+    if p.z >= g.rooms[i + 4u].lo.w { i += 4u; }
+    if p.z >= g.rooms[i + 2u].lo.w { i += 2u; }
+    if p.z >= g.rooms[i + 1u].lo.w { i += 1u; }
+    let room = g.rooms[i];
+    var o: Ambient;
+    if room.scale.x == 0.0 {
+        o.light = vec3f(1.0);
+        o.open = 1.0;
+        return o;
+    }
+    // One cell in front of the surface; half a cell of margin keeps the filter inside the room.
+    let cell = clamp((p - room.lo.xyz) * room.scale.xyz + n * 0.9, vec3f(0.5), ROOM_CELLS - 0.5);
+    let at = (cell + ROOM_CELLS * vec3f(f32(i & 1u), f32(i >> 1u), 0.0)) / vec3f(textureDimensions(room_color));
+    let c = textureSampleLevel(room_color, smp, at, 0.0).rgb;
+    let side = textureSampleLevel(room_from, smp, at, 0.0);
+    let light = c * c * ROOM_PEAK * max(1.0 + dot(n, side.xyz * 2.0 - 1.0), 0.0);
+    // The darkest corner still shows its stones, in a deep blue.
+    o.light = mix(vec3f(0.11, 0.13, 0.20), vec3f(1.0), light);
+    o.open = side.a;
+    return o;
+}
+
+// Metres around a moving thing that it darkens.
+const REACH = 0.9;
+
+// Light that is left next to the things that move: they darken what faces them, on the floor and on walls.
+fn contact(p: vec3f, n: vec3f) -> f32 {
+    var left = 1.0;
+    let count = i32(g.misc.w);
+    for (var i = 0; i < count; i++) {
+        let m = g.movers[i];
+        let v = p - m.center.xyz;
+        if dot(v, v) >= m.core.w { continue; }
+        let gap = clamp(v, -m.core.xyz, m.core.xyz) - v;
+        let d2 = dot(gap, gap);
+        let r = m.center.w;
+        let reach = r + REACH;
+        if d2 >= reach * reach { continue; }
+        let d = sqrt(d2);
+        let facing = max(dot(n, gap) / max(d, 1e-3) + 0.15, 0.0) / 1.15;
+        left *= 1.0 - 0.72 * facing * sq(min(r / max(d, 1e-3), 1.0)) * smoothstep(reach, r, d);
+    }
+    return left;
+}
+
+// Point lights with a soft two-step falloff. `pool` = 1 gathers the light around the lamp: bright next to it, with dark between two lamps.
+fn point_lights(p: vec3f, n: vec3f, wrap: f32, pool: f32) -> vec3f {
     var sum = vec3f(0.0);
     let count = i32(g.shadow_center.w);
     for (var i = 0; i < count; i++) {
@@ -71,7 +128,8 @@ fn point_lights(p: vec3f, n: vec3f, wrap: f32) -> vec3f {
         let r2 = sq(l.pos_radius.w);
         if d2 >= r2 { continue; }
         let d = sqrt(d2);
-        let k = sq(1.0 - d2 / r2);
+        let near = sq(1.0 - d2 / r2);
+        let k = near * mix(1.0, 2.0 * near * near, pool);
         let facing = clamp((dot(n, v / max(d, 1e-3)) + wrap) / (1.0 + wrap), 0.0, 1.0);
         let stepped = mix(facing, smoothstep(0.15, 0.4, facing), 0.6);
         sum += l.color.rgb * k * stepped;

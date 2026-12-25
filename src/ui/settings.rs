@@ -1,9 +1,23 @@
 //! Player options and progress, kept in the per-user folder of the platform.
-use crate::{game::Stats, i18n::Lang, render::Quality};
-use serde::{Deserialize, Serialize};
+use crate::{
+    game::Stats,
+    i18n::Lang,
+    render::{Quality, Tuning},
+};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use serde_json::{Map, Value, json};
 use std::path::PathBuf;
 
 pub const SENSITIVITY: (f32, f32) = (0.3, 2.5);
+/// Size of the rendered picture relative to the window.
+pub const SCALE: (f32, f32) = (0.5, 1.5);
+pub const SCALE_STEP: f32 = 0.05;
+/// Size of the touch buttons relative to the design.
+pub const TOUCH_SIZE: (f32, f32) = (0.8, 1.25);
+/// Fainter buttons could not be found any more.
+pub const TOUCH_OPACITY: (f32, f32) = (0.3, 1.0);
+/// Frames per second; 0 = no limit.
+pub const LIMITS: [u32; 6] = [30, 60, 90, 120, 144, 0];
 
 /// A run in progress: what it takes to go on from its last checkpoint.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -18,6 +32,115 @@ pub struct Run {
     pub stats: Stats,
     /// When the player went to another app in the middle of the game, in seconds since 1970.
     pub left: Option<u64>,
+}
+
+/// Where the window was when it was last a window; its middle also tells the monitor for full screen.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Placement {
+    pub x: i32,
+    pub y: i32,
+    pub w: u32,
+    pub h: u32,
+    #[serde(default)]
+    pub maximized: bool,
+}
+
+/// What the picture looks like and how it gets to the screen.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Video {
+    pub fullscreen: bool,
+    pub vsync: bool,
+    /// One of `LIMITS`.
+    pub limit: u32,
+    pub show_fps: bool,
+    pub quality: Quality,
+    /// Individual choices that differ from the preset.
+    pub tuning: Tuning,
+    /// One more of them, which the renderer keeps apart.
+    pub occlusion: Option<bool>,
+}
+impl Default for Video {
+    fn default() -> Self {
+        let phone = cfg!(target_os = "android");
+        Self {
+            fullscreen: true,
+            vsync: true,
+            // Many phones refresh at 90 or 120 Hz. The game would follow, and pay for it with heat and battery.
+            limit: if phone { 60 } else { 0 },
+            show_fps: false,
+            quality: if phone {
+                Quality::Medium
+            } else {
+                Quality::High
+            },
+            tuning: Tuning::default(),
+            occlusion: None,
+        }
+    }
+}
+/// What is in force: the player's choice or else what `render::Settings::preset` says.
+impl Video {
+    pub fn is_custom(&self) -> bool {
+        self.tuning != Tuning::default() || self.occlusion.is_some()
+    }
+    /// `side`: the shorter side of the window in pixels.
+    pub fn scale(&self, side: f32) -> f32 {
+        self.tuning.scale.unwrap_or_else(|| self.preset_scale(side))
+    }
+    fn preset_scale(&self, side: f32) -> f32 {
+        let (scale, limit) = match self.quality {
+            Quality::Low => (0.67, 600.0),
+            Quality::Medium => (0.8, 864.0),
+            Quality::High => (1.0f32, 1440.0),
+        };
+        scale.min(limit / side.max(1.0))
+    }
+    pub fn shadows(&self) -> Quality {
+        self.tuning.shadows.unwrap_or(self.quality)
+    }
+    pub fn grass(&self) -> Quality {
+        self.tuning.grass.unwrap_or(self.quality)
+    }
+    pub fn antialiasing(&self) -> bool {
+        self.tuning
+            .antialiasing
+            .unwrap_or(self.quality != Quality::Low)
+    }
+    pub fn occlusion(&self) -> bool {
+        self.occlusion.unwrap_or(self.quality == Quality::High)
+    }
+    pub fn shafts(&self) -> bool {
+        self.tuning.shafts.unwrap_or(self.quality != Quality::Low)
+    }
+
+    // A choice that agrees with the preset is none, so that undoing a change brings the preset back.
+    pub fn set_quality(&mut self, q: Quality) {
+        (self.quality, self.tuning, self.occlusion) = (q, Tuning::default(), None);
+    }
+    pub fn set_scale(&mut self, scale: f32, side: f32) {
+        // The preset lies between two steps on most screens and takes the place of the nearer one.
+        let notch = |scale: f32| (scale / SCALE_STEP).round();
+        let differs = notch(scale) != notch(self.preset_scale(side));
+        self.tuning.scale = differs.then_some(scale);
+    }
+    pub fn set_shadows(&mut self, q: Quality) {
+        self.tuning.shadows = (q != self.quality).then_some(q);
+    }
+    pub fn set_grass(&mut self, q: Quality) {
+        self.tuning.grass = (q != self.quality).then_some(q);
+    }
+    pub fn toggle_antialiasing(&mut self) {
+        let on = !self.antialiasing();
+        self.tuning.antialiasing = (on != (self.quality != Quality::Low)).then_some(on);
+    }
+    pub fn toggle_occlusion(&mut self) {
+        let on = !self.occlusion();
+        self.occlusion = (on != (self.quality == Quality::High)).then_some(on);
+    }
+    pub fn toggle_shafts(&mut self) {
+        let on = !self.shafts();
+        self.tuning.shafts = (on != (self.quality != Quality::Low)).then_some(on);
+    }
 }
 
 /// Buttons on a touch screen.
@@ -36,18 +159,40 @@ pub enum StickView {
     WhenTouched,
     Always,
 }
+/// Size of subtitles and hints.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum TextSize {
+    #[default]
+    Normal,
+    Large,
+    Huge,
+}
+impl TextSize {
+    pub fn factor(self) -> f32 {
+        match self {
+            TextSize::Normal => 1.0,
+            TextSize::Large => 1.25,
+            TextSize::Huge => 1.5,
+        }
+    }
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
     pub lang: Lang,
-    pub quality: Quality,
-    /// 0..1.
+    pub video: Video,
+    /// `None` until the game has run in a window.
+    pub window: Option<Placement>,
+    /// Volumes are 0..1.
     pub music: f32,
-    /// 0..1.
     pub sfx: f32,
+    pub voice: f32,
+    pub subtitles: TextSize,
     pub sensitivity: f32,
     pub invert_y: bool,
     pub touch: TouchLayout,
+    pub touch_size: f32,
+    pub touch_opacity: f32,
     pub stick: StickView,
     /// The player has found the invisible stick; it is shown until then.
     pub stick_known: bool,
@@ -58,36 +203,22 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             lang: Lang::En,
-            quality: Quality::High,
+            video: Video::default(),
+            window: None,
             music: 0.7,
             sfx: 0.85,
+            voice: 0.85,
+            subtitles: TextSize::default(),
             sensitivity: 1.0,
             invert_y: false,
             touch: TouchLayout::default(),
+            touch_size: 1.0,
+            touch_opacity: 1.0,
             stick: StickView::default(),
             stick_known: false,
             run: None,
         }
     }
-}
-
-/// On-disk form: every field is optional so that old and damaged files still load.
-#[derive(Default, Serialize, Deserialize)]
-#[serde(default)]
-struct Stored {
-    lang: Option<String>,
-    quality: Option<String>,
-    music: Option<f32>,
-    sfx: Option<f32>,
-    sensitivity: Option<f32>,
-    invert_y: Option<bool>,
-    touch: Option<String>,
-    stick: Option<String>,
-    stick_known: Option<bool>,
-    run: Option<Run>,
-    /// All that the first versions kept of a run.
-    #[serde(skip_serializing)]
-    checkpoint: Option<u32>,
 }
 
 const QUALITIES: [(&str, Quality); 3] = [
@@ -104,68 +235,128 @@ const STICKS: [(&str, StickView); 3] = [
     ("touched", StickView::WhenTouched),
     ("always", StickView::Always),
 ];
-fn name_of<T: PartialEq>(names: &[(&str, T)], value: T) -> Option<String> {
-    let found = names.iter().find(|(_, v)| *v == value);
-    found.map(|(n, _)| n.to_string())
+const TEXT_SIZES: [(&str, TextSize); 3] = [
+    ("normal", TextSize::Normal),
+    ("large", TextSize::Large),
+    ("huge", TextSize::Huge),
+];
+fn name_of<T: PartialEq>(names: &[(&'static str, T)], value: T) -> Option<&'static str> {
+    names.iter().find(|(_, v)| *v == value).map(|(n, _)| *n)
 }
-/// `now` when the name is missing or unknown.
-fn by_name<T: Copy>(names: &[(&str, T)], name: Option<String>, now: T) -> T {
-    let found = name.and_then(|n| names.iter().find(|(k, _)| *k == n));
-    found.map_or(now, |(_, v)| *v)
+
+/// The file as it was read. Whatever is missing or makes no sense is `None`, one value at a time.
+struct Stored(Map<String, Value>);
+impl Stored {
+    fn get<T: DeserializeOwned>(&mut self, key: &str) -> Option<T> {
+        serde_json::from_value(self.0.remove(key)?).ok()
+    }
+    fn number(&mut self, key: &str, (min, max): (f32, f32)) -> Option<f32> {
+        self.get::<f32>(key).map(|v| v.clamp(min, max))
+    }
+    fn named<T: Copy>(&mut self, key: &str, names: &[(&str, T)]) -> Option<T> {
+        let name = self.get::<String>(key)?;
+        names.iter().find(|(n, _)| *n == name).map(|(_, v)| *v)
+    }
 }
 
 impl Settings {
     fn to_json(&self) -> String {
-        let stored = Stored {
-            lang: Some(self.lang.code().into()),
-            quality: name_of(&QUALITIES, self.quality),
-            music: Some(self.music),
-            sfx: Some(self.sfx),
-            sensitivity: Some(self.sensitivity),
-            invert_y: Some(self.invert_y),
-            touch: name_of(&LAYOUTS, self.touch),
-            stick: name_of(&STICKS, self.stick),
-            stick_known: Some(self.stick_known),
-            run: self.run.clone(),
-            checkpoint: None,
-        };
-        serde_json::to_string_pretty(&stored).unwrap_or_default()
+        let v = &self.video;
+        let named = |q: Option<Quality>| q.and_then(|q| name_of(&QUALITIES, q));
+        // 0.7 instead of 0.699999988, for whoever opens the file.
+        let round = |v: f32| (f64::from(v) * 1000.0).round() / 1000.0;
+        let all = json!({
+            "lang": self.lang.code(),
+            "fullscreen": v.fullscreen,
+            "window": self.window,
+            "vsync": v.vsync,
+            "fps_limit": v.limit,
+            "show_fps": v.show_fps,
+            "quality": named(Some(v.quality)),
+            "render_scale": v.tuning.scale.map(round),
+            "shadows": named(v.tuning.shadows),
+            "antialiasing": v.tuning.antialiasing,
+            "occlusion": v.occlusion,
+            "grass": named(v.tuning.grass),
+            "light_shafts": v.tuning.shafts,
+            "music": round(self.music),
+            "sfx": round(self.sfx),
+            "voice": round(self.voice),
+            "subtitles": name_of(&TEXT_SIZES, self.subtitles),
+            "sensitivity": round(self.sensitivity),
+            "invert_y": self.invert_y,
+            "touch": name_of(&LAYOUTS, self.touch),
+            "touch_size": round(self.touch_size),
+            "touch_opacity": round(self.touch_opacity),
+            "stick": name_of(&STICKS, self.stick),
+            "stick_known": self.stick_known,
+            "run": self.run,
+        });
+        serde_json::to_string_pretty(&all).unwrap_or_default()
     }
     /// Values missing from `json` keep their current value.
     fn merge_json(&mut self, json: &str) {
-        let Ok(s) = serde_json::from_str::<Stored>(json) else {
+        let Ok(fields) = serde_json::from_str(json) else {
             return;
         };
-        let volume = |v: f32| v.clamp(0.0, 1.0);
-        self.lang = s
-            .lang
-            .and_then(|c| Lang::from_code(&c))
-            .unwrap_or(self.lang);
-        self.quality = by_name(&QUALITIES, s.quality, self.quality);
-        self.touch = by_name(&LAYOUTS, s.touch, self.touch);
-        self.stick = by_name(&STICKS, s.stick, self.stick);
-        self.stick_known = s.stick_known.unwrap_or(self.stick_known);
-        self.music = s.music.map_or(self.music, volume);
-        self.sfx = s.sfx.map_or(self.sfx, volume);
-        self.sensitivity = s
-            .sensitivity
-            .unwrap_or(self.sensitivity)
-            .clamp(SENSITIVITY.0, SENSITIVITY.1);
-        self.invert_y = s.invert_y.unwrap_or(self.invert_y);
-        let first_versions = |checkpoint| Run {
+        fn put<T>(to: &mut T, new: Option<T>) {
+            if let Some(v) = new {
+                *to = v;
+            }
+        }
+        const VOLUME: (f32, f32) = (0.0, 1.0);
+        let mut s = Stored(fields);
+        put(
+            &mut self.lang,
+            s.get::<String>("lang").and_then(|c| Lang::from_code(&c)),
+        );
+        let v = &mut self.video;
+        put(&mut v.fullscreen, s.get("fullscreen"));
+        put(&mut v.vsync, s.get("vsync"));
+        let limit = s.get("fps_limit").filter(|l| LIMITS.contains(l));
+        put(&mut v.limit, limit);
+        put(&mut v.show_fps, s.get("show_fps"));
+        put(&mut v.quality, s.named("quality", &QUALITIES));
+        v.tuning = Tuning {
+            scale: s.number("render_scale", SCALE).or(v.tuning.scale),
+            shadows: s.named("shadows", &QUALITIES).or(v.tuning.shadows),
+            antialiasing: s.get("antialiasing").or(v.tuning.antialiasing),
+            grass: s.named("grass", &QUALITIES).or(v.tuning.grass),
+            shafts: s.get("light_shafts").or(v.tuning.shafts),
+        };
+        v.occlusion = s.get("occlusion").or(v.occlusion);
+        self.window = s.get("window").or(self.window);
+        put(&mut self.music, s.number("music", VOLUME));
+        put(&mut self.sfx, s.number("sfx", VOLUME));
+        // The voice was part of the effects once.
+        put(
+            &mut self.voice,
+            s.number("voice", VOLUME).or(Some(self.sfx)),
+        );
+        put(&mut self.subtitles, s.named("subtitles", &TEXT_SIZES));
+        put(&mut self.sensitivity, s.number("sensitivity", SENSITIVITY));
+        put(&mut self.invert_y, s.get("invert_y"));
+        put(&mut self.touch, s.named("touch", &LAYOUTS));
+        put(&mut self.touch_size, s.number("touch_size", TOUCH_SIZE));
+        put(
+            &mut self.touch_opacity,
+            s.number("touch_opacity", TOUCH_OPACITY),
+        );
+        put(&mut self.stick, s.named("stick", &STICKS));
+        put(&mut self.stick_known, s.get("stick_known"));
+        // All that the first versions kept of a run.
+        let first_versions = s.get("checkpoint").map(|checkpoint| Run {
             checkpoint,
             ..Default::default()
-        };
-        self.run = s.run.or(s.checkpoint.map(first_versions));
+        });
+        self.run = s.get("run").or(first_versions);
     }
 
     /// Applies the saved options, if any.
-    pub fn load(&mut self) -> bool {
-        let json = path().and_then(|p| std::fs::read_to_string(p).ok());
-        json.is_some_and(|j| {
-            self.merge_json(&j);
-            true
-        })
+    pub fn load(&mut self) {
+        if let Some(json) = path().and_then(|p| std::fs::read_to_string(p).ok()) {
+            self.merge_json(&json);
+        }
     }
     pub fn save(&self) {
         let Some(path) = path() else { return };
@@ -193,12 +384,37 @@ mod tests {
     fn survives_a_round_trip() {
         let a = Settings {
             lang: Lang::Es,
-            quality: Quality::Low,
+            video: Video {
+                fullscreen: false,
+                vsync: false,
+                limit: 144,
+                show_fps: true,
+                quality: Quality::Low,
+                tuning: Tuning {
+                    scale: Some(1.25),
+                    shadows: Some(Quality::High),
+                    antialiasing: Some(true),
+                    grass: Some(Quality::Medium),
+                    shafts: Some(true),
+                },
+                occlusion: Some(true),
+            },
+            window: Some(Placement {
+                x: -1900,
+                y: 40,
+                w: 1600,
+                h: 900,
+                maximized: true,
+            }),
             music: 0.25,
             sfx: 0.0,
+            voice: 0.5,
+            subtitles: TextSize::Huge,
             sensitivity: 1.7,
             invert_y: true,
             touch: TouchLayout::Full,
+            touch_size: 1.2,
+            touch_opacity: 0.6,
             stick: StickView::WhenTouched,
             stick_known: true,
             run: Some(Run {
@@ -209,17 +425,19 @@ mod tests {
                 ..Default::default()
             }),
         };
-        let mut b = Settings::default();
-        b.merge_json(&a.to_json());
-        assert_eq!(a, b);
+        for a in [a, Settings::default()] {
+            let mut b = Settings::default();
+            b.merge_json(&a.to_json());
+            assert_eq!(a, b);
+        }
     }
 
-    /// The file of a version from before `run` and the touch options.
+    /// The file of a version from before `run` and the touch and video options.
     #[test]
     fn old_files_keep_the_options_and_the_checkpoint() {
         let mut s = Settings::default();
         s.merge_json(
-            r#"{"lang":"es","quality":"medium","music":0.3,"invert_y":true,"checkpoint":4}"#,
+            r#"{"lang":"es","quality":"medium","music":0.3,"sfx":0.4,"invert_y":true,"checkpoint":4}"#,
         );
         let run = Run {
             checkpoint: 4,
@@ -227,14 +445,18 @@ mod tests {
         };
         let old = Settings {
             lang: Lang::Es,
-            quality: Quality::Medium,
+            video: Video {
+                quality: Quality::Medium,
+                ..Default::default()
+            },
             music: 0.3,
+            sfx: 0.4,
+            voice: 0.4,
             invert_y: true,
             run: Some(run),
             ..Default::default()
         };
         assert_eq!(s, old);
-        assert!(!s.to_json().contains("\"checkpoint\": null"));
         s.merge_json(r#"{"checkpoint":2,"run":{"checkpoint":7}}"#);
         assert_eq!(s.run.map(|r| r.checkpoint), Some(7));
     }
@@ -242,15 +464,58 @@ mod tests {
     #[test]
     fn damaged_files_are_harmless() {
         let mut s = Settings::default();
-        s.merge_json("not json");
-        s.merge_json(r#"{"lang":"xx","quality":"ultra","music":9,"sensitivity":-4,"touch":"none","stick":"x"}"#);
-        assert_eq!(
-            s,
-            Settings {
-                music: 1.0,
-                sensitivity: SENSITIVITY.0,
-                ..Default::default()
-            }
+        for bad in ["not json", "[1]", "", "null"] {
+            s.merge_json(bad);
+        }
+        s.merge_json(
+            r#"{"lang":"xx","quality":"ultra","music":9,"sensitivity":-4,"touch":"none","stick":"x","fps_limit":61,"window":{"x":1},
+            "vsync":"maybe","render_scale":77,"sfx":"loud","invert_y":true}"#,
         );
+        let mut expected = Settings {
+            music: 1.0,
+            sensitivity: SENSITIVITY.0,
+            invert_y: true,
+            ..Default::default()
+        };
+        expected.video.tuning.scale = Some(SCALE.1);
+        assert_eq!(s, expected, "one bad value does not cost the others");
+    }
+
+    #[test]
+    fn undoing_a_change_brings_the_preset_back() {
+        for q in [Quality::Low, Quality::Medium, Quality::High] {
+            let mut v = Video::default();
+            v.set_quality(q);
+            let preset = v;
+            v.toggle_antialiasing();
+            v.toggle_occlusion();
+            v.toggle_shafts();
+            assert!(v.is_custom() && v.antialiasing() != preset.antialiasing());
+            v.toggle_antialiasing();
+            v.toggle_occlusion();
+            v.toggle_shafts();
+            assert_eq!(v, preset);
+            let shadows = v.shadows();
+            v.set_shadows(if q == Quality::Low {
+                Quality::High
+            } else {
+                Quality::Low
+            });
+            v.set_grass(v.shadows());
+            assert!(v.is_custom());
+            v.set_shadows(shadows);
+            v.set_grass(shadows);
+            v.set_scale(1.5, 1080.0);
+            assert_eq!(v.scale(1080.0), 1.5);
+            v.set_quality(q);
+            assert_eq!(v, preset);
+        }
+        let mut high = Video::default();
+        high.set_scale(1.0, 1080.0);
+        assert!(!high.is_custom());
+        high.set_scale(1.0, 2160.0);
+        assert!(high.is_custom(), "the preset stops at 1440 lines");
+        high.set_scale(0.65, 2160.0);
+        assert!(!high.is_custom() && high.scale(2160.0) > 0.66, "the preset is the nearest");
     }
 }

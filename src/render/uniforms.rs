@@ -2,6 +2,7 @@
 //!
 //! Every colour handed to the renderer (`Environment`, `Material`, tints, lights, particles, UI) is a display-referred
 //! sRGB value, the way a colour picker shows it. Channels above 1 keep their hue and scale the linear intensity.
+use super::{light::MAX_ROOMS, movers::MAX_MOVERS};
 use crate::types::*;
 use bytemuck::{Pod, Zeroable};
 
@@ -38,9 +39,13 @@ pub struct Globals {
     /// xyz = centre of the far cascade, w = number of point lights.
     pub shadow_center: [f32; 4],
     /// x = outline scale for the current field of view, y = steps of the cloud sea,
-    /// z = thinnest outline at 1 m, in metres.
+    /// z = thinnest outline at 1 m, in metres, w = number of movers.
     pub misc: [f32; 4],
     pub lights: [LightU; MAX_LIGHTS],
+    /// Corner of each room and the depth where it takes over; cells per metre. Without any room the first one has no cells.
+    pub rooms: [[[f32; 4]; 2]; MAX_ROOMS],
+    /// Rounded boxes around what moves: centre with the radius in w, and half the size of the core.
+    pub movers: [[[f32; 4]; 2]; MAX_MOVERS],
 }
 
 #[repr(C)]
@@ -93,7 +98,7 @@ pub struct SkinU {
 pub struct Instance {
     pub rows: [[f32; 4]; 3],
     pub tint: [f32; 4],
-    /// x = flash, y = dissolve, z = random phase, w = unused.
+    /// x = flash, y = dissolve, z = random phase, w = 1 if it can move.
     pub fx: [f32; 4],
 }
 
@@ -117,6 +122,8 @@ pub struct PostU {
     pub inv_view_proj: M4,
     /// xyz = camera, w = time.
     pub eye: [f32; 4],
+    /// xyz = feet of the player.
+    pub player: [f32; 4],
     /// hurt, slowmo, fade, bloom strength.
     pub fx: [f32; 4],
     /// x = 1 when the target needs manual sRGB encoding, y = shaft strength, z = indoor, w = 1 for edge smoothing.

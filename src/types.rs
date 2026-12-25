@@ -77,7 +77,7 @@ pub struct SkinnedDraw { pub mesh: SkinId, /// joint_world * inverse_bind, in wo
     pub palette: Vec<Mat4>, pub morphs: Vec<f32>, /// Direction the face points at (face shading).
     pub head_fwd: Vec3, pub flash: f32 }
 #[derive(Clone, Copy, Debug)] pub struct PointLight { pub pos: Vec3, pub color: Vec3, pub radius: f32 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)] pub enum Sprite { Soft, Spark, Ring, Leaf, Smoke, Star, Beam }
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)] pub enum Sprite { Soft, Spark, Ring, Leaf, Smoke, Star, Beam }
 #[derive(Clone, Copy, Debug)]
 pub struct Particle { pub pos: Vec3, pub size: f32, pub rot: f32, pub color: Vec4, pub sprite: Sprite, pub additive: bool,
     /// Non-zero: the quad stretches from `pos` to `pos + stretch`.
@@ -109,7 +109,8 @@ pub struct Frame { pub time: f32, pub camera: Camera, pub env: Environment, pub 
 pub struct Input { /// x right, y forward; length 0..1.
     pub mv: Vec2, /// Radians this frame; x right, y up.
     pub look: Vec2, pub jump: Btn, pub interact: Btn, pub grapple: Btn, pub dodge: Btn, pub fire: Btn, pub aim: Btn, pub melee: Btn,
-    pub heal: Btn, pub walk: Btn, pub crouch: Btn, pub lamp: Btn, pub pause: Btn, pub confirm: Btn, pub back: Btn, pub nav: Vec2, pub device: Device }
+    pub heal: Btn, pub walk: Btn, pub crouch: Btn, pub lamp: Btn, pub pause: Btn, pub confirm: Btn, pub back: Btn, pub nav: Vec2, /// -1 or 1: the previous or next tab of a page.
+    pub page: i32, pub device: Device }
 impl Input {
     /// The buttons that drive Kaia.
     fn actions(&mut self) -> [&mut Btn; 11] {

@@ -1,7 +1,10 @@
 //! Loads `assets/kit/kit.bin` (packed dungeon pieces) and turns every `Mat` into a renderer material.
-use super::level::{
-    build::{Builder, Mat},
-    shapes::{Buf, Frame3},
+use super::{
+    level::{
+        build::{Builder, Mat},
+        shapes::{Buf, Frame3},
+    },
+    terrain::leaf_sheet,
 };
 use crate::{assets, gpu::Gpu, render::Renderer, types::*};
 use std::{collections::BTreeMap, sync::LazyLock};
@@ -52,12 +55,13 @@ pub fn piece(name: &str) -> Option<&'static Buf> {
     PIECES.get(name)
 }
 
-/// Adds a decorative piece to the static geometry.
 /// Corners of the box that contains a piece.
 pub fn bounds(name: &str) -> Option<(Vec3, Vec3)> {
     let v = &piece(name)?.verts;
     Some(v.iter().map(|v| Vec3::from(v.pos)).fold((Vec3::MAX, Vec3::MIN), |(lo, hi), p| (lo.min(p), hi.max(p))))
 }
+
+/// Adds a decorative piece to the static geometry.
 pub fn place(b: &mut Builder, name: &str, f: Frame3, scale: f32) {
     let Some(p) = piece(name) else { return };
     let mat = if b.area.indoors() { Mat::KitDeep } else { Mat::Kit };
@@ -87,7 +91,6 @@ pub fn materials(gpu: &Gpu, r: &mut Renderer) -> BTreeMap<Mat, MatId> {
     let kit_deep = tex("kit_deep.png", false);
     let mural = tex("mural.png", false);
     let mural_glow = tex("mural_glow.png", false);
-    let leaf = tex("leaf.png", false);
     let banner = tex("banner.png", false);
     let fall = tex("fall.png", true);
     let ivy = tex("ivy.png", false);
@@ -95,6 +98,7 @@ pub fn materials(gpu: &Gpu, r: &mut Renderer) -> BTreeMap<Mat, MatId> {
     let mist = tex("mist.png", true);
     let streak = tex("streak.png", false);
     let frieze = tex("frieze.jpg", true);
+    let leaf = Some(r.add_texture(gpu, &leaf_sheet()));
     let look = |m: Mat| -> Material {
         let base = Material::default();
         let aether = vec3(0.3, 0.95, 0.95);

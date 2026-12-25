@@ -1,5 +1,6 @@
 //! Behaviour of the whole interface, driven the way the game drives it.
-use super::*;
+use super::{menu::Section, *};
+use crate::{i18n::t, render::Quality};
 use std::sync::{Mutex, MutexGuard};
 
 /// The language is global: tests that change it or measure text take turns.
@@ -94,6 +95,20 @@ impl Bench {
             .position(|r| r.item == item)
             .unwrap_or_else(|| panic!("no {item:?} here"));
     }
+    /// Opens the options at the tab with that row and selects it.
+    fn option(&mut self, item: Item) {
+        for section in 0..self.ui.sections().len() {
+            self.ui.section = section;
+            if self.items().contains(&item) {
+                return self.select(item);
+            }
+        }
+        panic!("no {item:?} here");
+    }
+    fn items(&self) -> Vec<Item> {
+        let rows = self.ui.rows(720.0 * self.aspect, 720.0);
+        rows.iter().map(|r| r.item).collect()
+    }
     fn choose(&mut self, item: Item) -> Vec<UiAction> {
         self.select(item);
         self.step(&confirm())
@@ -183,32 +198,123 @@ fn options_change_with_keys_and_apply_at_once() {
     b.wait(0.1);
     b.choose(Item::Options);
     let first = b.ui.settings().lang;
-    b.select(Item::Language);
+    b.option(Item::Language);
     let out = b.step(&nav(1.0, 0.0));
     assert!(matches!(out[..], [UiAction::Language(l)] if l != first));
-    b.select(Item::Music);
-    let out = b.step(&nav(-1.0, 0.0));
-    assert!(
-        matches!(out[..], [UiAction::Volume { music, .. }] if (music - 0.65).abs() < 1e-3),
-        "{out:?}"
-    );
-    b.select(Item::InvertY);
+    for (item, expected) in [
+        (Item::Music, [0.65, 0.85, 0.85]),
+        (Item::Voice, [0.65, 0.85, 0.8]),
+    ] {
+        b.option(item);
+        let out = b.step(&nav(-1.0, 0.0));
+        let [UiAction::Volume { music, sfx, voice }] = out[..] else {
+            panic!("{out:?}")
+        };
+        let close = [music, sfx, voice]
+            .iter()
+            .zip(expected)
+            .all(|(a, b)| (a - b).abs() < 1e-3);
+        assert!(close, "{out:?}");
+    }
+    b.option(Item::InvertY);
     assert_eq!(b.step(&confirm()), [UiAction::InvertY(true)]);
-    b.select(Item::Sensitivity);
+    b.option(Item::Sensitivity);
     assert_eq!(b.step(&nav(1.0, 0.0)), [UiAction::Sensitivity(1.1)]);
-    b.select(Item::Quality);
-    assert_eq!(
-        b.step(&nav(1.0, 0.0)),
-        [UiAction::Quality(Quality::Low)],
-        "values wrap around"
+    b.option(Item::Quality);
+    let out = b.step(&nav(1.0, 0.0));
+    assert!(
+        matches!(out[..], [UiAction::Video(v)] if v.quality == Quality::Low),
+        "values wrap around: {out:?}"
     );
+}
+
+#[test]
+fn single_choices_turn_the_preset_into_custom() {
+    let mut b = Bench::new(Screen::Options);
+    b.touch.height_px = 1080;
+    b.wait(0.1);
+    let preset = b.ui.settings().video;
+    b.option(Item::Shafts);
+    b.step(&nav(1.0, 0.0));
+    assert!(b.ui.settings().video.is_custom());
+    b.option(Item::Quality);
+    b.step(&nav(-1.0, 0.0));
+    assert_eq!(b.ui.settings().video, preset, "back from custom to high");
+
+    b.option(Item::Scale);
+    assert_eq!(b.ui.value_text(Item::Scale), "1920 × 1080  100%");
+    b.step(&nav(-1.0, 0.0));
+    assert_eq!(b.ui.value_text(Item::Scale), "1824 × 1026  95%");
+    b.step(&nav(1.0, 0.0));
+    assert!(!b.ui.settings().video.is_custom());
+    // Many presets lie between two steps: 56% here.
+    b.ui.settings.video.set_quality(Quality::Low);
+    let before = b.ui.value_text(Item::Scale);
+    for (step, custom) in [(1.0, true), (-1.0, false), (-1.0, true), (1.0, false)] {
+        b.step(&nav(step, 0.0));
+        assert_eq!(b.ui.settings().video.is_custom(), custom);
+        assert_eq!(b.ui.value_text(Item::Scale) != before, custom);
+    }
+    // The preset renders at 0.8 but never more than 864 lines.
+    b.touch.height_px = 2160;
+    b.ui.settings.video.set_quality(Quality::Medium);
+    b.wait(0.1);
+    assert_eq!(b.ui.value_text(Item::Scale), "1536 × 864  40%");
+}
+
+#[test]
+fn tabs_turn_with_shoulder_buttons_clicks_and_arrows() {
+    for (screen, count) in [
+        (Screen::Options, Section::all(false).len()),
+        (Screen::Controls, 3),
+    ] {
+        let mut b = Bench::new(screen);
+        b.wait(0.1);
+        let tab = |b: &Bench| match screen {
+            Screen::Options => b.ui.section,
+            _ => b.ui.tab,
+        };
+        let page = |page| Input {
+            page,
+            ..Default::default()
+        };
+        b.select(Item::Back);
+        let first = tab(&b);
+        b.step(&page(1));
+        assert_eq!(tab(&b), (first + 1) % count);
+        assert_eq!(
+            b.items()[b.ui.menu.selected],
+            Item::Tabs,
+            "the old row is gone"
+        );
+        b.step(&nav(-1.0, 0.0));
+        b.step(&page(-1));
+        assert_eq!(tab(&b), (first + count - 1) % count);
+        // The middle of the bar.
+        b.click(Item::Tabs);
+        assert_eq!(tab(&b), count / 2);
+    }
+}
+
+#[test]
+fn full_screen_can_change_behind_the_menu() {
+    for screen in [Screen::Title, Screen::Play, Screen::Pause, Screen::Options] {
+        let mut b = Bench::new(screen);
+        b.wait(0.1);
+        let on = b.ui.settings().video.fullscreen;
+        b.ui.set_fullscreen(!on);
+        let out = b.step(&Input::default());
+        assert!(matches!(out[..], [UiAction::Video(v)] if v.fullscreen != on));
+        assert_eq!(b.ui.screen, screen);
+        assert!(b.step(&Input::default()).is_empty(), "only once");
+    }
 }
 
 #[test]
 fn sliders_stop_at_their_limits() {
     let mut b = Bench::new(Screen::Options);
     b.wait(0.1);
-    b.select(Item::Effects);
+    b.option(Item::Effects);
     for _ in 0..30 {
         b.step(&nav(1.0, 0.0));
     }
@@ -273,6 +379,20 @@ fn a_new_game_starts_without_old_messages() {
     assert!(b.ui.talking());
 }
 
+/// Loading and new games begin with a full ring, not with one that fills up from zero.
+#[test]
+fn health_starts_at_its_real_value() {
+    let mut b = Bench::new(Screen::Play);
+    b.step(&Input::default());
+    assert!(!b.ui.hud.started, "nothing to go by before the first picture");
+    b.step(&Input::default());
+    assert_eq!(b.ui.hud.hp, 1.0);
+    b.ui.screen = Screen::Title;
+    b.choose(Item::NewGame);
+    b.step(&Input::default());
+    assert_eq!((b.ui.screen, b.ui.hud.hp), (Screen::Play, 1.0));
+}
+
 #[test]
 fn a_late_screenshot_shows_current_values() {
     let mut b = Bench::new(Screen::Play);
@@ -306,7 +426,6 @@ fn text_stays_on_screen_at_every_aspect_and_language() {
         Screen::Title,
         Screen::Play,
         Screen::Pause,
-        Screen::Options,
         Screen::Controls,
         Screen::Credits,
         Screen::Dead,
@@ -361,6 +480,23 @@ fn text_stays_on_screen_at_every_aspect_and_language() {
                     lang.code()
                 );
             }
+            b.ui.screen = Screen::Options;
+            for section in 0..b.ui.sections().len() {
+                b.ui.section = section;
+                b.skip(1.0);
+                let rows = b.items().len();
+                for selected in 0..rows {
+                    b.ui.menu.selected = selected;
+                    let frame = b.draw();
+                    let (min, max) = text_bounds(&b.ui, &frame);
+                    let fits = min.min_element() >= 2.0 && max.x <= 720.0 * aspect - 2.0;
+                    assert!(
+                        fits,
+                        "options {section} {} at {aspect:.2}: {min} {max}",
+                        lang.code()
+                    );
+                }
+            }
         }
     }
 }
@@ -388,30 +524,46 @@ fn credits_stay_inside_their_card() {
     }
 }
 
+const ALL_ROWS: Context = Context {
+    can_continue: true,
+    can_exit: true,
+    touch: true,
+    phone: false,
+    section: Section::Display,
+};
+/// Every tab of the options, on a phone (`true`) and on a PC.
+fn option_pages() -> impl Iterator<Item = (bool, Section)> {
+    let on = |phone| Section::all(phone).iter().map(move |s| (phone, *s));
+    on(false).chain(on(true))
+}
+
 /// Every label must fit its own box without shrinking so far that it becomes hard to read.
 #[test]
 fn menu_labels_keep_a_readable_size() {
     let ui = Ui::default();
     for lang in Lang::ALL {
         let _guard = in_language(lang);
-        for screen in [
-            Screen::Title,
-            Screen::Pause,
-            Screen::Options,
-            Screen::Dead,
-            Screen::Ending,
-        ] {
+        let menus = [Screen::Title, Screen::Pause, Screen::Dead, Screen::Ending];
+        let menus = menus.map(|screen| (screen, Section::Audio)).into_iter();
+        let options = option_pages().map(|(_, section)| (Screen::Options, section));
+        for (screen, section) in menus.chain(options) {
             let ctx = Context {
-                can_continue: true,
-                can_exit: true,
-                touch: true,
+                section,
+                ..ALL_ROWS
             };
             for r in menu::rows(screen, &ctx, 960.0, 720.0) {
+                if r.item == Item::Tabs {
+                    continue;
+                }
                 let (style, room) = if r.item.is_value() {
                     (text::sans(22.0), r.value_rect().min.x - r.rect.min.x - 50.0)
                 } else {
                     (text::display(27.0).tracking(0.05), r.rect.size().x - 84.0)
                 };
+                if let Some(help) = r.item.help() {
+                    let width = ui.fonts.width(&text::sans(18.0), t(help));
+                    assert!(width < 780.0, "{} {help}: {width}", lang.code());
+                }
                 let label = t(r.item.label());
                 let size = style.fit(&ui.fonts, label, room).size;
                 assert!(
@@ -424,27 +576,52 @@ fn menu_labels_keep_a_readable_size() {
     }
 }
 
+#[test]
+fn phones_offer_what_their_screen_shows_and_start_at_60() {
+    let mut b = Bench::new(Screen::Options);
+    b.ui.phone = true;
+    b.wait(0.1);
+    b.option(Item::FrameLimit);
+    for (refresh, offered) in [
+        (60.0, vec![30, 60]),
+        (59.94, vec![30, 60]),
+        (90.0, vec![30, 60, 90]),
+        (120.0, vec![30, 60, 90, 120]),
+        (144.0, vec![30, 60, 90, 120, 144]),
+        (0.0, vec![30, 60]),
+    ] {
+        b.ui.refresh = refresh;
+        b.ui.settings.video.limit = 60;
+        assert_eq!(b.ui.frame_limit(), 60, "at {refresh} Hz");
+        let mut seen: Vec<_> = (0..offered.len())
+            .map(|_| {
+                b.step(&nav(1.0, 0.0));
+                b.ui.frame_limit()
+            })
+            .collect();
+        seen.sort();
+        assert_eq!(seen, offered, "at {refresh} Hz");
+    }
+}
+
 /// The options for fingers only bother those who use them.
 #[test]
 fn touch_options_appear_with_the_first_finger() {
     let mut b = Bench::new(Screen::Options);
     b.wait(0.1);
-    let items = |b: &Bench| {
-        b.ui.rows(1280.0, 720.0)
-            .iter()
-            .map(|r| r.item)
-            .collect::<Vec<_>>()
-    };
-    assert_eq!(items(&b).len(), 7, "six options and the way back");
+    b.option(Item::Sensitivity);
+    assert!(!b.items().contains(&Item::TouchButtons));
     b.touch.active = true;
     b.wait(0.1);
-    assert_eq!(items(&b).len(), 9);
+    assert!(b.items().contains(&Item::TouchButtons));
     b.touch.active = false;
     b.wait(0.1);
-    assert_eq!(items(&b).len(), 9, "they stay for the session");
-
     b.click(Item::TouchButtons);
-    assert_eq!(b.ui.settings().touch, TouchLayout::Full);
+    assert_eq!(
+        b.ui.settings().touch,
+        TouchLayout::Full,
+        "they stay for the session"
+    );
     b.select(Item::Stick);
     b.step(&nav(1.0, 0.0));
     assert_eq!(b.ui.settings().stick, StickView::WhenTouched);
@@ -456,11 +633,11 @@ fn touch_options_appear_with_the_first_finger() {
 
 #[test]
 fn option_rows_are_big_enough_for_fingers() {
-    for touch in [false, true] {
+    for (phone, section) in option_pages() {
         let ctx = Context {
-            can_continue: true,
-            can_exit: true,
-            touch,
+            phone,
+            section,
+            ..ALL_ROWS
         };
         for width in [960.0, 1280.0, 1560.0, 1680.0] {
             let rows = menu::rows(Screen::Options, &ctx, width, 720.0);

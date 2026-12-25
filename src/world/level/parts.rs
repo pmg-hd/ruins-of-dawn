@@ -1,6 +1,6 @@
 //! Architectural set pieces shared by several areas.
 use super::{
-    build::{Area, Builder, Fire, Mat},
+    build::{Area, Builder, Fire, Mat, PROUD},
     shapes::Frame3,
 };
 use crate::{
@@ -30,9 +30,11 @@ impl Builder {
         // `from` and `to` are (z, y) pairs.
         let mat = self.stone();
         let n = steps as f32;
+        let b = self.buf(mat, vec3((x0 + x1) * 0.5, from.y, from.x));
         for k in 0..steps {
             let (z0, y1) = (from.x + (to.x - from.x) * k as f32 / n, from.y + (to.y - from.y) * (k + 1) as f32 / n);
-            self.show(mat, vec3(x0, from.y - 0.4, z0), vec3(x1, y1, to.x));
+            let (lo, hi) = (vec3(x0, from.y - 0.4, z0), vec3(x1, y1, to.x));
+            b.bevel_box(Frame3::at((lo + hi) * 0.5), (hi - lo) * 0.5, 0.06);
         }
         let dir = (to - from).normalize();
         let half_len = (to - from).length() * 0.5;
@@ -74,23 +76,30 @@ impl Builder {
             let r = h * 0.16;
             self.buf(Mat::Glow, at).lathe(Frame3 { at, rot }, &[(r * 0.7, -0.1), (r, h * 0.62), (0.0, h)], 6, false);
         }
+        self.hull(at - vec3(0.25, 0.1, 0.25) * size, at + vec3(0.25, 0.8, 0.25) * size, Surface::Stone);
         self.level.lamps.push(PointLight { pos: at + Vec3::Y * size * 0.8, color: AETHER * 1.6, radius: 4.0 + size * 3.0 });
     }
 
     /// Low parapet with posts, solid.
     pub fn parapet(&mut self, a: Vec3, b: Vec3) {
+        self.parapet_until(a, b, true);
+    }
+    /// Without `last` it leaves out the post at `b`, for another parapet to put it there.
+    pub fn parapet_until(&mut self, a: Vec3, b: Vec3, last: bool) {
         let mat = self.stone();
         let d = b - a;
         let (len, yaw) = (d.length(), dir_yaw(d));
         let mid = (a + b) * 0.5;
-        self.show_at(mat, Frame3::yaw(mid + Vec3::Y * 0.12, yaw), vec3(0.2, 0.12, len * 0.5), Vec3::ONE);
+        self.show_at(mat, Frame3::yaw(mid + Vec3::Y * 0.1, yaw), vec3(0.2, 0.14, len * 0.5), Vec3::ONE);
         self.show_at(mat, Frame3::yaw(mid + Vec3::Y * 0.86, yaw), vec3(0.19, 0.1, len * 0.5), Vec3::ONE);
         let n = (len / 0.62).round().max(2.0) as usize;
         for k in 0..=n {
             let p = a + d * (k as f32 / n as f32);
-            let post = k == 0 || k == n || k % 6 == 0;
-            if post {
-                self.show_at(mat, Frame3::yaw(p + Vec3::Y * 0.56, yaw), vec3(0.24, 0.56, 0.24), Vec3::ONE);
+            if k == n && !last {
+                break;
+            }
+            if k == 0 || k == n || k % 6 == 0 {
+                self.show_at(mat, Frame3::yaw(p + Vec3::Y * 0.53, yaw), vec3(0.24, 0.59, 0.24), Vec3::ONE);
                 let cap = [(0.0, 1.38), (0.12, 1.3), (0.16, 1.2), (0.1, 1.12)];
                 self.buf(Mat::Gold, p).lathe(Frame3::at(p), &reversed(&cap), 10, true);
             } else {
@@ -161,10 +170,10 @@ impl Builder {
         let along = (b - a).normalize();
         let len = (b - a).length();
         let rot = Quat::from_mat3(&glam::Mat3::from_cols(along, Vec3::Y, along.cross(Vec3::Y)));
-        let f = Frame3 { at: (a + b) * 0.5 + Vec3::Y * h * 0.5 + normal * 0.03, rot };
+        let f = Frame3 { at: (a + b) * 0.5 + Vec3::Y * h * 0.5 + normal * 0.02, rot };
         self.buf(Mat::Gold, f.at).bevel_box(f, vec3(len * 0.5, h * 0.5, 0.05), 0.02);
         let u = (len / (h * 4.0)).max(0.25);
-        let p = [a, b, b + Vec3::Y * h, a + Vec3::Y * h].map(|p| p + normal * 0.09);
+        let p = [a, b, b + Vec3::Y * h, a + Vec3::Y * h].map(|p| p + normal * (0.07 + PROUD));
         self.buf(Mat::Frieze, f.at).quad(p, normal, [[0.0, 1.0], [u, 1.0], [u, 0.0], [0.0, 0.0]], [1.0; 4]);
     }
 
@@ -204,29 +213,42 @@ impl Builder {
         self.level.lamps.push(PointLight { pos: center + normal * 1.4, color: AETHER * 0.9, radius: 6.5 });
     }
 
-    /// Wall with a round-topped doorway in it, solid except for the opening. The wall runs along X at depth `z`.
+    /// Wall with a round-topped doorway in it, solid except for the opening. The wall runs along X at depth `z`. It is drawn from a little
+    /// below the floor to a little above the ceiling: the edges of both are bevelled, and light would come in along them.
     pub fn portal_wall(&mut self, x: (f32, f32), y: (f32, f32), z: (f32, f32), open: Vec2) {
         let mat = self.stone();
         let (cx, w) = ((x.0 + x.1) * 0.5, x.1 - x.0);
         let spring = open.y - open.x * 0.5;
-        let f = Frame3::at(vec3(cx, y.0, (z.0 + z.1) * 0.5));
+        let (below, above) = (0.5, 0.15);
+        let f = Frame3::at(vec3(cx, y.0 - below, (z.0 + z.1) * 0.5));
         let b = self.buf(mat, f.at);
         b.ground_shade = 0.22;
-        b.arched_wall(f, w, y.1 - y.0, z.1 - z.0, open.x, 0.0, spring);
+        b.arched_wall(f, w, y.1 - y.0 + below + above, z.1 - z.0, open.x, 0.0, spring + below);
         b.ground_shade = 0.0;
         for side in [-1.0f32, 1.0] {
             let face = if side < 0.0 { z.0 } else { z.1 };
             let ring = Frame3::at(vec3(cx, y.0 + spring, face + side * 0.06));
-            self.buf(Mat::Gold, ring.at).arch(ring, open.x, 0.34, 0.2, 0.0, PI);
+            // The frame hangs over the edge of the opening.
+            let (w, half) = (open.x - PROUD * 2.0, 0.17 + PROUD * 0.5);
+            self.buf(Mat::Gold, ring.at).arch(ring, w, half * 2.0, 0.2, 0.0, PI);
             for s in [-1.0, 1.0] {
-                let c = vec3(cx + s * (open.x * 0.5 + 0.17), y.0 + spring * 0.5, face + side * 0.06);
-                self.show(Mat::Gold, c - vec3(0.17, spring * 0.5, 0.1), c + vec3(0.17, spring * 0.5, 0.1));
+                let c = vec3(cx + s * (w * 0.5 + half), y.0 + spring * 0.5, face + side * 0.06);
+                self.show(Mat::Gold, c - vec3(half, spring * 0.5, 0.1), c + vec3(half, spring * 0.5, 0.1));
             }
         }
         let r = open.x * 0.5;
         self.hull(vec3(x.0, y.0, z.0), vec3(cx - r, y.1, z.1), Surface::Stone);
         self.hull(vec3(cx + r, y.0, z.0), vec3(x.1, y.1, z.1), Surface::Stone);
-        self.hull(vec3(cx - r, y.0 + spring + r * 0.72, z.0), vec3(cx + r, y.1, z.1), Surface::Stone);
+        self.hull(vec3(cx - r, y.0 + spring + r, z.0), vec3(cx + r, y.1, z.1), Surface::Stone);
+        // The round of the arch, or the camera would slip into its shoulders.
+        const PARTS: usize = 8;
+        let part = PI / PARTS as f32;
+        for k in 0..PARTS {
+            let rot = Quat::from_rotation_z(part * (k as f32 + 0.5));
+            let half = vec3(0.4, r * (part * 0.5).tan() + 0.1, (z.1 - z.0) * 0.5);
+            let at = vec3(cx, y.0 + spring, (z.0 + z.1) * 0.5) + rot * Vec3::X * (r * (part * 0.5).cos() - PROUD + half.x);
+            self.hull_at(Frame3 { at, rot }, half, Surface::Stone);
+        }
     }
 
     /// Wall along Z at `x`, with tall round-topped windows. `out` is the outer face direction (-1 or 1 along X).
@@ -253,7 +275,7 @@ impl Builder {
                 }
             }
             let ring = Frame3::yaw(vec3(x - out * 0.05, y.0 + spring, *wz), PI * 0.5);
-            self.buf(Mat::Gold, ring.at).arch(ring, width, 0.22, 0.16, 0.0, PI);
+            self.buf(Mat::Gold, ring.at).arch(ring, width - PROUD * 2.0, 0.22 + PROUD, 0.16, 0.0, PI);
         }
         self.hull(vec3(c.x - 0.5, y.0, z.0), vec3(c.x + 0.5, y.1, z.1), Surface::Stone);
     }

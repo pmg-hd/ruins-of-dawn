@@ -10,6 +10,8 @@
 #[cfg(test)]
 mod demo;
 mod islands;
+pub mod light;
+mod movers;
 mod noise;
 mod pipelines;
 mod scene;
@@ -57,6 +59,9 @@ struct Settings {
     samples: u32,
     bloom_levels: u32,
     shafts: bool,
+    occlusion: bool,
+    /// Things that darken the ground next to them.
+    movers: usize,
     /// Samples per pixel of the clouds below the horizon.
     sea_steps: u32,
     /// Grass disappears beyond this many metres.
@@ -97,6 +102,8 @@ impl Settings {
                 samples: 1,
                 bloom_levels: 3,
                 shafts: false,
+                occlusion: false,
+                movers: 4,
                 sea_steps: 3,
                 grass_range: 32.0,
                 min_size: 0.006,
@@ -109,6 +116,8 @@ impl Settings {
                 samples: 4,
                 bloom_levels: 4,
                 shafts: true,
+                occlusion: false,
+                movers: 6,
                 sea_steps: 5,
                 grass_range: 50.0,
                 min_size: 0.004,
@@ -121,6 +130,8 @@ impl Settings {
                 samples: 4,
                 bloom_levels: 5,
                 shafts: true,
+                occlusion: true,
+                movers: 12,
                 sea_steps: 9,
                 grass_range: 80.0,
                 min_size: 0.002,
@@ -204,7 +215,7 @@ impl PerFrame {
             skin_group: buffer_group(gpu, &layouts.skin, &skins.buffer, Some(size_of::<SkinU>())),
             skins,
             skin_stride: size_of::<SkinU>().next_multiple_of(align),
-            ui_vertices: Stream::new(gpu, "ui", U::VERTEX, 4096 * size_of::<UiVertex>()),
+            ui_vertices: Stream::new(gpu, "ui", U::VERTEX, 16384 * size_of::<UiVertex>()),
             ui_group: buffer_group(gpu, &layouts.ui, &ui_uniform.buffer, None),
             ui_uniform,
             post: uniform("post", size_of::<PostU>()),
@@ -242,6 +253,7 @@ struct Screen {
     /// `bloom_groups[i]` reads bloom level `i`.
     bloom_groups: Vec<wgpu::BindGroup>,
     shafts_group: wgpu::BindGroup,
+    occlusion_group: wgpu::BindGroup,
     composite_group: wgpu::BindGroup,
 }
 
@@ -250,12 +262,15 @@ pub struct Renderer {
     pub quality: Quality,
     /// Like `quality`.
     pub tuning: Tuning,
+    /// Contact shadows from the depth of the picture, on top of the light worked out for the scenery. `None` leaves it to the preset.
+    pub occlusion: Option<bool>,
     layouts: Layouts,
     pipelines: Pipelines,
     store: Store,
     per_frame: PerFrame,
     screen: Option<Screen>,
     noise: TexId,
+    rooms: light::Rooms,
     islands: islands::Islands,
     clouds: wgpu::TextureView,
     /// Sun direction the clouds were painted for.
@@ -288,10 +303,12 @@ impl Renderer {
         Self {
             quality,
             tuning: Tuning::default(),
+            occlusion: None,
             pipelines: Pipelines::new(gpu, &layouts, hdr),
             per_frame: PerFrame::new(gpu, &layouts),
             noise: store.add_texture(gpu, &layouts, &noise::texture()),
             islands: islands::Islands::new(gpu, &mut store, &layouts),
+            rooms: light::Rooms::none(gpu),
             clouds: targets::texture(gpu, "clouds", CLOUDS_SIZE, 1, CLOUDS_FORMAT),
             clouds_sun: None,
             store,
@@ -312,10 +329,21 @@ impl Renderer {
     /// Materials must be added before the meshes that use them.
     pub fn add_mesh(&mut self, gpu: &Gpu, m: &MeshData) -> MeshId { self.store.add_mesh(gpu, m) }
     pub fn add_skinned(&mut self, gpu: &Gpu, m: &SkinnedMeshData) -> SkinId { self.store.add_skinned(gpu, m) }
+    /// Only a few things can have a contact shadow: these leave theirs to whoever fights and to what can be pushed.
+    pub fn mark_furniture(&mut self, meshes: impl IntoIterator<Item = MeshId>) {
+        meshes.into_iter().for_each(|m| self.store.meshes[m.0 as usize].furniture = true);
+    }
+    /// Ambient light of the scenery; until then it is the same everywhere.
+    pub fn set_rooms(&mut self, rooms: light::Rooms) {
+        self.rooms = rooms;
+        // The bind groups hold the old textures.
+        self.screen = None;
+    }
 
     /// `target` has `gpu.size` and `gpu.format`; both may change between frames.
     pub fn render(&mut self, gpu: &Gpu, target: &wgpu::TextureView, f: &Frame) {
-        let settings = Settings::new(self.quality, self.tuning, self.msaa, gpu.device.limits().max_texture_dimension_2d);
+        let mut settings = Settings::new(self.quality, self.tuning, self.msaa, gpu.device.limits().max_texture_dimension_2d);
+        settings.occlusion = self.occlusion.unwrap_or(settings.occlusion);
         if self.pipelines.configure(settings.samples, settings.shadow_taps, gpu.format) {
             self.warmed = (0, 0);
         }
@@ -324,7 +352,8 @@ impl Renderer {
         let Some(size) = self.screen.as_ref().map(|s| s.targets.size) else { return };
 
         let cascades = view::cascades(f, settings.shadow_size);
-        let globals = view::globals(f, size, &cascades, &settings);
+        let mut globals = view::globals(f, size, &cascades, &settings);
+        globals.surround(&self.rooms.boxes, &movers::boxes(f, &self.store, settings.movers));
         let scene = Scene::build(f, &self.store, &self.islands.draws(&f.camera), &Mat4::from_cols_array_2d(&globals.view_proj), &cascades, &settings);
         self.prepare_pipelines(gpu, &scene);
         let outside = view::outside(&f.env);
@@ -334,7 +363,7 @@ impl Renderer {
         self.paint_clouds(gpu, &mut enc, &outside);
         self.shadow_pass(&mut enc, &scene, settings.shadow_size);
         self.scene_pass(&mut enc, &scene);
-        self.post_passes(&mut enc, target, settings.shafts);
+        self.post_passes(&mut enc, target, &settings);
         self.ui_pass(&mut enc, target, &f.ui);
         gpu.queue.submit([enc.finish()]);
     }
@@ -344,7 +373,7 @@ impl Renderer {
             return;
         }
         let targets = Targets::new(gpu, settings, self.pipelines.hdr_format);
-        let post = |a: &wgpu::TextureView, b: &wgpu::TextureView, c: &wgpu::TextureView| {
+        let post = |a: &wgpu::TextureView, b: &wgpu::TextureView, c: &wgpu::TextureView, d: &wgpu::TextureView| {
             use wgpu::BindingResource as R;
             gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("post"),
@@ -355,17 +384,20 @@ impl Renderer {
                     wgpu::BindGroupEntry { binding: 2, resource: R::TextureView(b) },
                     wgpu::BindGroupEntry { binding: 3, resource: R::TextureView(c) },
                     wgpu::BindGroupEntry { binding: 4, resource: R::Sampler(&self.linear) },
+                    wgpu::BindGroupEntry { binding: 5, resource: R::TextureView(d) },
                 ],
             })
         };
-        let black = &self.store.white.view;
+        // Unused inputs.
+        let none = &self.store.white.view;
         let screen = Screen {
             globals_group: self.globals_group(gpu, &self.per_frame.globals, &targets.shadow, &self.clouds),
             backdrop_group: self.globals_group(gpu, &self.per_frame.backdrop_globals, &targets.shadow, &self.clouds),
-            scene_group: post(&targets.hdr, black, black),
-            bloom_groups: targets.bloom.iter().map(|b| post(b, black, black)).collect(),
-            shafts_group: post(&targets.shafts, black, black),
-            composite_group: post(&targets.hdr, targets.bloom.first().unwrap_or(black), &targets.smooth_shafts),
+            scene_group: post(&targets.hdr, none, none, none),
+            bloom_groups: targets.bloom.iter().map(|b| post(b, none, none, none)).collect(),
+            shafts_group: post(&targets.shafts, none, none, none),
+            occlusion_group: post(&targets.occlusion, none, none, none),
+            composite_group: post(&targets.hdr, targets.bloom.first().unwrap_or(none), &targets.smooth_shafts, &targets.soft_occlusion),
             targets,
         };
         self.screen = Some(screen);
@@ -386,6 +418,8 @@ impl Renderer {
                 wgpu::BindGroupEntry { binding: 5, resource: R::TextureView(clouds) },
                 wgpu::BindGroupEntry { binding: 6, resource: R::Sampler(&self.repeat) },
                 wgpu::BindGroupEntry { binding: 7, resource: R::Sampler(&self.nearest) },
+                wgpu::BindGroupEntry { binding: 8, resource: R::TextureView(&self.rooms.color) },
+                wgpu::BindGroupEntry { binding: 9, resource: R::TextureView(&self.rooms.from) },
             ],
         })
     }
@@ -453,6 +487,7 @@ impl Renderer {
             &[PostU {
                 inv_view_proj: globals.inv_view_proj,
                 eye: globals.eye,
+                player: globals.player,
                 fx: [f.hurt, f.slowmo, f.fade, 1.0],
                 flags: [encode, 1.0, f.env.indoor, if smooth_edges { 1.0 } else { 0.0 }],
             }],
@@ -591,10 +626,14 @@ impl Renderer {
         }
     }
 
-    fn post_passes(&self, enc: &mut wgpu::CommandEncoder, target: &wgpu::TextureView, shafts: bool) {
+    fn post_passes(&self, enc: &mut wgpu::CommandEncoder, target: &wgpu::TextureView, settings: &Settings) {
         let Some(s) = &self.screen else { return };
         let clear = wgpu::LoadOp::Clear(wgpu::Color::BLACK);
-        if shafts {
+        if settings.occlusion {
+            self.fullscreen(enc, PostPass::Occlude, &s.scene_group, &s.targets.occlusion, clear);
+            self.fullscreen(enc, PostPass::Soften, &s.occlusion_group, &s.targets.soft_occlusion, clear);
+        }
+        if settings.shafts {
             self.fullscreen(enc, PostPass::Shafts, &s.scene_group, &s.targets.shafts, clear);
             self.fullscreen(enc, PostPass::Smooth, &s.shafts_group, &s.targets.smooth_shafts, clear);
         }

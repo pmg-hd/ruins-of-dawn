@@ -2,6 +2,7 @@
 struct Post {
     inv_view_proj: mat4x4f,
     eye: vec4f,
+    player: vec4f,
     fx: vec4f,     // hurt, slowmo, fade, bloom
     flags: vec4f,  // manual sRGB, shafts, indoor, edge smoothing
 }
@@ -10,6 +11,7 @@ struct Post {
 @group(0) @binding(2) var b_tex: texture_2d<f32>;
 @group(0) @binding(3) var c_tex: texture_2d<f32>;
 @group(0) @binding(4) var smp: sampler;
+@group(0) @binding(5) var d_tex: texture_2d<f32>;
 
 struct Out {
     @builtin(position) clip: vec4f,
@@ -94,10 +96,29 @@ fn antialiased(uv: vec2f) -> vec3f {
     return select(wide, near, l < lo || l > hi);
 }
 
+// Contact shadows, taken from the texels that belong to the same surface. They tint the colour instead of greying it.
+fn contact_shadow(uv: vec2f, c: vec3f) -> vec3f {
+    let size = vec2i(textureDimensions(d_tex));
+    if size.x == 1 { return c; }
+    let dist = textureLoad(a_tex, vec2i(uv * vec2f(textureDimensions(a_tex))), 0).a;
+    let at = uv * vec2f(size) - 0.5;
+    let corner = vec2i(floor(at));
+    let f = fract(at);
+    var sum = vec2f(0.0);
+    for (var i = 0; i < 4; i++) {
+        let o = vec2i(i & 1, i >> 1);
+        let t = textureLoad(d_tex, clamp(corner + o, vec2i(0), size - 1), 0).rg;
+        let w = mix(1.0 - f.x, f.x, f32(o.x)) * mix(1.0 - f.y, f.y, f32(o.y));
+        sum += vec2f(t.r, 1.0) * (w + 0.001) / (0.02 * dist + abs(t.g - dist));
+    }
+    let left = mix(sum.x / sum.y, 1.0, smoothstep(0.7, 1.5, luma(c)));
+    return c * mix(vec3f(0.18, 0.20, 0.36), vec3f(1.0), left);
+}
+
 @fragment fn fs_composite(in: Out) -> @location(0) vec4f {
     var c = tap(in.uv);
     if post.flags.w > 0.5 { c = antialiased(in.uv); }
-    c = max(c, vec3f(0.0));
+    c = contact_shadow(in.uv, max(c, vec3f(0.0)));
     c += textureSampleLevel(b_tex, smp, in.uv, 0.0).rgb * 0.35 * post.fx.w;
     c += textureSampleLevel(c_tex, smp, in.uv, 0.0).rgb * post.flags.y;
     c = tone_map(c);

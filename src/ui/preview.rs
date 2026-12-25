@@ -1,7 +1,12 @@
 //! Renders interface states to PNG on the CPU, to judge them without a GPU or a running game:
 //! `UI_OUT=/some/folder cargo test --lib ui::preview -- --ignored`. `UI_ONLY=pause` filters by name and `UI_LANG=en` sets the language of all.
 use super::{
-    touch::{ATTACK, Situation, tests::CALM},
+    menu::Section,
+    settings::TextSize,
+    touch::{
+        ATTACK, Layout, Situation,
+        tests::{ALL, CALM},
+    },
     *,
 };
 use crate::{input::PadStyle, types::TextureData};
@@ -42,7 +47,7 @@ impl Canvas {
             let grass =
                 vec3(0.45, 0.68, 0.32).lerp(vec3(0.20, 0.42, 0.24), (y - hill) * 2.0) * blades;
             let c = if y < hill { sky } else { grass };
-            c.map(to_linear) * brightness
+            (c.map(to_linear) * brightness).min(Vec3::ONE)
         };
         Self {
             w,
@@ -125,7 +130,7 @@ fn sample(tex: &TextureData, uv: Vec2) -> f32 {
 
 /// One state of the interface to photograph.
 struct Shot {
-    name: &'static str,
+    name: String,
     size: (u32, u32),
     lang: Lang,
     device: Device,
@@ -138,9 +143,12 @@ struct Shot {
     prepare: fn(&mut Ui),
     /// On a touch screen, what could be done.
     situation: Situation,
+    phone: bool,
+    /// Of the options; their second row is selected.
+    tab: usize,
 }
 impl Shot {
-    fn new(name: &'static str, screen: Screen) -> Self {
+    fn new(name: impl Into<String>, screen: Screen) -> Self {
         let hud = Hud {
             hp: 0.72,
             medkits: 3,
@@ -151,7 +159,7 @@ impl Shot {
             ..Default::default()
         };
         Self {
-            name,
+            name: name.into(),
             size: (960, 540),
             lang: Lang::En,
             device: Device::KeyboardMouse,
@@ -163,6 +171,8 @@ impl Shot {
             touch: TouchView::default(),
             prepare: |_| {},
             situation: CALM,
+            phone: false,
+            tab: 0,
         }
     }
     fn size(self, w: u32, h: u32) -> Self {
@@ -221,15 +231,15 @@ impl Shot {
                 ..Default::default()
             },
         );
-        ui.screen = self.screen;
+        (ui.screen, ui.phone, ui.refresh) = (self.screen, self.phone, 120.0);
         let aspect = self.size.0 as f32 / self.size.1 as f32;
-        let want = if self.situation.full {
+        let want = if self.situation.layout.full {
             touch::everything()
         } else {
             touch::wanted(&self.situation, false)
         };
         let mut touch = TouchView {
-            full: self.situation.full,
+            layout: self.situation.layout,
             near: self.situation.near,
             height_px: self.size.1,
             pad: self.pad,
@@ -245,23 +255,54 @@ impl Shot {
             if n == 1 {
                 (self.prepare)(&mut ui);
             }
+            if self.screen == Screen::Options {
+                (ui.section, ui.menu.selected) = (self.tab, 2);
+            }
             for (slot, want) in touch.buttons.iter_mut().zip(want) {
                 slot.update(1.0 / 60.0, want);
             }
             frame = UiFrame::default();
-            ui.settings.touch = if self.situation.full {
+            ui.settings.touch = if self.situation.layout.full {
                 TouchLayout::Full
             } else {
                 TouchLayout::Minimal
             };
             ui.draw(&mut frame, aspect, &self.hud, &touch, self.device);
             ui.update(1.0 / 60.0, &input, &mut vec![]);
+            ui.count_frame(1.0 / 60.0);
         }
         let mut canvas = Canvas::scene(self.size.0, self.size.1, self.brightness);
         canvas.draw(&frame, &tex);
         canvas.save(&folder.join(format!("{}.png", self.name)));
         println!("{}: {} triangles", self.name, frame.verts.len() / 3);
     }
+}
+
+/// Every tab of the options in both languages, on a phone and on small and large windows.
+fn options() -> Vec<Shot> {
+    let (pc, phone) = (Section::all(false), Section::all(true));
+    let mut all = vec![];
+    for (w, h, sections, device) in [
+        (1280, 720, pc, Device::Gamepad),
+        (1920, 1080, pc, Device::KeyboardMouse),
+        (3440, 1440, pc, Device::KeyboardMouse),
+        (960, 720, pc, Device::Touch),
+        (1560, 720, phone, Device::Touch),
+    ] {
+        for (lang, (tab, section)) in Lang::ALL
+            .into_iter()
+            .flat_map(|l| sections.iter().enumerate().map(move |s| (l, s)))
+        {
+            let name = format!("options_{w}x{h}_{}_{section:?}", lang.code());
+            all.push(Shot {
+                lang,
+                phone: sections == phone,
+                tab,
+                ..Shot::new(name, Screen::Options).size(w, h).device(device)
+            });
+        }
+    }
+    all
 }
 
 fn shots() -> Vec<Shot> {
@@ -272,6 +313,12 @@ fn shots() -> Vec<Shot> {
     fn talk(u: &mut Ui) {
         u.say("ui.credits.art_text");
         u.hint("ui.controls.melee");
+    }
+    fn huge(u: &mut Ui) {
+        known(u);
+        u.settings.subtitles = TextSize::Huge;
+        u.say("ui.credits.art_text");
+        u.hint("hint.move");
     }
     let fight = |h: &mut Hud| {
         h.hp = 0.24;
@@ -308,7 +355,7 @@ fn shots() -> Vec<Shot> {
     };
     let prompt = |h: &mut Hud| h.prompt = Some("ui.controls.interact");
 
-    let phone = |name| Shot::new(name, Play).size(1560, 720).device(Touch).es();
+    let phone = |name: &str| Shot::new(name, Play).size(1560, 720).device(Touch).es();
     let battle = Situation {
         fight: true,
         near: true,
@@ -335,7 +382,57 @@ fn shots() -> Vec<Shot> {
             u.grapple_mark = Some(vec2(900.0, 180.0));
         }),
         Shot::new("hud_fight", Play).hud(fight),
-        Shot::new("hud_hidden", Play).es().hud(|h| h.cover = 1.0),
+        // Before clouds and sunlit stone, while the objective is new and long after.
+        Shot {
+            brightness: 2.5,
+            ..Shot::new("hud_bright_new", Play).es()
+        },
+        Shot {
+            brightness: 2.5,
+            ..Shot::new("hud_bright_later", Play).es().at(12.0)
+        },
+        Shot::new("hud_hidden", Play)
+            .es()
+            .hud(|h| h.cover = 1.0)
+            .prepare(|u| {
+                u.settings.video.show_fps = true;
+                u.hint("hint.move");
+            }),
+        Shot::new("hud_hidden_fight", Play).hud(|h| {
+            (h.cover, h.fight) = (1.0, true);
+        }),
+        phone("touch_hidden")
+            .doing(Situation {
+                layout: Layout {
+                    size: 1.25,
+                    ..CALM.layout
+                },
+                hide: true,
+                ..CALM
+            })
+            .hud(|h| h.cover = 1.0)
+            .prepare(|u| {
+                known(u);
+                u.settings.video.show_fps = true;
+                u.settings.touch_opacity = 0.6;
+                u.hint("hint.move");
+            }),
+        Shot::new("hud_huge_letters", Play)
+            .size(1280, 720)
+            .es()
+            .prepare(huge)
+            .hud(prompt)
+            .at(3.0),
+        Shot::new("hud_huge_letters_4x3", Play)
+            .size(960, 720)
+            .es()
+            .prepare(huge)
+            .hud(fight)
+            .at(3.0),
+        phone("touch_huge_letters")
+            .doing(battle)
+            .prepare(huge)
+            .at(3.0),
         Shot {
             pad: PadStyle::PlayStation,
             ..Shot::new("hud_talk_es", Play)
@@ -442,15 +539,16 @@ fn shots() -> Vec<Shot> {
             })
         },
         phone("touch_full")
-            .doing(Situation { full: true, ..CALM })
+            .doing(Situation {
+                layout: ALL,
+                ..CALM
+            })
             .prepare(|u| {
                 talk(u);
                 u.settings.stick = StickView::Always;
             })
             .hud(prompt)
             .at(4.0),
-        phone("options_touch").screen(Options),
-        phone("options_touch_4x3").size(960, 720).screen(Options),
         phone("controls_touch")
             .screen(Pause)
             .prepare(touch_controls),
@@ -459,12 +557,14 @@ fn shots() -> Vec<Shot> {
             .screen(Pause)
             .prepare(touch_controls),
         phone("controls_touch_full")
-            .doing(Situation { full: true, ..CALM })
+            .doing(Situation {
+                layout: ALL,
+                ..CALM
+            })
             .screen(Pause)
             .prepare(touch_controls),
         Shot::new("pause", Pause),
         Shot::new("pause_es_4x3", Pause).size(800, 600).es(),
-        Shot::new("options", Options),
         Shot::new("controls", Pause).prepare(controls),
         Shot::new("controls_pad_es", Pause)
             .es()
@@ -498,7 +598,11 @@ fn gallery() {
     let only = std::env::var("UI_ONLY").unwrap_or_default();
     let forced = std::env::var("UI_LANG").ok();
     let forced = forced.and_then(|l| Lang::from_code(&l));
-    for mut s in shots().into_iter().filter(|s| s.name.contains(&only)) {
+    for mut s in shots()
+        .into_iter()
+        .chain(options())
+        .filter(|s| s.name.contains(only.as_str()))
+    {
         s.lang = forced.unwrap_or(s.lang);
         s.take(Path::new(&folder));
     }

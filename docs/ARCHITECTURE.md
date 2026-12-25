@@ -27,6 +27,9 @@ Bust motion stays subtle and natural: high stiffness, strong damping, a few degr
 ## Rules
 - Contracts live in `src/types.rs`. The simulation builds a `Frame`; the renderer only reads it. Systems talk through `Vec<Event>`.
 - Fixed 60 Hz simulation step. No `rand` and no wall clock inside it, so scripted tests are reproducible.
+- The picture has its own beat: `Game` shows each frame between the last two steps (`Motion` in `src/game.rs`), so whatever a step moves stays
+  even at 144 fps and in slow motion. The camera and the interface run once per frame. Nothing else has to care, as long as `draw` lists things
+  in the same order every time.
 - Assets go through `assets::load("path")` and are embedded in the binary. Licences in `assets/CREDITS.md`.
 - Must run on Vulkan, DX12 and GLES 3.1 (Android): `downlevel_defaults` limits, no mandatory compute, no optional features.
 - Never `unwrap` anything that depends on hardware or user input.
@@ -44,11 +47,38 @@ Bust motion stays subtle and natural: high stiffness, strong damping, a few degr
 | world | `src/world/`, `assets/kit/` | `World`: geometry, collision, ledges, puzzles, checkpoints |
 | player | `src/player.rs`, `src/camera.rs` | `Player`, `CameraRig` |
 | combat | `src/combat.rs`, `src/enemies.rs` | `Combat`, `Enemies`: guardians and Colossus |
-| interface | `src/ui/`, `src/input.rs`, `assets/ui/`, `assets/i18n/` | `Ui`, `InputState`: HUD, menus, touch, gamepad. `Game::situation` tells the touch buttons what helps right now: `ui/touch.rs` decides which ones there are, `ui/thumbs.rs` what a finger on them means |
+| interface | `src/ui/`, `src/input.rs`, `assets/ui/`, `assets/i18n/` | `Ui`, `InputState`: HUD, menus, options, touch, gamepad. `Game::situation` tells the touch buttons what helps right now: `ui/touch.rs` decides which ones there are, `ui/thumbs.rs` what a finger on them means |
 | audio | `src/audio/` | `Audio`: mixes recorded effects, ambience, voice and the score |
 | music | `src/music/`, `src/mood.rs`, `assets/music/` | `Score`, `Player`: adaptive score; `mood::Reader` tells it what happens |
 | game | `src/game.rs`, `src/app.rs` | ties everything together |
 
+## Options and the window
+- `ui/settings.rs` is what the player chose and its file. Every value is read on its own: a missing or damaged one keeps its default, so files of
+  any version load. `ui/options.rs` knows the steps, limits and texts of the values, `ui/menu.rs` the tabs (`Section`). A phone shows fewer: it
+  has no window and always waits for its screen.
+- `Video` holds a preset plus the single choices that differ from it (`render::Tuning`); with any of those the preset reads "custom". A change goes
+  `UiAction::Video` -> `Request::Video` -> `app::run`, which applies it in the same frame.
+- `app::Window` starts in borderless full screen on the monitor of the remembered place. Alt+Enter and F11 are taken out of the events there, so
+  neither menu nor game sees that Enter. After changes of the monitors or by the window manager it looks at the result a second later (`settle`).
+- `app::Pace` keeps the frame limit and sleeps before the input is read. When the monitor already sets nearly the same beat, the limit steps back.
+  Phones start at 60: many refresh at 90 or 120 Hz, which costs heat and battery. It gets faster only if the
+  player wants it.
+- Command line: `--fullscreen`, `--windowed`, `--size 1600x900` (a window of that size), `--quality low|medium|high`, `--lang es`. They count as the
+  player's latest choice.
+
+## Animals, grass and guards on watch
+- `world/fauna/` moves birds, butterflies and small animals: only for the eye, nothing in the game depends on them.
+- `world/terrain.rs` grows the tall grass and `world/level/cover.rs` tells how well it hides Kaia. `World::watches` lists the guardians that patrol,
+  `enemies/senses.rs` what they see and hear. A step in the grass sends `Sfx::Rustle`, which also parts the blades. A trigger with
+  `Action::Wake(zone)` starts the ambush of that zone.
+
+## Rooms and their light
+- `world/level/gaps.rs` walks, jumps and looks around in every room of the temple and fails when she could leave it, when the camera sees through
+  a wall or when two faces share a plane (they would flicker: keep them `PROUD` apart). After changing a room, run it with `cargo test gaps`.
+- `render/light.rs` works out the ambient light and occlusion of the scenery from the real geometry while the level loads. The rooms it covers are
+  listed in `world/level/scene.rs`. `render/movers.rs` adds the contact shadows of whatever moves, and `shaders/occlusion.wgsl` fine
+  shadows in screen space on the high preset.
+
 ## Testing without a screen
-`ruins-of-dawn --shot out.png [--frames N] [--every N] [--warp CHECKPOINT] [--script "0-90:mv=0,1;40:jump"] [--trace] [--lang es]`
+`ruins-of-dawn --shot out.png [--frames N] [--every N] [--warp CHECKPOINT] [--script "0-90:mv=0,1;40:jump"] [--size 1920x1080] [--quality low] [--trace] [--lang es]`
 simulates and renders offscreen. Script times are frames; see `Script` in `src/app.rs`.

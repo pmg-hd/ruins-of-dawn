@@ -76,23 +76,28 @@ impl Dialogue {
     }
 
     /// `max` is the widest a line may be; the block grows upwards from `bottom`, its middle.
-    pub fn draw(&self, p: &mut Painter, icons: &IconSet, bottom: Vec2, max: f32) {
+    /// `size` is relative to the usual letters.
+    pub fn draw(&self, p: &mut Painter, icons: &IconSet, bottom: Vec2, max: f32, size: f32) {
         let Some(key) = self.line else { return };
         let end = Self::typing_time(key) + Self::reading_time(key);
         let alpha = ramp(self.age, 0.0, 0.15) * (1.0 - ramp(self.age, end, FADE));
-        let text = Paragraph::balanced(p.fonts, icons, i18n::t(key), sans(23.0).shadow(0.85), max);
+        let style = sans(23.0 * size).shadow(0.85);
+        let text = Paragraph::balanced(p.fonts, icons, i18n::t(key), style, max);
         let name = i18n::t(speaker(key));
-        let name_style = display(20.0).color(theme::GOLD).tracking(0.12).shadow(0.8);
+        let name_style = display(20.0 * size)
+            .color(theme::GOLD)
+            .tracking(0.12)
+            .shadow(0.8);
         let top = bottom.y - text.height();
         p.with_alpha(alpha, |p| {
             let width = text.width().max(220.0);
-            let middle = vec2(bottom.x, (top - 34.0 + bottom.y) * 0.5);
+            let middle = vec2(bottom.x, (top - 34.0 * size + bottom.y) * 0.5);
             p.glow(
                 middle,
                 vec2(width * 0.95 + 110.0, text.height() + 100.0),
                 theme::ABYSS.with_w(0.85),
             );
-            let head = vec2(bottom.x, top - 18.0);
+            let head = vec2(bottom.x, top - 18.0 * size);
             p.text(head, Align::Center, &name_style, name);
             let reach = p.fonts.width(&name_style, name) * 0.5 + 18.0;
             for side in [-1.0, 1.0] {
@@ -184,7 +189,8 @@ impl Hints {
             }
         }
     }
-    pub fn draw(&self, p: &mut Painter, icons: &IconSet, top: Vec2, max: f32) {
+    /// `size` is what the letters may grow to; they stay smaller beside a long row of controls.
+    pub fn draw(&self, p: &mut Painter, icons: &IconSet, top: Vec2, max: f32, size: f32) {
         let Some(key) = self.line else { return };
         let show = ease_out(ramp(self.age, 0.0, HINT_FADE));
         let alpha = show * (1.0 - ramp(self.age, Self::lifetime(key) - HINT_FADE, HINT_FADE));
@@ -208,7 +214,9 @@ impl Hints {
         } else {
             widths.iter().sum::<f32>() + 28.0
         };
-        let text = Paragraph::balanced(p.fonts, icons, raw, sans(20.0), max - 100.0 - side);
+        let room = (max - 100.0 - side).max(240.0);
+        let style = sans(20.0 * size.min(room / 320.0).max(1.0));
+        let text = Paragraph::balanced(p.fonts, icons, raw, style, room);
         let size = vec2(side + text.width() + 100.0, text.height().max(ICON) + 30.0);
         let r = Rect::new(top.x - size.x * 0.5, top.y, size.x, size.y);
         p.with_alpha(alpha, |p| {

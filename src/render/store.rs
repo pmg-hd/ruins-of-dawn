@@ -58,6 +58,11 @@ impl Sphere {
     }
 }
 
+fn half_extent(points: impl Iterator<Item = Vec3>) -> Vec3 {
+    let (lo, hi) = points.fold((Vec3::INFINITY, Vec3::NEG_INFINITY), |(lo, hi), p| (lo.min(p), hi.max(p)));
+    ((hi - lo) * 0.5).max(Vec3::ZERO)
+}
+
 pub struct Mesh {
     pub verts: wgpu::Buffer,
     /// Smoothed normals (snorm8x4) for the outline hull.
@@ -65,10 +70,14 @@ pub struct Mesh {
     pub indices: wgpu::Buffer,
     pub parts: Vec<Part>,
     pub bounds: Sphere,
+    /// Half the size of its box, around the same centre.
+    pub half: Vec3,
     pub has_opaque: bool,
     pub has_blend: bool,
     /// Every part is foliage: it can be thinned out with distance.
     pub foliage: bool,
+    /// See `Renderer::mark_furniture`.
+    pub furniture: bool,
 }
 
 pub struct SkinnedMesh {
@@ -76,6 +85,7 @@ pub struct SkinnedMesh {
     pub indices: wgpu::Buffer,
     pub parts: Vec<Part>,
     pub bounds: Sphere,
+    pub half: Vec3,
     pub vertex_count: usize,
     pub face: Option<FaceAnchor>,
     pub morphs: Vec<Morph>,
@@ -188,9 +198,11 @@ impl Store {
             smooth: vertex_buffer(gpu, bytemuck::cast_slice(&smooth)),
             indices: index_buffer(gpu, &indices),
             bounds,
+            half: half_extent(m.verts.iter().map(|v| v.pos.into())),
             has_opaque: mats().any(|x| !x.blends()),
             has_blend: mats().any(|x| x.blends()),
             foliage: !parts.is_empty() && mats().all(|x| x.shading == Shading::Foliage),
+            furniture: false,
             parts,
         };
         self.meshes.push(mesh);
@@ -209,6 +221,7 @@ impl Store {
             verts: vertex_buffer(gpu, bytemuck::cast_slice(&m.verts)),
             indices: index_buffer(gpu, &indices),
             bounds: Sphere::of(m.verts.iter().map(|v| Vec3::from(v.pos))),
+            half: half_extent(m.verts.iter().map(|v| v.pos.into())),
             vertex_count: m.verts.len(),
             morphs: m.morphs.clone(),
             morph_slots: vec![],

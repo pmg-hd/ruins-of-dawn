@@ -30,6 +30,7 @@ SDL3 is compiled from source by Cargo. Every asset is embedded, so the result is
 | Medkit | H |
 | Walk / crouch / lamp | Ctrl / C / L |
 | Pause | Esc |
+| Full screen or window | Alt+Enter, F11 |
 
 Gamepads and touch are supported too; prompts change to match the device in use.
 

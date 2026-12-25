@@ -1,6 +1,6 @@
 //! Sculpture and set dressing: guardian statues, banners, light channels and clutter.
 use super::{
-    build::{Builder, Conduit, Mat, Model, Power, buf},
+    build::{Builder, Conduit, Mat, Model, PROUD, Power, buf},
     shapes::{Buf, Frame3},
 };
 use crate::{
@@ -175,16 +175,20 @@ impl Builder {
             let mut m = Model::new();
             for p in path.windows(2) {
                 let (c, d) = ((p[0] + p[1]) * 0.5, p[1] - p[0]);
-                let long = d.length() * 0.5 + half;
-                buf(&mut m, mat).bevel_box(Frame3::yaw(c + Vec3::Y * (lift - 0.05), dir_yaw(d)), vec3(half, 0.05, long), 0.004);
+                buf(&mut m, mat).bevel_box(Frame3::yaw(c + Vec3::Y * (lift - 0.05), dir_yaw(d)), vec3(half, 0.05, d.length() * 0.5), 0.004);
             }
             m
         };
-        let bed = strip(Mat::Gold, 0.17, 0.006);
+        let mut bed = strip(Mat::Gold, 0.17, PROUD);
+        // Studs cover the bends, where the strips would overlap.
+        for p in &path[1..path.len() - 1] {
+            let stud = [(0.27, 0.0), (0.24, PROUD * 3.0), (0.0, PROUD * 3.0)];
+            buf(&mut bed, Mat::Gold).lathe(Frame3::at(*p), &stud, 16, false);
+        }
         for (mat, g) in &bed {
             self.buf(*mat, path[0]).append(g, Mat4::IDENTITY);
         }
-        let models = [self.model(strip(Mat::Rune, 0.09, 0.014)), self.model(strip(Mat::Glow, 0.09, 0.014))];
+        let models = [Mat::Rune, Mat::Glow].map(|mat| self.model(strip(mat, 0.09, PROUD * 2.0)));
         self.level.conduits.push(Conduit { models, at: path[0], path: path.to_vec(), power: Power::Plate(plate) });
     }
 
@@ -196,9 +200,8 @@ impl Builder {
             return;
         }
         let half = (hi - lo) * 0.5 * scale;
-        let c = Frame3::yaw(foot, yaw).p((lo + hi) * 0.5 * scale);
-        let r = half.x.max(half.z) * 0.86;
-        self.hull(vec3(c.x - r, foot.y, c.z - r), vec3(c.x + r, foot.y + half.y * 2.0, c.z + r), Surface::Stone);
+        let c = Frame3::yaw(foot, yaw).p((lo + hi) * 0.5 * scale).with_y(foot.y + half.y);
+        self.hull_at(Frame3::yaw(c, yaw), vec3(half.x * 0.8, half.y, half.z * 0.8), Surface::Stone);
     }
 
     /// Lit candles with their glow.

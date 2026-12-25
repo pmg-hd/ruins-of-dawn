@@ -8,9 +8,9 @@
 use crate::{
     game::Stats,
     gpu::Gpu,
-    i18n::{self, Lang, t, tf},
+    i18n::{self, Lang},
     input::{Bindings, TouchView},
-    render::{Quality, Renderer},
+    render::Renderer,
     types::*,
 };
 use std::cell::{Cell, RefCell};
@@ -21,6 +21,7 @@ mod hud;
 mod icons;
 mod logo;
 mod menu;
+mod options;
 mod paint;
 #[cfg(test)]
 mod preview;
@@ -33,7 +34,7 @@ pub mod touch;
 
 use menu::{Command, Context, Item, Menu, Row};
 use paint::Painter;
-pub use settings::{Run, Settings, StickView, TouchLayout};
+pub use settings::{Placement, Run, Settings, StickView, TouchLayout, Video};
 
 /// Hidden secrets in the level.
 pub const SECRETS_TOTAL: u32 = 5;
@@ -60,10 +61,11 @@ pub enum UiAction {
     RestartCheckpoint,
     QuitToTitle,
     Exit,
-    Quality(Quality),
+    Video(Video),
     Volume {
         music: f32,
         sfx: f32,
+        voice: f32,
     },
     Sensitivity(f32),
     InvertY(bool),
@@ -87,12 +89,15 @@ pub struct Hud {
     pub reticle: bool,
     /// How well Kaia is hidden, 0..1.
     pub cover: f32,
-    pub fps: f32,
+    /// Enemies know about her.
+    pub fight: bool,
 }
 
 /// What the last `draw` was given.
 #[derive(Clone, Debug, Default)]
 struct View {
+    /// `false` until there has been one.
+    drawn: bool,
     hud: Hud,
     aspect: f32,
     touch: TouchView,
@@ -107,11 +112,14 @@ pub struct Ui {
     pub grapple_mark: Option<Vec2>,
     /// Set it when the relic is taken; without it the ending only counts collectables.
     pub stats: Option<Stats>,
+    /// Refresh rate of the monitor.
+    pub refresh: f32,
+    phone: bool,
     settings: Settings,
     /// Settings are only stored for real players, never by tests or screenshots.
     persistent: bool,
-    /// Actions that apply the stored settings on the first frame.
-    startup: Vec<UiAction>,
+    /// Actions for the next `update`: the stored settings at first, later changes made from outside of the menus.
+    pending: Vec<UiAction>,
     fonts: font::Fonts,
     tex: TexId,
     time: f32,
@@ -122,7 +130,11 @@ pub struct Ui {
     /// Where options, controls and credits go back to, and the row to select there.
     parent: (Screen, usize),
     menu: Menu,
+    /// Open tab of the options, an index into `Self::sections`.
+    section: usize,
+    /// The same for the controls.
     tab: usize,
+    fps: hud::Fps,
     hud: hud::HudState,
     dialogue: dialogue::Dialogue,
     hints: dialogue::Hints,
@@ -149,30 +161,27 @@ impl Default for Ui {
 
 impl Ui {
     pub fn new(gpu: &Gpu, r: &mut Renderer) -> Self {
-        let (fonts, atlas) =
-            font::Fonts::new(gpu.size.1, gpu.device.limits().max_texture_dimension_2d);
+        let height = gpu.size.1.max(gpu.tallest);
+        let (fonts, atlas) = font::Fonts::new(height, gpu.device.limits().max_texture_dimension_2d);
         let tex = r.add_texture(gpu, &atlas);
-        let launch = Settings {
+        let settings = Settings {
             lang: i18n::current(),
-            quality: r.quality,
             ..Default::default()
         };
-        let mut ui = Self::build(fonts, tex, launch.clone());
-        ui.persistent = gpu.surface.is_some();
-        if ui.persistent && ui.settings.load() {
-            // A language forced on the command line wins over the stored one.
-            if i18n::detect() != launch.lang {
-                ui.settings.lang = launch.lang;
-            }
-            let s = &ui.settings;
-            ui.startup = vec![
-                UiAction::Language(s.lang),
-                UiAction::Quality(s.quality),
-                UiAction::Sensitivity(s.sensitivity),
-                UiAction::InvertY(s.invert_y),
-            ];
-        }
-        ui
+        Self::build(fonts, tex, settings)
+    }
+    /// Takes over the options of a real player: they apply on the first frame, and changes are stored.
+    pub fn adopt(&mut self, s: Settings) {
+        self.settings = s;
+        let s = &self.settings;
+        self.pending = vec![
+            UiAction::Language(s.lang),
+            UiAction::Video(s.video),
+            self.volume(),
+            UiAction::Sensitivity(s.sensitivity),
+            UiAction::InvertY(s.invert_y),
+        ];
+        self.persistent = true;
     }
 
     fn build(fonts: font::Fonts, tex: TexId, settings: Settings) -> Self {
@@ -181,9 +190,11 @@ impl Ui {
             bindings: Bindings::default(),
             grapple_mark: None,
             stats: None,
+            refresh: 60.0,
+            phone: cfg!(target_os = "android"),
             settings,
             persistent: false,
-            startup: vec![],
+            pending: vec![],
             fonts,
             tex,
             time: 0.0,
@@ -192,7 +203,9 @@ impl Ui {
             logo_age: 0.0,
             parent: (Screen::Title, 0),
             menu: Menu::default(),
+            section: 0,
             tab: 0,
+            fps: hud::Fps::default(),
             hud: hud::HudState::default(),
             dialogue: dialogue::Dialogue::default(),
             hints: dialogue::Hints::default(),
@@ -241,6 +254,30 @@ impl Ui {
             self.save();
         }
     }
+    /// From outside of the menus: Alt+Enter, F11, the window manager.
+    pub fn set_fullscreen(&mut self, on: bool) {
+        self.settings.video.fullscreen = on;
+        self.pending.push(UiAction::Video(self.settings.video));
+        self.save();
+    }
+    /// Tells the real duration of a frame; the one in `update` has an upper limit.
+    pub fn count_frame(&mut self, seconds: f32) {
+        self.fps.update(seconds);
+    }
+    /// The GPU ran out of memory: back to what the preset takes.
+    pub fn forget_tuning(&mut self) {
+        let v = &mut self.settings.video;
+        v.set_quality(v.quality);
+        self.pending.push(UiAction::Video(self.settings.video));
+        self.save();
+    }
+    /// Remembers where the window is, for the next start.
+    pub fn set_window(&mut self, window: Option<Placement>) {
+        if self.settings.window != window {
+            self.settings.window = window;
+            self.save();
+        }
+    }
     /// A run is going on, even if a menu covers it.
     pub fn in_game(&self) -> bool {
         match self.screen {
@@ -259,7 +296,7 @@ impl Ui {
     }
 
     pub fn update(&mut self, dt: f32, i: &Input, ev: &mut Vec<Event>) -> Vec<UiAction> {
-        let mut out = std::mem::take(&mut self.startup);
+        let mut out = std::mem::take(&mut self.pending);
         if self.time == 0.0 {
             out.push(self.volume());
         }
@@ -278,7 +315,9 @@ impl Ui {
             self.glow_buttons(dt, &view);
         }
         if matches!(self.screen, Screen::Play | Screen::Ending) {
-            self.hud.update(dt, &view.hud);
+            if view.drawn {
+                self.hud.update(dt, &view.hud);
+            }
             self.dialogue.update(dt, ev);
         }
         if self.screen == Screen::Play {
@@ -321,6 +360,7 @@ impl Ui {
                 hud::prompt_action
             }),
             medkits: view.hud.medkits,
+            opacity: self.settings.touch_opacity,
             stick: self.settings.stick,
             stick_known: self.settings.stick_known,
         }
@@ -344,6 +384,9 @@ impl Ui {
         self.age = 0.0;
         self.menu.open();
     }
+    fn on_options(&self) -> bool {
+        self.screen == Screen::Options
+    }
     fn is_page(&self, s: Screen) -> bool {
         matches!(s, Screen::Options | Screen::Controls | Screen::Credits)
     }
@@ -353,6 +396,8 @@ impl Ui {
             can_continue: self.settings.run.is_some(),
             can_exit: !cfg!(target_os = "android"),
             touch: self.touched,
+            phone: self.phone,
+            section: self.sections()[self.section],
         };
         menu::rows(self.screen, &ctx, w, h)
     }
@@ -453,122 +498,7 @@ impl Ui {
         true
     }
 
-    fn volume(&self) -> UiAction {
-        UiAction::Volume {
-            music: self.settings.music,
-            sfx: self.settings.sfx,
-        }
-    }
-    /// Emits the action that applies the current value of an option.
-    fn apply(&self, item: Item, out: &mut Vec<UiAction>) {
-        let s = &self.settings;
-        out.extend(match item {
-            Item::Language => Some(UiAction::Language(s.lang)),
-            Item::Quality => Some(UiAction::Quality(s.quality)),
-            Item::Music | Item::Effects => Some(self.volume()),
-            Item::Sensitivity => Some(UiAction::Sensitivity(s.sensitivity)),
-            Item::InvertY => Some(UiAction::InvertY(s.invert_y)),
-            _ => None,
-        });
-    }
-    /// `false` when the value was already at its limit.
-    fn adjust(&mut self, item: Item, step: i32, out: &mut Vec<UiAction>) -> bool {
-        const QUALITIES: [Quality; 3] = [Quality::Low, Quality::Medium, Quality::High];
-        let before = (self.settings.clone(), self.tab);
-        let s = &mut self.settings;
-        match item {
-            Item::Language => s.lang = cycle(&Lang::ALL, s.lang, step),
-            Item::Quality => s.quality = cycle(&QUALITIES, s.quality, step),
-            Item::InvertY => s.invert_y = !s.invert_y,
-            Item::TouchButtons => {
-                s.touch = cycle(&[TouchLayout::Minimal, TouchLayout::Full], s.touch, step)
-            }
-            Item::Stick => {
-                const VIEWS: [StickView; 3] =
-                    [StickView::Hidden, StickView::WhenTouched, StickView::Always];
-                s.stick = cycle(&VIEWS, s.stick, step)
-            }
-            Item::Tabs => {
-                self.tab = (self.tab as i32 + step).rem_euclid(screens::TABS.len() as i32) as usize
-            }
-            Item::Music | Item::Effects => {
-                return self.set(item, self.fraction(item) + step as f32 * 0.05, out);
-            }
-            Item::Sensitivity => {
-                let (min, max) = settings::SENSITIVITY;
-                return self.set(
-                    item,
-                    self.fraction(item) + step as f32 * 0.1 / (max - min),
-                    out,
-                );
-            }
-            _ => {}
-        }
-        self.apply(item, out);
-        before != (self.settings.clone(), self.tab)
-    }
-    /// Moves a slider or picks a tab by position. Values snap to round numbers.
-    fn set(&mut self, item: Item, at: f32, out: &mut Vec<UiAction>) -> bool {
-        let before = (self.settings.clone(), self.tab);
-        let at = at.clamp(0.0, 1.0);
-        let percent = (at * 20.0).round() / 20.0;
-        let (min, max) = settings::SENSITIVITY;
-        match item {
-            Item::Music => self.settings.music = percent,
-            Item::Effects => self.settings.sfx = percent,
-            Item::Sensitivity => {
-                self.settings.sensitivity = ((min + at * (max - min)) * 10.0).round() / 10.0
-            }
-            Item::Tabs => {
-                self.tab = ((at * screens::TABS.len() as f32) as usize).min(screens::TABS.len() - 1)
-            }
-            _ => {}
-        }
-        let changed = before != (self.settings.clone(), self.tab);
-        if changed {
-            self.apply(item, out);
-        }
-        changed
-    }
-    fn fraction(&self, item: Item) -> f32 {
-        let (min, max) = settings::SENSITIVITY;
-        match item {
-            Item::Music => self.settings.music,
-            Item::Effects => self.settings.sfx,
-            Item::Sensitivity => (self.settings.sensitivity - min) / (max - min),
-            _ => 0.0,
-        }
-    }
-    fn value_text(&self, item: Item) -> String {
-        let s = &self.settings;
-        let percent = |v: f32| tf("ui.percent", &[("n", &format!("{:.0}", v * 100.0))]);
-        match item {
-            Item::Language => s.lang.native_name().into(),
-            Item::Quality => t(match s.quality {
-                Quality::Low => "ui.quality.low",
-                Quality::Medium => "ui.quality.medium",
-                Quality::High => "ui.quality.high",
-            })
-            .into(),
-            Item::Music => percent(s.music),
-            Item::Effects => percent(s.sfx),
-            Item::Sensitivity => format!("{:.1}", s.sensitivity),
-            Item::InvertY => t(if s.invert_y { "ui.on" } else { "ui.off" }).into(),
-            Item::TouchButtons => t(match s.touch {
-                TouchLayout::Minimal => "ui.touch.minimal",
-                TouchLayout::Full => "ui.touch.full",
-            })
-            .into(),
-            Item::Stick => t(match s.stick {
-                StickView::Hidden => "ui.stick.hidden",
-                StickView::WhenTouched => "ui.stick.touched",
-                StickView::Always => "ui.stick.always",
-            })
-            .into(),
-            _ => String::new(),
-        }
-    }
-    fn save(&self) {
+    pub fn save(&self) {
         if self.persistent {
             self.settings.save();
         }
@@ -576,6 +506,7 @@ impl Ui {
 
     pub fn draw(&self, f: &mut UiFrame, aspect: f32, hud: &Hud, touch: &TouchView, device: Device) {
         let view = View {
+            drawn: true,
             hud: hud.clone(),
             aspect,
             touch: touch.clone(),
@@ -592,16 +523,22 @@ impl Ui {
             Screen::Play => self.draw_play(&mut p, &view, &icons),
             _ => self.draw_screen(&mut p, &view, &icons),
         }
+        if self.settings.video.show_fps {
+            self.fps.draw(&mut p, device, touch.layout);
+        }
         p.finish();
         self.seen.replace(view);
         self.undrawn.set(0);
     }
 
     fn draw_play(&self, p: &mut Painter, view: &View, icons: &icons::IconSet) {
+        let layout = view.touch.layout;
         if self.undrawn.get() > 4 {
-            hud::HudState::settled(&view.hud, self.time).draw(p, &view.hud, icons);
+            hud::HudState::settled(&view.hud, self.time).draw(p, &view.hud, icons, layout);
+        } else if !self.hud.started {
+            hud::HudState::starting(&view.hud).draw(p, &view.hud, icons, layout);
         } else {
-            self.hud.draw(p, &view.hud, icons);
+            self.hud.draw(p, &view.hud, icons, layout);
         }
         if let Some(at) = self.grapple_mark {
             hud::draw_grapple_mark(p, at / p.scale(), icons, self.time);
@@ -613,15 +550,17 @@ impl Ui {
         }
         // Thumbs cover the lower corners of a touch screen.
         let (from, to) = if touching {
-            touch::free_span(p.w, view.touch.full)
+            layout.free_span(p.w)
         } else {
             (0.0, p.w)
         };
+        let size = self.settings.subtitles.factor();
         self.dialogue.draw(
             p,
             icons,
             vec2((from + to) * 0.5, p.h - 38.0),
-            (to - from).min(760.0),
+            (to - from).min(760.0 * size),
+            size,
         );
         let center = p.w * 0.5;
         // Below the boss bar, and on narrow screens also below the objective beside it.
@@ -635,13 +574,9 @@ impl Ui {
             icons,
             vec2(center, top),
             (p.w - 540.0).clamp(420.0, 760.0),
+            size,
         );
     }
-}
-
-fn cycle<T: PartialEq + Copy>(all: &[T], now: T, step: i32) -> T {
-    let i = all.iter().position(|v| *v == now).unwrap_or(0) as i32;
-    all[(i + step).rem_euclid(all.len() as i32) as usize]
 }
 
 #[cfg(test)]

@@ -1,6 +1,6 @@
 //! First section: from the landing meadow, up the cliffside, to the stairs of the temple clearing.
 use super::{
-    build::{Aabb, Action, Area, Builder, Mat, Move},
+    build::{Aabb, Action, Area, Builder, Mat, Move, SUNK},
     parts::AETHER,
     shapes::Frame3,
 };
@@ -125,22 +125,21 @@ fn bridge(b: &mut Builder) {
 fn first_wall(b: &mut Builder) {
     let isle = Island {
         discs: vec![(vec3(0.0, BASE, 47.0), 9.5)],
-        flats: vec![(vec2(0.0, 45.5), 6.0, BASE - 0.02)],
+        flats: vec![(vec2(0.0, 45.5), 6.0, BASE - SUNK)],
         paths: vec![(vec![vec2(0.0, 40.0), vec2(0.8, 46.0), vec2(2.5, 50.0)], 1.2)],
         seed: 2.0,
         ..Default::default()
     };
     let face = 50.0;
-    b.solid(Mat::Stone, vec3(-9.0, -6.0, face), vec3(9.0, TERRACE, 56.0));
-    b.show(Mat::Paving, vec3(-8.8, TERRACE - 0.1, face + 0.2), vec3(8.8, TERRACE + 0.01, 55.8));
+    b.floor(vec3(-9.0, -6.0, face), vec3(9.0, TERRACE, 56.0));
     for x in [-9.0, 6.0, 9.0] {
-        b.show(Mat::Stone, vec3(x - 0.6, -2.0, face - 0.45), vec3(x + 0.6, TERRACE - 0.6, face + 0.5));
+        b.solid(Mat::Stone, vec3(x - 0.6, -2.0, face - 0.45), vec3(x + 0.6, TERRACE - 0.6, face + 0.5));
         b.gold_band(vec3(x - 0.6, TERRACE - 1.3, face - 0.45), vec3(x + 0.6, TERRACE - 1.3, face - 0.45), -Vec3::Z, 0.4);
     }
     b.gold_band(vec3(-8.4, TERRACE - 0.85, face), vec3(5.4, TERRACE - 0.85, face), -Vec3::Z, 0.34);
     terrain::rock(b, vec3(-11.5, 1.0, 52.0), vec3(4.0, 6.5, 4.5), 31);
     terrain::rock(b, vec3(11.6, 1.5, 53.0), vec3(3.8, 7.5, 5.0), 32);
-    terrain::rock(b, vec3(8.6, 0.8, 47.5), vec3(1.7, 2.2, 1.6), 33);
+    terrain::rock(b, vec3(8.6, 0.8, 48.3), vec3(1.7, 2.2, 1.6), 33);
     terrain::rock(b, vec3(-6.8, 0.9, 44.6), vec3(1.2, 1.0, 1.3), 34);
 
     let edge = face - 0.3;
@@ -150,8 +149,7 @@ fn first_wall(b: &mut Builder) {
     b.shelf(e(-7.6, 5.0), e(-4.6, 5.0), -Vec3::Z, false);
     b.shelf(e(-7.8, 6.4), e(-4.0, 6.4), -Vec3::Z, false);
     b.ledge(vec3(-8.3, TERRACE, edge), vec3(5.3, TERRACE, edge), -Vec3::Z, true);
-    b.show(Mat::Stone, vec3(-8.3, TERRACE - 0.36, edge), vec3(5.3, TERRACE - 0.02, face + 0.3));
-    b.hull(vec3(-8.3, TERRACE - 0.36, edge), vec3(5.3, TERRACE, face + 0.3), crate::world::physics::Surface::Stone);
+    b.lip(vec3(-8.3, TERRACE - 0.36, edge), vec3(5.3, TERRACE, face + 0.1), Vec3::ONE);
 
     b.near(vec3(2.5, BASE, 47.0), 3.0, Action::Hint("hint.ledge"));
     b.trigger(Aabb::new(vec3(-8.5, 4.0, 48.0), vec3(-3.4, 8.0, 50.0)), Action::Hint("hint.ledge_jump"));
@@ -195,7 +193,7 @@ fn camp(b: &mut Builder) {
 fn terrace(b: &mut Builder) {
     let isle = Island {
         discs: vec![(vec3(-1.0, TERRACE, 62.5), 9.5), (vec3(8.5, TERRACE, 67.0), 9.0)],
-        flats: vec![(vec2(0.0, 56.0), 6.5, TERRACE - 0.03), (vec2(9.0, 74.0), 3.5, TERRACE - 0.03), (vec2(-6.5, 66.0), 2.5, TERRACE + 0.1)],
+        flats: vec![(vec2(0.0, 56.0), 6.5, TERRACE - SUNK), (vec2(9.0, 74.0), 3.5, TERRACE - SUNK), (vec2(-6.5, 66.0), 2.5, TERRACE + 0.1)],
         paths: vec![(vec![vec2(-5.5, 55.0), vec2(-1.0, 60.0), vec2(4.0, 65.5), vec2(9.0, 73.0)], 1.1)],
         thickets: vec![(vec2(9.4, 64.4), 2.2), (vec2(-4.6, 62.4), 1.9)],
         depth: 22.0,
@@ -232,7 +230,7 @@ fn traverse(b: &mut Builder) {
     b.floating_slab(vec3(5.6, 7.0, 72.6), vec3(12.4, TERRACE, 76.4), 25);
     let face = 6.0;
     b.solid(Mat::Stone, vec3(1.5, -4.0, 75.2), vec3(face, 13.2, 94.0));
-    b.show(Mat::Stone, vec3(1.2, 13.0, 75.0), vec3(face + 0.35, 13.5, 94.2));
+    b.solid(Mat::Stone, vec3(1.2, 13.0, 75.0), vec3(face + 0.35, 13.5, 94.2));
     b.gold_band(vec3(face, 12.4, 75.4), vec3(face, 12.4, 93.8), Vec3::X, 0.45);
     for z in [76.0, 81.3, 87.0, 92.6] {
         b.show(Mat::Stone, vec3(face - 0.3, -3.0, z - 0.45), vec3(face + 0.22, 12.4, z + 0.45));
@@ -271,10 +269,9 @@ fn vine_wall(b: &mut Builder) {
     b.floating_slab(vec3(6.0, 7.6, 90.0), vec3(13.0, NEST, 100.0), 26);
     b.parapet(vec3(12.7, NEST, 91.0), vec3(12.7, NEST, 98.6));
     let face = 99.0;
-    b.solid(Mat::Stone, vec3(5.0, 2.0, face), vec3(14.0, HIGH, 104.5));
-    b.show(Mat::Paving, vec3(5.3, HIGH - 0.1, face + 0.3), vec3(13.7, HIGH + 0.01, 104.3));
+    b.floor(vec3(5.0, 2.0, face), vec3(14.0, HIGH, 104.5));
     for x in [5.4, 13.6] {
-        b.show(Mat::Stone, vec3(x - 0.5, 2.0, face - 0.4), vec3(x + 0.5, HIGH - 0.4, face + 0.4));
+        b.solid(Mat::Stone, vec3(x - 0.5, 2.0, face - 0.4), vec3(x + 0.5, HIGH - 0.4, face + 0.4));
         b.gold_band(vec3(x - 0.5, HIGH - 1.1, face - 0.4), vec3(x + 0.5, HIGH - 1.1, face - 0.4), -Vec3::Z, 0.4);
     }
     b.vines(vec3(9.4, 11.95, face), -Vec3::Z, 1.7, 3.25, true);
@@ -292,7 +289,7 @@ fn vine_wall(b: &mut Builder) {
 fn swing(b: &mut Builder) {
     let isle = Island {
         discs: vec![(vec3(8.0, HIGH, 107.4), 6.3), (vec3(2.5, HIGH, 107.0), 5.5)],
-        flats: vec![(vec2(9.0, 101.0), 6.0, HIGH - 0.03), (vec2(2.0, 111.0), 4.5, HIGH - 0.03)],
+        flats: vec![(vec2(9.0, 101.0), 6.0, HIGH - SUNK), (vec2(2.0, 111.0), 4.5, HIGH - SUNK)],
         paths: vec![(vec![vec2(9.0, 102.0), vec2(6.5, 106.0), vec2(2.0, 111.0)], 1.1)],
         bumps: 0.2,
         depth: 17.0,

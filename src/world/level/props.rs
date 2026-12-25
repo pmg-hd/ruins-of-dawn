@@ -1,6 +1,6 @@
 //! Models of the small interactive objects.
 use super::{
-    build::{Mat, Model, buf},
+    build::{Mat, Model, PROUD, buf},
     shapes::Frame3,
     temple::BLOCK_HALF,
 };
@@ -81,8 +81,8 @@ pub fn plate(lit: bool) -> Model {
     }
     let rune = if lit { Mat::Glow } else { Mat::Rune };
     let g = buf(&mut m, rune);
-    g.lathe(at0(), &[(0.6, 0.066), (0.46, 0.066)], 32, false);
-    g.lathe(at0(), &[(0.22, 0.066), (0.0, 0.066)], 24, false);
+    g.lathe(at0(), &[(0.6, 0.06 + PROUD), (0.46, 0.06 + PROUD)], 32, false);
+    g.lathe(at0(), &[(0.22, 0.06 + PROUD), (0.0, 0.06 + PROUD)], 24, false);
     m
 }
 

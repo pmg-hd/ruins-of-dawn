@@ -1,11 +1,14 @@
 //! Main loop: SDL3 window, events, timing and screenshot mode.
-use crate::{audio::Audio, game::{Game, Request}, gpu::Gpu, i18n::{self, Lang, t}, input::{InputState, TouchView}, render::{Quality, Renderer}, types::*, ui::Screen};
-use sdl3::event::{Event as Sdl, WindowEvent};
+use crate::{audio::Audio, game::{Game, Request}, gpu::Gpu, i18n::{self, Lang, t}, input::{InputState, TouchView}, render::{Quality, Renderer}, types::*, ui::{Placement, Screen, Settings}};
+use sdl3::{event::{Event as Sdl, WindowEvent}, keyboard::{Keycode, Mod}, rect::Rect as Area, video::{Display, FullscreenType, WindowPos}};
 use std::{path::PathBuf, sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed}, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
 
 #[derive(Debug, Clone)]
 pub struct Options {
-    pub size: (u32, u32),
+    /// Size of the picture or of the window.
+    pub size: Option<(u32, u32)>,
+    /// Overrides the player's choice.
+    pub fullscreen: Option<bool>,
     /// Simulates without a window and saves a PNG.
     pub shot: Option<PathBuf>,
     /// Frames simulated before the screenshot, or before quitting when windowed.
@@ -23,7 +26,7 @@ pub struct Options {
     pub lang: Option<Lang>,
 }
 impl Default for Options {
-    fn default() -> Self { Self { size: (1280, 720), shot: None, frames: None, warp: None, script: Script::default(), every: None, quality: None, trace: false, lang: None } }
+    fn default() -> Self { Self { size: None, fullscreen: None, shot: None, frames: None, warp: None, script: Script::default(), every: None, quality: None, trace: false, lang: None } }
 }
 impl Options {
     pub fn from_args(mut args: impl Iterator<Item = String>) -> Result<Self, String> {
@@ -40,7 +43,9 @@ impl Options {
                 "--trace" => o.trace = true,
                 "--lang" => { let v = val()?; o.lang = Some(Lang::from_code(&v).ok_or(format!("unknown language: {v}"))?) }
                 "--quality" => o.quality = Some(match val()?.as_str() { "low" => Quality::Low, "medium" => Quality::Medium, "high" => Quality::High, q => return Err(format!("unknown quality: {q}")) }),
-                "--size" => { let v = val()?; let (w, h) = v.split_once('x').ok_or("--size: use WIDTHxHEIGHT")?; o.size = (num(w.into())?, num(h.into())?) }
+                "--size" => { let v = val()?; let (w, h) = v.split_once('x').ok_or("--size: use WIDTHxHEIGHT")?; o.size = Some((num(w.into())?.max(1), num(h.into())?.max(1))) }
+                "--fullscreen" => o.fullscreen = Some(true),
+                "--windowed" => o.fullscreen = Some(false),
                 _ => return Err(format!("unknown option: {a}")),
             }
         }
@@ -99,18 +104,19 @@ fn trace(g: &Game, n: u32) {
 }
 
 fn headless(o: &Options, path: &std::path::Path) -> Result<(), String> {
-    let gpu = Gpu::new(None, o.size)?;
+    let size = o.size.unwrap_or((1280, 720));
+    let gpu = Gpu::new(None, size)?;
     let mut r = Renderer::new(&gpu, o.quality.unwrap_or(Quality::High));
     let mut g = Game::new(&gpu, &mut r);
     let mut audio = Audio::new(None);
     if let Some(w) = o.warp { g.ui.screen = Screen::Play; g.warp(w) }
     let tex = gpu.offscreen();
     let view = tex.create_view(&Default::default());
-    let shoot = |g: &mut Game, r: &mut Renderer, p: &std::path::Path| { r.render(&gpu, &view, &g.frame(o.size, &TouchView::default(), Device::KeyboardMouse)); gpu.save_png(&tex, p) };
+    let shoot = |g: &mut Game, r: &mut Renderer, p: &std::path::Path| { r.render(&gpu, &view, &g.frame(size, &TouchView::default(), Device::KeyboardMouse)); gpu.save_png(&tex, p) };
     let total = o.frames.unwrap_or(60);
     let mut k = 0;
     for n in 0..total {
-        g.update(crate::game::STEP + 1e-6, &o.script.at(n), &mut audio);
+        g.update(crate::game::STEP, &o.script.at(n), &mut audio);
         if o.trace && n % 15 == 0 { trace(&g, n) }
         if o.every.is_some_and(|e| n % e == e - 1) { k += 1; shoot(&mut g, &mut r, &path.with_file_name(format!("{}_{k:04}.png", path.file_stem().unwrap_or_default().to_string_lossy())))? }
     }
@@ -137,27 +143,201 @@ fn watch_for_leaving(e: Sdl) {
 
 fn now() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs()) }
 
+const ANDROID: bool = cfg!(target_os = "android");
+/// Above the picture, for grabbing the window.
+const TITLE_BAR: i32 = 32;
+
+/// Where a window can go: the saved place while its title bar can still be reached on some monitor, or else the middle of the first one.
+/// `size` is wanted instead of the saved one. `areas` are the parts of the monitors that no task bar covers.
+fn fit(saved: Option<Placement>, size: Option<(u32, u32)>, areas: &[Area]) -> Placement {
+    let first = areas.first().copied().unwrap_or(Area::new(0, 0, 1280, 720));
+    let reachable = |p: &Placement, a: &Area| {
+        let (left, right) = (p.x.max(a.left()), (p.x + p.w as i32).min(a.right()));
+        right - left >= 160 && p.y >= a.top() && p.y < a.bottom() - TITLE_BAR
+    };
+    let mut p = saved.unwrap_or_default();
+    let area = areas.iter().find(|a| saved.is_some() && reachable(&p, a));
+    let room = area.unwrap_or(&first);
+    let (most_w, most_h) = (room.width(), room.height().saturating_sub(TITLE_BAR as u32));
+    let (w, h) = size.or(saved.map(|p| (p.w, p.h))).unwrap_or_else(|| {
+        // 16:9, with enough of the desktop around it to tell that it is a window.
+        let h = (most_h as f32 * 0.8).min(most_w as f32 * 0.8 * 9.0 / 16.0);
+        ((h * 16.0 / 9.0) as u32, h as u32)
+    });
+    (p.w, p.h) = (w.clamp(320, most_w.max(320)), h.clamp(180, most_h.max(180)));
+    if size.is_some() { p.maximized = false }
+    if area.is_none() {
+        let c = room.center();
+        p.x = c.x - p.w as i32 / 2;
+        p.y = (c.y + (TITLE_BAR - p.h as i32) / 2).max(room.top() + TITLE_BAR);
+    }
+    p
+}
+
+/// The window on a PC; a phone only has its screen.
+struct Window {
+    sdl: sdl3::video::Window,
+    video: sdl3::VideoSubsystem,
+    /// What the player wants; the system may need a moment for it.
+    fullscreen: bool,
+    place: Placement,
+    /// Place at the last `track`, and when that was.
+    seen: (Option<Placement>, Instant),
+    /// The monitors at that time.
+    areas: Vec<Area>,
+    /// When to look at the monitors again.
+    check: Option<Instant>,
+}
+impl Window {
+    fn open(video: sdl3::VideoSubsystem, fullscreen: bool, saved: Option<Placement>, size: Option<(u32, u32)>) -> Result<Self, String> {
+        let areas = areas(&video);
+        let place = fit(saved, size, &areas);
+        let mut b = video.window(t("game.title"), place.w, place.h);
+        // Full screen opens on the monitor of that place and goes back to it later.
+        b.position(place.x, place.y).resizable().high_pixel_density();
+        if fullscreen { b.fullscreen(); } else if place.maximized { b.maximized(); }
+        let mut sdl = b.build().map_err(|e| e.to_string())?;
+        if !ANDROID { let _ = sdl.set_minimum_size(480, 270); }
+        Ok(Self { sdl, video, fullscreen, place, seen: (None, Instant::now()), areas, check: None })
+    }
+    fn set_fullscreen(&mut self, on: bool) {
+        if self.fullscreen == on { return }
+        let place = self.placement();
+        (self.fullscreen, self.place) = (on, place);
+        if let Err(e) = self.sdl.set_fullscreen(on) { log(&format!("full screen {on}: {e}")) }
+        self.sdl.sync();
+        self.check_soon();
+        if on { return }
+        if place.maximized { self.sdl.maximize(); } else { self.put(place) }
+    }
+    fn put(&mut self, p: Placement) {
+        if self.sdl.size() != (p.w, p.h) { let _ = self.sdl.set_size(p.w, p.h); }
+        if self.sdl.position() != (p.x, p.y) { self.sdl.set_position(WindowPos::Positioned(p.x), WindowPos::Positioned(p.y)); }
+    }
+    /// Notices new monitors and where the player puts the window. A maximized one may show its size before it says so: only what stays counts.
+    fn track(&mut self) {
+        if self.seen.1.elapsed() < Duration::from_millis(200) { return }
+        // SDL has no event for a monitor that is only switched off.
+        let areas = areas(&self.video);
+        if areas != self.areas { self.areas = areas; self.check_soon() }
+        let now = self.normal();
+        if let Some(p) = now.filter(|_| now == self.seen.0) { self.place = p }
+        else if !self.fullscreen && !self.sdl.is_minimized() { self.place.maximized = self.sdl.is_maximized() }
+        self.seen = (now, Instant::now());
+    }
+    /// Where the window is, unless it is full screen, maximized or minimized.
+    fn normal(&self) -> Option<Placement> {
+        let ((x, y), (w, h)) = (self.sdl.position(), self.sdl.size());
+        let normal = !self.fullscreen && !self.sdl.is_maximized() && !self.sdl.is_minimized();
+        normal.then_some(Placement { x, y, w, h, maximized: false })
+    }
+    /// The place as a window, on the monitor where the game is now.
+    fn placement(&self) -> Placement {
+        let p = self.normal().unwrap_or(self.place);
+        let middle = (p.x + p.w as i32 / 2, p.y + p.h as i32 / 2);
+        let here = self.sdl.get_display().and_then(|d| Ok((d.get_bounds()?, d.get_usable_bounds()?)));
+        match here {
+            Ok((all, usable)) if self.fullscreen && !all.contains_point(middle) => fit(Some(p), None, &[usable]),
+            _ => p,
+        }
+    }
+    /// The system needs a moment for its own answer to the change, and a slow one must not look like a refusal.
+    fn check_soon(&mut self) { self.check = Some(Instant::now() + Duration::from_secs(1)) }
+    fn check_due(&mut self) -> bool { self.check.take_if(|at| Instant::now() >= *at).is_some() }
+    /// After a change of the monitors or by the window manager. Returns whether the window is full screen if nobody here asked for it.
+    fn settle(&mut self) -> Option<bool> {
+        if self.sdl.is_minimized() { return None }
+        let on = self.sdl.fullscreen_state() != FullscreenType::Off;
+        if on != self.fullscreen { self.fullscreen = on; return Some(on) }
+        if on {
+            let screen = self.sdl.get_display().or_else(|_| self.video.get_primary_display()).and_then(|d| d.get_bounds());
+            if let Ok(s) = screen && (self.sdl.position(), self.sdl.size()) != ((s.x(), s.y()), (s.width(), s.height())) {
+                let _ = self.sdl.set_fullscreen(false);
+                self.sdl.set_position(WindowPos::Positioned(s.x()), WindowPos::Positioned(s.y()));
+                let _ = self.sdl.set_fullscreen(true);
+            }
+        } else if let Some(p) = self.normal() {
+            self.put(fit(Some(p), None, &areas(&self.video)));
+        }
+        None
+    }
+    fn refresh(&self) -> f32 {
+        self.sdl.get_display().and_then(|d| d.get_mode()).map_or(0.0, |m| m.refresh_rate)
+    }
+}
+/// The usable parts of the monitors, the main one first.
+fn areas(video: &sdl3::VideoSubsystem) -> Vec<Area> {
+    let mut all = video.displays().unwrap_or_default();
+    let main = video.get_primary_display().ok();
+    all.sort_by_key(|d| Some(*d) != main);
+    all.iter().filter_map(|d| d.get_usable_bounds().ok()).collect()
+}
+fn pixel_height(d: &Display) -> u32 {
+    d.get_mode().map_or(0, |m| (m.h as f32 * m.pixel_density.max(1.0)) as u32)
+}
+
+/// Keeps a frame limit without occupying a core.
+struct Pace { next: Instant }
+impl Pace {
+    fn wait(&mut self, fps: f32) {
+        let now = Instant::now();
+        if fps <= 0.0 { self.next = now; return }
+        let step = Duration::from_secs_f32(1.0 / fps);
+        self.next += step;
+        // A late frame may catch up, but after a long one the beat starts again.
+        if self.next + step < now { self.next = now }
+        let rest = self.next.saturating_duration_since(now);
+        unsafe { sdl3::sys::timer::SDL_DelayPrecise(rest.as_nanos() as u64) }
+    }
+}
+/// Frames per second to wait for; 0 = none.
+fn beat(limit: u32, vsync: bool, refresh: f32, focused: bool) -> f32 {
+    const BEHIND: f32 = 30.0;
+    let limit = limit as f32;
+    if !focused && (limit == 0.0 || limit > BEHIND) { return BEHIND }
+    // Two beats that nearly agree drop a frame now and then. Where the monitor sets this one already, the limit is only a safeguard.
+    // A phone changes its rate without telling: there the limit is just faster than any screen of that rate.
+    if ANDROID { limit * 1.002 } else if vsync && (limit - refresh).abs() < 1.5 { limit * 1.05 } else { limit }
+}
+
+/// Alt+Enter or F11. Neither the menu nor the game may take that Enter for theirs.
+fn wants_fullscreen(key: Option<Keycode>, keymod: Mod) -> bool {
+    match key {
+        Some(Keycode::Return | Keycode::KpEnter) => keymod.intersects(Mod::LALTMOD | Mod::RALTMOD),
+        key => key == Some(Keycode::F11),
+    }
+}
+
 pub fn run(o: Options) -> Result<(), String> {
-    if cfg!(target_os = "android") {
+    if ANDROID {
         // Panics would otherwise vanish: Android discards stderr.
         std::panic::set_hook(Box::new(|p| log(&format!("fatal: {p}"))));
     }
     i18n::set(o.lang.unwrap_or_else(|| if o.shot.is_some() { Lang::En } else { i18n::detect() }));
     if let Some(p) = &o.shot { return headless(&o, p) }
+    let mut settings = Settings { lang: i18n::current(), ..Default::default() };
+    settings.load();
+    // The command line counts as the player's latest choice. A size asks for a window.
+    if let Some(l) = o.lang { settings.lang = l }
+    if let Some(q) = o.quality { settings.video.set_quality(q) }
+    if let Some(on) = o.fullscreen.or(o.size.map(|_| false)) { settings.video.fullscreen = on }
+    i18n::set(settings.lang);
     // SDL overrides the orientation of the Android manifest: without this, a resizable window follows the phone into portrait.
     sdl3::hint::set("SDL_ORIENTATIONS", "LandscapeLeft LandscapeRight");
+    sdl3::hint::set("SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS", "0");
     let sdl = sdl3::init().map_err(|e| e.to_string())?;
     let video = sdl.video().map_err(|e| e.to_string())?;
-    let android = cfg!(target_os = "android");
-    let mut b = video.window(t("game.title"), o.size.0, o.size.1);
-    b.position_centered().resizable().high_pixel_density();
-    if android { b.fullscreen(); }
-    let window = b.build().map_err(|e| e.to_string())?;
-    let mut gpu = Gpu::new(Some(&window), window.size_in_pixels())?;
+    let mut window = Window::open(video.clone(), ANDROID || settings.video.fullscreen, settings.window, o.size)?;
+    let mut gpu = Gpu::new(Some(&window.sdl), window.sdl.size_in_pixels())?;
+    gpu.tallest = video.displays().unwrap_or_default().iter().map(pixel_height).max().unwrap_or(0);
     let info = gpu.adapter.get_info();
     log(&format!("GPU: {} ({:?}), {}x{}", info.name, info.backend, gpu.size.0, gpu.size.1));
-    let mut r = Renderer::new(&gpu, o.quality.unwrap_or(if android { Quality::Medium } else { Quality::High }));
+    gpu.set_vsync(settings.video.vsync);
+    // Loading takes a moment: the night of the title screen instead of a white window.
+    gpu.fill(wgpu::Color { r: 0.004, g: 0.009, b: 0.018, a: 1.0 });
+    let mut r = Renderer::new(&gpu, settings.video.quality);
     let mut g = Game::new(&gpu, &mut r);
+    g.ui.adopt(settings);
     let mut audio = Audio::new(Some(&sdl));
     let mut input = InputState::new(Some(&sdl));
     if let Some(w) = o.warp { g.ui.screen = Screen::Play; g.warp(w) } else { g.reopen(now()) }
@@ -166,16 +346,31 @@ pub fn run(o: Options) -> Result<(), String> {
     let event_system = sdl.event().map_err(|e| e.to_string())?;
     let watch = event_system.add_event_watch(watch_for_leaving);
     let started = Instant::now();
-    let (mut last, mut n, mut active, mut full) = (Instant::now(), 0u32, true, android);
+    let (mut last, mut n, mut active) = (Instant::now(), 0u32, true);
     let (mut returned, mut times_away) = (None, 0);
+    let mut pace = Pace { next: Instant::now() };
+    // Since when another window has the keyboard.
+    let mut unfocused: Option<Instant> = None;
+    (g.ui.refresh, input.density) = (window.refresh(), window.sdl.pixel_density());
     'main: loop {
+        // Waiting comes first, so that the frame shows the latest input.
+        pace.wait(beat(g.ui.frame_limit(), g.ui.settings().video.vsync, g.ui.refresh, ANDROID || unfocused.is_none()));
         for e in events.poll_iter() {
             match &e {
                 // Android also quits a game that waits in the background; that one was saved on leaving.
                 Sdl::Quit { .. } => { if active { g.leave(None) } break 'main }
-                Sdl::Window { win_event: WindowEvent::PixelSizeChanged(w, h), .. } => gpu.resize(*w as u32, *h as u32),
-                Sdl::Window { win_event: WindowEvent::FocusLost, .. } if g.ui.screen == Screen::Play && o.script.is_empty() => g.ui.screen = Screen::Pause,
-                Sdl::KeyDown { keycode: Some(sdl3::keyboard::Keycode::F11), repeat: false, .. } => { full = !full; let _ = window_fullscreen(&window, full); }
+                Sdl::KeyDown { keycode, keymod, repeat, .. } if !ANDROID && wants_fullscreen(*keycode, *keymod) => {
+                    if !repeat { g.ui.set_fullscreen(!g.ui.settings().video.fullscreen) }
+                    continue
+                }
+                Sdl::Window { win_event, .. } => match win_event {
+                    WindowEvent::PixelSizeChanged(w, h) => gpu.resize(*w as u32, *h as u32),
+                    WindowEvent::FocusLost => unfocused = Some(Instant::now()),
+                    WindowEvent::FocusGained => unfocused = None,
+                    WindowEvent::DisplayChanged(_) | WindowEvent::Restored | WindowEvent::EnterFullscreen | WindowEvent::LeaveFullscreen => window.check_soon(),
+                    _ => {}
+                },
+                Sdl::Display { .. } => window.check_soon(),
                 _ => {}
             }
             input.event(&e, gpu.size);
@@ -194,31 +389,54 @@ pub fn run(o: Options) -> Result<(), String> {
             audio.suspend(false);
             (last, returned) = (Instant::now(), Some(n));
         }
-        if let Err(e) = gpu.restore_surface(&window) {
+        if let Err(e) = gpu.restore_surface(&window.sdl) {
             log(&format!("waiting for a window: {e}"));
             std::thread::sleep(Duration::from_millis(100));
             continue
         }
+        // Switching to full screen takes the focus away for a moment on some systems.
+        if unfocused.is_some_and(|t| t.elapsed() > Duration::from_millis(150)) && g.ui.screen == Screen::Play && o.script.is_empty() { g.ui.screen = Screen::Pause }
+        if !ANDROID { window.track() }
+        if window.check_due() {
+            if !ANDROID && let Some(on) = window.settle() { g.ui.set_fullscreen(on) }
+            (g.ui.refresh, input.density) = (window.refresh(), window.sdl.pixel_density());
+        }
         let dt = last.elapsed().as_secs_f32(); last = Instant::now();
+        g.ui.count_frame(dt);
         let play = g.ui.screen == Screen::Play;
-        sdl.mouse().set_relative_mouse_mode(&window, play && input.wants_mouse_capture());
+        sdl.mouse().set_relative_mouse_mode(&window.sdl, play && unfocused.is_none() && input.wants_mouse_capture());
+        input.situation = g.situation();
         let real = input.poll(dt, play);
         let device = real.device;
         let i = if o.script.is_empty() { real } else { o.script.at(n) };
-        for q in g.update(dt, &i, &mut audio) { match q { Request::Exit => break 'main, Request::Quality(q) => r.quality = q, Request::Rumble(s, t) => input.rumble(s, t) } }
+        for q in g.update(dt, &i, &mut audio) {
+            match q {
+                Request::Exit => break 'main,
+                Request::Rumble(s, t) => input.rumble(s, t),
+                Request::Video(v) => {
+                    if !ANDROID { window.set_fullscreen(v.fullscreen) }
+                    gpu.set_vsync(v.vsync);
+                    (r.quality, r.tuning, r.occlusion) = (v.quality, v.tuning, v.occlusion);
+                }
+            }
+        }
         if o.trace && n % 15 == 0 { trace(&g, n) }
-        if let Some(t) = gpu.acquire() {
+        if !ANDROID && window.sdl.is_minimized() {
+            std::thread::sleep(Duration::from_millis(30));
+        } else if let Some(t) = gpu.acquire() {
             r.render(&gpu, &t.texture.create_view(&Default::default()), &g.frame(gpu.size, &input.touch(), device));
             gpu.queue.present(t);
         } else { std::thread::sleep(Duration::from_millis(8)) }
+        if gpu.exhausted() && g.ui.settings().video.is_custom() { g.ui.forget_tuning() }
         n += 1;
         if returned.is_some_and(|r| n == r + RETURN_FRAMES) { log(&format!("back after {n} frames, {:?}", g.ui.screen)) }
         if n == STARTUP_FRAMES { log(&format!("{n} frames in {:.1} s", started.elapsed().as_secs_f32())) }
         if o.frames.is_some_and(|f| n >= f) { break }
     }
     log(&format!("frames: {n}"));
+    if !ANDROID { g.ui.set_window(Some(window.placement())) }
     gpu.drop_surface();
-    if android {
+    if ANDROID {
         // MainActivity ends the process next. Taking everything apart first only costs time and gives the GPU driver a chance to crash.
         audio.suspend(true);
         std::mem::forget((events, watch, event_system, input, audio, g, r, gpu, window, video, sdl));
@@ -226,11 +444,74 @@ pub fn run(o: Options) -> Result<(), String> {
     Ok(())
 }
 
-fn window_fullscreen(w: &sdl3::video::Window, on: bool) -> bool { unsafe { sdl3::sys::video::SDL_SetWindowFullscreen(w.raw(), on) } }
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_command_line_chooses_the_window() {
+        let parse = |s: &str| Options::from_args(s.split_whitespace().map(String::from));
+        assert_eq!(parse("--windowed").map(|o| o.fullscreen), Ok(Some(false)));
+        assert_eq!(parse("--fullscreen --size 800x600").map(|o| (o.fullscreen, o.size)), Ok((Some(true), Some((800, 600)))));
+        assert_eq!(parse("").map(|o| (o.fullscreen, o.size)), Ok((None, None)));
+        assert!(parse("--size 800").is_err());
+    }
+
+    #[test]
+    fn windows_open_where_they_can_be_reached() {
+        let (main, right) = (Area::new(0, 0, 1920, 1040), Area::new(1920, 200, 1280, 700));
+        let inside = |p: &Placement, a: &Area| {
+            let title = Area::new(p.x, p.y - TITLE_BAR, p.w, p.h + TITLE_BAR as u32);
+            a.contains_point(title.top_left()) && a.contains_point((title.right() - 1, title.bottom() - 1))
+        };
+        let first = fit(None, None, &[main, right]);
+        assert!(inside(&first, &main) && first.w > 1200 && !first.maximized, "{first:?}");
+        assert!((first.w as f32 / first.h as f32 - 16.0 / 9.0).abs() < 0.01);
+
+        let saved = Placement { x: 2000, y: 300, w: 1000, h: 500, maximized: true };
+        assert_eq!(fit(Some(saved), None, &[main, right]), saved);
+        let alone = fit(Some(saved), None, &[main]);
+        assert!(inside(&alone, &main) && (alone.w, alone.h, alone.maximized) == (1000, 500, true), "{alone:?}");
+        let sized = fit(Some(saved), Some((640, 360)), &[main, right]);
+        assert_eq!(sized, Placement { w: 640, h: 360, maximized: false, ..saved });
+
+        let huge = Placement { x: -900, y: -500, w: 3840, h: 2160, maximized: false };
+        assert!(inside(&fit(Some(huge), None, &[main]), &main), "the monitor may be smaller than before");
+        let hidden = Placement { x: 100, y: -40, ..saved };
+        assert!(inside(&fit(Some(hidden), None, &[main]), &main), "without its title bar nobody can move it");
+        assert!(fit(None, None, &[]).w > 0);
+    }
+
+    #[test]
+    fn the_monitor_and_the_limit_do_not_fight() {
+        assert_eq!(beat(0, true, 60.0, true), 0.0);
+        assert_eq!(beat(60, true, 144.0, true), 60.0);
+        assert_eq!(beat(60, false, 60.0, true), 60.0);
+        for refresh in [59.94, 60.0, 60.3] { assert!(beat(60, true, refresh, true) > refresh * 1.02) }
+        assert_eq!(beat(0, true, 60.0, false), 30.0, "nobody looks closely at a window behind others");
+        assert_eq!(beat(30, true, 60.0, false), 30.0);
+    }
+
+    #[test]
+    fn frames_keep_the_limit() {
+        let mut pace = Pace { next: Instant::now() };
+        let start = Instant::now();
+        for _ in 0..30 { pace.wait(200.0) }
+        assert!(start.elapsed() > Duration::from_millis(145), "{:?}", start.elapsed());
+        // A long frame is not followed by a rush of short ones.
+        std::thread::sleep(Duration::from_millis(60));
+        let start = Instant::now();
+        for _ in 0..10 { pace.wait(200.0) }
+        assert!(start.elapsed() > Duration::from_millis(35), "{:?}", start.elapsed());
+    }
+
+    #[test]
+    fn only_alt_enter_and_f11_switch() {
+        let (enter, none) = (Some(Keycode::Return), Mod::NOMOD);
+        assert!(wants_fullscreen(enter, Mod::LALTMOD) && wants_fullscreen(Some(Keycode::KpEnter), Mod::RALTMOD | Mod::NUMMOD));
+        assert!(wants_fullscreen(Some(Keycode::F11), none));
+        assert!(!wants_fullscreen(enter, none) && !wants_fullscreen(enter, Mod::LCTRLMOD) && !wants_fullscreen(Some(Keycode::Space), Mod::LALTMOD));
+    }
 
     /// SDL calls the watchers with these events and keeps them out of the queue on Android.
     #[test]

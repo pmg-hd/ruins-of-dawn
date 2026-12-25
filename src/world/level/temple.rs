@@ -1,6 +1,6 @@
 //! Interior of the temple up to the abyss: nave, block puzzle and guard hall.
 use super::{
-    build::{Aabb, Action, Area, BlockDef, Builder, Encounter, Flag, Gate, LeverDef, Mat, Model, Move, PlateDef, buf},
+    build::{Aabb, Action, Area, BlockDef, Builder, Encounter, Flag, Gate, LeverDef, Mat, Model, Move, PROUD, PlateDef, buf},
     clearing::TEMPLE_Y as Y,
     parts::AETHER,
     shapes::Frame3,
@@ -24,12 +24,14 @@ pub fn build(b: &mut Builder) {
 pub fn hall_floor(b: &mut Builder, lo: Vec3, hi: Vec3) {
     b.show(Mat::StoneDeep, vec3(lo.x, lo.y, lo.z), hi - Vec3::Y * 0.05);
     let inset = 0.6;
-    b.show(Mat::PavingDeep, vec3(lo.x + inset, hi.y - 0.1, lo.z), vec3(hi.x - inset, hi.y, hi.z));
+    b.show(Mat::PavingDeep, vec3(lo.x + inset, hi.y - 0.1, lo.z + PROUD), vec3(hi.x - inset, hi.y, hi.z - PROUD));
     b.hull(lo, hi, Surface::Stone);
 }
 
 /// Row of square panels under the ceiling plus the ceiling itself.
 pub fn ceiling(b: &mut Builder, lo: Vec3, hi: Vec3) {
+    // Everything ends inside the walls.
+    let (lo, hi) = (lo + Vec3::X * 0.1, hi - Vec3::X * 0.1);
     b.show(Mat::StoneDeep, lo, hi);
     let mut z = lo.z + 1.5;
     while z < hi.z {
@@ -47,9 +49,9 @@ pub fn plain_wall(b: &mut Builder, lo: Vec3, hi: Vec3) {
 pub fn pilaster(b: &mut Builder, x: f32, out: f32, y: (f32, f32), z: f32) {
     let d = 0.38;
     let (a, c) = (x, x + out * d);
-    b.show(Mat::StoneDeep, vec3(a.min(c), y.0, z - 0.55), vec3(a.max(c), y.1, z + 0.55));
+    b.solid(Mat::StoneDeep, vec3(a.min(c), y.0 + 0.3, z - 0.55), vec3(a.max(c), y.1, z + 0.55));
     let (a, c) = (x, x + out * (d + 0.14));
-    b.show(Mat::StoneDeep, vec3(a.min(c), y.0, z - 0.7), vec3(a.max(c), y.0 + 0.7, z + 0.7));
+    b.solid(Mat::StoneDeep, vec3(a.min(c), y.0, z - 0.7), vec3(a.max(c), y.0 + 0.7, z + 0.7));
     b.show(Mat::Gold, vec3(a.min(c), y.1 - 1.1, z - 0.7), vec3(a.max(c), y.1 - 0.7, z + 0.7));
 }
 
@@ -101,8 +103,8 @@ fn nave(b: &mut Builder) {
         b.candles(vec3(s * 8.3, Y, z + 2.0), 2.1);
     }
     // Carpet of light leading north.
-    b.show(Mat::Gold, vec3(-1.6, Y - 0.05, z0 + 1.0), vec3(-1.45, Y + 0.012, z1 - 1.0));
-    b.show(Mat::Gold, vec3(1.45, Y - 0.05, z0 + 1.0), vec3(1.6, Y + 0.012, z1 - 1.0));
+    b.show(Mat::Gold, vec3(-1.6, Y - 0.05, z0 + 1.0), vec3(-1.45, Y + PROUD, z1 - 1.0));
+    b.show(Mat::Gold, vec3(1.45, Y - 0.05, z0 + 1.0), vec3(1.6, Y + PROUD, z1 - 1.0));
     b.portal_wall((-w - 1.0, w + 1.0), (Y, top), (243.0, 247.0), vec2(4.4, 6.2));
     // The next room is wider than this one.
     plain_wall(b, vec3(w + 1.0, Y - 0.6, 243.0), vec3(15.0, top, 247.0));
@@ -145,11 +147,12 @@ fn puzzle(b: &mut Builder) {
     plain_wall(b, vec3(w + 1.0, Y - 0.5, a0 - 1.0), vec3(w + 7.0, Y + ah + 1.0, a0));
     plain_wall(b, vec3(w + 1.0, Y - 0.5, a1), vec3(w + 7.0, Y + ah + 1.0, a1 + 1.0));
     plain_wall(b, vec3(w + 6.5, Y - 0.5, a0), vec3(w + 7.5, Y + ah + 1.0, a1));
-    b.show(Mat::StoneDeep, vec3(w + 0.9, Y + ah, a0), vec3(w + 7.0, Y + ah + 1.0, a1));
+    plain_wall(b, vec3(w + 0.9, Y + ah, a0), vec3(w + 7.0, Y + ah + 1.0, a1));
     for s in [-1.0, 1.0] {
         b.gold_band(vec3(s * w, Y + 6.5, z0), vec3(s * w, Y + 6.5, z1), vec3(-s, 0.0, 0.0), 0.5);
-        for z in [249.2, 264.6, 273.6] {
-            pilaster(b, s * w, -s, (Y, Y + 6.5), z);
+        // To the west they leave room for the balcony, and the last one carries the niche.
+        for (z, h) in if s > 0.0 { [(249.2, 6.5), (264.6, 6.5), (273.6, 6.5)] } else { [(249.2, 6.5), (254.2, 6.5), (273.6, 4.0)] } {
+            pilaster(b, s * w, -s, (Y, Y + h), z);
         }
     }
     b.light_shaft(vec3(13.4, 31.0, 257.0), vec3(1.0, Y + 0.1, 268.0), 2.8);
@@ -183,9 +186,7 @@ fn puzzle(b: &mut Builder) {
 
 fn balcony(b: &mut Builder) {
     let (x0, x1, z0, z1) = (-14.0, -10.5, 255.6, 264.4);
-    b.show(Mat::StoneDeep, vec3(x0, BALCONY - 0.5, z0), vec3(x1, BALCONY - 0.02, z1));
-    b.show(Mat::PavingDeep, vec3(x0, BALCONY - 0.1, z0 + 0.2), vec3(x1 - 0.3, BALCONY, z1 - 0.2));
-    b.hull(vec3(x0, BALCONY - 0.5, z0), vec3(x1, BALCONY, z1), Surface::Stone);
+    b.floor(vec3(x0, BALCONY - 0.5, z0), vec3(x1, BALCONY, z1));
     b.gold_band(vec3(x1, BALCONY - 0.45, z0), vec3(x1, BALCONY - 0.45, z1), Vec3::X, 0.25);
     for z in [z0 + 0.6, z1 - 0.6] {
         b.column(vec3(x1 - 0.55, Y, z), 3.8, 0.34);
@@ -298,7 +299,8 @@ fn guard_hall(b: &mut Builder) {
     {
         b.prop(name, vec3(x, Y, z), yaw, s);
     }
-    b.portal_wall((-w - 1.0, w + 1.0), (Y, top), (299.0, 303.0), vec2(4.4, 6.2));
+    // Ends inside the wall of the abyss.
+    b.portal_wall((-w - 1.0, w + 1.0), (Y, top), (299.0, 302.6), vec2(4.4, 6.2));
     b.floor(vec3(-3.0, Y - 0.6, 299.0), vec3(3.0, Y, 303.0));
     b.checkpoint(vec3(0.0, Y, 281.4), 0.0);
     b.near(vec3(0.0, Y, 281.4), 3.0, Action::Say("say.guard_hall"));

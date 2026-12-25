@@ -16,6 +16,9 @@ pub struct Targets {
     pub hdr: wgpu::TextureView,
     pub shafts: wgpu::TextureView,
     pub smooth_shafts: wgpu::TextureView,
+    /// Contact shadows: r = light that is left, g = distance to the camera.
+    pub occlusion: wgpu::TextureView,
+    pub soft_occlusion: wgpu::TextureView,
     pub bloom: Vec<wgpu::TextureView>,
 }
 
@@ -46,8 +49,9 @@ impl Targets {
         let scaled = |v: u32| ((v as f32 * scale) as u32).max(1);
         let size = (scaled(gpu.size.0), scaled(gpu.size.1));
         let part = |k: u32| (size.0.div_ceil(k), size.1.div_ceil(k));
-        // One black pixel stands in for the effect when it is off.
+        // One black pixel stands in for an effect that is off.
         let shafts = if s.shafts { part(4) } else { (1, 1) };
+        let occlusion = if s.occlusion { part(2) } else { (1, 1) };
         Self {
             key: (gpu.size.0, gpu.size.1, s),
             size,
@@ -57,6 +61,8 @@ impl Targets {
             hdr: texture(gpu, "hdr", size, 1, hdr),
             shafts: texture(gpu, "shafts", shafts, 1, hdr),
             smooth_shafts: texture(gpu, "smooth shafts", shafts, 1, hdr),
+            occlusion: texture(gpu, "occlusion", occlusion, 1, hdr),
+            soft_occlusion: texture(gpu, "soft occlusion", occlusion, 1, hdr),
             bloom: (1..=s.bloom_levels).map(|i| texture(gpu, "bloom", part(1 << i), 1, hdr)).collect(),
         }
     }

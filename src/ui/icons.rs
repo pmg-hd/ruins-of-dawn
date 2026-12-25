@@ -549,6 +549,23 @@ fn plus_points(c: Vec2, arm: f32, half: f32) -> [Vec2; 12] {
 }
 
 /// Aether crystal.
+pub fn leaf(p: &mut Painter, c: Vec2, r: f32, color: Vec4) {
+    // From the tip along one side to the stem and back along the other.
+    let axis = Vec2::from_angle(-PI * 0.25);
+    let edge = |t: f32, side: f32| {
+        let bulge = (PI * t.powf(0.8)).sin() * 0.52 * side;
+        c + (axis * (1.0 - 2.0 * t) + axis.perp() * bulge) * r
+    };
+    let there = (0..=10).map(|i| edge(i as f32 / 10.0, 1.0));
+    let back = (1..10).rev().map(|i| edge(i as f32 / 10.0, -1.0));
+    p.polygon(&there.chain(back).collect::<Vec<_>>(), |_| color);
+    p.line(
+        c + axis * r * 0.55,
+        c - axis * r * 1.35,
+        r * 0.13,
+        theme::mix(color, theme::NIGHT, 0.6),
+    );
+}
 pub fn gem(p: &mut Painter, c: Vec2, r: f32) {
     let at = |x: f32, y: f32| c + vec2(x, y) * r;
     let (top, bottom) = (at(0.0, -1.0), at(0.0, 1.0));

@@ -82,7 +82,7 @@ pub enum Area {
     Cliffs,
     Clearing,
     Exterior,
-    /// Outer walls and roofs; hollow only where the nave can be seen through the door.
+    /// Outer walls and roofs.
     Shell,
     Vista,
     Nave,
@@ -97,23 +97,25 @@ impl Area {
     pub fn indoors(self) -> bool {
         matches!(self, Area::Nave | Area::Puzzle | Area::Guard | Area::Abyss | Area::Shaft | Area::Relic)
     }
-    /// Range of camera depths from which the area can be seen; walls hide it everywhere else.
-    pub fn seen_from(self) -> [(f32, f32); 2] {
-        const NONE: (f32, f32) = (1.0, 0.0);
-        match self {
-            Area::Cliffs => [(-1e3, 216.0), NONE],
-            Area::Clearing => [(-1e3, 232.0), NONE],
-            Area::Exterior => [(-1e3, 247.0), NONE],
-            Area::Shell => [(-1e3, 203.4), (372.0, 1e3)],
-            Area::Vista => [(-1e3, 216.0), (372.0, 1e3)],
-            Area::Nave => [(150.0, 279.0), NONE],
-            Area::Puzzle => [(200.0, 303.0), NONE],
-            Area::Guard => [(244.0, 359.0), NONE],
-            Area::Abyss => [(275.0, 379.0), NONE],
-            Area::Shaft => [(299.0, 392.0), NONE],
-            Area::Arena => [(358.0, 1e3), NONE],
-            Area::Relic => [(384.0, 1e3), NONE],
-        }
+    /// Whether the area can be seen from a camera at depth `z`; walls hide it everywhere else. The doorways of the temple are in line, so
+    /// with the gates open some rooms are seen from far away. What the great door frames of the outdoors is added when painting.
+    pub fn shows_from(self, z: f32) -> bool {
+        let (from, to) = match self {
+            // Hollow only where the nave can be seen through the door.
+            Area::Shell => return !(203.4..372.0).contains(&z),
+            Area::Vista => return !(216.0..372.0).contains(&z),
+            Area::Cliffs => (-1e3, 216.0),
+            Area::Clearing => (-1e3, 216.0),
+            Area::Exterior => (-1e3, 376.0),
+            Area::Nave => (150.0, 376.0),
+            Area::Puzzle => (190.0, 376.0),
+            Area::Guard => (200.0, 376.0),
+            Area::Abyss => (200.0, 1e3),
+            Area::Shaft => (200.0, 1e3),
+            Area::Arena => (358.0, 1e3),
+            Area::Relic => (366.0, 1e3),
+        };
+        (from..to).contains(&z)
     }
 }
 
@@ -392,6 +394,12 @@ pub struct Level {
 }
 
 const CELL: f32 = 32.0;
+/// Least distance between two visible faces that overlap and look the same way.
+pub const PROUD: f32 = 0.025;
+/// How much lower than the floor the stone around the paving is.
+const KERB: f32 = 0.04;
+/// How much lower than the floors that rest on it level ground is: below their kerbs too.
+pub const SUNK: f32 = KERB + PROUD;
 
 /// Fills a `Level`. `area` and `stage` apply to whatever is added next.
 #[derive(Default)]
@@ -472,10 +480,15 @@ impl Builder {
     /// Visible slab topped with paving stones and a pale kerb.
     pub fn floor(&mut self, lo: Vec3, hi: Vec3) -> usize {
         let (stone, paving) = (self.stone(), self.paving());
-        self.show(stone, lo, hi - Vec3::Y * 0.04);
+        self.show(stone, lo, hi - Vec3::Y * KERB);
         let top = vec3(lo.x + 0.25, hi.y - 0.06, lo.z + 0.25);
         self.show(paving, top, vec3(hi.x - 0.25, hi.y, hi.z - 0.25));
         self.hull(lo, hi, Surface::Stone)
+    }
+    /// Stone right under a ledge: as high as the ledge to the feet, lower than its trim to the eye.
+    pub fn lip(&mut self, lo: Vec3, hi: Vec3, tint: Vec3) {
+        self.show_tinted(self.stone(), lo, hi - Vec3::Y * KERB, tint);
+        self.hull(lo, hi, Surface::Stone);
     }
     pub fn column(&mut self, base: Vec3, h: f32, r: f32) {
         let mat = self.stone();
@@ -518,8 +531,7 @@ impl Builder {
         let lo2 = lo.min(lo + back) - Vec3::Y * 0.42;
         let hi2 = hi.max(hi + back);
         let tint = if slippery { vec3(0.72, 0.86, 0.9) } else { Vec3::ONE };
-        self.show_tinted(mat, lo2, hi2, tint);
-        self.hull(lo2, hi2, Surface::Stone);
+        self.lip(lo2, hi2, tint);
         // Corbels underneath give the shelf a reason to stay up.
         let len = (b - a).length();
         let n = ((len / 1.6).round() as i32).max(1);
@@ -632,14 +644,15 @@ impl Builder {
     }
 }
 
-/// Pale moulding along a ledge, always the same so the route can be read from afar.
+/// Pale moulding along a ledge, always the same so the route can be read from afar. It stands `PROUD` of the stone it crowns in front and at
+/// both ends, and the stone ends lower than its top: faces in the same plane flicker.
 pub fn trim(a: Vec3, b: Vec3, normal: Vec3, slippery: bool) -> Model {
     let mut m = Model::new();
     let along = (b - a).normalize_or(Vec3::X);
     let rot = Quat::from_mat3(&glam::Mat3::from_cols(along, Vec3::Y, along.cross(Vec3::Y)));
-    let f = Frame3 { at: (a + b) * 0.5 - normal * 0.09 - Vec3::Y * 0.065, rot };
+    let f = Frame3 { at: (a + b) * 0.5 - normal * (0.09 - PROUD * 0.5) - Vec3::Y * 0.065, rot };
     let g = buf(&mut m, Mat::Trim);
     g.tint = if slippery { vec3(0.62, 0.9, 1.0) } else { Vec3::ONE };
-    g.bevel_box(f, vec3((b - a).length() * 0.5, 0.065, 0.09), 0.025);
+    g.bevel_box(f, vec3((b - a).length() * 0.5 + PROUD, 0.065, 0.09 + PROUD * 0.5), 0.025);
     m
 }

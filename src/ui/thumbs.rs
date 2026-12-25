@@ -4,7 +4,7 @@
 //! 1. A finger keeps the meaning it had when it landed, whatever the buttons do meanwhile.
 //! 2. A place stays empty for a moment before it offers something else (`touch::SETTLE`).
 //! 3. Where camera drags start all the time, a button acts when the finger lifts, and only if it did not slide.
-use super::touch::{self, Buttons, Does, SLOTS, Situation, Want};
+use super::touch::{self, Buttons, Does, Layout, SLOTS, Situation, Want};
 use crate::{input::Action, types::*};
 
 /// An attack touch shorter than this kicks an enemy at hand.
@@ -75,7 +75,7 @@ pub struct Thumbs {
     stick: Vec2,
     drag: Vec2,
     buttons: Buttons,
-    full: bool,
+    layout: Layout,
     /// From the last `Situation`.
     state: MoveState,
     near: bool,
@@ -90,13 +90,13 @@ pub struct Thumbs {
 
 impl Thumbs {
     fn role(&self, pos: Vec2, width: f32) -> Role {
-        let at = touch::hit(pos, width, self.full, &self.buttons);
+        let at = self.layout.hit(pos, width, &self.buttons);
         let left = pos.x < width * touch::STICK_ZONE;
-        if !self.full && (pos.x < PALM || pos.x > width - PALM) {
+        if !self.layout.full && (pos.x < PALM || pos.x > width - PALM) {
             return Role::Edge { left };
         }
         if let Some((at, want)) = at.and_then(|i| Some((i, self.buttons[i].now?.want))) {
-            let calm = self.full || at != touch::JUMP || self.deaf <= 0.0;
+            let calm = self.layout.full || at != touch::JUMP || self.deaf <= 0.0;
             if calm {
                 let act = self.act(at, want);
                 return Role::Button { at, want, act };
@@ -118,7 +118,7 @@ impl Thumbs {
                 | MoveState::GrappleSwing
         );
         match (at, want.does) {
-            _ if self.full => Act::Hold,
+            _ if self.layout.full => Act::Hold,
             (touch::HEAL | touch::GAUGE, _) | (_, Does::Drop) => Act::Lift,
             // In a jump there is no time to wait for the finger.
             (touch::CONTEXT, _) if steady => Act::Lift,
@@ -130,7 +130,7 @@ impl Thumbs {
     pub fn down(&mut self, id: u64, pos: Vec2, width: f32) -> Option<Cue> {
         self.fingers.retain(|f| f.id != id);
         let role = self.role(pos, width);
-        let at_once = |at: usize| touch::table(self.full)[at].slack == Some(0.0);
+        let at_once = |at: usize| self.layout.slack(at) == Some(0.0);
         let mut finger = Finger {
             id,
             role,
@@ -139,7 +139,7 @@ impl Thumbs {
             age: 0.0,
             sliding: matches!(role, Role::Button { at, .. } if at_once(at)),
         };
-        let slips = !self.full && self.state == MoveState::LedgeSlip;
+        let slips = !self.layout.full && self.state == MoveState::LedgeSlip;
         let other = match role {
             Role::Button { want, .. } => want.does == Does::Press(Action::Pause),
             role => matches!(role, Role::Edge { .. }),
@@ -254,7 +254,7 @@ impl Thumbs {
                         return self.start(want);
                     }
                     Act::Undecided | Act::Hold => {
-                        let slack = touch::table(self.full)[at].slack;
+                        let slack = self.layout.slack(at);
                         f.sliding |= slack.is_some_and(|s| slid > s);
                     }
                 }
@@ -329,9 +329,9 @@ impl Thumbs {
             self.buttons = Buttons::default();
             return;
         };
-        if self.full != s.full {
+        if self.layout != s.layout {
             *self = Self {
-                full: s.full,
+                layout: s.layout,
                 ..Self::default()
             };
         }
@@ -345,7 +345,7 @@ impl Thumbs {
         self.exposed = if s.hide { 0.0 } else { self.exposed + dt };
         self.crouch_on &=
             matches!(s.state, MoveState::Ground | MoveState::Land) && self.exposed < EXPOSED;
-        let want = if s.full {
+        let want = if s.layout.full {
             touch::everything()
         } else {
             let fight = self.fight > 0.0;
@@ -399,11 +399,11 @@ impl Thumbs {
     pub fn take_drag(&mut self) -> Vec2 {
         std::mem::take(&mut self.drag)
     }
-    pub fn full(&self) -> bool {
-        self.full
+    pub fn layout(&self) -> Layout {
+        self.layout
     }
     pub fn near(&self) -> bool {
-        self.near && !self.full
+        self.near && !self.layout.full
     }
     /// The buttons as they should be drawn.
     pub fn buttons(&self) -> Buttons {
@@ -413,7 +413,7 @@ impl Thumbs {
                 out[at].down |= out[at].now.is_some_and(|n| n.want == want);
             }
         }
-        if self.full {
+        if self.layout.full {
             let aim = touch::FULL.iter().position(|b| b.action == Action::Aim);
             aim.into_iter().for_each(|i| out[i].down = self.aim_on);
         }
@@ -426,7 +426,10 @@ const _: () = assert!(touch::MINIMAL.len() <= SLOTS);
 #[cfg(test)]
 mod tests {
     use super::*;
-    use touch::{ATTACK, CONTEXT, DODGE, GAUGE, HEAL, JUMP, PAUSE, tests::CALM};
+    use touch::{
+        ATTACK, CONTEXT, DODGE, GAUGE, HEAL, JUMP, PAUSE,
+        tests::{ALL, CALM},
+    };
 
     const DT: f32 = 1.0 / 60.0;
     const W: f32 = 1560.0;
@@ -662,7 +665,7 @@ mod tests {
             assert!(!t.aiming(), "{wait_for}");
         }
         let mut t = during(Situation {
-            full: true,
+            layout: ALL,
             ..CLOSE
         });
         let button = |a| {
@@ -795,7 +798,10 @@ mod tests {
             t.down(1, vec2(x, 400.0), W);
             t.moved(1, vec2(x, 300.0));
             assert!(t.stick().is_none() && t.take_drag() == Vec2::ZERO);
-            let mut t = during(Situation { full: true, ..CALM });
+            let mut t = during(Situation {
+                layout: ALL,
+                ..CALM
+            });
             t.down(1, vec2(x, 400.0), W);
             t.moved(1, vec2(x, 300.0));
             assert!(t.stick().is_some() || t.take_drag() != Vec2::ZERO);

@@ -580,9 +580,10 @@ impl Colossus {
             self.hit_done = true;
             let heart = self.rig.joint(HEART).pos;
             self.rig.shatter(heart, Vec3::ZERO, 8.0);
-            for d in [Vec3::Y, Vec3::X, Vec3::NEG_X, Vec3::Z, Vec3::NEG_Z] {
+            let side = yaw_dir(self.yaw).cross(Vec3::Y);
+            for d in [Vec3::Y, side, -side] {
                 f.burst(Burst::Explosion, heart + d * 0.8, d);
-                f.burst(Burst::Magic, heart + d * 0.5, d * 2.0);
+                f.burst(Burst::Magic, heart, d);
                 f.burst(Burst::Sparkle, heart, d * 2.0);
             }
             f.sfx(Sfx::EnemyDie, heart);

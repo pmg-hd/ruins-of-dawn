@@ -1,11 +1,12 @@
 //! Renders staged fights to judge the look without a level:
 //! `GALLERY=out.png GALLERY_SCENE=lineup GALLERY_TIME=3.0 cargo test --lib enemies::gallery -- --nocapture`.
 //! Without the variable it is a smoke test of the drawing code.
-use super::*;
+use super::{models::{crescent, disc, wave_ring}, *};
 use crate::{
-    anim::Animator, camera::CameraRig, character::Kaia, combat::Combat, game::STEP, particles::Particles, player::Player, render::Quality, world::physics::Surface,
+    anim::Animator, audio::Audio, camera::CameraRig, character::Kaia, combat::Combat, game::{Game, STEP, view_proj}, input::TouchView, particles::Particles, player::Player,
+    render::Quality, ui::Screen, world::physics::Surface,
 };
-use std::path::Path;
+use std::{path::Path, time::Instant};
 
 fn var(name: &str) -> Option<String> {
     std::env::var(name).ok()
@@ -132,4 +133,202 @@ fn renders_a_fight() {
     e.draw(&mut f);
     combat.draw(&kaia, &player, &mut f);
     assert!(f.draws.len() >= 4, "at least the pistols and the grapple");
+}
+
+// ---------- Cost of the fight ----------
+
+/// Area of a convex polygon in clip space that ends up on the screen, in screens.
+fn on_screen(mut poly: Vec<Vec4>) -> f32 {
+    let planes = [Vec4::Z, vec4(1.0, 0.0, 0.0, 1.0), vec4(-1.0, 0.0, 0.0, 1.0), vec4(0.0, 1.0, 0.0, 1.0), vec4(0.0, -1.0, 0.0, 1.0)];
+    for n in planes {
+        let mut kept = vec![];
+        for (i, &a) in poly.iter().enumerate() {
+            let b = poly[(i + 1) % poly.len()];
+            let (da, db) = (a.dot(n), b.dot(n));
+            if da >= 0.0 {
+                kept.push(a);
+            }
+            if (da >= 0.0) != (db >= 0.0) {
+                kept.push(a.lerp(b, da / (da - db)));
+            }
+        }
+        poly = kept;
+    }
+    let p: Vec<Vec2> = poly.iter().map(|c| c.truncate().truncate() / c.w).collect();
+    (0..p.len()).map(|i| p[i].perp_dot(p[(i + 1) % p.len()])).sum::<f32>().abs() / 8.0
+}
+
+/// Corners of a particle, as the shader places them.
+fn corners(p: &Particle, eye: Vec3, right: Vec3, up: Vec3) -> [Vec3; 4] {
+    let (x, y) = if p.stretch == Vec3::ZERO {
+        ((right * p.rot.cos() + up * p.rot.sin()) * p.size, (up * p.rot.cos() - right * p.rot.sin()) * p.size)
+    } else {
+        (p.stretch.cross(eye - p.pos).normalize_or_zero() * p.size, p.stretch * 0.5)
+    };
+    let c = p.pos + p.stretch * 0.5;
+    [c - x - y, c + x - y, c + x + y, c - x + y]
+}
+
+/// Screens covered by blended surfaces: `[particles, biggest particle, markers and waves]`. Each one costs a pass over all its pixels.
+fn overdraw(f: &Frame, m: &Models) -> [f32; 3] {
+    let clip = view_proj(&f.camera, 16.0 / 9.0);
+    let eye = f.camera.eye;
+    let ahead = (f.camera.target - eye).normalize();
+    let right = ahead.cross(Vec3::Y).normalize();
+    let quads = f.particles.iter().map(|p| on_screen(corners(p, eye, right, right.cross(ahead)).map(|c| clip * c.extend(1.0)).to_vec()));
+    let (sum, biggest) = quads.fold((0.0, 0.0f32), |(sum, big), q| (sum + q, big.max(q)));
+    let half = std::f32::consts::PI;
+    let sheets = [(m.disc, disc(half, MatId(0))), (m.sector, disc(colossus::SWEEP_HALF, MatId(0))), (m.wave, wave_ring(MatId(0))), (m.cut, crescent(MatId(0)))];
+    let area = |d: &Draw, g: &MeshData| -> f32 {
+        let to = clip * d.xf;
+        let corner = |i: &u32| to * Vec3::from(g.verts[*i as usize].pos).extend(1.0);
+        g.indices.chunks(3).map(|t| on_screen(t.iter().map(corner).collect())).sum()
+    };
+    let flat = f.draws.iter().flat_map(|d| sheets.iter().filter(|s| s.0 == d.mesh).map(|s| area(d, &s.1))).sum();
+    [sum, biggest, flat]
+}
+
+/// Fights the Colossus in the real arena: circles it at that distance, aims and fires, dodges, and opens the plates.
+fn fight(g: &mut Game, reach: f32, mut each: impl FnMut(&mut Game, u32, f32, &str) -> bool) {
+    let mut audio = Audio::new(None);
+    g.ui.screen = Screen::Play;
+    let gate = g.world.checkpoints.iter().find(|c| (379.0..382.0).contains(&c.pos.z)).expect("the gate of the arena").id;
+    g.warp(gate);
+    for n in 0..20000 {
+        let state = g.enemies.boss.as_ref().map(|b| (b.phase, b.mode, b.pos));
+        let on = |held: bool| Btn { held, pressed: held && n % 24 == 1, released: false };
+        let mut i = Input::default();
+        let mut name = "over".to_owned();
+        if let Some((phase, mode, pos)) = state {
+            name = format!("{phase} {mode:?}").split('(').next().unwrap_or_default().to_owned();
+            let round = pos + yaw_dir(n as f32 * 0.004) * reach - g.world.boss_center;
+            let way = steer::flat(g.world.boss_center + round.clamp_length_max(16.0) - g.player.pos).clamp_length_max(1.0);
+            let ahead = yaw_dir(g.cam.yaw);
+            i.mv = vec2(way.dot(ahead.cross(Vec3::Y)), way.dot(ahead));
+            if mode == colossus::Mode::Dormant {
+                i.mv = Vec2::Y;
+            } else if mode != colossus::Mode::Gone {
+                i.aim = on(true);
+                i.fire = on(g.combat.heat < 0.9);
+                i.grapple = on(g.combat.prompt.is_some());
+                i.dodge = Btn { held: false, pressed: n % 97 == 0, released: false };
+            }
+        }
+        g.player.hp = 1.0;
+        let t = Instant::now();
+        g.update(STEP + 1e-6, &i, &mut audio);
+        if !each(g, n, t.elapsed().as_secs_f32() * 1000.0, &name) {
+            return;
+        }
+    }
+}
+
+/// Buffers and textures that exist, without the short-lived ones that carry uploads.
+fn resources(gpu: &Gpu) -> usize {
+    let report = gpu.device.generate_allocator_report();
+    report.map_or(0, |r| r.allocations.iter().filter(|a| !a.name.contains("internal")).count())
+}
+
+/// One attack or pause of the boss, with the worst it asked of a single frame.
+#[derive(Default)]
+struct Stage {
+    name: String,
+    frame: u32,
+    /// Milliseconds: a step of the game, building its frame, handing it to the renderer.
+    time: [f32; 3],
+    /// Screens: particles, the biggest of them, markers and waves.
+    fill: [f32; 3],
+    draws: usize,
+    lights: usize,
+    particles: usize,
+    /// Buffers and textures on the graphics card.
+    resources: usize,
+    /// Fewest new moments that any second ending here showed. The eye takes this for the frame rate, however fast the machine is.
+    pace: u32,
+    frames: u32,
+}
+
+/// `FIGHT_GAP=2,5`: distances to the boss. `FIGHT_RUNS`: a fight is the same every time, and the fastest run has the least noise of the machine.
+/// `FIGHT_FILM=from-to-every` with `FIGHT_OUT=folder`: pictures of those frames.
+#[test]
+#[ignore = "takes minutes"]
+fn cost_of_the_fight() {
+    for gap in var("FIGHT_GAP").as_deref().unwrap_or("2,5").split(',').filter_map(|v| v.parse().ok()) {
+        cost_at(gap);
+    }
+}
+
+fn cost_at(gap: f32) {
+    let film: Vec<u32> = var("FIGHT_FILM").unwrap_or_default().split('-').filter_map(|v| v.parse().ok()).collect();
+    let size = if film.is_empty() { (160, 90) } else { (854, 480) };
+    let gpu = Gpu::new(None, size).expect("a software renderer will do");
+    let tex = gpu.offscreen();
+    let view = tex.create_view(&Default::default());
+    let mut times: Vec<[f32; 3]> = vec![];
+    let mut stages: Vec<Stage> = vec![];
+    for run in 0..number("FIGHT_RUNS", 1.0) as u32 {
+        let mut r = Renderer::new(&gpu, Quality::High);
+        let mut g = Game::new(&gpu, &mut r);
+        let (mut over, mut fresh, mut moments) = (0, 0, std::collections::VecDeque::new());
+        fight(&mut g, gap, |g, n, sim, name| {
+            let t = Instant::now();
+            let f = g.frame(size, &TouchView::default(), Device::KeyboardMouse);
+            let build = t.elapsed().as_secs_f32() * 1000.0;
+            // Software rendering is slow: the start of every stage matters most, that is where something new would appear.
+            fresh = if stages.last().is_none_or(|s| s.name != name) { 0 } else { fresh + 1 };
+            let mut render = 0.0;
+            if run == 0 && film.is_empty() && (fresh < 3 || n % 60 == 0) {
+                let t = Instant::now();
+                r.render(&gpu, &view, &f);
+                render = t.elapsed().as_secs_f32() * 1000.0;
+                gpu.device.poll(wgpu::PollType::wait_indefinitely()).expect("done");
+            }
+            if run == 0 {
+                times.push([sim, build, render]);
+                if fresh == 0 {
+                    stages.push(Stage { name: name.to_owned(), frame: n, pace: 60, ..Default::default() });
+                }
+                let s = stages.last_mut().expect("just added");
+                let fill = overdraw(&f, &g.enemies.models);
+                if let ([from, to, every], Some(out)) = (film.as_slice(), var("FIGHT_OUT"))
+                    && (*from..=*to).contains(&n)
+                    && (n - from).is_multiple_of(*every)
+                {
+                    r.render(&gpu, &view, &f);
+                    gpu.save_png(&tex, &Path::new(&out).join(format!("{n:05}.png"))).expect("save");
+                }
+                s.fill = std::array::from_fn(|k| s.fill[k].max(fill[k]));
+                (s.draws, s.lights, s.particles) = (s.draws.max(f.draws.len()), s.lights.max(f.lights.len()), s.particles.max(f.particles.len()));
+                moments.push_back(f.time);
+                if moments.len() > 60 {
+                    let shown = moments.iter().zip(moments.iter().skip(1)).filter(|(a, b)| a != b).count() as u32;
+                    s.pace = s.pace.min(shown);
+                    moments.pop_front();
+                }
+                s.resources = resources(&gpu);
+                s.frames += 1;
+            } else if let Some(t) = times.get_mut(n as usize) {
+                *t = [t[0].min(sim), t[1].min(build), t[2].min(render)];
+            }
+            over += u32::from(name == "over" || name.ends_with("Gone"));
+            over < 240
+        });
+    }
+    println!("at {gap} m\nstage            from  sim ms build ms render ms | screens: particles biggest sheets | draws lights particles | resources moments/s");
+    let mut before = 0;
+    for s in &mut stages {
+        for t in &times[s.frame as usize..][..s.frames as usize] {
+            s.time = std::array::from_fn(|k| s.time[k].max(t[k]));
+        }
+        let [a, b, c] = s.time;
+        let [p, big, sheets] = s.fill;
+        println!("{:14} {:6} {a:7.2} {b:8.2} {c:9.2} | {p:18.2} {big:7.2} {:6.2} | {:5} {:6} {:9} | {:9} {:9}", s.name, s.frame, sheets.abs(), s.draws, s.lights, s.particles, s.resources, s.pace);
+        let who = &s.name;
+        assert!(p < 3.3 && sheets.abs() < 1.6 && big < 0.3, "{who} hides the fight: {p:.1} + {sheets:.1} screens, biggest {big:.1}");
+        assert!(s.particles < 800 && s.draws < 550 && s.lights <= 16, "{who} is too much");
+        assert!(s.pace > 55, "{who} moves only {} times a second", s.pace);
+        // A film draws its first picture late.
+        assert!(s.frame == 0 || !film.is_empty() || s.resources == before, "{who} makes something new: {before} -> {}", s.resources);
+        before = s.resources;
+    }
 }

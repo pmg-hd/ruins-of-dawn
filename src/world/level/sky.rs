@@ -4,24 +4,27 @@ use crate::types::*;
 fn outdoors() -> Environment {
     Environment { fog_density: 0.0026, ..Default::default() }
 }
-/// Cool halls lit by windows and aether.
+/// Cool halls lit by windows and aether. The sky is the one that shows through their openings.
 fn temple() -> Environment {
     Environment {
         sun_dir: vec3(-0.5, -0.78, 0.36),
         sun_color: vec3(1.0, 0.93, 0.78),
         ambient: vec3(0.5, 0.56, 0.74),
-        sky_top: vec3(0.05, 0.12, 0.3),
-        sky_horizon: vec3(0.12, 0.28, 0.5),
         fog_color: vec3(0.16, 0.27, 0.4),
         fog_density: 0.007,
         indoor: 1.0,
+        ..outdoors()
     }
 }
 fn abyss() -> Environment {
     Environment { sun_color: vec3(0.82, 0.95, 1.0), ambient: vec3(0.42, 0.54, 0.74), fog_color: vec3(0.08, 0.24, 0.34), fog_density: 0.01, ..temple() }
 }
+/// From here on the openings lead to the arena, where it is dawn.
 fn shaft() -> Environment {
+    let Environment { sky_top, sky_horizon, .. } = dawn();
     Environment {
+        sky_top,
+        sky_horizon,
         sun_dir: vec3(-0.08, -0.98, 0.12),
         sun_color: vec3(1.0, 0.95, 0.84),
         ambient: vec3(0.56, 0.58, 0.7),
@@ -48,7 +51,7 @@ fn sanctuary() -> Environment {
         sun_color: vec3(1.0, 0.86, 0.62),
         ambient: vec3(0.56, 0.54, 0.76),
         fog_color: vec3(0.42, 0.38, 0.5),
-        ..temple()
+        ..shaft()
     }
 }
 

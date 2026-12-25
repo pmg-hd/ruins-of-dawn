@@ -1,11 +1,14 @@
 //! Uploads the level to the renderer and draws it every frame with coarse culling.
 use super::{
-    build::{Aabb, Area, Level, Mat, Model},
-    props,
+    build::{Aabb, Area, Chunk, Level, Mat, Model},
+    props, sky,
 };
 use crate::{
     gpu::Gpu,
-    render::Renderer,
+    render::{
+        Renderer,
+        light::{self, Beam, Room, Rooms, Solid},
+    },
     types::*,
     world::{
         UseKind, World, kit, puzzles,
@@ -61,7 +64,13 @@ fn mesh_data(m: &Model, mats: &BTreeMap<Mat, MatId>) -> MeshData {
 impl Scene {
     /// Takes the static geometry out of `level`: after this only the renderer holds it.
     pub fn upload(gpu: &Gpu, r: &mut Renderer, level: &mut Level) -> Self {
-        let mats = kit::materials(gpu, r);
+        // The light takes about as long as reading the pictures.
+        let rooms = rooms(level);
+        let (mats, solved) = std::thread::scope(|s| {
+            let light = s.spawn(|| light::solve_all(&rooms));
+            (kit::materials(gpu, r), light.join().expect("light in every room"))
+        });
+        r.set_rooms(Rooms::upload(gpu, &rooms, &solved));
         let mut add = |m: &Model| r.add_mesh(gpu, &mesh_data(m, &mats));
         let mut pieces = vec![];
         for c in std::mem::take(&mut level.chunks) {
@@ -75,7 +84,7 @@ impl Scene {
         }
         let plants = plant_models().iter().map(|[near, far]| [add(near), add(far)]).collect();
         let reeds = reed_models().iter().map(|[near, far]| [add(near), add(far)]).collect();
-        let models = std::mem::take(&mut level.models).iter().map(&mut add).collect();
+        let models: Vec<_> = std::mem::take(&mut level.models).iter().map(&mut add).collect();
         let props = Props {
             gem: add(&props::gem()),
             medkit: add(&props::medkit()),
@@ -90,8 +99,66 @@ impl Scene {
             waystone: [add(&props::waystone(false)), add(&props::waystone(true))],
             strand: add(&strand_model()),
         };
+        let Props { gem, medkit, secret, plate, lever_base, lever_arm, shrine, rune, heart, waystone, .. } = props;
+        r.mark_furniture([gem, medkit, secret, lever_base, shrine, rune, heart].into_iter().chain(plate).chain(lever_arm).chain(waystone));
+        // Gates and platforms.
+        r.mark_furniture(models.iter().copied());
         Self { pieces, lawns: std::mem::take(&mut level.lawns), plants, reeds, models, props }
     }
+}
+
+/// Parts of the level with their own ambient light, in the order of the journey.
+fn rooms(level: &Level) -> Vec<Room<'_>> {
+    let solids = |inside: bool| {
+        // From inside a hall the walls around the temple are not there: its windows look at the sky.
+        let near = move |c: &&Chunk| if inside { !matches!(c.area, Area::Shell | Area::Vista) } else { !c.area.indoors() && c.area != Area::Vista };
+        let density = |m: Mat| match m {
+            Mat::Shaft | Mat::Mist | Mat::Streak | Mat::Fall | Mat::Glow => 0.0,
+            Mat::Leaf | Mat::Vine | Mat::Grass => 0.4,
+            _ => 1.0,
+        };
+        let parts = level.chunks.iter().filter(near).flat_map(|c| &c.model);
+        parts.map(|(m, b)| Solid { verts: &b.verts, indices: &b.idx, density: density(*m) }).filter(|s| s.density > 0.0).collect::<Vec<_>>()
+    };
+    let room = |inside: bool, lo: Vec3, hi: Vec3| {
+        let env = sky::environment((lo + hi) * 0.5);
+        let fires = level.fires.iter().map(|f| PointLight { pos: f.pos + Vec3::Y * 0.4, color: f.color * f.light, radius: 8.0 * f.size });
+        let near = |p: Vec3, reach: f32| (p.clamp(lo, hi) - p).length() < reach;
+        Room {
+            open: !inside,
+            solids: solids(inside),
+            sun: (-env.sun_dir.normalize(), env.sun_color),
+            lamps: level.lamps.iter().copied().chain(fires).filter(|l| near(l.pos, l.radius)).collect(),
+            beams: level.shafts.iter().map(|&(from, to, w)| Beam { from, to, radius: w * 0.7 }).filter(|b| near((b.from + b.to) * 0.5, 0.0)).collect(),
+            reach: if inside { 4.0 } else { 0.0 },
+            ..Room::between(lo, hi)
+        }
+    };
+    // Glow of the air at the floor and under the ceiling, and daylight in the windows.
+    let (dim, dark, day) = (vec3(0.67, 0.75, 1.0), vec3(0.11, 0.15, 0.31), vec3(4.0, 4.2, 4.8));
+    let hall = |lo: Vec3, hi: Vec3, sky: Vec3, ends: [Vec3; 2]| Room { sky, ends, air: [dim, dark], ..room(true, lo, hi) };
+    let mut relic = hall(vec3(-11.6, 42.0, 425.0), vec3(11.6, 63.0, 452.0), dim, [day * 0.3, dim]);
+    // Many crystals in a narrow round room.
+    relic.lamps.iter_mut().for_each(|l| l.color *= 0.5);
+    // A long row of windows, but the braziers and the beams of light make the picture: dusk behind the columns sets them off.
+    let mut nave = hall(vec3(-11.3, 17.0, 201.0), vec3(11.3, 37.0, 245.0), day * 0.4, [day * 0.1, dim]);
+    nave.air[0] = dim * 0.3;
+    vec![
+        // Cliffs, up to the ruins and the clearing in front of the temple.
+        room(false, vec3(-16.0, -5.0, -22.0), vec3(16.0, 13.0, 44.0)),
+        room(false, vec3(-20.0, -6.0, 44.0), vec3(27.0, 27.0, 100.0)),
+        room(false, vec3(-22.0, 2.0, 100.0), vec3(30.0, 33.0, 146.0)),
+        room(false, vec3(-30.0, 12.0, 146.0), vec3(30.0, 45.0, 201.0)),
+        // Nave, hall of the two blocks, guard hall, abyss, shaft.
+        nave,
+        hall(vec3(-16.2, 17.0, 245.0), vec3(23.0, 35.0, 277.0), day, [dim, dim]),
+        hall(vec3(-12.3, 17.0, 277.0), vec3(12.3, 33.0, 301.0), dark, [dim, dim]),
+        hall(vec3(-19.5, -18.0, 301.0), vec3(19.5, 46.0, 357.0), dark, [dim, dim]),
+        hall(vec3(-10.5, 17.0, 357.0), vec3(13.8, 59.0, 380.0), day, [dim, day]),
+        // Arena of the Colossus, and the relic.
+        room(false, vec3(-27.0, 38.0, 380.0), vec3(27.0, 62.0, 425.0)),
+        relic,
+    ]
 }
 
 /// View cone that contains the whole screen, up to very wide aspects.
@@ -105,6 +172,12 @@ impl Cone {
     fn new(c: &Camera) -> Self {
         let half = ((c.fov_y * 0.5).tan() * 2.6).atan();
         Self { eye: c.eye, dir: (c.target - c.eye).normalize_or(Vec3::Z), sin: half.sin(), cos: half.cos() }
+    }
+    /// What an eye inside the temple sees of the outdoors, through the great door. None at the threshold, where nothing hides it.
+    fn through_the_door(eye: Vec3) -> Option<Self> {
+        let (v, radius) = (vec3(0.0, 24.0, 201.5) - eye, 6.0);
+        let sin = radius / v.length();
+        (216.0..376.0).contains(&eye.z).then(|| Self { eye, dir: v.normalize(), sin, cos: (1.0 - sin * sin).sqrt() })
     }
     pub(super) fn sees(&self, center: Vec3, radius: f32) -> bool {
         let v = center - self.eye;
@@ -122,31 +195,36 @@ impl World {
     pub(in crate::world) fn paint(&self, f: &mut Frame) {
         let cone = Cone::new(&f.camera);
         let eye = f.camera.eye;
-        let seen = |a: Area| a.seen_from().iter().any(|(lo, hi)| eye.z >= *lo && eye.z <= *hi);
+        let door = Cone::through_the_door(eye);
+        let seen = |a: Area, center: Vec3, radius: f32| {
+            let outdoors = matches!(a, Area::Cliffs | Area::Clearing | Area::Vista);
+            a.shows_from(eye.z) || outdoors && door.as_ref().is_some_and(|d| d.sees(center, radius))
+        };
         for p in &self.scene.pieces {
             let gap = (p.center - eye).length() - p.radius;
             let near = gap < SHADOW_REACH;
-            if !seen(p.area) || !(near || cone.sees(p.center, p.radius)) {
+            if !seen(p.area, p.center, p.radius) || !(near || cone.sees(p.center, p.radius)) {
                 continue;
             }
             f.draws.push(Draw::new(p.mesh, Mat4::IDENTITY));
         }
         self.paint_lawns(f, &seen, &cone);
         self.paint_thickets(f, &seen, &cone);
-        let near = |p: Vec3, d: f32| (p - eye).length() < d && cone.sees(p, 4.0);
+        // Room for the largest of them, the great door.
+        let near = |p: Vec3, d: f32| (p - eye).length() < d && cone.sees(p, 6.0);
         self.paint_machinery(f, &near);
         self.paint_items(f, &near);
         self.paint_lights(f);
         self.paint_air(f, &near);
     }
 
-    fn paint_lawns(&self, f: &mut Frame, seen: &impl Fn(Area) -> bool, cone: &Cone) {
+    fn paint_lawns(&self, f: &mut Frame, seen: &impl Fn(Area, Vec3, f32) -> bool, cone: &Cone) {
         /// Beyond this the thinner tufts take over, and further on there is only ground.
         const THIN: f32 = 24.0;
         const LAST: f32 = 85.0;
         let eye = f.camera.eye;
         for (area, lawn) in &self.scene.lawns {
-            if !seen(*area) || (lawn.center - eye).length() > LAST + 9.0 || !cone.sees(lawn.center, 9.5) {
+            if !seen(*area, lawn.center, 9.5) || (lawn.center - eye).length() > LAST + 9.0 || !cone.sees(lawn.center, 9.5) {
                 continue;
             }
             for t in &lawn.tufts {
@@ -162,7 +240,8 @@ impl World {
         let (s, t) = (&self.scene, self.state.time);
         let mut put = |mesh: MeshId, at: Vec3, rot: Quat| f.draws.push(Draw::new(mesh, Mat4::from_rotation_translation(rot, at)));
         for (g, open) in self.level.gates.iter().zip(&self.state.gates) {
-            if near(g.pos, 160.0) {
+            // The great door shows from the landing meadow.
+            if near(g.pos, 230.0) {
                 put(s.models[g.model], puzzles::gate_pos(g, *open), Quat::IDENTITY);
             }
         }
@@ -363,5 +442,22 @@ fn spray(out: &mut Vec<Particle>, w: &Waterfall, t: f32) {
         let mut puff = glow(p, 2.4 + life * 4.0, vec3(0.92, 0.98, 1.0), (1.0 - life) * life * 1.3);
         (puff.sprite, puff.additive) = (Sprite::Smoke, false);
         out.push(puff);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Whatever is reachable needs the light of a room: the boxes have to grow with the level.
+    #[test]
+    fn rooms_cover_the_way() {
+        let level = crate::world::level::build();
+        let rooms = rooms(&level);
+        assert!(rooms.windows(2).all(|r| r[0].hi.z > r[1].lo.z && r[0].lo.z < r[1].lo.z), "rooms follow each other without gaps");
+        for c in &level.checkpoints {
+            let p = c.pos + Vec3::Y;
+            assert!(rooms.iter().any(|r| p.clamp(r.lo, r.hi) == p), "checkpoint {} lies outside of every room", c.id);
+        }
     }
 }

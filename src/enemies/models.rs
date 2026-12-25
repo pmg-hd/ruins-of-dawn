@@ -409,7 +409,7 @@ fn boulder(f: &mut Forge) {
 // ---------- Effects ----------
 
 /// Flat fan on the ground: `u` runs along the radius, `v` along the angle. `half` = half angle around +Z.
-fn disc(half: f32, mat: MatId) -> MeshData {
+pub(super) fn disc(half: f32, mat: MatId) -> MeshData {
     let n = 40u32;
     let mut m = MeshData::default();
     for k in 0..=n {
@@ -427,15 +427,15 @@ fn disc(half: f32, mat: MatId) -> MeshData {
     m
 }
 
-/// Low wall of dust and light that expands with the shockwave: unit radius, unit height.
-fn wave_ring(mat: MatId) -> MeshData {
+/// Low wall of dust and light that expands with the shockwave: unit radius. It stays under the camera, which it would blind for some frames.
+pub(super) fn wave_ring(mat: MatId) -> MeshData {
     let n = 56u32;
     let mut m = MeshData::default();
     for k in 0..=n {
         let a = k as f32 / n as f32 * TAU;
         let d = yaw_dir(a);
         let u = a / TAU * 14.0;
-        for (r, y, v) in [(0.86, 0.02, 0.95), (1.0, 0.02, 0.0), (1.05, 1.0, 1.0)] {
+        for (r, y, v) in [(0.86, 0.02, 0.95), (1.0, 0.02, 0.0), (1.04, 0.62, 1.0)] {
             m.verts.push(Vertex { pos: (d * r + Vec3::Y * y).into(), normal: d.into(), uv: [u, v], color: [255, 255, 255, 0] });
         }
     }
