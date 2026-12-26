@@ -4,22 +4,23 @@ override SHADOW_TAPS: u32 = 9u;
 // Clip-space position inside a cascade.
 fn cascade_pos(i: i32, p: vec3f) -> vec3f { return (g.cascades[i] * vec4f(p, 1.0)).xyz; }
 
-fn cascade_uv(i: i32, ndc: vec2f) -> vec2f {
-    let uv = ndc * vec2f(0.5, -0.5) + 0.5;
-    // Half a texel of margin keeps the filter from reading the neighbour cascade.
-    let m = g.shadow.x * 1.5;
-    return vec2f((clamp(uv.x, m, 1.0 - m) + f32(i)) * 0.5, uv.y);
+fn cascade_uv(ndc: vec2f) -> vec2f { return ndc * vec2f(0.5, -0.5) + 0.5; }
+
+// 1 = lit.
+fn shadow_tap(i: i32, uv: vec2f, z: f32) -> f32 {
+    if i == 0 { return textureSampleCompareLevel(shadow_near, shadow_cmp, uv, z); }
+    return textureSampleCompareLevel(shadow_far, shadow_cmp, uv, z);
 }
 
 fn cascade_shadow(i: i32, c: vec3f) -> f32 {
-    let uv = cascade_uv(i, c.xy);
-    let texel = vec2f(g.shadow.x * 0.5, g.shadow.x);
-    if SHADOW_TAPS <= 1u { return textureSampleCompareLevel(shadow_map, shadow_cmp, uv, c.z); }
+    let uv = cascade_uv(c.xy);
+    let texel = g.shadow.x;
+    if SHADOW_TAPS <= 1u { return shadow_tap(i, uv, c.z); }
     var sum = 0.0;
     if SHADOW_TAPS <= 4u {
         for (var k = 0; k < 4; k++) {
             let o = vec2f(f32(k & 1), f32(k >> 1)) * 1.5 - 0.75;
-            sum += textureSampleCompareLevel(shadow_map, shadow_cmp, uv + o * texel, c.z);
+            sum += shadow_tap(i, uv + o * texel, c.z);
         }
         return sum * 0.25;
     }
@@ -27,7 +28,7 @@ fn cascade_shadow(i: i32, c: vec3f) -> f32 {
         for (var x = -1; x <= 1; x++) {
             let o = vec2f(f32(x), f32(y));
             let w = (2.0 - abs(o.x)) * (2.0 - abs(o.y));
-            sum += w * textureSampleCompareLevel(shadow_map, shadow_cmp, uv + o * 1.25 * texel, c.z);
+            sum += w * shadow_tap(i, uv + o * 1.25 * texel, c.z);
         }
     }
     return sum / 16.0;

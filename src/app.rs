@@ -42,7 +42,7 @@ impl Options {
                 "--script" => o.script = Script::parse(&val()?)?,
                 "--trace" => o.trace = true,
                 "--lang" => { let v = val()?; o.lang = Some(Lang::from_code(&v).ok_or(format!("unknown language: {v}"))?) }
-                "--quality" => o.quality = Some(match val()?.as_str() { "low" => Quality::Low, "medium" => Quality::Medium, "high" => Quality::High, q => return Err(format!("unknown quality: {q}")) }),
+                "--quality" => o.quality = Some(match val()?.as_str() { "lowest" => Quality::Lowest, "low" => Quality::Low, "medium" => Quality::Medium, "high" => Quality::High, q => return Err(format!("unknown quality: {q}")) }),
                 "--size" => { let v = val()?; let (w, h) = v.split_once('x').ok_or("--size: use WIDTHxHEIGHT")?; o.size = Some((num(w.into())?.max(1), num(h.into())?.max(1))) }
                 "--fullscreen" => o.fullscreen = Some(true),
                 "--windowed" => o.fullscreen = Some(false),
@@ -348,6 +348,8 @@ pub fn run(o: Options) -> Result<(), String> {
     let started = Instant::now();
     let (mut last, mut n, mut active) = (Instant::now(), 0u32, true);
     let (mut returned, mut times_away) = (None, 0);
+    // What the game itself takes for a frame, smoothed.
+    let mut busy = Duration::ZERO;
     let mut pace = Pace { next: Instant::now() };
     // Since when another window has the keyboard.
     let mut unfocused: Option<Instant> = None;
@@ -406,6 +408,8 @@ pub fn run(o: Options) -> Result<(), String> {
         }
         let dt = last.elapsed().as_secs_f32(); last = Instant::now();
         g.ui.count_frame(dt);
+        r.measure = g.ui.settings().video.show_fps;
+        let mut waited = Duration::ZERO;
         let play = g.ui.screen == Screen::Play;
         sdl.mouse().set_relative_mouse_mode(&window.sdl, play && unfocused.is_none() && input.wants_mouse_capture());
         input.situation = g.situation();
@@ -426,8 +430,11 @@ pub fn run(o: Options) -> Result<(), String> {
         if o.trace && n % 15 == 0 { trace(&g, n) }
         if !ANDROID && window.sdl.is_minimized() {
             std::thread::sleep(Duration::from_millis(30));
-        } else if let Some(t) = gpu.acquire() {
+        } else if let Some(t) = { let before = Instant::now(); let t = gpu.acquire(); waited += before.elapsed(); t } {
             r.render(&gpu, &t.texture.create_view(&Default::default()), &g.frame(gpu.size, &input.touch(), device));
+            // Some drivers wait for the GPU here.
+            busy = (busy * 9 + last.elapsed().saturating_sub(waited)) / 10;
+            g.ui.count_work(busy.as_secs_f32() * 1000.0, r.gpu_times());
             gpu.queue.present(t);
         } else { std::thread::sleep(Duration::from_millis(8)) }
         if gpu.exhausted() && g.ui.settings().video.is_custom() { g.ui.forget_tuning() }

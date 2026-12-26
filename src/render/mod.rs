@@ -1,6 +1,6 @@
 //! Anime renderer: sun shadows, cel shading, outlines, painted sky, water, grass, particles, bloom and UI.
 //!
-//! The sky panorama is painted on the first frame and whenever the sun moves. One frame is: shadow atlas -> scene (opaque, outlines, sky, back-to-front transparents) -> light shafts -> bloom ->
+//! The sky panorama is painted on the first frame and whenever the sun moves. One frame is: shadow maps -> scene (opaque, outlines, sky, back-to-front transparents) -> light shafts -> bloom ->
 //! composite -> UI. Colours in every public type are sRGB, see `uniforms`.
 //!
 //! Conventions for content authors:
@@ -9,12 +9,14 @@
 //! - `Material::shade` multiplies the base colour in shadow; the environment ambient tints it further.
 #[cfg(test)]
 mod demo;
+mod detail;
 mod islands;
 pub mod light;
 mod movers;
 mod noise;
 mod pipelines;
 mod scene;
+mod stopwatch;
 mod store;
 mod targets;
 mod uniforms;
@@ -28,8 +30,10 @@ use store::Store;
 use targets::Targets;
 use uniforms::*;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Quality {
+    /// For phones with a single GPU core.
+    Lowest,
     Low,
     Medium,
     High,
@@ -66,6 +70,17 @@ struct Settings {
     sea_steps: u32,
     /// Grass disappears beyond this many metres.
     grass_range: f32,
+    /// How far the lawns keep all their blades, 1 = as made.
+    lush: f32,
+    /// Lamps that shine at the same time.
+    lamps: usize,
+    /// The far shadows are drawn again after this many frames; earlier when the player gets away from where they were made for.
+    far_every: u32,
+    /// By how many shadow texels the coarser versions of the meshes may be off, and the radius in texels of the smallest thing with a shadow.
+    shadow_slack: f32,
+    least_caster: f32,
+    /// By how many pixels the coarser versions of the meshes may be off.
+    slack: f32,
     /// Objects with a smaller radius / distance ratio are skipped.
     min_size: f32,
 }
@@ -85,7 +100,7 @@ impl Settings {
         }
         s.shafts = t.shafts.unwrap_or(s.shafts);
         s.samples = t.antialiasing.map_or(s.samples, |on| if on { 4 } else { 1 });
-        s.shadow_size = s.shadow_size.min(max_texture / CASCADES as u32);
+        s.shadow_size = s.shadow_size.min(max_texture);
         if !msaa {
             s.samples = 1;
         }
@@ -94,6 +109,21 @@ impl Settings {
 
     fn preset(q: Quality) -> Self {
         match q {
+            Quality::Lowest => Self {
+                shadow_size: 640,
+                render_scale: 0.6,
+                max_height: 432,
+                bloom_levels: 2,
+                movers: 2,
+                sea_steps: 2,
+                grass_range: 22.0,
+                lush: 0.3,
+                lamps: 5,
+                far_every: 45,
+                slack: 1.6,
+                min_size: 0.012,
+                ..Self::preset(Quality::Low)
+            },
             Quality::Low => Self {
                 shadow_size: 1024,
                 shadow_taps: 1,
@@ -106,6 +136,12 @@ impl Settings {
                 movers: 4,
                 sea_steps: 3,
                 grass_range: 32.0,
+                lush: 0.5,
+                lamps: 8,
+                far_every: 20,
+                shadow_slack: 1.5,
+                least_caster: 6.0,
+                slack: 1.0,
                 min_size: 0.006,
             },
             Quality::Medium => Self {
@@ -120,6 +156,12 @@ impl Settings {
                 movers: 6,
                 sea_steps: 5,
                 grass_range: 50.0,
+                lush: 0.8,
+                lamps: 10,
+                far_every: 2,
+                shadow_slack: 1.0,
+                least_caster: 4.0,
+                slack: 0.7,
                 min_size: 0.004,
             },
             Quality::High => Self {
@@ -134,6 +176,12 @@ impl Settings {
                 movers: 12,
                 sea_steps: 9,
                 grass_range: 80.0,
+                lush: 1.0,
+                lamps: MAX_LIGHTS,
+                far_every: 1,
+                shadow_slack: 0.8,
+                least_caster: 3.0,
+                slack: 0.5,
                 min_size: 0.002,
             },
         }
@@ -257,6 +305,19 @@ struct Screen {
     composite_group: wgpu::BindGroup,
 }
 
+/// The far shadow map holds what hardly moves: it serves for several frames.
+struct FarShadows {
+    cascade: view::Cascade,
+    sun: Vec3,
+    /// Frames it was used for.
+    age: u32,
+}
+impl FarShadows {
+    fn serves(&self, wanted: &view::Cascade, sun: Vec3, most: u32) -> bool {
+        self.age < most && self.sun.dot(sun) > 0.99999 && self.cascade.center.distance(wanted.center) < 0.2 * wanted.radius
+    }
+}
+
 pub struct Renderer {
     /// May change at any time; takes effect on the next frame.
     pub quality: Quality,
@@ -264,6 +325,9 @@ pub struct Renderer {
     pub tuning: Tuning,
     /// Contact shadows from the depth of the picture, on top of the light worked out for the scenery. `None` leaves it to the preset.
     pub occlusion: Option<bool>,
+    /// Measures the time of the GPU, see `gpu_times`.
+    pub measure: bool,
+    stopwatch: Option<stopwatch::Stopwatch>,
     layouts: Layouts,
     pipelines: Pipelines,
     store: Store,
@@ -280,8 +344,11 @@ pub struct Renderer {
     nearest: wgpu::Sampler,
     compare: wgpu::Sampler,
     msaa: bool,
+    far_shadows: Option<FarShadows>,
     /// How many static and skinned meshes already have their pipelines.
     warmed: (usize, usize),
+    #[cfg(test)]
+    pub load: [[u32; 2]; 6],
 }
 
 impl Renderer {
@@ -304,6 +371,8 @@ impl Renderer {
             quality,
             tuning: Tuning::default(),
             occlusion: None,
+            measure: false,
+            stopwatch: stopwatch::Stopwatch::new(gpu),
             pipelines: Pipelines::new(gpu, &layouts, hdr),
             per_frame: PerFrame::new(gpu, &layouts),
             noise: store.add_texture(gpu, &layouts, &noise::texture()),
@@ -318,7 +387,10 @@ impl Renderer {
             nearest: gpu.device.create_sampler(&Default::default()),
             compare: filter(wgpu::AddressMode::ClampToEdge, Some(wgpu::CompareFunction::LessEqual)),
             msaa,
+            far_shadows: None,
             warmed: (0, 0),
+            #[cfg(test)]
+            load: Default::default(),
             layouts,
         }
     }
@@ -333,6 +405,9 @@ impl Renderer {
     pub fn mark_furniture(&mut self, meshes: impl IntoIterator<Item = MeshId>) {
         meshes.into_iter().for_each(|m| self.store.meshes[m.0 as usize].furniture = true);
     }
+    /// Lower qualities draw `sparse` in place of a tuft of grass that is farther than `from` metres times their `lush`. By then the blades
+    /// it lacks have sunk into the ground, see `blade` in `mesh.wgsl`.
+    pub fn set_sparse(&mut self, tuft: MeshId, sparse: MeshId, from: f32) { self.store.meshes[tuft.0 as usize].sparse = Some((sparse.0 as usize, from)); }
     /// Ambient light of the scenery; until then it is the same everywhere.
     pub fn set_rooms(&mut self, rooms: light::Rooms) {
         self.rooms = rooms;
@@ -340,38 +415,93 @@ impl Renderer {
         self.screen = None;
     }
 
+    /// Milliseconds the GPU spends on shadows, on the scene and on the rest, if it can tell.
+    pub fn gpu_times(&self) -> Option<[f32; 3]> { self.stopwatch.as_ref().filter(|_| self.measure)?.times }
+
     /// `target` has `gpu.size` and `gpu.format`; both may change between frames.
     pub fn render(&mut self, gpu: &Gpu, target: &wgpu::TextureView, f: &Frame) {
         let mut settings = Settings::new(self.quality, self.tuning, self.msaa, gpu.device.limits().max_texture_dimension_2d);
         settings.occlusion = self.occlusion.unwrap_or(settings.occlusion);
-        if self.pipelines.configure(settings.samples, settings.shadow_taps, gpu.format) {
+        if self.pipelines.configure(settings.samples, settings.shadow_taps, settings.lush, gpu.format) {
             self.warmed = (0, 0);
         }
         self.pipelines.ensure_fixed(gpu);
         self.resize(gpu, settings);
         let Some(size) = self.screen.as_ref().map(|s| s.targets.size) else { return };
 
-        let cascades = view::cascades(f, settings.shadow_size);
+        let mut cascades = view::cascades(f, settings.shadow_size);
+        let sun = view::to_sun(&f.env);
+        let far_shadows = self.far_shadows.take().filter(|s| s.serves(&cascades[1], sun, settings.far_every));
+        let fresh = far_shadows.is_none();
+        let mut kept = far_shadows.unwrap_or(FarShadows { cascade: cascades[1], sun, age: 0 });
+        kept.age += 1;
+        cascades[1] = kept.cascade;
+        self.far_shadows = Some(kept);
         let mut globals = view::globals(f, size, &cascades, &settings);
         globals.surround(&self.rooms.boxes, &movers::boxes(f, &self.store, settings.movers));
-        let scene = Scene::build(f, &self.store, &self.islands.draws(&f.camera), &Mat4::from_cols_array_2d(&globals.view_proj), &cascades, &settings);
+        let pixel = 2.0 * (f.camera.fov_y * 0.5).tan() / size.1 as f32;
+        let scene = Scene::build(f, &self.store, &self.islands.draws(&f.camera), &Mat4::from_cols_array_2d(&globals.view_proj), &cascades, fresh, &settings, pixel);
         self.prepare_pipelines(gpu, &scene);
+        #[cfg(test)]
+        {
+            self.load = self.count(&scene);
+        }
         let outside = view::outside(&f.env, f.camera.eye);
         self.upload(gpu, f, &scene, &globals, &outside, settings.samples == 1);
 
+        let timed = self.measure && !f.ui.verts.is_empty() && self.stopwatch.as_mut().is_some_and(|s| s.start());
         let mut enc = gpu.device.create_command_encoder(&Default::default());
         self.paint_clouds(gpu, &mut enc, &outside);
-        self.shadow_pass(&mut enc, &scene, settings.shadow_size);
-        self.scene_pass(&mut enc, &scene);
+        self.shadow_passes(&mut enc, &scene, fresh, timed);
+        self.scene_pass(&mut enc, &scene, timed);
         self.post_passes(&mut enc, target, &settings);
-        self.ui_pass(&mut enc, target, &f.ui);
+        self.ui_pass(&mut enc, target, &f.ui, timed);
+        let stopwatch = self.stopwatch.as_mut().filter(|_| timed);
+        if let Some(s) = &stopwatch {
+            s.resolve(&mut enc);
+        }
         gpu.queue.submit([enc.finish()]);
+        if let Some(s) = stopwatch {
+            s.fetch();
+        }
+    }
+
+    /// Draw calls and triangles of the last frame: shadows near and far, scene, outlines, scenery, transparent things.
+    #[cfg(test)]
+    fn count(&self, scene: &Scene) -> [[u32; 2]; 6] {
+        let part = |p: &Part, kind, skinned, copies: u32| {
+            let drawn = scene::key(&self.store.materials[p.mat.0 as usize], kind, skinned, false, true).is_some();
+            if drawn { [1, p.count / 3 * copies] } else { [0, 0] }
+        };
+        let batches = |list: &[scene::Batch], kind| {
+            let each = list.iter().flat_map(|b| self.store.meshes[b.mesh].levels[b.level].parts.iter().map(move |p| part(p, kind, false, b.instances.len() as u32)));
+            each.collect::<Vec<_>>()
+        };
+        let skinned = |kind| {
+            let drawn = scene.skinned.iter().filter(move |s| s.visible || kind == Pass::Shadow);
+            drawn.flat_map(|s| self.store.skinned[s.mesh].levels[if kind == Pass::Shadow { s.shadow_level } else { s.level }].parts.iter().map(move |p| part(p, kind, true, 1))).collect::<Vec<_>>()
+        };
+        let sum = |a: Vec<[u32; 2]>, b: Vec<[u32; 2]>| a.into_iter().chain(b).fold([0, 0], |s, v| [s[0] + v[0], s[1] + v[1]]);
+        let clear = scene.transparent.iter().map(|t| match t {
+            Transparent::Mesh { batch, part: k } => part(&self.store.meshes[batch.mesh].parts()[*k], Pass::Blend, false, 1),
+            Transparent::Particles(run) => [1, run.len() as u32 * 2],
+            Transparent::Skinned(_) => [1, 0],
+        });
+        [
+            sum(batches(&scene.shadows[0], Pass::Shadow), skinned(Pass::Shadow)),
+            if scene.shadows[1].is_empty() { [0; 2] } else { sum(batches(&scene.shadows[1], Pass::Shadow), skinned(Pass::Shadow)) },
+            sum(batches(&scene.opaque, Pass::Opaque), skinned(Pass::Opaque)),
+            sum(batches(&scene.opaque, Pass::Outline), skinned(Pass::Outline)),
+            sum(batches(&scene.backdrop, Pass::Opaque), vec![]),
+            sum(clear.collect(), vec![]),
+        ]
     }
 
     fn resize(&mut self, gpu: &Gpu, settings: Settings) {
         if self.screen.as_ref().is_some_and(|s| s.targets.matches(gpu, &settings)) {
             return;
         }
+        self.far_shadows = None;
         let targets = Targets::new(gpu, settings, self.pipelines.hdr_format);
         let post = |a: &wgpu::TextureView, b: &wgpu::TextureView, c: &wgpu::TextureView, d: &wgpu::TextureView| {
             use wgpu::BindingResource as R;
@@ -391,8 +521,8 @@ impl Renderer {
         // Unused inputs.
         let none = &self.store.white.view;
         let screen = Screen {
-            globals_group: self.globals_group(gpu, &self.per_frame.globals, &targets.shadow, &self.clouds),
-            backdrop_group: self.globals_group(gpu, &self.per_frame.backdrop_globals, &targets.shadow, &self.clouds),
+            globals_group: self.globals_group(gpu, &self.per_frame.globals, &targets.shadows, &self.clouds),
+            backdrop_group: self.globals_group(gpu, &self.per_frame.backdrop_globals, &targets.shadows, &self.clouds),
             scene_group: post(&targets.hdr, none, none, none),
             bloom_groups: targets.bloom.iter().map(|b| post(b, none, none, none)).collect(),
             shafts_group: post(&targets.shafts, none, none, none),
@@ -403,7 +533,7 @@ impl Renderer {
         self.screen = Some(screen);
     }
 
-    fn globals_group(&self, gpu: &Gpu, uniforms: &Stream, shadow: &wgpu::TextureView, clouds: &wgpu::TextureView) -> wgpu::BindGroup {
+    fn globals_group(&self, gpu: &Gpu, uniforms: &Stream, [near, far]: &[wgpu::TextureView; CASCADES], clouds: &wgpu::TextureView) -> wgpu::BindGroup {
         use wgpu::BindingResource as R;
         let noise = self.store.texture(Some(self.noise)).unwrap_or(&self.store.white);
         gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -411,15 +541,16 @@ impl Renderer {
             layout: &self.layouts.globals,
             entries: &[
                 wgpu::BindGroupEntry { binding: 0, resource: uniforms.buffer.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 1, resource: R::TextureView(shadow) },
+                wgpu::BindGroupEntry { binding: 1, resource: R::TextureView(near) },
                 wgpu::BindGroupEntry { binding: 2, resource: R::Sampler(&self.compare) },
-                wgpu::BindGroupEntry { binding: 3, resource: R::TextureView(shadow) },
+                wgpu::BindGroupEntry { binding: 3, resource: R::TextureView(far) },
                 wgpu::BindGroupEntry { binding: 4, resource: R::TextureView(&noise.view) },
                 wgpu::BindGroupEntry { binding: 5, resource: R::TextureView(clouds) },
                 wgpu::BindGroupEntry { binding: 6, resource: R::Sampler(&self.repeat) },
                 wgpu::BindGroupEntry { binding: 7, resource: R::Sampler(&self.nearest) },
                 wgpu::BindGroupEntry { binding: 8, resource: R::TextureView(&self.rooms.color) },
                 wgpu::BindGroupEntry { binding: 9, resource: R::TextureView(&self.rooms.from) },
+                wgpu::BindGroupEntry { binding: 10, resource: R::TextureView(far) },
             ],
         })
     }
@@ -429,7 +560,7 @@ impl Renderer {
         let moved = self.clouds_sun.is_none_or(|old| old.dot(sun) < 0.985);
         let Some(screen) = self.screen.as_ref().filter(|_| moved) else { return };
         // The panorama cannot be read while it is being painted.
-        let group = self.globals_group(gpu, &self.per_frame.backdrop_globals, &screen.targets.shadow, &self.store.white.view);
+        let group = self.globals_group(gpu, &self.per_frame.backdrop_globals, &screen.targets.shadows, &self.store.white.view);
         let pipeline = self.pipelines.build_clouds(gpu, CLOUDS_FORMAT);
         let mut pass = color_pass(enc, &self.clouds, wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT));
         pass.set_pipeline(&pipeline);
@@ -442,21 +573,22 @@ impl Renderer {
     /// Builds the pipelines of every mesh added since the last call, so that nothing compiles in the middle of the game.
     fn prepare_pipelines(&mut self, gpu: &Gpu, scene: &Scene) {
         let (meshes, skinned) = (&self.store.meshes[self.warmed.0..], &self.store.skinned[self.warmed.1..]);
-        let mut used: Vec<(MatId, bool, bool)> = meshes.iter().flat_map(|m| &m.parts).map(|p| (p.mat, false, false)).collect();
-        used.extend(skinned.iter().flat_map(|m| &m.parts).map(|p| (p.mat, true, false)));
+        let mut used: Vec<(MatId, bool, bool)> = meshes.iter().flat_map(|m| m.parts()).map(|p| (p.mat, false, false)).collect();
+        used.extend(skinned.iter().flat_map(|m| m.parts()).map(|p| (p.mat, true, false)));
         self.warmed = (self.store.meshes.len(), self.store.skinned.len());
         // Mirrored instances are rare: their pipelines are built on demand.
         let batches = scene.opaque.iter().chain(&scene.backdrop).chain(scene.shadows.iter().flatten());
         let blended = scene.transparent.iter().filter_map(|t| if let Transparent::Mesh { batch, .. } = t { Some(batch) } else { None });
         for b in batches.chain(blended).filter(|b| b.mirrored) {
-            used.extend(self.store.meshes[b.mesh].parts.iter().map(|p| (p.mat, false, true)));
+            used.extend(self.store.meshes[b.mesh].parts().iter().map(|p| (p.mat, false, true)));
         }
         used.sort_by_key(|(m, s, f)| (m.0, *s, *f));
         used.dedup();
         for (mat, skinned, mirrored) in used {
             let m = &self.store.materials[mat.0 as usize];
-            for pass in [Pass::Opaque, Pass::Blend, Pass::Veiled, Pass::Outline, Pass::Shadow] {
-                if let Some(k) = scene::key(m, pass, skinned, mirrored) {
+            let every = [Pass::Opaque, Pass::Blend, Pass::Veiled, Pass::Outline, Pass::Shadow].into_iter().flat_map(|p| [(p, false), (p, true)]);
+            for (pass, fades) in every {
+                if let Some(k) = scene::key(m, pass, skinned, mirrored, fades) {
                     self.pipelines.ensure_mesh(gpu, k);
                 }
             }
@@ -494,25 +626,30 @@ impl Renderer {
         );
     }
 
-    fn shadow_pass(&self, enc: &mut wgpu::CommandEncoder, scene: &Scene, size: u32) {
+    /// `far`: also the far map.
+    fn shadow_passes(&self, enc: &mut wgpu::CommandEncoder, scene: &Scene, far: bool, timed: bool) {
         let Some(screen) = &self.screen else { return };
-        let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("shadow"),
-            color_attachments: &[],
-            depth_stencil_attachment: Some(clear_depth(&screen.targets.shadow, 1.0, wgpu::StoreOp::Store)),
-            ..Default::default()
-        });
-        for (i, batches) in scene.shadows.iter().enumerate() {
-            let s = size as f32;
-            pass.set_viewport(i as f32 * s, 0.0, s, s, 0.0, 1.0);
-            pass.set_scissor_rect(i as u32 * size, 0, size, size);
+        let count = if far { 2 } else { 1 };
+        for (i, batches) in scene.shadows.iter().enumerate().take(count) {
+            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("shadow"),
+                color_attachments: &[],
+                depth_stencil_attachment: Some(clear_depth(&screen.targets.shadows[i], 1.0, wgpu::StoreOp::Store)),
+                timestamp_writes: self.stamps(timed, (i == 0).then_some(stopwatch::START), (i + 1 == count).then_some(stopwatch::SHADOWS)),
+                ..Default::default()
+            });
             pass.set_bind_group(0, &self.per_frame.cascade_groups[i], &[]);
             self.draw_batches(&mut pass, batches, Pass::Shadow);
             self.draw_skinned(&mut pass, scene, Pass::Shadow);
         }
     }
 
-    fn scene_pass(&self, enc: &mut wgpu::CommandEncoder, scene: &Scene) {
+    fn stamps(&self, timed: bool, begin: Option<u32>, end: Option<u32>) -> Option<wgpu::RenderPassTimestampWrites<'_>> {
+        let noted = timed && (begin.is_some() || end.is_some());
+        self.stopwatch.as_ref().filter(|_| noted).map(|s| s.stamps(begin, end))
+    }
+
+    fn scene_pass(&self, enc: &mut wgpu::CommandEncoder, scene: &Scene, timed: bool) {
         let Some(screen) = &self.screen else { return };
         let t = &screen.targets;
         let (view, resolve_target) = match &t.msaa {
@@ -529,6 +666,7 @@ impl Renderer {
                 ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store },
             })],
             depth_stencil_attachment: Some(clear_depth(&t.depth, 0.0, wgpu::StoreOp::Discard)),
+            timestamp_writes: self.stamps(timed, None, Some(stopwatch::SCENE)),
             ..Default::default()
         });
         pass.set_bind_group(0, &screen.globals_group, &[]);
@@ -557,7 +695,7 @@ impl Renderer {
             Transparent::Mesh { batch, part } => {
                 let mesh = &self.store.meshes[batch.mesh];
                 self.bind_static(pass, mesh, batch);
-                self.draw_part(pass, &mesh.parts[*part], Pass::Blend, false, batch.mirrored, 0..1);
+                self.draw_part(pass, &mesh.parts()[*part], Pass::Blend, false, [batch.mirrored, batch.fades], 0..1);
             }
             Transparent::Skinned(i) => {
                 self.draw_skinned_item(pass, scene, *i, Pass::Blend);
@@ -579,9 +717,14 @@ impl Renderer {
     fn draw_batches(&self, pass: &mut wgpu::RenderPass, batches: &[scene::Batch], kind: Pass) {
         for b in batches {
             let mesh = &self.store.meshes[b.mesh];
-            self.bind_static(pass, mesh, b);
-            for part in &mesh.parts {
-                self.draw_part(pass, part, kind, false, b.mirrored, 0..b.instances.len() as u32);
+            // Most meshes have no outlines, and every call costs a phone some of its time.
+            let takes_part = |p: &&Part| scene::key(&self.store.materials[p.mat.0 as usize], kind, false, b.mirrored, b.fades).is_some();
+            let mut parts = mesh.levels[b.level].parts.iter().filter(takes_part).peekable();
+            if parts.peek().is_some() {
+                self.bind_static(pass, mesh, b);
+            }
+            for part in parts {
+                self.draw_part(pass, part, kind, false, [b.mirrored, b.fades], 0..b.instances.len() as u32);
             }
         }
     }
@@ -596,9 +739,9 @@ impl Renderer {
         pass.set_index_buffer(mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
     }
 
-    fn draw_part(&self, pass: &mut wgpu::RenderPass, part: &Part, kind: Pass, skinned: bool, mirrored: bool, instances: std::ops::Range<u32>) {
+    fn draw_part(&self, pass: &mut wgpu::RenderPass, part: &Part, kind: Pass, skinned: bool, [mirrored, fades]: [bool; 2], instances: std::ops::Range<u32>) {
         let material = &self.store.materials[part.mat.0 as usize];
-        let Some(pipeline) = scene::key(material, kind, skinned, mirrored).and_then(|k| self.pipelines.mesh(&k)) else { return };
+        let Some(pipeline) = scene::key(material, kind, skinned, mirrored, fades).and_then(|k| self.pipelines.mesh(&k)) else { return };
         pass.set_pipeline(pipeline);
         pass.set_bind_group(1, &material.group, &[]);
         pass.draw_indexed(part.start..part.start + part.count, 0, instances);
@@ -621,8 +764,9 @@ impl Renderer {
         pass.set_index_buffer(mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
         pass.set_bind_group(2, &self.per_frame.skin_group, &[(i * self.per_frame.skin_stride) as u32]);
         let shown = |p: &&Part| item.face != FaceView::Hidden || self.store.materials[p.mat.0 as usize].shading != Shading::Eye;
-        for part in mesh.parts.iter().filter(shown) {
-            self.draw_part(pass, part, kind, true, false, 0..1);
+        let level = if kind == Pass::Shadow { item.shadow_level } else { item.level };
+        for part in mesh.levels[level].parts.iter().filter(shown) {
+            self.draw_part(pass, part, kind, true, [false, item.fades], 0..1);
         }
     }
 
@@ -661,9 +805,9 @@ impl Renderer {
         pass.draw(0..3, 0..1);
     }
 
-    fn ui_pass(&self, enc: &mut wgpu::CommandEncoder, target: &wgpu::TextureView, ui: &UiFrame) {
+    fn ui_pass(&self, enc: &mut wgpu::CommandEncoder, target: &wgpu::TextureView, ui: &UiFrame, timed: bool) {
         let Some(pipeline) = self.pipelines.ui().filter(|_| !ui.verts.is_empty()) else { return };
-        let mut pass = color_pass(enc, target, wgpu::LoadOp::Load);
+        let mut pass = timed_pass(enc, target, wgpu::LoadOp::Load, self.stamps(timed, None, Some(stopwatch::END)));
         pass.set_pipeline(pipeline);
         pass.set_bind_group(0, &self.per_frame.ui_group, &[]);
         pass.set_vertex_buffer(0, self.per_frame.ui_vertices.buffer.slice(..));
@@ -679,6 +823,15 @@ impl Renderer {
 }
 
 fn color_pass<'a>(enc: &'a mut wgpu::CommandEncoder, view: &wgpu::TextureView, load: wgpu::LoadOp<wgpu::Color>) -> wgpu::RenderPass<'a> {
+    timed_pass(enc, view, load, None)
+}
+
+fn timed_pass<'a>(
+    enc: &'a mut wgpu::CommandEncoder,
+    view: &wgpu::TextureView,
+    load: wgpu::LoadOp<wgpu::Color>,
+    timestamp_writes: Option<wgpu::RenderPassTimestampWrites>,
+) -> wgpu::RenderPass<'a> {
     enc.begin_render_pass(&wgpu::RenderPassDescriptor {
         label: Some("fullscreen"),
         color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -687,6 +840,7 @@ fn color_pass<'a>(enc: &'a mut wgpu::CommandEncoder, view: &wgpu::TextureView, l
             resolve_target: None,
             ops: wgpu::Operations { load, store: wgpu::StoreOp::Store },
         })],
+        timestamp_writes,
         ..Default::default()
     })
 }

@@ -1,5 +1,6 @@
 //! GPU copies of textures, materials and meshes.
 use super::{
+    detail::{self, Corner, Level},
     pipelines::Layouts,
     uniforms::{MaterialU, linear_to_srgb, srgb_to_linear},
 };
@@ -66,8 +67,10 @@ pub struct Mesh {
     /// Smoothed normals (snorm8x4) for the outline hull.
     pub smooth: wgpu::Buffer,
     pub indices: wgpu::Buffer,
-    pub parts: Vec<Part>,
+    pub levels: Vec<Level>,
     pub bounds: Sphere,
+    /// See `Renderer::set_sparse`.
+    pub sparse: Option<(usize, f32)>,
     /// Half the size of its box, around the same centre.
     pub half: Vec3,
     pub has_opaque: bool,
@@ -81,7 +84,7 @@ pub struct Mesh {
 pub struct SkinnedMesh {
     pub verts: wgpu::Buffer,
     pub indices: wgpu::Buffer,
-    pub parts: Vec<Part>,
+    pub levels: Vec<Level>,
     pub bounds: Sphere,
     pub half: Vec3,
     pub vertex_count: usize,
@@ -181,11 +184,21 @@ impl Store {
     pub fn add_mesh(&mut self, gpu: &Gpu, m: &MeshData) -> MeshId {
         let parts = self.valid_parts(&m.parts, m.indices.len());
         let mats = || parts.iter().map(|p| &self.materials[p.mat.0 as usize]);
-        let indices = wound(&m.indices, |i| m.verts.get(i).map(|v| (v.pos.into(), v.normal.into())));
+        let mut indices = wound(&m.indices, |i| m.verts.get(i).map(|v| (v.pos.into(), v.normal.into())));
         let outlined = mats().any(|x| x.outline);
         let smooth = if outlined { smooth_normals(&m.verts) } else { vec![[0i8; 4]; m.verts.len()] };
         let bounds = Sphere::of(m.verts.iter().map(|v| Vec3::from(v.pos)));
+        let corner = |v: &Vertex| {
+            let ([x, y, z], [r, g, b, _]) = (v.normal, v.color.map(|c| c as f32 / 255.0));
+            Corner { pos: v.pos, look: [x, y, z, v.uv[0], v.uv[1], r, g, b] }
+        };
+        let corners: Vec<Corner> = m.verts.iter().map(corner).collect();
+        // Rock and walls by what a pixel covers far away, small things by their size.
+        let errors = if bounds.radius > 5.0 { [0.02, 0.06, 0.15, 0.4, 1.0] } else { [0.005, 0.015, 0.04, 0.1, 0.25].map(|k| k * bounds.radius) };
+        let levels = detail::levels(&mut indices, &parts, &corners, &self.materials, &errors, &detail::SCENERY);
         let mesh = Mesh {
+            levels,
+            sparse: None,
             verts: vertex_buffer(gpu, bytemuck::cast_slice(&m.verts)),
             smooth: vertex_buffer(gpu, bytemuck::cast_slice(&smooth)),
             indices: index_buffer(gpu, &indices),
@@ -195,7 +208,6 @@ impl Store {
             has_blend: mats().any(|x| x.blends()),
             foliage: !parts.is_empty() && mats().all(|x| x.shading == Shading::Foliage),
             furniture: false,
-            parts,
         };
         self.meshes.push(mesh);
         MeshId(self.meshes.len() as u32 - 1)
@@ -207,9 +219,15 @@ impl Store {
             .iter()
             .filter(|p| self.materials[p.mat.0 as usize].shading == Shading::Face)
             .flat_map(|p| &m.indices[p.start as usize..(p.start + p.count) as usize]);
-        let indices = wound(&m.indices, |i| m.verts.get(i).map(|v| (v.pos.into(), v.normal.into())));
+        let mut indices = wound(&m.indices, |i| m.verts.get(i).map(|v| (v.pos.into(), v.normal.into())));
         let face = face_anchor(face_indices.filter_map(|&i| m.verts.get(i as usize)));
+        let corner = |v: &SkinVertex| {
+            let [x, y, z] = v.normal;
+            Corner { pos: v.pos, look: [x, y, z, v.uv[0], v.uv[1], 0.0, 0.0, 0.0] }
+        };
+        let corners: Vec<Corner> = m.verts.iter().map(corner).collect();
         self.skinned.push(SkinnedMesh {
+            levels: detail::levels(&mut indices, &parts, &corners, &self.materials, &[0.002, 0.005, 0.012, 0.03], &detail::CHARACTER),
             verts: vertex_buffer(gpu, bytemuck::cast_slice(&m.verts)),
             indices: index_buffer(gpu, &indices),
             bounds: Sphere::of(m.verts.iter().map(|v| Vec3::from(v.pos))),
@@ -218,7 +236,6 @@ impl Store {
             morphs: m.morphs.clone(),
             morph_slots: vec![],
             face,
-            parts,
         });
         SkinId(self.skinned.len() as u32 - 1)
     }
@@ -233,6 +250,8 @@ impl Store {
 }
 
 impl SkinnedMesh {
+    /// The parts of the original.
+    pub fn parts(&self) -> &[Part] { &self.levels[0].parts }
     /// Makes sure slot `k` exists and holds the blend for `weights`; uploads only when they changed.
     pub fn blend_morphs(&mut self, gpu: &Gpu, k: usize, weights: &[f32]) {
         while self.morph_slots.len() <= k {
@@ -278,6 +297,11 @@ impl SkinnedMesh {
             gpu.queue.write_buffer(&slot.buffer, (lo * 24) as u64, bytemuck::cast_slice(&slot.deltas[lo..hi]));
         }
     }
+}
+
+impl Mesh {
+    /// The parts of the original.
+    pub fn parts(&self) -> &[Part] { &self.levels[0].parts }
 }
 
 fn vertex_buffer(gpu: &Gpu, data: &[u8]) -> wgpu::Buffer {
@@ -327,7 +351,9 @@ fn sampler(gpu: &Gpu, mode: wgpu::AddressMode) -> wgpu::Sampler {
 
 fn upload_texture(gpu: &Gpu, layouts: &Layouts, samplers: &Samplers, t: &TextureData) -> Texture {
     let mut mips = mip_chain(t);
-    let limit = gpu.device.limits().max_texture_dimension_2d;
+    // Phones with little memory swap it to their storage, and a small screen does not show the difference.
+    let short_of_memory = cfg!(target_os = "android") && crate::gpu::small_memory();
+    let limit = gpu.device.limits().max_texture_dimension_2d.min(if short_of_memory { 1024 } else { u32::MAX });
     while mips.len() > 1 && mips[0].0.max(mips[0].1) > limit {
         mips.remove(0);
     }

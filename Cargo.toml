@@ -28,6 +28,7 @@ serde_json = "1"
 log = "0.4"
 fontdue = "0.9"
 lewton = "0.10.2"
+meshopt = "0.7"
 
 [dev-dependencies]
 # Records the score, see src/music/compose.

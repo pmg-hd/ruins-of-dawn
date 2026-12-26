@@ -13,7 +13,7 @@ use crate::{
     types::*,
 };
 
-const QUALITIES: [Quality; 3] = [Quality::Low, Quality::Medium, Quality::High];
+const QUALITIES: [Quality; 4] = [Quality::Lowest, Quality::Low, Quality::Medium, Quality::High];
 
 impl Ui {
     /// Emits the action that applies the current value of an option.
@@ -92,7 +92,7 @@ impl Ui {
             Item::ShowFps => v.show_fps = !v.show_fps,
             // "Custom" comes after "High".
             Item::Quality if v.is_custom() => v.set_quality(if step > 0 {
-                Quality::Low
+                Quality::Lowest
             } else {
                 Quality::High
             }),
@@ -208,6 +208,7 @@ impl Ui {
         let percent = |v: f32| tf("ui.percent", &[("n", &format!("{:.0}", v * 100.0))]);
         let switch = |on: bool| if on { "ui.on" } else { "ui.off" };
         let quality = |q| match q {
+            Quality::Lowest => "ui.quality.lowest",
             Quality::Low => "ui.quality.low",
             Quality::Medium => "ui.quality.medium",
             Quality::High => "ui.quality.high",
@@ -238,6 +239,7 @@ impl Ui {
             Item::Antialiasing => switch(v.antialiasing()),
             Item::Occlusion => switch(v.occlusion()),
             Item::Grass => match v.grass() {
+                Quality::Lowest => "ui.distance.lowest",
                 Quality::Low => "ui.distance.low",
                 Quality::Medium => "ui.distance.medium",
                 Quality::High => "ui.distance.high",

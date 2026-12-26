@@ -68,10 +68,10 @@ impl Default for Video {
             // Many phones refresh at 90 or 120 Hz. The game would follow, and pay for it with heat and battery.
             limit: if phone { 60 } else { 0 },
             show_fps: false,
-            quality: if phone {
-                Quality::Medium
-            } else {
-                Quality::High
+            quality: match phone {
+                true if crate::gpu::small_memory() => Quality::Lowest,
+                true => Quality::Medium,
+                false => Quality::High,
             },
             tuning: Tuning::default(),
             occlusion: None,
@@ -89,6 +89,7 @@ impl Video {
     }
     fn preset_scale(&self, side: f32) -> f32 {
         let (scale, limit) = match self.quality {
+            Quality::Lowest => (0.6, 432.0),
             Quality::Low => (0.67, 600.0),
             Quality::Medium => (0.8, 864.0),
             Quality::High => (1.0f32, 1440.0),
@@ -104,13 +105,13 @@ impl Video {
     pub fn antialiasing(&self) -> bool {
         self.tuning
             .antialiasing
-            .unwrap_or(self.quality != Quality::Low)
+            .unwrap_or(self.quality > Quality::Low)
     }
     pub fn occlusion(&self) -> bool {
         self.occlusion.unwrap_or(self.quality == Quality::High)
     }
     pub fn shafts(&self) -> bool {
-        self.tuning.shafts.unwrap_or(self.quality != Quality::Low)
+        self.tuning.shafts.unwrap_or(self.quality > Quality::Low)
     }
 
     // A choice that agrees with the preset is none, so that undoing a change brings the preset back.
@@ -131,7 +132,7 @@ impl Video {
     }
     pub fn toggle_antialiasing(&mut self) {
         let on = !self.antialiasing();
-        self.tuning.antialiasing = (on != (self.quality != Quality::Low)).then_some(on);
+        self.tuning.antialiasing = (on != (self.quality > Quality::Low)).then_some(on);
     }
     pub fn toggle_occlusion(&mut self) {
         let on = !self.occlusion();
@@ -139,7 +140,7 @@ impl Video {
     }
     pub fn toggle_shafts(&mut self) {
         let on = !self.shafts();
-        self.tuning.shafts = (on != (self.quality != Quality::Low)).then_some(on);
+        self.tuning.shafts = (on != (self.quality > Quality::Low)).then_some(on);
     }
 }
 
@@ -221,7 +222,8 @@ impl Default for Settings {
     }
 }
 
-const QUALITIES: [(&str, Quality); 3] = [
+const QUALITIES: [(&str, Quality); 4] = [
+    ("lowest", Quality::Lowest),
     ("low", Quality::Low),
     ("medium", Quality::Medium),
     ("high", Quality::High),
@@ -483,7 +485,7 @@ mod tests {
 
     #[test]
     fn undoing_a_change_brings_the_preset_back() {
-        for q in [Quality::Low, Quality::Medium, Quality::High] {
+        for q in [Quality::Lowest, Quality::Low, Quality::Medium, Quality::High] {
             let mut v = Video::default();
             v.set_quality(q);
             let preset = v;

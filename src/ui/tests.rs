@@ -223,7 +223,7 @@ fn options_change_with_keys_and_apply_at_once() {
     b.option(Item::Quality);
     let out = b.step(&nav(1.0, 0.0));
     assert!(
-        matches!(out[..], [UiAction::Video(v)] if v.quality == Quality::Low),
+        matches!(out[..], [UiAction::Video(v)] if v.quality == Quality::Lowest),
         "values wrap around: {out:?}"
     );
 }

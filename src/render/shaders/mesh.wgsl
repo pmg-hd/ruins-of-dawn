@@ -3,6 +3,11 @@ override SHADING: u32 = 0u;
 override CUTOUT: bool = false;
 override BLENDED: bool = false;
 override VEILED: bool = false;
+override SKINNED: bool = false;
+// Whether it may dissolve or come too close to the lens. A shader that can discard keeps the GPU from skipping what lies behind.
+override FADES: bool = false;
+// How far the lawns keep all their blades, 1 = highest quality.
+override LUSH: f32 = 1.0;
 
 const TOON = 0u;
 const SKIN = 1u;
@@ -92,7 +97,7 @@ fn blade(v: StaticIn, stands: VsOut) -> VsOut {
     let late = floor(v.uv.y * 0.5);
     let root = v.uv.y - 2.0 * late;
     let dist = distance(o.world, g.eye.xyz);
-    let gone = select(LAWN_GONE, REEDS_GONE, late > 1.5);
+    let gone = LUSH * select(LAWN_GONE, REEDS_GONE, late > 1.5);
     if late > 0.0 { o.world.y -= 1.5 * smoothstep(gone * 0.6, gone, dist); }
     // Wide enough for the pixels at any distance: thin blades would flicker.
     let right = vec3f(g.view[0].x, g.view[1].x, g.view[2].x);
@@ -292,7 +297,7 @@ fn surface(in: VsOut) -> Surface {
 
 // Burning edge of dissolving objects; discards what is gone.
 fn dissolve(in: VsOut) -> vec3f {
-    if in.fx.y <= 0.0 { return vec3f(0.0); }
+    if !FADES || in.fx.y <= 0.0 { return vec3f(0.0); }
     let n = noise(in.world.xy * 0.35 + in.world.zz * 0.27).r * 0.8 + noise(in.world.zy * 1.1).g * 0.2;
     let edge = n - in.fx.y * 1.05;
     if edge < 0.0 { discard; }
@@ -301,8 +306,8 @@ fn dissolve(in: VsOut) -> vec3f {
 
 // Fades characters that get too close to the lens, and leaves: the camera passes through the crowns of trees.
 fn near_fade(in: VsOut) {
-    if SHADING == FOLIAGE && CUTOUT && distance(in.world, g.eye.xyz) < 0.8 + 1.7 * dither(in.clip.xy) { discard; }
-    if in.fx.w > 0.5 && distance(in.world, g.eye.xyz) < 0.3 + 0.5 * dither(in.clip.xy) { discard; }
+    if SHADING == FOLIAGE && CUTOUT { if distance(in.world, g.eye.xyz) < 0.8 + 1.7 * dither(in.clip.xy) { discard; } }
+    if SKINNED && FADES { if distance(in.world, g.eye.xyz) < 0.3 + 0.5 * dither(in.clip.xy) { discard; } }
 }
 
 // Light of the room for characters. They take on its colour and its glow but none of its darkness: whoever is played has to stand out
@@ -479,7 +484,7 @@ fn water_depth(p: vec3f) -> f32 {
     let c = cascade_pos(1, p);
     if max(abs(c.x), abs(c.y)) > 0.97 { return 6.0; }
     let size = vec2f(textureDimensions(shadow_raw));
-    let uv = cascade_uv(1, c.xy) * size - 0.5;
+    let uv = cascade_uv(c.xy) * size - 0.5;
     let f = fract(uv);
     let at = (floor(uv) + 0.5) / size;
     let step = 1.0 / size;
@@ -541,7 +546,7 @@ fn shade(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
     var c = s.albedo;
     if SHADING == UNLIT { return c; }
     var around = vec4f(1.0);
-    if in.fx.w > 0.5 {
+    if SKINNED {
         let light = room_light(in.world, n).light;
         let level = luma(light);
         room_tint = mix(vec3f(1.0), light / max(level, 0.05), 0.2) * (1.0 + 0.12 * g.player.w + 0.3 * clamp(level - 1.0, 0.0, 0.5));
@@ -554,7 +559,7 @@ fn shade(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
         around = vec4f(kept_hue(around.rgb, s.albedo), around.w);
     }
     if SHADING == TOON {
-        if in.fx.w > 0.5 { c = skin_or_cloth(in, n, v, s); } else { c = toon(in, n, v, s, around.rgb); }
+        if SKINNED { c = skin_or_cloth(in, n, v, s); } else { c = toon(in, n, v, s, around.rgb); }
     } else if SHADING == SKIN { c = skin_or_cloth(in, n, v, s); }
     else if SHADING == FACE { c = face(in, n, v, s); }
     else if SHADING == HAIR { c = hair(in, n, v, s); }
@@ -562,8 +567,8 @@ fn shade(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
     else if SHADING == FOLIAGE { c = foliage(in, n, v, s, around.rgb); }
     // Lamps wrap around the face, which has to stay clean.
     let wrap = select(0.35, 1.0, SHADING == FACE || SHADING == EYE);
-    var lamps = point_lights(in.world, n, wrap, g.player.w * (1.0 - in.fx.w)) * around.w;
-    if in.fx.w < 0.5 { lamps = kept_hue(lamps, s.albedo); }
+    var lamps = point_lights(in.world, n, wrap, select(g.player.w, 0.0, SKINNED)) * around.w;
+    if !SKINNED { lamps = kept_hue(lamps, s.albedo); }
     return c + s.albedo * lamps;
 }
 

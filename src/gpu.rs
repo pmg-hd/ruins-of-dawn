@@ -22,6 +22,9 @@ pub struct Gpu {
     exhausted: Arc<AtomicBool>,
 }
 
+/// Less than about 5 GB. Phones like that have a small GPU as well.
+pub fn small_memory() -> bool { sdl3::cpuinfo::system_ram() < 5000 }
+
 /// Waiting for the monitor never tears. Without waiting, a mode that replaces the waiting frame still serves where tearing is not offered.
 fn present_mode(offered: &[wgpu::PresentMode], vsync: bool) -> wgpu::PresentMode {
     use wgpu::PresentMode::*;
@@ -47,6 +50,8 @@ impl Gpu {
         let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
             label: Some("ruins"),
             required_limits: limits,
+            // To tell the player where the time goes.
+            required_features: adapter.features() & wgpu::Features::TIMESTAMP_QUERY,
             ..Default::default()
         }))
         .map_err(|e| format!("could not open the GPU: {e}"))?;

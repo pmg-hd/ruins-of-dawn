@@ -1,4 +1,4 @@
-//! Render targets: shadow atlas, HDR scene, bloom chain. Rebuilt when the window or the quality changes.
+//! Render targets: shadow maps, HDR scene, bloom chain. Rebuilt when the window or the quality changes.
 use super::{Settings, pipelines::DEPTH_FORMAT, uniforms::CASCADES};
 use crate::gpu::Gpu;
 use wgpu::{TextureFormat, TextureUsages};
@@ -7,8 +7,8 @@ pub struct Targets {
     key: (u32, u32, Settings),
     /// Render size of the scene, before upscaling.
     pub size: (u32, u32),
-    /// Cascades side by side.
-    pub shadow: wgpu::TextureView,
+    /// One for each cascade.
+    pub shadows: [wgpu::TextureView; CASCADES],
     /// Multisampled colour, when MSAA is on.
     pub msaa: Option<wgpu::TextureView>,
     pub depth: wgpu::TextureView,
@@ -55,7 +55,7 @@ impl Targets {
         Self {
             key: (gpu.size.0, gpu.size.1, s),
             size,
-            shadow: texture(gpu, "shadow", (s.shadow_size * CASCADES as u32, s.shadow_size), 1, DEPTH_FORMAT),
+            shadows: std::array::from_fn(|_| texture(gpu, "shadow", (s.shadow_size, s.shadow_size), 1, DEPTH_FORMAT)),
             msaa: (s.samples > 1).then(|| texture(gpu, "msaa", size, s.samples, hdr)),
             depth: texture(gpu, "depth", size, s.samples, DEPTH_FORMAT),
             hdr: texture(gpu, "hdr", size, 1, hdr),

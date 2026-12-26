@@ -23,6 +23,7 @@ impl Frustum {
     }
 }
 
+#[derive(Clone, Copy)]
 pub struct Cascade {
     pub view_proj: Mat4,
     pub center: Vec3,
@@ -60,8 +61,8 @@ pub fn cascades(f: &Frame, size: u32) -> [Cascade; CASCADES] {
     })
 }
 
-/// The lights that matter most around the player, brightest and closest first.
-fn pick_lights(f: &Frame) -> Vec<LightU> {
+/// The `most` lights that matter most around the player, closest first. The last ones fade in, so that none pops up.
+fn pick_lights(f: &Frame, most: usize) -> Vec<LightU> {
     let mut v: Vec<(f32, &PointLight)> = f
         .lights
         .iter()
@@ -69,9 +70,12 @@ fn pick_lights(f: &Frame) -> Vec<LightU> {
         .map(|l| (l.pos.distance(f.player_pos).min(l.pos.distance(f.camera.eye)) - l.radius, l))
         .collect();
     v.sort_by(|a, b| a.0.total_cmp(&b.0));
+    // Metres from her to the first one that is left out.
+    let end = v.get(most).map_or(f32::INFINITY, |l| l.0);
     v.iter()
-        .take(MAX_LIGHTS)
-        .map(|(_, l)| LightU { pos_radius: l.pos.extend(l.radius).to_array(), color: lin(l.color).extend(0.0).to_array() })
+        .take(most)
+        .map(|(gap, l)| (l, ((end - gap) / 3.0).clamp(0.0, 1.0)))
+        .map(|(l, k)| LightU { pos_radius: l.pos.extend(l.radius).to_array(), color: (lin(l.color) * k).extend(0.0).to_array() })
         .collect()
 }
 
@@ -99,7 +103,7 @@ fn soften(sun: Vec3) -> Vec3 { sun.lerp(Vec3::splat(sun.max_element()), 0.55) }
 pub fn globals(f: &Frame, size: (u32, u32), cascades: &[Cascade; CASCADES], s: &Settings) -> Globals {
     let aspect = size.0 as f32 / size.1.max(1) as f32;
     let view_proj = view_proj(&f.camera, aspect);
-    let lights = pick_lights(f);
+    let lights = pick_lights(f, s.lamps.min(MAX_LIGHTS));
     let mut all = [LightU::default(); MAX_LIGHTS];
     all[..lights.len()].copy_from_slice(&lights);
     let (w, h) = (size.0 as f32, size.1 as f32);

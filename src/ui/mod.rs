@@ -267,6 +267,10 @@ impl Ui {
     pub fn count_frame(&mut self, seconds: f32) {
         self.fps.update(seconds);
     }
+    /// Tells what the time of a frame goes into, in milliseconds, see `Fps::explain`.
+    pub fn count_work(&mut self, cpu: f32, gpu: Option<[f32; 3]>) {
+        self.fps.explain(cpu, gpu);
+    }
     /// The GPU ran out of memory: back to what the preset takes.
     pub fn forget_tuning(&mut self) {
         let v = &mut self.settings.video;

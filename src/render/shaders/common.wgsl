@@ -34,7 +34,9 @@ struct Globals {
 }
 
 @group(0) @binding(0) var<uniform> g: Globals;
-@group(0) @binding(1) var shadow_map: texture_depth_2d;
+// Sun shadows around the player: near, and far (10) with the same as plain depth (3).
+@group(0) @binding(1) var shadow_near: texture_depth_2d;
+@group(0) @binding(10) var shadow_far: texture_depth_2d;
 @group(0) @binding(2) var shadow_cmp: sampler_comparison;
 @group(0) @binding(3) var shadow_raw: texture_2d<f32>;
 // r = soft fbm, g = billows (inverted cells), b = cell edges, a = fine grain. Tiles.
@@ -55,9 +57,11 @@ fn saturation(c: vec3f, s: f32) -> vec3f { return max(mix(vec3f(luma(c)), c, s),
 
 // Ordered dither in 0..1 from the pixel position.
 fn dither(p: vec2f) -> f32 {
-    let q = vec2u(p) % vec2u(4u);
-    var m = array<f32, 16>(0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
-    return (m[q.y * 4u + q.x] + 0.5) / 16.0;
+    let q = vec2u(p);
+    let x = q.x ^ q.y;
+    // The bits of the 4x4 Bayer matrix, without a table: those are slow on phones.
+    let m = ((x & 1u) << 3u) | ((q.y & 1u) << 2u) | (x & 2u) | ((q.y & 2u) >> 1u);
+    return (f32(m) + 0.5) / 16.0;
 }
 
 // Sky without clouds, also used by fog and reflections.

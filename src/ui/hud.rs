@@ -580,6 +580,8 @@ pub struct Fps {
     frames: u32,
     time: f32,
     shown: f32,
+    /// What takes the time, in milliseconds.
+    work: String,
 }
 impl Fps {
     pub fn update(&mut self, dt: f32) {
@@ -587,15 +589,26 @@ impl Fps {
         if self.time >= 0.5 {
             *self = Self {
                 shown: self.frames as f32 / self.time,
+                work: std::mem::take(&mut self.work),
                 ..Default::default()
             };
+        }
+    }
+    /// `cpu`: of the game itself. `gpu`: shadows, scene and the rest.
+    pub fn explain(&mut self, cpu: f32, gpu: Option<[f32; 3]>) {
+        // Together with the number of frames, so that both can be read.
+        if self.frames == 0 || self.work.is_empty() {
+            self.work = format!("CPU {cpu:.0} ms");
+            if let Some([shadows, scene, rest]) = gpu {
+                self.work += &format!("  GPU {:.0} ms ({shadows:.0} + {scene:.0} + {rest:.0})", shadows + scene + rest);
+            }
         }
     }
     pub fn draw(&self, p: &mut Painter, device: Device, layout: Layout) {
         if self.shown == 0.0 {
             return;
         }
-        let text = tf("ui.fps", &[("n", &format!("{:.0}", self.shown))]);
+        let text = format!("{}  {}", self.work, tf("ui.fps", &[("n", &format!("{:.0}", self.shown))]));
         let at = vec2(corner(p, device, layout), 18.0);
         p.text(at, Align::Right, &sans(16.0).shadow(0.95), &text);
     }

@@ -270,6 +270,7 @@ impl Shot {
             ui.draw(&mut frame, aspect, &self.hud, &touch, self.device);
             ui.update(1.0 / 60.0, &input, &mut vec![]);
             ui.count_frame(1.0 / 60.0);
+            ui.count_work(7.4, Some([1.2, 8.7, 2.1]));
         }
         let mut canvas = Canvas::scene(self.size.0, self.size.1, self.brightness);
         canvas.draw(&frame, &tex);

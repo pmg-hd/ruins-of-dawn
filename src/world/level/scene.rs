@@ -82,8 +82,8 @@ impl Scene {
             let (center, radius) = ((b.lo + b.hi) * 0.5, (b.hi - b.lo).length() * 0.5);
             pieces.push(Piece { mesh: add(&c.model), area: c.area, center, radius });
         }
-        let plants = plant_models().iter().map(|[near, far]| [add(near), add(far)]).collect();
-        let reeds = reed_models().iter().map(|[near, far]| [add(near), add(far)]).collect();
+        let plants: Vec<[MeshId; 2]> = plant_models().iter().map(|[near, far]| [add(near), add(far)]).collect();
+        let reeds: Vec<[MeshId; 2]> = reed_models().iter().map(|[near, far]| [add(near), add(far)]).collect();
         let models: Vec<_> = std::mem::take(&mut level.models).iter().map(&mut add).collect();
         let props = Props {
             gem: add(&props::gem()),
@@ -101,6 +101,9 @@ impl Scene {
         };
         let Props { gem, medkit, secret, plate, lever_base, lever_arm, shrine, rune, heart, waystone, .. } = props;
         r.mark_furniture([gem, medkit, secret, lever_base, shrine, rune, heart].into_iter().chain(plate).chain(lever_arm).chain(waystone));
+        // `LAWN_GONE` and `REEDS_GONE` in `mesh.wgsl`.
+        plants.iter().for_each(|[near, far]| r.set_sparse(*near, *far, 23.0));
+        reeds.iter().for_each(|[near, far]| r.set_sparse(*near, *far, 15.0));
         // Gates and platforms.
         r.mark_furniture(models.iter().copied());
         Self { pieces, lawns: std::mem::take(&mut level.lawns), plants, reeds, models, props }

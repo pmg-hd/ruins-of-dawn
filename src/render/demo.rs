@@ -242,6 +242,7 @@ fn renders_demo_scene() {
     let size = if out.is_some() { (960, 540) } else { (160, 90) };
     let Ok(mut gpu) = Gpu::new(None, size) else { return eprintln!("no GPU: skipped") };
     let quality = match std::env::var("RENDER_QUALITY").as_deref() {
+        Ok("lowest") => Quality::Lowest,
         Ok("low") => Quality::Low,
         Ok("medium") => Quality::Medium,
         _ => Quality::High,
@@ -272,7 +273,7 @@ fn renders_demo_scene() {
         return println!("rendered in {:?}", start.elapsed());
     }
     // Quality, size and environment may change between frames.
-    for (quality, size) in [(Quality::High, size), (Quality::Low, (97, 53)), (Quality::Medium, (64, 120))] {
+    for (quality, size) in [(Quality::High, size), (Quality::Low, (97, 53)), (Quality::Lowest, (97, 53)), (Quality::Medium, (64, 120))] {
         r.quality = quality;
         gpu.resize(size.0, size.1);
         demo.frame.env.indoor = 1.0 - demo.frame.env.indoor;

@@ -25,9 +25,9 @@ fn shader_module(device: &wgpu::Device, label: &str, source: &str) -> wgpu::Shad
 }
 
 pub struct Layouts {
-    /// Camera, lights, shadow atlas and shared noise.
+    /// Camera, lights, shadow maps and shared noise.
     pub globals: wgpu::BindGroupLayout,
-    /// Only the uniform block: for shadow passes, which render into the atlas.
+    /// Only the uniform block: for shadow passes, which render into the maps.
     pub globals_depth: wgpu::BindGroupLayout,
     pub material: wgpu::BindGroupLayout,
     pub skin: wgpu::BindGroupLayout,
@@ -60,6 +60,8 @@ pub struct MeshKey {
     pub skinned: bool,
     pub shading: u8,
     pub cutout: bool,
+    /// Some of it may be missing: it dissolves or is close to the lens. Without this the GPU skips whatever lies behind.
+    pub fades: bool,
     pub cull: Cull,
 }
 
@@ -69,7 +71,7 @@ pub enum PostPass {
     Bright,
     Down,
     Up,
-    /// Also reads the shadow atlas: group 0 holds the globals and group 1 the source.
+    /// Also reads the shadow maps: group 0 holds the globals and group 1 the source.
     Shafts,
     Smooth,
     Occlude,
@@ -104,9 +106,10 @@ pub struct Pipelines {
     pub hdr_format: wgpu::TextureFormat,
     samples: u32,
     shadow_taps: u32,
+    lush: f32,
     scene: ScenePipelines,
-    /// Those of the settings used before, by samples and shadow taps: going back to them is immediate.
-    unused: HashMap<(u32, u32), ScenePipelines>,
+    /// Those of the settings used before: going back to them is immediate.
+    unused: HashMap<(u32, u32, u32), ScenePipelines>,
     post: HashMap<PostPass, wgpu::RenderPipeline>,
     ui: Option<wgpu::RenderPipeline>,
     /// Format of the window the composite and UI pipelines were built for.
@@ -149,7 +152,7 @@ impl Layouts {
                     entry(0, BOTH, uniform::<Globals>(false)),
                     entry(1, FRAG, texture(wgpu::TextureSampleType::Depth)),
                     entry(2, FRAG, COMPARE),
-                    // Same atlas read as raw depth: GLSL cannot read a shadow sampler without comparing.
+                    // The far map read as raw depth: GLSL cannot read a shadow sampler without comparing.
                     entry(3, FRAG, texture(RAW)),
                     entry(4, FRAG, texture(COLOR)),
                     entry(5, FRAG, texture(COLOR)),
@@ -157,6 +160,7 @@ impl Layouts {
                     entry(7, FRAG, BindingType::Sampler(wgpu::SamplerBindingType::NonFiltering)),
                     entry(8, BOTH, VOLUME),
                     entry(9, BOTH, VOLUME),
+                    entry(10, FRAG, texture(wgpu::TextureSampleType::Depth)),
                 ],
             ),
             globals_depth: make("globals depth", &[entry(0, BOTH, uniform::<Globals>(false))]),
@@ -273,6 +277,7 @@ impl Pipelines {
             hdr_format,
             samples: 1,
             shadow_taps: 9,
+            lush: 1.0,
             scene: ScenePipelines::default(),
             unused: HashMap::new(),
             post: HashMap::new(),
@@ -282,13 +287,14 @@ impl Pipelines {
     }
 
     /// Puts away the pipelines that no longer match; `ensure_*` builds what is missing. Returns true if the mesh ones changed.
-    pub fn configure(&mut self, samples: u32, shadow_taps: u32, target_format: wgpu::TextureFormat) -> bool {
-        let stale = (samples, shadow_taps) != (self.samples, self.shadow_taps);
+    pub fn configure(&mut self, samples: u32, shadow_taps: u32, lush: f32, target_format: wgpu::TextureFormat) -> bool {
+        let (old, new) = ((self.samples, self.shadow_taps, self.lush.to_bits()), (samples, shadow_taps, lush.to_bits()));
+        let stale = old != new;
         if stale {
-            let next = self.unused.remove(&(samples, shadow_taps)).unwrap_or_default();
+            let next = self.unused.remove(&new).unwrap_or_default();
             let last = std::mem::replace(&mut self.scene, next);
-            self.unused.insert((self.samples, self.shadow_taps), last);
-            (self.samples, self.shadow_taps) = (samples, shadow_taps);
+            self.unused.insert(old, last);
+            (self.samples, self.shadow_taps, self.lush) = (samples, shadow_taps, lush);
         }
         if target_format != self.target_format {
             self.target_format = target_format;
@@ -388,6 +394,9 @@ impl Pipelines {
             ("BLENDED", blended as u8 as f64),
             ("VEILED", (k.pass == Pass::Veiled) as u8 as f64),
             ("SHADOW_TAPS", self.shadow_taps as f64),
+            ("SKINNED", k.skinned as u8 as f64),
+            ("FADES", k.fades as u8 as f64),
+            ("LUSH", self.lush as f64),
         ];
         let desc = Desc {
             label: "mesh",

@@ -1,4 +1,4 @@
-// Sunlight scattered by dust: a short march through the shadow atlas at quarter resolution.
+// Sunlight scattered by dust: a short march through the shadow maps at quarter resolution.
 // The scene alpha holds the distance to the surface.
 @group(1) @binding(1) var scene_tex: texture_2d<f32>;
 
@@ -17,9 +17,9 @@ struct Out {
 
 fn lit_at(p: vec3f) -> f32 {
     let near = cascade_pos(0, p);
-    if max(abs(near.x), abs(near.y)) < 0.95 { return textureSampleCompareLevel(shadow_map, shadow_cmp, cascade_uv(0, near.xy), near.z); }
+    if max(abs(near.x), abs(near.y)) < 0.95 { return shadow_tap(0, cascade_uv(near.xy), near.z); }
     let far = cascade_pos(1, p);
-    if max(abs(far.x), abs(far.y)) < 0.97 { return textureSampleCompareLevel(shadow_map, shadow_cmp, cascade_uv(1, far.xy), far.z); }
+    if max(abs(far.x), abs(far.y)) < 0.97 { return shadow_tap(1, cascade_uv(far.xy), far.z); }
     return 1.0 - g.player.w;
 }
 
