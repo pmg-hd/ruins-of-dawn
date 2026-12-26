@@ -59,6 +59,9 @@ impl Stopwatch {
         !self.busy
     }
 
+    /// The next times have nothing to do with the last ones.
+    pub fn forget(&mut self) { self.times = None }
+
     /// Notes the moments when a pass begins and ends.
     pub fn stamps(&self, begin: Option<u32>, end: Option<u32>) -> wgpu::RenderPassTimestampWrites<'_> {
         wgpu::RenderPassTimestampWrites { query_set: &self.queries, beginning_of_pass_write_index: begin, end_of_pass_write_index: end }

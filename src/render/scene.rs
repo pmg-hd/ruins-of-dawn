@@ -99,6 +99,11 @@ impl Scene {
         let mut blended: Vec<(f32, Transparent)> = vec![];
         let slack = |distance: f32| s.slack * pixel * distance;
 
+        let coarse = |id: usize, distance: f32| match store.meshes[id].coarse {
+            Some((coarse, from)) if s.simple && distance > from * s.lush => coarse,
+            _ => id,
+        };
+
         for draw in &f.draws {
             let id = draw.mesh.0 as usize;
             let Some(mesh) = store.meshes.get(id).filter(|m| !m.parts().is_empty()) else { continue };
@@ -125,8 +130,8 @@ impl Scene {
             }
             if mesh.has_opaque {
                 let (mesh, level) = match mesh.sparse {
-                    Some((sparse, from)) if distance > from * s.lush => (sparse, 0),
-                    _ => (id, level(slack(distance))),
+                    Some((sparse, from)) if distance > from * s.lush => (coarse(sparse, distance), 0),
+                    _ => (coarse(id, distance), level(slack(distance))),
                 };
                 seen.push(Item { draw, mesh, level, grow, distance });
             }

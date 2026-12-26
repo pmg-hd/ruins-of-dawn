@@ -77,7 +77,11 @@ pub enum PostPass {
     Occlude,
     Soften,
     Composite,
+    Enlarge,
 }
+
+/// Samples, shadow taps, the bits of `lush`, simple, format of the scene.
+type SceneKey = (u32, u32, u32, bool, wgpu::TextureFormat);
 
 /// The pipelines that depend on the antialiasing and on the shadows.
 #[derive(Default)]
@@ -107,9 +111,10 @@ pub struct Pipelines {
     samples: u32,
     shadow_taps: u32,
     lush: f32,
+    simple: bool,
     scene: ScenePipelines,
     /// Those of the settings used before: going back to them is immediate.
-    unused: HashMap<(u32, u32, u32), ScenePipelines>,
+    unused: HashMap<SceneKey, ScenePipelines>,
     post: HashMap<PostPass, wgpu::RenderPipeline>,
     ui: Option<wgpu::RenderPipeline>,
     /// Format of the window the composite and UI pipelines were built for.
@@ -150,17 +155,17 @@ impl Layouts {
                 "globals",
                 &[
                     entry(0, BOTH, uniform::<Globals>(false)),
-                    entry(1, FRAG, texture(wgpu::TextureSampleType::Depth)),
-                    entry(2, FRAG, COMPARE),
+                    entry(1, BOTH, texture(wgpu::TextureSampleType::Depth)),
+                    entry(2, BOTH, COMPARE),
                     // The far map read as raw depth: GLSL cannot read a shadow sampler without comparing.
                     entry(3, FRAG, texture(RAW)),
-                    entry(4, FRAG, texture(COLOR)),
+                    entry(4, BOTH, texture(COLOR)),
                     entry(5, FRAG, texture(COLOR)),
                     entry(6, BOTH, LINEAR),
                     entry(7, FRAG, BindingType::Sampler(wgpu::SamplerBindingType::NonFiltering)),
                     entry(8, BOTH, VOLUME),
                     entry(9, BOTH, VOLUME),
-                    entry(10, FRAG, texture(wgpu::TextureSampleType::Depth)),
+                    entry(10, BOTH, texture(wgpu::TextureSampleType::Depth)),
                 ],
             ),
             globals_depth: make("globals depth", &[entry(0, BOTH, uniform::<Globals>(false))]),
@@ -278,6 +283,7 @@ impl Pipelines {
             samples: 1,
             shadow_taps: 9,
             lush: 1.0,
+            simple: false,
             scene: ScenePipelines::default(),
             unused: HashMap::new(),
             post: HashMap::new(),
@@ -287,14 +293,19 @@ impl Pipelines {
     }
 
     /// Puts away the pipelines that no longer match; `ensure_*` builds what is missing. Returns true if the mesh ones changed.
-    pub fn configure(&mut self, samples: u32, shadow_taps: u32, lush: f32, target_format: wgpu::TextureFormat) -> bool {
-        let (old, new) = ((self.samples, self.shadow_taps, self.lush.to_bits()), (samples, shadow_taps, lush.to_bits()));
+    pub fn configure(&mut self, s: &super::Settings, hdr_format: wgpu::TextureFormat, target_format: wgpu::TextureFormat) -> bool {
+        let old = (self.samples, self.shadow_taps, self.lush.to_bits(), self.simple, self.hdr_format);
+        let new = (s.samples, s.shadow_taps, s.lush.to_bits(), s.simple, hdr_format);
         let stale = old != new;
         if stale {
             let next = self.unused.remove(&new).unwrap_or_default();
             let last = std::mem::replace(&mut self.scene, next);
             self.unused.insert(old, last);
-            (self.samples, self.shadow_taps, self.lush) = (samples, shadow_taps, lush);
+            (self.samples, self.shadow_taps, self.lush, self.simple) = (s.samples, s.shadow_taps, s.lush, s.simple);
+        }
+        if hdr_format != self.hdr_format {
+            self.hdr_format = hdr_format;
+            self.post.clear();
         }
         if target_format != self.target_format {
             self.target_format = target_format;
@@ -314,7 +325,7 @@ impl Pipelines {
         if self.ui.is_none() {
             self.ui = Some(self.build_ui(gpu));
         }
-        for pass in [PostPass::Bright, PostPass::Down, PostPass::Up, PostPass::Shafts, PostPass::Smooth, PostPass::Occlude, PostPass::Soften, PostPass::Composite] {
+        for pass in [PostPass::Bright, PostPass::Down, PostPass::Up, PostPass::Shafts, PostPass::Smooth, PostPass::Occlude, PostPass::Soften, PostPass::Composite, PostPass::Enlarge] {
             if !self.post.contains_key(&pass) {
                 let p = self.build_post(gpu, pass);
                 self.post.insert(pass, p);
@@ -388,6 +399,8 @@ impl Pipelines {
             Default::default()
         };
         let blended = matches!(k.pass, Pass::Blend | Pass::Veiled);
+        // Blades of grass: nothing of them is left to do per pixel.
+        let painted = self.simple && k.pass == Pass::Opaque && k.shading == Shading::Foliage as u8 && !(k.cutout || k.fades || k.skinned);
         let constants = [
             ("SHADING", k.shading as f64),
             ("CUTOUT", k.cutout as u8 as f64),
@@ -397,6 +410,8 @@ impl Pipelines {
             ("SKINNED", k.skinned as u8 as f64),
             ("FADES", k.fades as u8 as f64),
             ("LUSH", self.lush as f64),
+            ("SIMPLE", self.simple as u8 as f64),
+            ("PAINTED", painted as u8 as f64),
         ];
         let desc = Desc {
             label: "mesh",
@@ -423,7 +438,7 @@ impl Pipelines {
                 module: &self.sky_module,
                 vs: "vs_sky",
                 fs: Some("fs_sky"),
-                constants: &[],
+                constants: &[("SIMPLE", self.simple as u8 as f64)],
                 buffers: &[],
                 cull: None,
                 depth: depth(false, NEARER, Default::default()),
@@ -468,6 +483,7 @@ impl Pipelines {
             PostPass::Occlude => ("fs_occlude", self.hdr_format, None),
             PostPass::Soften => ("fs_soften", self.hdr_format, None),
             PostPass::Composite => ("fs_composite", self.target_format, None),
+            PostPass::Enlarge => ("fs_enlarge", self.target_format, None),
         };
         let shafts = pass == PostPass::Shafts;
         build(

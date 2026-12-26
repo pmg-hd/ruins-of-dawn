@@ -532,6 +532,16 @@ impl Island {
     }
 }
 
+/// Lawns for phones with a small GPU, one per kind: half of the blades, broader and of a single triangle.
+pub fn coarse_lawns() -> Vec<Model> {
+    let make = |kind: usize| {
+        let mut m = Model::new();
+        lawn(buf(&mut m, Mat::Grass), &mut Rng::new(kind as u32 * 71 + 3), Growth::Coarse);
+        m
+    };
+    (0..GRASS_KINDS).map(make).collect()
+}
+
 /// Meshes shared by every tuft: `[near, far]` per kind. Grass vertices hold a grey ramp; the ground tints them.
 pub fn plant_models() -> Vec<[Model; 2]> {
     let mut out = vec![];
@@ -541,7 +551,7 @@ pub fn plant_models() -> Vec<[Model; 2]> {
             let g = buf(&mut m, Mat::Grass);
             let mut rng = Rng::new(kind as u32 * 71 + 3);
             if kind < GRASS_KINDS {
-                lawn(g, &mut rng, far);
+                lawn(g, &mut rng, if far { Growth::Far } else { Growth::Near });
             } else {
                 (0..if far { 4 } else { 7 }).for_each(|_| flower(g, kind - GRASS_KINDS, &mut rng));
             }
@@ -594,10 +604,27 @@ impl Blade {
             g.idx.extend([p[0][0], p[0][1], p[1][1], p[0][0], p[1][1], p[1][0]]);
         }
     }
+    /// A single triangle.
+    fn draw_plain(&self, g: &mut Buf, look: impl Fn(f32) -> (Vec3, f32)) {
+        let side = vec3(-self.out.z, 0.0, self.out.x);
+        let mut point = |t: f32, k: f32| {
+            let (color, mark) = look(t);
+            g.vert(self.at(t) + side * self.width * k, (Vec3::Y + side * 0.6 * k).normalize(), [k.abs(), mark], color, t * t)
+        };
+        let corners = [point(0.12, -1.0), point(0.12, 1.0), point(1.0, 0.0)];
+        g.idx.extend(corners);
+    }
 }
 
-/// Clumps whose blades fan out from one root. The far model lacks the last blade of each.
-fn lawn(g: &mut Buf, rng: &mut Rng, far: bool) {
+#[derive(Clone, Copy, PartialEq)]
+enum Growth {
+    Near,
+    Far,
+    Coarse,
+}
+
+/// Clumps whose blades fan out from one root. The far model lacks the last blade of each, the coarse one half of them.
+fn lawn(g: &mut Buf, rng: &mut Rng, version: Growth) {
     const CLUMPS: usize = 15;
     const FAN: usize = 4;
     for k in 0..CLUMPS {
@@ -611,12 +638,21 @@ fn lawn(g: &mut Buf, rng: &mut Rng, far: bool) {
             let out = yaw_dir(turn + (k as f32 + rng.range(-0.3, 0.3)) / FAN as f32 * TAU);
             let blade = Blade { base: root + out * rng.range(0.01, 0.06), out, tall: h, reach: h * rng.range(0.25, 0.76), width: rng.range(0.010, 0.016) };
             let late = if k + 1 < FAN { 0.0 } else { LAWN_LATE };
-            if far && late > 0.0 {
+            let skipped = match version {
+                Growth::Near => false,
+                Growth::Far => late > 0.0,
+                Growth::Coarse => k % 2 == 1,
+            };
+            if skipped {
                 continue;
             }
             // The ground colours the root; `soil` stays above zero, which tells grass from flowers.
             let look = |t: f32| (hue * (0.84 + 0.16 * t), ((1.0 - t) * (1.0 - t)).max(0.01) + late);
-            blade.draw(g, if far { &[(0.5, 1.0)] } else { &[(0.36, 1.0), (0.72, 0.72)] }, look);
+            match version {
+                Growth::Near => blade.draw(g, &[(0.36, 1.0), (0.72, 0.72)], look),
+                Growth::Far => blade.draw(g, &[(0.5, 1.0)], look),
+                Growth::Coarse => Blade { width: blade.width * 1.5, ..blade }.draw_plain(g, look),
+            }
         }
     }
 }

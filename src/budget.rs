@@ -12,6 +12,8 @@ fn cost_of_every_checkpoint() {
     let view = gpu.offscreen().create_view(&Default::default());
     let mut r = Renderer::new(&gpu, if std::env::var("LOW").is_ok() { Quality::Low } else { Quality::Lowest });
     r.measure = true;
+    // Lets the resolution follow the load, which here is far too high for any.
+    r.adaptive = std::env::var("ADAPT").is_ok();
     let t = Instant::now();
     let (mut g, mut audio) = (Game::new(&gpu, &mut r), Audio::new(None));
     g.ui.screen = Screen::Play;
@@ -46,4 +48,5 @@ fn cost_of_every_checkpoint() {
         }
     }
     println!("GPU by itself (shadows, scene, rest): {:.1?} ms", r.gpu_times());
+    println!("resolution: {:?}", r.resolution());
 }

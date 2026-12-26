@@ -156,7 +156,7 @@
   "ui.help.fullscreen": "Alt+Enter or F11 switch at any moment.",
   "ui.help.grass": "How far away grass still grows.",
   "ui.help.occlusion": "Soft shade where things meet: corners, steps, grass.",
-  "ui.help.quality": "Detail and resolution together. Lower it if the game does not run smoothly.",
+  "ui.help.quality": "Detail and resolution. The two lowest adapt it to hold 30 fps.",
   "ui.help.scale": "Fewer pixels are the best way to gain speed. Above 100% edges get finer.",
   "ui.help.shadows": "How sharp and soft-edged the shadows are.",
   "ui.help.shafts": "Sunlight that shines through ruins and leaves.",

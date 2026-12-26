@@ -66,7 +66,11 @@ impl Default for Video {
             fullscreen: true,
             vsync: true,
             // Many phones refresh at 90 or 120 Hz. The game would follow, and pay for it with heat and battery.
-            limit: if phone { 60 } else { 0 },
+            limit: match phone {
+                true if crate::gpu::small_memory() => 30,
+                true => 60,
+                false => 0,
+            },
             show_fps: false,
             quality: match phone {
                 true if crate::gpu::small_memory() => Quality::Lowest,

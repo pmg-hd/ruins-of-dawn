@@ -336,6 +336,7 @@ pub fn run(o: Options) -> Result<(), String> {
     // Loading takes a moment: the night of the title screen instead of a white window.
     gpu.fill(wgpu::Color { r: 0.004, g: 0.009, b: 0.018, a: 1.0 });
     let mut r = Renderer::new(&gpu, settings.video.quality);
+    r.adaptive = true;
     let mut g = Game::new(&gpu, &mut r);
     g.ui.adopt(settings);
     let mut audio = Audio::new(Some(&sdl));

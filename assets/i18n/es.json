@@ -156,7 +156,7 @@
   "ui.help.fullscreen": "Alt+Enter o F11 lo cambian en cualquier momento.",
   "ui.help.grass": "Hasta qué distancia se ve el pasto.",
   "ui.help.occlusion": "Sombra suave donde las cosas se tocan: esquinas, escalones, pasto.",
-  "ui.help.quality": "Detalle y resolución a la vez. Bajala si el juego no anda fluido.",
+  "ui.help.quality": "Detalle y resolución. Las dos más bajas la adaptan para sostener 30 fps.",
   "ui.help.scale": "Menos píxeles dan más velocidad. Más de 100% da bordes más finos.",
   "ui.help.shadows": "Qué tan nítidas y suaves son las sombras.",
   "ui.help.shafts": "Luz del sol que se cuela entre ruinas y hojas.",

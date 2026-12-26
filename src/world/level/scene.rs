@@ -12,7 +12,7 @@ use crate::{
     types::*,
     world::{
         UseKind, World, kit, puzzles,
-        terrain::{GRASS_KINDS, Lawn, Waterfall, hash, plant_models, reed_models, strand_model},
+        terrain::{GRASS_KINDS, Lawn, Waterfall, coarse_lawns, hash, plant_models, reed_models, strand_model},
     },
 };
 use std::{collections::BTreeMap, f32::consts::TAU};
@@ -84,6 +84,7 @@ impl Scene {
         }
         let plants: Vec<[MeshId; 2]> = plant_models().iter().map(|[near, far]| [add(near), add(far)]).collect();
         let reeds: Vec<[MeshId; 2]> = reed_models().iter().map(|[near, far]| [add(near), add(far)]).collect();
+        let coarse: Vec<MeshId> = coarse_lawns().iter().map(&mut add).collect();
         let models: Vec<_> = std::mem::take(&mut level.models).iter().map(&mut add).collect();
         let props = Props {
             gem: add(&props::gem()),
@@ -104,6 +105,7 @@ impl Scene {
         // `LAWN_GONE` and `REEDS_GONE` in `mesh.wgsl`.
         plants.iter().for_each(|[near, far]| r.set_sparse(*near, *far, 23.0));
         reeds.iter().for_each(|[near, far]| r.set_sparse(*near, *far, 15.0));
+        plants.iter().zip(coarse).for_each(|([_, far], coarse)| r.set_coarse(*far, coarse, 30.0));
         // Gates and platforms.
         r.mark_furniture(models.iter().copied());
         Self { pieces, lawns: std::mem::take(&mut level.lawns), plants, reeds, models, props }

@@ -71,6 +71,8 @@ pub struct Mesh {
     pub bounds: Sphere,
     /// See `Renderer::set_sparse`.
     pub sparse: Option<(usize, f32)>,
+    /// The same for simple settings only.
+    pub coarse: Option<(usize, f32)>,
     /// Half the size of its box, around the same centre.
     pub half: Vec3,
     pub has_opaque: bool,
@@ -199,6 +201,7 @@ impl Store {
         let mesh = Mesh {
             levels,
             sparse: None,
+            coarse: None,
             verts: vertex_buffer(gpu, bytemuck::cast_slice(&m.verts)),
             smooth: vertex_buffer(gpu, bytemuck::cast_slice(&smooth)),
             indices: index_buffer(gpu, &indices),

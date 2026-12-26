@@ -50,8 +50,8 @@ impl Gpu {
         let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
             label: Some("ruins"),
             required_limits: limits,
-            // To tell the player where the time goes.
-            required_features: adapter.features() & wgpu::Features::TIMESTAMP_QUERY,
+            // To tell the player where the time goes, and a smaller format for the picture.
+            required_features: adapter.features() & (wgpu::Features::TIMESTAMP_QUERY | wgpu::Features::RG11B10UFLOAT_RENDERABLE),
             ..Default::default()
         }))
         .map_err(|e| format!("could not open the GPU: {e}"))?;

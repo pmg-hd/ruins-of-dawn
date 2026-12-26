@@ -29,6 +29,8 @@ pub struct Care {
 }
 /// Rock and walls: their textures repeat, and nobody can tell which part of one shows.
 pub const SCENERY: Care = Care { look: [0.7, 0.7, 0.7, 1.5, 1.5, 5.0, 5.0, 5.0], seams: true };
+/// The middle of a crown, below the leaves.
+const CORE: Care = Care { look: [0.4, 0.4, 0.4, 1.0, 1.0, 0.8, 0.8, 0.8], seams: true };
 /// Clothes are painted to the pixel.
 pub const CHARACTER: Care = Care { look: [0.9, 0.9, 0.9, 90.0, 90.0, 0.0, 0.0, 0.0], seams: false };
 /// A version that saves less than this share is not worth another draw call.
@@ -59,7 +61,7 @@ pub fn levels(indices: &mut Vec<u32>, parts: &[Part], corners: &[Corner], materi
                 let part = |(p, size): (&Part, &f32)| {
                     let whole = &source[range(p)];
                     match shading(p) {
-                        Shading::Foliage => Cow::Owned(thin_crowns(whole, corners, error)),
+                        Shading::Foliage => Cow::Owned(thin_crowns(whole, corners, error, *size)),
                         Shading::Water => Cow::Borrowed(whole),
                         _ => Cow::Owned(simplify(whole, corners, error, *size, care)),
                     }
@@ -91,7 +93,7 @@ pub fn levels(indices: &mut Vec<u32>, parts: &[Part], corners: &[Corner], materi
 }
 
 /// From afar the closed cores of the crowns do most of the work: fewer clusters of leaves around them are enough. See `Cluster` in terrain.rs.
-fn thin_crowns(indices: &[u32], corners: &[Corner], error: f32) -> Vec<u32> {
+fn thin_crowns(indices: &[u32], corners: &[Corner], error: f32, size: f32) -> Vec<u32> {
     let every = match error {
         e if e < 0.05 => 1,
         e if e < 0.1 => 2,
@@ -99,16 +101,13 @@ fn thin_crowns(indices: &[u32], corners: &[Corner], error: f32) -> Vec<u32> {
         e if e < 0.8 => 5,
         _ => 9,
     };
-    let mut cards = 0;
-    let keep = |t: &&[u32]| {
-        if corners[t[0] as usize].look[3] < 2.0 {
-            return true;
-        }
-        // A card is two triangles.
-        cards += 1;
-        (cards - 1) / 2 % every == 0
-    };
-    indices.chunks_exact(3).filter(keep).flatten().copied().collect()
+    let (cards, rest): (Vec<&[u32]>, Vec<&[u32]>) = indices.chunks_exact(3).partition(|t| corners[t[0] as usize].look[3] >= 2.0);
+    let rest = rest.concat();
+    // Every core is a ball, which stays round enough.
+    let mut kept = if every > 1 && !rest.is_empty() { simplify(&rest, corners, error, size, &CORE) } else { rest };
+    // A card is two triangles.
+    kept.extend(cards.chunks(2).step_by(every).flatten().copied().flatten());
+    kept
 }
 
 fn range(p: &Part) -> Range<usize> { p.start as usize..(p.start + p.count) as usize }

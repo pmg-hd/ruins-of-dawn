@@ -20,6 +20,8 @@ pub struct Targets {
     pub occlusion: wgpu::TextureView,
     pub soft_occlusion: wgpu::TextureView,
     pub bloom: Vec<wgpu::TextureView>,
+    /// The finished picture before it is enlarged, for simple settings.
+    pub finished: Option<wgpu::TextureView>,
 }
 
 pub fn texture(gpu: &Gpu, label: &str, size: (u32, u32), samples: u32, format: TextureFormat) -> wgpu::TextureView {
@@ -63,11 +65,21 @@ impl Targets {
             smooth_shafts: texture(gpu, "smooth shafts", shafts, 1, hdr),
             occlusion: texture(gpu, "occlusion", occlusion, 1, hdr),
             soft_occlusion: texture(gpu, "soft occlusion", occlusion, 1, hdr),
-            bloom: (1..=s.bloom_levels).map(|i| texture(gpu, "bloom", part(1 << i), 1, hdr)).collect(),
+            bloom: (1..=s.bloom_levels).map(|i| texture(gpu, "bloom", part(if s.simple { 2 << i } else { 1 << i }), 1, hdr)).collect(),
+            finished: (s.simple && size.1 < gpu.size.1).then(|| texture(gpu, "finished", size, 1, gpu.format)),
         }
     }
 
     pub fn matches(&self, gpu: &Gpu, s: &Settings) -> bool { self.key == (gpu.size.0, gpu.size.1, *s) }
+}
+
+/// Takes half the memory traffic, but has no room for the distance in alpha.
+pub fn compact_format(gpu: &Gpu) -> Option<TextureFormat> {
+    let format = TextureFormat::Rg11b10Ufloat;
+    let features = gpu.adapter.get_texture_format_features(format);
+    let usable = gpu.device.features().contains(wgpu::Features::RG11B10UFLOAT_RENDERABLE)
+        && features.flags.contains(wgpu::TextureFormatFeatureFlags::BLENDABLE | wgpu::TextureFormatFeatureFlags::FILTERABLE);
+    usable.then_some(format)
 }
 
 /// Best renderable format for the scene, and whether it supports 4x MSAA. Old phones may lack half floats.

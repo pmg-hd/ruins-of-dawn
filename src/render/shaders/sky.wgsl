@@ -56,8 +56,24 @@ fn sea_height(p: vec2f, detail: f32) -> f32 {
     return clamp((h - 0.16) * 1.55, 0.0, 1.0);
 }
 
+// The same clouds as a painting without depth. Reads small versions of the noise, which the GPU has at hand.
+fn plain_sea(d: vec3f) -> vec3f {
+    let t = clamp(g.eye.y + 70.0, 30.0, 260.0) / max(-d.y, 1e-3);
+    let detail = 1.0 - smoothstep(120.0, 900.0, t);
+    let p = g.eye.xz * 0.0015 + g.eye.w * vec2f(0.0005, 0.0003) + d.xz * t * 0.0015;
+    let mip = log2(max(t * 0.0015 * f32(textureDimensions(noise_tex).x) * 1.4 * g.screen.w, 1.0));
+    let sun = normalize(g.sun_dir.xz + vec2f(1e-4, 0.0)) * 0.017;
+    let swell = textureSampleLevel(noise_tex, smp, p * 0.37, mip).r;
+    let puffs = textureSampleLevel(noise_tex, smp, p + 0.17, mip).g;
+    let behind = textureSampleLevel(noise_tex, smp, p + sun + 0.17, mip).g;
+    let h = clamp((swell * 0.60 + puffs * 0.40 - 0.16) * 1.55, 0.0, 1.0);
+    let light = clamp(0.24 + h * 0.58 + (puffs - behind) * 1.9 * detail, 0.0, 1.0);
+    return mix(cloud_colors(light, 0.10, 0.0), fog_color(d), smoothstep(150.0, 1900.0, t));
+}
+
 // Clouds under the floating islands: a height field marched for a few steps, flat in the distance.
 fn cloud_sea(d: vec3f) -> vec3f {
+    if SIMPLE { return plain_sea(d); }
     let height = clamp(g.eye.y + 70.0, 30.0, 260.0);
     let down = max(-d.y, 1e-3);
     let start = height / down;

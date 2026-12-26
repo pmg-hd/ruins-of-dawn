@@ -49,6 +49,9 @@ struct Globals {
 @group(0) @binding(8) var room_color: texture_3d<f32>;
 @group(0) @binding(9) var room_from: texture_3d<f32>;
 
+// For phones with a small GPU: light and fog once per corner of a triangle where that does not show.
+override SIMPLE: bool = false;
+
 const PI: f32 = 3.14159265;
 
 fn sq(x: f32) -> f32 { return x * x; }
@@ -90,6 +93,13 @@ fn fog_amount(p: vec3f) -> f32 {
     return 1.0 - exp(-g.fog.w * max(dist - 8.0, 0.0) * height);
 }
 
+// About the same with the density halfway.
+fn plain_fog(dist: f32, y: f32) -> f32 {
+    let far = max(dist - 8.0, 0.0);
+    let middle = 0.5 * (clamp(g.eye.y, -60.0, 120.0) + clamp(y, -60.0, 120.0));
+    return 1.0 - exp(-g.fog.w * far * mix(exp(-0.028 * middle), 1.0, g.player.w));
+}
+
 fn fog_color(dir: vec3f) -> vec3f {
     let flat_dir = normalize(vec3f(dir.x, max(dir.y, 0.02), dir.z));
     let s = max(dot(dir, g.sun_dir.xyz), 0.0);
@@ -98,7 +108,9 @@ fn fog_color(dir: vec3f) -> vec3f {
 }
 
 fn apply_fog(c: vec3f, p: vec3f) -> vec3f {
-    let dir = normalize(p - g.eye.xyz);
+    let v = p - g.eye.xyz;
+    if dot(v, v) <= 64.0 { return c; }
+    let dir = normalize(v);
     return mix(c, fog_color(dir), fog_amount(p));
 }
 

@@ -47,6 +47,7 @@ struct VsOut {
     @location(5) extra: vec4f,   // characters: xyz = position from the centre of the head; others: x = 1 if it can move, y = 1 in a crown of leaves, w = wind weight
     @location(6) @interpolate(flat) face_sun: vec3f,
     @location(7) @interpolate(perspective, centroid) around: vec4f,  // foliage: light of the room, and what is left of the lamps
+    @location(8) haze: vec4f,    // simple scenery: colour and amount of the fog
 }
 
 fn srgb(c: vec3f) -> vec3f { return pow(c, vec3f(2.2)); }
@@ -190,6 +191,26 @@ fn instance_normal(v: StaticIn, n: vec3f) -> vec3f {
     var o = static_vertex(v);
     // Leaves and blades are small and lie on top of each other: once per corner is enough for them.
     if SHADING == FOLIAGE { o.around = scenery_light(o.world, normalize(o.normal + vec3f(0.0, 2.0, 0.0))); }
+    if SIMPLE && SHADING != WATER {
+        let v = o.world - g.eye.xyz;
+        o.haze = vec4f(fog_color(normalize(v)), fog_amount(o.world));
+        if SHADING == FOLIAGE { o = simple_plant(o, normalize(-v)); }
+    }
+    return o;
+}
+
+// Blades of grass get their final colour here, leaves only the parts that change slowly.
+override PAINTED: bool = false;
+fn simple_plant(plain: VsOut, v: vec3f) -> VsOut {
+    var o = plain;
+    let crown = o.extra.y > 0.5;
+    o.extra.z = sun_visibility(o.world, select(vec3f(0.0, 1.0, 0.0), o.normal, crown), select(0.05, 1.3, crown));
+    if PAINTED {
+        var s: Surface;
+        s.albedo = o.color.rgb * mat.color.rgb;
+        let c = shade(o, o.normal, v, s);
+        o.color = vec4f(mix(c, o.haze.rgb, o.haze.w), o.color.a);
+    }
     return o;
 }
 
@@ -290,8 +311,10 @@ fn surface(in: VsOut) -> Surface {
     s.alpha = t.a * mat.color.a * in.color.a;
     if VEILED { s.alpha *= 0.42; }
     // Without a glow the second texture holds shading data.
-    s.map = textureSample(emissive_tex, mat_smp, in.uv).rgb;
-    s.emissive = s.map * mat.emissive.rgb;
+    if !SIMPLE || SKINNED || max(mat.emissive.r, max(mat.emissive.g, mat.emissive.b)) > 0.0 {
+        s.map = textureSample(emissive_tex, mat_smp, in.uv).rgb;
+        s.emissive = s.map * mat.emissive.rgb;
+    }
     return s;
 }
 
@@ -352,8 +375,8 @@ fn rim(n: vec3f, v: vec3f, shadow: f32) -> vec3f {
 
 fn toon(in: VsOut, n: vec3f, v: vec3f, s: Surface, around: vec3f) -> vec3f {
     let ndl = dot(n, g.sun_dir.xyz);
-    let shadow = sun_visibility(in.world, n, 0.0);
-    let lit = smoothstep(0.02, 0.24, ndl) * shadow;
+    var lit = smoothstep(0.02, 0.24, ndl);
+    if lit > 0.0 { lit *= sun_visibility(in.world, n, 0.0); }
     // Hand-painted variation so that large surfaces do not look flat.
     let brush = noise(in.world.xz * 0.045 + in.world.yy * vec2f(0.031, 0.057)).r - 0.5;
     let albedo = s.albedo * (1.0 + vec3f(0.16, 0.10, 0.02) * brush);
@@ -367,7 +390,8 @@ fn crown(in: VsOut, v: vec3f, s: Surface, around: vec3f) -> vec3f {
     let n = normalize(in.normal);
     let leaf = s.albedo.g / max(in.color.g, 1e-3) - 0.8;
     // The lift skips the shadows of the neighbouring leaves, which would only speckle; the rest falls leaf by leaf, not across the flat cards.
-    let shadow = sun_visibility(in.world + vec3f(0.0, 2.0 * leaf, 0.0), n, 1.3);
+    var shadow = in.extra.z;
+    if !SIMPLE { shadow = sun_visibility(in.world + vec3f(0.0, 2.0 * leaf, 0.0), n, 1.3); }
     let facing = dot(normalize(n + vec3f(0.0, 0.4, 0.0)), g.sun_dir.xyz) + leaf * 0.6;
     let lit = smoothstep(-0.05, 0.25, facing) * shadow;
     let top = smoothstep(0.70, 0.88, facing) * shadow;
@@ -387,7 +411,8 @@ fn crown(in: VsOut, v: vec3f, s: Surface, around: vec3f) -> vec3f {
 fn foliage(in: VsOut, n0: vec3f, v: vec3f, s: Surface, around: vec3f) -> vec3f {
     if in.extra.y > 0.5 { return crown(in, v, s, around); }
     let n = normalize(mix(n0, vec3f(0.0, 1.0, 0.0), 0.65));
-    let shadow = sun_visibility(in.world, vec3f(0.0, 1.0, 0.0), 0.05);
+    var shadow = in.extra.z;
+    if !SIMPLE { shadow = sun_visibility(in.world, vec3f(0.0, 1.0, 0.0), 0.05); }
     let lit = smoothstep(0.0, 0.45, dot(n, g.sun_dir.xyz)) * shadow;
     let tip = in.extra.w;
     let patches = noise(in.world.xz * 0.021).r - 0.5;
@@ -580,6 +605,7 @@ fn shade(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
         let w = water(in, v);
         return vec4f(apply_fog(w.color, in.world) * w.alpha, w.alpha);
     }
+    if PAINTED { return vec4f(in.color.rgb, dist); }
     let s = surface(in);
     if CUTOUT && s.alpha < mat.shade.w { discard; }
     near_fade(in);
@@ -589,7 +615,12 @@ fn shade(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
     if !front && dot(n, v) < 0.0 { n = -n; }
     var c = shade(in, n, v, s) + s.emissive + burn;
     c = mix(c, vec3f(1.6, 1.5, 1.45), clamp(in.fx.x, 0.0, 1.0) * 0.8);
-    c = apply_fog(c, in.world);
+    if SIMPLE && !SKINNED {
+        // On large triangles only the colour changes slowly enough.
+        var amount = in.haze.w;
+        if SHADING != FOLIAGE { amount = plain_fog(dist, in.world.y); }
+        c = mix(c, in.haze.rgb, amount);
+    } else { c = apply_fog(c, in.world); }
     if BLENDED { return vec4f(c * s.alpha, s.alpha); }
     return vec4f(c, dist);
 }

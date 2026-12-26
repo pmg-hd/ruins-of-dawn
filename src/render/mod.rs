@@ -9,6 +9,7 @@
 //! - `Material::shade` multiplies the base colour in shadow; the environment ambient tints it further.
 #[cfg(test)]
 mod demo;
+mod balance;
 mod detail;
 mod islands;
 pub mod light;
@@ -22,6 +23,7 @@ mod targets;
 mod uniforms;
 mod view;
 
+use std::time::Instant;
 use crate::{gpu::Gpu, types::*};
 use bytemuck::Pod;
 use pipelines::{Layouts, Pass, Pipelines, PostPass};
@@ -64,6 +66,8 @@ struct Settings {
     bloom_levels: u32,
     shafts: bool,
     occlusion: bool,
+    /// Cheaper shaders, see `SIMPLE` in common.wgsl, and the last steps before the picture is enlarged to the screen.
+    simple: bool,
     /// Things that darken the ground next to them.
     movers: usize,
     /// Samples per pixel of the clouds below the horizon.
@@ -133,6 +137,7 @@ impl Settings {
                 bloom_levels: 3,
                 shafts: false,
                 occlusion: false,
+                simple: true,
                 movers: 4,
                 sea_steps: 3,
                 grass_range: 32.0,
@@ -153,6 +158,7 @@ impl Settings {
                 bloom_levels: 4,
                 shafts: true,
                 occlusion: false,
+                simple: false,
                 movers: 6,
                 sea_steps: 5,
                 grass_range: 50.0,
@@ -173,6 +179,7 @@ impl Settings {
                 bloom_levels: 5,
                 shafts: true,
                 occlusion: true,
+                simple: false,
                 movers: 12,
                 sea_steps: 9,
                 grass_range: 80.0,
@@ -303,6 +310,7 @@ struct Screen {
     shafts_group: wgpu::BindGroup,
     occlusion_group: wgpu::BindGroup,
     composite_group: wgpu::BindGroup,
+    finished_group: Option<wgpu::BindGroup>,
 }
 
 /// The far shadow map holds what hardly moves: it serves for several frames.
@@ -328,6 +336,13 @@ pub struct Renderer {
     /// Measures the time of the GPU, see `gpu_times`.
     pub measure: bool,
     stopwatch: Option<stopwatch::Stopwatch>,
+    /// Low qualities change the resolution to keep the game fluid.
+    pub adaptive: bool,
+    balance: balance::Balance,
+    last_frame: Option<Instant>,
+    /// Formats of the scene: with the distance in alpha, and a smaller one if there is any.
+    hdr: wgpu::TextureFormat,
+    compact: Option<wgpu::TextureFormat>,
     layouts: Layouts,
     pipelines: Pipelines,
     store: Store,
@@ -373,6 +388,11 @@ impl Renderer {
             occlusion: None,
             measure: false,
             stopwatch: stopwatch::Stopwatch::new(gpu),
+            adaptive: false,
+            balance: Default::default(),
+            last_frame: None,
+            hdr,
+            compact: targets::compact_format(gpu),
             pipelines: Pipelines::new(gpu, &layouts, hdr),
             per_frame: PerFrame::new(gpu, &layouts),
             noise: store.add_texture(gpu, &layouts, &noise::texture()),
@@ -408,6 +428,8 @@ impl Renderer {
     /// Lower qualities draw `sparse` in place of a tuft of grass that is farther than `from` metres times their `lush`. By then the blades
     /// it lacks have sunk into the ground, see `blade` in `mesh.wgsl`.
     pub fn set_sparse(&mut self, tuft: MeshId, sparse: MeshId, from: f32) { self.store.meshes[tuft.0 as usize].sparse = Some((sparse.0 as usize, from)); }
+    /// Draws `coarse` in place of the far version of a tuft in the lowest qualities, see `set_sparse`.
+    pub fn set_coarse(&mut self, tuft: MeshId, coarse: MeshId, from: f32) { self.store.meshes[tuft.0 as usize].coarse = Some((coarse.0 as usize, from)); }
     /// Ambient light of the scenery; until then it is the same everywhere.
     pub fn set_rooms(&mut self, rooms: light::Rooms) {
         self.rooms = rooms;
@@ -415,6 +437,8 @@ impl Renderer {
         self.screen = None;
     }
 
+    #[cfg(test)]
+    pub fn resolution(&self) -> Option<(u32, u32)> { self.screen.as_ref().map(|s| s.targets.size) }
     /// Milliseconds the GPU spends on shadows, on the scene and on the rest, if it can tell.
     pub fn gpu_times(&self) -> Option<[f32; 3]> { self.stopwatch.as_ref().filter(|_| self.measure)?.times }
 
@@ -422,7 +446,20 @@ impl Renderer {
     pub fn render(&mut self, gpu: &Gpu, target: &wgpu::TextureView, f: &Frame) {
         let mut settings = Settings::new(self.quality, self.tuning, self.msaa, gpu.device.limits().max_texture_dimension_2d);
         settings.occlusion = self.occlusion.unwrap_or(settings.occlusion);
-        if self.pipelines.configure(settings.samples, settings.shadow_taps, settings.lush, gpu.format) {
+        if self.adaptive && settings.simple && self.tuning.scale.is_none() {
+            let dt = self.last_frame.replace(Instant::now()).map_or(0.0, |t| t.elapsed().as_secs_f32());
+            if self.balance.update(dt, self.stopwatch.as_ref().and_then(|s| s.times).map(|t| t.iter().sum()))
+                && let Some(s) = &mut self.stopwatch
+            {
+                s.forget();
+            }
+            let k = self.balance.scale();
+            (settings.render_scale, settings.max_height) = (settings.render_scale * k, (settings.max_height as f32 * k) as u32);
+        }
+        // The distance is needed for some effects.
+        let plain = settings.simple && settings.samples == 1 && !settings.shafts && !settings.occlusion;
+        let hdr = self.compact.filter(|_| plain).unwrap_or(self.hdr);
+        if self.pipelines.configure(&settings, hdr, gpu.format) {
             self.warmed = (0, 0);
         }
         self.pipelines.ensure_fixed(gpu);
@@ -449,13 +486,13 @@ impl Renderer {
         let outside = view::outside(&f.env, f.camera.eye);
         self.upload(gpu, f, &scene, &globals, &outside, settings.samples == 1);
 
-        let timed = self.measure && !f.ui.verts.is_empty() && self.stopwatch.as_mut().is_some_and(|s| s.start());
+        let timed = (self.measure || self.adaptive && settings.simple) && self.stopwatch.as_mut().is_some_and(|s| s.start());
         let mut enc = gpu.device.create_command_encoder(&Default::default());
         self.paint_clouds(gpu, &mut enc, &outside);
         self.shadow_passes(&mut enc, &scene, fresh, timed);
         self.scene_pass(&mut enc, &scene, timed);
-        self.post_passes(&mut enc, target, &settings);
-        self.ui_pass(&mut enc, target, &f.ui, timed);
+        self.post_passes(&mut enc, &settings);
+        self.final_pass(&mut enc, target, &f.ui, timed);
         let stopwatch = self.stopwatch.as_mut().filter(|_| timed);
         if let Some(s) = &stopwatch {
             s.resolve(&mut enc);
@@ -527,6 +564,7 @@ impl Renderer {
             bloom_groups: targets.bloom.iter().map(|b| post(b, none, none, none)).collect(),
             shafts_group: post(&targets.shafts, none, none, none),
             occlusion_group: post(&targets.occlusion, none, none, none),
+            finished_group: targets.finished.as_ref().map(|t| post(t, none, none, none)),
             composite_group: post(&targets.hdr, targets.bloom.first().unwrap_or(none), &targets.smooth_shafts, &targets.soft_occlusion),
             targets,
         };
@@ -770,7 +808,7 @@ impl Renderer {
         }
     }
 
-    fn post_passes(&self, enc: &mut wgpu::CommandEncoder, target: &wgpu::TextureView, settings: &Settings) {
+    fn post_passes(&self, enc: &mut wgpu::CommandEncoder, settings: &Settings) {
         let Some(s) = &self.screen else { return };
         let clear = wgpu::LoadOp::Clear(wgpu::Color::BLACK);
         if settings.occlusion {
@@ -789,7 +827,9 @@ impl Renderer {
         for i in (1..bloom.len()).rev() {
             self.fullscreen(enc, PostPass::Up, &s.bloom_groups[i], &bloom[i - 1], wgpu::LoadOp::Load);
         }
-        self.fullscreen(enc, PostPass::Composite, &s.composite_group, target, clear);
+        if let Some(finished) = &s.targets.finished {
+            self.fullscreen(enc, PostPass::Composite, &s.composite_group, finished, clear);
+        }
     }
 
     fn fullscreen(&self, enc: &mut wgpu::CommandEncoder, kind: PostPass, source: &wgpu::BindGroup, target: &wgpu::TextureView, load: wgpu::LoadOp<wgpu::Color>) {
@@ -805,9 +845,20 @@ impl Renderer {
         pass.draw(0..3, 0..1);
     }
 
-    fn ui_pass(&self, enc: &mut wgpu::CommandEncoder, target: &wgpu::TextureView, ui: &UiFrame, timed: bool) {
+    /// The picture and the interface in one go: on phones every pass over the whole screen costs time of its own.
+    fn final_pass(&self, enc: &mut wgpu::CommandEncoder, target: &wgpu::TextureView, ui: &UiFrame, timed: bool) {
+        let mut pass = timed_pass(enc, target, wgpu::LoadOp::Clear(wgpu::Color::BLACK), self.stamps(timed, None, Some(stopwatch::END)));
+        let Some(screen) = &self.screen else { return };
+        let (kind, source) = match &screen.finished_group {
+            Some(group) => (PostPass::Enlarge, group),
+            None => (PostPass::Composite, &screen.composite_group),
+        };
+        if let Some(pipeline) = self.pipelines.post(kind) {
+            pass.set_pipeline(pipeline);
+            pass.set_bind_group(0, source, &[]);
+            pass.draw(0..3, 0..1);
+        }
         let Some(pipeline) = self.pipelines.ui().filter(|_| !ui.verts.is_empty()) else { return };
-        let mut pass = timed_pass(enc, target, wgpu::LoadOp::Load, self.stamps(timed, None, Some(stopwatch::END)));
         pass.set_pipeline(pipeline);
         pass.set_bind_group(0, &self.per_frame.ui_group, &[]);
         pass.set_vertex_buffer(0, self.per_frame.ui_vertices.buffer.slice(..));

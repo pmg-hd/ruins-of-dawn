@@ -115,6 +115,9 @@ fn contact_shadow(uv: vec2f, c: vec3f) -> vec3f {
     return c * mix(vec3f(0.18, 0.20, 0.36), vec3f(1.0), left);
 }
 
+// The finished picture on a screen with more pixels.
+@fragment fn fs_enlarge(in: Out) -> @location(0) vec4f { return vec4f(tap(in.uv), 1.0); }
+
 @fragment fn fs_composite(in: Out) -> @location(0) vec4f {
     var c = tap(in.uv);
     if post.flags.w > 0.5 { c = antialiased(in.uv); }
