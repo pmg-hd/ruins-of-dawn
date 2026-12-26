@@ -158,6 +158,12 @@ impl Game {
     fn luggage(&self, to: Chapter) -> Run {
         Run { chapter: to, checkpoint: 0, secrets: 0, taken: vec![], deeds: vec![], ..self.progress(None) }
     }
+    /// Skips the menu and starts the chapter that is loaded.
+    pub fn start_here(&mut self) {
+        self.new_game();
+        self.ui.screen = Screen::Play;
+        self.ui.open_chapter()
+    }
     /// The first moment in a chapter that was loaded for `why`.
     pub fn arrive(&mut self, why: Trip) {
         match why {

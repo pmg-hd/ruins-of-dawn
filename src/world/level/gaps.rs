@@ -255,6 +255,7 @@ impl Walk {
         let (a, b) = if self.jumps { (303.0, 355.0) } else { (308.6, 349.4) };
         let pit = match tested() {
             Chapter::Prologue => (a..b).contains(&from.z),
+            Chapter::Court if self.jumps => (-47.0..-22.0).contains(&from.x) || (39.5..51.0).contains(&from.x),
             Chapter::Court => (-43.4..-26.2).contains(&from.x) || (43.2..47.6).contains(&from.x),
         };
         for _ in 0..300 {

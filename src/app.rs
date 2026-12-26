@@ -430,7 +430,7 @@ pub fn run(o: Options) -> Result<(), String> {
     let Some((mut gpu, mut r, mut g)) = load(&window, &mut events, &mut unfocused, settings, first)? else { return Ok(()) };
     let mut audio = Audio::new(Some(&sdl));
     let mut input = InputState::new(Some(&sdl));
-    if let Some(w) = o.warp { g.ui.screen = Screen::Play; g.warp(w) } else { g.reopen(now()) }
+    if let Some(w) = o.warp { g.ui.screen = Screen::Play; g.warp(w) } else if o.chapter.is_some() { g.start_here() } else { g.reopen(now()) }
     let started = Instant::now();
     let (mut last, mut n, mut active) = (Instant::now(), 0u32, true);
     let (mut returned, mut times_away) = (None, 0);
