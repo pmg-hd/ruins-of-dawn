@@ -1,5 +1,5 @@
 //! Main loop: SDL3 window, events, timing and screenshot mode.
-use crate::{audio::Audio, game::{Game, Request}, gpu::Gpu, i18n::{self, Lang, t}, input::{InputState, TouchView}, render::{Quality, Renderer}, types::*, ui::{Placement, Screen, Settings}};
+use crate::{audio::Audio, game::{Game, Request}, gpu::Gpu, i18n::{self, Lang, t}, journal, input::{InputState, TouchView}, render::{Quality, Renderer}, types::*, ui::{Placement, Screen, Settings}};
 use sdl3::{event::{Event as Sdl, WindowEvent}, keyboard::{Keycode, Mod}, rect::Rect as Area, video::{Display, FullscreenType, WindowPos}};
 use std::{path::PathBuf, sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed}, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
 
@@ -24,9 +24,11 @@ pub struct Options {
     pub trace: bool,
     /// Defaults to the system language.
     pub lang: Option<Lang>,
+    /// Takes the GPU away at that frame, to test the recovery.
+    pub lose_gpu: Option<u32>,
 }
 impl Default for Options {
-    fn default() -> Self { Self { size: None, fullscreen: None, shot: None, frames: None, warp: None, script: Script::default(), every: None, quality: None, trace: false, lang: None } }
+    fn default() -> Self { Self { size: None, fullscreen: None, shot: None, frames: None, warp: None, script: Script::default(), every: None, quality: None, trace: false, lang: None, lose_gpu: None } }
 }
 impl Options {
     pub fn from_args(mut args: impl Iterator<Item = String>) -> Result<Self, String> {
@@ -40,6 +42,7 @@ impl Options {
                 "--every" => o.every = Some(num(val()?)?.max(1)),
                 "--warp" => o.warp = Some(num(val()?)?),
                 "--script" => o.script = Script::parse(&val()?)?,
+                "--lose-gpu" => o.lose_gpu = Some(num(val()?)?),
                 "--trace" => o.trace = true,
                 "--lang" => { let v = val()?; o.lang = Some(Lang::from_code(&v).ok_or(format!("unknown language: {v}"))?) }
                 "--quality" => o.quality = Some(match val()?.as_str() { "lowest" => Quality::Lowest, "low" => Quality::Low, "medium" => Quality::Medium, "high" => Quality::High, q => return Err(format!("unknown quality: {q}")) }),
@@ -308,6 +311,31 @@ fn wants_fullscreen(key: Option<Keycode>, keymod: Mod) -> bool {
     }
 }
 
+/// Opens the GPU and loads everything that lives there.
+fn load(window: &Window, settings: Settings) -> Result<(Gpu, Renderer, Game), String> {
+    let mut gpu = Gpu::new(Some(&window.sdl), window.sdl.size_in_pixels())?;
+    gpu.tallest = window.video.displays().unwrap_or_default().iter().map(pixel_height).max().unwrap_or(0);
+    let info = gpu.adapter.get_info();
+    log(&format!("GPU: {} ({:?}, {} {}), {}x{}", info.name, info.backend, info.driver, info.driver_info, gpu.size.0, gpu.size.1));
+    gpu.set_vsync(settings.video.vsync);
+    // Loading takes a moment: the night of the title screen instead of a white window.
+    gpu.fill(wgpu::Color { r: 0.004, g: 0.009, b: 0.018, a: 1.0 });
+    let mut r = Renderer::new(&gpu, settings.video.quality);
+    r.adaptive = true;
+    let mut g = Game::new(&gpu, &mut r);
+    g.ui.adopt(settings);
+    Ok((gpu, r, g))
+}
+/// A driver that has just crashed may need a moment.
+fn load_again(window: &Window, settings: &Settings) -> Result<(Gpu, Renderer, Game), String> {
+    let mut last = String::new();
+    for _ in 0..5 {
+        match load(window, settings.clone()) { Ok(all) => return Ok(all), Err(e) => last = e }
+        std::thread::sleep(Duration::from_millis(700));
+    }
+    Err(last)
+}
+
 pub fn run(o: Options) -> Result<(), String> {
     if ANDROID {
         // Panics would otherwise vanish: Android discards stderr.
@@ -315,6 +343,7 @@ pub fn run(o: Options) -> Result<(), String> {
     }
     i18n::set(o.lang.unwrap_or_else(|| if o.shot.is_some() { Lang::En } else { i18n::detect() }));
     if let Some(p) = &o.shot { return headless(&o, p) }
+    if !ANDROID { journal::open() }
     let mut settings = Settings { lang: i18n::current(), ..Default::default() };
     settings.load();
     // The command line counts as the player's latest choice. A size asks for a window.
@@ -328,17 +357,7 @@ pub fn run(o: Options) -> Result<(), String> {
     let sdl = sdl3::init().map_err(|e| e.to_string())?;
     let video = sdl.video().map_err(|e| e.to_string())?;
     let mut window = Window::open(video.clone(), ANDROID || settings.video.fullscreen, settings.window, o.size)?;
-    let mut gpu = Gpu::new(Some(&window.sdl), window.sdl.size_in_pixels())?;
-    gpu.tallest = video.displays().unwrap_or_default().iter().map(pixel_height).max().unwrap_or(0);
-    let info = gpu.adapter.get_info();
-    log(&format!("GPU: {} ({:?}), {}x{}", info.name, info.backend, gpu.size.0, gpu.size.1));
-    gpu.set_vsync(settings.video.vsync);
-    // Loading takes a moment: the night of the title screen instead of a white window.
-    gpu.fill(wgpu::Color { r: 0.004, g: 0.009, b: 0.018, a: 1.0 });
-    let mut r = Renderer::new(&gpu, settings.video.quality);
-    r.adaptive = true;
-    let mut g = Game::new(&gpu, &mut r);
-    g.ui.adopt(settings);
+    let (mut gpu, mut r, mut g) = load(&window, settings)?;
     let mut audio = Audio::new(Some(&sdl));
     let mut input = InputState::new(Some(&sdl));
     if let Some(w) = o.warp { g.ui.screen = Screen::Play; g.warp(w) } else { g.reopen(now()) }
@@ -354,6 +373,8 @@ pub fn run(o: Options) -> Result<(), String> {
     let mut pace = Pace { next: Instant::now() };
     // Since when another window has the keyboard.
     let mut unfocused: Option<Instant> = None;
+    // How often the GPU was lost lately, and when.
+    let mut losses = (0, started);
     (g.ui.refresh, input.density) = (window.refresh(), window.sdl.pixel_density());
     'main: loop {
         // Waiting comes first, so that the frame shows the latest input.
@@ -368,8 +389,8 @@ pub fn run(o: Options) -> Result<(), String> {
                 }
                 Sdl::Window { win_event, .. } => match win_event {
                     WindowEvent::PixelSizeChanged(w, h) => gpu.resize(*w as u32, *h as u32),
-                    WindowEvent::FocusLost => unfocused = Some(Instant::now()),
-                    WindowEvent::FocusGained => unfocused = None,
+                    WindowEvent::FocusLost => { log("another window has the keyboard"); unfocused = Some(Instant::now()) }
+                    WindowEvent::FocusGained => { log("the keyboard is back"); unfocused = None }
                     WindowEvent::DisplayChanged(_) | WindowEvent::Restored | WindowEvent::EnterFullscreen | WindowEvent::LeaveFullscreen => window.check_soon(),
                     _ => {}
                 },
@@ -390,6 +411,19 @@ pub fn run(o: Options) -> Result<(), String> {
             if AWAY.load(Relaxed) { std::thread::sleep(Duration::from_millis(30)); continue }
             active = true;
             audio.suspend(false);
+            (last, returned) = (Instant::now(), Some(n));
+        }
+        if o.lose_gpu == Some(n) && losses.0 == 0 { gpu.device.destroy() }
+        if gpu.lost() {
+            // Once in a while a driver starts again. One that keeps failing is not worth an endless loop.
+            if losses.1.elapsed() > Duration::from_secs(120) { losses.0 = 0 }
+            losses = (losses.0 + 1, Instant::now());
+            log(&format!("the GPU was lost after {n} frames, for the {}. time", losses.0));
+            if losses.0 > 3 { return Err("the graphics driver stopped working".into()) }
+            g.leave(Some(now()));
+            gpu.drop_surface();
+            (gpu, r, g) = load_again(&window, g.ui.settings())?;
+            g.reopen(now());
             (last, returned) = (Instant::now(), Some(n));
         }
         let lost = gpu.surface.is_none();
@@ -436,7 +470,7 @@ pub fn run(o: Options) -> Result<(), String> {
             // Some drivers wait for the GPU here.
             busy = (busy * 9 + last.elapsed().saturating_sub(waited)) / 10;
             g.ui.count_work(busy.as_secs_f32() * 1000.0, r.gpu_times());
-            gpu.queue.present(t);
+            gpu.present(t);
         } else { std::thread::sleep(Duration::from_millis(8)) }
         if gpu.exhausted() && g.ui.settings().video.is_custom() { g.ui.forget_tuning() }
         n += 1;

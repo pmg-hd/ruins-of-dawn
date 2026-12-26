@@ -377,9 +377,7 @@ impl Settings {
 }
 
 fn path() -> Option<PathBuf> {
-    sdl3::filesystem::get_pref_path("RuinsOfDawn", "ruins-of-dawn")
-        .ok()
-        .map(|p| p.join("settings.json"))
+    crate::journal::folder().map(|p| p.join("settings.json"))
 }
 
 #[cfg(test)]

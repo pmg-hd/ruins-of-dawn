@@ -20,6 +20,11 @@ pub struct Gpu {
     instance: wgpu::Instance,
     vsync: bool,
     exhausted: Arc<AtomicBool>,
+    lost: Arc<AtomicBool>,
+    /// The surface does not quite fit the window any more.
+    stale: bool,
+    /// Frames in a row that the device refused.
+    refused: u32,
 }
 
 /// Less than about 5 GB. Phones like that have a small GPU as well.
@@ -56,6 +61,7 @@ impl Gpu {
         }))
         .map_err(|e| format!("could not open the GPU: {e}"))?;
         let exhausted = Arc::new(AtomicBool::new(false));
+        let lost = Arc::new(AtomicBool::new(false));
         if window.is_some() {
             // By default wgpu panics, which would close the game over a single bad frame.
             let flag = exhausted.clone();
@@ -63,7 +69,11 @@ impl Gpu {
                 if matches!(e, wgpu::Error::OutOfMemory { .. }) { flag.store(true, Relaxed) }
                 sdl3::log::log(&format!("GPU: {e}"))
             }));
-            device.set_device_lost_callback(|why, msg| sdl3::log::log(&format!("GPU lost: {why:?} {msg}")));
+            let flag = lost.clone();
+            device.set_device_lost_callback(move |why, msg| {
+                // Also called at the end of every device, when nobody asks any more.
+                if !flag.swap(true, Relaxed) && why != wgpu::DeviceLostReason::Destroyed { sdl3::log::log(&format!("GPU lost: {msg}")) }
+            });
         }
         let mut gpu = Self {
             adapter, device, queue, instance, surface,
@@ -73,6 +83,9 @@ impl Gpu {
             config: None,
             vsync: true,
             exhausted,
+            lost,
+            stale: false,
+            refused: 0,
         };
         gpu.configure()?;
         Ok(gpu)
@@ -115,6 +128,9 @@ impl Gpu {
     /// Memory ran out since the last call.
     pub fn exhausted(&self) -> bool { self.exhausted.swap(false, Relaxed) }
 
+    /// The driver gave up on this device, as after a crash of its own. Only a new `Gpu` helps.
+    pub fn lost(&self) -> bool { self.lost.load(Relaxed) || self.refused > 5 }
+
     pub fn resize(&mut self, w: u32, h: u32) {
         if w == 0 || h == 0 { return }
         self.size = (w, h);
@@ -143,13 +159,21 @@ impl Gpu {
     /// `None` = skip this frame.
     pub fn acquire(&mut self) -> Option<wgpu::SurfaceTexture> {
         use wgpu::CurrentSurfaceTexture as T;
-        match self.surface.as_ref()?.get_current_texture() {
+        let next = self.surface.as_ref()?.get_current_texture();
+        self.refused = if matches!(next, T::Validation) { self.refused + 1 } else { 0 };
+        match next {
             T::Success(t) => Some(t),
-            T::Suboptimal(t) => { drop(t); self.renew(); None }
+            // Still good for this frame. Giving it back unused is what drivers are least prepared for.
+            T::Suboptimal(t) => { self.stale = true; Some(t) }
             T::Outdated => { self.renew(); None }
             T::Lost => { self.surface = None; None }
             _ => None,
         }
+    }
+
+    pub fn present(&mut self, t: wgpu::SurfaceTexture) {
+        self.queue.present(t);
+        if std::mem::take(&mut self.stale) { self.renew() }
     }
 
     /// Fills the window with one colour, so that it does not stay blank while the game loads.
@@ -167,7 +191,7 @@ impl Gpu {
             ..Default::default()
         });
         self.queue.submit([enc.finish()]);
-        self.queue.present(t);
+        self.present(t);
     }
 
     pub fn offscreen(&self) -> wgpu::Texture {

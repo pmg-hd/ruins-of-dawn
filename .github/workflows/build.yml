@@ -50,6 +50,19 @@ jobs:
           path: dist/ruins-of-dawn.exe
           if-no-files-found: error
 
+  # The real Windows, though with a GPU in software.
+  windows-run:
+    needs: windows
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: ruins-of-dawn-windows
+      - run: tools/test_windows.ps1 -Exe "$PWD/ruins-of-dawn.exe"
+        shell: pwsh
+
   android:
     runs-on: ubuntu-24.04
     env:
