@@ -593,19 +593,19 @@ pub fn secret(p: &mut Painter, c: Vec2, r: f32) {
         p.fill(&[from - side, to, from + side], theme::GOLD);
     }
 }
+/// The dark rim keeps the pale case apart from clouds and sunlit stone.
 pub fn medkit(p: &mut Painter, c: Vec2, r: f32, full: bool) {
     let body = Rect::centered(c + vec2(0.0, r * 0.12), r * 1.7, r * 1.3);
+    let rim = r * 0.17;
     if !full {
-        p.rounded_outline(body, r * 0.3, r * 0.12, theme::IVORY.with_w(0.4));
+        p.rounded_outline(body, r * 0.3, r * 0.12 + rim * 1.4, theme::ABYSS.with_w(0.6));
+        p.rounded_outline(body, r * 0.3, r * 0.12, theme::IVORY.with_w(0.65));
         return;
     }
-    p.stroke(
-        &[(-0.34, -0.5), (-0.34, -0.82), (0.34, -0.82), (0.34, -0.5)]
-            .map(|(x, y)| c + vec2(x, y) * r),
-        false,
-        r * 0.16,
-        |_| theme::IVORY,
-    );
+    let handle = [(-0.34, -0.5), (-0.34, -0.82), (0.34, -0.82), (0.34, -0.5)].map(|(x, y)| c + vec2(x, y) * r);
+    p.stroke(&handle, false, r * 0.16 + rim * 2.0, |_| theme::ABYSS);
+    p.rounded(body.grow(rim), r * 0.3 + rim, |_| theme::ABYSS);
+    p.stroke(&handle, false, r * 0.16, |_| theme::IVORY);
     p.rounded(body, r * 0.3, |_| theme::IVORY);
     p.fill(
         &plus_points(body.center(), r * 0.44, r * 0.15),
