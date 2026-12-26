@@ -622,15 +622,13 @@ impl Renderer {
         }
         used.sort_by_key(|(m, s, f)| (m.0, *s, *f));
         used.dedup();
+        let mut keys = vec![];
         for (mat, skinned, mirrored) in used {
             let m = &self.store.materials[mat.0 as usize];
             let every = [Pass::Opaque, Pass::Blend, Pass::Veiled, Pass::Outline, Pass::Shadow].into_iter().flat_map(|p| [(p, false), (p, true)]);
-            for (pass, fades) in every {
-                if let Some(k) = scene::key(m, pass, skinned, mirrored, fades) {
-                    self.pipelines.ensure_mesh(gpu, k);
-                }
-            }
+            keys.extend(every.filter_map(|(pass, fades)| scene::key(m, pass, skinned, mirrored, fades)));
         }
+        self.pipelines.ensure_meshes(gpu, keys);
     }
 
     fn upload(&mut self, gpu: &Gpu, f: &Frame, scene: &Scene, globals: &Globals, outside: &Environment, smooth_edges: bool) {

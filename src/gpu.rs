@@ -43,14 +43,14 @@ impl Gpu {
     ///
     /// The window must outlive the `Gpu` (or call `drop_surface` first).
     pub fn new(window: Option<&sdl3::video::Window>, size: (u32, u32)) -> Result<Self, String> {
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
-        let surface = window.map(|w| Self::make_surface(&instance, w)).transpose()?;
-        let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-            power_preference: wgpu::PowerPreference::HighPerformance,
-            compatible_surface: surface.as_ref(),
-            ..Default::default()
-        }))
-        .map_err(|e| format!("no compatible GPU: {e}"))?;
+        let any = wgpu::InstanceDescriptor::new_without_display_handle_from_env();
+        // Asking every driver interface there is takes seconds on some PCs. Vulkan alone will do, unless it only offers the processor.
+        let quick = wgpu::InstanceDescriptor { backends: any.backends & wgpu::Backends::VULKAN, ..wgpu::InstanceDescriptor::new_without_display_handle_from_env() };
+        let real = |a: &wgpu::Adapter| a.get_info().device_type != wgpu::DeviceType::Cpu;
+        let (instance, surface, adapter) = match Self::find(quick, window) {
+            Ok(found) if real(&found.2) => found,
+            _ => Self::find(any, window)?,
+        };
         let limits = wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits());
         let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
             label: Some("ruins"),
@@ -89,6 +89,30 @@ impl Gpu {
         };
         gpu.configure()?;
         Ok(gpu)
+    }
+
+    fn find(d: wgpu::InstanceDescriptor, window: Option<&sdl3::video::Window>) -> Result<(wgpu::Instance, Option<wgpu::Surface<'static>>, wgpu::Adapter), String> {
+        let instance = wgpu::Instance::new(d);
+        let surface = window.map(|w| Self::make_surface(&instance, w)).transpose()?;
+        let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::HighPerformance,
+            compatible_surface: surface.as_ref(),
+            ..Default::default()
+        }))
+        .map_err(|e| format!("no compatible GPU: {e}"))?;
+        Ok((instance, surface, adapter))
+    }
+
+    /// OpenGL has one context, and a thread that waits long for it gives up: there everything happens in turn.
+    pub fn takes_turns(&self) -> bool { self.adapter.get_info().backend == wgpu::Backend::Gl }
+
+    /// The same device without the window, for another thread.
+    pub fn sibling(&self) -> Self {
+        Self {
+            adapter: self.adapter.clone(), device: self.device.clone(), queue: self.queue.clone(), instance: self.instance.clone(),
+            surface: None, config: None, format: self.format, size: self.size, tallest: self.tallest, vsync: self.vsync,
+            exhausted: self.exhausted.clone(), lost: self.lost.clone(), stale: false, refused: 0,
+        }
     }
 
     fn make_surface(instance: &wgpu::Instance, w: &sdl3::video::Window) -> Result<wgpu::Surface<'static>, String> {
@@ -174,24 +198,6 @@ impl Gpu {
     pub fn present(&mut self, t: wgpu::SurfaceTexture) {
         self.queue.present(t);
         if std::mem::take(&mut self.stale) { self.renew() }
-    }
-
-    /// Fills the window with one colour, so that it does not stay blank while the game loads.
-    pub fn fill(&mut self, color: wgpu::Color) {
-        let Some(t) = self.acquire() else { return };
-        let view = t.texture.create_view(&Default::default());
-        let mut enc = self.device.create_command_encoder(&Default::default());
-        enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: &view,
-                depth_slice: None,
-                resolve_target: None,
-                ops: wgpu::Operations { load: wgpu::LoadOp::Clear(color), store: wgpu::StoreOp::Store },
-            })],
-            ..Default::default()
-        });
-        self.queue.submit([enc.finish()]);
-        self.present(t);
     }
 
     pub fn offscreen(&self) -> wgpu::Texture {

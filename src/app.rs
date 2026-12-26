@@ -1,5 +1,5 @@
 //! Main loop: SDL3 window, events, timing and screenshot mode.
-use crate::{audio::Audio, game::{Game, Request}, gpu::Gpu, i18n::{self, Lang, t}, journal, input::{InputState, TouchView}, render::{Quality, Renderer}, types::*, ui::{Placement, Screen, Settings}};
+use crate::{audio::Audio, game::{Game, Request}, gpu::Gpu, i18n::{self, Lang, t}, journal, loading::{Splash, reached}, input::{InputState, TouchView}, render::{Quality, Renderer}, types::*, ui::{Placement, Screen, Settings}};
 use sdl3::{event::{Event as Sdl, WindowEvent}, keyboard::{Keycode, Mod}, rect::Rect as Area, video::{Display, FullscreenType, WindowPos}};
 use std::{path::PathBuf, sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed}, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
 
@@ -311,26 +311,80 @@ fn wants_fullscreen(key: Option<Keycode>, keymod: Mod) -> bool {
     }
 }
 
-/// Opens the GPU and loads everything that lives there.
-fn load(window: &Window, settings: Settings) -> Result<(Gpu, Renderer, Game), String> {
+type Loaded = (Gpu, Renderer, Game);
+
+/// Opens the GPU and loads everything that lives there, while the window stays alive. `None`: the player did not want to wait.
+fn load(window: &Window, events: &mut sdl3::EventPump, unfocused: &mut Option<Instant>, settings: Settings) -> Result<Option<Loaded>, String> {
+    let start = Instant::now();
     let mut gpu = Gpu::new(Some(&window.sdl), window.sdl.size_in_pixels())?;
     gpu.tallest = window.video.displays().unwrap_or_default().iter().map(pixel_height).max().unwrap_or(0);
     let info = gpu.adapter.get_info();
-    log(&format!("GPU: {} ({:?}, {} {}), {}x{}", info.name, info.backend, info.driver, info.driver_info, gpu.size.0, gpu.size.1));
-    gpu.set_vsync(settings.video.vsync);
-    // Loading takes a moment: the night of the title screen instead of a white window.
-    gpu.fill(wgpu::Color { r: 0.004, g: 0.009, b: 0.018, a: 1.0 });
-    let mut r = Renderer::new(&gpu, settings.video.quality);
-    r.adaptive = true;
-    let mut g = Game::new(&gpu, &mut r);
+    log(&format!("GPU: {} ({:?}, {} {}), {}x{}, open in {:.1} s", info.name, info.backend, info.driver, info.driver_info, gpu.size.0, gpu.size.1, start.elapsed().as_secs_f32()));
+    let vsync = settings.video.vsync;
+    let mut splash = Splash::new(&gpu);
+    let worker = gpu.sibling();
+    if gpu.takes_turns() {
+        if let Some(t) = gpu.acquire() {
+            splash.draw(&gpu, &t.texture.create_view(&Default::default()));
+            gpu.present(t);
+        }
+        let (r, g) = prepare(&worker, settings);
+        gpu.set_vsync(vsync);
+        return Ok(Some((gpu, r, g)));
+    }
+    let work = std::thread::Builder::new().name("loading".into()).stack_size(16 << 20).spawn(move || prepare(&worker, settings)).map_err(|e| e.to_string())?;
+    let (mut quit, mut pictures) = (false, 0);
+    while !work.is_finished() {
+        for e in events.poll_iter() {
+            match e {
+                Sdl::Quit { .. } => quit = true,
+                Sdl::Window { win_event: WindowEvent::PixelSizeChanged(w, h), .. } => gpu.resize(w as u32, h as u32),
+                Sdl::Window { win_event: WindowEvent::FocusLost, .. } => *unfocused = Some(Instant::now()),
+                Sdl::Window { win_event: WindowEvent::FocusGained, .. } => *unfocused = None,
+                _ => {}
+            }
+        }
+        if quit && !ANDROID {
+            // The other thread cannot be stopped halfway, and nothing is left to save.
+            gpu.drop_surface();
+            std::process::exit(0)
+        }
+        // A phone takes the window away with the game in the background; the main loop deals with the rest.
+        if AWAY.load(Relaxed) { gpu.drop_surface() }
+        else if gpu.restore_surface(&window.sdl).is_ok() && !(!ANDROID && window.sdl.is_minimized()) && let Some(t) = gpu.acquire() {
+            splash.draw(&gpu, &t.texture.create_view(&Default::default()));
+            gpu.present(t);
+            pictures += 1;
+        }
+        std::thread::sleep(Duration::from_millis(12));
+    }
+    let (r, g) = work.join().map_err(|_| "the game could not be loaded")?;
+    log(&format!("loaded in {:.1} s, {pictures} pictures meanwhile", start.elapsed().as_secs_f32()));
+    gpu.set_vsync(vsync);
+    Ok((!quit).then_some((gpu, r, g)))
+}
+/// Everything that takes long, up to a first picture that nobody sees: drivers compile for that one.
+fn prepare(gpu: &Gpu, settings: Settings) -> (Renderer, Game) {
+    let start = Instant::now();
+    let done = |what: &str, part: f32| { log(&format!("{what}: {:.1} s", start.elapsed().as_secs_f32())); reached(part) };
+    let v = settings.video;
+    let mut r = Renderer::new(gpu, v.quality);
+    (r.adaptive, r.tuning, r.occlusion) = (true, v.tuning, v.occlusion);
+    done("renderer", 0.08);
+    let mut g = Game::new(gpu, &mut r);
+    done("game", 0.6);
+    let picture = gpu.offscreen();
+    r.render(gpu, &picture.create_view(&Default::default()), &g.frame(gpu.size, &TouchView::default(), Device::KeyboardMouse));
+    let _ = gpu.device.poll(wgpu::PollType::Poll);
+    done("first picture", 1.0);
     g.ui.adopt(settings);
-    Ok((gpu, r, g))
+    (r, g)
 }
 /// A driver that has just crashed may need a moment.
-fn load_again(window: &Window, settings: &Settings) -> Result<(Gpu, Renderer, Game), String> {
+fn load_again(window: &Window, events: &mut sdl3::EventPump, unfocused: &mut Option<Instant>, settings: &Settings) -> Result<Option<Loaded>, String> {
     let mut last = String::new();
     for _ in 0..5 {
-        match load(window, settings.clone()) { Ok(all) => return Ok(all), Err(e) => last = e }
+        match load(window, events, unfocused, settings.clone()) { Ok(all) => return Ok(all), Err(e) => last = e }
         std::thread::sleep(Duration::from_millis(700));
     }
     Err(last)
@@ -357,22 +411,22 @@ pub fn run(o: Options) -> Result<(), String> {
     let sdl = sdl3::init().map_err(|e| e.to_string())?;
     let video = sdl.video().map_err(|e| e.to_string())?;
     let mut window = Window::open(video.clone(), ANDROID || settings.video.fullscreen, settings.window, o.size)?;
-    let (mut gpu, mut r, mut g) = load(&window, settings)?;
-    let mut audio = Audio::new(Some(&sdl));
-    let mut input = InputState::new(Some(&sdl));
-    if let Some(w) = o.warp { g.ui.screen = Screen::Play; g.warp(w) } else { g.reopen(now()) }
-    let mut events = sdl.event_pump().map_err(|e| e.to_string())?;
     // SDL forgets its watchers when the last user of the event system goes away: this one stays.
     let event_system = sdl.event().map_err(|e| e.to_string())?;
     let watch = event_system.add_event_watch(watch_for_leaving);
+    let mut events = sdl.event_pump().map_err(|e| e.to_string())?;
+    // Since when another window has the keyboard.
+    let mut unfocused: Option<Instant> = None;
+    let Some((mut gpu, mut r, mut g)) = load(&window, &mut events, &mut unfocused, settings)? else { return Ok(()) };
+    let mut audio = Audio::new(Some(&sdl));
+    let mut input = InputState::new(Some(&sdl));
+    if let Some(w) = o.warp { g.ui.screen = Screen::Play; g.warp(w) } else { g.reopen(now()) }
     let started = Instant::now();
     let (mut last, mut n, mut active) = (Instant::now(), 0u32, true);
     let (mut returned, mut times_away) = (None, 0);
     // What the game itself takes for a frame, smoothed.
     let mut busy = Duration::ZERO;
     let mut pace = Pace { next: Instant::now() };
-    // Since when another window has the keyboard.
-    let mut unfocused: Option<Instant> = None;
     // How often the GPU was lost lately, and when.
     let mut losses = (0, started);
     (g.ui.refresh, input.density) = (window.refresh(), window.sdl.pixel_density());
@@ -422,7 +476,8 @@ pub fn run(o: Options) -> Result<(), String> {
             if losses.0 > 3 { return Err("the graphics driver stopped working".into()) }
             g.leave(Some(now()));
             gpu.drop_surface();
-            (gpu, r, g) = load_again(&window, g.ui.settings())?;
+            let Some(all) = load_again(&window, &mut events, &mut unfocused, g.ui.settings())? else { break };
+            (gpu, r, g) = all;
             g.reopen(now());
             (last, returned) = (Instant::now(), Some(n));
         }

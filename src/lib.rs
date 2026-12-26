@@ -1,6 +1,6 @@
 pub mod anim; pub mod app; pub mod assets; pub mod audio; pub mod camera; pub mod character; pub mod combat; pub mod enemies; pub mod game; pub mod mood; pub mod music;
 pub mod gpu; pub mod i18n; pub mod input;
-pub mod journal; pub mod particles; pub mod player; pub mod render; pub mod types; pub mod ui; pub mod voice; pub mod world;
+pub mod journal; pub mod loading; pub mod particles; pub mod player; pub mod render; pub mod types; pub mod ui; pub mod voice; pub mod world;
 #[cfg(test)]
 mod budget;
 

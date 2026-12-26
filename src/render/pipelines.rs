@@ -1,7 +1,7 @@
 //! Bind group layouts, shader modules and the pipeline cache.
 use super::uniforms::{Globals, Instance, ParticleU, PostU, SkinU, UiU};
 use crate::{gpu::Gpu, types::*};
-use std::collections::HashMap;
+use std::{collections::{HashMap, HashSet}, sync::atomic::{AtomicUsize, Ordering::Relaxed}};
 use wgpu::{BindingType, ShaderStages, vertex_attr_array};
 
 pub const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
@@ -250,6 +250,27 @@ fn build(device: &wgpu::Device, d: Desc) -> wgpu::RenderPipeline {
     })
 }
 
+/// `make` for every item, on several threads: drivers take their time to compile, and there are dozens of pipelines.
+fn together<T: Sync, R: Send>(gpu: &Gpu, items: &[T], make: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    // One core stays free for the window.
+    let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let workers = cores.saturating_sub(1).clamp(1, 8).min(items.len());
+    if workers < 2 || gpu.takes_turns() {
+        return items.iter().map(make).collect();
+    }
+    let next = AtomicUsize::new(0);
+    let work = || {
+        let turn = || Some(next.fetch_add(1, Relaxed)).filter(|i| *i < items.len());
+        std::iter::from_fn(turn).map(|i| (i, make(&items[i]))).collect::<Vec<_>>()
+    };
+    let mut made: Vec<(usize, R)> = std::thread::scope(|s| {
+        let threads: Vec<_> = (0..workers).map(|_| s.spawn(work)).collect();
+        threads.into_iter().flat_map(|t| t.join().expect("a pipeline")).collect()
+    });
+    made.sort_by_key(|(i, _)| *i);
+    made.into_iter().map(|(_, r)| r).collect()
+}
+
 const PREMULTIPLIED: wgpu::BlendState = wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING;
 
 impl Pipelines {
@@ -325,19 +346,17 @@ impl Pipelines {
         if self.ui.is_none() {
             self.ui = Some(self.build_ui(gpu));
         }
-        for pass in [PostPass::Bright, PostPass::Down, PostPass::Up, PostPass::Shafts, PostPass::Smooth, PostPass::Occlude, PostPass::Soften, PostPass::Composite, PostPass::Enlarge] {
-            if !self.post.contains_key(&pass) {
-                let p = self.build_post(gpu, pass);
-                self.post.insert(pass, p);
-            }
-        }
+        let post = [PostPass::Bright, PostPass::Down, PostPass::Up, PostPass::Shafts, PostPass::Smooth, PostPass::Occlude, PostPass::Soften, PostPass::Composite, PostPass::Enlarge];
+        let missing: Vec<PostPass> = post.into_iter().filter(|p| !self.post.contains_key(p)).collect();
+        let built = together(gpu, &missing, |p| self.build_post(gpu, *p));
+        self.post.extend(missing.into_iter().zip(built));
     }
 
-    pub fn ensure_mesh(&mut self, gpu: &Gpu, key: MeshKey) {
-        if !self.scene.meshes.contains_key(&key) {
-            let p = self.build_mesh(gpu, key);
-            self.scene.meshes.insert(key, p);
-        }
+    pub fn ensure_meshes(&mut self, gpu: &Gpu, keys: impl IntoIterator<Item = MeshKey>) {
+        let missing: HashSet<MeshKey> = keys.into_iter().filter(|k| !self.scene.meshes.contains_key(k)).collect();
+        let missing: Vec<MeshKey> = missing.into_iter().collect();
+        let built = together(gpu, &missing, |k| self.build_mesh(gpu, *k));
+        self.scene.meshes.extend(missing.into_iter().zip(built));
     }
 
     pub fn mesh(&self, key: &MeshKey) -> Option<&wgpu::RenderPipeline> { self.scene.meshes.get(key) }
