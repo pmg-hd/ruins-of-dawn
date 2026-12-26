@@ -45,12 +45,11 @@ impl Gpu {
     pub fn new(window: Option<&sdl3::video::Window>, size: (u32, u32)) -> Result<Self, String> {
         let any = wgpu::InstanceDescriptor::new_without_display_handle_from_env();
         // Asking every driver interface there is takes seconds on some PCs. Vulkan alone will do, unless it only offers the processor.
+        // Not on Android: a window that has been given to one of them is not free at once for the next.
         let quick = wgpu::InstanceDescriptor { backends: any.backends & wgpu::Backends::VULKAN, ..wgpu::InstanceDescriptor::new_without_display_handle_from_env() };
         let real = |a: &wgpu::Adapter| a.get_info().device_type != wgpu::DeviceType::Cpu;
-        let (instance, surface, adapter) = match Self::find(quick, window) {
-            Ok(found) if real(&found.2) => found,
-            _ => Self::find(any, window)?,
-        };
+        let shortcut = if cfg!(target_os = "android") { None } else { Self::find(quick, window).ok().filter(|f| real(&f.2)) };
+        let (instance, surface, adapter) = shortcut.map_or_else(|| Self::find(any, window), Ok)?;
         let limits = wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits());
         let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
             label: Some("ruins"),
