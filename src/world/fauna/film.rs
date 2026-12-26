@@ -42,7 +42,7 @@ fn film() {
     let gpu = Gpu::new(None, size).expect("a GPU");
     let mut r = Renderer::new(&gpu, Quality::High);
     let mut ph = Physics::new();
-    let mut w = World::new(&gpu, &mut r, &mut ph);
+    let mut w = World::new(&gpu, &mut r, &mut ph, crate::chapter::tested());
     let tex = gpu.offscreen();
     let view = tex.create_view(&Default::default());
     let (start, every, count) = (number("start", 0.0) as u32, number("every", 4.0) as u32, number("count", 12.0) as u32);

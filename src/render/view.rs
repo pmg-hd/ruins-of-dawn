@@ -86,7 +86,7 @@ pub fn outside(env: &Environment, eye: Vec3) -> Environment {
         return *env;
     }
     let steps = |way: f32| (0..40).map(move |k| eye + Vec3::Z * (k as f32 * 4.0 * way));
-    let open = steps(-1.0).chain(steps(1.0)).map(sky::environment).find(|e| e.indoor <= 0.0).unwrap_or_default();
+    let open = steps(-1.0).chain(steps(1.0)).map(|p| sky::environment(env.chapter, p)).find(|e| e.indoor <= 0.0).unwrap_or_default();
     // Blended over the first steps past a threshold, where the light of the hall takes over.
     sky::blend(env, &open, (env.indoor * 8.0).min(1.0))
 }
@@ -180,8 +180,8 @@ mod tests {
 
     #[test]
     fn openings_show_the_sky_outside() {
-        let at = |z: f32| outside(&sky::environment(Vec3::Z * z), Vec3::Z * z);
-        let (day, dawn) = (sky::environment(Vec3::ZERO), sky::environment(Vec3::Z * 400.0));
+        let at = |z: f32| outside(&sky::environment(Default::default(), Vec3::Z * z), Vec3::Z * z);
+        let (day, dawn) = (sky::environment(Default::default(), Vec3::ZERO), sky::environment(Default::default(), Vec3::Z * 400.0));
         for (z, sky) in [(205.0, day), (240.0, day), (310.0, day), (353.0, day), (361.0, dawn), (376.0, dawn), (400.0, dawn), (428.0, dawn), (440.0, dawn)] {
             assert!(at(z).sky_top.distance(sky.sky_top) < 0.02 && at(z).sun_dir.distance(sky.sun_dir) < 0.05, "{z}");
         }

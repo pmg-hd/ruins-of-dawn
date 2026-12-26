@@ -130,6 +130,21 @@ pub fn heart() -> Model {
     m
 }
 
+/// What the court keeps: a seed of light in a cup of golden roots.
+pub fn seed() -> Model {
+    let mut m = Model::new();
+    buf(&mut m, Mat::Glow).lathe(at0(), &[(0.0, -0.3), (0.16, -0.12), (0.2, 0.04), (0.11, 0.22), (0.0, 0.36)], 12, true);
+    for k in 0..6 {
+        let rot = Quat::from_rotation_y(k as f32 / 6.0 * TAU);
+        let root: Vec<Vec3> = (0..=10)
+            .map(|i| i as f32 / 10.0)
+            .map(|t| rot * vec3(0.05 + 0.3 * (t * PI * 0.8).sin(), -0.48 + 0.72 * t, 0.16 * (t * 4.0).sin()))
+            .collect();
+        buf(&mut m, Mat::Gold).tube(&root, 0.04, 0.012, 6);
+    }
+    m
+}
+
 /// Standing stone that lights up when its checkpoint is reached.
 pub fn waystone(lit: bool) -> Model {
     let mut m = Model::new();

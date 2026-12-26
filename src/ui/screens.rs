@@ -1,6 +1,6 @@
 //! Drawing of the title, menus, death screen and ending.
 use super::{
-    SECRETS_TOTAL, Screen, Ui, View,
+    Screen, Ui, View,
     hud::play_time,
     icons::{self, Icon, IconSet},
     logo,
@@ -62,6 +62,8 @@ const CREDITS: [(&str, &str); 6] = [
 ];
 
 /// Seconds before the ending accepts input, so that nobody skips it by accident.
+/// Seconds that the title card of a chapter stays.
+pub const CARD: f32 = 4.4;
 pub const ENDING_DELAY: f32 = 3.0;
 pub const DEAD_DELAY: f32 = 0.5;
 /// Seconds until she returns to the checkpoint by herself, unless the player is about to choose something else.
@@ -352,7 +354,23 @@ impl Ui {
         });
     }
 
+    /// When and where a chapter begins.
+    pub(super) fn draw_card(&self, p: &mut Painter, t: f32) {
+        let [when, name] = self.chapter.card();
+        let show = ease_in_out(ramp(t, 0.3, 0.9)) * (1.0 - ramp(t, CARD - 1.0, 0.8));
+        let c = vec2(p.w * 0.5, p.h * 0.5 - 24.0);
+        p.with_alpha(show, |p| {
+            let style = sans(24.0).color(theme::MIST).tracking(0.12).fit(p.fonts, crate::i18n::t(when), p.w - 160.0);
+            p.text(c - vec2(0.0, 44.0), Align::Center, &style, crate::i18n::t(when));
+            let style = display(56.0).color(theme::GOLD_BRIGHT).tracking(0.06 + 0.02 * t).shadow(0.8);
+            let style = style.fit(p.fonts, crate::i18n::t(name), p.w - 160.0);
+            p.text(c + vec2(0.0, 14.0), Align::Center, &style, crate::i18n::t(name));
+            logo::rule(p, c + vec2(0.0, 66.0), 520.0, ramp(t, 0.5, 1.2));
+        });
+    }
+
     fn draw_ending(&self, p: &mut Painter, view: &View, icons: &IconSet) {
+        let [title_key, text_key] = self.chapter.ending();
         let show = ease_in_out(ramp(self.age, 0.4, 1.2));
         let (dark, clear) = (theme::ABYSS.with_w(0.8 * show), theme::ABYSS.with_w(0.0));
         p.gradient(Rect::new(0.0, 0.0, p.w, 230.0), [dark, dark, clear, clear]);
@@ -366,17 +384,17 @@ impl Ui {
                 .color(theme::GOLD_BRIGHT)
                 .tracking(0.08)
                 .shadow(0.8);
-            let title = title.fit(p.fonts, t("ui.ending.title"), p.w - 120.0);
-            p.text(c, Align::Center, &title, t("ui.ending.title"));
+            let title = title.fit(p.fonts, t(title_key), p.w - 120.0);
+            p.text(c, Align::Center, &title, t(title_key));
             logo::rule(p, c + vec2(0.0, 40.0), 620.0, ramp(self.age, 0.8, 1.2));
             let sub = sans(20.0)
                 .shadow(0.8)
-                .fit(p.fonts, t("ui.ending.text"), p.w - 120.0);
+                .fit(p.fonts, t(text_key), p.w - 120.0);
             p.text(
                 c + vec2(0.0, 72.0),
                 Align::Center,
                 &sub,
-                t("ui.ending.text"),
+                t(text_key),
             );
         });
         let width = ((p.w - 60.0) * 0.36).min(400.0);
@@ -424,7 +442,7 @@ impl Ui {
         let mut lines = vec![
             (
                 "ui.stats.secrets",
-                format!("{}/{SECRETS_TOTAL}", whole(view.hud.secrets)),
+                format!("{}/{}", whole(view.hud.secrets), view.hud.secrets_total),
             ),
             ("ui.stats.gems", whole(view.hud.gems)),
         ];
@@ -675,7 +693,7 @@ fn draw_journal(p: &mut Painter, view: &View, icons: &IconSet) {
         (icons::gem, hud.gems.to_string(), "ui.stats.gems"),
         (
             icons::secret,
-            format!("{}/{SECRETS_TOTAL}", hud.secrets),
+            format!("{}/{}", hud.secrets, hud.secrets_total),
             "ui.stats.secrets",
         ),
     ];

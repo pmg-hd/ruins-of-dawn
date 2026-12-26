@@ -249,7 +249,7 @@ impl Enemies {
                 inbox.zones.push(*zone);
                 true
             }
-            Event::Checkpoint(id) => {
+            Event::Checkpoint(id) | Event::Progress(id) => {
                 self.checkpoint = *id;
                 true
             }
@@ -335,6 +335,26 @@ impl Enemies {
         })
     }
 
+    /// Back to a checkpoint of a level without an order. `won`: zones whose fight is over; `again`: those that start over. Whoever else fell
+    /// stays down.
+    pub fn reset_open(&mut self, checkpoint: u32, won: &[u32], again: &[u32]) {
+        self.checkpoint = checkpoint;
+        for e in &mut self.encounters {
+            e.active = false;
+            if won.contains(&e.zone) {
+                e.cleared = Some(0);
+            } else if again.contains(&e.zone) {
+                e.cleared = None;
+            }
+        }
+        self.calm();
+    }
+    /// Everybody stands up again, for a new game.
+    pub fn forget(&mut self) {
+        self.encounters.iter_mut().for_each(|e| e.cleared = None);
+        self.hints.clear();
+    }
+
     /// Back to a checkpoint: encounters cleared before reaching it stay cleared, the rest start over.
     pub fn reset(&mut self, checkpoint: u32) {
         self.checkpoint = checkpoint;
@@ -345,6 +365,9 @@ impl Enemies {
         if checkpoint == 0 {
             self.hints.clear();
         }
+        self.calm();
+    }
+    fn calm(&mut self) {
         self.tokens = Tokens::default();
         self.hazards.clear();
         self.drops.clear();

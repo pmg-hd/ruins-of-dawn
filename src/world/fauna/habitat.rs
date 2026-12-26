@@ -1,6 +1,7 @@
 //! Finds the places where each animal belongs in the data of the level: flowers, bare ground, ruins, treetops, shade, water and lamps.
 use super::{Dice, gliders::Circle};
 use crate::{
+    chapter::Chapter,
     types::*,
     world::{
         level::{
@@ -84,10 +85,7 @@ pub struct Habitat {
     pub sky: Vec<Circle>,
 }
 
-fn outdoors(p: Vec3) -> bool {
-    // The light changes some steps behind the door of the temple, and birds have no business in its porch.
-    sky::environment(p + Vec3::Z * 8.0).indoor < 0.02
-}
+
 /// Keeps what lies farther than `gap` from everything kept before.
 fn apart<T>(list: impl IntoIterator<Item = T>, gap: f32, at: impl Fn(&T) -> Vec3) -> Vec<T> {
     let mut out: Vec<T> = vec![];
@@ -107,12 +105,20 @@ pub fn open_air(ph: &Physics, p: Vec3) -> bool {
 }
 
 /// The way Kaia walks, as points one metre apart.
-struct Route(Vec<Vec3>);
+struct Route(Vec<Vec3>, Chapter);
 impl Route {
+    fn outdoors(&self, p: Vec3) -> bool {
+        // The light changes some steps behind the door of the temple, and birds have no business in its porch.
+        let porch = if self.1 == Chapter::Prologue { 8.0 } else { 0.0 };
+        self.light(p + Vec3::Z * porch).indoor < 0.02
+    }
+    fn light(&self, p: Vec3) -> Environment {
+        sky::environment(self.1, p)
+    }
     fn new(level: &Level) -> Self {
         let legs = level.route.iter().filter(|l| l.how == Move::Walk);
         let steps = |a: Vec3, b: Vec3| (0..=(a.distance(b) as i32)).map(move |k| a + (b - a).normalize_or_zero() * k as f32);
-        Self(legs.flat_map(|l| steps(l.from, l.to)).collect())
+        Self(legs.flat_map(|l| steps(l.from, l.to)).collect(), level.chapter)
     }
     fn near(&self, p: Vec3, reach: f32) -> bool {
         self.0.iter().any(|q| q.distance_squared(p) < reach * reach)
@@ -233,7 +239,7 @@ impl Habitat {
 
 /// Where people walk there is no grass, and small birds show.
 fn ground_spots(route: &Route, turf: &Turf, ph: &Physics, dice: &mut Dice, out: &mut Vec<Probe>) {
-    for p in route.0.iter().filter(|p| outdoors(**p)) {
+    for p in route.0.iter().filter(|p| route.outdoors(**p)) {
         for _ in 0..3 {
             // A little to the side, where Kaia does not hide them from the camera.
             let (a, r) = (dice.around(), dice.range(1.0, 3.6));
@@ -259,7 +265,7 @@ fn tops(level: &Level, route: &Route, out: &mut Vec<Probe>) {
     for c in level.colliders.iter().filter(|c| c.surface == Surface::Stone) {
         let Collider { shape: Shape::Box { center, half, rot }, .. } = c else { continue };
         let top = *center + *rot * (Vec3::Y * half.y);
-        if half.x.min(half.z) > 1.1 || !outdoors(top) || burning(top) || !route.near(top, 13.0) {
+        if half.x.min(half.z) > 1.1 || !route.outdoors(top) || burning(top) || !route.near(top, 13.0) {
             continue;
         }
         let along = |h: f32| {
@@ -270,7 +276,7 @@ fn tops(level: &Level, route: &Route, out: &mut Vec<Probe>) {
             out.push(Probe::new(top + *rot * vec3(x, 0.0, z), (-0.35, 0.95), false));
         }
     }
-    for (foot, h) in trees(level).filter(|(foot, _)| outdoors(*foot) && route.near(*foot, 16.0)) {
+    for (foot, h) in trees(level).filter(|(foot, _)| route.outdoors(*foot) && route.near(*foot, 16.0)) {
         for d in [Vec3::ZERO, vec3(0.5, 0.0, 0.3), vec3(-0.4, 0.0, 0.5), vec3(0.1, 0.0, -0.6), vec3(-0.7, 0.0, -0.2)] {
             out.push(Probe::new(foot + d, (h, h * 3.0), true));
         }
@@ -334,7 +340,7 @@ fn stones(level: &Level, route: &Route, ph: &Physics) -> Vec<Stone> {
     let warm = |s: &Stone| {
         let top = s.at + s.rot * (Vec3::Y * s.half.y);
         let open = ph.ray(top + Vec3::Y * 1.5, Vec3::NEG_Y, 3.0).is_some_and(|h| (h.point.y - top.y).abs() < 0.03);
-        open && outdoors(top) && route.near(top, 10.0) && ph.ray(top + Vec3::Y * 0.05, -sky::environment(top).sun_dir, 80.0).is_none()
+        open && route.outdoors(top) && route.near(top, 10.0) && ph.ray(top + Vec3::Y * 0.05, -route.light(top).sun_dir, 80.0).is_none()
     };
     apart(list.filter(warm), 5.0, |s| s.at)
 }
@@ -342,7 +348,7 @@ fn stones(level: &Level, route: &Route, ph: &Physics) -> Vec<Stone> {
 /// Where the earth is bare next to thick grass, in the open.
 fn glades(level: &Level, route: &Route, lawns: &Lawns, ph: &Physics, dice: &mut Dice) -> Vec<Glade> {
     let mut edge = vec![];
-    for p in route.0.iter().filter(|p| outdoors(**p)) {
+    for p in route.0.iter().filter(|p| route.outdoors(**p)) {
         for _ in 0..6 {
             let (a, r) = (dice.around(), dice.range(1.0, 7.0));
             let q = *p + vec3(a.sin(), 0.0, a.cos()) * r;
@@ -388,7 +394,7 @@ fn shores(level: &Level, route: &Route, lawns: &Lawns) -> Vec<Shore> {
 
 fn lamps(level: &Level, route: &Route) -> Vec<Vec3> {
     let all = level.lamps.iter().map(|l| l.pos).chain(level.fires.iter().map(|f| f.pos + Vec3::Y * 0.6));
-    apart(all.filter(|p| sky::environment(*p).indoor > 0.7 && route.near(*p, 9.0)), 9.5, |p| *p)
+    apart(all.filter(|p| route.light(*p).indoor > 0.7 && route.near(*p, 9.0)), 9.5, |p| *p)
 }
 
 /// Middle of a swarm that strays 1.5 m up and down.
@@ -400,7 +406,7 @@ fn hall(lamp: Vec3, ph: &Physics) -> Vec3 {
 /// Rounds over the void: around the waterfalls, and now and then on the open side.
 fn circles(level: &Level, route: &Route, dice: &mut Dice) -> Vec<Circle> {
     let falls = level.waterfalls.iter().map(|w| w.top + w.out * 20.0 + Vec3::Y * 4.0);
-    let open = route.0.iter().filter(|p| outdoors(**p)).step_by(45).enumerate().map(|(k, p)| *p + vec3(if k % 3 == 2 { -44.0 } else { 40.0 }, 11.0, 14.0));
+    let open = route.0.iter().filter(|p| route.outdoors(**p)).step_by(45).enumerate().map(|(k, p)| *p + vec3(if k % 3 == 2 { -44.0 } else { 40.0 }, 11.0, 14.0));
     let visible = |p: &Vec3| p.z < 225.0 || p.z > 372.0;
     apart(open.chain(falls).filter(visible), 34.0, |p| *p).into_iter().map(|c| Circle::new(c, dice)).collect()
 }

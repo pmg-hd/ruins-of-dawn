@@ -216,6 +216,9 @@ impl Shot {
         edit(&mut self.hud);
         self
     }
+    fn lang(self, lang: Lang) -> Self {
+        Self { lang, ..self }
+    }
     fn prepare(self, prepare: fn(&mut Ui)) -> Self {
         Self { prepare, ..self }
     }
@@ -581,6 +584,18 @@ fn shots() -> Vec<Shot> {
             brightness: 0.0,
             ..Shot::new("dead_es_4x3", Dead).size(800, 600).es()
         },
+        Shot::new("chapter", Play).prepare(|u| u.open_chapter()).at(2.2),
+        Shot::new("chapter_es", Play)
+            .prepare(|u| {
+                u.chapter = Chapter::Court;
+                u.open_chapter();
+            })
+            .lang(Lang::Es)
+            .at(2.2),
+        Shot::new("ending_court", Ending)
+            .prepare(|u| u.chapter = Chapter::Court)
+            .lang(Lang::Es)
+            .at(6.0),
         Shot::new("ending", Ending).prepare(ended).at(6.0),
         Shot::new("ending_es_4x3", Ending)
             .size(800, 600)

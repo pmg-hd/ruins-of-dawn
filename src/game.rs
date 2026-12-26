@@ -2,7 +2,7 @@
 //!
 //! The screen has its own beat. A step runs as soon as its time begins, and each frame shows the moment it stands for between the last
 //! two steps (`Motion`): movement stays even at every frame rate and in slow motion.
-use crate::{anim::Animator, audio::{Audio, Surroundings}, camera::CameraRig, character::Kaia, combat::Combat, enemies::Enemies, gpu::Gpu, input::TouchView, mood::{Facts, NEAR, Reader},
+use crate::{anim::Animator, audio::{Audio, Surroundings}, camera::CameraRig, chapter::Chapter, character::Kaia, combat::Combat, enemies::Enemies, gpu::Gpu, input::TouchView, mood::{Facts, NEAR, Reader},
     player::Player, render::Renderer, types::*, ui::{Hud, Run, Screen, TouchLayout, Ui, UiAction, Video, touch::{Layout, Situation}}, voice::{Line, Voice}, world::{World, physics::Physics}};
 use std::collections::HashMap;
 
@@ -11,9 +11,14 @@ pub const STEP: f32 = 1.0 / 60.0;
 const SLACK: f32 = 1e-4;
 
 /// Changes the platform layer has to apply.
-#[derive(Clone, Copy, Debug, PartialEq)] pub enum Request { Exit, Video(Video), Rumble(f32, f32) }
+#[derive(Clone, Copy, Debug, PartialEq)] pub enum Request { Exit, /// Loads another chapter and then hands it `Game::trip`.
+    Travel(Chapter), Video(Video), Rumble(f32, f32) }
+
+/// Why another chapter is loaded.
+#[derive(Clone, Debug, PartialEq)] pub enum Trip { NewGame, Next(Box<Run>), Continue }
 
 pub struct Game {
+    pub trip: Option<Trip>,
     pub world: World, pub ph: Physics, pub player: Player, pub cam: CameraRig, pub enemies: Enemies, pub combat: Combat, pub kaia: Kaia,
     pub anim: Animator, pub ui: Ui, pub checkpoint: u32, pub particles: crate::particles::Particles,
     time: f32, /// How far the picture is ahead of the simulation; mostly negative.
@@ -89,12 +94,14 @@ fn pairs<T>(old: &[T], new: &[T], same: impl Fn(&T, &T) -> bool, mut f: impl FnM
 }
 
 impl Game {
-    pub fn new(gpu: &Gpu, r: &mut Renderer) -> Self {
+    pub fn new(gpu: &Gpu, r: &mut Renderer, chapter: Chapter) -> Self {
         let mut ph = Physics::new();
-        let world = World::new(gpu, r, &mut ph);
+        let world = World::new(gpu, r, &mut ph, chapter);
         ph.step(STEP);
         let c = world.checkpoints[0];
-        Self { enemies: Enemies::new(gpu, r), combat: Combat::new(gpu, r), kaia: Kaia::new(gpu, r), ui: Ui::new(gpu, r), anim: Animator::new(),
+        let mut ui = Ui::new(gpu, r);
+        ui.chapter = chapter;
+        Self { trip: None, enemies: Enemies::new(gpu, r), combat: Combat::new(gpu, r), kaia: Kaia::new(gpu, r), ui, anim: Animator::new(),
             player: Player::new(c.pos, c.yaw), cam: CameraRig::new(c.yaw), world, ph, checkpoint: 0, particles: Default::default(),
             time: 0.0, acc: 0.0, motion: Motion::default(), slowmo: 0.0, hurt: 0.0, fade: 1.0, dead_t: 0.0, mood: Reader::default(), voice: Voice::default(), voice_gain: 1.0, stats: Stats::default(), pending: Input::default(), grass: None }
     }
@@ -104,7 +111,7 @@ impl Game {
         let c = self.world.checkpoints.iter().copied().find(|c| c.id == id).unwrap_or(self.world.checkpoints[0]);
         self.checkpoint = c.id;
         self.world.restore(c.id, &mut self.ph);
-        self.enemies.reset(c.id);
+        if self.world.chapter().open() { self.enemies.reset_open(c.id, &self.world.fights(true), &self.world.fights(false)) } else { self.enemies.reset(c.id) }
         self.ph.step(STEP);
         self.player.respawn(c.pos, c.yaw);
         self.combat.aim = None; self.combat.locked = None;
@@ -119,19 +126,46 @@ impl Game {
         self.player = Player::new(c.pos, c.yaw);
         self.stats = Stats::default();
         self.world.renew();
+        self.enemies.forget();
         self.warp(c.id);
     }
     pub fn stats(&self) -> Stats { self.stats }
 
     fn progress(&self, left: Option<u64>) -> Run {
         let p = &self.player;
-        Run { checkpoint: self.checkpoint, gems: p.gems, secrets: p.secrets, medkits: p.medkits, taken: self.world.taken(), stats: self.stats, left }
+        Run { chapter: self.world.chapter(), deeds: self.world.deeds(), checkpoint: self.checkpoint, gems: p.gems, secrets: p.secrets, medkits: p.medkits, taken: self.world.taken(), stats: self.stats, left }
     }
     fn resume(&mut self, run: &Run) {
+        if self.world.chapter().open() { self.world.renew(); self.world.restore_deeds(run.checkpoint, &run.deeds, &mut self.ph) }
         self.warp(run.checkpoint);
         self.world.set_taken(&run.taken);
         (self.player.gems, self.player.secrets, self.player.medkits) = (run.gems, run.secrets, run.medkits.max(1));
         self.stats = run.stats;
+    }
+
+    /// Goes to the start of the story, which may have to be loaded first.
+    fn begin(&mut self, req: &mut Vec<Request>) {
+        if self.world.chapter() != Chapter::Prologue { return self.travel(Chapter::Prologue, Trip::NewGame, req) }
+        self.new_game();
+        self.ui.screen = Screen::Play;
+        self.ui.open_chapter()
+    }
+    fn travel(&mut self, to: Chapter, why: Trip, req: &mut Vec<Request>) {
+        self.trip = Some(why);
+        req.push(Request::Travel(to))
+    }
+    /// What she takes along to the next chapter: everything but the secrets, which each level counts by itself.
+    fn luggage(&self, to: Chapter) -> Run {
+        Run { chapter: to, checkpoint: 0, secrets: 0, taken: vec![], deeds: vec![], ..self.progress(None) }
+    }
+    /// The first moment in a chapter that was loaded for `why`.
+    pub fn arrive(&mut self, why: Trip) {
+        match why {
+            Trip::NewGame => { self.new_game(); self.ui.open_chapter() }
+            Trip::Next(run) => { self.new_game(); self.resume(&run); self.ui.set_run(Some(*run)); self.ui.open_chapter() }
+            Trip::Continue => if let Some(run) = self.ui.saved_run().cloned() { self.resume(&run) },
+        }
+        self.ui.screen = Screen::Play
     }
 
     /// Pauses and saves. `at`: the player went to another app and may come back; `None`: the game closes.
@@ -144,7 +178,8 @@ impl Game {
     /// Android ends waiting apps when it needs their memory. After a short absence the player finds the game as it was, not the title.
     pub fn reopen(&mut self, now: u64) {
         const SHORT: u64 = 60 * 60;
-        let Some(run) = self.ui.saved_run().filter(|r| r.left.is_some_and(|t| now.saturating_sub(t) < SHORT)).cloned() else { return };
+        let here = self.world.chapter();
+        let Some(run) = self.ui.saved_run().filter(|r| r.chapter == here && r.left.is_some_and(|t| now.saturating_sub(t) < SHORT)).cloned() else { return };
         self.resume(&run);
         self.ui.screen = Screen::Pause;
     }
@@ -216,13 +251,18 @@ impl Game {
 
     fn ui_action(&mut self, a: UiAction, audio: &mut Audio, req: &mut Vec<Request>) {
         match a {
-            UiAction::NewGame => { self.new_game(); self.ui.screen = Screen::Play }
+            UiAction::NewGame => self.begin(req),
             UiAction::Resume => self.ui.screen = Screen::Play,
             // The menus have already moved on to `Screen::Play` by now.
             UiAction::Continue => {
-                if let Some(run) = self.ui.saved_run().cloned() { self.resume(&run) }
+                match self.ui.saved_run().cloned() {
+                    Some(run) if run.chapter != self.world.chapter() => return self.travel(run.chapter, Trip::Continue, req),
+                    Some(run) => self.resume(&run),
+                    None => {}
+                }
                 self.ui.screen = Screen::Play
             }
+            UiAction::NextChapter => if let Some(to) = self.world.chapter().next() { self.travel(to, Trip::Next(Box::new(self.luggage(to))), req) },
             UiAction::RestartCheckpoint => { self.warp(self.checkpoint); self.ui.screen = Screen::Play }
             UiAction::QuitToTitle => { self.leave(None); self.new_game(); self.ui.screen = Screen::Title }
             UiAction::Exit => req.push(Request::Exit),
@@ -293,6 +333,9 @@ impl Game {
         self.world.guest = Presence { pos: self.player.pos, vel: self.player.vel, crouching: self.player.crouching };
         self.world.update(STEP, &mut self.ph, self.player.pos, self.enemies.alive(), ev);
         self.ph.step(STEP);
+        // She waits while the title card of the chapter hides her.
+        let (still, hidden) = (Input::default(), self.ui.curtain() > 0.6);
+        let i = if hidden { &still } else { i };
         self.combat.update(STEP, i, &mut self.player, &self.cam.cam, &mut self.enemies, &self.ph, ev);
         self.player.update(STEP, i, self.cam.yaw, self.combat.aim, &mut self.world, &mut self.ph, ev);
         self.enemies.update(STEP, self.player.pos, &self.world, &self.ph, ev);
@@ -335,11 +378,17 @@ impl Game {
             Event::Rumble(s, t) => req.push(Request::Rumble(s, t)),
             Event::EnemyDied(_) => self.stats.kills += 1,
             Event::Checkpoint(id) => { self.checkpoint = id; self.ui.set_run(Some(self.progress(None))) }
+            Event::Progress(id) => { self.checkpoint = id; self.ui.set_run(Some(self.progress(None))) }
             Event::Say(l) => self.ui.say(l),
             Event::Hint(l) => self.ui.hint(l),
             Event::Pickup(p) => match p { Pickup::Gem => self.player.gems += 1, Pickup::Medkit => self.player.medkits = (self.player.medkits + 1).min(5), Pickup::Secret => self.player.secrets += 1 },
             Event::SlowMo(t) => self.slowmo = self.slowmo.max(t),
-            Event::RelicTaken => { self.ui.stats = Some(self.stats); self.ui.screen = Screen::Ending }
+            Event::RelicTaken => {
+                self.ui.stats = Some(self.stats);
+                self.ui.screen = Screen::Ending;
+                // Whoever closes the game here goes on with the next chapter.
+                if let Some(to) = self.world.chapter().next() { self.ui.set_run(Some(self.luggage(to))) }
+            }
             Event::Trigger(_) | Event::HitEnemy { .. } | Event::HurtPlayer { .. } | Event::Burst(..) => {}
         } }
     }
@@ -375,10 +424,10 @@ impl Game {
         self.motion.rewind(self.late(), &mut f);
         f.time -= self.late() * STEP;
         f.player_pos = self.seen_player().0;
-        (f.hurt, f.fade, f.slowmo) = (self.hurt, self.fade, if self.slowmo > 0.0 { 1.0 } else { 0.0 });
+        (f.hurt, f.fade, f.slowmo) = (self.hurt, self.fade.max(self.ui.curtain()), if self.slowmo > 0.0 { 1.0 } else { 0.0 });
         let aspect = size.0 as f32 / size.1.max(1) as f32;
         let lock = self.lock().and_then(|t| project(&self.cam.cam, aspect, t.pos).map(|p| (p, t.hp)));
-        let hud = Hud { hp: self.player.hp, medkits: self.player.medkits, gems: self.player.gems, secrets: self.player.secrets, focus: self.combat.focus,
+        let hud = Hud { hp: self.player.hp, medkits: self.player.medkits, gems: self.player.gems, secrets: self.player.secrets, secrets_total: self.world.secrets(), focus: self.combat.focus,
             heat: self.combat.heat, prompt: self.combat.prompt.or(self.player.prompt), objective: self.world.objective, boss: self.enemies.boss(), lock, cover: self.world.cover(),
             fight: self.enemies.in_combat(), reticle: self.combat.aim.is_some() };
         self.ui.grapple_mark = self.player.grapple_at.and_then(|p| project(&self.cam.cam, aspect, p));
@@ -408,7 +457,7 @@ mod tests {
     fn the_view_stays_where_it_is_and_a_new_game_is_new() {
         let Ok(gpu) = Gpu::new(None, (64, 64)) else { return eprintln!("no GPU: skipped") };
         let mut r = Renderer::new(&gpu, Quality::Low);
-        let (mut g, mut audio) = (Game::new(&gpu, &mut r), Audio::new(None));
+        let (mut g, mut audio) = (Game::new(&gpu, &mut r, Default::default()), Audio::new(None));
         g.ui.screen = Screen::Play;
         g.warp(5);
         let (yaw, idle) = (g.cam.yaw, Input::default());
@@ -439,7 +488,7 @@ mod tests {
     fn she_moves_evenly_at_every_frame_rate() {
         let Ok(gpu) = Gpu::new(None, (64, 64)) else { return eprintln!("no GPU: skipped") };
         let mut r = Renderer::new(&gpu, Quality::Low);
-        let (mut g, mut audio) = (Game::new(&gpu, &mut r), Audio::new(None));
+        let (mut g, mut audio) = (Game::new(&gpu, &mut r, Default::default()), Audio::new(None));
         g.ui.screen = Screen::Play;
         let aside = Input { mv: Vec2::X, ..Default::default() };
         for (fps, slow) in [(60.0, 0.0), (59.94, 0.0), (90.0, 0.0), (120.0, 0.0), (144.0, 0.0), (40.0, 0.0), (60.0, 9.0), (144.0, 9.0)] {
@@ -470,7 +519,7 @@ mod tests {
     fn a_run_survives_the_end_of_the_process() {
         let Ok(gpu) = Gpu::new(None, (64, 64)) else { return eprintln!("no GPU: skipped") };
         let mut r = Renderer::new(&gpu, Quality::Low);
-        let mut a = Game::new(&gpu, &mut r);
+        let mut a = Game::new(&gpu, &mut r, Default::default());
         a.ui.screen = Screen::Play;
         a.warp(3);
         (a.player.gems, a.player.medkits) = (7, 1);
@@ -479,7 +528,7 @@ mod tests {
         assert_eq!(a.ui.screen, Screen::Pause);
         let run = a.ui.saved_run().cloned();
 
-        let mut b = Game::new(&gpu, &mut r);
+        let mut b = Game::new(&gpu, &mut r, Default::default());
         b.ui.set_run(run.clone());
         b.reopen(1000 + 2 * 60 * 60);
         assert_eq!(b.ui.screen, Screen::Title, "yesterday's game waits behind Continue");
@@ -497,7 +546,7 @@ mod tests {
         let Ok(gpu) = Gpu::new(None, (64, 64)) else { return eprintln!("no GPU: skipped") };
         let mut r = Renderer::new(&gpu, Quality::Low);
         let mut audio = Audio::new(None);
-        let mut g = Game::new(&gpu, &mut r);
+        let mut g = Game::new(&gpu, &mut r, Default::default());
         let taken = [0, 2];
         g.ui.set_run(Some(Run { checkpoint: 4, gems: 7, secrets: 1, medkits: 2, taken: taken.to_vec(), ..Default::default() }));
         let confirm = Input { confirm: Btn { pressed: true, ..Default::default() }, ..Default::default() };
@@ -517,6 +566,56 @@ mod tests {
         }
         assert_eq!(g.ui.saved_run().map(|r| r.checkpoint), Some(4));
     }
+    /// From the last screen of one chapter to the next, and back to it after the game was closed.
+    #[test]
+    fn the_story_goes_on_in_the_next_chapter() {
+        let Ok(gpu) = Gpu::new(None, (64, 64)) else { return eprintln!("no GPU: skipped") };
+        let mut r = Renderer::new(&gpu, Quality::Low);
+        let mut audio = Audio::new(None);
+        let mut a = Game::new(&gpu, &mut r, Chapter::Prologue);
+        a.ui.screen = Screen::Play;
+        (a.player.gems, a.player.medkits, a.player.secrets) = (9, 2, 3);
+        a.dispatch(vec![Event::RelicTaken], &mut audio, &mut vec![]);
+        assert_eq!(a.ui.screen, Screen::Ending);
+        let saved = a.ui.saved_run().cloned();
+        assert_eq!(saved.as_ref().map(|r| r.chapter), Some(Chapter::Court), "who quits here goes on there");
+        let mut req = vec![];
+        a.ui_action(UiAction::NextChapter, &mut audio, &mut req);
+        assert!(matches!(req[..], [Request::Travel(Chapter::Court)]));
+
+        let mut b = Game::new(&gpu, &mut r, Chapter::Court);
+        b.arrive(a.trip.take().expect("a trip"));
+        assert_eq!((b.ui.screen, b.checkpoint, b.player.gems, b.player.medkits, b.player.secrets), (Screen::Play, 0, 9, 2, 0));
+        (0..30).for_each(|_| drop(b.update(STEP, &Input::default(), &mut audio)));
+        assert!(b.player.pos.distance(b.world.checkpoints[0].pos) < 1.0);
+
+        // Two of the suns shine, then she falls, and then the game is closed.
+        use crate::world::level::build::Flag::{ClockSun, HighSun, RootsOpen, TilesSun};
+        b.world.restore_deeds(3, &[TilesSun, HighSun], &mut b.ph);
+        b.checkpoint = 3;
+        b.ui_action(UiAction::RestartCheckpoint, &mut audio, &mut vec![]);
+        let has = |g: &Game| [TilesSun, HighSun, ClockSun, RootsOpen].map(|f| g.world.deeds().contains(&f));
+        assert_eq!(has(&b), [true, true, false, false]);
+        assert!(b.player.pos.distance(b.world.checkpoints[3].pos) < 1.0);
+        b.leave(None);
+        let run = b.ui.saved_run().cloned();
+        for chapter in [Chapter::Court, Chapter::Prologue] {
+            let mut c = Game::new(&gpu, &mut r, chapter);
+            c.ui.set_run(run.clone());
+            let mut req = vec![];
+            c.ui_action(UiAction::Continue, &mut audio, &mut req);
+            if chapter == Chapter::Prologue {
+                assert!(matches!(req[..], [Request::Travel(Chapter::Court)]));
+                let trip = c.trip.take().expect("a trip");
+                c = Game::new(&gpu, &mut r, Chapter::Court);
+                c.ui.set_run(run.clone());
+                c.arrive(trip);
+            }
+            assert_eq!((has(&c), c.checkpoint, c.player.gems), ([true, true, false, false], 3, 9));
+        }
+        b.ui_action(UiAction::NewGame, &mut audio, &mut req);
+        assert!(matches!(req[..], [_, Request::Travel(Chapter::Prologue)]) && b.trip == Some(Trip::NewGame));
+    }
     use crate::{input::{InputState, tests::{finger, slide}}, ui::touch::{self, ATTACK, CONTEXT, DODGE, JUMP, PAUSE}};
 
     /// A phone: fingers go in like on the real one and the game answers with its situation, as in the main loop.
@@ -529,7 +628,7 @@ mod tests {
         fn new(size: (u32, u32), q: Quality) -> Option<Self> {
             let gpu = Gpu::new(None, size).ok()?;
             let mut r = Renderer::new(&gpu, q);
-            let mut g = Game::new(&gpu, &mut r);
+            let mut g = Game::new(&gpu, &mut r, Default::default());
             g.ui.screen = Screen::Play;
             Some(Self { gpu, r, g, input: InputState::default(), audio: Audio::new(None), frame: Frame::default(), dt: STEP + 1e-6 })
         }

@@ -1,6 +1,6 @@
 //! In-game overlay: health, focus, collectables, objective, prompt, reticle and boss bar.
 use super::{
-    Hud, SECRETS_TOTAL,
+    Hud,
     icons::{self, Icon, IconSet},
     paint::{Painter, Rect},
     text::{Align, Paragraph, Style, display, sans},
@@ -213,14 +213,14 @@ impl HudState {
         }
         let left = touch::safe_margin(p.w);
         self.draw_cover(p, corner(p, icons.device, layout));
-        self.draw_vitals(p, vec2(left + 58.0, 64.0));
+        self.draw_vitals(p, vec2(left + 58.0, 64.0), h);
         self.draw_objective(p, vec2(left + 18.0, 138.0), icons);
         self.draw_reticle(p, h);
         self.draw_boss(p);
         self.draw_prompt(p, icons, layout);
     }
 
-    fn draw_vitals(&self, p: &mut Painter, c: Vec2) {
+    fn draw_vitals(&self, p: &mut Painter, c: Vec2, h: &Hud) {
         const R: f32 = 40.0;
         p.glow(c, Vec2::splat(R * 2.0), theme::ABYSS.with_w(0.5));
         p.disc(c, R - 13.0, theme::NIGHT.with_w(0.62));
@@ -251,7 +251,7 @@ impl HudState {
         self.draw_focus(p, c, R - 9.0);
         icons::heart(p, c + vec2(0.0, 1.0), 12.0 * (1.0 + 0.12 * danger), color);
         p.star(c + vec2(0.0, R + 1.0), 7.0, 0.0, theme::GOLD);
-        self.draw_counters(p, c + vec2(R + 24.0, -16.0));
+        self.draw_counters(p, c + vec2(R + 24.0, -16.0), h.secrets_total);
     }
     fn draw_focus(&self, p: &mut Painter, c: Vec2, r: f32) {
         let end = GAUGE_START + GAUGE_SWEEP * self.focus.clamp(0.0, 1.0);
@@ -266,7 +266,7 @@ impl HudState {
             });
         }
     }
-    fn draw_counters(&self, p: &mut Painter, origin: Vec2) {
+    fn draw_counters(&self, p: &mut Painter, origin: Vec2, total: u32) {
         for i in 0..MAX_MEDKITS {
             let full = i < self.medkits.value;
             let pop = if i + 1 == self.medkits.value {
@@ -286,7 +286,7 @@ impl HudState {
         let style = sans(20.0).shadow(0.8);
         let mut x = origin.x + 8.0;
         let y = origin.y + 31.0;
-        let secrets = format!("{}/{SECRETS_TOTAL}", self.secrets.value);
+        let secrets = format!("{}/{}", self.secrets.value, total);
         type Draw = fn(&mut Painter, Vec2, f32);
         let rows: [(&Counter, String, Draw); 2] = [
             (&self.gems, self.gems.value.to_string(), icons::gem),

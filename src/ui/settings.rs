@@ -1,8 +1,10 @@
 //! Player options and progress, kept in the per-user folder of the platform.
 use crate::{
+    chapter::Chapter,
     game::Stats,
     i18n::Lang,
     render::{Quality, Tuning},
+    world::level::build::Flag,
 };
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Map, Value, json};
@@ -23,6 +25,9 @@ pub const LIMITS: [u32; 6] = [30, 60, 90, 120, 144, 0];
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Run {
+    pub chapter: Chapter,
+    /// What has been achieved, in chapters without an order.
+    pub deeds: Vec<Flag>,
     pub checkpoint: u32,
     pub gems: u32,
     pub secrets: u32,

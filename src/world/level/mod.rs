@@ -1,4 +1,4 @@
-//! The whole level as data. Sections are laid out along +Z; heights and depths live next to the code that uses them.
+//! The levels as data. The sections of the prologue are laid out along +Z; heights and depths live next to the code that uses them.
 pub mod build;
 pub mod cover;
 pub mod decor;
@@ -14,6 +14,7 @@ mod arena;
 mod bot;
 mod clearing;
 mod cliffs;
+pub mod court;
 #[cfg(test)]
 mod gaps;
 mod seals;
@@ -23,14 +24,29 @@ mod tests;
 #[cfg(test)]
 mod views;
 
-use build::{Builder, Level};
+use crate::chapter::Chapter;
+use build::{Builder, Flag, Level, Rules};
 
-pub fn build() -> Level {
+pub fn build(chapter: Chapter) -> Level {
     let mut b = Builder::default();
-    cliffs::build(&mut b);
-    clearing::build(&mut b);
-    temple::build(&mut b);
-    abyss::build(&mut b);
-    arena::build(&mut b);
+    b.level.chapter = chapter;
+    match chapter {
+        Chapter::Prologue => prologue(&mut b),
+        Chapter::Court => court::build(&mut b),
+    }
     b.finish()
+}
+
+fn prologue(b: &mut Builder) {
+    b.level.rules = Rules {
+        joins: vec![(vec![Flag::WestSeal, Flag::EastSeal], Flag::DoorOpen)],
+        plates: Some((Flag::PlatesHeld, Some(Flag::PuzzleSolved))),
+        relic: Some(Flag::BossWon),
+        objective: "objective.cross_cliffs",
+    };
+    cliffs::build(b);
+    clearing::build(b);
+    temple::build(b);
+    abyss::build(b);
+    arena::build(b);
 }

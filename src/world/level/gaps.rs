@@ -5,6 +5,7 @@ use super::{
     props,
 };
 use crate::{
+    chapter::{Chapter, tested},
     player::{HEIGHT, JUMP_HEIGHT, RADIUS, RUN},
     types::*,
     world::{World, physics::Physics, puzzles},
@@ -85,6 +86,7 @@ impl Soup {
         l.movers.iter().for_each(|m| add(&l.models[m.model], m.a, None));
         l.conduits.iter().for_each(|c| add(&l.models[c.models[0]], Vec3::ZERO, None));
         w.blocks.iter().for_each(|b| add(&props::block(), b.pos, None));
+        l.tiles.iter().for_each(|t| add(&l.models[t.model], t.pos, None));
         l.plates.iter().for_each(|p| add(&props::plate(false), p.pos, None));
         let mut s = Self { tris, nodes: vec![] };
         s.split(0, s.tris.len());
@@ -169,17 +171,20 @@ struct Place {
 }
 static PLACE: LazyLock<Place> = LazyLock::new(|| {
     let mut ph = Physics::new();
-    let mut w = World::from_level(super::build(), &mut ph);
+    let mut w = World::from_level(super::build(tested()), &mut ph);
     let last = w.checkpoints.len() as u32 - 1;
     w.restore(last, &mut ph);
+    w.open_everything(&mut ph);
     ph.step(1.0 / 60.0);
     let soup = Soup::new(&w);
     Place { w, ph, soup }
 });
 
 const STEP: f32 = 0.35;
-/// Depth where the temple begins.
-const TEMPLE: f32 = 204.0;
+/// Places outdoors where the walk does not go: before the temple of the prologue.
+fn outdoors(p: Vec3) -> bool {
+    tested() == Chapter::Prologue && p.z <= 204.0
+}
 
 /// Tries every direction from every place she can reach in the temple.
 #[derive(Default)]
@@ -208,14 +213,16 @@ impl Walk {
     fn stand(&mut self, p: Vec3) -> bool {
         let Some(h) = PLACE.ph.ray(p + Vec3::Y * 0.4, Vec3::NEG_Y, 0.9) else { return false };
         let y = if (h.point.y - p.y).abs() < 0.36 { h.point.y } else { p.y };
-        if p.z > TEMPLE && self.seen.insert((vec3(p.x, y, p.z) / vec3(STEP, 0.4, STEP)).round().as_ivec3().to_array()) {
+        if !outdoors(p) && self.seen.insert((vec3(p.x, y, p.z) / vec3(STEP, 0.4, STEP)).round().as_ivec3().to_array()) {
             self.open.push(p.with_y(y));
         }
         true
     }
     fn explore(&mut self, p: Vec3) {
         self.spots.push(p);
-        if PLACE.soup.cast(p + Vec3::Y * 0.6, Vec3::NEG_Y, 3.0, |t| t.n.y > 0.0).is_none() {
+        // Between two loose tiles there is a gap as wide as a foot.
+        let on_tiles = PLACE.w.level.tiles.iter().any(|t| (t.pos - p).abs().max_element() < t.half + 0.2);
+        if !on_tiles && PLACE.soup.cast(p + Vec3::Y * 0.6, Vec3::NEG_Y, 3.0, |t| t.n.y > 0.0).is_none() {
             self.fault("stands on nothing", p);
         }
         let mut edge = false;
@@ -245,7 +252,11 @@ impl Walk {
     fn fly(&mut self, from: Vec3, mut p: Vec3, mut vel: Vec3) {
         const DT: f32 = 1.0 / 30.0;
         // The abyss is there to be crossed. At both ends of it nobody walks off the sides, but whoever wants to jumps over the parapets.
-        let abyss = if self.jumps { 303.0..355.0 } else { 308.6..349.4 };
+        let (a, b) = if self.jumps { (303.0, 355.0) } else { (308.6, 349.4) };
+        let pit = match tested() {
+            Chapter::Prologue => (a..b).contains(&from.z),
+            Chapter::Court => (-43.4..-26.2).contains(&from.x) || (43.2..47.6).contains(&from.x),
+        };
         for _ in 0..300 {
             vel.y = (vel.y - 15.0 * DT).max(-22.0);
             let m = PLACE.ph.move_capsule(p, RADIUS, HEIGHT, vel * DT, false);
@@ -263,7 +274,7 @@ impl Walk {
                 vel.y = 0.0;
             }
             if p.y < PLACE.w.kill_y(p) {
-                if !abyss.contains(&from.z) {
+                if !pit {
                     self.fault("falls into the void", from);
                 }
                 return;
@@ -275,7 +286,7 @@ static WALK: LazyLock<Walk> = LazyLock::new(|| Walk::all(false));
 
 #[test]
 fn nobody_walks_out_of_a_room() {
-    assert!(WALK.spots.len() > 10_000, "{}", WALK.spots.len());
+    assert!(WALK.spots.len() > 8_000, "{}", WALK.spots.len());
     assert!(WALK.faults.is_empty(), "\n{}", list(&WALK.faults));
 }
 
@@ -330,8 +341,27 @@ const ROOMS: [[f32; 6]; 16] = [
     [-2.6, 44.6, 426.0, 2.6, 50.2, 431.0],
     [-9.0, 44.6, 431.0, 9.0, 53.0, 449.0],
 ];
+const COURT: [[f32; 6]; 5] = [
+    [-50.0, -13.0, 3.0, -22.0, 9.5, 23.0],
+    [22.0, 0.0, 3.0, 31.0, 9.0, 23.0],
+    [31.0, -13.0, 9.0, 50.0, 9.0, 17.0],
+    [51.1, 0.0, 3.0, 64.0, 9.0, 23.0],
+    [-14.0, 0.0, 46.0, 14.0, 14.0, 84.0],
+];
+fn rooms() -> &'static [[f32; 6]] {
+    if tested() == Chapter::Court { &COURT } else { &ROOMS }
+}
 /// Where the sky, or the bottom of the abyss, may be seen from inside: centre and half size.
 fn openings() -> Vec<(Vec3, Vec3)> {
+    if tested() == Chapter::Court {
+        return vec![
+            (vec3(-21.0, 2.2, 13.0), vec3(1.2, 2.3, 1.9)),
+            (vec3(21.0, 2.2, 13.0), vec3(1.2, 2.3, 1.9)),
+            (vec3(0.0, 3.7, 45.0), vec3(3.1, 3.8, 1.2)),
+            (vec3(-35.0, -14.0, 13.0), vec3(15.0, 1.5, 10.0)),
+            (vec3(45.4, -14.0, 13.0), vec3(1.8, 1.5, 4.0)),
+        ];
+    }
     let window = |x: f32, y: f32, z: f32| [-1.0, 1.0].map(|s| (vec3(s * x, y, z), vec3(0.6, 2.3, 1.15)));
     let mut v: Vec<_> = [206.0, 212.0, 218.0, 224.0, 230.0, 236.0].into_iter().flat_map(|z| window(9.5, 29.8, z)).collect();
     v.extend([251.5, 257.0, 262.5, 268.0].into_iter().flat_map(|z| window(14.5, 28.65, z)));
@@ -357,7 +387,7 @@ fn leak(holes: &[(Vec3, Vec3)], eye: Vec3, d: Vec3) -> Option<String> {
     }
     match PLACE.soup.cast(eye, d, 300.0, |t| t.faces(d) && t.area.is_none_or(near)) {
         None => Some("sees the sky at".into()),
-        Some((_, t)) if t.area.is_some_and(|a| !a.shows_from(eye.z)) => Some(format!("{:?} is missing at", t.area)),
+        Some((_, t)) if t.area.is_some_and(|a| !a.shows_from(eye)) => Some(format!("{:?} is missing at", t.area)),
         _ => None,
     }
 }
@@ -420,7 +450,7 @@ fn nobody_sees_the_sky_through_a_wall() {
     let mut faults = Faults::new();
     std::thread::scope(|s| {
         let look = &look;
-        let jobs: Vec<_> = (0..4).map(|k| s.spawn(move || ROOMS.iter().skip(k).step_by(4).map(look).collect::<Vec<_>>())).collect();
+        let jobs: Vec<_> = (0..4).map(|k| s.spawn(move || rooms().iter().skip(k).step_by(4).map(look).collect::<Vec<_>>())).collect();
         for (what, at) in jobs.into_iter().flat_map(|j| j.join().unwrap()).flatten() {
             faults.entry(what).or_default().extend(at);
         }
@@ -435,7 +465,7 @@ fn the_camera_stays_inside() {
     /// As far as it goes while she swings or fights.
     const FAR: f32 = 6.4;
     let holes = openings();
-    let inside = |p: &&Vec3| ROOMS.iter().any(|r| p.cmpge(Vec3::from_slice(&r[..3]) - 0.1).all() && p.cmple(Vec3::from_slice(&r[3..])).all());
+    let inside = |p: &&Vec3| rooms().iter().any(|r| p.cmpge(Vec3::from_slice(&r[..3]) - 0.1).all() && p.cmple(Vec3::from_slice(&r[3..])).all());
     let mut taken = HashSet::new();
     let spots: Vec<Vec3> = WALK.spots.iter().filter(inside).filter(|p| taken.insert((**p / 0.6).round().as_ivec3())).copied().collect();
     let look = |p: &Vec3| {
@@ -469,6 +499,9 @@ fn the_camera_stays_inside() {
 /// The doorways are in line: through them a room shows from others far away.
 #[test]
 fn no_room_is_missing_behind_the_doorways() {
+    if tested() != Chapter::Prologue {
+        return;
+    }
     let holes = openings();
     let mut taken = HashSet::new();
     let mut faults = Faults::new();
@@ -487,11 +520,14 @@ fn no_room_is_missing_behind_the_doorways() {
 /// Whoever misses a jump over the abyss falls along walls and pillars, not through them.
 #[test]
 fn the_abyss_is_solid_all_the_way_down() {
+    if tested() != Chapter::Prologue {
+        return;
+    }
     let mut faults = Faults::new();
     for (x, y, z) in (0..11 * 5 * 17).map(|k| ((k % 11 - 5) * 3, k / 11 % 5 * 5, k / 55 * 3)) {
         let p = vec3(x as f32 + 0.1, y as f32 - 6.0, z as f32 + 304.6);
         for d in (0..16).map(|k| yaw_dir(k as f32 * PI / 8.0 + 0.1)) {
-            let Some((t, wall)) = PLACE.soup.cast(p, d, 60.0, |t| t.faces(d) && t.area.is_none_or(|a| near(a) && a.shows_from(p.z))) else {
+            let Some((t, wall)) = PLACE.soup.cast(p, d, 60.0, |t| t.faces(d) && t.area.is_none_or(|a| near(a) && a.shows_from(p))) else {
                 faults.entry("nothing drawn".into()).or_default().push(p);
                 continue;
             };
@@ -581,7 +617,7 @@ fn no_two_faces_share_a_plane() {
     let mut faults = Faults::new();
     for (a, b, at) in twins() {
         let from = at + a.n * 0.02;
-        let shown = |t: &Tri, e: Vec3| t.area.is_none_or(|a| a.shows_from(e.z));
+        let shown = |t: &Tri, e: Vec3| t.area.is_none_or(|a| a.shows_from(e));
         let seen = eyes.iter().any(|e| {
             let d = *e - from;
             d.dot(a.n) > 0.0

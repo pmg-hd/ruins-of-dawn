@@ -1,5 +1,5 @@
 //! Main loop: SDL3 window, events, timing and screenshot mode.
-use crate::{audio::Audio, game::{Game, Request}, gpu::Gpu, i18n::{self, Lang, t}, journal, loading::{Splash, reached}, input::{InputState, TouchView}, render::{Quality, Renderer}, types::*, ui::{Placement, Screen, Settings}};
+use crate::{audio::Audio, chapter::Chapter, game::{Game, Request}, gpu::Gpu, i18n::{self, Lang, t}, journal, loading::{Splash, reached}, input::{InputState, TouchView}, render::{Quality, Renderer}, types::*, ui::{Placement, Screen, Settings}};
 use sdl3::{event::{Event as Sdl, WindowEvent}, keyboard::{Keycode, Mod}, rect::Rect as Area, video::{Display, FullscreenType, WindowPos}};
 use std::{path::PathBuf, sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed}, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
 
@@ -15,6 +15,8 @@ pub struct Options {
     pub frames: Option<u32>,
     /// Starts playing from that checkpoint.
     pub warp: Option<u32>,
+    /// Starts with that chapter.
+    pub chapter: Option<Chapter>,
     /// Scripted input, see `Script`.
     pub script: Script,
     /// Screenshot every N frames: `out.png` -> `out_0001.png`.
@@ -28,7 +30,7 @@ pub struct Options {
     pub lose_gpu: Option<u32>,
 }
 impl Default for Options {
-    fn default() -> Self { Self { size: None, fullscreen: None, shot: None, frames: None, warp: None, script: Script::default(), every: None, quality: None, trace: false, lang: None, lose_gpu: None } }
+    fn default() -> Self { Self { size: None, fullscreen: None, shot: None, frames: None, warp: None, chapter: None, script: Script::default(), every: None, quality: None, trace: false, lang: None, lose_gpu: None } }
 }
 impl Options {
     pub fn from_args(mut args: impl Iterator<Item = String>) -> Result<Self, String> {
@@ -41,6 +43,7 @@ impl Options {
                 "--frames" => o.frames = Some(num(val()?)?),
                 "--every" => o.every = Some(num(val()?)?.max(1)),
                 "--warp" => o.warp = Some(num(val()?)?),
+                "--chapter" => { let v = val()?; o.chapter = Some(Chapter::from_code(&v).ok_or(format!("unknown chapter: {v}"))?) }
                 "--script" => o.script = Script::parse(&val()?)?,
                 "--lose-gpu" => o.lose_gpu = Some(num(val()?)?),
                 "--trace" => o.trace = true,
@@ -110,7 +113,7 @@ fn headless(o: &Options, path: &std::path::Path) -> Result<(), String> {
     let size = o.size.unwrap_or((1280, 720));
     let gpu = Gpu::new(None, size)?;
     let mut r = Renderer::new(&gpu, o.quality.unwrap_or(Quality::High));
-    let mut g = Game::new(&gpu, &mut r);
+    let mut g = Game::new(&gpu, &mut r, o.chapter.unwrap_or_default());
     let mut audio = Audio::new(None);
     if let Some(w) = o.warp { g.ui.screen = Screen::Play; g.warp(w) }
     let tex = gpu.offscreen();
@@ -314,12 +317,17 @@ fn wants_fullscreen(key: Option<Keycode>, keymod: Mod) -> bool {
 type Loaded = (Gpu, Renderer, Game);
 
 /// Opens the GPU and loads everything that lives there, while the window stays alive. `None`: the player did not want to wait.
-fn load(window: &Window, events: &mut sdl3::EventPump, unfocused: &mut Option<Instant>, settings: Settings) -> Result<Option<Loaded>, String> {
+fn load(window: &Window, events: &mut sdl3::EventPump, unfocused: &mut Option<Instant>, settings: Settings, chapter: Chapter) -> Result<Option<Loaded>, String> {
     let start = Instant::now();
     let mut gpu = Gpu::new(Some(&window.sdl), window.sdl.size_in_pixels())?;
     gpu.tallest = window.video.displays().unwrap_or_default().iter().map(pixel_height).max().unwrap_or(0);
     let info = gpu.adapter.get_info();
     log(&format!("GPU: {} ({:?}, {} {}), {}x{}, open in {:.1} s", info.name, info.backend, info.driver, info.driver_info, gpu.size.0, gpu.size.1, start.elapsed().as_secs_f32()));
+    fill(gpu, window, events, unfocused, settings, chapter)
+}
+/// Loads a chapter with the GPU that is already open.
+fn fill(mut gpu: Gpu, window: &Window, events: &mut sdl3::EventPump, unfocused: &mut Option<Instant>, settings: Settings, chapter: Chapter) -> Result<Option<Loaded>, String> {
+    let start = Instant::now();
     let vsync = settings.video.vsync;
     let mut splash = Splash::new(&gpu);
     let worker = gpu.sibling();
@@ -328,11 +336,11 @@ fn load(window: &Window, events: &mut sdl3::EventPump, unfocused: &mut Option<In
             splash.draw(&gpu, &t.texture.create_view(&Default::default()));
             gpu.present(t);
         }
-        let (r, g) = prepare(&worker, settings);
+        let (r, g) = prepare(&worker, settings, chapter);
         gpu.set_vsync(vsync);
         return Ok(Some((gpu, r, g)));
     }
-    let work = std::thread::Builder::new().name("loading".into()).stack_size(16 << 20).spawn(move || prepare(&worker, settings)).map_err(|e| e.to_string())?;
+    let work = std::thread::Builder::new().name("loading".into()).stack_size(16 << 20).spawn(move || prepare(&worker, settings, chapter)).map_err(|e| e.to_string())?;
     let (mut quit, mut pictures) = (false, 0);
     while !work.is_finished() {
         for e in events.poll_iter() {
@@ -364,14 +372,14 @@ fn load(window: &Window, events: &mut sdl3::EventPump, unfocused: &mut Option<In
     Ok((!quit).then_some((gpu, r, g)))
 }
 /// Everything that takes long, up to a first picture that nobody sees: drivers compile for that one.
-fn prepare(gpu: &Gpu, settings: Settings) -> (Renderer, Game) {
+fn prepare(gpu: &Gpu, settings: Settings, chapter: Chapter) -> (Renderer, Game) {
     let start = Instant::now();
     let done = |what: &str, part: f32| { log(&format!("{what}: {:.1} s", start.elapsed().as_secs_f32())); reached(part) };
     let v = settings.video;
     let mut r = Renderer::new(gpu, v.quality);
     (r.adaptive, r.tuning, r.occlusion) = (true, v.tuning, v.occlusion);
     done("renderer", 0.08);
-    let mut g = Game::new(gpu, &mut r);
+    let mut g = Game::new(gpu, &mut r, chapter);
     done("game", 0.6);
     let picture = gpu.offscreen();
     r.render(gpu, &picture.create_view(&Default::default()), &g.frame(gpu.size, &TouchView::default(), Device::KeyboardMouse));
@@ -381,10 +389,10 @@ fn prepare(gpu: &Gpu, settings: Settings) -> (Renderer, Game) {
     (r, g)
 }
 /// A driver that has just crashed may need a moment.
-fn load_again(window: &Window, events: &mut sdl3::EventPump, unfocused: &mut Option<Instant>, settings: &Settings) -> Result<Option<Loaded>, String> {
+fn load_again(window: &Window, events: &mut sdl3::EventPump, unfocused: &mut Option<Instant>, settings: &Settings, chapter: Chapter) -> Result<Option<Loaded>, String> {
     let mut last = String::new();
     for _ in 0..5 {
-        match load(window, events, unfocused, settings.clone()) { Ok(all) => return Ok(all), Err(e) => last = e }
+        match load(window, events, unfocused, settings.clone(), chapter) { Ok(all) => return Ok(all), Err(e) => last = e }
         std::thread::sleep(Duration::from_millis(700));
     }
     Err(last)
@@ -417,7 +425,9 @@ pub fn run(o: Options) -> Result<(), String> {
     let mut events = sdl.event_pump().map_err(|e| e.to_string())?;
     // Since when another window has the keyboard.
     let mut unfocused: Option<Instant> = None;
-    let Some((mut gpu, mut r, mut g)) = load(&window, &mut events, &mut unfocused, settings)? else { return Ok(()) };
+    // Where the player left off, so that going on needs no other wait.
+    let first = o.chapter.or(settings.run.as_ref().map(|r| r.chapter)).unwrap_or_default();
+    let Some((mut gpu, mut r, mut g)) = load(&window, &mut events, &mut unfocused, settings, first)? else { return Ok(()) };
     let mut audio = Audio::new(Some(&sdl));
     let mut input = InputState::new(Some(&sdl));
     if let Some(w) = o.warp { g.ui.screen = Screen::Play; g.warp(w) } else { g.reopen(now()) }
@@ -476,7 +486,7 @@ pub fn run(o: Options) -> Result<(), String> {
             if losses.0 > 3 { return Err("the graphics driver stopped working".into()) }
             g.leave(Some(now()));
             gpu.drop_surface();
-            let Some(all) = load_again(&window, &mut events, &mut unfocused, g.ui.settings())? else { break };
+            let Some(all) = load_again(&window, &mut events, &mut unfocused, g.ui.settings(), g.world.chapter())? else { break };
             (gpu, r, g) = all;
             g.reopen(now());
             (last, returned) = (Instant::now(), Some(n));
@@ -506,9 +516,11 @@ pub fn run(o: Options) -> Result<(), String> {
         let real = input.poll(dt, play);
         let device = real.device;
         let i = if o.script.is_empty() { real } else { o.script.at(n) };
+        let mut next = None;
         for q in g.update(dt, &i, &mut audio) {
             match q {
                 Request::Exit => break 'main,
+                Request::Travel(to) => next = Some(to),
                 Request::Rumble(s, t) => input.rumble(s, t),
                 Request::Video(v) => {
                     if !ANDROID { window.set_fullscreen(v.fullscreen) }
@@ -516,6 +528,18 @@ pub fn run(o: Options) -> Result<(), String> {
                     (r.quality, r.tuning, r.occlusion) = (v.quality, v.tuning, v.occlusion);
                 }
             }
+        }
+        if let Some(to) = next {
+            // The old level goes first: a phone has no room for two.
+            let (settings, trip) = (g.ui.settings().clone(), g.trip.take());
+            drop((g, r));
+            let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
+            let Some(all) = fill(gpu, &window, &mut events, &mut unfocused, settings, to)? else { return Ok(()) };
+            (gpu, r, g) = all;
+            if let Some(t) = trip { g.arrive(t) }
+            g.ui.refresh = window.refresh();
+            (last, returned) = (Instant::now(), Some(n));
+            continue
         }
         if o.trace && n % 15 == 0 { trace(&g, n) }
         if !ANDROID && window.sdl.is_minimized() {

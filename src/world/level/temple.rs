@@ -194,7 +194,7 @@ fn balcony(b: &mut Builder) {
     }
     b.ledge(vec3(x1, BALCONY, z0 + 0.1), vec3(x1, BALCONY, z1 - 0.1), Vec3::X, true);
     let lever = b.usable(UseKind::Lever, vec3(-13.0, BALCONY, 260.0), Vec3::X, true);
-    b.level.levers.push(LeverDef { usable: lever, sets: Flag::AlcoveOpen, needs: None });
+    b.level.levers.push(LeverDef { usable: lever, sets: Flag::AlcoveOpen, needs: None, runs: None });
     b.near(vec3(-9.2, Y, 260.0), 2.4, Action::Hint("hint.block_climb"));
     // Secret niche: a ledge leads there from the balcony, and she drops off its far end.
     let e = |z: f32| vec3(-13.7, BALCONY + 2.4, z);
@@ -245,7 +245,7 @@ fn blocks_and_plates(b: &mut Builder) {
     b.level.gates.push(Gate { model, col, pos, travel, open_when: Some(Flag::AlcoveOpen), shut_when: None, secs: 1.6 });
     // Final lever, and the gate of the puzzle.
     let lever = b.usable(UseKind::Lever, vec3(0.0, Y, 271.4), -Vec3::Z, false);
-    b.level.levers.push(LeverDef { usable: lever, sets: Flag::PuzzleSolved, needs: Some(Flag::PlatesHeld) });
+    b.level.levers.push(LeverDef { usable: lever, sets: Flag::PuzzleSolved, needs: Some(Flag::PlatesHeld), runs: None });
     b.usable(UseKind::Shrine, vec3(9.4, Y, 249.4), Vec3::Z, true);
     b.near(vec3(9.4, Y, 250.2), 2.0, Action::Hint("hint.reset"));
     stone_gate(b, vec3(0.0, Y, 277.0), vec2(4.4, 6.2), Some(Flag::PuzzleSolved), None);

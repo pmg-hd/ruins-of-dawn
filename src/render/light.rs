@@ -61,7 +61,7 @@ pub struct Beam {
     pub radius: f32,
 }
 
-/// Part of the level with its own light. Rooms follow each other along Z.
+/// Part of the level with its own light. Rooms follow each other along Z, but one may have two others beside it.
 #[derive(Clone, Debug, Default)]
 pub struct Room<'a> {
     pub solids: Vec<Solid<'a>>,
@@ -79,6 +79,8 @@ pub struct Room<'a> {
     pub reach: f32,
     pub lamps: Vec<PointLight>,
     pub beams: Vec<Beam>,
+    /// Beyond this many metres to a side the two rooms before this one in the list take over, first the one at +X and then the one at -X.
+    pub wings: Option<f32>,
 }
 
 impl Room<'_> {
@@ -170,9 +172,19 @@ impl Rooms {
         Self {
             color: texture(wgpu::TextureFormat::Rgb10a2Unorm, bytemuck::cast_slice(&color)),
             from: texture(wgpu::TextureFormat::Rgba8Unorm, bytemuck::cast_slice(&from)),
-            boxes: rooms.iter().map(|r| [r.lo.extend(r.lo.z + SEAM).into(), r.cell().recip().extend(0.0).into()]).collect(),
+            boxes: (0..rooms.len())
+                .map(|k| {
+                    let (r, from) = (&rooms[k], &rooms[beside(rooms, k).unwrap_or(k)]);
+                    [r.lo.extend(from.lo.z + SEAM).into(), r.cell().recip().extend(r.wings.unwrap_or(0.0)).into()]
+                })
+                .collect(),
         }
     }
+}
+
+/// The room that has this one at its side.
+fn beside(rooms: &[Room], k: usize) -> Option<usize> {
+    (k + 1..=k + 2).find(|m| rooms.get(*m).is_some_and(|r| r.wings.is_some()))
 }
 
 pub fn solve_all(rooms: &[Room]) -> Vec<Vec<Cell>> {
@@ -193,17 +205,19 @@ pub fn solve_all(rooms: &[Room]) -> Vec<Vec<Cell>> {
     });
     solved.sort_by_key(|(k, _)| *k);
     let mut solved: Vec<_> = solved.into_iter().map(|(_, cells)| cells).collect();
-    for (pair, cells) in rooms.windows(2).zip(0..) {
-        join(pair, &mut solved[cells..cells + 2]);
+    let line: Vec<usize> = (0..rooms.len()).filter(|k| beside(rooms, *k).is_none()).collect();
+    for pair in line.windows(2) {
+        let (before, after) = solved.split_at_mut(pair[1]);
+        join([&rooms[pair[0]], &rooms[pair[1]]], [&mut before[pair[0]], &mut after[0]]);
     }
     solved
 }
 
 /// Neighbours agree where one takes over from the other.
-fn join(rooms: &[Room], solved: &mut [Vec<Cell>]) {
+fn join(rooms: [&Room; 2], solved: [&mut Vec<Cell>; 2]) {
     let seam = rooms[1].lo.z + SEAM;
-    let old = [1, 0].map(|k: usize| solved[k].clone());
-    for ((room, other), (cells, theirs)) in [(&rooms[0], &rooms[1]), (&rooms[1], &rooms[0])].into_iter().zip(solved.iter_mut().zip(old)) {
+    let old = [solved[1].clone(), solved[0].clone()];
+    for ((room, other), (cells, theirs)) in [(rooms[0], rooms[1]), (rooms[1], rooms[0])].into_iter().zip(solved.into_iter().zip(old)) {
         for (i, c) in cells.iter_mut().enumerate() {
             let p = room.center(i);
             let near = 1.0 - (p.z - seam).abs() / SEAM;

@@ -91,7 +91,7 @@ fn light(frame: &mut Frame, canopy: MeshId, name: &str) {
     match name {
         "shade" => frame.draws.push(overhead),
         "temple" => {
-            frame.env = crate::world::level::sky::environment(vec3(0.0, 20.0, 240.0));
+            frame.env = crate::world::level::sky::environment(Default::default(), vec3(0.0, 20.0, 240.0));
             frame.draws.push(overhead);
             for x in [-3.2, 3.2] {
                 let pos = frame.player_pos + vec3(x, 1.4, 1.6);

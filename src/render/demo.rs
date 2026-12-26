@@ -166,7 +166,7 @@ fn cast_kaia(gpu: &Gpu, r: &mut Renderer, frame: &mut Frame, yaw: f32) {
 /// The real level seen from `eye` towards `target`.
 fn level(gpu: &Gpu, r: &mut Renderer, eye: Vec3, target: Vec3) -> Frame {
     let mut ph = Physics::new();
-    let mut world = World::new(gpu, r, &mut ph);
+    let mut world = World::new(gpu, r, &mut ph, crate::chapter::tested());
     for _ in 0..30 {
         world.update(1.0 / 60.0, &mut ph, target, 0, &mut vec![]);
     }

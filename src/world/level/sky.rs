@@ -1,11 +1,11 @@
 //! Light, fog and wind for each part of the level.
-use crate::types::*;
+use crate::{chapter::Chapter, types::*};
 
-fn outdoors() -> Environment {
+pub(super) fn outdoors() -> Environment {
     Environment { fog_density: 0.0026, ..Default::default() }
 }
 /// Cool halls lit by windows and aether. The sky is the one that shows through their openings.
-fn temple() -> Environment {
+pub(super) fn temple() -> Environment {
     Environment {
         sun_dir: vec3(-0.5, -0.78, 0.36),
         sun_color: vec3(1.0, 0.93, 0.78),
@@ -42,7 +42,7 @@ fn dawn() -> Environment {
         sky_horizon: vec3(1.0, 0.82, 0.68),
         fog_color: vec3(0.96, 0.8, 0.74),
         fog_density: 0.003,
-        indoor: 0.0,
+        ..outdoors()
     }
 }
 fn sanctuary() -> Environment {
@@ -59,7 +59,10 @@ fn sanctuary() -> Environment {
 const STOPS: [(f32, f32, fn() -> Environment); 6] =
     [(-1e3, 1.0, outdoors), (199.0, 9.0, temple), (300.0, 8.0, abyss), (355.0, 6.0, shaft), (374.0, 9.0, dawn), (424.0, 7.0, sanctuary)];
 
-pub fn environment(p: Vec3) -> Environment {
+pub fn environment(chapter: Chapter, p: Vec3) -> Environment {
+    if chapter == Chapter::Court {
+        return super::court::environment(p);
+    }
     let mut env = outdoors();
     for (start, span, make) in STOPS {
         let k = ((p.z - start) / span).clamp(0.0, 1.0);
@@ -82,18 +85,22 @@ pub fn blend(a: &Environment, b: &Environment, k: f32) -> Environment {
         fog_color: v(a.fog_color, b.fog_color),
         fog_density: s(a.fog_density, b.fog_density),
         indoor: s(a.indoor, b.indoor),
+        chapter: b.chapter,
     }
 }
 
 /// Gusty breeze outdoors, a faint draught inside.
-pub fn wind(p: Vec3, time: f32) -> Vec3 {
+pub fn wind(chapter: Chapter, p: Vec3, time: f32) -> Vec3 {
     let gust = 1.0 + 0.45 * (time * 0.7).sin() + 0.3 * (time * 1.9 + p.x * 0.05).sin();
-    let force = 0.35 + 1.9 * (1.0 - environment(p).indoor);
+    let force = 0.35 + 1.9 * (1.0 - environment(chapter, p).indoor);
     vec3(0.92, 0.0, 0.38) * gust * force
 }
 
 /// Falling below this height is fatal. Follows the lowest walkable floor of each section.
-pub fn kill_height(p: Vec3) -> f32 {
+pub fn kill_height(chapter: Chapter, p: Vec3) -> f32 {
+    if chapter == Chapter::Court {
+        return super::court::kill_height(p);
+    }
     match p.z {
         z if z < 44.0 => -11.0,
         z if z < 72.0 => -8.0,

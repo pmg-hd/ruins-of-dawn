@@ -4,6 +4,7 @@ use super::{
     props, sky,
 };
 use crate::{
+    chapter::Chapter,
     gpu::Gpu,
     render::{
         Renderer,
@@ -36,6 +37,7 @@ struct Props {
     shrine: MeshId,
     rune: MeshId,
     heart: MeshId,
+    seed: MeshId,
     waystone: [MeshId; 2],
     strand: MeshId,
 }
@@ -97,11 +99,12 @@ impl Scene {
             shrine: add(&props::shrine()),
             rune: add(&props::rune()),
             heart: add(&props::heart()),
+            seed: add(&props::seed()),
             waystone: [add(&props::waystone(false)), add(&props::waystone(true))],
             strand: add(&strand_model()),
         };
-        let Props { gem, medkit, secret, plate, lever_base, lever_arm, shrine, rune, heart, waystone, .. } = props;
-        r.mark_furniture([gem, medkit, secret, lever_base, shrine, rune, heart].into_iter().chain(plate).chain(lever_arm).chain(waystone));
+        let Props { gem, medkit, secret, plate, lever_base, lever_arm, shrine, rune, heart, seed, waystone, .. } = props;
+        r.mark_furniture([gem, medkit, secret, lever_base, shrine, rune, heart, seed].into_iter().chain(plate).chain(lever_arm).chain(waystone));
         // `LAWN_GONE` and `REEDS_GONE` in `mesh.wgsl`.
         plants.iter().for_each(|[near, far]| r.set_sparse(*near, *far, 23.0));
         reeds.iter().for_each(|[near, far]| r.set_sparse(*near, *far, 15.0));
@@ -126,7 +129,7 @@ fn rooms(level: &Level) -> Vec<Room<'_>> {
         parts.map(|(m, b)| Solid { verts: &b.verts, indices: &b.idx, density: density(*m) }).filter(|s| s.density > 0.0).collect::<Vec<_>>()
     };
     let room = |inside: bool, lo: Vec3, hi: Vec3| {
-        let env = sky::environment((lo + hi) * 0.5);
+        let env = sky::environment(level.chapter, (lo + hi) * 0.5);
         let fires = level.fires.iter().map(|f| PointLight { pos: f.pos + Vec3::Y * 0.4, color: f.color * f.light, radius: 8.0 * f.size });
         let near = |p: Vec3, reach: f32| (p.clamp(lo, hi) - p).length() < reach;
         Room {
@@ -139,6 +142,9 @@ fn rooms(level: &Level) -> Vec<Room<'_>> {
             ..Room::between(lo, hi)
         }
     };
+    if level.chapter == Chapter::Court {
+        return super::court::rooms(room);
+    }
     // Glow of the air at the floor and under the ceiling, and daylight in the windows.
     let (dim, dark, day) = (vec3(0.67, 0.75, 1.0), vec3(0.11, 0.15, 0.31), vec3(4.0, 4.2, 4.8));
     let hall = |lo: Vec3, hi: Vec3, sky: Vec3, ends: [Vec3; 2]| Room { sky, ends, air: [dim, dark], ..room(true, lo, hi) };
@@ -182,6 +188,7 @@ impl Cone {
     fn through_the_door(eye: Vec3) -> Option<Self> {
         let (v, radius) = (vec3(0.0, 24.0, 201.5) - eye, 6.0);
         let sin = radius / v.length();
+        // Only the temple of the prologue has it.
         (216.0..376.0).contains(&eye.z).then(|| Self { eye, dir: v.normalize(), sin, cos: (1.0 - sin * sin).sqrt() })
     }
     pub(super) fn sees(&self, center: Vec3, radius: f32) -> bool {
@@ -202,12 +209,12 @@ impl World {
         let eye = f.camera.eye;
         let door = Cone::through_the_door(eye);
         let seen = |a: Area, center: Vec3, radius: f32| {
-            let outdoors = matches!(a, Area::Cliffs | Area::Clearing | Area::Vista);
-            a.shows_from(eye.z) || outdoors && door.as_ref().is_some_and(|d| d.sees(center, radius))
+            let outdoors = matches!(a, Area::Cliffs | Area::Clearing | Area::Vista) && self.level.chapter == Chapter::Prologue;
+            a.shows_from(eye) || outdoors && door.as_ref().is_some_and(|d| d.sees(center, radius))
         };
         for p in &self.scene.pieces {
             let gap = (p.center - eye).length() - p.radius;
-            let near = gap < SHADOW_REACH;
+            let near = gap < SHADOW_REACH && (self.level.chapter != Chapter::Court || super::court::shades(p.area, eye));
             if !seen(p.area, p.center, p.radius) || !(near || cone.sees(p.center, p.radius)) {
                 continue;
             }
@@ -257,6 +264,17 @@ impl World {
                 put(s.models[m.model], at, Quat::IDENTITY);
             }
         }
+        for (d, t0) in self.level.tiles.iter().zip(&self.state.tiles).filter(|(d, _)| near(d.pos, 60.0)) {
+            if let Some(off) = puzzles::tile_offset(*t0, t) {
+                put(s.models[d.model], d.pos + off, Quat::IDENTITY);
+            }
+        }
+        for d in self.level.spikes.iter().filter(|d| near(d.pos, 50.0)) {
+            let out = puzzles::spikes_out(d, t);
+            if out > 0.0 {
+                put(s.models[d.model], d.pos - Vec3::Y * super::court::SPIKES * (1.0 - out), Quat::IDENTITY);
+            }
+        }
         for b in self.blocks.iter().filter(|b| near(b.pos, 60.0)) {
             put(s.props.block, b.pos, Quat::IDENTITY);
         }
@@ -282,6 +300,11 @@ impl World {
                     put(s.props.shrine, u.pos, Quat::IDENTITY);
                     put(s.props.rune, u.pos + Vec3::Y * 1.4 + bob, Quat::from_rotation_y(t * 0.9));
                 }
+                UseKind::Relic if self.level.chapter == Chapter::Court => {
+                    if !self.state.has(super::build::Flag::RelicTaken) {
+                        put(s.props.seed, u.pos - u.facing * 1.0 + Vec3::Y * 1.65 + bob, Quat::from_rotation_y(t * 0.4));
+                    }
+                }
                 UseKind::Relic if !self.state.has(super::build::Flag::RelicTaken) => {
                     let at = u.pos - u.facing * 1.0 + Vec3::Y * 1.95 + bob;
                     put(s.props.heart, at, Quat::from_rotation_y(t * 0.6));
@@ -290,7 +313,7 @@ impl World {
             }
         }
         for c in self.checkpoints.iter().filter(|c| near(c.pos, 70.0)) {
-            let lit = c.id <= self.state.checkpoint;
+            let lit = if self.level.chapter.open() { self.state.known.contains(&c.id) } else { c.id <= self.state.checkpoint };
             let side = yaw_dir(c.yaw + std::f32::consts::FRAC_PI_2);
             put(s.props.waystone[lit as usize], c.pos + side * 2.7 + yaw_dir(c.yaw) * 1.6, Quat::from_rotation_y(c.yaw));
         }
@@ -458,7 +481,7 @@ mod tests {
     /// Whatever is reachable needs the light of a room: the boxes have to grow with the level.
     #[test]
     fn rooms_cover_the_way() {
-        let level = crate::world::level::build();
+        let level = crate::world::level::build(Default::default());
         let rooms = rooms(&level);
         assert!(rooms.windows(2).all(|r| r[0].hi.z > r[1].lo.z && r[0].lo.z < r[1].lo.z), "rooms follow each other without gaps");
         for c in &level.checkpoints {

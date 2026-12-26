@@ -1,6 +1,7 @@
 //! Level description and the builder the areas use to fill it. Nothing here touches the GPU or the physics engine.
 use super::shapes::{Buf, Frame3};
 use crate::{
+    chapter::Chapter,
     types::*,
     world::{
         CameraHint, Checkpoint, ClimbWall, GrapplePoint, Ledge, Pole, Spawn, SpawnKind, Usable, UseKind, Watch,
@@ -8,6 +9,7 @@ use crate::{
         terrain::{Lawn, Thicket, Waterfall},
     },
 };
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 /// Look of a surface; `kit::materials` turns each one into a renderer material.
@@ -92,14 +94,20 @@ pub enum Area {
     Shaft,
     Arena,
     Relic,
+    /// Sunken court: the open middle and what surrounds it.
+    Court,
+    TileHall,
+    ClockHall,
+    RootHall,
 }
 impl Area {
     pub fn indoors(self) -> bool {
-        matches!(self, Area::Nave | Area::Puzzle | Area::Guard | Area::Abyss | Area::Shaft | Area::Relic)
+        matches!(self, Area::Nave | Area::Puzzle | Area::Guard | Area::Abyss | Area::Shaft | Area::Relic | Area::TileHall | Area::ClockHall | Area::RootHall)
     }
-    /// Whether the area can be seen from a camera at depth `z`; walls hide it everywhere else. The doorways of the temple are in line, so
+    /// Whether the area can be seen from a camera at `eye`; walls hide it everywhere else. The doorways of the temple are in line, so
     /// with the gates open some rooms are seen from far away. What the great door frames of the outdoors is added when painting.
-    pub fn shows_from(self, z: f32) -> bool {
+    pub fn shows_from(self, eye: Vec3) -> bool {
+        let z = eye.z;
         let (from, to) = match self {
             // Hollow only where the nave can be seen through the door.
             Area::Shell => return !(203.4..372.0).contains(&z),
@@ -114,6 +122,11 @@ impl Area {
             Area::Shaft => (200.0, 1e3),
             Area::Arena => (358.0, 1e3),
             Area::Relic => (366.0, 1e3),
+            // The doors on both sides of the court face each other.
+            Area::Court => return true,
+            Area::TileHall => return super::court::sees_tiles(eye),
+            Area::ClockHall => return super::court::sees_clock(eye),
+            Area::RootHall => return super::court::sees_roots(eye),
         };
         (from..to).contains(&z)
     }
@@ -155,7 +168,7 @@ pub struct Chunk {
 }
 
 /// Facts the world remembers. Each one is already true when restoring its `done_by` checkpoint or a later one.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Flag {
     ClearingWon,
     WestSeal,
@@ -169,9 +182,20 @@ pub enum Flag {
     ArenaSealed,
     BossWon,
     RelicTaken,
+    /// Sunken court: doors of the side halls, the one that shuts by itself, the three suns, the great gate and the last fight.
+    TilesOpen,
+    ClockOpen,
+    ClockRuns,
+    ClockWon,
+    TilesSun,
+    ClockSun,
+    HighSun,
+    RootsOpen,
+    RootsSealed,
+    RootsWon,
 }
 impl Flag {
-    pub const ALL: [Flag; 12] = [
+    pub const ALL: [Flag; 22] = [
         Flag::ClearingWon,
         Flag::WestSeal,
         Flag::EastSeal,
@@ -184,7 +208,20 @@ impl Flag {
         Flag::ArenaSealed,
         Flag::BossWon,
         Flag::RelicTaken,
+        Flag::TilesOpen,
+        Flag::ClockOpen,
+        Flag::ClockRuns,
+        Flag::ClockWon,
+        Flag::TilesSun,
+        Flag::ClockSun,
+        Flag::HighSun,
+        Flag::RootsOpen,
+        Flag::RootsSealed,
+        Flag::RootsWon,
     ];
+    pub fn of(chapter: Chapter) -> impl Iterator<Item = Flag> {
+        Self::ALL.into_iter().filter(move |f| *f == Flag::RelicTaken || (*f > Flag::RelicTaken) == (chapter == Chapter::Court))
+    }
     pub fn done_by(self) -> u32 {
         match self {
             Flag::ClearingWon => 4,
@@ -193,11 +230,18 @@ impl Flag {
             Flag::GuardSealed | Flag::GuardWon => 7,
             Flag::ArenaSealed | Flag::BossWon => 10,
             Flag::RelicTaken => u32::MAX,
+            Flag::TilesOpen => 2,
+            Flag::ClockOpen => 3,
+            Flag::ClockRuns => u32::MAX,
+            Flag::ClockWon | Flag::TilesSun | Flag::ClockSun | Flag::HighSun | Flag::RootsOpen => 5,
+            Flag::RootsSealed | Flag::RootsWon => 6,
         }
     }
     /// The ways to the seals cross the void: a fall on one of them must not put out the other seal.
+    ///
+    /// Nothing that was achieved in the court is ever lost: its parts have no order.
     pub fn outlives_a_fall(self) -> bool {
-        matches!(self, Flag::WestSeal | Flag::EastSeal | Flag::DoorOpen)
+        matches!(self, Flag::WestSeal | Flag::EastSeal | Flag::DoorOpen) || self > Flag::RelicTaken && !matches!(self, Flag::ClockRuns | Flag::RootsSealed)
     }
 }
 
@@ -280,6 +324,38 @@ pub struct LeverDef {
     pub sets: Flag,
     /// The lever only works once this holds.
     pub needs: Option<Flag>,
+    /// What it sets lasts this long, unless the second flag has made it last.
+    pub runs: Option<(f32, Flag)>,
+}
+/// Slab that breaks away under her feet and comes back later.
+#[derive(Clone, Copy, Debug)]
+pub struct TileDef {
+    pub model: usize,
+    pub col: usize,
+    /// Middle of its top.
+    pub pos: Vec3,
+    pub half: f32,
+}
+/// Patch of the floor where spikes come out to a beat.
+#[derive(Clone, Copy, Debug)]
+pub struct SpikesDef {
+    pub model: usize,
+    pub pos: Vec3,
+    pub half: Vec2,
+    pub period: f32,
+    pub phase: f32,
+}
+/// What the pieces of a level do to each other.
+#[derive(Clone, Debug, Default)]
+pub struct Rules {
+    /// Once all of these hold, so does the last one.
+    pub joins: Vec<(Vec<Flag>, Flag)>,
+    /// Set while blocks rest on all plates, and for good once the second one holds.
+    pub plates: Option<(Flag, Option<Flag>)>,
+    /// Wakes the relic.
+    pub relic: Option<Flag>,
+    /// i18n key; empty where nobody says what to do.
+    pub objective: &'static str,
 }
 #[derive(Clone, Copy, Debug)]
 pub struct Item {
@@ -356,6 +432,10 @@ pub struct Fire {
 
 #[derive(Default)]
 pub struct Level {
+    pub chapter: Chapter,
+    pub rules: Rules,
+    pub tiles: Vec<TileDef>,
+    pub spikes: Vec<SpikesDef>,
     pub chunks: Vec<Chunk>,
     pub models: Vec<Model>,
     pub lawns: Vec<(Area, Lawn)>,

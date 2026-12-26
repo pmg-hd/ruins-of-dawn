@@ -5,7 +5,7 @@ const STEP: f32 = 1.0 / 60.0;
 
 fn world() -> (World, Physics) {
     let mut ph = Physics::new();
-    let w = World::from_level(level::build(), &mut ph);
+    let w = World::from_level(level::build(Default::default()), &mut ph);
     ph.step(STEP);
     (w, ph)
 }
@@ -115,7 +115,7 @@ fn a_shot_scares_the_birds_around() {
 #[test]
 fn after_a_shot_nobody_stays_startled() {
     let (_, ph) = world();
-    let level = level::build();
+    let level = level::build(Default::default());
     let outdoors = level.route.iter().map(|l| l.from).filter(|p| p.z < 210.0 || p.z > 370.0);
     for place in outdoors.step_by(7) {
         let mut f = Fauna::new(&level, &ph);
@@ -137,7 +137,7 @@ fn after_a_shot_nobody_stays_startled() {
 fn run(speed: f32, each: impl FnMut(&mut Fauna, &Presence, &Physics)) {
     let (mut w, ph) = world();
     let mut each = each;
-    for leg in level::build().route {
+    for leg in level::build(Default::default()).route {
         let way = leg.to - leg.from;
         let speed = if leg.how == Move::Walk { speed } else { 3.0 };
         let steps = (way.length() / speed / STEP).ceil().max(1.0);

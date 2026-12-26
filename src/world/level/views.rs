@@ -26,7 +26,7 @@ fn views() {
     let size = (960, 540);
     let gpu = Gpu::new(None, size).expect("a GPU");
     let mut r = Renderer::new(&gpu, Quality::High);
-    let mut g = Game::new(&gpu, &mut r);
+    let mut g = Game::new(&gpu, &mut r, crate::chapter::tested());
     let mut audio = Audio::new(None);
     let tex = gpu.offscreen();
     let view = tex.create_view(&Default::default());

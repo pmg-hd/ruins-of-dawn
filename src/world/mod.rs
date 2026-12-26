@@ -5,8 +5,8 @@ pub mod level;
 pub mod physics;
 mod puzzles;
 pub mod terrain;
-use crate::{gpu::Gpu, render::Renderer, types::*};
-use level::build::{Level, Shape};
+use crate::{chapter::Chapter, gpu::Gpu, render::Renderer, types::*};
+use level::build::{Flag, Level, Shape};
 use physics::{ColId, Physics};
 
 /// Grabbable edge from `a` to `b`. `normal` points out of the wall, towards whoever hangs.
@@ -136,9 +136,9 @@ fn closest(places: impl Iterator<Item = Vec3>, to: Vec3) -> Option<Vec3> {
 }
 
 impl World {
-    pub fn new(gpu: &Gpu, r: &mut Renderer, ph: &mut Physics) -> Self {
+    pub fn new(gpu: &Gpu, r: &mut Renderer, ph: &mut Physics, chapter: Chapter) -> Self {
         // Uploading takes the lawns out of the level, and the animals choose their homes among the flowers.
-        let mut w = Self::from_level(level::build(), ph);
+        let mut w = Self::from_level(level::build(chapter), ph);
         w.scene = level::scene::Scene::upload(gpu, r, &mut w.level);
         w.fauna.upload(gpu, r);
         w
@@ -198,7 +198,7 @@ impl World {
         self.slide_block(id, delta, ph)
     }
     pub fn kill_y(&self, pos: Vec3) -> f32 {
-        level::sky::kill_height(pos)
+        level::sky::kill_height(self.level.chapter, pos)
     }
     /// Restores the world state for that checkpoint.
     pub fn restore(&mut self, checkpoint: u32, ph: &mut Physics) {
@@ -218,6 +218,42 @@ impl World {
             *taken = ids.contains(&id);
         }
     }
+    pub fn chapter(&self) -> Chapter {
+        self.level.chapter
+    }
+    /// What has been achieved, to save a run through a level whose checkpoints do not tell.
+    pub fn deeds(&self) -> Vec<Flag> {
+        if !self.level.chapter.open() {
+            return vec![];
+        }
+        self.state.flags.iter().copied().filter(|f| f.outlives_a_fall()).collect()
+    }
+    /// Goes on from a checkpoint with only those things done.
+    pub fn restore_deeds(&mut self, checkpoint: u32, deeds: &[Flag], ph: &mut Physics) {
+        self.state.checkpoint = checkpoint;
+        self.state.flags = deeds.iter().copied().collect();
+        self.restore(checkpoint, ph);
+    }
+    /// Every deed of an open chapter done, to look at the level as a whole.
+    #[cfg(test)]
+    pub fn open_everything(&mut self, ph: &mut Physics) {
+        if !self.level.chapter.open() {
+            return;
+        }
+        let all: Vec<_> = Flag::of(self.level.chapter).filter(|f| f.outlives_a_fall() || *f == Flag::ClockRuns).collect();
+        self.restore_deeds(self.state.checkpoint, &all, ph);
+        // The clockwork only starts once time goes by.
+        let at = self.checkpoints[self.state.checkpoint as usize].pos;
+        (0..200).for_each(|_| self.update(1.0 / 60.0, ph, at, 0, &mut vec![]));
+    }
+    /// Zones whose fight is over for good, or those of the others.
+    pub fn fights(&self, won: bool) -> Vec<u32> {
+        self.level.encounters.iter().filter(|e| self.state.has(e.won) == won).flat_map(|e| e.waves.iter().copied()).collect()
+    }
+    pub fn secrets(&self) -> u32 {
+        self.level.items.iter().filter(|i| i.kind == Pickup::Secret).count() as u32
+    }
+
     /// Closest point of falling water, for the sound.
     pub fn water_near(&self, ear: Vec3) -> Option<Vec3> {
         let falls = self.level.waterfalls.iter().map(|w| {

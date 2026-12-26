@@ -6,8 +6,13 @@ anime look: cel shading, painted sky, dense grass. Characters, story and names a
 - **Lead:** Kaia, an adult explorer. Golden blonde, knee-length twin tails tied with turquoise and gold ribbons, blue eyes,
   blue and turquoise suit, two aether pistols and a grapple.
 - **Premise:** the floating island of Aethra is fading. Kaia seeks the Heart of Dawn inside the temple.
-- **Level (20 to 30 min):** 1) Cliffside: jumps, ledges, climbing. 2) Temple clearing: first fight. 3) Temple: block-and-plate puzzle,
+- **Story:** a journey through the lands of the world. The first chapter, on Aethra, is a memory that teaches the moves. A year later she visits
+  the world below: every land has its own look and is one continuous stretch of 3 or 4 levels. Down there nobody tells the player what to do:
+  no objectives and no guiding hints, and the parts can be solved in any order.
+- **Aethra (20 to 30 min):** 1) Cliffside: jumps, ledges, climbing. 2) Temple clearing: first fight. 3) Temple: block-and-plate puzzle,
   grapple swing over the abyss, climbing shaft. 4) Colossus arena (boss). 5) Relic and ending. 5 secrets, plus gems.
+- **Valley of Roots, first stretch:** a sunken court in the jungle. Three suns open the great gate: beyond a floor that breaks, behind a door
+  that does not stay open, and on top of the walls. 3 secrets.
 
 ## Visual target
 The look of a top-tier anime open-world RPG, pushed as far as this engine can go:
@@ -79,6 +84,13 @@ Bust motion stays subtle and natural: high stiffness, strong damping, a few degr
   listed in `world/level/scene.rs`. `render/movers.rs` adds the contact shadows of whatever moves, and `shaders/occlusion.wgsl` fine
   shadows in screen space on the high preset.
 
+## Chapters
+- `chapter.rs` lists them. `world/level/mod.rs` builds the level of one, and its `Rules` say which flags open what and where the relic is.
+- In an open chapter (`Chapter::open`) the checkpoints have no order: a run keeps its deeds, the flags that outlive a fall. In the others the
+  number of the checkpoint tells everything.
+- `Request::Travel` replaces the loaded chapter. `Game::trip` says why, and `Game::arrive` goes on from there.
+- `CHAPTER=court cargo test gaps` looks for holes in the second one, and `cargo test bot_ -- --ignored` plays both.
+
 ## Testing without a screen
-`ruins-of-dawn --shot out.png [--frames N] [--every N] [--warp CHECKPOINT] [--script "0-90:mv=0,1;40:jump"] [--size 1920x1080] [--quality low] [--trace] [--lang es]`
+`ruins-of-dawn --shot out.png [--frames N] [--every N] [--chapter court] [--warp CHECKPOINT] [--script "0-90:mv=0,1;40:jump"] [--size 1920x1080] [--quality low] [--trace] [--lang es]`
 simulates and renders offscreen. Script times are frames; see `Script` in `src/app.rs`.

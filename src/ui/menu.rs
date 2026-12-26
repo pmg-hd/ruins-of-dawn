@@ -6,6 +6,7 @@ use crate::types::*;
 pub enum Item {
     Continue,
     NewGame,
+    NextChapter,
     Resume,
     Restart,
     Options,
@@ -45,6 +46,7 @@ impl Item {
         match self {
             Item::Continue => "ui.menu.continue",
             Item::NewGame => "ui.menu.new_game",
+            Item::NextChapter => "ui.menu.next_chapter",
             Item::Resume => "ui.menu.resume",
             Item::Restart => "ui.menu.restart",
             Item::Options => "ui.menu.options",
@@ -207,6 +209,8 @@ impl Row {
 #[derive(Clone, Copy, Debug)]
 pub struct Context {
     pub can_continue: bool,
+    /// Another chapter follows.
+    pub more: bool,
     pub can_exit: bool,
     /// The game is or has been played with fingers.
     pub touch: bool,
@@ -291,6 +295,7 @@ pub fn rows(screen: Screen, ctx: &Context, w: f32, h: f32) -> Vec<Row> {
             rows
         }
         Screen::Dead => column(&[Restart, QuitToTitle], w * 0.5, h * 0.5 + 92.0, 440.0),
+        Screen::Ending if ctx.more => column(&[NextChapter, QuitToTitle], w * 0.5, h - 34.0 - 2.0 * ROW, 360.0),
         Screen::Ending => column(&[QuitToTitle], w * 0.5, h - 84.0, 360.0),
     }
 }
@@ -447,6 +452,7 @@ mod tests {
     use super::*;
     const CTX: Context = Context {
         can_continue: true,
+        more: true,
         can_exit: true,
         touch: true,
         phone: false,

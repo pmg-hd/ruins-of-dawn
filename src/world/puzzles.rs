@@ -2,7 +2,7 @@
 use super::{
     Usable, UseKind, World,
     level::{
-        build::{Aabb, Action, Flag, Gate, Level, Mover, Power},
+        build::{Aabb, Action, Flag, Gate, Level, Mover, Power, SpikesDef},
         sky,
     },
     physics::Physics,
@@ -36,6 +36,14 @@ pub(super) struct State {
     fights: Vec<Fight>,
     /// Seconds since each block was last pushed.
     rest: Vec<f32>,
+    /// Seconds since she stepped on each slab that breaks away, counted while it is loose.
+    pub tiles: Vec<Option<f32>>,
+    /// Which spikes are out.
+    out: Vec<bool>,
+    /// Seconds left of what does not last.
+    pub clocks: Vec<(Flag, f32)>,
+    /// Checkpoints she has been at, where they have no order.
+    pub known: BTreeSet<u32>,
     reset_blocks: bool,
     says: VecDeque<&'static str>,
     hints: VecDeque<&'static str>,
@@ -57,6 +65,35 @@ pub fn gate_open(g: &Gate, flags: &BTreeSet<Flag>) -> bool {
 pub fn gate_pos(g: &Gate, open: f32) -> Vec3 {
     g.pos + g.travel * (open * open * (3.0 - 2.0 * open))
 }
+/// Loose slabs: how long they hold, when they are gone and when they are whole again.
+pub const HOLDS: f32 = 0.7;
+const GONE: f32 = 1.9;
+const RETURNS: f32 = 6.0;
+const WHOLE: f32 = 6.8;
+/// Where a slab is that broke away `t` seconds ago. `None`: out of sight.
+pub fn tile_offset(t: Option<f32>, time: f32) -> Option<Vec3> {
+    let Some(t) = t else { return Some(Vec3::ZERO) };
+    if t < HOLDS {
+        return Some(vec3((time * 61.0).sin(), (time * 47.0).sin() * 0.5, (time * 53.0).cos()) * 0.03 * (t / HOLDS));
+    }
+    let fallen = t - HOLDS;
+    match t {
+        t if t < GONE => Some(Vec3::Y * -8.0 * fallen * fallen),
+        t if t < RETURNS => None,
+        t => Some(Vec3::Y * -2.4 * (1.0 - ((t - RETURNS) / (WHOLE - RETURNS)).min(1.0)).powi(2)),
+    }
+}
+/// How far spikes are out, 0..1. They show their tips for a moment before they come.
+pub fn spikes_out(s: &SpikesDef, time: f32) -> f32 {
+    let t = (time / s.period + s.phase).fract() * s.period;
+    let (warn, up, down) = (s.period - 1.5, s.period - 0.95, s.period - 0.12);
+    match t {
+        t if t < warn => 0.0,
+        t if t < up => 0.14,
+        t if t < down => (0.14 + (t - up) * 12.0).min(1.0),
+        t => (1.0 - (t - down) / 0.12).max(0.0),
+    }
+}
 /// Ping-pong with a pause at both ends.
 pub fn mover_pos(m: &Mover, time: f32) -> Vec3 {
     let t = ((time / m.period + m.phase) * TAU).cos();
@@ -74,6 +111,8 @@ impl State {
             fired: vec![false; level.triggers.len()],
             fights: vec![Fight::Idle; level.encounters.len()],
             rest: vec![9.0; level.blocks.len()],
+            tiles: vec![None; level.tiles.len()],
+            out: vec![false; level.spikes.len()],
             ..Default::default()
         }
     }
@@ -96,21 +135,99 @@ fn reading_time(key: &str) -> f32 {
 impl World {
     pub(super) fn tick(&mut self, dt: f32, ph: &mut Physics, player: Vec3, alive: usize, ev: &mut Vec<Event>) {
         self.state.time += dt;
+        let before = self.lasting();
         self.move_platforms(ph);
         self.move_gates(dt, ph, ev);
         self.settle_blocks(dt, ph);
         self.press_plates(player, ev);
         self.run_fights(dt, player, alive, ev);
-        if self.state.has(Flag::WestSeal) && self.state.has(Flag::EastSeal) {
-            self.state.flags.insert(Flag::DoorOpen);
+        self.run_clocks(dt, player, ev);
+        self.break_tiles(dt, ph, player, ev);
+        self.run_spikes(player, ev);
+        for (all, then) in &self.level.rules.joins {
+            if all.iter().all(|f| self.state.has(*f)) {
+                self.state.flags.insert(*then);
+            }
         }
         self.run_triggers(player, ev);
         self.collect(player, ev);
         self.talk(dt, ev);
         self.refresh_usables();
-        let goal = sky::environment(player);
+        self.keep(before, ev);
+        let goal = sky::environment(self.level.chapter, player);
         self.env = sky::blend(&self.env, &goal, 1.0 - (-dt * 2.2).exp());
-        self.wind = sky::wind(player, self.state.time);
+        self.wind = sky::wind(self.level.chapter, player, self.state.time);
+    }
+
+    fn lasting(&self) -> usize {
+        self.state.flags.iter().filter(|f| f.outlives_a_fall()).count()
+    }
+    /// Where the way is up to the player, everything achieved is saved at once.
+    fn keep(&self, before: usize, ev: &mut Vec<Event>) {
+        if self.level.chapter.open() && self.lasting() > before {
+            ev.push(Event::Progress(self.state.checkpoint));
+        }
+    }
+
+    /// Clockwork of the levers whose work does not last. It ticks faster towards the end.
+    fn run_clocks(&mut self, dt: f32, ear: Vec3, ev: &mut Vec<Event>) {
+        let s = &mut self.state;
+        for (flag, left) in &mut s.clocks {
+            let beat = |left: f32| (left / if left < 4.0 { 0.25 } else { 0.5 }).ceil();
+            if beat(*left) != beat(*left - dt) {
+                ev.push(Event::Sfx(Sfx::Tick, ear + Vec3::Y));
+            }
+            *left -= dt;
+            if *left <= 0.0 {
+                s.flags.remove(flag);
+            }
+        }
+        s.clocks.retain(|c| c.1 > 0.0);
+    }
+
+    fn break_tiles(&mut self, dt: f32, ph: &mut Physics, player: Vec3, ev: &mut Vec<Event>) {
+        for (d, t) in self.level.tiles.iter().zip(&mut self.state.tiles) {
+            let v = (player - d.pos).abs();
+            match t {
+                None if v.x < d.half + 0.15 && v.z < d.half + 0.15 && v.y < 0.3 => {
+                    *t = Some(0.0);
+                    ev.push(Event::Sfx(Sfx::BlockPush, d.pos));
+                    ev.push(Event::Burst(Burst::Dust, d.pos - Vec3::Y * 0.4, Vec3::Y * -0.4));
+                }
+                Some(s) => {
+                    let old = *s;
+                    *s += dt;
+                    let passed = |at: f32| old < at && *s >= at;
+                    if passed(HOLDS) {
+                        ph.set_enabled(self.cols[d.col], false);
+                        ev.push(Event::Sfx(Sfx::HardLand, d.pos));
+                        ev.push(Event::Burst(Burst::Dust, d.pos - Vec3::Y * 0.4, Vec3::Y * -1.0));
+                    }
+                    if *s >= WHOLE {
+                        *t = None;
+                        ph.set_enabled(self.cols[d.col], true);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn run_spikes(&mut self, player: Vec3, ev: &mut Vec<Event>) {
+        for (d, out) in self.level.spikes.iter().zip(&mut self.state.out) {
+            let k = spikes_out(d, self.state.time);
+            let now = k > 0.4;
+            if now && !*out {
+                ev.push(Event::Sfx(Sfx::Spikes, d.pos));
+            }
+            *out = now;
+            let v = (player - d.pos).abs();
+            if now && v.x < d.half.x && v.z < d.half.y && v.y < 0.7 {
+                // Back to where she came from.
+                let from = player + self.guest.vel.with_y(0.0).normalize_or(Vec3::Z);
+                ev.push(Event::HurtPlayer { amount: 0.3, from });
+            }
+        }
     }
 
     fn move_platforms(&mut self, ph: &mut Physics) {
@@ -169,10 +286,11 @@ impl World {
                 }
             }
         }
+        let Some((flag, for_good)) = self.level.rules.plates else { return };
         if held == self.level.plates.len() {
-            self.state.flags.insert(Flag::PlatesHeld);
-        } else if !self.state.has(Flag::PuzzleSolved) {
-            self.state.flags.remove(&Flag::PlatesHeld);
+            self.state.flags.insert(flag);
+        } else if !for_good.is_some_and(|f| self.state.has(f)) {
+            self.state.flags.remove(&flag);
         }
     }
 
@@ -205,7 +323,17 @@ impl World {
     }
 
     fn run_triggers(&mut self, player: Vec3, ev: &mut Vec<Event>) {
+        let open = self.level.chapter.open();
         for (t, fired) in self.level.triggers.iter().zip(&mut self.state.fired) {
+            if let Action::Checkpoint(id) = t.act
+                && open
+                && id != self.state.checkpoint
+                && self.state.known.contains(&id)
+                && t.zone.has(player)
+            {
+                self.state.checkpoint = id;
+                ev.push(Event::Progress(id));
+            }
             if *fired || !t.zone.has(player) || t.needs.is_some_and(|f| !self.state.flags.contains(&f)) {
                 continue;
             }
@@ -214,7 +342,8 @@ impl World {
                 Action::Say(k) => self.state.says.push_back(k),
                 Action::Hint(k) => self.state.hints.push_back(k),
                 Action::Objective(k) => self.objective = k,
-                Action::Checkpoint(id) if id > self.state.checkpoint => {
+                Action::Checkpoint(id) if id > self.state.checkpoint || open && id != self.state.checkpoint => {
+                    self.state.known.insert(id);
                     self.state.checkpoint = id;
                     ev.push(Event::Checkpoint(id));
                     ev.push(Event::Sfx(Sfx::Checkpoint, player));
@@ -269,7 +398,7 @@ impl World {
     fn refresh_usables(&mut self) {
         let flags = &self.state.flags;
         for (l, angle) in self.level.levers.iter().zip(&mut self.state.levers) {
-            let done = flags.contains(&l.sets);
+            let done = flags.contains(&l.sets) || l.runs.is_some_and(|(_, last)| flags.contains(&last));
             let ready = l.needs.is_none_or(|f| flags.contains(&f));
             if let Some(u) = self.usables.iter_mut().find(|u| u.id == l.usable) {
                 u.enabled = ready && !done;
@@ -279,8 +408,8 @@ impl World {
         }
         for u in &mut self.usables {
             match u.kind {
-                UseKind::Relic => u.enabled = flags.contains(&Flag::BossWon) && !flags.contains(&Flag::RelicTaken),
-                UseKind::Shrine => u.enabled = !flags.contains(&Flag::PlatesHeld),
+                UseKind::Relic => u.enabled = self.level.rules.relic.is_some_and(|f| flags.contains(&f)) && !flags.contains(&Flag::RelicTaken),
+                UseKind::Shrine => u.enabled = !self.level.rules.plates.is_some_and(|(f, _)| flags.contains(&f)),
                 _ => {}
             }
         }
@@ -291,7 +420,13 @@ impl World {
         match u.kind {
             UseKind::Lever => {
                 let Some(l) = self.level.levers.iter().find(|l| l.usable == id) else { return };
+                let l = *l;
+                let before = self.lasting();
                 self.state.flags.insert(l.sets);
+                if let Some((secs, _)) = l.runs {
+                    self.state.clocks.push((l.sets, secs));
+                }
+                self.keep(before, ev);
                 ev.push(Event::Sfx(Sfx::Lever, u.pos));
                 ev.push(Event::Rumble(0.3, 0.15));
             }
@@ -366,15 +501,22 @@ impl World {
         if checkpoint == 0 && self.state.checkpoint > 0 {
             self.state = State::new(&self.level);
         }
+        let (chapter, open) = (self.level.chapter, self.level.chapter.open());
         let s = &mut self.state;
         let respawn = s.checkpoint == checkpoint;
         s.checkpoint = checkpoint;
-        s.flags = Flag::ALL.into_iter().filter(|f| f.done_by() <= checkpoint || (respawn && f.outlives_a_fall() && s.flags.contains(f))).collect();
+        (s.clocks.clear(), s.known.insert(checkpoint));
+        for (d, t) in self.level.tiles.iter().zip(&mut s.tiles) {
+            *t = None;
+            ph.set_enabled(self.cols[d.col], true);
+        }
+        // Where the way is up to the player a checkpoint tells nothing about what has been done. Only a jump there stands for all of it.
+        s.flags = Flag::of(chapter).filter(|f| f.done_by() <= checkpoint && !(open && respawn) || (respawn && f.outlives_a_fall() && s.flags.contains(f))).collect();
         (s.says.clear(), s.hints.clear());
         (s.say_wait, s.hint_wait) = (0.6, 1.2);
-        self.objective = "objective.cross_cliffs";
+        self.objective = self.level.rules.objective;
         for (t, fired) in self.level.triggers.iter().zip(&mut s.fired) {
-            let past = t.stage < checkpoint;
+            let past = t.stage < checkpoint && !open;
             match t.act {
                 Action::Say(_) | Action::Hint(_) => *fired |= past,
                 Action::Objective(k) => {
@@ -383,7 +525,7 @@ impl World {
                         self.objective = k;
                     }
                 }
-                Action::Checkpoint(id) => *fired = id <= checkpoint,
+                Action::Checkpoint(id) => *fired = if open { s.known.contains(&id) } else { id <= checkpoint },
                 Action::Wake(_) => *fired = past,
             }
         }
@@ -397,12 +539,12 @@ impl World {
         for (l, a) in self.level.levers.iter().zip(&mut s.levers) {
             *a = if s.flags.contains(&l.sets) { 1.0 } else { 0.0 };
         }
-        let solved = s.has(Flag::PlatesHeld);
+        let solved = self.level.rules.plates.is_some_and(|(f, _)| s.has(f));
         s.plates.iter_mut().for_each(|p| *p = solved);
         self.place_blocks(ph, solved);
         self.refresh_usables();
         if let Some(c) = self.checkpoints.iter().find(|c| c.id == checkpoint) {
-            self.env = sky::environment(c.pos);
+            self.env = sky::environment(chapter, c.pos);
         }
     }
 }

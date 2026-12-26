@@ -137,7 +137,7 @@ fn brink(b: &mut Builder, at: Vec3, half: f32) {
 }
 
 /// Tapering support that vanishes in the mist.
-fn pier(b: &mut Builder, top: Vec3, half: Vec2) {
+pub fn pier(b: &mut Builder, top: Vec3, half: Vec2) {
     let h = top.y - DEEP;
     for (k, s) in [(0.0, 1.0), (0.12, 0.82), (0.3, 0.68)] {
         let y1 = top.y - h * k;
@@ -146,7 +146,7 @@ fn pier(b: &mut Builder, top: Vec3, half: Vec2) {
     }
 }
 
-fn round_pillar(b: &mut Builder, top: Vec3, r: f32) {
+pub fn round_pillar(b: &mut Builder, top: Vec3, r: f32) {
     let f = Frame3::at(vec3(top.x, 0.0, top.z));
     let y = top.y;
     let side = [(r * 0.66, DEEP), (r * 0.7, y - 3.0), (r * 0.98, y - 1.2), (r, y - 1.0), (r, y)];

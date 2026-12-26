@@ -349,7 +349,7 @@ fn narrow_windows_can_still_be_clicked() {
 fn death_and_ending_ignore_early_presses() {
     for (screen, wait, action) in [
         (Screen::Dead, 0.6, UiAction::RestartCheckpoint),
-        (Screen::Ending, 3.1, UiAction::QuitToTitle),
+        (Screen::Ending, 3.1, UiAction::NextChapter),
     ] {
         let mut b = Bench::new(Screen::Play);
         b.wait(0.1);
@@ -549,6 +549,7 @@ fn credits_stay_inside_their_card() {
 
 const ALL_ROWS: Context = Context {
     can_continue: true,
+    more: true,
     can_exit: true,
     touch: true,
     phone: false,

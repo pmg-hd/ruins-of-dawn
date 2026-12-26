@@ -1194,8 +1194,8 @@ mod tour {
         fn new() -> Option<Self> {
             let gpu = Gpu::new(None, SIZE).ok()?;
             let mut r = Renderer::new(&gpu, Quality::Medium);
-            let g = Game::new(&gpu, &mut r);
-            let level = crate::world::level::build();
+            let g = Game::new(&gpu, &mut r, crate::chapter::tested());
+            let level = crate::world::level::build(Default::default());
             let (mut seen, mut faces) = (Physics::new(), vec![]);
             let airy = [Mat::Leaf, Mat::Vine, Mat::Banner, Mat::Grass, Mat::Fall, Mat::Streak, Mat::Shaft, Mat::Mist];
             // The shell is only drawn from outside.

@@ -478,7 +478,7 @@ fn an_unseen_kick_fells_a_regular_guardian_in_silence() {
 #[test]
 fn a_guardian_is_heard_in_tall_grass() {
     let mut ph = Physics::new();
-    let w = World::from_level(crate::world::level::build(), &mut ph);
+    let w = World::from_level(crate::world::level::build(Default::default()), &mut ph);
     ph.step(STEP);
     let mut b = Enemies::default();
     let her = vec3(0.0, 18.0, 152.0);

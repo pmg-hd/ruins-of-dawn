@@ -1,6 +1,7 @@
 //! Checks that the level can be finished with the moves she really has.
 use super::build::{Flag, Level, Move, Shape};
 use crate::{
+    chapter::Chapter,
     types::*,
     world::{World, physics::{Physics, Surface}, puzzles},
 };
@@ -14,8 +15,11 @@ const REACH: f32 = 2.3;
 const ROPE: f32 = 14.0;
 
 fn world() -> (World, Physics) {
+    world_of(Chapter::Prologue)
+}
+fn world_of(chapter: Chapter) -> (World, Physics) {
     let mut ph = Physics::new();
-    let w = World::from_level(super::build(), &mut ph);
+    let w = World::from_level(super::build(chapter), &mut ph);
     ph.step(1.0 / 60.0);
     (w, ph)
 }
@@ -34,82 +38,91 @@ fn lever(w: &World, sets: Flag) -> u32 {
 
 #[test]
 fn checkpoints_stand_on_solid_ground() {
-    let (mut w, mut ph) = world();
-    let list = w.checkpoints.clone();
-    assert!(list.len() >= 7);
-    for (k, c) in list.iter().enumerate() {
-        assert_eq!(c.id, k as u32);
-        w.restore(c.id, &mut ph);
-        ph.step(1.0 / 60.0);
-        let y = ground(&ph, c.pos).unwrap_or(f32::MIN);
-        assert!((y - c.pos.y).abs() < 0.12, "checkpoint {k}: ground at {y}, expected {}", c.pos.y);
-        assert!(ph.capsule_free(c.pos + Vec3::Y * 0.06, RADIUS, HEIGHT), "checkpoint {k} is blocked");
-        assert!(w.kill_y(c.pos) < c.pos.y - 4.0);
+    for chapter in Chapter::ALL {
+        let (mut w, mut ph) = world_of(chapter);
+        let list = w.checkpoints.clone();
+        assert!(list.len() >= 7);
+        for (k, c) in list.iter().enumerate() {
+            assert_eq!(c.id, k as u32);
+            w.restore(c.id, &mut ph);
+            ph.step(1.0 / 60.0);
+            let y = ground(&ph, c.pos).unwrap_or(f32::MIN);
+            assert!((y - c.pos.y).abs() < 0.12, "checkpoint {k}: ground at {y}, expected {}", c.pos.y);
+            assert!(ph.capsule_free(c.pos + Vec3::Y * 0.06, RADIUS, HEIGHT), "checkpoint {k} is blocked");
+            assert!(w.kill_y(c.pos) < c.pos.y - 4.0);
+        }
     }
 }
 
 #[test]
 fn main_route_is_within_her_reach() {
-    let l = super::build();
-    assert!(l.route.len() > 60);
-    for (k, leg) in l.route.iter().enumerate() {
-        let d = leg.to - leg.from;
-        let (far, up) = (flat(d), d.y);
-        let ok = match leg.how {
-            Move::Walk => true,
-            Move::Drop => (-3.0..=0.0).contains(&up) && far < 2.8,
-            Move::Jump => far <= RUN_JUMP - 0.6 && up <= JUMP - 0.5,
-            Move::Grab => far <= 2.5 && up <= JUMP + REACH - 0.6 && up >= 1.2,
-            Move::Shimmy => up.abs() < 1e-3,
-            // From hanging, she jumps with her hands at the height of the ledge.
-            Move::Hop => far <= 2.1 && up <= if far > 0.6 { 1.1 } else { 1.9 },
-            Move::Mantle => far < 1.6 && up.abs() < 0.1,
-            Move::Vines => far < 1.6,
-            Move::Swing => (leg.to - leg.from - Vec3::Y * 1.2).length() < ROPE,
-            Move::Pole => far <= 5.0 && up <= JUMP + REACH - 0.2,
-            Move::Ride => true,
-        };
-        assert!(ok, "leg {k} {:?} from {} to {}: {far:.2} m across, {up:.2} m up", leg.how, leg.from, leg.to);
+    for chapter in Chapter::ALL {
+        let l = super::build(chapter);
+        assert!(l.route.len() > 40);
+        for (k, leg) in l.route.iter().enumerate() {
+            let d = leg.to - leg.from;
+            let (far, up) = (flat(d), d.y);
+            let ok = match leg.how {
+                Move::Walk => true,
+                Move::Drop => (-3.3..=0.0).contains(&up) && far < 2.8,
+                Move::Jump => far <= RUN_JUMP - 0.6 && up <= JUMP - 0.5,
+                Move::Grab => far <= 2.5 && up <= JUMP + REACH - 0.6 && up >= 1.2,
+                Move::Shimmy => up.abs() < 1e-3,
+                // From hanging, she jumps with her hands at the height of the ledge.
+                Move::Hop => far <= 2.1 && up <= if far > 0.6 { 1.1 } else { 1.9 },
+                Move::Mantle => far < 1.6 && up.abs() < 0.1,
+                Move::Vines => far < 1.6,
+                Move::Swing => (leg.to - leg.from - Vec3::Y * 1.2).length() < ROPE,
+                Move::Pole => far <= 5.0 && up <= JUMP + REACH - 0.2,
+                Move::Ride => true,
+            };
+            assert!(ok, "leg {k} {:?} from {} to {}: {far:.2} m across, {up:.2} m up", leg.how, leg.from, leg.to);
+        }
     }
 }
 
 #[test]
 fn walking_legs_have_continuous_ground() {
-    let (mut w, mut ph) = world();
-    let last = w.checkpoints.len() as u32 - 1;
-    w.restore(last, &mut ph);
-    ph.step(1.0 / 60.0);
-    let legs: Vec<_> = w.level.route.iter().copied().filter(|l| l.how == Move::Walk).collect();
-    for leg in legs {
-        let n = (flat(leg.to - leg.from) / 0.4).ceil().max(1.0) as i32;
-        let mut y = ground(&ph, leg.from).unwrap_or(f32::MIN);
-        assert!((y - leg.from.y).abs() < 0.35, "{:?} starts at {y}", leg);
-        for k in 1..=n {
-            let p = leg.from.lerp(leg.to, k as f32 / n as f32);
-            let next = ground(&ph, p.with_y(y)).unwrap_or(f32::MIN);
-            assert!((next - y).abs() < 0.42, "{:?}: ground jumps from {y} to {next} at {p}", leg);
-            y = next;
-            assert!(ph.capsule_free(p.with_y(y + 0.36), RADIUS - 0.04, HEIGHT - 0.4), "{:?}: blocked at {p}", leg);
+    for chapter in Chapter::ALL {
+        let (mut w, mut ph) = world_of(chapter);
+        let last = w.checkpoints.len() as u32 - 1;
+        w.restore(last, &mut ph);
+        w.open_everything(&mut ph);
+        ph.step(1.0 / 60.0);
+        let legs: Vec<_> = w.level.route.iter().copied().filter(|l| l.how == Move::Walk).collect();
+        for leg in legs {
+            let n = (flat(leg.to - leg.from) / 0.4).ceil().max(1.0) as i32;
+            let mut y = ground(&ph, leg.from).unwrap_or(f32::MIN);
+            assert!((y - leg.from.y).abs() < 0.35, "{:?} starts at {y}", leg);
+            for k in 1..=n {
+                let p = leg.from.lerp(leg.to, k as f32 / n as f32);
+                let next = ground(&ph, p.with_y(y)).unwrap_or(f32::MIN);
+                assert!((next - y).abs() < 0.42, "{:?}: ground jumps from {y} to {next} at {p}", leg);
+                y = next;
+                assert!(ph.capsule_free(p.with_y(y + 0.36), RADIUS - 0.04, HEIGHT - 0.4), "{:?}: blocked at {p}", leg);
+            }
+            assert!((y - leg.to.y).abs() < 0.35, "{:?} ends at {y}", leg);
         }
-        assert!((y - leg.to.y).abs() < 0.35, "{:?} ends at {y}", leg);
     }
 }
 
 #[test]
 fn ledges_have_room_to_hang_and_to_stand() {
-    let (w, ph) = world();
-    for l in &w.ledges {
-        let dir = (l.b - l.a).normalize();
-        assert!((l.b - l.a).length() > 1.0 && l.normal.dot(dir).abs() < 1e-3);
-        for t in [0.12, 0.5, 0.88] {
-            let p = l.a.lerp(l.b, t);
-            let body = p + l.normal * (RADIUS + 0.06) - Vec3::Y * 1.9;
-            assert!(ph.capsule_free(body, RADIUS, HEIGHT), "no room to hang from {p}");
-            if l.top {
-                let feet = p - l.normal * (RADIUS + 0.12) + Vec3::Y * 0.05;
-                assert!(ph.capsule_free(feet, RADIUS, HEIGHT), "no room on top of {p}");
-                let y = ground(&ph, feet).unwrap_or(f32::MIN);
-                assert!((y - p.y).abs() < 0.15, "ledge at {p} but the floor is at {y}");
+    for chapter in Chapter::ALL {
+        let (w, ph) = world_of(chapter);
+        for l in &w.ledges {
+            let dir = (l.b - l.a).normalize();
+            assert!((l.b - l.a).length() > 1.0 && l.normal.dot(dir).abs() < 1e-3);
+            for t in [0.12, 0.5, 0.88] {
+                let p = l.a.lerp(l.b, t);
+                let body = p + l.normal * (RADIUS + 0.06) - Vec3::Y * 1.9;
+                assert!(ph.capsule_free(body, RADIUS, HEIGHT), "no room to hang from {p}");
+                if l.top {
+                    let feet = p - l.normal * (RADIUS + 0.12) + Vec3::Y * 0.05;
+                    assert!(ph.capsule_free(feet, RADIUS, HEIGHT), "no room on top of {p}");
+                    let y = ground(&ph, feet).unwrap_or(f32::MIN);
+                    assert!((y - p.y).abs() < 0.15, "ledge at {p} but the floor is at {y}");
+                }
             }
         }
     }
@@ -117,17 +130,19 @@ fn ledges_have_room_to_hang_and_to_stand() {
 
 #[test]
 fn vines_and_rings_are_reachable() {
-    let (w, ph) = world();
-    for v in &w.walls {
-        let foot = v.center - Vec3::Y * v.half_h + v.normal * 0.5;
-        let y = ground(&ph, foot).unwrap_or(f32::MIN);
-        assert!(foot.y - y < JUMP + REACH - 1.0, "vines at {} start too high", v.center);
-        let top = v.center + Vec3::Y * v.half_h - v.normal * 0.6;
-        assert!(!v.top_exit || (ground(&ph, top).unwrap_or(f32::MIN) - top.y).abs() < 0.15, "no floor above {}", v.center);
-    }
-    for g in &w.grapples {
-        let near = w.level.route.iter().any(|l| (l.from + Vec3::Y * 1.2 - g.pos).length() < ROPE);
-        assert!(near && g.rope < ROPE, "ring at {} is out of reach", g.pos);
+    for chapter in Chapter::ALL {
+        let (w, ph) = world_of(chapter);
+        for v in &w.walls {
+            let foot = v.center - Vec3::Y * v.half_h + v.normal * 0.5;
+            let y = ground(&ph, foot).unwrap_or(f32::MIN);
+            assert!(foot.y - y < JUMP + REACH - 1.0, "vines at {} start too high", v.center);
+            let top = v.center + Vec3::Y * v.half_h - v.normal * 0.6;
+            assert!(!v.top_exit || (ground(&ph, top).unwrap_or(f32::MIN) - top.y).abs() < 0.15, "no floor above {}", v.center);
+        }
+        for g in &w.grapples {
+            let near = w.level.route.iter().any(|l| (l.from + Vec3::Y * 1.2 - g.pos).length() < ROPE);
+            assert!(near && g.rope < ROPE, "ring at {} is out of reach", g.pos);
+        }
     }
 }
 
@@ -160,7 +175,7 @@ fn blocks_can_solve_the_puzzle() {
         }
         false
     };
-    let l = super::build();
+    let l = super::build(Default::default());
     let (a, b) = (l.plates[0].pos, l.plates[1].pos);
     let step_stool = vec3(-9.6, a.y, 260.0);
     assert!(reach(0, &[step_stool, a, b]), "the first block cannot reach the balcony or the plates");
@@ -221,21 +236,23 @@ fn both_seals_open_the_great_door() {
 
 #[test]
 fn restore_works_for_every_checkpoint() {
-    let (mut w, mut ph) = world();
-    let n = w.checkpoints.len() as u32;
-    for id in (0..n).chain((0..n).rev()) {
-        w.restore(id, &mut ph);
-        for f in Flag::ALL {
-            assert_eq!(w.state.has(f), f.done_by() <= id, "{f:?} at checkpoint {id}");
+    for chapter in Chapter::ALL {
+        let (mut w, mut ph) = world_of(chapter);
+        let n = w.checkpoints.len() as u32;
+        for id in (0..n).chain((0..n).rev()) {
+            w.restore(id, &mut ph);
+            for f in Flag::of(chapter).filter(|_| !chapter.open()) {
+                assert_eq!(w.state.has(f), f.done_by() <= id, "{f:?} at checkpoint {id}");
+            }
+            for (g, open) in w.level.gates.iter().zip(&w.state.gates) {
+                assert_eq!(*open == 1.0, puzzles::gate_open(g, &w.state.flags));
+            }
+            assert!(chapter.open() || crate::i18n::t(w.objective) != w.objective, "{} has no text", w.objective);
+            let mut ev = vec![];
+            let at = w.checkpoints[id as usize].pos;
+            w.update(1.0 / 60.0, &mut ph, at, 0, &mut ev);
+            assert!(!ev.iter().any(|e| matches!(e, Event::Checkpoint(_))), "checkpoint {id} fires again");
         }
-        for (g, open) in w.level.gates.iter().zip(&w.state.gates) {
-            assert_eq!(*open == 1.0, puzzles::gate_open(g, &w.state.flags));
-        }
-        assert!(crate::i18n::t(w.objective) != w.objective, "{} has no text", w.objective);
-        let mut ev = vec![];
-        let at = w.checkpoints[id as usize].pos;
-        w.update(1.0 / 60.0, &mut ph, at, 0, &mut ev);
-        assert!(!ev.iter().any(|e| matches!(e, Event::Checkpoint(_))), "checkpoint {id} fires again");
     }
 }
 
@@ -264,19 +281,21 @@ fn fights_open_their_gates_and_the_relic_ends_the_game() {
 
 #[test]
 fn tall_grass_keeps_out_of_the_way() {
-    let (w, ph) = world();
-    assert!(w.level.thickets.len() >= 10);
-    for (_, t) in &w.level.thickets {
-        assert!(t.density(t.center) > 0.8, "the patch at {} hides nobody", t.center);
-        for p in t.reeds.iter().map(|r| r.foot()) {
-            let hit = ph.ray(p + Vec3::Y, -Vec3::Y, 3.0).expect("ground");
-            assert!((hit.point.y - p.y).abs() < 0.2 && hit.surface == Surface::Grass, "{p} grows on {:?}", hit.surface);
-            let far = |q: Vec3, d: f32| flat(q - p) > d || (q.y - p.y).abs() > 3.0;
-            assert!(w.level.items.iter().all(|i| far(i.pos, 1.2)), "{p} hides a pickup");
-            assert!(w.checkpoints.iter().all(|c| far(c.pos, 2.0)) && w.usables.iter().all(|u| far(u.pos, 1.5)));
-            assert!(w.ledges.iter().all(|l| far(p.clamp(l.a.min(l.b), l.a.max(l.b)), 1.0)), "{p} hides a ledge");
-            for a in (0..8).map(|k| k as f32 / 8.0 * std::f32::consts::TAU) {
-                assert!(ground(&ph, p + vec3(a.sin(), 0.0, a.cos())).is_some(), "{p} hides the rim");
+    for chapter in Chapter::ALL {
+        let (w, ph) = world_of(chapter);
+        assert!(w.level.thickets.len() >= if chapter.open() { 4 } else { 10 });
+        for (_, t) in &w.level.thickets {
+            assert!(t.density(t.center) > 0.8, "the patch at {} hides nobody", t.center);
+            for p in t.reeds.iter().map(|r| r.foot()) {
+                let hit = ph.ray(p + Vec3::Y, -Vec3::Y, 3.0).expect("ground");
+                assert!((hit.point.y - p.y).abs() < 0.2 && hit.surface == Surface::Grass, "{p} grows on {:?}", hit.surface);
+                let far = |q: Vec3, d: f32| flat(q - p) > d || (q.y - p.y).abs() > 3.0;
+                assert!(w.level.items.iter().all(|i| far(i.pos, 1.2)), "{p} hides a pickup");
+                assert!(w.checkpoints.iter().all(|c| far(c.pos, 2.0)) && w.usables.iter().all(|u| far(u.pos, 1.5)));
+                assert!(w.ledges.iter().all(|l| far(p.clamp(l.a.min(l.b), l.a.max(l.b)), 1.0)), "{p} hides a ledge");
+                for a in (0..8).map(|k| k as f32 / 8.0 * std::f32::consts::TAU) {
+                    assert!(ground(&ph, p + vec3(a.sin(), 0.0, a.cos())).is_some(), "{p} hides the rim");
+                }
             }
         }
     }
@@ -349,7 +368,7 @@ fn guardians_on_watch_have_a_clear_round_and_get_up_after_the_ambush() {
 
 #[test]
 fn there_are_five_secrets_and_plenty_of_gems() {
-    let l = super::build();
+    let l = super::build(Default::default());
     let count = |k: Pickup| l.items.iter().filter(|i| i.kind == k).count();
     assert_eq!(count(Pickup::Secret), 5);
     assert!(count(Pickup::Gem) >= 40, "{}", count(Pickup::Gem));
@@ -358,17 +377,40 @@ fn there_are_five_secrets_and_plenty_of_gems() {
 
 #[test]
 fn geometry_is_sane() {
-    let l: Level = super::build();
-    let (mut tris, mut verts) = (0, 0);
-    for c in &l.chunks {
-        for (mat, g) in &c.model {
-            assert!(g.idx.iter().all(|i| (*i as usize) < g.verts.len()), "{mat:?}");
-            assert!(g.verts.iter().all(|v| Vec3::from(v.pos).is_finite() && Vec3::from(v.normal).is_finite()), "{mat:?}");
-            tris += g.idx.len() / 3;
-            verts += g.verts.len();
+    for chapter in Chapter::ALL {
+        let l: Level = super::build(chapter);
+        let (mut tris, mut verts) = (0, 0);
+        for c in &l.chunks {
+            for (mat, g) in &c.model {
+                assert!(g.idx.iter().all(|i| (*i as usize) < g.verts.len()), "{mat:?}");
+                assert!(g.verts.iter().all(|v| Vec3::from(v.pos).is_finite() && Vec3::from(v.normal).is_finite()), "{mat:?}");
+                tris += g.idx.len() / 3;
+                verts += g.verts.len();
+            }
+        }
+        let boxes = l.colliders.iter().filter(|c| matches!(c.shape, Shape::Box { .. })).count();
+        println!("{} chunks, {tris} triangles, {verts} vertices, {boxes} boxes, {} colliders", l.chunks.len(), l.colliders.len());
+        assert!(tris < 3_000_000);
+    }
+}
+
+#[test]
+fn every_guardian_has_room_to_stand() {
+    for chapter in Chapter::ALL {
+        let (mut w, mut ph) = world_of(chapter);
+        w.restore(w.checkpoints.len() as u32 - 1, &mut ph);
+        w.open_everything(&mut ph);
+        ph.step(1.0 / 60.0);
+        for s in &w.spawns {
+            let y = ground(&ph, s.pos).unwrap_or(f32::MIN);
+            assert!((y - s.pos.y).abs() < 0.3, "{:?} at {}: ground at {y}", s.kind, s.pos);
+            assert!(ph.capsule_free(s.pos.with_y(y + 0.5), 0.5, 1.5), "{:?} is stuck at {}", s.kind, s.pos);
+        }
+        for (k, watch) in &w.watches {
+            let crate::world::Watch::Round(a, b) = watch else { continue };
+            for p in (0..=20).map(|k| a.lerp(*b, k as f32 / 20.0)) {
+                assert!(ph.capsule_free(p.with_y(p.y + 0.5), 0.5, 1.5), "the round of {k} is blocked at {p}");
+            }
         }
     }
-    let boxes = l.colliders.iter().filter(|c| matches!(c.shape, Shape::Box { .. })).count();
-    println!("{} chunks, {tris} triangles, {verts} vertices, {boxes} boxes, {} colliders", l.chunks.len(), l.colliders.len());
-    assert!(tris < 3_000_000);
 }

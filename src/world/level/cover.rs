@@ -169,7 +169,7 @@ mod tests {
 
     fn world() -> (World, Physics) {
         let mut ph = Physics::new();
-        (World::from_level(crate::world::level::build(), &mut ph), ph)
+        (World::from_level(crate::world::level::build(Default::default()), &mut ph), ph)
     }
 
     #[test]

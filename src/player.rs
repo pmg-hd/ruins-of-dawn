@@ -2917,7 +2917,7 @@ mod tests {
         // With the last checkpoint active every gate is open.
         let var = |name| std::env::var(name).ok().and_then(|v| v.parse::<usize>().ok());
         let (from, legs) = (var("ROUTE_FROM"), var("ROUTE_LEGS").unwrap_or(usize::MAX));
-        let last = crate::world::level::build().checkpoints.len() - 1;
+        let last = crate::world::level::build(Default::default()).checkpoints.len() - 1;
         let mut b = Bot::new(from.unwrap_or(last) as u32, from.unwrap_or(0));
         let route = b.route.clone();
         let start = b.r.p.pos;
@@ -2978,7 +2978,7 @@ mod tests {
     }
     impl Bot {
         fn new(checkpoint: u32, start: usize) -> Self {
-            let level = crate::world::level::build();
+            let level = crate::world::level::build(Default::default());
             let route = level.route.clone();
             let mut ph = Physics::new();
             let mut w = World::from_level(level, &mut ph);

@@ -28,6 +28,10 @@ jobs:
             libwayland-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxfixes-dev libxtst-dev \
             libdrm-dev libgbm-dev libibus-1.0-dev
       - run: cargo test --locked
+      - name: Look for holes in the second level
+        run: cargo test --locked gaps
+        env:
+          CHAPTER: court
       - name: Render one frame offscreen
         run: cargo run --locked -- --shot title.png --frames 30
       - uses: actions/upload-artifact@v7

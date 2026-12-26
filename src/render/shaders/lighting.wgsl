@@ -76,6 +76,8 @@ fn room_light(p: vec3f, n: vec3f) -> Ambient {
     if p.z >= g.rooms[i + 4u].lo.w { i += 4u; }
     if p.z >= g.rooms[i + 2u].lo.w { i += 2u; }
     if p.z >= g.rooms[i + 1u].lo.w { i += 1u; }
+    let wings = g.rooms[i].scale.w;
+    if wings > 0.0 && abs(p.x) > wings { i -= select(1u, 2u, p.x > 0.0); }
     let room = g.rooms[i];
     var o: Ambient;
     if room.scale.x == 0.0 {

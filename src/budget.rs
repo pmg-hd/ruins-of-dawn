@@ -15,12 +15,12 @@ fn cost_of_every_checkpoint() {
     // Lets the resolution follow the load, which here is far too high for any.
     r.adaptive = std::env::var("ADAPT").is_ok();
     let t = Instant::now();
-    let (mut g, mut audio) = (Game::new(&gpu, &mut r), Audio::new(None));
+    let (mut g, mut audio) = (Game::new(&gpu, &mut r, crate::chapter::tested()), Audio::new(None));
     g.ui.screen = Screen::Play;
     println!("loaded in {:.2} s", t.elapsed().as_secs_f32());
     println!("cp   step  frame record    gpu |  near shadows    far shadows          scene       outlines        scenery    transparent | lights");
     let only: Option<u32> = std::env::var("ONLY").ok().and_then(|v| v.parse().ok());
-    for c in (0..11).filter(|c| only.is_none_or(|o| o == *c)) {
+    for c in (0..g.world.checkpoints.len() as u32).filter(|c| only.is_none_or(|o| o == *c)) {
         g.warp(c);
         let stand = Input::default();
         let run = Input { mv: Vec2::Y, ..Default::default() };

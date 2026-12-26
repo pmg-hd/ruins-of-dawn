@@ -6,6 +6,7 @@
 //! `update` runs the logic and `draw` only paints. The layout depends on the aspect ratio, which only `draw`
 //! knows, so `draw` leaves it in `seen` for the next `update`.
 use crate::{
+    chapter::Chapter,
     game::Stats,
     gpu::Gpu,
     i18n::{self, Lang},
@@ -36,8 +37,6 @@ use menu::{Command, Context, Item, Menu, Row};
 use paint::Painter;
 pub use settings::{Placement, Run, Settings, StickView, TouchLayout, Video};
 
-/// Hidden secrets in the level.
-pub const SECRETS_TOTAL: u32 = 5;
 /// Phases of the boss fight, one diamond each under its bar.
 pub const BOSS_PHASES: u8 = 3;
 
@@ -59,6 +58,8 @@ pub enum UiAction {
     Resume,
     /// Goes on with the saved run, from the title screen.
     Continue,
+    /// On to the next chapter, from the last screen of this one.
+    NextChapter,
     /// Back to the last checkpoint of the run that is going on.
     RestartCheckpoint,
     QuitToTitle,
@@ -80,6 +81,7 @@ pub struct Hud {
     pub medkits: u32,
     pub gems: u32,
     pub secrets: u32,
+    pub secrets_total: u32,
     pub focus: f32,
     pub heat: f32,
     pub prompt: Option<&'static str>,
@@ -107,6 +109,10 @@ struct View {
 }
 
 pub struct Ui {
+    /// The one that is going on.
+    pub chapter: Chapter,
+    /// Seconds since the title card of the chapter came up.
+    card: Option<f32>,
     pub screen: Screen,
     /// Control names shown by prompts; keep it equal to `InputState::bindings` if keys are ever rebound.
     pub bindings: Bindings,
@@ -190,6 +196,8 @@ impl Ui {
 
     fn build(fonts: font::Fonts, tex: TexId, settings: Settings) -> Self {
         Self {
+            chapter: Chapter::default(),
+            card: None,
             screen: Screen::Title,
             bindings: Bindings::default(),
             grapple_mark: None,
@@ -295,6 +303,15 @@ impl Ui {
             _ => true,
         }
     }
+    /// Shows which chapter begins, over the dark.
+    pub fn open_chapter(&mut self) {
+        self.card = Some(0.0);
+    }
+    /// How dark the title card of a chapter keeps the picture, 0..1.
+    pub fn curtain(&self) -> f32 {
+        self.card.map_or(0.0, |t| 1.0 - theme::ramp(t, screens::CARD - 1.6, 1.6))
+    }
+
     /// The 3D scene behind the current screen should keep moving: title and the pages opened from it.
     pub fn live_backdrop(&self) -> bool {
         match self.screen {
@@ -327,10 +344,20 @@ impl Ui {
             if view.drawn {
                 self.hud.update(dt, &view.hud);
             }
-            self.dialogue.update(dt, ev);
+            // Nobody speaks over a title card.
+            if self.curtain() == 0.0 {
+                self.dialogue.update(dt, ev);
+            }
         }
         if self.screen == Screen::Play {
-            self.hints.update(dt);
+            if i.jump.pressed || i.confirm.pressed || i.interact.pressed {
+                // Whoever has read it goes on at once.
+                self.card = self.card.map(|t| if t > 0.6 { t.max(screens::CARD - 1.6) } else { t });
+            }
+            self.card = self.card.map(|t| t + dt).filter(|t| *t < screens::CARD);
+            if self.curtain() == 0.0 {
+                self.hints.update(dt);
+            }
         }
         for c in self.menu_commands(i, &view) {
             self.run(c, &view, &mut out, ev);
@@ -391,6 +418,9 @@ impl Ui {
         if back_to_title {
             self.logo_age = 0.0;
         }
+        if screen == Screen::Title {
+            self.card = None;
+        }
         if matches!(screen, Screen::Title | Screen::Dead) {
             self.dialogue.clear();
             self.hints.clear();
@@ -410,6 +440,7 @@ impl Ui {
     fn rows(&self, w: f32, h: f32) -> Vec<Row> {
         let ctx = Context {
             can_continue: self.settings.run.is_some(),
+            more: self.chapter.next().is_some(),
             can_exit: !cfg!(target_os = "android"),
             touch: self.touched,
             phone: self.phone,
@@ -458,6 +489,7 @@ impl Ui {
                 self.start(UiAction::NewGame, out);
             }
             Item::Continue => self.start(UiAction::Continue, out),
+            Item::NextChapter => self.start(UiAction::NextChapter, out),
             Item::Restart => self.start(UiAction::RestartCheckpoint, out),
             Item::Resume => {
                 self.screen = Screen::Play;
@@ -549,6 +581,9 @@ impl Ui {
     }
 
     fn draw_play(&self, p: &mut Painter, view: &View, icons: &icons::IconSet) {
+        if let Some(t) = self.card {
+            return self.draw_card(p, t);
+        }
         let layout = view.touch.layout;
         if self.undrawn.get() > 4 {
             hud::HudState::settled(&view.hud, self.time).draw(p, &view.hud, icons, layout);

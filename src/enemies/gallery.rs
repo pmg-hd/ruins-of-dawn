@@ -268,7 +268,7 @@ fn cost_at(gap: f32) {
     let mut stages: Vec<Stage> = vec![];
     for run in 0..number("FIGHT_RUNS", 1.0) as u32 {
         let mut r = Renderer::new(&gpu, Quality::High);
-        let mut g = Game::new(&gpu, &mut r);
+        let mut g = Game::new(&gpu, &mut r, crate::chapter::tested());
         let (mut over, mut fresh, mut moments) = (0, 0, std::collections::VecDeque::new());
         fight(&mut g, gap, |g, n, sim, name| {
             let t = Instant::now();

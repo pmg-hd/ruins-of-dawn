@@ -85,10 +85,11 @@ pub struct Particle { pub pos: Vec3, pub size: f32, pub rot: f32, pub color: Vec
 #[derive(Clone, Copy, Debug)]
 pub struct Environment { pub sun_dir: Vec3, pub sun_color: Vec3, pub ambient: Vec3, pub sky_top: Vec3, pub sky_horizon: Vec3,
     pub fog_color: Vec3, pub fog_density: f32, /// 0 = outdoors, 1 = indoors without sky.
-    pub indoor: f32 }
+    pub indoor: f32, /// The level it belongs to.
+    pub chapter: crate::chapter::Chapter }
 impl Default for Environment {
     fn default() -> Self { Self { sun_dir: vec3(-0.45, -0.75, 0.48), sun_color: vec3(1.0, 0.95, 0.84), ambient: vec3(0.56, 0.64, 0.82),
-        sky_top: vec3(0.16, 0.45, 0.86), sky_horizon: vec3(0.74, 0.9, 0.98), fog_color: vec3(0.7, 0.86, 0.95), fog_density: 0.0045, indoor: 0.0 } }
+        sky_top: vec3(0.16, 0.45, 0.86), sky_horizon: vec3(0.74, 0.9, 0.98), fog_color: vec3(0.7, 0.86, 0.95), fog_density: 0.0045, indoor: 0.0, chapter: Default::default() } }
 }
 /// UI in virtual pixels: fixed height 720, width follows the aspect. (0,0) is top-left.
 #[repr(C)] #[derive(Clone, Copy, Pod, Zeroable, Debug)]
@@ -173,11 +174,15 @@ pub enum Sfx { StepGrass, StepStone, Jump, Land, HardLand, LedgeGrab, Climb, Sli
     Hurt, Death, Heal, EnemyAlert, EnemyShot, EnemyStep, EnemyHit, EnemyDie, BossRoar, BossSlam, Lever, PlateDown, BlockPush, DoorOpen, Gem, Relic,
     Checkpoint, UiMove, UiAccept, UiBack, DialogueTick, /// Wings of birds that take off.
     Flutter, /// Someone moves through high grass.
-    Rustle }
+    Rustle, /// Clockwork of a lever that does not last.
+    Tick, /// Points of steel out of the floor.
+    Spikes }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)] pub enum Music { #[default] None, Title, Explore, Temple, Combat, Boss, Victory }
 #[derive(Clone, Debug)]
 pub enum Event { Sfx(Sfx, Vec3), Shake(f32), Rumble(f32, f32), Burst(Burst, Vec3, Vec3), HurtPlayer { amount: f32, from: Vec3 },
     HitEnemy { id: u32, amount: f32, at: Vec3, dir: Vec3 }, EnemyDied(u32), Checkpoint(u32), Trigger(u32),
+    /// Something worth keeping changed, or she is back at a checkpoint she knew already: saves the run without any fuss.
+    Progress(u32),
     /// i18n keys, see `crate::i18n`.
     Say(&'static str), Hint(&'static str),
     Pickup(Pickup), SlowMo(f32), RelicTaken }

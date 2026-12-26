@@ -1169,7 +1169,7 @@ mod tests {
             p().map(|q| q.distance(mid)).fold(0.0, f32::max)
         };
         let radii: Vec<f32> = plant_models().iter().map(|[near, _]| radius(near)).collect();
-        for t in crate::world::level::build().lawns.iter().flat_map(|(_, l)| &l.tufts) {
+        for t in crate::world::level::build(Default::default()).lawns.iter().flat_map(|(_, l)| &l.tufts) {
             let r = radii[t.kind] * t.xf.x_axis.length().max(t.xf.y_axis.length()).max(t.xf.z_axis.length());
             assert!(r < 1.6, "the tuft at {} reaches {r} m", t.xf.w_axis);
         }
@@ -1190,7 +1190,7 @@ mod tests {
 
     #[test]
     fn no_blade_grows_through_a_floor() {
-        let level = crate::world::level::build();
+        let level = crate::world::level::build(Default::default());
         let floors = Floors::new(&level, &[Mat::Paving, Mat::Stone, Mat::Marble, Mat::Gold]);
         let ground = Floors::new(&level, &[Mat::Ground]);
         let models = plant_models();

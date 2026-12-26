@@ -67,7 +67,7 @@ fn east(b: &mut Builder) {
     b.ledge(vec3(edge, top, z - 3.2), vec3(edge, top, z + 3.2), -Vec3::X, true);
     // Step to come down on the side.
     b.solid(Mat::Stone, vec3(face, Y - 2.0, z + 4.0), vec3(face + 2.6, Y + 2.6, z + 6.4));
-    seal(b, vec3(face + 2.6, top, z), -Vec3::X, Flag::EastSeal);
+    seal(b, vec3(face + 2.6, top, z), -Vec3::X, Flag::EastSeal, Some(Flag::ClearingWon));
     b.near(vec3(46.0, Y, z), 3.0, Action::Say("say.seal_east"));
     b.guardian(vec3(face + 3.8, top, z - 2.6), -PI * 0.5, 0.55);
     b.grove(&isle, &[(43.6, z - 5.4, 0.9), (44.0, z + 5.6, 0.8)], 1.9);
@@ -123,7 +123,7 @@ fn west(b: &mut Builder) {
     b.vines(vec3(face, WEST_Y + 2.75, z), Vec3::X, 1.7, 2.65, true);
     b.ledge(vec3(face, top, z - 2.0), vec3(face, top, z + 1.9), Vec3::X, true);
     b.solid(Mat::Stone, vec3(face, Y - 2.0, z + 2.0), vec3(face + 2.4, WEST_Y + 2.7, z + 4.6));
-    seal(b, vec3(face - 3.0, top, z), Vec3::X, Flag::WestSeal);
+    seal(b, vec3(face - 3.0, top, z), Vec3::X, Flag::WestSeal, Some(Flag::ClearingWon));
     b.near(vec3(face - 2.0, top, z), 2.4, Action::Say("say.seal_west"));
     b.guardian(vec3(face - 4.4, top, z - 2.4), PI * 0.5, 0.55);
     b.candles(vec3(face - 3.6, top, z + 1.6), 0.6);
@@ -156,9 +156,9 @@ fn west(b: &mut Builder) {
 }
 
 /// Lever with its emblem and the beam that shows from everywhere that it is lit.
-fn seal(b: &mut Builder, foot: Vec3, facing: Vec3, flag: Flag) {
-    let lever = b.usable(UseKind::Lever, foot, facing, false);
-    b.level.levers.push(LeverDef { usable: lever, sets: flag, needs: Some(Flag::ClearingWon) });
+pub fn seal(b: &mut Builder, foot: Vec3, facing: Vec3, flag: Flag, needs: Option<Flag>) {
+    let lever = b.usable(UseKind::Lever, foot, facing, needs.is_none());
+    b.level.levers.push(LeverDef { usable: lever, sets: flag, needs, runs: None });
     b.level.lamps.push(PointLight { pos: foot + Vec3::Y * 1.6, color: AETHER * 0.6, radius: 6.0 });
     let back = foot - facing * 1.1;
     b.buf(Mat::Gold, back).lathe(Frame3::at(back), &[(1.15, PROUD), (0.95, PROUD)], 32, false);
@@ -183,14 +183,18 @@ fn seal(b: &mut Builder, foot: Vec3, facing: Vec3, flag: Flag) {
 /// Emblems over the great door that repeat the state of the seals.
 pub fn door_emblems(b: &mut Builder, at: Vec3, spread: f32) {
     for (side, flag) in [(-1.0, Flag::WestSeal), (1.0, Flag::EastSeal)] {
-        let f = Frame3 { at: at + Vec3::X * side * spread, rot: Quat::from_rotation_x(-PI * 0.5) };
-        b.buf(Mat::Gold, f.at).lathe(f, &[(1.0, 0.0), (0.94, 0.14), (0.72, 0.16), (0.68, 0.06)], 28, true);
-        let mut disc = |mat: Mat| {
-            let mut m = Model::new();
-            buf(&mut m, mat).lathe(f, &[(0.66, 0.05), (0.4, 0.12), (0.0, 0.16)], 24, true);
-            b.model(m)
-        };
-        let models = [disc(Mat::Rune), disc(Mat::Glow)];
-        b.level.conduits.push(Conduit { models, at: f.at, path: vec![], power: Power::Flag(flag) });
+        emblem(b, at + Vec3::X * side * spread, flag);
     }
+}
+/// Sun on a wall that faces -Z. It shines once the flag is set.
+pub fn emblem(b: &mut Builder, at: Vec3, flag: Flag) {
+    let f = Frame3 { at, rot: Quat::from_rotation_x(-PI * 0.5) };
+    b.buf(Mat::Gold, f.at).lathe(f, &[(1.0, 0.0), (0.94, 0.14), (0.72, 0.16), (0.68, 0.06)], 28, true);
+    let mut disc = |mat: Mat| {
+        let mut m = Model::new();
+        buf(&mut m, mat).lathe(f, &[(0.66, 0.05), (0.4, 0.12), (0.0, 0.16)], 24, true);
+        b.model(m)
+    };
+    let models = [disc(Mat::Rune), disc(Mat::Glow)];
+    b.level.conduits.push(Conduit { models, at: f.at, path: vec![], power: Power::Flag(flag) });
 }

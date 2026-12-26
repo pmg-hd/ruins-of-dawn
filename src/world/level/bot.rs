@@ -2,6 +2,7 @@
 //! It depends on the feel of the controls, so it only runs on demand: `cargo test bot -- --ignored --nocapture`.
 use super::build::{Flag, Leg, Move};
 use crate::{
+    chapter::Chapter,
     player::Player,
     types::*,
     world::{World, physics::Physics, puzzles::mover_pos},
@@ -25,9 +26,18 @@ fn press(on: bool) -> Btn {
 }
 
 impl Bot {
+    /// At the start of a level, with everything still to do.
+    fn in_chapter(chapter: Chapter) -> Self {
+        let mut ph = Physics::new();
+        let mut w = World::from_level(super::build(chapter), &mut ph);
+        w.restore(0, &mut ph);
+        ph.step(DT);
+        let c = w.checkpoints[0];
+        Self { w, ph, p: Player::new(c.pos, c.yaw), frames: 0, secrets: 0 }
+    }
     fn new() -> Self {
         let mut ph = Physics::new();
-        let mut w = World::from_level(super::build(), &mut ph);
+        let mut w = World::from_level(super::build(Default::default()), &mut ph);
         let last = w.checkpoints.len() as u32 - 1;
         w.restore(last, &mut ph);
         ph.step(DT);
@@ -424,4 +434,114 @@ fn bot_finds_every_secret() {
         }
     }
     assert!(failures.is_empty(), "{failures:?}");
+}
+
+/// The second level has to be solved and not just walked: every sun in the order of the route.
+#[test]
+#[ignore = "depends on the feel of the controls"]
+fn bot_solves_the_court() {
+    let mut b = Bot::in_chapter(Chapter::Court);
+    let route = b.w.level.route.clone();
+    let mut next = 0;
+    let mut go = |b: &mut Bot, upto: Vec3| {
+        while next < route.len() {
+            let leg = &route[next];
+            assert!(b.play(leg), "leg {next} {:?} to {:.1} failed: {:?} at {:.2}", leg.how, leg.to, b.p.state, b.p.pos);
+            next += 1;
+            if leg.to.distance(upto) < 0.1 {
+                return;
+            }
+        }
+        panic!("no leg goes to {upto}");
+    };
+    let time = |b: &Bot, what: &str| println!("{what} after {:.0} s", b.frames as f32 * DT);
+    go(&mut b, vec3(-18.5, 5.4, 3.0));
+    b.walk(-18.5, 2.5);
+    b.pull_lever(-Vec3::Z);
+    assert!(b.w.state.has(Flag::ClockOpen));
+    time(&b, "clock hall open");
+    go(&mut b, vec3(21.8, 11.9, 27.4));
+    b.walk(22.0, 27.4);
+    b.pull_lever(Vec3::X);
+    assert!(b.w.state.has(Flag::HighSun));
+    time(&b, "sun on the wall");
+    go(&mut b, vec3(15.6, 0.0, 38.4));
+
+    // The block belongs on the plate.
+    b.walk(6.0, 31.0);
+    b.walk(1.4, 23.0);
+    b.walk(-2.0, 20.6);
+    let plate = b.w.level.plates[0].pos;
+    let dx = b.block(0).x - plate.x;
+    b.move_block(0, -Vec3::X, dx);
+    b.walk(-11.0, 22.4);
+    b.walk(-14.4, 22.0);
+    let dz = b.block(0).z - plate.z;
+    b.move_block(0, -Vec3::Z, dz);
+    b.wait(60);
+    assert!(b.w.state.has(Flag::TilesOpen), "block at {:.2}", b.block(0));
+    time(&b, "tile hall open");
+    b.walk(-11.0, 16.4);
+    b.walk(-16.6, 14.9);
+    b.walk(-18.0, 13.0);
+    b.walk(-26.4, 13.0);
+    let cross = |b: &mut Bot, way: &[(i32, i32)]| {
+        for w in way.windows(2) {
+            let (from, to) = (super::court::tile_at(w[0].0, w[0].1), super::court::tile_at(w[1].0, w[1].1));
+            let how = if (w[0].0 - w[1].0).abs() > 1 { Move::Jump } else { Move::Walk };
+            if how == Move::Jump {
+                let edge = from + (to - from).normalize() * 0.6;
+                b.play(&Leg { how: Move::Walk, from, to: edge });
+            }
+            assert!(b.play(&Leg { how, from, to }), "tile {:?} to {:?}: {:?} at {:.2}", w[0], w[1], b.p.state, b.p.pos);
+        }
+    };
+    let way = [(-1, 2), (0, 2), (1, 2), (2, 2), (2, 1), (3, 1), (4, 1), (4, 2), (6, 2), (7, 2)];
+    cross(&mut b, &way);
+    b.walk(-46.4, 13.0);
+    b.pull_lever(-Vec3::X);
+    assert!(b.w.state.has(Flag::TilesSun));
+    time(&b, "sun of the tiles");
+    b.wait(300);
+    b.walk(-43.2, 13.0);
+    let back: Vec<_> = way.iter().rev().copied().collect();
+    cross(&mut b, &back);
+    b.walk(-18.0, 13.0);
+
+    // Against the clock.
+    b.walk(-16.6, 14.9);
+    b.walk(-11.0, 15.4);
+    b.walk(0.0, 16.0);
+    b.walk(17.0, 17.6);
+    b.walk(18.4, 14.6);
+    b.walk(18.6, 13.0);
+    b.walk(27.0, 13.0);
+    b.walk(27.0, 18.8);
+    b.pull_lever(Vec3::Z);
+    let start = b.frames;
+    b.walk(31.6, 14.0);
+    let leg = |how, to: Vec3| Leg { how, from: to, to };
+    assert!(b.play(&leg(Move::Walk, vec3(43.4, 0.0, 13.0))));
+    assert!(b.play(&leg(Move::Jump, vec3(47.4, 0.0, 13.0))), "{:.2}", b.p.pos);
+    assert!(b.play(&leg(Move::Walk, vec3(52.6, 0.0, 13.0))), "shut out at {:.2}", b.p.pos);
+    println!("through the door {:.1} s after letting go of the lever", (b.frames - start) as f32 * DT);
+    b.walk(57.6, 13.0);
+    b.wait(60);
+    b.walk(60.6, 13.0);
+    b.pull_lever(Vec3::X);
+    assert!(b.w.state.has(Flag::ClockSun));
+    assert!(b.w.state.has(Flag::RootsOpen));
+    time(&b, "sun of the clock");
+    b.wait(300);
+    b.walk(52.6, 13.0);
+    b.walk(47.6, 13.0);
+    assert!(b.play(&leg(Move::Jump, vec3(43.4, 0.0, 13.0))), "{:.2}", b.p.pos);
+    for (x, z) in [(27.0, 13.0), (18.6, 13.0), (17.0, 17.6), (8.8, 19.6), (8.6, 24.0), (2.0, 24.0), (0.6, 34.0), (0.0, 39.0), (0.0, 49.0), (0.0, 66.0), (0.0, 76.0)] {
+        b.walk(x, z);
+    }
+    b.step(Vec3::Z, Vec2::ZERO, |i| i.interact = press(true));
+    b.wait(120);
+    assert!(b.w.state.has(Flag::RelicTaken));
+    time(&b, "the seed is hers");
+    println!("{} secrets on the way", b.secrets);
 }
