@@ -157,7 +157,7 @@ fn continue_appears_with_a_checkpoint() {
     assert!(has(&b));
     assert!(
         b.choose(Item::Continue)
-            .contains(&UiAction::RestartCheckpoint)
+            .contains(&UiAction::Continue)
     );
 }
 

@@ -57,7 +57,9 @@ pub enum Screen {
 pub enum UiAction {
     NewGame,
     Resume,
-    /// Also sent by "Continue" on the title screen.
+    /// Goes on with the saved run, from the title screen.
+    Continue,
+    /// Back to the last checkpoint of the run that is going on.
     RestartCheckpoint,
     QuitToTitle,
     Exit,
@@ -455,7 +457,8 @@ impl Ui {
                 self.stats = None;
                 self.start(UiAction::NewGame, out);
             }
-            Item::Continue | Item::Restart => self.start(UiAction::RestartCheckpoint, out),
+            Item::Continue => self.start(UiAction::Continue, out),
+            Item::Restart => self.start(UiAction::RestartCheckpoint, out),
             Item::Resume => {
                 self.screen = Screen::Play;
                 out.push(UiAction::Resume);

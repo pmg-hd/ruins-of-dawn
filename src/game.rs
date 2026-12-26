@@ -218,11 +218,12 @@ impl Game {
         match a {
             UiAction::NewGame => { self.new_game(); self.ui.screen = Screen::Play }
             UiAction::Resume => self.ui.screen = Screen::Play,
-            // From the title screen this is "Continue".
-            UiAction::RestartCheckpoint => {
-                match self.ui.saved_run().cloned() { Some(run) if self.ui.screen == Screen::Title => self.resume(&run), _ => self.warp(self.checkpoint) }
+            // The menus have already moved on to `Screen::Play` by now.
+            UiAction::Continue => {
+                if let Some(run) = self.ui.saved_run().cloned() { self.resume(&run) }
                 self.ui.screen = Screen::Play
             }
+            UiAction::RestartCheckpoint => { self.warp(self.checkpoint); self.ui.screen = Screen::Play }
             UiAction::QuitToTitle => { self.leave(None); self.new_game(); self.ui.screen = Screen::Title }
             UiAction::Exit => req.push(Request::Exit),
             UiAction::Video(v) => req.push(Request::Video(v)),
@@ -488,6 +489,33 @@ mod tests {
 
         b.leave(None);
         assert_eq!(b.ui.saved_run().map(|r| r.left), Some(None), "closed on purpose");
+    }
+
+    /// Chosen in the menu like a player does, after a new start and after leaving for the title.
+    #[test]
+    fn continue_goes_on_from_the_last_checkpoint() {
+        let Ok(gpu) = Gpu::new(None, (64, 64)) else { return eprintln!("no GPU: skipped") };
+        let mut r = Renderer::new(&gpu, Quality::Low);
+        let mut audio = Audio::new(None);
+        let mut g = Game::new(&gpu, &mut r);
+        let taken = [0, 2];
+        g.ui.set_run(Some(Run { checkpoint: 4, gems: 7, secrets: 1, medkits: 2, taken: taken.to_vec(), ..Default::default() }));
+        let confirm = Input { confirm: Btn { pressed: true, ..Default::default() }, ..Default::default() };
+        let mut choose_first = |g: &mut Game| {
+            for i in [Input::default(), confirm.clone(), Input::default()] {
+                g.update(STEP, &i, &mut audio);
+                (0..20).for_each(|_| { g.update(STEP, &Input::default(), &mut audio); });
+            }
+        };
+        for start in ["a new start", "the title"] {
+            assert_eq!(g.ui.screen, Screen::Title);
+            choose_first(&mut g);
+            assert_eq!((g.ui.screen, g.checkpoint, g.player.gems, g.player.secrets, g.player.medkits), (Screen::Play, 4, 7, 1, 2), "from {start}");
+            assert!(g.player.pos.distance(g.world.checkpoints[4].pos) < 1.0, "from {start}: {}", g.player.pos);
+            assert_eq!(g.world.taken(), taken);
+            g.ui_action(UiAction::QuitToTitle, &mut Audio::new(None), &mut vec![]);
+        }
+        assert_eq!(g.ui.saved_run().map(|r| r.checkpoint), Some(4));
     }
     use crate::{input::{InputState, tests::{finger, slide}}, ui::touch::{self, ATTACK, CONTEXT, DODGE, JUMP, PAUSE}};
 
