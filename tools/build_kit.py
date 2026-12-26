@@ -481,7 +481,6 @@ def main():
     regrade(assets / "texture/dungeon_texture.png")
     for paint in (stone, paving, rock, ground, gold, wood, frieze, light_shaft, mist, streak, fall, banner, murals):
         paint()
-    leaf_sheet("leaf.png", 34, 0.115, 0.42, (188, 196, 188), (255, 255, 250), False)
     leaf_sheet("ivy.png", 9, 0.2, 0.62, (186, 200, 176), (255, 255, 244), True)
     (OUT / "CREDITS.txt").write_text(
         "Dungeon pieces (kit.bin, kit_out.png, kit_deep.png)\n"

@@ -140,6 +140,7 @@
   "ui.credits.voice_text": "Cici Fyre and AuraVoice. CC0 recordings.",
   "ui.dead.text": "But dawn always comes back. Take a breath and try again.",
   "ui.dead.title": "The light fades",
+  "ui.dead.wait": "Returning to the checkpoint…",
   "ui.display.fullscreen": "Full screen",
   "ui.display.window": "Window",
   "ui.distance.high": "Far",

@@ -227,7 +227,8 @@ impl World {
             if !seen(*area, lawn.center, 9.5) || (lawn.center - eye).length() > LAST + 9.0 || !cone.sees(lawn.center, 9.5) {
                 continue;
             }
-            for t in &lawn.tufts {
+            // Those pressed flat lie under a floor.
+            for t in lawn.tufts.iter().filter(|t| t.xf.y_axis.y > 0.05) {
                 let far = (t.xf.w_axis.truncate() - eye).length() > THIN;
                 // Grass meshes are grey: the ramp ends at the colour of the ground.
                 let tint = if t.kind < GRASS_KINDS { t.color.powf(2.2) * 1.45 } else { Vec3::ONE };

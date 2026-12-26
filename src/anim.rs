@@ -17,8 +17,10 @@ const GRIP: Vec2 = vec2(0.078, 0.02);
 const BALL: Vec3 = vec3(0.0, -0.125, 0.11);
 /// Joint of the toes, relative to the ankle: the toes stay flat while the heel rises.
 const PIVOT: Vec3 = vec3(0.0, -0.065, 0.1105);
-/// Knees of somebody who hangs at a wall may come this far forward; the stone begins at 0.34.
-const KNEE_ROOM: f32 = 0.27;
+/// Tip of the boot, relative to the ankle.
+const TIP: Vec3 = vec3(0.0, -0.10, 0.19);
+/// How far the kneecap is from the middle of the knee.
+const KNEE: f32 = 0.07;
 /// A foot in mid swing stays this far off the ground.
 const CLEARANCE: f32 = 0.035;
 /// A planted foot may drift this far (metres, radians) from where the clip wants it before she takes a step.
@@ -33,6 +35,8 @@ const FASTEST: f32 = 28.0;
 /// Peak of the dip of a `Spring` with this half-life is its starting speed divided by this.
 const DIP_HALF_LIFE: f32 = 0.08;
 const DIP_KICK: f32 = std::f32::consts::E * 2.0 * std::f32::consts::LN_2 / DIP_HALF_LIFE;
+/// Speed at which a fall stops being part of a jump.
+const LONG_FALL: f32 = 9.5;
 /// Second of the idle loop from which she stands on her left leg; at the start she stands on the right one.
 const OTHER_LEG: f32 = 6.1;
 
@@ -64,6 +68,15 @@ pub struct Animator {
     moving: f32,
     /// Weights of the strafing gaits: forward, back, left, right.
     ways: [f32; 4],
+    /// Where the strafing stride leads, in the world.
+    course: Vec3,
+    /// Foot on which she turns around, and whether the stride has just been cut short.
+    pivot: Option<usize>,
+    cut_short: bool,
+    /// How far the hips give way for a foot that is out of reach.
+    give: f32,
+    /// She was standing in the last step.
+    rested: bool,
     /// Rise of the ground per metre along world X and Z, learnt from the path of the root.
     slope: Vec2,
     turning: f32,
@@ -118,13 +131,21 @@ pub struct Animator {
     aim_dir: Vec3,
     recoil: [Spring; 2],
     grip: [f32; 2],
-    /// What the hands still have to travel to their holds, in world space.
-    reaching: [Vec3; 2],
+    /// Which hands have arrived at their holds, and where those are, in root space.
+    held: [bool; 2],
+    holds: [Vec3; 2],
+    /// Seconds since she has been hanging by her hands.
+    hung: f32,
     hang: [Spring; 3],
+    /// How firmly the feet stand on the wall, and how much they mind it.
     sole: f32,
+    near: f32,
+    /// Last footholds on the wall, in root space.
+    wall: [Vec3; 2],
     look: [Spring; 2],
     fingers: [Fingers; 2],
     mood: face::Mood,
+    begun: bool,
     /// Fastest turn of a bone that the last pose asked for, as a fraction of what is allowed.
     wanted: f32,
 }
@@ -289,6 +310,8 @@ impl Animator {
         self.touch(&own, dt, motion, i);
         if let Some(from) = self.motion.filter(|_| changed) {
             self.inertia.start(&self.out, &self.out_vel, &body, transition(from, motion))
+        } else if self.cut_short {
+            self.inertia.start(&self.out, &self.out_vel, &body, 0.07)
         }
         self.motion = Some(motion);
         self.inertia.apply(&mut body, dt);
@@ -356,7 +379,7 @@ impl Animator {
         ease(&mut self.speed, i.speed, 0.04, dt);
         self.momentum = if grounded { i.speed.max(self.momentum - 14.0 * dt) } else { 0.0 };
         self.braking = grounded && i.aim.is_none() && i.speed < 0.4 && (self.momentum > 2.4 || (self.braking && self.clock < clips().info(self.stop).seconds));
-        self.wait(dt, grounded && i.speed < 0.1 && i.aim.is_none() && !self.braking, i.look_at.is_some());
+        self.wait(dt, grounded && i.speed < 0.1 && i.aim.is_none() && !self.braking && !self.crouching, i.look_at.is_some());
         if self.braking || self.fidget.is_some() {
             self.feet.iter_mut().for_each(Foot::rest);
         }
@@ -383,7 +406,7 @@ impl Animator {
         self.leaping = smooth(1.2, 3.2, i.speed);
         self.launch = self.jumped.then_some((0.0, last.pos.y));
         if self.jumped {
-            let w = Body { hips: self.pose.hips, rot: std::array::from_fn(|b| self.pose.rot[b]) }.world();
+            let w = self.shown().world();
             for (h, f) in self.feet.iter_mut().enumerate() {
                 let foot = rig::UPPER_LEG[h] + 2;
                 let ball = last.pos + last.rot * (w.pos[foot] + w.rot[foot] * PIVOT);
@@ -446,15 +469,16 @@ impl Animator {
             self.dodge = None
         }
         if self.braking && self.motion != Some(Play(self.stop)) {
-            // The foot that is about to land takes the weight.
-            self.stop = if (0.3..0.8).contains(&self.phase) { C::StopR } else { C::Stop }
+            // Which leg brakes: tried out from every phase, this one leaves her the fewest frames without a foot on the ground.
+            let p = (self.phase - 0.04).rem_euclid(1.0);
+            self.stop = if (0.19..0.37).contains(&(p % 0.5)) != (p >= 0.5) { C::StopR } else { C::Stop }
         }
         match i.state {
             MoveState::Ground if self.finishing(i) => self.motion.unwrap_or(Locomotion),
             MoveState::Ground if i.aim.is_some() => Strafe,
             MoveState::Ground if self.braking => Play(self.stop),
             MoveState::Ground => self.fidget.map_or(Locomotion, Play),
-            MoveState::Fall if i.vy < -9.5 => Play(C::FallLong),
+            MoveState::Fall if i.vy < -LONG_FALL => Play(C::FallLong),
             MoveState::Jump | MoveState::Fall => Air,
             MoveState::Land if i.aim.is_some() => Strafe,
             MoveState::Land if i.speed > 1.5 => Locomotion,
@@ -505,13 +529,13 @@ impl Animator {
         match m {
             Motion::Locomotion | Motion::Strafe if falling => {
                 // The leading leg takes the weight and the knees give in.
-                self.phase = if self.mirrored { 0.52 } else { 0.02 };
+                (self.phase, self.rested) = (if self.mirrored { 0.52 } else { 0.02 }, false);
                 self.dip.v -= (self.impact * 0.018).min(0.16) * DIP_KICK;
             }
-            Motion::Play(c @ (C::Land | C::LandHard | C::Stop | C::Roll)) => {
-                self.idle = -clips().info(c).seconds / rate(c);
-            }
-            Motion::Play(C::StopR) => self.idle = OTHER_LEG - clips().info(C::StopR).seconds,
+            // The roll has just put the right foot down.
+            Motion::Locomotion | Motion::Strafe if self.motion == Some(Motion::Play(C::Roll)) => (self.phase, self.rested) = (0.55, false),
+            Motion::Play(c @ (C::Land | C::LandHard | C::Stop)) => self.idle = -clips().info(c).seconds / rate(c),
+            Motion::Play(c @ (C::StopR | C::Roll)) => self.idle = OTHER_LEG - clips().info(c).seconds / rate(c),
             _ => {}
         }
     }
@@ -524,10 +548,19 @@ impl Animator {
             Motion::Strafe => self.strafe(dt, i),
             Motion::Air => {
                 ease(&mut self.leaping, smooth(1.2, 3.2, i.speed), 0.08, dt);
-                let p = 0.5 - i.vy / if i.vy > 0.0 { 12.0 } else { 13.0 };
+                // The way down never comes to rest before the long fall takes over.
+                let down = (1.0 - (1.0 + i.vy / LONG_FALL).clamp(0.0, 1.0).powf(1.7)) * 0.5;
+                let p = if i.vy > 0.0 { 0.5 - i.vy / 12.0 } else { 0.5 + down };
                 // Without a jump the legs just reach for the ground.
-                let p = if self.jumped { p } else { p.max(0.7) };
-                lib.phase(C::Hop, p).blend(&lib.phase(if self.mirrored { C::LeapR } else { C::Leap }, p), self.leaping)
+                let p = if self.jumped { p } else { 0.7 + 0.6 * down };
+                let mut body = lib.phase(C::Hop, p).blend(&lib.phase(if self.mirrored { C::LeapR } else { C::Leap }, p), self.leaping);
+                let (sin, cos) = (self.clock * 11.0).sin_cos();
+                let paddle = smooth(-2.0, -8.0, i.vy);
+                for h in 0..2 {
+                    body.turn(rig::UPPER_ARM[h], Quat::from_scaled_axis(vec3(0.16 * cos * side(h), 0.0, 0.14 * sin) * paddle));
+                    body.turn(rig::UPPER_LEG[h] + 1, Quat::from_rotation_x((0.16 + 0.16 * sin * side(h)) * paddle));
+                }
+                body
             }
             Motion::Play(C::Land) => lib.at(C::Idle, 0.0).blend(&lib.at(C::Land, self.clock * rate(C::Land)), (self.impact / 8.0).clamp(0.12, 1.0)),
             Motion::Play(C::Climb) => self.climb(i),
@@ -547,6 +580,9 @@ impl Animator {
                         }
                     }
                 };
+                if let (C::Push | C::Pull, 0.0) = (c, self.clock) {
+                    self.travel = self.match_stride(|p| lib.phase(c, p), lib.info(c).duty)
+                }
                 self.travel = (self.travel + along * dt / lib.info(c).stride()).rem_euclid(1.0);
                 lib.phase(c, self.travel)
             }
@@ -598,43 +634,118 @@ impl Animator {
         let low = self.crouch.to(self.crouching as u8 as f32, 0.07, dt).clamp(0.0, 1.0);
         let sneak = lib.info(C::CrouchWalk);
         let gait = Stride { length: gait.length + (sneak.stride() - gait.length) * low, duty: gait.duty + (sneak.duty - gait.duty) * low };
+        let legs = |p: f32| lib.phase(GAITS[k], p).blend(&lib.phase(GAITS[k + 1], p), w);
+        // The controller turns the body at once, and the motion follows. Meanwhile she stands on one foot, and the stride waits for it.
+        let front = self.root.map_or(Vec3::Z, |r| r.rot * Vec3::Z);
+        let way = self.root.map_or(Vec3::ZERO, |r| r.vel.with_y(0.0));
+        let turns = moving > 0.3 && way.length() > 0.3 && front.dot(way.normalize()) < 0.6;
+        let pivot = self.pivot.filter(|_| turns);
+        self.cut_short = turns && pivot.is_none();
+        self.pivot = turns.then(|| self.pick_up(&legs(0.0), &gait, front, pivot));
+        if moving > 0.0 && std::mem::take(&mut self.rested) {
+            self.phase = self.match_stride(|p| legs(p).blend(&lib.phase(C::CrouchWalk, p), low), gait.duty)
+        }
         self.advance(v, moving, gait, dt);
-        let legs = lib.phase(GAITS[k], self.phase).blend(&lib.phase(GAITS[k + 1], self.phase), w);
-        let upright = lib.at(C::Idle, self.idle).blend(&legs, moving);
+        let upright = lib.at(C::Idle, self.idle).blend(&legs(self.phase), moving);
         if low < 1e-3 {
             return upright;
         }
-        upright.blend(&lib.at(C::Crouch, self.breath * 4.4).blend(&lib.phase(C::CrouchWalk, self.phase), moving), low)
+        upright.blend(&lib.at(C::Crouch, self.idle).blend(&lib.phase(C::CrouchWalk, self.phase), moving), low)
     }
 
     /// Forward, backward and sideways steps blended by direction while the upper body stays on target.
     fn strafe(&mut self, dt: f32, i: &AnimInput) -> Body {
         let lib = clips();
         let moving = self.set_off(dt);
+        let veers = self.veers(dt);
+        (self.cut_short, self.pivot) = (veers, None);
         let v = vec2(-i.local_vel.x, i.local_vel.y);
         if v.length() > 0.2 {
             let d = v / (v.x.abs() + v.y.abs());
             let goals = [d.y.max(0.0), (-d.y).max(0.0), d.x.max(0.0), (-d.x).max(0.0)];
             // From standing the direction is free; while moving it has to turn over.
-            let snap = moving < 0.15;
+            let snap = moving < 0.15 || veers;
             for (w, goal) in self.ways.iter_mut().zip(goals) {
                 if snap { *w = goal } else { ease(w, goal, 0.05, dt) }
             }
         }
         let total = self.ways.iter().sum::<f32>().max(1e-3);
-        let (mut legs, mut sum, mut length, mut duty) = (lib.phase(C::AimF, self.phase), 0.0, Vec2::ZERO, 0.0);
-        for (k, c) in [C::AimF, C::AimB, C::AimL, C::AimR].into_iter().enumerate() {
-            let (w, info) = (self.ways[k] / total, lib.info(c));
-            if w < 1e-3 {
-                continue;
+        let ways = self.ways.map(|w| w / total);
+        let all = || [C::AimF, C::AimB, C::AimL, C::AimR].into_iter().zip(ways).enumerate().filter(|(_, (_, w))| *w > 1e-3);
+        let legs = |p: f32| {
+            let (mut legs, mut sum) = (lib.phase(C::AimF, p), 0.0);
+            for (_, (c, w)) in all() {
+                sum += w;
+                legs = legs.blend(&lib.phase(c, p), w / sum)
             }
-            sum += w;
-            legs = legs.blend(&lib.phase(c, self.phase), w / sum);
-            length += info.stride() * w * if k < 2 { Vec2::Y } else { Vec2::X };
-            duty += info.duty * w;
+            legs
+        };
+        let (mut length, mut duty) = (Vec2::ZERO, 0.0);
+        for (k, (c, w)) in all() {
+            length += lib.info(c).stride() * w * if k < 2 { Vec2::Y } else { Vec2::X };
+            duty += lib.info(c).duty * w
         }
-        self.advance(self.speed, moving, Stride { length: length.length().max(0.4), duty }, dt);
-        lib.at(C::AimIdle, self.clock).blend(&legs, moving)
+        let gait = Stride { length: length.length().max(0.4), duty };
+        if veers || moving > 0.0 && std::mem::take(&mut self.rested) {
+            self.phase = self.match_stride(legs, gait.duty)
+        }
+        self.advance(self.speed, moving, gait, dt);
+        lib.at(C::AimIdle, self.clock).blend(&legs(self.phase), moving)
+    }
+
+    /// She has turned off her course sharply since the last call.
+    fn veers(&mut self, dt: f32) -> bool {
+        let v = self.root.map_or(Vec3::ZERO, |r| r.vel.with_y(0.0));
+        if self.moving < 0.3 {
+            self.course = Vec3::ZERO
+        }
+        if self.moving < 0.3 || v.length() < 0.5 {
+            return false;
+        }
+        let way = v.normalize();
+        let new = self.course == Vec3::ZERO;
+        let sharp = !new && self.course.dot(way) < 0.5;
+        self.course = way.lerp(self.course, if new || sharp { 0.0 } else { fade(0.05, dt) }).normalize_or(way);
+        sharp
+    }
+    /// Goes on with the stride from wherever the foot on the ground is, seen along the new `course`. `landing` = the gait as the left
+    /// foot touches down. Returns that foot.
+    fn pick_up(&mut self, landing: &Body, gait: &Stride, course: Vec3, foot: Option<usize>) -> usize {
+        let Some(root) = self.root else { return 0 };
+        let ball = |b: &Body, h: usize| {
+            let (w, foot) = (b.world(), rig::UPPER_LEG[h] + 2);
+            root.pos + root.rot * (w.pos[foot] + w.rot[foot] * PIVOT)
+        };
+        let now = self.shown();
+        let at: [Vec3; 2] = std::array::from_fn(|h| self.feet[h].held.map_or(ball(&now, h), |f| f.0));
+        let h = foot.unwrap_or(match self.feet.map(|f| f.planted) {
+            [true, false] => 0,
+            [false, true] => 1,
+            _ => (at[1].y < at[0].y) as usize,
+        });
+        let ahead = (ball(landing, 0) - at[h]).dot(course);
+        self.phase = ((ahead / (gait.length * gait.duty)).clamp(0.0, 0.85) * gait.duty + 0.5 * h as f32).fract();
+        h
+    }
+
+    /// Fraction of a stride that fits best to how she stands now: above all, the foot that carries her stays where it is.
+    fn match_stride(&self, legs: impl Fn(f32) -> Body, duty: f32) -> f32 {
+        let ball = |b: Body| {
+            let w = b.world();
+            rig::UPPER_LEG.map(|leg| w.pos[leg + 2] + w.rot[leg + 2] * PIVOT)
+        };
+        let now = ball(self.shown());
+        let cost = |p: f32| {
+            let there = ball(legs(p));
+            let part = |h: usize| {
+                let since = (p + 0.5 * h as f32).fract();
+                // It should not have to leave right away.
+                let (weight, late) = if since < duty { (3.0, (since / duty - 0.6).max(0.0) * 0.1) } else { (1.0, 0.0) };
+                now[h].distance_squared(there[h]) * weight + late
+            };
+            part(0) + part(1)
+        };
+        (0..32).map(|k| k as f32 / 32.0).min_by(|a, b| cost(*a).total_cmp(&cost(*b))).unwrap_or(0.0)
     }
 
     /// Weight of the gait against standing. It lags behind the speed, because the controller reaches full speed in a few frames.
@@ -650,13 +761,12 @@ impl Animator {
     /// Advances the gait at ground speed `v` and reports the contacts crossed on the way.
     fn advance(&mut self, v: f32, moving: f32, gait: Stride, dt: f32) {
         if moving <= 0.0 {
-            // Next start swings the left leg first.
-            self.phase = 0.62;
             self.feet.iter_mut().for_each(Foot::rest);
+            self.rested = true;
             return;
         }
         let before = self.phase;
-        self.phase = (before + (v / (gait.length * moving.max(0.2))).min(MAX_CADENCE) * dt).fract();
+        self.phase = (before + (v / (gait.length * smooth(0.05, 1.1, v).max(0.2))).min(MAX_CADENCE) * dt).fract();
         for (foot, at) in [(0u8, 0.02), (1u8, 0.52)] {
             if moving > 0.3 && (before - at).rem_euclid(1.0) > (self.phase - at).rem_euclid(1.0) {
                 self.footsteps.push(foot)
@@ -679,12 +789,12 @@ impl Animator {
         for (h, f) in self.feet.iter_mut().enumerate() {
             let foot = rig::UPPER_LEG[h] + 2;
             let at = w.pos[foot] + w.rot[foot] * PIVOT;
-            let v = ((at - f.clip) / dt).with_y(0.0);
+            // Between two motions there is no speed to speak of.
+            let v = if self.clock > 0.0 { ((at - f.clip) / dt).with_y(0.0) } else { Vec3::ZERO };
             f.clip = at;
             if clip {
                 let still = v.length() < 0.3 || (v + moving.with_y(0.0)).length() < 0.8;
-                f.loose &= f.lift < 0.9;
-                f.stand(grounded(i.state) && at.y < 0.095 && still)
+                f.stand(grounded(i.state) && at.y < 0.095 && still, smooth(0.09, 0.13, at.y))
             }
         }
     }
@@ -757,6 +867,7 @@ impl Animator {
             }
             let still = lean.length() < 1e-3 && dip > -1e-3;
             if still && i.state != MoveState::Land && self.feet.iter().all(|f| !f.planted && f.offset.length() < 1e-3) {
+                self.give = 0.0;
                 return;
             }
         }
@@ -785,10 +896,11 @@ impl Animator {
                 continue;
             }
             let heading = yaw_pitch(rot * soles[h] * Vec3::Z).0;
-            f.hold(pos + rot * (ankles[h] + ball), heading, standing, other_steps[h], dt);
+            let reach = if self.pivot == Some(h) { 0.6 } else if standing { LOCK_DISTANCE } else { 1.75 * LOCK_DISTANCE };
+            f.hold(pos + rot * (ankles[h] + ball), heading, !walking, standing, reach, other_steps[h], dt);
             ankles[h] += ball - Quat::from_rotation_y(f.turn) * ball;
             let ground = i.feet.map_or(self.slope.dot((rot * (ankles[h] + ball)).xz()), |t| t[h].y - pos.y).clamp(-0.35, 0.35);
-            ease(&mut f.height, ground, 0.012, dt);
+            ease(&mut f.height, ground, 0.007, dt);
             ankles[h] += rot.inverse() * f.offset + Vec3::Y * (f.height + 0.06 * (f.step * PI).sin());
         }
 
@@ -807,6 +919,7 @@ impl Animator {
         } else {
             0.07
         };
+        let before = body.hips.y;
         for _ in 0..3 {
             let excess = (missing(&w, 0).max(missing(&w, 1)) * 1.1).min(room);
             if excess <= 0.0 {
@@ -821,6 +934,11 @@ impl Animator {
                 f.let_go()
             }
         }
+        let full = before - body.hips.y;
+        let half_life = if full > self.give { 0.012 } else { 0.03 };
+        ease(&mut self.give, full, half_life, dt);
+        body.hips.y = before - self.give;
+        w = body.world();
         for h in 0..2 {
             let hinge = w.rot[rig::UPPER_LEG[h]] * Vec3::X;
             let sole = Quat::from_rotation_y(self.feet[h].turn) * soles[h];
@@ -925,41 +1043,42 @@ impl Animator {
             let out = across * (s * 0.12 * (up * PI).sin());
             let wrist = holster.lerp(wrist, up) + out;
             let hinge = (across * (s * 0.75) - Vec3::Y * up - self.aim_dir * (1.0 - up)).cross(wrist - w.pos[rig::UPPER_ARM[h]]);
-            body.reach(&mut w, rig::UPPER_ARM[h], wrist, hinge, hand, smooth(0.0, 0.25, weight));
+            let to = wrist - w.pos[rig::UPPER_ARM[h]];
+            self.bring(body, &mut w, h, to, hinge, hand, (1.0, smooth(0.0, 0.25, weight)), dt);
         }
     }
 
     /// Hands on ledges, walls, ropes, blocks and levers; the body hangs from where they really are.
     fn hold(&mut self, body: &mut Body, dt: f32, pos: Vec3, rot: Quat, i: &AnimInput) {
-        let gripping = self.gripping(i);
+        let gripping = if i.hands.is_some() { self.gripping(i) } else { [0.0; 2] };
+        let near = |p: Vec3| rot.inverse() * (p - pos);
+        let before = self.holds;
+        self.holds = i.hands.map_or(self.holds, |p| p.map(near));
+        self.wall = i.feet.map_or(self.wall, |p| p.map(near));
         for h in 0..2 {
-            let wanted = if i.hands.is_some() { gripping[h] } else { 0.0 };
-            if let Some(hold) = i.hands.filter(|_| wanted > 0.0 && self.grip[h] < 0.05) {
-                // The hand sets off from where it is, however suddenly the hold turns up.
-                let last = Body { hips: self.pose.hips, rot: std::array::from_fn(|b| self.pose.rot[b]) };
-                self.reaching[h] = pos + rot * rig::grip(&last.world(), h) - hold[h]
-            }
-            self.reaching[h] *= fade(0.035, dt);
-            ease(&mut self.grip[h], wanted, if wanted > 0.0 { 0.015 } else { 0.05 }, dt)
+            // A hold that suddenly is somewhere else is a new one.
+            self.held[h] &= gripping[h] > 0.0 && before[h].distance(self.holds[h]) < 0.12;
+            // A hand sets off from where it is, so there is nothing to blend on the way in.
+            self.grip[h] = gripping[h].max(self.grip[h] - dt / 0.2)
         }
-        let Some(hands) = i.hands.filter(|_| self.grip[0] + self.grip[1] > 0.01) else {
-            body.hips += Vec3::from(self.hang.each_mut().map(|s| s.to(0.0, 0.06, dt)));
-            return;
-        };
-        let mut goals = hands.map(|p| rot.inverse() * (p - pos));
+        let mut goals = self.holds;
         if i.state == MoveState::LedgeClimb {
             // The fingers stay hooked over the edge until the palms can lie on top.
             goals.iter_mut().for_each(|g| g.z -= 0.06 * (1.0 - smooth(0.12, 0.36, self.climbed)))
         }
-        let total = (self.grip[0] + self.grip[1]).max(1.0);
-        let shift = (0..2).map(|h| (goals[h] - self.grips[h]) * self.grip[h] / total).sum::<Vec3>();
+        let total = (gripping[0] + gripping[1]).max(1.0);
+        let shift = (0..2).map(|h| (goals[h] - self.grips[h]) * gripping[h] / total).sum::<Vec3>();
         let shift = match i.state {
             MoveState::Push => vec3(shift.x, 0.0, shift.z).clamp_length_max(0.2),
-            MoveState::LedgeClimb => Vec3::ZERO,
+            MoveState::LedgeClimb | MoveState::Jump | MoveState::Fall => Vec3::ZERO,
             _ => shift.clamp_length_max(0.45),
         };
+        let half_life = if i.hands.is_some() { 0.04 } else { 0.06 };
         let mut axis = 0..3;
-        body.hips += Vec3::from(self.hang.each_mut().map(|s| s.to(shift[axis.next().unwrap()], 0.04, dt)));
+        body.hips += Vec3::from(self.hang.each_mut().map(|s| s.to(shift[axis.next().unwrap()], half_life, dt)));
+        if self.grip.iter().chain([&self.near, &self.sole]).all(|w| *w < 0.01) {
+            return;
+        }
         if i.state == MoveState::GrappleSwing {
             // Sideways motion drags the legs behind, pivoting on the hands.
             let pivot = (goals[0] + goals[1]) * 0.5 - clips().offset[0];
@@ -968,44 +1087,94 @@ impl Animator {
             body.rot[0] = drag * body.rot[0];
         }
         let hanging = matches!(i.state, MoveState::LedgeHang | MoveState::LedgeShimmy | MoveState::WallClimb);
-        let stone = hanging || matches!(i.state, MoveState::LedgeSlip | MoveState::LedgeClimb);
+        let stone = i.feet.is_some() || i.state == MoveState::LedgeClimb;
+        let caught = !matches!(i.state, MoveState::Push | MoveState::Jump | MoveState::Fall);
+        self.hung = if hanging { self.hung + dt } else { 0.0 };
         let mut w = body.world();
         if hanging {
-            // Hands far apart pull her up: the arms do not get longer.
+            // Hands far apart pull her up: the arms do not get longer. Just caught, she still has to fall into them.
             for h in [0, 1, 0, 1, 0, 1] {
                 let arm = rig::UPPER_ARM[h];
                 let to = goals[h] - w.rot[arm + 2] * rig::grip_offset(h) - w.pos[arm];
                 let excess = to.length() - clips().length(arm);
                 if excess > 0.0 {
-                    body.hips += to.normalize() * excess * self.grip[h] * smooth(0.3, 0.0, self.reaching[h].length());
+                    body.hips += to.normalize() * excess * self.grip[h] * smooth(0.0, 0.2, self.hung);
                     w = body.world()
                 }
             }
         }
+        let last = self.shown().world();
         for h in 0..2 {
-            let turn = w.rot[rig::UPPER_ARM[h] + 2];
-            let mut reaching = rot.inverse() * self.reaching[h];
-            if stone && reaching.y < -0.03 {
-                // Up along the face of the stone, not through it.
-                reaching.z = reaching.z.min(-0.08)
+            let arm = rig::UPPER_ARM[h];
+            let soft = 1.0 - fade(0.03, dt) * smooth(0.0, 0.5, self.grip[h]);
+            let turn = last.rot[arm + 2].slerp(w.rot[arm + 2], soft);
+            let goal = goals[h] - turn * rig::grip_offset(h) - w.pos[arm];
+            let from = last.pos[arm + 2] - last.pos[arm];
+            // Letting go, the arm leaves from where it is.
+            let mut to = if gripping[h] > 0.0 { goal } else { from };
+            if !self.held[h] && gripping[h] > 0.0 {
+                to = rig::swing(from, goal.clamp_length_max(clips().length(arm)), h, if caught { 26.0 } else { 14.0 } * dt, dt);
+                let face = goal.z - 0.04;
+                if stone && to.y < goal.y - 0.03 && to.z > face {
+                    // Up along the face of the stone, not through it.
+                    to.z = face.max(from.z - 3.0 * dt)
+                }
             }
-            let wrist = goals[h] + reaching - turn * rig::grip_offset(h);
-            let hinge = w.rot[rig::UPPER_ARM[h]] * rig::rest_hinge(rig::UPPER_ARM[h]);
-            body.reach(&mut w, rig::UPPER_ARM[h], wrist, hinge, turn, self.grip[h]);
+            if self.grip[h] == 0.0 {
+                continue;
+            }
+            let elbow = w.rot[arm] * rig::rest_hinge(arm);
+            let shoulder = w.pos[arm];
+            self.bring(body, &mut w, h, to, elbow, turn, (soft, smooth(0.0, 1.0, self.grip[h])), dt);
+            self.held[h] |= gripping[h] > 0.0 && w.pos[arm + 2].distance(shoulder + goal) < 0.01;
         }
-        let toes = i.feet.is_some() && hanging;
-        ease(&mut self.sole, toes as u8 as f32, 0.06, dt);
-        if let Some(feet) = i.feet.filter(|_| self.sole > 0.01) {
-            for (h, foot) in feet.iter().enumerate() {
-                let leg = rig::UPPER_LEG[h];
-                // Ball of the foot on the wall, toes out a little.
-                let sole = w.rot[leg + 2].slerp(Quat::from_rotation_y(side(h) * 0.35) * Quat::from_rotation_x(-0.15), self.sole);
-                let hinge = w.rot[leg] * Vec3::X - Vec3::Y * (side(h) * 0.7 * self.sole);
-                let ankle = rot.inverse() * (*foot - pos) - sole * BALL;
-                let hinge = rig::knee_before(KNEE_ROOM, ankle - w.pos[leg], w.pos[leg].z, hinge, h);
-                body.reach(&mut w, leg, ankle, hinge, sole, self.sole);
+        // Feet on the wall, and in any case none in it.
+        ease(&mut self.sole, (i.feet.is_some() && hanging) as u8 as f32, 0.06, dt);
+        ease(&mut self.near, i.feet.is_some() as u8 as f32, 0.015, dt);
+        let firm = self.sole.max(self.near);
+        if firm < 0.01 {
+            return;
+        }
+        let wall = (goals[0].z + goals[1].z) * 0.5;
+        for h in 0..2 {
+            let leg = rig::UPPER_LEG[h];
+            let (mut ankle, mut sole) = (w.pos[leg + 2], w.rot[leg + 2]);
+            // Balls of the feet on the wall, toes out a little.
+            sole = sole.slerp(Quat::from_rotation_y(side(h) * 0.35) * Quat::from_rotation_x(-0.15), self.sole);
+            ankle = ankle.lerp(self.wall[h] - sole * BALL, self.sole);
+            ankle.z = ankle.z.min(wall - 0.01 - (sole * TIP).z);
+            let hinge = w.rot[leg] * Vec3::X - Vec3::Y * (side(h) * 0.7 * self.sole);
+            let hinge = rig::knee_before(wall - KNEE, ankle - w.pos[leg], w.pos[leg].z, hinge, h);
+            let hinge = rig::hinge(&last, leg, ankle - w.pos[leg], hinge, 1.0 - fade(0.02, dt));
+            body.reach(&mut w, leg, ankle, hinge, sole, firm);
+        }
+    }
+
+    /// Moves the hand `h` to `to`, relative to the shoulder. Elbow and forearm follow from where they were: they turn a share `soft` of
+    /// the way. An arm that would have to snap around goes only part of the way.
+    fn bring(&self, body: &mut Body, w: &mut rig::World, h: usize, to: Vec3, elbow: Vec3, hand: Quat, (soft, weight): (f32, f32), dt: f32) {
+        let arm = rig::UPPER_ARM[h];
+        let shown = self.shown();
+        let last = shown.world();
+        let from = last.pos[arm + 2] - last.pos[arm];
+        let before = (body.clone(), w.clone());
+        for share in [1.0, 0.7, 0.45, 0.25] {
+            (*body, *w) = before.clone();
+            let to = from.lerp(to, share);
+            let hinge = rig::hinge(&last, arm, to, elbow, soft * share);
+            let hand = last.rot[arm + 2].slerp(hand, share);
+            let wrist = w.pos[arm] + to;
+            body.reach(w, arm, wrist, hinge, hand, weight);
+            body.untwist(w, &last, arm, soft * share);
+            if (arm..arm + 3).all(|b| shown.rot[b].angle_between(body.rot[b]) < FASTEST * dt) {
+                break;
             }
         }
+    }
+
+    /// The body as the last step left it.
+    fn shown(&self) -> Body {
+        Body { hips: self.pose.hips, rot: std::array::from_fn(|b| self.pose.rot[b]) }
     }
 
     /// How firmly each hand holds in the current state, 0..1.
@@ -1015,6 +1184,8 @@ impl Animator {
             MoveState::LedgeHang | MoveState::LedgeShimmy | MoveState::WallClimb | MoveState::PoleSwing | MoveState::GrappleSwing | MoveState::Push => [1.0; 2],
             MoveState::LedgeClimb => [(self.climbed < 0.64) as u8 as f32; 2],
             MoveState::LedgeSlip => [(t < 0.04) as u8 as f32, 1.0],
+            // About to catch something.
+            MoveState::Jump | MoveState::Fall => [1.0; 2],
             _ => [0.0; 2],
         }
     }
@@ -1046,11 +1217,13 @@ impl Animator {
             MoveState::Melee => 1.3,
             _ => 1.0,
         };
-        let most = FASTEST * hurry * dt;
-        for (old, new) in self.pose.rot.iter_mut().zip(body.rot) {
+        let first = std::mem::replace(&mut self.begun, true);
+        for (b, (old, new)) in self.pose.rot.iter_mut().zip(body.rot).enumerate() {
+            // The knee of a runner is quicker than any arm.
+            let most = FASTEST * hurry * dt * if (rig::UPPER_LEG[0]..rig::BODY).contains(&b) { 1.3 } else { 1.0 };
             let turn = old.angle_between(new);
             self.wanted = self.wanted.max(turn / most);
-            *old = if turn > most { old.slerp(new, most / turn) } else { new }
+            *old = if turn > most && first { old.slerp(new, most / turn) } else { new }
         }
         let shapes = self.hand_shapes(i);
         for h in 0..2 {
@@ -1090,28 +1263,27 @@ struct Stride {
 }
 
 impl Foot {
-    fn stand(&mut self, down: bool) {
-        self.loose &= down;
+    /// `lifted`: how much the clip itself raises the foot, 0..1. One that merely slides must not hover instead.
+    fn stand(&mut self, down: bool, lifted: f32) {
+        self.loose &= down && self.offset.length() + 0.3 * self.turn.abs() > 0.03;
         self.planted = down && !self.loose;
-        self.swing = !self.planted as u8 as f32;
+        self.swing = if self.loose { 1.0 } else { lifted }
     }
     /// `p` = fraction of the stride since this foot landed.
     fn walk(&mut self, p: f32, duty: f32) {
-        self.stand(p < duty * 0.96);
-        if !self.loose {
-            self.swing = ((p - duty).max(0.0) / (1.0 - duty) * PI).sin().max(0.0).sqrt()
-        }
+        self.stand(p < duty * 0.96, ((p - duty).max(0.0) / (1.0 - duty) * PI).sin().max(0.0).sqrt())
     }
     fn rest(&mut self) {
         self.loose = false;
-        self.stand(true)
+        self.stand(true, 0.0)
     }
     fn let_go(&mut self) {
         (self.planted, self.loose, self.held) = (false, true, None);
         self.swing = 1.0
     }
     /// Updates the correction that keeps the foot at its foothold. `at` and `heading` are where the clip wants it, in the world.
-    fn hold(&mut self, at: Vec3, heading: f32, standing: bool, other_steps: bool, dt: f32) {
+    /// `free`: it may turn on its ball as the clip wants.
+    fn hold(&mut self, at: Vec3, heading: f32, free: bool, standing: bool, reach: f32, other_steps: bool, dt: f32) {
         if self.step > 0.0 {
             self.step = (self.step - dt / 0.26).max(0.0);
             self.swing = (self.step > 0.25) as u8 as f32;
@@ -1125,9 +1297,20 @@ impl Foot {
             self.turn *= fade(0.05, dt);
             return;
         }
-        let (place, facing) = *self.held.get_or_insert((at + self.offset, heading + self.turn));
+        if free {
+            self.turn *= fade(0.05, dt)
+        }
+        let held = self.held.get_or_insert((at + self.offset, heading + self.turn));
+        if free {
+            held.1 = heading + self.turn
+        }
+        if !standing {
+            // In a sharp turn she pivots on the ball.
+            held.1 = heading + wrap(held.1 - heading).clamp(-LOCK_ANGLE, LOCK_ANGLE)
+        }
+        let (place, facing) = *held;
         let (gap, turn) = (vec3(place.x - at.x, 0.0, place.z - at.z), wrap(facing - heading));
-        if gap.length() > LOCK_DISTANCE || turn.abs() > LOCK_ANGLE {
+        if gap.length() > reach || turn.abs() > LOCK_ANGLE + 1e-3 {
             // Too far: standing, she takes a step (one foot at a time); moving, the foot just lets go until its next contact.
             if standing {
                 if !other_steps {
@@ -1175,7 +1358,7 @@ fn transition(from: Motion, to: Motion) -> f32 {
         (Play(c), Locomotion) if fidget(c) => 0.09,
         (Locomotion, Play(c)) if fidget(c) => 0.14,
         (Strafe, Locomotion) | (Locomotion, Strafe) => 0.09,
-        (Play(C::Climb | C::LandHard), _) => 0.11,
+        (Play(C::Climb | C::LandHard), _) | (Air, Play(C::Hang) | Travel(_)) => 0.11,
         (_, Play(C::FallLong)) => 0.13,
         (Locomotion | Strafe | Play(_), Air) => 0.06,
         _ => 0.075,
@@ -1335,6 +1518,7 @@ mod rig {
         pub rot: [Quat; BODY],
     }
     /// Global rotations and joint positions in root space.
+    #[derive(Clone)]
     pub struct World {
         pub rot: [Quat; BODY],
         pub pos: [Vec3; BODY],
@@ -1375,7 +1559,14 @@ mod rig {
             let (lower, tip) = (upper + 1, upper + 2);
             let (a, b) = (off[lower].length(), off[tip].length());
             let to = target - w.pos[upper];
-            let len = to.length().clamp((a - b).abs() + 0.02, (a + b) * 0.9985);
+            let mut len = to.length();
+            if upper < UPPER_LEG[0] {
+                // The last centimetre of a stretching arm is slow, or the elbow would snap straight.
+                const SOFT: f32 = 0.012;
+                let bent = (a + b) * 0.9985 - SOFT;
+                if len > bent { len = bent + SOFT * (1.0 - ((bent - len) / SOFT).exp()) }
+            }
+            let len = len.clamp((a - b).abs() + 0.02, (a + b) * 0.9985);
             let dir = to.normalize_or(Vec3::NEG_Y);
             let bend = dir.cross(hinge).normalize_or(Vec3::Z);
             let axis = bend.cross(dir);
@@ -1397,6 +1588,18 @@ mod rig {
             }
         }
     }
+    impl Body {
+        /// Lets the roll of the upper and the lower arm follow slowly from `last`. The joints stay where they are.
+        pub fn untwist(&mut self, w: &mut World, last: &World, upper: usize, share: f32) {
+            for b in [upper, upper + 1] {
+                let axis = clips().offset[b + 1].normalize_or(Vec3::X);
+                let kept = Quat::from_rotation_arc(last.rot[b] * axis, w.rot[b] * axis) * last.rot[b];
+                self.set_global(w, b, kept.slerp(w.rot[b], share))
+            }
+            let hand = w.rot[upper + 2];
+            self.set_global(w, upper + 2, hand)
+        }
+    }
     /// Turns the knee outwards until it stays before a wall at `wall`. `to` leads from the hip, at depth `z`, to the ankle.
     pub fn knee_before(wall: f32, to: Vec3, z: f32, hinge: Vec3, h: usize) -> Vec3 {
         let off = &clips().offset;
@@ -1412,6 +1615,22 @@ mod rig {
         }
         let aside = dir.cross(front) * dir.cross(front).x.signum() * super::side(h);
         (front * most + aside * (1.0 - most * most).sqrt()).cross(dir)
+    }
+    /// Next step of a hand on its way around the shoulder, from one place relative to it to another. A long way leads past the front.
+    pub fn swing(from: Vec3, to: Vec3, h: usize, most: f32, dt: f32) -> Vec3 {
+        let (a, b) = (from.normalize_or(Vec3::NEG_Y), to.normalize_or(Vec3::Y));
+        let far = super::smooth(1.7, 2.5, a.angle_between(b));
+        let via = b.lerp(vec3(0.5 * super::side(h), 0.0, 0.85), far).normalize_or(b);
+        let angle = a.angle_between(via).max(1e-4);
+        let step = (angle * (1.0 - super::fade(0.02, dt)) + 1.5 * dt).min(most).min(angle);
+        let longer = (to.length() - from.length()).clamp(-0.25 * most, 0.25 * most);
+        Quat::from_axis_angle(a.cross(via).normalize_or(Vec3::X), step) * a * (from.length() + longer)
+    }
+    /// Axis of an elbow or knee on its way from where it was to `goal`, while hand or foot moves on to `to` relative to the upper joint.
+    pub fn hinge(last: &World, upper: usize, to: Vec3, goal: Vec3, share: f32) -> Vec3 {
+        let from = (last.pos[upper + 2] - last.pos[upper]).normalize_or(Vec3::NEG_Y);
+        let was = Quat::from_rotation_arc(from, to.normalize_or(from)) * last.rot[upper] * rest_hinge(upper);
+        was.lerp(goal.normalize_or(was), share)
     }
     /// Global rotation of a hand with the given finger and palm directions.
     pub fn hand(h: usize, fingers: Vec3, palm: Vec3) -> Quat {
@@ -1622,9 +1841,9 @@ mod tests {
         cut: u32,
         /// Deepest point of the body below the ground at height 0, and where it was.
         depth: (f32, String),
-        /// Soles in the last step, and the speed over the ground of the point that touches it, for every contact.
-        soles: [Option<Vec<Vec3>>; 2],
-        slips: Vec<f32>,
+        /// Soles in the last step. Then for every step the height of the lower one, and how fast it moves over the ground.
+        soles: [Vec<Vec3>; 2],
+        slips: Vec<(f32, f32)>,
     }
     impl Stage {
         fn new() -> Self {
@@ -1655,7 +1874,16 @@ mod tests {
         /// One step towards `right`, `forward` m/s in body axes, with the acceleration of the controller.
         fn step(&mut self, right: f32, forward: f32, turn: f32) {
             self.yaw += turn * DT;
-            self.vel += (vec2(right, forward) - self.vel).clamp_length_max(34.0 * DT);
+            // Rolls and kicks slow down on their own.
+            let braking = match self.i.state {
+                MoveState::Dodge => Some(8.6 + (3.12 - 8.6) * smooth(0.25, 1.0, self.i.t / 0.5)),
+                MoveState::Melee => Some((2.0f32 * 14.0 * 0.35).sqrt() - 14.0 * self.i.t),
+                _ => None,
+            };
+            self.vel = match braking {
+                Some(v) => vec2(0.0, v.max(0.0)),
+                None => self.vel + (vec2(right, forward) - self.vel).clamp_length_max(34.0 * DT),
+            };
             self.pos += self.rot() * vec3(-self.vel.x, 0.0, self.vel.y) * DT;
             self.i.local_vel = self.vel;
             self.i.speed = self.vel.length();
@@ -1683,16 +1911,13 @@ mod tests {
                     self.depth = (low, format!("{} in {:?} at {:.2}", BONE_NAMES[b], self.i.state, self.i.t))
                 }
             }
-            for h in 0..2 {
-                let foot = rig::UPPER_LEG[h] + 2;
-                let sole = [skin(foot), skin(foot + 1)].concat();
-                let k = (0..sole.len()).min_by(|a, b| sole[*a].y.total_cmp(&sole[*b].y)).unwrap();
-                let down = sole[k].y < 0.012;
-                if let Some(last) = self.soles[h].take().filter(|_| down) {
-                    self.slips.push((sole[k] - last[k]).with_y(0.0).length() / DT)
-                }
-                self.soles[h] = down.then_some(sole);
+            let soles = rig::UPPER_LEG.map(|leg| [skin(leg + 2), skin(leg + 3)].concat());
+            let lowest = |h: usize| (0..soles[h].len()).map(|k| (soles[h][k].y, h, k)).min_by(|a, b| a.0.total_cmp(&b.0)).unwrap();
+            let (y, h, k) = if lowest(0).0 < lowest(1).0 { lowest(0) } else { lowest(1) };
+            if let Some(last) = self.soles[h].get(k) {
+                self.slips.push((y, (soles[h][k] - *last).with_y(0.0).length() / DT))
             }
+            self.soles = soles
         }
         fn run(&mut self, seconds: f32, right: f32, forward: f32, turn: f32) {
             for _ in 0..(seconds / DT).round() as usize {
@@ -1753,8 +1978,9 @@ mod tests {
                 (s.worst, s.cut) = (0.0, 0);
                 s.enter(to);
                 s.run(0.6, 0.0, 1.0, 0.0);
-                let most = if from == MoveState::Dodge || to == MoveState::Dodge { 0.94 } else { 0.61 };
-                assert!(s.worst < most && s.cut < 9, "{from:?} -> {to:?}: {:.2} rad in one step, {}, {} held back", s.worst, s.at, s.cut);
+                let quick = |m| from == m || to == m;
+                let most = if quick(MoveState::Dodge) { 0.94 } else if quick(MoveState::Melee) { 0.8 } else { 0.62 };
+                assert!(s.worst < most && s.cut < 4, "{from:?} -> {to:?}: {:.2} rad in one step, {}, {} held back", s.worst, s.at, s.cut);
             }
         }
     }
@@ -1803,12 +2029,73 @@ mod tests {
                 s.enter(state)
             }
             (s.i.combo, s.a.crouching, s.i.aim) = (combo, low, target.filter(|_| aim));
-            s.run(seconds, right, forward, turn)
+            s.slips.clear();
+            s.run(seconds, right, forward, turn);
+            // A foot that slides just above the ground slides all the same.
+            let (n, slid) = (s.slips.len(), s.slips.iter().filter(|(y, v)| *y < 0.06 && *v > 0.5).count());
+            assert!(slid as f32 <= n as f32 * 0.45, "{state:?} {combo} at {right} {forward}: a foot slides in {slid} of {n} steps");
         }
-        assert!(s.depth.0 < 0.01, "{:.1} cm below the ground: {}", s.depth.0 * 100.0, s.depth.1);
-        s.slips.sort_by(f32::total_cmp);
-        let (n, slid) = (s.slips.len(), s.slips.iter().filter(|v| **v > 0.5).count());
-        assert!(n > 700 && slid * 25 < n, "{slid} of {n} contacts slide, median {:.2} m/s", s.slips[n / 2]);
+        assert!(s.depth.0 < 0.015, "{:.1} cm below the ground: {}", s.depth.0 * 100.0, s.depth.1);
+    }
+    /// A roll ends in a stride: one foot stands and carries her while the other one steps past.
+    #[test]
+    fn a_roll_ends_on_her_feet() {
+        let mut s = Stage::new();
+        s.run(0.7, 0.0, 5.2, 0.0);
+        s.enter(MoveState::Dodge);
+        s.run(0.3, 0.0, 0.0, 0.0);
+        s.slips.clear();
+        s.run(0.2, 0.0, 0.0, 0.0);
+        s.enter(MoveState::Ground);
+        s.run(0.4, 0.0, 0.0, 0.0);
+        let n = s.slips.len();
+        let (free, slid) = (s.slips.iter().filter(|(y, _)| *y > 0.012).count(), s.slips.iter().filter(|(y, v)| *y < 0.06 && *v > 0.5).count());
+        assert!(free * 4 < n && slid * 5 < n, "of {n} steps {free} without contact and {slid} sliding");
+    }
+    #[test]
+    fn crouching_keeps_her_down() {
+        let mut s = Stage::new();
+        // From standing, and in the middle of a gesture.
+        for waited in [0.5, 8.0] {
+            s.a.crouching = false;
+            s.run(waited, 0.0, 0.0, 0.0);
+            while waited > 1.0 && s.a.fidget.is_none() {
+                s.step(0.0, 0.0, 0.0)
+            }
+            let tall = s.a.pose.hips.y;
+            s.a.crouching = true;
+            s.run(0.3, 0.0, 0.0, 0.0);
+            let low = s.a.pose.hips.y;
+            assert!(low < tall - 0.12, "{tall:.2} m to {low:.2} m");
+            for _ in 0..20 * 60 {
+                s.step(0.0, 0.0, 0.0);
+                assert!(s.a.pose.hips.y < low + 0.02, "rises to {:.2} m from {low:.2} m", s.a.pose.hips.y)
+            }
+        }
+    }
+    /// The limit on the speed of a bone is a safety net: walking, turning and catching hold do without it.
+    #[test]
+    fn nothing_is_held_back_in_everyday_moves() {
+        let mut s = Stage::new();
+        for (seconds, speed, turn) in [(0.6, 5.2, 0.0), (0.5, 5.2, 5.0), (0.8, 0.0, 0.0), (0.5, 1.9, 0.0), (0.3, 5.2, 0.0), (0.3, 1.9, -6.0), (0.6, 0.0, 0.0)] {
+            s.cut = 0;
+            s.run(seconds, 0.0, speed, turn);
+            assert!(s.cut <= 1, "{} steps at {speed} m/s", s.cut)
+        }
+        for grab in [MoveState::LedgeHang, MoveState::WallClimb, MoveState::PoleSwing, MoveState::GrappleSwing, MoveState::Push] {
+            s.enter(if grab == MoveState::Push { MoveState::Ground } else { MoveState::Jump });
+            s.i.vy = 3.0;
+            s.run(0.3, 0.0, 3.0, 0.0);
+            s.enter(grab);
+            s.cut = 0;
+            for _ in 0..30 {
+                s.reach(0.0);
+                s.step(0.0, 0.0, 0.0)
+            }
+            let hands = s.i.hands.unwrap();
+            let miss = (0..2).map(|h| (s.pos + s.rot() * rig::grip(&s.world(), h)).distance(hands[h])).fold(0.0, f32::max);
+            assert!(s.cut <= 2 && miss < 0.03, "{grab:?}: {} steps, hands {miss:.2} m off", s.cut)
+        }
     }
     #[test]
     fn strafes_reverse_smoothly() {

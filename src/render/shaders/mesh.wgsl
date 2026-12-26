@@ -81,15 +81,18 @@ fn sway(p: vec3f, weight: f32, phase: f32) -> vec3f {
 // Colour of the soil below a tuft, whose own colour is the lush one of the tips. The same as `turf` in terrain.rs, in linear light.
 fn soil(lush: vec3f) -> vec3f { return mix(pow(lush, vec3f(1.0 / 2.2)) * 0.69, lush, 0.5) * 0.83; }
 
+// Metres at which the extra blades of the near lawn and the near tall grass are gone, 1 before `THIN` in `paint_lawns` and `paint_thickets`.
+const LAWN_GONE = 23.0;
+const REEDS_GONE = 15.0;
+
 // Blades of grass, see `Blade` in terrain.rs. uv.x = 1 along the edges; uv.y = share of the colour that comes from the soil, plus 2 or 4
-// for the blades that the distant models of the lawn and of the tall grass lack. Those are gone right before the distant models take over,
-// see `THIN` in `paint_lawns` and `paint_thickets`.
+// for the blades that the distant models of the lawn and of the tall grass lack. Those sink into the ground before the models change.
 fn blade(v: StaticIn, stands: VsOut) -> VsOut {
     var o = stands;
     let late = floor(v.uv.y * 0.5);
     let root = v.uv.y - 2.0 * late;
     let dist = distance(o.world, g.eye.xyz);
-    let gone = select(23.0, 15.0, late > 1.5);
+    let gone = select(LAWN_GONE, REEDS_GONE, late > 1.5);
     if late > 0.0 { o.world.y -= 1.5 * smoothstep(gone * 0.6, gone, dist); }
     // Wide enough for the pixels at any distance: thin blades would flicker.
     let right = vec3f(g.view[0].x, g.view[1].x, g.view[2].x);
@@ -104,6 +107,9 @@ fn blade(v: StaticIn, stands: VsOut) -> VsOut {
     o.uv = vec2f(0.0);
     return o;
 }
+
+// See `RISE` in terrain.rs.
+const RISE = 0.4;
 
 // Cards of leaves lie flat on the crown. This one turns towards the viewer, or the sun in its shadow map, so that no card shows its
 // edge and the outline of the tree stays full. See `Cluster` in terrain.rs for `uv`.
@@ -123,7 +129,7 @@ fn turn_card(v: StaticIn, flat: VsOut) -> VsOut {
     let y = vec3f(b, s + n.y * n.y * a, -n.y);
     let t = vec2f(cos(spin), sin(spin));
     let arm = x * (k.x * t.x - k.y * t.y) + y * (k.x * t.y + k.y * t.x);
-    let p = vec4f(v.pos - arm, 1.0);
+    let p = vec4f(v.pos - arm - vec3f(0.0, RISE * size * max(n.y, 0.0), 0.0), 1.0);
     let middle = sway(vec3f(dot(v.row0, p), dot(v.row1, p), dot(v.row2, p)), v.color.a, v.fx.z);
     let out_arm = vec3f(dot(v.row0.xyz, arm), dot(v.row1.xyz, arm), dot(v.row2.xyz, arm));
     // Only shadow maps have a projection without perspective.
@@ -293,8 +299,9 @@ fn dissolve(in: VsOut) -> vec3f {
     return vec3f(0.35, 1.6, 1.8) * smoothstep(0.09, 0.0, edge) * 2.0;
 }
 
-// Fades characters that get too close to the lens.
+// Fades characters that get too close to the lens, and leaves: the camera passes through the crowns of trees.
 fn near_fade(in: VsOut) {
+    if SHADING == FOLIAGE && CUTOUT && distance(in.world, g.eye.xyz) < 0.8 + 1.7 * dither(in.clip.xy) { discard; }
     if in.fx.w > 0.5 && distance(in.world, g.eye.xyz) < 0.3 + 0.5 * dither(in.clip.xy) { discard; }
 }
 
@@ -382,7 +389,10 @@ fn foliage(in: VsOut, n0: vec3f, v: vec3f, s: Surface, around: vec3f) -> vec3f {
     var albedo = saturation(s.albedo, 0.92) * (1.0 + vec3f(0.60, 0.22, -0.1) * patches) * mix(0.8, 1.08, tip);
     let gust = smoothstep(0.55, 1.0, 0.5 + 0.5 * sin(in.world.x * 0.21 + in.world.z * 0.16 - g.eye.w * 1.3));
     albedo += albedo * vec3f(0.5, 0.5, 0.2) * gust * tip * 0.35;
-    let dark = albedo * scenery_shade() * ambient_light(n) * around;
+    // Without the sun only depth tells the blades apart: dark between the roots, sky on the tips. From afar it would speckle.
+    let near = smoothstep(45.0, 10.0, distance(in.world, g.eye.xyz));
+    let depth = select(1.0 + near * mix(-0.30, 0.40, smoothstep(0.0, 0.6, tip)), 1.0, CUTOUT);
+    let dark = albedo * scenery_shade() * ambient_light(n) * around * depth;
     let bright = albedo * g.sun_color.rgb * 1.22;
     let through = pow(max(dot(-v, g.sun_dir.xyz), 0.0), 3.0) * shadow * tip;
     return mix(dark, max(bright, dark), lit) + albedo * vec3f(1.0, 0.9, 0.3) * through * 0.6;

@@ -594,8 +594,31 @@ def gait(
 CLIPS = {}
 
 
-def clip(name, ctl, loop=False, speed=0.0, duty=0.0):
+def steady(rot, loop, most=0.45):
+    """Spreads turns of the arms that would take more than `most` radians in one frame over the frames around them."""
+    for b in (B[s + part] for s in ("left", "right") for part in ("UpperArm", "LowerArm", "Hand")):
+        q = rot[:, b]
+        for _ in range(200):
+            q[1:] *= np.cumprod(np.where(np.sum(q[1:] * q[:-1], -1) < 0, -1, 1))[:, None]
+            quick = 2 * np.arccos(np.clip(np.sum(q[1:] * q[:-1], -1), -1, 1)) > most
+            if not quick.any():
+                break
+            near = np.convolve(quick, np.ones(4), "full")[1 : len(q) + 1] > 0
+            if not loop:
+                near[[0, -1]] = False
+            before, after = np.roll(q, 1, 0), np.roll(q, -1, 0)
+            if loop:
+                before[0], after[-1] = q[-2], q[1]
+            same = lambda o: o * np.where(np.sum(o * q, -1, keepdims=True) < 0, -1, 1)
+            mean = same(before) + 2 * q + same(after)
+            q[near] = (mean / np.linalg.norm(mean, axis=-1, keepdims=True))[near]
+
+
+def clip(name, ctl, loop=False, speed=0.0, duty=0.0, quick=False):
+    """`quick`: a somersault or a kick, where arms really are that fast."""
     rot, hips, _, _ = solve(ctl)
+    if not quick:
+        steady(rot, loop)
     if loop:
         rot[-1] = rot[0] * np.where(np.sum(rot[-1] * rot[0], -1, keepdims=True) < 0, -1, 1)
         hips[-1] = hips[0]
@@ -866,9 +889,26 @@ def locomotion():
     )
     CLIPS["crouch_walk"]["rot"][:, B["head"]] = qmul(CLIPS["crouch_walk"]["rot"][:, B["head"]], rx(-6))
     c = pose(**low, hip=(0, -0.36, -0.04), hr=(-12, 30, 0), sp=(16, 8, 0), Lf=(0.09, 0, 0.15, 0, 10), Rf=(0.09, 0, -0.17, 36, 16), Bk=8)
+    # Whoever hides keeps an eye on both sides, and stays down.
+    left = pose(c, hip=(0.012, -0.37, -0.03), hd=(-6, 34, 3), sp=(15, 16, 2), Lae=70)
+    right = pose(c, hip=(-0.015, -0.375, -0.04), hd=(-3, -36, -3), sp=(17, -4, -2), Rae=78)
     clip(
         "crouch",
-        keyed([(0, c), (1.5, pose(c, hip=(0.01, -0.37, -0.04), hd=(-4, 8, 0))), (3.2, pose(c, hd=(-3, -8, 0))), (4.4, c)], True, lag={"a": 0.1}),
+        keyed(
+            [
+                (0, c),
+                (1.6, pose(c, hip=(0.01, -0.37, -0.04), hd=(-4, 6, 0))),
+                (2.3, left),
+                (3.6, pose(left, hd=(-8, 41, 2))),
+                (4.7, pose(c, hip=(0.0, -0.376, -0.04), hd=(0, 2, 0))),
+                (6.6, pose(c, hd=(-3, -6, 0))),
+                (7.3, right),
+                (8.5, pose(right, hd=(-6, -30, -4))),
+                (9.6, c),
+            ],
+            True,
+            lag={"a": 0.1, "sy": 0.12, "n": 0.0},
+        ),
         True,
     )
     clip("aim_idle", keyed([(0, stance), (1.6, pose(stance, hip=(0, -0.066, 0.004))), (3.2, stance)], True), True)
@@ -887,8 +927,10 @@ ROLL_RATE = 1.3  # see `rate` in anim.rs
 
 
 def airborne():
-    """Both jumps are played by vertical speed: 6 m/s up at the first frame, the apex in the middle, 6.5 m/s down at the last."""
-    # Running: the right foot pushes off and the left knee leads. `leap_r` is the mirror image.
+    """Both jumps are played by vertical speed: 6 m/s up at the first frame, the apex in the middle, 9.5 m/s down at the last."""
+    # She is mostly seen from behind, where only the arms tell what happens: never both out at the height of the shoulders.
+    # Running: the right foot pushes off and the left knee leads. `leap_r` is the mirror image. The right arm throws her up and comes
+    # down past her side, and both end up where the first stride after the landing needs them.
     push = pose(
         hip=(0, 0.02, 0.03),
         hr=(-10, 4, 0),
@@ -901,50 +943,51 @@ def airborne():
     )
     climb = pose(
         push,
-        hr=(-10, 10, 0),
-        sp=(-3, 14, 0),
+        hr=(-14, 10, 6),
+        sp=(-3, 22, -7),
         hd=(-6, 0, 0),
         Lf=(0.06, 0.54, 0.32, 8, 4),
         Rf=(0.06, 0.20, -0.50, 74, 6),
-        La=(-34, 46, 0, 32),
-        Ra=(104, 34, 10, 34),
+        La=(-40, 44, 0, 36),
+        Ra=(138, 32, 0, 24),
     )
     apex = pose(
         push,
-        hr=(-8, 16, 0),
-        sp=(4, 10, 0),
+        hr=(-10, 16, 4),
+        sp=(4, 15, -5),
         hd=(4, 0, 0),
         Lf=(0.07, 0.48, 0.44, -4, 4),
         Rf=(0.07, 0.36, -0.46, 76, 8),
-        La=(8, 74, 0, 24),
-        Ra=(66, 60, 10, 26),
-        Bw=(-8, 0, 0),
+        La=(-20, 58, 0, 50),
+        Ra=(92, 52, 0, 54),
+        Bw=(-6, 0, 0),
     )
     fall = pose(
         apex,
-        hr=(-6, 14, 0),
-        sp=(8, 6, 0),
+        hr=(-2, 14, -2),
+        sp=(8, 0, 2),
         hd=(12, 0, 0),
         Lf=(0.07, 0.28, 0.38, -8, 4),
         Rf=(0.07, 0.30, -0.28, 60, 8),
-        La=(38, 88, 0, 26),
-        Ra=(34, 82, 0, 28),
-        Bw=(-16, 0, 0),
+        La=(6, 58, 0, 70),
+        Ra=(30, 50, 0, 70),
+        Bw=(-14, 0, 0),
     )
     contact = pose(
         fall,
         hr=(-6, 8, 0),
-        sp=(10, 4, 0),
+        sp=(10, 6, 0),
         hd=(18, 0, 0),
         Lf=(0.07, 0.05, 0.24, -8, 4),
         Rf=(0.07, 0.20, -0.22, 50, 8),
-        La=(54, 84, 0, 34),
-        Ra=(12, 92, 0, 32),
+        La=(-26, 44, 0, 58),
+        Ra=(40, 38, 0, 72),
     )
     lag = {"a": 0.05, "w": 0.09, "n": 0.03}
     clip("leap", keyed([(0, push), (0.22, climb), (0.5, apex), (0.76, fall), (1, contact)], lag=lag))
     flipped("leap_r", "leap")
-    # From a standstill both feet push, the knees come up at the top and the legs reach for the ground.
+    # From a standstill both feet push and both arms swing up. They come down close to the body with bent elbows while the knees come up,
+    # and open below the shoulders for the landing.
     push = pose(
         hip=(0, 0.03, 0.01),
         hr=(0, 0, 0),
@@ -962,8 +1005,8 @@ def airborne():
         hd=(-10, 0, 0),
         Lf=(0.08, 0.24, 0.10, 34, 6),
         Rf=(0.08, 0.17, -0.08, 52, 8),
-        La=(126, 34, 0, 22),
-        Ra=(134, 30, 0, 18),
+        La=(138, 26, 0, 34),
+        Ra=(150, 22, 0, 28),
     )
     apex = pose(
         push,
@@ -972,9 +1015,9 @@ def airborne():
         hd=(4, 0, 0),
         Lf=(0.09, 0.40, 0.20, 14, 6),
         Rf=(0.09, 0.31, -0.01, 40, 8),
-        La=(72, 70, 0, 28),
-        Ra=(62, 74, 0, 26),
-        Bw=(-8, 0, 0),
+        La=(62, 50, 0, 88),
+        Ra=(74, 46, 0, 80),
+        Bw=(-4, 0, 0),
     )
     fall = pose(
         apex,
@@ -983,12 +1026,12 @@ def airborne():
         hd=(14, 0, 0),
         Lf=(0.10, 0.22, 0.17, 6, 10),
         Rf=(0.10, 0.16, 0.0, 22, 12),
-        La=(44, 94, 0, 30),
-        Ra=(36, 98, 0, 28),
-        Bw=(-18, 0, 0),
+        La=(16, 56, 0, 66),
+        Ra=(8, 58, 0, 58),
+        Bw=(-14, 0, 0),
     )
     contact = pose(
-        fall, hr=(0, 8, 0), hd=(20, 0, 0), Lf=(0.10, 0.04, 0.11, 4, 12), Rf=(0.10, 0.03, -0.01, 14, 14), La=(30, 104, 0, 36), Ra=(24, 108, 0, 34)
+        fall, hr=(0, 8, 0), hd=(20, 0, 0), Lf=(0.10, 0.04, 0.11, 4, 12), Rf=(0.10, 0.03, -0.01, 14, 14), La=(-10, 56, 0, 44), Ra=(-16, 58, 0, 40)
     )
     clip("hop", keyed([(0, push), (0.24, climb), (0.5, apex), (0.76, fall), (1, contact)], lag=lag))
     # Long drop: arms windmill, legs run in the air.
@@ -1032,7 +1075,7 @@ def airborne():
         "land",
         keyed(
             [
-                (0, pose(crouch, hip=(0, -0.05, 0), hr=(-4, 10, 0), sp=(6, 4, 0), La=(26, 84, 0, 34), Ra=(20, 88, 0, 34))),
+                (0, pose(crouch, hip=(0, -0.05, 0), hr=(-4, 10, 0), sp=(6, 4, 0), La=(-10, 56, 0, 44), Ra=(-16, 58, 0, 40))),
                 (0.10, crouch),
                 (0.17, pose(crouch, hip=(0, -0.23, -0.04), hd=(4, 0, 0))),
                 (
@@ -1086,10 +1129,12 @@ def airborne():
     )
 
     # Forward roll. Written with the hands and feet where they touch the ground, like the pull-up: `travel` is the way of the root.
+    # She comes up into a stride: the left foot lands under her, stays, and the right one steps ahead of it. From there she runs on, or
+    # closes the left foot and stands.
     T = times(0.80)
     fine = np.linspace(0, 0.8, 401) / ROLL_RATE
     k = np.clip((fine / 0.5 - 0.25) / 0.75, 0, 1)
-    v = np.where(fine < 0.5, 8.6 + (3.12 - 8.6) * k * k * (3 - 2 * k), 0)
+    v = np.where(fine < 0.5, 8.6 + (3.12 - 8.6) * k * k * (3 - 2 * k), np.maximum(3.12 - 36 * (fine - 0.5), 0))
     travel = np.interp(T / ROLL_RATE, fine, np.cumsum(v) * (fine[1] - fine[0]))
     z = lambda t: float(np.interp(t, T, travel))
     grip = dict(Be=(1, 0.3, -0.2), Bg=(-0.3, -0.25, 1, 0, -1, -0.2))
@@ -1102,8 +1147,8 @@ def airborne():
         sp=(34, 0, 0),
         hd=(62, 0, 0),
         Bh=(0.20, 0.30, z(0.08) + 0.60),
-        Lf=(0.07, 0.03, z(0.08) - 0.16, 50, 4),
-        Rf=(0.07, 0.02, z(0.08) - 0.44, 66, 6),
+        Lf=(0.07, 0.10, z(0.08) - 0.30, 50, 4),
+        Rf=(0.07, 0.0, -0.10, 72, 6),
     )
     plant = pose(dive, hip=(0, -0.26, z(0.15)), sp=(66, 0, 0), hd=(168, 0, 0), Bh=(0.21, 0.07, z(0.15) + 0.34), Bf=(0.08, 0.46, 0.02, 50, 0), Bff=1)
     tuck = pose(
@@ -1117,38 +1162,50 @@ def airborne():
         Bw=(20, 0, 10),
     )
     back = pose(tuck, hip=(0, -0.70, z(0.32)), sp=(76, 0, 0), hd=(388, 0, 0), Bf=(0.09, 0.62, 0.27, 6, 6), Bh=(0.20, 0.50, z(0.32) + 0.26))
-    out = pose(
-        hip=(0, -0.46, z(0.41) - 0.06),
+    left, right = z(0.40) + 0.30, z(0.60) + 0.30
+    up = pose(
+        hip=(0, -0.48, z(0.40) - 0.03),
         hr=(0, 0, 0),
         sp=(40, 0, 0),
         hd=(384, 0, 0),
-        Lf=(0.08, 0, z(0.41) + 0.14, 0, 6),
-        Rf=(0.08, 0.03, z(0.41) - 0.12, 36, 8),
-        Bh=(0.24, 0.56, z(0.41) + 0.30),
+        Lf=(0.07, 0, left, 0, 6),
+        Rf=(0.08, 0.20, z(0.40) + 0.16, 14, 8),
+        Bh=(0.24, 0.56, z(0.40) + 0.30),
         Be=(1, 0, -0.8),
         Bg=(0, -0.6, 1, -0.6, -1, -0.3),
     )
-    low = pose(
-        relaxed(),
-        hip=(0, -0.18, z(0.54)),
-        hr=(-4, 20, 0),
-        sp=(16, 4, 0),
-        hd=(364, 0, 0),
-        Lf=(0.08, 0, z(0.54) + 0.10, 0, 8),
-        Rf=(0.08, 0, z(0.54) - 0.14, 34, 10),
+    over = pose(
+        hip=(0, -0.25, z(0.50)),
+        sp=(26, 6, 0),
+        hd=(372, 0, 0),
+        Lf=(0.06, 0, left, 6, 6),
+        Rf=(0.07, 0.20, z(0.50) + 0.16, 18, 6),
+        La=(20, 24, 0, 78),
+        Ra=(10, 28, 0, 80),
     )
-    stand = pose(relaxed(), hip=(-0.02, -0.02, z(0.8)), hd=(360, 2, 3))
-    stand.update({s + "fz": stand[s + "fz"] + z(0.8) for s in "LR"})
+    step = pose(
+        over,
+        hip=(0, -0.15, z(0.59) + 0.02),
+        sp=(14, 8, 0),
+        hd=(366, 0, 0),
+        Lf=(0.06, 0, left, 46, 6),
+        Rf=(0.07, 0.01, right, -10, 5),
+        La=(36, 18, 0, 84),
+        Ra=(-36, 20, 0, 66),
+    )
+    ride = pose(step, hip=(0, -0.13, z(0.66)), sp=(10, 6, 0), Lf=(0.06, 0.06, left + 0.05, 62, 6), Rf=(0.07, 0, right, 0, 6), La=(26, 18, 0, 70), Ra=(-26, 20, 0, 56))
+    end = relaxed(-1)
+    stand = pose(end, hip=(0.03, -0.02, z(0.8)), hd=(360, -2, -3), Lf=(0.05, 0, z(0.8) - 0.03, 0, 7), Rf=(0.085, 0, right, 0, 12))
     c = keyed(
-        [(0, start), (0.08, dive), (0.15, plant), (0.24, tuck), (0.32, back), (0.41, out), (0.54, low), (0.80, stand)],
-        over={"hpitch": spin([(0, 14), (0.08, 44), (0.15, 118), (0.24, 214), (0.32, 300), (0.41, 384), (0.50, 384), (0.80, 364)], 0.80)},
+        [(0, start), (0.08, dive), (0.15, plant), (0.24, tuck), (0.32, back), (0.40, up), (0.50, over), (0.59, step), (0.66, ride), (0.80, stand)],
+        over={"hpitch": spin([(0, 14), (0.08, 44), (0.15, 118), (0.24, 214), (0.32, 300), (0.41, 384), (0.50, 378), (0.80, 364)], 0.80)},
         hands="root",
     )
     for name in ("hz", "Lfz", "Rfz", "Lpz", "Rpz"):
         c[name] = c[name] - travel * (1 - c[name[0] + "ff"] if name[1:] == "fz" else 1)
     for s in "LR":
         c[s + "tracks"][0][:, 2] -= travel
-    clip("roll", settle(c, 0.24, 0.36))
+    clip("roll", settle(c, 0.24, 0.36), quick=True)
     # Cartwheel to her left; mirrored for the right.
     star = pose(
         sp=(-4, 0, 0), hd=(-14, 0, 0), Bh=(0.19, 1.74, 0.03), Be=(1, 0, 0.2), Bg=(0.25, 1, 0, 0, 0, 1), Bff=1, Bf=(0.40, 0.10, 0, 40, 10), Bs=(8, 0)
@@ -1167,7 +1224,7 @@ def airborne():
         over={"hroll": spin([(0, 0), (0.08, -12), (0.58, -352), (0.75, -360)], 0.75)},
         head="chest",
     )
-    clip("cartwheel_l", c)
+    clip("cartwheel_l", c, quick=True)
     flipped("cartwheel_r", "cartwheel_l")
     # Back flip in a tuck.
     load = pose(hip=(0, -0.20, -0.05), hr=(0, 14, 0), sp=(6, 0, 0), hd=(0, 0, 0), Bf=(0.07, 0, 0, 0, 6), Ba=(24, 20, 0, 30))
@@ -1188,7 +1245,7 @@ def airborne():
         over={"hpitch": spin([(0, 14), (0.12, 0), (0.18, -20), (0.56, -345), (0.64, -346), (0.85, -356)], 0.85)},
         head="chest",
     )
-    clip("backflip", c)
+    clip("backflip", c, quick=True)
 
 
 def hull():
@@ -1559,9 +1616,43 @@ def lever():
 GUARD = dict(La=(32, 24, 22, 98), Ra=(18, 26, 22, 108), Bw=(4, 0, 0))
 
 
+LUNGE = 0.35  # every kick starts with a step this long: see `start_kick` in combat.rs
+
+
+def lunge(t):
+    """Way of the root since the kick began: it brakes at 14 m/s2."""
+    return LUNGE - 7 * np.clip((LUNGE / 7) ** 0.5 - t, 0, None) ** 2
+
+
+def stepping(T, start, land, final):
+    """Track of a foot that steps ahead of the lunge, lands at `land` seconds and stays there: `final` metres before the root in the end."""
+    e = np.clip(T / land, 0, 1)
+    there = lambda t: final + LUNGE - lunge(t)
+    return np.where(T < land, start + (there(land) - start) * e * e * (3 - 2 * e), there(T))
+
+
+def on_ball(ctl, s, x, z):
+    """Keeps the ball of a flat foot at a place while the heel swings around it. `z` = track of the foot when it points ahead."""
+    a = np.radians(ctl[s + "fw"])
+    ctl[s + "fx"], ctl[s + "fz"] = x - TOES[2] * np.sin(a), z + TOES[2] * (1 - np.cos(a))
+    return ctl
+
+
+def pivot(ctl, S, at, t0, t1, blend=0.08):
+    """Moves the body so that she turns around the ball of one foot, and not around her hips. `at` = track of that foot."""
+    T = np.arange(len(ctl["hx"])) / FPS
+    w = np.clip((T - t0) / blend + 1, 0, 1) * np.clip((t1 - T) / blend + 1, 0, 1)
+    ball = B[S + "Toes"]
+    for _ in range(3):
+        _, _, P, _ = solve(ctl)
+        ctl["hx"] = ctl["hx"] + (at[0] - P[:, ball, 0]) * w
+        ctl["hz"] = ctl["hz"] + (at[1] - P[:, ball, 2]) * w
+    return ctl
+
+
 def fighting():
     g = pose(**GUARD, hip=(0, -0.05, 0), hr=(-16, 6, 0), sp=(4, 10, 0), hd=(0, 0, 0), Lf=(0.07, 0, 0.14, 0, 6), Rf=(0.07, 0, -0.15, 14, 20))
-    # 1: right front kick.
+    # 1: the left foot steps in, and the right one kicks to the front and goes back where it came from.
     chamber = pose(
         g,
         hip=(0.03, -0.03, 0.02),
@@ -1588,17 +1679,20 @@ def fighting():
         keyed(
             [
                 (0, g),
-                (0.10, chamber),
+                (0.045, pose(g, hip=(0.01, -0.07, 0.03), Lf=(0.05, 0.06, 0.20, 0, 8), Rf=(0.07, 0.01, -0.24, 46, 14))),
+                (0.11, chamber),
                 (0.18, snap),
                 (0.24, pose(snap, hip=(0.03, -0.012, 0.055))),
                 (0.33, chamber),
-                (0.52, pose(g, hr=(12, 6, 0), sp=(4, -8, 0), Rf=(0.07, 0, 0.16, 0, 6), Lf=(0.07, 0, -0.12, 14, 20))),
+                (0.44, pose(g, hip=(0.02, -0.045, 0), hr=(-8, 4, -1), Rf=(0.07, 0.06, -0.10, 36, 16), Lf=(0.05, 0, 0.10, 0, 8))),
+                (0.54, pose(g, Lf=(0.05, 0, 0.10, 0, 8))),
             ],
             lag={"n": 0.02, "a": 0.02},
+            over={"Lfz": stepping(times(0.54), 0.14, 0.09, 0.10)},
         ),
     )
-    # 2: left roundhouse at head height, pivoting on the right foot.
-    m = pose(g, hr=(12, 6, 0), sp=(4, -8, 0), Rf=(0.07, 0, 0.16, 0, 6), Lf=(0.07, 0, -0.12, 14, 20), Ra=GUARD["La"], La=GUARD["Ra"])
+    # 2: the right foot comes down in front, and she pivots on it for a left roundhouse at head height.
+    m = pose(g, hr=(12, 6, 0), sp=(4, -8, 0), Rf=(0.07, 0.10, 0.30, 0, 6), Lf=(0.07, 0, 0.04, 30, 20), Ra=GUARD["La"], La=GUARD["Ra"])
     knee = pose(
         m,
         hip=(-0.05, -0.02, 0.04),
@@ -1618,33 +1712,38 @@ def fighting():
         hd=(2, 0, 4),
         Lf=(-0.05, 1.18, 0.66, 42, -40),
         Lk=30,
-        Rf=(0.02, 0, 0.10, 14, 92),
+        Rf=(0.03, 0, 0.10, 14, 92),
         La=(-46, 46, 0, 25),
         Ra=(44, 24, 30, 105),
     )
-    clip(
-        "kick_2",
+    c = on_ball(
         keyed(
             [
                 (0, m),
+                (0.07, pose(knee, hr=(-6, 2, 6), Lf=(0.16, 0.30, 0.02, 40, 6), Rf=(0.04, 0, 0.10, 4, 22))),
                 (0.13, knee),
                 (0.23, round_),
                 (0.29, pose(round_, hr=(-92, -8, 32), Lf=(-0.14, 1.12, 0.60, 42, -40))),
                 (0.40, pose(knee, hr=(-70, 0, 8), Lf=(0.12, 0.50, 0.20, 30, 0), Rf=(0.03, 0, 0.10, 0, 70))),
-                (0.60, pose(g, hr=(-24, 6, 0), sp=(4, 16, 0))),
+                (0.62, pose(m, hr=(4, 6, 0), sp=(4, -2, 0), Rf=(0.03, 0, 0.10, 0, 20), Lf=(0.09, 0, -0.16, 14, 16))),
             ],
             lag={"n": 0.02, "a": 0.02},
         ),
+        "R",
+        0.05,
+        stepping(times(0.62), 0.18, 0.07, 0.10),
     )
-    # 3: spinning hook kick with the right heel: she turns away over her right shoulder and the leg sweeps across the front.
+    clip("kick_2", c)
+    # 3: spinning hook kick with the right heel: the left foot steps ahead, and she turns away over her right shoulder on the ball of it
+    # while the leg sweeps across the front.
     dur, hitting = 0.86, 0.40
     wind = pose(
         g,
         hip=(0, -0.12, 0),
         sp=(8, -20, 0),
         hd=(0, 0, 0),
-        Lf=(0.06, 0, 0.10, 0, 0),
-        Rf=(0.07, 0, -0.13, 20, 10),
+        Lf=(0.06, 0, 0.21, 0, 0),
+        Rf=(0.05, 0, -0.17, 34, 10),
         La=(50, 26, 40, 90),
         Ra=(20, 40, 30, 80),
     )
@@ -1653,7 +1752,7 @@ def fighting():
     turn = spin([(0, -16), (0.08, -4), (hitting, -266), (0.56, -362), (0.66, -376), (dur, -376)], dur)
     c = keyed(
         [
-            (0, g),
+            (0, pose(g, Lf=(0.08, 0.10, 0.02, 20, 10), Rf=(0.05, 0, 0.10, 6, 20))),
             (0.12, wind),
             (
                 0.26,
@@ -1701,7 +1800,7 @@ def fighting():
         over={"hyaw": turn, "hroll": -24 * tilt},
         head="chest",
     )
-    clip("kick_3", c)
+    clip("kick_3", pivot(c, "left", (0.07, stepping(times(dur), 0.02, 0.12, 0.14) + TOES[2]), 0.20, 0.60))
 
     hit = pose(
         g,

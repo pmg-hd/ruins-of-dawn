@@ -19,6 +19,10 @@ const SOFT_CONTACT: f32 = 0.6;
 /// How much of the pull that keeps a segment at its length the joint above it feels. Without it every joint would follow the one
 /// above for free, and a strand would crack like a whip.
 const REACTION: f32 = 0.9;
+/// How far a segment of a tail turns in one step at most, in radians, unless it is that fast already. Everything below swings along
+/// with it, so a raised arm that slips under the root, or lets go again, would throw the whole tail. For a moment it may rather sink
+/// in or bend too much.
+const MAX_SHOVE: f32 = 0.45;
 /// Restoring the length after a push can sink the point again; a few passes converge.
 const CONTACT_PASSES: u32 = 8;
 /// Sewn strips may move apart or together this much of their rest distance.
@@ -49,6 +53,7 @@ pub struct Springs {
     sheets: Vec<Sheet>,
     colliders: Vec<Collider>,
     root: Option<(Vec3, Quat)>,
+    pub wall: Option<Wall>,
     /// Phase of the ripples.
     beat: f32,
 }
@@ -88,6 +93,8 @@ struct Node {
     sag: Vec3,
     pos: Vec3,
     prev: Vec3,
+    /// Direction towards the far end when the step began.
+    was: Vec3,
     keep: Vec<Contact>,
     /// (sheet of cloth, distance to keep from it), for hair.
     cover: Vec<(usize, f32)>,
@@ -122,6 +129,14 @@ struct Obstacles {
     /// Points and outward directions of each sheet of cloth.
     cloth: Vec<Vec<(Vec3, Vec3)>>,
     floor: f32,
+    wall: Option<Wall>,
+}
+
+/// Stone she hangs at: below `edge`, and behind it as seen from where `out` points.
+#[derive(Clone, Copy)]
+pub struct Wall {
+    pub edge: Vec3,
+    pub out: Vec3,
 }
 
 /// Obstacles as one bundle of hair sees them.
@@ -160,7 +175,7 @@ impl Springs {
             let over = |(k, studs): (usize, &Vec<_>)| surface(studs, node.pos, f32::MAX).map(|s| (k, (s.normal.dot(node.pos) - s.height).min(COVER)));
             node.cover = cloth.iter().enumerate().filter_map(over).filter(|(_, d)| *d > 0.0).collect();
         }
-        Self { sheets, colliders: model.colliders.clone(), root: None, beat: 0.0 }
+        Self { sheets, colliders: model.colliders.clone(), root: None, wall: None, beat: 0.0 }
     }
 
     /// The next step starts from the rest shape, at rest.
@@ -177,6 +192,7 @@ impl Springs {
             capsules: self.colliders.iter().map(|c| (s.point(c.joint, c.a), s.point(c.joint, c.b))).collect(),
             cloth: Vec::with_capacity(self.sheets.len()),
             floor: root.0.y,
+            wall: self.wall,
         };
         for sheet in &mut self.sheets {
             for strand in &mut sheet.strands {
@@ -319,7 +335,7 @@ impl Strand {
             let reach = |k: &Collider| (k.radius + c.radius).min(end.distance(closest(k.a, k.b, end)));
             let contact = |(collider, distance)| Contact { collider, distance, out: None };
             let keep = model.colliders.iter().map(reach).enumerate().filter(|(_, d)| *d > 0.01).map(contact).collect();
-            Node { joint, dir, len: offset.length().max(1e-3), sag: Vec3::NEG_Y.reject_from_normalized(dir), pos: end, prev: end, keep, cover: vec![] }
+            Node { joint, dir, len: offset.length().max(1e-3), sag: Vec3::NEG_Y.reject_from_normalized(dir), pos: end, prev: end, was: dir, keep, cover: vec![] }
         };
         Self {
             nodes: c.joints.iter().zip(ends).map(node).collect(),
@@ -402,6 +418,7 @@ impl Strand {
             let across = flow.cross(along).clamp_length_max(RIPPLE_AIR);
             let (sin, cos) = (beat - i as f32 * RIPPLE_LAG).sin_cos();
             let ripple = (across * sin + across.cross(along) * (0.6 * cos)) * (ripples * depth);
+            n.was = along;
             n.prev = n.pos;
             n.pos += (speed + (pull + weight + flow * ((0.5 + depth) * self.air) + ripple) * h) * h;
             let tug = self.constrain_node(i, s, around);
@@ -430,12 +447,24 @@ impl Strand {
         let mut to = free;
         if !around.closing {
             to = around.obstacles.push_out(base, to, rest, s.rot(self.anchor), n, around.middle.get(i));
+            if !around.middle.is_empty() {
+                to = limit_angle(n.was, to, n.was.angle_between(n.pos - base).max(MAX_SHOVE)) * n.len
+            }
             n.prev += (to - free) * SOFT_CONTACT;
         }
         // The floor has the last word. Locks and hems are thicker than the strands that carry them.
         let ground = around.obstacles.floor + self.radius * 2.0 - base.y;
         if to.y < ground {
-            to = lay_down(to, ground, rest, n.len);
+            to = lay_on(to, Vec3::Y, ground, rest, n.len);
+        }
+        if let Some(wall) = around.obstacles.wall {
+            // Out of the stone the short way: up onto the top or back out of the face.
+            let (up, out) = (wall.edge.y - base.y, wall.out.dot(wall.edge - base));
+            let (sunk, inside) = (up - to.y, out - wall.out.dot(to));
+            if sunk > 0.0 && inside > -2.0 * self.radius {
+                let (normal, height) = if sunk < inside { (Vec3::Y, up) } else { (wall.out, out) };
+                to = lay_on(to, normal, height + 2.0 * self.radius, rest, n.len)
+            }
         }
         n.pos = base + to;
         let mut turn = Quat::from_rotation_arc(rest, to / n.len);
@@ -501,11 +530,12 @@ fn surface(points: &[(Vec3, Vec3)], p: Vec3, reach: f32) -> Option<HalfSpace> {
     Some(HalfSpace { normal, height: normal.dot(p) - height / total })
 }
 
-/// Lifts the end of a segment of length `len` to height `y` and spreads the rest of it over the floor.
-fn lay_down(to: Vec3, y: f32, rest: Vec3, len: f32) -> Vec3 {
-    let y = y.min(len);
-    let flat = to.with_y(0.0).try_normalize().or(rest.with_y(0.0).try_normalize()).unwrap_or(Vec3::NEG_Z);
-    flat * (len * len - y * y).sqrt() + Vec3::Y * y
+/// Lifts the end of a segment of length `len` to `height` along the normal of a surface and spreads the rest of it over that.
+fn lay_on(to: Vec3, normal: Vec3, height: f32, rest: Vec3, len: f32) -> Vec3 {
+    let height = height.min(len);
+    let flat = |v: Vec3| v.reject_from_normalized(normal).try_normalize();
+    let along = flat(to).or(flat(rest)).unwrap_or(normal.any_orthonormal_vector());
+    along * (len * len - height * height).sqrt() + normal * height
 }
 
 /// Unit vector along `v`, at most `limit` radians away from `rest`.
@@ -634,6 +664,31 @@ mod tests {
     }
 
     #[test]
+    fn tails_hang_calmly_while_she_moves_along_a_ledge() {
+        let (mut r, mut a) = (Rig::new(), crate::anim::Animator::new());
+        let mut hands = [vec3(0.2, 1.95, 0.34), vec3(-0.2, 1.95, 0.34)];
+        let (mut last, mut top) = (vec![], 0.0f32);
+        for n in 0..900 {
+            let x = (n as f32 * H * 0.5).sin() * 2.7;
+            // One hand after the other takes a new hold.
+            if n % 10 == 0 {
+                let h = n / 10 % 2;
+                hands[h].x = x + if h == 0 { 0.2 } else { -0.2 };
+            }
+            let i = AnimInput { state: MoveState::LedgeShimmy, t: n as f32 * H, shimmy: 1.0, hands: Some(hands), ..Default::default() };
+            let pos = Vec3::X * x;
+            a.update(H, pos, Quat::IDENTITY, &i);
+            r.step(pos, Quat::IDENTITY, &a.pose, Vec3::ZERO);
+            let hair: Vec<_> = r.strands().filter(|s| s.nodes.len() > 5 && s.limit < 0.45).flat_map(|s| s.nodes.iter().map(|n| n.pos - pos)).collect();
+            if n > 60 {
+                top = hair.iter().zip(&last).map(|(a, b): (&Vec3, &Vec3)| a.distance(*b)).fold(top, f32::max)
+            }
+            last = hair;
+        }
+        assert!(top < 0.25, "a joint jumps by {top} m in one step");
+    }
+
+    #[test]
     fn teleport_and_reset_have_no_whiplash() {
         let mut r = Rig::new();
         for _ in 0..60 {
@@ -696,8 +751,8 @@ mod tests {
     fn cloth_lifts_the_hair_on_it() {
         // A sheet in the plane z = 0 that faces +Z, and a lock hanging in front of it.
         let sheet = (0..25).map(|k| (vec3((k % 5) as f32 * 0.1 - 0.2, (k / 5) as f32 * -0.1 + 0.2, 0.0), Vec3::Z)).collect();
-        let o = Obstacles { capsules: vec![], cloth: vec![sheet], floor: -9.0 };
-        let n = Node { joint: 0, dir: Vec3::NEG_Y, len: 0.1, sag: Vec3::ZERO, pos: Vec3::ZERO, prev: Vec3::ZERO, keep: vec![], cover: vec![(0, 0.05)] };
+        let o = Obstacles { capsules: vec![], cloth: vec![sheet], floor: -9.0, wall: None };
+        let n = Node { joint: 0, dir: Vec3::NEG_Y, len: 0.1, sag: Vec3::ZERO, pos: Vec3::ZERO, prev: Vec3::ZERO, was: Vec3::NEG_Y, keep: vec![], cover: vec![(0, 0.05)] };
         let settle = |z: f32| {
             let base = vec3(0.02, 0.05, z);
             let mut to = Vec3::NEG_Y * n.len;

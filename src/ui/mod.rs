@@ -127,6 +127,8 @@ pub struct Ui {
     shown: Screen,
     age: f32,
     logo_age: f32,
+    /// How long the player has let the wait for the checkpoint run.
+    revive: f32,
     /// Where options, controls and credits go back to, and the row to select there.
     parent: (Screen, usize),
     menu: Menu,
@@ -201,6 +203,7 @@ impl Ui {
             shown: Screen::Title,
             age: 0.0,
             logo_age: 0.0,
+            revive: 0.0,
             parent: (Screen::Title, 0),
             menu: Menu::default(),
             section: 0,
@@ -326,6 +329,12 @@ impl Ui {
         for c in self.menu_commands(i, &view) {
             self.run(c, &view, &mut out, ev);
         }
+        if self.screen == Screen::Dead {
+            self.revive = if self.menu.selected == 0 { self.revive + dt } else { 0.0 };
+            if self.revive > screens::REVIVE {
+                self.start(UiAction::RestartCheckpoint, &mut out);
+            }
+        }
         out
     }
 
@@ -382,6 +391,7 @@ impl Ui {
         }
         self.shown = screen;
         self.age = 0.0;
+        self.revive = 0.0;
         self.menu.open();
     }
     fn on_options(&self) -> bool {

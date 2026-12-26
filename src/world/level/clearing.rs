@@ -77,7 +77,10 @@ fn plaza(b: &mut Builder, isle: &Island) {
     let mut g = Buf::default();
     g.lathe(f, &[(10.6, -0.3), (10.6, 0.09), (9.6, 0.09), (9.6, 0.06), (0.0, 0.06)], 32, false);
     b.mesh_hull(&g, Surface::Stone);
-    b.footprints.push(Footprint { center: vec2(CENTER.x, CENTER.z), half: Vec2::splat(9.6), yaw: 0.0, y: Y + 0.06 });
+    // Eight turned squares: grass grows up to the round rim, but not through it.
+    for k in 0..8 {
+        b.footprints.push(Footprint { center: vec2(CENTER.x, CENTER.z), half: Vec2::splat(8.0), yaw: k as f32 / 32.0 * TAU, y: Y + 0.06 });
+    }
 
     // Ring of columns, whole and broken: cover for the fight.
     for k in 0..12 {

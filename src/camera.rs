@@ -2,6 +2,10 @@
 //!
 //! `yaw` and `pitch` are the only authority on direction: hints, lock-on and auto-align turn them, so the stick always matches
 //! what is on screen. Distance, field of view and shoulder offset are separate values eased towards the framing of each situation.
+//!
+//! The eye hangs from her by an arm. Walls shorten the arm; things that stand alone in the open, such as columns, do not: the eye
+//! goes around them. A fan of probes around the arm tells which is which and where there is room. The eye itself never passes through
+//! anything: it slides along what it meets, and cuts to her only when it has lost sight of her for a moment.
 use crate::{
     player::{HEIGHT, Player},
     types::*,
@@ -11,22 +15,66 @@ use std::f32::consts::{PI, TAU};
 
 /// Kept free around the eye; larger than the corner of the near plane.
 const EYE_RADIUS: f32 = 0.22;
-const MIN_DIST: f32 = 0.35;
+/// A little more for the point it hangs from, or an arm along a wall would touch it all the time.
+const PIVOT_RADIUS: f32 = 0.28;
+/// What the eye leaves between that and whatever it slides along.
+const SKIN: f32 = 0.01;
 const PITCH: (f32, f32) = (-1.25, 0.95);
 /// Resting pitch: slightly from above.
 const REST_PITCH: f32 = -0.17;
 const BASE_FOV: f32 = 0.9;
 /// Height of the point she orbits around, above the feet.
 const PIVOT: f32 = 1.42;
-/// How far the view rises when it is pressed against her back.
-const OVER_HEAD: f32 = 0.62;
 /// Closer than this she does not fit in the picture.
-const TIGHT: f32 = 1.8;
+const TIGHT: f32 = 1.9;
+/// With no room at all: how far the eye rises, how much it looks down at most, and how much wider it sees.
+const OVER_HEAD: f32 = 0.8;
+const LOOK_DOWN: f32 = 1.0;
+/// Fastest turn down to her, in rad/s.
+const DIP_TURN: f32 = 1.0;
+const WIDER: f32 = 0.16;
 /// Seconds without looking around before the camera helps.
 const PATIENCE: f32 = 0.9;
+/// The same for whoever falls.
+const URGENT: f32 = 0.3;
+/// Shoulder offset while she aims.
+const SHOULDER: f32 = 0.55;
 /// Fastest turn behind a run, in rad/s. The stick is relative to the view, so running sideways draws
 /// a circle: at this rate its radius is 8 m.
 const TURN: f32 = 0.65;
+/// How quickly the camera gathers speed when it turns by itself, in rad/s2, and with a locked target.
+const PUSH: f32 = 7.0;
+const LOCK_PUSH: f32 = 11.0;
+const LOCK_TURN: f32 = 2.5;
+const ARM_PUSH: f32 = 14.0;
+/// Without a fight it leans gently.
+const LEAN_PUSH: f32 = 3.0;
+const ARM_TURN: f32 = 2.8;
+/// How far the arm may lean aside, and the length it is content with.
+const LEANS: [f32; 5] = [0.0, 0.25, -0.25, 0.5, -0.5];
+const ENOUGH: f32 = 2.6;
+/// Yaw offsets of the probes; the middle one is the arm itself.
+const FAN: [f32; 11] = [-1.7, -1.2, -0.8, -0.5, -0.25, 0.0, 0.25, 0.5, 0.8, 1.2, 1.7];
+const ARM: usize = FAN.len() / 2;
+/// Seconds it looks ahead.
+const SOON: f32 = 0.2;
+/// The same when it looks for a place in a fight, which takes longer to reach.
+const FORESIGHT: f32 = 0.45;
+/// Seconds that something may hide her before the camera cuts to the front of it.
+const VEIL: f32 = 0.5;
+/// The same when the eye is stuck this far from its place.
+const STRAY: f32 = 3.0;
+/// Places around her for a fight, off the line to the target.
+const SIDES: [f32; 12] = [-1.75, -1.4, -1.15, -0.85, -0.5, -0.12, 0.12, 0.5, 0.85, 1.15, 1.4, 1.75];
+/// From above when no place on her level will do.
+const HIGH: f32 = -0.75;
+/// Half of the picture, with a margin: across on a 16:9 screen, and up.
+const HALF: Vec2 = vec2(0.56, 0.4);
+/// The narrowest screen, and what stays free at its sides.
+const WIDE: f32 = 16.0 / 9.0;
+const MARGIN: f32 = 0.14;
+/// Radius of a flame and its bowl.
+const FIRE: f32 = 0.85;
 
 /// What the current situation asks for.
 #[derive(Clone, Copy, Debug)]
@@ -50,18 +98,65 @@ pub struct CameraRig {
     focus: Option<Vec3>,
     ahead: Vec3,
     dist: f32,
-    /// Distance allowed by the walls, eased only outwards.
-    room: f32,
+    /// Length of the arm that the walls allow.
+    room: Spring,
+    /// 0..1: how little that is.
+    tight: Spring,
+    /// With no room: how far the eye rises, and how much further down than `pitch` it looks, to see her from above.
+    lift: Spring,
+    dip: Spring,
+    /// Free length in the direction of every probe.
+    fan: [f32; FAN.len()],
+    /// Yaw and pitch of the arm relative to the view, and their speed: it leans aside to where there is room, and in a fight to
+    /// wherever both fit in the picture.
+    swing: Vec2,
+    whirl: Vec2,
+    /// The side it leans to, and seconds since anything has changed around her.
+    lean: f32,
+    calm: f32,
+    /// Her position and the direction of the arm a frame ago, and how fast both really change.
+    was: Option<(Vec3, f32)>,
+    drift: Vec3,
+    sweep: f32,
+    /// Seconds that she has been hidden.
+    veil: f32,
+    /// Where the eye is without the shaking, and how far that is from its place while something holds it back. `None` after a cut.
+    seat: Option<(Vec3, Vec3)>,
     fov: f32,
     shoulder: f32,
     height: f32,
+    /// Speed of the turns that nobody asked for by hand: yaw and pitch.
+    spin: Vec2,
+    /// With a locked target: direction to it, and where around her the eye stands, off that direction.
+    line: Option<f32>,
+    side: Vec2,
+    /// How far down it may look before the target leaves the picture.
+    floor: f32,
     still: f32,
+    /// The player has chosen the direction since she stands.
+    chosen: bool,
     trauma: f32,
     kick: f32,
     time: f32,
     last: MoveState,
 }
 
+/// Critically damped and never past its goal.
+#[derive(Clone, Copy)]
+struct Spring {
+    at: f32,
+    speed: f32,
+}
+impl Spring {
+    fn follow(&mut self, dt: f32, goal: f32, pace: f32) {
+        let (gap, fade) = (self.at - goal, (-pace * dt).exp());
+        let n = self.speed + pace * gap;
+        *self = Self { at: goal + (gap + n * dt) * fade, speed: (self.speed - pace * n * dt) * fade };
+        if (self.at - goal) * gap < 0.0 {
+            *self = Self { at: goal, speed: 0.0 }
+        }
+    }
+}
 fn ease(dt: f32, seconds: f32) -> f32 {
     1.0 - (-dt / seconds).exp()
 }
@@ -89,11 +184,29 @@ impl CameraRig {
             focus: None,
             ahead: Vec3::ZERO,
             dist: 4.2,
-            room: 4.2,
+            room: Spring { at: 4.2, speed: 0.0 },
+            tight: Spring { at: 0.0, speed: 0.0 },
+            lift: Spring { at: 0.0, speed: 0.0 },
+            dip: Spring { at: 0.0, speed: 0.0 },
+            fan: [4.2; FAN.len()],
+            swing: Vec2::ZERO,
+            whirl: Vec2::ZERO,
+            lean: 0.0,
+            calm: 0.0,
+            was: None,
+            drift: Vec3::ZERO,
+            sweep: 0.0,
+            veil: 0.0,
+            seat: None,
             fov: BASE_FOV,
             shoulder: 0.0,
             height: PIVOT,
+            spin: Vec2::ZERO,
+            line: None,
+            side: vec2(0.12, REST_PITCH),
+            floor: PITCH.0,
             still: 10.0,
+            chosen: false,
             trauma: 0.0,
             kick: 0.0,
             time: 0.0,
@@ -114,15 +227,30 @@ impl CameraRig {
     }
 
     pub fn update(&mut self, dt: f32, i: &Input, player: &Player, lock: Option<Vec3>, w: &World, ph: &Physics) {
-        let dt = dt.clamp(0.0, 0.1);
+        let dt = if dt.is_finite() { dt.clamp(0.0, 0.1) } else { 0.0 };
         self.time += dt;
         let body = player.body();
         if !body.is_finite() {
             return;
         }
+        let lock = lock.filter(|l| l.is_finite());
         self.look(dt, i, lock.is_some());
-        let f = self.framing(player, lock.filter(|l| l.is_finite()), w);
-        self.steer(dt, &f);
+        self.chosen = flat(player.vel).length() < 1.5 && (self.chosen || self.still == 0.0);
+        let mut f = self.framing(player, w);
+        let o = Obstacles { ph, fire: w.fire_near((body + self.cam.eye) * 0.5).map(|f| f + Vec3::Y * 0.2) };
+        match lock {
+            Some(t) => self.frame_target(dt, &mut f, player, t, &o),
+            None => {
+                (self.line, self.floor) = (None, PITCH.0);
+                // Settled, or two places that both look better from the other one would draw it to and fro.
+                self.calm = if self.still == 0.0 || self.veil > 0.0 || self.drift.length() > 0.3 { 0.0 } else { self.calm + dt };
+                if self.calm < PATIENCE {
+                    self.lean = self.best_lean()
+                }
+                self.turn_arm(dt, vec2(self.lean, 0.0) - self.swing, LEAN_PUSH)
+            }
+        }
+        self.steer(dt, &f, lock.is_some());
         // Whoever falls into the void leaves the frame; the view stays at the edge.
         if player.state != MoveState::Dead || player.on_ground() || self.focus.is_none() {
             self.follow(dt, player, body)
@@ -136,26 +264,30 @@ impl CameraRig {
         self.last = player.state;
         self.kick *= (-dt * 4.5).exp();
         self.fov += (f.fov - self.fov) * ease(dt, 0.18);
-        self.place(dt, body, ph);
-        if self.still > 0.3 && lock.is_none() && player.anim.aim.is_none() {
-            self.slip_past(dt, body, ph)
-        }
+        self.place(dt, body, &o);
         self.trauma = (self.trauma - dt * 1.4).max(0.0);
         if !(self.cam.eye.is_finite() && self.cam.target.is_finite() && self.yaw.is_finite() && self.pitch.is_finite()) {
             self.snap(body, player.yaw)
         }
     }
 
+    fn facing(&self) -> Vec3 {
+        view(self.yaw, (self.pitch - self.dip.at).max(PITCH.0))
+    }
+
     fn look(&mut self, dt: f32, i: &Input, locked: bool) {
         let l = if i.look.is_finite() { i.look } else { Vec2::ZERO };
         self.still = if l.length() > 1e-4 { 0.0 } else { self.still + dt };
+        if self.still == 0.0 && !locked {
+            self.spin *= 1.0 - ease(dt, 0.05)
+        }
         // While locked on, the target owns the framing; looking around only nudges it.
         let l = if locked { l * 0.25 } else { l };
         self.yaw = wrap(self.yaw - l.x);
         self.pitch = (self.pitch + if self.invert_y { -l.y } else { l.y }).clamp(PITCH.0, PITCH.1);
     }
 
-    fn framing(&self, p: &Player, lock: Option<Vec3>, w: &World) -> Framing {
+    fn framing(&self, p: &Player, w: &World) -> Framing {
         use MoveState::*;
         let speed = flat(p.vel).length();
         let run = ((p.anim.speed - 3.0) / 2.2).clamp(0.0, 1.0);
@@ -172,7 +304,8 @@ impl CameraRig {
             GrappleSwing | PoleSwing => {
                 (f.dist, f.fov) = (6.4, BASE_FOV + 0.12);
                 if relaxed && speed > 3.0 && p.state == GrappleSwing {
-                    f.yaw = Some(self.behind(p.vel, 0.9))
+                    // Along the rope's swing, whichever way she looks, or the view would sway with it.
+                    f.yaw = Some(self.behind(p.vel * p.vel.dot(yaw_dir(self.yaw)).signum(), 0.9))
                 }
             }
             LedgeHang | LedgeShimmy | LedgeSlip | WallClimb | LedgeClimb => {
@@ -200,9 +333,9 @@ impl CameraRig {
         }
         // From below the bar, so the one she leaves behind never crosses the picture in front of her.
         if p.state == PoleSwing && relaxed {
-            f.pitch = Some((0.14, 0.9))
+            f.pitch = Some((0.16, 1.2))
         }
-        if p.state == Fall && p.vel.y < -9.0 {
+        if p.state == Fall && p.vel.y < -9.0 && self.still > URGENT {
             f.pitch = Some((-0.55, 0.9))
         }
         if let Some(h) = w.camera_hints.iter().find(|h| inside(h, p.pos)) {
@@ -216,10 +349,13 @@ impl CameraRig {
                 f.pitch = Some((d.y.asin().clamp(PITCH.0, PITCH.1), 1.0));
             }
         }
-        if let Some(t) = lock {
-            self.frame_target(&mut f, p, t)
-        } else if p.anim.aim.is_some() {
-            (f.dist, f.fov, f.shoulder, f.height, f.yaw, f.pitch) = (2.1, 0.74, 0.55, 1.5, None, None)
+        if p.anim.aim.is_some() {
+            (f.dist, f.fov, f.shoulder, f.height, f.yaw, f.pitch) = (2.1, 0.74, SHOULDER, 1.5, None, None)
+        } else if relaxed
+            && (speed > 1.5 || !self.chosen && self.room.at < 0.6)
+            && let Some((turn, need)) = self.better_view()
+        {
+            f.yaw = Some((self.yaw + turn, need * TURN * 1.5))
         }
         f
     }
@@ -229,27 +365,133 @@ impl CameraRig {
         let away = wrap(yaw - self.yaw).abs();
         (yaw, if away > 2.6 { 0.0 } else { rate * (away.sin() * 1.4).clamp(0.0, 1.0) })
     }
-    /// Player in the lower left, target near the centre, further back the further apart they are.
-    fn frame_target(&self, f: &mut Framing, p: &Player, t: Vec3) {
-        let d = t - (p.body() + Vec3::Y * PIVOT);
-        let far = flat(d).length();
-        f.dist = 3.8 + (far * 0.13).min(2.4);
-        f.fov = BASE_FOV - 0.02;
-        f.shoulder = 0.5;
-        if far > 0.6 {
-            f.yaw = Some((dir_yaw(d), 5.0))
-        }
-        f.pitch = Some(((d.y.atan2(far.max(0.6)) * 0.55 - 0.13).clamp(-0.8, 0.45), 3.0));
+    /// Free length of the arm if it leaned that far from the view.
+    fn room_at(&self, lean: f32) -> f32 {
+        let a = lean - self.swing.x;
+        let k = FAN.partition_point(|f| *f < a).clamp(1, FAN.len() - 1);
+        let t = (a - FAN[k - 1]) / (FAN[k] - FAN[k - 1]);
+        self.fan[k - 1] + (self.fan[k] - self.fan[k - 1]) * t.clamp(0.0, 1.0)
+    }
+    /// With a wall right behind her, where leaning aside is no help: the turn to the nearest direction with a decent view, and 0..1
+    /// how much it matters.
+    fn better_view(&self) -> Option<(f32, f32)> {
+        let home = self.room_at(self.lean);
+        let need = 1.0 - home / TIGHT;
+        // The nearest one wins, not the most open one far away.
+        let score = |k: usize| self.fan[k].min(3.0) - (self.swing.x + FAN[k]).abs();
+        let best = (0..FAN.len()).filter(|k| (self.swing.x + FAN[*k]).abs() < 1.3).max_by(|a, b| score(*a).total_cmp(&score(*b)))?;
+        (need > 0.0 && score(best) > home + 0.3).then(|| (self.swing.x + FAN[best], need.sqrt()))
+    }
+    /// Without a target the arm hangs straight behind the view. Where that leaves no room it leans aside, so the view can stay.
+    fn best_lean(&self) -> f32 {
+        let enough = if self.veil > 0.0 { self.dist * 0.95 } else { ENOUGH };
+        // A little to both sides as well, so it sets out before the arm gets there.
+        let room = |a: f32| self.room_at(a - 0.12).min(self.room_at(a)).min(self.room_at(a + 0.12));
+        let score = |a: f32| (room(a) / enough).min(1.0) - 0.8 * a.abs() - 0.25 * (a - self.swing.x).abs() + if a == self.lean { 0.2 } else { 0.0 };
+        LEANS.into_iter().max_by(|a, b| score(*a).total_cmp(&score(*b))).unwrap_or(0.0)
+    }
+    /// The less room there is, the more it hurries.
+    fn turn_arm(&mut self, dt: f32, gap: Vec2, push: f32) {
+        let hurry = 1.0 + 1.5 * self.tight.at.max(self.veil / VEIL);
+        let rate = Vec2::splat(ARM_TURN * hurry);
+        let want = (gap * 4.0 * hurry).clamp(-rate, rate);
+        self.whirl += (want - self.whirl).clamp_length_max(push * hurry * hurry * dt);
+        self.swing += self.whirl * dt
     }
 
-    fn steer(&mut self, dt: f32, f: &Framing) {
-        // Proportional near the goal and limited far from it: starts and stops softly.
-        let part = |gap: f32, rate: f32| (gap * 3.2).clamp(-rate, rate) * dt;
-        if let Some((yaw, rate)) = f.yaw {
-            self.yaw = wrap(self.yaw + part(wrap(yaw - self.yaw), rate))
+    /// Stands a little to the side of the line from her to the target, further round or higher when a wall is behind her, and looks
+    /// between the two.
+    fn frame_target(&mut self, dt: f32, f: &mut Framing, p: &Player, t: Vec3, o: &Obstacles) {
+        let from = p.body() + Vec3::Y * f.height;
+        let d = t - from;
+        let far = flat(d).length();
+        // Next to her every direction shows both, so the view rests instead of turning with each step.
+        let slack = 1.2 * (1.0 - far / 4.5).max(0.0);
+        let arm = vec2(self.yaw, self.pitch) + self.swing;
+        let line = self.line.unwrap_or(arm.x);
+        let gap = wrap(dir_yaw(d) - line);
+        let line = wrap(line + gap - gap.clamp(-slack, slack));
+        self.line = Some(line);
+
+        // Whatever is high up is big too, and needs more room.
+        let big = 0.6 + 0.5 * d.y.max(0.0);
+        let dist = (3.9 + (far * 0.13).min(2.2)).max(d.y.abs() * 1.3 - far * 0.4).min(6.6);
+        let step = (flat(self.drift) * FORESIGHT).clamp_length_max(2.4);
+        let soon = from + step.normalize_or_zero() * o.reach(from, step, step.length());
+        // The line will have turned until then.
+        let bend = wrap(dir_yaw(t - soon) - dir_yaw(d));
+        let bend = bend - bend.clamp(-slack, slack);
+        // How far apart both appear from an arm in that direction, and the size of the target.
+        let spread = |a: Vec2, dist: f32| {
+            let to = t - (from - view(a.x, a.y) * dist);
+            (wrap(dir_yaw(to) - a.x), big.atan2(to.length()))
+        };
+        let (old, here) = (self.side, wrap(arm.x - line));
+        let mut best = (old, f32::MAX);
+        for pitch in [REST_PITCH, HIGH] {
+            // Only a tight corner is worth the look from above.
+            if pitch == HIGH && best.1 < 1.2 && old.y != HIGH {
+                break;
+            }
+            let rooms = SIDES.map(|x| {
+                (x, o.reach(from, -view(line + x, pitch), dist).min(o.reach(soon, -view(line + bend + x, pitch), dist)))
+            });
+            for (x, room) in rooms {
+                let a = vec2(x, pitch);
+                let blind = o.ph.ray(from - view(line + x, pitch) * room, t - from, 1.5).is_some();
+                let (apart, size) = spread(vec2(line + x, pitch), room.max(TIGHT).min(dist));
+                // What the arm sweeps over on its way there counts as well.
+                let way = rooms.iter().filter(|(s, _)| *s > here.min(x) && *s < here.max(x)).fold(room, |w, r| w.min(r.1));
+                let cost = 1.5 * (1.0 - room / dist) + 2.5 * (1.0 - room / TIGHT).max(0.0) + 0.6 * (1.0 - way / TIGHT).max(0.0)
+                    + 0.45 * x.abs() + 0.3 * (a - old).length() + 3.0 * (apart.abs() + size - 2.0 * HALF.x).max(0.0)
+                    + if blind { 0.4 } else { 0.0 } + if pitch == HIGH { 0.6 } else { 0.0 } + if a == old { 0.0 } else { 0.3 };
+                if cost < best.1 {
+                    best = (a, cost)
+                }
+            }
         }
-        if let Some((pitch, rate)) = f.pitch {
-            self.pitch = (self.pitch + part(pitch - self.pitch, rate)).clamp(PITCH.0, PITCH.1)
+        self.side = best.0;
+        let goal = vec2(line + self.side.x, self.side.y);
+        // Slides off a wall that the arm touches.
+        let slip = (self.fan[ARM + 1] - self.fan[ARM - 1]) / dist * (1.0 - self.fan[ARM] / dist).max(0.0);
+        self.turn_arm(dt, vec2(wrap(goal.x - arm.x) + 0.3 * slip.clamp(-1.0, 1.0), goal.y - arm.y), ARM_PUSH);
+
+        // The target in the middle; once she or the target would leave the picture, both share it.
+        let (apart, size) = spread(goal, self.room.at.max(TIGHT));
+        let half = ((self.cam.fov_y * 0.5).tan() * WIDE).atan() - MARGIN;
+        let turn = apart.signum() * apart.abs().min((apart.abs() - half + size).max(0.3)).min(half);
+        f.yaw = Some((goal.x + turn, LOCK_TURN * (1.0 + 0.3 * self.tight.at)));
+        let eye = self.cam.eye;
+        let rise = |q: Vec3| (q.y - eye.y).atan2(flat(q - eye).length());
+        // In a tight corner the view dips to her by itself.
+        let (up, low) = (rise(t), rise(from - Vec3::Y * 0.3).max(rise(t) + size - 0.9 * self.cam.fov_y));
+        let low = low + (up - low).max(0.0) * self.tight.at;
+        self.floor = up + size - HALF.y;
+        let pitch = (-0.13f32).max(up + size - HALF.y).min(up + 0.2).min(low + 0.3).clamp(-0.9, 0.6);
+        f.pitch = Some((pitch, 2.5));
+        let across = 2.0 * ((apart.abs() * 0.5 + MARGIN).min(1.2).tan() / WIDE).atan();
+        (f.dist, f.shoulder, f.fov) = (dist, 0.0, (BASE_FOV - 0.02).max(up + size - low + 0.15).max(across).min(1.15));
+    }
+
+    /// Starts and stops softly: proportional near the goal, and limited in speed and in how fast it gathers speed.
+    fn steer(&mut self, dt: f32, f: &Framing, locked: bool) {
+        let push = if locked { LOCK_PUSH } else { PUSH } * dt;
+        let turn = |speed: f32, goal: Option<(f32, f32)>| {
+            let want = goal.map_or(0.0, |(gap, rate)| (gap * 3.2).clamp(-rate, rate));
+            speed + (want - speed).clamp(-push, push)
+        };
+        self.spin = vec2(
+            turn(self.spin.x, f.yaw.map(|(yaw, rate)| (wrap(yaw - self.yaw), rate))),
+            turn(self.spin.y, f.pitch.map(|(pitch, rate)| (pitch - self.pitch, rate))),
+        );
+        let before = vec2(self.yaw, self.pitch);
+        self.yaw = wrap(self.yaw + self.spin.x * dt);
+        self.pitch = (self.pitch + self.spin.y * dt).clamp(PITCH.0, PITCH.1);
+        if locked {
+            // The arm keeps its own direction, as long as she stays in the picture. She is below it while the eye is above her.
+            let free = HALF.x + 0.5 * self.tight.at;
+            let arm = self.swing - vec2(wrap(self.yaw - before.x), self.pitch - before.y);
+            self.swing = vec2(arm.x.clamp(-free, free), arm.y);
         }
     }
 
@@ -268,81 +510,153 @@ impl CameraRig {
         self.ahead += (want - self.ahead) * ease(dt, 0.45);
     }
 
-    fn place(&mut self, dt: f32, body: Vec3, ph: &Physics) {
+    fn place(&mut self, dt: f32, body: Vec3, o: &Obstacles) {
         let d = view(self.yaw, self.pitch);
         let right = flat(d).normalize_or(Vec3::Z).cross(Vec3::Y);
         // The capsule axis is always free; anything added to it is checked, so the pivot never enters a wall.
         let body = if self.last == MoveState::Dead { self.focus.unwrap_or(body) } else { body };
         let safe = body + Vec3::Y * self.height.min(HEIGHT - 0.1);
         let wish = self.focus.unwrap_or(body) + Vec3::Y * self.height + right * self.shoulder + self.ahead;
-        let pivot = safe + (wish - safe).normalize_or_zero() * reach(ph, safe, wish - safe, wish.distance(safe));
-        let free = reach(ph, pivot, -d, self.dist);
-        // Whiskers see a wall before the camera meets it, so it comes closer gradually instead of popping.
-        let near = [(-0.5, 0.45), (-0.25, 0.75), (0.25, 0.75), (0.5, 0.45)].into_iter().fold(free, |best, (a, weight)| {
-            let hit = reach(ph, pivot, -view(self.yaw + a, self.pitch), self.dist);
-            best.min(free + (hit - free) * weight * 0.5)
-        });
-        let goal = near.clamp(MIN_DIST, self.dist.max(MIN_DIST));
-        self.room += (goal - self.room)
-            * ease(
-                dt,
-                if goal < self.room {
-                    0.09
-                } else if self.room < TIGHT {
-                    0.12
-                } else {
-                    0.4
-                },
-            );
-        self.room = self.room.max(MIN_DIST).min(free);
-        // With no room at all it looks over her head, never from inside it.
-        let up = OVER_HEAD * (1.0 - self.room / 1.1).clamp(0.0, 1.0).sqrt();
-        let pivot = if up > 0.01 { pivot + Vec3::Y * reach(ph, pivot, Vec3::Y, up) } else { pivot };
-        let back = if up > 0.01 { self.room.min(reach(ph, pivot, -d, self.room)) } else { self.room };
+        let pivot = safe + (wish - safe).normalize_or_zero() * o.slide(safe, wish - safe, PIVOT_RADIUS, wish.distance(safe));
+        let (arm, len) = (-view(self.yaw + self.swing.x, self.pitch + self.swing.y), self.dist);
+        let (now, goal) = self.probe(dt, safe, pivot, arm, len, o);
+        let pace = if goal < self.room.at { 15.0 } else if self.room.at < TIGHT { 11.0 } else { 4.5 };
+        self.room.follow(dt, goal, pace);
+
+        // Pressed against her back it rises, looks down as far as it takes to see her, and sees wider.
+        self.tight.follow(dt, ((TIGHT - self.room.at.min(goal)) / (TIGHT - 0.5)).clamp(0.0, 1.0), 10.0);
+        let hand = 1.0 - (self.shoulder / SHOULDER).clamp(0.0, 1.0);
+        let up = OVER_HEAD * self.tight.at.max((1.0 - self.room.at / 0.8) * 1.6).clamp(0.0, 1.0) * (0.3 + 0.7 * hand);
+        self.lift.follow(dt, o.reach(pivot, Vec3::Y, up), 12.0);
+        let want = pivot + arm * self.room.at + Vec3::Y * self.lift.at;
+        let (eye, lag) = match self.seat.filter(|(eye, _)| self.veil < VEIL && eye.distance(want) < STRAY) {
+            // Once it is free again it catches up softly.
+            Some((eye, lag)) => {
+                let eye = o.glide(eye, want + lag * (-10.0 * dt).exp());
+                (eye, eye - want)
+            }
+            None => {
+                self.room = Spring { at: self.room.at.min(now), speed: 0.0 };
+                let eye = pivot + arm * self.room.at;
+                (eye + Vec3::Y * o.reach(eye, Vec3::Y, self.lift.at), Vec3::ZERO)
+            }
+        };
+        self.veil = if o.open(pivot, eye) || o.open(safe, eye) { 0.0 } else { self.veil + dt };
+        self.seat = Some((eye, lag));
+        let room = self.room.at;
+        let low = (body.y + 1.3 - eye.y).atan2(flat(eye - body).length()) + self.cam.fov_y * 0.5 - 0.1;
+        // Unless the player wants to see what is above, or aims: then the direction is hers alone.
+        let most = LOOK_DOWN * (1.0 - (self.pitch / PITCH.1).max(0.0)) * hand;
+        let low = low.max(self.floor);
+        let turn = (((self.pitch - low).clamp(0.0, most) - self.dip.at) * 6.0).clamp(-DIP_TURN, DIP_TURN);
+        self.dip.speed += (turn - self.dip.speed).clamp(-PUSH * dt, PUSH * dt);
+        self.dip.at += self.dip.speed * dt;
+        let d = self.facing();
+
         let s = self.trauma * self.trauma;
         let wave = |f: f32, p: f32| (self.time * f + p).sin() * 0.6 + (self.time * f * 1.7 + p * 2.3).sin() * 0.4;
         let shake = (right * wave(37.0, 0.0) + Vec3::Y * wave(43.0, 1.3)) * s;
-        self.cam.eye = pivot - d * back + shake * 0.07;
-        self.cam.target = pivot + d * 2.0 - shake * 0.16;
-        self.cam.fov_y = (self.fov + self.kick * 0.13).clamp(0.4, 1.5);
+        self.cam.eye = eye + shake * 0.07;
+        self.cam.target = eye + d * (2.0 + room) - shake * 0.16;
+        self.cam.fov_y = (self.fov + self.kick * 0.13 + WIDER * self.tight.at).clamp(0.4, 1.5);
     }
 
-    /// A column right behind her would push the camera into her back: swings around it, to the side with more room.
-    fn slip_past(&mut self, dt: f32, body: Vec3, ph: &Physics) {
-        let head = body + Vec3::Y * self.height.min(HEIGHT - 0.1);
-        let room = |a: f32| reach(ph, head, -view(self.yaw + a, self.pitch), self.dist);
-        let free = room(0.0);
-        if free > TIGHT {
-            // A pillar coming in from one side: moves away before it arrives. Open space beyond it tells it from a wall.
-            let push = |side: f32| {
-                let near = room(0.3 * side).min(room(0.6 * side));
-                if near < TIGHT && room(1.8 * side) > 2.5 { 1.0 - near / TIGHT } else { 0.0 }
-            };
-            self.yaw = wrap(self.yaw + (push(-1.0) - push(1.0)) * 3.0 * dt);
-            return;
+    /// How long the arm can be right now, and what it should ease to.
+    fn probe(&mut self, dt: f32, head: Vec3, pivot: Vec3, arm: Vec3, len: f32, o: &Obstacles) -> (f32, f32) {
+        if dt > 0.0 {
+            let now = (head, dir_yaw(arm));
+            let was = self.was.replace(now).unwrap_or(now);
+            self.drift += (((now.0 - was.0) / dt).clamp_length_max(9.0) - self.drift) * ease(dt, 0.05);
+            self.sweep += ((wrap(now.1 - was.1) / dt).clamp(-3.0, 3.0) - self.sweep) * ease(dt, 0.05)
         }
-        // The nearest angle with a decent view wins, not the most open one far away.
-        let score = |a: f32| room(a).min(3.0) - a.abs();
-        let Some(best) = [0.4, -0.4, 0.8, -0.8, 1.2, -1.2].into_iter().max_by(|a, b| score(*a).total_cmp(&score(*b))) else { return };
-        if score(best) > free + 0.3 {
-            self.yaw = wrap(self.yaw + best.signum() * 3.5 * (1.0 - free / TIGHT).sqrt() * dt)
+        // Looks ahead to where she and the arm are about to be, so it meets nothing by surprise.
+        let step = self.drift * SOON;
+        let soon = pivot + step.normalize_or_zero() * o.slide(pivot, step, PIVOT_RADIUS, step.length());
+        let fan = FAN.map(|a| Quat::from_rotation_y(a + self.sweep * SOON) * arm);
+        self.fan = fan.map(|d| o.reach(soon, d, len));
+        let hit = self.fan;
+        let clear = |k: usize| hit[k] > len * if k == ARM { 0.95 } else { 0.8 };
+        // Whatever leaves the view open on both sides stands alone. Seen from there, the eye is not behind a wall either.
+        let around = |k: usize| {
+            let (p, end) = (soon + fan[k] * hit[k], soon + fan[ARM] * len);
+            clear(ARM) || o.ph.ray(p, end - p, p.distance(end)).is_none()
+        };
+        let ajar = |step: isize| (1..=ARM).map(|k| ARM.wrapping_add_signed(step * k as isize)).find(|k| clear(*k)).is_some_and(around);
+        // Leaning a little is enough to get past it.
+        let lean = if self.line.is_some() { 0.0 } else { self.swing.x };
+        let near = |k: usize| clear(k) && (lean + FAN[k]).abs() < 0.6;
+        let alone = (clear(ARM) || (0..FAN.len()).any(near)) && ajar(-1) && ajar(1);
+
+        let now = o.reach(pivot, arm, len);
+        self.fan[ARM] = hit[ARM].min(now);
+        // Something beside her may cut the arm while its end still sees her, and what stands alone may hide her for a moment. Then
+        // the arm stays as it is. It must not grow, or it would touch something, fall back and start again.
+        let (long, here) = (self.room.at.min(len), pivot + arm * self.room.at.min(len));
+        let bear = || o.free(here) && (alone || o.open(head, here));
+        let limit = if now < len * 0.95 && now < long && bear() { long } else { now };
+        let mut goal = limit;
+        if !alone {
+            // The probes beside the arm tell of a wall as well, so it comes closer gradually, but not closer than needed.
+            for (k, weight) in [(ARM - 2, 0.22), (ARM - 1, 0.37), (ARM + 1, 0.37), (ARM + 2, 0.22)] {
+                goal = goal.min((limit + (hit[k] - limit) * weight).max(TIGHT))
+            }
+            goal = goal.min(limit + (hit[ARM] - limit) * 0.9)
         }
+        (now, goal)
     }
 }
 
-/// Free distance along `dir` for the eye, up to `max`. Falls back to thinner probes when it starts next to a wall.
-fn reach(ph: &Physics, from: Vec3, dir: Vec3, max: f32) -> f32 {
-    if max < 1e-3 {
-        return 0.0;
+/// What the eye has to stay out of: everything solid, and flames, which have no collision.
+struct Obstacles<'a> {
+    ph: &'a Physics,
+    fire: Option<Vec3>,
+}
+impl Obstacles<'_> {
+    /// Free distance along `dir` for the eye, up to `max`.
+    fn reach(&self, from: Vec3, dir: Vec3, max: f32) -> f32 {
+        let max = self.fire.map_or(max, |fire| {
+            let (off, dir) = (from - fire, dir.normalize_or_zero());
+            let radius = FIRE.min(off.length() - 0.05);
+            let (along, hit) = (off.dot(dir), off.dot(dir).powi(2) - off.length_squared() + radius * radius);
+            if along < 0.0 && hit > 0.0 { max.min(-along - hit.sqrt()) } else { max }
+        });
+        self.slide(from, dir, EYE_RADIUS, max)
     }
-    for r in [EYE_RADIUS, 0.1] {
-        match ph.sphere_cast(from, dir, r, max) {
-            None => return max,
-            Some(h) if h.t > 1e-3 => return h.t,
-            _ => {}
+    /// The same for any solid ball. Falls back to thinner probes when it starts next to a wall.
+    fn slide(&self, from: Vec3, dir: Vec3, radius: f32, max: f32) -> f32 {
+        if max < 1e-3 {
+            return 0.0;
         }
+        for r in [radius, 0.1] {
+            match self.ph.sphere_cast(from, dir, r, max) {
+                None => return max,
+                Some(h) if h.t > 1e-3 => return h.t,
+                _ => {}
+            }
+        }
+        self.ph.ray(from, dir, max).map_or(max, |h| (h.t - 0.1).max(0.0))
     }
-    ph.ray(from, dir, max).map_or(max, |h| (h.t - 0.1).max(0.0))
+    /// Moves the eye towards its place and along whatever it touches on the way.
+    fn glide(&self, from: Vec3, to: Vec3) -> Vec3 {
+        let out = self.fire.map_or(Vec3::ZERO, |f| (to - f).normalize_or(Vec3::Y) * (FIRE - f.distance(to)).max(0.0));
+        let (mut at, mut to) = (from, to + out);
+        for _ in 0..4 {
+            let (dir, len) = ((to - at).normalize_or_zero(), at.distance(to));
+            let Some(h) = self.ph.sphere_cast(at, dir, EYE_RADIUS * 0.8, len) else { return to };
+            // Always stops at the same distance, or it would tremble where it leans on something.
+            let back = SKIN / (-dir.dot(h.normal)).max(0.05);
+            at += if h.t > 0.0 { dir * (h.t - back).max(0.0) } else { h.normal * SKIN };
+            to -= h.normal * (to - at).dot(h.normal).min(0.0);
+        }
+        at
+    }
+    /// Whether nothing is between two points.
+    fn open(&self, from: Vec3, to: Vec3) -> bool {
+        self.ph.sphere_cast(from, to - from, 0.1, from.distance(to)).is_none()
+    }
+    fn free(&self, eye: Vec3) -> bool {
+        self.fire.is_none_or(|f| f.distance(eye) > FIRE) && self.ph.sphere_cast(eye, Vec3::Y, EYE_RADIUS * 0.8, 1e-3).is_none()
+    }
 }
 
 #[cfg(test)]
@@ -493,6 +807,23 @@ mod tests {
             assert!(r.eye_is_free());
         }
         assert!(r.c.cam.eye.y > HEIGHT + 0.1, "inside her head: {}", r.c.cam.eye);
+        let chest = crate::game::project(&r.c.cam, 16.0 / 9.0, r.p.chest()).unwrap();
+        assert!((0.0..720.0).contains(&chest.y), "out of the picture at {chest}");
+    }
+    #[test]
+    fn waits_a_moment_when_she_slips_around_a_corner() {
+        // The block starts right beside her and is as long as the way she runs.
+        let mut r = Rig::new(&[(vec3(0.5, 0.0, 0.0), vec3(9.0, 5.0, 3.0))]);
+        r.p.pos = vec3(-1.5, 0.0, 3.6);
+        r.c.snap(r.p.pos, 0.0);
+        let (mut hidden, mut longest) = (0, 0);
+        for k in 0..90 {
+            r.step(Vec2::X, if k % 20 == 0 { vec2(0.001, 0.0) } else { Vec2::ZERO }, None);
+            assert!(r.ph.sphere_cast(r.c.cam.eye, Vec3::Y, 0.09, 0.01).is_none(), "inside the block at {k}");
+            hidden = if r.eye_is_free() { 0 } else { hidden + 1 };
+            longest = longest.max(hidden);
+        }
+        assert!((longest as f32) * DT < VEIL + 0.1 && r.eye_is_free(), "hidden for {longest} frames");
     }
     #[test]
     fn running_sideways_is_a_wide_curve() {
@@ -569,11 +900,93 @@ mod tests {
         ];
         let mut r = Rig::new(&[pillars, walls.to_vec()].concat());
         r.p.respawn(vec3(1.0, 0.0, 0.4), 0.0);
+        let mut hidden = 0.0;
         for k in 0..3000 {
             let t = k as f32 * DT;
             r.step(vec2((t * 0.7).sin(), (t * 0.43).cos()), vec2(0.03 * (t * 0.9).sin(), 0.012 * (t * 1.7).cos()), None);
-            assert!(r.eye_is_free(), "inside a wall at {k}: eye {} player {}", r.c.cam.eye, r.p.pos);
+            let clear = r.ph.sphere_cast(r.c.cam.eye, Vec3::Y, 0.09, 0.01).is_none();
+            hidden = if r.eye_is_free() { 0.0 } else { hidden + DT };
+            assert!(clear && hidden < VEIL + 0.1, "inside a wall at {k}: eye {} player {}", r.c.cam.eye, r.p.pos);
         }
+    }
+    #[test]
+    fn rests_and_keeps_the_view_wherever_she_stands() {
+        // Pillars, a low beam and walls, at every distance from her.
+        let mut r = Rig::new(&[
+            (vec3(-6.0, 0.0, -6.5), vec3(6.0, 5.0, -6.0)),
+            (vec3(-6.5, 0.0, -6.0), vec3(-6.0, 5.0, 6.0)),
+            (vec3(-3.0, 0.0, -3.0), vec3(-2.4, 5.0, -2.4)),
+            (vec3(1.0, 2.2, -4.0), vec3(1.6, 3.0, 4.0)),
+            (vec3(3.0, 0.0, -1.0), vec3(3.3, 1.7, 5.0)),
+        ]);
+        for k in 0..9 * 9 * 8 {
+            let at = vec3((k % 9) as f32 * 1.33 - 5.5, 0.0, (k / 9 % 9) as f32 * 1.33 - 5.5);
+            if r.ph.sphere_cast(at + Vec3::Y * 0.9, Vec3::Y, 0.34, 0.5).is_some() {
+                continue;
+            }
+            let yaw = (k / 81) as f32 * TAU / 8.0;
+            r.p.respawn(at, yaw);
+            r.c.snap(at, yaw);
+            let mut path = 0.0;
+            for n in 0..260 {
+                let (eye, look) = (r.c.cam.eye, if n == 0 { vec2(1e-3, 0.0) } else { Vec2::ZERO });
+                r.step(Vec2::ZERO, look, None);
+                path += if n > 220 { eye.distance(r.c.cam.eye) } else { 0.0 }
+            }
+            assert!(path < 0.02 && wrap(r.c.yaw - yaw).abs() < 0.01, "at {at} looking {yaw}: moves {path} m, view {}", r.c.yaw);
+        }
+    }
+    #[test]
+    fn follows_over_an_edge_without_a_jump() {
+        for height in [2.5, 4.0] {
+            let mut r = Rig::new(&[(vec3(-9.0, 0.0, -9.0), vec3(9.0, height, 0.0))]);
+            r.p.pos = vec3(0.0, height, -4.0);
+            r.c.snap(r.p.pos, 0.0);
+            let mut last = None;
+            for k in 0..150 {
+                r.step(Vec2::Y, Vec2::ZERO, None);
+                let arm = r.c.cam.eye - r.p.body();
+                let step = arm.distance(last.replace(arm).unwrap_or(arm));
+                assert!(step < 0.3, "jumps by {step} at {k}");
+            }
+            assert!(r.p.pos.y < 0.1);
+        }
+    }
+    #[test]
+    fn a_wall_at_her_back_leaves_the_aim_alone() {
+        // Backwards through a doorway and against the wall behind it.
+        let mut r = Rig::new(&[
+            (vec3(-9.0, 0.0, -7.0), vec3(9.0, 5.0, -6.0)),
+            (vec3(-9.0, 0.0, -2.5), vec3(-0.8, 5.0, -2.0)),
+            (vec3(0.8, 0.0, -2.5), vec3(9.0, 5.0, -2.0)),
+            (vec3(-0.8, 2.4, -2.5), vec3(0.8, 5.0, -2.0)),
+        ]);
+        let mut last = None;
+        for k in 0..400 {
+            let i = Input { mv: if k > 40 { Vec2::NEG_Y } else { Vec2::ZERO }, ..Default::default() };
+            r.p.update(DT, &i, r.c.yaw, Some(vec3(0.0, 1.4, 30.0)), &mut r.w, &mut r.ph, &mut vec![]);
+            r.c.update(DT, &i, &r.p, None, &r.w, &r.ph);
+            assert!(k < 40 || (r.c.facing().y - REST_PITCH.sin()).abs() < 0.03, "looks along {} at {k}", r.c.facing());
+            let arm = r.c.cam.eye - r.p.body();
+            let step = arm.distance(last.replace(arm).unwrap_or(arm));
+            assert!(step < 0.25, "jumps by {step} at {k}");
+        }
+        assert!(r.p.pos.z < -5.0, "{}", r.p.pos);
+    }
+    #[test]
+    fn a_swing_or_a_fall_does_not_fight_the_hand() {
+        let mut r = Rig::new(&[]);
+        // Seen from the side, both halves of a swing ask for the same turn.
+        (r.p.state, r.c.yaw) = (MoveState::GrappleSwing, 1.2);
+        let mut turn = |v: f32| {
+            r.p.vel = Vec3::Z * v;
+            r.c.framing(&r.p, &r.w).yaw.map(|(yaw, _)| yaw)
+        };
+        assert!(turn(5.0).is_some() && turn(5.0) == turn(-5.0));
+        (r.p.state, r.p.vel) = (MoveState::Fall, Vec3::NEG_Y * 15.0);
+        assert!(r.c.framing(&r.p, &r.w).pitch.is_some());
+        r.c.still = 0.0;
+        assert!(r.c.framing(&r.p, &r.w).pitch.is_none());
     }
     #[test]
     fn a_wall_behind_brings_it_closer_and_back_without_popping_out() {
@@ -582,25 +995,60 @@ mod tests {
             r.step(Vec2::ZERO, Vec2::ZERO, None)
         }
         assert!(r.c.cam.eye.z > -2.0 && r.c.cam.eye.z < -1.4);
-        let mut room = r.c.room;
+        let mut room = r.c.room.at;
         for _ in 0..200 {
             r.step(Vec2::Y, Vec2::ZERO, None);
-            assert!(r.c.room - room < 0.2, "popped out by {}", r.c.room - room);
-            room = r.c.room
+            assert!(r.c.room.at - room < 0.2, "popped out by {}", r.c.room.at - room);
+            room = r.c.room.at
         }
         assert!(room > 3.9);
     }
     #[test]
-    fn lock_frames_both() {
-        let mut r = Rig::new(&[]);
-        let t = vec3(6.0, 1.2, -5.0);
-        for _ in 0..150 {
-            r.step(Vec2::ZERO, Vec2::ZERO, Some(t))
+    fn a_column_passes_by_without_a_jump() {
+        let mut r = Rig::new(&[(vec3(-0.25, 0.0, 2.0), vec3(0.25, 5.0, 2.5))]);
+        r.p.pos = vec3(-4.0, 0.0, 4.5);
+        r.c.snap(r.p.pos, 0.0);
+        let mut last = None;
+        for k in 0..150 {
+            // Looking around a little keeps the camera from turning by itself.
+            r.step(Vec2::NEG_X, if k % 20 == 0 { vec2(0.001, 0.0) } else { Vec2::ZERO }, None);
+            let arm = r.c.cam.eye - r.p.pos;
+            let step = arm.distance(last.replace(arm).unwrap_or(arm));
+            assert!(step < 0.3 && arm.length() > 3.0, "jumps by {step} to {arm} at {k}");
         }
-        let c = r.c.cam;
-        for p in [t, r.p.chest(), r.p.pos] {
-            let q = crate::game::project(&c, 16.0 / 9.0, p).unwrap();
-            assert!((40.0..1240.0).contains(&q.x) && (20.0..715.0).contains(&q.y), "{p} at {q}");
+        assert!(r.p.pos.x > 3.0, "{}", r.p.pos);
+    }
+    #[test]
+    fn stays_out_of_flames() {
+        let r = Rig::new(&[]);
+        let o = Obstacles { ph: &r.ph, fire: Some(vec3(0.0, 1.5, 0.0)) };
+        let reach = o.reach(vec3(0.0, 1.5, 3.0), Vec3::NEG_Z, 5.0);
+        assert!((reach - 3.0 + FIRE).abs() < 1e-3 && !o.free(vec3(0.3, 1.5, 0.3)) && o.free(vec3(0.0, 1.5, 1.0)));
+        assert_eq!(o.reach(vec3(1.0, 1.5, 3.0), Vec3::NEG_Z, 5.0), 5.0, "past it");
+        // Whoever stands at the fire gets out of it.
+        assert!(o.reach(vec3(0.0, 1.5, 0.5), Vec3::Z, 4.0) == 4.0);
+    }
+    #[test]
+    fn lock_frames_both() {
+        let wall = (vec3(-9.0, 0.0, -1.2), vec3(9.0, 5.0, -0.7));
+        // Beside her, ahead with a wall at her back, right next to her, far above and far below.
+        for (t, walls) in [
+            (vec3(6.0, 1.2, -5.0), &[][..]),
+            (vec3(0.5, 1.2, 7.0), &[wall]),
+            (vec3(0.8, 1.0, 0.6), &[]),
+            (vec3(1.0, 6.0, 9.0), &[]),
+            (vec3(2.0, -3.0, 6.0), &[]),
+        ] {
+            let mut r = Rig::new(walls);
+            for _ in 0..150 {
+                r.step(Vec2::ZERO, Vec2::ZERO, Some(t));
+                assert!(r.eye_is_free() && r.c.spin.length() < 5.5);
+            }
+            let c = r.c.cam;
+            for p in [t, r.p.chest(), r.p.pos + Vec3::Y * 0.5] {
+                let q = crate::game::project(&c, 16.0 / 9.0, p).unwrap();
+                assert!((40.0..1240.0).contains(&q.x) && (20.0..715.0).contains(&q.y), "{t}: {p} at {q}");
+            }
         }
     }
     #[test]
@@ -629,5 +1077,430 @@ mod tests {
         r.c.update(f32::NAN, &i, &r.p, Some(Vec3::NAN), &r.w, &r.ph);
         r.c.update(DT, &i, &r.p, Some(Vec3::NAN), &r.w, &r.ph);
         assert!(r.c.cam.eye.is_finite() && r.c.yaw.is_finite());
+    }
+}
+
+/// Plays the whole adventure through the real game and measures what the player gets to see:
+///
+///     cargo test --lib camera_tour -- --ignored --nocapture
+///
+/// `TOUR=7` plays only from that checkpoint to the next one. `TOUR_RHYTHM=70` changes how often she dodges, so every fight takes
+/// another course. `TOUR_SHOTS=dir,from,to,every` also saves pictures of those frames.
+#[cfg(test)]
+mod tour {
+    use super::*;
+    use crate::{
+        audio::Audio,
+        game::{Game, STEP, project},
+        gpu::Gpu,
+        input::TouchView,
+        player::RUN,
+        render::{Quality, Renderer},
+        ui::Screen,
+        world::{
+            level::build::{Area, Leg, Mat, Move},
+            physics::Surface,
+        },
+    };
+    use MoveState::*;
+    const SIZE: (u32, u32) = (640, 360);
+    const PRESS: Btn = Btn { held: true, pressed: true, released: false };
+
+    /// What the camera did during a stretch of the game. Turns asked for by hand do not count.
+    #[derive(Default)]
+    struct Report {
+        /// Metres between the lens and her body.
+        near: Vec<f32>,
+        /// Turning speed of the view in rad/s and its change per second.
+        turn: Vec<f32>,
+        jolt: Vec<f32>,
+        /// Speed of the lens relative to her, in m/s.
+        slide: Vec<f32>,
+        hidden: u32,
+        inside: u32,
+        locked: u32,
+        /// Kaia or the locked target outside the picture.
+        lost: u32,
+        /// Frames worth a look, with what happened.
+        notes: Vec<(u32, &'static str)>,
+    }
+    impl Report {
+        fn print(&self, name: &str) {
+            let n = self.near.len().max(1);
+            let share = |k: u32, of: usize| k as f32 * 100.0 / of.max(1) as f32;
+            let below = |v: &[f32], x: f32| share(v.iter().filter(|d| **d < x).count() as u32, n);
+            let (close, faded) = (below(&self.near, 1.3), below(&self.near, FADES));
+            let at = |v: &[f32], q: f32| {
+                let mut v = v.to_vec();
+                v.sort_by(f32::total_cmp);
+                v.get((v.len() as f32 * q) as usize).copied().unwrap_or(0.0)
+            };
+            println!(
+                "{name:12} {n:6} frames | metres 1% {:.2} 50% {:.2} | close {close:4.1}% faded {faded:4.1}% hidden {:4.1}% inside {:4.1}% | \
+                 turn 99% {:.2} top {:.2} jolt 99% {:5.1} top {:5.1} | slide 99% {:4.1} top {:5.1} | locked {:4.1}%, lost {:4.1}%",
+                at(&self.near, 0.01), at(&self.near, 0.5), share(self.hidden, n), share(self.inside, n),
+                at(&self.turn, 0.99), at(&self.turn, 0.99999), at(&self.jolt, 0.99), at(&self.jolt, 0.99999),
+                at(&self.slide, 0.99), at(&self.slide, 0.99999), share(self.locked, n), share(self.lost, self.locked as usize),
+            );
+            let mut notes = self.notes.clone();
+            notes.sort_by_key(|n| n.1);
+            for c in notes.chunk_by(|a, b| a.1 == b.1 && b.0 - a.0 < 20).filter(|_| std::env::var_os("TOUR_NOTES").is_some()) {
+                println!("    {:6} {} for {} frames", c[0].0, c[0].1, c.len());
+            }
+        }
+        fn add(&mut self, o: &Self) {
+            for (a, b) in [(&mut self.near, &o.near), (&mut self.turn, &o.turn), (&mut self.jolt, &o.jolt), (&mut self.slide, &o.slide)] {
+                a.extend(b)
+            }
+            self.hidden += o.hidden;
+            self.inside += o.inside;
+            self.locked += o.locked;
+            self.lost += o.lost;
+        }
+    }
+    /// The renderer dissolves her from here on.
+    const FADES: f32 = 0.95;
+
+    struct Tour {
+        gpu: Gpu,
+        r: Renderer,
+        g: Game,
+        audio: Audio,
+        /// Everything that can be seen and stands still, foliage aside.
+        seen: Physics,
+        faces: Vec<[Vec3; 3]>,
+        route: Vec<Leg>,
+        shots: Option<(String, [u32; 3])>,
+        n: u32,
+        hold: u32,
+        /// Frames between two dodges.
+        rhythm: u32,
+        /// Eye relative to her, direction of the view and its turning speed in the last frame.
+        last: Option<(Vec3, Vec3, Vec3)>,
+        walk: Report,
+        fight: Report,
+    }
+
+    /// Whether the front of a triangle is on the way from `o` to `o + d`; nobody sees the back.
+    fn stops([a, b, c]: [Vec3; 3], o: Vec3, d: Vec3) -> bool {
+        let (u, v) = (b - a, c - a);
+        let (p, s) = (d.cross(v), o - a);
+        let (det, q) = (u.dot(p), s.cross(u));
+        let (x, y, t) = (s.dot(p), d.dot(q), v.dot(q));
+        det > 1e-9 && x >= 0.0 && y >= 0.0 && x + y <= det && t > 0.0 && t < det
+    }
+
+    impl Tour {
+        fn new() -> Option<Self> {
+            let gpu = Gpu::new(None, SIZE).ok()?;
+            let mut r = Renderer::new(&gpu, Quality::Medium);
+            let g = Game::new(&gpu, &mut r);
+            let level = crate::world::level::build();
+            let (mut seen, mut faces) = (Physics::new(), vec![]);
+            let airy = [Mat::Leaf, Mat::Vine, Mat::Banner, Mat::Grass, Mat::Fall, Mat::Streak, Mat::Shaft, Mat::Mist];
+            // The shell is only drawn from outside.
+            let near = level.chunks.iter().filter(|c| !matches!(c.area, Area::Shell | Area::Vista));
+            for (_, b) in near.flat_map(|c| &c.model).filter(|(m, _)| !airy.contains(m)) {
+                let verts: Vec<Vec3> = b.verts.iter().map(|v| v.pos.into()).collect();
+                seen.add_mesh(&verts, &b.idx, Surface::Stone);
+                faces.extend(b.idx.chunks_exact(3).map(|t| [verts[t[0] as usize], verts[t[1] as usize], verts[t[2] as usize]]));
+            }
+            let shots = std::env::var("TOUR_SHOTS").ok().map(|s| {
+                let (dir, n) = s.split_once(',').expect("dir,from,to,every");
+                let n: Vec<_> = n.split(',').map(|n| n.parse().expect("a number")).collect();
+                (dir.to_owned(), [n[0], n[1], n[2]])
+            });
+            Some(Self {
+                gpu,
+                r,
+                g,
+                audio: Audio::new(None),
+                seen,
+                faces,
+                route: level.route,
+                shots,
+                n: 0,
+                hold: 0,
+                rhythm: std::env::var("TOUR_RHYTHM").map_or(80, |r| r.parse().expect("a number")),
+                last: None,
+                walk: Report::default(),
+                fight: Report::default(),
+            })
+        }
+
+        fn frame(&mut self, mut i: Input) {
+            if self.hold > 0 {
+                self.hold -= 1;
+                i.jump.held = true
+            }
+            self.g.player.hp = 1.0;
+            let fighting = self.g.enemies.in_combat();
+            self.g.update(STEP + 1e-6, &i, &mut self.audio);
+            self.measure(i.look, fighting);
+            if let Some((dir, [from, to, every])) = &self.shots
+                && (*from..*to).contains(&self.n)
+                && self.n % every == 0
+            {
+                let tex = self.gpu.offscreen();
+                let f = self.g.frame(SIZE, &TouchView::default(), Device::KeyboardMouse);
+                self.r.render(&self.gpu, &tex.create_view(&Default::default()), &f);
+                self.gpu.save_png(&tex, &std::path::Path::new(dir).join(format!("{:06}.png", self.n))).expect("a writable folder");
+            }
+            self.n += 1;
+        }
+
+        fn measure(&mut self, by_hand: Vec2, fighting: bool) {
+            let (g, r) = (&self.g, if fighting { &mut self.fight } else { &mut self.walk });
+            let (c, body) = (&g.cam.cam, g.player.body());
+            let mut note = |what| r.notes.push((self.n, what));
+            let axis = body + Vec3::Y * (c.eye.y - body.y).clamp(0.2, 1.5);
+            let near = c.eye.distance(axis);
+            if near < FADES {
+                note("faded")
+            }
+            let blocked = |p: Vec3| {
+                let (d, len) = (p - c.eye, p.distance(c.eye));
+                g.ph.ray(c.eye, d, len).is_some() || self.seen.ray(c.eye, d, len).is_some() && self.faces.iter().any(|f| stops(*f, c.eye, d))
+            };
+            if [0.8, 1.15, 1.5].into_iter().filter(|h| blocked(body + Vec3::Y * *h)).count() > 1 {
+                r.hidden += 1;
+                note("hidden")
+            }
+            // The near plane cuts holes into whatever it touches.
+            let right = (c.target - c.eye).normalize().cross(Vec3::Y);
+            let lens = [-0.1, 0.0, 0.1].map(|x| (c.target - c.eye).normalize() * 0.12 + right * x);
+            let near_face = self.seen.sphere_cast(c.eye, Vec3::Y, 0.16, 0.001).is_some();
+            let burns = g.world.fire_near(c.eye).is_some_and(|f| f.distance(c.eye) < 0.6);
+            let cut = || near_face && self.faces.iter().any(|f| lens.iter().any(|d| stops(*f, c.eye, *d)));
+            if burns || g.ph.sphere_cast(c.eye, Vec3::Y, 0.1, 0.001).is_some() || cut() {
+                r.inside += 1;
+                note("inside")
+            }
+            if let Some(t) = g.combat.locked.and_then(|id| g.enemies.targets().into_iter().find(|t| t.id == id)) {
+                r.locked += 1;
+                let on_screen = |p: Vec3| {
+                    let q = project(c, 16.0 / 9.0, p).map_or(Vec2::NEG_ONE, |q| q / vec2(1280.0, 720.0));
+                    q.cmpgt(Vec2::splat(0.02)).all() && q.cmplt(Vec2::splat(0.98)).all()
+                };
+                if !on_screen(t.pos) || !on_screen(body + Vec3::Y * 1.2) {
+                    r.lost += 1;
+                    note("lost")
+                }
+            }
+            // Without the shaking, which is meant to be felt.
+            let (eye, dir) = (c.eye - body, g.cam.facing());
+            let mut turn = Vec3::ZERO;
+            // Cuts are not movements.
+            if let Some((eye0, dir0, turn0)) = self.last.filter(|l| l.0.distance(eye) < 3.0) {
+                let right = dir0.cross(Vec3::Y).normalize_or(Vec3::X);
+                let asked = right * by_hand.x + right.cross(dir0) * by_hand.y;
+                // With a target the camera only follows a part of it.
+                let own = [1.0, 0.25].map(|part| (dir - dir0 - asked * part) / STEP);
+                turn = if own[0].length() < own[1].length() { own[0] } else { own[1] };
+                let jolt = (turn - turn0).length() / STEP;
+                let slide = eye.distance(eye0) / STEP;
+                if jolt > 40.0 {
+                    note("jolt")
+                }
+                if slide > 9.0 {
+                    note("slide")
+                }
+                r.near.push(near);
+                r.turn.push(turn.length());
+                r.jolt.push(jolt);
+                r.slide.push(slide);
+            }
+            self.last = Some((eye, dir, turn));
+        }
+
+        /// One frame with the stick pushed towards `mv` as seen when looking along `look`; turns the view by hand when it is far off.
+        fn go(&mut self, look: Vec3, mv: Vec2, set: impl FnOnce(&mut Input)) {
+            let p = &self.g.player;
+            let (cam, f) = (yaw_dir(self.g.cam.yaw), flat(look).normalize_or(yaw_dir(self.g.cam.yaw)));
+            let world = f * mv.y + f.cross(Vec3::Y) * mv.x;
+            let on_wall = matches!(p.state, LedgeHang | LedgeShimmy | WallClimb | LedgeSlip) && cam.dot(f).abs() > 0.5;
+            let mv = if on_wall { mv * cam.dot(f).signum() } else { vec2(world.dot(cam.cross(Vec3::Y)), world.dot(cam)) };
+            let off = wrap(dir_yaw(f) - self.g.cam.yaw);
+            let look = if off.abs() > 0.6 && p.on_ground() && p.state != Push { vec2((-off * 0.05).clamp(-0.05, 0.05), 0.0) } else { Vec2::ZERO };
+            let slip = if p.state == LedgeSlip { PRESS } else { Btn::default() };
+            let mut i = Input { mv, look, interact: slip, ..Default::default() };
+            set(&mut i);
+            self.frame(i)
+        }
+
+        /// Shoots, strafes, retreats and dodges until nobody has been left for two seconds.
+        fn fight(&mut self) {
+            let (mut quiet, mut hot, start, home) = (0, false, self.n, self.g.player.pos);
+            while quiet < 120 && self.n - start < 12000 {
+                let (g, n) = (&self.g, self.n);
+                let me = g.player.chest();
+                let away = |t: &Target| t.pos.distance(me);
+                let Some(t) = g.enemies.targets().into_iter().min_by(|a, b| away(a).total_cmp(&away(b))) else {
+                    quiet += 1;
+                    self.frame(Input::default());
+                    continue;
+                };
+                quiet = 0;
+                let d = t.pos - me;
+                let off = wrap(dir_yaw(d) - g.cam.yaw);
+                hot = g.combat.heat > if hot { 0.25 } else { 0.9 };
+                let press = |on: bool| if on { PRESS } else { Btn::default() };
+                let back = flat(-d).normalize_or(Vec3::Z);
+                let cliff = g.ph.ray(g.player.pos + back * 2.5 + Vec3::Y, Vec3::NEG_Y, 3.0).is_none();
+                let range = if cliff || d.length() > 11.0 { 0.9 } else if d.length() < 7.0 { -0.8 } else { 0.0 };
+                // Nobody in sight: back to the middle of the room.
+                let lost = g.ph.ray(me, d, d.length()).is_some() && flat(home - me).length() > 1.0;
+                if lost {
+                    self.go(home - me, Vec2::Y, |_| ());
+                    continue;
+                }
+                let i = Input {
+                    look: if g.combat.locked.is_none() { vec2((-off * 0.2).clamp(-0.12, 0.12), 0.0) } else { Vec2::ZERO },
+                    mv: vec2(if (n / 170) % 2 == 0 { 0.9 } else { -0.9 }, range),
+                    // Every few seconds the lock moves on to somebody else.
+                    aim: Btn { held: n % 300 > 3, pressed: n % 300 == 4, released: false },
+                    fire: Btn { held: !hot, pressed: !hot && n % 10 == 0, released: false },
+                    dodge: press(n % self.rhythm == 45),
+                    grapple: press(g.combat.prompt.is_some() && n % 20 == 0),
+                    ..Default::default()
+                };
+                self.frame(i);
+            }
+        }
+
+        /// Plays one leg and tells whether she made it.
+        fn leg(&mut self, leg: Leg) -> bool {
+            let to = leg.to;
+            let ring = self.g.world.grapples.iter().any(|g| g.pos.distance(to) < 0.1);
+            let limit = if leg.how == Move::Walk { (leg.from.distance(to) / RUN * 60.0) as u32 + 150 } else { 600 };
+            let (mut pressed, mut n) = (false, 0);
+            while n < limit {
+                n += 1;
+                let p = &self.g.player;
+                let (pos, ground, state) = (p.pos, p.on_ground(), p.state);
+                if self.g.enemies.in_combat() && ground {
+                    self.fight();
+                    n = 0;
+                    continue;
+                }
+                let d = to - pos;
+                let (near, dir, front) = (flat(d).length(), flat(d).normalize_or_zero(), yaw_dir(p.yaw));
+                let hanging = matches!(state, LedgeHang | LedgeShimmy);
+                let hands = pos + Vec3::Y * 1.95 + front * 0.34;
+                let floor = |k: f32| self.g.ph.ray(pos + dir * k + Vec3::Y * 0.3, Vec3::NEG_Y, 0.8).is_some();
+                let landed = ground && n > 5 && (d.y.abs() < 0.4 || pressed && state != Jump);
+                let side = (to - hands).dot(front.cross(Vec3::Y));
+                let (done, look, mv, act): (bool, Vec3, Vec2, Option<fn(&mut Input) -> &mut Btn>) = match leg.how {
+                    Move::Walk | Move::Drop => {
+                        let let_go = hanging.then_some((|i| &mut i.crouch) as fn(&mut Input) -> &mut Btn);
+                        (near < 0.3 && ground && d.y.abs() < 0.6, d, vec2(0.0, if near < 1.0 { 0.45 } else { 1.0 }), let_go)
+                    }
+                    Move::Jump | Move::Grab => {
+                        // Moving slabs: waits until one is there.
+                        let there = (0..=6).any(|k| self.g.ph.ray(to + vec3(k as f32 * 0.2 - 0.6, 0.5, 0.0), Vec3::NEG_Y, 1.0).is_some());
+                        let edge = there && (!floor(0.3) || d.y > 0.4);
+                        let now = !pressed && ground && if leg.how == Move::Grab { near < 1.0 } else { edge };
+                        let wait = leg.how == Move::Jump && !pressed && !there && !floor(0.5);
+                        pressed |= now;
+                        let done = if leg.how == Move::Grab { hanging && n > 3 } else { landed && near < 1.6 };
+                        (done, d, if wait { Vec2::ZERO } else { Vec2::Y }, now.then_some(|i| &mut i.jump))
+                    }
+                    Move::Shimmy => {
+                        let there = side.abs() < 0.1 || side.abs() < 0.4 && state == LedgeHang && n > 20;
+                        (there || ground, front, vec2(side.signum(), 0.0), None)
+                    }
+                    Move::Hop => {
+                        let now = hanging && !pressed;
+                        pressed |= now;
+                        let mv = match (to - hands).dot(front) {
+                            back if back < -1.0 => Vec2::NEG_Y,
+                            _ if side.abs() > 0.8 => vec2(side.signum(), 0.0),
+                            _ => Vec2::Y,
+                        };
+                        (hanging && n > 1 && to.distance(hands) < 0.75 || ground, front, mv, now.then_some(|i| &mut i.jump))
+                    }
+                    Move::Mantle | Move::Vines => (ground && d.y.abs() < 0.3, if ground { d } else { front }, Vec2::Y, None),
+                    Move::Swing if ring => {
+                        let now = ground && !pressed;
+                        pressed |= now;
+                        let throw = !ground && p.vel.y < 1.5;
+                        (state == GrappleSwing, d, Vec2::Y, if now { Some(|i| &mut i.jump) } else { throw.then_some(|i| &mut i.grapple) })
+                    }
+                    Move::Swing => {
+                        let far = (pos - p.rope.unwrap_or(pos)).dot(dir) > 2.4 && p.vel.dot(dir) > 0.0;
+                        (landed, d, Vec2::Y, (state == GrappleSwing && far).then_some(|i| &mut i.jump))
+                    }
+                    Move::Pole => {
+                        let bar = self.g.world.poles.iter().any(|q| (q.a + q.b).distance(to * 2.0) < 1.0);
+                        let now = !pressed && (state == PoleSwing || ground && !floor(0.3));
+                        pressed |= now;
+                        (if bar { state == PoleSwing && near < 1.2 } else { landed }, d, Vec2::Y, now.then_some(|i| &mut i.jump))
+                    }
+                    Move::Ride => {
+                        let aboard = near < 1.0 && d.y.abs() > 0.4;
+                        let push = if aboard { 0.0 } else if floor(1.0) { 0.5 } else if floor(1.5) { 1.0 } else { 0.0 };
+                        (landed && near < 1.2, d, vec2(0.0, push), None)
+                    }
+                };
+                if done {
+                    return true;
+                }
+                let jump = pressed && self.hold == 0 && act.is_some();
+                self.hold = if jump { 24 } else { self.hold };
+                self.go(look, mv, |i| {
+                    if let Some(b) = act {
+                        *b(i) = PRESS
+                    }
+                });
+                if state == Dead {
+                    break;
+                }
+            }
+            println!("    {:6} {:?} to {to:.1} went wrong at {:.1}", self.n, leg.how, self.g.player.pos);
+            false
+        }
+
+        /// From one checkpoint to the next one.
+        fn play(&mut self, from: u32) {
+            self.g.ui.screen = Screen::Play;
+            self.g.warp(from);
+            self.last = None;
+            (self.walk, self.fight) = Default::default();
+            let away = |k: usize, p: Vec3| self.route[k].to.distance(p);
+            let nearest = |p: Vec3| (0..self.route.len()).min_by(|a, b| away(*a, p).total_cmp(&away(*b, p))).unwrap_or(0);
+            let at = |id: u32| self.g.world.checkpoints.iter().find(|c| c.id == id).map(|c| nearest(c.pos));
+            let (a, b) = (at(from).unwrap_or(0), at(from + 1).unwrap_or(self.route.len()));
+            let mut legs = self.route[a..b.max(a)].to_vec().into_iter();
+            while let Some(leg) = legs.next() {
+                if self.leg(leg) {
+                    continue;
+                }
+                // Carries on from the next place where she can stand. That also takes her past the puzzle.
+                let floor = |l: &Leg| self.g.ph.ray(l.to + Vec3::Y * 0.5, Vec3::NEG_Y, 1.0).is_some();
+                let Some(l) = std::iter::once(leg).chain(legs.by_ref()).find(floor) else { break };
+                self.g.player.respawn(l.to, dir_yaw(l.to - l.from));
+                self.g.cam.snap(l.to, dir_yaw(l.to - l.from));
+                self.last = None;
+            }
+        }
+    }
+
+    #[test]
+    #[ignore = "takes minutes and only informs"]
+    fn camera_tour() {
+        let Some(mut t) = Tour::new() else { return eprintln!("no GPU: skipped") };
+        let only = std::env::var("TOUR").ok().and_then(|v| v.parse::<u32>().ok());
+        let (mut walk, mut fight) = (Report::default(), Report::default());
+        for id in (0..t.g.world.checkpoints.len() as u32).filter(|id| only.is_none_or(|o| o == *id)) {
+            t.play(id);
+            walk.add(&t.walk);
+            fight.add(&t.fight);
+            t.walk.print(&format!("{id} route"));
+            if !t.fight.near.is_empty() {
+                t.fight.print(&format!("{id} fight"))
+            }
+        }
+        walk.print("all routes");
+        fight.print("all fights");
     }
 }

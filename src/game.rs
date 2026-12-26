@@ -301,8 +301,10 @@ impl Game {
         self.anim.set_talking(self.ui.talking());
         self.anim.crouching = self.player.crouching;
         self.anim.update(STEP, pos, rot, &self.player.anim);
+        self.combat.armed = self.anim.armed;
         self.player.animated_footsteps(&self.anim.footsteps, ev);
         self.kaia.look_at(self.player.anim.look_at);
+        self.kaia.hang_at(&self.player.anim, rot);
         self.kaia.update(STEP, pos, rot, &self.anim.pose, &self.anim.face, self.world.wind);
         self.particles.update(STEP);
         for e in ev.iter() { match e { Event::Burst(b, p, d) => self.particles.burst(*b, *p, *d), Event::HurtPlayer { .. } => {} _ => {} } }

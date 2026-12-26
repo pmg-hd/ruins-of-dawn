@@ -362,6 +362,29 @@ fn death_and_ending_ignore_early_presses() {
 }
 
 #[test]
+fn she_returns_to_the_checkpoint_by_herself() {
+    let dead = || {
+        let mut b = Bench::new(Screen::Play);
+        b.wait(0.1);
+        b.ui.screen = Screen::Dead;
+        b
+    };
+    let returns = |b: &mut Bench, seconds: f32| {
+        (0..(seconds / DT) as u32).any(|_| b.step(&Input::default()) == [UiAction::RestartCheckpoint])
+    };
+    let mut b = dead();
+    assert!(!returns(&mut b, screens::REVIVE - 0.2));
+    assert!(returns(&mut b, 0.4));
+    assert_eq!(b.ui.screen, Screen::Play);
+
+    // Whoever moves on to leave the game has all the time to do it.
+    let mut b = dead();
+    b.wait(1.0);
+    b.ui.menu.selected = 1;
+    assert!(!returns(&mut b, screens::REVIVE * 2.0));
+}
+
+#[test]
 fn a_new_game_starts_without_old_messages() {
     let mut b = Bench::new(Screen::Play);
     b.ui.say("ui.dead.text");

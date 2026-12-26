@@ -64,6 +64,8 @@ const CREDITS: [(&str, &str); 6] = [
 /// Seconds before the ending accepts input, so that nobody skips it by accident.
 pub const ENDING_DELAY: f32 = 3.0;
 pub const DEAD_DELAY: f32 = 0.5;
+/// Seconds until she returns to the checkpoint by herself, unless the player is about to choose something else.
+pub const REVIVE: f32 = 4.0;
 
 impl Ui {
     pub(super) fn draw_screen(&self, p: &mut Painter, view: &View, icons: &IconSet) {
@@ -337,7 +339,16 @@ impl Ui {
         });
         let rows = self.rows(p.w, p.h);
         p.with_alpha(ramp(self.age, DEAD_DELAY, 0.6), |p| {
-            rows.iter().for_each(|r| self.draw_row(p, r, &rows))
+            rows.iter().for_each(|r| self.draw_row(p, r, &rows));
+            // A line that closes in on its middle as the time runs out.
+            let left = 1.0 - ramp(self.revive, 0.0, REVIVE);
+            if self.menu.selected == 0 {
+                let c = vec2(p.w * 0.5, rows.last().map_or(p.h, |r| r.rect.max.y) + 34.0);
+                let text = sans(18.0).color(theme::MIST).fit(p.fonts, t("ui.dead.wait"), p.w - 120.0);
+                p.text(c, Align::Center, &text, t("ui.dead.wait"));
+                let half = vec2(130.0 * left, 0.0);
+                p.stroke(&[c + vec2(0.0, 18.0) - half, c + vec2(0.0, 18.0) + half], false, 2.0, |_| theme::GOLD);
+            }
         });
     }
 

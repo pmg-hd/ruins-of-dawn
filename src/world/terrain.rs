@@ -351,7 +351,8 @@ pub fn grow_grass(b: &mut Builder, isle: &Island) {
             let trail = trail.into_iter().fold(isle.path(p), f32::max);
             let beside = || b.footprints.iter().filter(|f| concerns(f, y));
             let room = beside().map(|f| gap(f, p).length()).fold(f32::MAX, f32::min);
-            let inside = smooth(-0.35, -2.0, isle.sdf(p)).min(1.0 - trail).min(smooth(-0.4, 0.8, room));
+            // Next to columns and rocks it stays high enough to read as grass, also in their shadow.
+            let inside = smooth(-0.35, -2.0, isle.sdf(p)).min(1.0 - trail).min(0.5 + 0.5 * smooth(-0.4, 0.8, room));
             let tall = (0.72 + 0.72 * thick) * (0.42 + 0.58 * inside);
             let make_room = |xf: Mat4| beside().fold(xf, make_room);
             let xf = make_room(isle.rooted(p, y, h(3) * TAU, 0.75 + 0.25 * inside, tall));
@@ -504,7 +505,7 @@ fn ear(g: &mut Buf, rng: &mut Rng, far: bool, late: f32) {
     // Grains in pairs along the tip; from afar one spindle says the same.
     let along = (Vec3::Y + out * 0.8).normalize();
     let grain = |g: &mut Buf, root: Vec3, d: Vec3, w: f32, light: f32| {
-        let (low, high) = (vec3(0.84, 0.7, 0.42), vec3(1.0, 0.9, 0.62));
+        let (low, high) = (vec3(0.74, 0.64, 0.38), vec3(1.0, 0.9, 0.62));
         let x = d.cross(out + side * 0.6).normalize_or(side) * w;
         let q = [(root, 0.0), (root + d * 0.45 + x, 0.7), (root + d, 1.0), (root + d * 0.45 - x, 0.7)].map(|(p, k)| v(g, p, low.lerp(high, k * light), 0.95));
         g.idx.extend([q[0], q[1], q[2], q[0], q[2], q[3]]);
@@ -514,9 +515,9 @@ fn ear(g: &mut Buf, rng: &mut Rng, far: bool, late: f32) {
     }
     for k in 0..8 {
         let t = k as f32 / 7.0;
-        let lean = [1.0, -1.0, 0.0][k % 3] * (0.36 - 0.3 * t);
+        let lean = [1.0, -1.0, 0.0][k % 3] * (0.58 - 0.4 * t);
         let droop = out * 0.35 * t + Vec3::NEG_Y * 0.3 * t * t;
-        grain(g, neck + along * long * (t * 0.8 - 0.45) + droop * 0.06, (along + side * lean + droop).normalize() * 0.13, 0.015, 0.75 + 0.25 * t);
+        grain(g, neck + along * long * (t * 0.8 - 0.45) + droop * 0.06, (along + side * lean + droop).normalize() * (0.125 - 0.035 * t), 0.016, 0.45 + 0.55 * t);
     }
 }
 
@@ -861,6 +862,9 @@ fn core(g: &mut Buf, at: impl Fn(Vec3) -> (Vec3, Vec3, Vec3)) {
 }
 
 const LEAF_WIND: f32 = 0.35;
+/// Cards on top of a crown stand up when they turn to the viewer. They are stored this share of their size higher, and the shader takes
+/// it off again, so that the birds find their perch on top of the leaves and not between them.
+const RISE: f32 = 0.4;
 /// Square card with a cluster of leaves.
 struct Cluster {
     at: Vec3,
@@ -879,11 +883,12 @@ impl Cluster {
     fn draw(&self, g: &mut Buf, color: Vec3) {
         let (x, y) = self.n.any_orthonormal_pair();
         let turn = Vec2::from_angle(self.spin * TAU) * self.size;
+        let at = self.at + Vec3::Y * (RISE * self.size * self.n.y.max(0.0));
         let [a, b, c, d] = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)].map(|(u, v): (f32, f32)| {
             let k = turn.rotate(vec2(u, v) * 2.0 - 1.0);
             let cell = vec2((self.kind % 2) as f32, (self.kind / 2) as f32);
             let uv = Vec2::splat(2.0) + cell * 2.0 + vec2(u, v) + vec2(self.size * 0.5, self.spin).min(Vec2::splat(0.999));
-            g.vert(self.at + x * k.x + y * k.y, self.n, uv.to_array(), color, LEAF_WIND)
+            g.vert(at + x * k.x + y * k.y, self.n, uv.to_array(), color, LEAF_WIND)
         });
         g.idx.extend([a, b, c, a, c, d]);
     }
@@ -1135,6 +1140,19 @@ mod tests {
     }
 
     #[test]
+    fn the_shader_knows_the_numbers_of_the_plants() {
+        let number = |code: &str, name: &str| -> f32 {
+            let (_, rest) = code.split_once(name).unwrap_or_else(|| panic!("no {name}"));
+            rest.split_once("= ").and_then(|(_, n)| n.split(';').next()?.parse().ok()).unwrap_or_else(|| panic!("{name} has no value"))
+        };
+        let shader = include_str!("../render/shaders/mesh.wgsl");
+        assert_eq!(number(shader, "const RISE"), RISE);
+        // The extra blades have to be in the ground before the distant models, which lack them, take over.
+        assert_eq!(number(shader, "const LAWN_GONE"), number(include_str!("level/scene.rs"), "const THIN: f32") - 1.0);
+        assert_eq!(number(shader, "const REEDS_GONE"), number(include_str!("level/cover.rs"), "const THIN: f32") - 1.0);
+    }
+
+    #[test]
     fn no_blade_grows_through_a_floor() {
         let level = crate::world::level::build();
         let floors = Floors::new(&level, &[Mat::Paving, Mat::Stone, Mat::Marble, Mat::Gold]);
@@ -1157,10 +1175,6 @@ mod tests {
                 }
             }
         }
-        // The round court of the clearing has a square footprint: grass still grows through the four places where its rim sticks out.
-        let at_rim = |p: &Vec3| (9.6..11.0).contains(&p.xz().distance(vec2(0.0, 174.0))) && (p.y - 18.0).abs() < 0.5;
-        let (rim, elsewhere): (Vec<Vec3>, Vec<Vec3>) = bad.into_iter().partition(at_rim);
-        assert!(rim.len() * 500 < blades, "{} blades at the rim of the court", rim.len());
-        assert!(elsewhere.is_empty(), "{} of {blades} blades stand in floors: {elsewhere:.1?}", elsewhere.len());
+        assert!(bad.is_empty(), "{} of {blades} blades stand in floors: {bad:.1?}", bad.len());
     }
 }

@@ -654,5 +654,10 @@ pub fn trim(a: Vec3, b: Vec3, normal: Vec3, slippery: bool) -> Model {
     let g = buf(&mut m, Mat::Trim);
     g.tint = if slippery { vec3(0.62, 0.9, 1.0) } else { Vec3::ONE };
     g.bevel_box(f, vec3((b - a).length() * 0.5 + PROUD, 0.065, 0.09 + PROUD * 0.5), 0.025);
+    // A dark band under the pale bar sets the hold apart from the wall, also from afar and in the dark.
+    let half = vec3((b - a).length() * 0.5 + PROUD, 0.04, 0.09 + PROUD * 0.5);
+    let g = buf(&mut m, Mat::Wood);
+    g.tint = vec3(0.6, 0.42, 0.36);
+    g.bevel_box(Frame3 { at: f.at - Vec3::Y * (0.065 + half.y), ..f }, half, 0.0);
     m
 }

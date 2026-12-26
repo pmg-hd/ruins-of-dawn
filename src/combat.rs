@@ -122,6 +122,8 @@ pub struct Combat {
     pub overheated: bool,
     /// Action this system offers right now (i18n key).
     pub prompt: Option<&'static str>,
+    /// The pistols are in her hands, not in the holsters. The animation decides: see `Animator::armed`.
+    pub armed: bool,
     /// A kick would land now. On touch screens it decides what a tap on the attack button does.
     pub near: bool,
 
@@ -132,6 +134,8 @@ pub struct Combat {
     /// Hand of the last shot: 0 = left.
     hand: usize,
     flash: [f32; 2],
+    /// Origin and direction of the last shot of each hand, if the pistol was still in the holster.
+    early: [Option<(Vec3, Vec3)>; 2],
     tracers: Vec<Tracer>,
     blind: f32,
     flick: f32,
@@ -479,6 +483,7 @@ impl Combat {
         ev.push(Event::Rumble(0.12, 0.05));
 
         let dir = (aim - from).normalize_or(to);
+        self.early[self.hand] = (!self.armed).then_some((from, dir));
         let shot = trace(from, dir, &e.targets(), ph);
         self.tracers.push(Tracer { hand: self.hand, end: shot.end, t: 0.0 });
         if let Some(id) = shot.target {
@@ -581,10 +586,10 @@ impl Combat {
         let guns = [0, 1].map(|h| self.pistol(k, p, h));
         for (h, g) in guns.iter().enumerate() {
             f.draws.push(Draw::new(self.armory.pistol, *g));
-            self.draw_muzzle(h, *g, f);
+            self.draw_muzzle(h, self.barrel(h, *g), f);
         }
         for t in &self.tracers {
-            draw_tracer(t, guns[t.hand].transform_point3(MUZZLE), f);
+            draw_tracer(t, self.barrel(t.hand, guns[t.hand]).transform_point3(MUZZLE), f);
         }
         self.draw_grapple(k, p, f);
         for c in &self.crescents {
@@ -596,7 +601,7 @@ impl Combat {
     }
 
     fn drawn(&self) -> bool {
-        self.aim.is_some() || self.hold > 0.0
+        self.armed
     }
 
     fn pistol(&self, k: &Kaia, p: &Player, h: usize) -> Mat4 {
@@ -619,6 +624,11 @@ impl Combat {
         let back = Vec3::Z * -0.035 * self.flash[h];
         let rot = if near { fix * rot } else { rot } * kick;
         Mat4::from_rotation_translation(rot, pos + rot * back)
+    }
+
+    /// Where flash and tracer start. The first shot leaves before her arm is up, so then that is the place it was traced from.
+    fn barrel(&self, h: usize, gun: Mat4) -> Mat4 {
+        self.early[h].map_or(gun, |(from, dir)| Mat4::from_rotation_translation(Quat::from_rotation_arc(Vec3::Z, dir), from) * Mat4::from_translation(-MUZZLE))
     }
 
     fn draw_muzzle(&self, h: usize, gun: Mat4, f: &mut Frame) {

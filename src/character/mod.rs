@@ -70,6 +70,15 @@ impl Kaia {
         self.look_at = point;
     }
 
+    /// Keeps hair and cloth out of the stone while she hangs by her hands or climbs.
+    pub fn hang_at(&mut self, i: &AnimInput, rot: Quat) {
+        use MoveState::*;
+        let climbs = matches!(i.state, LedgeHang | LedgeShimmy | LedgeClimb | LedgeSlip | WallClimb);
+        let above = if i.state == WallClimb { 9.0 } else { 0.0 };
+        let wall = i.hands.map(|h| spring::Wall { edge: (h[0] + h[1]) * 0.5 + Vec3::Y * above, out: rot * Vec3::NEG_Z });
+        self.springs.wall = wall.or(self.springs.wall).filter(|_| climbs);
+    }
+
     /// Teleport or checkpoint: resets physics without whiplash.
     pub fn reset_physics(&mut self) {
         self.springs.reset();
