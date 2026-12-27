@@ -357,6 +357,7 @@ fn shots() -> Vec<Shot> {
             ..Default::default()
         }))
     };
+    let both = |u: &mut Ui| u.set_run(Some(Run { chapter: crate::chapter::Chapter::Court, checkpoint: 2, ..Default::default() }));
     let prompt = |h: &mut Hud| h.prompt = Some("ui.controls.interact");
 
     let phone = |name: &str| Shot::new(name, Play).size(1560, 720).device(Touch).es();
@@ -374,6 +375,9 @@ fn shots() -> Vec<Shot> {
     };
     vec![
         Shot::new("title", Title).prepare(can_continue),
+        Shot::new("title_levels", Title).prepare(both).es(),
+        Shot::new("title_levels_4x3", Title).size(800, 600).prepare(both),
+        Shot::new("levels", Levels).prepare(both).es(),
         Shot::new("title_early", Title).at(1.1),
         Shot::new("title_es_4x3", Title)
             .size(800, 600)

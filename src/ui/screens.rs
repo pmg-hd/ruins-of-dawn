@@ -91,12 +91,17 @@ impl Ui {
                 draw_credits(p, icons, r, 19.0);
                 rows.iter().for_each(|r| self.draw_row(p, r, rows));
             }),
+            Screen::Levels => self.page(p, self.picked.map_or("ui.menu.levels", |c| c.card()[1]), show, |p, rows| {
+                for row in rows {
+                    self.draw_row(p, row, rows);
+                }
+            }),
             Screen::Dead => self.draw_dead(p, show),
             Screen::Ending => self.draw_ending(p, view, icons),
         }
         if matches!(
             self.screen,
-            Screen::Pause | Screen::Options | Screen::Controls | Screen::Credits
+            Screen::Pause | Screen::Options | Screen::Controls | Screen::Credits | Screen::Levels
         ) {
             p.with_alpha(show, |p| draw_footer(p, icons));
         }

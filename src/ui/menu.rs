@@ -1,11 +1,17 @@
 //! Menu structure, layout and navigation. Drawing lives in `screens`.
 use super::{Screen, paint::Rect, theme::approach};
-use crate::types::*;
+use crate::{chapter::Chapter, types::*};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd)]
 pub enum Item {
     Continue,
     NewGame,
+    /// The chapters she has been to.
+    Levels,
+    Level(Chapter),
+    /// Goes on in the chosen chapter.
+    GoOn,
+    StartOver,
     NextChapter,
     Resume,
     Restart,
@@ -46,6 +52,10 @@ impl Item {
         match self {
             Item::Continue => "ui.menu.continue",
             Item::NewGame => "ui.menu.new_game",
+            Item::Levels => "ui.menu.levels",
+            Item::Level(c) => c.card()[1],
+            Item::GoOn => "ui.menu.continue",
+            Item::StartOver => "ui.menu.start_over",
             Item::NextChapter => "ui.menu.next_chapter",
             Item::Resume => "ui.menu.resume",
             Item::Restart => "ui.menu.restart",
@@ -109,7 +119,7 @@ impl Item {
     }
     /// Left and right change it.
     pub fn is_value(self) -> bool {
-        self as usize >= Item::Fullscreen as usize
+        self >= Item::Fullscreen
     }
 }
 
@@ -209,6 +219,10 @@ impl Row {
 #[derive(Clone, Copy, Debug)]
 pub struct Context {
     pub can_continue: bool,
+    /// Chapters to choose from.
+    pub levels: &'static [Chapter],
+    /// The chosen one has a run to go on with.
+    pub picked: bool,
     /// Another chapter follows.
     pub more: bool,
     pub can_exit: bool,
@@ -249,6 +263,9 @@ pub fn rows(screen: Screen, ctx: &Context, w: f32, h: f32) -> Vec<Row> {
         Screen::Play => vec![],
         Screen::Title => {
             let mut items = vec![NewGame, Options, Controls, Credits];
+            if ctx.levels.len() > 1 {
+                items.insert(1, Levels);
+            }
             if ctx.can_continue {
                 items.insert(0, Continue);
             }
@@ -286,6 +303,12 @@ pub fn rows(screen: Screen, ctx: &Context, w: f32, h: f32) -> Vec<Row> {
         }
         Screen::Controls => {
             let mut rows = vec![tabs(panel)];
+            back(&mut rows);
+            rows
+        }
+        Screen::Levels => {
+            let items: Vec<Item> = if ctx.picked { vec![GoOn, StartOver] } else { ctx.levels.iter().map(|c| Level(*c)).collect() };
+            let mut rows = column(&items, w * 0.5, panel.min.y + 150.0, 560.0);
             back(&mut rows);
             rows
         }
@@ -452,6 +475,8 @@ mod tests {
     use super::*;
     const CTX: Context = Context {
         can_continue: true,
+        levels: &Chapter::ALL,
+        picked: false,
         more: true,
         can_exit: true,
         touch: true,
@@ -476,6 +501,7 @@ mod tests {
                 Screen::Options,
                 Screen::Controls,
                 Screen::Credits,
+                Screen::Levels,
                 Screen::Dead,
                 Screen::Ending,
             ] {

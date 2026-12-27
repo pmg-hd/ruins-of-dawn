@@ -13,6 +13,8 @@ mod wadi;
 mod arena;
 #[cfg(test)]
 mod bot;
+#[cfg(test)]
+mod reach;
 mod clearing;
 mod cliffs;
 pub mod court;

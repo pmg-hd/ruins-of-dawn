@@ -95,7 +95,9 @@ fn beyond(p: Vec2) -> f32 {
         let t = ((p - pa).dot(d) / d.length_squared()).clamp(0.0, 1.0);
         m.min((p - pa - d * t).length() - (a.z + (b.z - a.z) * t))
     });
-    d + noise(vec3(p.x, 3.0, p.y) * 0.16) * 1.1
+    // Spurs of rock on both sides of the temple end the clearing.
+    let spur = if p.x.abs() > 19.5 { (p.y - 202.0).min((244.0 - p.y) / 3.0).min(6.0) } else { d };
+    d.max(spur) + noise(vec3(p.x, 3.0, p.y) * 0.16) * 1.1
 }
 fn bed(p: Vec2) -> f32 {
     let k = BED.partition_point(|b| b.0 <= p.y).clamp(1, BED.len() - 1);
@@ -114,13 +116,13 @@ fn sheer(p: Vec2) -> f32 {
         if along > 0.0 && along < 40.0 { m.max(1.0 - smooth(w * 0.8, w * 1.7, across)) } else { m }
     })
 }
-/// Slope at the side: steep where somebody could try to walk up, milder and wooded above.
+/// Slope at the side: a rock face where somebody could try to climb, milder and wooded above.
 fn rise(p: Vec2, d: f32) -> f32 {
     if d <= 0.0 {
         return 0.0;
     }
     let s = sheer(p);
-    let foot = d.min(5.5) * (2.1 + 4.0 * s);
+    let foot = d.min(5.5) * (3.7 + 2.4 * s);
     let foot = foot.min(5.5 * (2.1 + 0.9 * s));
     let up = (d - 5.5).max(0.0);
     let bumps = fbm(vec3(p.x, 11.0, p.y) * 0.035) * smooth(6.0, 30.0, d) * 16.0 + noise(vec3(p.x, 17.0, p.y) * 0.22) * smooth(3.0, 9.0, d) * 1.6;
@@ -218,7 +220,8 @@ pub fn build(b: &mut Builder) {
         }
     }
     for (h, s) in hulls.iter().zip([Surface::Grass, Surface::Stone, Surface::Water]) {
-        b.mesh_hull(h, s);
+        let col = b.mesh_hull(h, s);
+        b.level.slopes.push(col);
     }
     for ((area, mat), g) in parts {
         b.area = area;

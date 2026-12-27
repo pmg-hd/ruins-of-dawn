@@ -89,6 +89,10 @@ Bust motion stays subtle and natural: high stiffness, strong damping, a few degr
   shadows in screen space on the high preset.
 
 ## Chapters
+- **How levels are designed, with all the measures and the checks they have to pass: `.claude/skills/level-design/SKILL.md`.**
+- `world/level/reach.rs` explores everything Kaia can get to with the real controls. She climbs any solid edge, so this is what proves that no
+  gate can be passed by.
+- Every chapter keeps its own saved run (`Settings::run` is the current one, `Settings::shelf` has the others); the title lists them.
 - `chapter.rs` lists them. `world/level/mod.rs` builds the level of one, and its `Rules` say which flags open what and where the relic is.
 - In an open chapter (`Chapter::open`) the checkpoints have no order: a run keeps its deeds, the flags that outlive a fall. In the others the
   number of the checkpoint tells everything.

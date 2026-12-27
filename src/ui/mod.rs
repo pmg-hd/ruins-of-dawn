@@ -51,6 +51,8 @@ pub enum Screen {
     Dead,
     Ending,
     Credits,
+    /// Which chapter to play.
+    Levels,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum UiAction {
@@ -58,6 +60,8 @@ pub enum UiAction {
     Resume,
     /// Goes on with the saved run, from the title screen.
     Continue,
+    /// Starts a chapter from its beginning, or goes on with the run it has.
+    Play { chapter: Chapter, fresh: bool },
     /// On to the next chapter, from the last screen of this one.
     NextChapter,
     /// Back to the last checkpoint of the run that is going on.
@@ -110,6 +114,8 @@ struct View {
 
 pub struct Ui {
     /// The one that is going on.
+    /// Chosen from the list of chapters.
+    picked: Option<Chapter>,
     pub chapter: Chapter,
     /// Seconds since the title card of the chapter came up.
     card: Option<f32>,
@@ -198,6 +204,7 @@ impl Ui {
         Self {
             chapter: Chapter::default(),
             card: None,
+            picked: None,
             screen: Screen::Title,
             bindings: Bindings::default(),
             grapple_mark: None,
@@ -263,9 +270,20 @@ impl Ui {
     }
     pub fn set_run(&mut self, run: Option<Run>) {
         if self.settings.run != run {
-            self.settings.run = run;
+            match run {
+                Some(run) => self.settings.put_run(run),
+                None => self.settings.run = None,
+            }
             self.save();
         }
+    }
+    pub fn run_of(&self, chapter: Chapter) -> Option<&Run> {
+        self.settings.run_of(chapter)
+    }
+    /// Keeps the run of a chapter for whoever chooses it from the list.
+    pub fn shelve(&mut self, run: Run) {
+        self.settings.shelve(Some(run));
+        self.save();
     }
     /// From outside of the menus: Alt+Enter, F11, the window manager.
     pub fn set_fullscreen(&mut self, on: bool) {
@@ -299,7 +317,7 @@ impl Ui {
     pub fn in_game(&self) -> bool {
         match self.screen {
             Screen::Title | Screen::Ending => false,
-            Screen::Options | Screen::Controls | Screen::Credits => self.parent.0 != Screen::Title,
+            Screen::Options | Screen::Controls | Screen::Credits | Screen::Levels => self.parent.0 != Screen::Title,
             _ => true,
         }
     }
@@ -316,7 +334,7 @@ impl Ui {
     pub fn live_backdrop(&self) -> bool {
         match self.screen {
             Screen::Pause => false,
-            Screen::Options | Screen::Controls | Screen::Credits => self.parent.0 == Screen::Title,
+            Screen::Options | Screen::Controls | Screen::Credits | Screen::Levels => self.parent.0 == Screen::Title,
             _ => true,
         }
     }
@@ -434,12 +452,14 @@ impl Ui {
         self.screen == Screen::Options
     }
     fn is_page(&self, s: Screen) -> bool {
-        matches!(s, Screen::Options | Screen::Controls | Screen::Credits)
+        matches!(s, Screen::Options | Screen::Controls | Screen::Credits | Screen::Levels)
     }
 
     fn rows(&self, w: f32, h: f32) -> Vec<Row> {
         let ctx = Context {
             can_continue: self.settings.run.is_some(),
+            levels: self.settings.reached(),
+            picked: self.picked.is_some(),
             more: self.chapter.next().is_some(),
             can_exit: !cfg!(target_os = "android"),
             touch: self.touched,
@@ -490,6 +510,24 @@ impl Ui {
             }
             Item::Continue => self.start(UiAction::Continue, out),
             Item::NextChapter => self.start(UiAction::NextChapter, out),
+            Item::Levels => {
+                self.picked = None;
+                self.open_page(Screen::Levels);
+            }
+            Item::Level(chapter) => {
+                if self.settings.run_of(chapter).is_some_and(|r| r.begun()) {
+                    self.picked = Some(chapter);
+                    self.entered(Screen::Levels);
+                } else {
+                    self.start(UiAction::Play { chapter, fresh: true }, out);
+                }
+            }
+            Item::GoOn | Item::StartOver => {
+                if let Some(chapter) = self.picked.take() {
+                    self.stats = None;
+                    self.start(UiAction::Play { chapter, fresh: item == Item::StartOver }, out);
+                }
+            }
             Item::Restart => self.start(UiAction::RestartCheckpoint, out),
             Item::Resume => {
                 self.screen = Screen::Play;
@@ -535,7 +573,11 @@ impl Ui {
                 self.screen = Screen::Play;
                 out.push(UiAction::Resume);
             }
-            Screen::Options | Screen::Controls | Screen::Credits => {
+            Screen::Options | Screen::Controls | Screen::Credits | Screen::Levels => {
+                if self.picked.take().is_some() {
+                    self.entered(self.screen);
+                    return true;
+                }
                 self.save();
                 let (screen, row) = self.parent;
                 self.screen = screen;

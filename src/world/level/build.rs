@@ -466,6 +466,8 @@ pub struct Level {
     pub models: Vec<Model>,
     pub lawns: Vec<(Area, Lawn)>,
     pub thickets: Vec<(Area, Thicket)>,
+    /// Colliders that are bare hillside, where her hands find nothing to hold.
+    pub slopes: Vec<usize>,
     pub colliders: Vec<Collider>,
     pub ledges: Vec<Ledge>,
     pub walls: Vec<ClimbWall>,
@@ -630,7 +632,7 @@ impl Builder {
         self.add_ledge(a, b, normal, false, true, None)
     }
     pub fn add_ledge(&mut self, a: Vec3, b: Vec3, normal: Vec3, top: bool, slippery: bool, col: Option<usize>) -> usize {
-        let model = trim(a, b, normal, slippery);
+        let model = trim(a, b, normal, slippery, self.stone());
         for (mat, g) in &model {
             self.buf(*mat, (a + b) * 0.5).append(g, Mat4::IDENTITY);
         }
@@ -760,20 +762,30 @@ impl Builder {
     }
 }
 
-/// Pale moulding along a ledge, always the same so the route can be read from afar. It stands `PROUD` of the stone it crowns in front and at
-/// both ends, and the stone ends lower than its top: faces in the same plane flicker.
-pub fn trim(a: Vec3, b: Vec3, normal: Vec3, slippery: bool) -> Model {
+/// Worn course of the wall's own stone along a ledge: whoever looks at the building finds it, nothing points at it. It stands `PROUD` of what it
+/// crowns in front and at both ends, and the stone below ends lower than its top: faces in the same plane flicker.
+pub fn trim(a: Vec3, b: Vec3, normal: Vec3, slippery: bool, mat: Mat) -> Model {
     let mut m = Model::new();
+    let len = (b - a).length();
     let along = (b - a).normalize_or(Vec3::X);
     let rot = Quat::from_mat3(&glam::Mat3::from_cols(along, Vec3::Y, along.cross(Vec3::Y)));
-    let f = Frame3 { at: (a + b) * 0.5 - normal * (0.09 - PROUD * 0.5) - Vec3::Y * 0.065, rot };
-    let g = buf(&mut m, Mat::Trim);
-    g.tint = if slippery { vec3(0.62, 0.9, 1.0) } else { Vec3::ONE };
-    g.bevel_box(f, vec3((b - a).length() * 0.5 + PROUD, 0.065, 0.09 + PROUD * 0.5), 0.025);
-    // A dark band under the pale bar sets the hold apart from the wall, also from afar and in the dark.
-    let half = vec3((b - a).length() * 0.5 + PROUD, 0.04, 0.09 + PROUD * 0.5);
-    let g = buf(&mut m, Mat::Wood);
-    g.tint = vec3(0.6, 0.42, 0.36);
-    g.bevel_box(Frame3 { at: f.at - Vec3::Y * (0.065 + half.y), ..f }, half, 0.0);
+    let g = buf(&mut m, mat);
+    let n = ((len / 1.3).round() as i32).clamp(1, 12);
+    let cell = (a * 4.0).as_ivec3();
+    let joint = |k: i32| match k {
+        0 => -PROUD,
+        k if k == n => len + PROUD,
+        k => len * (k as f32 + (crate::world::terrain::hash(cell.x + k, cell.y, cell.z) - 0.5) * 0.5) / n as f32,
+    };
+    for k in 0..n {
+        let (from, to) = (joint(k), joint(k + 1));
+        let wear = |salt: i32| crate::world::terrain::hash(cell.x + k, cell.y + salt, cell.z);
+        // Hands have polished it a little paler than the wall; damp ones are dark and mossy.
+        let tone = 0.97 + wear(7) * 0.13;
+        g.tint = if slippery { vec3(0.6, 0.78, 0.72) * tone } else { vec3(1.06, 1.03, 0.97) * tone };
+        let (out, high) = (PROUD + wear(3) * 0.03, 0.13 + wear(5) * 0.05);
+        let at = a + along * ((from + to) * 0.5) - normal * (0.09 - out * 0.5) - Vec3::Y * (high * 0.5);
+        g.bevel_box(Frame3 { at, rot }, vec3((to - from) * 0.5, high * 0.5, 0.09 + out * 0.5), 0.025);
+    }
     m
 }

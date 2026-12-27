@@ -6,7 +6,7 @@ use crate::{
     types::*,
     world::{
         UseKind, World,
-        physics::{Moved, Physics, Surface},
+        physics::{ColId, Moved, Physics, Surface},
     },
 };
 use glam::FloatExt as _;
@@ -26,8 +26,13 @@ pub const HANG_DROP: f32 = 1.95;
 pub const WALL_GAP: f32 = 0.34;
 /// Distance from the feet to the hands with the arms stretched up; ropes and poles use it.
 pub const ARMS_UP: f32 = 1.95;
+/// Two edges closer than this are the same one.
+const SAME_EDGE: f32 = 0.3;
 /// Seconds before a grab at which her hands set out for the hold.
 const HANDS_OUT: f32 = 0.16;
+/// How far ahead a bar may be for a jump to lead to it, and how fast she flies there.
+const BAR_REACH: f32 = 5.8;
+const BAR_SPEED: f32 = 6.4;
 
 /// On touch screens, how far the stick may be pushed without running off an edge.
 const GENTLE: f32 = 0.45;
@@ -73,6 +78,8 @@ enum Hold {
     Ledge { i: usize, s: f32 },
     /// Feet position in the plane of the wall, from its centre.
     Wall { i: usize, u: f32, v: f32 },
+    /// Any solid edge that nobody marked: where her hands are, and what it belongs to.
+    Rim { at: Vec3, normal: Vec3, col: ColId },
 }
 #[derive(Clone, Copy, Debug)]
 struct Spot {
@@ -191,6 +198,7 @@ impl Ctx<'_> {
     }
 }
 
+#[derive(Clone)]
 pub struct Player {
     pub pos: Vec3,
     pub vel: Vec3,
@@ -718,9 +726,9 @@ impl Player {
             && let Some(d) = self.pole_ahead(c)
         {
             // Nobody has to aim: the jump leads her hands to the bar.
-            let t = (flat(d).length() / RUN).max(0.45);
+            let t = (flat(d).length() / BAR_SPEED).max(0.42);
             let v = lob(d, t);
-            if v.y < up * 1.2 {
+            if v.y < up * 1.35 {
                 (self.vel, self.guided) = (v, t)
             }
         }
@@ -730,10 +738,9 @@ impl Player {
     }
     /// Way of her hands to a bar in front of her that a jump can reach.
     fn pole_ahead(&self, c: &Ctx) -> Option<Vec3> {
-        if c.wish.length() < 0.3 {
-            return None;
-        }
-        let (dir, hands) = (c.wish.normalize(), self.pos + Vec3::Y * ARMS_UP);
+        // Standing still she jumps at the bar that she faces.
+        let dir = if c.wish.length() < 0.3 { yaw_dir(self.yaw) } else { c.wish.normalize() };
+        let hands = self.pos + Vec3::Y * ARMS_UP;
         c.w.poles
             .iter()
             .filter_map(|p| {
@@ -743,7 +750,7 @@ impl Player {
                 let q = p.a + axis * ((hands - p.a).dot(axis) / axis.length_squared().max(1e-4)).clamp(room, 1.0 - room);
                 let d = q - hands;
                 let ahead = d.dot(dir);
-                (across > 0.6 && (1.2..4.4).contains(&ahead) && flat(d - dir * ahead).length() < 1.6 && (-0.6..1.4).contains(&d.y)).then_some(d)
+                (across > 0.6 && (0.5..BAR_REACH).contains(&ahead) && flat(d - dir * ahead).length() < 1.6 && (-0.6..1.4).contains(&d.y)).then_some(d)
             })
             .min_by(|a, b| a.length().total_cmp(&b.length()))
     }
@@ -760,7 +767,8 @@ impl Player {
             let ahead = d.dot(dir);
             (-0.3..3.6).contains(&ahead) && flat(d - dir * ahead).length() < 1.0 && (1.4..3.6).contains(&d.y)
         };
-        gap || c.w.poles.iter().any(|p| above(p.a, p.b)) || c.w.ledges.iter().any(|l| above(l.a, l.b))
+        let rim = || [0.0, 0.7, 1.4].iter().any(|k| self.rim(c, self.pos + dir * *k, dir, 1.0..3.55).is_some());
+        gap || rim() || self.pole_ahead(c).is_some() || c.w.poles.iter().any(|p| above(p.a, p.b)) || c.w.ledges.iter().any(|l| above(l.a, l.b))
     }
     fn take_off(&mut self, s: MoveState) {
         (self.grounded, self.jumped, self.peak, self.crouching) = (false, true, self.pos.y, false);
@@ -772,7 +780,7 @@ impl Player {
             return self.jump(c);
         }
         if self.no_grab <= 0.0 {
-            if let Some(h) = self.find_ledge(c) {
+            if let Some(h) = self.find_edge(c) {
                 return self.grab(c, h);
             }
             if let Some(h) = self.find_wall(c, 0.45) {
@@ -941,6 +949,7 @@ impl Player {
                 let l = w.walls.get(i)?;
                 Some(Spot { feet: l.center + right_of(-l.normal) * u + Vec3::Y * v + l.normal * WALL_GAP, normal: l.normal })
             }
+            Hold::Rim { at, normal, .. } => Some(Spot { feet: at + normal * WALL_GAP - Vec3::Y * HANG_DROP, normal }),
         }
     }
     /// Keeps the hands inside of the ledge or wall.
@@ -956,6 +965,7 @@ impl Player {
                 let side = (l.half_w - 0.2).max(0.0);
                 Hold::Wall { i, u: u.clamp(-side, side), v: v.clamp(-l.half_h - 0.9, (l.half_h - 1.4).max(-l.half_h - 0.9)) }
             }
+            Hold::Rim { .. } => h,
         }
     }
     /// Closest hold on ledge `i` to the point `p` (hands height).
@@ -969,7 +979,9 @@ impl Player {
         Self::clamp_hold(w, Hold::Wall { i, u: d.dot(right_of(-l.normal)), v: d.y })
     }
     fn fits(ph: &Physics, s: Spot) -> bool {
-        ph.capsule_free(s.feet, HANG_RADIUS, HEIGHT - 0.1)
+        // Ground is only a skin: with its surface between her head and her hands she would hang underneath it.
+        let hands = s.feet + Vec3::Y * HANG_DROP;
+        ph.capsule_free(s.feet, HANG_RADIUS, HEIGHT - 0.1) && ph.ray(hands, Vec3::NEG_Y, HANG_DROP - HEIGHT + 0.4).is_none()
     }
     /// Nothing solid between two points, ignoring what is right next to the second one.
     fn clear(ph: &Physics, a: Vec3, b: Vec3) -> bool {
@@ -1020,6 +1032,58 @@ impl Player {
         }
         best.map(|b| b.1)
     }
+    /// Edge of whatever is solid in front of her: `height` above `feet`, towards `dir`. What it takes is what her hands need:
+    /// a flat top, an upright face below it and air above it.
+    fn rim(&self, c: &Ctx, feet: Vec3, dir: Vec3, height: std::ops::Range<f32>) -> Option<Hold> {
+        let dir = flat(dir).normalize_or_zero();
+        if dir == Vec3::ZERO {
+            return None;
+        }
+        // Close to the edge first: behind a narrow shelf there is often a wall.
+        [0.42, 0.56, 0.74].into_iter().find_map(|ahead| {
+            let top = c.ph.ray(feet + dir * ahead + Vec3::Y * height.end, Vec3::NEG_Y, height.end - height.start)?;
+            // Hillsides have no edge to hold on to.
+            let slope = c.w.hillside(top.col);
+            if slope || top.normal.y.abs() < 0.8 || top.t < 0.02 {
+                return None;
+            }
+            let low = feet.with_y(top.point.y - 0.09);
+            let face = c.ph.ray(low, dir, ahead + 0.05)?;
+            let normal = flat(face.normal).normalize_or_zero();
+            let normal = if normal.dot(dir) > 0.0 { -normal } else { normal };
+            if face.normal.y.abs() > 0.35 || normal.dot(dir) > -0.5 {
+                return None;
+            }
+            let at = face.point.with_y(top.point.y);
+            let over = low + Vec3::Y * 0.2;
+            if c.ph.ray(over, dir, face.t + 0.12).is_some() || !Self::clear(c.ph, feet + Vec3::Y * 1.0, over) {
+                return None;
+            }
+            // Marked edges have rules of their own.
+            let marked = c.w.ledges.iter().any(|l| {
+                let q = l.a + (l.b - l.a) * ((at - l.a).dot(l.b - l.a) / (l.b - l.a).length_squared().max(1e-4)).clamp(0.0, 1.0);
+                q.distance(at) < SAME_EDGE
+            });
+            (!marked).then_some(Hold::Rim { at, normal, col: top.col })
+        })
+    }
+    /// Unmarked edge within reach while in the air.
+    fn find_rim(&self, c: &Ctx) -> Option<Hold> {
+        let dir = if c.wish.length() > 0.3 { c.wish } else { yaw_dir(self.yaw) };
+        let feet = self.body();
+        let h = self.rim(c, feet, dir, 0.35..REACH)?;
+        let s = self.spot(c.w, h)?;
+        let up = s.feet.y + HANG_DROP - feet.y;
+        let rise = if self.vel.y > 0.0 { self.vel.y * self.vel.y / (2.0 * G_UP) } else { 0.0 };
+        let way_up = self.mantle_from(c, h, feet);
+        if rise > up - 0.02 && way_up.is_some() {
+            return None;
+        }
+        (Self::fits(c.ph, s) || way_up.is_some()).then_some(h)
+    }
+    fn find_edge(&self, c: &Ctx) -> Option<Hold> {
+        self.find_ledge(c).or_else(|| self.find_rim(c))
+    }
     /// Ledge of the platform she is standing on, to lower herself.
     fn ledge_below(&self, c: &Ctx) -> Option<Hold> {
         c.w.ledges.iter().enumerate().find_map(|(i, l)| {
@@ -1069,12 +1133,10 @@ impl Player {
         self.tilt = Quat::IDENTITY;
         (self.vel, self.grounded, self.crouching, self.stride) = (Vec3::ZERO, false, false, 0.0);
         self.peak = body.y;
-        if let Hold::Ledge { i, .. } = h {
-            let l = c.w.ledges[i];
+        if !matches!(h, Hold::Wall { .. }) {
             let height = s.feet.y + HANG_DROP - body.y;
             let cramped = !Self::fits(c.ph, s);
-            if l.top
-                && (cramped || (height < 1.1 && falling > -9.0))
+            if (cramped || (height < 1.1 && falling > -9.0))
                 && let Some(m) = self.mantle_from(c, h, body)
             {
                 c.sfx(Sfx::LedgeGrab, self.pos);
@@ -1114,6 +1176,12 @@ impl Player {
     }
 
     fn hang(&mut self, c: &mut Ctx, h: Hold) {
+        // What she holds may be on the move.
+        let h = match h {
+            Hold::Rim { at, normal, col } => Hold::Rim { at: at + c.ph.motion(col, at), normal, col },
+            _ => h,
+        };
+        self.act = Act::Hang(h);
         let Some(s) = self.hold_at(c, h) else { return self.fall(None) };
         if self.state == MoveState::LedgeSlip {
             return self.slipping(c, h);
@@ -1129,6 +1197,7 @@ impl Player {
         }
         match h {
             Hold::Ledge { i, s: at } => self.shimmy(c, i, at, s, stick),
+            Hold::Rim { .. } => self.shimmy_rim(c, h, s, stick),
             Hold::Wall { i, u, v } => self.climb(c, i, u, v, stick),
         }
     }
@@ -1194,6 +1263,49 @@ impl Player {
         self.anim.shimmy = if speed != 0.0 { side } else { 0.0 };
         self.swap(if speed != 0.0 { MoveState::LedgeShimmy } else { MoveState::LedgeHang });
         self.limbs_follow(c, Hold::Ledge { i, s: at }, right_of(-s.normal) * speed);
+    }
+    /// Along an edge that nobody marked: her hands feel for it step by step, around corners and curves.
+    fn shimmy_rim(&mut self, c: &mut Ctx, h: Hold, s: Spot, stick: Vec2) {
+        self.up_held = if stick.y > 0.6 && stick.x.abs() < 0.5 { self.up_held + c.dt } else { 0.0 };
+        if self.up_held > 0.3 && self.t > 0.3 && self.pull_up(c, h) {
+            return;
+        }
+        let side = stick.x.signum();
+        let mut speed = 0.0;
+        if stick.x.abs() > 0.35 {
+            let along = right_of(-s.normal) * side;
+            let level = HANG_DROP - 0.12..HANG_DROP + 0.12;
+            let at = |h: Hold| self.spot(c.w, h).filter(|s| Self::fits(c.ph, *s)).map(|t| (h, t));
+            // There has to be something to hold for the leading hand too.
+            let hand = self.rim(c, s.feet + along * HAND_ROOM, -s.normal, level.clone()).is_some();
+            let next = self.rim(c, s.feet + along * SHIMMY * stick.x.abs() * c.dt, -s.normal, level.clone()).filter(|_| hand).and_then(at);
+            if let Some((next, _)) = next {
+                self.act = Act::Hang(next);
+                self.hold_pos(c.w, next);
+                speed = SHIMMY * side
+            } else {
+                let wall = s.feet - s.normal * WALL_GAP;
+                let outer = wall + along * (HAND_ROOM + WALL_GAP + 0.12) - s.normal * HAND_ROOM;
+                let turned = [(s.feet, along, 0.0), (outer, -along, 0.22)].into_iter().find_map(|(feet, dir, arc)| {
+                    let (to, t) = self.rim(c, feet, dir, level.clone()).and_then(at)?;
+                    // Round the corner and not back to where she is.
+                    (t.normal.dot(s.normal) < 0.7).then_some(Path {
+                        from: self.pos,
+                        yaw: self.yaw,
+                        to,
+                        t: 0.0,
+                        dur: 0.42,
+                        arc: (s.normal + t.normal).normalize_or_zero() * arc,
+                    })
+                });
+                if let Some(p) = turned.or_else(|| self.near(c, h, s, along)) {
+                    return self.start_path(p, MoveState::LedgeShimmy, side);
+                }
+            }
+        }
+        self.anim.shimmy = if speed != 0.0 { side } else { 0.0 };
+        self.swap(if speed != 0.0 { MoveState::LedgeShimmy } else { MoveState::LedgeHang });
+        self.limbs_follow(c, h, right_of(-s.normal) * speed);
     }
     fn swap(&mut self, s: MoveState) {
         if self.state != s {
@@ -1316,6 +1428,7 @@ impl Player {
                 }
                 l.center.y + l.half_h
             }
+            Hold::Rim { at, .. } => at.y,
         };
         let top = (s.feet - s.normal * (WALL_GAP + RADIUS + 0.08)).with_y(edge);
         let floor = c.ph.ray(top + Vec3::Y * 0.6, Vec3::NEG_Y, 1.0).filter(|g| g.normal.y > 0.6)?;
@@ -1363,7 +1476,8 @@ impl Player {
             if self.pull_up(c, h) {
                 return;
             }
-            if let Some(to) = self.best_hold(c, h, s, Vec3::Y, 0.5..2.3, 0.0..0.0) {
+            let above = || self.rim(c, s.feet, -s.normal, HANG_DROP + 0.5..HANG_DROP + 1.9).filter(|h| self.spot(c.w, *h).is_some_and(|s| Self::fits(c.ph, s)));
+            if let Some(to) = self.best_hold(c, h, s, Vec3::Y, 0.5..2.3, 0.0..0.0).or_else(above) {
                 return self.leap(c, to, s);
             }
             if let Hold::Wall { i, u, v } = h {
@@ -1373,7 +1487,7 @@ impl Player {
                 }
             }
             // Nothing above: a plain jump away needs an explicit pull back, so she does not leap into the void by accident.
-            if stick.y > 0.3 || matches!(h, Hold::Ledge { .. }) {
+            if stick.y > 0.3 || !matches!(h, Hold::Wall { .. }) {
                 return;
             }
         }
@@ -1481,7 +1595,7 @@ impl Player {
         let (right, wall) = (right_of(-s.normal), s.feet - s.normal * WALL_GAP);
         let at = |x: f32, y: f32, out: f32| wall + right * x + Vec3::Y * y + s.normal * out;
         match h {
-            Hold::Ledge { .. } => {
+            Hold::Ledge { .. } | Hold::Rim { .. } => {
                 [at(-0.2, HANG_DROP, 0.0), at(0.2, HANG_DROP, 0.0), at(-0.13, 0.42, 0.06 - recess), at(0.13, 0.3, 0.06 - recess)]
             }
             Hold::Wall { .. } => [at(-0.24, 1.72, 0.03), at(0.24, 1.6, 0.03), at(-0.16, 0.3, 0.06), at(0.16, 0.45, 0.06)],
@@ -1910,6 +2024,7 @@ impl Player {
     fn find_prompt(&self, c: &Ctx) -> Option<&'static str> {
         match self.act {
             Act::Hang(_) if self.state == MoveState::LedgeSlip => return Some("prompt.recover"),
+            Act::Hang(h @ Hold::Rim { .. }) if self.mantle_from(c, h, self.pos).is_some() => return Some("prompt.climb"),
             Act::Hang(Hold::Ledge { i, .. }) if c.w.ledges.get(i).is_some_and(|l| l.top) => return Some("prompt.climb"),
             Act::Pole(_) => return Some("prompt.launch"),
             Act::Rope(_) => return Some("prompt.release_rope"),
@@ -2008,7 +2123,7 @@ impl Player {
         for t in [HANDS_OUT * 0.5, HANDS_OUT] {
             self.pos = pos + flat(vel) * t + Vec3::Y * rise_at(vel.y, t);
             self.vel.y = vel.y - if vel.y > 0.0 { G_UP } else { G_DOWN } * t;
-            if let Some(h) = self.find_ledge(c).or_else(|| self.find_wall(c, 0.45)) {
+            if let Some(h) = self.find_edge(c).or_else(|| self.find_wall(c, 0.45)) {
                 let g = self.grips(c, h);
                 found = (Some([g[0], g[1]]), Some([g[2], g[3]]));
             } else if let Some(s) = self.find_pole(c) {
@@ -2621,9 +2736,11 @@ mod tests {
     }
     #[test]
     fn a_short_tap_on_glass_is_a_whole_jump() {
-        let peak = |device| {
+        let peak = |device, block| {
             let mut r = Rig::new(Vec3::ZERO);
-            r.solid(vec3(-2.0, 0.0, 2.0), vec3(2.0, 1.0, 6.0));
+            if block {
+                r.solid(vec3(-2.0, 0.0, 2.0), vec3(2.0, 1.0, 6.0));
+            }
             r.held.device = device;
             r.run(5, IDLE).press(jump).run(1, FWD).let_go(jump);
             let mut peak = 0.0f32;
@@ -2636,7 +2753,7 @@ mod tests {
             }
             (peak, r.p.pos.y)
         };
-        let ((touch, on), (key, _)) = (peak(Device::Touch), peak(Device::KeyboardMouse));
+        let ((touch, on), (key, _)) = (peak(Device::Touch, true), peak(Device::KeyboardMouse, false));
         assert!((touch - JUMP_HEIGHT).abs() < 0.08 && (on - 1.0).abs() < 0.02, "{touch} {on}");
         assert!(key < 0.9, "{key}");
     }
@@ -2958,10 +3075,61 @@ mod tests {
         r.press(interact).run(16, IDLE);
         assert_eq!(r.p.state, Interact, "pressed just before landing");
     }
+    // ---------- Edges that nobody marked ----------
+    #[test]
+    fn climbs_anything_within_her_reach() {
+        for h in [1.6, 2.2, 2.9, 3.4] {
+            let mut r = Rig::new(Vec3::ZERO);
+            r.solid(vec3(-3.0, 0.0, 2.0), vec3(3.0, h, 30.0));
+            r.run(18, FWD).press(jump).run(100, FWD);
+            assert!(r.p.pos.y > h - 0.05 && r.p.on_ground(), "{h}: {:?} at {}", r.p.state, r.p.pos);
+        }
+        let mut r = Rig::new(Vec3::ZERO);
+        r.solid(vec3(-3.0, 0.0, 2.0), vec3(3.0, 3.8, 6.0));
+        r.run(18, FWD).press(jump).run(100, FWD);
+        assert!(r.p.pos.y < 0.1, "too high");
+    }
+    #[test]
+    fn feels_her_way_around_an_unmarked_block_both_ways() {
+        for side in [1.0, -1.0] {
+            let mut r = Rig::void(vec3(0.0, 0.0, 0.0));
+            r.solid(vec3(-1.4, 0.0, 2.0), vec3(1.4, 3.0, 5.0));
+            r.p = Player::new(vec3(0.0, 1.4, 1.5), 0.0);
+            r.p.grounded = false;
+            r.until(LedgeHang, 60, IDLE);
+            let mut faces = std::collections::BTreeSet::new();
+            for _ in 0..900 {
+                // The camera stays behind her.
+                r.cam = r.p.yaw;
+                r.run(1, (side, 0.0));
+                assert!(matches!(r.p.state, LedgeHang | LedgeShimmy), "{side}: {:?} at {}", r.p.state, r.p.pos);
+                assert!((r.p.pos.y + HANG_DROP - 3.0).abs() < 0.3);
+                faces.insert((r.p.yaw / (PI * 0.5)).round().rem_euclid(4.0) as i32);
+            }
+            assert_eq!(faces.len(), 4, "{side}: {faces:?}");
+        }
+    }
+    #[test]
+    fn a_round_pillar_can_be_climbed_from_every_side() {
+        use crate::world::level::shapes::{Buf, Frame3};
+        for k in 0..12 {
+            let a = k as f32 / 12.0 * TAU;
+            let mut r = Rig::new(vec3(a.sin(), 0.0, a.cos()) * 3.4);
+            let mut g = Buf::default();
+            g.lathe(Frame3::at(Vec3::ZERO), &[(0.84, 0.0), (0.86, 0.6), (1.18, 1.3), (1.2, 1.5), (1.2, 2.5)], 32, false);
+            g.lathe(Frame3::at(Vec3::ZERO), &[(1.2, 2.5), (0.0, 2.5)], 32, false);
+            let p: Vec<Vec3> = g.verts.iter().map(|v| Vec3::from(v.pos)).collect();
+            r.ph.add_mesh(&p, &g.idx, Surface::Stone);
+            r.cam = a + PI;
+            r.p.yaw = r.cam;
+            r.run(14, FWD).press(jump).run(110, FWD);
+            assert!(r.seen.contains(&LedgeClimb), "{k}: {:?} at {}", r.seen, r.p.pos);
+        }
+    }
     /// From wherever she jumps on the way to a bar, she gets hold of it.
     #[test]
     fn a_jump_finds_the_bar() {
-        for (z, x, up) in [(1.5, 0.0, 3.0), (2.2, 1.0, 3.0), (3.0, 0.5, 3.0), (3.6, 0.0, 2.8), (2.4, -1.4, 2.5), (4.0, 0.0, 2.5)] {
+        for (z, x, up) in [(1.5, 0.0, 3.0), (2.2, 1.0, 3.0), (3.0, 0.5, 3.0), (3.6, 0.0, 2.8), (2.4, -1.4, 2.5), (4.0, 0.0, 2.5), (4.8, 0.0, 2.6), (5.6, 0.4, 2.6), (1.0, 0.0, 2.6)] {
             let mut r = Rig::new(Vec3::ZERO);
             r.w.poles.push(Pole { a: vec3(x - 0.6, up, z), b: vec3(x + 3.0, up, z) });
             r.press(jump).run(1, FWD);

@@ -162,6 +162,32 @@ fn continue_appears_with_a_checkpoint() {
 }
 
 #[test]
+fn any_chapter_she_has_been_to_can_be_played_again() {
+    let mut b = Bench::new(Screen::Title);
+    let has = |b: &Bench, item| b.ui.rows(1280.0, 720.0).iter().any(|r| r.item == item);
+    let (first, second) = (Chapter::Prologue, Chapter::Court);
+    b.ui.set_run(Some(Run { checkpoint: 3, ..Default::default() }));
+    assert!(!has(&b, Item::Levels), "there is only one");
+    b.ui.set_run(Some(Run { chapter: second, checkpoint: 3, ..Default::default() }));
+    b.ui.shelve(Run::default());
+    b.choose(Item::Levels);
+    assert!(b.ui.screen == Screen::Levels && b.ui.live_backdrop() && !b.ui.in_game());
+    // The second one asks whether to go on, and Back leads to the list again.
+    b.choose(Item::Level(second));
+    assert!(has(&b, Item::GoOn) && has(&b, Item::StartOver) && !has(&b, Item::Level(first)));
+    b.step(&back());
+    assert!(b.ui.screen == Screen::Levels && has(&b, Item::Level(first)));
+    b.choose(Item::Level(second));
+    assert!(b.choose(Item::GoOn).contains(&UiAction::Play { chapter: second, fresh: false }));
+    b.ui.screen = Screen::Title;
+    b.wait(0.1);
+    b.choose(Item::Levels);
+    // Nothing to go on with in the first one: it starts at once.
+    assert!(b.choose(Item::Level(first)).contains(&UiAction::Play { chapter: first, fresh: true }));
+    assert_eq!(b.ui.screen, Screen::Play);
+}
+
+#[test]
 fn pages_return_to_where_they_were_opened() {
     for root in [Screen::Title, Screen::Pause] {
         let mut b = Bench::new(root);
@@ -451,6 +477,7 @@ fn text_stays_on_screen_at_every_aspect_and_language() {
         Screen::Pause,
         Screen::Controls,
         Screen::Credits,
+        Screen::Levels,
         Screen::Dead,
         Screen::Ending,
     ];
@@ -549,6 +576,8 @@ fn credits_stay_inside_their_card() {
 
 const ALL_ROWS: Context = Context {
     can_continue: true,
+    levels: &crate::chapter::Chapter::ALL,
+    picked: false,
     more: true,
     can_exit: true,
     touch: true,

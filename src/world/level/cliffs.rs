@@ -331,7 +331,7 @@ fn swing(b: &mut Builder) {
 
 fn poles(b: &mut Builder) {
     b.go(Move::Walk, vec3(2.0, HIGH, 130.6));
-    for (z, y) in [(133.6, HIGH + 3.0), (136.8, HIGH + 3.3)] {
+    for (z, y) in [(133.6, HIGH + 2.6), (136.8, HIGH + 2.9)] {
         for x in [-0.9, 4.9] {
             b.broken_column(vec3(x, HIGH - 6.0, z), 10.4, 0.42, z as i32);
         }

@@ -151,12 +151,17 @@ fn run(speed: f32, each: impl FnMut(&mut Fauna, &Presence, &Physics)) {
 #[test]
 fn nobody_jumps_or_loses_a_part() {
     let mut old: Vec<Vec3> = vec![];
-    let mut step = 0;
+    let (mut step, mut before) = (0, Vec3::ZERO);
     run(6.0, |f, guest, ph| {
+        let unseen: Vec<bool> = f.flocks.birds().map(|b| b.gone()).collect();
         f.update(STEP, guest, Vec3::ZERO, ph, &mut vec![]);
         let now = f.places();
-        for (k, (a, b)) in now.iter().zip(&old).enumerate() {
-            assert!(a.is_finite() && a.distance(*b) < 0.3, "animal {k} from {b} to {a}");
+        // Between two legs of the way she is put somewhere else, and the flowers around her spring back at once.
+        let moved = std::mem::replace(&mut before, guest.pos).distance(guest.pos) > 0.3;
+        for (k, (a, b)) in now.iter().zip(&old).enumerate().filter(|(k, _)| !moved && !unseen.get(*k).is_some_and(|u| *u)) {
+            // She runs right through a flower: it bends to the other side at once, with the bee on it.
+            let swept = a.with_y(guest.pos.y).distance(guest.pos) < 1.0 && a.distance(*b) < 0.9;
+            assert!(a.is_finite() && (swept || a.distance(*b) < 0.3), "animal {k} from {b} to {a}");
         }
         old = now;
         step += 1;

@@ -152,13 +152,13 @@ fn porch(b: &mut Builder) {
     b.start_route(vec3(0.0, PORCH, -9.0));
     b.floor(vec3(-5.0, PORCH - 1.4, -13.0), vec3(5.0, PORCH, 1.8));
     for s in [-1.0f32, 1.0] {
-        b.solid(Mat::Stone, vec3(s * 5.5 - 0.5, 1.0, -13.0), vec3(s * 5.5 + 0.5, 8.4, -1.0));
+        b.solid(Mat::Stone, vec3(s * 5.5 - 0.5, 1.0, -13.0), vec3(s * 5.5 + 0.5, 11.0, -1.0));
         b.gold_band(vec3(s * 5.0, 7.4, -12.8), vec3(s * 5.0, 7.4, -1.1), vec3(-s, 0.0, 0.0), 0.4);
         b.fire_bowl(vec3(s * 3.6, PORCH, -2.0), 1.2, AETHER);
         b.guardian(vec3(s * 3.8, PORCH, -6.4), -s * PI * 0.5, 0.7);
     }
     // The way she came is gone.
-    b.solid(Mat::Stone, vec3(-6.0, 1.0, -14.0), vec3(6.0, 8.4, -13.0));
+    b.solid(Mat::Stone, vec3(-6.0, 1.0, -14.0), vec3(6.0, 11.0, -13.0));
     terrain::rock(b, vec3(-1.6, PORCH + 0.7, -12.2), vec3(2.4, 2.0, 1.4), 301);
     terrain::rock(b, vec3(1.9, PORCH + 0.4, -12.3), vec3(2.2, 1.5, 1.2), 302);
     b.near(vec3(0.0, PORCH, -9.0), 3.0, Action::Say("say.court_1"));
@@ -345,7 +345,7 @@ fn climb(b: &mut Builder) {
         b.column(vec3(-17.1, 0.0, z), WEST - 0.6, 0.42);
     }
     b.go(Move::Walk, vec3(-16.8, WEST, line));
-    for (x, y) in [(-13.2, WEST + 3.0), (-10.0, WEST + 3.2)] {
+    for (x, y) in [(-13.3, WEST + 2.6), (-10.1, WEST + 2.8)] {
         for s in [-2.6, 2.6] {
             b.broken_column(vec3(x, -0.1, line + s), y + 1.2, 0.4, 340 + x as i32 + s as i32);
         }
@@ -395,12 +395,12 @@ fn climb(b: &mut Builder) {
     // Top of the wall. Whoever also looks south finds what somebody hid there.
     let back = W + 5.0;
     b.floor(vec3(W, TOP - 0.6, 5.0), vec3(back, TOP, 31.0));
-    b.solid(Mat::Stone, vec3(back, TOP - 1.0, 4.0), vec3(back + 1.0, 16.4, 32.0));
-    b.solid(Mat::Stone, vec3(W + 0.04, TOP - 0.6, 31.0), vec3(back, 16.4, 32.0));
-    b.solid(Mat::Stone, vec3(W + 0.04, TOP - 0.6, 4.0), vec3(back, 16.4, 5.0));
-    b.gold_band(vec3(back, 15.2, 5.1), vec3(back, 15.2, 30.9), -Vec3::X, 0.5);
+    b.solid(Mat::Stone, vec3(back, TOP - 1.0, 4.0), vec3(back + 1.0, 17.8, 32.0));
+    b.solid(Mat::Stone, vec3(W + 0.04, TOP - 0.6, 31.0), vec3(back, 17.8, 32.0));
+    b.solid(Mat::Stone, vec3(W + 0.04, TOP - 0.6, 4.0), vec3(back, 17.8, 5.0));
+    b.gold_band(vec3(back, 16.4, 5.1), vec3(back, 16.4, 30.9), -Vec3::X, 0.5);
     for z in [9.5, 15.0, 20.5] {
-        b.broken_column(vec3(W + 0.8, TOP, z), 2.0 + (z * 0.7).fract(), 0.36, z as i32 + 360);
+        b.broken_column(vec3(W + 0.8, TOP, z), 0.8 + (z * 0.7).fract() * 0.6, 0.36, z as i32 + 360);
     }
     seal(b, vec3(W + 3.0, TOP, 27.4), -Vec3::X, Flag::HighSun, None);
     b.gems(vec3(W + 3.4, TOP, 12.0), vec3(W + 3.4, TOP, 18.0), 3, 0.0);

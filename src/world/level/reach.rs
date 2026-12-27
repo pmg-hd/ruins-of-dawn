@@ -1,0 +1,261 @@
+//! Everywhere she can get to with the real controls: running, jumping and climbing in every direction from every place she reaches.
+//! She climbs whatever her hands find, so this is what tells whether a gate can be passed by without opening it.
+//! `cargo test reach_ -- --ignored --nocapture`, a minute or two for each chapter.
+use super::build::Flag;
+use crate::{
+    chapter::Chapter,
+    player::{Player, RUN},
+    types::*,
+    world::{World, physics::Physics},
+};
+use std::collections::HashSet;
+use std::f32::consts::PI;
+
+const DT: f32 = 1.0 / 60.0;
+const CELL: f32 = 0.8;
+type Key = [i32; 3];
+fn key(p: Vec3) -> Key {
+    (p / vec3(CELL, 0.7, CELL)).round().as_ivec3().to_array()
+}
+
+struct Scout {
+    w: World,
+    ph: Physics,
+    /// Where she fell out of the world.
+    lost: Vec<(Vec3, Vec3)>,
+    /// The place it is looking around from.
+    at: Vec3,
+    /// What she did since, to tell how she fell.
+    log: Vec<(MoveState, Vec3)>,
+}
+impl Scout {
+    fn new(chapter: Chapter, flags: &[Flag]) -> Self {
+        let mut ph = Physics::new();
+        let mut w = World::from_level(super::build(chapter), &mut ph);
+        w.restore_deeds(0, flags, &mut ph);
+        let at = w.checkpoints[0].pos;
+        (0..200).for_each(|_| w.update(DT, &mut ph, at, 0, &mut vec![]));
+        ph.step(DT);
+        Self { w, ph, lost: vec![], at, log: vec![] }
+    }
+    fn step(&mut self, p: &mut Player, dir: Vec3, mv: Vec2, jump: bool) {
+        let jump = Btn { held: true, pressed: jump, released: false };
+        let i = Input { mv, jump, ..Default::default() };
+        p.update(DT, &i, dir_yaw(dir), None, &mut self.w, &mut self.ph, &mut vec![]);
+        self.log.push((p.state, p.pos));
+    }
+    fn stands(p: &Player) -> bool {
+        p.on_ground() && matches!(p.state, MoveState::Ground | MoveState::Land | MoveState::HardLand)
+    }
+    /// Plays on in one direction until she stands again. Hanging, she goes on in all the ways there are.
+    fn play(&mut self, mut p: Player, dir: Vec3, depth: u32, out: &mut Vec<Vec3>) {
+        for _ in 0..260 {
+            self.step(&mut p, dir, Vec2::Y, false);
+            match p.state {
+                MoveState::Dead => {
+                    if p.pos.y < self.w.kill_y(p.pos) {
+                        self.lost.push((self.at, p.pos));
+                        if std::env::var("FALLS").is_ok() {
+                            let log: Vec<_> = self.log.iter().rev().take(150).rev().step_by(4).map(|(s, p)| format!("{s:?}{p:.2}")).collect();
+                            println!("FALL {:.2}: {}", self.at, log.join(" "));
+                        }
+                    }
+                    return;
+                }
+                MoveState::LedgeHang | MoveState::LedgeSlip | MoveState::WallClimb | MoveState::PoleSwing if depth < 3 => {
+                    return self.hang(p, depth, out);
+                }
+                _ if Self::stands(&p) => return out.push(p.pos),
+                _ => {}
+            }
+        }
+    }
+    fn hang(&mut self, p: Player, depth: u32, out: &mut Vec<Vec3>) {
+        for mv in [Vec2::Y, Vec2::X, -Vec2::X, -Vec2::Y] {
+            let mut p = p.clone();
+            let mut last = p.pos;
+            for t in 1..700 {
+                let face = yaw_dir(p.yaw);
+                // Along the edge until it ends, and from there up or on to the next one.
+                let stuck = t % 40 == 0 && std::mem::replace(&mut last, p.pos).distance(p.pos) < 0.05;
+                let jump = t % 40 == 20 && (mv.x == 0.0 || stuck);
+                self.step(&mut p, face, mv, jump || (stuck && mv.x != 0.0));
+                if matches!(p.state, MoveState::Dead) {
+                    break;
+                }
+                if matches!(p.state, MoveState::Fall | MoveState::Jump) {
+                    self.play(p, face * if mv.y < 0.0 { -1.0 } else { 1.0 }, depth + 1, out);
+                    break;
+                }
+                if Self::stands(&p) {
+                    out.push(p.pos);
+                    break;
+                }
+            }
+        }
+    }
+    fn explore(&mut self, at: Vec3) -> Vec<Vec3> {
+        self.at = at;
+        self.log.clear();
+        let mut out = vec![];
+        let mut edge = false;
+        let ways: Vec<Vec3> = (0..8).map(|k| yaw_dir(k as f32 * PI / 4.0)).collect();
+        for d in &ways {
+            let mut p = Player::new(at, dir_yaw(*d));
+            p.vel = *d * RUN;
+            for _ in 0..12 {
+                self.step(&mut p, *d, Vec2::Y, false);
+            }
+            let flat = (p.pos - at).with_y(0.0).length();
+            edge |= flat < 0.7 || !Self::stands(&p);
+            if Self::stands(&p) { out.push(p.pos) } else { self.play(p, *d, 0, &mut out) }
+        }
+        if edge {
+            for d in &ways {
+                let mut p = Player::new(at, dir_yaw(*d));
+                p.vel = *d * RUN;
+                self.step(&mut p, *d, Vec2::Y, false);
+                self.step(&mut p, *d, Vec2::Y, true);
+                self.play(p, *d, 0, &mut out);
+            }
+        }
+        out
+    }
+}
+
+/// All the places within her reach from `seeds`, with only `flags` done. Whatever is beyond `stop` is noted but not walked on from.
+fn reach(chapter: Chapter, flags: &[Flag], seeds: &[Vec3], stop: impl Fn(Vec3) -> bool) -> [Vec<(Vec3, Vec3)>; 2] {
+    const WORKERS: usize = 4;
+    let mut scouts: Vec<Scout> = std::thread::scope(|s| {
+        let all: Vec<_> = (0..WORKERS).map(|_| s.spawn(|| Scout::new(chapter, flags))).collect();
+        all.into_iter().map(|h| h.join().unwrap()).collect()
+    });
+    let mut seen: HashSet<Key> = seeds.iter().map(|p| key(*p)).collect();
+    let mut open = seeds.to_vec();
+    let mut all: Vec<_> = seeds.iter().map(|p| (*p, *p)).collect();
+    while !open.is_empty() {
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        let found: Vec<(Vec3, Vec3)> = std::thread::scope(|s| {
+            let (open, next) = (&open, &next);
+            let work: Vec<_> = scouts
+                .iter_mut()
+                .map(|scout| {
+                    s.spawn(move || {
+                        let mut out = vec![];
+                        while let Some(p) = open.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
+                            out.extend(scout.explore(*p).into_iter().map(|q| (*p, q)));
+                        }
+                        out
+                    })
+                })
+                .collect();
+            work.into_iter().flat_map(|h| h.join().unwrap()).collect()
+        });
+        open.clear();
+        for (from, p) in found {
+            if seen.insert(key(p)) {
+                all.push((from, p));
+                if !stop(p) {
+                    open.push(p);
+                }
+            }
+        }
+    }
+    [all, scouts.into_iter().flat_map(|s| s.lost).collect()]
+}
+
+/// Groups of places, for the report.
+fn cells(places: &[(Vec3, Vec3)], size: f32) -> String {
+    let mut c = std::collections::BTreeMap::<Key, (usize, Vec3, Vec3)>::new();
+    for (from, p) in places {
+        c.entry((*p / size).round().as_ivec3().to_array()).or_insert((0, *from, *p)).0 += 1;
+    }
+    c.values().take(60).map(|(n, a, b)| format!("  {b:.1} from {a:.1} and {} more\n", n - 1)).collect()
+}
+
+/// The shortest way to the first of the places that `there` takes.
+fn way(places: &[(Vec3, Vec3)], there: impl Fn(Vec3) -> bool) -> Option<Vec<Vec3>> {
+    let from: std::collections::HashMap<Key, Vec3> = places.iter().map(|(a, b)| (key(*b), *a)).collect();
+    let mut at = places.iter().map(|p| p.1).find(|p| there(*p))?;
+    let mut out = vec![at];
+    while let Some(a) = from.get(&key(at)).filter(|a| key(**a) != key(at)) {
+        at = *a;
+        out.push(at);
+    }
+    out.reverse();
+    Some(out)
+}
+fn tell(w: &[Vec3]) -> String {
+    let steep = |k: usize| k == 0 || k + 1 == w.len() || (w[k].y - w[k - 1].y).abs() > 0.4 || w[k].distance(w[k - 1]) > 1.8;
+    (0..w.len()).filter(|k| steep(*k)).map(|k| format!("{:.1}", w[k])).collect::<Vec<_>>().join(" > ")
+}
+
+/// For looking into it: `REACH="chapter|flag,flag|x,y,z|x0,y0,z0,x1,y1,z1;..."` tells the way from a place into each box.
+#[test]
+#[ignore = "a tool"]
+fn reach_tool() {
+    let q = std::env::var("REACH").expect("REACH");
+    let mut q = q.split('|');
+    let chapter = Chapter::from_code(q.next().unwrap()).unwrap();
+    let names: Vec<_> = q.next().unwrap().split(',').collect();
+    let flags: Vec<_> = Flag::ALL.into_iter().filter(|f| names.contains(&format!("{f:?}").as_str())).collect();
+    let num = |s: &str| s.split(',').map(|v| v.trim().parse::<f32>().unwrap()).collect::<Vec<_>>();
+    let seed = num(q.next().unwrap());
+    let boxes: Vec<_> = q.next().unwrap().split(';').map(num).collect();
+    let [r, lost] = reach(chapter, &flags, &[vec3(seed[0], seed[1], seed[2])], |_| false);
+    println!("{} places", r.len());
+    println!("falls out of the world: {}\n{}", lost.len(), cells(&lost, 8.0));
+    for b in boxes {
+        let inside = |p: Vec3| p.cmpgt(vec3(b[0], b[1], b[2])).all() && p.cmplt(vec3(b[3], b[4], b[5])).all();
+        println!("{b:?}: {}\n", way(&r, inside).map_or("no way".into(), |w| tell(&w)));
+    }
+}
+
+/// Shortcuts are welcome, but nobody gets past a gate that is still shut, and nobody climbs out of the world.
+fn holds(chapter: Chapter, stages: &[(&str, &[Flag], Vec3, [Vec3; 2])]) {
+    let mut faults = vec![];
+    for (name, flags, seed, [lo, hi]) in stages {
+        let beyond = |p: Vec3| p.cmpgt(*lo).all() && p.cmplt(*hi).all();
+        let [places, lost] = reach(chapter, flags, &[*seed], beyond);
+        println!("{name}: {} places", places.len());
+        assert!(places.len() > 200, "{name}: she cannot leave the start");
+        if let Some(w) = way(&places, beyond) {
+            faults.push(format!("{name}: passed by {}", tell(&w)));
+        }
+        if !lost.is_empty() {
+            faults.push(format!("{name}: falls out of the world\n{}", cells(&lost, 8.0)));
+        }
+    }
+    assert!(faults.is_empty(), "\n{}", faults.join("\n"));
+}
+
+#[test]
+#[ignore = "a minute"]
+fn reach_stops_at_the_gates_of_the_desert() {
+    use Flag::*;
+    let all = [TilesOpen, ClockOpen, TilesSun, ClockSun, HighSun, RootsOpen, RootsWon, SeedTaken];
+    let north = |z: f32| [vec3(-90.0, -5.0, z), vec3(90.0, 60.0, 300.0)];
+    holds(
+        Chapter::Court,
+        &[
+            ("court", &all[..0], vec3(0.0, 0.0, 5.0), north(46.5)),
+            ("roots", &all[..7], vec3(0.0, 0.0, 66.0), north(86.0)),
+            ("gorge", &all, vec3(0.0, 0.0, 90.0), north(153.0)),
+        ],
+    );
+}
+#[test]
+#[ignore = "two minutes"]
+fn reach_stops_at_the_gates_of_the_prologue() {
+    use Flag::*;
+    let all = [ClearingWon, WestSeal, EastSeal, DoorOpen, AlcoveOpen, PuzzleSolved];
+    let inside = |z: f32| [vec3(-9.5, 17.0, z), vec3(9.5, 60.0, 372.0)];
+    holds(
+        Chapter::Prologue,
+        &[
+            ("clearing", &all[..1], vec3(0.0, 18.1, 155.0), inside(203.0)),
+            ("temple", &all[..4], vec3(0.0, 20.0, 210.0), inside(279.0)),
+            ("guard", &all, vec3(0.0, 20.0, 281.4), inside(303.0)),
+        ],
+    );
+}

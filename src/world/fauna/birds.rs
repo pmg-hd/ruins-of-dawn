@@ -300,6 +300,11 @@ impl Bird {
     pub fn seated(&self) -> bool {
         !matches!(self.act, Act::Fly | Act::Gone)
     }
+    /// Out of sight: it comes back from somewhere else.
+    #[cfg(test)]
+    pub fn gone(&self) -> bool {
+        self.act == Act::Gone
+    }
     pub fn startled(&self) -> bool {
         self.act == Act::Tense
     }

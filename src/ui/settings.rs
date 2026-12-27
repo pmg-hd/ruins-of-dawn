@@ -39,6 +39,13 @@ pub struct Run {
     pub left: Option<u64>,
 }
 
+impl Run {
+    /// There is something to go on with.
+    pub fn begun(&self) -> bool {
+        self.checkpoint > 0 || !self.deeds.is_empty() || !self.taken.is_empty()
+    }
+}
+
 /// Where the window was when it was last a window; its middle also tells the monitor for full screen.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Placement {
@@ -208,6 +215,8 @@ pub struct Settings {
     pub stick_known: bool,
     /// Offered as "Continue" on the title screen.
     pub run: Option<Run>,
+    /// The runs of the other chapters she has been to, one each.
+    pub shelf: Vec<Run>,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -227,6 +236,7 @@ impl Default for Settings {
             stick: StickView::default(),
             stick_known: false,
             run: None,
+            shelf: vec![],
         }
     }
 }
@@ -302,6 +312,7 @@ impl Settings {
             "stick": name_of(&STICKS, self.stick),
             "stick_known": self.stick_known,
             "run": self.run,
+            "shelf": self.shelf,
         });
         serde_json::to_string_pretty(&all).unwrap_or_default()
     }
@@ -361,6 +372,30 @@ impl Settings {
             ..Default::default()
         });
         self.run = s.get("run").or(first_versions);
+        // One by one: a chapter that this version does not know costs no other.
+        let shelf = s.get::<Vec<Value>>("shelf").unwrap_or_default();
+        self.shelf = shelf.into_iter().filter_map(|r| serde_json::from_value(r).ok()).collect();
+    }
+
+    /// Makes `run` the one to go on with. The one of another chapter is kept aside.
+    pub fn put_run(&mut self, run: Run) {
+        self.shelf.retain(|r| r.chapter != run.chapter);
+        let old = self.run.replace(run);
+        self.shelve(old);
+    }
+    /// Keeps a run for later, without going on with it.
+    pub fn shelve(&mut self, run: Option<Run>) {
+        let Some(run) = run.filter(|r| self.run.as_ref().is_none_or(|now| now.chapter != r.chapter)) else { return };
+        self.shelf.retain(|r| r.chapter != run.chapter);
+        self.shelf.push(run);
+    }
+    pub fn run_of(&self, chapter: Chapter) -> Option<&Run> {
+        self.run.iter().chain(&self.shelf).find(|r| r.chapter == chapter)
+    }
+    /// Every chapter up to the furthest she has been to.
+    pub fn reached(&self) -> &'static [Chapter] {
+        let far = self.run.iter().chain(&self.shelf).map(|r| r.chapter as usize).max();
+        &Chapter::ALL[..far.map_or(0, |n| n + 1)]
     }
 
     /// Applies the saved options, if any.
@@ -433,6 +468,7 @@ mod tests {
                 left: Some(1_800_000_000),
                 ..Default::default()
             }),
+            shelf: vec![Run { chapter: Chapter::Court, checkpoint: 5, ..Default::default() }],
         };
         for a in [a, Settings::default()] {
             let mut b = Settings::default();
@@ -468,6 +504,27 @@ mod tests {
         assert_eq!(s, old);
         s.merge_json(r#"{"checkpoint":2,"run":{"checkpoint":7}}"#);
         assert_eq!(s.run.map(|r| r.checkpoint), Some(7));
+    }
+
+    #[test]
+    fn every_chapter_keeps_its_own_run() {
+        let run = |chapter, checkpoint| Run { chapter, checkpoint, ..Default::default() };
+        let (first, second) = (Chapter::Prologue, Chapter::Court);
+        let mut s = Settings::default();
+        assert!(s.reached().is_empty());
+        s.put_run(run(second, 7));
+        assert_eq!(s.reached(), [first, second], "files from before there was a shelf");
+        s.put_run(run(first, 1));
+        s.put_run(run(first, 2));
+        assert_eq!((s.run_of(first), s.run_of(second)), (Some(&run(first, 2)), Some(&run(second, 7))));
+        let mut read = Settings::default();
+        read.merge_json(&s.to_json());
+        assert_eq!(read, s);
+        read.merge_json(r#"{"run":{"checkpoint":2},"shelf":[{"chapter":"moon"},{"chapter":"court","checkpoint":5}]}"#);
+        assert_eq!(read.shelf, [run(second, 5)]);
+        s.put_run(run(second, 8));
+        s.shelve(Some(run(first, 0)));
+        assert_eq!((s.run.clone(), s.shelf.clone()), (Some(run(second, 8)), vec![run(first, 0)]));
     }
 
     #[test]

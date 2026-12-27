@@ -63,9 +63,9 @@ pub fn height(p: Vec2) -> f32 {
         return up;
     }
     // Sheer up to the shoulders, in two steps like all the rock around here.
-    let foot = d.clamp(0.0, 2.2) * 3.4 + (d - 3.4).clamp(0.0, 1.6) * 3.9;
+    let foot = d.clamp(0.0, 2.2) * 3.4 + (d - 3.4).clamp(0.0, 1.6) * 5.8;
     let rim = foot + smooth(5.0, 30.0, d) * 5.0 + fbm(vec3(p.x, 19.0, p.y) * 0.05) * smooth(5.0, 16.0, d) * 5.0;
-    let rim = if over_the_hall(p) { rim.max(15.4) } else { rim };
+    let rim = if over_the_hall(p) { rim.max(18.0) } else { rim };
     let edge = (p.x - LAND.0.x).min(LAND.1.x - p.x).min(LAND.1.y - p.y);
     let k = smooth(4.0, 26.0, edge);
     up + (super::court::dunes_at(p) - 0.35) * (1.0 - k) + rim * k
@@ -132,7 +132,7 @@ fn land(b: &mut Builder) {
                 g.vert(v, n, uv, c, 0.0)
             });
             g.tri(ids[0], ids[1], ids[2]);
-            if far < 9.0 {
+            if far < 14.0 {
                 let h = &mut hulls[(mat == Mat::Rock) as usize];
                 let ids = p.map(|v| h.vert(v, n, [0.0; 2], Vec3::ONE, 0.0));
                 h.tri(ids[0], ids[1], ids[2]);
@@ -140,7 +140,8 @@ fn land(b: &mut Builder) {
         }
     }
     for (h, s) in hulls.iter().zip([Surface::Grass, Surface::Stone]) {
-        b.mesh_hull(h, s);
+        let col = b.mesh_hull(h, s);
+        b.level.slopes.push(col);
     }
     for ((area, mat), g) in parts {
         b.area = area;
@@ -194,7 +195,7 @@ fn gorge(b: &mut Builder) {
     b.sentry(SpawnKind::Sentinel, vec3(-6.0, 0.0, 140.0), 25, Watch::Round(vec3(-6.0, 0.0, 134.0), vec3(-6.0, 0.0, 146.0)));
     b.trigger(Aabb::new(vec3(-14.0, -3.0, 94.0), vec3(14.0, 5.0, 148.0)), Action::Wake(25));
 
-    for (x, z, r, seed) in [(-9.6, 95.0, 1.5, 601), (9.9, 109.6, 1.7, 602), (-9.0, 137.6, 1.7, 603), (9.4, 142.0, 1.4, 604), (9.7, 117.4, 0.9, 605)] {
+    for (x, z, r, seed) in [(-8.0, 95.0, 1.3, 601), (9.2, 109.6, 0.85, 602), (-8.2, 137.6, 1.3, 603), (8.2, 142.0, 1.3, 604), (9.2, 117.4, 0.8, 605)] {
         terrain::rock(b, vec3(x, 0.2, z), vec3(r * 1.2, r, r), seed);
     }
     b.broken_column(vec3(-5.4, -0.2, 93.4), 3.0, 0.5, 611);
@@ -219,13 +220,13 @@ fn aqueduct(b: &mut Builder) {
     b.ledge(vec3(face, TOWER, 105.0), vec3(face, TOWER, 109.0), Vec3::X, true);
     b.near(vec3(-11.0, TOWER, 107.0), 2.4, Action::Say("say.wadi_aqueduct"));
     let wall = -11.0;
-    b.solid(Mat::Stone, vec3(-15.0, -1.0, 111.4), vec3(wall, 10.6, 123.0));
-    b.gold_band(vec3(wall, 9.9, 111.5), vec3(wall, 9.9, 122.9), Vec3::X, 0.4);
-    b.solid(Mat::Stone, vec3(-15.0, TOWER - 1.0, 103.0), vec3(wall - 0.6, 10.6, 104.0));
+    b.solid(Mat::Stone, vec3(-15.0, -1.0, 111.4), vec3(wall, 13.8, 123.0));
+    b.gold_band(vec3(wall, 12.6, 111.5), vec3(wall, 12.6, 122.9), Vec3::X, 0.4);
+    b.solid(Mat::Stone, vec3(-15.0, TOWER - 1.0, 103.0), vec3(wall - 0.6, 13.8, 104.0));
     let edge = wall + 0.3;
     let e = |z: f32, y: f32| vec3(edge, y, z);
     // The first one reaches back over the roof of the tower.
-    b.solid(Mat::Stone, vec3(-15.0, TOWER, 108.6), vec3(wall, 10.6, 111.5));
+    b.solid(Mat::Stone, vec3(-15.0, TOWER, 108.6), vec3(wall, 13.8, 111.5));
     b.shelf(e(108.9, 7.9), e(114.4, 7.9), Vec3::X, false);
     b.shelf(e(116.0, 8.3), e(120.6, 8.3), Vec3::X, true);
     b.go(Move::Walk, vec3(0.0, CANAL, 101.0));
@@ -298,7 +299,13 @@ fn cistern(b: &mut Builder) {
             b.brazier(vec3(FRONT.0 - 1.6, -0.1, DOOR + s * 4.4), 1.2);
         }
         b.solid(Mat::Stone, vec3(FRONT.0 - 1.7, 7.2, DOOR - 4.0), vec3(FRONT.0 + 0.1, 8.0, DOOR + 4.0));
-        b.gold_band(vec3(FRONT.0, 13.4, DOOR - 6.5), vec3(FRONT.0, 13.4, DOOR + 6.5), -Vec3::X, 0.6);
+        // Its foot and its flanks close the gap to the rock.
+        b.solid(Mat::Stone, vec3(16.0, -1.2, DOOR - 6.7), vec3(FRONT.0 + 0.05, -0.04, DOOR + 6.7));
+        for s in [-1.0, 1.0] {
+            let (a, c) = (DOOR + s * 4.9, DOOR + s * 6.7);
+            b.solid(Mat::Stone, vec3(15.9, -1.2, a.min(c)), vec3(FRONT.0 + 0.05, 15.4, a.max(c)));
+        }
+        b.gold_band(vec3(FRONT.0, 13.4, DOOR - 4.8), vec3(FRONT.0, 13.4, DOOR + 4.8), -Vec3::X, 0.6);
         b.floor(vec3(14.6, -1.2, DOOR - 2.6), vec3(x0, 0.0, DOOR + 2.6));
     });
     let low = PIT - 0.6;
@@ -368,7 +375,7 @@ fn cistern(b: &mut Builder) {
     // Bars along the north wall, to the loft over the entrance.
     let line = 105.6;
     b.go(Move::Walk, vec3(37.0, gallery, line));
-    for (x, y) in [(33.2, gallery + 3.0), (30.0, gallery + 3.15), (26.8, gallery + 3.3)] {
+    for (x, y) in [(33.2, gallery + 2.6), (30.0, gallery + 2.75), (26.8, gallery + 2.9)] {
         for s in [-2.4, 2.4] {
             b.column(vec3(x, PIT - 0.3, line + s), y + 1.2 - PIT + 0.3, 0.34);
         }
@@ -400,7 +407,7 @@ fn cistern(b: &mut Builder) {
 /// Wall across the gorge. Its gate opens for the water and for whoever brought it.
 fn dam(b: &mut Builder) {
     let open = vec2(6.0, 7.4);
-    b.portal_wall((-16.0, 16.0), (0.0, 15.0), DAM, open);
+    b.portal_wall((-16.0, 16.0), (0.0, 19.0), DAM, open);
     b.floor(vec3(-5.0, -1.4, 148.6), vec3(5.0, 0.0, 155.0));
     stone_gate(b, vec3(0.0, 0.0, 151.0), open, Some(Flag::Flow), Some(Flag::TreeSealed));
     if let Some(g) = b.level.gates.last_mut() {

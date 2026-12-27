@@ -26,9 +26,11 @@ pub const NEAR: f32 = 16.0;
 const WONDER: f32 = 14.0;
 /// Gates often open in pairs.
 const DOOR_REST: f32 = 6.0;
+/// What opens in a fight or right after it opens because of the fight: no riddle has been solved.
+const AFTER_FIGHT: f32 = 4.0;
 
 #[derive(Default)]
-pub struct Reader { wonder: f32, door: f32, state: MoveState, phase: Option<u8>, hunted: bool, kills: u32 }
+pub struct Reader { wonder: f32, door: f32, after: f32, boss: bool, state: MoveState, phase: Option<u8>, hunted: bool, kills: u32 }
 
 impl Reader {
     /// Reads one frame. Answers with the mood and what deserves a musical accent.
@@ -36,12 +38,14 @@ impl Reader {
         let mut out = vec![];
         self.wonder = (self.wonder - dt / WONDER).max(0.0);
         self.door = (self.door - dt).max(0.0);
+        self.after = if f.hunted || self.hunted { AFTER_FIGHT } else { (self.after - dt).max(0.0) };
+        self.boss |= f.boss.is_some();
         for e in events {
             let (sting, wonder) = match e {
                 Event::Checkpoint(_) => (Sting::Checkpoint, 0.6),
                 Event::Pickup(Pickup::Gem) => (Sting::Gem, 0.0),
                 Event::Pickup(Pickup::Secret) => (Sting::Secret, 1.0),
-                Event::Sfx(Sfx::DoorOpen, _) if self.door == 0.0 => { self.door = DOOR_REST; (Sting::PuzzleSolved, 0.8) }
+                Event::Sfx(Sfx::DoorOpen, _) if self.door == 0.0 && self.after == 0.0 => { self.door = DOOR_REST; (Sting::PuzzleSolved, 0.8) }
                 Event::Sfx(Sfx::Death, _) => (Sting::Death, 0.0),
                 // A guardian taken down unseen is no part of any fight.
                 Event::EnemyDied(_) => { self.kills += (f.hunted || self.hunted) as u32; (Sting::EnemyDown, 0.0) }
@@ -54,8 +58,12 @@ impl Reader {
         if self.state == MoveState::LedgeSlip && matches!(f.state, MoveState::LedgeHang | MoveState::LedgeShimmy) { out.push(Sting::NarrowEscape) }
         // The first phase is the entrance itself, which the piece already announces.
         if let (Some(old), Some(new)) = (self.phase, f.boss) && new > old { out.push(Sting::BossPhase) }
-        // Outrunning everybody is no victory.
-        if self.hunted && !f.hunted && std::mem::take(&mut self.kills) > 0 && f.state != MoveState::Dead { out.push(Sting::FightWon) }
+        // The fanfare belongs to the great guardians alone: after every skirmish it would wear out. The music calms down by itself then.
+        // Outrunning everybody is no victory either.
+        if self.hunted && !f.hunted {
+            let (kills, boss) = (std::mem::take(&mut self.kills), std::mem::take(&mut self.boss));
+            if kills > 0 && boss && f.state != MoveState::Dead { out.push(Sting::FightWon) }
+        }
         (self.state, self.phase, self.hunted) = (f.state, f.boss, f.hunted);
         (self.mood(&f), out)
     }
@@ -116,13 +124,19 @@ mod tests {
         let mut r = Reader::default();
         let fight = Facts { hunted: true, near: 1, ..calm() };
         assert_eq!(r.read(STEP, fight, &[Event::EnemyDied(1)]).1, [Sting::EnemyDown]);
-        assert_eq!(r.read(STEP, calm(), &[]).1, [Sting::FightWon]);
-        r.read(STEP, fight, &[]);
+        assert_eq!(r.read(STEP, calm(), &[]).1, [], "a skirmish is no triumph");
+        let boss = Facts { boss: Some(0), ..fight };
+        r.read(STEP, boss, &[]);
         assert_eq!(r.read(STEP, calm(), &[]).1, [], "she only got away");
+        r.read(STEP, boss, &[Event::EnemyDied(1)]);
+        r.read(STEP, fight, &[]);
+        assert_eq!(r.read(STEP, calm(), &[]).1, [Sting::FightWon]);
         assert_eq!(r.read(STEP, calm(), &[Event::EnemyDied(2)]).1, [Sting::EnemyDown], "nobody saw it");
         r.read(STEP, fight, &[]);
         assert_eq!(r.read(STEP, calm(), &[]).1, [], "the silent one before does not count");
         let door = [Event::Sfx(Sfx::DoorOpen, Vec3::ZERO)];
+        assert_eq!(r.read(STEP, calm(), &door).1, [], "it opens because the fight is over");
+        r.read(AFTER_FIGHT, calm(), &[]);
         assert_eq!(r.read(STEP, calm(), &door).1, [Sting::PuzzleSolved]);
         assert_eq!(r.read(STEP, calm(), &door).1, [], "the second leaf of the gate");
         r.read(STEP, Facts { state: MoveState::LedgeSlip, ..calm() }, &[]);

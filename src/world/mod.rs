@@ -126,6 +126,7 @@ pub struct World {
     /// Kaia, as of this step.
     pub guest: Presence,
     level: Level,
+    slopes: Vec<ColId>,
     cols: Vec<ColId>,
     state: puzzles::State,
     scene: level::scene::Scene,
@@ -159,6 +160,7 @@ impl World {
         let real = |l: &Ledge| Ledge { col: l.col.map(|c| cols[c.0 as usize]), ..*l };
         let block = |(k, d): (usize, &level::build::BlockDef)| Block { id: k as u32, pos: d.home, half: d.half, col: cols[d.col] };
         let mut w = Self {
+            slopes: level.slopes.iter().map(|k| cols[*k]).collect(),
             ledges: level.ledges.iter().map(real).collect(),
             walls: level.walls.clone(),
             grapples: level.grapples.clone(),
@@ -198,6 +200,10 @@ impl World {
     /// Returns how far it really moved (it collides with walls and other blocks).
     pub fn push_block(&mut self, id: u32, delta: Vec3, ph: &mut Physics) -> Vec3 {
         self.slide_block(id, delta, ph)
+    }
+    /// Bare hillside: nothing to hold on to.
+    pub fn hillside(&self, col: ColId) -> bool {
+        self.slopes.contains(&col)
     }
     pub fn kill_y(&self, pos: Vec3) -> f32 {
         level::sky::kill_height(self.level.chapter, pos)

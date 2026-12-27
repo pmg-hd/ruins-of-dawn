@@ -5,7 +5,7 @@ use super::{
     joint, models,
     motion::{bump, ease, stance, turn, wrap},
 };
-use crate::types::*;
+use crate::{types::*, world::physics::Surface};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Act {
@@ -167,8 +167,10 @@ impl Rabbit {
             if s.ph.ray(chest, d, len + 0.25).is_some() {
                 return None;
             }
-            let h = s.ph.ray(chest + d * len + Vec3::Y * 0.5, Vec3::NEG_Y, 1.4)?;
-            (h.normal.y > 0.7).then_some(h.point)
+            let earth = |far: f32| s.ph.ray(chest + d * far + Vec3::Y * 0.7, Vec3::NEG_Y, 1.6).filter(|h| h.surface == Surface::Grass);
+            // Not across the corner of a pavement either.
+            (1..10).all(|k| earth(len * k as f32 * 0.1).is_some()).then_some(())?;
+            earth(len).filter(|h| h.normal.y > 0.7 && (h.point.y - self.at.y).abs() < 0.2).map(|h| h.point)
         };
         let found = [0.0, 0.6, -0.6, 1.2, -1.2, 2.0, -2.0].into_iter().find_map(landing);
         (self.t, self.span) = (0.0, span);

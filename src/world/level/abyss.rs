@@ -94,7 +94,7 @@ fn abyss(b: &mut Builder) {
 
     // Poles.
     b.go(Move::Walk, vec3(0.0, Y, 324.6));
-    for (z, y) in [(327.8, Y + 3.0), (331.0, Y + 3.3)] {
+    for (z, y) in [(327.8, Y + 2.6), (331.0, Y + 2.9)] {
         for x in [-2.7, 2.7] {
             b.column(vec3(x, DEEP, z), y + 1.2 - DEEP, 0.4);
         }
@@ -310,7 +310,7 @@ fn upper_climb(b: &mut Builder, w: f32) {
     b.floor(vec3(-w, g2 - 0.5, 371.8), vec3(-4.4, g2, 375.0));
     b.go(Move::Walk, vec3(-5.8, g2, 376.0));
     b.go(Move::Walk, vec3(-6.1, g2, 372.2));
-    for (z, y) in [(369.2, g2 + 3.0), (366.0, g2 + 3.2)] {
+    for (z, y) in [(369.2, g2 + 2.6), (366.0, g2 + 2.8)] {
         b.pole(vec3(-w, y, z), vec3(-4.2, y, z));
         b.buf(Mat::Gold, vec3(-4.2, y, z)).tube(&[vec3(-4.2, y, z), vec3(-4.2, y + 4.0, z), vec3(-7.9, y + 6.0, z)], 0.05, 0.05, 6);
         b.go(Move::Pole, vec3(-6.1, y, z));

@@ -144,9 +144,9 @@ impl Game {
         self.stats = run.stats;
     }
 
-    /// Goes to the start of the story, which may have to be loaded first.
-    fn begin(&mut self, req: &mut Vec<Request>) {
-        if self.world.chapter() != Chapter::Prologue { return self.travel(Chapter::Prologue, Trip::NewGame, req) }
+    /// Goes to the start of a chapter, which may have to be loaded first. The run it had is replaced at the first checkpoint, no other one is.
+    fn begin(&mut self, chapter: Chapter, req: &mut Vec<Request>) {
+        if self.world.chapter() != chapter { return self.travel(chapter, Trip::NewGame, req) }
         self.new_game();
         self.ui.screen = Screen::Play;
         self.ui.open_chapter()
@@ -159,6 +159,8 @@ impl Game {
     fn luggage(&self, to: Chapter) -> Run {
         Run { chapter: to, checkpoint: 0, secrets: 0, taken: vec![], deeds: vec![], ..self.progress(None) }
     }
+    /// The run in the next chapter: whoever plays an earlier one again finds the later one as it was.
+    fn onward(&self, to: Chapter) -> Run { self.ui.run_of(to).cloned().unwrap_or_else(|| self.luggage(to)) }
     /// Skips the menu and starts the chapter that is loaded.
     pub fn start_here(&mut self) {
         self.new_game();
@@ -258,7 +260,13 @@ impl Game {
 
     fn ui_action(&mut self, a: UiAction, audio: &mut Audio, req: &mut Vec<Request>) {
         match a {
-            UiAction::NewGame => self.begin(req),
+            UiAction::NewGame => self.begin(Chapter::Prologue, req),
+            UiAction::Play { chapter, fresh: true } => self.begin(chapter, req),
+            UiAction::Play { chapter, fresh: false } => {
+                let run = self.ui.run_of(chapter).cloned();
+                self.ui.set_run(run);
+                self.ui_action(UiAction::Continue, audio, req)
+            }
             UiAction::Resume => self.ui.screen = Screen::Play,
             // The menus have already moved on to `Screen::Play` by now.
             UiAction::Continue => {
@@ -269,7 +277,7 @@ impl Game {
                 }
                 self.ui.screen = Screen::Play
             }
-            UiAction::NextChapter => if let Some(to) = self.world.chapter().next() { self.travel(to, Trip::Next(Box::new(self.luggage(to))), req) },
+            UiAction::NextChapter => if let Some(to) = self.world.chapter().next() { self.travel(to, Trip::Next(Box::new(self.onward(to))), req) },
             UiAction::RestartCheckpoint => { self.warp(self.checkpoint); self.ui.screen = Screen::Play }
             UiAction::QuitToTitle => { self.leave(None); self.new_game(); self.ui.screen = Screen::Title }
             UiAction::Exit => req.push(Request::Exit),
@@ -394,7 +402,11 @@ impl Game {
                 self.ui.stats = Some(self.stats);
                 self.ui.screen = Screen::Ending;
                 // Whoever closes the game here goes on with the next chapter.
-                if let Some(to) = self.world.chapter().next() { self.ui.set_run(Some(self.luggage(to))) }
+                if let Some(to) = self.world.chapter().next() {
+                    self.ui.set_run(Some(self.onward(to)));
+                    // From the list this chapter starts again at its beginning.
+                    self.ui.shelve(Run { chapter: self.world.chapter(), ..Default::default() })
+                }
             }
             Event::Trigger(_) | Event::HitEnemy { .. } | Event::HurtPlayer { .. } | Event::Burst(..) => {}
         } }
@@ -589,6 +601,27 @@ mod tests {
         let mut req = vec![];
         a.ui_action(UiAction::NextChapter, &mut audio, &mut req);
         assert!(matches!(req[..], [Request::Travel(Chapter::Court)]));
+
+        // The first level again leaves the second one alone, up to its end and beyond.
+        let far = Run { chapter: Chapter::Court, checkpoint: 5, gems: 30, ..Default::default() };
+        let mut again = Game::new(&gpu, &mut r, Chapter::Court);
+        (again.ui.set_run(Some(far.clone())), again.ui.shelve(Run::default()));
+        let mut req = vec![];
+        again.ui_action(UiAction::Play { chapter: Chapter::Prologue, fresh: true }, &mut audio, &mut req);
+        assert!(matches!(req[..], [Request::Travel(Chapter::Prologue)]));
+        let settings = again.ui.settings().clone();
+        let mut again = Game::new(&gpu, &mut r, Chapter::Prologue);
+        settings.shelf.into_iter().chain(settings.run).for_each(|run| again.ui.set_run(Some(run)));
+        again.arrive(Trip::NewGame);
+        assert_eq!((again.ui.screen, again.checkpoint), (Screen::Play, 0));
+        again.dispatch(vec![Event::Checkpoint(1)], &mut audio, &mut vec![]);
+        assert_eq!(again.ui.saved_run().map(|r| (r.chapter, r.checkpoint)), Some((Chapter::Prologue, 1)));
+        assert_eq!(again.ui.run_of(Chapter::Court), Some(&far));
+        again.dispatch(vec![Event::RelicTaken], &mut audio, &mut vec![]);
+        assert_eq!(again.ui.saved_run(), Some(&far));
+        assert_eq!(again.ui.run_of(Chapter::Prologue), Some(&Run::default()));
+        again.ui_action(UiAction::NextChapter, &mut audio, &mut vec![]);
+        assert!(matches!(&again.trip, Some(Trip::Next(run)) if **run == far));
 
         let mut b = Game::new(&gpu, &mut r, Chapter::Court);
         b.arrive(a.trip.take().expect("a trip"));

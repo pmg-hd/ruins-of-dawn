@@ -1,7 +1,7 @@
 //! The chapters of the story. Each one is a level of its own; what differs between them besides the place is listed here.
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Chapter {
     /// The climb to the Heart of Dawn, told as a memory. It teaches the moves.
