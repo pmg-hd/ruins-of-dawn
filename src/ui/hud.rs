@@ -476,7 +476,7 @@ impl HudState {
     }
     /// One diamond per phase; spent ones are hollow.
     fn draw_phases(&self, p: &mut Painter, c: Vec2) {
-        let phases = super::BOSS_PHASES;
+        let phases = if self.boss.value == Some("enemy.captain") { 2 } else { super::BOSS_PHASES };
         for i in 0..phases {
             let at = c + vec2((i as f32 - (phases - 1) as f32 * 0.5) * 22.0, 0.0);
             let current = i + 1 == self.boss_phase.clamp(1, phases);

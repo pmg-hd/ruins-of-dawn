@@ -13,6 +13,8 @@ pub struct Bolt {
     pub vel: Vec3,
     pub life: f32,
     pub damage: f32,
+    /// Bullet of a pistol instead of light.
+    pub lead: bool,
 }
 #[derive(Clone, Debug)]
 pub struct Wave {

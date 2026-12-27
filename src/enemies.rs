@@ -1,10 +1,12 @@
-//! Stone temple guardians and the Colossus: encounters, attack tokens, damage routing, drops and drawing.
+//! Stone temple guardians, the Colossus, and the people and dogs of the harbour: encounters, attack tokens, damage routing, drops and drawing.
 mod bodies;
 pub mod colossus;
 pub mod forge;
 pub mod guardian;
 pub mod hazards;
+mod hound;
 pub mod models;
+pub mod raiders;
 pub mod rig;
 pub mod senses;
 pub mod steer;
@@ -19,6 +21,7 @@ use colossus::Colossus;
 use guardian::Guardian;
 use hazards::Hazards;
 use models::Models;
+use raiders::Crew;
 use senses::Noise;
 
 /// At most this many guardians attack at the same time.
@@ -124,6 +127,7 @@ struct Encounter {
 #[derive(Default)]
 pub struct Enemies {
     models: Models,
+    crew: Crew,
     guardians: Vec<Guardian>,
     pub(crate) boss: Option<Colossus>,
     hazards: Hazards,
@@ -135,6 +139,8 @@ pub struct Enemies {
     watches: Vec<(usize, Watch)>,
     crouching: bool,
     cover: f32,
+    /// No tall grass around her: nothing to explain about hiding in it.
+    bare: bool,
     checkpoint: u32,
     hints: Vec<&'static str>,
     player: Vec3,
@@ -146,6 +152,10 @@ impl Enemies {
     pub fn new(gpu: &Gpu, r: &mut Renderer) -> Self {
         Self { models: Models::new(gpu, r), ..Default::default() }
     }
+    /// Loads the bodies that only some levels need.
+    pub fn enlist(&mut self, gpu: &Gpu, r: &mut Renderer, spawns: &[Spawn]) {
+        self.crew.enlist(gpu, r, spawns);
+    }
 
     pub fn update(&mut self, dt: f32, player: Vec3, w: &World, ph: &Physics, ev: &mut Vec<Event>) {
         if self.spawns.len() != w.spawns.len() {
@@ -153,6 +163,7 @@ impl Enemies {
             self.populate(&w.spawns);
         }
         (self.crouching, self.cover) = (w.guest.crouching, w.cover());
+        self.bare = !w.grass_near(player, 14.0);
         let arena = (w.boss_radius > 1.0).then_some((w.boss_center, w.boss_radius));
         self.simulate(dt, player, arena, ph, ev);
         for g in self.guardians.iter_mut().filter(|g| g.awake()) {
@@ -196,7 +207,8 @@ impl Enemies {
             g.update(&mut f, push, &mut self.tokens, &mut self.hazards);
         }
         pass_the_alarm(&mut self.guardians, player, dt);
-        teach(&self.guardians, &mut f);
+        self.crew.follow(dt, &self.guardians, player);
+        teach(&self.guardians, self.bare, &mut f);
         if let Some(b) = &mut self.boss {
             b.update(&mut f, &mut self.hazards);
         }
@@ -273,9 +285,12 @@ impl Enemies {
     fn reward(&mut self, dt: f32, ev: &[Event]) {
         for e in ev {
             let Event::EnemyDied(id) = e else { continue };
-            let Some(g) = self.guardians.iter().find(|g| g.id == *id && g.mode == guardian::Mode::Dying && g.t < dt * 1.5) else { continue };
+            let Some(g) = self.guardians.iter().find(|g| g.id == *id && matches!(g.mode, guardian::Mode::Dying | guardian::Mode::Flee) && g.t < dt * 1.5) else { continue };
             let last = !self.guardians.iter().any(|o| o.zone == g.zone && o.awake());
-            let kind = if last || g.kind == SpawnKind::Brute { Pickup::Medkit } else { Pickup::Gem };
+            if g.kind == SpawnKind::Hound && !last {
+                continue;
+            }
+            let kind = if last || matches!(g.kind, SpawnKind::Brute | SpawnKind::Captain) { Pickup::Medkit } else { Pickup::Gem };
             self.drops.push(Loot { kind, pos: g.center(), vel: Vec3::Y * 3.5, t: 0.0 });
         }
     }
@@ -283,7 +298,7 @@ impl Enemies {
     // ---------- Queries ----------
 
     pub fn targets(&self) -> Vec<Target> {
-        let mut v: Vec<_> = self.guardians.iter().filter(|g| g.awake() && g.mode != guardian::Mode::Assemble).map(Guardian::target).collect();
+        let mut v: Vec<_> = self.guardians.iter().filter(|g| g.exposed()).map(Guardian::target).collect();
         if let Some(b) = &self.boss {
             b.targets(&mut v);
         }
@@ -299,7 +314,9 @@ impl Enemies {
     }
     /// (name as i18n key, health 0..1, phase)
     pub fn boss(&self) -> Option<(&'static str, f32, u8)> {
-        self.boss.as_ref().filter(|b| b.fighting()).map(|b| ("enemy.colossus", b.health(), b.phase))
+        let captain = self.guardians.iter().find(|g| g.kind == SpawnKind::Captain && g.hunting());
+        let colossus = self.boss.as_ref().filter(|b| b.fighting()).map(|b| ("enemy.colossus", b.health(), b.phase));
+        colossus.or_else(|| captain.map(|g| ("enemy.captain", g.health(), 1 + u8::from(g.desperate()))))
     }
     /// Whether hitting that target deals extra damage or is the only thing that works right now.
     pub fn is_weak_point(&self, id: u32) -> bool {
@@ -323,10 +340,10 @@ impl Enemies {
             });
         }
     }
-    /// How far a body of that radius standing at `p` has to move to leave the stone bodies.
+    /// How far a body of that radius standing at `p` has to move to leave the bodies of the others.
     pub fn push_out(&self, p: Vec3, radius: f32) -> Vec3 {
         let boss = self.boss.iter().flat_map(Colossus::columns);
-        let bodies = self.guardians.iter().filter(|g| g.awake()).map(|g| (g.pos, g.radius() * 0.75));
+        let bodies = self.guardians.iter().filter(|g| g.exposed() || g.awake()).map(|g| (g.pos, g.radius() * 0.75));
         boss.chain(bodies).fold(Vec3::ZERO, |push, (c, r)| {
             let d = steer::flat(p - c);
             let depth = r + radius - d.length();
@@ -403,11 +420,11 @@ fn pass_the_alarm(all: &mut [Guardian], her: Vec3, dt: f32) {
 }
 
 /// Explains how to hide, and what to do with it, next to the first guardian on watch.
-fn teach(all: &[Guardian], f: &mut Field) {
+fn teach(all: &[Guardian], bare: bool, f: &mut Field) {
     let near = |d: f32| all.iter().any(|g| g.on_rounds() && g.pos.distance(f.player) < d);
     if near(9.0) && f.cover > senses::HIDDEN {
         f.hint("stealth.melee");
-    } else if near(18.0) {
+    } else if near(18.0) && !bare {
         f.hint("stealth.crouch");
     }
 }

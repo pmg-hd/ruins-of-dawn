@@ -1,0 +1,6 @@
+The raiders of the port city are built by tools/build_raiders.py from two VRoid Studio sample models published by pixiv Inc. under CC0 1.0:
+  Sakurada Fumiriya  body, face and clothes of the thug
+  HairSample Male    body, face and clothes of the gunner and the captain
+Downloaded from https://github.com/madjin/vrm-samples (vroid/beta), commit e16eb187100149a315ad92c3c9968f1d5baa6c7d.
+Licence: https://creativecommons.org/publicdomain/zero/1.0/
+Scarves, caps, hat, coat, belts, boots and the retouched textures were made for this project, and so was the whole guard dog.

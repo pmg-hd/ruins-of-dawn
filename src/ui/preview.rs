@@ -600,6 +600,17 @@ fn shots() -> Vec<Shot> {
             .prepare(|u| u.chapter = Chapter::Court)
             .lang(Lang::Es)
             .at(6.0),
+        Shot::new("harbour_chapter", Play)
+            .prepare(|u| {
+                u.chapter = Chapter::Harbour;
+                u.open_chapter();
+            })
+            .lang(Lang::Es)
+            .at(2.2),
+        Shot::new("harbour_ending", Ending)
+            .prepare(|u| u.chapter = Chapter::Harbour)
+            .lang(Lang::Es)
+            .at(6.0),
         Shot::new("ending", Ending).prepare(ended).at(6.0),
         Shot::new("ending_es_4x3", Ending)
             .size(800, 600)

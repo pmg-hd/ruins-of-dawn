@@ -9,10 +9,12 @@ pub enum Chapter {
     Prologue,
     /// The sunken court: a hub without hints, where the player finds out how to go on.
     Court,
+    /// The port city between the desert and the ice: people instead of statues, and a ship to catch.
+    Harbour,
 }
 
 impl Chapter {
-    pub const ALL: [Self; 2] = [Self::Prologue, Self::Court];
+    pub const ALL: [Self; 3] = [Self::Prologue, Self::Court, Self::Harbour];
 
     pub fn next(self) -> Option<Self> {
         Self::ALL.get(self as usize + 1).copied()
@@ -26,6 +28,7 @@ impl Chapter {
         match self {
             Self::Prologue => ["ui.chapter.prologue", "ui.chapter.prologue_name"],
             Self::Court => ["ui.chapter.court", "ui.chapter.court_name"],
+            Self::Harbour => ["ui.chapter.harbour", "ui.chapter.harbour_name"],
         }
     }
     /// Title and text of the screen after its last step.
@@ -33,12 +36,14 @@ impl Chapter {
         match self {
             Self::Prologue => ["ui.ending.title", "ui.ending.text"],
             Self::Court => ["ui.ending.court_title", "ui.ending.court_text"],
+            Self::Harbour => ["ui.ending.harbour_title", "ui.ending.harbour_text"],
         }
     }
     pub fn from_code(s: &str) -> Option<Self> {
         match s {
             "prologue" => Some(Self::Prologue),
             "court" => Some(Self::Court),
+            "harbour" => Some(Self::Harbour),
             _ => None,
         }
     }

@@ -42,6 +42,15 @@ Bird chirping sounds, syncopika, CC0 1.0
 Cave In, StarNinjas, CC0 1.0
   https://opengameart.org/content/cave-in
 
+Dog Growl, bonebrah, CC0 1.0
+  https://opengameart.org/content/dog-growl
+
+Dog Snarl Grunt Grumble, Iwan 'qubodup' Gabovitch, CC0 1.0
+  https://opengameart.org/content/dog-snarl-grunt-grumble
+
+Dog sounds, pauliuw, CC0 1.0
+  https://opengameart.org/content/dog-sounds
+
 Fantasy Sound Effects (Tinysized SFX), Vehicle (Jan Schupke), CC0 1.0
   https://opengameart.org/content/fantasy-sound-effects-tinysized-sfx
 
@@ -62,6 +71,9 @@ Impact Sounds, Kenney (www.kenney.nl), CC0 1.0
 
 Magic Words + Healing Sound Effect, Spring Spring, CC0 1.0
   https://opengameart.org/content/magic-words-healing-sound-effect
+
+Male Grunt/Yelling sounds, HaelDB, CC0 1.0
+  https://opengameart.org/content/male-gruntyelling-sounds
 
 Mechanical Sounds, BMacZero, CC0 1.0
   https://opengameart.org/content/mechanical-sounds

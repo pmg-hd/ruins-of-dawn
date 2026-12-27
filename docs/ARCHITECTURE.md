@@ -17,6 +17,9 @@ anime look: cel shading, painted sky, dense grass. Characters, story and names a
   that does not stay open, and on top of the walls. 2) Hall of the roots: a fight, and the seed. 3) Dry gorge (`wadi.rs`): a high sluice over a
   broken aqueduct and a deep one in a cistern bring the water back and open the dam, in any order. 4) Hollow of the great tree: the last fight,
   and the seed is planted. 5 secrets.
+- **The port, on the way from the desert to the ice (`harbour.rs`, its pieces in `town.rs`):** canals and squares, and people instead of statues.
+  1) Quays along a canal. 2) Square with three winches in any order: a flooded warehouse, the bell tower, a walled garden with blocks and plates.
+  Together they lift the gate of the arsenal. 3) Wharf: raiders, their captain and a hound, then the ship with the next page of the map. 3 secrets.
 
 ## Visual target
 The look of a top-tier anime open-world RPG, pushed as far as this engine can go:
@@ -97,7 +100,7 @@ Bust motion stays subtle and natural: high stiffness, strong damping, a few degr
 - In an open chapter (`Chapter::open`) the checkpoints have no order: a run keeps its deeds, the flags that outlive a fall. In the others the
   number of the checkpoint tells everything.
 - `Request::Travel` replaces the loaded chapter. `Game::trip` says why, and `Game::arrive` goes on from there.
-- `CHAPTER=court cargo test gaps` looks for holes in the second one, and `cargo test bot_ -- --ignored` plays both.
+- `CHAPTER=court cargo test gaps` looks for holes in the second one, and `cargo test bot_ -- --ignored` plays all of them.
 
 ## Testing without a screen
 `ruins-of-dawn --shot out.png [--frames N] [--every N] [--chapter court] [--warp CHECKPOINT] [--script "0-90:mv=0,1;40:jump"] [--size 1920x1080] [--quality low] [--trace] [--lang es]`

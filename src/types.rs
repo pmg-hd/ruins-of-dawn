@@ -75,7 +75,8 @@ impl Draw { pub fn new(mesh: MeshId, xf: Mat4) -> Self { Self { mesh, xf, tint: 
 #[derive(Clone, Debug)]
 pub struct SkinnedDraw { pub mesh: SkinId, /// joint_world * inverse_bind, in world space.
     pub palette: Vec<Mat4>, pub morphs: Vec<f32>, /// Direction the face points at (face shading).
-    pub head_fwd: Vec3, pub flash: f32 }
+    pub head_fwd: Vec3, pub flash: f32, /// 0..1: fades away.
+    pub dissolve: f32 }
 #[derive(Clone, Copy, Debug)] pub struct PointLight { pub pos: Vec3, pub color: Vec3, pub radius: f32 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)] pub enum Sprite { Soft, Spark, Ring, Leaf, Smoke, Star, Beam }
 #[derive(Clone, Copy, Debug)]
@@ -176,7 +177,8 @@ pub enum Sfx { StepGrass, StepStone, Jump, Land, HardLand, LedgeGrab, Climb, Sli
     Flutter, /// Someone moves through high grass.
     Rustle, /// Clockwork of a lever that does not last.
     Tick, /// Points of steel out of the floor.
-    Spikes }
+    Spikes, /// Smugglers: they find her, get hurt, and are beaten.
+    ManAlert, ManHurt, ManDown, Gunshot, Bark, Growl, Yelp }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)] pub enum Music { #[default] None, Title, Explore, Temple, Combat, Boss, Victory }
 #[derive(Clone, Debug)]
 pub enum Event { Sfx(Sfx, Vec3), Shake(f32), Rumble(f32, f32), Burst(Burst, Vec3, Vec3), HurtPlayer { amount: f32, from: Vec3 },

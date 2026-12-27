@@ -1,6 +1,6 @@
 //! Turns the state of the encounters into draws, lights and glow sprites.
 use super::{
-    Enemies, Loot, bodies, colossus::{self, Colossus, piece},
+    Enemies, raiders::flesh, Loot, bodies, colossus::{self, Colossus, piece},
     guardian::{Guardian, Mode},
     hazards::{Bolt, Hazards, Shape, Wave},
     models::{CRIMSON, Models, Piece, TURQUOISE},
@@ -9,6 +9,7 @@ use super::{
 use crate::{types::*, world::SpawnKind};
 
 const GEM: Vec3 = Vec3::new(1.0, 0.85, 0.4);
+const EMBER: Vec3 = Vec3::new(1.0, 0.62, 0.25);
 const LIFE: Vec3 = Vec3::new(0.45, 1.0, 0.6);
 
 fn glow(f: &mut Frame, pos: Vec3, size: f32, color: Vec3, alpha: f32) {
@@ -26,8 +27,8 @@ fn mood(angry: bool) -> (usize, Vec3) {
 
 impl Enemies {
     pub fn draw(&self, f: &mut Frame) {
-        for g in self.guardians.iter().filter(|g| g.mode != Mode::Gone) {
-            draw_guardian(&self.models, g, self.time, f);
+        for g in self.guardians.iter().filter(|g| g.mode != Mode::Gone && !g.offstage()) {
+            if flesh(g.kind) { self.draw_raider(g, f) } else { draw_guardian(&self.models, g, self.time, f) }
             draw_mark(&self.models, g, f);
         }
         if let Some(b) = self.boss.as_ref().filter(|b| b.mode != colossus::Mode::Gone) {
@@ -38,6 +39,34 @@ impl Enemies {
             draw_loot(d, self.time, f);
         }
     }
+}
+
+impl Enemies {
+    fn draw_raider(&self, g: &Guardian, f: &mut Frame) {
+        self.crew.draw(g, f);
+        if let Some((dir, k)) = g.cutting() {
+            draw_cut(&self.models, g.pos + Vec3::Y * 1.25, g.yaw, dir, 1.7, k, f);
+        }
+        let charge = g.charge();
+        if let Some(left) = g.drawing() {
+            draw_aim(g, self.crew.muzzle(g), left, f);
+        } else if charge > 0.5 && g.kind == SpawnKind::Captain && g.attack == bodies::Attack::Lunge {
+            // The blow that cannot be taken lightly.
+            let k = (charge - 0.5) * 2.0;
+            sprite(f, Sprite::Star, g.crown() - Vec3::Y * 0.35, 0.2 + 0.35 * k, self.time * 5.0, CRIMSON.lerp(Vec3::ONE, 0.5).extend(k));
+        }
+    }
+}
+
+/// Line of fire: it thickens the moment the aim locks.
+fn draw_aim(g: &Guardian, from: Vec3, left: f32, f: &mut Frame) {
+    let charge = g.charge();
+    let dir = (g.aim - from).normalize_or(Vec3::Z);
+    let locked = left < 0.3;
+    let (width, alpha) = if locked { (0.055, 0.95) } else { (0.025, 0.25 + 0.35 * charge) };
+    beam(f, from, g.aim + dir * 3.0, width, CRIMSON.lerp(Vec3::ONE, if locked { 0.45 } else { 0.1 }).extend(alpha));
+    sprite(f, Sprite::Ring, g.aim, 0.2 + 0.5 * (1.0 - charge), 0.0, CRIMSON.extend(0.15 + 0.45 * charge));
+    sprite(f, Sprite::Star, from, 0.10 + 0.22 * charge, 0.0, CRIMSON.lerp(Vec3::ONE, 0.4).extend(charge));
 }
 
 fn draw_pieces(f: &mut Frame, rig: &Rig, pieces: &[Piece], mood: impl Fn(usize) -> usize, flash: f32, dissolve: f32) {
@@ -223,6 +252,10 @@ fn draw_wave(m: &Models, w: &Wave, f: &mut Frame) {
 
 fn draw_bolt(m: &Models, b: &Bolt, f: &mut Frame) {
     let dir = b.vel.normalize_or(Vec3::Z);
+    if b.lead {
+        beam(f, b.pos, b.pos - dir * 1.4, 0.07, EMBER.lerp(Vec3::ONE, 0.45).extend(0.95));
+        return glow(f, b.pos, 0.28, EMBER, 0.9);
+    }
     f.draws.push(Draw::new(m.bolt, Mat4::from_rotation_translation(Quat::from_rotation_arc(Vec3::Z, dir), b.pos)));
     beam(f, b.pos, b.pos - dir * 1.8, 0.12, CRIMSON.lerp(Vec3::ONE, 0.35).extend(0.8));
     glow(f, b.pos, 0.6, CRIMSON, 0.7);

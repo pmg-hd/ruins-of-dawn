@@ -154,3 +154,24 @@ pub fn waystone(lit: bool) -> Model {
     g.lathe(Frame3::at(Vec3::Y * 1.72), &[(0.0, -0.18), (0.1, 0.0), (0.0, 0.22)], 6, false);
     m
 }
+/// Page of the map: a sheet of parchment with a coast, a route and a rose.
+pub fn page() -> Model {
+    let mut m = Model::new();
+    let bow = |x: f32, y: f32| vec3(x, y, (x * 3.2).sin() * 0.05 + y * y * 0.12);
+    let g = buf(&mut m, Mat::Cloth);
+    g.tint = vec3(0.97, 0.88, 0.68);
+    g.surface(6, 6, |u, v| bow((u - 0.5) * 0.62, (v - 0.5) * 0.8));
+    let mut line = |mat: Mat, tint: Vec3, r: f32, pts: &[(f32, f32)]| {
+        for side in [-0.012, 0.012] {
+            let p: Vec<Vec3> = pts.iter().map(|(x, y)| bow(*x, *y) + Vec3::Z * side).collect();
+            let g = buf(&mut m, mat);
+            g.tint = tint;
+            g.tube(&p, r, r, 4);
+        }
+    };
+    line(Mat::Cloth, vec3(0.45, 0.3, 0.3), 0.006, &[(-0.26, 0.1), (-0.16, 0.16), (-0.1, 0.06), (0.02, 0.1), (0.1, 0.24), (0.24, 0.28)]);
+    line(Mat::Cloth, vec3(0.8, 0.26, 0.24), 0.007, &[(-0.2, -0.28), (-0.06, -0.2), (0.04, -0.06), (0.14, 0.02), (0.2, 0.16)]);
+    line(Mat::Glow, Vec3::ONE, 0.008, &[(-0.2, -0.05), (-0.2, -0.19)]);
+    line(Mat::Glow, Vec3::ONE, 0.008, &[(-0.27, -0.12), (-0.13, -0.12)]);
+    m
+}

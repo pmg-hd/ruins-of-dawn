@@ -33,7 +33,11 @@
     "the-free-firearm-sound-library": {"title": "The Free Firearm Sound Library", "author": "Ben Jaszczak, Brian Nelson, Kevin Heras and Matthew Nanney", "licence": "CC0 1.0", "url": "https://opengameart.org/content/the-free-firearm-sound-library"},
     "thwack-sounds": {"title": "Thwack Sounds", "author": "AntumDeluge (Jordan Irwin)", "licence": "CC0 1.0", "url": "https://opengameart.org/content/thwack-sounds"},
     "ui-sound-effects-button-clicks-user-feedback-notifications": {"title": "UI Sound Effects (Button Clicks, User Feedback, Notifications)", "author": "Robin Lamb", "licence": "CC0 1.0", "url": "https://opengameart.org/content/ui-sound-effects-button-clicks-user-feedback-notifications"},
-    "water-drops": {"title": "Water Drops", "author": "CeoxBlackj", "licence": "CC0 1.0", "url": "https://opengameart.org/content/water-drops"}
+    "water-drops": {"title": "Water Drops", "author": "CeoxBlackj", "licence": "CC0 1.0", "url": "https://opengameart.org/content/water-drops"},
+    "dog-sounds": {"title": "Dog sounds", "author": "pauliuw", "licence": "CC0 1.0", "url": "https://opengameart.org/content/dog-sounds"},
+    "dog-growl": {"title": "Dog Growl", "author": "bonebrah", "licence": "CC0 1.0", "url": "https://opengameart.org/content/dog-growl"},
+    "dog-snarl-grunt-grumble": {"title": "Dog Snarl Grunt Grumble", "author": "Iwan 'qubodup' Gabovitch", "licence": "CC0 1.0", "url": "https://opengameart.org/content/dog-snarl-grunt-grumble"},
+    "male-gruntyelling-sounds": {"title": "Male Grunt/Yelling sounds", "author": "HaelDB", "licence": "CC0 1.0", "url": "https://opengameart.org/content/male-gruntyelling-sounds"}
   },
   "sounds": {
     "amb_fire": {"loop": 0.996, "stereo": true, "layers": [
@@ -659,6 +663,28 @@
       {"pack": "ui-sound-effects-button-clicks-user-feedback-notifications", "file": "ui_wav/click_3.wav", "from": 0.018, "gain": 0.4, "rate": 1.25, "low": 300, "high": 4000, "to": 0.2618}]},
     "ui_move_1": {"tail": 0.06, "layers": [
       {"pack": "ui-sound-effects-button-clicks-user-feedback-notifications", "file": "ui_wav/click_3.wav", "from": 0.018, "rate": 1.5, "low": 300, "high": 4000, "to": 0.183},
-      {"pack": "ui-sound-effects-button-clicks-user-feedback-notifications", "file": "ui_wav/Ding.wav", "to": 0.0784, "gain": 0.12, "rate": 0.7126, "high": 5000, "low": 600}]}
+      {"pack": "ui-sound-effects-button-clicks-user-feedback-notifications", "file": "ui_wav/Ding.wav", "to": 0.0784, "gain": 0.12, "rate": 0.7126, "high": 5000, "low": 600}]},
+    "man_alert_1": {"tail": 0.12, "layers": [{"pack": "male-gruntyelling-sounds", "file": "yelling sounds/1yell6.wav", "from": 0.46, "to": 0.95, "rate": 0.88, "low": 90}]},
+    "man_alert_2": {"tail": 0.12, "layers": [{"pack": "male-gruntyelling-sounds", "file": "yelling sounds/1yell8.wav", "from": 0.21, "to": 0.8, "rate": 0.88, "low": 90}]},
+    "man_alert_3": {"tail": 0.12, "layers": [{"pack": "male-gruntyelling-sounds", "file": "yelling sounds/2yell1.wav", "from": 0.36, "to": 0.8, "rate": 0.88, "low": 90}]},
+    "man_hurt_1": {"tail": 0.1, "layers": [{"pack": "male-gruntyelling-sounds", "file": "yelling sounds/3grunt1.wav", "from": 0.51, "to": 0.95, "rate": 0.88, "low": 90}]},
+    "man_hurt_2": {"tail": 0.1, "layers": [{"pack": "male-gruntyelling-sounds", "file": "yelling sounds/3grunt4.wav", "from": 0.21, "to": 0.55, "rate": 0.88, "low": 90}]},
+    "man_hurt_3": {"tail": 0.1, "layers": [{"pack": "male-gruntyelling-sounds", "file": "yelling sounds/3grunt5.wav", "from": 0.11, "to": 0.6, "rate": 0.82, "low": 90}]},
+    "man_hurt_4": {"tail": 0.1, "layers": [{"pack": "male-gruntyelling-sounds", "file": "yelling sounds/1yell5.wav", "from": 0.36, "to": 1.05, "rate": 0.85, "low": 90}]},
+    "man_down_1": {"tail": 0.2, "layers": [{"pack": "male-gruntyelling-sounds", "file": "yelling sounds/2yell11.wav", "from": 0.26, "to": 1.05, "rate": 0.88, "low": 90}, {"pack": "75-cc0-breaking-falling-hit-sfx", "file": "bfh1_hit_02.ogg", "from": 0.0204, "at": 0.62, "gain": 0.5, "rate": 0.85, "high": 3500}, {"pack": "202-more-sound-effects", "file": "Cloth/Cloth_04.wav", "from": 0.14702, "at": 0.57, "gain": 0.3, "low": 300}]},
+    "man_down_2": {"tail": 0.2, "layers": [{"pack": "male-gruntyelling-sounds", "file": "yelling sounds/2yell9.wav", "from": 0.31, "to": 1.0, "rate": 0.88, "low": 90}, {"pack": "75-cc0-breaking-falling-hit-sfx", "file": "bfh1_hit_05.ogg", "from": 0.0024, "at": 0.62, "gain": 0.5, "rate": 0.85, "high": 3500}, {"pack": "202-more-sound-effects", "file": "Cloth/Cloth_04.wav", "from": 0.14702, "at": 0.57, "gain": 0.3, "low": 300}]},
+    "man_down_3": {"tail": 0.2, "layers": [{"pack": "male-gruntyelling-sounds", "file": "yelling sounds/yell3.wav", "from": 0.41, "to": 1.1, "rate": 0.95, "low": 90}, {"pack": "75-cc0-breaking-falling-hit-sfx", "file": "bfh1_hit_02.ogg", "from": 0.0204, "at": 0.62, "gain": 0.5, "rate": 0.85, "high": 3500}, {"pack": "202-more-sound-effects", "file": "Cloth/Cloth_04.wav", "from": 0.14702, "at": 0.57, "gain": 0.3, "low": 300}]},
+    "gunshot_1": {"tail": 0.45, "layers": [{"pack": "the-free-firearm-sound-library", "file": "Prepared SFX Library/1911/A_34P.wav", "from": 1.5383, "to": 2.2383, "rate": 0.8, "low": 70}, {"pack": "the-free-firearm-sound-library", "file": "Prepared SFX Library/1911/A_34P.wav", "from": 1.5383, "to": 1.9383, "gain": 0.8, "rate": 0.5, "low": 50, "high": 1800}]},
+    "gunshot_2": {"tail": 0.45, "layers": [{"pack": "the-free-firearm-sound-library", "file": "Prepared SFX Library/1911/A_42P.wav", "from": 0.9375, "to": 1.6375, "rate": 0.8, "low": 70}, {"pack": "the-free-firearm-sound-library", "file": "Prepared SFX Library/1911/A_42P.wav", "from": 0.9375, "to": 1.3375, "gain": 0.8, "rate": 0.5, "low": 50, "high": 1800}]},
+    "gunshot_3": {"tail": 0.45, "layers": [{"pack": "the-free-firearm-sound-library", "file": "Prepared SFX Library/Ruger Single Six/S_11P.wav", "from": 0.5966, "to": 1.2966, "rate": 0.8, "low": 70}, {"pack": "the-free-firearm-sound-library", "file": "Prepared SFX Library/Ruger Single Six/S_11P.wav", "from": 0.5966, "to": 0.9966, "gain": 0.8, "rate": 0.5, "low": 50, "high": 1800}]},
+    "bark_1": {"tail": 0.08, "layers": [{"pack": "dog-sounds", "file": "Dog/Raw/Dog Bark.wav", "from": 0.12, "to": 0.62, "rate": 0.92, "low": 80}]},
+    "bark_2": {"tail": 0.08, "layers": [{"pack": "dog-sounds", "file": "Dog/Raw/Dog Bark.wav", "from": 0.86, "to": 1.25, "rate": 0.92, "low": 80}]},
+    "bark_3": {"tail": 0.08, "layers": [{"pack": "dog-sounds", "file": "Dog/Raw/Dog Bark.wav", "from": 2.61, "to": 3.0, "rate": 0.92, "low": 80}]},
+    "growl_1": {"tail": 0.1, "layers": [{"pack": "dog-growl", "file": "dog-growl_0.ogg", "rate": 0.9, "low": 60}]},
+    "growl_2": {"tail": 0.1, "layers": [{"pack": "dog-snarl-grunt-grumble", "file": "dog/dog-snarl.flac", "rate": 0.9, "low": 60}]},
+    "growl_3": {"tail": 0.1, "layers": [{"pack": "dog-snarl-grunt-grumble", "file": "dog/dog-grumble.flac", "rate": 0.9, "low": 60}]},
+    "yelp_1": {"tail": 0.1, "layers": [{"pack": "dog-sounds", "file": "Dog/Sad Dog.wav", "from": 0.1, "to": 0.6, "rate": 1.12, "low": 200}]},
+    "yelp_2": {"tail": 0.1, "layers": [{"pack": "dog-sounds", "file": "Dog/Sad Dog.wav", "from": 3.15, "to": 3.8, "rate": 1.12, "low": 200}]},
+    "yelp_3": {"tail": 0.1, "layers": [{"pack": "dog-sounds", "file": "Dog/Sad Dog 1.wav", "from": 3.1, "to": 3.8, "rate": 1.12, "low": 200}]}
   }
 }

@@ -60,8 +60,10 @@ const STOPS: [(f32, f32, fn() -> Environment); 6] =
     [(-1e3, 1.0, outdoors), (199.0, 9.0, temple), (300.0, 8.0, abyss), (355.0, 6.0, shaft), (374.0, 9.0, dawn), (424.0, 7.0, sanctuary)];
 
 pub fn environment(chapter: Chapter, p: Vec3) -> Environment {
-    if chapter == Chapter::Court {
-        return super::court::environment(p);
+    match chapter {
+        Chapter::Court => return super::court::environment(p),
+        Chapter::Harbour => return super::harbour::environment(p),
+        Chapter::Prologue => {}
     }
     let mut env = outdoors();
     for (start, span, make) in STOPS {
@@ -98,7 +100,7 @@ pub fn wind(chapter: Chapter, p: Vec3, time: f32) -> Vec3 {
 
 /// Nobody gets below this height unless something is wrong with the ground. Follows the lowest floor of each section.
 pub fn kill_height(chapter: Chapter, p: Vec3) -> f32 {
-    if chapter == Chapter::Court {
+    if chapter.open() {
         return super::court::kill_height(p);
     }
     match p.z {

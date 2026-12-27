@@ -46,9 +46,14 @@ pub enum Mat {
     Shaft,
     Mist,
     Water,
+    /// The port city: painted plaster, roof tiles, the sheet of windows and doors, and plain cloth.
+    Plaster,
+    Tiles,
+    Pane,
+    Cloth,
 }
 impl Mat {
-    pub const ALL: [Mat; 27] = [
+    pub const ALL: [Mat; 31] = [
         Mat::Stone,
         Mat::StoneDeep,
         Mat::Paving,
@@ -76,6 +81,10 @@ impl Mat {
         Mat::Shaft,
         Mat::Mist,
         Mat::Water,
+        Mat::Plaster,
+        Mat::Tiles,
+        Mat::Pane,
+        Mat::Cloth,
     ];
 }
 
@@ -104,10 +113,16 @@ pub enum Area {
     /// The gorge behind it, the hollow included, and the cistern in the rock.
     Wadi,
     Cistern,
+    /// The port city: its streets and squares, the walled garden, the wharf behind the arsenal, and two buildings from inside.
+    Town,
+    Garden,
+    Wharf,
+    Store,
+    Tower,
 }
 impl Area {
     pub fn indoors(self) -> bool {
-        matches!(self, Area::Nave | Area::Puzzle | Area::Guard | Area::Abyss | Area::Shaft | Area::Relic | Area::TileHall | Area::ClockHall | Area::RootHall | Area::Cistern)
+        matches!(self, Area::Nave | Area::Puzzle | Area::Guard | Area::Abyss | Area::Shaft | Area::Relic | Area::TileHall | Area::ClockHall | Area::RootHall | Area::Cistern | Area::Store | Area::Tower)
     }
     /// Whether the area can be seen from a camera at `eye`; walls hide it everywhere else. The doorways of the temple are in line, so
     /// with the gates open some rooms are seen from far away. What the great door frames of the outdoors is added when painting.
@@ -134,6 +149,7 @@ impl Area {
             Area::TileHall => return super::court::sees_tiles(eye),
             Area::ClockHall => return super::court::sees_clock(eye),
             Area::RootHall => return super::court::sees_roots(eye),
+            Area::Town | Area::Garden | Area::Wharf | Area::Store | Area::Tower => return super::harbour::sees(self, eye),
         };
         (from..to).contains(&z)
     }
@@ -150,7 +166,8 @@ pub fn tile(mat: Mat) -> f32 {
         Mat::Rock => 7.0,
         Mat::Ground | Mat::Path => 9.0,
         Mat::Paving | Mat::PavingDeep => 5.0,
-        Mat::Marble => 3.0,
+        Mat::Marble | Mat::Tiles => 3.0,
+        Mat::Plaster => 9.0,
         Mat::Gold | Mat::Trim => 1.2,
         _ => 4.0,
     }
@@ -207,9 +224,16 @@ pub enum Flag {
     Flow,
     TreeSealed,
     TreeWon,
+    /// The port: the three winches that hold the gate of the arsenal, the pavilion in the garden, that gate, and the fight on the wharf.
+    StoreChain,
+    TowerChain,
+    GardenOpen,
+    GardenChain,
+    ArsenalOpen,
+    WharfWon,
 }
 impl Flag {
-    pub const ALL: [Flag; 28] = [
+    pub const ALL: [Flag; 34] = [
         Flag::ClearingWon,
         Flag::WestSeal,
         Flag::EastSeal,
@@ -238,9 +262,22 @@ impl Flag {
         Flag::Flow,
         Flag::TreeSealed,
         Flag::TreeWon,
+        Flag::StoreChain,
+        Flag::TowerChain,
+        Flag::GardenOpen,
+        Flag::GardenChain,
+        Flag::ArsenalOpen,
+        Flag::WharfWon,
     ];
     pub fn of(chapter: Chapter) -> impl Iterator<Item = Flag> {
-        Self::ALL.into_iter().filter(move |f| *f == Flag::RelicTaken || (*f > Flag::RelicTaken) == (chapter == Chapter::Court))
+        Self::ALL.into_iter().filter(move |f| *f == Flag::RelicTaken || f.chapter() == chapter)
+    }
+    fn chapter(self) -> Chapter {
+        match self {
+            f if f <= Flag::RelicTaken => Chapter::Prologue,
+            f if f <= Flag::TreeWon => Chapter::Court,
+            _ => Chapter::Harbour,
+        }
     }
     pub fn done_by(self) -> u32 {
         match self {
@@ -259,6 +296,10 @@ impl Flag {
             Flag::HighFlow => 9,
             Flag::DeepFlow | Flag::Flow => 10,
             Flag::TreeSealed | Flag::TreeWon => 11,
+            Flag::StoreChain => 4,
+            Flag::TowerChain => 6,
+            Flag::GardenOpen | Flag::GardenChain | Flag::ArsenalOpen => 7,
+            Flag::WharfWon => 9,
         }
     }
     /// Work on one seal is not lost on the way to the other.

@@ -68,19 +68,21 @@ pub fn place(b: &mut Builder, name: &str, f: Frame3, scale: f32) {
     b.buf(mat, f.at).append(p, Mat4::from_scale_rotation_translation(Vec3::splat(scale), f.rot, f.at));
 }
 
-fn texture(gpu: &Gpu, r: &mut Renderer, name: &str, repeat: bool) -> Option<TexId> {
-    let path = format!("kit/{name}");
-    if !assets::exists(&path) {
+fn texture(gpu: &Gpu, r: &mut Renderer, path: &str, repeat: bool) -> Option<TexId> {
+    if !assets::exists(path) {
         return None;
     }
-    let img = image::load_from_memory(assets::load(&path)).ok()?.to_rgba8();
+    let img = image::load_from_memory(assets::load(path)).ok()?.to_rgba8();
     let (w, h) = img.dimensions();
     Some(r.add_texture(gpu, &TextureData { w, h, rgba: img.into_raw(), srgb: true, repeat }))
 }
 
 /// One renderer material per `Mat`.
 pub fn materials(gpu: &Gpu, r: &mut Renderer, chapter: Chapter) -> BTreeMap<Mat, MatId> {
-    let mut tex = |n: &str, rep: bool| texture(gpu, r, n, rep);
+    let port = chapter == Chapter::Harbour;
+    let mut town = |n: &str, rep: bool| if port { texture(gpu, r, &format!("town/{n}"), rep) } else { None };
+    let (plaster, tiles, panes, panes_glow) = (town("plaster.jpg", true), town("tiles.jpg", true), town("panes.png", false), town("panes_glow.png", false));
+    let mut tex = |n: &str, rep: bool| texture(gpu, r, &format!("kit/{n}"), rep);
     let stone = tex("stone.jpg", true);
     let paving = tex("paving.jpg", true);
     let rock = tex("rock.jpg", true);
@@ -130,6 +132,10 @@ pub fn materials(gpu: &Gpu, r: &mut Renderer, chapter: Chapter) -> BTreeMap<Mat,
             }
             Mat::Shaft => Material { base: shaft, color: vec4(0.8, 0.93, 1.0, 0.34), shading: Shading::Unlit, alpha: Alpha::Blend, double_sided: true, ..base },
             Mat::Mist => Material { base: mist, color: vec4(0.24, 0.62, 0.8, 0.6), shading: Shading::Unlit, alpha: Alpha::Blend, double_sided: true, ..base },
+            Mat::Plaster => Material { base: plaster, shade: vec3(0.7, 0.6, 0.74), ..base },
+            Mat::Tiles => Material { base: tiles, shade: vec3(0.68, 0.54, 0.7), ..base },
+            Mat::Pane => Material { base: panes, emissive_tex: panes_glow, emissive: vec3(1.1, 1.1, 1.1), alpha: Alpha::Cutout, shade: vec3(0.68, 0.6, 0.76), ..base },
+            Mat::Cloth => Material { double_sided: true, shade: vec3(0.7, 0.62, 0.76), ..base },
             Mat::Water => Material { color: vec4(0.2, 0.62, 0.74, 1.0), shading: Shading::Water, ..base },
         }
     };
@@ -137,6 +143,12 @@ pub fn materials(gpu: &Gpu, r: &mut Renderer, chapter: Chapter) -> BTreeMap<Mat,
         let d = look(m);
         // Sandstone instead of the pale stone of the mountains.
         let (color, shade) = match m {
+            // Pale stone of the coast in the evening sun.
+            Mat::Stone if port => (vec3(1.0, 0.95, 0.88), vec3(0.7, 0.62, 0.78)),
+            Mat::Paving if port => (vec3(0.94, 0.89, 0.84), vec3(0.68, 0.6, 0.78)),
+            Mat::StoneDeep if port => (vec3(0.76, 0.68, 0.66), vec3(0.56, 0.5, 0.68)),
+            Mat::PavingDeep if port => (vec3(0.8, 0.72, 0.68), vec3(0.56, 0.5, 0.68)),
+            Mat::Water if port => (vec3(0.16, 0.56, 0.62), d.shade),
             _ if chapter != Chapter::Court => return (m, d),
             Mat::Stone => (vec3(1.0, 0.88, 0.7), vec3(0.74, 0.6, 0.68)),
             Mat::Paving => (vec3(1.0, 0.9, 0.74), vec3(0.76, 0.63, 0.7)),

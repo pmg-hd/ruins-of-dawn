@@ -245,6 +245,15 @@ fn reach_stops_at_the_gates_of_the_desert() {
     );
 }
 #[test]
+#[ignore = "a minute"]
+fn reach_stops_at_the_gates_of_the_port() {
+    use Flag::*;
+    // With the third one the gate opens.
+    let chains = [StoreChain, TowerChain, GardenOpen];
+    let wharf = [vec3(-23.5, -5.0, 90.8), vec3(23.5, 60.0, 126.0)];
+    holds(Chapter::Harbour, &[("city", &chains, vec3(9.0, 0.0, 38.0), wharf), ("pavilion", &chains[..2], vec3(28.8, 0.0, 53.0), [vec3(43.4, -1.0, 50.4), vec3(47.8, 4.0, 55.6)])]);
+}
+#[test]
 #[ignore = "two minutes"]
 fn reach_stops_at_the_gates_of_the_prologue() {
     use Flag::*;

@@ -38,6 +38,7 @@ struct Props {
     rune: MeshId,
     heart: MeshId,
     seed: MeshId,
+    page: MeshId,
     waystone: [MeshId; 2],
     strand: MeshId,
 }
@@ -101,11 +102,12 @@ impl Scene {
             rune: add(&props::rune()),
             heart: add(&props::heart()),
             seed: add(&props::seed()),
+            page: add(&props::page()),
             waystone: [add(&props::waystone(false)), add(&props::waystone(true))],
             strand: add(&strand_model()),
         };
-        let Props { gem, medkit, secret, plate, lever_base, lever_arm, shrine, rune, heart, seed, waystone, .. } = props;
-        r.mark_furniture([gem, medkit, secret, lever_base, shrine, rune, heart, seed].into_iter().chain(plate).chain(lever_arm).chain(waystone));
+        let Props { gem, medkit, secret, plate, lever_base, lever_arm, shrine, rune, heart, seed, page, waystone, .. } = props;
+        r.mark_furniture([gem, medkit, secret, lever_base, shrine, rune, heart, seed, page].into_iter().chain(plate).chain(lever_arm).chain(waystone));
         // `LAWN_GONE` and `REEDS_GONE` in `mesh.wgsl`.
         plants.iter().for_each(|[near, far]| r.set_sparse(*near, *far, 23.0));
         reeds.iter().for_each(|[near, far]| r.set_sparse(*near, *far, 15.0));
@@ -143,8 +145,10 @@ fn rooms(level: &Level) -> Vec<Room<'_>> {
             ..Room::between(lo, hi)
         }
     };
-    if level.chapter == Chapter::Court {
-        return super::court::rooms(room);
+    match level.chapter {
+        Chapter::Court => return super::court::rooms(room),
+        Chapter::Harbour => return super::harbour::rooms(room),
+        Chapter::Prologue => {}
     }
     // Glow of the air at the floor and under the ceiling, and daylight in the windows.
     let (dim, dark, day) = (vec3(0.67, 0.75, 1.0), vec3(0.11, 0.15, 0.31), vec3(4.0, 4.2, 4.8));
@@ -215,7 +219,12 @@ impl World {
         };
         for p in &self.scene.pieces {
             let gap = (p.center - eye).length() - p.radius;
-            let near = gap < SHADOW_REACH && (self.level.chapter != Chapter::Court || super::court::shades(p.area, eye));
+            let shades = match self.level.chapter {
+                Chapter::Court => super::court::shades(p.area, eye),
+                Chapter::Harbour => p.area.indoors() == super::harbour::inside(eye),
+                Chapter::Prologue => true,
+            };
+            let near = gap < SHADOW_REACH && shades;
             if !seen(p.area, p.center, p.radius) || !(near || cone.sees(p.center, p.radius)) {
                 continue;
             }
@@ -313,8 +322,10 @@ impl World {
                     }
                 }
                 UseKind::Relic if !self.state.has(super::build::Flag::RelicTaken) => {
-                    let at = u.pos - u.facing * 1.0 + Vec3::Y * 1.95 + bob;
-                    put(s.props.heart, at, Quat::from_rotation_y(t * 0.6));
+                    let port = self.level.chapter == Chapter::Harbour;
+                    let at = u.pos - u.facing * 1.0 + Vec3::Y * if port { 1.55 } else { 1.95 } + bob;
+                    let (mesh, turn) = if port { (s.props.page, dir_yaw(u.facing) + (t * 0.8).sin() * 0.5) } else { (s.props.heart, t * 0.6) };
+                    put(mesh, at, Quat::from_rotation_y(turn));
                 }
                 _ => {}
             }

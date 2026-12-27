@@ -31,7 +31,7 @@ struct MaterialU {
 
 struct SkinU {
     face_sun: vec4f,     // x = 1 when left of the face, y = turn, z = height, w = flash
-    head: vec4f,         // centre; w = 1 when valid
+    head: vec4f,         // centre; w = dissolve
     joints: array<vec4f, 768>,
 }
 @group(2) @binding(0) var<uniform> skin: SkinU;
@@ -264,7 +264,7 @@ fn skinned_vertex(v: SkinnedIn, b: Blend) -> VsOut {
     o.normal = normalize(rotate(b, v.normal + v.morph_normal) + vec3f(0.0, 1e-9, 0.0));
     o.uv = v.uv;
     o.color = vec4f(1.0);
-    o.fx = vec4f(skin.face_sun.w, 0.0, 0.0, 1.0);
+    o.fx = vec4f(skin.face_sun.w, skin.head.w, 0.0, 1.0);
     o.extra = vec4f(o.world - skin.head.xyz, 0.0);
     o.face_sun = skin.face_sun.xyz;
     o.clip = g.view_proj * vec4f(o.world, 1.0);
@@ -321,6 +321,11 @@ fn surface(in: VsOut) -> Surface {
 // Burning edge of dissolving objects; discards what is gone.
 fn dissolve(in: VsOut) -> vec3f {
     if !FADES || in.fx.y <= 0.0 { return vec3f(0.0); }
+    // People just fade, and so does what they carry: a negative flash marks it.
+    if SKINNED || in.fx.x < 0.0 {
+        if dither(in.clip.xy) < in.fx.y { discard; }
+        return vec3f(0.0);
+    }
     let n = noise(in.world.xy * 0.35 + in.world.zz * 0.27).r * 0.8 + noise(in.world.zy * 1.1).g * 0.2;
     let edge = n - in.fx.y * 1.05;
     if edge < 0.0 { discard; }
@@ -521,7 +526,8 @@ fn water(in: VsOut, v: vec3f) -> Water {
 
     // Web of light that drifts over the surface.
     let web = min(noise(p * 0.11 + a.rg * 0.10 + t * 0.010).b, noise(p * 0.13 - b.rg * 0.10 - t * 0.012).b);
-    c += light * vec3f(0.55, 0.85, 0.85) * smoothstep(0.20, 0.05, web) * 0.16;
+    // Out at sea it would only flicker.
+    c += light * vec3f(0.55, 0.85, 0.85) * smoothstep(0.20, 0.05, web) * 0.16 * smoothstep(110.0, 35.0, distance(in.world, g.eye.xyz));
 
     let r = reflect(-v, n);
     let sky = mix(sky_color(normalize(vec3f(r.x, abs(r.y) + 0.02, r.z))), ambient_light(n) * g.fog.rgb, g.player.w);

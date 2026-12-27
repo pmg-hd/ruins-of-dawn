@@ -1,7 +1,7 @@
 //! Everything the one-shot player can start, and how it sits in the mix.
 use crate::types::Sfx;
 
-pub const ALL: [Sfx; 40] = [
+pub const ALL: [Sfx; 47] = [
     Sfx::StepGrass,
     Sfx::StepStone,
     Sfx::Jump,
@@ -42,6 +42,13 @@ pub const ALL: [Sfx; 40] = [
     Sfx::Rustle,
     Sfx::Tick,
     Sfx::Spikes,
+    Sfx::ManAlert,
+    Sfx::ManHurt,
+    Sfx::ManDown,
+    Sfx::Gunshot,
+    Sfx::Bark,
+    Sfx::Growl,
+    Sfx::Yelp,
 ];
 
 /// Everything the one-shot player can start.
@@ -128,6 +135,13 @@ impl Cue {
             Sfx::Rustle => Mix { wander: 150.0, reverb: 0.4, ..world(0.15, 6.0) },
             Sfx::Tick => Mix { wander: 0.0, ..screen(0.22) },
             Sfx::Spikes => world(0.5, 8.0),
+            Sfx::ManAlert => Mix { wander: 90.0, ..world(0.60, 15.0) },
+            Sfx::ManHurt => Mix { wander: 90.0, ..world(0.42, 11.0) },
+            Sfx::ManDown => Mix { wander: 90.0, ..world(0.55, 13.0) },
+            Sfx::Gunshot => Mix { duck: 0.2, ..world(0.75, 20.0) },
+            Sfx::Bark => Mix { wander: 120.0, ..world(0.62, 18.0) },
+            Sfx::Growl => Mix { wander: 90.0, ..world(0.48, 10.0) },
+            Sfx::Yelp => Mix { wander: 120.0, ..world(0.50, 13.0) },
         }
     }
 }

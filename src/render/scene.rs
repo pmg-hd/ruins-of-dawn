@@ -200,7 +200,7 @@ impl Scene {
                 slot: self.skinned.iter().filter(|s| s.mesh == id).count(),
                 visible: frustum.contains(&bounds),
                 // See `near_fade` in `mesh.wgsl`.
-                fades: bounds.center.distance(f.camera.eye) < bounds.radius + 0.9,
+                fades: d.dissolve > 0.0 || bounds.center.distance(f.camera.eye) < bounds.radius + 0.9,
                 level: detail::pick(&mesh.levels, worn(root.transform_point3(mesh.bounds.center).distance(f.camera.eye) - 0.6)),
                 shadow_level: detail::pick(&mesh.levels, texel),
                 face: face_view(d, mesh.face, f.camera.eye),
@@ -301,14 +301,14 @@ fn face_sun(sun: Vec3) -> Vec3 {
 fn skin(d: &SkinnedDraw, face: Option<FaceAnchor>, sun: Vec3) -> SkinU {
     let mut u = SkinU {
         face_sun: [1.0, 0.0, 1.0, d.flash],
-        head: [0.0; 4],
+        head: [0.0, 0.0, 0.0, d.dissolve],
         joints: [rows(&Mat4::IDENTITY); MAX_JOINTS],
     };
     for (out, m) in u.joints.iter_mut().zip(&d.palette) {
         *out = rows(m);
     }
     if let Some((a, m)) = face.and_then(|a| d.palette.get(a.joint).map(|m| (a, m))) {
-        u.head = m.transform_point3(a.center + HEAD).extend(1.0).to_array();
+        u.head = m.transform_point3(a.center + HEAD).extend(d.dissolve).to_array();
         u.face_sun = face_sun(m.transpose().transform_vector3(sun)).extend(d.flash).to_array();
     }
     u

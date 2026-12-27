@@ -256,6 +256,8 @@ impl Walk {
         let pit = match tested() {
             Chapter::Prologue => (a..b).contains(&from.z),
             Chapter::Court if self.jumps => (-47.0..-22.0).contains(&from.x) || (39.5..51.0).contains(&from.x),
+            // Water everywhere, and its bed below.
+            Chapter::Harbour => false,
             Chapter::Court => (-43.4..-26.2).contains(&from.x) || (43.2..47.6).contains(&from.x),
         };
         for _ in 0..300 {
@@ -312,7 +314,8 @@ fn no_wall_is_invisible() {
                 let Some(hit) = PLACE.ph.ray(*p + Vec3::Y * h, d, 3.0) else { continue };
                 let drawn = |h: f32| {
                     let from = |s: f32| *p + vec3(d.z * s, h, -d.x * s);
-                    [0.0, -0.4, 0.4].into_iter().any(|s| PLACE.soup.cast(from(s), d, hit.t + 0.45, |_| true).is_some())
+                    // Posts are thinner than what lies between two rays at arm's length.
+                    [0.0, -0.4, 0.4, -0.15, 0.15].into_iter().any(|s| PLACE.soup.cast(from(s), d, hit.t + 0.45, |_| true).is_some())
                 };
                 if ![h, 0.12, 0.3, 0.6, 0.95, 1.25, 1.6].into_iter().any(drawn) {
                     faults.entry("stops at nothing".into()).or_default().push(hit.point);
@@ -350,11 +353,20 @@ const COURT: [[f32; 6]; 6] = [
     [51.1, 0.0, 3.0, 64.0, 9.0, 23.0],
     [-14.0, 0.0, 46.0, 14.0, 14.0, 84.0],
 ];
+const PORT: [[f32; 6]; 2] = [[-45.0, -0.7, 43.0, -27.0, 10.0, 63.0], [11.0, 0.0, 55.0, 19.0, 17.2, 63.0]];
 fn rooms() -> &'static [[f32; 6]] {
-    if tested() == Chapter::Court { &COURT } else { &ROOMS }
+    match tested() {
+        Chapter::Prologue => &ROOMS,
+        Chapter::Court => &COURT,
+        Chapter::Harbour => &PORT,
+    }
 }
 /// Where the sky, or the bottom of the abyss, may be seen from inside: centre and half size.
 fn openings() -> Vec<(Vec3, Vec3)> {
+    if tested() == Chapter::Harbour {
+        // The hatch, the door, and the stairwell up to the belfry.
+        return vec![(vec3(-26.5, 5.7, 53.0), vec3(0.8, 1.6, 1.3)), (vec3(15.0, 1.6, 54.5), vec3(1.4, 1.8, 0.8)), (vec3(15.0, 17.4, 62.0), vec3(4.1, 0.6, 1.1))];
+    }
     if tested() == Chapter::Court {
         return vec![
             (vec3(-21.0, 2.2, 13.0), vec3(1.2, 2.3, 1.9)),

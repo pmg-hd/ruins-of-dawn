@@ -1,0 +1,1 @@
+Original textures of this project, painted by tools/build_town.py. Licence: same as the project.

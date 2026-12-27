@@ -284,7 +284,11 @@ fn fights_open_their_gates_and_the_relic_ends_the_game() {
 fn tall_grass_keeps_out_of_the_way() {
     for chapter in Chapter::ALL {
         let (w, ph) = world_of(chapter);
-        assert!(w.level.thickets.len() >= if chapter.open() { 4 } else { 10 });
+        assert!(w.level.thickets.len() >= match chapter {
+            Chapter::Prologue => 10,
+            Chapter::Court => 4,
+            Chapter::Harbour => 3,
+        });
         for (_, t) in &w.level.thickets {
             assert!(t.density(t.center) > 0.8, "the patch at {} hides nobody", t.center);
             for p in t.reeds.iter().map(|r| r.foot()) {
@@ -414,4 +418,25 @@ fn every_guardian_has_room_to_stand() {
             }
         }
     }
+}
+
+/// The three winches lift the gate of the arsenal, and the page can be taken once the captain has fallen.
+#[test]
+fn the_port_opens_step_by_step() {
+    let mut ph = Physics::new();
+    let mut w = World::from_level(super::build(Chapter::Harbour), &mut ph);
+    let relic = |w: &World| w.usables.iter().any(|u| u.kind == crate::world::UseKind::Relic && u.enabled);
+    let mut run = |w: &mut World, at: Vec3, alive: usize| (0..150).for_each(|_| w.update(1.0 / 60.0, &mut ph, at, alive, &mut vec![]));
+    let square = vec3(0.0, 0.0, 56.0);
+    for flag in [Flag::StoreChain, Flag::TowerChain, Flag::GardenChain] {
+        assert!(!w.state.has(Flag::ArsenalOpen));
+        w.state.flags.insert(flag);
+        run(&mut w, square, 0);
+    }
+    assert!(w.state.has(Flag::ArsenalOpen) && !relic(&w));
+    let wharf = vec3(0.0, 0.0, 102.0);
+    run(&mut w, wharf, 3);
+    assert!(!w.state.has(Flag::WharfWon) && !relic(&w));
+    run(&mut w, wharf, 0);
+    assert!(w.state.has(Flag::WharfWon) && relic(&w));
 }

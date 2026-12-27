@@ -101,7 +101,9 @@ impl Game {
         let c = world.checkpoints[0];
         let mut ui = Ui::new(gpu, r);
         ui.chapter = chapter;
-        Self { trip: None, enemies: Enemies::new(gpu, r), combat: Combat::new(gpu, r), kaia: Kaia::new(gpu, r), ui, anim: Animator::new(),
+        let mut enemies = Enemies::new(gpu, r);
+        enemies.enlist(gpu, r, &world.spawns);
+        Self { trip: None, enemies, combat: Combat::new(gpu, r), kaia: Kaia::new(gpu, r), ui, anim: Animator::new(),
             player: Player::new(c.pos, c.yaw), cam: CameraRig::new(c.yaw), world, ph, checkpoint: 0, particles: Default::default(),
             time: 0.0, acc: 0.0, motion: Motion::default(), slowmo: 0.0, hurt: 0.0, fade: 1.0, dead_t: 0.0, mood: Reader::default(), voice: Voice::default(), voice_gain: 1.0, stats: Stats::default(), pending: Input::default(), grass: None }
     }

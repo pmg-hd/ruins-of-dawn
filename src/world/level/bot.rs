@@ -565,6 +565,82 @@ fn bot_solves_the_court() {
     println!("{} secrets on the way", b.secrets);
 }
 
+/// All three winches of the port, the way back from each of them, and the ship.
+#[test]
+#[ignore = "depends on the feel of the controls"]
+fn bot_solves_the_port() {
+    let mut b = Bot::in_chapter(Chapter::Harbour);
+    let route = b.w.level.route.clone();
+    let next = std::cell::Cell::new(0);
+    let go = |b: &mut Bot, upto: Vec3| {
+        while next.get() < route.len() {
+            let leg = &route[next.get()];
+            assert!(b.play(leg), "leg {} {:?} to {:.1} failed: {:?} at {:.2}", next.get(), leg.how, leg.to, b.p.state, b.p.pos);
+            next.set(next.get() + 1);
+            if leg.to.distance(upto) < 0.1 {
+                return;
+            }
+        }
+        panic!("no leg goes to {upto}");
+    };
+    let time = |b: &Bot, what: &str| println!("{what} after {:.0} s", b.frames as f32 * DT);
+    let play = |b: &mut Bot, how, to: Vec3| assert!(b.play(&Leg { how, from: b.p.pos, to }), "{how:?} to {to:.1}: {:?} at {:.2}", b.p.state, b.p.pos);
+    go(&mut b, vec3(-43.0, 4.4, 51.2));
+    b.pull_lever(-Vec3::Z);
+    assert!(b.w.state.has(Flag::StoreChain));
+    time(&b, "chain of the warehouse");
+    let hp = b.p.hp;
+    play(&mut b, Move::Drop, vec3(-39.0, -0.7, 51.2));
+    b.walk(-32.4, 46.0);
+    play(&mut b, Move::Vines, vec3(-31.0, 4.2, 46.0));
+    play(&mut b, Move::Mantle, vec3(-30.5, 4.2, 46.0));
+    b.walk(-29.0, 53.0);
+    b.walk(-26.4, 53.0);
+    play(&mut b, Move::Drop, vec3(-22.0, 0.0, 53.0));
+    b.walk(-10.0, 50.0);
+    b.walk(0.0, 50.0);
+    assert!(b.p.hp >= hp, "hurt on the way back");
+
+    go(&mut b, vec3(15.3, 17.6, 57.0));
+    b.pull_lever(Vec3::X);
+    assert!(b.w.state.has(Flag::TowerChain));
+    time(&b, "chain of the tower");
+    b.walk(12.8, 58.0);
+    b.walk(14.0, 60.0);
+    for (y, z) in [(13.2, 62.0), (8.8, 57.0), (4.4, 61.0), (0.0, 57.0)] {
+        let there = move |b: &Bot| flat(vec3(15.4, y, z) - b.p.pos).normalize_or(Vec3::Z);
+        assert!(b.until(300, there, Vec2::Y, |b| b.grounded() && (b.p.pos.y - y).abs() < 0.1), "to {y}: {:?} at {:.2}", b.p.state, b.p.pos);
+        b.wait(40);
+    }
+    assert!(b.p.hp >= hp, "hurt on the way down");
+    b.walk(15.0, 51.0);
+
+    go(&mut b, vec3(28.8, 0.0, 53.0));
+    b.walk(29.6, 50.0);
+    b.move_block(0, Vec3::X, 6.8);
+    b.walk(31.6, 50.4);
+    b.move_block(1, Vec3::Z, 3.0);
+    b.walk(29.4, 54.4);
+    b.walk(29.0, 56.0);
+    b.move_block(1, Vec3::X, 7.6);
+    b.wait(200);
+    assert!(b.w.state.has(Flag::GardenOpen), "blocks at {:.2} and {:.2}", b.block(0), b.block(1));
+    go(&mut b, vec3(44.2, 0.0, 53.0));
+    b.pull_lever(Vec3::X);
+    assert!(b.w.state.has(Flag::GardenChain) && b.w.state.has(Flag::ArsenalOpen));
+    time(&b, "chain of the garden");
+    b.wait(200);
+    b.walk(38.0, 53.0);
+    b.walk(37.0, 56.6);
+    b.walk(33.0, 57.0);
+    b.walk(29.0, 53.0);
+    b.walk(23.0, 53.0);
+    b.walk(22.0, 49.0);
+    go(&mut b, vec3(3.4, 1.8, 114.6));
+    time(&b, "on board");
+    println!("{} secrets on the way", b.secrets);
+}
+
 /// Whoever falls gets wet or full of sand, and is back where the crossing starts within seconds.
 #[test]
 fn every_pit_has_a_way_out() {
@@ -581,6 +657,20 @@ fn every_pit_has_a_way_out() {
             assert!(b.play(&leg), "{how:?} to {to}: {:?} at {:.2}", b.p.state, b.p.pos);
         }
         assert!(b.p.pos.y > -0.1 && b.p.hp >= hp);
+    }
+
+    // The canals: up on every quay, both sides of them.
+    let mut b = Bot::in_chapter(Chapter::Harbour);
+    for (at, edge) in [((5.0, -9.0), (2.0, -9.0)), ((5.0, 0.0), (8.0, 0.0)), ((5.0, 30.0), (8.0, 30.0)), ((10.0, 76.0), (10.0, 74.0)), ((-9.0, 80.0), (-9.0, 82.0)), ((-22.0, 112.0), (-22.0, 108.0))] {
+        let [from, edge] = [at, edge].map(|(x, z)| vec3(x, 0.0, z));
+        let out = (edge - from).normalize();
+        b.p.pos = from - Vec3::Y * 2.1;
+        b.wait(30);
+        let foot = edge - out * 0.7;
+        b.walk(foot.x, foot.z);
+        b.step(out, Vec2::Y, |i| i.jump = press(true));
+        b.until(200, |_| out, Vec2::Y, |b| b.grounded() && b.p.pos.y > -0.1);
+        assert!(b.grounded() && b.p.pos.y > -0.1, "no way up at {edge}: {:?} at {:.2}", b.p.state, b.p.pos);
     }
 
     // The flooded hall: up the steps on either side, past the wall.
@@ -619,6 +709,11 @@ fn stranded(b: &Bot) {
                 l.top && flat(near - p).length() < 1.0 && (1.0..2.65).contains(&(near.y - p.y))
             };
             if b.w.ledges.iter().any(|l| edge(&l)) {
+                return true;
+            }
+            // Or there is a ladder.
+            let foot = |w: &crate::world::ClimbWall| w.top_exit && (w.center - Vec3::Y * w.half_h).distance(p) < 1.0;
+            if b.w.level.walls.iter().any(foot) {
                 return true;
             }
             for d in [Vec3::X, -Vec3::X, Vec3::Z, -Vec3::Z] {

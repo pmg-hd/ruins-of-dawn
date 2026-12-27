@@ -131,6 +131,11 @@ fn every_telegraph_can_be_read() {
     for a in [Attack::Swipe, Attack::Backswing, Attack::Bolt, Attack::Slam, Attack::Bash] {
         assert!(timing(a).windup >= 0.45, "{a:?}");
     }
+    for kind in [SpawnKind::Thug, SpawnKind::Gunner, SpawnKind::Captain, SpawnKind::Hound] {
+        for a in [Attack::Swipe, Attack::Backswing, Attack::Bolt, Attack::Lunge] {
+            assert!(guardian::timing_of(kind, a).windup >= 0.45, "{kind:?} {a:?}");
+        }
+    }
     for w in [colossus::SLAM_WINDUP, colossus::SWEEP_WINDUP, colossus::BOULDER_WINDUP, colossus::DOUBLE_WINDUP] {
         assert!(w * 0.85 >= 0.45);
     }
@@ -492,4 +497,145 @@ fn a_guardian_is_heard_in_tall_grass() {
     };
     assert_eq!(wade(vec3(13.2, 18.0, 175.4)), 0, "on the path");
     assert!(wade(vec3(15.0, 17.9, 180.6)) >= 3);
+}
+
+// ---------- People and dogs of the harbour ----------
+
+const RAIDERS: [SpawnKind; 4] = [SpawnKind::Thug, SpawnKind::Gunner, SpawnKind::Captain, SpawnKind::Hound];
+impl Bench {
+    fn heard(&self, s: Sfx) -> usize {
+        self.log.iter().filter(|e| matches!(e, Event::Sfx(x, _) if *x == s)).count()
+    }
+}
+
+#[test]
+fn raiders_are_not_there_until_their_zone_calls() {
+    for kind in RAIDERS {
+        let mut b = Bench::new(&[spawn(kind, 0.0, 6.0, 1)]);
+        b.run(2.0);
+        assert_eq!(b.e.guardians[0].mode, Mode::Dormant, "{kind:?}");
+        assert_eq!((b.e.alive(), b.e.targets().len()), (0, 0), "{kind:?}");
+        b.trigger(1);
+        assert!(b.e.in_combat() && b.e.guardians[0].dissolve() > 0.5, "no stones to put together: {kind:?}");
+        b.run(1.0);
+        assert_eq!(b.e.guardians[0].dissolve(), 0.0, "{kind:?}");
+    }
+}
+
+#[test]
+fn every_raider_attacks_with_a_warning() {
+    for kind in RAIDERS {
+        let mut b = Bench::new(&[spawn(kind, 0.0, 8.0, 1)]);
+        b.trigger(1);
+        let mut warned = 0.0f32;
+        let hit = (0..(12.0 / STEP) as u32).any(|_| {
+            b.step(vec![]);
+            let g = &b.e.guardians[0];
+            warned = if g.mode == Mode::Windup { g.t } else if g.mode == Mode::Strike || !b.e.hazards.bolts.is_empty() { warned } else { warned.min(9.0) };
+            b.hurts() > 0
+        });
+        assert!(hit && warned >= 0.44, "{kind:?}: hit {hit} after a warning of {warned} s");
+    }
+}
+
+#[test]
+fn a_leap_misses_whoever_steps_aside() {
+    let mut b = Bench::new(&[spawn(SpawnKind::Hound, 0.0, 9.0, 1)]);
+    b.trigger(1);
+    assert!(b.run_until(6.0, |b| b.e.guardians[0].mode == Mode::Strike));
+    b.player = Quat::from_rotation_y(b.e.guardians[0].yaw) * vec3(2.2, 0.0, 0.0);
+    b.run(0.9);
+    assert_eq!(b.hurts(), 0);
+}
+
+#[test]
+fn people_fall_and_dogs_run_and_neither_breaks_into_stones() {
+    for kind in RAIDERS {
+        let mut b = Bench::new(&[spawn(kind, 0.0, 6.0, 1)]);
+        b.trigger(1);
+        b.run(0.5);
+        let from = b.e.guardians[0].pos;
+        b.hit(b.e.guardians[0].id, 5000.0, Vec3::Z);
+        assert!(b.e.targets().is_empty() && b.e.alive() == 0, "{kind:?}");
+        b.run(1.5);
+        let g = &b.e.guardians[0];
+        assert_eq!(g.dissolve(), 0.0, "{kind:?} is still to be seen");
+        if kind == SpawnKind::Hound {
+            assert!(g.mode == Mode::Flee && g.pos.distance(from) > 6.0, "{:?} {}", g.mode, g.pos.distance(from));
+        } else {
+            assert!(g.mode == Mode::Dying && g.pos.distance(from) < 1.0, "{kind:?}");
+        }
+        b.run(4.0);
+        assert_eq!(b.e.guardians[0].mode, Mode::Gone, "{kind:?}");
+        assert_eq!((b.heard(Sfx::EnemyDie), b.heard(Sfx::EnemyHit), b.heard(Sfx::EnemyAlert)), (0, 0, 0));
+        assert!(!b.log.iter().any(|e| matches!(e, Event::Burst(Burst::Magic | Burst::Explosion, ..))), "{kind:?}");
+        assert_eq!(b.log.iter().filter(|e| matches!(e, Event::EnemyDied(_))).count(), 1);
+    }
+}
+
+#[test]
+fn a_gunner_reloads_behind_cover_and_comes_out_again() {
+    let mut b = Bench::new(&[spawn(SpawnKind::Gunner, 0.0, 10.0, 1)]);
+    for x in [-3.0, 3.0] {
+        b.ph.add_box(vec3(x, 1.2, 8.6), vec3(1.0, 1.2, 0.4), Quat::IDENTITY, Surface::Stone);
+    }
+    b.ph.step(STEP);
+    b.trigger(1);
+    let shots = |b: &Bench| b.heard(Sfx::Gunshot);
+    assert!(b.run_until(6.0, |b| shots(b) == 1));
+    let hidden = |b: &Bench| !steer::visible(&b.ph, b.player + Vec3::Y * 1.4, b.e.guardians[0].pos + Vec3::Y * 1.2);
+    assert!(b.run_until(3.0, hidden), "stays in the open at {}", b.e.guardians[0].pos);
+    assert!(b.run_until(12.0, |b| shots(b) >= 3), "never shoots again");
+}
+
+/// How long the captain lasts against somebody who shoots half of the time and keeps moving.
+#[test]
+fn the_captain_is_a_long_fight_with_openings() {
+    let mut b = Bench::new(&[spawn(SpawnKind::Captain, 0.0, 8.0, 1)]);
+    b.trigger(1);
+    b.run(0.2);
+    let id = b.e.guardians[0].id;
+    let (mut seconds, mut modes, mut attacks, mut phases) = (0.0, vec![], vec![], vec![]);
+    while b.e.alive() > 0 && seconds < 200.0 {
+        seconds += STEP;
+        let a = seconds * 0.35;
+        b.player = vec3(a.sin(), 0.0, a.cos()) * 7.0;
+        let g = &b.e.guardians[0];
+        if !modes.contains(&g.mode) { modes.push(g.mode) }
+        if g.mode == Mode::Strike && !attacks.contains(&g.attack) { attacks.push(g.attack) }
+        phases.extend(b.e.boss().map(|x| x.2).filter(|p| phases.last() != Some(p)));
+        // Seven shots per second while she fires.
+        let fires = seconds % 6.0 < 3.0 && (seconds / STEP) as u32 % 9 == 0;
+        if fires { b.hit(id, 10.0, Vec3::Z) } else { drop(b.step(vec![])) }
+    }
+    println!("the captain lasts {seconds:.0} s");
+    assert!((55.0..95.0).contains(&seconds), "{seconds} s");
+    assert!(modes.contains(&Mode::Evade) && modes.contains(&Mode::Recover), "{modes:?}");
+    assert!(attacks.contains(&Attack::Bolt) && attacks.contains(&Attack::Swipe), "{attacks:?}");
+    assert_eq!(phases, [1, 2]);
+    assert!(b.e.boss().is_none());
+    // Against somebody who stays close he goes through his whole combination, and then he is open.
+    let mut b = Bench::new(&[spawn(SpawnKind::Captain, 0.0, 3.0, 1)]);
+    b.trigger(1);
+    assert!(b.run_until(20.0, |b| b.e.guardians[0].attack == Attack::Lunge && b.e.guardians[0].mode == Mode::Recover));
+    assert!(guardian::timing_of(SpawnKind::Captain, Attack::Lunge).recover > 1.5);
+}
+
+#[test]
+fn raiders_on_watch_walk_their_rounds_and_can_be_taken_from_behind() {
+    for kind in [SpawnKind::Thug, SpawnKind::Gunner, SpawnKind::Hound] {
+        let mut b = on_watch(&[(kind, 0.0)]);
+        b.e.watches = vec![(0, Watch::Round(vec3(-6.0, 0.0, 6.0), vec3(6.0, 0.0, 6.0)))];
+        b.e.populate(&[spawn(kind, 0.0, 6.0, 1)]);
+        b.trigger(1);
+        hide(&mut b, vec3(25.0, 0.0, 25.0), true, 1.0);
+        let from = b.e.guardians[0].pos;
+        assert!(b.run_until(8.0, |b| b.e.guardians[0].pos.distance(from) > 3.0), "{kind:?} does not move");
+        assert!(b.heard(Sfx::StepStone) > 1);
+        let g = &b.e.guardians[0];
+        assert!(g.on_rounds() && !b.e.in_combat());
+        let id = g.id;
+        b.step(vec![Event::Sfx(Sfx::MeleeHit, Vec3::ZERO), Event::HitEnemy { id, amount: 18.0, at: Vec3::Y, dir: Vec3::Z }]);
+        assert_eq!(b.e.alive(), 0, "{kind:?} gets up again");
+    }
 }

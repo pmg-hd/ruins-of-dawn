@@ -18,11 +18,13 @@ mod reach;
 mod clearing;
 mod cliffs;
 pub mod court;
+pub mod harbour;
 #[cfg(test)]
 mod gaps;
 mod land;
 mod seals;
 mod temple;
+mod town;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -37,6 +39,7 @@ pub fn build(chapter: Chapter) -> Level {
     match chapter {
         Chapter::Prologue => prologue(&mut b),
         Chapter::Court => court::build(&mut b),
+        Chapter::Harbour => harbour::build(&mut b),
     }
     b.finish()
 }

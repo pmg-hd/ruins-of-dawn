@@ -71,6 +71,12 @@ pub enum SpawnKind {
     Archer,
     Brute,
     Colossus,
+    /// Smugglers of the harbour: club, pistol, and their captain with both sabre and pistol.
+    Thug,
+    Gunner,
+    Captain,
+    /// Guard dog.
+    Hound,
 }
 #[derive(Clone, Copy, Debug)]
 pub struct Spawn {
@@ -250,6 +256,10 @@ impl World {
         // The clockwork only starts once time goes by.
         let at = self.checkpoints[self.state.checkpoint as usize].pos;
         (0..200).for_each(|_| self.update(1.0 / 60.0, ph, at, 0, &mut vec![]));
+    }
+    /// Whether tall grass grows within `gap` metres.
+    pub fn grass_near(&self, p: Vec3, gap: f32) -> bool {
+        self.level.thickets.iter().any(|t| t.1.near(p, gap))
     }
     /// Zones whose fight is over for good, or those of the others.
     pub fn fights(&self, won: bool) -> Vec<u32> {

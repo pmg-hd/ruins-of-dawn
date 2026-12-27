@@ -60,6 +60,8 @@ pub enum Attack {
     Bolt,
     Slam,
     Bash,
+    /// Leaps or thrusts forward.
+    Lunge,
 }
 
 /// Everything a pose depends on.

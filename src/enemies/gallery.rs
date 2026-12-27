@@ -39,6 +39,12 @@ fn cast(scene: &str) -> Vec<Spawn> {
         "sentinel" => vec![at(SpawnKind::Sentinel, 0.0, 5.0)],
         "archer" => vec![at(SpawnKind::Archer, 0.0, 9.0)],
         "brute" => vec![at(SpawnKind::Brute, 0.0, 6.0)],
+        "thug" => vec![at(SpawnKind::Thug, 0.0, 4.5)],
+        "gunner" => vec![at(SpawnKind::Gunner, 0.0, 9.0)],
+        "captain" => vec![at(SpawnKind::Captain, 0.0, 6.0)],
+        "hound" => vec![at(SpawnKind::Hound, 0.0, 9.0)],
+        "rounds" => [SpawnKind::Thug, SpawnKind::Gunner, SpawnKind::Captain, SpawnKind::Hound].into_iter().enumerate().map(|(k, kind)| at(kind, -3.0, 2.0 + 2.0 * k as f32)).collect(),
+        "raiders" => vec![at(SpawnKind::Thug, -1.6, 2.2), at(SpawnKind::Gunner, 1.6, 2.2), at(SpawnKind::Captain, 0.6, 3.4), at(SpawnKind::Hound, -0.6, 1.8)],
         "colossus" => vec![at(SpawnKind::Colossus, 0.0, 11.0)],
         _ => vec![at(SpawnKind::Sentinel, 3.0, 5.0), at(SpawnKind::Archer, 0.0, 9.0), at(SpawnKind::Brute, -3.0, 7.0)],
     }
@@ -76,7 +82,12 @@ fn renders_a_fight() {
     ph.step(STEP);
     let scene = var("GALLERY_SCENE").unwrap_or_default();
     let mut e = Enemies::new(&gpu, &mut r);
+    e.enlist(&gpu, &mut r, &cast(&scene));
     e.populate(&cast(&scene));
+    if scene == "rounds" {
+        e.watches = (0..4).map(|k| (k, Watch::Round(vec3(9.0, 0.0, 2.0 + k as f32 * 2.0), vec3(-9.0, 0.0, 2.0 + k as f32 * 2.0)))).collect();
+        e.populate(&cast(&scene));
+    }
     let (mut combat, mut kaia, mut player) = (Combat::new(&gpu, &mut r), Kaia::new(&gpu, &mut r), Player::new(Vec3::ZERO, 0.0));
     let mut anim = Animator::new();
     // `GALLERY_PLAYER` = aim, fire, melee or rope drives Kaia without the controller.
@@ -97,6 +108,9 @@ fn renders_a_fight() {
             }
         }
         finish(&mut e, phase, &ph, &mut ev);
+        if n == number("GALLERY_KILL", -1.0) as i32 as u32 {
+            ev.extend(e.targets().iter().map(|t| Event::HitEnemy { id: t.id, amount: 5000.0, at: t.pos, dir: Vec3::Z }));
+        }
         e.simulate(STEP, player.pos, Some((Vec3::ZERO, 20.0)), &ph, &mut ev);
         stage(&act, n, &mut combat, &mut player, &mut e, &ph, &mut ev);
         anim.update(STEP, player.pos, player.rot(), &player.anim);

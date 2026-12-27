@@ -3,8 +3,8 @@
 mod demo;
 mod face;
 mod look;
-mod model;
-mod skeleton;
+pub(crate) mod model;
+pub(crate) mod skeleton;
 mod spring;
 
 use crate::{assets, gpu::Gpu, render::Renderer, types::*};
@@ -98,6 +98,7 @@ impl Kaia {
             morphs: self.expression.weights.clone(),
             head_fwd: self.skeleton.rot(self.head) * Vec3::Z,
             flash,
+            dissolve: 0.0,
         }
     }
 
