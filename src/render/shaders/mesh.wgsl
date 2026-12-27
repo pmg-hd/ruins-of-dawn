@@ -504,31 +504,14 @@ struct Water {
 
 fn raw_depth(uv: vec2f) -> f32 { return textureSampleLevel(shadow_raw, nearest_smp, uv, 0.0).r; }
 
-// Metres of water below `p`, from the sun's depth map; large when unknown.
-fn water_depth(p: vec3f) -> f32 {
-    let c = cascade_pos(1, p);
-    if max(abs(c.x), abs(c.y)) > 0.97 { return 6.0; }
-    let size = vec2f(textureDimensions(shadow_raw));
-    let uv = cascade_uv(c.xy) * size - 0.5;
-    let f = fract(uv);
-    let at = (floor(uv) + 0.5) / size;
-    let step = 1.0 / size;
-    let top = mix(raw_depth(at), raw_depth(at + vec2f(step.x, 0.0)), f.x);
-    let bottom = mix(raw_depth(at + vec2f(0.0, step.y)), raw_depth(at + step), f.x);
-    let d = mix(top, bottom, f.y) - c.z;
-    // Length of the light's depth range in metres, see `view::cascades`.
-    let range = 160.0 + g.shadow.w * 1.6;
-    let fade = smoothstep(0.80, 0.97, max(abs(c.x), abs(c.y)));
-    return mix(select(d * range * g.sun_dir.y, 3.0, d < -0.0004), 6.0, fade);
-}
-
 fn water(in: VsOut, v: vec3f) -> Water {
     let t = g.eye.w;
     let p = in.world.xz;
     let a = noise(p * 0.055 + vec2f(t * 0.012, t * 0.008));
     let b = noise(p * 0.083 + vec2f(-t * 0.010, t * 0.013) + 0.37);
     let n = normalize(vec3f((a.r + b.g - 1.0) * 0.35, 1.0, (a.g + b.r - 1.0) * 0.35));
-    let depth = water_depth(in.world);
+    // Metres of water below, which whoever built the mesh knows.
+    let depth = in.uv.x;
     let shadow = sun_visibility(in.world, vec3f(0.0, 1.0, 0.0), 0.0);
     let light = mix(ambient_light(n) * 0.75, g.sun_color.rgb, shadow);
 
@@ -549,7 +532,7 @@ fn water(in: VsOut, v: vec3f) -> Water {
 
     // Shore foam: a solid edge plus rings that roll in.
     let ragged = a.g * 0.22 + b.r * 0.20;
-    let edge = 1.0 - smoothstep(0.10, 0.16, depth - ragged * 0.75);
+    let edge = 1.0 - smoothstep(0.03, 0.07, depth - ragged * 0.3);
     let ring = smoothstep(0.80, 0.9, fract(depth * 1.6 + t * 0.22 + ragged)) * (1.0 - smoothstep(0.35, 1.25, depth));
     let foam = max(max(edge, ring * 0.75), smoothstep(0.62, 0.30, a.g + b.g * 0.4 + 0.35 - in.extra.w) * (0.35 + 0.65 * in.extra.w));
     c = mix(c, light * vec3f(0.94, 0.99, 1.0), foam * 0.9);

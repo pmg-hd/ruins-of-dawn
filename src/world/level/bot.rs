@@ -545,3 +545,73 @@ fn bot_solves_the_court() {
     time(&b, "the seed is hers");
     println!("{} secrets on the way", b.secrets);
 }
+
+/// Whoever falls gets wet or full of sand, and is back where the crossing starts within seconds.
+#[test]
+fn every_pit_has_a_way_out() {
+    let mut b = Bot::in_chapter(Chapter::Court);
+    // From the sand of both pits to an edge: the tile hall, then the clock hall on either side.
+    for (at, edge, z) in [(-30.0, -27.0, 7.0), (-38.0, -27.0, 19.0), (45.4, 44.0, 11.0), (45.4, 46.8, 15.0)] {
+        b.p.pos = vec3(at, -2.2, z);
+        b.wait(30);
+        let (hp, out) = (b.p.hp, f32::signum(edge - at));
+        assert!(b.grounded() && b.p.pos.y > -2.8, "no floor at {:.2}", b.p.pos);
+        let near = vec3(edge - out * 0.7, -2.5, z);
+        for (how, to) in [(Move::Walk, near), (Move::Grab, vec3(edge, 0.0, z)), (Move::Mantle, vec3(edge + out * 0.45, 0.0, z))] {
+            let leg = Leg { how, from: b.p.pos, to };
+            assert!(b.play(&leg), "{how:?} to {to}: {:?} at {:.2}", b.p.state, b.p.pos);
+        }
+        assert!(b.p.pos.y > -0.1 && b.p.hp >= hp);
+    }
+
+    // The flooded hall: up the steps on either side, past the wall.
+    let mut b = Bot::new();
+    for s in [-1.0, 1.0] {
+        b.p.pos = vec3(s * 9.0, 17.4, 330.0);
+        b.wait(30);
+        for (x, z) in [(s * 14.6, 308.0), (s * 14.6, 304.6), (s * 7.6, 304.6), (s * 7.6, 303.5), (s * 4.0, 303.6), (0.0, 305.4)] {
+            b.walk(x, z);
+        }
+        assert!((b.p.pos.y - 19.2).abs() < 0.1, "still at {:.2}", b.p.pos);
+    }
+}
+
+/// Under every jump, ledge and rope of the climb there is ground, near enough to survive, from which she can walk back to the route.
+#[test]
+fn nobody_is_stranded_below_the_route() {
+    const CELL: f32 = 0.5;
+    let b = Bot::new();
+    let floor = |p: Vec3, reach: f32| b.ph.ray(p, Vec3::NEG_Y, reach).map(|h| h.point);
+    let route = &b.w.level.route;
+    let back = |start: Vec3| {
+        let key = |p: Vec3| ((p.x / CELL).round() as i32, (p.z / CELL).round() as i32, (p.y / 1.5).round() as i32);
+        let (mut seen, mut open) = (std::collections::HashSet::from([key(start)]), std::collections::VecDeque::from([start]));
+        while let Some(p) = open.pop_front() {
+            if route.iter().any(|l| l.how == Move::Walk && flat(l.to - p).length() < 1.0 && (l.to.y - p.y).abs() < 0.5) {
+                return true;
+            }
+            for d in [Vec3::X, -Vec3::X, Vec3::Z, -Vec3::Z] {
+                let q = p + d * CELL;
+                let Some(q) = floor(q + Vec3::Y * 0.95, 12.0).filter(|_| b.ph.ray(p + Vec3::Y * 0.95, d, CELL).is_none()) else { continue };
+                if q.y - p.y < CELL * 1.1 && seen.insert(key(q)) {
+                    open.push_back(q);
+                }
+            }
+        }
+        false
+    };
+    let mut faults = vec![];
+    for (k, l) in route.iter().enumerate().filter(|(_, l)| !matches!(l.how, Move::Walk | Move::Drop) && l.to.z < 350.0) {
+        for (t, side) in [0.3, 0.7].into_iter().flat_map(|t| [-1.0, 0.0, 1.0].map(|s| (t, s))) {
+            let across = flat(l.to - l.from).cross(Vec3::Y).normalize_or_zero();
+            let p = l.from.lerp(l.to, t) + across * side * 1.23 + Vec3::Y * 0.4;
+            match floor(p, 60.0) {
+                None => faults.push(format!("{k} {:?}: nothing below {p:.1}", l.how)),
+                Some(g) if p.y - g.y > 12.5 => faults.push(format!("{k} {:?}: {:.1} m deep at {p:.1}", l.how, p.y - g.y)),
+                Some(g) if !back(g) => faults.push(format!("{k} {:?}: no way back from {g:.1}", l.how)),
+                _ => {}
+            }
+        }
+    }
+    assert!(faults.is_empty(), "\n{}", faults.join("\n"));
+}

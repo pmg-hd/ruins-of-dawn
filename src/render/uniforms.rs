@@ -38,7 +38,7 @@ pub struct Globals {
     pub shadow: [f32; 4],
     /// xyz = centre of the far cascade, w = number of point lights.
     pub shadow_center: [f32; 4],
-    /// x = outline scale for the current field of view, y = steps of the cloud sea,
+    /// x = outline scale for the current field of view, y = unused,
     /// z = thinnest outline at 1 m, in metres, w = number of movers.
     pub misc: [f32; 4],
     pub lights: [LightU; MAX_LIGHTS],

@@ -27,7 +27,7 @@ struct Globals {
     screen: vec4f,         // size, 1 / size
     shadow: vec4f,         // 1 / cascade size, texel sizes in metres, far radius
     shadow_center: vec4f,  // xyz, w = light count
-    misc: vec4f,           // x = outline scale for the field of view, y = steps of the cloud sea, z = thinnest outline at 1 m, in metres, w = number of movers
+    misc: vec4f,           // x = outline scale for the field of view, y = unused, z = thinnest outline at 1 m, in metres, w = number of movers
     lights: array<Light, 16>,
     rooms: array<Room, 16>,
     movers: array<Mover, 12>,

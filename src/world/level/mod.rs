@@ -17,6 +17,7 @@ mod cliffs;
 pub mod court;
 #[cfg(test)]
 mod gaps;
+mod land;
 mod seals;
 mod temple;
 #[cfg(test)]
@@ -46,6 +47,7 @@ fn prologue(b: &mut Builder) {
     };
     cliffs::build(b);
     clearing::build(b);
+    land::build(b);
     temple::build(b);
     abyss::build(b);
     arena::build(b);

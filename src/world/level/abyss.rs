@@ -1,4 +1,4 @@
-//! Bottomless hall crossed by swinging, and the climbing shaft that follows it.
+//! Flooded hall crossed by swinging, and the climbing shaft that follows it.
 use super::{
     build::{Aabb, Action, Area, Builder, Mat, Model, Move, Mover, PROUD, buf},
     clearing::TEMPLE_Y,
@@ -15,7 +15,9 @@ use std::f32::consts::TAU;
 const Y: f32 = TEMPLE_Y;
 /// Floor after the poles, and bottom of the shaft.
 const F: f32 = 19.6;
-const DEEP: f32 = -14.0;
+/// Bottom of the flooded hall, and the water in it. Whoever falls gets wet and walks back up.
+const DEEP: f32 = 16.4;
+const LAKE: f32 = 16.95;
 /// Top floor of the shaft.
 pub const TOP: f32 = 44.6;
 
@@ -30,9 +32,9 @@ fn abyss(b: &mut Builder) {
     let (w, top, z0, z1) = (17.0, 42.0, 303.0, 355.0);
     for s in [-1.0f32, 1.0] {
         let (a, c) = (s * w, s * (w + 1.0));
-        plain_wall(b, vec3(a.min(c), DEEP, z0 - 0.1), vec3(a.max(c), Y + 9.0, z1 + 0.1));
+        plain_wall(b, vec3(a.min(c), DEEP - 0.7, z0 - 0.1), vec3(a.max(c), Y + 9.0, z1 + 0.1));
         plain_wall(b, vec3(a.min(c), Y + 9.0, z0 - 0.1), vec3(a.max(c), top, z1 + 0.1));
-        for y in [Y - 9.0, Y - 0.6, Y + 9.0] {
+        for y in [Y - 0.6, Y + 9.0] {
             b.gold_band(vec3(s * w, y, z0), vec3(s * w, y, z1), vec3(-s, 0.0, 0.0), 0.6);
         }
         for z in [308.0, 316.0, 324.0, 332.0, 340.0, 348.0] {
@@ -45,15 +47,20 @@ fn abyss(b: &mut Builder) {
     }
     ceiling(b, vec3(-w - 1.0, top, z0), vec3(w + 1.0, top + 0.8, z1));
     for (x, z) in [(6.0, 314.0), (-5.0, 331.0), (4.0, 346.0)] {
-        b.light_shaft(vec3(x + 4.0, top, z - 4.0), vec3(x - 4.0, DEEP + 6.0, z + 4.0), 4.0);
+        b.light_shaft(vec3(x + 4.0, top, z - 4.0), vec3(x - 4.0, DEEP + 0.1, z + 4.0), 4.0);
     }
-    // Mist hides the bottom.
-    for k in 0..5 {
-        let y = DEEP + 3.0 + k as f32 * 2.4;
-        let p = [vec3(-w, y, z0), vec3(w, y, z0), vec3(w, y, z1), vec3(-w, y, z1)];
-        let shift = k as f32 * 0.37;
-        let uv = p.map(|p| [p.x / 22.0 + shift, p.z / 22.0 - shift]);
-        b.buf(Mat::Mist, vec3(0.0, y, 330.0)).quad(p, Vec3::Y, uv, [1.0; 4]);
+    b.floor(vec3(-w, DEEP - 0.8, z0), vec3(w, DEEP, z1));
+    let p = [vec3(-w, LAKE, z0), vec3(-w, LAKE, z1), vec3(w, LAKE, z1), vec3(w, LAKE, z0)];
+    b.buf(Mat::Water, vec3(0.0, LAKE, 330.0)).quad(p, Vec3::Y, [[LAKE - DEEP, 0.0]; 4], [1.0; 4]);
+    // Steps on both sides lead from the water back to where the crossing starts.
+    for s in [-1.0f32, 1.0] {
+        const N: usize = 8;
+        let (from, to) = (7.0, 13.4);
+        for k in 0..N {
+            let (x, y) = (from + (to - from) * k as f32 / N as f32, Y - (Y - DEEP) * (k + 1) as f32 / (N + 1) as f32);
+            let end = from + (to - from) * (k + 1) as f32 / N as f32;
+            b.solid(Mat::StoneDeep, vec3((s * x).min(s * end), DEEP, z0), vec3((s * x).max(s * end), y, 306.2));
+        }
     }
 
     // Launch platform.
@@ -61,14 +68,14 @@ fn abyss(b: &mut Builder) {
     brink(b, vec3(0.0, Y, 308.7), 6.3);
     pier(b, vec3(0.0, Y - 1.2, 306.0), vec2(5.0, 2.6));
     for s in [-1.0, 1.0] {
-        b.parapet(vec3(s * 6.7, Y, 303.6), vec3(s * 6.7, Y, 308.7));
+        b.parapet(vec3(s * 6.7, Y, 306.4), vec3(s * 6.7, Y, 308.7));
         b.fire_bowl(vec3(s * 5.6, Y, 307.8), 1.2, AETHER);
     }
     b.checkpoint(vec3(0.0, Y, 305.4), 0.0);
     b.near(vec3(0.0, Y, 305.4), 3.0, Action::Say("say.abyss"));
 
     // Round pillar in the middle of the first gap.
-    round_pillar(b, vec3(0.0, Y, 322.0), 3.2);
+    round_pillar(b, vec3(0.0, Y, 322.0), 3.2, DEEP);
     let first = vec3(0.0, Y + 7.7, 314.0);
     chandelier(b, first, top);
     b.go(Move::Walk, vec3(0.0, Y, 308.6));
@@ -102,16 +109,15 @@ fn abyss(b: &mut Builder) {
     b.near(vec3(0.0, F, 336.5), 3.0, Action::Say("say.platforms"));
     b.near(vec3(0.0, F, 337.5), 2.4, Action::Hint("hint.platforms"));
 
-    // Two slabs that come and go from opposite sides; each one waits a moment on the line of the route.
-    for (z, side, phase) in [(342.5, 5.4, 0.0), (347.0, -5.4, 0.92)] {
-        sliding_slab(b, vec3(0.0, F, z), vec3(side, F, z), 8.0, phase);
+    // Two pillars to hop over.
+    for z in STEPS {
+        round_pillar(b, vec3(0.0, F, z), 1.4, DEEP);
     }
     b.go(Move::Walk, vec3(0.0, F, 338.7));
-    b.go(Move::Jump, vec3(0.0, F, 341.4));
-    b.leg(Move::Ride, vec3(0.0, F, 341.4), vec3(0.0, F, 343.8));
-    b.go(Move::Ride, vec3(0.0, F, 343.8));
-    b.go(Move::Jump, vec3(0.0, F, 345.8));
-    b.go(Move::Ride, vec3(0.0, F, 348.3));
+    for z in STEPS {
+        b.go(Move::Jump, vec3(0.0, F, z - 0.9));
+        b.go(Move::Walk, vec3(0.0, F, z + 1.1));
+    }
     b.go(Move::Jump, vec3(0.0, F, 349.4));
     b.floor(vec3(-5.0, F - 1.2, 349.0), vec3(5.0, F, z1));
     brink(b, vec3(0.0, F, 349.3), 4.3);
@@ -123,8 +129,8 @@ fn abyss(b: &mut Builder) {
         b.banner(vec3(s * 4.4, F + 8.6, z1), -Vec3::Z, 1.7, 5.4);
     }
     // End walls with the doorways; the shaft shares the north one.
-    plain_wall(b, vec3(-w - 0.5, DEEP, z0 - 1.0), vec3(w + 0.5, Y - 0.4, z0 - PROUD));
-    plain_wall(b, vec3(-w - 0.5, DEEP, z1 + PROUD), vec3(w + 0.5, F - 0.4, z1 + 1.0));
+    plain_wall(b, vec3(-w - 0.5, DEEP - 0.7, z0 - 1.0), vec3(w + 0.5, Y - PROUD, z0 - PROUD));
+    plain_wall(b, vec3(-w - 0.5, DEEP - 0.7, z1 + PROUD), vec3(w + 0.5, F - 0.4, z1 + 1.0));
     b.portal_wall((-w - 1.0, w + 1.0), (Y, top), (302.6, 303.0), vec2(4.4, 6.2));
     b.portal_wall((-w - 1.0, w + 1.0), (F, 56.0), (z1, 359.0), vec2(4.0, 5.4));
     b.floor(vec3(-3.0, F - 0.8, z1), vec3(3.0, F, 359.0));
@@ -136,8 +142,11 @@ fn brink(b: &mut Builder, at: Vec3, half: f32) {
     b.show(Mat::Gold, at - vec3(half, 0.05, 0.09), at + vec3(half, PROUD, 0.09));
 }
 
-/// Tapering support that vanishes in the mist.
-pub fn pier(b: &mut Builder, top: Vec3, half: Vec2) {
+/// Pillars at the end of the flooded hall.
+const STEPS: [f32; 2] = [342.3, 346.5];
+
+/// Tapering support that goes down into the water.
+fn pier(b: &mut Builder, top: Vec3, half: Vec2) {
     let h = top.y - DEEP;
     for (k, s) in [(0.0, 1.0), (0.12, 0.82), (0.3, 0.68)] {
         let y1 = top.y - h * k;
@@ -146,10 +155,10 @@ pub fn pier(b: &mut Builder, top: Vec3, half: Vec2) {
     }
 }
 
-pub fn round_pillar(b: &mut Builder, top: Vec3, r: f32) {
+pub fn round_pillar(b: &mut Builder, top: Vec3, r: f32, deep: f32) {
     let f = Frame3::at(vec3(top.x, 0.0, top.z));
     let y = top.y;
-    let side = [(r * 0.66, DEEP), (r * 0.7, y - 3.0), (r * 0.98, y - 1.2), (r, y - 1.0), (r, y)];
+    let side = [(r * 0.7, deep), (r * 0.72, y - 1.9), (r * 0.98, y - 1.2), (r, y - 1.0), (r, y)];
     let g = b.buf(Mat::StoneDeep, top);
     g.ground_shade = 0.4;
     g.lathe(f, &side, 32, false);
@@ -274,7 +283,7 @@ fn lower_climb(b: &mut Builder, w: f32) {
     b.go(Move::Mantle, vec3(8.9, g1, 369.6));
     // Balconies over the shaft.
     b.floor(vec3(2.8, g1 - 0.5, 371.6), vec3(w + 0.1, g1, 375.0));
-    b.floor(vec3(-5.4, g1 - 0.5, 371.6), vec3(0.2, g1, 375.0));
+    b.floor(vec3(-5.45, g1 - 0.5, 371.6), vec3(0.2, g1, 375.0));
     b.go(Move::Walk, vec3(9.6, g1, 372.6));
     b.go(Move::Walk, vec3(7.6, g1, 373.6));
     b.go(Move::Walk, vec3(3.1, g1, 373.2));
@@ -312,6 +321,13 @@ fn upper_climb(b: &mut Builder, w: f32) {
     // Lift.
     let lift = vec3(-2.0, g3, 361.0);
     sliding_slab(b, lift, lift.with_y(39.4), 11.0, 0.0);
+    // It runs between two posts.
+    for s in [-1.0, 1.0] {
+        let p = vec3(lift.x, F, lift.z + s * 1.78);
+        b.buf(Mat::Gold, p).cylinder(Frame3::at(p), 0.13, 0.13, 41.5 - F, 12);
+        b.hull(p - vec3(0.09, 0.0, 0.09), p + vec3(0.09, 41.5 - F, 0.09), Surface::Stone);
+        b.footprints.pop();
+    }
     b.go(Move::Walk, vec3(-4.2, g3, 361.0));
     b.go(Move::Ride, vec3(-1.0, 39.4, 361.0));
     let g4 = 39.4;

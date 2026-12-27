@@ -5,13 +5,15 @@ anime look: cel shading, painted sky, dense grass. Characters, story and names a
 
 - **Lead:** Kaia, an adult explorer. Golden blonde, knee-length twin tails tied with turquoise and gold ribbons, blue eyes,
   blue and turquoise suit, two aether pistols and a grapple.
-- **Premise:** the floating island of Aethra is fading. Kaia seeks the Heart of Dawn inside the temple.
-- **Story:** a journey through the lands of the world. The first chapter, on Aethra, is a memory that teaches the moves. A year later she visits
-  the world below: every land has its own look and is one continuous stretch of 3 or 4 levels. Down there nobody tells the player what to do:
+- **Premise:** the Heart of Dawn, which gives Aethra its water and its light, is fading. Kaia seeks it inside the temple.
+- **Story:** a journey through the lands of the world. The first chapter, on Aethra, is a memory that teaches the moves. She then
+  crosses the world with her mother's map, and a year later the next page ends in a desert: every land has its own look and is one continuous stretch of 3 or 4 levels. From there on nobody tells the player what to do:
   no objectives and no guiding hints, and the parts can be solved in any order.
-- **Aethra (20 to 30 min):** 1) Cliffside: jumps, ledges, climbing. 2) Temple clearing: first fight. 3) Temple: block-and-plate puzzle,
-  grapple swing over the abyss, climbing shaft. 4) Colossus arena (boss). 5) Relic and ending. 5 secrets, plus gems.
-- **Valley of Roots, first stretch:** a sunken court in the jungle. Three suns open the great gate: beyond a floor that breaks, behind a door
+- **Falling:** nothing floats and there is no abyss. A missed jump ends on solid ground or in shallow water a few metres below, with a way back up.
+  The heights that kill (`kill_height`) are only a safety net.
+- **Aethra (20 to 30 min):** 1) Gorge: jumps, ledges, climbing. 2) Temple clearing: first fight. 3) Temple: block-and-plate puzzle,
+  flooded hall with a grapple swing, climbing shaft. 4) Colossus arena (boss). 5) Relic and ending. 5 secrets, plus gems.
+- **The desert, first stretch:** a court buried in the sand. Three suns open the great gate: beyond a floor that breaks, behind a door
   that does not stay open, and on top of the walls. 3 secrets.
 
 ## Visual target

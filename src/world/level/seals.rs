@@ -1,7 +1,6 @@
-//! The two sun seals of the clearing: a grapple crossing with a short climb to the east, poles, a ferry and vines to the west.
+//! The two sun seals of the clearing: a grapple crossing with a short climb to the east, stepping stones and vines to the west.
 //! Both must be lit before the great door opens, and both routes work in the two directions.
 use super::{
-    abyss::sliding_slab,
     build::{Action, Builder, Conduit, Flag, LeverDef, Mat, Model, Move, PROUD, Power, SUNK, buf},
     parts::AETHER,
     shapes::Frame3,
@@ -36,19 +35,25 @@ pub fn build(b: &mut Builder, isle: &Island) {
 
 fn east(b: &mut Builder) {
     let z = EAST_Z;
-    b.floating_slab(vec3(23.0, Y - 0.7, z - 2.0), vec3(28.0, Y, z + 2.0), 71);
-    b.floating_slab(vec3(38.9, Y - 0.7, z - 2.0), vec3(43.4, Y, z + 2.0), 72);
+    b.plinth(vec3(23.0, Y - 0.7, z - 2.0), vec3(28.0, Y, z + 2.0), 3.0);
+    b.plinth(vec3(38.9, Y - 0.7, z - 2.0), vec3(43.4, Y, z + 2.0), 3.0);
     let ring = vec3(33.45, Y + 7.7, z);
-    let roof = ring + Vec3::Y * 7.0;
-    let g = terrain::boulder(roof + Vec3::Y * 1.2, vec3(2.4, 2.0, 2.2), 73);
-    b.buf(Mat::Rock, roof).append(&g, Mat4::IDENTITY);
-    b.grapple_facing(ring, 5.5, roof, Vec3::X);
+    // An arch that stands in the pool holds the ring.
+    let crown = ring.y + 2.2;
+    for side in [-1.0, 1.0] {
+        b.column(vec3(ring.x, Y - 2.6, z + side * 4.2), crown - Y + 2.6, 0.6);
+    }
+    b.solid(Mat::Stone, vec3(ring.x - 0.75, crown, z - 5.2), vec3(ring.x + 0.75, crown + 1.0, z + 5.2));
+    for side in [-1.0, 1.0] {
+        b.gold_band(vec3(ring.x + side * 0.75, crown + 0.5, z - 5.0), vec3(ring.x + side * 0.75, crown + 0.5, z + 5.0), Vec3::X * side, 0.4);
+    }
+    b.grapple_facing(ring, 5.5, vec3(ring.x, crown + 0.1, z), Vec3::X);
     let isle = Island {
         discs: vec![(vec3(46.5, Y, z), 8.0)],
         flats: vec![(vec2(44.0, z), 6.5, Y - SUNK)],
         thickets: vec![(vec2(42.2, z + 4.0), 1.7), (vec2(41.8, z - 3.9), 1.8)],
         bumps: 0.15,
-        depth: 15.0,
+        depth: super::cliffs::SKIRT,
         seed: 11.0,
         ..Default::default()
     };
@@ -67,7 +72,7 @@ fn east(b: &mut Builder) {
     b.ledge(vec3(edge, top, z - 3.2), vec3(edge, top, z + 3.2), -Vec3::X, true);
     // Step to come down on the side.
     b.solid(Mat::Stone, vec3(face, Y - 2.0, z + 4.0), vec3(face + 2.6, Y + 2.6, z + 6.4));
-    seal(b, vec3(face + 2.6, top, z), -Vec3::X, Flag::EastSeal, Some(Flag::ClearingWon));
+    seal(b, vec3(face + 2.6, top, z), -Vec3::X, Flag::EastSeal, None);
     b.near(vec3(46.0, Y, z), 3.0, Action::Say("say.seal_east"));
     b.guardian(vec3(face + 3.8, top, z - 2.6), -PI * 0.5, 0.55);
     b.grove(&isle, &[(43.6, z - 5.4, 0.9), (44.0, z + 5.6, 0.8)], 1.9);
@@ -95,35 +100,32 @@ fn east(b: &mut Builder) {
     b.go(Move::Swing, vec3(27.2, Y, z));
 }
 
+/// Slabs on the way to the west, from the clearing outwards.
+const STONES: [(f32, f32); 4] = [(-33.4, -29.8), (-39.2, -35.2), (-44.8, -41.0), (-50.2, -46.6)];
+
 fn west(b: &mut Builder) {
     let z = WEST_Z;
-    b.floating_slab(vec3(-28.0, Y - 0.7, z - 2.0), vec3(-22.0, Y, z + 2.0), 74);
-    b.floating_slab(vec3(-42.0, WEST_Y - 0.7, z - 2.0), vec3(-37.8, WEST_Y, z + 2.0), 75);
-    let poles = [vec3(-31.2, Y + 3.0, z), vec3(-34.4, Y + 3.2, z)];
-    for (k, p) in poles.into_iter().enumerate() {
-        for s in [-2.6, 2.6] {
-            b.broken_column(vec3(p.x, Y - 6.0, z + s), 10.4, 0.4, 76 + k as i32);
-        }
-        b.pole(p - Vec3::Z * 2.2, p + Vec3::Z * 2.2);
+    b.plinth(vec3(-28.0, Y - 0.7, z - 2.0), vec3(-22.0, Y, z + 2.0), 3.0);
+    // One easy hop after the other: this is where jumping is learnt.
+    for (x0, x1) in STONES {
+        b.plinth(vec3(x0, WEST_Y - 0.7, z - 2.0), vec3(x1, WEST_Y, z + 2.0), 3.0);
     }
-    // The ferry waits a moment at both ends.
-    sliding_slab(b, vec3(-43.75, WEST_Y, z), vec3(-50.25, WEST_Y, z), 11.0, 0.0);
     let isle = Island {
-        discs: vec![(vec3(-59.0, WEST_Y, z), 7.8)],
+        discs: vec![(vec3(-59.0, WEST_Y, z), 7.3)],
         flats: vec![(vec2(-56.0, z), 6.5, WEST_Y - SUNK)],
-        thickets: vec![(vec2(-55.0, z + 4.1), 2.1)],
+        thickets: vec![(vec2(-56.2, z + 4.0), 2.1)],
         bumps: 0.15,
-        depth: 16.0,
+        depth: super::cliffs::SKIRT,
         seed: 12.0,
         ..Default::default()
     };
-    b.floating_slab(vec3(-56.0, WEST_Y - 0.7, z - 2.0), vec3(-52.0, WEST_Y, z + 2.0), 77);
+    b.plinth(vec3(-56.0, WEST_Y - 0.7, z - 2.0), vec3(-52.0, WEST_Y, z + 2.0), 3.0);
     let (face, top) = (-60.0, WEST_Y + 5.4);
     b.floor(vec3(face - 5.4, Y - 3.0, z - 3.6), vec3(face, top, z + 3.6));
     b.vines(vec3(face, WEST_Y + 2.75, z), Vec3::X, 1.7, 2.65, true);
     b.ledge(vec3(face, top, z - 2.0), vec3(face, top, z + 1.9), Vec3::X, true);
     b.solid(Mat::Stone, vec3(face, Y - 2.0, z + 2.0), vec3(face + 2.4, WEST_Y + 2.7, z + 4.6));
-    seal(b, vec3(face - 3.0, top, z), Vec3::X, Flag::WestSeal, Some(Flag::ClearingWon));
+    seal(b, vec3(face - 3.0, top, z), Vec3::X, Flag::WestSeal, None);
     b.near(vec3(face - 2.0, top, z), 2.4, Action::Say("say.seal_west"));
     b.guardian(vec3(face - 4.4, top, z - 2.4), PI * 0.5, 0.55);
     b.candles(vec3(face - 3.6, top, z + 1.6), 0.6);
@@ -133,12 +135,11 @@ fn west(b: &mut Builder) {
     super::cliffs::finish_island(b, &isle, 4);
 
     b.go(Move::Walk, vec3(-27.6, Y, z));
-    for p in poles {
-        b.go(Move::Pole, p);
+    for (x0, x1) in STONES {
+        b.go(Move::Jump, vec3(x1 - 0.8, WEST_Y, z));
+        b.go(Move::Walk, vec3(x0 + 0.4, WEST_Y, z));
     }
-    b.go(Move::Pole, vec3(-38.6, WEST_Y, z));
-    b.go(Move::Walk, vec3(-41.4, WEST_Y, z));
-    b.go(Move::Ride, vec3(-52.8, WEST_Y, z));
+    b.go(Move::Jump, vec3(-52.8, WEST_Y, z));
     b.go(Move::Walk, vec3(-59.2, WEST_Y, z));
     b.go(Move::Vines, vec3(face, top, z));
     b.go(Move::Mantle, vec3(face - 0.45, top, z));
@@ -146,13 +147,12 @@ fn west(b: &mut Builder) {
     b.go(Move::Walk, vec3(face - 0.6, top, z + 3.0));
     b.go(Move::Drop, vec3(face + 1.2, WEST_Y + 2.7, z + 3.2));
     b.go(Move::Drop, vec3(face + 3.8, WEST_Y, z + 3.0));
-    b.go(Move::Walk, vec3(-53.4, WEST_Y, z));
-    b.go(Move::Ride, vec3(-41.4, WEST_Y, z));
-    b.go(Move::Walk, vec3(-38.2, WEST_Y, z));
-    for p in [poles[1], poles[0]] {
-        b.go(Move::Pole, p);
+    b.go(Move::Walk, vec3(-52.4, WEST_Y, z));
+    for (x0, x1) in STONES.into_iter().rev() {
+        b.go(Move::Jump, vec3(x0 + 0.8, WEST_Y, z));
+        b.go(Move::Walk, vec3(x1 - 0.4, WEST_Y, z));
     }
-    b.go(Move::Pole, vec3(-27.0, Y, z));
+    b.go(Move::Jump, vec3(-27.2, Y, z));
 }
 
 /// Lever with its emblem and the beam that shows from everywhere that it is lit.

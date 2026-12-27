@@ -144,7 +144,7 @@ impl Probe {
 }
 /// Answers all the probes in one pass over the triangles.
 fn sound(level: &Level, probes: &mut [Probe]) {
-    let solid = |m: Mat| !matches!(m, Mat::Vine | Mat::Banner | Mat::Grass | Mat::Fall | Mat::Streak | Mat::Shaft | Mat::Mist);
+    let solid = |m: Mat| !matches!(m, Mat::Vine | Mat::Banner | Mat::Grass | Mat::Fall | Mat::Streak | Mat::Shaft | Mat::Mist | Mat::Water);
     probes.sort_by(|a, b| a.at.x.total_cmp(&b.at.x));
     for (mat, g) in level.chunks.iter().flat_map(|c| &c.model).filter(|(m, _)| solid(**m)) {
         for t in g.idx.chunks_exact(3) {

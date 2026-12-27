@@ -162,9 +162,9 @@ impl World {
     fn lasting(&self) -> usize {
         self.state.flags.iter().filter(|f| f.outlives_a_fall()).count()
     }
-    /// Where the way is up to the player, everything achieved is saved at once.
+    /// Everything achieved is saved at once.
     fn keep(&self, before: usize, ev: &mut Vec<Event>) {
-        if self.level.chapter.open() && self.lasting() > before {
+        if self.lasting() > before {
             ev.push(Event::Progress(self.state.checkpoint));
         }
     }

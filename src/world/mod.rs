@@ -221,11 +221,8 @@ impl World {
     pub fn chapter(&self) -> Chapter {
         self.level.chapter
     }
-    /// What has been achieved, to save a run through a level whose checkpoints do not tell.
+    /// What has been achieved and the checkpoint does not tell, to save a run.
     pub fn deeds(&self) -> Vec<Flag> {
-        if !self.level.chapter.open() {
-            return vec![];
-        }
         self.state.flags.iter().copied().filter(|f| f.outlives_a_fall()).collect()
     }
     /// Goes on from a checkpoint with only those things done.

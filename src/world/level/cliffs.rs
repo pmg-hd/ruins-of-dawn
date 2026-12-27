@@ -1,4 +1,4 @@
-//! First section: from the landing meadow, up the cliffside, to the stairs of the temple clearing.
+//! First section: from the first meadow, up the gorge, to the stairs of the temple clearing.
 use super::{
     build::{Aabb, Action, Area, Builder, Mat, Move, SUNK},
     parts::AETHER,
@@ -17,6 +17,8 @@ const NEST: f32 = 8.4;
 const HIGH: f32 = 15.2;
 const STAIR: f32 = 15.6;
 const CLEARING: f32 = 18.0;
+/// How far the rim of a lawn reaches down into the ground it lies on.
+pub const SKIRT: f32 = 1.4;
 
 pub fn build(b: &mut Builder) {
     b.area = Area::Cliffs;
@@ -29,7 +31,6 @@ pub fn build(b: &mut Builder) {
     swing(b);
     poles(b);
     stairs(b);
-    massif(b);
 }
 
 fn meadow(b: &mut Builder) {
@@ -38,6 +39,7 @@ fn meadow(b: &mut Builder) {
         flats: vec![(vec2(0.0, -6.0), 2.0, 0.1), (vec2(0.0, 17.0), 3.0, 0.42), (vec2(-9.0, -13.5), 1.0, 0.3)],
         paths: vec![(vec![vec2(0.0, -8.0), vec2(1.8, 0.0), vec2(-0.6, 9.0), vec2(0.0, 18.0)], 1.1)],
         thickets: vec![(vec2(-6.0, 6.8), 2.2), (vec2(5.6, 3.6), 2.3)],
+        depth: SKIRT,
         seed: 1.0,
         ..Default::default()
     };
@@ -74,6 +76,7 @@ fn meadow(b: &mut Builder) {
 }
 
 pub fn finish_island(b: &mut Builder, isle: &Island, bushes: u32) {
+    b.lawns.push(isle.clone());
     let mut rng = terrain::Rng::new(isle.seed as u32 * 97 + 5);
     let mut left = bushes;
     for _ in 0..200 {
@@ -89,7 +92,7 @@ pub fn finish_island(b: &mut Builder, isle: &Island, bushes: u32) {
         }
         left -= 1;
         let at = vec3(p.x, isle.height(p), p.y);
-        terrain::bush(b, at, rng.range(0.45, 0.85), rng.range(0.0, 0.5), left * 13 + isle.seed as u32);
+        terrain::bush(b, at, rng.range(0.45, 0.85), if isle.sand { 0.8 } else { rng.range(0.0, 0.5) }, left * 13 + isle.seed as u32);
     }
     isle.build(b);
     terrain::grow_thickets(b, isle);
@@ -100,9 +103,9 @@ fn blocked(b: &Builder, p: Vec2) -> bool {
 }
 
 fn bridge(b: &mut Builder) {
-    b.floating_slab(vec3(-2.0, 0.0, 16.2), vec3(2.0, BRIDGE, 25.0), 21);
-    b.floating_slab(vec3(-2.0, 0.0, 27.6), vec3(2.0, BRIDGE, 32.6), 22);
-    b.floating_slab(vec3(-2.0, 0.0, 35.4), vec3(2.0, BASE, 42.0), 23);
+    b.plinth(vec3(-2.0, 0.0, 16.2), vec3(2.0, BRIDGE, 25.0), 3.2);
+    b.plinth(vec3(-2.0, 0.0, 27.6), vec3(2.0, BRIDGE, 32.6), 3.2);
+    b.plinth(vec3(-2.0, 0.0, 35.4), vec3(2.0, BASE, 42.0), 3.2);
     for (z0, z1, y) in [(16.8, 24.6, BRIDGE), (28.0, 31.0, BRIDGE), (37.2, 41.5, BASE)] {
         b.parapet(vec3(-1.8, y, z0), vec3(-1.8, y, z1));
     }
@@ -127,6 +130,7 @@ fn first_wall(b: &mut Builder) {
         discs: vec![(vec3(0.0, BASE, 47.0), 9.5)],
         flats: vec![(vec2(0.0, 45.5), 6.0, BASE - SUNK)],
         paths: vec![(vec![vec2(0.0, 40.0), vec2(0.8, 46.0), vec2(2.5, 50.0)], 1.2)],
+        depth: SKIRT,
         seed: 2.0,
         ..Default::default()
     };
@@ -196,14 +200,14 @@ fn terrace(b: &mut Builder) {
         flats: vec![(vec2(0.0, 56.0), 6.5, TERRACE - SUNK), (vec2(9.0, 74.0), 3.5, TERRACE - SUNK), (vec2(-6.5, 66.0), 2.5, TERRACE + 0.1)],
         paths: vec![(vec![vec2(-5.5, 55.0), vec2(-1.0, 60.0), vec2(4.0, 65.5), vec2(9.0, 73.0)], 1.1)],
         thickets: vec![(vec2(9.4, 64.4), 2.2), (vec2(-4.6, 62.4), 1.9)],
-        depth: 22.0,
+        depth: SKIRT,
         seed: 3.0,
         ..Default::default()
     };
     b.checkpoint(vec3(-2.0, TERRACE, 54.2), 0.45);
     b.near(vec3(-2.0, TERRACE, 54.2), 5.0, Action::Say("say.terrace"));
     camp(b);
-    // Small shrine with a view of the void.
+    // Small shrine with a view of the gorge.
     b.guardian(vec3(-6.5, TERRACE, 66.0), 2.3, 0.75);
     b.fire_bowl(vec3(-4.6, isle.height(vec2(-4.6, 67.4)), 67.4), 1.0, AETHER);
     b.near(vec3(-5.0, TERRACE, 64.5), 2.6, Action::Say("say.statue"));
@@ -218,24 +222,24 @@ fn terrace(b: &mut Builder) {
     b.go(Move::Walk, vec3(4.0, y(4.0, 65.5), 65.5));
     b.go(Move::Walk, vec3(8.0, TERRACE, 74.6));
     b.gems(vec3(-0.6, y(-0.6, 60.5), 60.5), vec3(7.6, y(7.6, 71.0), 71.0), 6, 0.0);
-    // Secret: a floating slab east of the terrace.
-    b.floating_slab(vec3(20.2, 6.8, 62.0), vec3(23.4, 7.5, 65.4), 24);
+    // Secret: an altar in a nook of the slope, east of the terrace.
+    b.plinth(vec3(20.2, 6.8, 62.0), vec3(23.4, 7.5, 65.4), 1.6);
     b.crystals(vec3(22.7, 7.5, 64.7), 0.9, 8);
     b.item(Pickup::Secret, vec3(21.8, 8.3, 63.6));
     finish_island(b, &isle, 7);
 }
 
-/// Hanging traverse along the old aqueduct, over the void.
+/// Hanging traverse along the old aqueduct, over a pool.
 fn traverse(b: &mut Builder) {
-    b.floating_slab(vec3(5.6, 7.0, 72.6), vec3(12.4, TERRACE, 76.4), 25);
+    b.plinth(vec3(5.6, 7.0, 72.6), vec3(12.4, TERRACE, 76.4), 3.2);
     let face = 6.0;
-    b.solid(Mat::Stone, vec3(1.5, -4.0, 75.2), vec3(face, 13.2, 94.0));
+    b.solid(Mat::Stone, vec3(1.5, 4.0, 75.2), vec3(face, 13.2, 94.0));
     b.solid(Mat::Stone, vec3(1.2, 13.0, 75.0), vec3(face + 0.35, 13.5, 94.2));
     b.gold_band(vec3(face, 12.4, 75.4), vec3(face, 12.4, 93.8), Vec3::X, 0.45);
     for z in [76.0, 81.3, 87.0, 92.6] {
-        b.show(Mat::Stone, vec3(face - 0.3, -3.0, z - 0.45), vec3(face + 0.22, 12.4, z + 0.45));
+        b.show(Mat::Stone, vec3(face - 0.3, 5.0, z - 0.45), vec3(face + 0.22, 12.4, z + 0.45));
     }
-    terrain::rock(b, vec3(2.5, -5.0, 84.0), vec3(5.5, 8.5, 10.0), 37);
+    terrain::rock(b, vec3(1.0, 5.0, 84.0), vec3(3.4, 5.5, 9.0), 37);
     let edge = face + 0.3;
     let e = |z: f32, y: f32| vec3(edge, y, z);
     b.shelf(e(74.8, 10.0), e(80.6, 10.0), Vec3::X, false);
@@ -266,7 +270,7 @@ fn traverse(b: &mut Builder) {
 }
 
 fn vine_wall(b: &mut Builder) {
-    b.floating_slab(vec3(6.0, 7.6, 90.0), vec3(13.0, NEST, 100.0), 26);
+    b.plinth(vec3(6.0, 7.6, 90.0), vec3(13.0, NEST, 100.0), 3.2);
     b.parapet(vec3(12.7, NEST, 91.0), vec3(12.7, NEST, 98.6));
     let face = 99.0;
     b.floor(vec3(5.0, 2.0, face), vec3(14.0, HIGH, 104.5));
@@ -292,13 +296,13 @@ fn swing(b: &mut Builder) {
         flats: vec![(vec2(9.0, 101.0), 6.0, HIGH - SUNK), (vec2(2.0, 111.0), 4.5, HIGH - SUNK)],
         paths: vec![(vec![vec2(9.0, 102.0), vec2(6.5, 106.0), vec2(2.0, 111.0)], 1.1)],
         bumps: 0.2,
-        depth: 17.0,
+        depth: SKIRT,
         seed: 4.0,
         ..Default::default()
     };
     b.checkpoint(vec3(8.6, HIGH, 102.0), -0.6);
-    b.floating_slab(vec3(-1.0, HIGH - 0.7, 108.8), vec3(5.0, HIGH, 113.0), 27);
-    b.floating_slab(vec3(-3.0, HIGH - 0.7, 123.0), vec3(7.0, HIGH, 131.0), 28);
+    b.plinth(vec3(-1.0, HIGH - 0.7, 108.8), vec3(5.0, HIGH, 113.0), 3.2);
+    b.plinth(vec3(-3.0, HIGH - 0.7, 123.0), vec3(7.0, HIGH, 131.0), 3.2);
     for z in [110.0, 126.0] {
         for x in [-2.6, 6.6] {
             b.column(vec3(x, HIGH - 3.0, z), 7.5, 0.6);
@@ -342,9 +346,9 @@ fn poles(b: &mut Builder) {
 }
 
 fn stairs(b: &mut Builder) {
-    b.floating_slab(vec3(-5.0, STAIR - 0.8, 140.0), vec3(7.0, STAIR, 147.0), 29);
+    b.plinth(vec3(-5.0, STAIR - 0.8, 140.0), vec3(7.0, STAIR, 147.0), 3.2);
     b.stairs(-3.6, 3.6, vec2(146.4, STAIR), vec2(152.0, CLEARING), 12);
-    b.floating_slab(vec3(-4.8, CLEARING - 0.7, 152.0), vec3(4.8, CLEARING, 158.5), 30);
+    b.plinth(vec3(-4.8, CLEARING - 0.7, 152.0), vec3(4.8, CLEARING, 158.5), 3.2);
     for x in [-4.4, 4.4] {
         b.solid(Mat::Stone, vec3(x - 0.7, STAIR - 0.6, 146.0), vec3(x + 0.7, CLEARING + 0.5, 153.0));
         b.fire_bowl(vec3(x, CLEARING + 0.5, 152.2), 1.1, AETHER);
@@ -354,44 +358,4 @@ fn stairs(b: &mut Builder) {
     b.go(Move::Walk, vec3(0.0, CLEARING, 153.2));
     b.near(vec3(0.6, STAIR, 143.0), 3.0, Action::Say("say.stairs"));
     b.gems(vec3(0.0, STAIR + 0.6, 147.5), vec3(0.0, CLEARING, 152.4), 4, 0.0);
-}
-
-/// High ground to the west: it closes the horizon and feeds the waterfalls.
-fn massif(b: &mut Builder) {
-    let isle = Island {
-        discs: vec![
-            (vec3(-34.0, 11.0, 44.0), 12.0),
-            (vec3(-36.0, 19.0, 72.0), 15.0),
-            (vec3(-32.0, 27.0, 104.0), 15.5),
-            (vec3(-36.0, 33.0, 136.0), 15.0),
-            (vec3(-46.0, 38.0, 172.0), 16.0),
-        ],
-        bumps: 1.6,
-        depth: 58.0,
-        seed: 6.0,
-        step: 1.6,
-        solid: false,
-        grass: 0.4,
-        ..Default::default()
-    };
-    let spots: Vec<(f32, f32, f32)> = (0..34)
-        .map(|k| {
-            let (u, v) = (terrain::hash(k, 5, 1), terrain::hash(k, 6, 2));
-            let z = 40.0 + u * 134.0;
-            (-24.0 - v * 20.0 - (z - 40.0) * 0.06, z, 1.5 + terrain::hash(k, 7, 3) * 1.1)
-        })
-        .filter(|(x, z, _)| isle.sdf(vec2(*x, *z)) < -1.5)
-        .collect();
-    b.grove(&isle, &spots, 0.15);
-    isle.build(b);
-    terrain::grow_grass(b, &isle);
-    for (z, w, drop) in [(58.0, 4.5, 46.0), (97.0, 7.0, 60.0), (121.0, 4.0, 60.0), (150.0, 6.0, 60.0)] {
-        // Walk east until the rim.
-        let mut x = -34.0;
-        while isle.sdf(vec2(x, z)) < -0.6 && x < 0.0 {
-            x += 0.25;
-        }
-        let at = vec3(x, isle.height(vec2(x, z)) + 0.15, z);
-        terrain::waterfall(b, at, Vec3::X, w, drop);
-    }
 }

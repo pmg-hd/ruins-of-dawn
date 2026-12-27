@@ -96,19 +96,16 @@ pub fn wind(chapter: Chapter, p: Vec3, time: f32) -> Vec3 {
     vec3(0.92, 0.0, 0.38) * gust * force
 }
 
-/// Falling below this height is fatal. Follows the lowest walkable floor of each section.
+/// Nobody gets below this height unless something is wrong with the ground. Follows the lowest floor of each section.
 pub fn kill_height(chapter: Chapter, p: Vec3) -> f32 {
     if chapter == Chapter::Court {
         return super::court::kill_height(p);
     }
     match p.z {
-        z if z < 44.0 => -11.0,
-        z if z < 72.0 => -8.0,
-        z if z < 98.0 => -2.0,
-        z if z < 142.0 => 3.5,
-        z if z < 302.0 => 6.0,
-        z if z < 358.0 => 5.0,
-        z if z < 379.0 => 10.0,
+        z if z < 52.0 => -11.0,
+        z if z < 100.0 => -4.0,
+        z if z < 302.0 => 4.0,
+        z if z < 379.0 => 8.0,
         _ => 28.0,
     }
 }

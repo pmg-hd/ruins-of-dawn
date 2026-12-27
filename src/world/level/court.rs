@@ -1,8 +1,8 @@
-//! The valley of roots, the first land she visits below the islands. The sunken court: an open yard in the jungle with a hall on each side, a way over its walls and a sealed gate to the north. Nobody tells
+//! The desert, the first land of her journey. The court that the sand has swallowed: an open yard with a hall on each side, a way over its walls and a sealed gate to the north. Nobody tells
 //! the player what to do. Three suns open the gate, in any order: one beyond a floor that breaks, one behind a door that does not stay open,
 //! and one on top of the walls.
 use super::{
-    abyss::{pier, round_pillar},
+    abyss::round_pillar,
     build::{Aabb, Action, Area, BlockDef, Builder, Encounter, Flag, Gate, LeverDef, Mat, Model, Move, PROUD, PlateDef, Rules, SpikesDef, TileDef, buf},
     parts::AETHER,
     seals::{emblem, seal},
@@ -26,7 +26,8 @@ const PORCH: f32 = 3.2;
 /// Middle of the doors on both sides.
 const DOOR: f32 = 13.0;
 const DOOR_SIZE: Vec2 = vec2(3.6, 4.4);
-const DEEP: f32 = -14.0;
+/// Sand at the bottom of the pits: a fall costs the climb back up to where the crossing starts.
+const PIT: f32 = -2.5;
 /// High places, in the order of the climb.
 const ROOST: f32 = 5.4;
 const WEST: f32 = 6.0;
@@ -40,32 +41,32 @@ pub const SPIKES: f32 = 0.95;
 const CLOCK: f32 = 11.0;
 
 // ---------- What depends on the place ----------
-/// Warm light through the haze of the jungle.
-fn valley() -> Environment {
+/// White sun and dust in the air.
+fn desert() -> Environment {
     Environment {
         sun_dir: vec3(0.52, -0.62, 0.42),
-        sun_color: vec3(1.0, 0.92, 0.68),
-        ambient: vec3(0.52, 0.66, 0.68),
-        sky_top: vec3(0.2, 0.52, 0.72),
-        sky_horizon: vec3(0.88, 0.94, 0.72),
-        fog_color: vec3(0.74, 0.88, 0.72),
-        fog_density: 0.0048,
+        sun_color: vec3(1.0, 0.9, 0.68),
+        ambient: vec3(0.7, 0.64, 0.68),
+        sky_top: vec3(0.16, 0.42, 0.74),
+        sky_horizon: vec3(0.99, 0.88, 0.7),
+        fog_color: vec3(0.96, 0.82, 0.62),
+        fog_density: 0.0034,
         chapter: crate::chapter::Chapter::Court,
         ..sky::outdoors()
     }
 }
 fn inside() -> Environment {
-    let Environment { sky_top, sky_horizon, .. } = valley();
+    let Environment { sky_top, sky_horizon, .. } = desert();
     Environment { sky_top, sky_horizon, sun_dir: vec3(0.3, -0.92, 0.25), chapter: crate::chapter::Chapter::Court, ..sky::temple() }
 }
 pub fn environment(p: Vec3) -> Environment {
     // The top of the walls is as wide as a street.
     let side = if p.y > 10.5 { 0.0 } else { (p.x.abs() - W - 0.5) / 4.0 };
     let k = side.max((p.z - L - 0.5) / 5.0).clamp(0.0, 1.0);
-    sky::blend(&valley(), &inside(), k * k * (3.0 - 2.0 * k))
+    sky::blend(&desert(), &inside(), k * k * (3.0 - 2.0 * k))
 }
 pub fn kill_height(_: Vec3) -> f32 {
-    -8.0
+    -9.0
 }
 /// From the hall of the roots nothing of the side halls is in sight, and the other way round.
 pub fn sees_tiles(eye: Vec3) -> bool {
@@ -89,8 +90,8 @@ pub fn rooms<'a>(room: impl Fn(bool, Vec3, Vec3) -> Room<'a>) -> Vec<Room<'a>> {
     let hall = |lo: Vec3, hi: Vec3, ends: [Vec3; 2]| Room { sky: dark, ends, air: [dim, dark], ..room(true, lo, hi) };
     vec![
         room(false, vec3(-8.0, 0.0, -15.0), vec3(8.0, 16.0, 0.0)),
-        hall(vec3(W + 1.0, -8.0, 2.0), vec3(66.0, 11.0, 24.0), [dim, dim]),
-        hall(vec3(-52.0, -14.0, 2.0), vec3(-W - 1.0, 11.0, 24.0), [dim, dim]),
+        hall(vec3(W + 1.0, -4.0, 2.0), vec3(66.0, 11.0, 24.0), [dim, dim]),
+        hall(vec3(-52.0, -4.0, 2.0), vec3(-W - 1.0, 11.0, 24.0), [dim, dim]),
         Room { wings: Some(W + 1.0), ..room(false, vec3(-26.0, -2.0, 0.0), vec3(26.0, 20.0, L)) },
         hall(vec3(-15.5, -1.0, L), vec3(15.5, 16.0, ROOTS.1 + 2.0), [day * 0.3, dim]),
     ]
@@ -135,7 +136,6 @@ fn porch(b: &mut Builder) {
         b.gold_band(vec3(s * 5.0, 7.4, -12.8), vec3(s * 5.0, 7.4, -1.1), vec3(-s, 0.0, 0.0), 0.4);
         b.fire_bowl(vec3(s * 3.6, PORCH, -2.0), 1.2, AETHER);
         b.guardian(vec3(s * 3.8, PORCH, -6.4), -s * PI * 0.5, 0.7);
-        terrain::hanging_vines(b, vec3(s * 5.0, 8.0, -11.5), vec3(s * 5.0, 8.0, -7.5), vec3(-s, 0.0, 0.0), 2.6, 300 + s as u32);
     }
     // The way she came is gone.
     b.solid(Mat::Stone, vec3(-6.0, 1.0, -14.0), vec3(6.0, 8.4, -13.0));
@@ -159,6 +159,8 @@ fn yard(b: &mut Builder) {
         thickets,
         bumps: 0.05,
         depth: 0.7,
+        sand: true,
+        grass: 0.3,
         seed,
         ..Default::default()
     };
@@ -241,11 +243,11 @@ fn walls(b: &mut Builder) {
         b.gold_band(vec3(s * (W - 0.42), 5.35, 8.9), vec3(s * (W - 0.42), 5.35, 17.1), n, 0.4);
         b.brazier(vec3(s * 18.4, 0.0, 9.6), 1.2);
         b.brazier(vec3(s * 18.4, 0.0, 16.4), 1.2);
-        for (z, seed) in [(34.0, 320), (40.0, 322)] {
-            terrain::hanging_vines(b, vec3(s * W, WALL - 0.2, z - 1.6), vec3(s * W, WALL - 0.2, z + 1.6), n, 4.4, seed + (s > 0.0) as u32);
+        for z in [34.0, 40.0] {
+            b.banner(vec3(s * W, 11.6, z), n, 1.7, 5.4);
         }
-        for (x, seed) in [(9.0, 330), (15.0, 332)] {
-            terrain::hanging_vines(b, vec3(s * x - 1.5, WALL - 0.2, 0.0), vec3(s * x + 1.5, WALL - 0.2, 0.0), Vec3::Z, 4.0, seed + (s > 0.0) as u32);
+        for x in [6.4, 17.4] {
+            b.banner(vec3(s * x, 11.6, 0.0), Vec3::Z, 1.7, 5.4);
         }
     }
     for (top, out, r) in [
@@ -419,14 +421,21 @@ fn guards(b: &mut Builder) {
     }
 }
 
-/// Glowing haze that hides the bottom of a pit.
-fn haze(b: &mut Builder, lo: Vec2, hi: Vec2) {
-    for k in 0..4 {
-        let (y, shift) = (-10.5 + k as f32 * 1.5, k as f32 * 0.37);
-        let p = [vec3(lo.x, y, lo.y), vec3(hi.x, y, lo.y), vec3(hi.x, y, hi.y), vec3(lo.x, y, hi.y)];
-        let uv = p.map(|p| [p.x / 18.0 + shift, p.z / 18.0 - shift]);
-        b.buf(Mat::Mist, (p[0] + p[2]) * 0.5).quad(p, Vec3::Y, uv, [1.0; 4]);
+/// Sand that has gathered at the bottom of a pit.
+fn sand(b: &mut Builder, lo: Vec2, hi: Vec2) {
+    const N: usize = 14;
+    let mut g = Buf { uv_scale: 9.0, ..Default::default() };
+    let at = |i: usize, j: usize| {
+        let p = lo + (hi - lo) * vec2(i as f32, j as f32) / N as f32;
+        vec3(p.x, PIT + terrain::fbm(vec3(p.x, 7.0, p.y) * 0.3) * 0.16, p.y)
+    };
+    for (i, j) in (0..N).flat_map(|i| (0..N).map(move |j| (i, j))) {
+        let q = [at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)];
+        g.quad(q, Vec3::Y, q.map(|p| [p.x / 9.0, p.z / 9.0]), [1.0; 4]);
     }
+    g.verts.iter_mut().for_each(|v| v.color = [214, 178, 128, 255]);
+    b.mesh_hull(&g, Surface::Grass);
+    b.buf(Mat::Ground, vec3(lo.x, PIT, lo.y).midpoint(vec3(hi.x, PIT, hi.y))).append(&g, Mat4::IDENTITY);
 }
 
 /// Hall whose floor breaks under her. The way over it has a bend, a gap and a detour that pays.
@@ -434,26 +443,27 @@ fn tiles(b: &mut Builder) {
     let (x0, x1, z0, z1, top) = (-50.0, -W - 2.0, 3.0, 23.0, 9.5);
     let stone = Mat::StoneDeep;
     b.checkpoint_after(vec3(-24.6, 0.0, DOOR), -PI * 0.5, Aabb::new(vec3(-27.0, -1.0, z0), vec3(-22.4, 3.0, z1)), None);
-    door_wall(b, (x1, x1 + 1.05), (DEEP, top + 0.2), (z0 - 1.0, z1 + 1.0));
+    door_wall(b, (x1, x1 + 1.05), (PIT - 0.6, top + 0.2), (z0 - 1.0, z1 + 1.0));
     // The sill of the door.
-    b.solid(stone, vec3(x1 - 0.05, DEEP, DOOR - 1.9), vec3(x1 + 1.0, -0.04, DOOR + 1.9));
-    b.solid(stone, vec3(x0 - 1.0, DEEP, z0 - 1.0), vec3(x0, top + 0.2, z1 + 1.0));
-    b.solid(stone, vec3(x0 - 1.0, DEEP, z0 - 1.0), vec3(x1 + 1.0, top + 0.2, z0));
-    b.solid(stone, vec3(x0 - 1.0, DEEP, z1), vec3(x1 + 1.0, top + 0.2, z1 + 1.0));
+    b.solid(stone, vec3(x1 - 0.05, PIT - 0.6, DOOR - 1.9), vec3(x1 + 1.0, -0.04, DOOR + 1.9));
+    b.solid(stone, vec3(x0 - 1.0, PIT - 0.6, z0 - 1.0), vec3(x0, top + 0.2, z1 + 1.0));
+    b.solid(stone, vec3(x0 - 1.0, PIT - 0.6, z0 - 1.0), vec3(x1 + 1.0, top + 0.2, z0));
+    b.solid(stone, vec3(x0 - 1.0, PIT - 0.6, z1), vec3(x1 + 1.0, top + 0.2, z1 + 1.0));
     ceiling(b, vec3(x0 - 1.0, top, z0 - 0.5), vec3(x1 + 1.0, top + 0.8, z1 + 0.5));
-    haze(b, vec2(x0, z0), vec2(x1, z1));
+    sand(b, vec2(x0, z0), vec2(x1, z1));
     for (z, n) in [(z0, Vec3::Z), (z1, -Vec3::Z)] {
         b.gold_band(vec3(x0, 6.6, z), vec3(x1, 6.6, z), n, 0.5);
-        b.gold_band(vec3(x0, -1.4, z), vec3(x1, -1.4, z), n, 0.5);
         for (k, x) in [-46.0, -35.0, -24.6].into_iter().enumerate() {
             b.mural(vec3(x, 3.4, z), n, vec2(1.7, 2.3), (k + (z > z0 as f32) as usize) % 4);
         }
     }
     // Both banks.
-    b.floor(vec3(-27.0, -1.0, z0), vec3(x1 + 1.05, 0.0, z1));
-    b.floor(vec3(x0, -1.0, z0), vec3(-42.5, 0.0, z1));
-    pier(b, vec3(-24.6, -1.0, DOOR), vec2(2.0, 8.0));
-    pier(b, vec3(-46.2, -1.0, DOOR), vec2(3.0, 8.0));
+    b.floor(vec3(-27.0, PIT - 0.5, z0), vec3(x1 + 1.05, 0.0, z1));
+    b.floor(vec3(x0, PIT - 0.5, z0), vec3(-42.5, 0.0, z1));
+    // Out of the pit again, on the side where she came in.
+    for (from, to) in [(z0 + 0.6, 11.6), (14.4, z1 - 0.6)] {
+        b.ledge(vec3(-27.0, 0.0, from), vec3(-27.0, 0.0, to), -Vec3::X, true);
+    }
     for z in [6.0, 20.0] {
         b.fire_bowl(vec3(-25.6, 0.0, z), 1.2, AETHER);
         b.fire_bowl(vec3(-43.8, 0.0, z), 1.2, AETHER);
@@ -465,7 +475,7 @@ fn tiles(b: &mut Builder) {
         tile(b, tile_at(k, row));
     }
     // Something shines apart from the way.
-    round_pillar(b, vec3(tile_at(3, 1).x, 0.0, 6.4), 1.5);
+    round_pillar(b, vec3(tile_at(3, 1).x, 0.0, 6.4), 1.5, PIT - 0.3);
     b.item(Pickup::Secret, vec3(tile_at(3, 1).x, 0.8, 6.2));
     b.light_shaft(vec3(-35.0, top, 5.4), vec3(-34.7, 0.0, 6.4), 1.8);
     b.level.lamps.push(PointLight { pos: vec3(-35.0, 5.0, DOOR), color: AETHER * 1.2, radius: 14.0 });
@@ -513,8 +523,8 @@ fn clock(b: &mut Builder) {
     ceiling(b, vec3(x0 - 1.0, top, z0 - 0.5), vec3(x1 + 1.0, top + 0.8, z1 + 0.5));
     // Passage between the two rooms.
     let (a, c, n, s) = (31.0, 50.0, 9.0, 17.0);
-    b.solid(stone, vec3(a, DEEP, z0 - 0.5), vec3(c + 1.2, top + 0.1, n));
-    b.solid(stone, vec3(a, DEEP, s), vec3(c + 1.2, top + 0.1, z1 + 0.5));
+    b.solid(stone, vec3(a, PIT - 0.6, z0 - 0.5), vec3(c + 1.2, top + 0.1, n));
+    b.solid(stone, vec3(a, PIT - 0.6, s), vec3(c + 1.2, top + 0.1, z1 + 0.5));
     let (pit0, pit1) = (44.0, 46.8);
     b.floor(vec3(x0 - 1.05, -1.0, z0), vec3(a + 0.3, 0.0, z1));
     b.floor(vec3(a + 0.2, -2.0, n), vec3(pit0, 0.0, s));
@@ -523,9 +533,11 @@ fn clock(b: &mut Builder) {
     for (x, turn) in [(pit0 - 0.3, 1.0), (pit1 + 0.3, -1.0)] {
         b.show(Mat::Gold, vec3(x - 0.09, -0.05, n + 0.4), vec3(x + 0.09, PROUD, s - 0.4));
         let x = x + turn * 0.25;
-        b.solid(stone, vec3(x - 0.05, DEEP, n), vec3(x + 0.05, -1.9, s));
+        b.solid(stone, vec3(x - 0.05, PIT - 0.6, n), vec3(x + 0.05, -1.9, s));
     }
-    haze(b, vec2(pit0 - 0.2, n), vec2(pit1 + 0.2, s));
+    sand(b, vec2(pit0 - 0.2, n), vec2(pit1 + 0.2, s));
+    b.ledge(vec3(pit0, 0.0, n + 0.8), vec3(pit0, 0.0, s - 0.8), Vec3::X, true);
+    b.ledge(vec3(pit1, 0.0, n + 0.8), vec3(pit1, 0.0, s - 0.8), -Vec3::X, true);
     for (x, phase) in [(34.5, 0.0), (40.0, 0.45)] {
         spikes(b, vec3(x, 0.0, DOOR), vec2(1.5, (s - n) * 0.5 - 0.3), 2.8, phase);
     }
@@ -635,7 +647,6 @@ fn great_gate(b: &mut Builder) {
         b.column(vec3(s * 4.6, 0.0, L - 1.6), 9.6, 0.6);
         b.guardian(vec3(s * 6.6, 0.0, L - 1.8), PI, 1.3);
         b.fire_bowl(vec3(s * 3.4, 0.0, L - 3.6), 1.3, AETHER);
-        terrain::waterfall(b, vec3(s * 14.6, WALL - 0.3, L + 0.1), -Vec3::Z, 3.0, WALL);
         terrain::rock(b, vec3(s * 14.6, 0.1, L - 1.9), vec3(2.3, 0.7, 1.3), 370 + s as i32);
     }
     b.show(Mat::Stone, vec3(-5.6, 9.2, L - 2.5), vec3(5.6, 9.62, L + 0.1));
@@ -654,7 +665,7 @@ fn great_gate(b: &mut Builder) {
     }
 }
 
-/// Hall where the roots of the island come together, and what they wait for.
+/// Hall where the roots of the lost oasis come together, and what they wait for.
 fn roots(b: &mut Builder) {
     let (w, top, (z0, z1)) = (14.0, 14.0, ROOTS);
     let stone = Mat::StoneDeep;
@@ -742,10 +753,6 @@ fn arch(b: &mut Builder, top: Vec3) {
     g.tube(&line(2.7, 1.15), 0.42, 0.3, 7);
     g.tube(&line(4.6, 1.1), 0.36, 0.26, 6);
     g.tint = Vec3::ONE;
-    let mid = line(0.0, 0.0);
-    for (k, w) in mid.windows(2).enumerate().filter(|(k, _)| k % 3 != 1 && (7..21).contains(k)) {
-        terrain::hanging_vines(b, w[0] - Vec3::Y * 0.8, w[1] - Vec3::Y * 0.8, Vec3::X, 2.0 + (k % 4) as f32 * 0.8, 350 + k as u32);
-    }
 }
 /// Root that has crept over a wall and down to the ground. `out` points away from the wall.
 fn creeper(b: &mut Builder, top: Vec3, out: Vec3, r: f32, seed: u32) {
@@ -809,16 +816,16 @@ fn surroundings(b: &mut Builder) {
     .into_iter()
     .enumerate()
     {
-        let isle = Island { discs, bumps: 0.6, depth: 3.0, seed: 40.0 + k as f32, step: 1.6, solid: false, grass: 0.0, ..Default::default() };
+        let isle = Island { discs, bumps: 0.6, depth: 3.0, seed: 40.0 + k as f32, step: 1.6, solid: false, grass: 0.0, sand: true, ..Default::default() };
         let trees: Vec<(f32, f32, f32)> = spots
             .into_iter()
-            .filter(|(x, z)| isle.sdf(vec2(*x, *z)) < -1.0)
+            .filter(|(x, z)| isle.sdf(vec2(*x, *z)) < -1.0 && terrain::hash(*x as i32, *z as i32, 75) < 0.45)
             .map(|(x, z)| (x, z, 1.3 + terrain::hash(x as i32, z as i32, 74) * 0.9))
             .collect();
         b.grove(&isle, &trees, 0.02 * k as f32);
         isle.build(b);
     }
-    // Peaks of the valley, one behind the other in the haze.
+    // Table mountains, one behind the other in the haze.
     for (k, (x, z, r, h)) in [
         (-78.0, 60.0, 15.0, 66.0),
         (-104.0, 108.0, 20.0, 92.0),
@@ -836,25 +843,38 @@ fn surroundings(b: &mut Builder) {
     .into_iter()
     .enumerate()
     {
-        peak(b, vec3(x, 0.0, z), r, h, 400 + k as i32);
+        terrain::mesa(b, vec3(x, 0.0, z), r * 1.25, h * 0.72, 400 + k as i32);
     }
+    dunes(b);
 }
-/// Pillar of rock with trees on top and on its shoulders.
-fn peak(b: &mut Builder, at: Vec3, r: f32, h: f32, seed: i32) {
-    let hash = |s: i32| terrain::hash(seed, 64, s);
-    let parts = [(Vec3::ZERO, 1.0, 1.0), (vec3(r * 0.9, 0.0, -r * 0.3), 0.62, 0.66), (vec3(-r * 0.7, 0.0, r * 0.6), 0.7, 0.5)];
-    for (k, (shift, wide, tall)) in parts.into_iter().enumerate() {
-        let (r, h) = (r * wide, h * tall);
-        let g = terrain::boulder(at + shift, vec3(r, h, r), seed + k as i32 * 7);
-        let top = g.verts.iter().map(|v| v.pos[1]).fold(0.0, f32::max);
-        b.buf(Mat::Rock, at).append(&g, Mat4::IDENTITY);
-        for i in 0..5 - k as i32 {
-            let a = i as f32 * 2.4 + hash(k as i32) * TAU;
-            let out = r * if i == 0 { 0.0 } else { 0.42 };
-            let p = at + shift + vec3(a.cos() * out, top - 1.0 - out * 0.5, a.sin() * out);
-            terrain::tree(b, p, 3.0, r * 0.3 + hash(i + 9) * 1.4, hash(i + 20) * 0.2, (seed * 13 + i + k as i32 * 5) as u32);
-            b.level.colliders.pop();
-            b.footprints.pop();
+
+/// The desert that has swallowed the city up to its roofs.
+fn dunes(b: &mut Builder) {
+    const STEP: f32 = 6.0;
+    let height = |p: Vec2| {
+        let q = p.clamp(vec2(-54.0, -26.0), vec2(68.0, 88.0));
+        let far = p.distance(q);
+        let bend = terrain::noise(vec3(p.x, 0.0, p.y) * 0.012) * 9.0;
+        // Long crests, gentle on the side of the wind and steep on the other.
+        let t = ((p.x * 0.8 + p.y * 0.45) * 0.026 + bend * 0.35).rem_euclid(1.0);
+        let crest = if t < 0.72 { t / 0.72 } else { (1.0 - t) / 0.28 };
+        terrain::smooth(0.0, 34.0, far) * (8.0 + crest * crest * (3.0 - 2.0 * crest) * 9.0) - 1.0
+    };
+    let mut g = Buf { uv_scale: 9.0, ..Default::default() };
+    let at = |i: i32, j: i32| vec2(i as f32, j as f32) * STEP;
+    for (i, j) in (-44..46).flat_map(|i| (-40..56).map(move |j| (i, j))) {
+        let c = at(i, j) + STEP * 0.5;
+        if (-50.0..64.0).contains(&c.x) && (-22.0..84.0).contains(&c.y) {
+            continue;
         }
+        let ids = [(i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j)].map(|(i, j)| {
+            let p = at(i, j);
+            let h = |x: f32, z: f32| height(p + vec2(x, z));
+            let n = vec3(h(-2.0, 0.0) - h(2.0, 0.0), 4.0, h(0.0, -2.0) - h(0.0, 2.0)).normalize();
+            g.vert(vec3(p.x, height(p), p.y), n, [p.x / 9.0, p.y / 9.0], terrain::dune(p), 0.0)
+        });
+        g.tri(ids[0], ids[1], ids[2]);
+        g.tri(ids[0], ids[2], ids[3]);
     }
+    terrain::split_into_cells(b, Mat::Ground, &g);
 }

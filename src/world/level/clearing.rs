@@ -25,7 +25,6 @@ pub fn build(b: &mut Builder) {
     facade(b);
     b.area = Area::Shell;
     massing(b);
-    mountain(b);
 }
 
 /// Terrain of the clearing.
@@ -54,7 +53,7 @@ fn meadow() -> Island {
             (vec2(-15.6, 186.4), 2.2),
             (vec2(-15.2, 174.2), 2.0),
         ],
-        depth: 34.0,
+        depth: super::cliffs::SKIRT,
         seed: 5.0,
         ..Default::default()
     }
@@ -132,7 +131,7 @@ fn fight(b: &mut Builder) {
     b.trigger_after(sky, Action::Objective("objective.enter_temple"), Some(Flag::DoorOpen));
 }
 
-/// Guardians on watch beside the tall grass, on the way to both side islands. They get up with their backs to Kaia as soon as the fight
+/// Guardians on watch beside the tall grass, on the way to both seals. They get up with their backs to Kaia as soon as the fight
 /// is over, unless she stands next to them.
 fn patrols(b: &mut Builder, isle: &Island) {
     let on = |x: f32, z: f32| vec3(x, isle.height(vec2(x, z)), z);
@@ -280,37 +279,6 @@ fn massing(b: &mut Builder) {
     g.ground_shade = 0.0;
     for y in [30.2, 40.2] {
         b.ring(vec3(0.0, y, 367.0), if y < 35.0 { 14.5 } else { 13.2 }, 0.8);
-    }
-}
-
-fn mountain(b: &mut Builder) {
-    let isle = Island {
-        discs: vec![(vec3(0.0, 14.0, 222.0), 34.0), (vec3(0.0, 15.0, 300.0), 37.0), (vec3(0.0, 21.0, 360.0), 38.0), (vec3(0.0, 24.0, 404.0), 36.0)],
-        bumps: 2.4,
-        depth: 90.0,
-        seed: 7.0,
-        step: 2.0,
-        solid: false,
-        grass: 0.0,
-        ..Default::default()
-    };
-    let spots: Vec<(f32, f32, f32)> = (0..70)
-        .map(|k| {
-            let (u, v) = (terrain::hash(k, 15, 1), terrain::hash(k, 16, 2));
-            let side = if k % 2 == 0 { 1.0 } else { -1.0 };
-            (side * (24.5 + v * 10.0), 208.0 + u * 210.0, 1.7 + terrain::hash(k, 17, 3) * 1.4)
-        })
-        .filter(|(x, z, _)| isle.sdf(vec2(*x, *z)) < -1.5)
-        .collect();
-    b.grove(&isle, &spots, 0.2);
-    isle.build(b);
-    for (z, side) in [(214.0, -1.0), (236.0, 1.0), (276.0, -1.0), (330.0, 1.0), (396.0, -1.0)] {
-        let mut x = 20.0;
-        while isle.sdf(vec2(x * side, z)) < -0.6 && x < 60.0 {
-            x += 0.3;
-        }
-        let at = vec3(x * side, isle.height(vec2(x * side, z)) + 0.3, z);
-        terrain::waterfall(b, at, vec3(side, 0.0, 0.0), 6.5, 80.0);
     }
 }
 

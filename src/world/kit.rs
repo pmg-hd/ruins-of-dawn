@@ -6,7 +6,7 @@ use super::{
     },
     terrain::leaf_sheet,
 };
-use crate::{assets, gpu::Gpu, render::Renderer, types::*};
+use crate::{assets, chapter::Chapter, gpu::Gpu, render::Renderer, types::*};
 use std::{collections::BTreeMap, sync::LazyLock};
 
 static PIECES: LazyLock<BTreeMap<String, Buf>> = LazyLock::new(|| {
@@ -79,7 +79,7 @@ fn texture(gpu: &Gpu, r: &mut Renderer, name: &str, repeat: bool) -> Option<TexI
 }
 
 /// One renderer material per `Mat`.
-pub fn materials(gpu: &Gpu, r: &mut Renderer) -> BTreeMap<Mat, MatId> {
+pub fn materials(gpu: &Gpu, r: &mut Renderer, chapter: Chapter) -> BTreeMap<Mat, MatId> {
     let mut tex = |n: &str, rep: bool| texture(gpu, r, n, rep);
     let stone = tex("stone.jpg", true);
     let paving = tex("paving.jpg", true);
@@ -130,8 +130,24 @@ pub fn materials(gpu: &Gpu, r: &mut Renderer) -> BTreeMap<Mat, MatId> {
             }
             Mat::Shaft => Material { base: shaft, color: vec4(0.8, 0.93, 1.0, 0.34), shading: Shading::Unlit, alpha: Alpha::Blend, double_sided: true, ..base },
             Mat::Mist => Material { base: mist, color: vec4(0.24, 0.62, 0.8, 0.6), shading: Shading::Unlit, alpha: Alpha::Blend, double_sided: true, ..base },
+            Mat::Water => Material { color: vec4(0.2, 0.62, 0.74, 1.0), shading: Shading::Water, ..base },
         }
     };
-    let list: Vec<(Mat, Material)> = Mat::ALL.into_iter().map(|m| (m, look(m))).collect();
+    let list: Vec<(Mat, Material)> = Mat::ALL.into_iter().map(|m| {
+        let d = look(m);
+        // Sandstone instead of the pale stone of the mountains.
+        let (color, shade) = match m {
+            _ if chapter != Chapter::Court => return (m, d),
+            Mat::Stone => (vec3(1.0, 0.88, 0.7), vec3(0.74, 0.6, 0.68)),
+            Mat::Paving => (vec3(1.0, 0.9, 0.74), vec3(0.76, 0.63, 0.7)),
+            Mat::StoneDeep => (vec3(0.78, 0.66, 0.6), vec3(0.58, 0.48, 0.64)),
+            Mat::PavingDeep => (vec3(0.84, 0.72, 0.62), vec3(0.58, 0.48, 0.64)),
+            Mat::Rock => (vec3(1.0, 0.82, 0.64), vec3(0.72, 0.55, 0.62)),
+            Mat::Marble => (vec3(0.98, 0.88, 0.74), vec3(0.74, 0.62, 0.7)),
+            Mat::Ground => (vec3(1.0, 1.0, 1.0), vec3(0.8, 0.64, 0.66)),
+            _ => return (m, d),
+        };
+        (m, Material { color: color.extend(1.0), shade, ..d })
+    }).collect();
     list.into_iter().map(|(m, d)| (m, r.add_material(gpu, &d))).collect()
 }

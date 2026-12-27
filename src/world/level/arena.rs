@@ -1,4 +1,4 @@
-//! Open-air arena of the Colossus, the relic chamber, and the islands on the horizon.
+//! Open-air arena of the Colossus and the relic chamber.
 use super::{
     abyss::TOP as Y,
     build::{Aabb, Action, Area, Builder, Encounter, Flag, Mat, Move, PROUD},
@@ -8,7 +8,7 @@ use super::{
 };
 use crate::{
     types::*,
-    world::{SpawnKind, UseKind, physics::Surface, terrain},
+    world::{SpawnKind, UseKind, physics::Surface},
 };
 use std::f32::consts::{PI, TAU};
 
@@ -21,8 +21,6 @@ pub fn build(b: &mut Builder) {
     arena(b);
     b.area = Area::Relic;
     relic(b);
-    b.area = Area::Vista;
-    horizon(b);
 }
 
 fn corridor(b: &mut Builder) {
@@ -256,36 +254,4 @@ fn outer_dome(b: &mut Builder, c: Vec3, r: f32) {
     let (eye, top) = (r * 1.34f32.cos(), 6.2 + r * 0.86 * 1.34f32.sin());
     b.buf(Mat::Stone, c).lathe(f, &[(eye + 0.25, top - 0.2), (eye + 0.25, top + 0.35), (eye - 0.15, top + 0.35), (eye - 0.15, top - 0.2)], 24, false);
     b.area = Area::Relic;
-}
-
-fn horizon(b: &mut Builder) {
-    for (k, (x, y, z, r, t)) in [
-        (64.0, 4.0, 38.0, 13.0, 7),
-        (108.0, 26.0, 96.0, 19.0, 9),
-        (52.0, -12.0, 112.0, 10.0, 5),
-        (86.0, 14.0, 172.0, 16.0, 8),
-        (-88.0, -8.0, 14.0, 16.0, 7),
-        (150.0, 44.0, 190.0, 26.0, 9),
-        (-120.0, 40.0, 210.0, 24.0, 8),
-        (78.0, 30.0, 262.0, 13.0, 5),
-        (110.0, 34.0, 350.0, 20.0, 8),
-        (-92.0, 30.0, 330.0, 18.0, 7),
-        (64.0, 52.0, 452.0, 15.0, 6),
-        (-70.0, 40.0, 470.0, 20.0, 8),
-        (0.0, 24.0, 540.0, 26.0, 9),
-        (-44.0, -26.0, -30.0, 15.0, 5),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let at = vec3(x, y, z);
-        terrain::far_island(b, at, r, t, 100 + k as u32);
-        if k % 3 == 1 {
-            // Ruined watchtower: a landmark to dream about.
-            let base = at + vec3(r * 0.2, 1.0, 0.0);
-            b.show(Mat::Stone, base - vec3(2.2, 3.0, 2.2), base + vec3(2.2, 9.0, 2.2));
-            b.show(Mat::Stone, base + vec3(-2.6, 9.0, -2.6), base + vec3(2.6, 9.8, 2.6));
-            b.dome(base + Vec3::Y * 9.8, 2.0, 0.8);
-        }
-    }
 }

@@ -1,4 +1,4 @@
-//! Great birds that circle far out among the islands. Their flight is a function of time: nothing to simulate.
+//! Great birds that circle far out over the land. Their flight is a function of time: nothing to simulate.
 use super::{Brush, Dice, joint, models, motion::stance};
 use crate::{types::*, world::terrain::smooth};
 use std::f32::consts::TAU;

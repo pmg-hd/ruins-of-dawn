@@ -68,9 +68,10 @@ impl Scene {
     pub fn upload(gpu: &Gpu, r: &mut Renderer, level: &mut Level) -> Self {
         // The light takes about as long as reading the pictures.
         let rooms = rooms(level);
+        let chapter = level.chapter;
         let (mats, solved) = std::thread::scope(|s| {
             let light = s.spawn(|| light::solve_all(&rooms));
-            (kit::materials(gpu, r), light.join().expect("light in every room"))
+            (kit::materials(gpu, r, chapter), light.join().expect("light in every room"))
         });
         r.set_rooms(Rooms::upload(gpu, &rooms, &solved));
         let mut add = |m: &Model| r.add_mesh(gpu, &mesh_data(m, &mats));
@@ -121,7 +122,7 @@ fn rooms(level: &Level) -> Vec<Room<'_>> {
         // From inside a hall the walls around the temple are not there: its windows look at the sky.
         let near = move |c: &&Chunk| if inside { !matches!(c.area, Area::Shell | Area::Vista) } else { !c.area.indoors() && c.area != Area::Vista };
         let density = |m: Mat| match m {
-            Mat::Shaft | Mat::Mist | Mat::Streak | Mat::Fall | Mat::Glow => 0.0,
+            Mat::Shaft | Mat::Mist | Mat::Water | Mat::Streak | Mat::Fall | Mat::Glow => 0.0,
             Mat::Leaf | Mat::Vine | Mat::Grass => 0.4,
             _ => 1.0,
         };

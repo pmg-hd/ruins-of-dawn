@@ -136,7 +136,8 @@ impl Game {
         Run { chapter: self.world.chapter(), deeds: self.world.deeds(), checkpoint: self.checkpoint, gems: p.gems, secrets: p.secrets, medkits: p.medkits, taken: self.world.taken(), stats: self.stats, left }
     }
     fn resume(&mut self, run: &Run) {
-        if self.world.chapter().open() { self.world.renew(); self.world.restore_deeds(run.checkpoint, &run.deeds, &mut self.ph) }
+        self.world.renew();
+        self.world.restore_deeds(run.checkpoint, &run.deeds, &mut self.ph);
         self.warp(run.checkpoint);
         self.world.set_taken(&run.taken);
         (self.player.gems, self.player.secrets, self.player.medkits) = (run.gems, run.secrets, run.medkits.max(1));

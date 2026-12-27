@@ -1,4 +1,4 @@
-//! Small animals that make the islands feel alive. They only decorate: nothing here touches Kaia, the enemies or the puzzles.
+//! Small animals that make the land feel alive. They only decorate: nothing here touches Kaia, the enemies or the puzzles.
 mod birds;
 #[cfg(test)]
 mod film;

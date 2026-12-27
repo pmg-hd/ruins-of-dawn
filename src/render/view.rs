@@ -126,7 +126,7 @@ pub fn globals(f: &Frame, size: (u32, u32), cascades: &[Cascade; CASCADES], s: &
         screen: [w, h, 1.0 / w, 1.0 / h],
         shadow: [1.0 / s.shadow_size as f32, cascades[0].texel, cascades[1].texel, far.radius],
         shadow_center: far.center.extend(lights.len() as f32).to_array(),
-        misc: [half_fov / 0.45f32.tan(), s.sea_steps as f32, thinnest_line, 0.0],
+        misc: [half_fov / 0.45f32.tan(), 0.0, thinnest_line, 0.0],
         lights: all,
         rooms: [[[0.0, 0.0, 0.0, f32::MAX], [0.0; 4]]; MAX_ROOMS],
         movers: [[[0.0; 4]; 2]; MAX_MOVERS],

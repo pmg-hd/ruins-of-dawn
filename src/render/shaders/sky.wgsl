@@ -1,4 +1,4 @@
-// Fullscreen sky behind everything: gradient, sun, painted clouds and a sea of clouds below.
+// Fullscreen sky behind everything: gradient, sun and painted clouds. Below the horizon there is only haze.
 struct SkyOut {
     @builtin(position) clip: vec4f,
     @location(0) ndc: vec2f,
@@ -47,71 +47,6 @@ fn cirrus(c: vec3f, d: vec3f, s: f32) -> vec3f {
     return mix(c, g.sun_color.rgb * 1.02 + pow(s, 8.0) * 0.3, a);
 }
 
-// Height of the cloud tops in 0..1: rounded billows on a slow swell.
-fn sea_height(p: vec2f, detail: f32) -> f32 {
-    let swell = noise(p * 0.37).r;
-    let puffs = noise(p + 0.17).g;
-    let small = noise(p * 2.9).g;
-    let h = swell * 0.60 + puffs * 0.40 + (small - 0.5) * 0.26 * detail;
-    return clamp((h - 0.16) * 1.55, 0.0, 1.0);
-}
-
-// The same clouds as a painting without depth. Reads small versions of the noise, which the GPU has at hand.
-fn plain_sea(d: vec3f) -> vec3f {
-    let t = clamp(g.eye.y + 70.0, 30.0, 260.0) / max(-d.y, 1e-3);
-    let detail = 1.0 - smoothstep(120.0, 900.0, t);
-    let p = g.eye.xz * 0.0015 + g.eye.w * vec2f(0.0005, 0.0003) + d.xz * t * 0.0015;
-    let mip = log2(max(t * 0.0015 * f32(textureDimensions(noise_tex).x) * 1.4 * g.screen.w, 1.0));
-    let sun = normalize(g.sun_dir.xz + vec2f(1e-4, 0.0)) * 0.017;
-    let swell = textureSampleLevel(noise_tex, smp, p * 0.37, mip).r;
-    let puffs = textureSampleLevel(noise_tex, smp, p + 0.17, mip).g;
-    let behind = textureSampleLevel(noise_tex, smp, p + sun + 0.17, mip).g;
-    let h = clamp((swell * 0.60 + puffs * 0.40 - 0.16) * 1.55, 0.0, 1.0);
-    let light = clamp(0.24 + h * 0.58 + (puffs - behind) * 1.9 * detail, 0.0, 1.0);
-    return mix(cloud_colors(light, 0.10, 0.0), fog_color(d), smoothstep(150.0, 1900.0, t));
-}
-
-// Clouds under the floating islands: a height field marched for a few steps, flat in the distance.
-fn cloud_sea(d: vec3f) -> vec3f {
-    if SIMPLE { return plain_sea(d); }
-    let height = clamp(g.eye.y + 70.0, 30.0, 260.0);
-    let down = max(-d.y, 1e-3);
-    let start = height / down;
-    let detail = 1.0 - smoothstep(120.0, 900.0, start);
-    let thick = 52.0 * detail;
-    let scale = 0.0015;
-    let origin = g.eye.xz * scale + g.eye.w * vec2f(0.0005, 0.0003);
-    let steps = i32(g.misc.y);
-    let slice = 1.0 / f32(steps);
-    var t = start;
-    var h = sea_height(origin + d.xz * t * scale, detail);
-    var level = 1.0;
-    var gap_before = level - h;
-    for (var i = 0; i < steps && thick > 0.5; i++) {
-        let next = level - slice;
-        let far = start + thick * (1.0 - next) / down;
-        let below = sea_height(origin + d.xz * far * scale, detail);
-        if below >= next {
-            // Crossing point between the last two samples.
-            let k = gap_before / max(gap_before + below - next, 1e-4);
-            t = mix(t, far, k);
-            h = sea_height(origin + d.xz * t * scale, detail);
-            break;
-        }
-        gap_before = next - below;
-        level = next;
-        t = far;
-        h = below;
-    }
-    let p = origin + d.xz * t * scale;
-    let sun = normalize(g.sun_dir.xz + vec2f(1e-4, 0.0)) * 0.017;
-    let slope = h - sea_height(p + sun, detail);
-    let grain = (noise(p * 8.0).g - 0.5) * 0.22 * detail;
-    let light = clamp(0.24 + h * 0.58 + slope * 1.7 + grain, 0.0, 1.0);
-    let clouds = cloud_colors(light, 0.10, 0.0);
-    return mix(clouds, fog_color(d), smoothstep(150.0, 1900.0, t));
-}
-
 @fragment fn fs_sky(in: SkyOut) -> @location(0) vec4f {
     let far = g.inv_view_proj * vec4f(in.ndc, 0.0, 1.0);
     let d = normalize(far.xyz / far.w - g.eye.xyz);
@@ -123,6 +58,6 @@ fn cloud_sea(d: vec3f) -> vec3f {
     c = cumulus(c, d, s);
     // Haze band that joins the sky with the fogged horizon.
     c = mix(c, fog_color(d), exp(-max(d.y, 0.0) * 26.0) * 0.85);
-    if d.y < 0.0 { c = mix(c, cloud_sea(d), smoothstep(0.0, -0.012, d.y)); }
+    if d.y < 0.0 { c = fog_color(d); }
     return vec4f(c, 2000.0);
 }

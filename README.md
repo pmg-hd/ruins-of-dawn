@@ -1,7 +1,7 @@
 # Ruins of Dawn
 
-A third-person action adventure with an anime look, written in Rust on SDL3 and wgpu. Climb the ruins of a floating island,
-face the Colossus and then find your own way through the lands of the world below, as Kaia, an explorer with twin aether pistols and a grapple.
+A third-person action adventure with an anime look, written in Rust on SDL3 and wgpu. Climb a gorge of forgotten ruins,
+face the Colossus and then find your own way through lands on the other side of the world, as Kaia, an explorer with twin aether pistols and a grapple.
 
 Runs on Windows (Vulkan, DirectX 12) and Android 8 or newer (Vulkan, OpenGL ES 3.1), and on Linux for development. English and Spanish.
 

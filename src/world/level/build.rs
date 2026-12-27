@@ -6,7 +6,7 @@ use crate::{
     world::{
         CameraHint, Checkpoint, ClimbWall, GrapplePoint, Ledge, Pole, Spawn, SpawnKind, Usable, UseKind, Watch,
         physics::Surface,
-        terrain::{Lawn, Thicket, Waterfall},
+        terrain::{Island, Lawn, Thicket, Waterfall},
     },
 };
 use serde::{Deserialize, Serialize};
@@ -45,9 +45,10 @@ pub enum Mat {
     Streak,
     Shaft,
     Mist,
+    Water,
 }
 impl Mat {
-    pub const ALL: [Mat; 26] = [
+    pub const ALL: [Mat; 27] = [
         Mat::Stone,
         Mat::StoneDeep,
         Mat::Paving,
@@ -74,6 +75,7 @@ impl Mat {
         Mat::Streak,
         Mat::Shaft,
         Mat::Mist,
+        Mat::Water,
     ];
 }
 
@@ -237,7 +239,7 @@ impl Flag {
             Flag::RootsSealed | Flag::RootsWon => 6,
         }
     }
-    /// The ways to the seals cross the void: a fall on one of them must not put out the other seal.
+    /// Work on one seal is not lost on the way to the other.
     ///
     /// Nothing that was achieved in the court is ever lost: its parts have no order.
     pub fn outlives_a_fall(self) -> bool {
@@ -489,6 +491,8 @@ pub struct Builder {
     /// Checkpoint the current section belongs to.
     pub stage: u32,
     pub footprints: Vec<Footprint>,
+    /// Lawns so far, for the ground they lie on.
+    pub lawns: Vec<Island>,
     cells: BTreeMap<(Area, i32, i32), Model>,
     here: Vec3,
 }
@@ -496,7 +500,9 @@ pub struct Builder {
 impl Builder {
     /// Buffer of the chunk that contains `at`.
     pub fn buf(&mut self, mat: Mat, at: Vec3) -> &mut Buf {
-        let key = (self.area, (at.x / CELL).floor() as i32, (at.z / CELL).floor() as i32);
+        // What is only seen from afar comes in larger pieces.
+        let cell = if self.area == Area::Vista { CELL * 2.0 } else { CELL };
+        let key = (self.area, (at.x / cell).floor() as i32, (at.z / cell).floor() as i32);
         buf(self.cells.entry(key).or_default(), mat)
     }
     pub fn stone(&self) -> Mat {
@@ -507,7 +513,13 @@ impl Builder {
     }
 
     pub fn finish(mut self) -> Level {
-        for ((area, ..), model) in std::mem::take(&mut self.cells) {
+        for ((area, ..), mut model) in std::mem::take(&mut self.cells) {
+            // Nothing green grows on the rocks of the desert.
+            if self.level.chapter == Chapter::Court {
+                for v in model.get_mut(&Mat::Rock).into_iter().flat_map(|g| &mut g.verts) {
+                    v.color[1] = v.color[1].min((v.color[0] as f32 * 0.94) as u8);
+                }
+            }
             self.level.chunks.push(Chunk { area, model });
         }
         self.level

@@ -213,7 +213,8 @@ fn both_seals_open_the_great_door() {
     let court = vec3(0.0, 18.0, 174.0);
     w.restore(Flag::ClearingWon.done_by() - 1, &mut ph);
     let levers = [Flag::WestSeal, Flag::EastSeal].map(|f| lever(&w, f));
-    assert!(levers.iter().all(|l| !w.usables[*l as usize].enabled), "the seals wait for the fight");
+    w.update(1.0 / 60.0, &mut ph, court, 0, &mut ev);
+    assert!(levers.iter().all(|l| w.usables[*l as usize].enabled), "a lever that does nothing seems broken");
     // Two waves, each one alive for a while and then gone.
     for alive in [2, 0, 2, 0] {
         (0..150).for_each(|_| w.update(1.0 / 60.0, &mut ph, court, alive, &mut ev));

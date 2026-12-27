@@ -1,6 +1,6 @@
-//! Generated nature: floating islands, rocks, grass, flowers, trees, vines and waterfalls.
+//! Generated nature: pieces of land, rocks, grass, flowers, trees, vines and waterfalls.
 use super::{
-    level::build::{Aabb, Area, Builder, Footprint, Mat, Model, buf},
+    level::build::{Aabb, Builder, Footprint, Mat, Model, buf},
     level::shapes::{Buf, box_uv},
     physics::Surface,
 };
@@ -61,7 +61,7 @@ impl Rng {
 }
 
 // ---------- Islands ----------
-/// Floating island: a chain of discs (centre with the height of the ground, radius) hanging in the sky.
+/// Piece of land: a chain of discs (centre with the height of the ground, radius) with grass up to its rim.
 #[derive(Clone, Debug)]
 pub struct Island {
     pub discs: Vec<(Vec3, f32)>,
@@ -79,10 +79,12 @@ pub struct Island {
     pub grass: f32,
     /// Patches of grass tall enough to hide in: (centre, radius).
     pub thickets: Vec<(Vec2, f32)>,
+    /// Desert: sand, dry grass and palms.
+    pub sand: bool,
 }
 impl Default for Island {
     fn default() -> Self {
-        Self { discs: vec![], flats: vec![], paths: vec![], bumps: 0.35, depth: 26.0, seed: 0.0, step: 1.0, solid: true, grass: 1.0, thickets: vec![] }
+        Self { discs: vec![], flats: vec![], paths: vec![], bumps: 0.35, depth: 26.0, seed: 0.0, step: 1.0, solid: true, grass: 1.0, thickets: vec![], sand: false }
     }
 }
 
@@ -134,7 +136,15 @@ impl Island {
             m.max(1.0 - smooth(w * 0.7, w * 1.25, d + wobble))
         })
     }
+    /// Colour of the bare ground.
+    fn soil(&self, p: Vec2) -> Vec3 {
+        if self.sand { dune(p) } else { turf(self.ground_tint(p)) }
+    }
+    /// Colour of what grows on it.
     fn ground_tint(&self, p: Vec2) -> Vec3 {
+        if self.sand {
+            return vec3(0.74, 0.72, 0.44).lerp(vec3(0.9, 0.78, 0.5), noise(vec3(p.x, 2.0, p.y) * 0.3) * 0.5 + 0.5);
+        }
         let n = fbm(vec3(p.x, self.seed + 40.0, p.y) * 0.07) * 0.5 + 0.5;
         meadow(n)
     }
@@ -149,7 +159,7 @@ impl Island {
             b.mesh_hull(&side, Surface::Stone);
         }
         split_into_cells(b, Mat::Ground, &top);
-        split_into_cells(b, Mat::Rock, &side);
+        split_into_cells(b, if self.sand { Mat::Ground } else { Mat::Rock }, &side);
     }
 
     /// Clips a grid against the rim, then hangs the cliff from the resulting outline.
@@ -205,7 +215,7 @@ impl Island {
         let e = 0.6;
         let h = |x: f32, z: f32| self.height(p + vec2(x, z));
         let n = vec3(h(-e, 0.0) - h(e, 0.0), 2.0 * e, h(0.0, -e) - h(0.0, e)).normalize();
-        let grass = turf(self.ground_tint(p));
+        let grass = self.soil(p);
         let c = grass.lerp(vec3(0.87, 0.77, 0.6), self.path(p) * 0.92);
         let pos = vec3(p.x, self.height(p), p.y);
         top.vert(pos, n, [p.x / 9.0, p.y / 9.0], c, 0.0)
@@ -238,11 +248,11 @@ impl Island {
 
     fn cliff(&self, side: &mut Buf, a: Vec2, b: Vec2) {
         const RINGS: [f32; 10] = [0.0, 0.012, 0.05, 0.1, 0.17, 0.27, 0.4, 0.56, 0.76, 1.0];
-        let grass = turf(self.ground_tint(a)) * 0.9;
+        let grass = self.soil(a) * 0.9;
         for k in 0..RINGS.len() - 1 {
             let (t0, t1) = (RINGS[k], RINGS[k + 1]);
             let p = [self.cliff_point(a, t0), self.cliff_point(a, t1), self.cliff_point(b, t1), self.cliff_point(b, t0)];
-            let shade = |p: Vec3, t: f32| if k == 0 { grass } else { strata(p) * Vec3::ONE.lerp(vec3(0.52, 0.62, 0.84), smooth(0.08, 1.0, t)) };
+            let shade = |p: Vec3, t: f32| if k == 0 || self.sand { grass } else { strata(p) * Vec3::ONE.lerp(vec3(0.52, 0.62, 0.84), smooth(0.08, 1.0, t)) };
             for tri in [[0, 1, 2], [0, 2, 3]] {
                 let n = (p[tri[1]] - p[tri[0]]).cross(p[tri[2]] - p[tri[0]]).normalize_or(Vec3::Y);
                 let ids = tri.map(|i| {
@@ -257,7 +267,7 @@ impl Island {
 }
 
 /// Beds of the cliffs: wavy layers of cream, rose and slate.
-fn strata(p: Vec3) -> Vec3 {
+pub fn strata(p: Vec3) -> Vec3 {
     let y = p.y * 0.17 + noise(p * 0.05) * 0.9 + noise(p * 0.19) * 0.3;
     let k = (y * TAU).sin() * 0.5 + 0.5;
     let warm = vec3(1.0, 0.96, 0.9).lerp(vec3(0.99, 0.89, 0.84), smooth(0.3, 0.7, noise(p * 0.03 + Vec3::splat(4.0)) * 0.5 + 0.5));
@@ -268,6 +278,16 @@ fn strata(p: Vec3) -> Vec3 {
 fn meadow(n: f32) -> Vec3 {
     let (a, b, c) = (vec3(0.42, 0.63, 0.46), vec3(0.57, 0.73, 0.42), vec3(0.76, 0.82, 0.5));
     if n < 0.5 { a.lerp(b, smooth(0.15, 0.5, n)) } else { b.lerp(c, smooth(0.5, 0.85, n)) }
+}
+
+/// Colour of the sand at a place.
+pub fn dune(p: Vec2) -> Vec3 {
+    let n = fbm(vec3(p.x, 60.0, p.y) * 0.05) * 0.5 + 0.5;
+    vec3(0.87, 0.7, 0.47).lerp(vec3(0.97, 0.84, 0.62), n)
+}
+/// Colour of open grassland at a place.
+pub fn sward(p: Vec2) -> Vec3 {
+    turf(meadow(fbm(vec3(p.x, 40.0, p.y) * 0.07) * 0.5 + 0.5))
 }
 
 /// Ground below a lawn of colour `c`: halfway to the lush green of the blades, whose roots take the same colour. See `soil` in `mesh.wgsl`.
@@ -282,7 +302,7 @@ fn segment_distance(p: Vec2, a: Vec2, b: Vec2) -> f32 {
 }
 
 /// Hands each triangle to the chunk it belongs to.
-fn split_into_cells(b: &mut Builder, mat: Mat, g: &Buf) {
+pub fn split_into_cells(b: &mut Builder, mat: Mat, g: &Buf) {
     let mut cells: BTreeMap<(i32, i32), Buf> = BTreeMap::new();
     let mut maps: BTreeMap<(i32, i32), std::collections::HashMap<u32, u32>> = BTreeMap::new();
     for t in g.idx.chunks(3) {
@@ -364,6 +384,33 @@ pub fn grow_grass(b: &mut Builder, isle: &Island) {
                 lawn.tufts.push(Tuft { xf: make_room(isle.rooted(p, y, h(6) * TAU, 1.0, 0.85 + 0.4 * thick)), color: Vec3::ONE, kind });
             }
         }
+    }
+    let area = b.area;
+    b.level.lawns.extend(lawns.into_values().map(|mut l| {
+        l.center = l.tufts.iter().map(|t| t.xf.w_axis.truncate()).sum::<Vec3>() / l.tufts.len() as f32;
+        (area, l)
+    }));
+}
+
+/// Grass at given places with the normal of the ground, for land that is no island.
+pub fn sow(b: &mut Builder, spots: &[(Vec3, Vec3)]) {
+    let mut lawns: BTreeMap<(i32, i32), Lawn> = BTreeMap::new();
+    for (k, (p, n)) in spots.iter().enumerate() {
+        if b.footprints.iter().any(|f| covers(f, p.xz(), p.y)) {
+            continue;
+        }
+        let h = |s: i32| hash(k as i32, 77, s);
+        let turn = Mat4::from_quat(Quat::from_rotation_y(h(1) * TAU));
+        // Sheared rather than tilted: blades grow upwards on a slope too.
+        let mut xf = turn * Mat4::from_scale(vec3(1.0, 0.65 + 0.5 * h(2), 1.0));
+        for axis in [&mut xf.x_axis, &mut xf.z_axis] {
+            let flat = axis.truncate();
+            *axis = (flat - Vec3::Y * flat.dot(*n) / n.y.max(0.3)).extend(0.0);
+        }
+        xf.w_axis = p.extend(1.0);
+        let xf = b.footprints.iter().filter(|f| concerns(f, p.y)).fold(xf, make_room);
+        let lawn = lawns.entry(((p.x / LAWN).floor() as i32, (p.z / LAWN).floor() as i32)).or_default();
+        lawn.tufts.push(Tuft { xf, color: meadow(fbm(vec3(p.x, 40.0, p.z) * 0.07) * 0.5 + 0.5), kind: (h(3) * GRASS_KINDS as f32) as usize % GRASS_KINDS });
     }
     let area = b.area;
     b.level.lawns.extend(lawns.into_values().map(|mut l| {
@@ -694,7 +741,7 @@ fn make_room(mut xf: Mat4, f: &Footprint) -> Mat4 {
     xf * Mat4::from_cols(vec4(r.x_axis.x, 0.0, r.x_axis.y, 0.0), Vec4::Y, vec4(r.y_axis.x, 0.0, r.y_axis.y, 0.0), Vec4::W)
 }
 /// Does the same for the floors that were laid over a lawn after it had grown.
-fn pave_over(b: &mut Builder) {
+pub fn pave_over(b: &mut Builder) {
     for (_, lawn) in &mut b.level.lawns {
         let c = lawn.center;
         let near = |f: &&Footprint| (f.y - c.y).abs() < 3.0 && gap(f, c.xz()).length() < LAWN;
@@ -784,6 +831,82 @@ pub fn rock(b: &mut Builder, center: Vec3, size: Vec3, seed: i32) {
     b.footprints.push(Footprint { center: vec2(center.x, center.z), half: vec2(size.x, size.z) * 0.8, yaw: 0.0, y: center.y });
 }
 
+// ---------- Desert ----------
+/// Table mountain: sheer walls in bands of colour and a flat top, on a skirt of rubble.
+pub fn mesa(b: &mut Builder, at: Vec3, r: f32, h: f32, seed: i32) {
+    const SIDES: usize = 18;
+    const RINGS: [(f32, f32); 9] = [(0.0, 1.75), (0.16, 1.36), (0.3, 1.1), (0.34, 1.02), (0.62, 0.97), (0.65, 0.9), (0.95, 0.86), (1.0, 0.82), (1.02, 0.0)];
+    let point = |i: usize, k: usize| {
+        let a = (i % SIDES) as f32 / SIDES as f32 * TAU;
+        let d = vec3(a.cos(), 0.0, a.sin());
+        let (y, wide) = RINGS[k];
+        let rough = 1.0 + 0.3 * noise(d * 1.6 + Vec3::splat(seed as f32 * 2.3)) + 0.1 * noise(d * 5.0 + Vec3::splat(seed as f32 + y));
+        at + d * r * wide * rough + Vec3::Y * h * y
+    };
+    let mut g = Buf { uv_scale: 7.0, ..Default::default() };
+    for (k, i) in (0..RINGS.len() - 1).flat_map(|k| (0..SIDES).map(move |i| (k, i))) {
+        let q = [point(i, k), point(i, k + 1), point(i + 1, k + 1), point(i + 1, k)];
+        for t in [[0, 1, 2], [0, 2, 3]] {
+            let n = (q[t[1]] - q[t[0]]).cross(q[t[2]] - q[t[0]]);
+            if n.length_squared() < 1e-6 {
+                continue;
+            }
+            let n = n.normalize();
+            let ids = t.map(|c| {
+                let band = ((q[c].y - at.y) * 0.32 + seed as f32).sin() * 0.5 + 0.5;
+                let color = vec3(0.98, 0.82, 0.66).lerp(vec3(0.86, 0.6, 0.5), band * 0.8);
+                g.vert(q[c], n, box_uv(q[c], n, 7.0), if k == 0 { dune(q[c].xz()) } else { color }, 0.0)
+            });
+            g.tri(ids[0], ids[1], ids[2]);
+        }
+    }
+    b.buf(Mat::Rock, at).append(&g, Mat4::IDENTITY);
+}
+
+/// Palm: a bent trunk with rings and a crown of fronds. `h` is the height of the crown.
+pub fn palm(b: &mut Builder, at: Vec3, h: f32, seed: u32) {
+    let mut rng = Rng::new(seed);
+    let lean = rng.dir();
+    let bend = vec3(lean.x, 0.0, lean.z).normalize_or(Vec3::X) * h * rng.range(0.1, 0.24);
+    let trunk = |t: f32| at + Vec3::Y * h * t + bend * t.max(0.0).powf(1.8);
+    let r = 0.13 + h * 0.012;
+    let wood = b.buf(Mat::Wood, at);
+    wood.tint = vec3(0.98, 0.82, 0.66);
+    let pts: Vec<(Vec3, f32)> = (0..=18)
+        .map(|k| {
+            let t = k as f32 / 18.0;
+            (trunk(t * 1.03 - 0.03), r * (1.5 - 0.62 * t) * if k % 2 == 0 { 1.14 } else { 0.94 })
+        })
+        .collect();
+    limb(wood, &pts, 9);
+    wood.tint = Vec3::ONE;
+    let top = trunk(1.0);
+    let g = b.buf(Mat::Grass, at);
+    let fronds = 13;
+    for k in 0..fronds {
+        let a = k as f32 / fronds as f32 * TAU * 2.0 + rng.range(-0.2, 0.2);
+        let d = vec3(a.cos(), 0.0, a.sin());
+        let (len, rise) = (h * rng.range(0.42, 0.54), if k < fronds / 2 { rng.range(0.75, 1.1) } else { rng.range(0.1, 0.5) });
+        let spine = |t: f32| top + d * len * t * (1.0 - 0.18 * t) + Vec3::Y * len * (rise * t - 1.25 * t * t);
+        let side = Vec3::Y.cross(d);
+        let green = vec3(0.3, 0.52, 0.32).lerp(vec3(0.62, 0.74, 0.36), rng.unit());
+        const N: usize = 13;
+        for i in 0..N {
+            let t = 0.1 + 0.9 * i as f32 / N as f32;
+            let (p, q) = (spine(t), spine((t + 0.1).min(1.04)));
+            let wide = len * 0.27 * (t * 3.0).min(1.0) * (1.12 - t).sqrt();
+            for s in [-1.0, 1.0] {
+                let tip = q + side * s * wide - Vec3::Y * wide * 0.45 + (q - p).normalize_or(d) * wide * 0.5;
+                let n = (side * s * 0.4 + Vec3::Y + d * 0.2).normalize();
+                let c = |k: f32| green.lerp(vec3(0.88, 0.86, 0.5), k * 0.55 + t * 0.15);
+                let ids = [g.vert(p, n, [0.0; 2], c(0.0), t * 0.5), g.vert(q, n, [0.0; 2], c(0.1), t * 0.5), g.vert(tip, n, [0.0; 2], c(1.0), t)];
+                g.tri(ids[0], ids[1], ids[2]);
+            }
+        }
+    }
+    b.hull(at - vec3(r, 0.5, r), at + vec3(r, h, r), Surface::Wood);
+}
+
 // ---------- Trees and vines ----------
 /// Tree with round leafy canopies. `h` is the height of the lowest canopy.
 pub fn tree(b: &mut Builder, at: Vec3, h: f32, spread: f32, hue: f32, seed: u32) {
@@ -811,9 +934,28 @@ pub fn tree(b: &mut Builder, at: Vec3, h: f32, spread: f32, hue: f32, seed: u32)
     let leaves = b.buf(Mat::Leaf, at);
     let mid = top + Vec3::Y * spread * 0.3;
     for k in 0..masses.len() {
-        canopy(leaves, &masses, k, f32::MIN, mid, spread * 1.7, hue, &mut rng);
+        canopy(leaves, &masses, k, f32::MIN, mid, spread * 1.7, hue, 1.0, &mut rng);
     }
     b.hull(at - vec3(r, 0.5, r), at + vec3(r, h, r), Surface::Wood);
+}
+
+/// The same tree for slopes that nobody reaches: no collision, and only a `share` of the leaves.
+pub fn far_tree(b: &mut Builder, at: Vec3, h: f32, spread: f32, hue: f32, share: f32, seed: u32) {
+    let mut rng = Rng::new(seed);
+    let (top, r) = (at + Vec3::Y * h, 0.15 + h * 0.035);
+    let wood = b.buf(Mat::Wood, at);
+    wood.tint = vec3(0.86, 0.76, 0.72);
+    limb(wood, &[(-0.1, 1.8), (0.12, 1.1), (1.2, 0.5)].map(|(t, k)| (at + Vec3::Y * h * t, r * k)), 5);
+    wood.tint = Vec3::ONE;
+    let mut masses = vec![(top + Vec3::Y * spread * 0.45, spread)];
+    for k in 0..3 {
+        let a = k as f32 / 3.0 * TAU + rng.range(-0.4, 0.4);
+        masses.push((top + vec3(a.cos(), rng.range(-0.1, 0.35), a.sin()) * spread * rng.range(0.75, 1.0), spread * rng.range(0.6, 0.78)));
+    }
+    let leaves = b.buf(Mat::Leaf, at);
+    for k in 0..masses.len() {
+        canopy(leaves, &masses, k, f32::MIN, top + Vec3::Y * spread * 0.3, spread * 1.7, hue, share, &mut rng);
+    }
 }
 
 /// Round limb through points with a radius each. Where it starts much thicker than it goes on, it spreads into roots.
@@ -846,18 +988,19 @@ const CORE: f32 = 0.66;
 const SQUAT: Vec3 = vec3(1.0, 0.84, 1.0);
 
 /// One of the round masses (middle, radius) of a crown: a core in the deepest tone, which hides what lies behind it, with clusters
-/// of leaves all around. All of it is lit as if the crown were one big sphere. Nothing grows below `floor`.
+/// of leaves all around. All of it is lit as if the crown were one big sphere. Nothing grows below `floor`. A `share` below 1 makes do with
+/// fewer and larger clusters.
 #[allow(clippy::too_many_arguments)]
-fn canopy(g: &mut Buf, masses: &[(Vec3, f32)], which: usize, floor: f32, mid: Vec3, reach: f32, hue: f32, rng: &mut Rng) {
+fn canopy(g: &mut Buf, masses: &[(Vec3, f32)], which: usize, floor: f32, mid: Vec3, reach: f32, hue: f32, share: f32, rng: &mut Rng) {
     let (c, r) = masses[which];
     let (low, high) = leaf_colors(hue);
     let normal = |d: Vec3, p: Vec3| (d + (p - mid).normalize_or(Vec3::Y) * 1.1 + Vec3::Y * 0.35).normalize();
     let color = |d: Vec3, p: Vec3| low.lerp(high, 0.12 + 0.88 * smooth(-0.75, 0.95, (p.y - mid.y) / reach + d.y * 0.35));
-    core(g, |d| {
+    core(g, if share < 1.0 { [6, 3] } else { [8, 5] }, |d| {
         let p = c + d * r * CORE * SQUAT;
         (p, normal(d, p), color(d, p) * 0.88)
     });
-    let count = (22.0 + r * r * 13.0) as usize;
+    let count = ((22.0 + r * r * 13.0) * share) as usize;
     for k in 0..count {
         // Even all around: a spiral from top to bottom.
         let (y, a) = (1.0 - 2.0 * (k as f32 + rng.unit()) / count as f32, k as f32 * 2.39996 + rng.range(-0.35, 0.35));
@@ -867,7 +1010,7 @@ fn canopy(g: &mut Buf, masses: &[(Vec3, f32)], which: usize, floor: f32, mid: Ve
         let (out, size) = if k % 4 == 0 { (rng.range(0.98, 1.08), rng.range(0.28, 0.36)) } else { (rng.range(0.74, 0.94), rng.range(0.38, 0.5)) };
         let p = c + d * r * out * SQUAT;
         let (n, tint) = ((normal(d, p) + rng.dir() * 0.15).normalize(), color(d, p) * rng.range(0.94, 1.05));
-        let leaf = Cluster { at: p, n, size: r.sqrt() * size, spin: rng.unit(), kind: (rng.unit() * 4.0) as usize };
+        let leaf = Cluster { at: p, n, size: r.sqrt() * size * share.powf(-0.4), spin: rng.unit(), kind: (rng.unit() * 4.0) as usize };
         let buried = masses.iter().any(|(q, s)| ((p - *q) / SQUAT).length() < s * CORE);
         if !buried && p.y > floor {
             leaf.draw(g, tint);
@@ -876,23 +1019,21 @@ fn canopy(g: &mut Buf, masses: &[(Vec3, f32)], which: usize, floor: f32, mid: Ve
 }
 
 /// Closed low ball. `at` gives position, normal and colour for a direction.
-fn core(g: &mut Buf, at: impl Fn(Vec3) -> (Vec3, Vec3, Vec3)) {
-    const SIDES: u32 = 8;
-    const ROWS: u32 = 5;
+fn core(g: &mut Buf, [sides, rows]: [u32; 2], at: impl Fn(Vec3) -> (Vec3, Vec3, Vec3)) {
     let base = g.verts.len() as u32;
-    for (j, i) in (0..=ROWS).flat_map(|j| (0..=SIDES).map(move |i| (j, i))) {
-        let ((sb, cb), (sa, ca)) = ((j as f32 / ROWS as f32 * std::f32::consts::PI).sin_cos(), (i as f32 / SIDES as f32 * TAU).sin_cos());
+    for (j, i) in (0..=rows).flat_map(|j| (0..=sides).map(move |i| (j, i))) {
+        let ((sb, cb), (sa, ca)) = ((j as f32 / rows as f32 * std::f32::consts::PI).sin_cos(), (i as f32 / sides as f32 * TAU).sin_cos());
         let (p, n, c) = at(vec3(ca * sb, -cb, sa * sb));
         // Beyond the sheet: part of a crown, see `mesh.wgsl`. The middle of a cluster is closed.
         g.vert(p, n, [1.25, 0.25], c, LEAF_WIND);
     }
-    for (j, i) in (0..ROWS).flat_map(|j| (0..SIDES).map(move |i| (j, i))) {
-        let q = base + j * (SIDES + 1) + i;
+    for (j, i) in (0..rows).flat_map(|j| (0..sides).map(move |i| (j, i))) {
+        let q = base + j * (sides + 1) + i;
         if j > 0 {
-            g.idx.extend([q, q + SIDES + 1, q + 1]);
+            g.idx.extend([q, q + sides + 1, q + 1]);
         }
-        if j + 1 < ROWS {
-            g.idx.extend([q + 1, q + SIDES + 1, q + SIDES + 2]);
+        if j + 1 < rows {
+            g.idx.extend([q + 1, q + sides + 1, q + sides + 2]);
         }
     }
 }
@@ -976,7 +1117,7 @@ fn leaf_colors(hue: f32) -> (Vec3, Vec3) {
 pub fn bush(b: &mut Builder, at: Vec3, r: f32, hue: f32, seed: u32) {
     let mut rng = Rng::new(seed);
     let g = b.buf(Mat::Leaf, at);
-    canopy(g, &[(at + Vec3::Y * r * 0.45, r)], 0, at.y + r * 0.1, at, r * 1.3, hue, &mut rng);
+    canopy(g, &[(at + Vec3::Y * r * 0.45, r)], 0, at.y + r * 0.1, at, r * 1.3, hue, 1.0, &mut rng);
 }
 
 /// Stems and leaves over the climbable rectangle, readable from a distance.
@@ -1073,7 +1214,7 @@ pub fn waterfall(b: &mut Builder, top: Vec3, out: Vec3, width: f32, drop: f32) {
             let u = c as f32 / COLS as f32 - 0.5;
             let n = (out + Vec3::Y * 0.3 + side * u * 0.9).normalize();
             // Ragged at the sides, dissolving into spray at the bottom.
-            let alpha = (1.0 - (u.abs() * 2.0).powi(6)) * (1.0 - t).powf(0.55) * (t * 30.0 + 0.4).min(1.0);
+            let alpha = (1.0 - (u.abs() * 2.0).powi(6)) * (1.0 - t).powf(0.4) * (t * 30.0 + 0.4).min(1.0);
             let color = vec3(0.6, 0.88, 0.98).lerp(Vec3::ONE, (0.25 + t).min(1.0));
             g.vert(w.point(u, t), n, [(u + 0.5) * repeats, t * drop / 26.0], color, alpha);
         }
@@ -1095,29 +1236,22 @@ pub fn strand_model() -> Model {
     m
 }
 
-/// Island that only decorates the horizon.
-pub fn far_island(b: &mut Builder, at: Vec3, r: f32, trees: u32, seed: u32) {
-    let isle = Island {
-        discs: vec![(at, r), (at + vec3(r * 0.7, r * 0.05, r * 0.3), r * 0.7)],
-        bumps: r * 0.06,
-        depth: r * 1.7,
-        seed: seed as f32,
-        step: (r / 9.0).max(1.0),
-        solid: false,
-        grass: 0.0,
-        ..Default::default()
-    };
-    let area = std::mem::replace(&mut b.area, Area::Vista);
-    isle.build(b);
-    let mut rng = Rng::new(seed);
-    for k in 0..trees {
-        let a = rng.range(0.0, TAU);
-        let p = vec2(at.x, at.z) + vec2(a.cos(), a.sin()) * r * rng.range(0.1, 0.72);
-        tree(b, vec3(p.x, isle.height(p), p.y), rng.range(2.0, 3.4), rng.range(1.7, 2.6), rng.range(0.0, 0.5), seed * 31 + k);
-        b.level.colliders.pop();
-        b.footprints.pop();
+/// Pillar of rock with trees on top and on its shoulders.
+pub fn peak(b: &mut Builder, at: Vec3, r: f32, h: f32, seed: i32) {
+    let hash = |s: i32| hash(seed, 64, s);
+    let parts = [(Vec3::ZERO, 1.0, 1.0), (vec3(r * 0.9, 0.0, -r * 0.3), 0.62, 0.66), (vec3(-r * 0.7, 0.0, r * 0.6), 0.7, 0.5)];
+    for (k, (shift, wide, tall)) in parts.into_iter().enumerate() {
+        let (r, h) = (r * wide, h * tall);
+        let g = boulder(at + shift, vec3(r, h, r), seed + k as i32 * 7);
+        let top = g.verts.iter().map(|v| v.pos[1]).fold(0.0, f32::max);
+        b.buf(Mat::Rock, at).append(&g, Mat4::IDENTITY);
+        for i in 0..5 - k as i32 {
+            let a = i as f32 * 2.4 + hash(k as i32) * TAU;
+            let out = r * if i == 0 { 0.0 } else { 0.42 };
+            let p = at + shift + vec3(a.cos() * out, top - 1.0 - out * 0.5, a.sin() * out);
+            far_tree(b, p, 3.0, r * 0.3 + hash(i + 9) * 1.4, hash(i + 20) * 0.2, 0.1, (seed * 13 + i + k as i32 * 5) as u32);
+        }
     }
-    b.area = area;
 }
 
 /// Model made of a single boulder, for loose props.

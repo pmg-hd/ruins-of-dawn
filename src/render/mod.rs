@@ -11,7 +11,6 @@
 mod demo;
 mod balance;
 mod detail;
-mod islands;
 pub mod light;
 mod movers;
 mod noise;
@@ -70,8 +69,6 @@ struct Settings {
     simple: bool,
     /// Things that darken the ground next to them.
     movers: usize,
-    /// Samples per pixel of the clouds below the horizon.
-    sea_steps: u32,
     /// Grass disappears beyond this many metres.
     grass_range: f32,
     /// How far the lawns keep all their blades, 1 = as made.
@@ -119,7 +116,6 @@ impl Settings {
                 max_height: 432,
                 bloom_levels: 2,
                 movers: 2,
-                sea_steps: 2,
                 grass_range: 22.0,
                 lush: 0.3,
                 lamps: 5,
@@ -139,7 +135,6 @@ impl Settings {
                 occlusion: false,
                 simple: true,
                 movers: 4,
-                sea_steps: 3,
                 grass_range: 32.0,
                 lush: 0.5,
                 lamps: 8,
@@ -160,7 +155,6 @@ impl Settings {
                 occlusion: false,
                 simple: false,
                 movers: 6,
-                sea_steps: 5,
                 grass_range: 50.0,
                 lush: 0.8,
                 lamps: 10,
@@ -181,7 +175,6 @@ impl Settings {
                 occlusion: true,
                 simple: false,
                 movers: 12,
-                sea_steps: 9,
                 grass_range: 80.0,
                 lush: 1.0,
                 lamps: MAX_LIGHTS,
@@ -237,7 +230,7 @@ impl Stream {
 /// Buffers and bind groups rewritten every frame.
 struct PerFrame {
     globals: Stream,
-    /// For the sky and the distant scenery: the light outdoors, and a projection that spends its depth range far away.
+    /// For the sky: the light outdoors.
     backdrop_globals: Stream,
     cascade_globals: [Stream; CASCADES],
     cascade_groups: [wgpu::BindGroup; CASCADES],
@@ -350,7 +343,6 @@ pub struct Renderer {
     screen: Option<Screen>,
     noise: TexId,
     rooms: light::Rooms,
-    islands: islands::Islands,
     clouds: wgpu::TextureView,
     /// Sun direction the clouds were painted for.
     clouds_sun: Option<Vec3>,
@@ -363,7 +355,7 @@ pub struct Renderer {
     /// How many static and skinned meshes already have their pipelines.
     warmed: (usize, usize),
     #[cfg(test)]
-    pub load: [[u32; 2]; 6],
+    pub load: [[u32; 2]; 5],
 }
 
 impl Renderer {
@@ -396,7 +388,6 @@ impl Renderer {
             pipelines: Pipelines::new(gpu, &layouts, hdr),
             per_frame: PerFrame::new(gpu, &layouts),
             noise: store.add_texture(gpu, &layouts, &noise::texture()),
-            islands: islands::Islands::new(gpu, &mut store, &layouts),
             rooms: light::Rooms::none(gpu),
             clouds: targets::texture(gpu, "clouds", CLOUDS_SIZE, 1, CLOUDS_FORMAT),
             clouds_sun: None,
@@ -477,7 +468,7 @@ impl Renderer {
         let mut globals = view::globals(f, size, &cascades, &settings);
         globals.surround(&self.rooms.boxes, &movers::boxes(f, &self.store, settings.movers));
         let pixel = 2.0 * (f.camera.fov_y * 0.5).tan() / size.1 as f32;
-        let scene = Scene::build(f, &self.store, &self.islands.draws(&f.camera), &Mat4::from_cols_array_2d(&globals.view_proj), &cascades, fresh, &settings, pixel);
+        let scene = Scene::build(f, &self.store, &Mat4::from_cols_array_2d(&globals.view_proj), &cascades, fresh, &settings, pixel);
         self.prepare_pipelines(gpu, &scene);
         #[cfg(test)]
         {
@@ -503,9 +494,9 @@ impl Renderer {
         }
     }
 
-    /// Draw calls and triangles of the last frame: shadows near and far, scene, outlines, scenery, transparent things.
+    /// Draw calls and triangles of the last frame: shadows near and far, scene, outlines, transparent things.
     #[cfg(test)]
-    fn count(&self, scene: &Scene) -> [[u32; 2]; 6] {
+    fn count(&self, scene: &Scene) -> [[u32; 2]; 5] {
         let part = |p: &Part, kind, skinned, copies: u32| {
             let drawn = scene::key(&self.store.materials[p.mat.0 as usize], kind, skinned, false, true).is_some();
             if drawn { [1, p.count / 3 * copies] } else { [0, 0] }
@@ -529,7 +520,6 @@ impl Renderer {
             if scene.shadows[1].is_empty() { [0; 2] } else { sum(batches(&scene.shadows[1], Pass::Shadow), skinned(Pass::Shadow)) },
             sum(batches(&scene.opaque, Pass::Opaque), skinned(Pass::Opaque)),
             sum(batches(&scene.opaque, Pass::Outline), skinned(Pass::Outline)),
-            sum(batches(&scene.backdrop, Pass::Opaque), vec![]),
             sum(clear.collect(), vec![]),
         ]
     }
@@ -615,7 +605,7 @@ impl Renderer {
         used.extend(skinned.iter().flat_map(|m| m.parts()).map(|p| (p.mat, true, false)));
         self.warmed = (self.store.meshes.len(), self.store.skinned.len());
         // Mirrored instances are rare: their pipelines are built on demand.
-        let batches = scene.opaque.iter().chain(&scene.backdrop).chain(scene.shadows.iter().flatten());
+        let batches = scene.opaque.iter().chain(scene.shadows.iter().flatten());
         let blended = scene.transparent.iter().filter_map(|t| if let Transparent::Mesh { batch, .. } = t { Some(batch) } else { None });
         for b in batches.chain(blended).filter(|b| b.mirrored) {
             used.extend(self.store.meshes[b.mesh].parts().iter().map(|p| (p.mat, false, true)));
@@ -639,9 +629,7 @@ impl Renderer {
         let aspect = gpu.size.0 as f32 / gpu.size.1.max(1) as f32;
         let pf = &mut self.per_frame;
         pf.globals.write(gpu, &[*globals]);
-        let far_view = Camera { near: f.camera.far * 0.12, ..f.camera };
-        let view_proj = view::view_proj(&far_view, aspect).to_cols_array_2d();
-        pf.backdrop_globals.write(gpu, &[Globals { view_proj, ..globals.with(outside) }]);
+        pf.backdrop_globals.write(gpu, &[globals.with(outside)]);
         for (stream, view_proj) in pf.cascade_globals.iter_mut().zip(globals.cascades) {
             stream.write(gpu, &[Globals { view_proj, ..*globals }]);
         }
@@ -710,12 +698,7 @@ impl Renderer {
         self.draw_batches(&mut pass, &scene.opaque, Pass::Opaque);
         self.draw_skinned(&mut pass, scene, Pass::Outline);
         self.draw_batches(&mut pass, &scene.opaque, Pass::Outline);
-        // Scenery is squeezed into the last slice of depth, so that the level always covers it.
-        let (w, h) = (t.size.0 as f32, t.size.1 as f32);
         pass.set_bind_group(0, &screen.backdrop_group, &[]);
-        pass.set_viewport(0.0, 0.0, w, h, 1e-7, 2e-6);
-        self.draw_batches(&mut pass, &scene.backdrop, Pass::Opaque);
-        pass.set_viewport(0.0, 0.0, w, h, 0.0, 1.0);
         if let Some(p) = self.pipelines.sky() {
             pass.set_pipeline(p);
             pass.draw(0..3, 0..1);

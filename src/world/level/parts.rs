@@ -13,16 +13,12 @@ pub const FLAME: Vec3 = vec3(1.0, 0.7, 0.4);
 pub const AETHER: Vec3 = vec3(0.32, 0.95, 0.95);
 
 impl Builder {
-    /// Paved slab resting on a rock that floats in the void.
-    pub fn floating_slab(&mut self, lo: Vec3, hi: Vec3, seed: i32) {
-        let (c, half) = ((lo + hi) * 0.5, (hi - lo) * 0.5);
+    /// Paved slab on a foundation of masonry that goes `deep` metres down into the ground.
+    pub fn plinth(&mut self, lo: Vec3, hi: Vec3, deep: f32) {
         self.floor(vec3(lo.x, hi.y - 0.7, lo.z), hi);
-        let depth = (half.x + half.z) * 0.62;
-        let size = vec3(half.x * 0.92, depth, half.z * 0.92);
-        let mut g = terrain::boulder(vec3(c.x, hi.y - 0.65 - depth * 0.82, c.z), size, seed);
-        // Nothing of the rock may poke through the paving.
-        g.verts.iter_mut().for_each(|v| v.pos[1] = v.pos[1].min(hi.y - 0.62));
-        self.buf(Mat::Rock, c).append(&g, Mat4::IDENTITY);
+        let mat = self.stone();
+        self.show(mat, vec3(lo.x + 0.16, hi.y - deep, lo.z + 0.16), vec3(hi.x - 0.16, hi.y - 0.62, hi.z - 0.16));
+        self.hull(vec3(lo.x, hi.y - deep, lo.z), vec3(hi.x, hi.y - 0.62, hi.z), Surface::Stone);
     }
 
     /// Steps from `lo` (front, bottom) rising along +Z up to `hi`. Collision is a smooth ramp.
@@ -286,7 +282,11 @@ impl Builder {
             let p = vec3(*x, isle.height(vec2(*x, *z)), *z);
             let seed = ((x * 31.0 + z * 17.0) as i32 as u32).wrapping_add(k as u32);
             let h = hue + terrain::hash(seed as i32, 0, 0) * 0.35;
-            terrain::tree(self, p, 2.6 * s, 1.75 * s, h, seed);
+            if isle.sand {
+                terrain::palm(self, p, 4.6 * s.sqrt(), seed);
+            } else {
+                terrain::tree(self, p, 2.6 * s, 1.75 * s, h, seed);
+            }
         }
     }
 

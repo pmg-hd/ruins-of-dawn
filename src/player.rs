@@ -242,6 +242,8 @@ pub struct Player {
     wall_t: f32,
     /// Seconds left of an aimed leap, which steering only cancels by pulling back.
     guided: f32,
+    /// A press of the button a moment before she can use anything still counts.
+    interact_buf: f32,
     /// The current jump goes to full height even if the button is let go.
     committed: bool,
     animated_steps: bool,
@@ -329,6 +331,7 @@ impl Player {
             hurt_t: 0.0,
             wall_t: 0.0,
             guided: 0.0,
+            interact_buf: 0.0,
             committed: false,
             animated_steps: false,
         }
@@ -403,6 +406,7 @@ impl Player {
             &mut self.heal_wait,
             &mut self.hurt_t,
             &mut self.guided,
+            &mut self.interact_buf,
         ] {
             *t = (*t - c.dt).max(0.0)
         }
@@ -412,6 +416,9 @@ impl Player {
         }
         if c.i.dodge.pressed {
             self.dodge_buf = 0.2
+        }
+        if c.i.interact.pressed && matches!(self.act, Act::Free) {
+            self.interact_buf = 0.25
         }
     }
 
@@ -468,8 +475,12 @@ impl Player {
         if self.hp <= 0.0 {
             return self.die(ev);
         }
+        // Whatever she has started to use gets used: a lever that does nothing after a hit seems broken.
+        if matches!(self.act, Act::Use { .. }) {
+            return;
+        }
         // A light hit does not throw her off a ledge: falling to death from a scratch is not fun.
-        let holding = !matches!(self.act, Act::Free | Act::Push { .. } | Act::Use { .. });
+        let holding = !matches!(self.act, Act::Free | Act::Push { .. });
         if holding && amount < 0.3 {
             return;
         }
@@ -530,7 +541,8 @@ impl Player {
         if self.dodge_buf > 0.0 && self.dodge_wait <= 0.0 {
             return self.start_dodge(c);
         }
-        if c.i.interact.pressed && self.interact(c) {
+        if (c.i.interact.pressed || self.interact_buf > 0.0 && self.find_usable(c.w).is_some()) && self.interact(c) {
+            self.interact_buf = 0.0;
             return;
         }
         if c.i.crouch.held {
@@ -702,9 +714,38 @@ impl Player {
             self.vel = c.wish.normalize() * 2.6
         }
         self.vel.y = up + if self.grounded { self.carrier.y.max(0.0) } else { 0.0 };
+        if self.grounded
+            && let Some(d) = self.pole_ahead(c)
+        {
+            // Nobody has to aim: the jump leads her hands to the bar.
+            let t = (flat(d).length() / RUN).max(0.45);
+            let v = lob(d, t);
+            if v.y < up * 1.2 {
+                (self.vel, self.guided) = (v, t)
+            }
+        }
         self.carrier = Vec3::ZERO;
         self.take_off(MoveState::Jump);
         c.sfx(Sfx::Jump, self.pos);
+    }
+    /// Way of her hands to a bar in front of her that a jump can reach.
+    fn pole_ahead(&self, c: &Ctx) -> Option<Vec3> {
+        if c.wish.length() < 0.3 {
+            return None;
+        }
+        let (dir, hands) = (c.wish.normalize(), self.pos + Vec3::Y * ARMS_UP);
+        c.w.poles
+            .iter()
+            .filter_map(|p| {
+                let axis = p.b - p.a;
+                let across = flat(axis.cross(Vec3::Y)).normalize_or_zero().dot(dir).abs();
+                let room = 0.3 / axis.length().max(0.6);
+                let q = p.a + axis * ((hands - p.a).dot(axis) / axis.length_squared().max(1e-4)).clamp(room, 1.0 - room);
+                let d = q - hands;
+                let ahead = d.dot(dir);
+                (across > 0.6 && (1.2..4.4).contains(&ahead) && flat(d - dir * ahead).length() < 1.6 && (-0.6..1.4).contains(&d.y)).then_some(d)
+            })
+            .min_by(|a, b| a.length().total_cmp(&b.length()))
     }
     /// Whether there is a gap, a bar or a ledge ahead. Whoever taps jump there wants to get across;
     /// only hops on open ground are cut short by letting go of the button.
@@ -1490,7 +1531,7 @@ impl Player {
             }
             let room = 0.3f32.min(len * 0.5);
             let d = p.a + axis * s.clamp(0.0, len) - hands;
-            if flat(d).length() > 0.65 || !(-0.9..0.5).contains(&d.y) {
+            if flat(d).length() > 0.8 || !(-0.9..0.5).contains(&d.y) {
                 return None;
             }
             let across = flat(axis.cross(Vec3::Y)).normalize_or(Vec3::Z);
@@ -1728,11 +1769,11 @@ impl Player {
         true
     }
     fn find_usable(&self, w: &World) -> Option<usize> {
-        let reach = |k: UseKind| if k == UseKind::Lever { 1.5 } else { 1.9 };
+        // Wherever she looks: she turns towards it by herself.
+        const REACH: f32 = 1.9;
         let near = |u: &crate::world::Usable| {
-            let d = flat(u.pos - self.pos);
-            let ahead = d.length() < 0.6 || d.normalize().dot(yaw_dir(self.yaw)) > 0.2;
-            (u.enabled && (u.pos.y - self.pos.y).abs() < 1.8 && d.length() < reach(u.kind) && ahead).then(|| d.length())
+            let d = flat(u.pos - self.pos).length();
+            (u.enabled && (u.pos.y - self.pos.y).abs() < 1.8 && d < REACH).then_some(d)
         };
         w.usables.iter().enumerate().filter_map(|(k, u)| Some((k, near(u)?))).min_by(|a, b| a.1.total_cmp(&b.1)).map(|k| k.0)
     }
@@ -2888,6 +2929,43 @@ mod tests {
         assert!(r.p.state == Push && r.p.prompt == Some("prompt.release_block") && r.p.anim.hands.is_some());
         r.press(interact).run(2, IDLE);
         assert_eq!(r.p.state, Ground);
+    }
+    /// From any side, whatever she looks at, even if somebody hits her meanwhile or the button came a moment too early.
+    #[test]
+    fn a_lever_always_answers() {
+        for k in 0..8 {
+            for (look, hit) in [(0.0, false), (1.6, false), (3.1, false), (3.1, true)] {
+                let mut r = Rig::new(vec3(0.0, 0.0, 0.0));
+                let lever = Usable { id: 7, kind: UseKind::Lever, pos: yaw_dir(k as f32 * PI / 4.0) * 1.6, facing: -Vec3::Z, enabled: true };
+                r.w.usables.push(lever);
+                r.p.yaw = k as f32 * PI / 4.0 + look;
+                r.run(2, IDLE);
+                assert_eq!(r.p.prompt, Some("prompt.lever"), "side {k}, turned by {look}");
+                r.press(interact).run(6, IDLE);
+                if hit {
+                    let mut ev = vec![];
+                    r.p.hurt(0.1, vec3(3.0, 0.0, 0.0), &mut ev);
+                }
+                r.run(40, IDLE);
+                assert!(matches!(r.p.act, Act::Use { done: true, .. }), "side {k}, turned by {look}, hit: {hit}");
+            }
+        }
+        let mut r = Rig::new(Vec3::ZERO);
+        r.w.usables.push(Usable { id: 7, kind: UseKind::Lever, pos: vec3(0.0, 0.0, 1.2), facing: -Vec3::Z, enabled: true });
+        r.p.pos.y = 0.3;
+        r.p.grounded = false;
+        r.press(interact).run(16, IDLE);
+        assert_eq!(r.p.state, Interact, "pressed just before landing");
+    }
+    /// From wherever she jumps on the way to a bar, she gets hold of it.
+    #[test]
+    fn a_jump_finds_the_bar() {
+        for (z, x, up) in [(1.5, 0.0, 3.0), (2.2, 1.0, 3.0), (3.0, 0.5, 3.0), (3.6, 0.0, 2.8), (2.4, -1.4, 2.5), (4.0, 0.0, 2.5)] {
+            let mut r = Rig::new(Vec3::ZERO);
+            r.w.poles.push(Pole { a: vec3(x - 0.6, up, z), b: vec3(x + 3.0, up, z) });
+            r.press(jump).run(1, FWD);
+            assert!((0..70).any(|_| { r.run(1, FWD); r.p.state == PoleSwing }), "bar at {x} {up} {z}: {:?} at {:.2}", r.p.state, r.p.pos);
+        }
     }
     #[test]
     fn combat_owns_melee_and_the_combo() {

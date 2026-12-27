@@ -67,8 +67,6 @@ pub struct Scene {
     pub instances: Vec<Instance>,
     pub particles: Vec<ParticleU>,
     pub opaque: Vec<Batch>,
-    /// Distant scenery, drawn behind everything else.
-    pub backdrop: Vec<Batch>,
     pub transparent: Vec<Transparent>,
     pub shadows: [Vec<Batch>; CASCADES],
     pub skinned: Vec<SkinnedItem>,
@@ -90,7 +88,7 @@ struct Item<'a> {
 impl Scene {
     /// `far_shadows`: whether the far map is drawn as well. `pixel`: metres that a pixel covers one metre away.
     #[allow(clippy::too_many_arguments)]
-    pub fn build(f: &Frame, store: &Store, scenery: &[Draw], view_proj: &Mat4, cascades: &[Cascade; CASCADES], far_shadows: bool, s: &Settings, pixel: f32) -> Self {
+    pub fn build(f: &Frame, store: &Store, view_proj: &Mat4, cascades: &[Cascade; CASCADES], far_shadows: bool, s: &Settings, pixel: f32) -> Self {
         let mut scene = Scene::default();
         let frustum = Frustum::new(view_proj);
         let volumes: Vec<Frustum> = cascades.iter().map(|c| Frustum::new(&c.view_proj)).collect();
@@ -139,14 +137,6 @@ impl Scene {
                 scene.push_blended(&mut blended, draw, id, mesh, store, bounds.center.distance(eye), bounds.radius);
             }
         }
-        let visible = |d: &&Draw| store.meshes.get(d.mesh.0 as usize).is_some_and(|m| frustum.contains(&m.bounds.transform(&d.xf)));
-        let far = |draw: &Draw| {
-            let mesh = &store.meshes[draw.mesh.0 as usize];
-            let bounds = mesh.bounds.transform(&draw.xf);
-            detail::pick(&mesh.levels, slack(bounds.center.distance(eye) - bounds.radius) * mesh.bounds.radius / bounds.radius.max(1e-6))
-        };
-        let items = scenery.iter().filter(visible).map(|draw| Item { draw, mesh: draw.mesh.0 as usize, level: far(draw), grow: 1.0, distance: 0.0 });
-        scene.backdrop = scene.push_batches(items.collect());
         scene.opaque = scene.push_batches(seen);
         scene.shadows = casters.map(|list| scene.push_batches(list));
         scene.push_skinned(f, store, &frustum, to_sun(&f.env), &mut blended, &slack, s.shadow_slack * cascades[0].texel);
