@@ -409,6 +409,7 @@ impl World {
         for u in &mut self.usables {
             match u.kind {
                 UseKind::Relic => u.enabled = self.level.rules.relic.is_some_and(|f| flags.contains(&f)) && !flags.contains(&Flag::RelicTaken),
+                UseKind::Seed => u.enabled = self.level.rules.seed.is_some_and(|(needs, sets)| flags.contains(&needs) && !flags.contains(&sets)),
                 UseKind::Shrine => u.enabled = !self.level.rules.plates.is_some_and(|(f, _)| flags.contains(&f)),
                 _ => {}
             }
@@ -442,6 +443,13 @@ impl World {
                 ev.push(Event::Sfx(Sfx::Relic, u.pos));
                 ev.push(Event::Burst(Burst::Heal, u.pos + Vec3::Y * 1.4, Vec3::Y));
                 ev.push(Event::RelicTaken);
+            }
+            UseKind::Seed => {
+                let before = self.lasting();
+                self.state.flags.extend(self.level.rules.seed.map(|(_, sets)| sets));
+                self.keep(before, ev);
+                ev.push(Event::Sfx(Sfx::Relic, u.pos));
+                ev.push(Event::Burst(Burst::Magic, u.pos + Vec3::Y * 1.4, Vec3::Y));
             }
             UseKind::Chest => {}
         }

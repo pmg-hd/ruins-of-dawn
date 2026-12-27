@@ -101,10 +101,13 @@ pub enum Area {
     TileHall,
     ClockHall,
     RootHall,
+    /// The gorge behind it, the hollow included, and the cistern in the rock.
+    Wadi,
+    Cistern,
 }
 impl Area {
     pub fn indoors(self) -> bool {
-        matches!(self, Area::Nave | Area::Puzzle | Area::Guard | Area::Abyss | Area::Shaft | Area::Relic | Area::TileHall | Area::ClockHall | Area::RootHall)
+        matches!(self, Area::Nave | Area::Puzzle | Area::Guard | Area::Abyss | Area::Shaft | Area::Relic | Area::TileHall | Area::ClockHall | Area::RootHall | Area::Cistern)
     }
     /// Whether the area can be seen from a camera at `eye`; walls hide it everywhere else. The doorways of the temple are in line, so
     /// with the gates open some rooms are seen from far away. What the great door frames of the outdoors is added when painting.
@@ -125,7 +128,9 @@ impl Area {
             Area::Arena => (358.0, 1e3),
             Area::Relic => (366.0, 1e3),
             // The doors on both sides of the court face each other.
-            Area::Court => return true,
+            Area::Court => (-1e3, 125.0),
+            Area::Wadi => return super::court::sees_wadi(eye),
+            Area::Cistern => return super::court::sees_cistern(eye),
             Area::TileHall => return super::court::sees_tiles(eye),
             Area::ClockHall => return super::court::sees_clock(eye),
             Area::RootHall => return super::court::sees_roots(eye),
@@ -195,9 +200,16 @@ pub enum Flag {
     RootsOpen,
     RootsSealed,
     RootsWon,
+    /// Behind it: the seed is hers, the two sluices, the water in the canal, and the fight at the tree.
+    SeedTaken,
+    HighFlow,
+    DeepFlow,
+    Flow,
+    TreeSealed,
+    TreeWon,
 }
 impl Flag {
-    pub const ALL: [Flag; 22] = [
+    pub const ALL: [Flag; 28] = [
         Flag::ClearingWon,
         Flag::WestSeal,
         Flag::EastSeal,
@@ -220,6 +232,12 @@ impl Flag {
         Flag::RootsOpen,
         Flag::RootsSealed,
         Flag::RootsWon,
+        Flag::SeedTaken,
+        Flag::HighFlow,
+        Flag::DeepFlow,
+        Flag::Flow,
+        Flag::TreeSealed,
+        Flag::TreeWon,
     ];
     pub fn of(chapter: Chapter) -> impl Iterator<Item = Flag> {
         Self::ALL.into_iter().filter(move |f| *f == Flag::RelicTaken || (*f > Flag::RelicTaken) == (chapter == Chapter::Court))
@@ -237,13 +255,17 @@ impl Flag {
             Flag::ClockRuns => u32::MAX,
             Flag::ClockWon | Flag::TilesSun | Flag::ClockSun | Flag::HighSun | Flag::RootsOpen => 5,
             Flag::RootsSealed | Flag::RootsWon => 6,
+            Flag::SeedTaken => 7,
+            Flag::HighFlow => 9,
+            Flag::DeepFlow | Flag::Flow => 10,
+            Flag::TreeSealed | Flag::TreeWon => 11,
         }
     }
     /// Work on one seal is not lost on the way to the other.
     ///
     /// Nothing that was achieved in the court is ever lost: its parts have no order.
     pub fn outlives_a_fall(self) -> bool {
-        matches!(self, Flag::WestSeal | Flag::EastSeal | Flag::DoorOpen) || self > Flag::RelicTaken && !matches!(self, Flag::ClockRuns | Flag::RootsSealed)
+        matches!(self, Flag::WestSeal | Flag::EastSeal | Flag::DoorOpen) || self > Flag::RelicTaken && !matches!(self, Flag::ClockRuns | Flag::RootsSealed | Flag::TreeSealed)
     }
 }
 
@@ -356,6 +378,8 @@ pub struct Rules {
     pub plates: Option<(Flag, Option<Flag>)>,
     /// Wakes the relic.
     pub relic: Option<Flag>,
+    /// Wakes the seed, and what taking it sets.
+    pub seed: Option<(Flag, Flag)>,
     /// i18n key; empty where nobody says what to do.
     pub objective: &'static str,
 }

@@ -31,6 +31,11 @@ fn views() {
     let tex = gpu.offscreen();
     let view = tex.create_view(&Default::default());
     g.ui.screen = Screen::Play;
+    // Everything achieved, to see what the places turn into.
+    if std::env::var("VIEWS_DONE").is_ok() {
+        use crate::world::level::build::Flag;
+        g.world.state.flags.extend(Flag::ALL.into_iter().filter(|f| f.outlives_a_fall() || *f == Flag::RelicTaken));
+    }
     for shot in list.split(';').filter(|s| !s.trim().is_empty()) {
         let (name, rest) = shot.split_once(':').expect("name:eye>target");
         let p: Vec<_> = rest.split('>').map(point).collect();

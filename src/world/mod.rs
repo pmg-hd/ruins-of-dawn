@@ -46,6 +46,8 @@ pub enum UseKind {
     Chest,
     Shrine,
     Relic,
+    /// Taken along, to be planted where the relic of the chapter belongs.
+    Seed,
 }
 #[derive(Clone, Copy, Debug)]
 pub struct Usable {

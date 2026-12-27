@@ -13,8 +13,10 @@ anime look: cel shading, painted sky, dense grass. Characters, story and names a
   The heights that kill (`kill_height`) are only a safety net.
 - **Aethra (20 to 30 min):** 1) Gorge: jumps, ledges, climbing. 2) Temple clearing: first fight. 3) Temple: block-and-plate puzzle,
   flooded hall with a grapple swing, climbing shaft. 4) Colossus arena (boss). 5) Relic and ending. 5 secrets, plus gems.
-- **The desert, first stretch:** a court buried in the sand. Three suns open the great gate: beyond a floor that breaks, behind a door
-  that does not stay open, and on top of the walls. 3 secrets.
+- **The desert, one continuous level:** 1) Court buried in the sand: three suns open the great gate, beyond a floor that breaks, behind a door
+  that does not stay open, and on top of the walls. 2) Hall of the roots: a fight, and the seed. 3) Dry gorge (`wadi.rs`): a high sluice over a
+  broken aqueduct and a deep one in a cistern bring the water back and open the dam, in any order. 4) Hollow of the great tree: the last fight,
+  and the seed is planted. 5 secrets.
 
 ## Visual target
 The look of a top-tier anime open-world RPG, pushed as far as this engine can go:

@@ -412,13 +412,18 @@ def mural_heart(line, ring, fill, aqua, gold_, pale, w, h):
     fill([(w / 2, 338), (w / 2 + 34, 386), (w / 2, 444), (w / 2 - 34, 386)], gold_)
     for i, r in enumerate((64, 92, 124, 160)):
         ring(w / 2, 386, r, pale if i == 0 else aqua, 3.4 - i * 0.6, np.pi * 1.12, np.pi * 1.88)
-    for cx, cy, t in ((w / 2, 120, 1.5), (100, 196, 0.95), (w - 98, 206, 1.05)):
-        top = [(cx + np.cos(a) * 50 * t, cy - np.sin(a) * 9 * t) for a in np.linspace(0, np.pi, 20)]
-        fill(top + [(cx - 30 * t, cy + 22 * t), (cx - 8 * t, cy + 50 * t), (cx + 6 * t, cy + 40 * t), (cx + 32 * t, cy + 16 * t)], aqua)
-        for dx, r in ((-22, 11), (2, 15), (24, 10)):
-            line([(cx + dx * t, cy - 6 * t), (cx + dx * t, cy - 20 * t)], pale, 3)
-            ring(cx + dx * t, cy - (20 + r) * t, r * t, pale, 3)
-        line([(cx, cy + 56 * t), (cx, cy + 92 * t)], gold_, 1.6)
+    # The tree that drinks from it.
+    for side in (-1, 1):
+        t = np.linspace(0, 1, 24)
+        for reach, low in ((26, 344), (74, 352), (124, 346)):
+            line([(w / 2 + side * (9 + reach * u**1.5), 286 + (low - 286) * u) for u in t], aqua, 4)
+        for reach, high in ((38, 128), (84, 168), (116, 214)):
+            line([(w / 2 + side * (8 + reach * u**1.3), 262 + (high - 262) * u) for u in t], aqua, 4)
+        line([(w / 2 + side * 11, 290), (w / 2 + side * 8, 210)], aqua, 5)
+    line([(w / 2, 300), (w / 2, 110)], gold_, 3)
+    for cx, cy, r in ((0, 92, 38), (-48, 124, 30), (48, 124, 30), (-96, 164, 27), (96, 164, 27), (-126, 210, 22), (126, 210, 22)):
+        ring(w / 2 + cx, cy, r, pale, 3)
+        ring(w / 2 + cx, cy, r * 0.55, aqua, 2)
 
 
 def mural_walker(line, ring, fill, aqua, gold_, pale, w, h):

@@ -302,7 +302,13 @@ impl World {
                     put(s.props.rune, u.pos + Vec3::Y * 1.4 + bob, Quat::from_rotation_y(t * 0.9));
                 }
                 UseKind::Relic if self.level.chapter == Chapter::Court => {
-                    if !self.state.has(super::build::Flag::RelicTaken) {
+                    // Back in the ground, where it shines.
+                    if self.state.has(super::build::Flag::RelicTaken) {
+                        put(s.props.seed, u.pos - u.facing * 1.0 + Vec3::Y * 1.25, Quat::from_rotation_y(t * 0.4));
+                    }
+                }
+                UseKind::Seed => {
+                    if !self.state.has(super::build::Flag::SeedTaken) {
                         put(s.props.seed, u.pos - u.facing * 1.0 + Vec3::Y * 1.65 + bob, Quat::from_rotation_y(t * 0.4));
                     }
                 }

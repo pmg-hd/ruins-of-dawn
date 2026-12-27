@@ -1852,7 +1852,7 @@ impl Player {
             UseKind::Lever => (0.45, 0.95),
             UseKind::Chest => (0.6, 1.2),
             UseKind::Shrine => (0.6, 1.3),
-            UseKind::Relic => (1.0, 1.6),
+            UseKind::Relic | UseKind::Seed => (1.0, 1.6),
         };
         if let Some(u) = c.w.usables.iter().copied().find(|u| u.id == id) {
             // Walks to the front of the object while the animation starts.
@@ -1923,7 +1923,8 @@ impl Player {
                     UseKind::Lever => "prompt.lever",
                     UseKind::Chest => "prompt.chest",
                     UseKind::Shrine => "prompt.shrine",
-                    UseKind::Relic => "prompt.relic",
+                    UseKind::Relic if c.w.chapter().open() => "prompt.plant",
+                    UseKind::Relic | UseKind::Seed => "prompt.relic",
                 });
             }
             if self.find_block(c.w).is_some() {

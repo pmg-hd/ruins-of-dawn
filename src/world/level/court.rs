@@ -27,7 +27,7 @@ const PORCH: f32 = 3.2;
 const DOOR: f32 = 13.0;
 const DOOR_SIZE: Vec2 = vec2(3.6, 4.4);
 /// Sand at the bottom of the pits: a fall costs the climb back up to where the crossing starts.
-const PIT: f32 = -2.5;
+pub const PIT: f32 = -2.5;
 /// High places, in the order of the climb.
 const ROOST: f32 = 5.4;
 const WEST: f32 = 6.0;
@@ -60,6 +60,10 @@ fn inside() -> Environment {
     Environment { sky_top, sky_horizon, sun_dir: vec3(0.3, -0.92, 0.25), chapter: crate::chapter::Chapter::Court, ..sky::temple() }
 }
 pub fn environment(p: Vec3) -> Environment {
+    if p.z > super::wadi::START - 3.0 {
+        let k = if in_cistern(p) { (p.x - 17.9) / 3.5 } else { 1.0 - (p.z - super::wadi::START + 3.0) / 5.0 }.clamp(0.0, 1.0);
+        return sky::blend(&desert(), &inside(), k * k * (3.0 - 2.0 * k));
+    }
     // The top of the walls is as wide as a street.
     let side = if p.y > 10.5 { 0.0 } else { (p.x.abs() - W - 0.5) / 4.0 };
     let k = side.max((p.z - L - 0.5) / 5.0).clamp(0.0, 1.0);
@@ -76,12 +80,22 @@ pub fn sees_clock(eye: Vec3) -> bool {
     eye.z < L
 }
 pub fn sees_roots(eye: Vec3) -> bool {
-    eye.x.abs() < W + 1.0 || eye.y > 10.0
+    (eye.x.abs() < W + 1.0 || eye.y > 10.0) && eye.z < 130.0
+}
+pub fn sees_wadi(eye: Vec3) -> bool {
+    eye.z > L
+}
+/// Through its door, from the gorge beside it.
+pub fn sees_cistern(eye: Vec3) -> bool {
+    (86.0..125.0).contains(&eye.z)
+}
+fn in_cistern(p: Vec3) -> bool {
+    p.x > 17.9 && p.z > super::wadi::START && p.z < 112.0 && p.y < 13.2
 }
 /// Whether something that is out of sight may still throw a shadow into it. The woods on top of the walls are too many for that, and no
 /// shadow goes through the walls of a hall.
 pub fn shades(area: Area, eye: Vec3) -> bool {
-    let inside = eye.y < 10.0 && (eye.x.abs() > W + 1.0 || eye.z > L + 2.0);
+    let inside = if eye.z > super::wadi::START + 1.0 { in_cistern(eye) } else { eye.y < 10.0 && (eye.x.abs() > W + 1.0 || eye.z > L + 2.0) };
     area != Area::Vista && area.indoors() == inside
 }
 /// Rooms for the light. The halls at the sides come before the yard they belong to.
@@ -93,7 +107,10 @@ pub fn rooms<'a>(room: impl Fn(bool, Vec3, Vec3) -> Room<'a>) -> Vec<Room<'a>> {
         hall(vec3(W + 1.0, -4.0, 2.0), vec3(66.0, 11.0, 24.0), [dim, dim]),
         hall(vec3(-52.0, -4.0, 2.0), vec3(-W - 1.0, 11.0, 24.0), [dim, dim]),
         Room { wings: Some(W + 1.0), ..room(false, vec3(-26.0, -2.0, 0.0), vec3(26.0, 20.0, L)) },
-        hall(vec3(-15.5, -1.0, L), vec3(15.5, 16.0, ROOTS.1 + 2.0), [day * 0.3, dim]),
+        hall(vec3(-15.5, -1.0, L), vec3(15.5, 16.0, ROOTS.1 + 0.6), [day * 0.3, day * 0.3]),
+        hall(vec3(18.3, -4.0, 88.0), vec3(45.0, 14.0, 110.0), [dim, dim]),
+        room(false, vec3(-17.0, -2.0, ROOTS.1 + 0.6), vec3(19.0, 18.0, 151.0)),
+        room(false, vec3(-27.0, -2.0, 151.0), vec3(27.0, 30.0, 214.0)),
     ]
 }
 
@@ -103,9 +120,11 @@ pub fn build(b: &mut Builder) {
         joins: vec![
             (vec![Flag::ClockSun], Flag::ClockRuns),
             (vec![Flag::TilesSun, Flag::ClockSun, Flag::HighSun], Flag::RootsOpen),
+            (vec![Flag::HighFlow, Flag::DeepFlow], Flag::Flow),
         ],
         plates: Some((Flag::TilesOpen, Some(Flag::TilesOpen))),
-        relic: Some(Flag::RootsWon),
+        relic: Some(Flag::TreeWon),
+        seed: Some((Flag::RootsWon, Flag::SeedTaken)),
         objective: "",
     };
     b.area = Area::Court;
@@ -123,6 +142,7 @@ pub fn build(b: &mut Builder) {
     great_gate(b);
     b.area = Area::RootHall;
     roots(b);
+    super::wadi::build(b);
     surroundings(b);
 }
 
@@ -422,7 +442,7 @@ fn guards(b: &mut Builder) {
 }
 
 /// Sand that has gathered at the bottom of a pit.
-fn sand(b: &mut Builder, lo: Vec2, hi: Vec2) {
+pub fn sand(b: &mut Builder, lo: Vec2, hi: Vec2) {
     const N: usize = 14;
     let mut g = Buf { uv_scale: 9.0, ..Default::default() };
     let at = |i: usize, j: usize| {
@@ -669,9 +689,11 @@ fn great_gate(b: &mut Builder) {
 fn roots(b: &mut Builder) {
     let (w, top, (z0, z1)) = (14.0, 14.0, ROOTS);
     let stone = Mat::StoneDeep;
-    hall_floor(b, vec3(-w - 1.0, -0.6, z0), vec3(w + 1.0, 0.0, z1));
+    hall_floor(b, vec3(-w - 0.9, -0.6, z0), vec3(w + 0.9, 0.0, z1));
     ceiling(b, vec3(-w - 1.0, top, z0), vec3(w + 1.0, top + 0.8, z1));
-    b.solid(stone, vec3(-w - 1.0, -0.5, z1), vec3(w + 1.0, top + 0.2, z1 + 1.0));
+    let open = vec2(4.4, 5.6);
+    b.portal_wall((-w - 0.95, w + 0.95), (0.0, top), (z1, super::wadi::START), open);
+    stone_gate(b, vec3(0.0, 0.0, z1 + 0.5), open, Some(Flag::SeedTaken), None);
     for s in [-1.0f32, 1.0] {
         let (a, c) = (s * w, s * (w + 1.0));
         b.solid(stone, vec3(a.min(c), -0.5, z0), vec3(a.max(c), top + 0.15, z1 + 0.5));
@@ -706,7 +728,7 @@ fn roots(b: &mut Builder) {
     b.hull(heart - vec3(0.7, 0.0, 0.7), heart + vec3(0.7, 1.1, 0.7), Surface::Stone);
     b.level.lamps.push(PointLight { pos: heart + Vec3::Y * 2.0, color: AETHER * 2.0, radius: 13.0 });
     b.light_shaft(vec3(0.6, top, 77.6), heart, 3.2);
-    b.usable(UseKind::Relic, heart - Vec3::Z, -Vec3::Z, false);
+    b.usable(UseKind::Seed, heart - Vec3::Z, -Vec3::Z, false);
     b.near(vec3(0.0, 0.0, 50.0), 3.0, Action::Say("say.court_roots"));
 
     // The last watch.
@@ -730,7 +752,10 @@ fn roots(b: &mut Builder) {
     b.item(Pickup::Medkit, vec3(-11.8, 0.6, 50.4));
     b.item(Pickup::Medkit, vec3(11.8, 0.6, 50.4));
     b.go(Move::Walk, vec3(0.0, 0.0, 66.0));
-    b.go(Move::Walk, vec3(0.0, 0.0, 76.4));
+    for p in [vec3(0.0, 0.0, 76.4), vec3(6.6, 0.0, 77.4), vec3(6.6, 0.0, 82.7), vec3(0.0, 0.0, 82.9), vec3(0.0, 0.0, 88.0)] {
+        b.go(Move::Walk, p);
+    }
+    b.trigger_after(hall, Action::Say("say.court_exit"), Some(Flag::SeedTaken));
 }
 /// Colour of old roots.
 const BARK: Vec3 = vec3(0.8, 0.74, 0.72);
@@ -755,7 +780,7 @@ fn arch(b: &mut Builder, top: Vec3) {
     g.tint = Vec3::ONE;
 }
 /// Root that has crept over a wall and down to the ground. `out` points away from the wall.
-fn creeper(b: &mut Builder, top: Vec3, out: Vec3, r: f32, seed: u32) {
+pub fn creeper(b: &mut Builder, top: Vec3, out: Vec3, r: f32, seed: u32) {
     let along = Vec3::Y.cross(out);
     let h = |s: i32| terrain::hash(seed as i32, 63, s);
     let mut g = Buf { tint: BARK, ..Default::default() };
@@ -829,10 +854,10 @@ fn surroundings(b: &mut Builder) {
     for (k, (x, z, r, h)) in [
         (-78.0, 60.0, 15.0, 66.0),
         (-104.0, 108.0, 20.0, 92.0),
-        (-46.0, 132.0, 14.0, 74.0),
-        (8.0, 150.0, 20.0, 88.0),
-        (52.0, 118.0, 13.0, 62.0),
-        (98.0, 92.0, 18.0, 84.0),
+        (-62.0, 136.0, 13.0, 78.0),
+        (-10.0, 300.0, 24.0, 104.0),
+        (92.0, 128.0, 13.0, 70.0),
+        (116.0, 82.0, 18.0, 84.0),
         (84.0, 30.0, 13.0, 58.0),
         (118.0, -6.0, 20.0, 78.0),
         (-92.0, 6.0, 17.0, 72.0),
@@ -851,20 +876,14 @@ fn surroundings(b: &mut Builder) {
 /// The desert that has swallowed the city up to its roofs.
 fn dunes(b: &mut Builder) {
     const STEP: f32 = 6.0;
-    let height = |p: Vec2| {
-        let q = p.clamp(vec2(-54.0, -26.0), vec2(68.0, 88.0));
-        let far = p.distance(q);
-        let bend = terrain::noise(vec3(p.x, 0.0, p.y) * 0.012) * 9.0;
-        // Long crests, gentle on the side of the wind and steep on the other.
-        let t = ((p.x * 0.8 + p.y * 0.45) * 0.026 + bend * 0.35).rem_euclid(1.0);
-        let crest = if t < 0.72 { t / 0.72 } else { (1.0 - t) / 0.28 };
-        terrain::smooth(0.0, 34.0, far) * (8.0 + crest * crest * (3.0 - 2.0 * crest) * 9.0) - 1.0
-    };
+    let height = dunes_at;
     let mut g = Buf { uv_scale: 9.0, ..Default::default() };
     let at = |i: i32, j: i32| vec2(i as f32, j as f32) * STEP;
     for (i, j) in (-44..46).flat_map(|i| (-40..56).map(move |j| (i, j))) {
         let c = at(i, j) + STEP * 0.5;
-        if (-50.0..64.0).contains(&c.x) && (-22.0..84.0).contains(&c.y) {
+        let (lo, hi) = super::wadi::LAND;
+        let wadi = c.cmpgt(lo).all() && c.cmplt(hi).all();
+        if wadi || (-50.0..64.0).contains(&c.x) && (-22.0..84.0).contains(&c.y) {
             continue;
         }
         let ids = [(i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j)].map(|(i, j)| {
@@ -877,4 +896,14 @@ fn dunes(b: &mut Builder) {
         g.tri(ids[0], ids[2], ids[3]);
     }
     terrain::split_into_cells(b, Mat::Ground, &g);
+}
+/// Height of the dunes at a place. They leave the city and the gorge alone.
+pub fn dunes_at(p: Vec2) -> f32 {
+    let q = p.clamp(vec2(-54.0, -26.0), vec2(68.0, 88.0));
+    let far = p.distance(q);
+    let bend = terrain::noise(vec3(p.x, 0.0, p.y) * 0.012) * 9.0;
+    // Long crests, gentle on the side of the wind and steep on the other.
+    let t = ((p.x * 0.8 + p.y * 0.45) * 0.026 + bend * 0.35).rem_euclid(1.0);
+    let crest = if t < 0.72 { t / 0.72 } else { (1.0 - t) / 0.28 };
+    terrain::smooth(0.0, 34.0, far) * (8.0 + crest * crest * (3.0 - 2.0 * crest) * 9.0) - 1.0
 }

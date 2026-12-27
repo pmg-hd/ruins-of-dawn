@@ -9,6 +9,7 @@ pub mod shapes;
 pub mod sky;
 
 mod abyss;
+mod wadi;
 mod arena;
 #[cfg(test)]
 mod bot;
@@ -44,6 +45,7 @@ fn prologue(b: &mut Builder) {
         plates: Some((Flag::PlatesHeld, Some(Flag::PuzzleSolved))),
         relic: Some(Flag::BossWon),
         objective: "objective.cross_cliffs",
+        seed: None,
     };
     cliffs::build(b);
     clearing::build(b);

@@ -1018,6 +1018,11 @@ fn canopy(g: &mut Buf, masses: &[(Vec3, f32)], which: usize, floor: f32, mid: Ve
     }
 }
 
+/// Round mass of leaves by itself, for a crown that is put together elsewhere.
+pub fn crown(g: &mut Buf, at: Vec3, r: f32, hue: f32, seed: u32) {
+    canopy(g, &[(at, r)], 0, f32::MIN, at, r * 1.4, hue, 0.8, &mut Rng::new(seed));
+}
+
 /// Closed low ball. `at` gives position, normal and colour for a direction.
 fn core(g: &mut Buf, [sides, rows]: [u32; 2], at: impl Fn(Vec3) -> (Vec3, Vec3, Vec3)) {
     let base = g.verts.len() as u32;

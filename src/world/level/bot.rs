@@ -442,12 +442,12 @@ fn bot_finds_every_secret() {
 fn bot_solves_the_court() {
     let mut b = Bot::in_chapter(Chapter::Court);
     let route = b.w.level.route.clone();
-    let mut next = 0;
-    let mut go = |b: &mut Bot, upto: Vec3| {
-        while next < route.len() {
-            let leg = &route[next];
-            assert!(b.play(leg), "leg {next} {:?} to {:.1} failed: {:?} at {:.2}", leg.how, leg.to, b.p.state, b.p.pos);
-            next += 1;
+    let next = std::cell::Cell::new(0);
+    let go = |b: &mut Bot, upto: Vec3| {
+        while next.get() < route.len() {
+            let leg = &route[next.get()];
+            assert!(b.play(leg), "leg {} {:?} to {:.1} failed: {:?} at {:.2}", next.get(), leg.how, leg.to, b.p.state, b.p.pos);
+            next.set(next.get() + 1);
             if leg.to.distance(upto) < 0.1 {
                 return;
             }
@@ -541,8 +541,27 @@ fn bot_solves_the_court() {
     }
     b.step(Vec3::Z, Vec2::ZERO, |i| i.interact = press(true));
     b.wait(120);
-    assert!(b.w.state.has(Flag::RelicTaken));
+    assert!(b.w.state.has(Flag::SeedTaken));
     time(&b, "the seed is hers");
+    b.wait(120);
+
+    next.set(route.iter().position(|l| l.to.distance(vec3(0.0, 0.0, 76.4)) < 0.1).unwrap() + 1);
+    // The gorge: first the high sluice, then the deep one.
+    go(&mut b, vec3(14.0, 6.2, 127.0));
+    b.pull_lever(Vec3::X);
+    assert!(b.w.state.has(Flag::HighFlow));
+    time(&b, "high sluice");
+    b.wait(30);
+    go(&mut b, vec3(21.6, 4.2, 105.6));
+    b.pull_lever(-Vec3::X);
+    assert!(b.w.state.has(Flag::DeepFlow) && b.w.state.has(Flag::Flow));
+    time(&b, "deep sluice");
+    b.wait(180);
+    go(&mut b, vec3(0.0, 0.08, 186.9));
+    b.step(Vec3::Z, Vec2::ZERO, |i| i.interact = press(true));
+    b.wait(120);
+    assert!(b.w.state.has(Flag::RelicTaken));
+    time(&b, "the seed is planted");
     println!("{} secrets on the way", b.secrets);
 }
 
@@ -551,7 +570,7 @@ fn bot_solves_the_court() {
 fn every_pit_has_a_way_out() {
     let mut b = Bot::in_chapter(Chapter::Court);
     // From the sand of both pits to an edge: the tile hall, then the clock hall on either side.
-    for (at, edge, z) in [(-30.0, -27.0, 7.0), (-38.0, -27.0, 19.0), (45.4, 44.0, 11.0), (45.4, 46.8, 15.0)] {
+    for (at, edge, z) in [(-30.0, -27.0, 7.0), (-38.0, -27.0, 19.0), (45.4, 44.0, 11.0), (45.4, 46.8, 15.0), (28.6, 23.0, 95.4)] {
         b.p.pos = vec3(at, -2.2, z);
         b.wait(30);
         let (hp, out) = (b.p.hp, f32::signum(edge - at));
@@ -579,8 +598,12 @@ fn every_pit_has_a_way_out() {
 /// Under every jump, ledge and rope of the climb there is ground, near enough to survive, from which she can walk back to the route.
 #[test]
 fn nobody_is_stranded_below_the_route() {
+    for chapter in Chapter::ALL {
+        stranded(&Bot::in_chapter(chapter));
+    }
+}
+fn stranded(b: &Bot) {
     const CELL: f32 = 0.5;
-    let b = Bot::new();
     let floor = |p: Vec3, reach: f32| b.ph.ray(p, Vec3::NEG_Y, reach).map(|h| h.point);
     let route = &b.w.level.route;
     let back = |start: Vec3| {
@@ -588,6 +611,14 @@ fn nobody_is_stranded_below_the_route() {
         let (mut seen, mut open) = (std::collections::HashSet::from([key(start)]), std::collections::VecDeque::from([start]));
         while let Some(p) = open.pop_front() {
             if route.iter().any(|l| l.how == Move::Walk && flat(l.to - p).length() < 1.0 && (l.to.y - p.y).abs() < 0.5) {
+                return true;
+            }
+            // Or climb, where an edge is in reach of her hands.
+            let edge = |l: &&crate::world::Ledge| {
+                let near = l.a + (l.b - l.a) * ((p - l.a).dot(l.b - l.a) / (l.b - l.a).length_squared()).clamp(0.0, 1.0);
+                l.top && flat(near - p).length() < 1.0 && (1.0..2.65).contains(&(near.y - p.y))
+            };
+            if b.w.ledges.iter().any(|l| edge(&l)) {
                 return true;
             }
             for d in [Vec3::X, -Vec3::X, Vec3::Z, -Vec3::Z] {
