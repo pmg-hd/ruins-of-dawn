@@ -265,6 +265,10 @@ impl World {
     pub fn fights(&self, won: bool) -> Vec<u32> {
         self.level.encounters.iter().filter(|e| self.state.has(e.won) == won).flat_map(|e| e.waves.iter().copied()).collect()
     }
+    /// Zones of all the fights that something waits for.
+    pub fn fight_zones(&self) -> Vec<u32> {
+        self.level.encounters.iter().flat_map(|e| e.waves.iter().copied()).collect()
+    }
     pub fn secrets(&self) -> u32 {
         self.level.items.iter().filter(|i| i.kind == Pickup::Secret).count() as u32
     }

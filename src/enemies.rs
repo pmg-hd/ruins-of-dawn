@@ -213,6 +213,10 @@ impl Enemies {
                 b.damage(&mut f, &mut self.hazards, h.id - b.id, h.amount, h.at, h.dir);
             }
         }
+        // Without him nobody wants to fight on.
+        if self.guardians.iter().any(|g| g.kind == SpawnKind::Captain && g.fell_now()) {
+            self.guardians.iter_mut().filter(|g| g.awake()).for_each(|g| g.lose_heart(&mut self.tokens, &mut self.hazards));
+        }
         let crowd = crowding(&self.guardians);
         for (g, push) in self.guardians.iter_mut().zip(crowd) {
             g.update(&mut f, push, &mut self.tokens, &mut self.hazards);
@@ -326,6 +330,18 @@ impl Enemies {
     /// Guardians that woke up to fight and still stand. The ones on watch only count while they are after her.
     pub fn alive(&self) -> usize {
         self.guardians.iter().filter(|g| g.awake() && !g.unaware()).count() + self.boss.iter().filter(|b| b.awake()).count()
+    }
+    #[cfg(test)]
+    pub fn zones_for_test(&self) -> Vec<u32> {
+        self.guardians.iter().map(|g| g.zone).collect()
+    }
+    #[cfg(test)]
+    pub fn captain(&self) -> Option<u32> {
+        self.guardians.iter().find(|g| g.kind == SpawnKind::Captain && g.awake()).map(|g| g.id)
+    }
+    /// The same for certain zones only: whoever else is still after her somewhere has no part in that fight.
+    pub fn standing(&self, zones: &[u32]) -> usize {
+        self.guardians.iter().filter(|g| zones.contains(&g.zone) && g.awake() && !g.unaware()).count() + self.boss.iter().filter(|b| b.awake()).count()
     }
     pub fn in_combat(&self) -> bool {
         let close = |g: &Guardian| g.hunting() && g.pos.distance(self.player) < 34.0;

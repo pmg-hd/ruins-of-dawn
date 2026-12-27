@@ -220,6 +220,21 @@ impl Guardian {
         }
     }
 
+    /// Beaten in this very step.
+    pub fn fell_now(&self) -> bool {
+        self.mode == Mode::Dying && self.t == 0.0
+    }
+    /// Gives up the fight and runs.
+    pub fn lose_heart(&mut self, tokens: &mut Tokens, hz: &mut Hazards) {
+        if !flesh(self.kind) {
+            return;
+        }
+        tokens.release(self.id);
+        hz.cancel(self.id);
+        self.go(Mode::Flee);
+        // Nobody has hit it: no tumble.
+        self.t = TUMBLE;
+    }
     pub fn awake(&self) -> bool {
         !matches!(self.mode, Mode::Dormant | Mode::Dying | Mode::Flee | Mode::Gone)
     }

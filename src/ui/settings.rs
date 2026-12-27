@@ -318,7 +318,7 @@ impl Settings {
             "stick_known": self.stick_known,
             "run": self.run,
             "shelf": self.shelf,
-            "blunderbuss": self.blunderbuss,
+            "captain_beaten": self.blunderbuss,
         });
         serde_json::to_string_pretty(&all).unwrap_or_default()
     }
@@ -372,7 +372,7 @@ impl Settings {
         );
         put(&mut self.stick, s.named("stick", &STICKS));
         put(&mut self.stick_known, s.get("stick_known"));
-        put(&mut self.blunderbuss, s.get("blunderbuss"));
+        put(&mut self.blunderbuss, s.get("captain_beaten"));
         // All that the first versions kept of a run.
         let first_versions = s.get("checkpoint").map(|checkpoint| Run {
             checkpoint,
@@ -382,6 +382,8 @@ impl Settings {
         // One by one: a chapter that this version does not know costs no other.
         let shelf = s.get::<Vec<Value>>("shelf").unwrap_or_default();
         self.shelf = shelf.into_iter().filter_map(|r| serde_json::from_value(r).ok()).collect();
+        // A run in which he has been beaten proves it as well.
+        self.blunderbuss |= self.run.iter().chain(&self.shelf).any(|r| r.deeds.contains(&Flag::WharfWon));
     }
 
     /// Makes `run` the one to go on with. The one of another chapter is kept aside.
@@ -483,6 +485,20 @@ mod tests {
             b.merge_json(&a.to_json());
             assert_eq!(a, b);
         }
+    }
+
+    #[test]
+    fn the_blunderbuss_belongs_to_whoever_has_beaten_the_captain() {
+        let read = |json: &str| {
+            let mut s = Settings::default();
+            s.merge_json(json);
+            s.blunderbuss
+        };
+        // One version gave it away before the fight was over.
+        assert!(!read(r#"{"blunderbuss":true,"run":{"chapter":"harbour","checkpoint":8}}"#));
+        let won = Settings { run: Some(Run { chapter: Chapter::Harbour, deeds: vec![Flag::WharfWon], ..Default::default() }), ..Default::default() };
+        assert!(read(&won.to_json()));
+        assert!(read(r#"{"captain_beaten":true}"#));
     }
 
     /// The file of a version from before `run` and the touch and video options.

@@ -270,8 +270,9 @@ impl Ui {
         self.settings.run.as_ref()
     }
     /// The captain's weapon is hers from now on.
-    pub fn keep_blunderbuss(&mut self) {
+    pub fn keep_blunderbuss(&mut self, now: Run) {
         self.settings.blunderbuss = true;
+        self.settings.put_run(now);
         self.save();
     }
     pub fn set_run(&mut self, run: Option<Run>) {

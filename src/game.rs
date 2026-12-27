@@ -351,7 +351,7 @@ impl Game {
         self.time += STEP;
         self.stats.seconds += STEP;
         self.world.guest = Presence { pos: self.player.pos, vel: self.player.vel, crouching: self.player.crouching };
-        self.world.update(STEP, &mut self.ph, self.player.pos, self.enemies.alive(), ev);
+        self.world.update(STEP, &mut self.ph, self.player.pos, self.enemies.standing(&self.world.fight_zones()), ev);
         self.ph.step(STEP);
         // She waits while the title card of the chapter hides her.
         let (still, hidden) = (Input::default(), self.ui.curtain() > 0.6);
@@ -405,7 +405,7 @@ impl Game {
             Event::Hint(l) => self.ui.hint(l),
             Event::Pickup(p) => match p { Pickup::Gem => self.player.gems += 1, Pickup::Medkit => self.player.medkits = (self.player.medkits + 1).min(5), Pickup::Secret => self.player.secrets += 1,
                 Pickup::Loads => self.player.arms.fill(2),
-                Pickup::Blunderbuss => { self.player.arms = Arsenal::won(Arsenal::FIRST); self.ui.keep_blunderbuss(); self.ui.hint("combat.hint_blunderbuss") } },
+                Pickup::Blunderbuss => { self.player.arms = Arsenal::won(Arsenal::FIRST); self.ui.keep_blunderbuss(self.progress(None)); self.ui.hint("combat.hint_blunderbuss") } },
             Event::SlowMo(t) => self.slowmo = self.slowmo.max(t),
             Event::RelicTaken => {
                 self.ui.stats = Some(self.stats);
@@ -499,6 +499,57 @@ mod tests {
         g.world.set_taken(&[0, 1]);
         g.new_game();
         assert!(g.world.taken().is_empty());
+    }
+
+    /// Whoever else is still standing, here or anywhere in the town: with the captain the fight is over, it is saved, and the ship can be taken.
+    #[test]
+    fn beating_the_captain_ends_the_port() {
+        let Ok(gpu) = Gpu::new(None, (64, 64)) else { return eprintln!("no GPU: skipped") };
+        let mut r = Renderer::new(&gpu, Quality::Low);
+        let (mut g, mut audio) = (Game::new(&gpu, &mut r, Chapter::Harbour), Audio::new(None));
+        let mut run = |g: &mut Game, seconds: f32, i: &Input| (0..(seconds / STEP) as u32).for_each(|_| { g.player.hp = 1.0; drop(g.update(STEP + 1e-6, i, &mut audio)) });
+        let idle = Input::default();
+        g.new_game();
+        g.ui.screen = Screen::Play;
+        // Somebody of the street is after her as well.
+        g.warp(1);
+        run(&mut g, 0.2, &idle);
+        let street = g.enemies.zones_for_test().into_iter().min().expect("somebody in the street");
+        g.enemies.simulate(STEP, g.player.pos, None, &g.ph, &mut vec![Event::Trigger(street)]);
+        g.player.pos = vec3(0.0, 0.1, 101.0);
+        run(&mut g, 4.0, &idle);
+        let captain = g.enemies.captain().expect("the captain is there");
+        assert!(g.enemies.alive() >= 3 && !g.player.arms.blunderbuss && g.world.fights(true).is_empty());
+
+        // Giving up before he is beaten brings no weapon.
+        let before = g.progress(None);
+        g.resume(&before);
+        assert!(!g.player.arms.blunderbuss);
+        g.player.pos = vec3(0.0, 0.1, 101.0);
+        run(&mut g, 4.0, &idle);
+        assert_eq!(g.enemies.captain(), Some(captain));
+
+        g.enemies.simulate(STEP, g.player.pos, None, &g.ph, &mut vec![Event::HitEnemy { id: captain, amount: 1e5, at: g.player.pos, dir: Vec3::Z }]);
+        run(&mut g, 0.2, &idle);
+        assert!(!g.world.fights(true).is_empty(), "won with him");
+        assert_eq!(g.checkpoint, 9, "and saved at once");
+        run(&mut g, 6.0, &idle);
+        assert_eq!((g.enemies.alive(), g.player.arms.blunderbuss), (0, true), "his crew has run away");
+
+        // Whoever goes on from here has the weapon and nobody to beat again.
+        let after = g.ui.saved_run().expect("saved").clone();
+        assert_eq!((after.checkpoint, after.loads), (9, g.player.arms.loads));
+        g.resume(&after);
+        run(&mut g, 4.0, &idle);
+        assert!(g.player.arms.blunderbuss && g.enemies.captain().is_none() && g.enemies.boss().is_none());
+
+        let table = g.world.usables.iter().find(|u| u.kind == crate::world::UseKind::Relic).expect("the page of the map").clone();
+        assert!(table.enabled);
+        g.player.respawn(table.pos + Vec3::Y * 0.05, dir_yaw(table.facing));
+        run(&mut g, 0.5, &idle);
+        run(&mut g, 0.05, &Input { interact: Btn { held: true, pressed: true, released: false }, ..Default::default() });
+        run(&mut g, 6.0, &idle);
+        assert_eq!(g.ui.screen, Screen::Ending);
     }
 
     /// Mean change of her speed on the screen from one frame to the next, in pixels of the 720 lines.
