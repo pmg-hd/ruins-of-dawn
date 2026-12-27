@@ -557,6 +557,11 @@ fn people_fall_and_dogs_run_and_neither_breaks_into_stones() {
         let from = b.e.guardians[0].pos;
         b.hit(b.e.guardians[0].id, 5000.0, Vec3::Z);
         assert!(b.e.targets().is_empty() && b.e.alive() == 0, "{kind:?}");
+        if kind == SpawnKind::Hound {
+            b.run(0.8);
+            assert!(b.e.guardians[0].pos.distance(from) < 3.5, "first it rolls over the floor");
+            b.run(0.4);
+        }
         b.run(1.5);
         let g = &b.e.guardians[0];
         assert_eq!(g.dissolve(), 0.0, "{kind:?} is still to be seen");
@@ -565,7 +570,7 @@ fn people_fall_and_dogs_run_and_neither_breaks_into_stones() {
         } else {
             assert!(g.mode == Mode::Dying && g.pos.distance(from) < 1.0, "{kind:?}");
         }
-        b.run(4.0);
+        b.run(5.0);
         assert_eq!(b.e.guardians[0].mode, Mode::Gone, "{kind:?}");
         assert_eq!((b.heard(Sfx::EnemyDie), b.heard(Sfx::EnemyHit), b.heard(Sfx::EnemyAlert)), (0, 0, 0));
         assert!(!b.log.iter().any(|e| matches!(e, Event::Burst(Burst::Magic | Burst::Explosion, ..))), "{kind:?}");
@@ -608,8 +613,10 @@ fn the_captain_is_a_long_fight_with_openings() {
         let fires = seconds % 6.0 < 3.0 && (seconds / STEP) as u32 % 9 == 0;
         if fires { b.hit(id, 10.0, Vec3::Z) } else { drop(b.step(vec![])) }
     }
-    println!("the captain lasts {seconds:.0} s");
-    assert!((55.0..95.0).contains(&seconds), "{seconds} s");
+    let shots = b.heard(Sfx::Blunderbuss);
+    println!("the captain lasts {seconds:.0} s and shoots {shots} times");
+    assert!(shots as f32 > seconds / 12.0, "only {shots} shots in {seconds} s");
+    assert!((50.0..110.0).contains(&seconds), "{seconds} s");
     assert!(modes.contains(&Mode::Evade) && modes.contains(&Mode::Recover), "{modes:?}");
     assert!(attacks.contains(&Attack::Bolt) && attacks.contains(&Attack::Swipe), "{attacks:?}");
     assert_eq!(phases, [1, 2]);
@@ -619,6 +626,83 @@ fn the_captain_is_a_long_fight_with_openings() {
     b.trigger(1);
     assert!(b.run_until(20.0, |b| b.e.guardians[0].attack == Attack::Lunge && b.e.guardians[0].mode == Mode::Recover));
     assert!(guardian::timing_of(SpawnKind::Captain, Attack::Lunge).recover > 1.5);
+}
+
+/// On a wharf with crates he does not run after her all the time: he hides to load, shoots all along the fight, and gets away from her.
+#[test]
+fn the_captain_uses_his_cover_and_his_weapon_until_the_end() {
+    let mut b = Bench::new(&[spawn(SpawnKind::Captain, 0.0, 9.0, 1)]);
+    for (x, z) in [(-6.0, 4.0), (6.0, 5.0), (-5.0, -5.0), (6.0, -6.0), (0.0, 11.0), (0.0, -11.0)] {
+        b.ph.add_box(vec3(x, 0.7, z), vec3(0.8, 0.7, 0.7), Quat::IDENTITY, Surface::Wood);
+    }
+    b.ph.step(STEP);
+    b.trigger(1);
+    let (mut close, mut hidden, mut leaps, mut last, mut stretches, mut since) = (0, 0, 0, Mode::Hunt, vec![], 0.0);
+    let steps = (60.0 / STEP) as u32;
+    let mut a = 0.0f32;
+    for n in 0..steps {
+        a += STEP * 0.45;
+        b.player = vec3(a.sin(), 0.0, a.cos()) * 3.0;
+        let id = b.e.guardians[0].id;
+        let seen = steer::visible(&b.ph, b.player + Vec3::Y * 1.4, b.e.guardians[0].center());
+        let before = b.heard(Sfx::Blunderbuss);
+        if n % 9 == 0 && seen && n % 360 < 200 { b.hit(id, 3.0, Vec3::Z) } else { drop(b.step(vec![])) }
+        since += STEP;
+        if b.heard(Sfx::Blunderbuss) > before { stretches.push(std::mem::take(&mut since)) }
+        let g = &b.e.guardians[0];
+        assert!(g.hunting() && g.pos.is_finite(), "he never gives up");
+        close += u32::from(flat_distance(g.pos, b.player) < 3.5);
+        hidden += u32::from(g.ducking());
+        leaps += u32::from(g.mode == Mode::Evade && last != Mode::Evade);
+        last = g.mode;
+    }
+    let share = |n: u32| n as f32 / steps as f32;
+    println!("close {:.2}, hidden {:.2}, {leaps} leaps, {} shots, longest wait {:.1} s", share(close), share(hidden), stretches.len(), stretches.iter().fold(since, |m, s| m.max(*s)));
+    assert!(share(close) < 0.45, "always at her heels: {}", share(close));
+    assert!((0.04..0.45).contains(&share(hidden)), "hides {} of the time", share(hidden));
+    assert!(leaps >= 5 && stretches.len() >= 6 && stretches.iter().all(|s| *s < 18.0) && since < 18.0, "{leaps} leaps, shots after {stretches:?}");
+}
+fn flat_distance(a: Vec3, b: Vec3) -> f32 {
+    steer::flat(a - b).length()
+}
+
+/// She runs away, hides, and comes back: he still counts, so the wharf is not won without beating him.
+#[test]
+fn the_captain_counts_until_he_is_beaten() {
+    let mut b = Bench::new(&[spawn(SpawnKind::Captain, 0.0, 8.0, 1)]);
+    b.ph.add_box(vec3(0.0, 2.0, -12.0), vec3(6.0, 2.0, 0.3), Quat::IDENTITY, Surface::Stone);
+    b.ph.step(STEP);
+    b.trigger(1);
+    for (at, cover) in [(vec3(0.0, 0.0, -14.0), 1.0), (vec3(0.0, 0.0, -80.0), 0.0), (vec3(0.0, 9.0, 0.0), 0.0), (vec3(25.0, 0.0, 25.0), 1.0)] {
+        (b.player, b.e.cover) = (at, cover);
+        for _ in 0..12 {
+            b.run(1.0);
+            assert_eq!(b.e.alive(), 1, "{at}");
+            assert!(b.e.guardians[0].hunting());
+        }
+    }
+    let id = b.e.guardians[0].id;
+    b.player = Vec3::ZERO;
+    b.hit(id, 9000.0, Vec3::Z);
+    assert_eq!(b.e.alive(), 0);
+    assert!(b.e.drops.iter().any(|d| d.kind == Pickup::Blunderbuss), "he leaves his weapon to her");
+    b.run(4.0);
+    assert!(b.log.iter().any(|e| matches!(e, Event::Pickup(Pickup::Blunderbuss))));
+}
+
+#[test]
+fn whoever_falls_leaves_loads_once_she_can_use_them() {
+    for has in [false, true] {
+        let mut b = Bench::new(&[spawn(SpawnKind::Gunner, 0.0, 6.0, 1), spawn(SpawnKind::Captain, 9.0, 6.0, 1)]);
+        b.e.loads = has;
+        b.trigger(1);
+        let ids = [0, 1].map(|k| b.e.guardians[k].id);
+        for id in ids {
+            b.hit(id, 9000.0, Vec3::Z);
+        }
+        let count = |k: Pickup| b.e.drops.iter().filter(|d| d.kind == k).count();
+        assert_eq!((count(Pickup::Loads) > 0, count(Pickup::Blunderbuss)), (has, usize::from(!has)));
+    }
 }
 
 #[test]

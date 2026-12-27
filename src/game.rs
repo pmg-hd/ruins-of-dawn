@@ -126,6 +126,7 @@ impl Game {
     pub fn new_game(&mut self) {
         let c = self.world.checkpoints[0];
         self.player = Player::new(c.pos, c.yaw);
+        if self.ui.settings().blunderbuss { self.player.arms = Arsenal::won(Arsenal::FIRST) }
         self.stats = Stats::default();
         self.world.renew();
         self.enemies.forget();
@@ -135,7 +136,7 @@ impl Game {
 
     fn progress(&self, left: Option<u64>) -> Run {
         let p = &self.player;
-        Run { chapter: self.world.chapter(), deeds: self.world.deeds(), checkpoint: self.checkpoint, gems: p.gems, secrets: p.secrets, medkits: p.medkits, taken: self.world.taken(), stats: self.stats, left }
+        Run { chapter: self.world.chapter(), deeds: self.world.deeds(), checkpoint: self.checkpoint, gems: p.gems, secrets: p.secrets, medkits: p.medkits, loads: p.arms.loads, taken: self.world.taken(), stats: self.stats, left }
     }
     fn resume(&mut self, run: &Run) {
         self.world.renew();
@@ -143,6 +144,7 @@ impl Game {
         self.warp(run.checkpoint);
         self.world.set_taken(&run.taken);
         (self.player.gems, self.player.secrets, self.player.medkits) = (run.gems, run.secrets, run.medkits.max(1));
+        if self.ui.settings().blunderbuss { self.player.arms = Arsenal::won(run.loads) }
         self.stats = run.stats;
     }
 
@@ -340,6 +342,7 @@ impl Game {
             floor,
             hp: p.hp,
             medkits: p.medkits,
+            arms: p.arms,
         })
     }
 
@@ -361,6 +364,8 @@ impl Game {
         let (pos, rot) = (self.player.pos, self.player.rot());
         self.anim.set_talking(self.ui.talking());
         self.anim.crouching = self.player.crouching;
+        self.anim.long_gun = self.combat.long(&self.player);
+        self.enemies.loads = self.player.arms.blunderbuss;
         self.anim.update(STEP, pos, rot, &self.player.anim);
         self.combat.armed = self.anim.armed;
         self.player.animated_footsteps(&self.anim.footsteps, ev);
@@ -398,7 +403,9 @@ impl Game {
             Event::Progress(id) => { self.checkpoint = id; self.ui.set_run(Some(self.progress(None))) }
             Event::Say(l) => self.ui.say(l),
             Event::Hint(l) => self.ui.hint(l),
-            Event::Pickup(p) => match p { Pickup::Gem => self.player.gems += 1, Pickup::Medkit => self.player.medkits = (self.player.medkits + 1).min(5), Pickup::Secret => self.player.secrets += 1 },
+            Event::Pickup(p) => match p { Pickup::Gem => self.player.gems += 1, Pickup::Medkit => self.player.medkits = (self.player.medkits + 1).min(5), Pickup::Secret => self.player.secrets += 1,
+                Pickup::Loads => self.player.arms.fill(2),
+                Pickup::Blunderbuss => { self.player.arms = Arsenal::won(Arsenal::FIRST); self.ui.keep_blunderbuss(); self.ui.hint("combat.hint_blunderbuss") } },
             Event::SlowMo(t) => self.slowmo = self.slowmo.max(t),
             Event::RelicTaken => {
                 self.ui.stats = Some(self.stats);
@@ -448,8 +455,8 @@ impl Game {
         (f.hurt, f.fade, f.slowmo) = (self.hurt, self.fade.max(self.ui.curtain()), if self.slowmo > 0.0 { 1.0 } else { 0.0 });
         let aspect = size.0 as f32 / size.1.max(1) as f32;
         let lock = self.lock().and_then(|t| project(&self.cam.cam, aspect, t.pos).map(|p| (p, t.hp)));
-        let hud = Hud { hp: self.player.hp, medkits: self.player.medkits, gems: self.player.gems, secrets: self.player.secrets, secrets_total: self.world.secrets(), focus: self.combat.focus,
-            heat: self.combat.heat, prompt: self.combat.prompt.or(self.player.prompt), objective: self.world.objective, boss: self.enemies.boss(), lock, cover: self.world.cover(),
+        let hud = Hud { hp: self.player.hp, medkits: self.player.medkits, arms: self.player.arms, gems: self.player.gems, secrets: self.player.secrets, secrets_total: self.world.secrets(), focus: self.combat.focus,
+            heat: self.combat.gauge(&self.player), prompt: self.combat.prompt.or(self.player.prompt), objective: self.world.objective, boss: self.enemies.boss(), lock, cover: self.world.cover(),
             fight: self.enemies.in_combat(), reticle: self.combat.aim.is_some() };
         self.ui.grapple_mark = self.player.grapple_at.and_then(|p| project(&self.cam.cam, aspect, p));
         self.ui.draw(&mut f.ui, aspect, &hud, touch, device);

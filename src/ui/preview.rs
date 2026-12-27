@@ -128,6 +128,7 @@ fn sample(tex: &TextureData, uv: Vec2) -> f32 {
     row(0) * (1.0 - f.y) + row(1) * f.y
 }
 
+const WON: Arsenal = Arsenal { weapon: Weapon::Blunderbuss, blunderbuss: true, loads: 7 };
 /// One state of the interface to photograph.
 struct Shot {
     name: String,
@@ -512,6 +513,17 @@ fn shots() -> Vec<Shot> {
                 known(u);
                 u.hint("hint.shoot");
                 u.say("ui.credits.art_text");
+            })
+            .at(2.0),
+        phone("touch_blunderbuss")
+            .doing(Situation { arms: WON, ..battle })
+            .hud(|h| {
+                fight(h);
+                h.arms = WON;
+            })
+            .prepare(|u| {
+                known(u);
+                u.hint("hint.touch.blunderbuss");
             })
             .at(2.0),
         phone("touch_boss")

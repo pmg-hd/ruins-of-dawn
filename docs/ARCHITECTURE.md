@@ -59,6 +59,9 @@ Bust motion stays subtle and natural: high stiffness, strong damping, a few degr
 | world | `src/world/`, `assets/kit/` | `World`: geometry, collision, ledges, puzzles, checkpoints |
 | player | `src/player.rs`, `src/camera.rs` | `Player`, `CameraRig` |
 | combat | `src/combat.rs`, `src/enemies.rs` | `Combat`, `Enemies`: guardians and Colossus |
+| captain | `src/enemies/captain.rs` | how he hides, loads, shoots, charges and jumps aside; the same plans in the same order, so that he can be learned |
+| falls | `src/enemies/ragdoll.rs` | bodies of people who are beaten, and the weapons they drop |
+| weapons | `Arsenal` in `src/types.rs` | the twin pistols never run out; the blunderbuss is won from the captain, kept in `settings.json`, and its loads in each run |
 | interface | `src/ui/`, `src/input.rs`, `assets/ui/`, `assets/i18n/` | `Ui`, `InputState`: HUD, menus, options, touch, gamepad. `Game::situation` tells the touch buttons what helps right now: `ui/touch.rs` decides which ones there are, `ui/thumbs.rs` what a finger on them means |
 | audio | `src/audio/` | `Audio`: mixes recorded effects, ambience, voice and the score |
 | music | `src/music/`, `src/mood.rs`, `assets/music/` | `Score`, `Player`: adaptive score; `mood::Reader` tells it what happens |
@@ -103,5 +106,5 @@ Bust motion stays subtle and natural: high stiffness, strong damping, a few degr
 - `CHAPTER=court cargo test gaps` looks for holes in the second one, and `cargo test bot_ -- --ignored` plays all of them.
 
 ## Testing without a screen
-`ruins-of-dawn --shot out.png [--frames N] [--every N] [--chapter court] [--warp CHECKPOINT] [--script "0-90:mv=0,1;40:jump"] [--size 1920x1080] [--quality low] [--trace] [--lang es]`
+`ruins-of-dawn --shot out.png [--frames N] [--every N] [--chapter court] [--warp CHECKPOINT] [--blunderbuss] [--script "0-90:mv=0,1;40:jump"] [--size 1920x1080] [--quality low] [--trace] [--lang es]`
 simulates and renders offscreen. Script times are frames; see `Script` in `src/app.rs`.

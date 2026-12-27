@@ -263,7 +263,11 @@ fn draw_bolt(m: &Models, b: &Bolt, f: &mut Frame) {
 }
 
 fn draw_loot(d: &Loot, time: f32, f: &mut Frame) {
-    let color = if d.kind == Pickup::Gem { GEM } else { LIFE };
+    let color = match d.kind {
+        Pickup::Gem => GEM,
+        Pickup::Loads | Pickup::Blunderbuss => EMBER,
+        _ => LIFE,
+    };
     sprite(f, Sprite::Star, d.pos, 0.34, time * 4.0, color.lerp(Vec3::ONE, 0.4).extend(1.0));
     glow(f, d.pos, 0.6, color, 0.7);
     beam(f, d.pos, d.pos - d.vel * 0.06, 0.1, color.extend(0.6));

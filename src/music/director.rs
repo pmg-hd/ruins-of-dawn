@@ -12,8 +12,11 @@ const fn ticks(secs: f32) -> u64 {
     (secs * TICKS as f32) as u64
 }
 
-/// Seconds without a fight before the fight music lets go.
-const LULL: f32 = 3.5;
+/// Seconds without a fight before the fight music lets go. Until then it only thins out, so that one skirmish leads into the next.
+const LULL: f32 = 6.0;
+/// Seconds in which it fades under the calm piece, and how late that one comes in.
+const EBB: f32 = 2.6;
+const EBB_LEAD: f32 = 1.4;
 /// Seconds in another place before the music follows.
 const SETTLE: f32 = 1.5;
 
@@ -213,7 +216,9 @@ impl Director {
         }
         let (moment, out, fade) = match (from, next) {
             (_, Music::Combat | Music::Boss) => (Some(Moment::Pickup(next)), self.boundary(bank, 1.0), 0.5),
-            (Some(Music::Combat | Music::Boss), n) if calm(n) => (Some(Moment::Release), self.boundary(bank, 4.0), 0.35),
+            // Skirmishes come to an end all the time: no closing phrase, the drums just move away.
+            (Some(Music::Combat), n) if calm(n) => (None, self.boundary(bank, 4.0), EBB),
+            (Some(Music::Boss), n) if calm(n) => (Some(Moment::Release), self.boundary(bank, 4.0), 0.35),
             (Some(a), b) if calm(a) && calm(b) => (None, self.boundary(bank, 4.0), 1.4),
             (Some(_), Music::None) => (None, self.boundary(bank, 0.0), 1.0),
             (Some(_), _) => (None, self.boundary(bank, 1.0), 1.0),
@@ -225,6 +230,7 @@ impl Director {
                 self.announce(cue, out);
                 out + bank.index.cues[cue].len as u64
             }
+            None if from == Some(Music::Combat) && calm(next) => out + ticks(EBB_LEAD),
             None => out,
         };
         self.change = Some(Change { next, out, fade, start });

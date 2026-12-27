@@ -28,6 +28,7 @@ SDL3 is compiled from source by Cargo. Every asset is embedded, so the result is
 | Aim / fire | Right / left button |
 | Melee | F |
 | Medkit | H |
+| Pistols / blunderbuss | 1 / 2 |
 | Walk / crouch / lamp | Ctrl / C / L |
 | Pause | Esc |
 | Full screen or window | Alt+Enter, F11 |

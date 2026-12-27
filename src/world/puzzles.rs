@@ -366,7 +366,7 @@ impl World {
             ev.push(Event::Pickup(i.kind));
             let (sfx, burst) = match i.kind {
                 Pickup::Gem => (Sfx::Gem, Burst::Sparkle),
-                Pickup::Medkit => (Sfx::Gem, Burst::Heal),
+                Pickup::Medkit | Pickup::Loads | Pickup::Blunderbuss => (Sfx::Gem, Burst::Heal),
                 Pickup::Secret => (Sfx::Checkpoint, Burst::Sparkle),
             };
             ev.push(Event::Sfx(sfx, i.pos));

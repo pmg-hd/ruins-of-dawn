@@ -29,6 +29,7 @@ pub fn noise(e: &Event) -> Option<Noise> {
     let Event::Sfx(s, at) = e else { return None };
     let reach = match s {
         Sfx::Shot => 24.0,
+        Sfx::Blunderbuss => 32.0,
         Sfx::HardLand => 11.0,
         Sfx::ShotHit => 8.0,
         Sfx::Land => 6.5,

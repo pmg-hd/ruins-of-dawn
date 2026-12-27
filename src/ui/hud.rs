@@ -83,6 +83,9 @@ pub struct HudState {
     medkits: Counter,
     gems: Counter,
     secrets: Counter,
+    loads: Counter,
+    /// The blunderbuss is out: its loads stay on screen.
+    lead: f32,
     objective: &'static str,
     objective_age: f32,
     prompt: Lingering<&'static str>,
@@ -125,6 +128,8 @@ impl HudState {
         self.medkits.update(h.medkits, dt);
         self.gems.update(h.gems, dt);
         self.secrets.update(h.secrets, dt);
+        self.loads.update(h.arms.loads, dt);
+        approach(&mut self.lead, (h.arms.weapon == Weapon::Blunderbuss) as u8 as f32, 9.0, dt);
         self.prompt.update(h.prompt, 14.0, dt);
         self.objective_age += dt;
         if self.objective != h.objective {
@@ -169,6 +174,8 @@ impl HudState {
             medkits: still(h.medkits),
             gems: still(h.gems),
             secrets: still(h.secrets),
+            loads: still(h.arms.loads),
+            lead: (h.arms.weapon == Weapon::Blunderbuss) as u8 as f32,
             ..Default::default()
         }
     }
@@ -288,15 +295,17 @@ impl HudState {
         let y = origin.y + 31.0;
         let secrets = format!("{}/{}", self.secrets.value, total);
         type Draw = fn(&mut Painter, Vec2, f32);
-        let rows: [(&Counter, String, Draw); 2] = [
-            (&self.gems, self.gems.value.to_string(), icons::gem),
-            (&self.secrets, secrets, icons::secret),
+        let rows: [(&Counter, f32, String, Draw); 3] = [
+            (&self.loads, self.lead, self.loads.value.to_string(), icons::load),
+            (&self.gems, 0.0, self.gems.value.to_string(), icons::gem),
+            (&self.secrets, 0.0, secrets, icons::secret),
         ];
-        for (counter, text, icon) in rows {
-            if counter.alpha() <= 0.0 {
+        for (counter, least, text, icon) in rows {
+            let alpha = counter.alpha().max(least);
+            if alpha <= 0.01 {
                 continue;
             }
-            p.with_alpha(counter.alpha(), |p| {
+            p.with_alpha(alpha, |p| {
                 icon(p, vec2(x, y), 11.0 * counter.pop());
                 p.text(vec2(x + 17.0, y), Align::Left, &style, &text);
             });

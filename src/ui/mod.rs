@@ -83,6 +83,7 @@ pub enum UiAction {
 pub struct Hud {
     pub hp: f32,
     pub medkits: u32,
+    pub arms: Arsenal,
     pub gems: u32,
     pub secrets: u32,
     pub secrets_total: u32,
@@ -268,6 +269,11 @@ impl Ui {
     pub fn saved_run(&self) -> Option<&Run> {
         self.settings.run.as_ref()
     }
+    /// The captain's weapon is hers from now on.
+    pub fn keep_blunderbuss(&mut self) {
+        self.settings.blunderbuss = true;
+        self.save();
+    }
     pub fn set_run(&mut self, run: Option<Run>) {
         if self.settings.run != run {
             match run {
@@ -420,6 +426,7 @@ impl Ui {
                 hud::prompt_action
             }),
             medkits: view.hud.medkits,
+            arms: view.hud.arms,
             opacity: self.settings.touch_opacity,
             stick: self.settings.stick,
             stick_known: self.settings.stick_known,

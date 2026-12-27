@@ -115,7 +115,7 @@ impl Dialogue {
 }
 
 /// Hints that read differently where only the useful buttons are on screen: there they name what the player sees.
-pub(super) const TOUCH_HINTS: [(&str, &str); 9] = [
+pub(super) const TOUCH_HINTS: [(&str, &str); 10] = [
     ("hint.move", "hint.touch.move"),
     ("hint.grapple", "hint.touch.grapple"),
     ("hint.push", "hint.touch.push"),
@@ -124,6 +124,7 @@ pub(super) const TOUCH_HINTS: [(&str, &str); 9] = [
     ("hint.dodge", "hint.touch.dodge"),
     ("combat.hint_focus", "hint.touch.focus"),
     ("combat.hint_heat", "hint.touch.heat"),
+    ("combat.hint_blunderbuss", "hint.touch.blunderbuss"),
     ("combat.hint_grapple", "hint.touch.plates"),
 ];
 pub fn touch_hint(key: &'static str) -> &'static str {
@@ -145,6 +146,7 @@ fn hint_controls(key: &str) -> &'static [Icon] {
         "shoot" | "boss" | "wrist" | "heart" | "cores" => &[Do(Aim), Do(Fire)],
         "focus" => &[Do(Aim), Do(Melee)],
         "heat" => &[Do(Melee)],
+        "blunderbuss" => &[Do(SecondWeapon)],
         name => Icon::NAMES
             .iter()
             .find(|(n, _)| *n == name)

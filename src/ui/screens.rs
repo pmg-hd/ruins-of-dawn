@@ -17,7 +17,7 @@ use crate::{
 };
 
 /// Icon and description of every line of the controls page.
-const CONTROLS: [(Icon, &str); 14] = [
+const CONTROLS: [(Icon, &str); 15] = [
     (Icon::Move, "ui.controls.move"),
     (Icon::Look, "ui.controls.look"),
     (Icon::Do(Action::Jump), "ui.controls.jump"),
@@ -26,6 +26,7 @@ const CONTROLS: [(Icon, &str); 14] = [
     (Icon::Do(Action::Grapple), "ui.controls.grapple"),
     (Icon::Do(Action::Fire), "ui.controls.fire"),
     (Icon::Do(Action::Aim), "ui.controls.aim"),
+    (Icon::Do(Action::SecondWeapon), "ui.controls.weapon"),
     (Icon::Do(Action::Melee), "ui.controls.melee"),
     (Icon::Do(Action::Heal), "ui.controls.heal"),
     (Icon::Do(Action::Crouch), "ui.controls.crouch"),
@@ -34,13 +35,14 @@ const CONTROLS: [(Icon, &str); 14] = [
     (Icon::Do(Action::Pause), "ui.controls.pause"),
 ];
 /// The same for a touch screen that only shows the useful buttons.
-const CONTROLS_MINIMAL: [(Icon, &str); 10] = [
+const CONTROLS_MINIMAL: [(Icon, &str); 11] = [
     (Icon::Move, "ui.controls.touch_move"),
     (Icon::Look, "ui.controls.touch_look"),
     (Icon::Do(Action::Jump), "ui.controls.jump"),
     (Icon::Do(Action::Interact), "ui.controls.touch_use"),
     (Icon::Do(Action::Grapple), "ui.controls.grapple"),
     (Icon::Do(Action::Fire), "ui.controls.touch_fire"),
+    (Icon::Do(Action::SwapWeapon), "ui.controls.weapon"),
     (Icon::Do(Action::Melee), "ui.controls.touch_melee"),
     (Icon::Do(Action::Dodge), "ui.controls.touch_dodge"),
     (Icon::Do(Action::Heal), "ui.controls.touch_heal"),
@@ -271,11 +273,11 @@ impl Ui {
         let width = (panel.size().x - 120.0) * 0.5;
         let minimal = self.settings.touch == TouchLayout::Minimal;
         let (list, pitch): (&[_], f32) = if icons.device == Device::Touch && minimal {
-            (&CONTROLS_MINIMAL, 70.0)
+            (&CONTROLS_MINIMAL, 58.0)
         } else {
-            (&CONTROLS, 52.0)
+            (&CONTROLS, 45.0)
         };
-        let half = list.len() / 2;
+        let half = list.len().div_ceil(2);
         for (i, (icon, label)) in list.iter().enumerate() {
             let x = left + (i / half) as f32 * width;
             let y = top + (i % half) as f32 * pitch + pitch * 0.5;
@@ -285,8 +287,19 @@ impl Ui {
             } else {
                 32.0
             };
-            let w = icons.width(p.fonts, *icon, h);
-            icons.draw(p, *icon, vec2(x + (ICONS - w) * 0.5, y), h);
+            // The numbers of both weapons, or the one button that swaps them.
+            let shown: &[Icon] = match icon {
+                Icon::Do(Action::SecondWeapon) if icons.device == Device::Touch => &[Icon::Do(Action::SwapWeapon)],
+                Icon::Do(Action::SecondWeapon) => &[Icon::Do(Action::FirstWeapon), Icon::Do(Action::SecondWeapon)],
+                _ => std::slice::from_ref(icon),
+            };
+            const GAP: f32 = 6.0;
+            let wide = shown.iter().map(|i| icons.width(p.fonts, *i, h) + GAP).sum::<f32>() - GAP;
+            let mut from = x + (ICONS - wide) * 0.5;
+            for i in shown {
+                icons.draw(p, *i, vec2(from, y), h);
+                from += icons.width(p.fonts, *i, h) + GAP;
+            }
             let style = sans(20.0).fit(p.fonts, t(label), width - ICONS - 24.0);
             p.text(vec2(x + ICONS + 14.0, y), Align::Left, &style, t(label));
             if i % half + 1 < half {

@@ -1,6 +1,8 @@
 {
+  "combat.hint_blunderbuss": "Te quedaste con el trabuco del capitán. {weapon} lo saca: de cerca es devastador, pero lleva pocas cargas.",
   "combat.hint_cores": "La armadura se rajó. Destruí los tres núcleos rojos.",
   "combat.hint_dodge": "¡Esquive perfecto! Si evadís a último momento, el tiempo se frena y sumás concentración.",
+  "combat.hint_empty": "Sin cargas. Quien caiga puede dejarte alguna.",
   "combat.hint_focus": "Concentración al máximo: apuntá y golpeá a la vez para liberarla.",
   "combat.hint_grapple": "Las placas están flojas: ¡arrancalas con el gancho!",
   "combat.hint_heart": "El corazón quedó expuesto. ¡Dale con todo!",
@@ -10,6 +12,7 @@
   "combat.hint_wave": "Saltá las ondas de choque.",
   "combat.hint_wrist": "El puño quedó clavado: ¡dispará al núcleo de la muñeca!",
   "combat.prompt_yank": "Arrancar las placas",
+  "enemy.captain": "El Capitán de la Marea",
   "enemy.colossus": "El Guardián del Alba",
   "game.title": "Ruinas del Alba",
   "hint.block_climb": "Está muy alto. Vendría bien algo donde pararse.",
@@ -27,6 +30,7 @@
   "hint.shimmy": "Colgate del borde y movete de costado por la pared.",
   "hint.shoot": "Apuntá, dispará y no pares de moverte. Esquivá justo antes del golpe para ganar concentración.",
   "hint.slippery": "¡Piedra mojada! Interactuá rápido para no soltarte.",
+  "hint.touch.blunderbuss": "Te quedaste con el trabuco del capitán. {swap} cambia de arma en una pelea: de cerca es devastador, pero lleva pocas cargas.",
   "hint.touch.dodge": "Los brutos pegan fuerte. Elegí una dirección, tocá {dodge} y atacá por la espalda.",
   "hint.touch.focus": "Concentración al máximo: tocá la estrella para liberarla.",
   "hint.touch.grapple": "Tocá {grapple} cuando aparezca. Balanceate con el pulgar izquierdo y tocá {jump} para soltarte.",
@@ -171,6 +175,7 @@
   "ui.controls.touch_move": "Pulgar izquierdo: moverte",
   "ui.controls.touch_use": "Usar lo que hay cerca",
   "ui.controls.walk": "Caminar",
+  "ui.controls.weapon": "Pistolas, trabuco",
   "ui.credits.art": "Modelos y animación",
   "ui.credits.art_text": "pixiv VRoid y Kay Lousberg. Obras CC0, adaptadas para este juego.",
   "ui.credits.fonts": "Tipografías",
@@ -300,5 +305,5 @@
   "ui.touch.full": "Todos",
   "ui.touch.heal": "Curarte",
   "ui.touch.minimal": "Solo los necesarios",
-  "enemy.captain": "El Capitán de la Marea"
+  "ui.touch.swap": "Arma"
 }

@@ -32,6 +32,8 @@ pub struct Run {
     pub gems: u32,
     pub secrets: u32,
     pub medkits: u32,
+    /// For the blunderbuss.
+    pub loads: u32,
     /// Items that are no longer in the world.
     pub taken: Vec<u32>,
     pub stats: Stats,
@@ -217,6 +219,8 @@ pub struct Settings {
     pub run: Option<Run>,
     /// The runs of the other chapters she has been to, one each.
     pub shelf: Vec<Run>,
+    /// She has won it from the captain once, and keeps it in every chapter from then on.
+    pub blunderbuss: bool,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -236,6 +240,7 @@ impl Default for Settings {
             stick: StickView::default(),
             stick_known: false,
             run: None,
+            blunderbuss: false,
             shelf: vec![],
         }
     }
@@ -313,6 +318,7 @@ impl Settings {
             "stick_known": self.stick_known,
             "run": self.run,
             "shelf": self.shelf,
+            "blunderbuss": self.blunderbuss,
         });
         serde_json::to_string_pretty(&all).unwrap_or_default()
     }
@@ -366,6 +372,7 @@ impl Settings {
         );
         put(&mut self.stick, s.named("stick", &STICKS));
         put(&mut self.stick_known, s.get("stick_known"));
+        put(&mut self.blunderbuss, s.get("blunderbuss"));
         // All that the first versions kept of a run.
         let first_versions = s.get("checkpoint").map(|checkpoint| Run {
             checkpoint,
@@ -461,6 +468,7 @@ mod tests {
             touch_opacity: 0.6,
             stick: StickView::WhenTouched,
             stick_known: true,
+            blunderbuss: true,
             run: Some(Run {
                 checkpoint: 3,
                 gems: 12,

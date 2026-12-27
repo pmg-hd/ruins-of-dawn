@@ -1,11 +1,13 @@
 //! Stone temple guardians, the Colossus, and the people and dogs of the harbour: encounters, attack tokens, damage routing, drops and drawing.
 mod bodies;
+mod captain;
 pub mod colossus;
 pub mod forge;
 pub mod guardian;
 pub mod hazards;
 mod hound;
 pub mod models;
+pub mod ragdoll;
 pub mod raiders;
 pub mod rig;
 pub mod senses;
@@ -49,6 +51,13 @@ impl Tokens {
         self.gap = ATTACK_GAP;
         self.holders.push(id);
         true
+    }
+    /// Does not wait for its turn; the others wait for this one.
+    pub fn insist(&mut self, id: u32) {
+        if !self.holds(id) {
+            self.gap = ATTACK_GAP;
+            self.holders.push(id);
+        }
     }
     pub fn release(&mut self, id: u32) {
         self.holders.retain(|h| *h != id);
@@ -138,6 +147,8 @@ pub struct Enemies {
     /// Duties by index in `spawns`.
     watches: Vec<(usize, Watch)>,
     crouching: bool,
+    /// She has the blunderbuss: whoever falls may leave loads for it.
+    pub loads: bool,
     cover: f32,
     /// No tall grass around her: nothing to explain about hiding in it.
     bare: bool,
@@ -207,7 +218,7 @@ impl Enemies {
             g.update(&mut f, push, &mut self.tokens, &mut self.hazards);
         }
         pass_the_alarm(&mut self.guardians, player, dt);
-        self.crew.follow(dt, &self.guardians, player);
+        self.crew.follow(dt, &self.guardians, player, ph);
         teach(&self.guardians, self.bare, &mut f);
         if let Some(b) = &mut self.boss {
             b.update(&mut f, &mut self.hazards);
@@ -289,6 +300,14 @@ impl Enemies {
             let last = !self.guardians.iter().any(|o| o.zone == g.zone && o.awake());
             if g.kind == SpawnKind::Hound && !last {
                 continue;
+            }
+            if g.kind == SpawnKind::Captain && !self.loads {
+                self.drops.push(Loot { kind: Pickup::Blunderbuss, pos: g.center(), vel: vec3(0.8, 4.2, 0.0), t: -0.5 });
+            }
+            // By its place in the level, not by chance: the same ones after every restart.
+            let loads = self.loads && (g.kind == SpawnKind::Gunner || g.id / ID_STEP % 3 == 0);
+            if loads {
+                self.drops.push(Loot { kind: Pickup::Loads, pos: g.center(), vel: vec3(0.6, 3.8, 0.4), t: -0.15 });
             }
             let kind = if last || matches!(g.kind, SpawnKind::Brute | SpawnKind::Captain) { Pickup::Medkit } else { Pickup::Gem };
             self.drops.push(Loot { kind, pos: g.center(), vel: Vec3::Y * 3.5, t: 0.0 });
@@ -453,8 +472,12 @@ impl Loot {
             return true;
         }
         f.ev.push(Event::Pickup(self.kind));
-        f.sfx(if self.kind == Pickup::Gem { Sfx::Gem } else { Sfx::Heal }, self.pos);
-        f.burst(if self.kind == Pickup::Gem { Burst::Sparkle } else { Burst::Heal }, self.pos, Vec3::ZERO);
+        f.sfx(match self.kind {
+            Pickup::Gem => Sfx::Gem,
+            Pickup::Loads | Pickup::Blunderbuss => Sfx::Lever,
+            _ => Sfx::Heal,
+        }, self.pos);
+        f.burst(if self.kind != Pickup::Medkit { Burst::Sparkle } else { Burst::Heal }, self.pos, Vec3::ZERO);
         false
     }
 }

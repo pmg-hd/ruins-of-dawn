@@ -42,6 +42,7 @@ fn cast(scene: &str) -> Vec<Spawn> {
         "thug" => vec![at(SpawnKind::Thug, 0.0, 4.5)],
         "gunner" => vec![at(SpawnKind::Gunner, 0.0, 9.0)],
         "captain" => vec![at(SpawnKind::Captain, 0.0, 6.0)],
+        "heel" => vec![at(SpawnKind::Hound, 0.0, 20.0)],
         "hound" => vec![at(SpawnKind::Hound, 0.0, 9.0)],
         "rounds" => [SpawnKind::Thug, SpawnKind::Gunner, SpawnKind::Captain, SpawnKind::Hound].into_iter().enumerate().map(|(k, kind)| at(kind, -3.0, 2.0 + 2.0 * k as f32)).collect(),
         "raiders" => vec![at(SpawnKind::Thug, -1.6, 2.2), at(SpawnKind::Gunner, 1.6, 2.2), at(SpawnKind::Captain, 0.6, 3.4), at(SpawnKind::Hound, -0.6, 1.8)],
@@ -88,9 +89,17 @@ fn renders_a_fight() {
         e.watches = (0..4).map(|k| (k, Watch::Round(vec3(9.0, 0.0, 2.0 + k as f32 * 2.0), vec3(-9.0, 0.0, 2.0 + k as f32 * 2.0)))).collect();
         e.populate(&cast(&scene));
     }
+    // A dog that turns around all the time, too far away to notice her: with `GALLERY_WAKE=99999`.
+    if scene == "heel" {
+        e.watches = vec![(0, Watch::Round(vec3(-1.6, 0.0, 20.0), vec3(1.6, 0.0, 21.0)))];
+        e.populate(&cast(&scene));
+    }
     let (mut combat, mut kaia, mut player) = (Combat::new(&gpu, &mut r), Kaia::new(&gpu, &mut r), Player::new(Vec3::ZERO, 0.0));
+    if var("GALLERY_GUN").is_some() {
+        player.arms = Arsenal { weapon: Weapon::Blunderbuss, ..Arsenal::won(12) };
+    }
     let mut anim = Animator::new();
-    // `GALLERY_PLAYER` = aim, fire, melee or rope drives Kaia without the controller.
+    // `GALLERY_GUN=1` gives her the blunderbuss, `GALLERY_PLAYER` = aim, fire, melee or rope drives Kaia without the controller.
     let act = var("GALLERY_PLAYER").unwrap_or_default();
     let mut sparks = Particles::default();
 
@@ -113,7 +122,9 @@ fn renders_a_fight() {
         }
         e.simulate(STEP, player.pos, Some((Vec3::ZERO, 20.0)), &ph, &mut ev);
         stage(&act, n, &mut combat, &mut player, &mut e, &ph, &mut ev);
+        anim.long_gun = combat.long(&player);
         anim.update(STEP, player.pos, player.rot(), &player.anim);
+        combat.armed = anim.armed;
         kaia.update(STEP, player.pos, player.rot(), &anim.pose, &anim.face, Vec3::ZERO);
         sparks.update(STEP);
         for x in &ev {

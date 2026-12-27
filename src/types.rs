@@ -111,13 +111,14 @@ pub struct Frame { pub time: f32, pub camera: Camera, pub env: Environment, pub 
 pub struct Input { /// x right, y forward; length 0..1.
     pub mv: Vec2, /// Radians this frame; x right, y up.
     pub look: Vec2, pub jump: Btn, pub interact: Btn, pub grapple: Btn, pub dodge: Btn, pub fire: Btn, pub aim: Btn, pub melee: Btn,
-    pub heal: Btn, pub walk: Btn, pub crouch: Btn, pub lamp: Btn, pub pause: Btn, pub confirm: Btn, pub back: Btn, pub nav: Vec2, /// -1 or 1: the previous or next tab of a page.
+    pub heal: Btn, pub walk: Btn, pub crouch: Btn, pub lamp: Btn, /// The first weapon, the second one, and whichever she does not hold.
+    pub first: Btn, pub second: Btn, pub swap: Btn, pub pause: Btn, pub confirm: Btn, pub back: Btn, pub nav: Vec2, /// -1 or 1: the previous or next tab of a page.
     pub page: i32, pub device: Device }
 impl Input {
     /// The buttons that drive Kaia.
-    fn actions(&mut self) -> [&mut Btn; 11] {
+    fn actions(&mut self) -> [&mut Btn; 14] {
         [&mut self.jump, &mut self.interact, &mut self.grapple, &mut self.dodge, &mut self.fire, &mut self.aim, &mut self.melee, &mut self.heal,
-            &mut self.walk, &mut self.crouch, &mut self.lamp]
+            &mut self.walk, &mut self.crouch, &mut self.lamp, &mut self.first, &mut self.second, &mut self.swap]
     }
     /// Adds the presses, releases and turning of an earlier frame that no fixed step has seen.
     pub fn carry(&mut self, old: &Input) {
@@ -178,7 +179,8 @@ pub enum Sfx { StepGrass, StepStone, Jump, Land, HardLand, LedgeGrab, Climb, Sli
     Rustle, /// Clockwork of a lever that does not last.
     Tick, /// Points of steel out of the floor.
     Spikes, /// Smugglers: they find her, get hurt, and are beaten.
-    ManAlert, ManHurt, ManDown, Gunshot, Bark, Growl, Yelp }
+    ManAlert, ManHurt, ManDown, Gunshot, Bark, Growl, Yelp, /// A load of lead at once.
+    Blunderbuss }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)] pub enum Music { #[default] None, Title, Explore, Temple, Combat, Boss, Victory }
 #[derive(Clone, Debug)]
 pub enum Event { Sfx(Sfx, Vec3), Shake(f32), Rumble(f32, f32), Burst(Burst, Vec3, Vec3), HurtPlayer { amount: f32, from: Vec3 },
@@ -189,7 +191,21 @@ pub enum Event { Sfx(Sfx, Vec3), Shake(f32), Rumble(f32, f32), Burst(Burst, Vec3
     Say(&'static str), Hint(&'static str),
     Pickup(Pickup), SlowMo(f32), RelicTaken }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)] pub enum Burst { Dust, Muzzle, Impact, Slash, Magic, Explosion, Leaves, Heal, Sparkle }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)] pub enum Pickup { Gem, Medkit, Secret }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)] pub enum Pickup { Gem, Medkit, Secret, /// Loads for the blunderbuss.
+    Loads, Blunderbuss }
+/// What Kaia shoots with. The twin pistols never run out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)] pub enum Weapon { #[default] Pistols, Blunderbuss }
+/// Her weapons besides the pistols, and which one she uses.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Arsenal { pub weapon: Weapon, /// She has won the blunderbuss.
+    pub blunderbuss: bool, pub loads: u32 }
+impl Arsenal {
+    pub const MOST: u32 = 12;
+    /// Loads that come with the weapon itself.
+    pub const FIRST: u32 = 8;
+    pub fn won(loads: u32) -> Self { Self { weapon: Weapon::Pistols, blunderbuss: true, loads } }
+    pub fn fill(&mut self, loads: u32) { self.loads = (self.loads + loads).min(Self::MOST) }
+}
 /// What combat and camera need from each enemy.
 #[derive(Clone, Copy, Debug)] pub struct Target { pub id: u32, pub pos: Vec3, pub radius: f32, pub hp: f32, pub boss: bool }
 

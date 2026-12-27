@@ -1,6 +1,8 @@
 {
+  "combat.hint_blunderbuss": "You took the captain's blunderbuss. {weapon} takes it out: devastating up close, but its loads are few.",
   "combat.hint_cores": "Its armour cracked. Destroy the three red cores.",
   "combat.hint_dodge": "Perfect dodge! Evading at the last moment slows time and fills your focus.",
+  "combat.hint_empty": "Out of loads. Whoever falls may leave you some.",
   "combat.hint_focus": "Focus is full: aim and strike at once to unleash it.",
   "combat.hint_grapple": "The plates are loose: tear them open with the grapple!",
   "combat.hint_heart": "The heart is exposed. Give it everything!",
@@ -10,6 +12,7 @@
   "combat.hint_wave": "Jump over the shockwaves.",
   "combat.hint_wrist": "The fist is stuck: shoot the core on its wrist!",
   "combat.prompt_yank": "Tear the plates open",
+  "enemy.captain": "The Tide Captain",
   "enemy.colossus": "The Dawnwarden",
   "game.title": "Ruins of Dawn",
   "hint.block_climb": "Too high to reach. Something to stand on would help.",
@@ -27,6 +30,7 @@
   "hint.shimmy": "Hang from the ledge and move sideways along the wall.",
   "hint.shoot": "Aim, fire, and keep moving. Dodge just before a hit to gain focus.",
   "hint.slippery": "Wet stone! Interact quickly to recover your grip.",
+  "hint.touch.blunderbuss": "You took the captain's blunderbuss. {swap} changes weapons in a fight: devastating up close, but its loads are few.",
   "hint.touch.dodge": "Brutes hit hard. Pick a direction, tap {dodge} and strike from behind.",
   "hint.touch.focus": "Focus is full: tap the star to unleash it.",
   "hint.touch.grapple": "Tap {grapple} when it appears. Swing with your left thumb and tap {jump} to let go.",
@@ -171,6 +175,7 @@
   "ui.controls.touch_move": "Left thumb: move",
   "ui.controls.touch_use": "Use what is near",
   "ui.controls.walk": "Walk",
+  "ui.controls.weapon": "Pistols, blunderbuss",
   "ui.credits.art": "Models and animation",
   "ui.credits.art_text": "pixiv VRoid and Kay Lousberg. CC0 works, reworked for this game.",
   "ui.credits.fonts": "Fonts",
@@ -300,5 +305,5 @@
   "ui.touch.full": "All of them",
   "ui.touch.heal": "Heal",
   "ui.touch.minimal": "Only what you need",
-  "enemy.captain": "The Tide Captain"
+  "ui.touch.swap": "Weapon"
 }

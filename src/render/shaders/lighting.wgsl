@@ -72,12 +72,14 @@ const ROOM_PEAK = 4.0;
 // What a surface at `p` sees of its surroundings.
 fn room_light(p: vec3f, n: vec3f) -> Ambient {
     var i = 0u;
-    if p.z >= g.rooms[8].lo.w { i = 8u; }
-    if p.z >= g.rooms[i + 4u].lo.w { i += 4u; }
-    if p.z >= g.rooms[i + 2u].lo.w { i += 2u; }
-    if p.z >= g.rooms[i + 1u].lo.w { i += 1u; }
+    // A wall right on the border belongs to the room it faces; rounding would pick one of both for every pixel.
+    let front = p + n * 0.1;
+    if front.z >= g.rooms[8].lo.w { i = 8u; }
+    if front.z >= g.rooms[i + 4u].lo.w { i += 4u; }
+    if front.z >= g.rooms[i + 2u].lo.w { i += 2u; }
+    if front.z >= g.rooms[i + 1u].lo.w { i += 1u; }
     let wings = g.rooms[i].scale.w;
-    if wings > 0.0 && abs(p.x) > wings { i -= select(1u, 2u, p.x > 0.0); }
+    if wings > 0.0 && abs(front.x) > wings { i -= select(1u, 2u, front.x > 0.0); }
     let room = g.rooms[i];
     var o: Ambient;
     if room.scale.x == 0.0 {

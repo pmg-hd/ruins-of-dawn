@@ -39,6 +39,8 @@ impl Icon {
         ("walk", Icon::Do(Action::Walk)),
         ("crouch", Icon::Do(Action::Crouch)),
         ("lamp", Icon::Do(Action::Lamp)),
+        ("weapon", Icon::Do(Action::SecondWeapon)),
+        ("swap", Icon::Do(Action::SwapWeapon)),
         ("pause", Icon::Do(Action::Pause)),
         ("confirm", Icon::Do(Action::Confirm)),
         ("back", Icon::Do(Action::Back)),
@@ -460,7 +462,12 @@ pub fn pictogram(p: &mut Painter, c: Vec2, r: f32, a: Action, color: Vec4) {
         }
         Action::Interact => hand(pen),
         Action::Grapple => hook(pen),
-        Action::Fire => pistol(pen),
+        Action::Fire | Action::FirstWeapon => pistol(pen),
+        Action::SecondWeapon => blunderbuss(pen),
+        Action::SwapWeapon => {
+            pen.path(&[(-0.55, -0.24), (0.5, -0.24), (0.22, -0.52)], false, 0.14);
+            pen.path(&[(0.55, 0.24), (-0.5, 0.24), (-0.22, 0.52)], false, 0.14);
+        }
         Action::Aim => {
             pen.arc((0.0, 0.0), 0.46, 0.0, 360.0, 0.12);
             for (x, y) in [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)] {
@@ -513,6 +520,21 @@ fn pistol(pen: &mut Pen) {
     ]);
     pen.shape(&[(0.16, -0.12), (0.56, -0.12), (0.72, 0.5), (0.36, 0.5)]);
     pen.arc((0.08, 0.02), 0.2, 20.0, 190.0, 0.09);
+}
+/// Short, with a mouth like a bell.
+fn blunderbuss(pen: &mut Pen) {
+    pen.shape(&[(-0.86, -0.46), (-0.5, -0.24), (0.3, -0.22), (0.3, 0.04), (-0.5, 0.02), (-0.86, 0.22)]);
+    pen.shape(&[(0.2, -0.2), (0.5, -0.12), (0.86, 0.36), (0.6, 0.52), (0.24, 0.08)]);
+    pen.arc((0.12, 0.12), 0.16, 10.0, 180.0, 0.08);
+}
+/// The same for the number of loads.
+pub fn load(p: &mut Painter, c: Vec2, r: f32) {
+    let r = r * 1.15;
+    for k in 0..8 {
+        let way = Vec2::from_angle(k as f32 * TAU / 8.0) * 1.6;
+        blunderbuss(&mut Pen { p, c: c + way, r, color: vec4(0.05, 0.06, 0.12, 1.0) });
+    }
+    blunderbuss(&mut Pen { p, c, r, color: theme::GOLD });
 }
 fn slash(pen: &mut Pen) {
     let (c, r, color) = (pen.at((0.28, 0.28)), pen.r, pen.color);

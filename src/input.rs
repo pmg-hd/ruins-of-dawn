@@ -51,6 +51,9 @@ pub enum Action {
     Walk,
     Crouch,
     Lamp,
+    FirstWeapon,
+    SecondWeapon,
+    SwapWeapon,
     Pause,
     Confirm,
     Back,
@@ -67,7 +70,7 @@ impl Action {
         use Action::*;
         [
             Forward, Backward, Left, Right, Jump, Interact, Grapple, Dodge, Fire, Aim, Melee, Heal,
-            Walk, Crouch, Lamp, Pause, Confirm, Back, NavUp, NavDown, NavLeft, NavRight, PrevTab,
+            Walk, Crouch, Lamp, FirstWeapon, SecondWeapon, SwapWeapon, Pause, Confirm, Back, NavUp, NavDown, NavLeft, NavRight, PrevTab,
             NextTab,
         ]
     };
@@ -126,6 +129,10 @@ impl Default for Bindings {
             (Walk, K::LCtrl),
             (Crouch, K::C),
             (Lamp, K::L),
+            (FirstWeapon, K::_1),
+            (SecondWeapon, K::_2),
+            (FirstWeapon, K::Kp1),
+            (SecondWeapon, K::Kp2),
             (Pause, K::Escape),
             (Pause, K::P),
             (Pause, K::AcBack),
@@ -158,6 +165,8 @@ impl Default for Bindings {
             (Walk, B::LeftStick),
             (Heal, B::DPadUp),
             (Lamp, B::DPadDown),
+            (FirstWeapon, B::DPadLeft),
+            (SecondWeapon, B::DPadRight),
             (Pause, B::Start),
             (Confirm, B::South),
             (Back, B::East),
@@ -588,6 +597,11 @@ impl InputState {
                 at(Action::Heal),
             );
             (i.walk, i.crouch, i.lamp) = (at(Action::Walk), at(Action::Crouch), at(Action::Lamp));
+            (i.first, i.second, i.swap) = (
+                at(Action::FirstWeapon),
+                at(Action::SecondWeapon),
+                at(Action::SwapWeapon),
+            );
         } else {
             let keys = vec2(
                 on(Action::NavRight) - on(Action::NavLeft),
@@ -1295,13 +1309,15 @@ pub mod tests {
     fn every_action_has_a_control_on_every_device() {
         let b = Bindings::default();
         for a in Action::ALL.into_iter().filter(|a| !a.is_direction()) {
+            // The swap is for thumbs; numbers and the pad pick the weapon itself.
             assert!(
-                b.first(a, Device::KeyboardMouse).is_some(),
+                a == Action::SwapWeapon || b.first(a, Device::KeyboardMouse).is_some(),
                 "{a:?} on keyboard"
             );
-            assert!(b.first(a, Device::Gamepad).is_some(), "{a:?} on gamepad");
-            // Touch players walk by pushing the stick gently.
-            if (a.is_gameplay() && a != Action::Walk) || a == Action::Pause {
+            assert!(a == Action::SwapWeapon || b.first(a, Device::Gamepad).is_some(), "{a:?} on gamepad");
+            // Touch players walk by pushing the stick gently, and one button swaps the weapons.
+            let other = matches!(a, Action::Walk | Action::FirstWeapon | Action::SecondWeapon);
+            if (a.is_gameplay() && !other) || a == Action::Pause {
                 assert!(b.first(a, Device::Touch).is_some(), "{a:?} on touch");
             }
         }

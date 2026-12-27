@@ -208,6 +208,7 @@ pub struct Player {
     pub state: MoveState,
     pub hp: f32,
     pub medkits: u32,
+    pub arms: Arsenal,
     pub gems: u32,
     pub secrets: u32,
     pub invulnerable: f32,
@@ -304,6 +305,7 @@ impl Player {
             state: MoveState::Ground,
             hp: 1.0,
             medkits: 2,
+            arms: Arsenal::default(),
             gems: 0,
             secrets: 0,
             invulnerable: 0.0,
@@ -506,6 +508,7 @@ impl Player {
             gems: self.gems,
             secrets: self.secrets,
             medkits: self.medkits.max(1),
+            arms: self.arms,
             lamp: self.lamp,
             animated_steps: self.animated_steps,
             ..Self::new(pos, yaw)

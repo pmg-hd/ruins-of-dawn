@@ -9,6 +9,10 @@ use std::f32::consts::{PI, TAU};
 
 /// Height of the leap in the middle of its flight.
 const LEAP: f32 = 0.55;
+/// A beaten dog is thrown on its side, slides, and scrambles to its feet: seconds until it runs.
+pub const TUMBLE: f32 = 1.1;
+/// How far the hips may trail behind the head in a turn.
+const TRAIL: f32 = 1.0;
 
 /// Joints by name, in the order of `NAMES`.
 const NAMES: [&str; 25] = [
@@ -28,7 +32,11 @@ pub struct Gait {
     crouch: f32,
     anger: f32,
     look: Vec2,
-    yaw: f32,
+    /// Heading of the hips. The front goes where the guardian faces at once, the rest of the dog has to walk there.
+    yaw: Option<f32>,
+    /// How fast the hips turn, and how fast it walks sideways.
+    turn: f32,
+    drift: f32,
     bend: f32,
 }
 
@@ -58,6 +66,15 @@ fn bend(a: Vec2, b: Vec2, c: Vec2, at: Vec2, goal: Vec2) -> [f32; 2] {
     [between(u, knee), between(l, along * d - knee)]
 }
 
+/// From the middle of the dog to its paws, front and back.
+const REACH: f32 = 0.34;
+
+/// Angle of a leg to the side: the way of its step, or kicking in the air while the dog lies there.
+fn splay(way: f32, down: f32, h: usize, clock: f32) -> f32 {
+    let kick = (clock * 17.0 + h as f32 * 2.2).sin() * 0.22 * down;
+    (way / 0.55).atan() * (1.0 - down) + kick
+}
+
 /// Place of a paw over its rest and its height, for a share `p` of the stride.
 fn step(p: f32, duty: f32, reach: f32, lift: f32) -> (f32, f32) {
     let p = p.rem_euclid(1.0);
@@ -71,7 +88,7 @@ fn step(p: f32, duty: f32, reach: f32, lift: f32) -> (f32, f32) {
 impl Gait {
     pub fn new(model: &Model) -> Self {
         let joints = NAMES.map(|n| model.joint(n).unwrap_or(0));
-        Self { joints, clock: 0.0, phase: 0.0, speed: 0.0, crouch: 0.0, anger: 0.0, look: Vec2::ZERO, yaw: 0.0, bend: 0.0 }
+        Self { joints, clock: 0.0, phase: 0.0, speed: 0.0, crouch: 0.0, anger: 0.0, look: Vec2::ZERO, yaw: None, turn: 0.0, drift: 0.0, bend: 0.0 }
     }
 
     pub fn advance(&mut self, dt: f32, g: &Guardian, player: Vec3, s: &mut Skeleton) {
@@ -87,18 +104,32 @@ impl Gait {
         ease(&mut self.speed, forward, 14.0, dt);
         ease(&mut self.crouch, windup.max(hurt), 16.0, dt);
         ease(&mut self.anger, u8::from(g.hunting()) as f32, 6.0, dt);
-        let turn = if dt > 0.0 { angle_diff(self.yaw, g.yaw) / dt } else { 0.0 };
-        self.yaw = g.yaw;
-        ease(&mut self.bend, (turn * 0.09).clamp(-0.35, 0.35), 8.0, dt);
+        let before = self.yaw.unwrap_or(g.yaw);
+        let lag = angle_diff(before, g.yaw).clamp(-TRAIL, TRAIL);
+        let heading = g.yaw - lag * (-dt * 7.0).exp();
+        self.yaw = Some(heading);
+        let turn = if dt > 0.0 { angle_diff(before, heading) / dt } else { 0.0 };
+        ease(&mut self.turn, turn.clamp(-6.0, 6.0), 14.0, dt);
+        ease(&mut self.drift, g.velocity().dot(Quat::from_rotation_y(g.yaw) * Vec3::X), 14.0, dt);
+        self.bend = lag * (-dt * 7.0).exp();
+        // How far it lies on its side, and to which one.
+        let down = if g.mode == Mode::Flee { smooth(g.t / 0.22) * (1.0 - smooth((g.t - TUMBLE * 0.6) / (TUMBLE * 0.4))) } else { 0.0 };
+        let side = if g.id / 16 % 2 == 0 { 1.0 } else { -1.0 };
 
         // Trot, and from there on gallop.
-        let v = self.speed.abs();
-        let gallop = smooth((v - 4.0) / 1.6);
+        let ahead = self.speed.abs();
+        let gallop = smooth((ahead - 4.0) / 1.6);
+        // On the spot the paws still have a way to go: around the middle of the dog, or sideways.
+        let v = ahead.max(vec3(self.speed, self.drift, self.turn * REACH).length());
         let going = smooth(v / 0.5);
         let rate = 1.25 + 0.22 * v.min(8.0);
-        self.phase = (self.phase + dt * rate * going.max(0.0) * self.speed.signum()).rem_euclid(1.0);
+        self.phase = (self.phase + dt * rate * going * if self.speed < -0.4 { -1.0 } else { 1.0 }).rem_euclid(1.0);
         let duty = 0.56 - 0.24 * gallop;
-        let reach = (v * duty / rate * 0.5).min(0.30 + 0.06 * gallop) * going;
+        let long = |v: f32, most: f32| (v * duty / rate * 0.5).clamp(-most, most) * going;
+        let reach = long(ahead, 0.30 + 0.06 * gallop);
+        let back = if self.speed < -0.4 { -1.0 } else { 1.0 };
+        // Sideways: the front paws cross over to one side while the hind ones go to the other.
+        let across = [REACH, -REACH].map(|z| long(self.drift + self.turn * z, 0.17) * back * (1.0 - 0.7 * gallop));
         let lift = (0.07 + 0.07 * gallop) * going;
         let wave = (self.phase * TAU).sin();
 
@@ -130,26 +161,30 @@ impl Gait {
             places[k] = at;
         }
         for k in bones {
-            let side = Quat::from_rotation_y(if k == 0 { 0.0 } else { self.bend * 0.6 });
+            let side = Quat::from_rotation_y(if k == 0 { 0.0 } else { self.bend * 0.38 });
             turns[k] = side * Quat::from_rotation_x(arched[k] - if k > 0 { arched[k - 1] } else { 0.0 });
         }
 
         // Legs. A trot moves them in crossed pairs; a gallop first the hind ones, then the front ones.
         let mix = |trot: f32, run: f32| self.phase + trot + (run - trot) * gallop;
         for (h, first) in ARMS.into_iter().enumerate() {
-            let (x, y) = step(mix([0.0, 0.5][h], [0.46, 0.60][h]), duty, reach, lift);
+            let p = mix([0.0, 0.5][h], [0.46, 0.60][h]);
+            let (x, y) = step(p, duty, reach, lift);
+            let out = splay(step(p, duty, across[0], 0.0).0, down, h, self.clock);
             let shoulder = places[2] + turned(rest(first) - rest(2), arched[2]);
             let wrist = rest(first + 2);
             let paws = wrist + vec2(x + 0.05 * self.crouch, y);
             let paws = paws.lerp(shoulder + vec2(0.36, -0.12), stretch);
             let [a, b] = bend(rest(first), rest(first + 1), wrist, shoulder, paws);
             let flat = stretch * 0.9 + (y / 0.14) * 0.7;
-            turns[first] = Quat::from_rotation_x(a - arched[2]);
+            turns[first] = Quat::from_rotation_z(out) * Quat::from_rotation_x(a - arched[2]);
             turns[first + 1] = Quat::from_rotation_x(b - a);
             turns[first + 2] = Quat::from_rotation_x(flat - b);
         }
         for (h, first) in LEGS.into_iter().enumerate() {
-            let (x, y) = step(mix([0.5, 0.0][h], [0.0, 0.14][h]), duty, reach, lift);
+            let p = mix([0.5, 0.0][h], [0.0, 0.14][h]);
+            let (x, y) = step(p, duty, reach, lift);
+            let out = splay(step(p, duty, across[1], 0.0).0, down, h, self.clock + 0.2);
             let hip = places[0] + turned(rest(first) - rest(0), arched[0]);
             // The hock rises before the paw leaves the floor.
             let heel = 0.25 * (-x / 0.3).clamp(-0.6, 1.0) * going + y * 3.0;
@@ -158,7 +193,7 @@ impl Gait {
             let heel = heel + (1.1 - heel) * stretch;
             let hock = hock.lerp(hip + vec2(-0.30, -0.26), stretch);
             let [a, b] = bend(rest(first), rest(first + 1), rest(first + 2), hip, hock);
-            turns[first] = Quat::from_rotation_x(a - arched[0]);
+            turns[first] = Quat::from_rotation_z(out) * Quat::from_rotation_x(a - arched[0]);
             turns[first + 1] = Quat::from_rotation_x(b - a);
             turns[first + 2] = Quat::from_rotation_x(heel - b);
             turns[first + 3] = Quat::from_rotation_x(y * 2.0 + stretch * 0.6 - heel);
@@ -170,7 +205,7 @@ impl Gait {
         let goal = if g.mode == Mode::Flee { Vec2::ZERO } else { vec2(to.x.atan2(to.z).clamp(-1.0, 1.0), (-to.y.atan2(to.with_y(0.0).length())).clamp(-0.4, 0.4)) };
         self.look += (goal - self.look) * (1.0 - (-dt * 7.0).exp());
         let low = 0.30 * self.anger + 0.25 * gallop + 0.25 * self.crouch;
-        turns[3] = Quat::from_rotation_y(self.look.x * 0.5) * Quat::from_rotation_x(low - arched[2]);
+        turns[3] = Quat::from_rotation_y(self.look.x * 0.5 + self.bend * 0.24) * Quat::from_rotation_z(-side * 0.35 * down) * Quat::from_rotation_x(low - arched[2]);
         turns[4] = Quat::from_rotation_y(self.look.x * 0.5) * Quat::from_rotation_x(self.look.y - low);
         // Barks as long as the alarm lasts; bites in the air.
         let bark = g.barking().map_or(0.0, |t| (t * 13.0).sin().max(0.0));
@@ -181,7 +216,8 @@ impl Gait {
         let tail = if g.mode == Mode::Flee || hurt > 0.0 { 0.75 } else { -0.65 * self.anger - 0.35 * gallop };
         let wag = (self.clock * if g.hunting() { 9.0 } else { 5.0 }).sin() * if g.hunting() { 0.08 } else { 0.22 };
         for k in 6..9 {
-            turns[k] = Quat::from_rotation_y(wag) * Quat::from_rotation_x((tail + 0.10 * wave * going) * if k == 6 { 0.8 } else { 0.35 });
+            // It swings out against the turn.
+            turns[k] = Quat::from_rotation_y(wag + self.bend * 0.35 + self.turn * 0.05) * Quat::from_rotation_x((tail + 0.10 * wave * going) * if k == 6 { 0.8 } else { 0.35 });
         }
         for k in [9, 10] {
             turns[k] = Quat::from_rotation_x(-0.55 * self.anger - 0.3 * gallop - 0.4 * hurt);
@@ -191,7 +227,12 @@ impl Gait {
             s.local[self.joints[k]] = q;
         }
         let pose = Pose { hips: vec3(0.0, root.y, 0.0), ..Default::default() };
-        s.pose(g.pos, Quat::from_rotation_y(g.yaw) * Quat::from_rotation_z(self.bend * 0.3 * gallop), &pose);
+        // It leans into a turn at speed, and lies flat on its side once it is thrown.
+        let bank = -(self.turn * 0.07 * smooth((ahead - 1.5) / 3.0)).clamp(-0.26, 0.26);
+        let roll = Quat::from_rotation_z(bank * (1.0 - down) + side * 1.42 * down);
+        let trunk = Quat::from_rotation_y(heading);
+        let lying = trunk * vec3(side * 0.30, 0.13, 0.0) * down;
+        s.pose(g.pos + lying, trunk * roll, &pose);
     }
 }
 

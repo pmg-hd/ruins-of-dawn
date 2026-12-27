@@ -39,7 +39,7 @@ impl Reader {
         self.wonder = (self.wonder - dt / WONDER).max(0.0);
         self.door = (self.door - dt).max(0.0);
         self.after = if f.hunted || self.hunted { AFTER_FIGHT } else { (self.after - dt).max(0.0) };
-        self.boss |= f.boss.is_some();
+        self.boss = f.boss.is_some() || self.boss && self.hunted;
         for e in events {
             let (sting, wonder) = match e {
                 Event::Checkpoint(_) => (Sting::Checkpoint, 0.6),
@@ -47,8 +47,9 @@ impl Reader {
                 Event::Pickup(Pickup::Secret) => (Sting::Secret, 1.0),
                 Event::Sfx(Sfx::DoorOpen, _) if self.door == 0.0 && self.after == 0.0 => { self.door = DOOR_REST; (Sting::PuzzleSolved, 0.8) }
                 Event::Sfx(Sfx::Death, _) => (Sting::Death, 0.0),
-                // A guardian taken down unseen is no part of any fight.
-                Event::EnemyDied(_) => { self.kills += (f.hunted || self.hunted) as u32; (Sting::EnemyDown, 0.0) }
+                // A guardian taken down unseen is no part of any fight. Nobody who falls gets an accent: with every one of them it would sound
+                // like a small triumph.
+                Event::EnemyDied(_) => { self.kills += (f.hunted || self.hunted) as u32; continue }
                 Event::RelicTaken => (Sting::Relic, 1.0),
                 _ => continue,
             };
@@ -73,7 +74,8 @@ impl Reader {
             // With nobody close yet, the music of the place grows tense; the battle begins when one arrives.
             else if f.hunted && f.near > 0 { Music::Combat } else if f.indoor { Music::Temple } else { Music::Explore };
         if f.title || f.ending { return Mood { scene, ..Mood::default() } }
-        let crowd = 0.35 + 0.2 * f.near.saturating_sub(1) as f32;
+        // One opponent already brings all the drums.
+        let crowd = 0.5 + 0.2 * f.near.saturating_sub(1) as f32;
         let danger = if f.boss.is_some() { crowd.max(0.75) } else if f.hunted { crowd } else { 0.0 };
         let hanging = matches!(f.state, MoveState::LedgeHang | MoveState::LedgeShimmy | MoveState::LedgeClimb | MoveState::WallClimb
             | MoveState::PoleSwing | MoveState::GrappleSwing | MoveState::Fall);
@@ -123,7 +125,7 @@ mod tests {
     fn accents() {
         let mut r = Reader::default();
         let fight = Facts { hunted: true, near: 1, ..calm() };
-        assert_eq!(r.read(STEP, fight, &[Event::EnemyDied(1)]).1, [Sting::EnemyDown]);
+        assert_eq!(r.read(STEP, fight, &[Event::EnemyDied(1)]).1, []);
         assert_eq!(r.read(STEP, calm(), &[]).1, [], "a skirmish is no triumph");
         let boss = Facts { boss: Some(0), ..fight };
         r.read(STEP, boss, &[]);
@@ -131,7 +133,7 @@ mod tests {
         r.read(STEP, boss, &[Event::EnemyDied(1)]);
         r.read(STEP, fight, &[]);
         assert_eq!(r.read(STEP, calm(), &[]).1, [Sting::FightWon]);
-        assert_eq!(r.read(STEP, calm(), &[Event::EnemyDied(2)]).1, [Sting::EnemyDown], "nobody saw it");
+        assert_eq!(r.read(STEP, calm(), &[Event::EnemyDied(2)]).1, [], "nobody saw it");
         r.read(STEP, fight, &[]);
         assert_eq!(r.read(STEP, calm(), &[]).1, [], "the silent one before does not count");
         let door = [Event::Sfx(Sfx::DoorOpen, Vec3::ZERO)];

@@ -15,6 +15,8 @@ pub struct Options {
     pub frames: Option<u32>,
     /// Starts playing from that checkpoint.
     pub warp: Option<u32>,
+    /// Starts with the captain's weapon.
+    pub blunderbuss: bool,
     /// Starts with that chapter.
     pub chapter: Option<Chapter>,
     /// Scripted input, see `Script`.
@@ -30,7 +32,7 @@ pub struct Options {
     pub lose_gpu: Option<u32>,
 }
 impl Default for Options {
-    fn default() -> Self { Self { size: None, fullscreen: None, shot: None, frames: None, warp: None, chapter: None, script: Script::default(), every: None, quality: None, trace: false, lang: None, lose_gpu: None } }
+    fn default() -> Self { Self { size: None, fullscreen: None, shot: None, frames: None, warp: None, blunderbuss: false, chapter: None, script: Script::default(), every: None, quality: None, trace: false, lang: None, lose_gpu: None } }
 }
 impl Options {
     pub fn from_args(mut args: impl Iterator<Item = String>) -> Result<Self, String> {
@@ -42,6 +44,7 @@ impl Options {
                 "--shot" => o.shot = Some(val()?.into()),
                 "--frames" => o.frames = Some(num(val()?)?),
                 "--every" => o.every = Some(num(val()?)?.max(1)),
+                "--blunderbuss" => o.blunderbuss = true,
                 "--warp" => o.warp = Some(num(val()?)?),
                 "--chapter" => { let v = val()?; o.chapter = Some(Chapter::from_code(&v).ok_or(format!("unknown chapter: {v}"))?) }
                 "--script" => o.script = Script::parse(&val()?)?,
@@ -62,7 +65,7 @@ impl Options {
 /// `START-END:ACTION[=x,y]` separated by `;`, in frames. E.g. `0-90:mv=0,1;40:jump;60-80:look=0.02,0`.
 /// A button stays held for the whole range; `pressed` only on the first frame.
 #[derive(Debug, Clone, Default)] pub struct Script(Vec<(u32, u32, String, Vec2)>);
-const BUTTONS: [&str; 15] = ["jump", "interact", "grapple", "dodge", "fire", "aim", "melee", "heal", "walk", "crouch", "lamp", "pause", "confirm", "back", "none"];
+const BUTTONS: [&str; 18] = ["jump", "interact", "grapple", "dodge", "fire", "aim", "melee", "heal", "walk", "crouch", "lamp", "first", "second", "swap", "pause", "confirm", "back", "none"];
 impl Script {
     pub fn parse(s: &str) -> Result<Self, String> {
         let mut v = vec![];
@@ -87,7 +90,7 @@ impl Script {
             match name.as_str() {
                 "mv" if on => i.mv = *v, "look" if on => i.look = *v, "nav" if on => i.nav = *v,
                 "jump" => i.jump = btn, "interact" => i.interact = btn, "grapple" => i.grapple = btn, "dodge" => i.dodge = btn, "fire" => i.fire = btn,
-                "aim" => i.aim = btn, "melee" => i.melee = btn, "heal" => i.heal = btn, "walk" => i.walk = btn, "crouch" => i.crouch = btn, "lamp" => i.lamp = btn,
+                "aim" => i.aim = btn, "melee" => i.melee = btn, "heal" => i.heal = btn, "walk" => i.walk = btn, "crouch" => i.crouch = btn, "lamp" => i.lamp = btn, "first" => i.first = btn, "second" => i.second = btn, "swap" => i.swap = btn,
                 "pause" => i.pause = btn, "confirm" => i.confirm = btn, "back" => i.back = btn, _ => {}
             }
         }
@@ -116,6 +119,7 @@ fn headless(o: &Options, path: &std::path::Path) -> Result<(), String> {
     let mut g = Game::new(&gpu, &mut r, o.chapter.unwrap_or_default());
     let mut audio = Audio::new(None);
     if let Some(w) = o.warp { g.ui.screen = Screen::Play; g.warp(w) }
+    if o.blunderbuss { g.player.arms = Arsenal::won(Arsenal::FIRST) }
     let tex = gpu.offscreen();
     let view = tex.create_view(&Default::default());
     let shoot = |g: &mut Game, r: &mut Renderer, p: &std::path::Path| { r.render(&gpu, &view, &g.frame(size, &TouchView::default(), Device::KeyboardMouse)); gpu.save_png(&tex, p) };

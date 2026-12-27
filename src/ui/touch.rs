@@ -1,7 +1,7 @@
 //! Touch controls: where the buttons are, when each one is there, and how they look.
 //!
 //! `Layout` is shared by `thumbs`, which turns fingers into presses, and by the drawing code. The minimal layout has
-//! seven places that never move. Each one only appears while it is useful, see `wanted`.
+//! eight places that never move. Each one only appears while it is useful, see `wanted`.
 use super::{
     hud, icons,
     paint::Painter,
@@ -54,7 +54,7 @@ const fn top(action: Action, corner: Corner, x: f32, y: f32, radius: f32) -> Tou
 }
 
 /// Every action has its own button, always on screen.
-pub const FULL: [TouchButton; 11] = [
+pub const FULL: [TouchButton; 12] = [
     button(Action::Jump, 104.0, 108.0, 56.0, None),
     button(Action::Fire, 96.0, 250.0, 50.0, Some(0.0)),
     button(Action::Aim, 206.0, 206.0, 42.0, Some(0.0)),
@@ -64,11 +64,12 @@ pub const FULL: [TouchButton; 11] = [
     button(Action::Interact, 206.0, 330.0, 44.0, None),
     button(Action::Heal, 88.0, 366.0, 36.0, None),
     button(Action::Crouch, 356.0, 72.0, 34.0, None),
+    button(Action::SwapWeapon, 182.0, 420.0, 34.0, None),
     top(Action::Pause, Corner::TopRight, 52.0, 52.0, 30.0),
     top(Action::Lamp, Corner::TopRight, 132.0, 52.0, 30.0),
 ];
-/// Order: `JUMP`, `DODGE`, `ATTACK`, `CONTEXT`, `HEAL`, `GAUGE`, `PAUSE`.
-pub const MINIMAL: [TouchButton; 7] = [
+/// Order: `JUMP`, `DODGE`, `ATTACK`, `CONTEXT`, `HEAL`, `GAUGE`, `PAUSE`, `SWAP`.
+pub const MINIMAL: [TouchButton; 8] = [
     button(Action::Jump, 112.0, 112.0, 62.0, Some(14.0)),
     button(Action::Dodge, 262.0, 88.0, 50.0, Some(14.0)),
     button(Action::Fire, 96.0, 268.0, 56.0, Some(0.0)),
@@ -77,6 +78,7 @@ pub const MINIMAL: [TouchButton; 7] = [
     // The health gauge of the HUD.
     top(Action::Heal, Corner::TopLeft, 58.0, 64.0, 44.0),
     top(Action::Pause, Corner::TopRight, 52.0, 52.0, 36.0),
+    button(Action::SwapWeapon, 208.0, 356.0, 36.0, Some(SLIDE)),
 ];
 pub const JUMP: usize = 0;
 pub const DODGE: usize = 1;
@@ -85,6 +87,7 @@ pub const CONTEXT: usize = 3;
 pub const HEAL: usize = 4;
 pub const GAUGE: usize = 5;
 pub const PAUSE: usize = 6;
+pub const SWAP: usize = 7;
 pub const SLOTS: usize = FULL.len();
 
 /// A thumb landing left of this fraction of the screen moves Kaia.
@@ -265,6 +268,7 @@ pub struct Situation {
     pub floor: f32,
     pub hp: f32,
     pub medkits: u32,
+    pub arms: Arsenal,
 }
 
 /// The full layout, where nothing ever changes.
@@ -311,6 +315,14 @@ pub fn wanted(s: &Situation, crouched: bool) -> [Option<Want>; SLOTS] {
             label: Some("ui.touch.drop"),
         });
     }
+    if hands_free && s.fight && s.arms.blunderbuss {
+        // It shows what she would take out.
+        out[SWAP] = Some(Want {
+            does: Does::Press(Action::SwapWeapon),
+            icon: other_weapon(s.arms.weapon),
+            label: Some("ui.touch.swap"),
+        });
+    }
     out[CONTEXT] = context(s, crouched);
     if s.medkits > 0 && s.hp < 1.0 {
         out[GAUGE] = Some(press(Action::Heal, None));
@@ -319,6 +331,12 @@ pub fn wanted(s: &Situation, crouched: bool) -> [Option<Want>; SLOTS] {
         }
     }
     out
+}
+fn other_weapon(now: Weapon) -> Action {
+    match now {
+        Weapon::Pistols => Action::SecondWeapon,
+        Weapon::Blunderbuss => Action::FirstWeapon,
+    }
 }
 /// The one thing that the context button offers, the most pressing first.
 fn context(s: &Situation, crouched: bool) -> Option<Want> {
@@ -360,6 +378,7 @@ pub struct Context {
     /// Control of the current prompt.
     pub prompt: Option<Action>,
     pub medkits: u32,
+    pub arms: Arsenal,
     /// Of the buttons, 0..1.
     pub opacity: f32,
     pub stick: StickView,
@@ -414,6 +433,10 @@ fn halo(p: &mut Painter, c: Vec2, radius: f32, strength: f32, time: f32) {
 fn draw_all(p: &mut Painter, view: &TouchView, ctx: &Context, time: f32) {
     let width = p.w;
     for (i, b) in view.layout.table().enumerate() {
+        if b.action == Action::SwapWeapon && !ctx.arms.blunderbuss {
+            continue;
+        }
+        let icon = if b.action == Action::SwapWeapon { other_weapon(ctx.arms.weapon) } else { b.action };
         let pressed = view.buttons[i].down;
         let suggested = ctx.prompt == Some(b.action);
         let useful = match b.action {
@@ -433,7 +456,7 @@ fn draw_all(p: &mut Painter, view: &TouchView, ctx: &Context, time: f32) {
             0.38
         };
         p.with_alpha(alpha, |p| {
-            icons::touch_button(p, c, b.radius, b.action, pressed)
+            icons::touch_button(p, c, b.radius, icon, pressed)
         });
     }
 }
@@ -585,6 +608,7 @@ pub mod tests {
         floor: 0.0,
         hp: 1.0,
         medkits: 2,
+        arms: Arsenal { weapon: Weapon::Pistols, blunderbuss: false, loads: 0 },
     };
     const STATES: [MoveState; 19] = [
         Ground,

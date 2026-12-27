@@ -351,7 +351,7 @@ impl World {
             let phase = k as f32 * 0.7;
             let (mesh, glint) = match i.kind {
                 Pickup::Gem => (self.scene.props.gem, vec3(0.4, 1.0, 1.0)),
-                Pickup::Medkit => (self.scene.props.medkit, vec3(0.6, 1.0, 0.7)),
+                Pickup::Medkit | Pickup::Loads | Pickup::Blunderbuss => (self.scene.props.medkit, vec3(0.6, 1.0, 0.7)),
                 Pickup::Secret => (self.scene.props.secret, vec3(1.0, 0.85, 0.45)),
             };
             let at = i.pos + Vec3::Y * (t * 2.0 + phase).sin() * 0.07;

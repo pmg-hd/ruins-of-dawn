@@ -5,6 +5,7 @@ use crate::{
         Enemies,
         forge::{Forge, Paint, Solid, at, turn},
         models::{crescent, slash_texture},
+        raiders::{self, BELL},
         steer::{angle_diff, flat, turn_towards, visible},
     },
     gpu::Gpu,
@@ -46,6 +47,15 @@ const BURST_TIME: f32 = BURST_SLOWMO * 0.35;
 const BURST_CADENCE: f32 = 0.05;
 const BURST_DAMAGE: f32 = 1.4;
 
+/// The blunderbuss: seconds between two loads, its balls, half the angle of their fan, and the damage of one at each distance.
+const RELOAD: f32 = 1.15;
+const BALLS: usize = 9;
+const FAN: f32 = 0.105;
+const LEAD_NEAR: (f32, f32) = (5.0, 17.0);
+const LEAD_FAR: (f32, f32) = (20.0, 3.0);
+/// Powder.
+const FLASH: Vec3 = Vec3::new(1.0, 0.70, 0.32);
+
 struct Kick {
     contact: f32,
     /// Earliest moment the next kick can start.
@@ -81,6 +91,8 @@ struct Melee {
 }
 #[derive(Clone, Copy, Debug)]
 struct Tracer {
+    /// A ball of the blunderbuss.
+    lead: bool,
     hand: usize,
     end: Vec3,
     t: f32,
@@ -103,6 +115,7 @@ struct Crescent {
 #[derive(Default)]
 struct Armory {
     pistol: MeshId,
+    blunderbuss: MeshId,
     launcher: MeshId,
     hook: MeshId,
     cord: MeshId,
@@ -169,6 +182,7 @@ impl Combat {
         self.keep_apart(p, e, ph);
         self.perfect_dodge(p, e, ev);
         self.start_burst(i, p, ev);
+        self.choose(i, p, ev);
         self.kick(dt, i, p, cam, e, ev);
         self.pull_plates(dt, i, p, cam, e, ph, ev);
         self.take_aim(dt, i, p, cam, e, ph);
@@ -462,12 +476,98 @@ impl Combat {
         from + view.dir * reach
     }
 
+    // ---------- Weapons ----------
+
+    /// Numbers pick a weapon; the touch button swaps them.
+    fn choose(&mut self, i: &Input, p: &mut Player, ev: &mut Vec<Event>) {
+        if !p.arms.blunderbuss {
+            return;
+        }
+        let other = if p.arms.weapon == Weapon::Pistols { Weapon::Blunderbuss } else { Weapon::Pistols };
+        let wish = if i.first.pressed { Weapon::Pistols } else if i.second.pressed { Weapon::Blunderbuss } else if i.swap.pressed { other } else { return };
+        self.take_out(wish, p, ev);
+    }
+    fn take_out(&mut self, wish: Weapon, p: &mut Player, ev: &mut Vec<Event>) {
+        if wish == p.arms.weapon {
+            return;
+        }
+        if wish == Weapon::Blunderbuss && p.arms.loads == 0 {
+            return self.hint_once(8, "combat.hint_empty", ev);
+        }
+        p.arms.weapon = wish;
+        self.next_shot = self.next_shot.max(0.3);
+        // She shows what she has taken out.
+        self.hold = HOLD;
+        ev.push(Event::Sfx(Sfx::LedgeGrab, p.chest()));
+    }
+    /// The blunderbuss is in her hands, or would be if she took aim. Time slows down for the pistols alone.
+    pub fn long(&self, p: &Player) -> bool {
+        p.arms.weapon == Weapon::Blunderbuss && self.burst <= 0.0
+    }
+    /// What the arc at the crosshair shows: the heat of the pistols, or how much of the next load is still missing.
+    pub fn gauge(&self, p: &Player) -> f32 {
+        if self.long(p) { (self.next_shot / RELOAD).clamp(0.0, 1.0) * 0.9 } else { self.heat }
+    }
+
+    fn blast(&mut self, aim: Vec3, p: &mut Player, e: &Enemies, ph: &Physics, ev: &mut Vec<Event>) {
+        p.arms.loads -= 1;
+        (self.next_shot, self.since_shot, self.fired) = (RELOAD, 0.0, true);
+        self.hand = 1;
+        self.flash[1] = 1.0;
+        let to = (aim - p.chest()).normalize_or(yaw_dir(p.yaw));
+        let from = p.chest() + Vec3::Y * 0.12 + to * 0.45;
+        let dir = (aim - from).normalize_or(to);
+        self.early[1] = (!self.armed).then_some((from, dir));
+        let (right, up) = (dir.cross(Vec3::Y).normalize_or(Vec3::X), Vec3::Y);
+        let targets = e.targets();
+        let mut hits: Vec<(u32, f32, Vec3)> = vec![];
+        for k in 0..BALLS {
+            // One in the middle and the others around it.
+            let a = k as f32 * TAU / (BALLS - 1) as f32;
+            let r = if k == BALLS - 1 { 0.0 } else { FAN * if k % 2 == 0 { 1.0 } else { 0.5 } };
+            let way = (dir + right * (a.cos() * r) + up * (a.sin() * r * 0.6)).normalize();
+            let shot = trace(from, way, &targets, ph);
+            self.tracers.push(Tracer { lead: true, hand: 1, end: shot.end, t: 0.0 });
+            if let Some(id) = shot.target {
+                let far = ((shot.end.distance(from) - LEAD_NEAR.0) / (LEAD_FAR.0 - LEAD_NEAR.0)).clamp(0.0, 1.0);
+                let amount = LEAD_NEAR.1 + (LEAD_FAR.1 - LEAD_NEAR.1) * far;
+                match hits.iter_mut().find(|h| h.0 == id) {
+                    Some(h) => h.1 += amount,
+                    None => hits.push((id, amount, shot.end)),
+                }
+            } else if let Some(n) = shot.wall {
+                ev.push(Event::Burst(Burst::Impact, shot.end, n));
+            }
+        }
+        // As one blow: whoever gets most of it reels.
+        for (id, amount, at) in hits {
+            ev.push(Event::HitEnemy { id, amount, at, dir });
+            ev.push(Event::Burst(Burst::Impact, at, -dir));
+            self.gain_focus(0.05, ev);
+        }
+        ev.extend([Event::Sfx(Sfx::Blunderbuss, from), Event::Burst(Burst::Dust, from + dir * 0.4, dir), Event::Shake(0.16), Event::Rumble(0.7, 0.16)]);
+        if p.arms.loads == 0 {
+            self.hint_once(8, "combat.hint_empty", ev);
+        }
+    }
+
     // ---------- Shots ----------
 
-    fn shoot(&mut self, i: &Input, p: &Player, e: &Enemies, ph: &Physics, ev: &mut Vec<Event>) {
+    fn shoot(&mut self, i: &Input, p: &mut Player, e: &Enemies, ph: &Physics, ev: &mut Vec<Event>) {
         let Some(aim) = self.aim.filter(|_| i.fire.held && self.yank.is_none()) else { return };
         if self.next_shot > 0.0 || self.overheated || !can_shoot(p.state) {
             return;
+        }
+        if self.long(p) {
+            // Its loads are few: held down it only goes off at somebody.
+            if !i.fire.pressed && self.locked.is_none() {
+                return;
+            }
+            if p.arms.loads > 0 {
+                return self.blast(aim, p, e, ph, ev);
+            }
+            // Nothing left in it: back to the pistols, which never fail her.
+            return self.take_out(Weapon::Pistols, p, ev);
         }
         let burst = self.burst > 0.0;
         self.next_shot = if burst { BURST_CADENCE } else { CADENCE };
@@ -485,7 +585,7 @@ impl Combat {
         let dir = (aim - from).normalize_or(to);
         self.early[self.hand] = (!self.armed).then_some((from, dir));
         let shot = trace(from, dir, &e.targets(), ph);
-        self.tracers.push(Tracer { hand: self.hand, end: shot.end, t: 0.0 });
+        self.tracers.push(Tracer { lead: false, hand: self.hand, end: shot.end, t: 0.0 });
         if let Some(id) = shot.target {
             let amount = SHOT_DAMAGE * if burst { BURST_DAMAGE } else { 1.0 };
             ev.push(Event::HitEnemy { id, amount, at: shot.end, dir });
@@ -584,12 +684,23 @@ impl Combat {
     /// Pistols in hand or holstered, tracers, flashes and the grapple rope.
     pub fn draw(&self, k: &Kaia, p: &Player, f: &mut Frame) {
         let guns = [0, 1].map(|h| self.pistol(k, p, h));
+        let long = self.long(p);
         for (h, g) in guns.iter().enumerate() {
             f.draws.push(Draw::new(self.armory.pistol, *g));
-            self.draw_muzzle(h, self.barrel(h, *g), f);
+            if !long {
+                self.draw_muzzle(h, self.barrel(h, *g), f);
+            }
+        }
+        let big = self.blunderbuss(k, p);
+        if p.arms.blunderbuss {
+            f.draws.push(Draw::new(self.armory.blunderbuss, big));
+            if long {
+                self.draw_blast(big, f);
+            }
         }
         for t in &self.tracers {
-            draw_tracer(t, self.barrel(t.hand, guns[t.hand]).transform_point3(MUZZLE), f);
+            let from = if t.lead { big.transform_point3(BELL) } else { self.barrel(t.hand, guns[t.hand]).transform_point3(MUZZLE) };
+            draw_tracer(t, from, f);
         }
         self.draw_grapple(k, p, f);
         for c in &self.crescents {
@@ -606,7 +717,7 @@ impl Combat {
 
     fn pistol(&self, k: &Kaia, p: &Player, h: usize) -> Mat4 {
         let side = if h == 0 { 1.0 } else { -1.0 };
-        if !self.drawn() || (self.yank.is_some() && h == 0) {
+        if !self.drawn() || self.long(p) || (self.yank.is_some() && h == 0) {
             // Barrel down inside the holster. The grip points forward and a bit outwards, clear of the coat tails.
             return holster(k, p, h, side) * at(0.004 * side, 0.052, 0.004) * turn(-4.0, 0.0, 0.0) * turn(0.0, 180.0 + 22.0 * side, 0.0) * turn(90.0, 0.0, 0.0) * at(0.0, -0.05, 0.0);
         }
@@ -650,6 +761,36 @@ impl Combat {
             let at = gun.transform_point3(vec3(0.0, 0.06, 0.09));
             f.particles.push(Particle { pos: at, size: 0.09, rot: 0.0, color: vec4(1.0, 0.4, 0.2, 0.5 * hot + 0.2), sprite: Sprite::Soft, additive: true, stretch: Vec3::ZERO });
         }
+    }
+
+    /// In both hands, or across her back.
+    fn blunderbuss(&self, k: &Kaia, p: &Player) -> Mat4 {
+        if !self.drawn() || !self.long(p) || self.yank.is_some() {
+            return bone(k, "upperChest", p, vec3(0.0, 1.2, 0.0)) * at(0.10, -0.12, -0.155) * turn(0.0, 0.0, 38.0) * turn(-90.0, 0.0, 0.0) * turn(0.0, 0.0, 90.0);
+        }
+        let hand = bone(k, "rightHand", p, vec3(-0.12, 1.25, 0.35));
+        let grip = Mat4::from_cols(Vec4::NEG_Y, Vec4::Z, Vec4::NEG_X, Vec4::W);
+        let (_, rot, pos) = (hand * at(-0.078, -0.02, 0.0) * grip).to_scale_rotation_translation();
+        let to = self.aim.map_or(rot * Vec3::Z, |a| (a - pos).normalize_or(Vec3::Z));
+        let near = (rot * Vec3::Z).dot(to) > 0.6;
+        let kick = self.flash[1] * self.flash[1];
+        let rot = if near { Quat::from_rotation_arc((rot * Vec3::Z).normalize_or(to), to) * rot } else { rot } * Quat::from_rotation_x(-0.30 * kick);
+        Mat4::from_rotation_translation(rot, pos - rot * Vec3::Z * 0.06 * kick)
+    }
+    fn draw_blast(&self, gun: Mat4, f: &mut Frame) {
+        let k = self.flash[1];
+        if k <= 0.0 {
+            return;
+        }
+        let at = gun.transform_point3(BELL);
+        let dir = gun.transform_vector3(Vec3::Z);
+        let mut push = |sprite, size, alpha, stretch| {
+            f.particles.push(Particle { pos: at, size, rot: self.time * 30.0, color: FLASH.lerp(Vec3::ONE, 0.4).extend(alpha), sprite, additive: true, stretch });
+        };
+        push(Sprite::Star, 0.25 + 0.5 * k, k, Vec3::ZERO);
+        push(Sprite::Soft, 0.6 * k, 0.9 * k, Vec3::ZERO);
+        push(Sprite::Spark, 0.16 * k, k, dir * (0.7 * k + 0.1));
+        f.lights.push(PointLight { pos: at, color: FLASH * 1.3 * k, radius: 5.0 });
     }
 
     fn draw_crescent(&self, c: &Crescent, f: &mut Frame) {
@@ -756,8 +897,9 @@ fn draw_tracer(t: &Tracer, from: Vec3, f: &mut Frame) {
     let mut push = |pos, stretch, size, color: Vec3, alpha: f32| {
         f.particles.push(Particle { pos, size, rot: 0.0, color: color.extend(alpha), sprite: Sprite::Beam, additive: true, stretch });
     };
-    push(from, to, 0.012, AETHER, 0.35 * fade);
-    push(tail, head - tail, 0.026_f32.max(len * 0.0012), AETHER.lerp(Vec3::ONE, 0.5), 0.95);
+    let color = if t.lead { FLASH } else { AETHER };
+    push(from, to, 0.012, color, 0.35 * fade);
+    push(tail, head - tail, 0.026_f32.max(len * 0.0012), color.lerp(Vec3::ONE, 0.5), 0.95);
 }
 
 // ---------- Meshes ----------
@@ -780,11 +922,11 @@ impl Armory {
             build(&mut f);
             r.add_mesh(gpu, &f.build(body, glow))
         };
-        let (pistol, launcher, hook) = (forge(pistol), forge(launcher), forge(hook));
+        let (pistol, launcher, hook, blunderbuss) = (forge(pistol), forge(launcher), forge(hook), forge(raiders::blunderbuss));
         let cord = forge(|f| {
             f.lit(Solid::loft(5, &[(0.0, 0.009, 0.009), (1.0, 0.009, 0.009)]), turn(90.0, 0.0, 0.0), 0.0, TURQUOISE);
         });
-        Self { pistol, launcher, hook, cord, slash: r.add_mesh(gpu, &crescent(slash)) }
+        Self { pistol, blunderbuss, launcher, hook, cord, slash: r.add_mesh(gpu, &crescent(slash)) }
     }
 }
 
@@ -885,6 +1027,57 @@ mod tests {
 
     fn hits(ev: &[Event]) -> Vec<(u32, f32)> {
         ev.iter().filter_map(|e| if let Event::HitEnemy { id, amount, .. } = e { Some((*id, *amount)) } else { None }).collect()
+    }
+
+    #[test]
+    fn the_blunderbuss_has_to_be_won_and_loaded() {
+        let mut r = Range::new(&[(SpawnKind::Archer, 0.0, 5.0)]);
+        let second = Input { second: TAP, ..Default::default() };
+        r.step(&second);
+        assert_eq!(r.p.arms.weapon, Weapon::Pistols, "she does not have it yet");
+        r.p.arms = Arsenal::won(2);
+        r.step(&second);
+        assert_eq!(r.p.arms.weapon, Weapon::Blunderbuss);
+        let i = Input { aim: HELD, fire: HELD, ..Default::default() };
+        let ev = r.run((3.5 / STEP) as usize, &i);
+        let blasts = ev.iter().filter(|e| matches!(e, Event::Sfx(Sfx::Blunderbuss, _))).count();
+        assert_eq!((blasts, r.p.arms.loads), (2, 0), "two loads, two shots");
+        assert_eq!(r.p.arms.weapon, Weapon::Pistols, "back to the pistols when it is empty");
+        assert!(ev.iter().any(|e| matches!(e, Event::Sfx(Sfx::Shot, _))), "which go on firing");
+        r.step(&second);
+        assert_eq!(r.p.arms.weapon, Weapon::Pistols, "nothing to take out");
+        r.p.arms.fill(2);
+        r.step(&Input { swap: TAP, ..Default::default() });
+        assert_eq!(r.p.arms.weapon, Weapon::Blunderbuss);
+        r.step(&Input { first: TAP, ..Default::default() });
+        assert_eq!(r.p.arms.weapon, Weapon::Pistols);
+        r.p.arms.fill(100);
+        assert_eq!(r.p.arms.loads, Arsenal::MOST);
+    }
+
+    #[test]
+    fn the_blunderbuss_wastes_no_loads_on_the_air() {
+        let mut r = Range::new(&[]);
+        r.p.arms = Arsenal { weapon: Weapon::Blunderbuss, ..Arsenal::won(5) };
+        let held = Input { aim: HELD, fire: HELD, ..Default::default() };
+        r.run(200, &held);
+        assert_eq!(r.p.arms.loads, 5);
+        r.step(&Input { fire: TAP, ..held });
+        assert_eq!(r.p.arms.loads, 4, "but she may shoot at whatever she likes");
+    }
+
+    #[test]
+    fn the_blunderbuss_is_for_short_distances() {
+        let damage = |z: f32| {
+            let mut r = Range::new(&[(SpawnKind::Archer, 0.0, z)]);
+            r.p.arms = Arsenal { weapon: Weapon::Blunderbuss, ..Arsenal::won(8) };
+            let i = Input { aim: HELD, fire: HELD, ..Default::default() };
+            let ev = r.run((0.8 / STEP) as usize, &i);
+            hits(&ev).iter().map(|h| h.1).sum::<f32>()
+        };
+        let (near, far) = (damage(4.0), damage(17.0));
+        println!("near {near}, far {far}");
+        assert!(near > 60.0 && far < near * 0.3, "near {near}, far {far}");
     }
 
     #[test]

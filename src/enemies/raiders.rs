@@ -5,6 +5,7 @@ use super::{
     forge::{Forge, Paint, Solid, at, turn},
     guardian::{Guardian, Mode},
     hound::Gait,
+    ragdoll::{Dropped, Ragdoll},
     rig::smooth,
 };
 use crate::{
@@ -14,7 +15,7 @@ use crate::{
     gpu::Gpu,
     render::Renderer,
     types::*,
-    world::{Spawn, SpawnKind},
+    world::{Spawn, SpawnKind, physics::Physics},
 };
 use std::f32::consts::{FRAC_PI_2, TAU};
 
@@ -49,6 +50,7 @@ pub struct Crew {
     club: MeshId,
     sabre: MeshId,
     pistol: MeshId,
+    blunderbuss: MeshId,
     figures: Vec<Figure>,
 }
 
@@ -68,6 +70,9 @@ struct Figure {
     /// Where the arm with the weapon was, to leave from there.
     held: Arm,
     recoil: f32,
+    /// Once it is beaten: the body, and what it held in each hand.
+    limp: Option<Ragdoll>,
+    dropped: [Option<Dropped>; 2],
 }
 
 impl Crew {
@@ -99,7 +104,7 @@ impl Crew {
 
     fn arm(&mut self, gpu: &Gpu, r: &mut Renderer) {
         let lit = r.add_material(gpu, &Material { shade: vec3(0.62, 0.58, 0.72), outline: 0.0016, ..Default::default() });
-        [self.club, self.sabre, self.pistol] = [club as fn(&mut Forge), sabre, pistol].map(|build| {
+        [self.club, self.sabre, self.pistol, self.blunderbuss] = [club as fn(&mut Forge), sabre, pistol, blunderbuss].map(|build| {
             let mut f = Forge::default();
             build(&mut f);
             r.add_mesh(gpu, &f.build(lit, lit))
@@ -107,7 +112,7 @@ impl Crew {
     }
 
     /// Moves every body along with its guardian.
-    pub fn follow(&mut self, dt: f32, all: &[Guardian], player: Vec3) {
+    pub fn follow(&mut self, dt: f32, all: &[Guardian], player: Vec3, ph: &Physics) {
         if self.kits.is_empty() {
             return;
         }
@@ -119,6 +124,14 @@ impl Crew {
                 Some(self.figures.len() - 1)
             });
             let Some(f) = k.map(|k| &mut self.figures[k]) else { continue };
+            if g.mode == Mode::Dying {
+                if f.limp.is_none() {
+                    let Some(kit) = self.kits.iter().find(|k| k.kind == g.kind) else { continue };
+                    f.collapse(g, &kit.model);
+                }
+                f.fall(dt, ph);
+                continue;
+            }
             f.late += dt;
             let away = g.pos.distance(player);
             let wait = if away > FAR { 0.25 } else if away > NEAR { 2.0 * dt } else { 0.0 };
@@ -143,11 +156,11 @@ impl Crew {
         }
         let mut put = |mesh, xf| frame.draws.push(Draw { dissolve, flash: -dissolve, ..Draw::new(mesh, xf) });
         match g.kind {
-            SpawnKind::Thug => put(self.club, f.grip(1)),
-            SpawnKind::Gunner => put(self.pistol, f.gun(1, g)),
+            SpawnKind::Thug => put(self.club, f.held(1, || f.grip(1))),
+            SpawnKind::Gunner => put(self.pistol, f.held(1, || f.gun(1, g))),
             SpawnKind::Captain => {
-                put(self.sabre, f.grip(1));
-                put(self.pistol, f.gun(0, g));
+                put(self.sabre, f.held(1, || f.grip(1)));
+                put(self.blunderbuss, f.held(0, || f.gun(0, g)));
             }
             _ => {}
         }
@@ -156,7 +169,7 @@ impl Crew {
     /// Where the shot leaves, as drawn.
     pub fn muzzle(&self, g: &Guardian) -> Vec3 {
         let hand = usize::from(g.kind != SpawnKind::Captain);
-        self.figures.iter().find(|f| f.id == g.id).map_or_else(|| g.muzzle(), |f| f.gun(hand, g).transform_point3(MUZZLE))
+        self.figures.iter().find(|f| f.id == g.id).map_or_else(|| g.muzzle(), |f| f.gun(hand, g).transform_point3(if hand == 0 { BELL } else { MUZZLE }))
     }
 }
 
@@ -181,7 +194,7 @@ impl Figure {
         let joint = |name| model.joint(name).unwrap_or(0);
         Self {
             id, skeleton: Skeleton::new(model), animator: Animator::new(), gait: Gait::new(model), hands: ["leftHand", "rightHand"].map(joint), head: joint("head"),
-            mode: Mode::Dormant, late: 0.0, arms: [0.0; 2], held: CARRY, recoil: 0.0,
+            mode: Mode::Dormant, late: 0.0, arms: [0.0; 2], held: CARRY, recoil: 0.0, limp: None, dropped: [None, None],
         }
     }
 
@@ -201,7 +214,7 @@ impl Figure {
         let aim = if shoots { g.aim } else { player + Vec3::Y * 1.1 };
         let state = match g.mode {
             Mode::Stagger => MoveState::Hurt,
-            Mode::Dying => MoveState::Dead,
+            Mode::Evade => MoveState::Dodge,
             _ => MoveState::Ground,
         };
         // Whoever faces her while walking sideways or backwards does it with the steps of a fighter.
@@ -211,6 +224,7 @@ impl Figure {
             ..Default::default()
         };
         self.animator.armed = aims;
+        self.animator.crouching = g.ducking();
         self.animator.update(dt, g.pos / TALLER, rot, &i);
         let mut pose = self.animator.pose.clone();
         pose.hips *= TALLER;
@@ -223,7 +237,7 @@ impl Figure {
 
     /// Arms of the fight over the pose of the clip.
     fn fight(&mut self, dt: f32, g: &Guardian, pose: &mut Pose, aims: bool) {
-        let up = matches!(g.mode, Mode::Stagger | Mode::Dying);
+        let up = matches!(g.mode, Mode::Stagger | Mode::Evade);
         let blade = g.kind != SpawnKind::Gunner;
         let (key, twist) = if blade { blow(g) } else { (LOW, 0.0) };
         // The hand with the weapon does as told; the other one only when the clip would raise a pistol it does not have.
@@ -247,6 +261,34 @@ impl Figure {
         if g.kind != SpawnKind::Thug {
             curl(pose, usize::from(!blade), 1.1);
         }
+    }
+
+    /// Beaten: from here on the body falls by itself, and the weapons for themselves.
+    fn collapse(&mut self, g: &Guardian, model: &Model) {
+        (self.mode, self.recoil) = (g.mode, 0.0);
+        let push = g.velocity();
+        let blow = push.normalize_or(-yaw_dir(g.yaw)) * 3.2 + Vec3::Y * 0.9;
+        self.limp = Some(Ragdoll::new(model, &self.skeleton, push * 0.5, blow));
+        let throw = blow.with_y(0.2) * 0.5 + Quat::from_rotation_y(g.yaw) * Vec3::NEG_X * 1.2;
+        let loose = |at: Mat4, ends: [Vec3; 2]| Some(Dropped::new(at, ends, throw));
+        let barrel = [vec3(0.0, -0.05, -0.03), MUZZLE];
+        self.dropped = match g.kind {
+            SpawnKind::Thug => [None, loose(self.grip(1), [Vec3::Y * -0.10, Vec3::Y * 0.48])],
+            SpawnKind::Gunner => [None, loose(self.gun(1, g), barrel)],
+            SpawnKind::Captain => [loose(self.gun(0, g), [vec3(0.0, 0.0, -0.15), BELL]), loose(self.grip(1), [Vec3::Y * -0.07, vec3(0.0, 0.80, 0.0)])],
+            _ => [None, None],
+        };
+    }
+    fn fall(&mut self, dt: f32, ph: &Physics) {
+        if let Some(l) = &mut self.limp {
+            l.advance(dt, ph);
+            l.pose(&mut self.skeleton);
+        }
+        self.dropped.iter_mut().flatten().for_each(|d| d.advance(dt, ph));
+    }
+    /// Place of the weapon of a hand: there, unless it has let go.
+    fn held(&self, h: usize, hand: impl Fn() -> Mat4) -> Mat4 {
+        self.dropped[h].as_ref().map_or_else(hand, Dropped::mat)
     }
 
     fn hand(&self, h: usize) -> Mat4 {
@@ -400,6 +442,26 @@ const IRON: Paint = Paint::new(0.42, 0.44, 0.50).clean();
 const STEEL: Paint = Paint::new(0.86, 0.88, 0.92).clean();
 const BRASS: Paint = Paint::new(0.90, 0.68, 0.34).clean();
 const MUZZLE: Vec3 = Vec3::new(0.0, 0.050, 0.30);
+/// The same for the blunderbuss.
+pub const BELL: Vec3 = Vec3::new(0.0, 0.056, 0.52);
+
+/// Blunderbuss with the grip at the origin and the barrel along +Z: short butt, brass bands, and a mouth like a bell.
+pub fn blunderbuss(f: &mut Forge) {
+    f.lit(Solid::block(vec3(0.016, 0.050, 0.022), vec2(0.9, 0.95)), at(0.0, -0.020, -0.012) * turn(-32.0, 0.0, 0.0), 0.008, WOOD);
+    f.lit(Solid::block(vec3(0.019, 0.030, 0.075), vec2(0.85, 0.9)), at(0.0, 0.014, -0.085) * turn(16.0, 0.0, 0.0), 0.009, WOOD);
+    f.lit(Solid::block(vec3(0.021, 0.038, 0.008), vec2(0.9, 0.9)), at(0.0, -0.006, -0.160) * turn(16.0, 0.0, 0.0), 0.004, BRASS);
+    f.lit(Solid::block(vec3(0.021, 0.024, 0.150), vec2(0.8, 0.95)), at(0.0, 0.030, 0.130), 0.008, WOOD);
+    let barrel = [(0.0, 0.025, 0.025), (0.16, 0.021, 0.021), (0.34, 0.023, 0.023), (0.44, 0.036, 0.036), (0.50, 0.062, 0.062), (0.512, 0.062, 0.062)];
+    f.lit(Solid::loft(12, &barrel), at(0.0, 0.056, 0.008) * turn(90.0, 0.0, 0.0), 0.002, IRON);
+    for (z, r) in [(0.06, 0.0275), (0.20, 0.0245), (0.30, 0.0255)] {
+        f.lit(Solid::loft(12, &[(0.0, r, r), (0.02, r, r)]), at(0.0, 0.056, z) * turn(90.0, 0.0, 0.0), 0.002, BRASS);
+    }
+    f.lit(Solid::loft(12, &[(0.0, 0.066, 0.066), (0.012, 0.066, 0.066)]), at(0.0, 0.056, 0.506) * turn(90.0, 0.0, 0.0), 0.002, BRASS);
+    // Down the barrel it is dark.
+    f.lit(Solid::loft(12, &[(0.0, 0.050, 0.050), (0.002, 0.050, 0.050)]), at(0.0, 0.056, 0.519) * turn(90.0, 0.0, 0.0), 0.0, Paint::new(0.07, 0.06, 0.08).clean());
+    f.lit(Solid::block(vec3(0.007, 0.022, 0.010), vec2(0.7, 0.6)), at(-0.022, 0.082, 0.004) * turn(-30.0, 0.0, 0.0), 0.003, IRON);
+    f.lit(Solid::arc(0.026, 0.005, 0.008, 8, FRAC_PI_2, FRAC_PI_2 * 3.0), at(0.0, 0.006, 0.040) * turn(0.0, 90.0, 0.0), 0.0012, BRASS);
+}
 
 /// Belaying pin with iron bands. Weapons point to +Y from the fist.
 fn club(f: &mut Forge) {
@@ -468,7 +530,7 @@ mod tests {
         let (mut c, mut all) = crew(&kinds);
         let cost = |c: &mut Crew, all: &[Guardian], player: Vec3| {
             let start = std::time::Instant::now();
-            (0..600).for_each(|_| c.follow(DT, all, player));
+            (0..600).for_each(|_| c.follow(DT, all, player, &Physics::new()));
             start.elapsed().as_secs_f32() * 1000.0 / 600.0 / all.len().max(1) as f32
         };
         let near = cost(&mut c, &all, Vec3::ZERO);
@@ -482,7 +544,7 @@ mod tests {
             assert!((0.6..1.8).contains(&up), "head at {up}");
         }
         all.pop();
-        c.follow(DT, &all, Vec3::ZERO);
+        c.follow(DT, &all, Vec3::ZERO, &Physics::new());
         assert_eq!(c.figures.len(), 3);
     }
 

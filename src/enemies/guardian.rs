@@ -2,8 +2,10 @@
 use super::{
     Blow, Field, Tokens,
     bodies::{self, Act, Attack, Stance},
+    captain::Tactics,
     forge::hash,
     hazards::{Bolt, Hazards},
+    hound::TUMBLE,
     raiders::{flesh, person},
     rig::{Joint, Rig, Stepper, heap, smooth},
     senses::{self, CURIOUS, HIDDEN, Senses, TOUCH},
@@ -37,12 +39,11 @@ const AIM_LOCK: f32 = 0.3;
 /// Whoever fell lies there for a while.
 const KNOCKED_OUT: f32 = 4.2;
 /// A dog that has had enough runs out of sight.
-const FLEE: f32 = 2.6;
+const FLEE: f32 = 3.6;
 /// A guard who has not been called to the fight yet notices her at this distance.
 const WARY: f32 = 9.0;
-/// Seconds that the captain dodges, and until he may do it again.
-const EVADE: f32 = 0.42;
-const WINDED: f32 = 3.6;
+/// Seconds that the captain dodges.
+const EVADE: f32 = 0.5;
 /// Below this health the captain gives everything.
 const DESPERATE: f32 = 0.5;
 
@@ -74,7 +75,7 @@ pub const fn timing_of(kind: SpawnKind, a: Attack) -> Timing {
         (SpawnKind::Captain, Attack::Backswing) => Timing { windup: 0.46, active: 0.18, recover: 0.8, damage: 0.13 },
         // His best blow, and the time to answer it.
         (SpawnKind::Captain, Attack::Lunge) => Timing { windup: 0.66, active: 0.26, recover: 2.0, damage: 0.2 },
-        (SpawnKind::Captain, Attack::Bolt) => Timing { windup: 0.95, active: 0.12, recover: 0.6, damage: 0.12 },
+        (SpawnKind::Captain, Attack::Bolt) => Timing { windup: 1.05, active: 0.12, recover: 0.55, damage: 0.17 },
         _ => timing(a),
     }
 }
@@ -149,7 +150,7 @@ pub struct Guardian {
     pub watch: Option<Watch>,
     pub senses: Senses,
     /// Knows about her and wants her dead, even if it lost sight of her.
-    hostile: bool,
+    pub(super) hostile: bool,
     alarm: f32,
     /// Which end of the round or place of the search comes next, and how long it has been there.
     stop: u32,
@@ -160,18 +161,18 @@ pub struct Guardian {
     vel: Vec3,
     poise: f32,
     guard: f32,
-    cooldown: f32,
+    pub(super) cooldown: f32,
     clock: f32,
     side: f32,
-    strafe: f32,
+    pub(super) strafe: f32,
     rolls: u32,
     hit_done: bool,
     stepper: Stepper,
     /// Way since its last footfall.
     paces: f32,
-    /// Seconds until it cries out again, and until it can dodge again.
+    /// Seconds until it cries out again.
     breath: f32,
-    winded: f32,
+    pub(super) tactics: Tactics,
     /// Seconds until somebody who was called is all there.
     arrival: f32,
     /// Place behind something where a gunner reloads.
@@ -196,7 +197,7 @@ impl Guardian {
             aim: home, rig: Rig::new(&heap(count, home, spread, id), home), watch: None, senses: Senses::default(), hostile: false,
             alarm: 0.0, stop: 0, pause: 0.0, waded: 0.0, vel: Vec3::ZERO, poise: s.poise, guard: 0.0, cooldown: 0.0,
             clock: id as f32 * 1.7, side: 1.0, strafe: 1.0, rolls: id, hit_done: false,
-            stepper: Stepper::new([home; 2], 0.32, 0.3, 0.42), paces: 0.0, breath: 0.0, winded: 0.0, arrival: 0.0, refuge: None,
+            stepper: Stepper::new([home; 2], 0.32, 0.3, 0.42), paces: 0.0, breath: 0.0, tactics: Tactics::default(), arrival: 0.0, refuge: None,
         };
         g.stepper.feet = g.ideal_feet();
         g.strafe = if g.roll() > 0.5 { 1.0 } else { -1.0 };
@@ -204,11 +205,11 @@ impl Guardian {
     }
 
     /// Next deterministic random value of this guardian.
-    fn roll(&mut self) -> f32 {
+    pub(super) fn roll(&mut self) -> f32 {
         self.rolls = self.rolls.wrapping_add(0x9E37);
         hash(self.rolls)
     }
-    fn go(&mut self, mode: Mode) {
+    pub(super) fn go(&mut self, mode: Mode) {
         self.mode = mode;
         self.t = 0.0;
         match mode {
@@ -281,7 +282,14 @@ impl Guardian {
         self.rig.joint(head).pos
     }
     pub fn center(&self) -> Vec3 {
-        if !flesh(self.kind) && self.awake() && self.mode != Mode::Assemble { self.rig.joint(0).pos } else { self.pos + Vec3::Y * stats(self.kind).center }
+        if !flesh(self.kind) && self.awake() && self.mode != Mode::Assemble {
+            return self.rig.joint(0).pos;
+        }
+        self.pos + Vec3::Y * stats(self.kind).center * if self.ducking() { 0.62 } else { 1.0 }
+    }
+    /// Down behind his cover.
+    pub fn ducking(&self) -> bool {
+        self.mode == Mode::Hunt && self.tactics.ducking
     }
     pub fn radius(&self) -> f32 {
         stats(self.kind).radius
@@ -370,7 +378,7 @@ impl Guardian {
         self.guard -= f.dt;
         self.alarm -= f.dt;
         self.breath -= f.dt;
-        self.winded -= f.dt;
+        self.tactics.tick(f.dt);
         self.arrival = (self.arrival - f.dt).max(0.0);
         self.flash = (self.flash - f.dt * 11.0).max(0.0);
         self.poise = (self.poise + f.dt * 9.0).min(stats(self.kind).poise);
@@ -402,14 +410,15 @@ impl Guardian {
                     self.brake(f);
                 }
                 let wait = self.timing().recover;
-                if self.t > wait {
+                if self.t > wait && self.kind == SpawnKind::Captain {
+                    self.withdraw(f);
+                } else if self.t > wait {
                     self.cooldown = 0.7 + 1.1 * self.roll();
                     match self.kind {
                         SpawnKind::Gunner => {
                             self.cooldown += 1.0;
                             self.refuge = self.seek_refuge(f);
                         }
-                        SpawnKind::Captain => self.cooldown *= if self.desperate() { 0.35 } else { 0.7 },
                         _ => {}
                     }
                     self.go(Mode::Hunt);
@@ -423,12 +432,16 @@ impl Guardian {
                 }
             }
             Mode::Evade => {
-                let side = Vec3::Y.cross(yaw_dir(self.yaw)) * self.strafe;
-                self.vel = side * 8.2 * (1.0 - 0.7 * smooth(self.t / EVADE - 0.3));
+                self.vel = self.tactics.leap * 8.2 * (1.0 - 0.7 * smooth(self.t / EVADE - 0.3));
                 self.shift(f, self.vel * f.dt);
                 if self.t > EVADE {
                     self.go(Mode::Hunt);
                 }
+            }
+            // Still sliding over the floor.
+            Mode::Flee if self.t < TUMBLE * 0.75 => {
+                self.vel *= (-f.dt * 3.5).exp();
+                self.shift(f, self.vel * f.dt);
             }
             Mode::Flee => {
                 let away = flat(self.pos - f.player).normalize_or(-yaw_dir(self.yaw));
@@ -595,6 +608,9 @@ impl Guardian {
     }
 
     fn hunt(&mut self, f: &mut Field, crowd: Vec3, tokens: &mut Tokens, hz: &mut Hazards) {
+        if self.kind == SpawnKind::Captain {
+            return self.command(f, crowd, tokens, hz);
+        }
         if flat(f.player - self.pos).length() > LEASH {
             return self.go(Mode::Patrol);
         }
@@ -615,7 +631,6 @@ impl Guardian {
                 dir * gap * speed + tangent * 0.9
             }
             SpawnKind::Gunner => self.gunner(f, dir, dist, tangent),
-            SpawnKind::Captain => dir * (dist - 6.0).clamp(-2.4, speed) + tangent * 1.7,
             SpawnKind::Hound => dir * (dist - 5.5).clamp(-3.0, speed) + tangent * 3.0,
             SpawnKind::Brute => dir * if dist > 2.6 { speed } else { 0.0 },
             _ => dir * (dist - 4.8).clamp(-2.0, speed) + tangent * 1.3,
@@ -629,15 +644,6 @@ impl Guardian {
             return;
         }
         match self.kind {
-            SpawnKind::Captain if dist > 5.0 && self.sure(f) && tokens.holds(self.id) | tokens.take(self.id) => {
-                // Never two shots in a row, unless she keeps away.
-                if dist > 11.0 || self.attack != Attack::Bolt {
-                    self.aim = f.player + Vec3::Y * 1.1;
-                    self.begin(Attack::Bolt, f, hz);
-                } else {
-                    self.go(Mode::Engage);
-                }
-            }
             SpawnKind::Archer | SpawnKind::Gunner => {
                 // On watch it lets go whoever hangs over the void.
                 let fair = self.watch.is_none() || steer::ground(f.ph, f.player, 4.0).is_some();
@@ -651,12 +657,12 @@ impl Guardian {
                 let bash = self.shield > 0.0 && dist < 3.0 && self.roll() < 0.4;
                 self.begin(if bash { Attack::Bash } else { Attack::Slam }, f, hz);
             }
-            SpawnKind::Sentinel | SpawnKind::Thug | SpawnKind::Captain | SpawnKind::Hound if level && dist < 13.0 && tokens.take(self.id) => self.go(Mode::Engage),
+            SpawnKind::Sentinel | SpawnKind::Thug | SpawnKind::Hound if level && dist < 13.0 && tokens.take(self.id) => self.go(Mode::Engage),
             _ => {}
         }
     }
 
-    fn sure(&self, f: &Field) -> bool {
+    pub(super) fn sure(&self, f: &Field) -> bool {
         self.senses.quiet == 0.0 && steer::visible(f.ph, self.muzzle(), f.player + Vec3::Y * 1.2)
     }
 
@@ -691,13 +697,16 @@ impl Guardian {
 
     /// Sentinel charge towards the player.
     fn engage(&mut self, f: &mut Field, crowd: Vec3, tokens: &mut Tokens, hz: &mut Hazards) {
-        if !self.track(f) {
+        let captain = self.kind == SpawnKind::Captain;
+        if !captain && !self.track(f) {
             return self.give_chase_up(tokens);
         }
-        let to = flat(self.senses.place - self.pos);
+        let to = flat(if captain { f.player } else { self.senses.place } - self.pos);
         let dir = to.normalize_or(yaw_dir(self.yaw));
         self.face(f, dir_yaw(dir), 7.0);
-        self.walk(f, dir * self.speed() * 1.15 * to.length().min(1.0) + crowd * 0.4);
+        // He does not come in a straight line.
+        let weave = if captain { Vec3::Y.cross(dir) * (self.t * 5.5).sin() * self.strafe * 0.7 * (to.length() - 2.5).clamp(0.0, 1.0) } else { Vec3::ZERO };
+        self.walk(f, (dir + weave) * self.speed() * 1.15 * to.length().min(1.0) + crowd * 0.4);
         let (reach, attack) = match self.kind {
             SpawnKind::Hound => (4.4, Attack::Lunge),
             SpawnKind::Thug => (2.0, Attack::Swipe),
@@ -707,12 +716,15 @@ impl Guardian {
             self.begin(attack, f, hz);
         } else if self.t > 3.2 || (f.player.y - self.pos.y).abs() > 2.2 {
             tokens.release(self.id);
+            if captain {
+                return self.call_off();
+            }
             self.cooldown = 1.0;
             self.go(Mode::Hunt);
         }
     }
 
-    fn begin(&mut self, attack: Attack, f: &mut Field, hz: &mut Hazards) {
+    pub(super) fn begin(&mut self, attack: Attack, f: &mut Field, hz: &mut Hazards) {
         self.attack = attack;
         self.hit_done = false;
         self.go(Mode::Windup);
@@ -728,7 +740,12 @@ impl Guardian {
     fn windup(&mut self, f: &mut Field, tokens: &mut Tokens) {
         let w = self.timing().windup;
         let left = w - self.t;
-        self.brake(f);
+        if self.kind == SpawnKind::Captain && self.attack == Attack::Bolt && left > AIM_LOCK && self.sure(f) {
+            // Takes aim on the move.
+            self.walk(f, Vec3::Y.cross(yaw_dir(self.yaw)) * self.strafe * 1.7);
+        } else {
+            self.brake(f);
+        }
         match self.attack {
             Attack::Bolt => {
                 let chest = f.player + Vec3::Y * 1.1;
@@ -762,6 +779,9 @@ impl Guardian {
                 self.hit_done = true;
                 let from = self.muzzle();
                 let dir = (self.aim - from).normalize_or(fwd);
+                if self.kind == SpawnKind::Captain {
+                    return self.blast(f, hz, from, dir, BOLT_SPEED, time.damage);
+                }
                 hz.bolts.push(Bolt { pos: from, vel: dir * BOLT_SPEED, life: 3.0, damage: time.damage, lead: flesh(self.kind) });
                 let lead = flesh(self.kind);
                 f.sfx(if lead { Sfx::Gunshot } else { Sfx::EnemyShot }, from);
@@ -900,12 +920,8 @@ impl Guardian {
                 self.stagger(f, tokens, hz, dir);
             }
         }
-        if captain && self.winded <= 0.0 && matches!(self.mode, Mode::Hunt | Mode::Engage) && self.roll() < 0.35 {
-            tokens.release(self.id);
-            self.winded = WINDED;
-            self.strafe = if self.roll() > 0.5 { 1.0 } else { -1.0 };
-            self.go(Mode::Evade);
-            f.sfx(Sfx::Dodge, self.center());
+        if captain {
+            self.flinch(f, tokens, dealt);
         }
         dealt
     }
@@ -934,6 +950,7 @@ impl Guardian {
         self.guard = 2.6;
         self.vel = flat(dir) * if self.kind == SpawnKind::Brute { 1.5 } else { 5.0 };
         self.rig.kick(dir * 4.0 + Vec3::Y * 1.5);
+        self.tactics.drop_it();
         self.go(Mode::Stagger);
         f.burst(Burst::Dust, self.pos, Vec3::Y);
     }
@@ -944,7 +961,7 @@ impl Guardian {
         if flesh(self.kind) {
             let man = person(self.kind);
             self.go(if man { Mode::Dying } else { Mode::Flee });
-            self.vel = flat(dir) * 2.0;
+            self.vel = flat(dir) * if man { 2.0 } else { 3.4 };
             f.ev.push(Event::EnemyDied(self.id));
             return f.sfx(if man { Sfx::ManDown } else { Sfx::Yelp }, c);
         }
@@ -959,14 +976,14 @@ impl Guardian {
 
     // ---------- Movement ----------
 
-    fn speed(&self) -> f32 {
+    pub(super) fn speed(&self) -> f32 {
         let rage = if self.kind == SpawnKind::Brute && self.shield <= 0.0 { 1.5 } else { 1.0 };
         stats(self.kind).speed * rage
     }
-    fn face(&mut self, f: &Field, yaw: f32, rate: f32) {
+    pub(super) fn face(&mut self, f: &Field, yaw: f32, rate: f32) {
         self.yaw = turn_towards(self.yaw, yaw, rate * f.dt);
     }
-    fn walk(&mut self, f: &mut Field, want: Vec3) {
+    pub(super) fn walk(&mut self, f: &mut Field, want: Vec3) {
         let speed = want.length();
         let goal = if speed > 0.05 { steer::steer(f.ph, self.pos, want / speed, self.radius(), &mut self.side) * speed } else { Vec3::ZERO };
         if speed > 0.05 && goal == Vec3::ZERO {

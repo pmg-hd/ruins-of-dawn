@@ -52,6 +52,10 @@ pub struct Animator {
     pub next_gun: u8,
     /// Walks crouched. `AnimInput` has no field for it, so the owner sets it before `update`.
     pub crouching: bool,
+    /// One weapon for both hands instead of a pistol in each.
+    pub long_gun: bool,
+    /// How far the hands have come together for it.
+    both: f32,
     /// The pistols are in her hands, not in the holsters: the hands pass the holsters when she draws and when she puts them away.
     pub armed: bool,
 
@@ -1006,9 +1010,15 @@ impl Animator {
             r.to(0.0, 0.05, dt);
         }
         if i.fired {
-            self.recoil[self.next_gun as usize].v += 26.0;
-            self.next_gun ^= 1
+            if self.long_gun {
+                self.recoil[0].v += 30.0;
+                self.recoil[1].v += 44.0;
+            } else {
+                self.recoil[self.next_gun as usize].v += 26.0;
+                self.next_gun ^= 1
+            }
         }
+        self.both += (self.long_gun as u8 as f32 - self.both) * (1.0 - fade(0.06, dt));
         if weight < 1e-3 {
             return;
         }
@@ -1032,7 +1042,10 @@ impl Animator {
         let across = Vec3::Y.cross(self.aim_dir).normalize_or(Vec3::X);
         for h in 0..2 {
             let (s, r) = (side(h), self.recoil[h].x);
-            let wrist = eye + self.aim_dir * (0.40 - 0.07 * r) + across * (s * 0.085) + Vec3::Y * (0.02 * r - 0.015);
+            // The right hand holds the grip near the chest, the left one carries the barrel from below.
+            let apart = self.aim_dir * (0.40 - 0.07 * r) + across * (s * 0.085) + Vec3::Y * (0.02 * r - 0.015);
+            let long = if h == 0 { self.aim_dir * (0.43 - 0.05 * r) - across * 0.045 - Vec3::Y * 0.135 } else { self.aim_dir * (0.24 - 0.08 * r) - across * 0.075 - Vec3::Y * 0.10 };
+            let wrist = eye + apart.lerp(long, self.both);
             let barrel = target.map_or(self.aim_dir, |t| (t - wrist).normalize_or(self.aim_dir));
             let barrel = Quat::from_axis_angle(across, -0.38 * r) * if barrel.dot(self.aim_dir) > 0.9 { barrel } else { self.aim_dir };
             // The way there and back leads past the holster on the thigh.

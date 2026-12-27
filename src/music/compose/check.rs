@@ -187,7 +187,11 @@ fn fights_start_quickly_and_end_slowly() {
         assert_eq!(s.piece(), Music::Combat);
         s.run(0.5, mood(Music::Combat));
     }
-    s.run(12.0, mood(Music::Explore));
+    // And when it does end, nothing celebrates it.
+    for _ in 0..28 {
+        s.run(0.5, mood(Music::Explore));
+        assert!(s.player.director().bridges.is_empty() || s.piece() == Music::Combat);
+    }
     assert_eq!(s.player.director().playing(), Some(Music::Explore));
 }
 

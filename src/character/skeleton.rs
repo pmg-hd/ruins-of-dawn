@@ -55,6 +55,10 @@ impl Skeleton {
         self.pos[i] + self.rot[i] * (rest - self.rest[i])
     }
 
+    pub fn parent(&self, i: usize) -> Option<usize> {
+        self.parent[i]
+    }
+
     pub fn rest(&self, i: usize) -> Vec3 {
         self.rest[i]
     }
