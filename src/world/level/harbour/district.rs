@@ -587,7 +587,7 @@ pub fn yard(b: &mut Builder) {
     }
     let model = b.model(m);
     let col = b.hull(a - half, a + half, Surface::Wood);
-    b.level.movers.push(Mover { model, col, a, b: a + S * 9., period: 10., phase: 0. });
+    b.level.movers.push(Mover { requires: None, model, col, a, b: a + S * 9., period: 10., phase: 0. });
     for x in [-34.6, -22.4] {
         for z in [99., 112.6] {
             post(b, vec3(x, 4.7, z), 14.8);

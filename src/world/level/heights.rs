@@ -211,7 +211,9 @@ pub(super) fn post(b: &mut Builder, p: Vec3, dir: Vec3, kind: SpawnKind, zone: u
 
 pub(super) fn terrace(b: &mut Builder, p: Vec3, dir: Vec3, seed: u32, cover: bool, green: bool) {
     let mut g = super::shapes::Buf::default();
-    g.tint = if green {
+    g.tint = if b.level.chapter == crate::chapter::Chapter::Basalt {
+        vec3(0.34, 0.33, 0.41)
+    } else if green {
         vec3(0.65, 0.79, 0.59)
     } else {
         vec3(0.89, 0.93, 1.)
@@ -229,8 +231,15 @@ pub(super) fn terrace(b: &mut Builder, p: Vec3, dir: Vec3, seed: u32, cover: boo
         false,
     );
     b.mesh_hull(&g, Surface::Stone);
-    b.buf(if green { Mat::Rock } else { Mat::Marble }, p)
-        .append(&g, Mat4::IDENTITY);
+    b.buf(
+        if green || b.level.chapter == crate::chapter::Chapter::Basalt {
+            Mat::Rock
+        } else {
+            Mat::Marble
+        },
+        p,
+    )
+    .append(&g, Mat4::IDENTITY);
     b.checkpoint_after(p, dir_yaw(dir), Aabb::around(p, vec3(9., 1., 9.)), None);
     if green || cover {
         let bed = Island {
@@ -493,7 +502,10 @@ pub(super) fn inlet(b: &mut Builder, p: Vec3, sign: f32, well: bool) {
 pub(super) fn bypass(b: &mut Builder, a: Vec3, c: Vec3, width: f32, rise: f32, mat: Mat) {
     let f = (c - a).with_y(0.).normalize();
     let side = Y.cross(f) * width.signum();
-    let u = if b.level.chapter == crate::chapter::Chapter::Pass {
+    let u = if matches!(
+        b.level.chapter,
+        crate::chapter::Chapter::Pass | crate::chapter::Chapter::Basalt
+    ) {
         a + side * 6. + f * 11.
     } else {
         a + side * 12. + f * 4.
@@ -565,5 +577,34 @@ pub(super) fn wheel(b: &mut Builder, hub: Vec3, axis: Vec3, r: f32, drive: Flag,
         axis,
         drive,
         speed: if blades { 1.8 } else { 0.55 },
+    });
+}
+
+// A reversible counterweighted car beside the maintenance walk.
+// Endpoints overlap the banks. A locked carriage rests at its first stop.
+pub(super) fn shuttle(b: &mut Builder, from: Vec3, to: Vec3, drive: Flag, offset: f32) {
+    let dir = (to - from).with_y(0.).normalize();
+    let side = Y.cross(dir) * offset;
+    let a = from + dir * 15. + side - Y * 0.28;
+    let c = to - dir * 15. + side - Y * 0.28;
+    let half = vec3(2.9, 0.28, 2.9);
+    let mut cab = Model::new();
+    buf(&mut cab, Mat::Wood).bevel_box(Frame3::at(Vec3::ZERO), half, 0.07);
+    for k in [-1., 1.] {
+        let p = side.normalize() * k * 2.45;
+        buf(&mut cab, Mat::Wood).tube(&[p, p + Y * 4.], 0.14, 0.12, 8);
+        b.buf(Mat::Trim, a)
+            .tube(&[a + p + Y * 4., c + p + Y * 4.], 0.078, 0.078, 7);
+    }
+    let col = b.hull_at(Frame3::at(a), half, Surface::Wood);
+    let model = b.model(cab);
+    b.level.movers.push(Mover {
+        requires: Some(drive),
+        model,
+        col,
+        a,
+        b: c,
+        period: 16. + a.distance(c) * 0.29,
+        phase: 0.,
     });
 }

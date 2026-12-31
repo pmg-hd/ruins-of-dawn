@@ -17,10 +17,11 @@ pub enum Chapter {
     Pass,
     Roots,
     Mine,
+    Basalt,
 }
 
 impl Chapter {
-    pub const ALL: [Self; 8] = [Self::Prologue, Self::Court, Self::Harbour, Self::Necropolis, Self::Canopy, Self::Pass, Self::Roots, Self::Mine];
+    pub const ALL: [Self; 9] = [Self::Prologue, Self::Court, Self::Harbour, Self::Necropolis, Self::Canopy, Self::Pass, Self::Roots, Self::Mine, Self::Basalt];
 
     /// The parts of the level can be visited in any order: no checkpoint lies "before" another one.
     pub fn open(self) -> bool {
@@ -33,6 +34,7 @@ impl Chapter {
             Self::Pass => ["destination.04.region", "destination.04.title"],
             Self::Roots => ["destination.10.region", "destination.10.title"],
             Self::Mine => ["destination.06.region", "destination.06.title"],
+            Self::Basalt => ["destination.08.region", "destination.08.title"],
             Self::Prologue => ["ui.chapter.prologue", "ui.chapter.prologue_name"],
             Self::Court => ["ui.chapter.court", "ui.chapter.court_name"],
             Self::Necropolis => ["destination.03.region", "destination.03.title"],
@@ -46,6 +48,7 @@ impl Chapter {
             Self::Pass => ["destination.04.relic", "ui.ending.pass"],
             Self::Roots => ["destination.10.relic", "ui.ending.roots"],
             Self::Mine => ["destination.06.relic", "ui.ending.mine"],
+            Self::Basalt => ["destination.08.relic", "ui.ending.basalt"],
             Self::Prologue => ["ui.ending.title", "ui.ending.text"],
             Self::Court => ["ui.ending.court_title", "ui.ending.court_text"],
             Self::Necropolis => ["destination.03.relic", "ui.ending.noon"],
@@ -58,6 +61,7 @@ impl Chapter {
             "pass" => Some(Self::Pass),
             "roots" => Some(Self::Roots),
             "mine" => Some(Self::Mine),
+            "basalt" => Some(Self::Basalt),
             "prologue" => Some(Self::Prologue),
             "court" => Some(Self::Court),
             "necropolis" => Some(Self::Necropolis),

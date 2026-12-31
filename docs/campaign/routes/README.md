@@ -13,6 +13,7 @@ On desktop, run `cargo test --locked --lib bot_canopy_voyage -- --ignored --noca
 | [03](03.txt) | `bot_noon_voyage` | Wind Cut, sled, shadow, balance, drain and oar. The longer route returns to the niche. | 2 |
 | [04](04.txt) | `bot_pass_voyage` | The default route restores heat first and uses the sheltered shelf. The return takes the exposed crossing first and detours to the ladder after thaw. | 2 |
 | [06](06.txt) | `bot_mine_voyage` | The freight ride and the walking trestle share a receiver. Try a failed switch, recall and an overshoot. | 2 |
+| [08](08.txt) | `bot_basalt_voyage` | Quench after the third bell. The return tests recycling and takes the chimney and brine paths. | 2 |
 | [10](10.txt) | `bot_roots_voyage` | Two services release the brake. The return restores the third district and explores the globe and the well. | 2 |
 
 The new gardens and pass use the plan's sector anchors and gated links. The bridges, intakes and hoists use shared moving spans and controls. The older port and necropolis retain their built streets and chambers around the new sectors. The design sheets remain the reference for bespoke machinery, wildlife and final art. These scripted runs exercise known solutions. Record timing, route discovery and landmark recall from first-time players separately under [QA](../qa/README.md).
@@ -30,6 +31,7 @@ The Windows controller runs below finished with zero deaths. Times are simulatio
 | 03 | 825.4 | 945.6 | 5.4 |
 | 04 | 517.6 | 622.7 | 3.6 |
 | 06 | 512.6 | 557.8 | 2.5 |
+| 08 | 496.2 | 538.3 | 2.3 |
 | 10 | 440.2 | 843.4 | 3.6 |
 
 ## Quick checks

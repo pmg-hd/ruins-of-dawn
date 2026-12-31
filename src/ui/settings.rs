@@ -686,7 +686,7 @@ mod tests {
         assert!(!s.passport.unlocked() && s.run.is_none() && s.shelf.is_empty() && !s.blunderbuss);
         assert!(s.departure(Chapter::Court,true).is_none());
         let ids = sun_ids(Chapter::Prologue);
-        assert_eq!(Chapter::ALL.map(|c|sun_ids(c).len()),[5,5,3,2,2,2,2,2]);
+        assert_eq!(Chapter::ALL.map(|c|sun_ids(c).len()),[5,5,3,2,2,2,2,2,2]);
         s.put_run(Run { taken: vec![ids[0],ids[0],ids[4]], checkpoint:10, ..Default::default() });
         s.lang = Lang::Es419;
         assert!(s.write_file(&path));

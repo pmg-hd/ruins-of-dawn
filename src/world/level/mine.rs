@@ -561,6 +561,7 @@ fn inspection_lift(b: &mut Builder) -> Mover {
             .tube(&[p.with_y(-15.), p], 0.54, 0.38, 8);
     }
     Mover {
+        requires: None,
         model,
         col,
         a,

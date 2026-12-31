@@ -278,6 +278,7 @@ impl Walk {
             Chapter::Canopy | Chapter::Pass => true,
             Chapter::Roots => true,
             Chapter::Mine => true,
+            Chapter::Basalt => true,
             Chapter::Prologue => (a..b).contains(&from.z),
             Chapter::Court if self.jumps => (-47.0..-22.0).contains(&from.x) || (39.5..51.0).contains(&from.x),
             // Water everywhere, and its bed below.
@@ -384,6 +385,7 @@ fn rooms() -> &'static [[f32; 6]] {
         Chapter::Canopy | Chapter::Pass => &[],
         Chapter::Roots => &[],
         Chapter::Mine => &[],
+        Chapter::Basalt => &[],
         Chapter::Court => &COURT,
         Chapter::Harbour => &PORT,
         Chapter::Necropolis => &[[24., 0., 24., 48., 12., 48.]],

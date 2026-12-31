@@ -351,9 +351,23 @@ pub enum Flag {
     CopperStamp,
     YardFork,
     YardTub,
+    Pumice,
+    SaltFlap,
+    HeaderTank,
+    HammerLock,
+    RibCart,
+    RibReady,
+    RibSocket,
+    MiddleSpout,
+    GlassCast,
+    SprayShield,
+    SeaValve,
+    VentOpen,
+    ArrestCar,
+    BlackLens,
 }
 impl Flag {
-    pub const ALL: [Flag; 146] = [
+    pub const ALL: [Flag; 160] = [
         Flag::ClearingWon,
         Flag::WestSeal,
         Flag::EastSeal,
@@ -500,6 +514,20 @@ impl Flag {
         Flag::CopperStamp,
         Flag::YardFork,
         Flag::YardTub,
+        Flag::Pumice,
+        Flag::SaltFlap,
+        Flag::HeaderTank,
+        Flag::HammerLock,
+        Flag::RibCart,
+        Flag::RibReady,
+        Flag::RibSocket,
+        Flag::MiddleSpout,
+        Flag::GlassCast,
+        Flag::SprayShield,
+        Flag::SeaValve,
+        Flag::VentOpen,
+        Flag::ArrestCar,
+        Flag::BlackLens,
     ];
     pub fn of(chapter: Chapter) -> impl Iterator<Item = Flag> {
         Self::ALL.into_iter().filter(move |f| *f == Flag::RelicTaken || f.chapter() == chapter)
@@ -513,11 +541,13 @@ impl Flag {
             f if f <= Flag::Trunk => Chapter::Canopy,
             f if f <= Flag::EngravedChime => Chapter::Pass,
             f if f <= Flag::CitySeal => Chapter::Roots,
-            _ => Chapter::Mine,
+            f if f <= Flag::YardTub => Chapter::Mine,
+            _ => Chapter::Basalt,
         }
     }
     pub fn done_by(self) -> u32 {
         match self {
+            Flag::Pumice | Flag::SaltFlap | Flag::HeaderTank | Flag::HammerLock | Flag::RibCart | Flag::RibReady | Flag::RibSocket | Flag::MiddleSpout | Flag::GlassCast | Flag::SprayShield | Flag::SeaValve | Flag::VentOpen | Flag::ArrestCar | Flag::BlackLens => u32::MAX,
             Flag::TipBridge | Flag::LampGrate | Flag::PumpDrain | Flag::Ratchet | Flag::RailUp | Flag::InspectMirror | Flag::ShortRail | Flag::BellTest | Flag::Dispatch | Flag::HandBrake | Flag::LoadAshore | Flag::CableLoop | Flag::JawLift | Flag::SafetyCatch | Flag::CopperStamp | Flag::YardFork | Flag::YardTub => u32::MAX,
             Flag::CanalPaddle | Flag::FlourGate | Flag::Mill | Flag::WheelPath | Flag::Duct | Flag::Inlet | Flag::Outlet | Flag::Fan | Flag::WindPath | Flag::Vine | Flag::Basket | Flag::GardenRoot | Flag::Service | Flag::ArchivePower | Flag::AllWards | Flag::Brake | Flag::Globe | Flag::Wave | Flag::LeafStone | Flag::NamesLift | Flag::Sleeve | Flag::WellCap | Flag::CitySeal => u32::MAX,
             Flag::BellRope | Flag::Stove | Flag::Cloth | Flag::Heat | Flag::Vent | Flag::Trap | Flag::Flue | Flag::LowBaffle | Flag::HighBaffle | Flag::Thaw | Flag::WindDrive | Flag::Ladder | Flag::BellStop | Flag::EngravedChime => u32::MAX,
@@ -622,6 +652,7 @@ pub struct Conduit {
 }
 #[derive(Clone, Copy, Debug)]
 pub struct Mover {
+    pub requires: Option<Flag>,
     pub model: usize,
     pub col: usize,
     pub a: Vec3,
@@ -789,6 +820,7 @@ pub struct Level {
     pub levers: Vec<LeverDef>,
     pub items: Vec<Item>,
     pub item_locks: BTreeMap<usize,Flag>,
+    pub molds: Option<super::basalt::Molds>,
     pub stock: Option<super::mine::Stock>,
     pub well: Option<(usize,usize)>,
     pub triggers: Vec<TriggerDef>,

@@ -204,7 +204,7 @@ pub fn sliding_slab(b: &mut Builder, from: Vec3, to: Vec3, period: f32, phase: f
     let (pa, pb) = (from + down, to + down);
     let col = b.hull(pa - half, pa + half, Surface::Stone);
     b.footprints.pop();
-    b.level.movers.push(Mover { model, col, a: pa, b: pb, period, phase });
+    b.level.movers.push(Mover { requires: None, model, col, a: pa, b: pb, period, phase });
 }
 
 fn shaft(b: &mut Builder) {

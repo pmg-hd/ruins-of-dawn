@@ -65,6 +65,7 @@ pub fn environment(chapter: Chapter, p: Vec3) -> Environment {
         Chapter::Pass => return super::pass::environment(),
         Chapter::Roots => return super::roots::environment(),
         Chapter::Mine => return super::mine::environment(),
+        Chapter::Basalt => return super::basalt::environment(),
         Chapter::Necropolis => return super::necropolis::environment(p),
         Chapter::Court => return super::court::environment(p),
         Chapter::Harbour => return super::harbour::environment(p),
@@ -109,6 +110,7 @@ pub fn kill_height(chapter: Chapter, p: Vec3) -> f32 {
     if matches!(chapter, Chapter::Canopy | Chapter::Pass) { return -12.; }
     if chapter == Chapter::Roots { return -26.; }
     if chapter == Chapter::Mine { return -12.; }
+    if chapter == Chapter::Basalt { return -12.; }
     if chapter == Chapter::Necropolis { return -14.; }
     if chapter.open() {
         return super::court::kill_height(p);

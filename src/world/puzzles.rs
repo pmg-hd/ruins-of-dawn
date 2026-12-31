@@ -26,6 +26,7 @@ enum Fight {
 pub(super) struct State {
     pub time: f32,
     pub well_time: f32,
+    pub kiln: super::level::basalt::Kiln,
     pub traffic: super::level::mine::Traffic,
     pub scales: super::level::necropolis::Scales,
     pub bells: super::level::harbour::Bells,
@@ -126,7 +127,7 @@ impl State {
         self.flags.contains(&f)
     }
     pub fn platform(&self, m: &Mover) -> Vec3 {
-        if self.has(Flag::ClockStopped) { m.a } else { mover_pos(m, self.time) }
+        if self.has(Flag::ClockStopped) || m.requires.is_some_and(|f| !self.has(f)) { m.a } else { mover_pos(m, self.time) }
     }
     pub fn powered(&self, p: Power) -> bool {
         match p {
@@ -158,6 +159,10 @@ impl World {
             let p = self.state.traffic.car(&self.state.flags);
             ph.set_pose(self.cols[stock.collider], p, super::level::mine::heading());
             self.usables[stock.brake as usize].pos = p + super::level::mine::brake_pos();
+        }
+        if self.level.molds.is_some() {
+            if self.state.has(Flag::SaltFlap) { self.state.well_time = (self.state.well_time - dt).max(4.); }
+            self.state.kiln.tick(self.state.time, dt, player, ev);
         }
         self.move_platforms(ph);
         self.move_gates(dt, ph, ev);
@@ -466,6 +471,7 @@ impl World {
                     u.kind = UseKind::Device(d);
                     u.enabled = self.state.traffic.enabled(d, flags);
                 }
+                UseKind::Device(d) if self.level.molds.is_some() => u.enabled = self.state.kiln.ready(d, flags),
                 UseKind::Device(d) => u.enabled = d.ready(flags),
                 UseKind::Tomb(c) => u.enabled = c.ready(flags),
                 UseKind::Port(c) => u.enabled = c.ready(flags),
@@ -504,6 +510,11 @@ impl World {
             }
             UseKind::Device(d) if self.level.stock.is_some() => {
                 if self.state.traffic.use_control(d, u.pos, &mut self.state.flags, ev) {
+                    ev.push(Event::Progress(self.state.checkpoint));
+                }
+            }
+            UseKind::Device(d) if self.level.molds.is_some() => {
+                if self.state.kiln.operate(d, u.pos, &mut self.state.flags, ev) {
                     ev.push(Event::Progress(self.state.checkpoint));
                 }
             }
@@ -630,9 +641,12 @@ impl World {
             ph.set_pose(self.cols[stock.collider], p, super::level::mine::heading());
             self.usables[stock.brake as usize].pos = p + super::level::mine::brake_pos();
         }
-        s.well_time = if self.level.stock.is_some() {
+        s.well_time = if self.level.molds.is_some() {
+            if s.has(Flag::SaltFlap) { 4. } else { 6. }
+        } else if self.level.stock.is_some() {
             if s.has(Flag::PumpDrain) { 4. } else { 6. }
         } else if s.has(Flag::CitySeal) { 6. } else { 0. };
+        s.kiln.reset(&s.flags);
         s.bells.reset(&s.flags, &s.taken);
         s.scales.reset(&s.flags);
         for fig in &self.level.figures {

@@ -2910,6 +2910,7 @@
   },
   {
     "id": "08",
+    "chapter": "basalt",
     "title": "Black Glass Island",
     "goal": "Read a cooling cycle and cast a path over the crater.",
     "rooms": {
