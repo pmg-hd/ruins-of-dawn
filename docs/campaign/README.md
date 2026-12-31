@@ -1,8 +1,16 @@
-# Ruins of Dawn · Kaia's atlas
+# Ruins of Dawn
 
-**Scope** · Four chapters are playable, including the bell route in Marenza and the Dune Necropolis. The eight grey expeditions and [Kaia's house](Kaia-home.md) are design work for a later phase. The atlas opens when Kaia completes the memory of Aethra. From there she can retrace a journey or open any available page.
+**Expedition atlas · Edition 2.0 · English production brief**
 
-This specification adapts the expedition design book v1.2 to [the existing game](../ARCHITECTURE.md). The [world map](World-map.md) covers access, travel, localization and saves. The [field guide](Field-guide.md) covers construction, movement, encounters and playtesting. The linked level sheets contain solutions and secret routes. Keep those and the diagrams out of player-facing screens.
+Build places that players can learn by sight. At the beginning, let them glimpse something they cannot reach. By the end, they should recognize it from the opposite side and know how to get home.
+
+This edition replaces the old compact 36 m grid, chapter times and route orders. Keep the original game, prologue, Court, canonical save IDs, story rewards and current art direction. The plans, concept paintings and solutions in this book are for development only. The player sees the world selector between trips. No expedition has a local map.
+
+## Game integration
+
+The proposal catalog covers eleven pins. The game retains a twelfth pin for the Court and keeps [Kaia's home](Kaia-home.md) outside the selector. Numbers are survey IDs. Keep the save names below. The starter catalogs under locales are reference text. The shipped translations live under assets/i18n, with es.json for Argentina. Only implemented destinations can start a trip.
+
+[Controller reviews](routes/README.md) include the pre-expansion surveys for [Marenza](routes/02.md) and [the Necropolis](routes/03.md). The existing review keys in campaign.json continue to select their tests. Treat design distances as targets. Record human results under qa separately.
 
 ## Reading the story out of order
 
@@ -22,27 +30,76 @@ The chapter cards locate an event in Kaia's life. The player chooses the order i
 - The canonical line `say.secret` calls the rare pickups **Mum's little suns** in English and **solcitos de mamá** in both Spanish dialects. Keep their sound, effect and permanent credit. Aethra's seals and the Court's three sun mechanisms belong to their puzzles. They never consume a collectible. Gems, weapon loads, the blunderbuss and local relics have separate accounting.
 - Use [the chapter definitions](../../src/chapter.rs), [world rules](../../src/world/level/mod.rs) and the dialogue and endings in [English](../../assets/i18n/en.json), [neutral Spanish](../../assets/i18n/es-419.json) and [Argentine Spanish](../../assets/i18n/es.json) to check these beats. Preserve all three shipped save keys across locale and content changes.
 
-## Ten design briefs
+## Start here
 
-Numbers identify design sheets only. **00** refers to the existing prologue. **01** is a separate jungle. **02** revises the existing port in place. **03** is a necropolis distinct from the Court. There are twelve atlas destinations in total, including the Court. The house sits outside this count.
+1. Read the acceptance contract and terrain notes. Start with the short desert build and Marenza. Preserve and extend their existing playable structures. The 10 designs below expand to 141 sectors including 60 new areas. The prologue and Court remain outside this redesign.
+2. Match the campaign JSON to the actual loader and movement values. Work in a staging copy. Place the landmarks, terrain and branch returns at scale, then walk the routes before authoring detail. Reconnect legacy puzzles according to the revised schedule. The sector dimensions are adjustable after testing. Keep the route choices and distant consequences.
+3. Capture a run, reverse the branches, test every sun after clearing, and invite blind play. Record real results. A working gate graph does not prove that a level takes half an hour.
+4. The source ZIP also includes a standalone Atlas.html. This directory contains individual Markdown briefs, editable SVGs, full-size visual references, campaign and locale files, tests and blank QA sheets. On desktop open the HTML offline. Use the raw files for implementation.
 
-| Sheet | What changes in the space | Local object and its first clue | Minutes |
-|---|---|---|---:|
-| [01 · The Hanging Rain](levels/01.md) | Two feeders bring a folded stair up through a canopy garden. | The bronze seed repeats a split leaf on the cups. Keep it distinct from the seed planted in the Court. | 30 |
-| [02 · Bells Below the Quay](levels/02.md) | Follow bell ropes above and below the existing canals of Marenza. | The tide bell repeats the procession mural. The third page aboard the *Aurora* remains the required find. | 36 |
-| [03 · The Weight of Noon](levels/03.md) | Move a monument's shadow across the burial ground to balance a gate. | Four studs identify the obsidian oar in the boat relief. | 33 |
-| [04 · The Thawing Choir](levels/04.md) | Route steam through a cloister and use shelter between gusts. | The chime's two channels echo the choir pipes. | 30 |
-| [05 · Houses of Air](levels/05.md) | Trap air under the roofs of a drowned port. | A whale mosaic identifies the keeper's mother-of-pearl compass. Kaia keeps wearing her own. | 34 |
-| [06 · The Last Ore Train](levels/06.md) | Restore a route on foot and ride it through the mine. | The assay stamp left impressions on the test tubs. | 33 |
-| [07 · The Castle That Turns](levels/07.md) | Read the same gallery from opposite sides as it turns. | The ivory rook carries all three gate crests. | 34 |
-| [08 · Black Glass Island](levels/08.md) | Cast and cool a crossing above a crater. | Ridges on the plates left a scar on the glass lens. | 34 |
-| [09 · The Sky in Pieces](levels/09.md) | Change the light and the viewpoint to recover a constellation. | The astrolabe recreates the projected bird. | 34 |
-| [10 · The City Under Roots](levels/10.md) | Restart any two of three districts. The third remains open for exploration. | The city seal marks all three services. Any player may choose this page first after Aethra. | 35 |
+## Package navigation
 
-The **333 minutes** budget covers these ten proposed main routes only. It excludes Aethra, the Court, flights, secrets, room G in 04 and the third district in 10. Count Marenza once. Allow roughly 4–9 additional minutes for the two optional detours in a new expedition. Measure Marenza's three detours separately. Record actual first clears in the [playtest sheet](Playtest.csv).
+[Acceptance](Acceptance.md) · [Landscape and wildlife](Ecology.md) · [Field guide](Field-guide.md) · [Concept art](Visual-development.md) · [World selector](World-map.md) · [Playtest instructions](qa/README.md)
 
-## From a sheet to a playable level
+Run `python validate.py`, `python validate_world.py` and `python validate_layout.py` in this directory. The final command audits reference distances, state and document consistency. For actual field results run `python qa/score.py`. The supplied empty sheet must return UNTESTED. Python 3 standard library only.
 
-1. Start each future prototype with an observable change to a familiar landmark. Run the route with only the equipment available after Aethra. The [graph](campaign.json) records room centres, time budgets, legal links, required flags, encounter choices, pickup routes by room and failure tests. The illustrated sheets describe the actions. Neither file spawns content.
-2. Check both feeder orders in 01, air and safe returns in 05, all six ordered district pairs in 10 and a walkable fallback for the mine cart in 06. Measure proposed water and movement mechanics against the actual controller before relying on them.
-3. For each release, verify an uninterrupted clear, returns from each safe checkpoint and all secrets after completion. Include old saves, out-of-order trips and all three languages. Only expose a playable action once the chapter loader, collision, camera, persistence and control tests pass. Use the [Marenza migration](levels/02.md#save-migration) and [controller routes](routes/README.md) as a worked example.
+| Design | Biome | Sectors | XY projection | Z span |
+|---|---|---:|---:|---:|
+| [01 · The Hanging Rain](levels/01.md) | Canopy / rivers and hanging gardens | 14 | 2,302 m | 57 m |
+| [02 · Bells Below the Quay](levels/02.md) | Marenza / lagoon and maritime gardens | 15 | 1,857 m | 26 m |
+| [03 · The Weight of Noon](levels/03.md) | Dune necropolis / wind, stone and groundwater | 14 | 2,021 m | 52 m |
+| [04 · The Thawing Choir](levels/04.md) | High pass / alpine thaw | 14 | 1,985 m | 111 m |
+| [05 · Houses of Air](levels/05.md) | Drowned harbor / tidal limestone | 14 | 1,980 m | 26 m |
+| [06 · The Last Ore Train](levels/06.md) | Copper gorge / broken strata | 14 | 2,092 m | 50 m |
+| [07 · The Castle That Turns](levels/07.md) | Sea cliffs / split limestone keep | 14 | 2,217 m | 57 m |
+| [08 · Black Glass Island](levels/08.md) | Ash coast / basalt terraces | 14 | 1,932 m | 101 m |
+| [09 · The Sky in Pieces](levels/09.md) | Cloud ridge / mirrored terraces | 14 | 2,198 m | 108 m |
+| [10 · The City Under Roots](levels/10.md) | Buried canopy / karst megacity | 14 | 1,746 m | 93 m |
+
+## Reading the plates
+
+Plan axes are X east, Y south, Z up, in metres relative to a local datum. North is up. Each view uses a consistent XY scale and a 100 m ruler. A ring marks an orientation landmark. Sector symbols are not walls. Minor bends improve drawing legibility. Read labels in the index and review the actual lane schedule. A dashed segment requires a persistent state. Rust identifies a return route or alternate connection. Vertical profiles follow one solution with horizontal distance in plan and exaggerated height. Small puzzle plates show relationships only.
+
+Block ordinary working areas around 30 × 24 m, main courts around 56 × 44 m and shafts around 20 × 20 m. Dry approaches need generous camera clearance. Keep narrow entrances short and provide a view past their exit. A line between anchors describes a landscape interval, never a prescribed straight corridor. Where lines cross without a shared sector, separate the floors or bend behind terrain. Keep at least 5 m clear plus structure at an overpass. Split steep rises into shelves, ramps and lifts. Place a rest every 4–6 m of technical climbing.
+
+The diagram for each lane shows its lasting state only. Many actions are physical results of traversal, such as freeing a sail, riding a bucket or catching a moving platform. Do not add a generic lever at every new sector. A triggered state can be a permanently lowered ladder. Keep intermediate crossings reversible. Let optional approaches bypass hazards while preserving all required progression.
+
+- **CP** marks a safe entrance landing. Save on dry ground before the next risk, then update the same snapshot after each durable local change. A is always the initial spawn.
+- **Grass** denotes tall stealth cover and **Fauna** marks a habitat. **W** identifies meaningful swimming or water interaction. Small runoff pools can exist elsewhere. **Hk** identifies hook work. **P** identifies the featured mechanism. **!** marks an encounter candidate. **Sun** marks the start of a secret route.
+- Lanes are reversible after opening. A drop, tram or ride includes an adjacent ladder or return path even if the route description only mentions the forward motion. A locked shortcut opens from the completing side. Do not expose a lever through its closed gate. Open lanes may still require local traversal or reversible controls.
+- Award a flag only when its named action succeeds. Visiting a room never grants it. A room requirement gates completion inside the room. A two-letter requirement gates both directions of the link. Plus means AND. Slash separates alternatives. Evaluate AND first. A local puzzle solved before its inputs arrive keeps its configuration and rechecks when an input changes.
+- The abstract graph collapses moving platforms and local resets into room actions. A crossing line on the map is never a door. The final relic in H commits on pickup. Allow free exploration afterward and end only at the indicated exit.
+
+## Teaching without instructions
+
+Use three beats. First put a small working example on the path, then require an intentional change, then combine the rule with a familiar movement. Give an experiment a visible result within one second. A player who guesses wrong should be able to explain what changed. Keep the first working example reusable. Let the player operate a mechanism from the side where its consequence is visible.
+
+At every entrance provide a stable landmark, a near affordance and a trace of the destination. Examples include a wet stripe ending above a dry pool, a worn groove beneath a cart or a taut bell rope disappearing over a roof. Repeat material language across rooms. Avoid objective arrows, painted paths, mandatory dialogue, automatic solutions and forced camera cuts. Optional assistance can replay a sound or briefly frame a previously observed moving part on request. Provide motion and shape equivalents for audio and hue clues. Respect existing accessibility settings.
+
+On returning through a solved space, change what the player can do there. A raised platform, exposed passage or new sightline should save at least one traversal. Limit simple retracing to 45 seconds. If a puzzle takes too long, test the sightline and the readability of its response before changing its solution.
+
+## Traversal lab
+
+Measure the current controller at 30 and 60 fps, with touch, keyboard and pad. Let J be the shortest repeatable running jump across these tests, R the shortest reliable grapple lock distance and T the shortest full breath time. Record ten attempts per configuration on a test lane. Use the largest span passed eight times in each configuration, then take the minimum across devices. Use existing limits if tighter.
+
+- Start ordinary gaps at 0.62 J, final jumps at 0.78 J and optional challenges at 0.86 J. Give a 4 m approach and at least a 3 × 4 m landing, enlarged on touch if necessary. Never require a blind backward jump. Offer a visible lower recovery route.
+- Put the first hook within 0.70 R at takeoff. Expose it for at least 1.2 seconds on approach. Use the same forged ring and worn suspension marks throughout. Clear the rope arc and the camera. Reject targets through walls. Retain the chosen hook until release. Bias the next selection toward the receiving ledge, with manual aim still possible.
+- Begin a swing test with the pivot 5 m forward and 6 m up from the takeoff edge, adjusting both to the measured range. Put the landing 4 m beyond the pivot projection, 1 m lower than takeoff. Sweep the capsule along the simulated arc before decorating. Include ±15 degrees of yaw and an early and late release. Target a 0.4 s usable release window. Add a resting platform before a second swing.
+- Keep a first submerged leg under 0.35 T, later legs below 0.55 T and secret legs below 0.65 T, including interaction and turning. Time each direction from a stationary start. A return without air counts in the same leg. Before a blind branch show air, a light shaft or a trail back. Add a pocket when the measured swim exceeds budget. Never save underwater or require a fight while breath drains.
+- Keep the last safe ledge within 12 seconds after a common fall. Reserve lethal drops for clearly exposed edges with a recent dry save. Keep moving mechanisms deterministic under variable frame time. Use forgiving trigger depth and timed grace on contact with the lip.
+- Preserve the existing wet outfit effect. If the hair already supports wetness, drive its response from the same water state. Verify readability of the blonde silhouette against bright surfaces. Keep hair, spray and foreground leaves out of the hook reticle. On low graphics show the essential clue through mesh movement or an opaque decal even with reflections, shadows and particles disabled.
+
+### Individual movement checks
+
+| Map | Hook geometry and recovery | Water and visibility |
+|---|---|---|
+| 01 | Offset the second pivot 25° right. The first shelf must hold an idle player. | Put a dry ledge beneath the stair before enabling the spill. Keep the D shaft visible from the root fan. |
+| 02 | Line up D along the roof ridge. Disable hook targets on decorative laundry poles. | Keep the bridge underpass short. The nave has two legs divided by the chapel. |
+| 03 | Offset the C trench swing away from the darts. Park the H ring beyond the curved bow. | The breathing statue has a dry chin ledge above both water states. |
+| 04 | Align D downwind. At H start the lull with the bell, visible cloth and a swinging weight. | A single kitchen dive links two warm surfaces. No freezing or stamina penalty. |
+| 05 | D faces across the cistern. At H let the hook face inland so a miss avoids the outflow. | Require a full refill at the market and customs roofs. Split the vertical climb at the midpoint shelf. |
+| 06 | Mechanically lock the crane before it can be targeted. A bucket at H rests against a bumper. | Show the pump wheel through the clear side of the rail bed. Leave a permanent ladder at low water. |
+| 07 | Use the banner crossbar above the cases. At H the perch projects outside the battlement. | Keep an air gap behind the tomb. Surface before turning the key. |
+| 08 | Place the D hook on the frame, clear of the hammer. F starts on the last cold rib. | Separate the sea cave and hot runoff with continuous rock. No ambiguous swimmable lava. |
+| 09 | Let E target the overhead attachment from both balconies. Keep the H gap visible as the dome opens. | Back the crescent with a physical floor mosaic for players without real-time reflections. |
+| 10 | Align D with the stopped axle. Turn the second E swing 45° after the rest. At G aim toward the inside wall. | Put the C oven mouth directly above the submerged exit. At H keep the last landing above the high-water mark. |

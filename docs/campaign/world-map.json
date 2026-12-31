@@ -1,0 +1,198 @@
+{
+  "version": "2.0",
+  "initialDestination": "00",
+  "unlockEvent": "prologue.completed",
+  "afterUnlock": "all_including_prologue",
+  "languages": [
+    "en",
+    "es-419",
+    "es-AR"
+  ],
+  "destinations": [
+    {
+      "id": "00",
+      "titleKey": "destination.00.title",
+      "regionKey": "destination.00.region",
+      "teaserKey": "destination.00.teaser",
+      "revisitable": true,
+      "requires": [
+        "prologue.completed"
+      ],
+      "sunSource": "existing_manifest",
+      "relicSource": "canonical_if_available"
+    },
+    {
+      "id": "01",
+      "titleKey": "destination.01.title",
+      "regionKey": "destination.01.region",
+      "teaserKey": "destination.01.teaser",
+      "revisitable": true,
+      "requires": [
+        "prologue.completed"
+      ],
+      "sunSource": "existing_manifest",
+      "relicSource": "canonical_if_available",
+      "relicKey": "destination.01.relic",
+      "proposedSunIds": [
+        "rod.01.sun.1",
+        "rod.01.sun.2"
+      ]
+    },
+    {
+      "id": "02",
+      "titleKey": "destination.02.title",
+      "regionKey": "destination.02.region",
+      "teaserKey": "destination.02.teaser",
+      "revisitable": true,
+      "requires": [
+        "prologue.completed"
+      ],
+      "sunSource": "existing_manifest",
+      "relicSource": "canonical_if_available",
+      "relicKey": "destination.02.relic",
+      "proposedSunIds": [
+        "rod.02.sun.1",
+        "rod.02.sun.2",
+        "rod.02.sun.3"
+      ]
+    },
+    {
+      "id": "03",
+      "titleKey": "destination.03.title",
+      "regionKey": "destination.03.region",
+      "teaserKey": "destination.03.teaser",
+      "revisitable": true,
+      "requires": [
+        "prologue.completed"
+      ],
+      "sunSource": "existing_manifest",
+      "relicSource": "canonical_if_available",
+      "relicKey": "destination.03.relic",
+      "proposedSunIds": [
+        "rod.03.sun.1",
+        "rod.03.sun.2"
+      ]
+    },
+    {
+      "id": "04",
+      "titleKey": "destination.04.title",
+      "regionKey": "destination.04.region",
+      "teaserKey": "destination.04.teaser",
+      "revisitable": true,
+      "requires": [
+        "prologue.completed"
+      ],
+      "sunSource": "existing_manifest",
+      "relicSource": "canonical_if_available",
+      "relicKey": "destination.04.relic",
+      "proposedSunIds": [
+        "rod.04.sun.1",
+        "rod.04.sun.2"
+      ]
+    },
+    {
+      "id": "05",
+      "titleKey": "destination.05.title",
+      "regionKey": "destination.05.region",
+      "teaserKey": "destination.05.teaser",
+      "revisitable": true,
+      "requires": [
+        "prologue.completed"
+      ],
+      "sunSource": "existing_manifest",
+      "relicSource": "canonical_if_available",
+      "relicKey": "destination.05.relic",
+      "proposedSunIds": [
+        "rod.05.sun.1",
+        "rod.05.sun.2"
+      ]
+    },
+    {
+      "id": "06",
+      "titleKey": "destination.06.title",
+      "regionKey": "destination.06.region",
+      "teaserKey": "destination.06.teaser",
+      "revisitable": true,
+      "requires": [
+        "prologue.completed"
+      ],
+      "sunSource": "existing_manifest",
+      "relicSource": "canonical_if_available",
+      "relicKey": "destination.06.relic",
+      "proposedSunIds": [
+        "rod.06.sun.1",
+        "rod.06.sun.2"
+      ]
+    },
+    {
+      "id": "07",
+      "titleKey": "destination.07.title",
+      "regionKey": "destination.07.region",
+      "teaserKey": "destination.07.teaser",
+      "revisitable": true,
+      "requires": [
+        "prologue.completed"
+      ],
+      "sunSource": "existing_manifest",
+      "relicSource": "canonical_if_available",
+      "relicKey": "destination.07.relic",
+      "proposedSunIds": [
+        "rod.07.sun.1",
+        "rod.07.sun.2"
+      ]
+    },
+    {
+      "id": "08",
+      "titleKey": "destination.08.title",
+      "regionKey": "destination.08.region",
+      "teaserKey": "destination.08.teaser",
+      "revisitable": true,
+      "requires": [
+        "prologue.completed"
+      ],
+      "sunSource": "existing_manifest",
+      "relicSource": "canonical_if_available",
+      "relicKey": "destination.08.relic",
+      "proposedSunIds": [
+        "rod.08.sun.1",
+        "rod.08.sun.2"
+      ]
+    },
+    {
+      "id": "09",
+      "titleKey": "destination.09.title",
+      "regionKey": "destination.09.region",
+      "teaserKey": "destination.09.teaser",
+      "revisitable": true,
+      "requires": [
+        "prologue.completed"
+      ],
+      "sunSource": "existing_manifest",
+      "relicSource": "canonical_if_available",
+      "relicKey": "destination.09.relic",
+      "proposedSunIds": [
+        "rod.09.sun.1",
+        "rod.09.sun.2"
+      ]
+    },
+    {
+      "id": "10",
+      "titleKey": "destination.10.title",
+      "regionKey": "destination.10.region",
+      "teaserKey": "destination.10.teaser",
+      "revisitable": true,
+      "requires": [
+        "prologue.completed"
+      ],
+      "sunSource": "existing_manifest",
+      "relicSource": "canonical_if_available",
+      "relicKey": "destination.10.relic",
+      "proposedSunIds": [
+        "rod.10.sun.1",
+        "rod.10.sun.2"
+      ]
+    }
+  ],
+  "localMap": false,
+  "worldSelectorOnly": true
+}

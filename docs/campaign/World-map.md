@@ -1,25 +1,20 @@
 # World map and return trips
 
-The prologue opens directly. Its canonical ending unlocks the atlas for that save. Show the existing chapters and the planned destinations together. Let the player choose any available destination after the prologue, including Aethra itself. Returning to the atlas always leaves the choice to the player.
+**Binding campaign rule** · New Game enters the existing prologue directly. Hide the map and block all shortcuts to it until the prologue's canonical ending has been committed. Finishing it opens the selector immediately. From then on all ten expeditions and the prologue itself are selectable in any order. No relic thresholds, adjacent-route requirements, difficulty locks or sun quotas. Never auto-launch the next numbered chapter.
 
-| State | When it applies | Result |
-|---|---|---|
-| Locked | Aethra's ending has yet to be committed. | Hide the picker and block its shortcuts. New Game enters Aethra and Continue resumes it. |
-| Available | This profile has completed Aethra and the destination has a playable chapter. | Let the player inspect the card, travel, resume a saved trip or revisit a completed chapter. |
-| Unavailable | The destination is still a design proposal. | Once the atlas opens, show a grey pin and list entry with a localized explanation. Allow inspection. Disable travel through every input path and preserve the active run. |
+The numbers are internal reference keys. 00 is a proposed alias for the existing prologue. 01 is a separate jungle expedition. Bind 02 to the current Venetian slot once its new layout passes migration tests. Preserve any other shipped destinations by stable ID and give them the same post-prologue access. Do not create duplicates or silently drop existing maps. Treat the waterfall title, map regions and pins as creative proposals. Existing narrative, pickup counts and saved inventory remain authoritative.
 
-Availability is independent of the cleared stamp, collection progress and best time. A chapter needs no currency, sun quota, relic threshold, neighboring clear or difficulty unlock. A future release can add one destination without changing the prerequisites of the others.
+**Selector boundary** · This is a destination picker only. Returning here ends or suspends a run at a safe point. Never use a map button to open a local plan or display Kaia inside a sector. Keep all existing destinations, including La Corte Enterrada, in addition to new designs. Match by canonical slot. Marenza retains three suns, the third page, its boss, the trabuco grant and the Aurora. Local map assets stay in the design package.
 
 ## Destination names
 
-Use the [existing chapter identities](README.md#reading-the-story-out-of-order) for the four playable entries. The labels at left below are internal catalog keys. The player sees localized names. `00` maps to `prologue`, `court` has its own entry, `02` maps to `harbour` and `03` maps to `necropolis`. The [bell district](levels/02.md) keeps the original pin on Marenza's lagoon.
+The atlas lists recommended display strings in English, neutral Latin American Spanish and Argentine Spanish. Reuse a title across dialects wherever it reads naturally. Localize the instructions and Kaia’s voice independently.
 
-| Key | English | Español (neutro) | Español (Argentina) |
+| ID | English | Español (neutro) | Español (Argentina) |
 |---|---|---|---|
 | 00 | The Heart of Dawn | El Corazón del Alba | El Corazón del Alba |
-| court | The Buried Court | La Corte Enterrada | La Corte Enterrada |
-| 02 | Bells Below the Quay | Campanas bajo el muelle | Campanas bajo el muelle |
 | 01 | The Hanging Rain | La lluvia suspendida | La lluvia suspendida |
+| 02 | Bells Below the Quay | Campanas bajo el muelle | Campanas bajo el muelle |
 | 03 | The Weight of Noon | El peso del mediodía | El peso del mediodía |
 | 04 | The Thawing Choir | El coro del deshielo | El coro del deshielo |
 | 05 | Houses of Air | Casas de aire | Casas de aire |
@@ -31,12 +26,11 @@ Use the [existing chapter identities](README.md#reading-the-story-out-of-order) 
 
 ### Regions on the map
 
-| Key | English | Español (neutro) | Español (Argentina) |
+| ID | English | Español (neutro) | Español (Argentina) |
 |---|---|---|---|
-| 00 | Aethra | Aethra | Aethra |
-| court | The Oasis | El oasis | El oasis |
-| 02 | Marenza | Marenza | Marenza |
+| 00 | Mist Valley | Valle de la Niebla | Valle de la Niebla |
 | 01 | Canopy Gardens | Jardines de las Alturas | Jardines de las Alturas |
+| 02 | Marenza | Marenza | Marenza |
 | 03 | Dune Necropolis | Necrópolis de las Dunas | Necrópolis de las Dunas |
 | 04 | White Pass | Paso Blanco | Paso Blanco |
 | 05 | Sunken Harbor | Puerto Sumergido | Puerto Sumergido |
@@ -48,14 +42,12 @@ Use the [existing chapter identities](README.md#reading-the-story-out-of-order) 
 
 ## From the first launch to the return flight
 
-The following tables and release checks describe the target experience. Keep unavailable destinations inert throughout development. Flight refinements, discovery volumes, journal and gallery entries can be added as the corresponding content becomes available.
-
 | State | Event | Result |
 |---|---|---|
 | New slot | Start | Load the prologue directly, no departure screen. |
 | Prologue unfinished | Continue | Restore its checkpoint. Pause can save and quit to title. No destination picker. |
 | First prologue clear | Original ending succeeds | Save completion, rewards and map unlock atomically. Focus the prologue pin and pan out to the world. No fake flight. |
-| On map | Select a pin or list item | Open its expedition card. Moving focus costs nothing. Confirm an enabled primary action to load. A grey entry never starts travel. |
+| On map | Select a pin or list item | Open its expedition card. Moving focus costs nothing. Confirm the primary action to load. |
 | On map | Quit and continue | Return to the map with the last focused pin, zoom and filters restored. |
 | In an expedition | Continue from title | Resume that expedition directly. No repeated flight or progress reset. |
 | In an expedition | Return to map | Confirm, persist the latest safe checkpoint and all earned items, then return. A canceled prompt changes nothing. |
@@ -85,17 +77,15 @@ Place fictional regions according to biome and existing art direction. Anchor th
 
 Use a separate profile per save slot. Persist the completed prologue flag, current scene, last visited ID, focused ID, canonical inventory and a table keyed by destination ID. Each entry has first-clear status, stable pickup and discovery sets, relic ownership, best time and a resumable local run. Keep temporary puzzle positions and temporary enemies in that run. Derive map access from the prologue flag. Never derive it from the current locale, array index or selected destination.
 
-Keep the chapter keys in the active run and shelf of [settings](../../src/ui/settings.rs). Give new destinations independent namespaces when built. The [campaign graph](campaign.json) uses design flags only. A room code or pickup index on a drawing must never be interpreted as an existing save ID.
-
 Commit a rare pickup immediately with an idempotent ID. Merge collection sets on checkpoint restore. A fall, early departure, suspend or replay cannot erase or duplicate a pickup. A revisit retains cleared status, shortcuts and persistent boss outcomes. If a collectible is behind a transient set piece, provide a reversible service path or locally replayable mechanism. Verify every remaining sun can still be collected after completion. Returning after finding the last missing sun must work without replaying the ending.
 
 The prologue must retain its real collectible roster and existing final object. Re-entry skips forced onboarding and one-time grants. Never invent a count for it. Each new expedition proposes two suns unless its canonical manifest differs. Count unique IDs from content, never a hardcoded global total. Final relics, boss weapons and suns remain separate. Any expedition can be the first after the prologue, even the underground city. Test every main route with only the prologue kit. Make core movement, including sprint and slide if required, available before opening the map. Keep the trabuco exclusive to the original Venetian boss reward. No unrelated destination may require it. Restore the Venetian boss and reward state from the save without farming duplicate weapons.
 
 For older profiles honor the original prologue completion flag or an unambiguous later progression milestone. Map shipped IDs explicitly before replacing geometry. Preserve previously unlocked access, current checkpoint where viable, all existing pickups and Argentine Spanish settings. Keep a reversible backup during migration. If legacy data is ambiguous, retain the save for recovery and log the unresolved mapping. Never silently start a fresh slot.
 
-### Journal and relic room · future collection views
+### Journal and relic room
 
-Open the journal from the selector. Place a dated stamp on each completed destination and allow a close-up of its artifact in the relic room. Show illustrations for objects left in their world. Share this collection with [Kaia’s house](Kaia-home.md) when available. Empty plinths do not reveal undiscovered locations. Display one artifact per canonical ID. Keep these views optional and independent of travel. When a destination's last sun is found, its journal page gains a small sun seal. Use a personal note only if approved maternal lore exists. Do not invent memories or make them necessary for progression.
+Open the journal from the selector. Place a dated stamp on each completed destination and allow a close-up of its actual artifact in the relic room. Empty plinths do not reveal undiscovered locations. Display one artifact per canonical ID. Keep these views optional and independent of travel. When a destination's last sun is found, its journal page gains a small sun seal. Use a personal note only if approved maternal lore exists. Do not invent memories or make them necessary for progression.
 
 ## Localization requirement
 
@@ -105,11 +95,11 @@ Use en, es-419 and es-AR as logical keys, adapting to actual engine identifiers.
 
 Neutral Spanish uses tú, broadly understood vocabulary and no voseo. Argentine Spanish uses natural voseo without forced slang. Keep **solcitos de mamá** in both. Prefer an existing canonical English name over the proposed translation. Store strings by key, preserve placeholders, controller glyphs, plural rules, accents and inverted punctuation. Switch languages without restarting a run, losing a checkpoint or changing a destination ID. Refresh the visible card, HUD and dialogue on the next safe UI update. Check line wraps in all three languages. Keep all chapter titles, regional names and teasers out of save files.
 
-The [English](../../assets/i18n/en.json), [neutral Spanish](../../assets/i18n/es-419.json) and [Argentine Spanish](../../assets/i18n/es.json) catalogs are the source of truth for all text, including the tables above. The Argentine catalog keeps its original filename. Use [i18n tests](../../src/i18n.rs) to check keys and placeholders across all three. Keep the canonical English wording “Mum’s little suns” and the native choice labels.
+The three JSON files under locales/ are starter catalogs covering these destinations and sample interface text. Inventory all existing English and Argentine keys from the project, resolve aliases, translate the remaining keys and require full parity across all three shipping catalogs. The supplied files cannot replace the game's full dictionaries.
 
 ## Release checks
 
-- Test a fresh save, interrupted prologue, first clear, immediate revisit, incomplete run switch, second profile and postgame. Visit the port before the Court and vice versa. Once 10 is playable, finish it first and 02 last. Verify no hidden map locks.
+- Test a fresh save, interrupted prologue, first clear, immediate revisit, incomplete run switch, second profile and postgame. Finish 10 first and 02 last. Verify no hidden map locks.
 - Pick up the final missing prologue sun on a revisit and quit immediately. Reload, revisit again and verify one credited ID, a filled sun seal and no forced introduction.
 - Test each destination with no weapon beyond the opening kit. On a Venetian revisit verify that the boss's trabuco and relic cannot be duplicated. Keep preexisting unlocks on migrated saves.
 - Simulate instant load, slow load, skip, reduced motion, double confirm, failure, retry, Android suspension and a same-pin revisit. Confirm the old origin survives failure and control resumes only on safe ground.

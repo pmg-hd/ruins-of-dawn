@@ -6,116 +6,208 @@
     "rooms": {
       "A": {
         "name": "Fern Steps",
-        "x": 0,
-        "y": 108,
-        "z": 0,
-        "minutes": 2,
-        "tags": []
+        "x": 120,
+        "y": 445,
+        "z": 6,
+        "tags": [],
+        "brief": "Walk under a leaking trough. A fallen pod lands in a stone cup and a little stair tips down. Let the player remove the pod and cross on roots either way. Frame the same cup shape high above the clearing."
       },
       "B": {
         "name": "Empty Crown",
-        "x": 0,
-        "y": 72,
-        "z": 2,
-        "minutes": 4,
+        "x": 200,
+        "y": 310,
+        "z": 10,
         "tags": [
           "CP"
-        ]
+        ],
+        "brief": "A dry circular stair hangs folded over a shallow pool. Follow the western roots via J to the mill, or head southeast via K to the ford. A canopy opening frames the orchid span beyond N."
       },
       "C": {
         "name": "Root Mill",
-        "x": 0,
-        "y": 36,
-        "z": 6,
-        "minutes": 4,
+        "x": 40,
+        "y": 225,
+        "z": 24,
         "tags": [
           "Sun"
-        ]
+        ],
+        "brief": "Climb around the stationary wheel via three broken paddles. Roll the vine spool into its cradle to tension the upper feeder. A paddle moves, exposing the ascent to L. Keep a fixed ladder on the axle for the reverse trip."
       },
       "D": {
         "name": "Eel Ford",
-        "x": 36,
-        "y": 72,
-        "z": 0,
-        "minutes": 4,
+        "x": 365,
+        "y": 350,
+        "z": 4,
         "tags": [
           "W",
-          "!"
-        ]
+          "!",
+          "Grass",
+          "Fauna"
+        ],
+        "brief": "Swim under the root fan to a light shaft. Pull the reed screen off the intake from its dry back. Ride the slow eddy to a stair toward M or return through the clear grate to K."
       },
       "E": {
         "name": "Splitter",
-        "x": 36,
-        "y": 36,
-        "z": 5,
-        "minutes": 5,
+        "x": 210,
+        "y": 135,
+        "z": 32,
         "tags": [
           "CP",
           "P"
-        ]
+        ],
+        "brief": "Turn a forked stone lip on the terrace with both feed mouths in view. Trace an empty line toward L or M. When the basin fills a spillway lowers the return cradle to B."
       },
       "F": {
         "name": "Orchid Span",
-        "x": 72,
-        "y": 72,
-        "z": 11,
-        "minutes": 4,
+        "x": 410,
+        "y": 180,
+        "z": 46,
         "tags": [
           "Hk",
           "Sun"
-        ]
+        ],
+        "brief": "From the newly exposed anchor near N swing to a broad orchid shelf over a canopy pool. Wait for the spray to clear the second hook and land on the tiled balcony. A miss lands on a net above the pool beside its recovery ladder."
       },
       "G": {
         "name": "Rain Organ",
-        "x": 72,
-        "y": 36,
-        "z": 13,
-        "minutes": 4,
+        "x": 410,
+        "y": 35,
+        "z": 55,
         "tags": [
           "CP"
-        ]
+        ],
+        "brief": "Three bamboo drains feed a rocking bridge. Stand beneath the eaves to see which end sinks. Open the drain above the far end and block the near one. Cross once the far tip rests on the stone sill and a pawl catches."
       },
       "H": {
         "name": "Seed Vault",
-        "x": 72,
-        "y": 0,
-        "z": 12,
-        "minutes": 3,
-        "tags": []
+        "x": 240,
+        "y": 30,
+        "z": 61,
+        "tags": [],
+        "brief": "Take the bronze seed from the root cage. Run down the dry side of the overflow as rain starts. Kick down a vine to E before stepping through the fern arch."
+      },
+      "J": {
+        "name": "Brook Teeth",
+        "brief": "Walk up alternating bands of pebble and grass. Sluice teeth pulse in threes. Slide beneath the dry last tooth to drive a retaining peg. The peg locks the passage open and frees the mill brake at C. A ditch returns to the approach.",
+        "tags": [
+          "!"
+        ],
+        "x": 55,
+        "y": 345,
+        "z": 16
+      },
+      "K": {
+        "name": "Bittern Hide",
+        "brief": "Follow reed tips upstream past a heron blind. Crawl in the tall grass behind the tipping bucket. Stand on the counterweight and flip the intake latch during its pause. The released bucket jams against the stop. A mud ramp skirts its sweep.",
+        "tags": [
+          "Grass",
+          "Fauna",
+          "CP"
+        ],
+        "x": 335,
+        "y": 445,
+        "z": 8
+      },
+      "L": {
+        "name": "Crown Crane",
+        "brief": "From a fork in the fig tree, follow the taut spool line from C. Climb the moving counterweight, swing to its far axle and put the cable over the grooved wheel. A hanging net leads to a ladder on the trunk. The axle remains parked. The hollow trunk route to K spans a saddle south of B. Return to C by the downhill chute.",
+        "tags": [],
+        "x": 70,
+        "y": 90,
+        "z": 39
+      },
+      "M": {
+        "name": "Reed Terrace",
+        "brief": "See two channels below the spill. Trace the clear one back to the screen in D. Push a float into its mouth and climb the buoyant raft to fix it under a bamboo elbow. The raft rises a permanent handrail beside the spill.",
+        "tags": [
+          "Fauna",
+          "CP"
+        ],
+        "x": 365,
+        "y": 260,
+        "z": 22
+      },
+      "N": {
+        "name": "Nest Balcony",
+        "brief": "From the raised stair, pass behind the waterfall to a slab with three worn claw marks. Push its other end down to expose a fixed anchor on the orchid route. An outer root ramp rises back to the hinge. Keep the anchor visible through mist.",
+        "tags": [],
+        "x": 280,
+        "y": 240,
+        "z": 38
+      },
+      "O": {
+        "name": "Drummer Fig",
+        "brief": "Climb the inside of a hollow trunk. Compare an open flute and a plugged one. Unplug the high reed and watch the drum on the near side dip, exposing the organ linkage at G. Step out onto the old bark walkway.",
+        "tags": [
+          "CP"
+        ],
+        "x": 510,
+        "y": 105,
+        "z": 50
       }
     },
     "links": [
       "AB",
-      "BC",
-      "BD",
-      "CE",
-      "DE",
-      "BF",
-      "FG",
       "GH",
-      "EH"
+      "EH",
+      "BJ",
+      "JC",
+      "BK",
+      "KD",
+      "CL",
+      "LE",
+      "DM",
+      "ME",
+      "BN",
+      "NF",
+      "FO",
+      "OG",
+      "EB",
+      "CK"
     ],
     "awards": {
       "C": "tension",
       "D": "screen",
       "E": "fill",
       "G": "pawl",
-      "H": "seed"
+      "H": "seed",
+      "J": "weir",
+      "K": "sluice",
+      "L": "cable",
+      "M": "reed",
+      "N": "perch",
+      "O": "beat"
     },
     "requires": {
-      "E": "tension+screen",
-      "BF": "fill",
+      "E": "cable+reed+tension+screen",
       "GH": "pawl",
-      "EH": "seed"
+      "EH": "seed",
+      "BN": "fill",
+      "C": "weir",
+      "D": "sluice",
+      "L": "tension",
+      "M": "screen",
+      "G": "perch+beat",
+      "LE": "cable",
+      "ME": "reed",
+      "NF": "perch",
+      "OG": "beat",
+      "CL": "tension",
+      "DM": "screen",
+      "EB": "fill",
+      "CK": "sluice/weir"
     },
+    "route": "A → B → J → C → L → C → K → D → M → E → B → N → F → O → G → H",
+    "solution": "At E the fork starts facing the waste chute. Rotate one detent toward the carved pair of leaves. With C tensioned and D cleared, two solid streams hit the same cup. One stream only tilts the stair and exposes a drip line pointing to the missing feeder. Lock the fork on success. At G the middle drain only waters flowers, showing that flow matters more than the number of open taps.",
     "secrets": [
       {
         "id": "rod.01.sun.1",
-        "room": "C"
+        "room": "C",
+        "route": "A glint travels past a gap in the paddles. Climb the fixed axle ladder and step behind the hub. Drop onto the raised bank."
       },
       {
         "id": "rod.01.sun.2",
-        "room": "F"
+        "room": "F",
+        "route": "Look beneath the first landing through a notch in the petals. Lower onto the maintenance lip and circle the trunk. A vine returns to the shelf."
       }
     ],
     "encounter": {
@@ -129,117 +221,366 @@
       "proposal": "Bronze seed",
       "room": "H",
       "required": true,
-      "flag": "seed"
-    }
+      "flag": "seed",
+      "presentation": "The feeder cups echo its split-leaf stamp. Place it inside the opening root cage where the water meets the garden."
+    },
+    "destination": {
+      "id": "01",
+      "titleKey": "destination.01.title",
+      "regionKey": "destination.01.region",
+      "teaserKey": "destination.01.teaser",
+      "revisitable": true,
+      "requires": [
+        "prologue.completed"
+      ],
+      "sunSource": "existing_manifest",
+      "relicSource": "canonical_if_available",
+      "relicKey": "destination.01.relic",
+      "proposedSunIds": [
+        "rod.01.sun.1",
+        "rod.01.sun.2"
+      ]
+    },
+    "biome": "Canopy / rivers and hanging gardens",
+    "palette": [
+      "164936",
+      "47A77D",
+      "D5C381",
+      "B14850"
+    ],
+    "returns": {
+      "EB": "A spillway cradle from the fork to the foot of the new stair. Climb the service rope back up. At L and M fit rapid downhill chutes to C and D, with instant call ropes for the ascent.",
+      "CK": "A dry bypass inside the fallen tree spans the wet lowlands. Kick down either ladder. The fork can be inspected from one wing, but the stair needs both."
+    },
+    "routeNodes": [
+      "A",
+      "B",
+      "J",
+      "C",
+      "L",
+      "C",
+      "K",
+      "D",
+      "M",
+      "E",
+      "B",
+      "N",
+      "F",
+      "O",
+      "G",
+      "H"
+    ],
+    "referencePlanMetres": 2302,
+    "firstClearTargetMinutes": [
+      25,
+      40
+    ],
+    "anchor": "B",
+    "shortGrass": [
+      "A",
+      "J",
+      "K"
+    ],
+    "tallGrass": [
+      "K",
+      "D"
+    ],
+    "habitats": [
+      "D",
+      "K",
+      "M"
+    ],
+    "artDirection": "Stage the hollow fig as a vertical compass. Its split crown appears from the fern stairs, its dry ribs from the ford, its flooded roots from the balcony. On the last pass a sheet of rain occupies the negative space of the trunk. Keep the crown silhouette at minimum LOD.",
+    "landform": "Roll the lower shelf in three 2–4 m humps over 25–40 m each. Carve a 7 m stream cut and two broken terraces rather than a flat forest. Separate high cable walk and reed beds by a limestone escarpment. Keep the upper branch landings level. Put spill noise on the side that still needs water.",
+    "planting": "Low waving blades along A and J show dry footing. Two 6 × 12 m cattail islands in K and a 4 × 9 m pocket on the inside bend of D conceal a crouched approach. Keep a V-shaped opening in each toward the intake. Pale fern tips catch the late rain.",
+    "wildlife": "One bittern rises from K as the bucket tips. Two shoals of four silver fish turn at the shallow lip of D. Tree frogs chirp from M and stop briefly on footfall. Their cycles continue independently of puzzle state.",
+    "memoryTest": "At F, ask where the low ford sits and which way to head to revisit the axle. The canopy opening and the twin water lines should answer without a prompt.",
+    "secondaryEncounter": {
+      "room": "J",
+      "brief": "Two reed spiders at the sheltered end of the peg deck after release. Silk on the underside gives warning. Slip past on the grass shelf or vault the trunk. Stop at the first sluice tooth."
+    },
+    "lanes": {
+      "AB": {
+        "planM": 157,
+        "deltaZ": 4,
+        "opens": "open"
+      },
+      "GH": {
+        "planM": 170,
+        "deltaZ": 6,
+        "opens": "pawl"
+      },
+      "EH": {
+        "planM": 109,
+        "deltaZ": 29,
+        "opens": "seed"
+      },
+      "BJ": {
+        "planM": 149,
+        "deltaZ": 6,
+        "opens": "open"
+      },
+      "JC": {
+        "planM": 121,
+        "deltaZ": 8,
+        "opens": "open"
+      },
+      "BK": {
+        "planM": 191,
+        "deltaZ": -2,
+        "opens": "open"
+      },
+      "KD": {
+        "planM": 100,
+        "deltaZ": -4,
+        "opens": "open"
+      },
+      "CL": {
+        "planM": 138,
+        "deltaZ": 15,
+        "opens": "tension"
+      },
+      "LE": {
+        "planM": 147,
+        "deltaZ": -7,
+        "opens": "cable"
+      },
+      "DM": {
+        "planM": 90,
+        "deltaZ": 18,
+        "opens": "screen"
+      },
+      "ME": {
+        "planM": 199,
+        "deltaZ": 10,
+        "opens": "reed"
+      },
+      "BN": {
+        "planM": 106,
+        "deltaZ": 28,
+        "opens": "fill"
+      },
+      "NF": {
+        "planM": 143,
+        "deltaZ": 8,
+        "opens": "perch"
+      },
+      "FO": {
+        "planM": 125,
+        "deltaZ": 4,
+        "opens": "open"
+      },
+      "OG": {
+        "planM": 122,
+        "deltaZ": 5,
+        "opens": "beat"
+      },
+      "EB": {
+        "planM": 175,
+        "deltaZ": -22,
+        "opens": "fill"
+      },
+      "CK": {
+        "planM": 368,
+        "deltaZ": -16,
+        "opens": "sluice/weir"
+      }
+    },
+    "routeChoices": [
+      {
+        "segment": "J → C",
+        "brief": "On the lip above J, tee the walk into a wheel-height ledge and a hollow trunk. On the high path, sprint across two roots and mantle a dry hub. Inside, crouch through a split and push a rotten timber downhill to make a ramp. Each exit sees the other from opposite sides of the axle. Spin the hub once to send water over the log, changing the return view."
+      },
+      {
+        "segment": "K → D",
+        "brief": "The old eel fence curls into the bank, creating two valid approaches. Walk its raised crosspieces in view of the spiders or let reeds break sight and emerge under the lowest slat. A fish pool and smooth rock bank join before the dive. Show the screen only from behind."
+      }
+    ],
+    "blindTest": "A blind player should connect the two feed streams to the dipping stair, even if they visited the splitter before repairing the second stream. Shut off particles and test by cup movement alone.",
+    "consequence": "The garden is dry at B. Let the wheel move on one side and reeds bow on the other. With one feed it tips but never becomes a reachable shortcut. With both, the rising stair becomes the shortest path to N. Return by riding the spill, not by climbing both wings twice."
   },
   {
     "id": "02",
     "title": "Bells Below the Quay",
-    "goal": "Trace the bell routes in Marenza, defeat the Tide Captain, secure the blunderbuss and recover the third page aboard the Aurora.",
+    "goal": "Trace the procession, recover the trabuco from the captain, read the third page and sail on the Aurora.",
     "rooms": {
       "A": {
         "name": "Salt Landing",
-        "x": 0,
-        "y": 108,
-        "z": 0,
-        "minutes": 2,
-        "tags": []
+        "x": 48,
+        "y": 455,
+        "z": 2,
+        "tags": [
+          "Fauna"
+        ],
+        "brief": "Step on a loose mooring board. The rope strikes a bell and a brass bird swings above the door. Repeat from the other side to see the bird point along the line."
       },
       "B": {
         "name": "Customs House",
-        "x": 0,
-        "y": 72,
-        "z": 1,
-        "minutes": 3,
+        "x": 105,
+        "y": 320,
+        "z": 4,
         "tags": [
           "CP",
-          "W",
-          "Sun"
-        ]
+          "W"
+        ],
+        "brief": "See the tower through a locked grille. Follow a relief inlaid along the customs walk from a raised boat to a fish, a wing and a crown. Turn the corner under the bridge before the crown appears. Repeated wakes make the boat the beginning, never a fourth pull. A lookout watches the open towpath. Slip under the bridge into J."
       },
       "C": {
         "name": "Boat Shed",
-        "x": 36,
-        "y": 72,
-        "z": 1,
-        "minutes": 5,
+        "x": 342,
+        "y": 368,
+        "z": 3,
         "tags": [
           "!"
-        ]
+        ],
+        "brief": "Free a gondola using the pin reached via its roof. The hull drifts to a stop beneath a drying balcony. Cross the canopy to the loft steps. Leave a permanently accessible ladder beside the stop."
       },
       "D": {
         "name": "Roof Market",
-        "x": 36,
-        "y": 36,
-        "z": 9,
-        "minutes": 3,
+        "x": 452,
+        "y": 200,
+        "z": 21,
         "tags": [
           "CP",
           "Hk",
           "Sun"
-        ]
+        ],
+        "brief": "Trace the three lines above the market. Swing diagonally between laundry poles toward L. A lower awning catches a short attempt. At midpoint see the underside of the customs relief through the arcade. The high court and its clamp remain outside aiming range."
       },
       "E": {
         "name": "Ringer Loft",
-        "x": 0,
-        "y": 36,
-        "z": 7,
-        "minutes": 2,
+        "x": 236,
+        "y": 175,
+        "z": 28,
         "tags": [
           "P"
-        ]
+        ],
+        "brief": "At the loft, look through slats to inspect the three weather vanes. The symbols identify cords, with no text saying what to pull. Play the procession. The EB trapdoor opens to a service stair, the canal grille rises and reveals Choir Lane."
       },
       "F": {
         "name": "Flooded Nave",
-        "x": 0,
-        "y": 0,
-        "z": 0,
-        "minutes": 6,
+        "x": 55,
+        "y": 94,
+        "z": 3,
         "tags": [
           "CP",
           "W",
-          "Sun"
-        ]
+          "Sun",
+          "Fauna"
+        ],
+        "brief": "Follow the low bell through the drowned nave. Surface in the side chapel before a second dive to the trapped clapper. Free it from weeds to raise the access platform to N. Retain existing air recovery and a return chain."
       },
       "G": {
         "name": "Clock Yard",
-        "x": 36,
-        "y": 0,
-        "z": 5,
-        "minutes": 6,
-        "tags": []
+        "x": 300,
+        "y": 65,
+        "z": 15,
+        "tags": [],
+        "brief": "Catch the pendulum bridge on its long pause. Lower the stair to C. From its side walk, move the stop pin to park the bridge in line with O. Preserve any existing chain and arsenal sequence upstream of the boss."
       },
       "I": {
         "name": "Pirate Quay",
-        "x": 72,
-        "y": 0,
+        "x": 510,
+        "y": 78,
         "z": 5,
-        "minutes": 4,
         "tags": [
           "CP",
           "Boss"
-        ]
+        ],
+        "brief": "Enter the dry quay after the ropewalk checkpoint. Keep the existing captain fight and trabuco grant. Sink the reward grille only when both have committed. Frame the Aurora through the opening."
       },
       "H": {
         "name": "Lantern Pier",
-        "x": 108,
-        "y": 0,
-        "z": 5,
-        "minutes": 1,
-        "tags": []
+        "x": 634,
+        "y": 147,
+        "z": 4,
+        "tags": [
+          "Fauna"
+        ],
+        "brief": "Keep the existing third page (La tercera hoja) and its reading scene. Use the tide bell as a harbor prop. After reading, keep the clock shortcut open for all three suns. Board the Aurora only on confirmation and preserve the voyage and maternal dialogue."
+      },
+      "J": {
+        "name": "Salt Marsh",
+        "brief": "Skirt the exposed towpath past the customs lookout or crouch in tall salt grass beside a reed bed. Inspect a dismantled tow eye under a stone bridge. Slide the brass collar onto its matching spindle. The boom swings clear of the shed. A shallow shelf returns to the bank.",
+        "tags": [
+          "Grass",
+          "Fauna",
+          "Sun"
+        ],
+        "x": 210,
+        "y": 420,
+        "z": 2
+      },
+      "K": {
+        "name": "Sail Loft",
+        "brief": "Climb off the gondola onto a drying frame. The sail hides a pulley until you walk around it. Raise the sail from the back, exposing the fish vane and a new gangway. The fish's forked tail repeats on the middle cord. Fall into canvas and climb by its seam.",
+        "tags": [
+          "CP"
+        ],
+        "x": 480,
+        "y": 333,
+        "z": 11
+      },
+      "L": {
+        "name": "Swifts’ Court",
+        "brief": "Cross the diagonal market swing into a roof garden. At the split chimney, walk behind the wing vane and unclamp its rope. A matching bird rotates at E. Follow the line to a parapet where the crown finial is visible beyond it. A drain stair returns to D.",
+        "tags": [
+          "Fauna"
+        ],
+        "x": 342,
+        "y": 230,
+        "z": 27
+      },
+      "M": {
+        "name": "Choir Lane",
+        "brief": "After the peal, follow a descending stair through a ruined choir school. Two organ pipes vent over a flooded alley. Pull the chain at the pipe that breathes out to raise a diving grille. A bad pull briefly bubbles from the floor. Both controls are dry.",
+        "tags": [
+          "CP"
+        ],
+        "x": 86,
+        "y": 217,
+        "z": 10
+      },
+      "N": {
+        "name": "Tideworks",
+        "brief": "From the risen platform follow the brass axle to a dry bellows room. Step behind the stationary bellows, slide a wooden dog into the empty cog and watch the long pendulum pause at G. A missed ledge drops to the service quay.",
+        "tags": [],
+        "x": 166,
+        "y": 35,
+        "z": 8
+      },
+      "O": {
+        "name": "Ropewalk",
+        "brief": "Use the parked bridge to reach the covered ropewalk. A patrol crosses the open court. Use the abandoned garden or leap across the loading frame to lower the mooring chain. The mooring gate is separate from the reward grille. Reach a dry checkpoint before the captain can detect Kaia.",
+        "tags": [
+          "Grass",
+          "CP",
+          "!"
+        ],
+        "x": 416,
+        "y": 34,
+        "z": 7
       }
     },
     "links": [
       "AB",
-      "BC",
-      "CD",
-      "DE",
       "EB",
-      "EF",
-      "FG",
       "GC",
-      "GI",
-      "IH"
+      "IH",
+      "BJ",
+      "JC",
+      "CK",
+      "KD",
+      "DL",
+      "LE",
+      "EM",
+      "MF",
+      "FN",
+      "NG",
+      "GO",
+      "OI",
+      "LB",
+      "NJ"
     ],
     "awards": {
       "C": "boat",
@@ -247,29 +588,48 @@
       "F": "bell",
       "G": "stop",
       "I": "boss_and_trabuco",
-      "H": "third_page"
+      "H": "lantern",
+      "J": "float",
+      "K": "signal",
+      "L": "weather",
+      "M": "gallery",
+      "N": "escapement",
+      "O": "chain"
     },
     "requires": {
-      "CD": "boat",
       "EB": "peal",
-      "EF": "peal",
-      "FG": "bell",
       "GC": "stop",
-      "GI": "stop",
-      "IH": "boss_and_trabuco"
+      "IH": "boss_and_trabuco",
+      "CK": "boat",
+      "EM": "peal",
+      "FN": "bell",
+      "GO": "stop",
+      "JC": "float",
+      "KD": "signal",
+      "LE": "weather",
+      "MF": "gallery",
+      "NG": "escapement",
+      "OI": "chain",
+      "LB": "weather",
+      "NJ": "escapement"
     },
+    "route": "A → B → J → C → K → D → L → E → M → F → N → G → O → I → H",
+    "solution": "Facing the window the cords are crown, fish, wing from left to right. Pull middle, right, left. Each correct stroke tips a bird toward the next street and leaves a flag raised. A wrong stroke drops flags with a muffled clack. No timing window. Mirror the sound with moving ropes, distinct silhouettes and flags. The F clapper always rises toward the surface when released.",
     "secrets": [
       {
-        "source": "canal",
-        "room": "D"
+        "id": "rod.02.sun.1",
+        "room": "D",
+        "route": "A laundry line ends inside an open attic. Drop one roof below the market and mantle the blue shutter. Exit by its hinged sign."
       },
       {
-        "source": "warehouse",
-        "room": "F"
+        "id": "rod.02.sun.2",
+        "room": "F",
+        "route": "See a brass reflection from the chapel air pocket. Dive behind the organ pipes into a parallel air shaft. Pull the short chain to reopen the chapel hatch."
       },
       {
-        "source": "garden",
-        "room": "B"
+        "id": "rod.02.sun.3",
+        "room": "J",
+        "route": "Preserve the third shipped ID and its recovery rules. If displaced, peek past the broken oar in the tall grass and duck beneath the bridge to a dry toll ledge. Return along its bank."
       }
     ],
     "encounter": {
@@ -280,10 +640,12 @@
     },
     "test": "Enter a wrong final note with sound off. Flags must clear and the procession must remain visible from B. Verify the gondola stays at its stop after reload.",
     "final_relic": {
-      "canonical": "The third page",
+      "proposal": "The Third Page",
+      "canonicalSpanish": "La tercera hoja",
       "room": "H",
       "required": true,
-      "flag": "third_page"
+      "flag": "lantern",
+      "presentation": "Preserve the canonical page, reading and sailing events. Keep the legacy flag name as a design alias only. The bell is a dock prop."
     },
     "fixed_encounter": {
       "room": "I",
@@ -296,15 +658,228 @@
       "reward": "Blunderbuss",
       "required": true
     },
+    "destination": {
+      "id": "02",
+      "titleKey": "destination.02.title",
+      "regionKey": "destination.02.region",
+      "teaserKey": "destination.02.teaser",
+      "revisitable": true,
+      "requires": [
+        "prologue.completed"
+      ],
+      "sunSource": "existing_manifest",
+      "relicSource": "canonical_if_available",
+      "relicKey": "destination.02.relic",
+      "proposedSunIds": [
+        "rod.02.sun.1",
+        "rod.02.sun.2",
+        "rod.02.sun.3"
+      ]
+    },
+    "biome": "Marenza / lagoon and maritime gardens",
+    "palette": [
+      "204A56",
+      "49ADA5",
+      "E8B47C",
+      "C85849"
+    ],
+    "returns": {
+      "LB": "Drop a rope beside the procession in the customs arcade. Recheck the mural and climb straight back to the roof junction. A different arch serves the existing EB trapdoor.",
+      "NJ": "The tide drain reopens a lower towpath under the clock. It surfaces at the boathouse marsh. Screen the air pocket from the swimming channel with a hanging arch."
+    },
+    "routeNodes": [
+      "A",
+      "B",
+      "J",
+      "C",
+      "K",
+      "D",
+      "L",
+      "E",
+      "M",
+      "F",
+      "N",
+      "G",
+      "O",
+      "I",
+      "H"
+    ],
+    "referencePlanMetres": 1857,
+    "firstClearTargetMinutes": [
+      25,
+      40
+    ],
+    "anchor": "E",
+    "shortGrass": [
+      "A",
+      "J",
+      "L",
+      "O"
+    ],
+    "tallGrass": [
+      "J",
+      "O"
+    ],
+    "habitats": [
+      "A",
+      "J",
+      "L",
+      "F",
+      "H"
+    ],
+    "artDirection": "Keep the red belfry and the low ribs of the market bridge on different axes. From the quay the belfry is framed by a bridge, from K it peeks over a drying sail, from D the bird silhouettes sit below it. At sea level after the dive, the clock face replaces the bells as the distant goal. Evening peach facades, teal canal shadow, chalk cornices and dark ropes against sky. Preserve the existing gondolas and tilted awnings.",
+    "landform": "Keep water level constant across districts. Vary the banks with 1–3 m stepped flood walls, sloped boat ramps, a 6 m island garden behind customs and a sequence of ridge tiles from +11 to +28 m. Lay the market over a pedestrian arcade. Roof returns descend via laundry courts to familiar water. No new mountain between existing plazas.",
+    "planting": "Patchy short grass between market cobbles where carts do not pass. Tall reeds at J run parallel to a lookout for 14 m with a bend after 6 m. The abandoned garden at O offers a second 8 × 5 m blind. Keep both exits readable. Leave working docks bare.",
+    "wildlife": "Mullet turn below the bridge at J. Three swifts pass the chimney at L when the clamp moves. A heron leaves the canal on approach from A and gulls wheel beyond the Aurora. Neither birds nor sails obscure the vanes or the subtitle band.",
+    "memoryTest": "After the peal, ask for the way back to the procession without crossing the market again. After the captain, ask for the low route toward the marsh. Verify on a first clear with three missed suns.",
+    "secondaryEncounter": {
+      "room": "O",
+      "brief": "Existing pirate sentry and dog on a short quay patrol. Dog sniffs before a lunge. Keep its original perception rules and let players wait behind the garden wall. Do not let the captain join this group. Retain existing pirate actors and their combat tells."
+    },
+    "lanes": {
+      "AB": {
+        "planM": 147,
+        "deltaZ": 2,
+        "opens": "open"
+      },
+      "EB": {
+        "planM": 195,
+        "deltaZ": -24,
+        "opens": "peal"
+      },
+      "GC": {
+        "planM": 306,
+        "deltaZ": -12,
+        "opens": "stop"
+      },
+      "IH": {
+        "planM": 142,
+        "deltaZ": -1,
+        "opens": "boss_and_trabuco"
+      },
+      "BJ": {
+        "planM": 145,
+        "deltaZ": -2,
+        "opens": "open"
+      },
+      "JC": {
+        "planM": 142,
+        "deltaZ": 1,
+        "opens": "float"
+      },
+      "CK": {
+        "planM": 142,
+        "deltaZ": 8,
+        "opens": "boat"
+      },
+      "KD": {
+        "planM": 136,
+        "deltaZ": 10,
+        "opens": "signal"
+      },
+      "DL": {
+        "planM": 114,
+        "deltaZ": 6,
+        "opens": "open"
+      },
+      "LE": {
+        "planM": 119,
+        "deltaZ": 1,
+        "opens": "weather"
+      },
+      "EM": {
+        "planM": 156,
+        "deltaZ": -18,
+        "opens": "peal"
+      },
+      "MF": {
+        "planM": 127,
+        "deltaZ": -7,
+        "opens": "gallery"
+      },
+      "FN": {
+        "planM": 126,
+        "deltaZ": 5,
+        "opens": "bell"
+      },
+      "NG": {
+        "planM": 137,
+        "deltaZ": 7,
+        "opens": "escapement"
+      },
+      "GO": {
+        "planM": 120,
+        "deltaZ": -8,
+        "opens": "stop"
+      },
+      "OI": {
+        "planM": 104,
+        "deltaZ": -2,
+        "opens": "chain"
+      },
+      "LB": {
+        "planM": 254,
+        "deltaZ": -23,
+        "opens": "weather"
+      },
+      "NJ": {
+        "planM": 388,
+        "deltaZ": -6,
+        "opens": "escapement"
+      }
+    },
+    "routeChoices": [
+      {
+        "segment": "B → J → C",
+        "brief": "Give customs a busy quay and an old counting house. From the exposed bollards, balance above the canal to a crane chain and drop onto the spindle. From the lower route, hide among reeds then swim below one arch. Meet in the dry collar recess. Cross the opened boom above the rope marks that were only visible from below. Keep the canal useful even after the lookout falls."
+      },
+      {
+        "segment": "N → G",
+        "brief": "The clock weights hang in an open pit under the square. From its west lip, follow the maintenance stair behind the brass face to reach the start of the bridge. The alternate is a running leap from a perforated scaffold to a parked gear, then a short climb across its timber collar. The common bridge begins beyond both. An opening frames the original boat shed below."
+      }
+    ],
+    "blindTest": "At least four of five new players should reconstruct the procession and match the icons to their cords after the solve. A lucky solve stays valid. If guessing dominates, move the relief into the natural turnaround view and show one working bird at A. Avoid a longer password.",
+    "consequence": "At A demonstrate the little bird following the rope. At B make the wrecked ship panel face the direction of reading. The prow passes first through fish, then wing, then crown. At K and L separate the symbols physically. From E allow a sightline down to the procession or a quick return via L. After the peal open the bell stair, flood the low nave with sound and let the player identify the new entrance by the rising grille.",
     "chapter": "harbour",
     "review": {
       "test": "bot_marenza_voyage",
-      "water": ["water", "tunnel", "clapper", "sail"],
-      "turns": ["bars", "gondola", "ridge", "wrong", "peal", "belfry", "crossing", "casting", "sentry", "attic", "organ"],
+      "water": [
+        "water",
+        "tunnel",
+        "clapper",
+        "sail"
+      ],
+      "turns": [
+        "bars",
+        "gondola",
+        "ridge",
+        "wrong",
+        "peal",
+        "belfry",
+        "crossing",
+        "casting",
+        "sentry",
+        "attic",
+        "organ"
+      ],
       "gate_test": "reach_stops_at_the_gates_of_the_port",
-      "mechanics": ["roof_market_swing_window", "bot_solves_the_port_garden"],
-      "contracts": ["water_tests", "marenza_import", "shed_waits_for_control", "a_lost_drop", "beating_the_captain", "two_thumbs_can_dive"],
-      "populations": ["quiet", "rats", "bats"]
+      "mechanics": [
+        "roof_market_swing_window",
+        "bot_solves_the_port_garden"
+      ],
+      "contracts": [
+        "water_tests",
+        "marenza_import",
+        "shed_waits_for_control",
+        "a_lost_drop",
+        "beating_the_captain",
+        "two_thumbs_can_dive"
+      ],
+      "populations": [
+        "quiet",
+        "rats",
+        "bats"
+      ]
     }
   },
   {
@@ -314,119 +889,203 @@
     "rooms": {
       "A": {
         "name": "Wind Cut",
-        "x": 0,
-        "y": 108,
-        "z": 4,
-        "minutes": 3,
-        "tags": []
+        "x": 36,
+        "y": 423,
+        "z": 24,
+        "tags": [],
+        "brief": "Slide into a sunny saddle. Loose sand fills a model cup through a crack, raising an empty pan to make a step. Walk up beside it to inspect the motion. Start the crest fork here. The second, full-size device at O repeats this lesson."
       },
       "B": {
         "name": "Sun Court",
-        "x": 0,
-        "y": 72,
-        "z": 0,
-        "minutes": 4,
+        "x": 188,
+        "y": 330,
+        "z": 8,
         "tags": [
           "CP",
-          "!"
-        ]
+          "!",
+          "Fauna"
+        ],
+        "brief": "At the west side of the Sun Court the heavy door hangs above the dust. Its relief balances a disk with a feather. Through a slit see the missing top of the obelisk. Choose the west ravine J or scout the disconnected light channel at L. The lower scribe door stays open. Its upper ray needs D."
       },
       "C": {
         "name": "Jackal Walk",
-        "x": 0,
-        "y": 36,
-        "z": 3,
-        "minutes": 5,
+        "x": 70,
+        "y": 172,
+        "z": 20,
         "tags": [
           "Hk",
           "Sun"
-        ]
+        ],
+        "brief": "Push one block across a dart slit. Locate a second slit in the moving shadow and pull the other block from a protected recess. Swing across the trench toward K. A stair returns from the catch shelf."
       },
       "D": {
         "name": "Broken Needle",
-        "x": 36,
-        "y": 36,
-        "z": 8,
-        "minutes": 4,
-        "tags": []
+        "x": 220,
+        "y": 192,
+        "z": 41,
+        "tags": [],
+        "brief": "Bring the seated tip down its quarry rail and match the two beetle halves. Its completed silhouette crosses the fourth groove in B. The scaffold back to B descends past the engraved scale. Preserve a basket to J."
       },
       "E": {
         "name": "Balance Hall",
-        "x": 36,
-        "y": 72,
-        "z": 0,
-        "minutes": 6,
+        "x": 399,
+        "y": 330,
+        "z": 3,
         "tags": [
           "CP",
           "P"
-        ]
+        ],
+        "brief": "Enter through the upper scribe door. From the central plinth study the current balance. Use engraved handles to recall the one- and three-stud jars from the south and north alcoves. A two-stud practice vessel rests beside the pan. Set the correct load to raise the way to M. All three return to low sockets on reset."
       },
       "F": {
         "name": "Buried Well",
-        "x": 72,
-        "y": 72,
-        "z": -3,
-        "minutes": 4,
+        "x": 577,
+        "y": 171,
+        "z": -11,
         "tags": [
-          "W"
-        ]
+          "W",
+          "Fauna"
+        ],
+        "brief": "Dive under a half-submerged lintel, surface at the breathing statue, then follow the beam through a cracked wall. Pull a drain chain from the dry ledge. Rising stepping stones reveal the inner gallery."
       },
       "G": {
         "name": "False Treasury",
-        "x": 72,
-        "y": 36,
-        "z": 3,
-        "minutes": 4,
+        "x": 418,
+        "y": 106,
+        "z": 14,
         "tags": [
           "CP",
           "Sun"
-        ]
+        ],
+        "brief": "Pull the pin beneath the lightest of three hanging lids. Test each by stepping on its connected treadle. The light lid rises farthest, exposing H. Lower a rope to E. Heavy lids spill sand into shallow recovery pits."
       },
       "H": {
         "name": "Sun Barge",
-        "x": 72,
-        "y": 0,
-        "z": 5,
-        "minutes": 3,
+        "x": 259,
+        "y": 39,
+        "z": 31,
         "tags": [
           "Hk"
-        ]
+        ],
+        "brief": "Find the obsidian oar on the high embalming rack. Use the barge ring to cross the cut and return the oar to the ceremonial boat. Commit the existing relic event at its canonical step. Leave a catch chute and walkable route back before departure."
+      },
+      "J": {
+        "name": "Jackal Ravine",
+        "brief": "Two routes around a sand ridge converge beneath a hanging lintel. Climb stepping ledges above a jackal head and knock loose a chock. The lintel drops across a ravine. A ledge below lets Kaia climb back. See the untouched east face of B between the ears.",
+        "tags": [],
+        "x": 35,
+        "y": 295,
+        "z": 17
+      },
+      "K": {
+        "name": "Quarry Rim",
+        "brief": "After the dart crossing, traverse a cliff shelf to a quarry crane. Match its broken half-beetle wheel with the carving at D. Rotate the cradle to receive the needle tip. If the swing misses, a spoil heap leads to the drum. The parked cradle becomes a ramp.",
+        "tags": [
+          "CP"
+        ],
+        "x": 145,
+        "y": 50,
+        "z": 34
+      },
+      "L": {
+        "name": "Sun Scribes",
+        "brief": "Scout the lower scribe terrace freely. Once D is seated, a brass ray from B strikes one of four shutters. Climb behind the lit shutter and slide its counterweight out. A stripe reaches the balance beam at E. The wrong shutter casts a broken stripe and slides home.",
+        "tags": [],
+        "x": 315,
+        "y": 405,
+        "z": 15
+      },
+      "M": {
+        "name": "Lotus Cistern",
+        "brief": "Climb the empty pan to a wind scoop. Descend the outer rim into an oasis on two switchbacks. Follow water spilling from a tilted jar behind reeds. Release the intake pin on dry land to lift the well grille. Look back to see the disk of E in the cliff.",
+        "tags": [
+          "Grass",
+          "Fauna",
+          "CP"
+        ],
+        "x": 557,
+        "y": 344,
+        "z": 8
+      },
+      "N": {
+        "name": "Burial Gallery",
+        "brief": "The drain exposes a low mouth under the well. Light the raking grooves with the manual flashlight or a wall mirror. Roll the unsealed bier into the low socket to raise the stair. The hollow knock and missing clay seals anticipate the empty lid in G.",
+        "tags": [
+          "!"
+        ],
+        "x": 535,
+        "y": 65,
+        "z": 4
+      },
+      "O": {
+        "name": "Dune Saddle",
+        "brief": "Take the windy crest for a clear sight of the needle or descend the steep slip face to a sheltered footpath. Both lead to a half-buried sled. Move its prop so wind-blown sand fills the bowl from A and opens the lower passage. A side stair climbs back to the crest.",
+        "tags": [
+          "CP"
+        ],
+        "x": 127,
+        "y": 492,
+        "z": 15
       }
     },
     "links": [
-      "AB",
-      "BC",
-      "CD",
       "DB",
-      "BE",
-      "EF",
-      "FG",
       "GE",
-      "GH"
+      "GH",
+      "AO",
+      "OB",
+      "BJ",
+      "JC",
+      "CK",
+      "KD",
+      "BL",
+      "LE",
+      "EM",
+      "MF",
+      "FN",
+      "NG",
+      "JD"
     ],
     "awards": {
       "D": "shadow",
       "E": "balance",
       "F": "drain",
       "G": "lid",
-      "H": "oar"
+      "H": "oar",
+      "J": "lintel",
+      "K": "socket",
+      "L": "beam",
+      "M": "well",
+      "N": "gallery",
+      "O": "entry"
     },
     "requires": {
       "DB": "shadow",
-      "BE": "shadow",
-      "EF": "balance",
-      "FG": "drain",
       "GE": "lid",
-      "GH": "lid"
+      "GH": "lid",
+      "EM": "balance",
+      "FN": "drain",
+      "OB": "entry",
+      "JC": "lintel",
+      "KD": "socket",
+      "LE": "beam",
+      "MF": "well",
+      "NG": "gallery",
+      "JD": "shadow",
+      "L": "shadow"
     },
+    "route": "A → O → B → J → C → K → D → B → L → E → M → F → N → G → H",
+    "solution": "At D align the two half beetles. The restored shadow marks groove four in the court. The fourth shutter in L projects four bars over the scale. Place the one- and three-stud jars on the pan. Excess opens a low drain, too little lifts a ceiling vent. Return all three to the rack with the pedal. At G take the right lid when facing in from N.",
     "secrets": [
       {
         "id": "rod.03.sun.1",
-        "room": "C"
+        "room": "C",
+        "route": "A dart strikes hollow plaster above the trench. Walk down the recovery stair, push a loose brick from below and climb the hidden niche. Return by the same stair."
       },
       {
         "id": "rod.03.sun.2",
-        "room": "G"
+        "room": "G",
+        "route": "The heaviest lid pours sand against a low opening. Use its new slope to reach a shelf, then jump back to the treadles. Leave the heavy treadle usable after solving."
       }
     ],
     "encounter": {
@@ -440,16 +1099,206 @@
       "proposal": "Obsidian oar",
       "room": "H",
       "required": true,
-      "flag": "oar"
+      "flag": "oar",
+      "presentation": "Seat the oar at the barge and use the existing expedition completion script."
     },
+    "destination": {
+      "id": "03",
+      "titleKey": "destination.03.title",
+      "regionKey": "destination.03.region",
+      "teaserKey": "destination.03.teaser",
+      "revisitable": true,
+      "requires": [
+        "prologue.completed"
+      ],
+      "sunSource": "existing_manifest",
+      "relicSource": "canonical_if_available",
+      "relicKey": "destination.03.relic",
+      "proposedSunIds": [
+        "rod.03.sun.1",
+        "rod.03.sun.2"
+      ]
+    },
+    "biome": "Dune necropolis / wind, stone and groundwater",
+    "palette": [
+      "233A66",
+      "B67B43",
+      "EAC881",
+      "2D9D97"
+    ],
+    "returns": {
+      "BL": "Visit the low scribe court before or after the quarry. The high slit only catches the fourth ray once the tip is in place. A descending sled on the far side returns to B in under 20 s.",
+      "JD": "When the gnomon seats, a quarry basket descends into the jackal head. The two previously separate ledges line up. Call it for a direct return to the quarry ridge."
+    },
+    "routeNodes": [
+      "A",
+      "O",
+      "B",
+      "J",
+      "C",
+      "K",
+      "D",
+      "B",
+      "L",
+      "E",
+      "M",
+      "F",
+      "N",
+      "G",
+      "H"
+    ],
+    "referencePlanMetres": 2021,
+    "firstClearTargetMinutes": [
+      25,
+      40
+    ],
+    "anchor": "D",
+    "shortGrass": [
+      "A",
+      "O",
+      "M"
+    ],
+    "tallGrass": [
+      "M"
+    ],
+    "habitats": [
+      "B",
+      "M",
+      "F"
+    ],
+    "artDirection": "The clipped obelisk is the one vertical break in a serrated dune horizon. Reveal it against blue stone at O, as a cropped base through J and as a completed needle framed in the pool at M. Restore the silhouette when the socket locks. Sandstone in warm large courses, tiny turquoise seal inlays and lapis only at water and funerary machinery. Reserve the feather shape for balances.",
+    "landform": "Crescent dunes rise 5, 9 and 13 m above the basin. Use 15–22° long approach faces and loose 30–34° lee faces as intentional slides only. Shape a reversible rock rib beside every slide, irregular lateral ripples under 0.12 m and a hard level crest for scouting. Split the quarry climb into a lower bench, crane perch and high cable. Sun Court spans 65 × 50 m around an 8 m deep cut. Preserve view to the scribe slit while hiding the pan behind its stone wall.",
+    "planting": "Coarse low bunchgrass lives on the sheltered foot of A and O, thinning on the crest. A single damp band in M supports 3 staggered papyrus beds 5 × 9 m each. The middle bed lets a crouched player slip past the well sentry. Leave a dry route along the upper lip. No indoor lawns.",
+    "wildlife": "A pair of vultures circle over B, sand lizards dart into scree at J and three small fish scatter from reed shadows at M. A blind pale shoal lives only in the lit water at F. Keep the barge chamber silent until the oar seats.",
+    "memoryTest": "Stand at the well after draining it. Ask the player to identify the quarry side and return to the balance without using the entry dune. Verify that the restored needle appears through the west slit.",
+    "secondaryEncounter": {
+      "room": "N",
+      "brief": "Two small desert scorpions in the dry burial porch. Sand scratching precedes a short straight sting. Stay on the raised bier runner. Additionally place one marsh skitter on the outer bank at M, out of reach of the intake and swimmers."
+    },
+    "lanes": {
+      "DB": {
+        "planM": 142,
+        "deltaZ": -33,
+        "opens": "shadow"
+      },
+      "GE": {
+        "planM": 225,
+        "deltaZ": -11,
+        "opens": "lid"
+      },
+      "GH": {
+        "planM": 173,
+        "deltaZ": 17,
+        "opens": "lid"
+      },
+      "AO": {
+        "planM": 114,
+        "deltaZ": -9,
+        "opens": "open"
+      },
+      "OB": {
+        "planM": 173,
+        "deltaZ": -7,
+        "opens": "entry"
+      },
+      "BJ": {
+        "planM": 157,
+        "deltaZ": 9,
+        "opens": "open"
+      },
+      "JC": {
+        "planM": 128,
+        "deltaZ": 3,
+        "opens": "lintel"
+      },
+      "CK": {
+        "planM": 143,
+        "deltaZ": 14,
+        "opens": "open"
+      },
+      "KD": {
+        "planM": 161,
+        "deltaZ": 7,
+        "opens": "socket"
+      },
+      "BL": {
+        "planM": 147,
+        "deltaZ": 7,
+        "opens": "open"
+      },
+      "LE": {
+        "planM": 113,
+        "deltaZ": -12,
+        "opens": "beam"
+      },
+      "EM": {
+        "planM": 159,
+        "deltaZ": 5,
+        "opens": "balance"
+      },
+      "MF": {
+        "planM": 174,
+        "deltaZ": -19,
+        "opens": "well"
+      },
+      "FN": {
+        "planM": 114,
+        "deltaZ": 15,
+        "opens": "drain"
+      },
+      "NG": {
+        "planM": 124,
+        "deltaZ": 10,
+        "opens": "gallery"
+      },
+      "JD": {
+        "planM": 212,
+        "deltaZ": 24,
+        "opens": "shadow"
+      }
+    },
+    "routeChoices": [
+      {
+        "segment": "B → J → C",
+        "brief": "Let the player approach from the east first and see a dark slit with no source. From the court, follow jackal ears up a dune spine for a high broken stair, or drop into a wadi past the lintel counterweight and shimmy round its back. Meet at the chock. Crossing the new lintel puts the test darts against a clean silhouette. On return the paw shadows are shorter and the east slit is bright."
+      },
+      {
+        "segment": "M → F",
+        "brief": "The last approach to the well crosses sunken reed terraces. Take a direct run along the dry coping with a mantle at the end, or follow the basin's shaded side in cover, discovering a submerged opening beneath a lotus carving. Keep an emergent ledge before the first actual dive. The two paths rejoin above the breathing statue."
+      }
+    ],
+    "blindTest": "At least four of five should explain which mark determines the target load. Verify the two-stud jar cannot be cloned and that choosing the scribe terrace first never seals the west wing.",
+    "consequence": "Let the player scout L before restoring the needle. Its shutter silhouettes mean little until the shadow lands on four. When the beam reaches E, cast four discontinuous bars across the central plinth. Never put the answer in Kaia’s dialogue. When the right weights seat, lower the empty-pan stair and reveal the oasis below. Preserve a visible full-lap return via the treasury rope.",
     "chapter": "necropolis",
     "review": {
       "test": "bot_noon_voyage",
-      "water": ["lintel", "crack", "chain"],
-      "turns": ["wadiwon", "hook", "lilies", "scarab", "shadow", "heavy", "ladder", "terracewon", "bow", "departure"],
+      "water": [
+        "lintel",
+        "crack",
+        "chain"
+      ],
+      "turns": [
+        "wadiwon",
+        "hook",
+        "lilies",
+        "scarab",
+        "shadow",
+        "heavy",
+        "ladder",
+        "terracewon",
+        "bow",
+        "departure"
+      ],
       "gate_test": "reach_stops_at_noon",
-      "contracts": ["level::necropolis::scales::tests", "noon_keeps_partial", "noon_ambush"],
-      "populations": ["beetles", "spider"]
+      "contracts": [
+        "level::necropolis::scales::tests",
+        "noon_keeps_partial",
+        "noon_ambush"
+      ],
+      "populations": [
+        "beetles",
+        "spider"
+      ]
     }
   },
   {
@@ -459,96 +1308,167 @@
     "rooms": {
       "A": {
         "name": "Prayer Flags",
-        "x": 72,
-        "y": 108,
-        "z": 0,
-        "minutes": 3,
-        "tags": []
+        "x": 245,
+        "y": 487,
+        "z": 3,
+        "tags": [
+          "Fauna"
+        ],
+        "brief": "A lone flag snaps straight before a gust rolls snow across a sheltered stair. Let the first gust push Kaia against a padded snowbank with a walkable way back."
       },
       "B": {
         "name": "Cloister",
-        "x": 72,
-        "y": 72,
-        "z": 4,
-        "minutes": 4,
+        "x": 230,
+        "y": 335,
+        "z": 23,
         "tags": [
           "CP"
-        ]
+        ],
+        "brief": "An ice-bound tower winch has two shut supply pipes. Follow warm masonry through K or the gutter to L. Retain fixed stairs at the base and permanent returns from the two released wings."
       },
       "C": {
         "name": "Kitchen Spring",
-        "x": 36,
-        "y": 72,
-        "z": 6,
-        "minutes": 5,
+        "x": 47,
+        "y": 287,
+        "z": 31,
         "tags": [
           "W",
-          "!"
-        ]
+          "!",
+          "Fauna"
+        ],
+        "brief": "Walk upstream through a warm pool, dive under a timber screen and surface by a stove. Pull a coal basket across the pressure plate to open the first pipe. Follow it uphill via M to E."
       },
       "D": {
         "name": "Wind Arcade",
-        "x": 108,
-        "y": 72,
-        "z": 9,
-        "minutes": 5,
+        "x": 460,
+        "y": 330,
+        "z": 44,
         "tags": [
           "Hk",
           "Sun"
-        ]
+        ],
+        "brief": "Watch three strips of cloth through the arches. Cross to each windbreak after the cloth falls. Swing under the final arch during the lull and land behind a parapet. Release the frozen vent with the hanging mallet. A snow shelf catches misses."
       },
       "E": {
         "name": "Choir Loft",
-        "x": 72,
-        "y": 36,
-        "z": 12,
-        "minutes": 5,
+        "x": 270,
+        "y": 167,
+        "z": 62,
         "tags": [
           "CP",
           "P"
-        ]
+        ],
+        "brief": "The two vents make distinct low and high whistles. Reach the loft along either branch. Slide two baffles to send steam toward the glazed lift wheel. Ascend through the thawed housing and leave the same access route open."
       },
       "F": {
         "name": "Summit Engine",
-        "x": 72,
-        "y": 0,
-        "z": 20,
-        "minutes": 4,
+        "x": 304,
+        "y": 40,
+        "z": 91,
         "tags": [
-          "CP"
-        ]
+          "CP",
+          "Fauna"
+        ],
+        "brief": "The lift from the loft reaches a wind vane above the cloister. Turn it using a long lever from the lee side. Wind now drives the hoist to O. The descending service path to G is optional."
       },
       "G": {
         "name": "Rope Walk",
-        "x": 36,
-        "y": 0,
-        "z": 14,
-        "minutes": 3,
+        "x": 72,
+        "y": 135,
+        "z": 53,
         "tags": [
           "Sun"
-        ]
+        ],
+        "brief": "Optional loop. Descend beside the cable drums and wedge a loose rung into the ladder to B. Use the top drum to return to F. A small alcove protects the lever from the gust."
       },
       "H": {
         "name": "White Gate",
-        "x": 108,
-        "y": 0,
-        "z": 23,
-        "minutes": 4,
+        "x": 545,
+        "y": 55,
+        "z": 114,
         "tags": [
           "Hk"
-        ]
+        ],
+        "brief": "At the sheltered bell watch the flags fall, then swing from the iron horn to the pass. Take the engraved chime. An underslung net returns misses to the last platform."
+      },
+      "J": {
+        "name": "Snow Fence",
+        "brief": "Climb snow shelves at the sheltered side of a fence. Detach its loose rope and hang it from the bronze wind bell. On the next gust the clapper shakes a new ladder free. Retreat behind logs if early.",
+        "tags": [
+          "Fauna"
+        ],
+        "x": 139,
+        "y": 453,
+        "z": 11
+      },
+      "K": {
+        "name": "Hay Barn",
+        "brief": "Crawl through dry winter fodder between two low fences or enter on a roof beam. Pull open the coal hatch by weighing its sled. Release the runners to deliver a basket to C. Side steps flank its empty track.",
+        "tags": [
+          "Grass",
+          "CP"
+        ],
+        "x": 75,
+        "y": 364,
+        "z": 25
+      },
+      "L": {
+        "name": "Cloth Mill",
+        "brief": "Use a broken loom to catch the strongest draft. Slide the screen into the track facing downhill. The ribbons go limp and a covered ledge opens toward D. Walk back behind the fabric if the gust catches Kaia.",
+        "tags": [
+          "!"
+        ],
+        "x": 394,
+        "y": 449,
+        "z": 32
+      },
+      "M": {
+        "name": "Condenser",
+        "brief": "Climb beside the steaming pipe. Find the cold lower bend by its unmelted snow. Turn the trap handle toward a collection bowl until the pipe above sheds frost. A hanging line returns to the spring deck.",
+        "tags": [
+          "CP"
+        ],
+        "x": 149,
+        "y": 202,
+        "z": 47
+      },
+      "N": {
+        "name": "Flue Tower",
+        "brief": "On the windward side a frozen sleeve prevents rotation. Reach its back on snow shoulders and slide the cap past the jam. Steam escapes through the second choir vent. A lower walkway catches a fall.",
+        "tags": [],
+        "x": 475,
+        "y": 188,
+        "z": 58
+      },
+      "O": {
+        "name": "The Bell Notch",
+        "brief": "Ride the wind-driven cradle to a ridge. Pull the cracked clapper back to reveal the path of the iron horn against open sky. Pin it at rest. Listen through a whole cycle from the stone recess before the last crossing.",
+        "tags": [
+          "CP"
+        ],
+        "x": 441,
+        "y": 65,
+        "z": 101
       }
     },
     "links": [
-      "AB",
-      "BC",
-      "BD",
-      "CE",
-      "DE",
       "EF",
       "FG",
       "GB",
-      "FH"
+      "AJ",
+      "JB",
+      "BK",
+      "KC",
+      "BL",
+      "LD",
+      "CM",
+      "ME",
+      "DN",
+      "NE",
+      "FO",
+      "OH",
+      "CB",
+      "DB"
     ],
     "awards": {
       "C": "heat",
@@ -556,22 +1476,44 @@
       "E": "thaw",
       "F": "wind",
       "G": "ladder",
-      "H": "chime"
+      "H": "chime",
+      "J": "bellrope",
+      "K": "stove",
+      "L": "cloth",
+      "M": "trap",
+      "N": "flue",
+      "O": "bellstop"
     },
     "requires": {
-      "E": "heat+vent",
+      "E": "trap+flue+heat+vent",
       "EF": "thaw",
-      "FH": "wind",
-      "GB": "ladder"
+      "GB": "ladder",
+      "FO": "wind",
+      "JB": "bellrope",
+      "KC": "stove",
+      "LD": "cloth",
+      "M": "heat",
+      "N": "vent",
+      "OH": "bellstop",
+      "ME": "trap",
+      "NE": "flue",
+      "CM": "heat",
+      "DN": "vent",
+      "CB": "heat",
+      "DB": "vent"
     },
+    "route": "A → J → B → L → D → N → D → B → K → C → M → E → F → O → H",
+    "solution": "At E frost grows on the blocked outlet. Slide the west baffle to its uphill stop and the east one to its downhill stop. The two polished faces then point inward. Condensation runs down both halves of the wheel before it moves. At F point the vane tail toward the cloister. Gust cycle starts with two seconds of warning, three of pressure and eight calm. Freeze the cycle during loading.",
     "secrets": [
       {
         "id": "rod.04.sun.1",
-        "room": "D"
+        "room": "D",
+        "route": "From the last windbreak look under the parapet. Drop to the catch shelf and shimmy behind the bell carving. Take the sheltered ladder back."
       },
       {
         "id": "rod.04.sun.2",
-        "room": "G"
+        "room": "G",
+        "route": "A knot of red cloth shows through the cable drum. Stop the drum with the service brake and walk through its open spokes. Release from either side."
       }
     ],
     "encounter": {
@@ -585,8 +1527,183 @@
       "proposal": "Engraved chime",
       "room": "H",
       "required": true,
-      "flag": "chime"
-    }
+      "flag": "chime",
+      "presentation": "Two channels on the rim repeat the choir pipes. Hang it inside a windproof recess on the far side of the pass."
+    },
+    "destination": {
+      "id": "04",
+      "titleKey": "destination.04.title",
+      "regionKey": "destination.04.region",
+      "teaserKey": "destination.04.teaser",
+      "revisitable": true,
+      "requires": [
+        "prologue.completed"
+      ],
+      "sunSource": "existing_manifest",
+      "relicSource": "canonical_if_available",
+      "relicKey": "destination.04.relic",
+      "proposedSunIds": [
+        "rod.04.sun.1",
+        "rod.04.sun.2"
+      ]
+    },
+    "biome": "High pass / alpine thaw",
+    "palette": [
+      "273955",
+      "87B3C4",
+      "E9E9D7",
+      "B95639"
+    ],
+    "returns": {
+      "CB": "The kitchen flue opens a sheltered spiral stair straight to the west arcade of B. Watch the same hearth chimney from the return path.",
+      "DB": "The knocked vent clears a downhill snow chute to B. A return rope winch makes the upper crossing optional on the second visit."
+    },
+    "routeNodes": [
+      "A",
+      "J",
+      "B",
+      "L",
+      "D",
+      "N",
+      "D",
+      "B",
+      "K",
+      "C",
+      "M",
+      "E",
+      "F",
+      "O",
+      "H"
+    ],
+    "referencePlanMetres": 1985,
+    "firstClearTargetMinutes": [
+      25,
+      40
+    ],
+    "anchor": "F",
+    "shortGrass": [
+      "A",
+      "J",
+      "K",
+      "L"
+    ],
+    "tallGrass": [
+      "K"
+    ],
+    "habitats": [
+      "A",
+      "J",
+      "C",
+      "F"
+    ],
+    "artDirection": "Three silhouettes divide the pass. A huge bronze wheel caps the ridge, the low round chimney marks the spring and a ragged flag spine marks the arcade. Only the wind side casts thin broken shadows. White lime, wind-dark cedar, rust red cloth and blue snow. At thaw the wheel sheds its scalloped ice.",
+    "landform": "Cut a stepped glacial bowl. Accumulate 1–3 m cornices on sheltered bends and leave the blue rock of the wind face bare. Two 12 m switchback climbs meet the loft at unequal heights. Use protected intermediate porches on the final climb. Never route a mandatory landing over the unsupported lip of a snow cornice.",
+    "planting": "Place worn short turf near the fence posts. A 10 m line of tall straw on the warm wall at K provides cover from the kitchen approach. Leave the flags against uncluttered snow so a grass gust never looks like the wind warning.",
+    "wildlife": "Choughs shelter behind J, two goats appear on an unreachable warm shoulder over A, small trout use the open spring spill at C. The wheel stays free of birds on the hook axis.",
+    "memoryTest": "Ask for the sheltered route back from the vane to the warm wing. A player should point to the chimney before turning toward the pipe.",
+    "secondaryEncounter": {
+      "room": "L",
+      "brief": "One frost prowler tracks the long way around the loom. Snow puffs from its paws. Walk behind the cloth screen or climb the dry beam. It never follows into the gust sequence."
+    },
+    "lanes": {
+      "EF": {
+        "planM": 131,
+        "deltaZ": 29,
+        "opens": "thaw"
+      },
+      "FG": {
+        "planM": 251,
+        "deltaZ": -38,
+        "opens": "open"
+      },
+      "GB": {
+        "planM": 255,
+        "deltaZ": -30,
+        "opens": "ladder"
+      },
+      "AJ": {
+        "planM": 111,
+        "deltaZ": 8,
+        "opens": "open"
+      },
+      "JB": {
+        "planM": 149,
+        "deltaZ": 12,
+        "opens": "bellrope"
+      },
+      "BK": {
+        "planM": 158,
+        "deltaZ": 2,
+        "opens": "open"
+      },
+      "KC": {
+        "planM": 82,
+        "deltaZ": 6,
+        "opens": "stove"
+      },
+      "BL": {
+        "planM": 200,
+        "deltaZ": 9,
+        "opens": "open"
+      },
+      "LD": {
+        "planM": 136,
+        "deltaZ": 12,
+        "opens": "cloth"
+      },
+      "CM": {
+        "planM": 133,
+        "deltaZ": 16,
+        "opens": "heat"
+      },
+      "ME": {
+        "planM": 126,
+        "deltaZ": 15,
+        "opens": "trap"
+      },
+      "DN": {
+        "planM": 143,
+        "deltaZ": 14,
+        "opens": "vent"
+      },
+      "NE": {
+        "planM": 206,
+        "deltaZ": 4,
+        "opens": "flue"
+      },
+      "FO": {
+        "planM": 139,
+        "deltaZ": 10,
+        "opens": "wind"
+      },
+      "OH": {
+        "planM": 104,
+        "deltaZ": 13,
+        "opens": "bellstop"
+      },
+      "CB": {
+        "planM": 189,
+        "deltaZ": -8,
+        "opens": "heat"
+      },
+      "DB": {
+        "planM": 230,
+        "deltaZ": -21,
+        "opens": "vent"
+      }
+    },
+    "routeChoices": [
+      {
+        "segment": "L → D",
+        "brief": "The approach has two wind readings. Take the higher parapet one shelter at a time or slide down a protected snow bowl, stop at a stone lip and climb into the last blind. The last swing remains common. On the return a hanging snow curtain has melted to reveal the quick descent."
+      },
+      {
+        "segment": "B → K",
+        "brief": "Take the exposed tops of the fence to a loft window, or contour below the drifts and enter the barn along the reed wall. One route previews the flue and the other approaches under cover. A shared sled can be operated from either side."
+      }
+    ],
+    "blindTest": "Have players point to the safe launch moment without spoken help. Test every shelter at a gust boundary and after loading. Stand still for two cycles, then finish.",
+    "consequence": "Show the wheel rim in silhouette, still bound in frost. The first wing thaws only its own pipe, and the other stays white. After thaw the sun shines through moving spokes on the central stair. Let a player return downhill from the steam trap along a quick pipe-side rail."
   },
   {
     "id": "05",
@@ -595,103 +1712,173 @@
     "rooms": {
       "A": {
         "name": "Seawall",
-        "x": 0,
-        "y": 108,
-        "z": 1,
-        "minutes": 3,
+        "x": 65,
+        "y": 440,
+        "z": 6,
         "tags": [
-          "W"
-        ]
+          "W",
+          "Fauna"
+        ],
+        "brief": "Watch bubbles collect under an overturned boat. Dive through its open side and surface inside. A floating reed touches the ceiling only where a pocket holds air."
       },
       "B": {
         "name": "Bath Steps",
-        "x": 0,
-        "y": 72,
-        "z": 0,
-        "minutes": 4,
+        "x": 126,
+        "y": 286,
+        "z": 2,
         "tags": [
           "CP",
           "W",
           "Sun"
-        ]
+        ],
+        "brief": "From a dry step trace the green tile band to a potter’s yard. A second band vanishes below the downward current beside L. Establish the broken dome against open sky."
       },
       "C": {
         "name": "Tiled Baths",
-        "x": 36,
-        "y": 72,
+        "x": 332,
+        "y": 331,
         "z": -3,
-        "minutes": 5,
         "tags": [
-          "W"
-        ]
+          "W",
+          "Fauna"
+        ],
+        "brief": "Swim from arch to arch with a fixed pocket in the cracked bath dome. Push the shutter from its air side. Bubbles mark a service stair to K. Ascend past a bronze housing."
       },
       "D": {
         "name": "Cistern Bridge",
-        "x": 36,
-        "y": 36,
-        "z": 6,
-        "minutes": 4,
+        "x": 265,
+        "y": 178,
+        "z": 17,
         "tags": [
           "CP",
           "Hk",
           "!"
-        ]
+        ],
+        "brief": "Hook the rib over the dry cistern to reach the opposite winch. Misses land in the bath. Divert the inlet using a sluice board and drop the chain ladder into B. Watch the weeds at E relax."
       },
       "E": {
         "name": "School of Fish",
-        "x": 0,
-        "y": 36,
-        "z": -4,
-        "minutes": 5,
+        "x": 38,
+        "y": 127,
+        "z": -5,
         "tags": [
-          "W"
-        ]
+          "W",
+          "Fauna"
+        ],
+        "brief": "Dive past slack weeds to the pocket beneath a canopy. Turn the wheel toward the whale mosaic to trap air. Swim below a short row of desks and surface at the shell arcade. A shell border repeats the way out."
       },
       "F": {
         "name": "Inverted Plaza",
-        "x": 72,
-        "y": 36,
-        "z": -2,
-        "minutes": 6,
+        "x": 389,
+        "y": 160,
+        "z": -3,
         "tags": [
           "CP",
           "W",
           "P"
-        ]
+        ],
+        "brief": "Surface beneath the bronze roof. Route bubbles toward the customs arch. Open the emergency stair to C from a dry balcony. Inspect the new surface from above before moving toward N."
       },
       "G": {
         "name": "Pearl Lock",
-        "x": 108,
-        "y": 36,
-        "z": -5,
-        "minutes": 4,
+        "x": 550,
+        "y": 238,
+        "z": -9,
         "tags": [
           "CP",
           "W",
-          "Sun"
-        ]
+          "Sun",
+          "Fauna"
+        ],
+        "brief": "From the dry end of N descend in short legs along the new chain. Release the pearl weight. Follow the rising chain through a chimney with permanent breathing ledges, then leave at the dry opening to O."
       },
       "H": {
         "name": "Breakwater",
-        "x": 108,
-        "y": 72,
-        "z": 4,
-        "minutes": 3,
+        "x": 575,
+        "y": 420,
+        "z": 13,
         "tags": [
           "Hk"
-        ]
+        ],
+        "brief": "Climb out past a waterfall and recover the mother-of-pearl compass. Use a short hook swing over the outflow to the lighthouse door. A side eddy returns to the climb."
+      },
+      "J": {
+        "name": "Potter’s Yard",
+        "brief": "Follow the green band around a dry kiln. Climb to see its continuation below clear water. Roll a cracked jar away from an air vent. A buoy surfaces under the first arch. Walk along the raised lip between dives.",
+        "tags": [],
+        "x": 235,
+        "y": 424,
+        "z": 1
+      },
+      "K": {
+        "name": "Dome Walk",
+        "brief": "Cross stepped glassless skylights above the baths. A snagged rope belongs to a dock winch. Free it from the inside of the third arch and ascend using the newly hung line. The cistern spill is visible beyond it.",
+        "tags": [
+          "CP"
+        ],
+        "x": 350,
+        "y": 240,
+        "z": 8
+      },
+      "L": {
+        "name": "Ferry Backs",
+        "brief": "Use exposed hull ribs after the current subsides. Follow a trail of reeds around a tilted barge, then slide its loose rudder into the sluice ratchet. A mostly dry walkway reaches the school pool. Step back onto the same barge for air.",
+        "tags": [
+          "Grass"
+        ],
+        "x": 43,
+        "y": 226,
+        "z": 0
+      },
+      "M": {
+        "name": "Shell Arcade",
+        "brief": "Surface beyond the desk rows and climb a terrace above a shallow shell market. Two dry cistern heads face one another. Rotate the fuller one to seal the reserve feed. A ceiling float rises at F. Use the arcade floor for the long crossing.",
+        "tags": [
+          "Fauna",
+          "CP",
+          "!"
+        ],
+        "x": 190,
+        "y": 65,
+        "z": 3
+      },
+      "N": {
+        "name": "Whale Steps",
+        "brief": "Breathe under the customs arch and leave the water on the market roof. A bronze tail protrudes between ribs. Lift its pin to drop a guide chain into the lock. From the last dry stair, observe the shallow rest shelf under the chain.",
+        "tags": [],
+        "x": 513,
+        "y": 111,
+        "z": 1
+      },
+      "O": {
+        "name": "Salt Beacon",
+        "brief": "Leave the chimney at the midway landing above sea level. The outer breakwater is cut by surf. Weigh down the lighthouse shutter to project a fixed beam onto an iron eye and raise the last footway. A dry return stair climbs to the chimney.",
+        "tags": [
+          "CP"
+        ],
+        "x": 458,
+        "y": 338,
+        "z": 5
       }
     },
     "links": [
       "AB",
-      "BC",
-      "CD",
       "DB",
-      "BE",
-      "EF",
       "FC",
-      "FG",
-      "GH"
+      "BJ",
+      "JC",
+      "CK",
+      "KD",
+      "BL",
+      "LE",
+      "EM",
+      "MF",
+      "FN",
+      "NG",
+      "GO",
+      "OH",
+      "KB",
+      "MG"
     ],
     "awards": {
       "C": "shutter",
@@ -699,25 +1886,43 @@
       "E": "trap",
       "F": "arch",
       "G": "pearl",
-      "H": "compass"
+      "H": "compass",
+      "J": "tiles",
+      "K": "rope",
+      "L": "sluice",
+      "M": "reservoir",
+      "N": "guide",
+      "O": "counter"
     },
     "requires": {
-      "CD": "shutter",
       "DB": "divert",
-      "BE": "divert",
-      "EF": "trap",
       "FC": "arch",
-      "FG": "arch",
-      "GH": "pearl"
+      "CK": "shutter",
+      "BL": "divert",
+      "EM": "trap",
+      "FN": "arch",
+      "GO": "pearl",
+      "JC": "tiles",
+      "KD": "rope",
+      "LE": "sluice",
+      "MF": "reservoir",
+      "NG": "guide",
+      "OH": "counter",
+      "KB": "rope",
+      "MG": "pearl"
     },
+    "route": "A → B → J → C → K → D → B → L → E → M → F → N → G → O → H",
+    "solution": "At F three valves lie in series along a dry catwalk. Close the cracked roof vent, leave the market feed open and open the arch feed. A stream of beads in glass tubes shows each branch. The market pocket has a natural air reserve even when the feed closes. The new pocket latches behind a check valve. Never make testing a valve cost breath. Keep the path from E to F in a submerged tube below D.",
     "secrets": [
       {
         "id": "rod.05.sun.1",
-        "room": "B"
+        "room": "B",
+        "route": "The overturned market stall has a reflection but no visible door. Dive under its loose wall into a private pocket and climb the till. Return through the same opening."
       },
       {
         "id": "rod.05.sun.2",
-        "room": "G"
+        "room": "G",
+        "route": "A second small chain leads sideways from the midway air ledge. Swim to the bell cup, breathe and retrieve the token from its dry rim. Return to the ledge."
       }
     ],
     "encounter": {
@@ -731,8 +1936,183 @@
       "proposal": "Mother-of-pearl compass",
       "room": "H",
       "required": true,
-      "flag": "compass"
-    }
+      "flag": "compass",
+      "presentation": "A whale inlay echoes the school mosaic. Set the compass on the lighthouse keeper's chart at the breakwater."
+    },
+    "destination": {
+      "id": "05",
+      "titleKey": "destination.05.title",
+      "regionKey": "destination.05.region",
+      "teaserKey": "destination.05.teaser",
+      "revisitable": true,
+      "requires": [
+        "prologue.completed"
+      ],
+      "sunSource": "existing_manifest",
+      "relicSource": "canonical_if_available",
+      "relicKey": "destination.05.relic",
+      "proposedSunIds": [
+        "rod.05.sun.1",
+        "rod.05.sun.2"
+      ]
+    },
+    "biome": "Drowned harbor / tidal limestone",
+    "palette": [
+      "143954",
+      "338888",
+      "B4D9B7",
+      "D59B50"
+    ],
+    "returns": {
+      "KB": "A stair inside a twin dome drops down to the baths, above the current. It stays dry after diversion.",
+      "MG": "The lifted pearl opens an old postal arcade to the school. Follow shallow curbs with dry courts every bend, preserving the local dive limits."
+    },
+    "routeNodes": [
+      "A",
+      "B",
+      "J",
+      "C",
+      "K",
+      "D",
+      "B",
+      "L",
+      "E",
+      "M",
+      "F",
+      "N",
+      "G",
+      "O",
+      "H"
+    ],
+    "referencePlanMetres": 1980,
+    "firstClearTargetMinutes": [
+      25,
+      40
+    ],
+    "anchor": "F",
+    "shortGrass": [
+      "A",
+      "B",
+      "L"
+    ],
+    "tallGrass": [
+      "L"
+    ],
+    "habitats": [
+      "A",
+      "C",
+      "E",
+      "M",
+      "G"
+    ],
+    "artDirection": "The cracked turquoise dome punctures the horizon from A. Underwater its jagged sunbeam and shell ribs replace the skyline. A wave frieze marks the bath district and a broad whale silhouette the deeper school. The roof at F should be legible from outside, then again from within. Draw a hard air line on sheltered ceilings.",
+    "landform": "Step three limestone benches down toward the lock. Keep open courtyards between short tunnels. Use 2–5 m changes of seabed elevation to shelter fish. Make the long stretches between sectors walkable roofs, shallow wades or surface swims. Each actual dive starts and ends in the same sector or at its immediate portal. A 150 m map line is never a breath test.",
+    "planting": "Low salt turf on A and B. Place a staggered 7 × 9 m belt of tall reeds behind the overturned hull in L. On submerged terraces use low seagrass with tide motion, never trigger crouch stealth underwater. Retain a clear window around each air lip.",
+    "wildlife": "Four reef fish per shoal at C and E, a ray over the sunken plaza, gulls beyond A and two crabs fleeing the shell stalls at M. Stop fish paths beneath solid roofs and recalculate their surface mask after draining.",
+    "memoryTest": "At the arch pocket, ask for a return to open sky without the last tunnel. The dome breach, tile band and dry balcony above it should be readable with reflections disabled.",
+    "secondaryEncounter": {
+      "room": "M",
+      "brief": "Two dock rats leave a dry shell bin behind the cistern heads. Bypass via the tiled outer arcade. No water threat. Preserve a dry rest zone around the reserve feed."
+    },
+    "lanes": {
+      "AB": {
+        "planM": 166,
+        "deltaZ": -4,
+        "opens": "open"
+      },
+      "DB": {
+        "planM": 176,
+        "deltaZ": -15,
+        "opens": "divert"
+      },
+      "FC": {
+        "planM": 180,
+        "deltaZ": 0,
+        "opens": "arch"
+      },
+      "BJ": {
+        "planM": 176,
+        "deltaZ": -1,
+        "opens": "open"
+      },
+      "JC": {
+        "planM": 134,
+        "deltaZ": -4,
+        "opens": "tiles"
+      },
+      "CK": {
+        "planM": 93,
+        "deltaZ": 11,
+        "opens": "shutter"
+      },
+      "KD": {
+        "planM": 105,
+        "deltaZ": 9,
+        "opens": "rope"
+      },
+      "BL": {
+        "planM": 102,
+        "deltaZ": -2,
+        "opens": "divert"
+      },
+      "LE": {
+        "planM": 99,
+        "deltaZ": -5,
+        "opens": "sluice"
+      },
+      "EM": {
+        "planM": 164,
+        "deltaZ": 8,
+        "opens": "trap"
+      },
+      "MF": {
+        "planM": 221,
+        "deltaZ": -6,
+        "opens": "reservoir"
+      },
+      "FN": {
+        "planM": 133,
+        "deltaZ": 4,
+        "opens": "arch"
+      },
+      "NG": {
+        "planM": 132,
+        "deltaZ": -10,
+        "opens": "guide"
+      },
+      "GO": {
+        "planM": 136,
+        "deltaZ": 14,
+        "opens": "pearl"
+      },
+      "OH": {
+        "planM": 143,
+        "deltaZ": 8,
+        "opens": "counter"
+      },
+      "KB": {
+        "planM": 229,
+        "deltaZ": -6,
+        "opens": "rope"
+      },
+      "MG": {
+        "planM": 399,
+        "deltaZ": -12,
+        "opens": "pearl"
+      }
+    },
+    "routeChoices": [
+      {
+        "segment": "E → M",
+        "brief": "From the school roof see twin arches and an oven vent. Surface behind an overturned desk to choose a high dry wall run or a shallow underwater arcade with a pocket halfway. A cracked tile visible from both sides marks the same shell shop. Both routes join under the reserve feed. The dry route must be fully reachable after leaving the desks."
+      },
+      {
+        "segment": "C → K",
+        "brief": "One way follows the exposed lower arch rib over water. The other is an easy climb up a collapsed stair outside the dome, where the player sees the current from above. Rejoin behind the hanging rope. A fall from either path lands in a broad surface pool."
+      }
+    ],
+    "blindTest": "With bubbles and refraction suppressed, locate each next surface by silhouette. A wrong valve cannot take away the current breath reserve. Verify no autosave keeps Kaia underwater.",
+    "consequence": "At first the weeds lie flat under the pressure of the inlet. At D show them standing upright, then let the player return by ladder and enter their alley. The beam on the school roof breaks the same dome silhouette after the air circuit is sealed."
   },
   {
     "id": "06",
@@ -741,121 +2121,208 @@
     "rooms": {
       "A": {
         "name": "Weigh Station",
-        "x": 0,
-        "y": 108,
-        "z": 5,
-        "minutes": 3,
-        "tags": []
+        "x": 55,
+        "y": 439,
+        "z": 38,
+        "tags": [
+          "Fauna"
+        ],
+        "brief": "Push an empty tub down a short track. It follows the visible switch tongue, strikes a buffer and uncovers a ramp. Reset it with the capstan and test the other fork for a view of the shaft."
       },
       "B": {
         "name": "Dispatch",
-        "x": 0,
-        "y": 72,
-        "z": 2,
-        "minutes": 4,
+        "x": 156,
+        "y": 349,
+        "z": 26,
         "tags": [
           "CP"
-        ]
+        ],
+        "brief": "Use the cutaway model of the mine to study the two switch tongues. The loaded cart is chained until a test tub hits the bell. Follow the left catwalk via the lamp room. The model shows machinery only, never the playable floor plan."
       },
       "C": {
         "name": "Pump Sump",
-        "x": 0,
-        "y": 36,
-        "z": 2,
-        "minutes": 4,
+        "x": 70,
+        "y": 185,
+        "z": 6,
         "tags": [
           "W",
-          "!"
-        ]
+          "!",
+          "Fauna"
+        ],
+        "brief": "Swim under the collapsed rail bed to the pump room, surface beside the flywheel and open the bypass. Water falls below the first switch. Reach it by a ladder from either side."
       },
       "D": {
         "name": "Switchback",
-        "x": 36,
-        "y": 36,
-        "z": 4,
-        "minutes": 5,
+        "x": 260,
+        "y": 195,
+        "z": 32,
         "tags": [
           "Hk",
           "P",
           "Sun"
-        ]
+        ],
+        "brief": "Walk both branches. One ends in rubble, one climbs above the bin. Set the first tongue. Swing from the parked crane to the inspector’s side. A mesh ramp returns to the switch."
       },
       "E": {
         "name": "Signal Box",
-        "x": 36,
-        "y": 72,
-        "z": 7,
-        "minutes": 5,
+        "x": 368,
+        "y": 310,
+        "z": 46,
         "tags": [
           "CP"
-        ]
+        ],
+        "brief": "Align the second tongue with the brass bell. Send a test tub from the hand crank and watch its route in two convex mirrors. A rung ladder drops to B on a successful test. Both switches stay locked afterward."
       },
       "F": {
         "name": "Runaway Cut",
-        "x": 72,
-        "y": 72,
-        "z": 1,
-        "minutes": 4,
+        "x": 555,
+        "y": 389,
+        "z": 12,
         "tags": [
           "CP",
           "Sun"
-        ]
+        ],
+        "brief": "Descend by car or service walk from N. Duck at the dangling chains and brake at the gravel. An overshoot activates a buffer and rolls back to the receiver. The service path can call the same car. Keep the unloaded return walk free."
       },
       "G": {
         "name": "Ore Hoist",
-        "x": 72,
-        "y": 36,
-        "z": -2,
-        "minutes": 5,
+        "x": 505,
+        "y": 191,
+        "z": 2,
         "tags": [
           "CP"
-        ]
+        ],
+        "brief": "Once the car settles, feed the slack cable around the wide pulley and close the jaw. Lower a ladder to D and start the lift. Its inspection stop gives access to O."
       },
       "H": {
         "name": "Assay Office",
-        "x": 72,
-        "y": 0,
-        "z": 9,
-        "minutes": 3,
+        "x": 384,
+        "y": 41,
+        "z": 52,
         "tags": [
           "Hk"
-        ]
+        ],
+        "brief": "Take the copper stamp. Cross the upper truss by hooking an ore bucket over the shaft, land at the time clock and punch out. A catch platform feeds back to the lift."
+      },
+      "J": {
+        "name": "Spoil Tip",
+        "brief": "Cross waste humps to the broken bridge. Follow a worn line under the timbers to an axle. Drop its brake lever so the counterweighted half swings level. A gully returns from below.",
+        "tags": [
+          "Grass",
+          "Fauna",
+          "!"
+        ],
+        "x": 174,
+        "y": 464,
+        "z": 34
+      },
+      "K": {
+        "name": "Lamp Room",
+        "brief": "Use the flashlight through vent slats to distinguish a vertical ladder from its reflection. Open a rack from behind to expose a dry descent to the pump. The slats are visible in spill light even with shadows disabled.",
+        "tags": [
+          "CP"
+        ],
+        "x": 38,
+        "y": 296,
+        "z": 16
+      },
+      "L": {
+        "name": "Crusher Foot",
+        "brief": "With the sump drained, pass beneath the idle crusher and climb its ribs. Use the outer ladder to pin the ratchet under the first switch. The ore chute remains an alternate descent to C.",
+        "tags": [],
+        "x": 158,
+        "y": 101,
+        "z": 18
+      },
+      "M": {
+        "name": "Inspector’s Hut",
+        "brief": "After the crane landing, climb through a timber inspection window. Slide a dusty mirror out of storage into the test viewer. Look back at the first tongue in D and note which side faces rubble. A catwalk returns there for correction.",
+        "tags": [
+          "CP"
+        ],
+        "x": 347,
+        "y": 207,
+        "z": 44
+      },
+      "N": {
+        "name": "Brake House",
+        "brief": "Once the test bell sounds, take the upper control path beside the parked loaded cart. Pull out the brake shoe from its dry handle. Choose to board at the stop or open the walking lane. Both actions release the car down the same track.",
+        "tags": [
+          "CP"
+        ],
+        "x": 382,
+        "y": 432,
+        "z": 23
+      },
+      "O": {
+        "name": "Cage Collar",
+        "brief": "Stop the ore lift at an inspection balcony and look down through a broken floor. Reach around the guide rail to lock a safety collar. The cage parks at the upper office and a second ladder stays down to the balcony.",
+        "tags": [],
+        "x": 557,
+        "y": 58,
+        "z": 31
       }
     },
     "links": [
-      "AB",
-      "BC",
-      "CD",
-      "DE",
       "EB",
-      "BF",
       "FG",
       "GD",
-      "GH"
+      "AJ",
+      "JB",
+      "BK",
+      "KC",
+      "CL",
+      "LD",
+      "DM",
+      "ME",
+      "BN",
+      "NF",
+      "GO",
+      "OH",
+      "MB",
+      "OC"
     ],
     "awards": {
       "C": "pump",
       "E": "test",
       "F": "load",
       "G": "lift",
-      "H": "stamp"
+      "H": "stamp",
+      "J": "bridge",
+      "K": "grate",
+      "L": "ratchet",
+      "M": "mirror",
+      "N": "dispatch",
+      "O": "catch"
     },
     "requires": {
-      "CD": "pump",
       "EB": "test",
-      "BF": "test",
       "FG": "load",
       "GD": "lift",
-      "GH": "lift"
+      "CL": "pump",
+      "BN": "test",
+      "GO": "lift",
+      "JB": "bridge",
+      "KC": "grate",
+      "LD": "ratchet",
+      "ME": "mirror",
+      "NF": "dispatch",
+      "OH": "catch",
+      "MB": "mirror",
+      "OC": "catch"
     },
+    "route": "A → J → B → K → C → L → D → M → E → B → N → F → G → O → H",
+    "solution": "At D select the uphill curved rail, at E the short straight. A failed tub stops beside the wrong tongue and rings a dull plate. Recall from either station. The bell releases B. F runs on a protected lower stretch after the two switches, with a remote catch brake for a missed input. In G a narrow pulley slips and visibly unwinds. An open jaw shows moving cable but no lift.",
     "secrets": [
       {
         "id": "rod.06.sun.1",
-        "room": "D"
+        "room": "D",
+        "route": "The dead rail catches the headlamp in a tin mirror. Crawl under its buffer to a survey shelf. Return by the ramp beneath the crane."
       },
       {
         "id": "rod.06.sun.2",
-        "room": "F"
+        "room": "F",
+        "route": "Take the service path to the gravel stripe and look behind its brake lever. Climb two timber pegs to a miners’ shrine. Walk back from G if you rode past."
       }
     ],
     "encounter": {
@@ -869,8 +2336,181 @@
       "proposal": "Copper assay stamp",
       "room": "H",
       "required": true,
-      "flag": "stamp"
-    }
+      "flag": "stamp",
+      "presentation": "Impressions on the test tubs match the worn die. Leave it in the open press beside the last shift ledger."
+    },
+    "destination": {
+      "id": "06",
+      "titleKey": "destination.06.title",
+      "regionKey": "destination.06.region",
+      "teaserKey": "destination.06.teaser",
+      "revisitable": true,
+      "requires": [
+        "prologue.completed"
+      ],
+      "sunSource": "existing_manifest",
+      "relicSource": "canonical_if_available",
+      "relicKey": "destination.06.relic",
+      "proposedSunIds": [
+        "rod.06.sun.1",
+        "rod.06.sun.2"
+      ]
+    },
+    "biome": "Copper gorge / broken strata",
+    "palette": [
+      "293D40",
+      "53998F",
+      "CF783D",
+      "F0C987"
+    ],
+    "returns": {
+      "MB": "A bucket lift from the mirror booth goes straight to dispatch. The brake stays locked until the test succeeds.",
+      "OC": "The collar frees a miners’ service cage to the sump porch. Leave its bell operable from both ends so a skipped secret is recoverable."
+    },
+    "routeNodes": [
+      "A",
+      "J",
+      "B",
+      "K",
+      "C",
+      "L",
+      "D",
+      "M",
+      "E",
+      "B",
+      "N",
+      "F",
+      "G",
+      "O",
+      "H"
+    ],
+    "referencePlanMetres": 2092,
+    "firstClearTargetMinutes": [
+      25,
+      40
+    ],
+    "anchor": "G",
+    "shortGrass": [
+      "A",
+      "J",
+      "C"
+    ],
+    "tallGrass": [
+      "J"
+    ],
+    "habitats": [
+      "A",
+      "J",
+      "C"
+    ],
+    "artDirection": "A burnt-orange headframe crosses the upper skyline at the entrance. Far below, its twin cables and three timber braces become the return landmark. Distinguish high track by split sleepers, pump level by pale mineral rings and the office by a row of punched windows. Lanterns light faces of machinery rather than a line of breadcrumbs.",
+    "landform": "Build tilted terraces into a gorge. Start with 3–7 m spoil hills over shale, a 20 m pit at the pump and a separated trestle shelf above the runout. Show the same rail from below, from the turnout and from the moving tub. Use independent collision for rail, carriage and service walk. Do not let track crossings create exits.",
+    "planting": "Scrubby low grass at the weigh station. Tall dry seed heads on the inner bend of J form two 5 × 8 m pockets between spoil ridges. Retain a sightline to the axle. Moss follows daylight at C. No meadow under the mountain.",
+    "wildlife": "A kestrel hovers over the outer ledge. Sparrows burst out of the tip when the bridge drops. Tiny cave shrimp drift in a clean side pool near C. Their reflections stop at the drain line.",
+    "memoryTest": "Pause at the ore hoist. Ask which track goes toward dispatch and which returns to the first switch. Distinct sleeper cuts and the rising cable should make the difference visible.",
+    "secondaryEncounter": {
+      "room": "J",
+      "brief": "A pair of dune beetles move between spoil mounds behind the bridge axle. Loose shale gives warning. Slip between tall tufts or take the high bench. Never spawn on tracks."
+    },
+    "lanes": {
+      "EB": {
+        "planM": 216,
+        "deltaZ": -20,
+        "opens": "test"
+      },
+      "FG": {
+        "planM": 204,
+        "deltaZ": -10,
+        "opens": "load"
+      },
+      "GD": {
+        "planM": 245,
+        "deltaZ": 30,
+        "opens": "lift"
+      },
+      "AJ": {
+        "planM": 122,
+        "deltaZ": -4,
+        "opens": "open"
+      },
+      "JB": {
+        "planM": 116,
+        "deltaZ": -8,
+        "opens": "bridge"
+      },
+      "BK": {
+        "planM": 129,
+        "deltaZ": -10,
+        "opens": "open"
+      },
+      "KC": {
+        "planM": 116,
+        "deltaZ": -10,
+        "opens": "grate"
+      },
+      "CL": {
+        "planM": 122,
+        "deltaZ": 12,
+        "opens": "pump"
+      },
+      "LD": {
+        "planM": 139,
+        "deltaZ": 14,
+        "opens": "ratchet"
+      },
+      "DM": {
+        "planM": 88,
+        "deltaZ": 12,
+        "opens": "open"
+      },
+      "ME": {
+        "planM": 105,
+        "deltaZ": 2,
+        "opens": "mirror"
+      },
+      "BN": {
+        "planM": 241,
+        "deltaZ": -3,
+        "opens": "test"
+      },
+      "NF": {
+        "planM": 178,
+        "deltaZ": -11,
+        "opens": "dispatch"
+      },
+      "GO": {
+        "planM": 143,
+        "deltaZ": 29,
+        "opens": "lift"
+      },
+      "OH": {
+        "planM": 174,
+        "deltaZ": 21,
+        "opens": "catch"
+      },
+      "MB": {
+        "planM": 238,
+        "deltaZ": -18,
+        "opens": "mirror"
+      },
+      "OC": {
+        "planM": 503,
+        "deltaZ": -25,
+        "opens": "catch"
+      }
+    },
+    "routeChoices": [
+      {
+        "segment": "D → M",
+        "brief": "Traverse a short industrial yard before the swing. The upper lane crosses a paired beam and drops to the crane hook. The lower lane threads between idle pistons and climbs the opposite side of the same crane base. Let the player view the bad buffer from either route. Return to see the recovered tub parked on its siding."
+      },
+      {
+        "segment": "N → F",
+        "brief": "The loaded rail descent tests reading braces and braking. The walkway detour traverses a lateral trestle, a low slide and an inspection shelf overlooking a missed brake. Show the same danger before commitment. The service path and cart share one destination trigger."
+      }
+    ],
+    "blindTest": "After a failed empty tub, the player should be able to locate the incorrect turnout from the stopped cart. Run both the full ride and the entire walking path. Compare reward, arrival and save state.",
+    "consequence": "The faulty tub can be seen from two separated heights. At E reflected light shows the track an actual tub took and the dull impact identifies the stop. Correct it by calling the tub and walking back on the maintenance balcony. The loaded car passes below that mistake later."
   },
   {
     "id": "07",
@@ -879,118 +2519,204 @@
     "rooms": {
       "A": {
         "name": "Postern",
-        "x": 36,
-        "y": 108,
-        "z": 0,
-        "minutes": 3,
-        "tags": []
+        "x": 301,
+        "y": 496,
+        "z": 6,
+        "tags": [
+          "Fauna"
+        ],
+        "brief": "Push a model door in the gatehouse. Its painted lion turns from facing Kaia to facing a window. The real gallery turns in the courtyard in response to a guard weight settling."
       },
       "B": {
         "name": "Pivot Hall",
-        "x": 36,
-        "y": 72,
-        "z": 3,
-        "minutes": 5,
+        "x": 293,
+        "y": 312,
+        "z": 32,
         "tags": [
           "CP",
           "P",
           "Sun"
-        ]
+        ],
+        "brief": "The entry stair reaches a permanent outer ring. Walk to the central crank via the south spoke. A single movable north end can align west, east or north through a rotating upper deck. Inspect the three crests from above."
       },
       "C": {
         "name": "West Chapel",
-        "x": 0,
-        "y": 72,
-        "z": 3,
-        "minutes": 4,
+        "x": 85,
+        "y": 313,
+        "z": 32,
         "tags": [
-          "Sun"
-        ]
+          "Sun",
+          "Fauna"
+        ],
+        "brief": "From the stag cloister peer through a confessional screen. Slide the kneeler into the gap and stand on it to release the stair to L. The stained glass reads as an apse from the far tower."
       },
       "D": {
         "name": "Moat Crypt",
-        "x": 0,
-        "y": 36,
-        "z": -2,
-        "minutes": 5,
+        "x": 103,
+        "y": 123,
+        "z": 8,
         "tags": [
           "CP",
-          "W"
-        ]
+          "W",
+          "Fauna"
+        ],
+        "brief": "Drop to the moat, dive under the recumbent knight and surface behind a barred tomb. Turn the lion key in place. A slab rises into a ramp to B and a shield opens on the north face."
       },
       "E": {
         "name": "East Armoury",
-        "x": 72,
-        "y": 72,
-        "z": 3,
-        "minutes": 4,
+        "x": 529,
+        "y": 366,
+        "z": 32,
         "tags": [
           "Hk",
           "!"
-        ]
+        ],
+        "brief": "Pull a spear rack against the empty wall hooks. Climb its shafts and swing off the banner bar to the upper cases. On a miss return from the padded floor. Reach N through the high door."
       },
       "F": {
         "name": "Bell Passage",
-        "x": 72,
-        "y": 36,
-        "z": 9,
-        "minutes": 5,
+        "x": 543,
+        "y": 163,
+        "z": 57,
         "tags": [
           "CP"
-        ]
+        ],
+        "brief": "Remove the wedge over the portcullis. Ring the small bell to lift the east shield. Lower a rope to the stationary outer ring in B. Leave the call lever on its original side."
       },
       "G": {
         "name": "North Gallery",
-        "x": 36,
-        "y": 36,
-        "z": 4,
-        "minutes": 5,
+        "x": 290,
+        "y": 156,
+        "z": 38,
         "tags": [
           "CP"
-        ]
+        ],
+        "brief": "Pass the two opened shields. Push the bench onto the first plate, step through the ratcheted gate, then use its trailing chain to move it onto the second. The raised door leads to O."
       },
       "H": {
         "name": "Falcon Room",
-        "x": 36,
-        "y": 0,
-        "z": 8,
-        "minutes": 3,
+        "x": 315,
+        "y": 27,
+        "z": 63,
         "tags": [
-          "Hk"
-        ]
+          "Hk",
+          "Fauna"
+        ],
+        "brief": "Take the ivory rook. Trace the outline of the west chapel through the arrow slit. Use the falcon perch to swing to the open parapet and walk through the breach."
+      },
+      "J": {
+        "name": "Bracken Ramp",
+        "brief": "Use a grassy switchback up the cliff. Below the portcullis a wheeled guard figure shows which way the gate turns. Push it onto the worn runner until the hinge seats. The stair to the lower fixed ring opens.",
+        "tags": [],
+        "x": 205,
+        "y": 459,
+        "z": 21
+      },
+      "K": {
+        "name": "Stag Cloister",
+        "brief": "Follow the west spoke across to a rectangle of open grass. Look through paired stag antlers from a skirting ledge to locate the sunglass latch. Rotate the carved panel to expose the rear choir door. Leave the spoke recall accessible.",
+        "tags": [
+          "Grass",
+          "CP",
+          "!"
+        ],
+        "x": 166,
+        "y": 361,
+        "z": 34
+      },
+      "L": {
+        "name": "Grave Steps",
+        "brief": "Follow the altar passage into the cliff. Descend broken flights above the moat. Open the small door behind a knight relief using its downward-facing shield. Water is visible from the last dry landing. A chain climbs back.",
+        "tags": [],
+        "x": 28,
+        "y": 221,
+        "z": 20
+      },
+      "M": {
+        "name": "Boar Mews",
+        "brief": "Leave the east spoke at the outer court. One falconer’s screen faces away from the others. Push it along its radial groove to release the spear store and reveal sight of the empty upper rack. A balcony bypasses guard sight.",
+        "tags": [
+          "Grass",
+          "CP"
+        ],
+        "x": 397,
+        "y": 413,
+        "z": 33
+      },
+      "N": {
+        "name": "Arrow Loft",
+        "brief": "After the banner swing, pass the damaged armour cases onto the outer wall. Turn a windlass through the archer slit to lower the bell rope. A rope ladder drops to the outer court. Keep a return winch accessible above.",
+        "tags": [],
+        "x": 624,
+        "y": 272,
+        "z": 47
+      },
+      "O": {
+        "name": "Falcon Stair",
+        "brief": "Observe the two raised doors through a double slit. Rotate the falcon facing toward the chapel so its lower perch engages the wall step. Circle the outside of the tower to H. A fixed gutter catches missed climbs.",
+        "tags": [
+          "CP"
+        ],
+        "x": 385,
+        "y": 101,
+        "z": 48
       }
     },
     "links": [
-      "AB",
-      "BC",
-      "CD",
       "DB",
-      "BE",
-      "EF",
       "FB",
       "BG",
-      "GH"
+      "AJ",
+      "JB",
+      "BK",
+      "KC",
+      "CL",
+      "LD",
+      "BM",
+      "ME",
+      "EN",
+      "NF",
+      "GO",
+      "OH",
+      "KM"
     ],
     "awards": {
       "D": "west",
       "F": "east",
       "G": "bench",
-      "H": "rook"
+      "H": "rook",
+      "J": "port",
+      "K": "choir",
+      "L": "crypt",
+      "M": "arm",
+      "N": "belfry",
+      "O": "perch"
     },
     "requires": {
       "DB": "west",
       "FB": "east",
       "BG": "west+east",
-      "GH": "bench"
+      "GO": "bench",
+      "JB": "port",
+      "KC": "choir",
+      "LD": "crypt",
+      "ME": "arm",
+      "NF": "belfry",
+      "OH": "perch",
+      "KM": "west/east"
     },
+    "route": "A → J → B → K → C → L → D → B → M → E → N → F → B → G → O → H",
+    "solution": "West and east can be reversed. Three detents at B point to stag, boar and lion. Give each wing an outer return lever calling its spoke back. The north crest has two shield halves, each lit by actual daylight from one completed wing. Both must open before the lion detent locks. At G the first ratchet clicks only once Kaia crosses. A second chain handle on the near side restores the bench.",
     "secrets": [
       {
         "id": "rod.07.sun.1",
-        "room": "C"
+        "room": "C",
+        "route": "Stand behind the altar and read the screen in reverse. A hand-shaped cutout lines up with the choir latch. Reach through and climb the choir steps. Return via kneeler."
       },
       {
         "id": "rod.07.sun.2",
-        "room": "B"
+        "room": "B",
+        "route": "Align east, then walk around the stationary west rim. The back of the bridge exposes a recess under the crank. Drop onto a fixed shelf and climb the ring ladder."
       }
     ],
     "encounter": {
@@ -1004,8 +2730,180 @@
       "proposal": "Ivory rook",
       "room": "H",
       "required": true,
-      "flag": "rook"
-    }
+      "flag": "rook",
+      "presentation": "The three gate crests appear around its base. Place it on a carved plan of the keep by the arrow slit."
+    },
+    "destination": {
+      "id": "07",
+      "titleKey": "destination.07.title",
+      "regionKey": "destination.07.region",
+      "teaserKey": "destination.07.teaser",
+      "revisitable": true,
+      "requires": [
+        "prologue.completed"
+      ],
+      "sunSource": "existing_manifest",
+      "relicSource": "canonical_if_available",
+      "relicKey": "destination.07.relic",
+      "proposedSunIds": [
+        "rod.07.sun.1",
+        "rod.07.sun.2"
+      ]
+    },
+    "biome": "Sea cliffs / split limestone keep",
+    "palette": [
+      "353349",
+      "6F8A71",
+      "C4B396",
+      "974E46"
+    ],
+    "returns": {
+      "KM": "Lower a service span between outer recalls across the south ditch when either wing opens. The next landing has a deck-call handle. Retain the central lion lock.",
+      "OG": "An express winch replaces the climb between G and O after docking the perch. Keep the stair walkable alongside it."
+    },
+    "routeNodes": [
+      "A",
+      "J",
+      "B",
+      "K",
+      "C",
+      "L",
+      "D",
+      "B",
+      "M",
+      "E",
+      "N",
+      "F",
+      "B",
+      "G",
+      "O",
+      "H"
+    ],
+    "referencePlanMetres": 2217,
+    "firstClearTargetMinutes": [
+      25,
+      40
+    ],
+    "anchor": "B",
+    "shortGrass": [
+      "A",
+      "J",
+      "K",
+      "M"
+    ],
+    "tallGrass": [
+      "K",
+      "M"
+    ],
+    "habitats": [
+      "A",
+      "C",
+      "D",
+      "H"
+    ],
+    "artDirection": "Use three incompatible rooflines to separate the wings. The stag chapel has a ribbed apse, the armoury has paired chimneys and the north end is a solitary falcon spire. Keep the fixed drum base visible under rotating oak. Warm arrow slits, gray chalk, oxblood pennants and lichen. The player can always tell which masonry stays still.",
+    "landform": "Build the postern ramp over 6 m turf folds. Carve a 24 m moat cut beneath the west bridge and two inset stair courts above the east wing. The drum joins at equal deck height with separated lower access. The shore route disappears behind a buttress before revealing the crown of the same tower.",
+    "planting": "Short turf marks the outer ring. Tall fox grass forms a 12 × 4 m recessed strip in K and two 6 × 6 m blocks in M for the armoury approach. Keep antlers and slit views clear. No foliage inside the sweep of the bridge.",
+    "wildlife": "Swans idle by the moat gate at D, rock doves rise behind the stained glass at C and a single falcon returns to a distant parapet over H. Keep the perch itself clear.",
+    "memoryTest": "Recall the spoke from the east and ask which silhouette hides the underwater door. Verify the apse still reads from behind after turning the bridge.",
+    "secondaryEncounter": {
+      "room": "K",
+      "brief": "Two reed spiders nest in the ruined herb garden. Dew on webbing warns of a jump. Stay in the tall strip or pass over the cloister arches. No attackers on the bridge drum."
+    },
+    "lanes": {
+      "DB": {
+        "planM": 268,
+        "deltaZ": 24,
+        "opens": "west"
+      },
+      "FB": {
+        "planM": 291,
+        "deltaZ": -25,
+        "opens": "east"
+      },
+      "BG": {
+        "planM": 156,
+        "deltaZ": 6,
+        "opens": "west+east"
+      },
+      "AJ": {
+        "planM": 103,
+        "deltaZ": 15,
+        "opens": "open"
+      },
+      "JB": {
+        "planM": 171,
+        "deltaZ": 11,
+        "opens": "port"
+      },
+      "BK": {
+        "planM": 136,
+        "deltaZ": 2,
+        "opens": "open"
+      },
+      "KC": {
+        "planM": 94,
+        "deltaZ": -2,
+        "opens": "choir"
+      },
+      "CL": {
+        "planM": 108,
+        "deltaZ": -12,
+        "opens": "open"
+      },
+      "LD": {
+        "planM": 123,
+        "deltaZ": -12,
+        "opens": "crypt"
+      },
+      "BM": {
+        "planM": 145,
+        "deltaZ": 1,
+        "opens": "open"
+      },
+      "ME": {
+        "planM": 140,
+        "deltaZ": -1,
+        "opens": "arm"
+      },
+      "EN": {
+        "planM": 134,
+        "deltaZ": 15,
+        "opens": "open"
+      },
+      "NF": {
+        "planM": 136,
+        "deltaZ": 10,
+        "opens": "belfry"
+      },
+      "GO": {
+        "planM": 110,
+        "deltaZ": 10,
+        "opens": "bench"
+      },
+      "OH": {
+        "planM": 102,
+        "deltaZ": 15,
+        "opens": "perch"
+      },
+      "KM": {
+        "planM": 237,
+        "deltaZ": -1,
+        "opens": "west/east"
+      }
+    },
+    "routeChoices": [
+      {
+        "segment": "M → E",
+        "brief": "The east spoke faces two broken yard walls. Vault a hay cart onto short merlons or crouch along the falconers’ fence in the grass. Both approaches reach the screen from different sides. Overhead, a chain leads out of sight to the bell. The player sees it descend into this yard after the upper latch releases."
+      },
+      {
+        "segment": "B → K",
+        "brief": "The spoke exits into a dry aisle that splits around a broken rose window. Shimmy along an outer arch past the webbed grass or enter stealth cover and circle inside. Both exits face the antler view. Avoid forcing a fight on the recall pad."
+      }
+    ],
+    "blindTest": "Restore after moving the deck each way. Stand outside every portcullis and call the bridge back. Ensure either wing can be the first and the other remains reachable.",
+    "consequence": "The west portcullis exposes half of a carved lion through daylight. The east one admits a second shaft from the other side. The full silhouette seen from the stationary entry tells the player to try the north setting without a new objective message."
   },
   {
     "id": "08",
@@ -1014,119 +2912,207 @@
     "rooms": {
       "A": {
         "name": "Ash Strand",
-        "x": 0,
-        "y": 108,
-        "z": 0,
-        "minutes": 3,
-        "tags": []
+        "x": 63,
+        "y": 454,
+        "z": 4,
+        "tags": [
+          "Fauna"
+        ],
+        "brief": "A wave washes over black stone and steam rises. Walk across an already cooled patch beside a glowing crack. A loose rock breaks the brittle fringe and reveals solid dark ribs below."
       },
       "B": {
         "name": "Casting Floor",
-        "x": 0,
-        "y": 72,
-        "z": 2,
-        "minutes": 4,
+        "x": 178,
+        "y": 336,
+        "z": 24,
         "tags": [
           "CP"
-        ]
+        ],
+        "brief": "From the mold balcony study three gaps. The first plate is incomplete, the second has no gutter and the third lacks a rib. Follow the white crust through K toward the sea inlet."
       },
       "C": {
         "name": "Sea Cave",
-        "x": 36,
-        "y": 72,
-        "z": 0,
-        "minutes": 4,
+        "x": 375,
+        "y": 390,
+        "z": 3,
         "tags": [
           "W",
-          "Sun"
-        ]
+          "Sun",
+          "Fauna"
+        ],
+        "brief": "Swim in cold surf under a basalt arch. Enter a sheltered bubble cove between waves, then climb the dry chain. Lift the sluice to fill the header tank. A rear ladder bypasses the swell on return."
       },
       "D": {
         "name": "Hammer Deck",
-        "x": 72,
-        "y": 72,
-        "z": 6,
-        "minutes": 5,
+        "x": 534,
+        "y": 215,
+        "z": 42,
         "tags": [
           "CP",
           "Hk",
           "!"
-        ]
+        ],
+        "brief": "Hook the stopped hammer frame, cross during the steam lull and land on the counterweight. The grate below catches misses. Load the rib trolley and send it to the routing shed M."
       },
       "E": {
         "name": "Mixing Booth",
-        "x": 72,
-        "y": 36,
-        "z": 8,
-        "minutes": 6,
+        "x": 311,
+        "y": 176,
+        "z": 65,
         "tags": [
           "P"
-        ]
+        ],
+        "brief": "Line up the center gutter with the empty mold. Open the pour lever and release water once all three plates rise. Watch the surface go from rippling to cracked to a dull ridged finish. The return tram stops at B."
       },
       "F": {
         "name": "Glass Causeway",
-        "x": 0,
-        "y": 36,
-        "z": 4,
-        "minutes": 4,
+        "x": 48,
+        "y": 165,
+        "z": 34,
         "tags": [
           "CP",
           "Hk",
           "Sun"
-        ]
+        ],
+        "brief": "Cross the cooled plates. Between them the raised ribs remain safe. Shaking caps precede each jet. Swing off the final chain to the foot of an ascending stair to G."
       },
       "G": {
         "name": "Furnace Crown",
-        "x": 36,
-        "y": 36,
-        "z": 7,
-        "minutes": 5,
+        "x": 166,
+        "y": 48,
+        "z": 75,
         "tags": [
           "CP"
-        ]
+        ],
+        "brief": "Open the seaward shutter before closing the inland one to lower the exit carriage and open a maintenance bridge to E. A relief valve reopens on excess pressure. Ride toward O."
       },
       "H": {
         "name": "Caldera Rim",
-        "x": 36,
-        "y": 0,
-        "z": 11,
-        "minutes": 3,
-        "tags": []
+        "x": 382,
+        "y": 36,
+        "z": 104,
+        "tags": [
+          "Fauna"
+        ],
+        "brief": "Take the black glass lens from the carriage. Wait beneath the lintel for falling ash to stop and descend the outer rim toward the launch. Show the three cooled plates below."
+      },
+      "J": {
+        "name": "Pumice Garden",
+        "brief": "Sprint between protected rims after a burst of spray. A loose slab moves when a small outlet rattles. Stand on its cool end and fix it under a stone catch. The upper stair clears the steam.",
+        "tags": [],
+        "x": 185,
+        "y": 471,
+        "z": 13
+      },
+      "K": {
+        "name": "Tide Bellows",
+        "brief": "Walk along a basalt bench between two blowholes. Only the outer one smells of salt, shown by white deposits. Turn its flap on a dry high shelf. The waterline falls below the cave entrance. Side steps remain above the tide.",
+        "tags": [
+          "Grass",
+          "Fauna",
+          "CP",
+          "!"
+        ],
+        "x": 287,
+        "y": 448,
+        "z": 9
+      },
+      "L": {
+        "name": "Basalt Organ",
+        "brief": "Ascend columns in three groups. Topple a loose brace toward a pair of parallel splits. The brace spans them and jams the hammer frame, making its ring safe to use. Ladder rungs face the lower pool.",
+        "tags": [],
+        "x": 527,
+        "y": 363,
+        "z": 22
+      },
+      "M": {
+        "name": "Casting Shed",
+        "brief": "Follow trolley rails above the molds. Route a fork toward the cracked third mold using its matching rib profile. The rib drops into a receiver, changing the third float from tilted to upright. A wrong setting rolls the trolley to a hand return.",
+        "tags": [
+          "CP"
+        ],
+        "x": 428,
+        "y": 154,
+        "z": 55
+      },
+      "N": {
+        "name": "Ash Sluice",
+        "brief": "After casting, circle the cooling basin to the downwind end. Pull the hanging shield across a leaking pipe. It becomes the first permanent refuge. The return ramp has a sightline to all three plates.",
+        "tags": [],
+        "x": 51,
+        "y": 286,
+        "z": 27
+      },
+      "O": {
+        "name": "Chimney Crown",
+        "brief": "Ride the pressure carriage to a chimney ledge. Slide below a stone wind hood and arrest the carriage with the retaining hook from above. The lens drawer faces H. A sheltered lift call returns the car from either end.",
+        "tags": [
+          "CP"
+        ],
+        "x": 269,
+        "y": 90,
+        "z": 92
       }
     },
     "links": [
-      "AB",
-      "BC",
-      "CD",
-      "DE",
       "EB",
-      "BF",
       "FG",
       "GE",
-      "GH"
+      "AJ",
+      "JB",
+      "BK",
+      "KC",
+      "CL",
+      "LD",
+      "DM",
+      "ME",
+      "BN",
+      "NF",
+      "GO",
+      "OH",
+      "LB",
+      "MC"
     ],
     "awards": {
       "C": "water",
       "D": "rib",
       "E": "cast",
       "G": "vent",
-      "H": "lens"
+      "H": "lens",
+      "J": "ventcap",
+      "K": "tide",
+      "L": "frame",
+      "M": "guide",
+      "N": "shield",
+      "O": "car"
     },
     "requires": {
-      "DE": "rib+water",
       "EB": "cast",
-      "BF": "cast",
       "GE": "vent",
-      "GH": "vent"
+      "DM": "rib+water",
+      "BN": "cast",
+      "GO": "vent",
+      "JB": "ventcap",
+      "KC": "tide",
+      "LD": "frame",
+      "ME": "guide",
+      "NF": "shield",
+      "OH": "car",
+      "LB": "frame",
+      "MC": "guide"
     },
+    "route": "A → J → B → K → C → L → D → M → E → B → N → F → G → O → H",
+    "solution": "At E seat the gutter at its middle notch. With the rib and water ready, pour until the third float hits its bell, then quench. Early water produces a thin pitted cast that tips back into the mold. Recycle with the foot pedal. Successful plates stay solid. Vents hiss and shake for two seconds, blow for two and settle for six. Never reheat a plate under Kaia.",
     "secrets": [
       {
         "id": "rod.08.sun.1",
-        "room": "C"
+        "room": "C",
+        "route": "The dark arch has a second reflection during a retreating wave. Slip behind the thin cascade into a dry lava tube. Return by its ladder to the tank."
       },
       {
         "id": "rod.08.sun.2",
-        "room": "F"
+        "room": "F",
+        "route": "At refuge two look back through the gap between ribs. Descend the cold stepped side to a glass pocket. A ladder inside the same rib returns above the vents."
       }
     ],
     "encounter": {
@@ -1140,8 +3126,182 @@
       "proposal": "Black glass lens",
       "room": "H",
       "required": true,
-      "flag": "lens"
-    }
+      "flag": "lens",
+      "presentation": "Ridges on the casting plates match the mold scar around the glass. Cradle it in the carriage above the cooled channel."
+    },
+    "destination": {
+      "id": "08",
+      "titleKey": "destination.08.title",
+      "regionKey": "destination.08.region",
+      "teaserKey": "destination.08.teaser",
+      "revisitable": true,
+      "requires": [
+        "prologue.completed"
+      ],
+      "sunSource": "existing_manifest",
+      "relicSource": "canonical_if_available",
+      "relicKey": "destination.08.relic",
+      "proposedSunIds": [
+        "rod.08.sun.1",
+        "rod.08.sun.2"
+      ]
+    },
+    "biome": "Ash coast / basalt terraces",
+    "palette": [
+      "303546",
+      "536D70",
+      "E77C43",
+      "E5C089"
+    ],
+    "returns": {
+      "LB": "Locking the hammer opens a cooled drain along the inside of the cliff, discharging at the back of the balcony. Put ladder rungs above the waterline.",
+      "MC": "The empty rib trolley coasts to the intake house. Ride it to revisit the cave or recall it from the mold shed."
+    },
+    "routeNodes": [
+      "A",
+      "J",
+      "B",
+      "K",
+      "C",
+      "L",
+      "D",
+      "M",
+      "E",
+      "B",
+      "N",
+      "F",
+      "G",
+      "O",
+      "H"
+    ],
+    "referencePlanMetres": 1932,
+    "firstClearTargetMinutes": [
+      25,
+      40
+    ],
+    "anchor": "D",
+    "shortGrass": [
+      "A",
+      "J",
+      "K"
+    ],
+    "tallGrass": [
+      "K"
+    ],
+    "habitats": [
+      "A",
+      "C",
+      "K",
+      "H"
+    ],
+    "artDirection": "Frame a hanging stone hammer in the cold sea arch at C. Its flat face blocks the horizon at D and casts a recognizable shadow across the cast plates. Look for a silhouette even on the ash side. Charcoal octagonal columns, oxidized copper gutters, cool spray and orange fissures. Distinguish safe surfaces with solid ribs and still caps.",
+    "landform": "Use a 9 m black sand berm, a low wet shelf and a 20 m staircase of irregular basalt stacks. Split the height above G across a chimney and raised carriage. Ash streaks bend at terraces. Keep horizontal landings independent from decorative rock facets.",
+    "planting": "Salt-tolerant short blades on the leeward coast. One wet lee hollow at K supports a tall 6 × 11 m stand beside a fresh seep. Use a narrow basalt screen as a second escape. Never grow grass on hot plates or inside vent plumes.",
+    "wildlife": "Petrels ride the outer wind, small fish shelter in the sea cave, a rock crab slips into the cold blowhole and a flock circles offshore after the last ash fall. No fish in the forge channel.",
+    "memoryTest": "Ask where the sea intake lies from the high carriage. The hammer edge and two differently colored channels should let a player retrace the cold route.",
+    "secondaryEncounter": {
+      "room": "K",
+      "brief": "One marsh skitter guards a tide pool away from the moving flaps. Shell clicks carry over the breaking waves. Wait behind grass or climb to the high shelf."
+    },
+    "lanes": {
+      "EB": {
+        "planM": 208,
+        "deltaZ": -41,
+        "opens": "cast"
+      },
+      "FG": {
+        "planM": 166,
+        "deltaZ": 41,
+        "opens": "open"
+      },
+      "GE": {
+        "planM": 193,
+        "deltaZ": -10,
+        "opens": "vent"
+      },
+      "AJ": {
+        "planM": 123,
+        "deltaZ": 9,
+        "opens": "open"
+      },
+      "JB": {
+        "planM": 135,
+        "deltaZ": 11,
+        "opens": "ventcap"
+      },
+      "BK": {
+        "planM": 156,
+        "deltaZ": -15,
+        "opens": "open"
+      },
+      "KC": {
+        "planM": 105,
+        "deltaZ": -6,
+        "opens": "tide"
+      },
+      "CL": {
+        "planM": 154,
+        "deltaZ": 19,
+        "opens": "open"
+      },
+      "LD": {
+        "planM": 148,
+        "deltaZ": 20,
+        "opens": "frame"
+      },
+      "DM": {
+        "planM": 122,
+        "deltaZ": 13,
+        "opens": "rib+water"
+      },
+      "ME": {
+        "planM": 119,
+        "deltaZ": 10,
+        "opens": "guide"
+      },
+      "BN": {
+        "planM": 136,
+        "deltaZ": 3,
+        "opens": "cast"
+      },
+      "NF": {
+        "planM": 121,
+        "deltaZ": 7,
+        "opens": "shield"
+      },
+      "GO": {
+        "planM": 111,
+        "deltaZ": 17,
+        "opens": "vent"
+      },
+      "OH": {
+        "planM": 125,
+        "deltaZ": 12,
+        "opens": "car"
+      },
+      "LB": {
+        "planM": 350,
+        "deltaZ": 2,
+        "opens": "frame"
+      },
+      "MC": {
+        "planM": 242,
+        "deltaZ": -52,
+        "opens": "guide"
+      }
+    },
+    "routeChoices": [
+      {
+        "segment": "B → K",
+        "brief": "Follow the shore along a wet rock lip by timing one wave, or climb the fossil chimney and descend its opposite side using grass as cover. Both reveal the salt deposit from different heights. When the first crust turns dull, use the high view as a forecast for the plates."
+      },
+      {
+        "segment": "L → D",
+        "brief": "A staggered block path along the cooling face reaches the crane from above. The brine path crosses the dry intake stones and climbs through the back of the frame. The player learns the steam rhythm by seeing a fluttering cap in profile on either approach. Rejoin on a generous launch pad."
+      }
+    ],
+    "blindTest": "Ask players to distinguish a usable plate and a vent warning in grayscale with no hot particles. A failed cast may cost a local retry but never a trip back to the cave.",
+    "consequence": "From E watch three separate ridges gain solid edges and the spill turn to steam. The tram returns the player past the new walkable profile. Cracked and ridged plates must read differently on minimum quality. The first cool refuge is visible from the original balcony."
   },
   {
     "id": "09",
@@ -1150,96 +3310,165 @@
     "rooms": {
       "A": {
         "name": "Sundial Stairs",
-        "x": 0,
-        "y": 108,
-        "z": 0,
-        "minutes": 3,
-        "tags": []
+        "x": 252,
+        "y": 490,
+        "z": 11,
+        "tags": [
+          "Fauna"
+        ],
+        "brief": "A pinhole casts a star onto moving stair dust. Walk across the stair until a second star appears through a slit. Two footprints worn into the floor mark the point of alignment."
       },
       "B": {
         "name": "Broken Orrery",
-        "x": 0,
-        "y": 72,
-        "z": 4,
-        "minutes": 4,
+        "x": 232,
+        "y": 316,
+        "z": 38,
         "tags": [
           "CP",
           "!"
-        ]
+        ],
+        "brief": "From the heel marks see the missing horizon on a submerged wall. Follow the wet edge to K. On return the locked crescent lights an iris tower in the west."
       },
       "C": {
         "name": "Mirror Pool",
-        "x": 36,
-        "y": 72,
-        "z": 1,
-        "minutes": 5,
+        "x": 464,
+        "y": 318,
+        "z": 19,
         "tags": [
-          "W"
-        ]
+          "W",
+          "Fauna"
+        ],
+        "brief": "Dive beneath the floating optic. Surface at its rim and lift the drain stop. The reflected crescent completes the broken horizon. Climb the exposed stair to the lens workshop."
       },
       "D": {
         "name": "Moon Carriage",
-        "x": 36,
-        "y": 108,
-        "z": 7,
-        "minutes": 4,
+        "x": 425,
+        "y": 480,
+        "z": 51,
         "tags": [
           "Sun"
-        ]
+        ],
+        "brief": "Push the lens to align the projected crescent with its reflection from a pair of heel cups. A notch catches the carriage. Ride the descending side rail to B. Inspect the new beam striking E."
       },
       "E": {
         "name": "Prism Stacks",
-        "x": 0,
-        "y": 36,
-        "z": 8,
-        "minutes": 5,
+        "x": 65,
+        "y": 186,
+        "z": 62,
         "tags": [
           "CP",
           "Hk",
           "P"
-        ]
+        ],
+        "brief": "Turn the mirrors from separate balconies. Hook across the suspended ring to reach the upper one. A sling catches a miss beside the lower frame. Ceramic dots identify the outgoing beam. Enter N through the opening."
       },
       "F": {
         "name": "Star Cage",
-        "x": 36,
-        "y": 36,
-        "z": 13,
-        "minutes": 5,
+        "x": 245,
+        "y": 140,
+        "z": 85,
         "tags": [
           "Sun"
-        ]
+        ],
+        "brief": "Look through the overlapping rings. Turn the outer ray to the horizon then tilt the inner disk so five perforations cast light. Use the static middle ring as reference. Leave by the broken track."
       },
       "G": {
         "name": "Observer Rail",
-        "x": 72,
-        "y": 36,
-        "z": 16,
-        "minutes": 5,
+        "x": 479,
+        "y": 150,
+        "z": 98,
         "tags": [
           "CP"
-        ]
+        ],
+        "brief": "Walk the curved rail until the five light spots form a bird. Pull the eyepiece down at the broken tile to project the pattern on H. Release the stair to C. A false alignment shows a doubled wing."
       },
       "H": {
         "name": "Dawn Lens",
-        "x": 72,
-        "y": 0,
-        "z": 20,
-        "minutes": 3,
+        "x": 548,
+        "y": 28,
+        "z": 119,
         "tags": [
-          "Hk"
-        ]
+          "Hk",
+          "Fauna"
+        ],
+        "brief": "Cross the projected outline on a solid mosaic floor. Lift the five-point astrolabe. The dome opens overhead. Swing across the narrow service gap to the mountain trail, with a lower maintenance ledge for recovery."
+      },
+      "J": {
+        "name": "Shepherd’s Fold",
+        "brief": "Cross a meadow ridge to an old transit slab. Stand at the double heel marks until the split lintel looks whole. Slide its lower half to the worn stop. It bridges the last crack and repeats the viewing rule at B.",
+        "tags": [
+          "Grass",
+          "!"
+        ],
+        "x": 120,
+        "y": 414,
+        "z": 22
+      },
+      "K": {
+        "name": "Cloud Net",
+        "brief": "Follow the wet line down terraced catch nets. Cut across a shallow runnel to undo a stuck screen. Reflected moonlight reaches the pool. A long step path on the outside lets Kaia climb back without a hook.",
+        "tags": [
+          "Fauna",
+          "CP"
+        ],
+        "x": 401,
+        "y": 230,
+        "z": 24
+      },
+      "L": {
+        "name": "Lens Workshop",
+        "brief": "From the pool ladder take the sloping workshop gallery. A missing wheel fits only the rail with the crescent counterweight. Roll it into its seat from above. A spring returns a bad placement.",
+        "tags": [],
+        "x": 597,
+        "y": 398,
+        "z": 36
+      },
+      "M": {
+        "name": "Slit Tower",
+        "brief": "Climb through a spiral of shutter rooms. Follow a ring of sunlight to the one leaf that casts a doubled edge. Turn it flush to split the beam into the first mirror at E. Lower an inside stair to the entrance.",
+        "tags": [
+          "CP"
+        ],
+        "x": 54,
+        "y": 318,
+        "z": 44
+      },
+      "N": {
+        "name": "Lantern Walk",
+        "brief": "Leave the upper mirror by a light tunnel. Swing to the balcony above a fixed aperture. Pull the perforated plate until light falls through all three pilot holes. Park it with a pawl. A fabric canopy catches an early release.",
+        "tags": [],
+        "x": 118,
+        "y": 78,
+        "z": 76
+      },
+      "O": {
+        "name": "Broken Track",
+        "brief": "Cross a tilted roof and walk beneath the observation rail. From below the three surviving brackets expose the crack in the third tile. Fit a runner into the guide and climb onto the rail by its outer stair.",
+        "tags": [
+          "CP"
+        ],
+        "x": 368,
+        "y": 62,
+        "z": 92
       }
     },
     "links": [
-      "AB",
-      "BC",
-      "CD",
       "DB",
-      "BE",
-      "EF",
-      "FG",
       "GC",
-      "GH"
+      "GH",
+      "AJ",
+      "JB",
+      "BK",
+      "KC",
+      "CL",
+      "LD",
+      "BM",
+      "ME",
+      "EN",
+      "NF",
+      "FO",
+      "OG",
+      "MF"
     ],
     "awards": {
       "C": "pool",
@@ -1247,25 +3476,42 @@
       "E": "beam",
       "F": "stars",
       "G": "bird",
-      "H": "dial"
+      "H": "dial",
+      "J": "step",
+      "K": "screen",
+      "L": "rail",
+      "M": "iris",
+      "N": "aperture",
+      "O": "track"
     },
     "requires": {
-      "CD": "pool",
       "DB": "moon",
-      "BE": "moon",
-      "EF": "beam",
-      "FG": "stars",
       "GC": "bird",
-      "GH": "bird"
+      "GH": "bird",
+      "CL": "pool",
+      "BM": "moon",
+      "EN": "beam",
+      "FO": "stars",
+      "JB": "step",
+      "KC": "screen",
+      "LD": "rail",
+      "ME": "iris",
+      "NF": "aperture",
+      "OG": "track",
+      "MF": "stars"
     },
+    "route": "A → J → B → K → C → L → D → B → M → E → N → F → O → G → H",
+    "solution": "At D take the second of four notches. At E the lower mirror points at the square receiver above the entry, the upper at the circular receiver across the shaft. At F rotate the outer ray to the right horizon and tilt the inner disk one click toward the floor from neutral. At G use the cracked tile three stops from the near end, counting the near end as one. Verify with silhouettes even when bloom is disabled.",
     "secrets": [
       {
         "id": "rod.09.sun.1",
-        "room": "D"
+        "room": "D",
+        "route": "Look through the unused fourth notch. A sun disk is visible in a lens case on the back rail. Walk around the stop even after locking. Climb the rail steps to return."
       },
       {
         "id": "rod.09.sun.2",
-        "room": "F"
+        "room": "F",
+        "route": "A sixth dim spot falls on the underside of a ring. Climb the fixed service hoop and follow its inside ledge to a socket. Descend the ladder beside it."
       }
     ],
     "encounter": {
@@ -1279,8 +3525,178 @@
       "proposal": "Five-point astrolabe",
       "room": "H",
       "required": true,
-      "flag": "dial"
-    }
+      "flag": "dial",
+      "presentation": "The five holes reproduce the projected bird when lifted against the dome. Place it at the mosaic's center."
+    },
+    "destination": {
+      "id": "09",
+      "titleKey": "destination.09.title",
+      "regionKey": "destination.09.region",
+      "teaserKey": "destination.09.teaser",
+      "revisitable": true,
+      "requires": [
+        "prologue.completed"
+      ],
+      "sunSource": "existing_manifest",
+      "relicSource": "canonical_if_available",
+      "relicKey": "destination.09.relic",
+      "proposedSunIds": [
+        "rod.09.sun.1",
+        "rod.09.sun.2"
+      ]
+    },
+    "biome": "Cloud ridge / mirrored terraces",
+    "palette": [
+      "303962",
+      "6C9CAB",
+      "D9B676",
+      "F0DCC0"
+    ],
+    "returns": {
+      "JB": "Once the transit bridge has latched, a gliding lens sled replaces the return switchbacks. It runs beside the original path.",
+      "MF": "Open a dust shutter below the star cage to a vertical ladder inside the slit tower. The interrupted beam in the tower is now whole."
+    },
+    "routeNodes": [
+      "A",
+      "J",
+      "B",
+      "K",
+      "C",
+      "L",
+      "D",
+      "B",
+      "M",
+      "E",
+      "N",
+      "F",
+      "O",
+      "G",
+      "H"
+    ],
+    "referencePlanMetres": 2198,
+    "firstClearTargetMinutes": [
+      25,
+      40
+    ],
+    "anchor": "B",
+    "shortGrass": [
+      "A",
+      "J",
+      "K",
+      "M"
+    ],
+    "tallGrass": [
+      "J"
+    ],
+    "habitats": [
+      "A",
+      "C",
+      "K",
+      "H"
+    ],
+    "artDirection": "A split dome frames the brass sphere. From the valley its halves look joined. From the mirror balcony the opening exposes the star plate. The silhouette is recognizable upside down in the crescent pool. Cool ultramarine roofs and warm unpolished brass. Reserve white ceramic for light receivers.",
+    "landform": "Three pasture ridges at 4–8 m relief roll toward a narrow shoulder. Put the pool on a lower valley bench with a return stair cut into the face. Lift the last three terraces above the clouds on ribbed piers. Prevent terrain streaming from changing the fixed star alignment.",
+    "planting": "Low blue-green turf on every exposed stair verge. Tall oat grass around the fold makes two offset blinds 5 × 10 m each. Keep broken sightlines across the meadow but clear all heel marks and projection surfaces.",
+    "wildlife": "Skylarks rise from the grass at A. Three trout hold in the still feeder beside C. Moths orbit the unlit edge of K at dusk. Keep their size and movement distinct from projected stars.",
+    "memoryTest": "From the cracked tile ask which level contains the crescent and how to get there without the mirror swing. Verify a player recognizes the external pool stair on low detail.",
+    "secondaryEncounter": {
+      "room": "J",
+      "brief": "Two dune beetles shelter in the dry wall of the sheepfold. Dust at the wall gives warning. A grass cut or a short jump onto the stile bypasses the nest."
+    },
+    "lanes": {
+      "DB": {
+        "planM": 253,
+        "deltaZ": -13,
+        "opens": "moon"
+      },
+      "GC": {
+        "planM": 169,
+        "deltaZ": -79,
+        "opens": "bird"
+      },
+      "GH": {
+        "planM": 140,
+        "deltaZ": 21,
+        "opens": "bird"
+      },
+      "AJ": {
+        "planM": 152,
+        "deltaZ": 11,
+        "opens": "open"
+      },
+      "JB": {
+        "planM": 149,
+        "deltaZ": 16,
+        "opens": "step"
+      },
+      "BK": {
+        "planM": 190,
+        "deltaZ": -14,
+        "opens": "open"
+      },
+      "KC": {
+        "planM": 108,
+        "deltaZ": -5,
+        "opens": "screen"
+      },
+      "CL": {
+        "planM": 155,
+        "deltaZ": 17,
+        "opens": "pool"
+      },
+      "LD": {
+        "planM": 191,
+        "deltaZ": 15,
+        "opens": "rail"
+      },
+      "BM": {
+        "planM": 178,
+        "deltaZ": 6,
+        "opens": "moon"
+      },
+      "ME": {
+        "planM": 132,
+        "deltaZ": 18,
+        "opens": "iris"
+      },
+      "EN": {
+        "planM": 120,
+        "deltaZ": 14,
+        "opens": "beam"
+      },
+      "NF": {
+        "planM": 141,
+        "deltaZ": 9,
+        "opens": "aperture"
+      },
+      "FO": {
+        "planM": 146,
+        "deltaZ": 7,
+        "opens": "stars"
+      },
+      "OG": {
+        "planM": 142,
+        "deltaZ": 6,
+        "opens": "track"
+      },
+      "MF": {
+        "planM": 261,
+        "deltaZ": 41,
+        "opens": "stars"
+      }
+    },
+    "routeChoices": [
+      {
+        "segment": "C → L",
+        "brief": "Past the pool, choose between a sunlit colonnade seen in reflection and an outer hillside path where cloud gaps reveal its real shape. Reach a wheel-shaped shadow. The wheel itself sits one balcony below and can be pushed up a shallow spiral from either end. The empty axle frames the crescent."
+      },
+      {
+        "segment": "M → E",
+        "brief": "Follow the beam on a dark covered stair with one gap or circle the tower along its grass shoulder and climb the outer fins. In both cases the square receiver is visible before the mirror control. Cloud movement must not alter the mechanical alignment."
+      }
+    ],
+    "blindTest": "Verify that looking away and coming back produces the same alignment. Nobody should need to aim while swinging. The skyline and tile fractures must tell the player where to stand when bloom is disabled.",
+    "consequence": "The old pinholes first show a useless double image. The crescent removes the doubled horizon. The five lights become a single bird only from the rail, which frames the original footprints far below. A service stair now gives access to the reflective pool."
   },
   {
     "id": "10",
@@ -1289,99 +3705,173 @@
     "rooms": {
       "A": {
         "name": "Broken Stair",
-        "x": 36,
-        "y": 108,
-        "z": 0,
-        "minutes": 3,
-        "tags": []
+        "x": 314,
+        "y": 500,
+        "z": 16,
+        "tags": [
+          "Fauna"
+        ],
+        "brief": "Follow a stream down the cut stone steps. Two of three old lamps relight as water passes their paddles. The third lamp has a broken cup. The door still opens. Repeat this shape at city scale."
       },
       "B": {
         "name": "Forum",
-        "x": 36,
-        "y": 72,
-        "z": 2,
-        "minutes": 4,
+        "x": 316,
+        "y": 361,
+        "z": 7,
         "tags": [
           "CP",
           "!"
-        ]
+        ],
+        "brief": "From the forum see the well below J, the wind lane behind K and the nursery over L. Follow the three hands to any two services. Each ward provides a return to the forum. C and D require the rear transfer devices M and N to transmit power to the archive."
       },
       "C": {
         "name": "Cistern Ward",
-        "x": 0,
-        "y": 72,
-        "z": -2,
-        "minutes": 7,
+        "x": 56,
+        "y": 319,
+        "z": -12,
         "tags": [
-          "W"
-        ]
+          "W",
+          "Fauna"
+        ],
+        "brief": "Dive to a flooded bakery. Surface under the oven dome and pull a flour gate to divert water. Climb the fixed rim, engage the clutch when the paddle cups face up, then visit M to deliver power."
       },
       "D": {
         "name": "Wind Ward",
-        "x": 72,
-        "y": 72,
-        "z": 7,
-        "minutes": 7,
+        "x": 574,
+        "y": 342,
+        "z": 37,
         "tags": [
           "Hk"
-        ]
+        ],
+        "brief": "Climb the hollow tower. Read the two rows of streamers. Open the lower windward inlet and upper opposite outlet. Swing from a stopped hub to the clutch. A mesh balcony catches misses. Enter N to connect the archive."
       },
       "E": {
         "name": "Garden Ward",
-        "x": 36,
-        "y": 36,
-        "z": 10,
-        "minutes": 7,
+        "x": 315,
+        "y": 177,
+        "z": 51,
         "tags": [
           "Hk"
-        ]
+        ],
+        "brief": "Cross two root swings with a resting branch between them. Follow hanging baskets to the one that hangs with slack ropes over the pressure leaf. Lower it onto the leaf, then roll the seed stone inside. A toothed rack pulls the archive chain. Catch vines return to the first branch."
       },
       "F": {
         "name": "Archive",
-        "x": 36,
-        "y": 0,
-        "z": 6,
-        "minutes": 5,
+        "x": 334,
+        "y": 34,
+        "z": 32,
         "tags": [
           "CP",
           "P",
-          "Sun"
-        ]
+          "Sun",
+          "Fauna"
+        ],
+        "brief": "The three emblems represent power delivered by M, N and E. Activate the brake inside the ring with any two. With all three an extra cam opens the globe alcove, even if the brake was thrown earlier. Keep both bolts raised once solved."
       },
       "G": {
         "name": "Lift of Names",
-        "x": 72,
-        "y": 0,
-        "z": 12,
-        "minutes": 5,
+        "x": 555,
+        "y": 65,
+        "z": 62,
         "tags": [
           "CP",
           "Hk"
-        ]
+        ],
+        "brief": "Read the moving inscription up a spiral ramp. Hook over the broken quarter. Engage all three stones in order and lower the direct lift to B. The upper landing leads to O."
       },
       "H": {
         "name": "Surface Well",
-        "x": 108,
-        "y": 0,
-        "z": 15,
-        "minutes": 4,
+        "x": 708,
+        "y": 150,
+        "z": 81,
         "tags": [
           "W",
-          "Sun"
-        ]
+          "Sun",
+          "Fauna"
+        ],
+        "brief": "Take the city seal. The water rises in three steps. Climb the spiral ledges or float to each new landing. A projecting root leads to the exit. Let the water settle and permit a swim back to the lower ladder before confirmation."
+      },
+      "J": {
+        "name": "Canal Shops",
+        "brief": "Take the west aqueduct past a roofless dye shop. Set the only blue-stained paddle in its matching bracket. A stone hand tips water into the market well. Use a stair inside the shop to return.",
+        "tags": [
+          "Grass"
+        ],
+        "x": 155,
+        "y": 426,
+        "z": 1
+      },
+      "K": {
+        "name": "Kite Court",
+        "brief": "Climb a slope above an open vent. A line of old kites shows where the draft stops. Turn the low grille below the slack kite to open the tower door. Its hand emblem begins to stir.",
+        "tags": [
+          "CP"
+        ],
+        "x": 482,
+        "y": 446,
+        "z": 21
+      },
+      "L": {
+        "name": "Hanging Nursery",
+        "brief": "Circle an empty cradle on a high root. Drop one level behind it to unhook the nursery bridge. Vines pull a carved hand into view, with the same empty basket outline as E. The bridge remains level.",
+        "tags": [
+          "Grass",
+          "!"
+        ],
+        "x": 229,
+        "y": 258,
+        "z": 31
+      },
+      "M": {
+        "name": "Sluice Archive",
+        "brief": "When the mill turns, climb its rear lane above the dye vats. Drop the shutter beneath the flowing spout to make the water emblem at F rotate. Keep a side ladder to the bakery wheel.",
+        "tags": [
+          "Fauna",
+          "CP"
+        ],
+        "x": 95,
+        "y": 101,
+        "z": 8
+      },
+      "N": {
+        "name": "Wind Archive",
+        "brief": "When the fan turns, use the stepped duct beyond it. Push the whistle vanes apart to uncover the back face of the feather sign. Its draft opens the archive door. A ledge rejoins the axle platform.",
+        "tags": [],
+        "x": 514,
+        "y": 201,
+        "z": 49
+      },
+      "O": {
+        "name": "Surface Shaft",
+        "brief": "Take the upper landing toward light. Balance a stone sleeve on the dry end of a root to expose an escape ladder. Observe its foot below the low water mark before unlocking the well lid. The lowered ladder remains after flooding.",
+        "tags": [
+          "CP"
+        ],
+        "x": 674,
+        "y": 53,
+        "z": 75
       }
     },
     "links": [
       "AB",
-      "BC",
-      "BD",
-      "BE",
-      "CF",
-      "DF",
       "EF",
       "FG",
       "GB",
-      "GH"
+      "BJ",
+      "JC",
+      "BK",
+      "KD",
+      "BL",
+      "LE",
+      "CM",
+      "MF",
+      "DN",
+      "NF",
+      "GO",
+      "OH",
+      "EB",
+      "CB",
+      "DB"
     ],
     "awards": {
       "C": "mill",
@@ -1389,25 +3879,44 @@
       "E": "root",
       "F": "brake",
       "G": "lift",
-      "H": "seal"
+      "H": "seal",
+      "J": "canal",
+      "K": "duct",
+      "L": "vine",
+      "M": "wheelpath",
+      "N": "windpath",
+      "O": "wellcap"
     },
     "requires": {
-      "CF": "mill",
-      "DF": "fan",
       "EF": "root",
-      "F": "mill+fan/mill+root/fan+root",
+      "F": "wheelpath+windpath/wheelpath+root/windpath+root",
       "FG": "brake",
       "GB": "lift",
-      "GH": "lift"
+      "CM": "mill",
+      "DN": "fan",
+      "GO": "lift",
+      "JC": "canal",
+      "KD": "duct",
+      "LE": "vine",
+      "MF": "wheelpath",
+      "NF": "windpath",
+      "OH": "wellcap",
+      "EB": "root",
+      "CB": "mill",
+      "DB": "fan"
     },
+    "route": "A → B → L → E → B → K → D → N → F → G → O → H",
+    "solution": "At C pull the gate before engaging the clutch. At D low west and high east create a through draft. At E lower the empty basket nearest the wall, then load it. At F any two delivered services (M, N, E) power the brake. One turns a single bolt halfway and the brake springs back. At G read the inscription from the bottom in order and press matching stones on successive landings, wave then leaf then feather. Wrong presses only release the current stone.",
     "secrets": [
       {
         "id": "rod.10.sun.1",
-        "room": "F"
+        "room": "F",
+        "route": "Activate the remaining ward. Enter the globe alcove and rotate the stone globe until the missing city faces the hole in the wall. The base opens. Return via the ring."
       },
       {
         "id": "rod.10.sun.2",
-        "room": "H"
+        "room": "H",
+        "route": "As the water settles look under the second landing for light through roots. Swim across the short pocket to a dry well niche. A shaft leads to the final landing."
       }
     ],
     "encounter": {
@@ -1421,7 +3930,192 @@
       "proposal": "City seal",
       "room": "H",
       "required": true,
-      "flag": "seal"
-    }
+      "flag": "seal",
+      "presentation": "All three services share this mark on their clutches and rack. Seat it in the well cap above the rising water."
+    },
+    "destination": {
+      "id": "10",
+      "titleKey": "destination.10.title",
+      "regionKey": "destination.10.region",
+      "teaserKey": "destination.10.teaser",
+      "revisitable": true,
+      "requires": [
+        "prologue.completed"
+      ],
+      "sunSource": "existing_manifest",
+      "relicSource": "canonical_if_available",
+      "relicKey": "destination.10.relic",
+      "proposedSunIds": [
+        "rod.10.sun.1",
+        "rod.10.sun.2"
+      ]
+    },
+    "biome": "Buried canopy / karst megacity",
+    "palette": [
+      "243E42",
+      "639561",
+      "D0A163",
+      "87CCBC"
+    ],
+    "returns": {
+      "EB": "Release a seed lift from the high garden to the forum. Call from below for a direct route back to the leaf.",
+      "CB": "The turning wheel links a water lift to the market entrance. The wind ward also drops a line to B on fan engagement.",
+      "DB": "Use the wind ward line once the fan starts. The return cage runs alongside."
+    },
+    "routeNodes": [
+      "A",
+      "B",
+      "L",
+      "E",
+      "B",
+      "K",
+      "D",
+      "N",
+      "F",
+      "G",
+      "O",
+      "H"
+    ],
+    "referencePlanMetres": 1746,
+    "firstClearTargetMinutes": [
+      25,
+      40
+    ],
+    "anchor": "B",
+    "shortGrass": [
+      "A",
+      "J",
+      "L",
+      "E"
+    ],
+    "tallGrass": [
+      "J",
+      "L"
+    ],
+    "habitats": [
+      "A",
+      "C",
+      "M",
+      "F",
+      "H"
+    ],
+    "artDirection": "A great broken statue with three outstretched hands faces a roof opening. From the water lane it is ankle-deep, from the aerial lane its palms frame the other districts and from the surface only the fingertips remain visible. Crossed roots break the overhead sun circle. Use carved limestone, deep green shade, old brass and aquamarine runoff.",
+    "landform": "Make the forum an eroded basin with 4 m grass shoulders and a 19 m fall toward the market. On the opposite slope wrap a stepped tower around a hollow core. Set the hanging nursery above both routes on separate trunk bridges. Use terraced access to the archive and a deep surface shaft. Keep a clear sky patch over the exit.",
+    "planting": "Short turf follows broken roofs and irrigation. Tall papyrus at J and 9 × 6 m banks of meadow grass at L screen two independent approaches. The upper leaves sway with the fan. Mud at the wheel turns dark with water. The two effects augment the carved mechanical emblems.",
+    "wildlife": "Pale carp circle in the market, white birds cross the shaft above H, cave swallows emerge at M and butterflies float over the terrace behind the archive when the canopy opens. Avoid the three ring silhouettes.",
+    "memoryTest": "After two services, ask the player to name the dormant district and reach it from the archive without retracing the last approach. The third reward remains optional.",
+    "secondaryEncounter": {
+      "room": "L",
+      "brief": "Two reed spiders occupy a hollow trunk to one side of the cradle. Falling bark signals them. Bypass through tall grass. Keep both swings, nursery winch and the forum paths clear."
+    },
+    "lanes": {
+      "AB": {
+        "planM": 139,
+        "deltaZ": -9,
+        "opens": "open"
+      },
+      "EF": {
+        "planM": 144,
+        "deltaZ": -19,
+        "opens": "root"
+      },
+      "FG": {
+        "planM": 223,
+        "deltaZ": 30,
+        "opens": "brake"
+      },
+      "GB": {
+        "planM": 380,
+        "deltaZ": -55,
+        "opens": "lift"
+      },
+      "BJ": {
+        "planM": 174,
+        "deltaZ": -6,
+        "opens": "open"
+      },
+      "JC": {
+        "planM": 146,
+        "deltaZ": -13,
+        "opens": "canal"
+      },
+      "BK": {
+        "planM": 186,
+        "deltaZ": 14,
+        "opens": "open"
+      },
+      "KD": {
+        "planM": 139,
+        "deltaZ": 16,
+        "opens": "duct"
+      },
+      "BL": {
+        "planM": 135,
+        "deltaZ": 24,
+        "opens": "open"
+      },
+      "LE": {
+        "planM": 118,
+        "deltaZ": 20,
+        "opens": "vine"
+      },
+      "CM": {
+        "planM": 221,
+        "deltaZ": 20,
+        "opens": "mill"
+      },
+      "MF": {
+        "planM": 248,
+        "deltaZ": 24,
+        "opens": "wheelpath"
+      },
+      "DN": {
+        "planM": 153,
+        "deltaZ": 12,
+        "opens": "fan"
+      },
+      "NF": {
+        "planM": 246,
+        "deltaZ": -17,
+        "opens": "windpath"
+      },
+      "GO": {
+        "planM": 120,
+        "deltaZ": 13,
+        "opens": "lift"
+      },
+      "OH": {
+        "planM": 103,
+        "deltaZ": 6,
+        "opens": "wellcap"
+      },
+      "EB": {
+        "planM": 184,
+        "deltaZ": -44,
+        "opens": "root"
+      },
+      "CB": {
+        "planM": 263,
+        "deltaZ": 19,
+        "opens": "mill"
+      },
+      "DB": {
+        "planM": 259,
+        "deltaZ": -30,
+        "opens": "fan"
+      }
+    },
+    "routeChoices": [
+      {
+        "segment": "B → L",
+        "brief": "A split root opens into an open grassy climb and a low service arch behind a hanging planter. Turn the corner onto the same crib terrace from below or above. From there the water district is a deep cut and the wind district is a line of pennants. The last unlocked hand moves even when the archive is already open."
+      },
+      {
+        "segment": "B → J",
+        "brief": "A lowered awning and a run along the dye benches offer a quick upper lane. A garden drain winds underneath in stealth grass, then rises beside the blue paddle. Each route gets a different view of the great statue’s outstretched hands. The turn at the outlet faces the archive."
+      }
+    ],
+    "blindTest": "Try every ordered pair and revisit via the lift. Have one player deliberately leave each district for last. The third-service sun gate is optional and the progress display must distinguish delivered power from spinning local machinery.",
+    "consequence": "At the entrance two lamps are enough. On restoration each turning emblem lifts one physical bolt when the brake engages. The extra cam releases a globe under the roots. Place no floor plan in that room. The surface ladder leads back until the player confirms departure."
   }
 ]
