@@ -12,7 +12,7 @@ Availability is independent of the cleared stamp, collection progress and best t
 
 ## Destination names
 
-Use the [existing chapter identities](README.md#reading-the-story-out-of-order) for the three playable entries. The labels at left below are internal catalog keys. The player sees localized names. `00` maps to `prologue`, `court` has its own entry, and `02` maps to `harbour`. The [bell district](levels/02.md) keeps the original pin on Marenza's lagoon.
+Use the [existing chapter identities](README.md#reading-the-story-out-of-order) for the four playable entries. The labels at left below are internal catalog keys. The player sees localized names. `00` maps to `prologue`, `court` has its own entry, `02` maps to `harbour` and `03` maps to `necropolis`. The [bell district](levels/02.md) keeps the original pin on Marenza's lagoon.
 
 | Key | English | Español (neutro) | Español (Argentina) |
 |---|---|---|---|

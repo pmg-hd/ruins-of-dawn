@@ -146,6 +146,7 @@ fn rooms(level: &Level) -> Vec<Room<'_>> {
         }
     };
     match level.chapter {
+        Chapter::Necropolis => return super::necropolis::rooms(room),
         Chapter::Court => return super::court::rooms(room),
         Chapter::Harbour => return super::harbour::rooms(room),
         Chapter::Prologue => {}
@@ -236,6 +237,7 @@ impl World {
             }
             let gap = (p.center - eye).length() - p.radius;
             let shades = match self.level.chapter {
+                Chapter::Necropolis => true,
                 Chapter::Court => super::court::shades(p.area, eye),
                 Chapter::Harbour => p.area.indoors() == super::harbour::inside(eye),
                 Chapter::Prologue => true,
@@ -285,6 +287,12 @@ impl World {
             // The great door shows from the landing meadow.
             if near(g.pos, 230.0) {
                 put(s.models[g.model], puzzles::gate_pos(g, *open), Quat::IDENTITY);
+            }
+        }
+        for fig in &self.level.figures {
+            if let Some((at, rot)) = fig.pose(&self.state.scales, &self.state.flags, t)
+                && near(at, 88.) {
+                put(s.models[fig.model], at, rot);
             }
         }
         for r in &self.level.rigging {

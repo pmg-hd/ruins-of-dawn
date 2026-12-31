@@ -288,6 +288,7 @@ fn tall_grass_keeps_out_of_the_way() {
             Chapter::Prologue => 10,
             Chapter::Court => 4,
             Chapter::Harbour => 3,
+            Chapter::Necropolis => 2,
         });
         for (_, t) in &w.level.thickets {
             assert!(t.density(t.center) > 0.8, "the patch at {} hides nobody", t.center);

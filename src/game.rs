@@ -110,6 +110,7 @@ impl Game {
         ui.chapter = chapter;
         let mut enemies = Enemies::new(gpu, r);
         enemies.enlist(gpu, r, &world.spawns);
+        if world.chapter() == Chapter::Necropolis { enemies.load_dunes(gpu, r); }
         enemies.prepare(&world);
         Self { trip: None, enemies, combat: Combat::new(gpu, r), kaia: Kaia::new(gpu, r), ui, anim: Animator::new(),
             player: Player::new(c.pos, c.yaw), cam: CameraRig::new(c.yaw), world, ph, checkpoint: 0, particles: Default::default(),
@@ -146,6 +147,9 @@ impl Game {
         self.stats = Stats::default();
         self.world.renew();
         self.enemies.forget();
+        if self.world.chapter() == Chapter::Necropolis {
+            self.enemies.restore_pocket(Some(crate::enemies::Pocket::dunes(self.ui.settings().passport.slot)));
+        }
         if self.world.chapter() == Chapter::Harbour {
             self.enemies.restore_pocket(Some(crate::enemies::Pocket::shed(self.ui.settings().passport.slot, 1)));
         }
@@ -181,6 +185,9 @@ impl Game {
         self.world.remember(&run.visited);
         self.enemies.forget();
         self.enemies.defeated = run.defeated;
+        if run.chapter == Chapter::Necropolis {
+            self.enemies.restore_pocket(run.pocket.or_else(|| Some(crate::enemies::Pocket::dunes(self.ui.settings().passport.slot))));
+        }
         if run.chapter == Chapter::Harbour {
             self.enemies.restore_pocket(run.pocket.or_else(|| Some(crate::enemies::Pocket::shed(self.ui.settings().passport.slot, 1))));
         }
@@ -191,7 +198,7 @@ impl Game {
         self.warp(run.checkpoint);
         // Restarting after a fall offers a recovery kit. Loading an existing
         // expedition must preserve the inventory, even if she used the last one.
-        if run.chapter == Chapter::Harbour && run.begun() {
+        if matches!(run.chapter, Chapter::Harbour | Chapter::Necropolis) && run.begun() {
             self.player.medkits = run.medkits;
         }
     }
@@ -417,7 +424,8 @@ impl Game {
         self.player.update(STEP, i, self.cam.yaw, self.combat.aim, &mut self.world, &mut self.ph, ev);
         if let Some(old) = self.enemies.pocket() {
             let manual = !hidden && self.player.state == MoveState::Ground && self.ui.screen == Screen::Play;
-            let docked = self.world.achieved(crate::world::level::build::Flag::BoatDocked);
+            use crate::world::level::build::Flag;
+            let docked = self.world.achieved(if self.world.chapter() == Chapter::Necropolis { Flag::Shadow } else { Flag::BoatDocked });
             self.enemies.watch_pocket(STEP, self.player.pos, manual, docked, &self.ph, ev);
             if self.enemies.pocket() != Some(old) {
                 ev.push(Event::Progress(self.world.current_checkpoint()));
@@ -491,7 +499,7 @@ impl Game {
             Event::Say(l) => self.ui.say(l),
             Event::Hint(l) => if self.world.chapter() != Chapter::Prologue || !self.ui.settings().passport.unlocked() { self.ui.hint(l) },
             Event::Pickup(p) => {
-                persist |= self.world.chapter() == Chapter::Harbour;
+                persist |= matches!(self.world.chapter(), Chapter::Harbour | Chapter::Necropolis);
                 match p { Pickup::Gem => self.player.gems += 1, Pickup::Medkit => self.player.medkits = (self.player.medkits + 1).min(5),
                 Pickup::Secret => {
                     self.player.secrets = (self.player.secrets + 1).min(self.world.secrets());

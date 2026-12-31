@@ -1,0 +1,276 @@
+# A–B. Dune, demonstration pan, empty shadow grooves.
+wait 200
+shot arrival
+go 0 8
+shot slope
+go 0 19.5
+go 0 26
+shot court
+go 0 36
+face 42 11 36
+shot grooves
+face 50 0 56
+go 0 48
+go 0 57
+shot jackals
+
+# C. Push from the left, pull from the left.
+go -6.24 59
+go -6.24 62
+hold 36 -2 62
+wait 12
+shot push
+use 26
+hold 174 1 62
+check DartOne
+use 32
+go -4 60
+go 0 60
+go 0 65.8
+go -1.26 66.2
+go -1.26 68
+hold 36 2 68
+wait 12
+shot pull
+use 24
+hold 188 -7 68
+check DartTwo
+use 32
+go -4 66.2
+go 0 66.2
+go 0 74
+go 6 74
+face 45 22 74
+shot trench
+go 8.4 74
+miss
+go 14 75.5
+wait 45
+shot trough
+go 17 75
+go 17 72.75
+go 9 72.75
+go 7 73
+go 8.4 74
+branch 012
+swing 21 74 @42=hook
+go 22 74
+go 26 74
+go 35.5 74
+
+# D. Failed alignment, two scarab halves, sightline back to B.
+go 36 76.9
+use 70
+absent Shadow
+go 36 74.6
+go 38 75
+use 90 @62=scarab
+check Turned
+go 35.85 75
+go 35.85 76.9
+use 98 @65=shaft
+check Shadow
+wait 113
+shot shadow
+go 36 74
+go 39 69
+go 39 58
+go 37 58
+go 37 55
+face 42 20 55
+go 31 55
+shot scaffold
+go 19 55
+go 19 44
+go 19 42.5
+# From the scaffold stay on the edge outside the encounter.
+miss
+go 10.35 42.5
+go 10.35 36
+shot bypass
+regular
+go 4 42.5
+go 4 37
+wait 32
+shot ambush
+fight 300
+go 8 37
+go 8 35.5
+branch 012
+go 14 35.5
+go 27 35.5
+face 45 36 38
+shot balance
+
+# E. Too heavy, remove a jar, then reach four.
+go 36 35.6
+use 65
+go 39 35.6
+use 90 @72=heavy
+check JarTwo
+check JarThree
+absent Balance
+go 36 35.6
+use 78
+absent JarTwo
+go 33 35.6
+use 110 @83=level
+check Balance
+go 43 35.6
+go 52 36
+go 56.5 36
+shot well
+
+# F. Air at the statue. Drain chain from the dry ledge.
+go 59 36
+dive 65.8 36 @57=lintel
+wait 153
+shot statue
+dive 74 36 @95=crack
+go 75.5 36
+wait 135
+jump 78 36
+go 79 38.95
+use 136 @81=chain
+shot stones
+check Drain
+go 77 38
+go 77 41
+go 73 41
+go 73 43.65
+jump 72 47
+go 72 48
+go 72 61
+go 72 66
+shot treasury
+
+# G. Test one of the heavy lids first.
+go 72 72
+wait 48
+shot middle
+use 95
+absent Lid
+go 68 72
+face 22 68 78
+wait 46
+shot light
+use 130 @82=treasure
+check Lid
+go 69.17 72
+go 69.17 77
+go 68 82
+go 68 91.8
+shot barge
+go 75 94
+use 73
+check Oar
+go 72 97.4
+use 92 @65=prow
+check OarRested
+# H stays open. Walk back from the oar, spill the heaviest lid.
+branch 12
+go 72 94
+go 68 92
+go 68 81
+go 69.2 76.6
+go 69.2 70
+go 76 70
+go 76 72
+face 38 76 78
+use 135 @57=sand
+check SandBank
+go 77.8 72
+go 78 74
+go 80.48 74
+jump 82.65 74
+shot shelf
+suns 1
+go 80 74
+go 78 74
+go 78 70
+go 68 70
+
+# From G take the return gallery to E, drop to the jars, recross B.
+branch 2
+go 64 64
+go 64 53
+go 48.42 53
+face 45 41 53
+shot overlook
+wait 96 lower
+shot ladder
+hold 70 41 53
+go 45 53
+go 41 53
+go 41 45
+go 43 43
+go 43 34
+go 30 34
+go 25 36
+go 4 36
+go 4 41
+go 0 48
+go 0 56
+go 0 74
+go 7 75
+go 11 75
+go 14 75
+go 14 77
+wait 30
+use 120
+check Niche
+go 14 78.4
+shot niche
+suns 2
+go 14 75
+go 17 75
+go 17 72.75
+go 9 72.75
+go 6 73
+go 0 73
+go 0 57
+go 0 44
+go 0 39.9
+go 4 39.9
+go 4 36
+go 28 36
+go 41 34
+go 43 34
+go 43 45
+go 41 47
+go 41 53
+go 47.4 53
+hold 200 52 53
+go 62 53
+go 64 53
+go 64 67
+go 68 70
+
+branch 12
+go 69.2 72
+go 69.2 77
+go 68 81
+go 68 92
+go 72 94
+go 72 97.4
+branch 012
+face 55 72 114
+go 72 98.43
+miss
+go 72 104
+face 48 82 106
+shot chute
+go 72 107.5
+go 80.5 107.5
+go 80.5 101
+go 80.5 96
+go 72 96
+go 72 98.43
+branch 012
+swing 72 111 @45=bow
+go 72 116.3
+shot sail
+go 72 119.3
+use 122
+shot departure
+wait 264

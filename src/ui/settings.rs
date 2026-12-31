@@ -629,6 +629,35 @@ mod tests {
     }
 
     #[test]
+    fn noon_keeps_partial_load_local_and_preserves_the_port() {
+        use crate::world::level::build::Flag::*;
+        use crate::ui::expeditions::{sun_ids, suns};
+        let mut s = Settings::default();
+        assert!(s.departure(Chapter::Necropolis, true).is_none());
+        s.merge_json(r#"{"run":{"chapter":"harbour","checkpoint":9,"layout":1,"loads":2,"deeds":["WharfWon","ShipReady"]},
+            "passport":{"entries":{"prologue":{"stamp":"2026-09-30"}}},"blunderbuss":true}"#);
+        let old = s.run.clone();
+        let mut r = s.departure(Chapter::Necropolis, true).unwrap();
+        assert_eq!(r.loads, 2);
+        r.checkpoint = 4;
+        r.deeds = vec![Turned, Shadow, JarTwo, JarThree];
+        r.taken = vec![sun_ids(Chapter::Necropolis)[0]];
+        s.put_run(r.clone());
+        let dir = std::path::Path::new("target/levels").join(format!("save-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("noon.json");
+        assert!(s.write_file(&path));
+        let mut loaded = Settings::default();
+        loaded.read_file(&path);
+        assert_eq!(loaded.run_of(Chapter::Harbour), old.as_ref());
+        assert!(loaded.blunderbuss);
+        let next = loaded.departure(Chapter::Necropolis, false).unwrap();
+        assert_eq!((next.pocket, next.deeds, next.checkpoint), (r.pocket, r.deeds, 4));
+        assert_eq!(suns(&loaded, Chapter::Necropolis), (1, 2));
+        assert!(!loaded.has_relic(Chapter::Necropolis));
+    }
+
+    #[test]
     fn atlas_migration_keeps_the_original_and_round_trips_two_slots() {
         use crate::ui::expeditions::{sun_ids, suns};
         let dir = std::path::Path::new("target/levels").join(format!("save-test-{}", std::process::id()));
@@ -657,7 +686,7 @@ mod tests {
         assert!(!s.passport.unlocked() && s.run.is_none() && s.shelf.is_empty() && !s.blunderbuss);
         assert!(s.departure(Chapter::Court,true).is_none());
         let ids = sun_ids(Chapter::Prologue);
-        assert_eq!(Chapter::ALL.map(|c|sun_ids(c).len()),[5,5,3]);
+        assert_eq!(Chapter::ALL.map(|c|sun_ids(c).len()),[5,5,3,2]);
         s.put_run(Run { taken: vec![ids[0],ids[0],ids[4]], checkpoint:10, ..Default::default() });
         s.lang = Lang::Es419;
         assert!(s.write_file(&path));

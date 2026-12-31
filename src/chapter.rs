@@ -11,10 +11,12 @@ pub enum Chapter {
     Court,
     /// The port city between the desert and the ice: people instead of statues, and a ship to catch.
     Harbour,
+    /// A separate expedition among the tombs of the eastern desert.
+    Necropolis,
 }
 
 impl Chapter {
-    pub const ALL: [Self; 3] = [Self::Prologue, Self::Court, Self::Harbour];
+    pub const ALL: [Self; 4] = [Self::Prologue, Self::Court, Self::Harbour, Self::Necropolis];
 
     /// The parts of the level can be visited in any order: no checkpoint lies "before" another one.
     pub fn open(self) -> bool {
@@ -25,6 +27,7 @@ impl Chapter {
         match self {
             Self::Prologue => ["ui.chapter.prologue", "ui.chapter.prologue_name"],
             Self::Court => ["ui.chapter.court", "ui.chapter.court_name"],
+            Self::Necropolis => ["destination.03.region", "destination.03.title"],
             Self::Harbour => ["ui.chapter.harbour", "ui.chapter.harbour_name"],
         }
     }
@@ -33,6 +36,7 @@ impl Chapter {
         match self {
             Self::Prologue => ["ui.ending.title", "ui.ending.text"],
             Self::Court => ["ui.ending.court_title", "ui.ending.court_text"],
+            Self::Necropolis => ["destination.03.relic", "ui.ending.noon"],
             Self::Harbour => ["ui.ending.harbour_title", "ui.ending.harbour_text"],
         }
     }
@@ -40,6 +44,7 @@ impl Chapter {
         match s {
             "prologue" => Some(Self::Prologue),
             "court" => Some(Self::Court),
+            "necropolis" => Some(Self::Necropolis),
             "harbour" => Some(Self::Harbour),
             _ => None,
         }

@@ -93,7 +93,8 @@ def review_build(level, full, run, exe):
     env.update(CHAPTER=chapter, ROUTE=str(route))
 
     def test(name, pattern, ignored=True, **options):
-        log = run / (name + ".log")
+        # Rust module paths use ::, which Windows reserves in file names.
+        log = run / (name.replace("::", "-") + ".log")
         args = [exe, pattern, "--nocapture"] + (["--ignored"] if ignored else [])
         with log.open("wb") as stream:
             result = subprocess.run(args, cwd=ROOT, env={**env, **options}, stdout=stream, stderr=subprocess.STDOUT)

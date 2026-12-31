@@ -12,6 +12,8 @@ pub(crate) enum Group {
     Quiet,
     Rats,
     Bats,
+    Beetles,
+    Spider,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
@@ -24,6 +26,17 @@ pub(crate) struct Pocket {
 }
 
 impl Pocket {
+    pub fn dunes(slot: usize) -> Self {
+        let mut rng = crate::world::terrain::Rng::new(0x9aa2 ^ (slot as u32 + 1).wrapping_mul(0x753dd));
+        let group = if rng.unit() < 0.75 { Group::Beetles } else { Group::Spider };
+        #[cfg(any(test, debug_assertions))]
+        let group = match std::env::var("SHED").as_deref() {
+            Ok("spider") => Group::Spider,
+            Ok("beetles") => Group::Beetles,
+            _ => group,
+        };
+        Self { group, ..Default::default() }
+    }
     pub fn shed(slot: usize, run: u32) -> Self {
         let mut rng = crate::world::terrain::Rng::new(0x7651 ^ (slot as u32).rotate_left(16) ^ run);
         let value = rng.unit();
@@ -101,15 +114,31 @@ fn shelter(p: Vec3) -> bool {
         && (p - vec3(-33.4, 0., 52.)).length() > 4.
 }
 
+impl Group {
+    fn desert(self) -> bool { matches!(self, Group::Beetles | Group::Spider) }
+    fn den(self, i: usize) -> Vec3 {
+        match self {
+            Group::Beetles => vec3(3.5 + 4. * i as f32, 0.23, 33.3),
+            Group::Spider => vec3(6., 5.6, 34.),
+            _ => home(i, self == Group::Bats),
+        }
+    }
+    fn arena(self, p: Vec3) -> bool {
+        if self.desert() {
+            (1.0..10.0).contains(&p.x) && (32.0..40.8).contains(&p.z) && p.y.abs() < 0.2
+        } else { shelter(p) }
+    }
+}
 impl Nest {
-    pub fn load(&mut self, gpu: &Gpu, r: &mut Renderer) {
+    pub fn load(&mut self, gpu: &Gpu, r: &mut Renderer, desert: bool) {
         let mat = r.add_material(gpu, &Material { outline: 0.002, shade: vec3(0.66, 0.59, 0.74), ..Default::default() });
-        self.models = Some([rat(), bat(), wing(), tail()].map(|f| r.add_mesh(gpu, &f.build(mat, mat))));
+        let forms = if desert { [shell(false), shell(true), leg(), ripple()] } else { [rat(), bat(), wing(), tail()] };
+        self.models = Some(forms.map(|f| r.add_mesh(gpu, &f.build(mat, mat))));
     }
     pub fn restore(&mut self, state: Option<Pocket>) {
-        let bat = state.is_some_and(|s| s.group == Group::Bats);
+        let group = state.unwrap_or_default().group;
         self.state = state;
-        self.pair = std::array::from_fn(|i| Animal { at: home(i, bat), dir: -Vec3::X, ..Default::default() });
+        self.pair = std::array::from_fn(|i| Animal { at: group.den(i), dir: -Vec3::X, ..Default::default() });
         (self.ready, self.cooldown, self.active) = (0., 0., None);
     }
     pub fn targets(&self, out: &mut Vec<Target>) {
@@ -126,12 +155,12 @@ impl Nest {
         if s.group == Group::Quiet || (s.fallen | s.retired) == 3 && self.pair.iter().all(|a| a.phase == Phase::Rest) {
             return;
         }
-        if !shelter(p) && self.pair.iter().all(|a| a.phase == Phase::Rest) {
+        if !s.group.arena(p) && self.pair.iter().all(|a| a.phase == Phase::Rest) {
             self.ready = 0.;
             return;
         }
         self.age += dt;
-        let here = shelter(p) && (!bat || docked);
+        let here = s.group.arena(p) && (!(bat || s.group.desert()) || docked);
         self.ready = if manual && here { self.ready + dt } else { 0. };
         self.cooldown -= dt;
         let mut hit = 0;
@@ -149,6 +178,7 @@ impl Nest {
             self.cooldown = 1.35;
         }
         for (i, a) in self.pair.iter_mut().enumerate() {
+            if s.group == Group::Spider && i == 1 { continue }
             let bit = 1 << i;
             if s.fallen & bit != 0 {
                 continue;
@@ -161,8 +191,8 @@ impl Nest {
                 a.begin(Phase::Rest);
                 continue;
             }
-            let perch = home(i, bat);
-            let height = if bat { 1.22 } else { 0.19 };
+            let perch = s.group.den(i);
+            let height = if bat { 1.22 } else if s.group.desert() { 0.23 } else { 0.19 };
             let pos = p.with_y(height);
             let sight = p + Y * 1.12 - a.at;
             let seen = here && ph.ray(a.at, sight, (sight.length() - 0.18).max(0.)).is_none();
@@ -190,6 +220,10 @@ impl Nest {
                     }
                 }
                 Phase::Approach => {
+                    if s.group == Group::Spider && a.at.y > height {
+                        a.at.y = (a.at.y - dt * 5.2).max(height);
+                        continue;
+                    }
                     let d = pos - a.at;
                     a.dir = d.with_y(0.).normalize_or_zero();
                     let gap = if bat { 3.5 } else { 1.75 };
@@ -218,11 +252,11 @@ impl Nest {
                 Phase::Strike => {
                     let k = (a.t / if bat { 0.50 } else { 0.36 }).min(1.);
                     let next = a.origin + a.dir * (k * if bat { 4. } else { 2. });
-                    if shelter(next.with_y(0.)) {
+                    if s.group.arena(next.with_y(0.)) {
                         a.at = next;
                     }
                     if !a.touched && a.at.distance(pos) < 0.58 && seen && manual {
-                        ev.push(Event::HurtPlayer { amount: 0.03, from: a.at, melee: None });
+                        ev.push(Event::HurtPlayer { amount: if s.group.desert() { 0.07 } else { 0.03 }, from: a.at, melee: None });
                         a.touched = true;
                     }
                     if k >= 1. {
@@ -250,7 +284,7 @@ impl Nest {
 
     pub fn draw(&self, f: &mut Frame) {
         let (Some(s), Some([rat, bat, wing, tail])) = (self.state, self.models) else { return };
-        if s.group == Group::Quiet || f.camera.eye.distance_squared(home(0, false)) > 32. * 32. {
+        if s.group == Group::Quiet || f.camera.eye.distance_squared(s.group.den(0)) > 32. * 32. {
             return;
         }
         for (i, a) in self.pair.iter().enumerate() {
@@ -276,6 +310,25 @@ impl Nest {
                 0.
             };
             let xf = root * turn(tilt, 0., 0.);
+            if s.group.desert() {
+                if rest { continue }
+                let spider = s.group == Group::Spider;
+                let count = if spider { 4 } else { 3 };
+                f.draws.push(Draw::new(if spider { bat } else { rat }, xf));
+                for side in [-1., 1.] {
+                    for j in 0..count {
+                        let k = j as f32 - (count as f32 - 1.) * 0.5;
+                        let stride = (t * 20. + j as f32 * 3.14).sin() * side;
+                        let pivot = xf * at(0.12 * side, 0., k * 0.137) * Mat4::from_scale(vec3(side, 1., 1.));
+                        f.draws.push(Draw::new(wing, pivot * turn(0., -19. * k + stride * 13., stride.max(0.) * 16.)));
+                    }
+                }
+                if a.phase == Phase::Warn || (a.phase == Phase::Approach && a.t < 0.85) {
+                    let k = 0.5 + a.t.fract();
+                    f.draws.push(Draw::new(tail, Mat4::from_translation(a.at.with_y(0.027)) * Mat4::from_scale(vec3(k, 1., k))));
+                }
+                continue;
+            }
             f.draws.push(Draw::new(if bird { bat } else { rat }, xf));
             if bird {
                 for side in [-1., 1.] {
@@ -310,6 +363,40 @@ const CREAM: Paint = Paint::new(0.94, 0.80, 0.65);
 fn ball(f: &mut Forge, p: Vec3, size: Vec3, col: Paint) {
     let shape = Solid::loft(9, &[(-0.98, 0.18, 0.18), (-0.59, 0.82, 0.82), (0., 1., 1.), (0.59, 0.82, 0.82), (0.98, 0.18, 0.18)]);
     f.lit(shape, Mat4::from_scale_rotation_translation(size, Quat::IDENTITY, p), 0., col);
+}
+const CARAPACE: Paint = Paint::new(0.098, 0.51, 0.56);
+const OCHRE: Paint = Paint::new(0.96, 0.65, 0.21);
+fn shell(spider: bool) -> Forge {
+    let mut f = Forge::default();
+    ball(&mut f, vec3(0., 0., -0.09), vec3(0.27, 0.225, 0.34), if spider { EAR } else { CARAPACE });
+    ball(&mut f, vec3(0., 0., 0.23), vec3(0.19, 0.185, 0.16), INK);
+    ball(&mut f, vec3(0., 0.19, -0.05), vec3(0.036, 0.042, 0.26), OCHRE);
+    for side in [-1., 1.] {
+        ball(&mut f, vec3(side * 0.106, 0.059, 0.36), Vec3::splat(0.041), OCHRE);
+        ball(&mut f, vec3(side * 0.117, -0.038, 0.39), vec3(0.034, 0.05, 0.105), CREAM);
+        for z in [-0.22, -0.07, 0.08] {
+            ball(&mut f, vec3(0.15 * side, 0.154, z), vec3(0.057, 0.041, 0.026), if spider { INK } else { OCHRE });
+        }
+    }
+    f
+}
+fn leg() -> Forge {
+    let mut f = Forge::default();
+    for (a,b) in [(Vec3::ZERO,vec3(0.26,0.14,0.)),(vec3(0.26,0.14,0.),vec3(0.42,-0.243,0.))] {
+        let shape = Solid::loft(6,&[(-0.5,0.034,0.034),(0.5,0.022,0.022)]);
+        let rot = Quat::from_rotation_arc(Y,(b-a).normalize());
+        f.lit(shape, Mat4::from_scale_rotation_translation(vec3(1.,a.distance(b),1.),rot,(a+b)*0.5),0.,INK);
+    }
+    ball(&mut f,vec3(0.26,0.14,0.),Vec3::splat(0.048),OCHRE);
+    f
+}
+fn ripple() -> Forge {
+    let mut f = Forge::default();
+    for i in 0..15 {
+        let a = i as f32 * std::f32::consts::TAU / 15.;
+        ball(&mut f, vec3(a.cos(),0.,a.sin()) * 0.75, vec3(0.1,0.029,0.1), CREAM);
+    }
+    f
 }
 fn rat() -> Forge {
     let mut f = Forge::default();
@@ -355,6 +442,35 @@ fn wing() -> Forge {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn noon_ambush_requires_the_return_and_keeps_the_walkway_safe() {
+        for group in [Group::Beetles, Group::Spider] {
+            let mut nest = Nest::default();
+            nest.restore(Some(Pocket { group, ..Default::default() }));
+            let (ph, mut ev) = (Physics::new(), vec![]);
+            let floor = vec3(4., 0., 37.);
+            let bypass = vec3(10.35, 0., 37.);
+            for (at, manual, shadow) in [(floor, true, false), (floor, false, true), (bypass, true, true)] {
+                for _ in 0..180 {
+                    nest.advance(1. / 60., at, manual, shadow, &ph, &mut ev);
+                }
+                assert!(!nest.state.unwrap().disturbed && ev.is_empty());
+            }
+            for _ in 0..84 {
+                nest.advance(1. / 60., floor, true, true, &ph, &mut ev);
+            }
+            let mut targets = vec![];
+            nest.targets(&mut targets);
+            assert_eq!(targets.len(), if group == Group::Spider { 1 } else { 2 });
+            ev.clear();
+            for _ in 0..360 {
+                nest.advance(1. / 60., bypass, true, true, &ph, &mut ev);
+            }
+            assert!(nest.pair.iter().all(|a| a.phase == Phase::Rest));
+            assert!(!ev.iter().any(|e| matches!(e, Event::HurtPlayer { .. })));
+        }
+    }
 
     #[test]
     fn shed_waits_for_control_and_remembers_each_member() {

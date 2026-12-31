@@ -322,7 +322,13 @@ impl CameraRig {
             }
             LedgeHang | LedgeShimmy | LedgeSlip | WallClimb | LedgeClimb => {
                 f.dist = 4.6;
-                if relaxed {
+                // Turning over a lip puts the wall between the old eye and
+                // her hands. Arc out over the drop with her, until manual look.
+                if let Some(yaw) = p.descent_yaw {
+                    f.yaw = Some((yaw, 3.7));
+                    f.pitch = Some((-0.40, 1.2));
+                    f.fov = BASE_FOV + 0.15;
+                } else if relaxed {
                     f.yaw = Some((p.yaw, 1.3));
                     f.pitch = Some((-0.02, 0.5))
                 }

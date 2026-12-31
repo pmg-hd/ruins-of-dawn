@@ -25,6 +25,7 @@ enum Fight {
 #[derive(Clone, Debug, Default)]
 pub(super) struct State {
     pub time: f32,
+    pub scales: super::level::necropolis::Scales,
     pub bells: super::level::harbour::Bells,
     pub checkpoint: u32,
     /// Set from the profile on a return trip. A normal restart clears it.
@@ -168,6 +169,14 @@ impl World {
                 }
             }
             self.objective = super::level::harbour::objective(&self.state.flags);
+        }
+        if self.level.chapter == crate::chapter::Chapter::Necropolis {
+            self.weigh(dt, player, ev);
+            for fig in &self.level.figures {
+                if let Some((col, p)) = fig.collider(&self.state.scales) {
+                    ph.set_pose(self.cols[col], p, Quat::IDENTITY);
+                }
+            }
         }
         self.run_triggers(player, ev);
         self.collect(player, ev);
@@ -439,6 +448,7 @@ impl World {
         }
         for u in &mut self.usables {
             match u.kind {
+                UseKind::Tomb(c) => u.enabled = c.ready(flags),
                 UseKind::Port(c) => u.enabled = c.ready(flags),
                 UseKind::Relic => u.enabled = self.level.rules.relic.is_some_and(|f| flags.contains(&f)) && !flags.contains(&Flag::RelicTaken) && !flags.contains(&Flag::ThirdPage),
                 UseKind::Seed => u.enabled = self.level.rules.seed.is_some_and(|(needs, sets)| flags.contains(&needs) && !flags.contains(&sets)),
@@ -473,6 +483,11 @@ impl World {
                     ev.push(Event::Burst(Burst::Magic, b.pos, Vec3::Y));
                 }
             }
+            UseKind::Tomb(c) => {
+                c.use_at(&mut self.state.scales, &mut self.state.flags, u.pos, ev);
+                // The load can decrease without changing the checkpoint.
+                ev.push(Event::Progress(self.state.checkpoint));
+            }
             UseKind::Port(c) => {
                 let before = self.lasting();
                 c.pull(&mut self.state.bells, &mut self.state.flags, u.pos, ev);
@@ -504,8 +519,14 @@ impl World {
         self.refresh_usables();
     }
 
+    pub(crate) fn block_latched(&self, id: u32) -> bool {
+        self.level.chapter == crate::chapter::Chapter::Necropolis
+            && [Flag::DartOne, Flag::DartTwo].get(id as usize).is_some_and(|f| self.state.has(*f))
+    }
+
     pub(super) fn slide_block(&mut self, id: u32, delta: Vec3, ph: &mut Physics) -> Vec3 {
         let k = id as usize;
+        if self.block_latched(id) { return Vec3::ZERO; }
         let Some(me) = self.blocks.get(k).copied() else { return Vec3::ZERO };
         let mut pos = me.pos;
         for axis in [0, 2] {
@@ -547,6 +568,9 @@ impl World {
         for (k, b) in self.blocks.iter_mut().enumerate() {
             let home = self.level.blocks[k].home;
             b.pos = if solved { self.level.plates[k].pos.with_y(home.y) } else { home };
+            if self.level.chapter == crate::chapter::Chapter::Necropolis && self.state.has([Flag::DartOne, Flag::DartTwo][k]) {
+                b.pos.x = -2.5;
+            }
             self.state.rest[k] = 9.0;
             ph.set_pose(b.col, b.pos, Quat::IDENTITY);
         }
@@ -571,6 +595,12 @@ impl World {
             .filter(|f| f.done_by() <= checkpoint && !(open && respawn) || (respawn && f.outlives_a_fall() && s.flags.contains(f)))
             .collect();
         s.bells.reset(&s.flags, &s.taken);
+        s.scales.reset(&s.flags);
+        for fig in &self.level.figures {
+            if let Some((col, p)) = fig.collider(&s.scales) {
+                ph.set_pose(self.cols[col], p, Quat::IDENTITY);
+            }
+        }
         for r in &self.level.rigging {
             if let Some((col, pitch)) = r.collision() {
                 let (pos, rot) = r.pose(&s.bells, &s.flags, s.time);

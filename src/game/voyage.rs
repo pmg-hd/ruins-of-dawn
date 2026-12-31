@@ -8,7 +8,13 @@ mod review;
 
 #[test]
 #[ignore = "full GPU and combat replay"]
-fn bot_marenza_voyage() {
+fn bot_marenza_voyage() { voyage(Chapter::Harbour, "02"); }
+
+#[test]
+#[ignore = "GPU replay of the scales and return via the upper gallery"]
+fn bot_noon_voyage() { voyage(Chapter::Necropolis, "03"); }
+
+fn voyage(chapter:Chapter, sheet:&str) {
     let size = (960, 540);
     let gpu = Gpu::new(None, size).expect("offscreen GPU");
     let mut renderer = Renderer::new(&gpu, if env::var_os("LOW").is_some() { Quality::Lowest } else { Quality::High });
@@ -22,16 +28,16 @@ fn bot_marenza_voyage() {
     if let Ok(lang) = env::var("PLAY_LANG") {
         crate::i18n::set(crate::i18n::Lang::from_code(&lang).unwrap());
     }
-    let mut g = Game::new(&gpu, &mut renderer, Chapter::Harbour);
+    let mut g = Game::new(&gpu, &mut renderer, chapter);
     let meter = env::var_os("METER").is_some();
     renderer.measure = meter;
     let mut audio = Audio::new(None);
     g.ui.return_to_map(Run::default(), true);
-    let run = g.ui.settings().departure(Chapter::Harbour, true).unwrap();
+    let run = g.ui.settings().departure(chapter, true).unwrap();
     g.arrive(Trip::Expedition { run: Box::new(run), fresh: true });
     let tex = gpu.offscreen();
     let view = tex.create_view(&Default::default());
-    let path = env::var("ROUTE").unwrap_or_else(|_| "docs/campaign/routes/02.txt".into());
+    let path = env::var("ROUTE").unwrap_or_else(|_| format!("docs/campaign/routes/{sheet}.txt"));
     let route = fs::read_to_string(path).unwrap();
     let out = env::var_os("SHOTS").map(PathBuf::from);
     if let Some(dir) = &out {
@@ -108,7 +114,7 @@ fn bot_marenza_voyage() {
         }
     };
     let suns: u32 = env::var("SUNS").unwrap_or_else(|_| "0".into()).parse().unwrap();
-    assert!(suns <= 3);
+    assert!(suns <= g.world.secrets());
     let mut skip = false;
     for (line, raw) in route.lines().enumerate() {
         let text = raw.split('#').next().unwrap().trim();
@@ -119,6 +125,10 @@ fn bot_marenza_voyage() {
         let op = words.next().unwrap();
         if op == "miss" {
             skip = env::var_os("MISS").is_none();
+            continue;
+        }
+        if op == "regular" {
+            skip = env::var_os("MISS").is_some();
             continue;
         }
         if op == "pocket" {
@@ -274,6 +284,7 @@ fn bot_marenza_voyage() {
                 jump: btn(jump || has("jump"), held.jump),
                 grapple: btn(grapple, held.grapple),
                 crouch: btn(op == "dive" || has("dive"), held.crouch),
+                slide: btn(has("lower") && n == 0, held.slide),
                 sprint: btn(has("sprint"), held.sprint),
                 ..Default::default()
             };
@@ -321,5 +332,7 @@ fn bot_marenza_voyage() {
     println!("finished at {frame} frames, {:.1} s, {:.1} s longest dive, {:?}, {:?}", g.stats.seconds, 32. * (1. - air), g.stats, g.world.deeds());
     assert_eq!(g.ui.screen, Screen::Levels);
     assert_eq!(g.player.secrets, suns);
-    assert!(g.ui.settings().passport.cleared(Chapter::Harbour) && g.player.arms.blunderbuss);
+    assert!(g.ui.settings().passport.cleared(chapter));
+    if chapter == Chapter::Harbour {assert!(g.player.arms.blunderbuss);}
+    if chapter == Chapter::Necropolis {assert!(g.world.achieved(crate::world::level::build::Flag::OarRested));}
 }

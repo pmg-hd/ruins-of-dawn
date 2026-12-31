@@ -22,7 +22,7 @@ Run `python tools/check_git_size.py` after staging, or pass `origin/main..HEAD` 
 
 To playtest Marenza directly on desktop, run `cargo run --release -- --playtest harbour` or
 `ruins-of-dawn.exe --playtest harbour`. This opens a fresh expedition with the atlas unlocked.
-Options and checkpoints last until you quit. Your regular saves stay untouched. Use `court` or
+Options and checkpoints last until you quit. Your regular saves stay untouched. Use `necropolis` (The Weight of Noon), `court` or
 `prologue` to test those chapters. Combine with `--shot view.png --frames 300` for a repeatable capture.
 
 ## Controls
@@ -52,7 +52,8 @@ Space still jumps. X and Ctrl still release a hold. On touch use the labelled bu
 
 **Swimming.** In deep water hold X to dive, release to float and use Space to climb out.
 On a gamepad tap D-pad down to dive and tap again to float. Use A to surface and climb.
-On touch hold the down arrows underwater. Watch the air gauge and surface to refill it.
+On touch hold the down arrows underwater. Follow the bright ripples overhead. The arrow by the air gauge
+shows how many metres Kaia still needs to rise to breathe.
 
 **Water quality.** Options → Graphics → Water follows the graphics preset until you change it.
 Very low keeps the original surface. Low adds ripples and underwater light, Medium adds wakes and
@@ -73,7 +74,7 @@ The full layout has separate attack buttons. The sprint setting applies to both 
 
 ## Kaia's atlas
 Take the Heart of Dawn at the end of the prologue to open the map. From there you can return to Aethra,
-explore the Buried Court or sail to Marenza in any order. The nine grey pins have previews only.
+explore the Buried Court, sail to Marenza or visit the Dune Necropolis in any order. The eight grey pins have previews only.
 Open the map from the pause menu to leave an expedition at its latest checkpoint. New Game starts a separate
 save. Use Switch save on the title screen to go back to an earlier one.
 

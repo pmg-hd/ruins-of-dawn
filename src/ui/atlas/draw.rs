@@ -461,7 +461,7 @@ pub(super) fn error_buttons(area: Rect) -> (Rect, Rect) {
     (Rect::centered(at - Vec2::X * 111.0, 210.0, 50.0), Rect::centered(at + Vec2::X * 111.0, 210.0, 50.0))
 }
 
-/// Ink studies of the Heart, the seed seal and the page, never copies of pickups.
+/// Ink studies of the recovered relics.
 fn artifact(p: &mut Painter, c: Vec2, ch: Option<Chapter>) {
     p.disc(c, 78.0, INK);
     p.ring(c, 73.0, 1.4, GOLD);
@@ -490,6 +490,20 @@ fn artifact(p: &mut Painter, c: Vec2, ch: Option<Chapter>) {
                 p.line(c + vec2(0.0, 20.0), c + vec2(32.0 * sign, -24.0), 2.0, TEAL);
             }
             p.line(c + vec2(0.0, 18.0), c + vec2(0.0, 45.0), 3.2, GOLD);
+        }
+        Some(Chapter::Necropolis) => {
+            let d = vec2(0.6, -0.8);
+            let n = vec2(0.8, 0.6);
+            p.line(c - d * 43., c + d * 58., 6., GOLD);
+            p.line(c + d * 58. - n * 9., c + d * 58. + n * 9., 5., TEAL);
+            for side in [-1., 1.] {
+                p.line(c - d * 59., c - d * 32. + n * side * 10., 10., TEAL);
+                p.line(c - d * 32. + n * side * 10., c - d * 12., 10., TEAL);
+            }
+            p.line(c - d * 56., c - d * 16., 4., GOLD);
+            for k in 0..4 {
+                sun(p, c + d * (4. + 12. * k as f32), 3.2, RED);
+            }
         }
         Some(Chapter::Harbour) => {
             let page = Rect::centered(c, 76.0, 94.0);

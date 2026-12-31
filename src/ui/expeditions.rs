@@ -138,7 +138,9 @@ impl Settings {
     }
 
     pub(super) fn has_relic(&self, c: Chapter) -> bool {
-        self.passport.cleared(c) || c == Chapter::Harbour && self.run_of(c).is_some_and(|r| r.deeds.contains(&Flag::ThirdPage))
+        self.passport.cleared(c)
+            || c == Chapter::Necropolis && self.run_of(c).is_some_and(|r| r.deeds.contains(&Flag::Oar))
+            || c == Chapter::Harbour && self.run_of(c).is_some_and(|r| r.deeds.contains(&Flag::ThirdPage))
     }
 
     /// Old builds only wrote a later chapter after taking the previous relic.
@@ -225,11 +227,14 @@ impl Settings {
             // revisit restarts the clock, not the collection or its inhabitants.
             r.pocket.get_or_insert_with(|| crate::enemies::Pocket::shed(self.passport.slot, r.layout as u32));
         }
+        if c == Chapter::Necropolis {
+            r.pocket.get_or_insert_with(|| crate::enemies::Pocket::dunes(self.passport.slot));
+        }
         Some(r)
     }
 }
 
-/// Stable local pickup IDs already used by Run::taken. Build the three small data
+/// Stable local pickup IDs already used by Run::taken. Build the small data
 /// manifests once, without a scene, physics, or GPU allocations.
 pub(super) fn sun_ids(chapter: Chapter) -> &'static [u32] {
     static SUNS: LazyLock<HashMap<Chapter, Vec<u32>>> = LazyLock::new(|| {

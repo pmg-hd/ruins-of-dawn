@@ -122,10 +122,12 @@ pub enum Area {
     Canvas,
     Store,
     Tower,
+    Necropolis,
+    Vault,
 }
 impl Area {
     pub fn indoors(self) -> bool {
-        matches!(self, Area::Nave | Area::Puzzle | Area::Guard | Area::Abyss | Area::Shaft | Area::Relic | Area::TileHall | Area::ClockHall | Area::RootHall | Area::Cistern | Area::Store | Area::Tower)
+        matches!(self, Area::Nave | Area::Puzzle | Area::Guard | Area::Abyss | Area::Shaft | Area::Relic | Area::TileHall | Area::ClockHall | Area::RootHall | Area::Cistern | Area::Store | Area::Tower | Area::Vault)
     }
     /// Whether the area can be seen from a camera at `eye`; walls hide it everywhere else. The doorways of the temple are in line, so
     /// with the gates open some rooms are seen from far away. What the great door frames of the outdoors is added when painting.
@@ -133,6 +135,7 @@ impl Area {
         let z = eye.z;
         let (from, to) = match self {
             // Hollow only where the nave can be seen through the door.
+            Area::Necropolis | Area::Vault => return true,
             Area::Shell => return !(203.4..372.0).contains(&z),
             Area::Vista => return !(216.0..372.0).contains(&z),
             Area::Cliffs => (-1e3, 216.0),
@@ -241,9 +244,25 @@ pub enum Flag {
     TideBell,
     ThirdPage,
     PinTaken,
+    // The scales remember partial loads, even when a jar is removed.
+    SandStep,
+    Turned,
+    Shadow,
+    JarOne,
+    JarTwo,
+    JarThree,
+    Balance,
+    Drain,
+    Lid,
+    SandBank,
+    Niche,
+    Oar,
+    OarRested,
+    DartOne,
+    DartTwo,
 }
 impl Flag {
-    pub const ALL: [Flag; 41] = [
+    pub const ALL: [Flag; 56] = [
         Flag::ClearingWon,
         Flag::WestSeal,
         Flag::EastSeal,
@@ -285,6 +304,21 @@ impl Flag {
         Flag::TideBell,
         Flag::ThirdPage,
         Flag::PinTaken,
+        Flag::SandStep,
+        Flag::Turned,
+        Flag::Shadow,
+        Flag::JarOne,
+        Flag::JarTwo,
+        Flag::JarThree,
+        Flag::Balance,
+        Flag::Drain,
+        Flag::Lid,
+        Flag::SandBank,
+        Flag::Niche,
+        Flag::Oar,
+        Flag::OarRested,
+        Flag::DartOne,
+        Flag::DartTwo,
     ];
     pub fn of(chapter: Chapter) -> impl Iterator<Item = Flag> {
         Self::ALL.into_iter().filter(move |f| *f == Flag::RelicTaken || f.chapter() == chapter)
@@ -293,7 +327,8 @@ impl Flag {
         match self {
             f if f <= Flag::RelicTaken => Chapter::Prologue,
             f if f <= Flag::TreeWon => Chapter::Court,
-            _ => Chapter::Harbour,
+            f if f <= Flag::PinTaken => Chapter::Harbour,
+            _ => Chapter::Necropolis,
         }
     }
     pub fn done_by(self) -> u32 {
@@ -320,6 +355,13 @@ impl Flag {
             Flag::ShipReady => 9,
             Flag::GardenOpen | Flag::GardenChain | Flag::ArsenalOpen => 7,
             Flag::WharfWon => 9,
+            Flag::SandStep => 1,
+            Flag::DartOne | Flag::DartTwo => 3,
+            Flag::Turned | Flag::Shadow => 4,
+            Flag::Balance | Flag::JarOne | Flag::JarThree => 5,
+            Flag::Drain => 6,
+            Flag::Lid => 7,
+            Flag::JarTwo | Flag::SandBank | Flag::Niche | Flag::Oar | Flag::OarRested => u32::MAX,
         }
     }
     /// Work on one seal is not lost on the way to the other.
@@ -560,6 +602,7 @@ pub struct Level {
     pub shafts: Vec<(Vec3, Vec3, f32)>,
     pub route: Vec<Leg>,
     pub boss: (Vec3, f32),
+    pub figures: Vec<super::necropolis::Figure>,
     pub rigging: Vec<super::harbour::Rigging>,
     pub pools: Vec<Aabb>,
 }
@@ -604,7 +647,7 @@ impl Builder {
     pub fn finish(mut self) -> Level {
         for ((area, ..), mut model) in std::mem::take(&mut self.cells) {
             // Nothing green grows on the rocks of the desert.
-            if self.level.chapter == Chapter::Court {
+            if matches!(self.level.chapter, Chapter::Court | Chapter::Necropolis) {
                 for v in model.get_mut(&Mat::Rock).into_iter().flat_map(|g| &mut g.verts) {
                     v.color[1] = v.color[1].min((v.color[0] as f32 * 0.94) as u8);
                 }

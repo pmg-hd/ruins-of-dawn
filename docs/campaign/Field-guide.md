@@ -50,7 +50,7 @@ Measure the current controller at 30 and 60 fps, with touch, keyboard and pad. L
 |---|---|---|
 | 01 | Offset the second pivot 25° right. The first shelf must hold an idle player. | Put a dry ledge beneath the stair before enabling the spill. Keep the D shaft visible from the root fan. |
 | 02 | Line up D along the roof ridge. Disable hook targets on decorative laundry poles. | Keep the bridge underpass short. The nave has two legs divided by the chapel. |
-| 03 | Offset the C trench swing away from the darts. Park the H ring beyond the curved bow. | The breathing statue has a dry chin ledge above both water states. |
+| 03 | Offset the C trench swing away from the darts. Park the H ring beyond the curved bow. | Surface in the open bay beside the statue. The chain raises the steps at a fixed waterline. Check the underside of the surface in both directions. |
 | 04 | Align D downwind. At H start the lull with the bell, visible cloth and a swinging weight. | A single kitchen dive links two warm surfaces. No freezing or stamina penalty. |
 | 05 | D faces across the cistern. At H let the hook face inland so a miss avoids the outflow. | Require a full refill at the market and customs roofs. Split the vertical climb at the midpoint shelf. |
 | 06 | Mechanically lock the crane before it can be targeted. A bucket at H rests against a bumper. | Show the pump wheel through the clear side of the rail bed. Leave a permanent ladder at low water. |

@@ -21,6 +21,7 @@ anime look: cel shading, painted sky, dense grass. Characters, story and names a
 - **The port, on the way from the desert to the ice (`harbour.rs`, its pieces in `town.rs`):** canals and squares, and people instead of statues.
   The [bell route](campaign/levels/02.md) goes through a mooring, the roof market, the ringers' procession, a submerged clapper and the clock bridge.
   The garden and three suns are optional. Defeating the captain and securing his weapon open the pier. Take the third page, then return for missing suns or set sail.
+- **Dune Necropolis (03)** uses a separate atlas key, encounter and item manifest. [Construction](../src/world/level/necropolis/route.rs) and [puzzle state](../src/world/level/necropolis/scales.rs) share ordinary level gates. Save the jar flags individually, reconstruct the animated load on restore and record the oar separately from the departure event. The [controller route](campaign/routes/03.txt) includes a return through the upper shortcut.
   `harbour/district.rs` builds the traversal, `bells.rs` owns the moving parts and cutaways, and `details.rs` adds local landmarks.
   The `harbour` identity stays fixed. `Settings::migrate_marenza` maps layout zero to dry checkpoints in layout one and preserves the old item order.
   Flags, known checkpoints, defeated crew and the optional shed population live on the run. Reloading settles mechanisms at their saved endpoints.

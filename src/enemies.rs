@@ -171,10 +171,11 @@ impl Enemies {
     pub fn enlist(&mut self, gpu: &Gpu, r: &mut Renderer, spawns: &[Spawn]) {
         self.crew.enlist(gpu, r, spawns);
         if spawns.iter().any(|s| s.kind == SpawnKind::Captain) {
-            self.nest.load(gpu, r);
+            self.nest.load(gpu, r, false);
         }
     }
 
+    pub(crate) fn load_dunes(&mut self, gpu: &Gpu, r: &mut Renderer) { self.nest.load(gpu, r, true); }
     pub(crate) fn pocket(&self) -> Option<Pocket> {
         self.nest.state
     }

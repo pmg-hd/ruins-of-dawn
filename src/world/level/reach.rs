@@ -291,3 +291,25 @@ fn reach_stops_at_the_gates_of_the_prologue() {
         ],
     );
 }
+
+#[test]
+#[ignore = "searches both sides of the necropolis shortcuts"]
+fn reach_stops_at_noon() {
+    use Flag::*;
+    let stages = [SandStep,DartOne,DartTwo,Turned,Shadow,Balance,Drain,Lid];
+    let stage = |name: &str, n: usize, seeds: &[Vec3], blocked: fn(Vec3)->bool, end: fn(Vec3)->bool| {
+        let [places, lost] = reach(Chapter::Necropolis, &stages[..n], seeds, |p| blocked(p) || end(p));
+        println!("{name}: {} places", places.len());
+        assert!(places.len() > 100);
+        if let Some(w) = way(&places,blocked) {panic!("{name}: passed by {}",tell(&w))}
+        assert!(lost.is_empty(),"{name}: falls into the void\n{}",cells(&lost,8.));
+    };
+    stage("court",1,&[vec3(0.,0.,26.)], |p| p.x>13.9 || p.z>65.2, |_|false);
+    stage("second slit",2,&[vec3(0.,3.,66.)], |p| p.z>71.3, |p| p.z<54.);
+    stage("needle",3,&[vec3(0.,3.,73.),vec3(22.,3.,74.),vec3(37.,8.,74.)],
+        |p| p.x>12.1 && p.z<59. || p.x>49., |p| p.z<62.);
+    stage("scale",5,&[vec3(27.,0.,36.),vec3(37.,8.,54.)],
+        |p| p.x>49. || p.z>49. && p.x>39. && p.y<7., |p| p.z>58. || p.x<17.);
+    stage("well",6,&[vec3(52.,0.,36.),vec3(78.,0.,36.)], |p| p.z>47., |p| p.x<48.);
+    stage("lids",7,&[vec3(72.,3.,61.)], |p| p.z>80. || p.x<59. || p.x>80.9 && p.y>6.8, |p| p.z<50.);
+}

@@ -8,11 +8,13 @@ For a hands-on desktop run, use `cargo run --release -- --playtest harbour`. The
 
 Run `python tools/check_level.py` for the abstract room and flag checks. Use `python tools/check_level.py 02 --play` for both a direct departure and a return for all three suns. Use `--full` instead for the intermediate totals, optional populations, missed bridge, camera sequences, walks, jumps, gates, water quality changes and frame costs. The runner compiles the locked release tests once. It writes logs and images to a new folder under `target/marenza`.
 
+For the [Necropolis](03.txt), use `--playtest necropolis` or `python tools/check_level.py 03 --full`. Open the latest `target/necropolis/<timestamp>/index.html`. Compare the dark tip with the last groove at `shadow`, count the four studs at `heavy`, check the descent at `ladder` and follow a missed swing back up to `bow`. The two-sun branch returns from the bow through G and E before collecting the niche in C.
+
 Open `index.html` in the printed review folder. The [offline viewer](../../../tools/level_review.py) pairs shots by marker across routes and presets. Use the arrow keys, click a picture to enlarge it and look at the contact sheet for the whole turn. A missing side indicates that the selected branch never visits that marker. Click the camera details for a reusable `VIEWS` entry. The seven-sample medians measure static rendering on the test machine. Check frame pacing and touch input on a phone separately.
 
 To compare two revisions, run `python tools/level_review.py "$run" --before "$older" --sheet 02` with the two review folders. Keep both folders in place. This rebuilds only the newer index. Match the same route and preset before assessing a change.
 
-The [camera list](02.csv) records the all-suns trip. Each new run produces its own `cameras.csv` in world metres at 60 ticks per second with the vertical field of view in radians. Each `views.txt` can also be passed to the free camera. Set `$run` below to the printed review folder. Use the controller route for character motion, puzzle state and the moving ship.
+The camera lists for [Marenza](02.csv) and [the Necropolis](03.csv) record each all-suns trip. Each new run produces its own `cameras.csv` in world metres at 60 ticks per second with the vertical field of view in radians. Each `views.txt` can also be passed to the free camera. Set `$run` below to the printed review folder. Use the controller route for character motion, puzzle state and the moving ship.
 
 ```powershell
 $env:CHAPTER = 'harbour'
@@ -39,12 +41,12 @@ Inspect the full-size stills and each `*-sequence.png` in reading order. A sheet
 
 | Switch | Check |
 | --- | --- |
-| `SUNS=0` through `3` | Sail directly or return from the chart table for one, two or three suns. Choose markers on the selected branch. |
-| `SHED=quiet`, `rats`, `bats` | With `VISIT_SHED=1`, visit the optional dry corner. Leave `SHED` unset for normal selection. |
+| `SUNS=0` through `3` | Sail directly or return from the chart table for one, two or three suns. In the Necropolis use 0–2. Choose markers on the selected branch. |
+| `SHED=quiet`, `rats`, `bats` | With `VISIT_SHED=1`, visit the optional dry corner. Use `beetles` or `spider` in the Necropolis. Leave `SHED` unset for normal selection. |
 | `WATER=lowest`, `low`, `medium`, `high` | Compare the same clues at different water settings. Set `LOW=1` for the whole lowest preset. |
 | `PLAY_LANG=en`, `es-AR`, `es-419` | Check card, instructions, dialogue and return. |
 | `PAD=pad`, `touch`, `full` | Review gamepad prompts or the compact and full touch layouts. The route supplies actions directly. Test actual bindings and ergonomics separately. |
-| `MISS=1` | Repeat the loose board and step off the bridge to find the lower stair. |
+| `MISS=1` | Repeat the loose board and step off the bridge to find the lower stair. In 03, miss both swings and skirt the ambush. |
 | `METER=1` | Record the median of seven warm renders at each still, waiting for GPU completion. Excludes gameplay, readback and image compression. |
 | `ROUTE=target/…/trial.txt` | Try alternative timing or approaches in a copy without changing the reference run. |
 
@@ -53,8 +55,9 @@ Inspect the full-size stills and each `*-sequence.png` in reading order. A sheet
 Use world X and Z in metres. One second has 60 ticks. Keep the beginning and end playable through the same departure and return functions as the atlas.
 
 - Use `go x z`, `jump x z`, `swing x z` or `dive x z` to reach a target. The swing must actually attach. Use `face ticks x z` to turn and `hold ticks x z` to steer for a fixed time. Add `sprint`, `jump` or `dive` to hold that control. Append `@46=swing` to capture tick 46 of a continuous action without interrupting it.
-- Use `use ticks` for a single interaction followed by enough time to see the result. Pair it with `check FlagName` after the change or `absent FlagName` on a failed attempt. Place `shot name` **before** a tricky turn, release, landing or change of objective.
+- Use `wait 96 lower` once while facing a lip, release, then steer or tap `lower` again to drop. Use `use ticks` for a single interaction followed by enough time to see the result. Pair it with `check FlagName` after the change or `absent FlagName` on a failed attempt. Place `shot name` **before** a tricky turn, release, landing or change of objective.
 - `fight ticks` aims at the nearest visible opponent and fires. `fight ticks clear` has a time limit and waits for a grounded opening of half a second without a visible threat within 6 m. It allows a climb without requiring every optional enemy to be dead. Use `fight ticks boss` for the captain. Check the reward separately. Test at least one different arrival time.
+- `miss` selects a recovery with `MISS=1`. Use `regular` to test the normal path on the other runs, then rejoin with `branch` and every valid sun count.
 - `wait ticks` lets time pass. Use a visible phase when possible. Marenza's `bridge` waits for a complete departure and return of the walkway at its landing. Adapt that observation to the new mechanism.
 - `branch 23` selects runs collecting two or three suns until the next branch. `branch 0123` rejoins the main route. Assert totals with `suns n`. Use `miss` or `pocket` in place of a branch for an optional recovery or nest visit and rejoin with `branch 0123`. Include a return after the required discovery and an explicit departure.
 
@@ -68,4 +71,4 @@ The roof test sweeps release ticks 18 through 125 at −15°, 0° and +15°. It 
 
 Turn back after every interaction. Keep the camera's orbit clear of signs, pillars and the back of a door. Check a missed landing in both directions. Watch the aiming shoulder as enemies enter view. In water, test the whole opening at different angles and make sure the object being used cannot block its own interaction ray.
 
-When a frame fails, repeat that named window after the change. Preserve the gate checks, collision tests and secret count. A successful controller run demonstrates that the route works. First-clear time and discovery still need fresh players.
+Check puzzle views at walking speed and again after stopping. Approach a treadle from the side, pause without moving the stick and check whether the last step cancelled the view. Compare two wrong answers from the same camera. When a frame fails, repeat that named window after the change. Preserve the gate checks, collision tests and secret count. A successful controller run demonstrates that the route works. First-clear time and discovery still need fresh players.

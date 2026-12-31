@@ -441,6 +441,15 @@
       "room": "H",
       "required": true,
       "flag": "oar"
+    },
+    "chapter": "necropolis",
+    "review": {
+      "test": "bot_noon_voyage",
+      "water": ["lintel", "crack", "chain"],
+      "turns": ["hook", "scarab", "shadow", "heavy", "ladder", "bow", "departure"],
+      "gate_test": "reach_stops_at_noon",
+      "contracts": ["level::necropolis::scales::tests", "noon_keeps_partial", "noon_ambush"],
+      "populations": ["beetles", "spider"]
     }
   },
   {

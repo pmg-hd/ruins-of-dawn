@@ -254,6 +254,7 @@ pub struct Player {
     up_held: f32,
     /// Keep the approach stick from climbing straight back up as the camera turns.
     lowering_from: Vec2,
+    pub(crate) descent_yaw: Option<f32>,
     heal_wait: f32,
     hurt_t: f32,
     wall_t: f32,
@@ -348,6 +349,7 @@ impl Player {
             limbs: Default::default(),
             up_held: 0.0,
             lowering_from: Vec2::ZERO,
+            descent_yaw: None,
             heal_wait: 0.0,
             hurt_t: 0.0,
             wall_t: 0.0,
@@ -384,6 +386,9 @@ impl Player {
         self.agility.begin(c, self.grounded);
         if self.alive() {
             self.anytime(c)
+        }
+        if !matches!(self.act, Act::Travel(_) | Act::Hang(_)) || i.look.length() > 0.01 {
+            self.descent_yaw = None;
         }
         match self.act {
             Act::Free => self.free(c),
@@ -1286,6 +1291,7 @@ impl Player {
         self.act = Act::Free;
         self.rope = None;
         self.lowering_from = Vec2::ZERO;
+        self.descent_yaw = None;
         self.up_held = 0.0
     }
 
@@ -1329,6 +1335,7 @@ impl Player {
     /// From standing on the edge to hanging from it.
     fn lower(&mut self, c: &mut Ctx, h: Hold) {
         (self.vel, self.grounded, self.crouching, self.stride) = (Vec3::ZERO, false, false, 0.0);
+        self.descent_yaw = self.spot(c.w, h).map(|s| dir_yaw(-s.normal));
         self.lowering_from = c.i.mv.normalize_or_zero();
         self.plant(c, h);
         c.sfx(Sfx::Climb, self.pos);
@@ -2073,7 +2080,7 @@ impl Player {
             if !u.enabled || (u.pos.y - self.pos.y).abs() >= 1.8 || d >= REACH {
                 return None;
             }
-            if w.chapter() == crate::chapter::Chapter::Harbour {
+            if matches!(w.chapter(), crate::chapter::Chapter::Harbour | crate::chapter::Chapter::Necropolis) {
                 let line = u.pos + Vec3::Y * 0.9 - self.chest();
                 if line.length() > 0.2 && ph.ray(self.chest(), line, line.length() - 0.18).is_some() {
                     return None;
@@ -2086,7 +2093,7 @@ impl Player {
     /// Block in front of her and the normal of the face she would push.
     fn find_block(&self, w: &World) -> Option<(u32, Vec3)> {
         let forward = yaw_dir(self.yaw);
-        w.blocks.iter().find_map(|b| {
+        w.blocks.iter().filter(|b| !w.block_latched(b.id)).find_map(|b| {
             let d = self.pos - b.pos;
             let normal = if d.x.abs() - b.half.x > d.z.abs() - b.half.z { Vec3::X * d.x.signum() } else { Vec3::Z * d.z.signum() };
             let (gap, side) =
@@ -2155,7 +2162,7 @@ impl Player {
     }
     fn using(&mut self, c: &mut Ctx, id: u32, kind: UseKind, done: bool) {
         let (trigger, total) = match kind {
-            UseKind::Port(_) => (0.34, 0.72),
+            UseKind::Port(_) | UseKind::Tomb(_) => (0.34, 0.72),
             UseKind::Lever => (0.45, 0.95),
             UseKind::Chest => (0.6, 1.2),
             UseKind::Shrine => (0.6, 1.3),
@@ -2235,6 +2242,7 @@ impl Player {
                     UseKind::Chest => "prompt.chest",
                     UseKind::Shrine => "prompt.shrine",
                     UseKind::Port(p) => p.prompt(),
+                    UseKind::Tomb(p) => p.prompt(),
                     UseKind::Relic if c.w.chapter() == crate::chapter::Chapter::Harbour => "prompt.page",
                     UseKind::Relic if c.w.chapter().open() => "prompt.plant",
                     UseKind::Relic | UseKind::Seed => "prompt.relic",

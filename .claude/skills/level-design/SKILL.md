@@ -84,9 +84,10 @@ Jumps that need the last pixel of an edge are bugs. So are levers and items that
 
 ### Check the camera in motion
 
+- Before leaving the last room, go back for every optional item. Use the shortcut both ways, including a deliberate descent from its upper lip. Save a wrong intermediate answer, reload and undo one action.
 - Mark the instant before an interaction, a turn back or the first aimed shot. Watch the next three seconds from the follow camera. A still can miss the sign behind the rope, the post beside a water exit or the edge of the arch behind the shoulder.
 - Repeat after a miss and from the return direction. Check the highest return swing, side aim through narrow doorways and the base of each column. Give the camera clearance under cloth and around moving flags. Match the shape of the plinth in collision.
-- Keep a [controller route with named shots](../../../docs/campaign/routes/README.md) beside the sheet. Use `SHOTS` and `STRIPS` to compare those same turns after an edit. For a hands-on pass, use `--playtest <chapter>` (Marenza uses `harbour`). The regular profile stays untouched.
+- Keep a [controller route with named shots](../../../docs/campaign/routes/README.md) beside the sheet. Use `SHOTS` and `STRIPS` to compare those same turns after an edit. For a hands-on pass, use `--playtest <chapter>` (Marenza uses `harbour`, the Necropolis uses `necropolis`). The regular profile stays untouched.
 
 ## 7. Before it is done
 

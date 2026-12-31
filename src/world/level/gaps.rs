@@ -87,6 +87,13 @@ impl Soup {
                 transformed(&l.models[r.model], at, rot, None);
             }
         }
+        for fig in &l.figures {
+            if fig.collider(&w.state.scales).is_some()
+                && let Some((at, rot)) = fig.pose(&w.state.scales, &w.state.flags, w.state.time)
+            {
+                transformed(&l.models[fig.model], at, rot, None);
+            }
+        }
         let mut add = |m: &Model, at, area| transformed(m, at, Quat::IDENTITY, area);
         l.chunks.iter().for_each(|c| add(&c.model, Vec3::ZERO, Some(c.area)));
         l.gates.iter().for_each(|g| add(&l.models[g.model], puzzles::gate_pos(g, 1.0), None));
@@ -270,7 +277,7 @@ impl Walk {
             Chapter::Prologue => (a..b).contains(&from.z),
             Chapter::Court if self.jumps => (-47.0..-22.0).contains(&from.x) || (39.5..51.0).contains(&from.x),
             // Water everywhere, and its bed below.
-            Chapter::Harbour => false,
+            Chapter::Harbour | Chapter::Necropolis => false,
             Chapter::Court => (-43.4..-26.2).contains(&from.x) || (43.2..47.6).contains(&from.x),
         };
         for _ in 0..300 {
@@ -372,10 +379,18 @@ fn rooms() -> &'static [[f32; 6]] {
         Chapter::Prologue => &ROOMS,
         Chapter::Court => &COURT,
         Chapter::Harbour => &PORT,
+        Chapter::Necropolis => &[[24., 0., 24., 48., 12., 48.]],
     }
 }
 /// Where the sky, or the bottom of the abyss, may be seen from inside: centre and half size.
 fn openings() -> Vec<(Vec3, Vec3)> {
+    if tested() == Chapter::Necropolis {
+        return vec![
+            (vec3(23.5, 3., 36.), vec3(1., 3., 3.1)),
+            (vec3(48.5, 3., 36.), vec3(1., 3., 3.1)),
+            (vec3(41., 3., 48.5), vec3(2.1, 3., 1.)),
+        ];
+    }
     if tested() == Chapter::Harbour {
         // Underpass, service stair, return lane, customs grille and lift.
         return vec![
