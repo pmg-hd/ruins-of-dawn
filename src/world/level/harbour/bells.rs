@@ -42,8 +42,8 @@ impl Control {
         let has = |v| f.contains(&v);
         match self {
             Lookout => true,
-            Mooring => !has(BoatDocked),
-            Crown | Fish | Wing => !has(TowerChain),
+            Mooring => has(TowEye) && !has(BoatDocked),
+            Crown | Fish | Wing => has(VaneFree) && !has(TowerChain),
             Clapper => has(TowerChain) && !has(StoreChain),
             Hatch => !has(ChapelOpen),
             Pin => has(FoundryOpen) && has(StoreChain) && !has(PinTaken) && !has(ClockStopped),

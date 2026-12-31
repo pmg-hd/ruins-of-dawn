@@ -30,7 +30,7 @@ fn light(b: &mut Builder, at: Vec3, color: Vec3, radius: f32) {
 
 /// Counterweighted platform. The same eased translation drives the
 /// hull and mesh, including when a checkpoint restores the far endpoint.
-fn lift(b: &mut Builder, m: Model, pos: Vec3, half: Vec3, travel: Vec3, flag: Flag, secs: f32) {
+pub(super) fn lift(b: &mut Builder, m: Model, pos: Vec3, half: Vec3, travel: Vec3, flag: Flag, secs: f32) {
     let model = b.model(m);
     let col = b.hull(pos - half, pos + half, Surface::Wood);
     b.footprints.pop();
@@ -198,7 +198,7 @@ pub fn shed(b: &mut Builder) {
         post(b, vec3(x, MUD, 62.64), 3.88);
     }
     ladder(b, vec3(-41., MUD, 56.6), E, -MUD);
-    grate(b, vec3(-38., 4.2, 63.5), 4.1, 5., BoatDocked);
+    grate(b, vec3(-38., 4.2, 63.5), 4.1, 5., SailRaised);
     b.floor(vec3(-44.7, -5., 63.), vec3(-41.3, 0., 64.));
     grate(b, vec3(-43., 0., 63.5), 3.5, 3.6, ClockStopped);
     // Preserve item order. The old cellar sun is behind the organ now.
@@ -364,7 +364,7 @@ pub fn loft(b: &mut Builder) {
     // over a lower sill and the middle of the grille.
     planks(b, vec3(-6., 8.04, 70.), vec3(6., 8.5, 81.));
     wall(b, Mat::Plaster, BRICK, vec3(-6., 8.5, 70.), vec3(6., 16.5, 70.8), &[(-4.8, 0.5, 9.65, 13.8), (2., 5.8, 8.5, 12.8)]);
-    wooden_gate(b, vec3(3.9, 8.5, 70.4), 3.84, 4.34, false, Y * 4.6, TowerChain);
+    wooden_gate(b, vec3(3.9, 8.5, 70.4), 3.84, 4.34, false, Y * 4.6, VaneFree);
     wall(b, Mat::Plaster, BRICK, vec3(-6., 8.5, 70.8), vec3(-5.2, 16.5, 81.), &[(72., 78., 8.5, 14.)]);
     wall(b, Mat::Plaster, BRICK, vec3(5.2, 8.5, 70.8), vec3(6., 16.5, 81.), &[(72., 78., 9.7, 14.)]);
     wall(b, Mat::Plaster, BRICK, vec3(-6., 8.5, 81.), vec3(6., 16.5, 82.), &[(-4.9, 4.9, 9.42, 14.6)]);

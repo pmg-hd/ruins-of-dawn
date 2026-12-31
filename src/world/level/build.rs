@@ -248,6 +248,11 @@ pub enum Flag {
     CraneWest,
     CraneEast,
     FoundryOpen,
+    TowEye,
+    SailRaised,
+    VaneFree,
+    ChoirOpen,
+    ChainLowered,
     // The scales remember partial loads, even when a jar is removed.
     SandStep,
     Turned,
@@ -278,7 +283,7 @@ pub enum Flag {
     RayAligned,
 }
 impl Flag {
-    pub const ALL: [Flag; 72] = [
+    pub const ALL: [Flag; 77] = [
         Flag::ClearingWon,
         Flag::WestSeal,
         Flag::EastSeal,
@@ -324,6 +329,11 @@ impl Flag {
         Flag::CraneWest,
         Flag::CraneEast,
         Flag::FoundryOpen,
+        Flag::TowEye,
+        Flag::SailRaised,
+        Flag::VaneFree,
+        Flag::ChoirOpen,
+        Flag::ChainLowered,
         Flag::SandStep,
         Flag::Turned,
         Flag::Shadow,
@@ -359,12 +369,13 @@ impl Flag {
         match self {
             f if f <= Flag::RelicTaken => Chapter::Prologue,
             f if f <= Flag::TreeWon => Chapter::Court,
-            f if f <= Flag::FoundryOpen => Chapter::Harbour,
+            f if f <= Flag::ChainLowered => Chapter::Harbour,
             _ => Chapter::Necropolis,
         }
     }
     pub fn done_by(self) -> u32 {
         match self {
+            Flag::TowEye | Flag::SailRaised | Flag::VaneFree | Flag::ChoirOpen | Flag::ChainLowered => u32::MAX,
             Flag::SledFree | Flag::RayAligned => u32::MAX,
             Flag::ClearingWon => 4,
             Flag::WestSeal | Flag::EastSeal | Flag::DoorOpen => 5,

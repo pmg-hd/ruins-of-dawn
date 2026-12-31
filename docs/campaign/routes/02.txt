@@ -46,6 +46,41 @@ shot ropewalk
 go -49 38
 go -51 37
 go -51 20
+# J. Salt flats and drying arcade.
+go -52 16
+go -52 -22
+go -52 -58
+go -52 -98
+go -52 -141
+go -52 -165
+go -91 -165
+go -132 -165
+fight 430
+go -174 -165
+go -174 -184
+go -214 -184
+go -254 -184
+go -254 -165
+go -294 -165.6
+go -334 -165.6
+go -369 -165
+go -369 -121
+go -369 -80
+go -369 -40
+go -369 -28
+go -346 -28
+use 105
+check TowEye
+go -346 -31
+go -325 -31
+go -280 -31
+go -238 -31
+go -195 -31
+go -153 -31
+go -109 -31
+go -78 -28
+go -52 -28
+go -52 20
 face 40 -85 20
 shot dyers
 go -67 20
@@ -103,6 +138,9 @@ go -41.5 56.6
 jump -38.8 56.6
 go -38 58.05
 jump -38 61.35
+wait 25
+use 75
+check SailRaised
 go -38 65
 go -38 73.6
 go -33 73.6
@@ -110,6 +148,10 @@ face 46 -12 76
 shot ridge
 go -26.64 73.6
 swing -14 76.25 @46=swing
+go -8 74
+go -8 77
+use 65
+check VaneFree
 go -8 74
 go 0 73
 face 50 0 77
@@ -159,6 +201,10 @@ go 36 114
 fight 450 clear
 go 52 114
 fight 460 clear
+go 66 114
+go 70 114
+use 72
+check ChoirOpen
 go 66 114
 go 66 94
 go 78 94
@@ -290,6 +336,9 @@ go -38 115
 go -38 119.5
 go -23 119.5
 go -23 125
+go -8 125
+use 75
+check ChainLowered
 go 0 125
 face 35 0 140
 shot arsenal
@@ -335,6 +384,9 @@ go -41.5 56.6
 jump -38.8 56.6
 go -38 58.05
 jump -38 61.35
+wait 25
+use 75
+check SailRaised
 go -38 65
 go -38 73.6
 go -33 73.6
@@ -352,6 +404,10 @@ go -25.4 74
 jump -27.5 74
 go -26.64 73.6
 swing -14 76.25
+go -8 74
+go -8 77
+use 65
+check VaneFree
 go -8 74
 go 0 73
 go 3.9 72

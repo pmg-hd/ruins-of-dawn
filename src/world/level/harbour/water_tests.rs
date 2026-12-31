@@ -109,7 +109,7 @@ fn the_submerged_clapper_can_be_released_from_both_sides() {
 }
 
 #[test]
-fn the_canopy_and_the_gate_follow_the_saved_pin() {
+fn the_canopy_follows_the_pin_and_the_gate_follows_the_sail() {
     let (mut w, mut ph) = port();
     for docked in [true, false, true] {
         w.restore_deeds(3, if docked { &[Flag::BoatDocked] } else { &[] }, &mut ph);
@@ -118,7 +118,12 @@ fn the_canopy_and_the_gate_follow_the_saved_pin() {
             let canopy = ph.ray(vec3(x, 3., 56.6), -Vec3::Y, 1.6);
             assert_eq!(canopy.is_some(), (x == -38.) == docked);
         }
-        assert_eq!(ph.ray(vec3(-38., 5.4, 62.), Vec3::Z, 3.).is_none(), docked);
+        assert!(ph.ray(vec3(-38., 5.4, 62.), Vec3::Z, 3.).is_some());
+        if docked {
+            w.restore_deeds(3, &[Flag::BoatDocked, Flag::SailRaised], &mut ph);
+            ph.step(STEP);
+            assert!(ph.ray(vec3(-38., 5.4, 62.), Vec3::Z, 3.).is_none());
+        }
     }
 }
 

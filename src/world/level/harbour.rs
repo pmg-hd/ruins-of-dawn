@@ -3,6 +3,7 @@
 mod bells;
 mod district;
 mod quarters;
+mod marsh;
 mod details;
 #[cfg(test)]
 mod water_tests;
@@ -114,6 +115,11 @@ pub fn build(b: &mut Builder) {
             (vec![Flag::StoreChain, Flag::TowerChain, Flag::ClockStopped], Flag::ArsenalOpen),
             (vec![Flag::CraneWest, Flag::CraneEast], Flag::FoundryOpen),
             // Earlier expeditions may already be on the far side of these gates.
+            (vec![Flag::BoatDocked], Flag::TowEye),
+            (vec![Flag::TowerChain], Flag::SailRaised),
+            (vec![Flag::TowerChain], Flag::VaneFree),
+            (vec![Flag::SluiceOpen], Flag::ChoirOpen),
+            (vec![Flag::WharfWon], Flag::ChainLowered),
             (vec![Flag::StoreChain], Flag::SluiceOpen),
             (vec![Flag::PinTaken], Flag::FoundryOpen),
         ],
@@ -148,6 +154,7 @@ pub fn build(b: &mut Builder) {
     wharf(b);
     // Append dry restarts and sentries after the original save manifest.
     quarters::build(b);
+    marsh::build(b);
     surroundings(b);
 }
 
@@ -754,10 +761,11 @@ fn surroundings(b: &mut Builder) {
         b.hull(vec3(lo.x, DEEP, lo.y), vec3(hi.x, y, hi.y), Surface::Stone);
         b.footprints.pop();
     };
-    ground(b, vec2(-240.0, -200.0), vec2(240.0, -40.0));
-    ground(b, vec2(-240.0, -40.0), vec2(-124.0, 181.0));
+    ground(b, vec2(-38.0, -200.0), vec2(240.0, -40.0));
+    ground(b, vec2(-240.0, 5.0), vec2(-124.0, 181.0));
     ground(b, vec2(108.0, -40.0), vec2(240.0, 181.0));
-    ground(b, vec2(-124., -40.), vec2(-30., 14.));
+    ground(b, vec2(-42., -40.), vec2(-30., 14.));
+    ground(b, vec2(-124., 5.), vec2(-42., 14.));
     ground(b, vec2(-124., 52.), vec2(-62., 82.));
     ground(b, vec2(-124., 116.), vec2(-62., 181.));
     ground(b, vec2(64., -40.), vec2(108., 82.));
@@ -777,7 +785,7 @@ fn surroundings(b: &mut Builder) {
         let h = |s: i32| terrain::hash(i, j, s);
         let c = vec2(i as f32 + 0.5, j as f32 + 0.5) * 16.0 + vec2(h(1) - 0.5, h(2) - 0.5) * 4.0;
         // Not where the city itself stands, and fewer of them far away.
-        if (-74.0..74.0).contains(&c.x) && c.y > -50.0
+        if c.x < -38. && c.y < 8. || (-74.0..74.0).contains(&c.x) && c.y > -50.0
             || (-132.0..-46.0).contains(&c.x) && (0.0..128.0).contains(&c.y)
             || (46.0..118.0).contains(&c.x) && (70.0..136.0).contains(&c.y)
             || c.y > 170.0 || h(3) < 0.12 {
@@ -785,7 +793,7 @@ fn surroundings(b: &mut Builder) {
         }
         town::far_house(b, c, vec2(5.6 + h(4) * 1.8, 5.6 + h(5) * 1.8), 8.0 + h(6) * 7.0, (h(7) * 8.0) as usize);
     }
-    for (x, z, r) in [(-92.0, 67.0, 8.0), (96.0, 6.0, 7.0), (-40.0, -84.0, 9.0)] {
+    for (x, z, r) in [(-92.0, 67.0, 8.0), (96.0, 6.0, 7.0), (4.0, -84.0, 9.0)] {
         town::far_house(b, vec2(x, z), Vec2::splat(r * 1.3), 19.0, 3);
         b.dome(vec3(x, 21.0, z), r, 4.0);
     }

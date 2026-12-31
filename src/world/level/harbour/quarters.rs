@@ -56,7 +56,9 @@ fn landing(b: &mut Builder, at: Vec3, yaw: f32, half: Vec3) {
 /// C. A dyer's block separates the old ropewalk from the short lane
 /// underneath the cable. The bolt lifts the door on the way home.
 fn ropewalk(b: &mut Builder) {
-    house(b, (-124., -46.), (5., 14.), 13., 1, &[(N, Canal)]);
+    house(b, (-124., -57.), (5., 14.), 13., 1, &[(N, Canal)]);
+    wall(b, Mat::Plaster, PAINT[1], vec3(-57., -3., 5.), vec3(-46., 13., 14.), &[(-55., -49., 0., 6.)]);
+    quay(b, vec2(-55., 5.), vec2(-49., 14.));
     house(b, (-124., -116.), (14., 53.), 15., 5, &[(E, Street)]);
     house(b, (-116., -96.), (14., 31.), 12., 6, &[(E, Street)]);
     house(b, (-96., -62.), (52., 61.), 14., 2, &[(S, Street)]);
@@ -320,7 +322,7 @@ fn belfry(b: &mut Builder) {
     }
     b.solid(Mat::Wood, vec3(74., 21.6, 101.), vec3(82., 21.88, 101.4));
     bells::bell(b, vec3(78., 21.6, 101.2), 2, 1.78);
-    winch(b, vec3(79.5, top, 100.), W, SluiceOpen, Some(TowerChain));
+    winch(b, vec3(79.5, top, 100.), W, SluiceOpen, Some(ChoirOpen));
     landing(b, vec3(78., 0., 95.), 0., vec3(3.5, 1., 1.7));
     b.go(Move::Walk, vec3(78., 0., 100.2));
     for (y, z) in [(4.4, 102.5), (13.2, 104.)] {
