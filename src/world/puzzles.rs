@@ -169,6 +169,9 @@ impl World {
             self.state.optics.tick(dt);
             if self.state.has(Flag::MirrorDrain) { self.state.well_time = (self.state.well_time - dt).max(4.); }
         }
+        if self.level.shoal.is_some() && self.state.has(Flag::AirLock) {
+            self.state.well_time = (self.state.well_time - dt).max(4.);
+        }
         self.move_platforms(ph);
         self.move_gates(dt, ph, ev);
         self.settle_blocks(dt, ph);
@@ -477,6 +480,7 @@ impl World {
                     u.enabled = self.state.traffic.enabled(d, flags);
                 }
                 UseKind::Device(d) if self.level.molds.is_some() => u.enabled = self.state.kiln.ready(d, flags),
+                UseKind::Device(d) if self.level.chapter == crate::chapter::Chapter::Lagoon => u.enabled = super::level::lagoon::ready(d, flags),
                 UseKind::Device(d) => u.enabled = d.ready(flags),
                 UseKind::Tomb(c) => u.enabled = c.ready(flags),
                 UseKind::Port(c) => u.enabled = c.ready(flags),
@@ -525,6 +529,11 @@ impl World {
             }
             UseKind::Device(d) if self.level.instruments.is_some() => {
                 if self.state.optics.operate(d, u.pos, &mut self.state.flags, ev) {
+                    ev.push(Event::Progress(self.state.checkpoint));
+                }
+            }
+            UseKind::Device(d) if self.level.chapter == crate::chapter::Chapter::Lagoon => {
+                if super::level::lagoon::operate(d, u.pos, &mut self.state.flags, ev) {
                     ev.push(Event::Progress(self.state.checkpoint));
                 }
             }
@@ -651,7 +660,9 @@ impl World {
             ph.set_pose(self.cols[stock.collider], p, super::level::mine::heading());
             self.usables[stock.brake as usize].pos = p + super::level::mine::brake_pos();
         }
-        s.well_time = if self.level.instruments.is_some() {
+        s.well_time = if self.level.shoal.is_some() {
+            if s.has(Flag::AirLock) { 4. } else { 6. }
+        } else if self.level.instruments.is_some() {
             if s.has(Flag::MirrorDrain) { 4. } else { 6. }
         } else if self.level.molds.is_some() {
             if s.has(Flag::SaltFlap) { 4. } else { 6. }

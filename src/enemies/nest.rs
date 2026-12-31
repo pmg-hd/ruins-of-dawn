@@ -21,6 +21,8 @@ pub(crate) enum Group {
     HammerBeetles,
     FoldBeetles,
     DomeBats,
+    Overflow,
+    ShellRats,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
@@ -33,6 +35,7 @@ pub(crate) struct Pocket {
 }
 
 impl Pocket {
+    pub fn baths() -> Self { Self { group: Group::Overflow, ..Self::default() } }
     pub fn fold() -> Self { Self { group: Group::FoldBeetles, ..Self::default() } }
     pub fn coast() -> Self { Self { group: Group::ShoreSkitter, ..Self::default() } }
     pub fn mine() -> Self { Self { group:Group::SpoilTip, ..Self::default() } }
@@ -130,11 +133,13 @@ fn shelter(p: Vec3) -> bool {
 
 impl Group {
     fn count(self) -> usize { match self {Group::Spider | Group::ShoreSkitter=>1,Group::SumpRats=>3,_=>2} }
-    fn floor(self) -> f32 { match self {Group::Reeds=>31.,Group::SpoilTip=>34.,Group::SumpRats=>6., Group::ShoreSkitter=>9., Group::HammerBeetles=>42., Group::FoldBeetles=>22., Group::DomeBats=>38.,_=>0.} }
-    fn spider(self) -> bool { matches!(self, Group::Spider | Group::Reeds | Group::ShoreSkitter) }
+    fn floor(self) -> f32 { match self {Group::Reeds=>31.,Group::SpoilTip=>34.,Group::SumpRats=>6., Group::ShoreSkitter=>9., Group::HammerBeetles=>42., Group::FoldBeetles=>22., Group::DomeBats=>38., Group::Overflow=>17., Group::ShellRats=>3.,_=>0.} }
+    fn spider(self) -> bool { matches!(self, Group::Spider | Group::Reeds | Group::ShoreSkitter | Group::Overflow) }
     fn shelled(self) -> bool { matches!(self,Group::Beetles|Group::SpoilTip|Group::HammerBeetles|Group::FoldBeetles) || self.spider() }
     fn den(self, i: usize) -> Vec3 {
         match self {
+            Group::Overflow => vec3(271.+i as f32*2.,20.9,274.),
+            Group::ShellRats => vec3(196.+i as f32*2.,3.19,386.),
             Group::FoldBeetles => vec3(111.+i as f32*2.,22.23,36.),
             Group::DomeBats => vec3(237.+i as f32*2.,43.7,121.),
             Group::ShoreSkitter => vec3(295.,13.,3.),
@@ -148,7 +153,7 @@ impl Group {
         }
     }
     fn arena(self, p: Vec3) -> bool {
-        if matches!(self, Group::ShoreSkitter | Group::HammerBeetles | Group::FoldBeetles | Group::DomeBats) {
+        if matches!(self, Group::ShoreSkitter | Group::HammerBeetles | Group::FoldBeetles | Group::DomeBats | Group::Overflow | Group::ShellRats) {
             let d = (p-self.den(0)).abs();
             d.x < 4.4 && d.z < 3.6 && (p.y-self.floor()).abs() < 0.3
         } else if self == Group::SpoilTip {
@@ -192,6 +197,8 @@ impl Nest {
         // to the current room and the high nibble remembers the other room.
         if let Some(mut pocket)=self.state {
             let next=match pocket.group {
+                Group::Overflow if docked && p.distance(Group::ShellRats.den(0)) < 22. => Some(Group::ShellRats),
+                Group::ShellRats if p.distance(Group::Overflow.den(0)) < 22. => Some(Group::Overflow),
                 Group::FoldBeetles if docked && p.distance(Group::DomeBats.den(0)) < 22. => Some(Group::DomeBats),
                 Group::DomeBats if p.distance(Group::FoldBeetles.den(0)) < 22. => Some(Group::FoldBeetles),
                 Group::ShoreSkitter if docked && p.distance(Group::HammerBeetles.den(0)) < 22. => Some(Group::HammerBeetles),
@@ -357,7 +364,7 @@ impl Nest {
 
     pub fn draw(&self, f: &mut Frame) {
         let Some(s) = self.state else { return };
-        let Some([rat,bat,wing,tail])=(if matches!(s.group, Group::SumpRats | Group::DomeBats) {self.locker}else{self.models}) else {return};
+        let Some([rat,bat,wing,tail])=(if matches!(s.group, Group::SumpRats | Group::DomeBats | Group::ShellRats) {self.locker}else{self.models}) else {return};
         if s.group == Group::Quiet || f.camera.eye.distance_squared(s.group.den(0)) > 32. * 32. {
             return;
         }

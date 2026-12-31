@@ -1709,6 +1709,7 @@
   },
   {
     "id": "05",
+    "chapter": "lagoon",
     "title": "Houses of Air",
     "goal": "Explore a city by making its ceilings breathable one block at a time.",
     "rooms": {

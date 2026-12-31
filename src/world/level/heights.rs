@@ -515,7 +515,15 @@ pub(super) fn bypass(b: &mut Builder, a: Vec3, c: Vec3, width: f32, rise: f32, m
     let from = a.lerp(c, 0.28) + bend;
     let to = a.lerp(c, 0.72) + bend;
     for (start, end) in [(u, from), (from, to), (to, v)] {
-        span(b, start, end, 4., mat, None);
+        span(
+            b,
+            start,
+            end,
+            4.,
+            mat,
+            (b.level.chapter == crate::chapter::Chapter::Lagoon && start == from)
+                .then_some(Flag::BathShutter),
+        );
     }
     for at in [from, to] {
         b.buf(Mat::Rock, at)

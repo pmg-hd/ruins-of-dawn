@@ -533,6 +533,12 @@ fn artifact(p: &mut Painter, c: Vec2, ch: Option<Chapter>) {
             p.star(c, 29., 0., GOLD_DEEP);
             p.diamond(c, 10., TEAL);
         }
+        Some(Chapter::Lagoon) => {
+            p.diamond(c, 45., GOLD_DEEP);
+            p.diamond(c, 38., AETHER);
+            p.fill(&[c+vec2(-12.,8.), c+vec2(21.,-26.), c+vec2(6.,11.), c+vec2(-19.,28.)], TEAL);
+            p.diamond(c, 6., GOLD);
+        }
         Some(Chapter::Mine) => {
             for (radius,color) in [(41.,GOLD_DEEP),(34.,GOLD),(26.,GOLD_DEEP)] {
                 for i in 0..8 {

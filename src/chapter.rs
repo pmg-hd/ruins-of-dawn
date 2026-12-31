@@ -19,10 +19,11 @@ pub enum Chapter {
     Mine,
     Basalt,
     Orrery,
+    Lagoon,
 }
 
 impl Chapter {
-    pub const ALL: [Self; 10] = [Self::Prologue, Self::Court, Self::Harbour, Self::Necropolis, Self::Canopy, Self::Pass, Self::Roots, Self::Mine, Self::Basalt, Self::Orrery];
+    pub const ALL: [Self; 11] = [Self::Prologue, Self::Court, Self::Harbour, Self::Necropolis, Self::Canopy, Self::Pass, Self::Roots, Self::Mine, Self::Basalt, Self::Orrery, Self::Lagoon];
 
     /// The parts of the level can be visited in any order: no checkpoint lies "before" another one.
     pub fn open(self) -> bool {
@@ -35,6 +36,7 @@ impl Chapter {
             Self::Pass => ["destination.04.region", "destination.04.title"],
             Self::Roots => ["destination.10.region", "destination.10.title"],
             Self::Mine => ["destination.06.region", "destination.06.title"],
+            Self::Lagoon => ["destination.05.region", "destination.05.title"],
             Self::Orrery => ["destination.09.region", "destination.09.title"],
             Self::Basalt => ["destination.08.region", "destination.08.title"],
             Self::Prologue => ["ui.chapter.prologue", "ui.chapter.prologue_name"],
@@ -50,6 +52,7 @@ impl Chapter {
             Self::Pass => ["destination.04.relic", "ui.ending.pass"],
             Self::Roots => ["destination.10.relic", "ui.ending.roots"],
             Self::Mine => ["destination.06.relic", "ui.ending.mine"],
+            Self::Lagoon => ["destination.05.relic", "ui.ending.lagoon"],
             Self::Orrery => ["destination.09.relic", "ui.ending.orrery"],
             Self::Basalt => ["destination.08.relic", "ui.ending.basalt"],
             Self::Prologue => ["ui.ending.title", "ui.ending.text"],
@@ -64,6 +67,7 @@ impl Chapter {
             "pass" => Some(Self::Pass),
             "roots" => Some(Self::Roots),
             "mine" => Some(Self::Mine),
+            "lagoon" => Some(Self::Lagoon),
             "orrery" => Some(Self::Orrery),
             "basalt" => Some(Self::Basalt),
             "prologue" => Some(Self::Prologue),

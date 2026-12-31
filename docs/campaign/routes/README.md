@@ -15,6 +15,7 @@ On desktop, run `cargo test --locked --lib bot_canopy_voyage -- --ignored --noca
 | [06](06.txt) | `bot_mine_voyage` | The freight ride and the walking trestle share a receiver. Try a failed switch, recall and an overshoot. | 2 |
 | [08](08.txt) | `bot_basalt_voyage` | Quench after the third bell. The return tests recycling and takes the chimney and brine paths. | 2 |
 | [09](09.txt) | `bot_orrery_voyage` | Align the crescent, redirect both mirrors and reconstruct the bird. The return climbs to the two hidden sockets. | 2 |
+| [05](05.txt) | `bot_lagoon_voyage` | Restore the reserve and test the check valve. The second route dives under the stall and visits the bell cup. | 2 |
 | [10](10.txt) | `bot_roots_voyage` | Two services release the brake. The return restores the third district and explores the globe and the well. | 2 |
 
 The new gardens and pass use the plan's sector anchors and gated links. The bridges, intakes and hoists use shared moving spans and controls. The older port and necropolis retain their built streets and chambers around the new sectors. The design sheets remain the reference for bespoke machinery, wildlife and final art. These scripted runs exercise known solutions. Record timing, route discovery and landmark recall from first-time players separately under [QA](../qa/README.md).
@@ -100,6 +101,8 @@ Use world X and Z in metres. One second has 60 ticks. Keep the beginning and end
 For the Marenza crew, set `$env:PORTRAITS` to a new directory and run `cargo test --release --locked marenza_crew -- --ignored`. Repeat with `$env:LOW = '1'` and a different directory. Compare front, rear, windup, strike and recovery in evening light. These are staged poses. The `captain`, `wharf` and `customs` markers capture actual play. Check the view at the shoulder and the muzzle against bright stucco, the hound's chest before the leap and the feet as they touch ground again.
 
 The roof test sweeps release ticks 18 through 125 at −15°, 0° and +15°. It requires at least 24 consecutive ticks of safe high landings at each heading, with a live recovery on every miss. When moving the ring, start with `cargo test --release --locked roof_market_swing_window -- --ignored --nocapture`, then check the swing and the attic route together.
+
+Houses of Air took 535.2 s and 603.3 s in the controller runs. Both returned with the compass. The longest continuous dive was 3.6 s. The alternate route also reopens the market line before the lock seals.
 
 ## What to look for
 

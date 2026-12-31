@@ -143,6 +143,7 @@ impl Settings {
             || c == Chapter::Pass && self.run_of(c).is_some_and(|r| r.deeds.contains(&Flag::EngravedChime))
             || c == Chapter::Roots && self.run_of(c).is_some_and(|r| r.deeds.contains(&Flag::CitySeal))
             || c == Chapter::Mine && self.run_of(c).is_some_and(|r| r.deeds.contains(&Flag::CopperStamp))
+            || c == Chapter::Lagoon && self.run_of(c).is_some_and(|r| r.deeds.contains(&Flag::Compass))
             || c == Chapter::Orrery && self.run_of(c).is_some_and(|r| r.deeds.contains(&Flag::Astrolabe))
             || c == Chapter::Basalt && self.run_of(c).is_some_and(|r| r.deeds.contains(&Flag::BlackLens))
             || c == Chapter::Necropolis && self.run_of(c).is_some_and(|r| r.deeds.contains(&Flag::Oar))
