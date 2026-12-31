@@ -114,8 +114,13 @@ pub fn slab(b: &mut Builder, at: Vec3, half: Vec3, lift: Vec3, flag: Flag) {
     move_by(b, m, at, half, flag, lift, 1.65);
 }
 pub fn figure(b: &mut Builder, m: Model, origin: Vec3, motion: Motion) {
+    let col = match motion {
+        Motion::Cap(col) => Some(col),
+        Motion::Lid(_) => Some(b.mesh_hull(&m[&Mat::Marble], Surface::Stone)),
+        _ => None,
+    };
     let model = b.model(m);
-    b.level.figures.push(Figure { model, origin, motion });
+    b.level.figures.push(Figure { model, origin, motion, col });
 }
 pub fn prop(b: &mut Builder, origin: Vec3, half: Vec3, color: Vec3, motion: Motion) {
     let mut m = Model::new();
@@ -123,6 +128,15 @@ pub fn prop(b: &mut Builder, origin: Vec3, half: Vec3, color: Vec3, motion: Moti
     g.tint = color;
     g.bevel_box(Frame3::at(Vec3::ZERO), half, 0.045_f32.min(half.min_element() * 0.42));
     figure(b, m, origin, motion);
+    if matches!(motion, Motion::Pedal(_) | Motion::Pan | Motion::Beam | Motion::Grille | Motion::Vent) {
+        let col = b.hull(origin - half, origin + half, Surface::Stone);
+        b.footprints.pop();
+        // The upper pivot and shutters have no handhold on their underside.
+        if matches!(motion, Motion::Vent | Motion::Beam) || origin.y>6. {
+            b.level.slopes.push(col);
+        }
+        b.level.figures.last_mut().unwrap().col = Some(col);
+    }
 }
 pub fn use_at(b: &mut Builder, p: Vec3, dir: Vec3, c: Control) {
     b.usable(UseKind::Tomb(c), p, -dir, true);
@@ -137,7 +151,7 @@ pub fn skyline(b: &mut Builder) {
     b.area = Area::Vista;
     for i in 0..37 {
         let a = i as f32 * 2. * PI / 37.;
-        let p = vec3(36., -13., 52.) + yaw_dir(a) * (127. + (a * 9.).cos() * 11.);
+        let p = vec3(36., -13., 52.) + yaw_dir(a) * (334. + (a * 9.).cos() * 11.);
         let h = 29. + (a * 7.).sin() * 9.;
         let g = b.buf(Mat::Rock, p);
         g.tint = SAND;

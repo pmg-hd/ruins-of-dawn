@@ -10,7 +10,77 @@ go 0 36
 face 42 11 36
 shot grooves
 face 50 0 56
-go 0 48
+go 0 34
+go -14 34
+# Wadi
+go -46 34
+go -58 34
+go -57.6 8.55
+shot aqueduct
+jump -57.6 3.5
+go -58 -0.45
+jump -58 -5.5
+go -58 -8.45
+jump -58 -13.5
+go -58 -14.95
+jump -58 -20
+go -58 -35.4
+miss
+go -58 -44
+wait 45
+go -62 -44
+go -62 -34
+go -58 -34
+go -58 -35.4
+branch 012
+swing -58 -48
+go -58 -76
+go -84 -76
+shot wadiwon
+fight 2400 WadiWon
+check WadiWon
+go -103 -76
+go -135 -76
+go -155.45 -76.4
+jump -160.5 -76.4
+go -164.45 -76
+jump -169.5 -76
+go -172.45 -76
+jump -177.5 -76
+go -178.95 -76
+jump -184 -76
+go -192 -76
+go -192 -62
+go -192 -41.6
+swing -192 -29
+go -192 3
+go -192 35
+go -192 58
+go -167.55 58.4
+jump -162.5 58.4
+go -158.55 58
+jump -153.5 58
+go -150.55 58
+jump -145.5 58
+go -144.05 58
+jump -139 58
+go -112.6 58
+miss
+go -104 58
+wait 45
+go -104 53.5
+go -114 53.5
+go -114 58
+go -112.6 58
+branch 012
+swing -100 58
+go -68 58
+go -57 58
+shot sphinxwon
+fight 2400 SphinxWon
+check SphinxWon
+go -38 58
+go -11 58
 go 0 57
 shot jackals
 
@@ -55,7 +125,55 @@ go 8.4 74
 branch 012
 swing 21 74 @42=hook
 go 22 74
-go 26 74
+go 22.5 86
+# Lotus
+go 22.5 124
+go 5.1 124
+swing -7.5 124
+go -39.5 124
+go -69.5 124
+shot lotuswon
+fight 2400 LotusWon
+check LotusWon
+go -88.5 124
+go -111 124
+go -111.4 141.45
+jump -111.4 146.5
+go -111 150.45
+jump -111 155.5
+go -111 158.45
+jump -111 163.5
+go -111 164.95
+jump -111 170
+go -111 181
+go -111 213
+shot columns
+go -111 246
+go -92.6 246
+swing -80 246
+go -67 242.4
+check SouthLotus
+go -67 249.6
+check NorthLotus
+go -67 246
+face 55 -36 246
+shot lilies
+go -35 246
+go -13.6 246
+swing -1 246
+go 24 246
+go 44.5 246
+go 44.5 214
+go 44.5 182.6
+swing 44.5 170
+go 44.5 138
+go 44.5 124
+shot zenithwon
+fight 2400 ZenithWon
+check ZenithWon
+go 44.5 105
+go 44.5 86
+go 45.5 74
 go 35.5 74
 
 # D. Failed alignment, two scarab halves, sightline back to B.
@@ -134,7 +252,73 @@ go 79 38.95
 use 136 @81=chain
 shot stones
 check Drain
-go 77 38
+go 79.5 26
+# Cistern
+go 79.5 11
+dive 79.5 0.2
+wait 144
+dive 79.5 -10
+go 79.5 -11.5
+wait 135
+jump 79.5 -14
+go 79.5 -35
+go 47.5 -35
+go 35 -35
+go 35 -56.4
+swing 35 -69
+go 35 -104
+shot basinwon
+fight 2400 BasinWon
+check BasinWon
+go 35 -123
+go 35 -157
+go 52.45 -156.6
+jump 57.5 -156.6
+go 61.45 -157
+jump 66.5 -157
+go 69.45 -157
+jump 74.5 -157
+go 75.95 -157
+jump 81 -157
+go 121 -157
+go 139 -157
+dive 149.8 -157
+wait 144
+dive 160 -157
+go 161.5 -157
+wait 135
+jump 164 -157
+go 187 -157
+go 187 -125
+go 187 -99.6
+swing 187 -87
+go 186.6 -68.55
+jump 186.6 -63.5
+go 187 -59.55
+jump 187 -54.5
+go 187 -51.55
+jump 187 -46.5
+go 187 -45.05
+jump 187 -40
+go 187 -8
+go 187 24
+go 187 43
+face 45 120 43
+shot cistern
+go 176 43
+dive 165.2 43
+wait 144
+dive 155 43
+go 153.5 43
+wait 135
+jump 151 43
+go 128 43
+shot floodwon
+fight 2400 FloodWon
+check FloodWon
+go 109 43
+go 85 43
+go 77 43
 go 77 41
 go 73 41
 go 73 43.65
@@ -159,6 +343,56 @@ check Lid
 go 69.17 72
 go 69.17 77
 go 68 82
+go 86 82
+# Pyramid
+go 118 82
+go 150 82
+go 150 64
+go 165.45 64.4
+jump 170.5 64.4
+go 174.45 64
+jump 179.5 64
+go 182.45 64
+jump 187.5 64
+go 188.95 64
+jump 194 64
+go 220 64
+shot terracewon
+fight 2400 TerraceWon
+check TerraceWon
+go 239 64
+go 270 64
+go 270 96
+go 270 129.4
+swing 270 142
+go 270 174
+go 270 206
+go 270 230
+go 257 230
+go 241.55 229.6
+jump 236.5 229.6
+go 232.55 230
+jump 227.5 230
+go 224.55 230
+jump 219.5 230
+go 218.05 230
+jump 213 230
+go 204 230
+face 72 190 150
+shot summit
+go 189.6 230
+swing 177 230
+go 145 230
+go 110 230
+go 110 198
+go 110 166
+go 110 144
+shot pyramidwon
+fight 2400 PyramidWon
+check PyramidWon
+go 110 125
+go 110 94
+go 86 94
 go 68 91.8
 shot barge
 go 75 94

@@ -241,6 +241,12 @@ impl World {
                 s.shot = None;
             }
         }
+        for (at, flag) in journey::PADS.into_iter().zip(journey::WEIGHTS) {
+            if (p-at).abs().cmple(vec3(1.34,0.26,1.3)).all() && f.insert(flag) {
+                ev.push(Event::Sfx(Sfx::BlockPush, at));
+                ev.push(Event::Burst(Burst::Dust, at, Y));
+            }
+        }
         if p.z > 9. && f.insert(SandStep) {
             ev.push(Event::Burst(Burst::Dust, vec3(2., 1.5, 13.), -Y));
             ev.push(Event::Sfx(Sfx::BlockPush, p));
@@ -317,14 +323,24 @@ impl World {
             "objective.sailcloth"
         } else if f.contains(&Oar) {
             "objective.prow"
+        } else if f.contains(&Lid) && !f.contains(&PyramidWon) {
+            "objective.pyramid"
         } else if f.contains(&Lid) {
             "objective.oar"
+        } else if f.contains(&Drain) && !f.contains(&FloodWon) {
+            "objective.cistern"
         } else if f.contains(&Drain) {
             "objective.lid"
         } else if f.contains(&Balance) {
             "objective.drain"
         } else if f.contains(&Shadow) {
             "objective.weigh"
+        } else if !f.contains(&SphinxWon) {
+            "objective.wadi"
+        } else if f.contains(&LotusWon) && p.z > 230. && p.x < -37. && !journey::WEIGHTS.iter().all(|k|f.contains(k)) {
+            "objective.lilies"
+        } else if f.contains(&DartTwo) && !f.contains(&ZenithWon) {
+            "objective.lotus"
         } else {
             "objective.needle"
         };
@@ -351,11 +367,14 @@ pub struct Figure {
     pub model: usize,
     pub origin: Vec3,
     pub motion: Motion,
+    pub col: Option<usize>,
 }
 impl Figure {
-    pub fn collider(&self, s: &Scales) -> Option<(usize, Vec3)> {
-        let Motion::Cap(col) = self.motion else { return None };
-        Some((col, self.origin + Y * 0.835 + X * (s.carry * 3.)))
+    pub fn collider(&self, s: &Scales, flags: &BTreeSet<Flag>, time: f32) -> Option<(usize, Vec3, Quat)> {
+        let col = self.col?;
+        let (at, rot) = self.pose(s, flags, time)?;
+        let offset = if matches!(self.motion, Motion::Cap(_)) { Y * 0.835 } else { Vec3::ZERO };
+        Some((col, at + offset, rot))
     }
     pub fn pose(&self, s: &Scales, flags: &BTreeSet<Flag>, time: f32) -> Option<(Vec3, Quat)> {
         let mut at = self.origin;
@@ -434,6 +453,53 @@ mod tests {
         let mut ev = vec![];
         w.use_item(id, &mut ev);
         ev
+    }
+
+    #[test]
+    fn lotus_halves_can_be_latched_in_either_order_across_a_save() {
+        let mut ph = Physics::new();
+        let mut w = World::from_level(level::build(Chapter::Necropolis), &mut ph);
+        for first in [0,1] {
+            w.restore_deeds(3, &[DartOne,DartTwo,LotusWon], &mut ph);
+            for k in [first, 1-first] {
+                w.update(1./60., &mut ph, journey::PADS[k], 0, &mut vec![]);
+                w.restore_deeds(3, &w.deeds(), &mut ph);
+                ph.step(1./60.);
+                for (i,x) in [-56.5,-43.5].into_iter().enumerate() {
+                    let h = ph.ray(vec3(x,31.,246.), -Y, 6.).unwrap();
+                    let raised = k != first || i == first;
+                    assert_eq!(w.achieved(journey::WEIGHTS[i]),raised);
+                    assert_eq!(h.point.y>29.9,raised);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn feet_land_on_the_moving_stone_and_not_on_the_air_below_it() {
+        let mut ph = Physics::new();
+        let mut w = World::from_level(level::build(Chapter::Necropolis), &mut ph);
+        for k in 0..3 {
+            w.restore_deeds(6, &[Shadow, Balance, Drain], &mut ph);
+            let mut rider = tread(k) + Z * 3.3 + Y * (2.53 + k as f32 * 0.23);
+            ph.step(1. / 60.);
+            for frame in 0..32 {
+                w.update(1. / 60., &mut ph, tread(k), 0, &mut vec![]);
+                ph.step(1. / 60.);
+                let depression = ((frame + 1) as f32 / 20.).min(1.);
+                let pedal = tread(k) + Y * (0.178 - depression * 0.074);
+                let lid = tread(k) + Z * 3.3 + Y * (2.53 + k as f32 * 0.23 + depression * [2.8, 1.45, 0.62][k]);
+                let ride = ph.move_capsule(rider, crate::player::RADIUS, crate::player::HEIGHT, Vec3::ZERO, true);
+                assert!(ride.grounded && (ride.pos.y - lid.y).abs() < 0.05, "{k} {frame} {ride:?}");
+                rider = ride.pos;
+                for top in [pedal, lid] {
+                    let stone = ph.ray(top + Y, -Y, 1.2).unwrap();
+                    assert!((stone.point.y - top.y).abs() < 0.01, "{k} {frame} {top:?} {stone:?}");
+                    let feet = ph.move_capsule(top + Y * 0.45, 0.3, 1.7, -Y, false);
+                    assert!(feet.grounded && (feet.pos.y - top.y).abs() < 0.05);
+                }
+            }
+        }
     }
 
     #[test]

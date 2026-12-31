@@ -39,14 +39,53 @@ shot shed
 go -40.8 50.5
 go -40.8 47.72
 jump -40.8 46.45
-wait 18
+# C. Follow the mooring cable out over the ropewalk.
+go -43 44.8
+go -49 44.8
+shot ropewalk
+go -49 38
+go -51 37
+go -51 20
+face 40 -85 20
+shot dyers
+go -67 20
+fight 440 clear
+go -86.8 20
+fight 460 clear
+go -86.8 42
+go -92 42
+shot hoist
+jump -93.5 42
+jump -95 42
+jump -98 42
+go -99 48
+go -100.4 48
+face 36 -113 48
+shot bars
+hold 52 -114 48 jump
+hold 12 -114 48
+hold 84 -114 48 jump
+hold 12 -114 48
+jump -112.5 48
+go -113 37.55
+shot bolt
 use 100
 check BoatDocked
 shot drift
+go -106 37.5
+go -106 48
+go -92 48
+go -84 44
+go -60 44
+shot ropegate
+go -52 44
+go -51.5 45
+jump -49 45
+go -41 45
+go -40.9 51
 face 60 -37 57
 shot gondola
 wait 90
-go -40.9 51
 pocket
 # Optional dry detour. Works with all three populations.
 go -40.9 50.5
@@ -102,6 +141,60 @@ go 0 70
 fight 180
 go 0 86
 shot nave
+# F. Swim the two vaults, climb the old belfry and open the short lane.
+go 26 86
+shot sluice
+go 26 92
+wait 48
+dive 26 98
+go 26 100
+wait 90
+shot vaults
+dive 26 108
+go 26 109.5
+wait 80
+jump 26 111
+go 26 114
+go 36 114
+fight 450 clear
+go 52 114
+fight 460 clear
+go 66 114
+go 66 94
+go 78 94
+face 40 78 105
+shot belfry
+go 78 100.2
+hold 48 78 105 jump
+hold 12 78 105
+jump 78 103
+go 78 103.5
+go 76 103.5
+jump 76 101.7
+go 78 100.2
+hold 48 78 105 jump
+hold 12 78 105
+jump 78 103
+go 78 105
+go 76 105
+jump 76 103
+go 76.4 100
+go 78.7 100
+shot drum
+use 80
+check SluiceOpen
+go 78 105
+wait 70
+go 78 100
+wait 70
+go 78 104
+wait 70
+go 78 100
+wait 70
+go 78 86
+go 40 86
+shot arcade
+go 0 86
 go 0 91
 wait 50
 dive 0 98
@@ -136,10 +229,57 @@ go -22.5 110
 bridge
 shot crossing
 go -36 110
-go -36 108
-go -38 108
+# G. The casting shed. Take both galleries and bring back the stop pin.
+go -38 110
+go -38 113.7
+go -52 113.7
+go -52 99
+face 42 -100 99
+shot foundry
+fight 500 clear
+go -65 99
+fight 460 clear
+go -54 99
+go -54 87
+go -56.3 87
+jump -58 87
+go -62.24 87
+jump -64.3 87
+go -69.55 87
+jump -74 87
+go -78.55 87
+jump -83.2 87
+go -88.25 87
+use 65
+check CraneEast
+absent FoundryOpen
+go -88 94
+go -95 95
+go -95 110
+go -92.7 110
+jump -91 110
+go -86.76 110
+jump -85 110
+go -79.45 110
+jump -75 110
+go -70.45 110
+jump -66 110
+go -60.75 110
+shot crane
+use 75
+check CraneWest
+check FoundryOpen
+go -61 101
+go -61 99
+go -98 99
+shot casting
+go -109 99
 use 60
 check PinTaken
+go -74 99
+go -51 99
+go -51 113.7
+go -41 113.7
 go -36 113
 use 120
 shot unlock

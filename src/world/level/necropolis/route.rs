@@ -50,7 +50,10 @@ pub fn approach(b: &mut Builder) {
     b.gems(vec3(0., 4.2, 4.), vec3(0., 1.1, 17.), 5, 0.);
     tile(b, (-12., 12.), (21., 48.), 0.);
     b.footprints.pop(); // Turf grows through the joints in this court.
-    wall(b, (-14., -12.), (21., 49.), 15.);
+    wall(b, (-14., -12.), (21., 31.), 15.);
+    wall(b, (-14., -12.), (37., 49.), 15.);
+    tile(b, (-14., -12.), (31., 37.), 0.);
+    door(b, vec3(0., 0., 48.28), true, 8., 9., SphinxWon);
     wall(b, (12., 14.), (21., 33.), 15.3);
     wall(b, (12., 14.), (39., 40.), 15.1);
     wall(b, (12., 14.), (45., 48.), 15.5);
@@ -122,7 +125,9 @@ pub fn approach(b: &mut Builder) {
 }
 
 pub fn jackal(b: &mut Builder) {
-    wall(b, (-11., -9.), (50., 85.), 15.);
+    wall(b, (-11., -9.), (50., 55.), 15.);
+    wall(b, (-11., -9.), (60., 85.), 15.);
+    tile(b, (-11., -9.), (55., 60.), 3.);
     wall(b, (9., 11.), (50., 65.), 15.);
     wall(b, (9., 11.), (79., 84.), 15.3);
     wall(b, (-9., 9.), (84., 86.), 15.4);
@@ -193,7 +198,12 @@ pub fn needle(b: &mut Builder) {
         wall(b, (26., 35.), z, 14.8);
     }
     tile(b, (35., 48.), (60., 84.), 8.);
-    wall(b, (19., 48.), (84., 86.), 18.);
+    for x in [(19., 20.), (25., 42.), (47., 48.)] {
+        wall(b, x, (84., 86.), 18.);
+    }
+    tile(b, (20., 25.), (84., 86.), 3.);
+    tile(b, (42., 47.), (84., 86.), 8.);
+    door(b, vec3(26.28, 3., 74.), false, 6., 9., ZenithWon);
     wall(b, (48., 50.), (60., 84.), 19.);
     wall(b, (19., 36.), (58., 60.), 17.);
     wall(b, (42., 48.), (58., 60.), 16.6);
@@ -229,7 +239,7 @@ pub fn needle(b: &mut Builder) {
     figure(b, cap, base, Motion::Cap(col));
     b.solid(Mat::Marble, vec3(42., 8., 75.96), vec3(44.1, 10., 78.04));
     stud(b, vec3(42.26, 9.23, 75.93), -Z, 0.29);
-    for x in [38., 41., 44.] {
+    for x in [38., 41.] {
         palm(b, vec3(x, 8., 81.), 8.);
     }
     use_at(b, vec3(38., 8., 75.27), Z, Control::Rotate);
@@ -271,7 +281,7 @@ pub fn balance(b: &mut Builder) {
     wall(b, (24., 39.), (48., 49.), 13.);
     wall(b, (43., 49.), (48., 49.), 13.);
     b.solid(Mat::StoneDeep, vec3(39., 6., 48.), vec3(43., 13., 49.));
-    b.solid(Mat::StoneDeep, vec3(23.25, 12., 23.25), vec3(48.75, 12.73, 48.75));
+    b.solid(Mat::StoneDeep, vec3(23.25, 12., 23.25), vec3(48.75, 16.73, 48.75));
     door(b, vec3(48.52, 0., 36.), false, 6., 6., Balance);
     door(b, vec3(41., 0., 48.58), true, 4., 6., Lid);
     camp(b, vec3(27., 0., 36.), X, Some(Shadow));
@@ -323,10 +333,15 @@ pub fn balance(b: &mut Builder) {
             tint(b, vec3(x, h, 40.), vec3(0.068, 0.075, 1.), LAPIS);
         }
     }
-    b.hull(vec3(31.42, 0., 38.93), vec3(40.58, 1., 41.07), Surface::Stone);
+    for z in [39., 41.] {
+        b.hull(vec3(31.42, 0., z - 0.07), vec3(40.58, 1., z + 0.07), Surface::Stone);
+    }
+    for x in [31.5, 40.5] {
+        b.hull(vec3(x - 0.07, 0., 39.), vec3(x + 0.07, 1., 41.), Surface::Stone);
+    }
     prop(b, vec3(36., 0.74, 40.), vec3(4.5, 0.16, 1.02), BRASS, Motion::Pan);
     prop(b, vec3(36., 6.67, 42.6), vec3(0.28, 0.22, 3.75), BRASS, Motion::Beam);
-    prop(b, vec3(36., 6.4, 40.), vec3(5.9, 0.43, 0.22), INK, Motion::Pan);
+    prop(b, vec3(36., 6.4, 40.), vec3(5.9, 0.43, 0.29), INK, Motion::Pan);
     b.hull(vec3(35.54, 0., 42.33), vec3(36.46, 6.5, 43.07), Surface::Stone);
     tint(b, vec3(36., 3., 42.7), vec3(0.46, 3.5, 0.37), JADE);
     prop(b, vec3(36., 8.6, 47.8), vec3(2., 0.73, 0.12), INK, Motion::Vent);
@@ -356,10 +371,17 @@ pub fn well(b: &mut Builder) {
     wall(b, (49., 55.), (31., 33.), 14.);
     wall(b, (49., 55.), (39., 41.), 14.);
     camp(b, vec3(52., 0., 36.), X, Some(Balance));
-    wall(b, (55., 85.), (26., 28.), 15.5);
+    wall(b, (55., 77.), (26., 28.), 15.5);
+    wall(b, (82., 85.), (26., 28.), 15.5);
+    tile(b, (77., 82.), (26., 28.), 0.);
+    door(b, vec3(79.5, 0., 27.), true, 5., 9., Drain);
+    door(b, vec3(72., 0., 47.6), true, 4., 7.2, FloodWon);
     wall(b, (55., 57.), (28., 33.), 15.);
     wall(b, (55., 57.), (39., 48.), 15.4);
-    wall(b, (83., 85.), (28., 48.), 15.7);
+    wall(b, (83., 85.), (28., 41.), 15.7);
+    wall(b, (83., 85.), (45., 48.), 15.7);
+    tile(b, (83., 85.), (41., 45.), 0.);
+    door(b, vec3(84., 0., 43.), false, 4., 10., FloodWon);
     wall(b, (57., 70.), (46., 48.), 16.);
     wall(b, (74., 83.), (46., 48.), 16.3);
     tile(b, (55., 58.), (33., 39.), 0.);
@@ -432,7 +454,8 @@ pub fn treasury(b: &mut Builder) {
     b.solid(Mat::Stone, vec3(59., 9., 51.), vec3(60., 17., 55.));
     tile(b, (60., 84.), (56., 78.), 3.);
     wall(b, (76., 84.), (54., 56.), 15.);
-    wall(b, (84., 86.), (56., 84.), 16.);
+    wall(b, (84., 86.), (56., 80.), 16.);
+    tile(b, (84., 86.), (80., 84.), 3.);
     wall(b, (60., 66.), (78., 80.), 17.3);
     wall(b, (70., 84.), (78., 80.), 17.1);
     tile(b, (66., 70.), (78., 80.), 3.);
@@ -474,6 +497,12 @@ pub fn treasury(b: &mut Builder) {
         move_by(b, m, vec3(77.56 + i as f32 * 0.55, 1.93, 74.), half, SandBank, Y * (height + 0.07), 1.2);
     }
     b.solid(Mat::Stone, vec3(81., 3., 72.), vec3(84., 6.95, 76.));
+    // The solid lids are high enough for a running jump to this niche.
+    // The same counterweight that releases the sand lifts its grille.
+    for z in [71.83, 76.17] {
+        b.solid(Mat::Stone, vec3(80.92, 3., z - 0.18), vec3(84.07, 13., z + 0.18));
+    }
+    door(b, vec3(81.1, 6.83, 74.), false, 4., 5.8, SandBank);
     b.item(Pickup::Secret, vec3(82.55, 7.62, 74.));
     for x in [62., 81.] {
         for z in [59., 68.] {
@@ -486,9 +515,11 @@ pub fn treasury(b: &mut Builder) {
 
 pub fn barge(b: &mut Builder) {
     tile(b, (60., 84.), (80., 84.), 3.);
-    for x in [(58., 60.), (84., 86.)] {
-        wall(b, x, (84., 121.), 18.);
-    }
+    wall(b, (58., 60.), (84., 121.), 18.);
+    wall(b, (84., 86.), (84., 91.), 18.);
+    wall(b, (84., 86.), (97., 121.), 18.);
+    tile(b, (84., 86.), (91., 97.), 5.);
+    door(b, vec3(68., 3., 84.28), true, 4., 8., PyramidWon);
     wall(b, (60., 84.), (121., 123.), 11.36);
     stair(b, vec3(68., 3., 84.), vec3(68., 5., 89.), 4.);
     for x in [(60., 66.), (70., 84.)] {

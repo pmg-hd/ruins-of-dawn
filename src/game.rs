@@ -1065,6 +1065,9 @@ mod tests {
         use crate::world::level::build::Flag;
         let Some(mut p) = Phone::in_chapter(WINDOW, Quality::Lowest, Chapter::Harbour) else { return eprintln!("no GPU: skipped") };
         p.start(5);
+        // The belfry has opened the sluice. The clapper is still submerged.
+        p.g.world.restore_deeds(5, &[Flag::BoatDocked, Flag::TowerChain, Flag::SluiceOpen], &mut p.g.ph);
+        assert!(!p.g.world.achieved(Flag::StoreChain));
         p.down(9, vec2(800., 200.));
         p.up(9);
         p.place(vec3(0., -1.59, 91.), 0.);

@@ -46,7 +46,7 @@ impl Control {
             Crown | Fish | Wing => !has(TowerChain),
             Clapper => has(TowerChain) && !has(StoreChain),
             Hatch => !has(ChapelOpen),
-            Pin => has(StoreChain) && !has(PinTaken) && !has(ClockStopped),
+            Pin => has(FoundryOpen) && has(StoreChain) && !has(PinTaken) && !has(ClockStopped),
             Socket => has(PinTaken) && !has(ClockStopped),
             Tide => has(ShipReady) && !has(TideBell),
             Sail => has(ThirdPage) && has(ShipReady),
@@ -127,8 +127,12 @@ pub fn objective(f: &BTreeSet<Flag>) -> &'static str {
         "objective.captain"
     } else if has(PinTaken) {
         "objective.socket"
+    } else if has(TowerChain) && has(StoreChain) && !has(FoundryOpen) {
+        "objective.foundry"
     } else if has(TowerChain) && has(StoreChain) {
         "objective.clock"
+    } else if has(TowerChain) && !has(SluiceOpen) {
+        "objective.sluice"
     } else if has(TowerChain) {
         "objective.clapper"
     } else if has(BoatDocked) {

@@ -2,6 +2,7 @@
 //! original captain's cover layout. North is +Z, screen right is -X.
 mod bells;
 mod district;
+mod quarters;
 mod details;
 #[cfg(test)]
 mod water_tests;
@@ -58,13 +59,15 @@ fn in_nave(p: Vec3) -> bool {
     p.x.abs() < 12.6 && (82.0..115.5).contains(&p.z) && p.y < 14.
 }
 pub fn inside(p: Vec3) -> bool {
-    in_store(p) || in_nave(p)
+    in_store(p) || in_nave(p) || quarters::inside(p)
 }
 pub fn environment(p: Vec3) -> Environment {
-    let k = if in_store(p) {
-        (-26.5 - p.x) / 3.0
+    let k = if quarters::inside(p) {
+        1.
+    } else if in_store(p) {
+        ((-26.5 - p.x) / 3.0).min((p.x + 45.5) / 2.)
     } else if in_nave(p) {
-        ((p.z - 82.) / 4.).min((p.x + 12.6) / 3.)
+        ((p.z - 82.) / 4.).min((12.6 - p.x.abs()) / 3.)
     } else {
         0.0
     }
@@ -78,8 +81,8 @@ pub fn sees(area: Area, eye: Vec3) -> bool {
         Area::Canvas => false,
         // There is no line of sight through the two walls of the transept.
         Area::Wharf | Area::Aurora => !inside(eye) && (eye.y > 13.0 || eye.z > 113.0),
-        Area::Store => eye.x < -13.0 && (32.0..96.0).contains(&eye.z),
-        Area::Tower => (54.0..119.0).contains(&eye.z) && (eye.x.abs() < 12.9 || eye.z > 92.0),
+        Area::Store => eye.x < -13.0 && (12.0..96.0).contains(&eye.z),
+        Area::Tower => (54.0..119.0).contains(&eye.z) && (eye.x > -12.9 || eye.z > 92.0),
         Area::Yard => eye.y > 8.0 || eye.z > 113.0 || eye.x < -9.0 && eye.z > 54.0 || in_nave(eye) && eye.z > 101.0,
         _ => true,
     }
@@ -89,8 +92,13 @@ pub fn rooms<'a>(room: impl Fn(bool, Vec3, Vec3) -> Room<'a>) -> Vec<Room<'a>> {
     let (dim, dark, warm) = (vec3(0.8, 0.74, 0.86), vec3(0.2, 0.16, 0.2), vec3(1.4, 1.1, 0.84));
     let hall = |lo: Vec3, hi: Vec3, ends: [Vec3; 2]| Room { sky: dark, ends, air: [dim, dark], ..room(true, lo, hi) };
     vec![
+        hall(vec3(-116., -1., 31.), vec3(-96., 10., 53.), [dim, warm]),
+        hall(vec3(73., 0., 97.), vec3(83., 23.4, 107.), [warm, dim]),
         hall(vec3(-46.0, -5.0, 42.0), vec3(-26.0, 12., 64.0), [dim, dim]),
         hall(vec3(-13., -5., 82.), vec3(13., 14., 116.), [warm, dim]),
+        room(false, vec3(-97., -5., 13.), vec3(-46., 13., 53.)),
+        room(false, vec3(13., -5., 82.), vec3(99., 17., 122.)),
+        room(false, vec3(-117., 4., 81.), vec3(-46., 18., 117.)),
         room(false, vec3(-6.0, -3.0, -15.0), vec3(15.0, 13.0, 34.0)),
         room(false, vec3(26.5, -1.0, 39.5), vec3(48.5, 13.0, 66.5)),
         room(false, vec3(-31.0, -3.0, 34.0), vec3(31.0, 26.0, 90.0)),
@@ -102,7 +110,13 @@ pub fn rooms<'a>(room: impl Fn(bool, Vec3, Vec3) -> Room<'a>) -> Vec<Room<'a>> {
 // ---------- The level ----------
 pub fn build(b: &mut Builder) {
     b.level.rules = Rules {
-        joins: vec![(vec![Flag::StoreChain, Flag::TowerChain, Flag::ClockStopped], Flag::ArsenalOpen)],
+        joins: vec![
+            (vec![Flag::StoreChain, Flag::TowerChain, Flag::ClockStopped], Flag::ArsenalOpen),
+            (vec![Flag::CraneWest, Flag::CraneEast], Flag::FoundryOpen),
+            // Earlier expeditions may already be on the far side of these gates.
+            (vec![Flag::StoreChain], Flag::SluiceOpen),
+            (vec![Flag::PinTaken], Flag::FoundryOpen),
+        ],
         plates: Some((Flag::GardenOpen, Some(Flag::GardenOpen))),
         relic: Some(Flag::ShipReady),
         seed: None,
@@ -132,6 +146,8 @@ pub fn build(b: &mut Builder) {
     arsenal(b);
     b.area = Area::Wharf;
     wharf(b);
+    // Append dry restarts and sentries after the original save manifest.
+    quarters::build(b);
     surroundings(b);
 }
 
@@ -145,7 +161,7 @@ fn quay(b: &mut Builder, lo: Vec2, hi: Vec2) {
     b.floor(vec3(lo.x, DEEP, lo.y), vec3(hi.x, 0.0, hi.y));
 }
 fn ground(b: &mut Builder) {
-    b.hull(vec3(-90.0, -6.0, -60.0), vec3(90.0, -5., 420.0), Surface::Water);
+    b.hull(vec3(-130.0, -6.0, -60.0), vec3(110.0, -5., 420.0), Surface::Water);
     // The gardens and the grass lie on the quays, not on this.
     b.footprints.pop();
     for (lo, hi) in [
@@ -199,23 +215,21 @@ fn houses(b: &mut Builder) {
     house(b, (26.0, 48.0), (66.0, 74.0), 10.4, 2, &[(W, Street), (S, Canal), (N, Canal)]);
     // Beyond the Grand Canal.
     house(b, (-48., -30.), (122., 130.), 14., 6, &[(E, Street), (S, Canal)]);
-    house(b, (13., 30.), (82.11, 122.), 16., 4, &[(W, Street), (S, Canal)]);
-    house(b, (30., 46.), (82., 130.), 15., 1, &[(W, Canal), (S, Canal)]);
+    house(b, (30., 64.), (122., 130.), 15., 1, &[(W, Canal), (S, Canal)]);
     // Higher ones behind them, whose windows start above the roofs.
     for (x, z, paint, faces) in [
-        ((-30.0, -9.0), (-40.0, -24.0), 1, vec![N]),
+        ((-30.2, -9.0), (-40.0, -24.0), 1, vec![N]),
         ((-9.0, 12.0), (-40.0, -24.0), 7, vec![N]),
         ((12.0, 40.0), (-40.0, -24.0), 4, vec![N]),
         ((-30.0, -16.0), (-24.0, 14.0), 5, vec![E]),
         ((-44.0, -26.0), (14.0, 34.0), 3, vec![E, N]),
         ((26.0, 42.0), (-24.0, 34.0), 1, vec![W]),
         ((42.0, 62.0), (14.0, 33.8), 2, vec![W, N]),
-        ((-62.0, -46.0), (34.0, 54.0), 0, vec![E]),
-        ((-62.0, -46.0), (54.0, 82.0), 5, vec![E]),
-        ((-62.0, -46.0), (82.0, 130.0), 7, vec![E]),
+        ((-62.0, -46.0), (52.0, 82.0), 5, vec![E, S]),
+        ((-62.0, -46.0), (116.0, 122.0), 7, vec![]),
         ((48.0, 64.0), (34.0, 54.0), 6, vec![W]),
         ((48.0, 64.0), (54.0, 74.0), 0, vec![W]),
-        ((46.0, 64.0), (74.0, 130.0), 3, vec![W]),
+        ((46.0, 64.0), (74.0, 82.0), 3, vec![W]),
     ] {
         let h = 16.5 + terrain::hash(paint, x.0 as i32, 8) * 2.0;
         let faces: Vec<_> = faces.into_iter().map(|n| (n, Canal)).collect();
@@ -741,10 +755,14 @@ fn surroundings(b: &mut Builder) {
         b.footprints.pop();
     };
     ground(b, vec2(-240.0, -200.0), vec2(240.0, -40.0));
-    ground(b, vec2(-240.0, -40.0), vec2(-62.0, 181.0));
-    ground(b, vec2(64.0, -40.0), vec2(240.0, 181.0));
-    ground(b, vec2(-62.0, -40.0), vec2(-30.0, 14.0));
-    ground(b, vec2(-62.0, 14.0), vec2(-44.0, 34.0));
+    ground(b, vec2(-240.0, -40.0), vec2(-124.0, 181.0));
+    ground(b, vec2(108.0, -40.0), vec2(240.0, 181.0));
+    ground(b, vec2(-124., -40.), vec2(-30., 14.));
+    ground(b, vec2(-124., 52.), vec2(-62., 82.));
+    ground(b, vec2(-124., 116.), vec2(-62., 181.));
+    ground(b, vec2(64., -40.), vec2(108., 82.));
+    ground(b, vec2(64., 122.), vec2(108., 181.));
+    ground(b, vec2(-46.0, 14.0), vec2(-44.0, 34.0));
     ground(b, vec2(42.0, -40.0), vec2(64.0, 14.0));
     ground(b, vec2(40.0, -40.0), vec2(42.0, -24.0));
     ground(b, vec2(62.0, 14.0), vec2(64.0, 34.0));
@@ -759,16 +777,19 @@ fn surroundings(b: &mut Builder) {
         let h = |s: i32| terrain::hash(i, j, s);
         let c = vec2(i as f32 + 0.5, j as f32 + 0.5) * 16.0 + vec2(h(1) - 0.5, h(2) - 0.5) * 4.0;
         // Not where the city itself stands, and fewer of them far away.
-        if (-74.0..74.0).contains(&c.x) && c.y > -50.0 || c.y > 170.0 || h(3) < 0.12 {
+        if (-74.0..74.0).contains(&c.x) && c.y > -50.0
+            || (-132.0..-46.0).contains(&c.x) && (0.0..128.0).contains(&c.y)
+            || (46.0..118.0).contains(&c.x) && (70.0..136.0).contains(&c.y)
+            || c.y > 170.0 || h(3) < 0.12 {
             continue;
         }
         town::far_house(b, c, vec2(5.6 + h(4) * 1.8, 5.6 + h(5) * 1.8), 8.0 + h(6) * 7.0, (h(7) * 8.0) as usize);
     }
-    for (x, z, r) in [(-92.0, 52.0, 8.0), (96.0, 6.0, 7.0), (-40.0, -84.0, 9.0)] {
+    for (x, z, r) in [(-92.0, 67.0, 8.0), (96.0, 6.0, 7.0), (-40.0, -84.0, 9.0)] {
         town::far_house(b, vec2(x, z), Vec2::splat(r * 1.3), 19.0, 3);
         b.dome(vec3(x, 21.0, z), r, 4.0);
     }
-    for (x, z, h) in [(86.0, 88.0, 30.0), (-84.0, 104.0, 26.0), (44.0, -78.0, 34.0)] {
+    for (x, z, h) in [(111.0, 88.0, 30.0), (-129.0, 104.0, 26.0), (44.0, -78.0, 34.0)] {
         let c = vec2(x, z);
         b.show_tinted(Mat::Plaster, vec3(x - 2.6, 0.0, z - 2.6), vec3(x + 2.6, h, z + 2.6), BRICK);
         roof(b, c - 2.6, c + 2.6, h, 0.3, 2.2);

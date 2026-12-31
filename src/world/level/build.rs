@@ -244,6 +244,10 @@ pub enum Flag {
     TideBell,
     ThirdPage,
     PinTaken,
+    SluiceOpen,
+    CraneWest,
+    CraneEast,
+    FoundryOpen,
     // The scales remember partial loads, even when a jar is removed.
     SandStep,
     Turned,
@@ -260,9 +264,19 @@ pub enum Flag {
     OarRested,
     DartOne,
     DartTwo,
+    WadiWon,
+    SphinxWon,
+    LotusWon,
+    ZenithWon,
+    BasinWon,
+    FloodWon,
+    TerraceWon,
+    PyramidWon,
+    SouthLotus,
+    NorthLotus,
 }
 impl Flag {
-    pub const ALL: [Flag; 56] = [
+    pub const ALL: [Flag; 70] = [
         Flag::ClearingWon,
         Flag::WestSeal,
         Flag::EastSeal,
@@ -304,6 +318,10 @@ impl Flag {
         Flag::TideBell,
         Flag::ThirdPage,
         Flag::PinTaken,
+        Flag::SluiceOpen,
+        Flag::CraneWest,
+        Flag::CraneEast,
+        Flag::FoundryOpen,
         Flag::SandStep,
         Flag::Turned,
         Flag::Shadow,
@@ -319,6 +337,16 @@ impl Flag {
         Flag::OarRested,
         Flag::DartOne,
         Flag::DartTwo,
+        Flag::WadiWon,
+        Flag::SphinxWon,
+        Flag::LotusWon,
+        Flag::ZenithWon,
+        Flag::BasinWon,
+        Flag::FloodWon,
+        Flag::TerraceWon,
+        Flag::PyramidWon,
+        Flag::SouthLotus,
+        Flag::NorthLotus,
     ];
     pub fn of(chapter: Chapter) -> impl Iterator<Item = Flag> {
         Self::ALL.into_iter().filter(move |f| *f == Flag::RelicTaken || f.chapter() == chapter)
@@ -327,7 +355,7 @@ impl Flag {
         match self {
             f if f <= Flag::RelicTaken => Chapter::Prologue,
             f if f <= Flag::TreeWon => Chapter::Court,
-            f if f <= Flag::PinTaken => Chapter::Harbour,
+            f if f <= Flag::FoundryOpen => Chapter::Harbour,
             _ => Chapter::Necropolis,
         }
     }
@@ -350,11 +378,16 @@ impl Flag {
             Flag::TreeSealed | Flag::TreeWon => 11,
             Flag::BoatDocked => 4,
             Flag::TowerChain => 5,
+            Flag::SluiceOpen | Flag::CraneWest | Flag::CraneEast | Flag::FoundryOpen => 7,
             Flag::StoreChain | Flag::ClockStopped | Flag::PinTaken => 7,
             Flag::TideBell | Flag::ThirdPage | Flag::ChapelOpen => u32::MAX,
             Flag::ShipReady => 9,
             Flag::GardenOpen | Flag::GardenChain | Flag::ArsenalOpen => 7,
             Flag::WharfWon => 9,
+            Flag::WadiWon | Flag::SphinxWon => 2,
+            Flag::LotusWon | Flag::ZenithWon | Flag::SouthLotus | Flag::NorthLotus => 4,
+            Flag::BasinWon | Flag::FloodWon => 6,
+            Flag::TerraceWon | Flag::PyramidWon => 7,
             Flag::SandStep => 1,
             Flag::DartOne | Flag::DartTwo => 3,
             Flag::Turned | Flag::Shadow => 4,

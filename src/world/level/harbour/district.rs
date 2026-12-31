@@ -10,7 +10,7 @@ const MUD: f32 = -4.8;
 const Y: Vec3 = Vec3::Y;
 const DARK: Vec3 = vec3(0.43, 0.34, 0.32);
 
-fn pool(b: &mut Builder, x: (f32, f32), z: (f32, f32)) {
+pub(super) fn pool(b: &mut Builder, x: (f32, f32), z: (f32, f32)) {
     let (l, r, a, c) = (x.0, x.1, z.0, z.1);
     b.level.pools.push(Aabb::new(vec3(l, MUD - 0.1, a), vec3(r, TIDE, c)));
     b.solid(Mat::StoneDeep, vec3(l, -5.2, a), vec3(r, MUD, c));
@@ -53,7 +53,7 @@ fn grate(b: &mut Builder, base: Vec3, width: f32, h: f32, flag: Flag) {
     lift(b, m, base + Y * half.y, half, Y * (h + 0.05), flag, 1.9);
 }
 
-fn cloth_floor(b: &mut Builder, lo: Vec3, hi: Vec3, tint: Vec3) {
+pub(super) fn cloth_floor(b: &mut Builder, lo: Vec3, hi: Vec3, tint: Vec3) {
     b.solid(Mat::Wood, lo, hi - Y * 0.07);
     b.hull(hi.with_x(lo.x).with_z(lo.z) - Y * 0.11, hi, Surface::Wood);
     let n = ((hi.x - lo.x) / 0.62).ceil() as usize;
@@ -98,7 +98,7 @@ pub fn shed(b: &mut Builder) {
     }
     let tinted = PAINT[7];
     wall(b, Mat::Plaster, tinted, vec3(-27., -5., 42.), vec3(-26., 11.5, 64.), &[(50., 56., 0., -1.35)]);
-    wall(b, Mat::Plaster, tinted, vec3(-46., -5., 42.), vec3(-45., 11.5, 64.), &[]);
+    wall(b, Mat::Plaster, tinted, vec3(-46., -5., 42.), vec3(-45., 11.5, 64.), &[(43., 46.8, 2.7, 7.6)]);
     // Leave the full 9 × 8 m dry bay behind the return line from the
     // checkpoint. A capsule walking straight back must drop into water.
     let back = 42.5;
@@ -158,13 +158,13 @@ pub fn shed(b: &mut Builder) {
         goods(b, "barrel", vec3(x, 0., z), 0.3, 0.64);
     }
     crate_box(b, vec3(-39., 0., 47.2), vec3(-37.4, 1., 48.5));
-    let pin = vec3(-41., 2.7, 45.9);
+    stripe(b, vec3(-45.9, 6.9, 45.45), vec3(-41., 10.5, 45.45), 0.065);
+    let pin = quarters::MOORING;
     b.usable(UseKind::Port(Control::Mooring), pin, N, true);
     let mut bolt = Model::new();
     buf(&mut bolt, Mat::Gold).lathe(Frame3::at(Vec3::ZERO), &[(0.15, -0.55), (0.14, 0.27), (0.34, 0.34), (0.29, 0.51), (0., 0.52)], 12, true);
     lift(b, bolt, pin + vec3(0., 0.51, -0.45), vec3(0.2, 0.5, 0.2), -Y * 1.09, BoatDocked, 0.6);
-    stripe(b, pin + vec3(0., 0., -0.45), vec3(-41., 10.5, 45.45), 0.065);
-    b.hull(vec3(-41.036, 2.7, 45.414), vec3(-40.964, 10.5, 45.486), Surface::Wood);
+    stripe(b, pin - N * 0.45, pin.with_y(9.3) - N * 0.45, 0.065);
     stripe(b, vec3(-41., 10.5, 45.45), vec3(-41., 10.64, 52.5), 0.053);
     stripe(b, vec3(-41., 10.64, 52.5), vec3(-32., 10.64, 52.5), 0.053);
     b.checkpoint_after(vec3(-36.4, 0., 51.), PI, Aabb::new(vec3(-40.5, -0.1, 48.7), vec3(-35., 1., 52.8)), None);
@@ -321,7 +321,7 @@ pub fn roofs(b: &mut Builder) {
         stripe(b, vec3(-34.5, 13.1 + k as f32 * 0.2, z), vec3(-6., 14.15 + k as f32 * 0.24, z), 0.047);
     }
     // The back wall stops a roof jump into the clock yard.
-    wall(b, Mat::Plaster, PAINT[1], vec3(-46., -5., 81.), vec3(-6., 17., 81.95), &[(-45.6, -42.4, 0., 4.)]);
+    wall(b, Mat::Plaster, PAINT[1], vec3(-46., -5., 81.), vec3(-6., 17., 82.035), &[(-45.6, -42.4, 0., 4.)]);
     for x in [-43., -38., -33., -28., -23., -18., -13., -8.] {
         pane(b, vec3(x, 10.1, 80.94), S, 2.15, Pane::Gothic);
     }
@@ -334,7 +334,7 @@ pub fn loft(b: &mut Builder) {
     // The customs grille below, loft above, and a stair through the
     // south hatch that is useful in both directions after the peal.
     b.floor(vec3(-26., -5., 74.), vec3(8., 0., 82.));
-    wall(b, Mat::Plaster, PAINT[1], vec3(6., -5., 81.), vec3(13., 16., 81.95), &[]);
+    wall(b, Mat::Plaster, PAINT[1], vec3(6., -5., 81.), vec3(13., 16., 82.035), &[]);
     wall(b, Mat::Plaster, BRICK, vec3(-6., -5., 81.), vec3(6., 8.5, 82.), &[(-2.6, 2.6, 0., 5.2)]);
     grate(b, vec3(0., 0., 81.5), 5.25, 5.22, TowerChain);
     b.level.gates.last_mut().unwrap().travel = -Y * 5.4;
@@ -424,9 +424,10 @@ pub fn nave(b: &mut Builder) {
     b.floor(vec3(-12., -5., 82.), vec3(12., 0., 89.));
     b.checkpoint_after(vec3(0., 0., 86.), 0., Aabb::new(vec3(-10., -0.3, 83.4), vec3(10., 2., 89.)), Some(TowerChain));
     b.go(Move::Walk, vec3(0., 0., 86.));
+    b.floor(vec3(12., -5., 83.3), vec3(12.09, 0., 88.52));
     // The church includes an organ loft on the right going back.
     wall(b, Mat::Plaster, PAINT[3], vec3(-13., -5., 82.), vec3(-12., 14., 116.), &[(108., 114., 4.59, 9.6)]);
-    wall(b, Mat::Plaster, PAINT[3], vec3(12., -5., 82.), vec3(13., 14., 116.), &[]);
+    wall(b, Mat::Plaster, PAINT[3], vec3(12., -5., 82.), vec3(13., 14., 116.), &[(83.3, 88.52, 0., 5.4)]);
     wall(b, Mat::Plaster, BRICK, vec3(-12., -5., 115.), vec3(12., 14., 116.), &[]);
     b.solid(Mat::Stone, vec3(-12.95, 14., 82.), vec3(12.95, 14.5, 115.95));
     roof(b, vec2(-13., 82.), vec2(13., 116.), 14.5, 0.14, 0.29);
@@ -451,6 +452,7 @@ pub fn nave(b: &mut Builder) {
         light(b, vec3(0., 1.3, z - 2.3), LAMP * 1.28, 8.);
         light(b, vec3(0., -2.9, z + 0.52), vec3(0.32, 0.99, 1.31), 8.);
     }
+    grate(b, vec3(0., MUD, 95.5), 5.68, 3.25, SluiceOpen);
     // Pew ends leave a wide central swimming lane.
     for s in [-1., 1.] {
         for z in [90.4, 92.6, 98., 100.5, 107.3, 109.6, 112.1] {
@@ -604,7 +606,7 @@ pub fn yard(b: &mut Builder) {
     }
     b.go(Move::Ride, vec3(-34.6, 4.7, 110.));
     b.go(Move::Walk, vec3(-36., 4.7, 110.));
-    for (socket, x, z, control) in [(false, -38., 109., Control::Pin), (true, -36., 114., Control::Socket)] {
+    for (socket, x, z, control) in [(false, -109., 100., Control::Pin), (true, -36., 114., Control::Socket)] {
         let c = vec3(x, 4.7, z);
         b.usable(UseKind::Port(control), c + Y * 0.56, S, false);
         let base = c + N * 0.4;
@@ -623,7 +625,7 @@ pub fn yard(b: &mut Builder) {
         }
     }
     b.near(vec3(-17., 4.7, 110.), 4., Action::Say("say.harbour_clock"));
-    b.near(vec3(-38., 4.7, 112.), 4., Action::Say("say.harbour_gate"));
+    b.trigger_after(Aabb::new(vec3(-43., 4., 108.), vec3(-34., 7., 116.)), Action::Say("say.harbour_gate"), Some(PinTaken));
     // Descend on the far side to the three lanterns. The old gate remains
     // the last line before the outer watch, including on imported saves.
     wall(b, Mat::Plaster, BRICK, vec3(-46., -5., 116.), vec3(13., 12., 117.), &[(-40., -34., 4.6, 9.2)]);

@@ -153,3 +153,54 @@ fn surface_for_air_or_restart_on_dry_land() {
     assert!(deeds.into_iter().all(|f| w.achieved(f)));
     assert!(!w.achieved(Flag::StoreChain));
 }
+
+#[test]
+fn both_foundry_drums_survive_a_restart_in_either_order() {
+    use Flag::*;
+    let (mut w, mut ph) = port();
+    for order in [[CraneWest, CraneEast], [CraneEast, CraneWest]] {
+        w.renew();
+        w.restore_deeds(12, &[BoatDocked,TowerChain,StoreChain], &mut ph);
+        for (i,flag) in order.into_iter().enumerate() {
+            let id = w.level.levers.iter().find(|l| l.sets == flag).unwrap().usable;
+            w.use_item(id, &mut vec![]);
+            let saved = w.deeds();
+            w.renew();
+            w.restore_deeds(12, &saved, &mut ph);
+            for _ in 0..200 {
+                w.update(STEP, &mut ph, vec3(-52.,4.7,99.),0,&mut vec![]);
+                ph.step(STEP);
+            }
+            assert!(w.achieved(flag) && w.achieved(SluiceOpen));
+            assert_eq!(w.achieved(FoundryOpen), i == 1);
+            assert_eq!(ph.ray(vec3(-99.,6.,99.),-Vec3::X,3.).is_none(), i == 1);
+            assert!(!w.achieved(ArsenalOpen));
+        }
+    }
+}
+
+#[test]
+fn both_vaults_are_swimmable_and_the_bell_grille_follows_the_drum() {
+    use Flag::*;
+    let (mut w, mut ph) = port();
+    for open in [false,true] {
+        let mut deeds = vec![BoatDocked,TowerChain];
+        if open { deeds.push(SluiceOpen); }
+        w.restore_deeds(5, &deeds, &mut ph);
+        ph.step(STEP);
+        assert_eq!(ph.ray(vec3(0.,-3.,93.),Vec3::Z,5.).is_none(),open);
+        assert_eq!(ph.ray(vec3(33.,1.,86.),Vec3::X,4.).is_none(),open);
+    }
+    let mut input = Input { mv: Vec2::Y, ..Default::default() };
+    input.crouch.held = true;
+    for dir in [-1.,1.] {
+        for x in [24.,26.,28.] {
+            let mut p = Player::new(vec3(x,-3.68,100.-8.*dir),dir_yaw(Vec3::Z*dir));
+            for _ in 0..320 {
+                advance(&mut p,&input,&mut w,&mut ph);
+                if (p.pos.z-100.)*dir>7. {break}
+            }
+            assert!((p.pos.z-100.)*dir>7. && p.air>0.75, "{:?}",p.pos);
+        }
+    }
+}

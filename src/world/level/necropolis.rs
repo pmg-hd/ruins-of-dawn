@@ -1,6 +1,7 @@
 //! The Weight of Noon. The court reads a physical shadow even on devices
 //! with shadow maps disabled. East is +X, north +Z. See the 03 survey.
 mod art;
+mod journey;
 mod masonry;
 mod route;
 mod scales;
@@ -65,7 +66,7 @@ pub fn rooms<'a>(room: impl Fn(bool, Vec3, Vec3) -> Room<'a>) -> Vec<Room<'a>> {
 
 pub(super) fn build(b: &mut Builder) {
     b.area = Area::Necropolis;
-    b.level.rules.objective = "objective.needle";
+    b.level.rules.objective = "objective.wadi";
     route::approach(b);
     route::jackal(b);
     route::needle(b);
@@ -77,5 +78,6 @@ pub(super) fn build(b: &mut Builder) {
     art::sanctum(b);
     art::bow(b);
     route::survey(b);
+    journey::build(b);
     skyline(b);
 }

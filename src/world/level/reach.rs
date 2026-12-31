@@ -261,17 +261,20 @@ fn reach_stops_at_the_gates_of_the_port() {
     stage(
         "customs, shed, pavilion",
         0,
-        &[vec3(9., 0., 38.), vec3(-36.4, 0., 51.), vec3(-43., 0., 57.)],
+        &[vec3(9., 0., 38.), vec3(-36.4, 0., 51.), vec3(-43., 0., 57.), vec3(-99., 4.2, 42.), vec3(-113., 4.4, 38.)],
         |p| p.z > 82.6 || p.z > 63.9 && p.y > 4.1 && p.x < 0.0 || p.x > 43.4 && p.x < 47.8 && p.y < 4.0 && (50.4..55.6).contains(&p.z),
         |_| false,
     );
     stage("loft", 1, &[vec3(-36., 9., 74.), vec3(0., 8.5, 73.), vec3(0., 0., 79.)], |p| p.z > 82.5, |p| p.z < 49.);
+    stage("sluice", 2, &[vec3(26., 0., 86.), vec3(26., 0., 112.), vec3(78., 0., 95.)],
+        |p| p.z > 122. || p.z < 81. || p.x > 98. || p.x < 12. && p.z > 95.7,
+        |p| p.x < 12. && p.z < 90.);
     stage("nave", 2, &[vec3(0., 0., 86.), vec3(-8., 0., 111.)], |p| p.z > 82.6 && (p.x < -13. || p.z > 116.), |p| p.z < 81.);
     stage(
         "clock",
         3,
-        &[vec3(-16., 4.7, 110.), vec3(-38., 4.7, 110.), vec3(-44., 0., 85.)],
-        |p| p.z > 130.9 || p.z < 81.,
+        &[vec3(-16., 4.7, 110.), vec3(-38., 4.7, 110.), vec3(-44., 0., 85.), vec3(-52., 4.7, 99.)],
+        |p| p.z > 130.9 || p.z < 81. || p.x < -101.,
         |p| p.x > -11. && p.z < 115.,
     );
     stage("quay", 6, &[vec3(0., 0., 137.4)], |p| p.z > 152.8, |p| p.z < 129.);
@@ -296,7 +299,19 @@ fn reach_stops_at_the_gates_of_the_prologue() {
 #[ignore = "searches both sides of the necropolis shortcuts"]
 fn reach_stops_at_noon() {
     use Flag::*;
-    let stages = [SandStep,DartOne,DartTwo,Turned,Shadow,Balance,Drain,Lid];
+    // Approach each watch from the fighting floor. Ignore the matching
+    // shortcut in the old map when looking up the portcullis.
+    let level = super::build(Chapter::Necropolis);
+    for post in &level.encounters {
+        let center = ((post.zone.lo + post.zone.hi)*0.5).with_y(post.zone.lo.y+1.);
+        let gate = level.gates.iter().find(|g| g.open_when == Some(post.won) && g.pos.distance(center)<15.).unwrap();
+        let dir = (gate.pos-center).with_y(0.).normalize();
+        let beyond = |p:Vec3| (p-gate.pos).dot(dir)>0.6;
+        let [places, lost] = reach(Chapter::Necropolis,&[],&[center],|p| beyond(p) || (p-center).dot(dir)< -12.);
+        assert!(places.len()>100 && lost.is_empty(), "{:?}",post.won);
+        if let Some(path)=way(&places,beyond) {panic!("{:?} bypassed via {}",post.won,tell(&path));}
+    }
+    let stages = [SandStep,WadiWon,SphinxWon,DartOne,DartTwo,LotusWon,ZenithWon,Turned,Shadow,Balance,Drain,BasinWon,FloodWon,Lid,TerraceWon];
     let stage = |name: &str, n: usize, seeds: &[Vec3], blocked: fn(Vec3)->bool, end: fn(Vec3)->bool| {
         let [places, lost] = reach(Chapter::Necropolis, &stages[..n], seeds, |p| blocked(p) || end(p));
         println!("{name}: {} places", places.len());
@@ -304,12 +319,18 @@ fn reach_stops_at_noon() {
         if let Some(w) = way(&places,blocked) {panic!("{name}: passed by {}",tell(&w))}
         assert!(lost.is_empty(),"{name}: falls into the void\n{}",cells(&lost,8.));
     };
-    stage("court",1,&[vec3(0.,0.,26.)], |p| p.x>13.9 || p.z>65.2, |_|false);
-    stage("second slit",2,&[vec3(0.,3.,66.)], |p| p.z>71.3, |p| p.z<54.);
-    stage("needle",3,&[vec3(0.,3.,73.),vec3(22.,3.,74.),vec3(37.,8.,74.)],
-        |p| p.x>12.1 && p.z<59. || p.x>49., |p| p.z<62.);
-    stage("scale",5,&[vec3(27.,0.,36.),vec3(37.,8.,54.)],
+    stage("court",1,&[vec3(0.,0.,26.)], |p| p.x>13.9 || p.z>50., |p| p.x < -20.);
+    stage("jackals",3,&[vec3(0.,3.,57.)], |p| p.z>65.2, |p| p.x < -10. || p.z<47.);
+    stage("second slit",4,&[vec3(0.,3.,66.)], |p| p.z>71.3, |p| p.z<54. || p.x < -10.);
+    stage("lotus stair",5,&[vec3(22.,3.,74.)], |p| p.x>27. && p.z<84., |p| p.z>91. || p.x<18.);
+    stage("needle",7,&[vec3(0.,3.,73.),vec3(22.,3.,74.),vec3(37.,8.,74.)],
+        |p| p.x>12.1 && p.z<59. || p.x>49., |p| p.z<62. || p.z>87.);
+    stage("scale",9,&[vec3(27.,0.,36.),vec3(37.,8.,54.)],
         |p| p.x>49. || p.z>49. && p.x>39. && p.y<7., |p| p.z>58. || p.x<17.);
-    stage("well",6,&[vec3(52.,0.,36.),vec3(78.,0.,36.)], |p| p.z>47., |p| p.x<48.);
-    stage("lids",7,&[vec3(72.,3.,61.)], |p| p.z>80. || p.x<59. || p.x>80.9 && p.y>6.8, |p| p.z<50.);
+    stage("well",10,&[vec3(52.,0.,36.),vec3(78.,0.,36.)], |p| p.z>47. || p.z<26. || p.x>85., |p| p.x<48.);
+    stage("flood stair",11,&[vec3(78.,0.,36.)], |p| p.z>48. || p.x>85. && p.z>38., |p| p.z<24. || p.x<58.);
+    stage("lids",13,&[vec3(72.,3.,61.)], |p| p.z>80. || p.x<59. || p.x>80.9 && p.y>6.8, |p| p.z<50.);
+    // The terrace approach continues east at Z 76..88. Only the stair
+    // inside the west wall and the landing beyond it belong to the barge.
+    stage("barge stair",14,&[vec3(68.,3.,82.)], |p| p.z>86. && p.x<84. || p.z>89., |p| p.z<78. || p.x>90.);
 }

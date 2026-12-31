@@ -173,8 +173,8 @@ impl World {
         if self.level.chapter == crate::chapter::Chapter::Necropolis {
             self.weigh(dt, player, ev);
             for fig in &self.level.figures {
-                if let Some((col, p)) = fig.collider(&self.state.scales) {
-                    ph.set_pose(self.cols[col], p, Quat::IDENTITY);
+                if let Some((col, p, rot)) = fig.collider(&self.state.scales, &self.state.flags, self.state.time) {
+                    ph.set_pose(self.cols[col], p, rot);
                 }
             }
         }
@@ -597,8 +597,8 @@ impl World {
         s.bells.reset(&s.flags, &s.taken);
         s.scales.reset(&s.flags);
         for fig in &self.level.figures {
-            if let Some((col, p)) = fig.collider(&s.scales) {
-                ph.set_pose(self.cols[col], p, Quat::IDENTITY);
+            if let Some((col, p, rot)) = fig.collider(&s.scales, &s.flags, s.time) {
+                ph.set_pose(self.cols[col], p, rot);
             }
         }
         for r in &self.level.rigging {

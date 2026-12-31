@@ -123,7 +123,7 @@ pub fn shed(b: &mut Builder) {
         }
     }
     for z in [46., 49.8, 55.5, 59.] {
-        pane(b, vec3(-44.9, 5.45, z), E, 2.18, Pane::Gothic);
+        if z != 46. { pane(b, vec3(-44.9, 5.45, z), E, 2.18, Pane::Gothic); }
         pane(b, vec3(-27.11, 5.45, z), W, 2.18, Pane::GothicLit);
     }
     for x in [-42.9, -34., -30.] {
@@ -164,7 +164,7 @@ pub fn nave(b: &mut Builder) {
     }
     for (x, n) in [(-11.92, E), (11.92, W)] {
         for z in [85.3, 90.7, 99.9, 107., 112.] {
-            if x < 0. && z > 106. || x > 0. && z == 99.9 {
+            if x < 0. && z > 106. || x > 0. && (z == 99.9 || z == 85.3) {
                 continue;
             }
             let c = vec3(x, 2.28, z);
@@ -277,6 +277,117 @@ pub fn canvas(b: &mut Builder) {
 
                 g.tint = Vec3::ONE;
             }
+        }
+    }
+}
+
+/// Match the three new entrances to the brass and limestone of customs.
+pub fn ropewalk(b: &mut Builder) {
+    // The loading hatch sits above eye level. Its two uprights continue
+    // down behind the steps of cargo so the silhouette reads from below.
+    for z in [39.8, 44.2] {
+        block(b, vec3(-96., 4., z), vec3(0.12, 4., 0.14), OAK);
+        b.hull(vec3(-96., 0., z - 0.14), vec3(-95.88, 8., z + 0.14), Surface::Wood);
+    }
+    band(b, vec3(-96., 8.24, 42.), E, 5.);
+    band(b, vec3(-96., 4.02, 42.), E, 4.6);
+    arch(b, vec3(-96., 3.84, 48.), E, 2.06, 1.48, 0.2);
+    for z in [41., 49.] {
+        lamp_post(b, vec3(-60.5, 0., z));
+        pane(b, vec3(-57.94, 2., z), E, 1.36, Pane::GothicLit);
+    }
+    for (x, n) in [(-57.96, E), (-59.04, W)] {
+        arch(b, vec3(x, 5.12, 45.), n, 3.12, 2.28, 0.22);
+        band(b, vec3(x, 5.24, 45.), n, 6.6);
+    }
+    for (i, x) in [-85., -78., -65.].into_iter().enumerate() {
+        let a = vec3(x, 6.6, 39.);
+        let c = vec3(x, 8.2, 52.);
+        b.buf(Mat::Wood, a).tube(&[a, c], 0.04, 0.04, 6);
+        for j in 0..5 {
+            let p = a.lerp(c, 0.16 + j as f32 * 0.17);
+            let tint = [TEAL, IVORY, WINE][(i + j) % 3];
+            block(b, p - Y * 0.94, vec3(0.065, 0.98, 0.78), tint);
+            block(b, p - Y * 1.63, vec3(0.09, 0.065, 0.73), BRASS);
+        }
+    }
+}
+
+pub fn sluice(b: &mut Builder) {
+    arch(b, vec3(78., 4.06, 96.95), S, 1.78, 1.34, 0.24);
+    for x in [76.11, 79.89] {
+        block(b, vec3(x, 2., 96.96), vec3(0.18, 2., 0.12), IVORY);
+        b.hull(vec3(x - 0.18, 0., 96.84), vec3(x + 0.18, 4., 97.), Surface::Stone);
+    }
+    for (x, n) in [(33.96, W), (35.04, E)] {
+        arch(b, vec3(x, 5.12, 86.5), n, 2.55, 1.82, 0.19);
+        band(b, vec3(x, 5.24, 86.5), n, 5.7);
+    }
+    // The raised rope leads round the corner of the arcade to the
+    // matching underwater line, even with reflections turned off.
+    for x in [16., 21., 26., 31.] {
+        pane(b, vec3(x, 1.4, 83.06), N, 2.2, Pane::GothicLit);
+        band(b, vec3(x, 1.12, 83.06), N, 2.56);
+    }
+    bells::stripe(b, vec3(27.7, 1.6, 90.), vec3(27.7, 5.7, 90.), 0.065);
+    bells::stripe(b, vec3(27.7, 5.7, 90.), vec3(34., 6.2, 86.5), 0.065);
+    for z in [93.94, 106.06] {
+        let n = if z < 100. { S } else { N };
+        arch(b, vec3(26., -1.62, z), n, 2.92, 2., 0.17);
+        for x in [22., 30.] {
+            wall_lamp(b, vec3(x, 2.4, z), n);
+        }
+    }
+    for x in [67., 89.] {
+        for z in [103., 117.] {
+            b.column(vec3(x, 0., z), 4.6, 0.42);
+        }
+        b.show(Mat::Stone, vec3(x - 0.64, 4.6, 102.4), vec3(x + 0.64, 5.06, 117.6));
+        b.hull(vec3(x - 0.64, 4.6, 102.4), vec3(x + 0.64, 5.06, 117.6), Surface::Stone);
+        for z in [105., 109., 113.] {
+            b.banner(vec3(x, 4.45, z), W, 1.8, 3.22);
+        }
+    }
+}
+
+pub fn casting(b: &mut Builder) {
+    arch(b, vec3(-99.94, 10., 99.5), E, 3.6, 2.74, 0.33);
+    band(b, vec3(-99.86, 10.28, 99.5), E, 8.3);
+    for z in [87., 110.] {
+        b.banner(vec3(-100., 9.5, z), E, 2.65, 4.4);
+    }
+    // The fires are behind iron bars. A cast bell cools in its mould
+    // opposite each furnace, well clear of the pin's approach.
+    for z in [90., 99.5, 109.] {
+        let c = vec3(-115.9, 4.7, z);
+        b.solid(Mat::StoneDeep, c - vec3(0.2, 0., 2.56), c + vec3(1.4, 8.8, 2.56));
+        b.solid(Mat::StoneDeep, c + vec3(0., 8.8, -1.6), c + vec3(1., 12.3, 1.6));
+        for y in [0.5, 5.4, 8.7] {
+            band(b, c + vec3(1.44, y, 0.), E, 5.9);
+        }
+        b.show(Mat::Ember, c + vec3(1.39, 1., -1.65), c + vec3(1.44, 3.32, 1.65));
+        arch(b, c + vec3(1.49, 3.4, 0.), E, 1.78, 1.18, 0.21);
+        for i in -5..=5 {
+            block(b, c + vec3(1.5, 2.16, 0.31 * i as f32), vec3(0.05, 1.18, 0.064), IRON);
+        }
+        b.level.lamps.push(PointLight {
+            pos: c + vec3(2.7, 2., 0.),
+            color: vec3(2., 0.59, 0.23),
+            radius: 8.,
+        });
+        if z != 99.5 {
+            let p = vec3(-106., 4.7, z);
+            b.buf(Mat::StoneDeep, p)
+                .lathe(Frame3::at(p), &[(2., 0.), (2., 0.44), (1.87, 0.56), (0., 0.56)], 20, true);
+            b.buf(Mat::Gold, p).lathe(
+                Frame3::at(p),
+                &[(1.62, 0.56), (1.77, 0.68), (1.51, 0.88), (0.96, 1.7), (0.77, 2.58), (0.59, 2.82), (0., 2.94)],
+                24,
+                true,
+            );
+            round_hull(b, p, 1.95, 0.58);
+            round_hull(b, p, 1.45, 1.38);
+            round_hull(b, p, 0.89, 2.9);
         }
     }
 }

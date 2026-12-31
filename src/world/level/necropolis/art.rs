@@ -43,7 +43,7 @@ fn feather(b: &mut Builder, foot: Vec3, n: Vec3, h: f32) {
 }
 
 // The same silhouette at hand scale in the hall and life size at H.
-fn mural(b: &mut Builder, p: Vec3, n: Vec3) {
+pub(super) fn mural(b: &mut Builder, p: Vec3, n: Vec3) {
     let x = Y.cross(n);
     for j in 0..4 {
         let y = j as f32 * 0.23;
@@ -146,6 +146,7 @@ pub fn bow(b: &mut Builder) {
     }
     for z in [96., 104., 112.] {
         for (x, n) in [(60., X), (84., -X)] {
+            if x == 84. && z == 96. { continue; }
             standard(b, vec3(x, 16., z), n, 9.8, 1.43, if z == 104. { CLAY } else { LAPIS });
         }
     }
@@ -174,6 +175,14 @@ pub fn procession(b: &mut Builder) {
             standard(b, vec3(x * 0.72, 11.86, z), -Z, 7.6, 1., LAPIS);
         }
     }
+    for (p, n, span) in [
+        (vec3(-12., 0., 34.), X, 3.),
+        (vec3(22.5, 3., 84.), -Z, 2.5),
+        (vec3(79.5, 0., 28.), Z, 2.5),
+        (vec3(84., 3., 82.), -X, 2.),
+    ] {
+        portal(b, p, n, span, 6.);
+    }
     portal(b, vec3(0., 0., 48.), -Z, 4., 9.);
     portal(b, vec3(12., 0., 36.), -X, 3., 6.);
     portal(b, vec3(13.99, 0., 36.), X, 3., 6.);
@@ -185,11 +194,11 @@ pub fn procession(b: &mut Builder) {
         standard(b, vec3(26., 13.82, z), -X, 8.23, 1.64, CLAY);
         standard(b, vec3(48., 17.95, z), -X, 8., 1.34, LAPIS);
     }
-    for x in [36., 40., 44.] {
+    for x in [36., 40.] {
         standard(b, vec3(x, 16.92, 84.), -Z, 6.6, 1.18, CLAY);
     }
     portal(b, vec3(39., 8., 60.), Z, 3., 6.5);
-    for z in [29., 35., 41.] {
+    for z in [27., 41.] {
         standard(b, vec3(-12., 13., z), X, 8.6, 1.24, JADE);
         feather(b, vec3(-11.76, 1., z), X, 3.6);
     }

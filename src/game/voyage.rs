@@ -186,6 +186,9 @@ fn voyage(chapter:Chapter, sheet:&str) {
         let buttons: Vec<_> = words.collect();
         let has = |s: &str| buttons.contains(&s);
         assert!(timed || matches!(op, "go" | "jump" | "dive" | "swing"), "unknown route command {text}");
+        let victory = if op == "fight" {
+            crate::world::level::build::Flag::ALL.into_iter().find(|f| has(&format!("{f:?}")))
+        } else { None };
         let mut marker = buttons.iter().find_map(|s| s.strip_prefix('@')).map(|m| {
             let (n, label) = m.split_once('=').expect("@tick=marker");
             (n.parse::<usize>().expect("marker tick"), label)
@@ -228,6 +231,12 @@ fn voyage(chapter:Chapter, sheet:&str) {
             let mut guard = false;
             let mut strike = false;
             if op == "fight" {
+                if let Some(won) = victory
+                    && g.world.achieved(won)
+                {
+                    done = true;
+                    break;
+                }
                 if has("boss") {
                     if g.world.achieved(crate::world::level::build::Flag::ShipReady) {
                         done = true;
@@ -322,7 +331,7 @@ fn voyage(chapter:Chapter, sheet:&str) {
         if op == "fight" {
             println!("fired {fired} left {:?}", g.enemies.targets());
         }
-        if (!timed || has("clear") || has("boss")) && !done || op == "swing" && !hooked || g.player.hp <= 0. {
+        if (!timed || victory.is_some() || has("clear") || has("boss")) && !done || op == "swing" && !hooked || g.player.hp <= 0. {
             shot(&mut g, frame, Some("failure"));
             println!("{}", log.lines().rev().take(16).collect::<Vec<_>>().join("\n"));
             panic!("failed at line {}: {text}", line + 1);

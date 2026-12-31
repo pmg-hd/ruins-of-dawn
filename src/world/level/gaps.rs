@@ -88,7 +88,7 @@ impl Soup {
             }
         }
         for fig in &l.figures {
-            if fig.collider(&w.state.scales).is_some()
+            if fig.col.is_some()
                 && let Some((at, rot)) = fig.pose(&w.state.scales, &w.state.flags, w.state.time)
             {
                 transformed(&l.models[fig.model], at, rot, None);
@@ -394,6 +394,8 @@ fn openings() -> Vec<(Vec3, Vec3)> {
     if tested() == Chapter::Harbour {
         // Underpass, service stair, return lane, customs grille and lift.
         return vec![
+            (vec3(-45.5, 5.15, 44.9), vec3(0.7, 2.6, 2.)),
+            (vec3(12.5, 2.7, 86.), vec3(0.7, 2.8, 2.8)),
             (vec3(-26.5, -3.1, 53.), vec3(0.65, 1.85, 3.1)),
             (vec3(-38., 6.7, 63.5), vec3(2.1, 2.6, 0.65)),
             (vec3(-43., 1.8, 63.5), vec3(1.8, 1.9, 0.65)),
