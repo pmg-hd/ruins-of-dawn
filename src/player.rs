@@ -61,6 +61,7 @@ pub const HURT_FALL: f32 = 5.5;
 const DEADLY_FALL: f32 = 13.0;
 const SHIMMY: f32 = 1.35;
 const CLIMB: f32 = 1.6;
+const BREATH_HEIGHT: f32 = 1.43;
 /// Seconds to recover from a slippery ledge.
 pub const SLIP_TIME: f32 = 0.9;
 /// Hands keep this distance to the end of a ledge.
@@ -251,6 +252,8 @@ pub struct Player {
     blend: Vec3,
     limbs: [Limb; 4],
     up_held: f32,
+    /// Keep the approach stick from climbing straight back up as the camera turns.
+    lowering_from: Vec2,
     heal_wait: f32,
     hurt_t: f32,
     wall_t: f32,
@@ -344,6 +347,7 @@ impl Player {
             blend: Vec3::ZERO,
             limbs: Default::default(),
             up_held: 0.0,
+            lowering_from: Vec2::ZERO,
             heal_wait: 0.0,
             hurt_t: 0.0,
             wall_t: 0.0,
@@ -362,6 +366,9 @@ impl Player {
     /// Feet of the upright collision capsule. Unlike `pos` it does not swing with the legs, so the camera follows it.
     pub fn body(&self) -> Vec3 {
         self.pos + (self.tilt * Vec3::Y - Vec3::Y) * CENTER
+    }
+    pub fn can_release(&self) -> bool {
+        matches!(self.act, Act::Hang(_) | Act::Pole(_) | Act::Rope(_)) && self.state != MoveState::LedgeSlip
     }
     pub fn on_ground(&self) -> bool {
         self.grounded
@@ -583,6 +590,10 @@ impl Player {
         if self.dodge_buf > 0.0 && self.dodge_wait <= 0.0 {
             return self.start_dodge(c);
         }
+        if c.i.slide.pressed && let Some(h) = self.descent(c) {
+            self.agility.interrupt();
+            return self.lower(c, h);
+        }
         if self.try_technique(c) { return }
         if (c.i.interact.pressed || self.interact_buf > 0.0 && self.find_usable(c.w, c.ph).is_some()) && self.interact(c) {
             self.interact_buf = 0.0;
@@ -731,8 +742,8 @@ impl Player {
             && c.wish.length() < GENTLE
             && c.ph.ray(self.pos + Vec3::Y * 0.3, Vec3::NEG_Y, 1.5).is_none();
         if self.crouching || careful {
-            // Sneaking never falls: she lowers herself to the ledge, or stops at the edge.
-            if let Some(h) = self.ledge_below(c) {
+            // A gentle thumb stops here. Only a deliberate crouch or descent lowers her.
+            if self.crouching && let Some(h) = self.ledge_below(c) {
                 return self.lower(c, h);
             }
             let back = c.ph.move_capsule(self.pos, RADIUS, CROUCH_HEIGHT, -self.vel * c.dt * 1.5, true);
@@ -748,6 +759,10 @@ impl Player {
         // The level's reachable gaps are authored for a running takeoff.
         self.vel = self.vel.clamp_length_max(RUN) + flat(self.carrier);
         self.set(MoveState::Fall);
+    }
+
+    pub fn depth(&self, w: &World) -> f32 {
+        w.swim_surface(self.pos).map_or(0.0, |surface| (surface - self.pos.y - BREATH_HEIGHT).max(0.0))
     }
 
     /// Hold crouch to dive, release to float. Jump accelerates ascent and
@@ -766,7 +781,7 @@ impl Player {
         self.grapple_at = None;
         self.coyote = 0.0;
         let depth = surface - self.pos.y;
-        if depth <= 1.43 {
+        if depth <= BREATH_HEIGHT {
             self.air = (self.air + c.dt * 1.7).min(1.0);
             if self.jump_buf > 0.0 || c.i.jump.held && c.wish.length() > 0.3 {
                 self.vel = flat(self.vel);
@@ -1203,6 +1218,44 @@ impl Player {
             (q.distance(self.pos) < 0.7 && c.wish.dot(l.normal) > 0.1 && Self::fits(c.ph, s)).then_some(h)
         })
     }
+    /// From the dry side of a lip, look back at its face with the same
+    /// probes used by a jumping grab. Prefer the rungs over their masonry.
+    fn descent(&self, c: &Ctx) -> Option<Hold> {
+        let dir = if c.wish.length() > 0.2 { c.wish.normalize() } else { yaw_dir(self.yaw) };
+        let feet = self.pos - Vec3::Y * HANG_DROP;
+        let safe = |h| {
+            let Some(s) = self.spot(c.w, h) else { return false };
+            let lip = s.feet + Vec3::Y * HANG_DROP - s.normal * WALL_GAP;
+            let delta = lip - self.pos;
+            let out = delta.dot(s.normal);
+            if dir.dot(s.normal) < 0.55 || delta.y.abs() > 0.24 || !(-0.31..0.82).contains(&out)
+                || delta.dot(right_of(s.normal)).abs() > 0.32 {
+                return false;
+            }
+            let over = s.feet.with_y(self.pos.y + 0.35);
+            let start = self.pos + Vec3::Y * 0.35;
+            // No passing through rails, shallow steps, stacked decks or overhangs.
+            Self::fits(c.ph, s) && c.ph.ray(start, over - start, start.distance(over)).is_none()
+                && c.ph.ray(over, -Vec3::Y, over.y - s.feet.y).is_none()
+        };
+        for (i, w) in c.w.walls.iter().enumerate() {
+            if w.top_exit && (w.center.y + w.half_h - self.pos.y).abs() < 0.24 {
+                let h = Self::on_wall(c.w, i, feet.with_y(w.center.y + w.half_h - HANG_DROP));
+                if safe(h) { return Some(h) }
+            }
+        }
+        for (i, l) in c.w.ledges.iter().enumerate() {
+            if l.top && (l.a.y - self.pos.y).abs() < 0.24 && l.normal.dot(dir) > 0.55 {
+                let h = Self::on_ledge(c.w, i, self.pos);
+                if safe(h) { return Some(h) }
+            }
+        }
+        [0.32, 0.82, 1.26].into_iter().find_map(|reach| {
+            let h = self.rim(c, feet + dir * reach, -dir, HANG_DROP - 0.19..HANG_DROP + 0.2)?;
+            safe(h).then_some(h)
+        })
+    }
+
     fn find_wall(&self, c: &Ctx, reach: f32) -> Option<Hold> {
         let p = self.body();
         c.w.walls.iter().enumerate().find_map(|(i, l)| {
@@ -1232,6 +1285,7 @@ impl Player {
     fn let_go(&mut self) {
         self.act = Act::Free;
         self.rope = None;
+        self.lowering_from = Vec2::ZERO;
         self.up_held = 0.0
     }
 
@@ -1274,12 +1328,12 @@ impl Player {
 
     /// From standing on the edge to hanging from it.
     fn lower(&mut self, c: &mut Ctx, h: Hold) {
-        let Some(s) = self.spot(c.w, h) else { return };
         (self.vel, self.grounded, self.crouching, self.stride) = (Vec3::ZERO, false, false, 0.0);
+        self.lowering_from = c.i.mv.normalize_or_zero();
         self.plant(c, h);
         c.sfx(Sfx::Climb, self.pos);
         self.start_path(
-            Path { from: self.pos, yaw: self.yaw, to: h, t: 0.0, dur: 0.5, arc: s.normal * 0.25 + Vec3::Y * 0.2 },
+            Path { from: self.pos, yaw: self.yaw, to: h, t: 0.0, dur: 0.55, arc: Vec3::ZERO },
             MoveState::LedgeHang,
             0.0,
         );
@@ -1293,18 +1347,25 @@ impl Player {
         };
         self.act = Act::Hang(h);
         let Some(s) = self.hold_at(c, h) else { return self.fall(None) };
+        if c.i.slide.pressed || c.i.crouch.pressed || c.i.dodge.pressed {
+            self.agility.interrupt();
+            self.dodge_buf = 0.0;
+            return self.fall(Some(h));
+        }
         if self.state == MoveState::LedgeSlip {
             return self.slipping(c, h);
         }
         let stick = c.wall_stick(s.normal);
-        if c.i.crouch.pressed || c.i.dodge.pressed {
-            self.dodge_buf = 0.0;
-            return self.fall(Some(h));
-        }
         if self.jump_buf > 0.0 {
             self.jump_buf = 0.0;
             return self.jump_from(c, h, s, stick);
         }
+        let stick = if self.lowering_from.dot(c.i.mv) > 0.18 {
+            Vec2::ZERO
+        } else {
+            self.lowering_from = Vec2::ZERO;
+            stick
+        };
         match h {
             Hold::Ledge { i, s: at } => self.shimmy(c, i, at, s, stick),
             Hold::Rim { .. } => self.shimmy_rim(c, h, s, stick),
@@ -1677,7 +1738,14 @@ impl Player {
         let k = (p.t / p.dur).min(1.0);
         let jumping = self.state == MoveState::Jump;
         let before = self.pos;
-        self.pos = p.from.lerp(s.feet, if jumping { k } else { smooth(k) }) + p.arc * (4.0 * k * (1.0 - k));
+        if self.state == MoveState::LedgeHang {
+            // Turn across the sill first. A straight diagonal would pass through the wall.
+            let out = smooth((k / 0.57).min(1.));
+            let down = smooth(((k - 0.38) / 0.62).max(0.));
+            self.pos = p.from.lerp(s.feet, out).with_y(p.from.y + (s.feet.y - p.from.y) * down);
+        } else {
+            self.pos = p.from.lerp(s.feet, if jumping { k } else { smooth(k) }) + p.arc * (4.0 * k * (1.0 - k));
+        }
         self.vel = (self.pos - before) / c.dt;
         let yaw = if jumping && k < 0.7 && flat(self.vel).length() > 2.0 { dir_yaw(self.vel) } else { dir_yaw(-s.normal) };
         self.yaw = if jumping { turn(self.yaw, yaw, 13.0 * c.dt) } else { wrap(p.yaw + wrap(yaw - p.yaw) * smooth(k)) };
@@ -1812,7 +1880,8 @@ impl Player {
         let Some(axis) = self.place_on_pole(c.w, s) else { return self.fall(None) };
         self.pos += self.blend;
         self.yaw = turn(self.yaw, dir_yaw(s.dir), 12.0 * c.dt);
-        if c.i.crouch.pressed || c.i.dodge.pressed {
+        if c.i.slide.pressed || c.i.crouch.pressed || c.i.dodge.pressed {
+            self.agility.interrupt();
             self.dodge_buf = 0.0;
             return self.fall(None);
         }
@@ -1895,6 +1964,10 @@ impl Player {
         if self.jump_buf > 0.0 {
             self.jump_buf = 0.0;
             return self.release(c, true);
+        }
+        if c.i.slide.pressed {
+            self.agility.interrupt();
+            return self.fall(None);
         }
         if c.i.crouch.pressed || c.i.dodge.pressed {
             self.dodge_buf = 0.0;
@@ -2169,6 +2242,10 @@ impl Player {
             }
             if self.find_block(c.w).is_some() {
                 return Some("prompt.push");
+            }
+            // Keep the ring visible on the run-up. At rest the edge gets priority.
+            if self.grounded && (self.grapple_at.is_none() || self.vel.length() < 1.) && self.descent(c).is_some() {
+                return Some("prompt.lower");
             }
         }
         self.grapple_at.map(|_| "prompt.grapple")
@@ -2916,6 +2993,56 @@ mod tests {
         assert_eq!(r.p.state, Fall);
     }
     #[test]
+    fn lower_on_request_then_drop_without_impulse() {
+        for marked in [true, false] {
+            for z in [1.32, 1.62, 1.98, 2.09] {
+                let mut r = Rig::new(vec3(0., 4., z));
+                let (lo, hi) = (vec3(-3., 0., -2.), vec3(3., 4., 2.));
+                if marked { r.block(lo, hi); } else { r.solid(lo, hi); }
+                r.run(3, IDLE);
+                assert_eq!(r.p.prompt, Some("prompt.lower"), "marked {marked}, z {z}");
+                r.press(slide);
+                for _ in 0..60 {
+                    r.run(1, IDLE);
+                    assert!(r.p.pos.y >= 3.99 || r.p.pos.z >= 2.1);
+                }
+                assert_eq!(r.p.state, LedgeHang);
+                assert!((r.p.pos.z - (2. + WALL_GAP)).abs() < 0.02);
+                r.let_go(slide).run(1, IDLE).press(slide).run(1, IDLE);
+                assert_eq!((r.p.state, r.p.vel), (Fall, Vec3::ZERO));
+                r.run(65, IDLE);
+                assert!(r.p.on_ground() && r.p.pos.y < 0.01 && !r.seen.contains(&Slide));
+            }
+        }
+    }
+
+    #[test]
+    fn ladder_has_priority_and_approach_does_not_reverse_the_descent() {
+        let mut r = Rig::new(vec3(0., 4., 1.53));
+        r.block(vec3(-3., 0., -2.), vec3(3., 4., 2.));
+        r.w.walls.push(ClimbWall { center: vec3(0., 2., 2.12), normal: Vec3::Z, half_w: 0.5, half_h: 2., top_exit: true });
+        r.run(2, IDLE).press(slide).run(70, FWD);
+        assert_eq!(r.p.state, WallClimb);
+        assert!((r.p.pos.y - (4. - HANG_DROP)).abs() < 0.02);
+        r.run(2, IDLE).run(42, FWD);
+        assert!(r.p.pos.y < 1.1);
+        r.until(Ground, 60, FWD);
+        assert!(r.p.pos.y < 0.01);
+    }
+
+    #[test]
+    fn rail_or_shallow_step_never_offers_a_descent() {
+        for rail in [true, false] {
+            let mut r = Rig::new(vec3(0., 4., 1.5));
+            r.block(vec3(-3., 0., -2.), vec3(3., 4., 2.));
+            if rail { r.solid(vec3(-2., 4., 1.92), vec3(2., 5., 2.)); }
+            else { r.solid(vec3(-2., 0., 2.), vec3(2., 3.8, 4.)); }
+            r.run(3, IDLE);
+            assert_ne!(r.p.prompt, Some("prompt.lower"));
+        }
+    }
+
+    #[test]
     fn crouching_never_falls_off() {
         let mut r = Rig::new(vec3(0.0, 4.0, 0.0));
         r.solid(vec3(-2.0, 0.0, -2.0), vec3(2.0, 4.0, 2.0));
@@ -2943,7 +3070,9 @@ mod tests {
         assert!(r.p.pos.y < 3.9, "a firm push goes over the edge");
         let mut r = rig(Device::Touch);
         r.ledge(vec3(-2.0, 4.0, 2.0), vec3(2.0, 4.0, 2.0), Vec3::Z);
-        r.until(LedgeHang, 250, gentle);
+        r.run(250, gentle);
+        assert!(r.p.on_ground() && r.p.prompt == Some("prompt.lower"));
+        r.press(slide).until(LedgeHang, 5, gentle);
         let mut r = rig(Device::KeyboardMouse);
         r.run(250, gentle);
         assert!(r.p.pos.y < 0.1, "other devices keep walking off");
@@ -3097,6 +3226,19 @@ mod tests {
     }
 
     // ---------- Poles and grapple ----------
+    #[test]
+    fn slide_releases_even_a_pumped_rope_or_pole() {
+        let mut bar = Rig::void(Vec3::ZERO);
+        bar.solid(vec3(-2., -1., -4.), vec3(2., 0., 1.));
+        bar.w.poles.push(Pole { a: vec3(-1.5, 2.6, 3.6), b: vec3(1.5, 2.6, 3.6) });
+        while bar.p.pos.z < 0.9 { bar.run(1, FWD); }
+        bar.press(jump).until(PoleSwing, 60, FWD);
+        for mut r in [bar, rope(5.5)] {
+            r.run(21, FWD).press(slide).run(1, IDLE);
+            assert_eq!((r.p.state, r.p.vel, r.p.rope), (Fall, Vec3::ZERO, None));
+        }
+    }
+
     #[test]
     fn swings_on_a_pole_and_launches_far() {
         let mut r = Rig::void(vec3(0.0, 0.0, 0.0));

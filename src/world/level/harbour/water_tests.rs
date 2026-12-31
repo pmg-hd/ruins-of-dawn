@@ -25,6 +25,27 @@ fn advance(p: &mut Player, i: &Input, w: &mut World, ph: &mut Physics) {
 }
 
 #[test]
+fn the_market_ladder_can_be_taken_from_above() {
+    let (mut w, mut ph) = port();
+    let mut p = Player::new(vec3(-26.48, 9., 74.), dir_yaw(Vec3::X));
+    let mut input = Input::default();
+    for _ in 0..4 { advance(&mut p, &input, &mut w, &mut ph); }
+    assert!(p.on_ground(), "{:?}", p.pos);
+    input.slide.pressed = true;
+    for _ in 0..42 {
+        advance(&mut p, &input, &mut w, &mut ph);
+        input.consume();
+    }
+    assert_eq!(p.state, MoveState::WallClimb, "{:?}", p.pos);
+    input.mv = -Vec2::Y;
+    for _ in 0..100 {
+        advance(&mut p, &input, &mut w, &mut ph);
+        if p.on_ground() { break }
+    }
+    assert!(p.on_ground() && (p.pos.y - 5.1).abs() < 0.05, "{:?} {:?}", p.pos, p.state);
+}
+
+#[test]
 fn customs_arch_is_clear_both_ways_across_the_towline() {
     let (mut w, mut ph) = port();
     let mut dive = Input { mv: Vec2::Y, ..Default::default() };

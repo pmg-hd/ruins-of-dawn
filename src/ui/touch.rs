@@ -308,8 +308,10 @@ pub fn wanted(s: &Situation, crouched: bool, moving: bool) -> [Option<Want>; SLO
         s.state,
         Ground | Jump | Fall | Land | HardLand | Dodge | Melee | Hurt | Guard | Slide | AirKick
     );
-    let holding = matches!(s.state, LedgeHang | LedgeShimmy | WallClimb | PoleSwing);
-    if (moving || s.fight) && matches!(s.state, Ground | Land | Slide | Guard | Melee) {
+    let holding = matches!(s.state, LedgeHang | LedgeShimmy | WallClimb | PoleSwing | GrappleSwing);
+    if s.prompt == Some("prompt.lower") {
+        out[SWEEP] = Some(press(Action::Slide, Some("prompt.lower")));
+    } else if (moving || s.fight) && matches!(s.state, Ground | Land | Slide | Guard | Melee) {
         out[SWEEP] = Some(press(Action::Slide, Some("ui.touch.slide")));
     }
     if hands_free && s.fight {
@@ -708,7 +710,7 @@ pub mod tests {
                 state,
                 Ground | Jump | Fall | Land | HardLand | Dodge | Melee | Hurt | Guard | Slide | AirKick
             );
-            let holding = matches!(state, LedgeHang | LedgeShimmy | WallClimb | PoleSwing);
+            let holding = matches!(state, LedgeHang | LedgeShimmy | WallClimb | PoleSwing | GrappleSwing);
             assert_eq!(on(&calm).contains(&DODGE), holding, "{state:?}");
             assert_eq!(on(&fight).contains(&ATTACK), free, "{state:?}");
             assert_eq!(on(&fight).contains(&DODGE), free || holding, "{state:?}");
@@ -757,7 +759,7 @@ pub mod tests {
             floor: 1.0,
             ..CALM
         };
-        assert!(!on(&rope).contains(&DODGE));
+        assert!(on(&rope).contains(&DODGE));
         let landing = Situation {
             state: Fall,
             hard_landing: true,

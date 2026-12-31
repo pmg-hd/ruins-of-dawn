@@ -779,7 +779,8 @@ fn the_invisible_stick_is_shown_until_it_is_found() {
 #[test]
 fn touch_buttons_and_their_names_stay_on_screen() {
     use touch::{Situation, tests::CALM};
-    const PROMPTS: [&str; 12] = [
+    const PROMPTS: [&str; 13] = [
+        "prompt.lower",
         "combat.prompt_yank",
         "prompt.chest",
         "prompt.climb",

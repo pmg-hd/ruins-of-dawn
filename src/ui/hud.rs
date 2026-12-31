@@ -226,12 +226,27 @@ impl HudState {
         self.draw_reticle(p, h);
         self.draw_boss(p);
         self.draw_prompt(p, icons, layout);
+        if h.can_release && icons.device != Device::Touch {
+            let below = if self.prompt.value.is_some() { 54. } else { 0. };
+            pill(p, Some((icons, Icon::Do(Action::Slide))), t("ui.touch.drop"),
+                (vec2(p.w * 0.5 + 132., p.h * 0.5 + 40. + below), Align::Left), (220., 48.));
+        }
     }
 
     fn draw_agility(&self, p: &mut Painter, origin: Vec2, h: &Hud, icons: &IconSet) {
         if let Some(air) = h.air {
             let color = if air < 0.22 { theme::DANGER } else { vec4(0.39, 0.94, 1.0, 1.0) };
-            p.capsule(origin, origin + vec2(181., 0.), 23.0, theme::NIGHT.with_w(0.8));
+            let length = if h.depth > 0.0 { 252. } else { 181. };
+            p.capsule(origin, origin + vec2(length, 0.), 23.0, theme::NIGHT.with_w(0.8));
+            if h.depth > 0.0 {
+                let at = origin + vec2(192., 0.);
+                let ink = vec4(0.60, 0.96, 1.0, 1.0);
+                for side in [-1., 1.] {
+                    p.capsule(at + vec2(side * 5., 1.), at - vec2(0., 4.), 2.5, ink);
+                }
+                p.capsule(at + vec2(0., 5.), at - vec2(0., 3.), 2.5, ink);
+                p.text(origin + vec2(252., 0.), Align::Right, &sans(16.).color(ink), &format!("{:.1} m", h.depth.max(0.1)));
+            }
             p.text(origin, Align::Left, &sans(16.).color(color), t("ui.hud.air"));
             let start = origin + vec2(46., 0.);
             p.capsule(start, start + vec2(130., 0.), 7., theme::MIST.with_w(0.3));
@@ -712,6 +727,7 @@ pub fn prompt_action(key: &str) -> Action {
     let named = |name: &str| match Icon::from_name(name) {
         Some(Icon::Do(a)) => Some(a),
         _ if matches!(name, "climb" | "launch" | "leap" | "release_rope") => Some(Action::Jump),
+        _ if name == "lower" => Some(Action::Slide),
         _ if name.contains("yank") => Some(Action::Grapple),
         _ => None,
     };

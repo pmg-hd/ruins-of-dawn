@@ -84,6 +84,9 @@ pub enum UiAction {
 pub struct Hud {
     pub cutaway: bool,
     pub air: Option<f32>,
+    /// Metres remaining before she can breathe.
+    pub depth: f32,
+    pub can_release: bool,
     pub hp: f32,
     pub medkits: u32,
     pub arms: Arsenal,

@@ -194,7 +194,7 @@ impl Thumbs {
                 (self.crouch_on, self.exposed) = (!self.crouch_on, 0.0);
                 None
             }
-            Does::Drop => Some(Cue::Press(Action::Dodge)),
+            Does::Drop => Some(Cue::Press(if self.state == MoveState::GrappleSwing { Action::Slide } else { Action::Dodge })),
         }
     }
     /// Presses a button and releases it at once.

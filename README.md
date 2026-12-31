@@ -31,7 +31,7 @@ Options and checkpoints last until you quit. Your regular saves stay untouched. 
 | Move / look | WASD / mouse | Left / right stick |
 | Jump, climb up | Space | A |
 | Sprint | Shift | Click left stick |
-| Slide tackle | C | Click right stick |
+| Slide tackle, lower over an edge, let go | C | Click right stick |
 | Dodge | Ctrl | B |
 | Interact, push, recover grip | E | X |
 | Grapple | R or middle mouse | Y |
@@ -45,6 +45,10 @@ Options and checkpoints last until you quit. Your regular saves stay untouched. 
 | Lamp | L | View |
 | Pause | Esc | Menu |
 | Full screen or window | Alt+Enter, F11 | — |
+
+**Descent.** Face a drop or the top of a ladder. Tap C when offered to turn and hang.
+Release the direction, then climb or tap C again to let go without launching.
+Space still jumps. X and Ctrl still release a hold. On touch use the labelled buttons.
 
 **Swimming.** In deep water hold X to dive, release to float and use Space to climb out.
 On a gamepad tap D-pad down to dive and tap again to float. Use A to surface and climb.

@@ -136,7 +136,7 @@ pub fn materials(gpu: &Gpu, r: &mut Renderer, chapter: Chapter) -> BTreeMap<Mat,
             Mat::Tiles => Material { base: tiles, shade: vec3(0.68, 0.54, 0.7), ..base },
             Mat::Pane => Material { base: panes, emissive_tex: panes_glow, emissive: vec3(1.1, 1.1, 1.1), alpha: Alpha::Cutout, shade: vec3(0.68, 0.6, 0.76), ..base },
             Mat::Cloth => Material { double_sided: true, shade: vec3(0.7, 0.62, 0.76), ..base },
-            Mat::Water => Material { color: vec4(0.2, 0.62, 0.74, 1.0), shading: Shading::Water, ..base },
+            Mat::Water => Material { color: vec4(0.2, 0.62, 0.74, 1.0), shading: Shading::Water, double_sided: true, ..base },
         }
     };
     let list: Vec<(Mat, Material)> = Mat::ALL.into_iter().map(|m| {

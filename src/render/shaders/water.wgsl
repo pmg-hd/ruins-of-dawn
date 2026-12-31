@@ -109,7 +109,26 @@ fn mirror_ray(p: vec3f, r: vec3f, far_color: vec3f) -> vec3f {
     return mix(far_color, mirror, k * 0.91);
 }
 
+// Looking up through the interface. Outside the cone of transmitted
+// daylight the underside reflects the pool. Narrow moving ribbons break
+// the silhouette of the meniscus even in the cheapest preset.
+fn underside(in: VsOut, v: vec3f) -> Water {
+    let uv = in.world.xz * vec2f(0.21, 0.37);
+    let t = g.eye.w;
+    let a = noise(uv + t * vec2f(0.037, -0.014));
+    let b = noise(uv.yx * 1.34 - t * vec2f(0.026, 0.018) + a.rg * 0.24);
+    let n = normalize(vec3f((a.r + b.g - 1.0) * 0.24, 1.0, (a.g + b.r - 1.0) * 0.23));
+    let window = smoothstep(0.55, 0.76, -dot(n, v));
+    let crest = 1.0 - smoothstep(0.012, 0.098, abs(a.g + b.g - 1.0));
+    let fade = 1.0 - smoothstep(4.0, 21.0, distance(g.eye.xyz, in.world));
+    let light = mix(vec3f(0.025, 0.23, 0.30), vec3f(0.30, 0.83, 0.87), a.r * 0.48 + b.g * 0.28 + window * 0.24);
+    let gleam = vec3f(0.40, 0.77, 0.69) * crest * (0.18 + b.r) * fade;
+    let opacity = mix(0.93, 0.30, window) + 0.17 * crest * window;
+    return Water(light + gleam, opacity * mat.color.a * in.color.a);
+}
+
 fn water(in: VsOut, v: vec3f) -> Water {
+    if v.y < 0.0 { return underside(in, v); }
     if g.misc.y < 0.5 { return classic_water(in, v); }
     let p = in.world.xz;
     let t = g.eye.w;
@@ -151,7 +170,6 @@ fn water(in: VsOut, v: vec3f) -> Water {
     }
     slope *= 0.24 + near * 0.76;
     let n = normalize(vec3f(slope.x, 1.0, slope.y));
-    let under = v.y < 0.0;
     let r = reflect(-v, n);
     let shadow = sun_visibility(in.world, vec3f(0.0, 1.0, 0.0), 0.0);
     let sky = sky_color(normalize(vec3f(r.x, abs(r.y) + 0.02, r.z)));
@@ -171,7 +189,7 @@ fn water(in: VsOut, v: vec3f) -> Water {
         let source = textureSampleLevel(opaque_scene, smp, safe, 0.0);
         bottom = source.rgb * exp(-vec3f(0.32, 0.078, 0.04) * min(12.0, thickness));
         transmission = 1.0 - smoothstep(0.0, 8.5, thickness);
-        if !under && dist < 65.0 && r.y > 0.0 {
+        if dist < 65.0 && r.y > 0.0 {
             bounce = mirror_ray(in.world, r, bounce);
         }
     }
@@ -196,9 +214,5 @@ fn water(in: VsOut, v: vec3f) -> Water {
     c = mix(c, light * vec3f(0.82, 0.98, 1.0), foam * 0.76);
     var alpha = max(foam, max(fresnel, 0.37 + 0.45 * smoothstep(0.05, 3.5, depth)));
     if g.misc.y > 2.5 { alpha = 0.91; }
-    if under {
-        c = mix(vec3f(0.014, 0.21, 0.24), light * vec3f(0.26, 0.74, 0.77), a.r * b.g);
-        alpha = mix(0.88, 0.32, smoothstep(0.54, 0.75, abs(dot(v, n))));
-    }
     return Water(c, alpha * mat.color.a * in.color.a);
 }
