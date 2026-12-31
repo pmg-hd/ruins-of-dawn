@@ -45,7 +45,7 @@ Free climbing opens ways nobody planned. That is fine as long as they do not ski
 ### Water and moving floors
 
 - Use `Builder::water_rect` for a flat surface. Only add a matching `Level::pools` volume when the bed and all exits are safe to swim. Change [water.wgsl](../../../src/render/shaders/water.wgsl) once for the whole game. A rope or opening must read on Very low.
-- Check a submerged passage down its centre and near each side wall in both directions with the capsule moving. Rays alone miss posts, camera turns and hands reaching around a clapper. Test breathing, exhaustion and a dry restart.
+- Test both directions with the capsule moving, down the centre and near each side wall. Start the return at the dry checkpoint. A wider dock can keep her walking along its edge even when the tunnel is clear. Check the step into water, air, exhaustion, turning room, use prompts and the climb out.
 - Drive a moving mesh and its hull from the same pose. Check both endpoints on reload, the approach while it moves and the return after it has gone. A decorative part can obstruct its own use ray.
 
 ## 4. Measures

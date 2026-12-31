@@ -99,21 +99,25 @@ pub fn shed(b: &mut Builder) {
     let tinted = PAINT[7];
     wall(b, Mat::Plaster, tinted, vec3(-27., -5., 42.), vec3(-26., 11.5, 64.), &[(50., 56., 0., -1.35)]);
     wall(b, Mat::Plaster, tinted, vec3(-46., -5., 42.), vec3(-45., 11.5, 64.), &[]);
-    wall(b, Mat::Plaster, tinted, vec3(-45., -5., 42.), vec3(-27., 11.5, 43.), &[]);
+    // Leave the full 9 × 8 m dry bay behind the return line from the
+    // checkpoint. A capsule walking straight back must drop into water.
+    let back = 42.5;
+    wall(b, Mat::Plaster, tinted, vec3(-45., -5., 42.), vec3(-27., 11.5, back), &[]);
     wall(b, Mat::Plaster, tinted, vec3(-45., -5., 63.), vec3(-27., 11.5, 64.), &[(-44.7, -41.3, 0., 3.6), (-40., -36., 4.1, 9.2)]);
     for z in [45.6, 48.5, 51.6, 54.4, 57.5, 60.4] {
         pane(b, vec3(-25.95, 4.5, z), E, 1.94, Pane::GothicLit);
     }
     roof(b, vec2(-46., 42.), vec2(-26., 64.), 11.5, 0.33, 0.32);
-    b.hull(vec3(-45., 11.5, 43.), vec3(-27., 11.85, 63.), Surface::Wood);
+    b.hull(vec3(-45., 11.5, back), vec3(-27., 11.85, 63.), Surface::Wood);
     b.area = Area::Store;
-    pool(b, (-45., -27.), (43., 63.));
+    // Seat the bed under both end walls so a ray along the floor joint
+    // cannot miss both the stone and the masonry.
+    pool(b, (-45., -27.), (back - 0.08, 63.08));
     // Sheltered dry bay, a low loading roof and a narrow route round the cargo.
-    planks(b, vec3(-45., -0.46, 43.), vec3(-35., 0., 53.));
+    planks(b, vec3(-45., -0.46, back), vec3(-35., 0., 53.));
     planks(b, vec3(-45., -0.45, 53.), vec3(-41., 0., 63.));
-    // The eastern nine by eight metres are dry. A second way past the
-    // nest runs over the loading roof, keeping the ladder and exits quiet.
-    planks(b, vec3(-35., -0.42, 43.), vec3(-27., 0., 51.));
+    // The quiet route past the nest runs over the loading roof.
+    planks(b, vec3(-35., -0.42, back), vec3(-27., 0., back + 8.));
     for z in [44.7, 45.8, 49.6] {
         goods(b, "barrel", vec3(-27.94, 0., z), 0.45, 0.76);
     }
@@ -133,7 +137,7 @@ pub fn shed(b: &mut Builder) {
         b.hull(p - vec3(r * 0.72, 0., r * 0.72), p + vec3(r * 0.72, 0.55, r * 0.72), Surface::Wood);
     }
     crate_box(b, vec3(-31., 0., 43.1), vec3(-29.3, 1.25, 44.4));
-    planks(b, vec3(-45., 2.35, 43.), vec3(-37., 2.7, 47.));
+    planks(b, vec3(-45., 2.35, back), vec3(-37., 2.7, 47.));
     for x in [-44.6, -37.5] {
         post(b, vec3(x, MUD, 46.6), 2.32);
     }
@@ -146,7 +150,7 @@ pub fn shed(b: &mut Builder) {
             post(b, vec3(x, foot, z), 10.66);
         }
     }
-    for (pos, n) in [(vec3(-27., 4.3, 50.), W), (vec3(-45., 4., 50.), E), (vec3(-34., 5.4, 63.), S), (vec3(-40., 4.8, 43.), N)] {
+    for (pos, n) in [(vec3(-27., 4.3, 50.), W), (vec3(-45., 4., 50.), E), (vec3(-34., 5.4, 63.), S), (vec3(-40., 4.8, back), N)] {
         wall_lamp(b, pos, n);
         light(b, pos + n * 1.6, LAMP * 1.25, 9.);
     }

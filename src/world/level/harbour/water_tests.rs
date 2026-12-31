@@ -45,6 +45,27 @@ fn customs_arch_is_clear_both_ways_across_the_towline() {
 }
 
 #[test]
+fn the_shed_checkpoint_has_a_clear_return_dive() {
+    let (mut w, mut ph) = port();
+    w.restore(3, &mut ph);
+    let mut p = Player::new(w.checkpoints[3].pos, dir_yaw(Vec3::X));
+    let mut input = Input { mv: Vec2::Y, ..Default::default() };
+    let mut crossed = false;
+    for _ in 0..470 {
+        input.crouch.held = p.state == MoveState::Swim && p.pos.x < -23.3;
+        input.jump.pressed = !input.jump.held && p.pos.x > -20.4;
+        input.jump.held = p.pos.x > -20.4;
+        advance(&mut p, &input, &mut w, &mut ph);
+        crossed |= p.pos.x > -26. && p.pos.y < -1.35 && p.state == MoveState::Swim;
+        if p.pos.x > -18. && p.on_ground() {
+            assert!(crossed && p.hp == 1.);
+            return;
+        }
+    }
+    panic!("return from the shed stopped at {:?} {:?}", p.pos, p.state);
+}
+
+#[test]
 fn the_submerged_clapper_can_be_released_from_both_sides() {
     let (mut w, mut ph) = port();
     for dx in [-1.1, 0.0, 1.1] {
