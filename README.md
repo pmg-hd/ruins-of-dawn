@@ -73,8 +73,10 @@ moving and Guard in a fight. Tap Attack at close range or in midair to strike, o
 The full layout has separate attack buttons. The sprint setting applies to both layouts.
 
 ## Kaia's atlas
-Take the Heart of Dawn at the end of the prologue to open the map. From there you can return to Aethra,
-explore the Buried Court, sail to Marenza or visit the Dune Necropolis in any order. The eight grey pins have previews only.
+Take the Heart of Dawn at the end of the prologue to open the map. You can revisit Aethra, explore the Buried Court
+or choose any of the ten expeditions. All twelve destinations are playable.
+Finishing a trip shows elapsed play time, personal best when available, secrets, gems, falls, guardians defeated,
+shots and accuracy. Continue returns you to the map.
 Open the map from the pause menu to leave an expedition at its latest checkpoint. New Game starts a separate
 save. Use Switch save on the title screen to go back to an earlier one.
 

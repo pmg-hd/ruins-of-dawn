@@ -310,13 +310,8 @@ impl World {
         }
         for rotor in &self.level.rotors {
             if near(rotor.hub, 210.) {
-                let angle = if self.state.has(rotor.drive) { t * rotor.speed } else { 0. };
-                put(s.models[rotor.model], rotor.hub, Quat::from_axis_angle(rotor.axis, angle));
+                put(s.models[rotor.model], rotor.hub, rotor.rotation(t,self.state.has(rotor.drive)));
             }
-        }
-        if let Some((model,hub))=self.level.flywheel {
-            let phase=if self.state.has(super::Flag::Thaw){t*0.65}else{0.};
-            put(s.models[model],hub,Quat::from_rotation_z(phase));
         }
         for (g, open) in self.level.gates.iter().zip(&self.state.gates) {
             // The great door shows from the landing meadow.

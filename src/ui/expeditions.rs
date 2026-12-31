@@ -314,6 +314,8 @@ impl Ui {
             return;
         }
         let book = &mut self.settings.passport;
+        let mut record = false;
+        let result = (run.stats, run.secrets, run.gems);
         if cleared {
             let entry = book.entries.entry(c).or_default();
             if entry.stamp.is_none() {
@@ -322,6 +324,7 @@ impl Ui {
             entry.finished = true;
             let time = run.stats.seconds;
             if entry.timed && time > 0.0 && entry.best.is_none_or(|best| time < best) {
+                record = entry.best.is_some();
                 entry.best = Some(time);
             }
             entry.timed = false;
@@ -333,6 +336,9 @@ impl Ui {
         book.on_map = true;
         self.settings.put_run(run);
         self.show_map();
+        if cleared && result.0.seconds > 0. {
+            self.atlas.finish = Some(super::atlas::Finish { stats: result.0, secrets: result.1, gems: result.2, record });
+        }
         self.atlas.save_error = self.persistent && !self.settings.save();
     }
 }

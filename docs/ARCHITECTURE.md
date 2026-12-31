@@ -84,7 +84,7 @@ narrows the eyelids independently of that motion. The upper hem, shorts, gloves,
 The trigger sits at 1.38 stick radii. A return below 0.86 releases it. `Settings.sprint` persists Hold, Toggle or Off.
 The latch belongs to the player. A respawn clears it. The HUD reads the same stamina value used by the controller.
 
-- The normal run is 5.2 m/s. Sprint reaches 7.2 m/s for 4.5 seconds on a full bar. A running takeoff keeps the original
+- The normal run is 5.2 m/s. Sprint reaches 8.6 m/s for 7.5 seconds on a full bar. A running takeoff keeps the original
   reach of traversal jumps. Standing still or pressing into a wall costs nothing.
 - A slide uses 18% stamina and the crouched capsule for up to 0.52 s. It can lead into a jump at 0.15 s, guard at
   0.23 s or a strike at 0.24 s if there is headroom. It does not grant dodge immunity.
@@ -150,7 +150,7 @@ Use `--script "0-108:mv=0,1;0-60:sprint;64:slide;79-105:jump;86:melee"` at check
   `passport` stores completion, timing, origin and map state for that save. New Game moves the old slot to `other_slots`.
   The first migration keeps a copy in `settings.pre-atlas.json`. A later chapter in an old save grants atlas access.
   Reaching the last prologue checkpoint alone leaves it locked.
-- `ui/atlas` maps stable destination keys to optional playable chapters. Planned pins have no travel target.
+- `ui/atlas` maps stable destination keys to optional playable chapters. All twelve pins have travel targets. Completed trips open a one-shot results panel before the atlas accepts travel input.
   Keep availability separate from completion and never infer a discovery percentage from a checkpoint.
   `cargo test --lib atlas_screenshots -- --ignored` writes GPU previews to `target/levels/`.
 - `chapter.rs` lists them. `world/level/mod.rs` builds the level of one, and its `Rules` say which flags open what and where the relic is.

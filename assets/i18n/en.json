@@ -354,6 +354,8 @@
   "ui.stats.gems": "Gems",
   "ui.stats.kills": "Guardians defeated",
   "ui.stats.secrets": "Secrets",
+  "ui.stats.record": "New personal best",
+  "ui.stats.shots": "Shots",
   "ui.stats.time": "Time",
   "ui.stats.title": "Your journey",
   "ui.stick.always": "Always visible",

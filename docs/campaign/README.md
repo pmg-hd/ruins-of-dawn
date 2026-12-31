@@ -24,12 +24,12 @@ The chapter cards locate an event in Kaia's life. The player chooses the order i
 | `harbour` · 02 · Bells Below the Quay | Weeks later in Marenza, the seal identifies the *Aurora*. Pirates led by the Tide Captain also want the third page. Kaia can glimpse the northern ice from the bell tower. | The captain's defeat yields the blunderbuss. The third page, in her mother's hand on the chart table, sends the *Aurora* north. Three little suns. |
 | `necropolis` · 03 · The Weight of Noon | The restored needle casts a shadow across four grooves. Follow that count from the balance hall through a flooded gallery to a buried barge. | Rest the obsidian oar at the bow and confirm departure at the sail. Two little suns. |
 | `pass` · 04 · The Thawing Choir | Restore the spring and the high vent, then direct steam through the two baffles. | Free the summit engine and take the engraved chime. Two little suns. |
-| `roots` · 10 · The City Under Roots | Any two of the water, wind and garden wards can power the archive. | The third service opens the globe alcove. Take the city seal and confirm departure at the well. Two little suns. |
+| `lagoon` · 05 · Houses of Air | Divert the inlet and seal the reserve before routing air beneath the customs arch. | Recover the mother-of-pearl compass and cross to the lighthouse. Two little suns. |
 | `mine` · 06 · The Last Ore Train | Clear the sump, align two turnouts and ring the assay bell with the test tub. | Release the freight car and close the hoist jaw. Take the copper stamp and punch out. Two little suns. |
 | `keep` · 07 · The Castle That Turns | Call the rotating oak span from either court. Open both shields, ratchet the bench through the gallery and dock the falcon. | Take the ivory rook and swing out through the breach. |
-| `lagoon` · 05 · Houses of Air | Divert the inlet and seal the reserve before routing air beneath the customs arch. | Recover the mother-of-pearl compass and cross to the lighthouse. Two little suns. |
-| `orrery` · 09 · The Sky in Pieces | Drain the mirror pool, seat the crescent and turn the two mirrors. | Project the five stars from the rail. Carry the astrolabe across the service gap. Two little suns. |
 | `basalt` · 08 · Black Glass Island | Fill the header tank, fit the rib and quench three plates. | Cross the causeway and take the black glass lens to the launch. Two little suns. |
+| `orrery` · 09 · The Sky in Pieces | Drain the mirror pool, seat the crescent and turn the two mirrors. | Project the five stars from the rail. Carry the astrolabe across the service gap. Two little suns. |
+| `roots` · 10 · The City Under Roots | Any two of the water, wind and garden wards can power the archive. | The third service opens the globe alcove. Take the city seal and confirm departure at the well. Two little suns. |
 
 **Continuity checks**
 

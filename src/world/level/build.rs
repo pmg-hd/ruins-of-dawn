@@ -942,7 +942,6 @@ pub struct Level {
     pub rigging: Vec<super::harbour::Rigging>,
     pub pools: Vec<Aabb>,
     pub rotors: Vec<super::heights::Rotor>,
-    pub flywheel: Option<(usize, Vec3)>,
 }
 
 const CELL: f32 = 32.0;

@@ -159,6 +159,8 @@ fn atlas_screenshots() {
     run.stats.seconds = 1214.0;
     game.ui.return_to_map(run, true);
     for (name, w, lang, id, device, card) in [
+        ("result", 1280, Lang::Es, "00", Device::KeyboardMouse, false),
+        ("result_phone", 960, Lang::Es419, "00", Device::Touch, false),
         ("atlas", 1280, Lang::Es, "00", Device::KeyboardMouse, false),
         ("canopy", 1280, Lang::Es, "01", Device::KeyboardMouse, true),
         ("pass", 1280, Lang::Es, "04", Device::KeyboardMouse, true),
@@ -178,6 +180,7 @@ fn atlas_screenshots() {
         ("gallery", 1280, Lang::Es419, "00", Device::KeyboardMouse, false),
         ("resume", 1280, Lang::Es, "00", Device::Gamepad, true),
     ] {
+        if name == "atlas" { game.ui.atlas.finish = None; }
         i18n::set(lang);
         game.ui.settings.lang = lang;
         if name == "resume" {
@@ -209,4 +212,23 @@ fn atlas_screenshots() {
         pass.draw(&gpu, &tex.create_view(&Default::default()), &f);
         gpu.save_png(&tex, &out.join(format!("{name}.png"))).unwrap();
     }
+}
+
+#[test]
+fn finish_summary_is_for_a_clear_only_and_consumes_the_confirmation() {
+    let mut u = ready();
+    let mut run = Run::default();
+    u.land(run.clone(), true);
+    run.stats.seconds = 83.;
+    u.return_to_map(run.clone(), false);
+    assert!(u.atlas.finish.is_none());
+    u.return_to_map(run.clone(), true);
+    let first = u.atlas.finish.unwrap();
+    assert!(!first.record && first.stats.seconds == 83.);
+    assert!(u.update(STEP, &press(), &mut vec![]).is_empty());
+    assert!(u.atlas.finish.is_none());
+    u.land(run.clone(), true);
+    run.stats.seconds = 72.;
+    u.return_to_map(run, true);
+    assert!(u.atlas.finish.unwrap().record);
 }

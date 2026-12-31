@@ -404,7 +404,7 @@ impl Player {
             self.air = 1.0;
         }
         self.settle(c, before);
-        self.agility.finish(dt, flat(self.body() - before).length(), self.state == MoveState::Guard);
+        self.agility.finish(dt, flat(self.body() - before - self.support_delta(dt)).length(), self.state == MoveState::Guard);
         self.prompt = if self.alive() { self.find_prompt(c) } else { None };
         self.fill_anim(c);
     }
@@ -2207,7 +2207,7 @@ impl Player {
             self.tilt_to(feet, if t.angle_between(Quat::IDENTITY) < 0.01 { Quat::IDENTITY } else { t });
         }
         if !matches!(self.act, Act::Push { .. }) {
-            let moved = flat(self.body() - before).length() / c.dt - flat(self.carrier).length() * if self.grounded { 1.0 } else { 0.0 };
+            let moved = flat(self.body() - before - self.support_delta(c.dt)).length() / c.dt;
             let v = flat(self.vel).length().min(moved.max(0.0) + 0.4);
             self.speed += (v - self.speed) * (1.0 - (-c.dt * 30.0).exp());
             if self.speed < 0.02 {
@@ -2264,6 +2264,10 @@ impl Player {
     }
 
     /// `combo` and `fired` belong to `Combat` and are left alone.
+    fn support_delta(&self, dt: f32) -> Vec3 {
+        if self.grounded { self.carrier * dt } else { Vec3::ZERO }
+    }
+
     fn fill_anim(&mut self, c: &Ctx) {
         let forward = yaw_dir(self.yaw);
         let v = if matches!(self.act, Act::Push { .. }) { forward * self.speed } else { flat(self.vel).normalize_or_zero() * self.speed };
@@ -2308,6 +2312,7 @@ impl Player {
             _ => self.lean,
         };
         self.anim = AnimInput {
+            support_delta: self.support_delta(c.dt),
             state: self.state,
             t: self.t,
             speed: self.speed,
@@ -2490,12 +2495,15 @@ mod tests {
 
     #[test]
     fn sprint_has_a_budget_a_rest_and_a_second_wind() {
-        let mut r = Rig::new(Vec3::ZERO);
+        // Leave enough runway for a full bar, recovery and the second sprint.
+        let mut r = Rig::new(vec3(0., 0., -42.));
         r.press(sprint).run(60, (0.0, 0.0));
         assert_eq!(r.p.agility.stamina, 1.0);
         r.run(60, FORWARD);
         assert!(r.p.agility.sprinting && (r.p.vel.z - agility::SPRINT).abs() < 0.02);
         r.run(235, FORWARD);
+        assert!(r.p.agility.sprinting && r.p.agility.stamina > 0.3);
+        r.run(180, FORWARD);
         assert!(r.p.agility.exhausted && r.p.agility.stamina < 0.01);
         assert!((r.p.vel.z - RUN).abs() < 0.01);
         r.run(52, FORWARD);

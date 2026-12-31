@@ -273,23 +273,7 @@ fn skyline(b: &mut Builder) {
     for s in [-1., 1.] {
         b.column(hub + Z * s * 1.7 - Y * 14., 14., 0.86);
     }
-    let mut wheel = Model::new();
-    for i in 0..18 {
-        let a = i as f32 * std::f32::consts::TAU / 18.;
-        let rim = vec3(a.cos(), a.sin(), 0.) * 10.;
-        buf(&mut wheel, Mat::Wood).tube(&[Vec3::ZERO, rim], 0.36, 0.23, 9);
-        buf(&mut wheel, Mat::Trim).bevel_box(
-            Frame3 {
-                at: rim,
-                rot: Quat::from_rotation_z(a),
-            },
-            vec3(0.61, 1.8, 1.1),
-            0.05,
-        );
-    }
-    buf(&mut wheel, Mat::Trim).tube(&[-Z * 2.5, Z * 2.5], 1.4, 1.4, 16);
-    let model = b.model(wheel);
-    b.level.flywheel = Some((model, hub));
+    wheel(b, hub, Z, 10., Thaw, false);
     lift(
         b,
         hub - Y * 10.,

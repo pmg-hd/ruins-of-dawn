@@ -153,28 +153,20 @@ pub(super) fn device(
         0.16,
         10,
     );
-    let mut m = Model::new();
-    let g = buf(&mut m, Mat::Wood);
-    g.lathe(
+    let m = super::gears::bake(super::gears::VALVE, dir, 0.65);
+    b.hull_at(
         Frame3 {
-            at: Vec3::ZERO,
+            at: hub + Y * 0.99,
             rot,
         },
-        &[(0., 0.), (0.55, 0.), (0.63, 0.1), (0.54, 0.25), (0., 0.25)],
-        16,
-        false,
+        vec3(0.88, 0.15, 0.16),
+        Surface::Wood,
     );
-    let spoke = buf(&mut m, Mat::Trim);
-    for i in 0..4 {
-        let a = i as f32 * std::f32::consts::FRAC_PI_4;
-        let v = (side * a.cos() + Y * a.sin()) * 0.72;
-        spoke.tube(&[-v - dir * 0.02, v - dir * 0.02], 0.052, 0.052, 8);
-    }
     moving(
         b,
         m,
         hub + Y * 0.98 - dir * 0.34,
-        vec3(0.58, 0.11, 0.58),
+        vec3(0.64, 0.13, 0.64),
         rot,
         Y * 0.67,
         sets,
@@ -239,7 +231,8 @@ pub(super) fn terrace(b: &mut Builder, p: Vec3, dir: Vec3, seed: u32, cover: boo
         },
         p,
     )
-    .append(&g, Mat4::IDENTITY);
+    // Recess the masonry slightly under the deck and the moored car.
+    .append(&g, Mat4::from_translation(-Y * 0.027));
     b.checkpoint_after(p, dir_yaw(dir), Aabb::around(p, vec3(9., 1., 9.)), None);
     if green || cover {
         let bed = Island {
@@ -277,7 +270,9 @@ pub(super) fn deck(b: &mut Builder, a: Vec3, c: Vec3, width: f32, mat: Mat, lock
     let up = dir.cross(side);
     let rot = Quat::from_mat3(&glam::Mat3::from_cols(side, up, dir));
     let p = (a + c) * 0.5 - up * 0.43;
-    let half = vec3(width * 0.5, 0.43, a.distance(c) * 0.5 + 0.055);
+    let half = vec3(width * 0.5, 0.43, a.distance(c) * 0.5);
+    // Only collision extends through seams. Coincident textured faces shimmer.
+    let collision = half + Z * 0.055;
     if let Some(flag) = lock {
         let mut m = Model::new();
         buf(&mut m, Mat::Wood).bevel_box(
@@ -306,11 +301,11 @@ pub(super) fn deck(b: &mut Builder, a: Vec3, c: Vec3, width: f32, mat: Mat, lock
                     .tube(&[post.with_y(-26.), post + Y * 0.6], 0.68, 0.4, 9);
             }
         }
-        moving(b, m, p + Y * 8., half, rot, -Y * 8., flag);
+        moving(b, m, p + Y * 8., collision, rot, -Y * 8., flag);
     } else {
         let frame = Frame3 { at: p, rot };
-        b.buf(mat, p).bevel_box(frame, half, 0.);
-        b.hull_at(frame, half, Surface::Stone);
+        b.buf(mat, p).bevel_box(frame, half, 0.019);
+        b.hull_at(frame, collision, Surface::Stone);
     }
 }
 
@@ -552,7 +547,13 @@ pub(super) fn bypass(b: &mut Builder, a: Vec3, c: Vec3, width: f32, rise: f32, m
 
 // Visible mechanical parts. Their angles follow the same persistent
 // circuit as the clutch. Traversable machinery has its own collider.
+impl Rotor {
+    pub(crate) fn rotation(&self, time: f32, active: bool) -> Quat {
+        Quat::from_axis_angle(self.axis, if active { time * self.speed } else { 0. })
+    }
+}
 pub struct Rotor {
+    pub col: usize,
     pub model: usize,
     pub hub: Vec3,
     pub axis: Vec3,
@@ -561,33 +562,12 @@ pub struct Rotor {
 }
 
 pub(super) fn wheel(b: &mut Builder, hub: Vec3, axis: Vec3, r: f32, drive: Flag, blades: bool) {
-    let side = Y.cross(axis);
-    let mut m = Model::new();
-    let mut rim = Vec::new();
-    for i in 0..=16 {
-        let a = i as f32 * std::f32::consts::TAU / 16.;
-        let v = (side * a.cos() + Y * a.sin()) * r;
-        rim.push(v);
-        if i % 2 != 0 || i == 16 {
-            continue;
-        }
-        buf(&mut m, Mat::Wood).tube(&[Vec3::ZERO, v], r * 0.064, r * 0.034, 9);
-        let rot = Quat::from_mat3(&glam::Mat3::from_cols(
-            v.normalize(),
-            axis.cross(v).normalize(),
-            axis,
-        ));
-        let (at, half) = if blades {
-            (v * 0.61, vec3(0.36, 0.12, 0.02) * r)
-        } else {
-            (v, vec3(0.07, 0.09, 0.24) * r)
-        };
-        buf(&mut m, Mat::Trim).bevel_box(Frame3 { at, rot }, half, 0.014);
-    }
-    buf(&mut m, Mat::Wood).tube(&rim, r * 0.059, r * 0.059, 9);
-    buf(&mut m, Mat::Trim).tube(&[-axis * r * 0.33, axis * r * 0.33], 0.18 * r, 0.18 * r, 12);
+    use super::gears;
+    let m = gears::bake(if blades { gears::FAN } else { gears::MILL }, axis, r);
+    let col = b.mesh_hull(&gears::proxy(axis, r, blades), Surface::Wood);
     let model = b.model(m);
     b.level.rotors.push(Rotor {
+        col,
         model,
         hub,
         axis,
@@ -612,7 +592,16 @@ pub(super) fn shuttle(b: &mut Builder, from: Vec3, to: Vec3, drive: Flag, offset
         b.buf(Mat::Trim, a)
             .tube(&[a + p + Y * 4., c + p + Y * 4.], 0.078, 0.078, 7);
     }
-    let col = b.hull_at(Frame3::at(a), half, Surface::Wood);
+    let mut body = super::shapes::Buf::default();
+    body.bevel_box(Frame3::at(Vec3::ZERO), half, 0.);
+    for sign in [-1., 1.] {
+        body.bevel_box(
+            Frame3::at(side.normalize() * sign * 2.45 + Y * 2.),
+            vec3(0.13, 2., 0.13),
+            0.,
+        );
+    }
+    let col = b.mesh_hull(&body, Surface::Wood);
     let model = b.model(cab);
     b.level.movers.push(Mover {
         requires: Some(drive),

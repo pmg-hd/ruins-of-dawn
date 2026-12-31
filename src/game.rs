@@ -644,7 +644,8 @@ mod tests {
         let (mut g, mut audio) = (Game::new(&gpu, &mut r, Chapter::Prologue), Audio::new(None));
         g.ui.screen = Screen::Play;
         g.warp(3);
-        let path = crate::app::Script::parse("0-150:mv=0,1;0-122:sprint;307:guard;331:melee;358:melee;394:melee;416:melee;454-471:mv=-1,0;455:slide;466:melee;480:melee;506:melee;530:melee").unwrap();
+        // Sprint through the middle of the approach, matching the touch replay.
+        let path = crate::app::Script::parse("0-150:mv=0,1;42-107:sprint;307:guard;331:melee;358:melee;394:melee;416:melee;454-471:mv=-1,0;455:slide;466:melee;480:melee;506:melee;530:melee").unwrap();
         let (mut parried, mut chain, mut warning) = (false, 0, None);
         for n in 0..560 {
             g.update(STEP, &path.at(n), &mut audio);
@@ -1253,7 +1254,7 @@ mod tests {
             // with the left thumb while the right one taps the sweep.
             let frame = |tick: u32| tick * hz / 60;
             for n in 0..frame(560) {
-                for (at, dir) in [(0, Vec2::Y * 1.55), (123, Vec2::Y), (151, Vec2::ZERO), (454, -Vec2::X), (472, Vec2::ZERO)] {
+                for (at, dir) in [(0, Vec2::Y), (42, Vec2::Y * 1.55), (108, Vec2::Y), (151, Vec2::ZERO), (454, -Vec2::X), (472, Vec2::ZERO)] {
                     if n == frame(at) { p.walk(dir) }
                 }
                 for (at, action) in [(307, touch::GUARD), (328, ATTACK), (355, ATTACK), (391, ATTACK), (413, ATTACK),

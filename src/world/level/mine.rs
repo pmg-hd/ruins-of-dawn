@@ -448,6 +448,13 @@ fn railway(b: &mut Builder) {
         cart,
         collider,
         tub,
+        tubs: [start, yard(0., 0.)].map(|p| {
+            b.hull_at(
+                Frame3::at(p + Y * 0.49),
+                vec3(0.86, 0.46, 0.66),
+                Surface::Wood,
+            )
+        }),
         cage,
         brake,
     });
@@ -742,6 +749,7 @@ pub struct Stock {
     pub cart: usize,
     pub collider: usize,
     pub tub: usize,
+    pub tubs: [usize; 2],
     pub brake: u32,
     pub cage: Mover,
 }

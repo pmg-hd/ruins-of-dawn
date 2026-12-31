@@ -99,6 +99,10 @@ impl Ui {
         let l = Layout::new(w, h, self.phone || icons.device == Device::Touch, s, a);
         let n = s.passport.index();
         let d = &PLACES[n];
+        if let Some(result) = a.finish.filter(|_| !a.save_error) {
+            finish(p, l.area, d, result, s);
+            return;
+        }
         let sheet = l.sheet(&s.passport);
         let map = l.map;
         chart::draw(p, sheet);
@@ -595,4 +599,71 @@ fn artifact(p: &mut Painter, c: Vec2, ch: Option<Chapter>) {
             sun(p, c + vec2(15.0, 23.0), 13.0, RED);
         }
     }
+}
+
+pub(super) fn finish_button(area: Rect) -> Rect {
+    Rect::centered(area.center() + vec2(0., (area.size().y * 0.5 - 44.).min(247.)), 258., 48.)
+}
+
+fn finish(p: &mut Painter, area: Rect, d: &Destination, result: Finish, s: &Settings) {
+    let Some(ch) = d.chapter else { return };
+    let c = area.center();
+    let half = (area.size().x * 0.46).min(436.);
+    let h = (area.size().y * 0.5 - 44.).min(247.);
+    let at = |x: f32, y: f32| c + vec2(x * half, y * h);
+    let panel = Rect::centered(at(0., -0.09), half * 2., h * 1.86);
+    let bg = Rect::centered(c, p.w.max(p.h * 16. / 9.), p.h.max(p.w * 9. / 16.));
+    p.sprite(bg, p.fonts.pictures[ch as usize], Vec4::ONE);
+    p.rect(bg, ABYSS.with_w(0.81));
+    p.gradient(panel, [NIGHT, TEAL, NIGHT, ABYSS]);
+    p.rounded_outline(panel, 3., 1.5, GOLD);
+    p.rounded_outline(panel.grow(-7.), 2., 1., GOLD.with_w(0.35));
+    label(
+        p,
+        at(0., -0.85),
+        sans(16.).tracking(0.15).color(GOLD_BRIGHT),
+        &t("ui.cleared").to_uppercase(),
+        half * 1.7,
+    );
+    label(p, at(0., -0.65), display(39.).color(IVORY), &d.text("title"), half * 1.78);
+    for side in [-1., 1.] {
+        p.rect(Rect::centered(at(side * 0.54, -0.48), half * 0.72, 1.), GOLD.with_w(0.6));
+        p.diamond(at(side * 0.16, -0.48), 3., GOLD);
+    }
+    label(p, at(0., -0.48), sans(15.).color(GOLD_BRIGHT), t("ui.stats.time"), half * 0.28);
+    let stats = result.stats;
+    label(p, at(0., -0.26), display(56.).color(IVORY), &hud::play_time(stats.seconds), half * 1.5);
+    if let Some(best) = s.passport.entries.get(&ch).and_then(|e| e.best) {
+        let msg = if result.record {
+            t("ui.stats.record").to_owned()
+        } else {
+            tf("ui.best", &[("time", &hud::play_time(best))])
+        };
+        label(p, at(0., -0.065), sans(17.).color(GOLD_BRIGHT), &msg, half * 1.65);
+    }
+    let accuracy = if stats.shots == 0 {
+        "—".to_string()
+    } else {
+        format!("{:.0}%", 100. * stats.hits.min(stats.shots) as f32 / stats.shots as f32)
+    };
+    let rows = [
+        ("ui.stats.secrets", format!("{} / {}", result.secrets, expeditions::sun_ids(ch).len())),
+        ("ui.stats.gems", result.gems.to_string()),
+        ("ui.stats.deaths", stats.deaths.to_string()),
+        ("ui.stats.kills", stats.kills.to_string()),
+        ("ui.stats.shots", stats.shots.to_string()),
+        ("ui.stats.accuracy", accuracy),
+    ];
+    let bounds = Rect::centered(at(0., 0.39), half * 1.86, h * 0.72);
+    p.rect(bounds, PAPER);
+    for i in [-1., 1.] {
+        p.rect(Rect::centered(at(i * 0.31, 0.39), 1., h * 0.61), TEAL.with_w(0.25));
+    }
+    for (i, (key, value)) in rows.iter().enumerate() {
+        let x = (i as f32 % 3. - 1.) * 0.62;
+        let y = if i < 3 { 0.16 } else { 0.50 };
+        label(p, at(x, y), sans(16.).color(TEAL), t(key), half * 0.55);
+        label(p, at(x, y + 0.135), display(26.).color(INK), value, half * 0.56);
+    }
+    button(p, finish_button(area), t("ui.menu.continue"), true);
 }

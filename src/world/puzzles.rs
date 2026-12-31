@@ -184,6 +184,7 @@ impl World {
             ph.set_pose(self.cols[d.seat], keep::seat(&s.flags), Quat::IDENTITY);
         }
         self.move_platforms(ph);
+        self.sync_apparatus(ph);
         self.move_gates(dt, ph, ev);
         self.settle_blocks(dt, ph);
         self.press_plates(player, ev);
@@ -291,6 +292,27 @@ impl World {
                 // Back to where she came from.
                 let from = player + self.guest.vel.with_y(0.0).normalize_or(Vec3::Z);
                 ev.push(Event::HurtPlayer { amount: 0.3, from, melee: None });
+            }
+        }
+    }
+
+    fn sync_apparatus(&self, ph: &mut Physics) {
+        let s = &self.state;
+        for rotor in &self.level.rotors {
+            ph.set_pose(self.cols[rotor.col], rotor.hub, rotor.rotation(s.time, s.has(rotor.drive)));
+        }
+        if let Some(m) = &self.level.molds {
+            ph.set_enabled(self.cols[m.cart], s.has(Flag::RibCart));
+            m.collision(&s.kiln, s.time, &s.flags, |col, p, q| ph.set_pose(self.cols[col], p, q));
+        }
+        if let Some(m) = &self.level.instruments {
+            for (col, (p, q)) in m.glass.into_iter().zip(m.mirrors(&s.optics)) {
+                ph.set_pose(self.cols[col], p, q);
+            }
+        }
+        if let Some(stock) = &self.level.stock {
+            for (col, p) in stock.tubs.into_iter().zip([s.traffic.tub(), s.traffic.empty(&s.flags)]) {
+                ph.set_pose(self.cols[col], p + Vec3::Y * 0.49, Quat::IDENTITY);
             }
         }
     }
@@ -746,6 +768,7 @@ impl World {
         }
         let solved = self.level.rules.plates.is_some_and(|(f, _)| s.has(f));
         s.plates.iter_mut().for_each(|p| *p = solved);
+        self.sync_apparatus(ph);
         self.place_blocks(ph, solved);
         self.refresh_usables();
         if let Some(c) = self.checkpoints.iter().find(|c| c.id == checkpoint) {

@@ -81,6 +81,7 @@ enum Hit {
 
 #[derive(Default)]
 pub(super) struct Atlas {
+    pub(super) finish: Option<Finish>,
     mode: Focus,
     tool: usize,
     card: bool,
@@ -334,6 +335,14 @@ impl Ui {
         );
         let n = self.settings.passport.index();
         let back = i.back.pressed || i.pause.pressed;
+        if self.atlas.finish.is_some() && !self.atlas.save_error {
+            let click = view.touch.pointer.filter(|(_, down)| *down).map(|(p, _)| p / scale);
+            if back || i.confirm.pressed || click.is_some_and(|p| draw::finish_button(layout.area).contains(p)) {
+                self.atlas.finish = None;
+                self.atlas.drag = None;
+            }
+            return;
+        }
         let hit = if self.atlas.save_error || self.atlas.failed.is_some() {
             let click = view.touch.pointer.filter(|(_, d)| *d).map(|(p, _)| p / scale);
             if back || click.is_some_and(|p| draw::error_buttons(layout.area).1.contains(p)) {
@@ -471,4 +480,12 @@ impl Ui {
             }
         }
     }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Finish {
+    pub stats: crate::game::Stats,
+    pub secrets: u32,
+    pub gems: u32,
+    pub record: bool,
 }

@@ -354,6 +354,8 @@
   "ui.stats.gems": "Gemas",
   "ui.stats.kills": "Guardianes vencidos",
   "ui.stats.secrets": "Secretos",
+  "ui.stats.record": "Nuevo récord personal",
+  "ui.stats.shots": "Disparos",
   "ui.stats.time": "Tiempo",
   "ui.stats.title": "Tu viaje",
   "ui.stick.always": "Siempre visible",

@@ -12,11 +12,11 @@ On desktop, run `cargo test --locked --lib bot_canopy_voyage -- --ignored --noca
 | [02](02.txt) | `bot_marenza_voyage` | Towpath, sail, choir, weapon drop, mooring and page aboard the Aurora. | 3 |
 | [03](03.txt) | `bot_noon_voyage` | Wind Cut, sled, shadow, balance, drain and oar. The longer route returns to the niche. | 2 |
 | [04](04.txt) | `bot_pass_voyage` | The default route restores heat first and uses the sheltered shelf. The return takes the exposed crossing first and detours to the ladder after thaw. | 2 |
+| [05](05.txt) | `bot_lagoon_voyage` | Restore the reserve and test the check valve. The second route dives under the stall and visits the bell cup. | 2 |
 | [06](06.txt) | `bot_mine_voyage` | The freight ride and the walking trestle share a receiver. Try a failed switch, recall and an overshoot. | 2 |
+| [07](07.txt) | `bot_keep_voyage` | The west and east approaches run in opposite orders. Pass under the tomb, ring the bell and cross the ratchet before moving the bench again. | 2 |
 | [08](08.txt) | `bot_basalt_voyage` | Quench after the third bell. The return tests recycling and takes the chimney and brine paths. | 2 |
 | [09](09.txt) | `bot_orrery_voyage` | Align the crescent, redirect both mirrors and reconstruct the bird. The return climbs to the two hidden sockets. | 2 |
-| [05](05.txt) | `bot_lagoon_voyage` | Restore the reserve and test the check valve. The second route dives under the stall and visits the bell cup. | 2 |
-| [07](07.txt) | `bot_keep_voyage` | The west and east approaches run in opposite orders. Pass under the tomb, ring the bell and cross the ratchet before moving the bench again. | 2 |
 | [10](10.txt) | `bot_roots_voyage` | Two services release the brake. The return restores the third district and explores the globe and the well. | 2 |
 
 The new gardens and pass use the plan's sector anchors and gated links. The bridges, intakes and hoists use shared moving spans and controls. The older port and necropolis retain their built streets and chambers around the new sectors. The design sheets remain the reference for bespoke machinery, wildlife and final art. These scripted runs exercise known solutions. Record timing, route discovery and landmark recall from first-time players separately under [QA](../qa/README.md).

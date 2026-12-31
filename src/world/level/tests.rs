@@ -488,3 +488,38 @@ fn feeder_progress_survives_a_reload_without_opening_the_other_wing() {
         assert!(!world.achieved(award));
     }
 }
+
+#[test]
+fn the_rotating_bridge_restores_the_selected_stop_and_carries_a_passenger() {
+    let (mut w, mut ph) = world_of(Chapter::Keep);
+    let dt = 1. / 60.;
+    let mut flags = vec![Flag::GuardSeat];
+    let target = |flags: &[Flag]| super::keep::deck(super::keep::bearing(&flags.iter().copied().collect())).at;
+    let start = target(&flags);
+    flags.push(Flag::DeckEast);
+    w.state.flags.insert(Flag::DeckEast);
+    let mut pos = start + Vec3::Y * 0.36;
+    for _ in 0..32 {
+        w.update(dt, &mut ph, pos, 0, &mut vec![]);
+        ph.step(dt);
+        let m = ph.move_capsule(pos, RADIUS, HEIGHT, Vec3::ZERO, true);
+        assert!(m.grounded);
+        pos = m.pos;
+    }
+    assert!(flat(pos - start) > 3.);
+    w.restore_deeds(2, &flags, &mut ph);
+    let end = target(&flags);
+    let hit = ph.ray(end + Vec3::Y, -Vec3::Y, 2.).unwrap();
+    assert_eq!(hit.surface, Surface::Wood);
+    assert!(ph.ray(start + Vec3::Y, -Vec3::Y, 2.).is_none());
+}
+
+#[test]
+fn the_orrery_wheel_has_a_rim_and_open_spokes() {
+    let (w, ph) = world_of(Chapter::Orrery);
+    let rotor = &w.level.rotors[0];
+    let probe = |x, y| ph.ray(rotor.hub + vec3(x,y,0.85), -Vec3::Z, 1.52);
+    assert_eq!(probe(2.,0.).unwrap().col, w.cols[rotor.col]);
+    assert_eq!(probe(1.1,0.).unwrap().col, w.cols[rotor.col]);
+    assert!(probe(1.1,0.34).is_none());
+}

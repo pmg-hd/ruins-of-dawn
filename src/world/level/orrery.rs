@@ -8,7 +8,7 @@ use super::{
 use crate::{
     chapter::Chapter,
     types::*,
-    world::{UseKind, terrain},
+    world::{UseKind, physics::Surface, terrain},
 };
 use Flag::*;
 use std::{
@@ -104,12 +104,13 @@ pub(super) fn build(b: &mut Builder) {
         crossing(b, m, dir);
         if p == E {
             span(b, m + dir * 5., upper(), 5.6, Mat::Stone, None);
-            span(b, upper(), upper() + dir * 3.1, 5.6, Mat::Stone, None);
+            // Give the landing a shoulder so its sides clear the inclined slab below.
+            span(b, upper(), upper() + dir * 3.1, 6., Mat::Stone, None);
             heights::deck(
                 b,
                 upper() + dir * 3.1,
                 upper() + dir * 5.,
-                5.6,
+                6.,
                 Mat::Stone,
                 None,
             );
@@ -295,7 +296,7 @@ fn gallery(b: &mut Builder, a: Vec3, c: Vec3, key: Option<Flag>) {
                 if a == M || a == N {
                     b.buf(Mat::Tiles, head).bevel_box(
                         Frame3::yaw(head + Y * 4., dir_yaw(dir)),
-                        vec3(4.3, 0.46, 7.6),
+                        vec3(4.3, 0.46, (q - p).with_y(0.).length() * 0.5 - 0.022),
                         0.08,
                     );
                 }
@@ -435,11 +436,19 @@ pub struct Instruments {
     stars: [usize; 5],
     lens: usize,
     mirror: usize,
+    pub glass: [usize; 2],
     disk: usize,
     shadow: usize,
     ray: usize,
 }
 impl Instruments {
+    pub(crate) fn mirrors(&self, state: &Optics) -> [(Vec3, Quat); 2] {
+        [
+            (E + Z * 10. + Y * 3., state.lower),
+            (upper() + Z * 5. + Y * 3., state.upper),
+        ]
+        .map(|(p, n)| (p, Quat::from_rotation_y(n as f32 * PI / 3.)))
+    }
     pub(crate) fn pose(&self, state: &Optics, keys: &Keys, mut put: impl FnMut(usize, Vec3, Quat)) {
         let lens = D + vec3((state.notch as f32 - 1.) * 3.2, 3.3, -9.);
         put(self.lens, lens, Quat::IDENTITY);
@@ -450,11 +459,8 @@ impl Instruments {
                 Quat::from_rotation_z(PI),
             );
         }
-        for (p, n) in [
-            (E + Z * 10. + Y * 3., state.lower),
-            (upper() + Z * 5. + Y * 3., state.upper),
-        ] {
-            put(self.mirror, p, Quat::from_rotation_y(n as f32 * PI / 3.));
+        for (p, rot) in self.mirrors(state) {
+            put(self.mirror, p, rot);
         }
         let center = F + Y * 6.;
         put(
@@ -599,6 +605,8 @@ fn instruments(b: &mut Builder) {
         stars,
         lens: b.model(lens),
         mirror: b.model(mirror),
+        glass: [E + Z * 10. + Y * 3., upper() + Z * 5. + Y * 3.]
+            .map(|at| b.hull_at(Frame3::at(at), vec3(2.14, 2.44, 0.16), Surface::Stone)),
         disk: b.model(disk),
         shadow: b.model(shadow),
         ray: b.model(ray),
@@ -735,6 +743,33 @@ fn observatory(b: &mut Builder) {
         (O, TrackShoe),
     ] {
         let q = p + Z * 9. + Y * 3.;
+        // A stationary axle carries the wheel after its shutter drops.
+        let back = q - Z * 1.86;
+        b.solid_at(
+            Mat::Wood,
+            Frame3::at(back - Y * 1.45),
+            vec3(0.31, 1.71, 0.27),
+        );
+        b.buf(Mat::StoneDeep, back)
+            .tube(&[back, q - Z * 0.32], 0.26, 0.22, 12);
+        b.hull_at(
+            Frame3::at(back + Z * 0.77),
+            vec3(0.23, 0.23, 0.77),
+            Surface::Stone,
+        );
+        for sign in [-1., 1.] {
+            let foot = back - Y * 2.92 + X * sign * 1.78;
+            b.buf(Mat::Wood, back).tube(&[foot, back], 0.19, 0.16, 8);
+            let rot = Quat::from_rotation_arc(Y, (back - foot).normalize());
+            b.hull_at(
+                Frame3 {
+                    at: foot.lerp(back, 0.5),
+                    rot,
+                },
+                vec3(0.17, back.distance(foot) * 0.5, 0.17),
+                Surface::Wood,
+            );
+        }
         heights::wheel(b, q, Z, 2.2, flag, false);
         lift(
             b,

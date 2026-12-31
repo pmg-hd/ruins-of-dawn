@@ -1,7 +1,8 @@
 //! Short ground manoeuvres, sprint intent and the shared stamina pool.
 use super::*;
 
-pub(super) const SPRINT: f32 = 7.2;
+pub(super) const SPRINT: f32 = 8.6;
+const SPRINT_SECONDS: f32 = 7.5;
 const SLIDE_TIME: f32 = 0.52;
 const SLIDE_RECOVERY: f32 = 0.78;
 const SLIDE_COST: f32 = 0.18;
@@ -96,7 +97,7 @@ impl Agility {
         // Running into a wall, aiming, menus and ordinary jogging cost nothing.
         self.sprinting &= distance > RUN * dt;
         if self.sprinting {
-            self.spend(dt / 4.5);
+            self.spend(dt / SPRINT_SECONDS);
         } else if self.recovery <= 0.0 && !guarding {
             self.stamina = (self.stamina + dt / 3.0).min(1.0);
             self.exhausted &= self.stamina < RECOVER_AT;

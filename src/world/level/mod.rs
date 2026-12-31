@@ -8,6 +8,7 @@ pub mod scene;
 pub mod shapes;
 pub mod sky;
 
+mod gears;
 pub mod heights;
 mod canopy;
 mod pass;

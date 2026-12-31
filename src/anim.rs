@@ -294,6 +294,16 @@ impl Animator {
     pub fn update(&mut self, dt: f32, pos: Vec3, rot: Quat, i: &AnimInput) {
         let dt = dt.clamp(1e-4, 0.1);
         self.footsteps.clear();
+        // Carry planted contacts and the previous body sample together. A
+        // moving floor contributes neither a stride nor a braking impulse.
+        if let Some(root) = &mut self.root {
+            root.pos += i.support_delta;
+            for foot in &mut self.feet {
+                if let Some((at, _)) = &mut foot.held {
+                    *at += i.support_delta;
+                }
+            }
+        }
         self.measure(dt, pos, rot, i);
         let motion = self.choose(i);
         let continuous = matches!(motion, Motion::Locomotion | Motion::Strafe | Motion::Air | Motion::Travel(_) | Motion::Swing(_));
@@ -2318,6 +2328,22 @@ mod tests {
         assert!(s.worst < 0.75, "{:.2} rad in one step, {}", s.worst, s.at);
     }
     #[test]
+    fn riding_a_platform_matches_standing_on_dry_land() {
+        let (mut deck, mut ground) = (Stage::new(), Stage::new());
+        for tick in 0..180 {
+            let delta = vec3(0.063, 0.017, -0.021) * if tick < 90 { 1. } else { -1. };
+            deck.pos += delta;
+            deck.i.support_delta = delta;
+            deck.step(0., 0., 0.);
+            ground.step(0., 0., 0.);
+            for h in 0..2 {
+                assert!((deck.ball(h) - deck.pos).distance(ground.ball(h)) < 0.002);
+            }
+            assert!(deck.a.footsteps.is_empty());
+        }
+    }
+
+    #[test]
     fn planted_feet_do_not_slide_or_sink() {
         for (right, forward, aim, low) in [
             (0.0, 0.6, false, false),
@@ -2325,6 +2351,7 @@ mod tests {
             (0.0, 3.4, false, false),
             (0.0, 5.2, false, false),
             (0.0, 7.2, false, false),
+            (0.0, 8.6, false, false),
             (0.0, 1.6, false, true),
             (3.2, 0.0, true, false),
             (-3.2, 0.0, true, false),

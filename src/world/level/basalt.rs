@@ -8,7 +8,7 @@ use super::{
 use crate::{
     chapter::Chapter,
     types::*,
-    world::{UseKind, terrain},
+    world::{UseKind, physics::Surface, terrain},
 };
 use Flag::*;
 use std::{
@@ -523,6 +523,10 @@ fn jets() -> [Vec3; 6] {
     ]
 }
 pub struct Molds {
+    caps: [usize; 6],
+    floats: [usize; 3],
+    chute: usize,
+    pub cart: usize,
     cap: usize,
     steam: usize,
     gutter: usize,
@@ -530,6 +534,32 @@ pub struct Molds {
     rib: usize,
 }
 impl Molds {
+    pub(crate) fn collision(
+        &self,
+        k: &Kiln,
+        t: f32,
+        f: &Keys,
+        mut put: impl FnMut(usize, Vec3, Quat),
+    ) {
+        let mut caps = self.caps.into_iter();
+        let mut floats = self.floats.into_iter();
+        self.pose(k, t, f, |model, at, q| {
+            let col = if model == self.cap {
+                caps.next()
+            } else if model == self.float {
+                floats.next()
+            } else if model == self.rib {
+                Some(self.cart)
+            } else if model == self.gutter {
+                Some(self.chute)
+            } else {
+                None
+            };
+            if let Some(col) = col {
+                put(col, at, q);
+            }
+        });
+    }
     pub(crate) fn pose(&self, k: &Kiln, t: f32, f: &Keys, mut put: impl FnMut(usize, Vec3, Quat)) {
         for (i, p) in jets().into_iter().enumerate() {
             let u = phase(t, i);
@@ -540,7 +570,7 @@ impl Molds {
             } else {
                 0.
             };
-            let side = if i >= 4 { X } else { Z };
+            let side = if i >= 3 { X } else { Z };
             put(
                 self.cap,
                 p + side * 2.45 + Y * (0.41 + lift),
@@ -596,7 +626,7 @@ fn foundry(b: &mut Builder) {
     let mut mist = Model::new();
     buf(&mut mist, Mat::Mist).tube(&[Vec3::ZERO, Y * 4.5], 0.52, 1.35, 9);
     for (i, p) in jets().into_iter().enumerate() {
-        let q = p + if i >= 4 { X } else { Z } * 2.45;
+        let q = p + if i >= 3 { X } else { Z } * 2.45;
         b.buf(Mat::Rock, q)
             .tube(&[q - Y * 0.35, q + Y * 0.26], 0.95, 0.59, 9);
     }
@@ -610,7 +640,12 @@ fn foundry(b: &mut Builder) {
     let gutter = parts(b, Mat::Wood, vec3(0.65, 0.33, 2.25));
     let float = parts(b, Mat::Trim, vec3(0.53, 0.45, 0.58));
     let rib = parts(b, Mat::StoneDeep, vec3(0.51, 0.39, 1.95));
+    let hull = |b: &mut Builder, h| b.hull_at(Frame3::at(Vec3::ZERO), h, Surface::Stone);
     b.level.molds = Some(Molds {
+        caps: std::array::from_fn(|_| hull(b, vec3(0.7, 0.22, 0.7))),
+        floats: std::array::from_fn(|_| hull(b, vec3(0.53, 0.45, 0.58))),
+        cart: hull(b, vec3(0.51, 0.39, 1.95)),
+        chute: hull(b, vec3(0.65, 0.33, 2.25)),
         cap,
         steam,
         gutter,

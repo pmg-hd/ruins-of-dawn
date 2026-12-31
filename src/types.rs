@@ -183,7 +183,10 @@ pub enum MoveState {
     Victory,
 }
 #[derive(Clone, Debug)]
-pub struct AnimInput { pub state: MoveState, /// Seconds since the state started.
+pub struct AnimInput {
+    /// World displacement supplied by the supporting surface during this tick.
+    pub support_delta: Vec3,
+    pub state: MoveState, /// Seconds since the state started.
     pub t: f32, /// Planar m/s.
     pub speed: f32, /// Velocity in body axes: x right, y forward.
     pub local_vel: Vec2, pub vy: f32, /// Point the pistols aim at.
@@ -194,7 +197,7 @@ pub struct AnimInput { pub state: MoveState, /// Seconds since the state started
     pub lean: f32, /// Where the head looks.
     pub look_at: Option<Vec3>, pub fired: bool, pub hp: f32 }
 impl Default for AnimInput {
-    fn default() -> Self { Self { state: MoveState::Ground, t: 0.0, speed: 0.0, local_vel: Vec2::ZERO, vy: 0.0, aim: None, hands: None, feet: None,
+    fn default() -> Self { Self { support_delta: Vec3::ZERO, state: MoveState::Ground, t: 0.0, speed: 0.0, local_vel: Vec2::ZERO, vy: 0.0, aim: None, hands: None, feet: None,
         combo: 0, shimmy: 0.0, lean: 0.0, look_at: None, fired: false, hp: 1.0 } }
 }
 pub const BONES: usize = 52;
