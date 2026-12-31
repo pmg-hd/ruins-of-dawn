@@ -253,6 +253,11 @@ pub(super) fn terrace(b: &mut Builder, p: Vec3, dir: Vec3, seed: u32, cover: boo
 }
 
 pub(super) fn span(b: &mut Builder, a: Vec3, c: Vec3, width: f32, mat: Mat, lock: Option<Flag>) {
+    deck(b, a, c, width, mat, lock);
+    b.leg(Move::Walk, a, c);
+}
+
+pub(super) fn deck(b: &mut Builder, a: Vec3, c: Vec3, width: f32, mat: Mat, lock: Option<Flag>) {
     let dir = (c - a).normalize();
     let side = Y.cross(dir).normalize();
     let up = dir.cross(side);
@@ -293,7 +298,6 @@ pub(super) fn span(b: &mut Builder, a: Vec3, c: Vec3, width: f32, mat: Mat, lock
         b.buf(mat, p).bevel_box(frame, half, 0.);
         b.hull_at(frame, half, Surface::Stone);
     }
-    b.leg(Move::Walk, a, c);
 }
 
 pub(super) fn road(b: &mut Builder, a: Vec3, c: Vec3, lock: Option<Flag>, bow: f32, green: bool) {
@@ -415,12 +419,15 @@ pub(super) fn inlet(b: &mut Builder, p: Vec3, sign: f32, well: bool) {
     bank_wall(b, Mat::Stone, lo - Y, hi.with_y(lo.y));
     if well {
         let mut m = Model::new();
-        let corners = [
+        let mut corners = [
             vec3(lo.x, hi.y, hi.z),
             hi,
             vec3(hi.x, hi.y, lo.z),
             lo.with_y(hi.y),
         ];
+        if sign < 0. {
+            corners.reverse();
+        }
         buf(&mut m, Mat::Water).quad(corners, Y, [[4.64, 0.]; 4], [1.; 4]);
         let id = b.model(m);
         b.level.well = Some((b.level.pools.len(), id));
@@ -451,7 +458,11 @@ pub(super) fn inlet(b: &mut Builder, p: Vec3, sign: f32, well: bool) {
     span(
         b,
         p + X * sign * 16.,
-        p + X * sign * 19.45 - Y * 2.35,
+        if well && sign < 0. {
+            p + bank(20.28, -3.1, 0.)
+        } else {
+            p + bank(19.45, -2.35, 0.)
+        },
         8.,
         Mat::Stone,
         None,

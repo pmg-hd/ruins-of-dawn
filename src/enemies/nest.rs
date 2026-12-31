@@ -15,6 +15,8 @@ pub(crate) enum Group {
     Beetles,
     Spider,
     Reeds,
+    SpoilTip,
+    SumpRats,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
@@ -27,6 +29,7 @@ pub(crate) struct Pocket {
 }
 
 impl Pocket {
+    pub fn mine() -> Self { Self { group:Group::SpoilTip, ..Self::default() } }
     pub fn nursery() -> Self { Self {group:Group::Reeds,..Self::default()} }
     pub fn dunes(slot: usize) -> Self {
         let mut rng = crate::world::terrain::Rng::new(0x9aa2 ^ (slot as u32 + 1).wrapping_mul(0x753dd));
@@ -99,7 +102,8 @@ impl Animal {
 #[derive(Default)]
 pub(super) struct Nest {
     pub state: Option<Pocket>,
-    pair: [Animal; 2],
+    pair: [Animal; 3],
+    locker: Option<[MeshId; 4]>,
     active: Option<usize>,
     cooldown: f32,
     ready: f32,
@@ -119,11 +123,14 @@ fn shelter(p: Vec3) -> bool {
 }
 
 impl Group {
-    fn floor(self) -> f32 { if self == Group::Reeds {31.} else {0.} }
+    fn count(self) -> usize { match self {Group::Spider=>1,Group::SumpRats=>3,_=>2} }
+    fn floor(self) -> f32 { match self {Group::Reeds=>31.,Group::SpoilTip=>34.,Group::SumpRats=>6.,_=>0.} }
     fn spider(self) -> bool { matches!(self, Group::Spider | Group::Reeds) }
-    fn shelled(self) -> bool { self == Group::Beetles || self.spider() }
+    fn shelled(self) -> bool { matches!(self,Group::Beetles|Group::SpoilTip) || self.spider() }
     fn den(self, i: usize) -> Vec3 {
         match self {
+            Group::SpoilTip => vec3(181.+2.*i as f32,34.23,-13.),
+            Group::SumpRats => vec3(63.+2.*i as f32,6.19,269.),
             Group::Beetles => vec3(3.5 + 4. * i as f32, 0.23, 33.3),
             Group::Spider => vec3(6., 5.6, 34.),
             Group::Reeds => vec3(219. + i as f32*4., 35.5, 192.),
@@ -131,7 +138,11 @@ impl Group {
         }
     }
     fn arena(self, p: Vec3) -> bool {
-        if self == Group::Reeds {
+        if self == Group::SpoilTip {
+            (177.0..185.0).contains(&p.x) && (-17.0..-10.0).contains(&p.z) && (p.y-self.floor()).abs()<0.3
+        } else if self == Group::SumpRats {
+            (60.0..71.0).contains(&p.x) && (265.0..271.0).contains(&p.z) && (p.y-self.floor()).abs()<0.3
+        } else if self == Group::Reeds {
             (217.0..226.0).contains(&p.x) && (188.5..195.0).contains(&p.z) && (p.y-self.floor()).abs()<0.3
         } else if self.shelled() {
             (1.0..10.0).contains(&p.x) && (32.0..40.8).contains(&p.z) && p.y.abs() < 0.2
@@ -143,6 +154,11 @@ impl Nest {
         let mat = r.add_material(gpu, &Material { outline: 0.002, shade: vec3(0.66, 0.59, 0.74), ..Default::default() });
         let forms = if desert { [shell(false), shell(true), leg(), ripple()] } else { [rat(), bat(), wing(), tail()] };
         self.models = Some(forms.map(|f| r.add_mesh(gpu, &f.build(mat, mat))));
+    }
+    pub fn load_mine(&mut self,gpu:&Gpu,r:&mut Renderer) {
+        self.load(gpu,r,false);
+        self.locker=self.models.take();
+        self.load(gpu,r,true);
     }
     pub fn restore(&mut self, state: Option<Pocket>) {
         let group = state.unwrap_or_default().group;
@@ -159,9 +175,24 @@ impl Nest {
         }
     }
     pub fn advance(&mut self, dt: f32, p: Vec3, manual: bool, docked: bool, ph: &Physics, ev: &mut Vec<Event>) {
+        // One active arena at a time. In a mine save the low nibble belongs
+        // to the current room and the high nibble remembers the other room.
+        if let Some(mut pocket)=self.state {
+            let next=match pocket.group {
+                Group::SpoilTip if docked && p.distance(Group::SumpRats.den(0))<22.=>Some(Group::SumpRats),
+                Group::SumpRats if p.distance(Group::SpoilTip.den(0))<22.=>Some(Group::SpoilTip),
+                _=>None,
+            };
+            if let Some(group)=next {
+                pocket.fallen=pocket.fallen.rotate_left(4);
+                pocket.retired=pocket.retired.rotate_left(4);
+                pocket.group=group;
+                self.restore(Some(pocket));
+            }
+        }
         let Some(s) = &mut self.state else { return };
         let bat = s.group == Group::Bats;
-        if s.group == Group::Quiet || (s.fallen | s.retired) == 3 && self.pair.iter().all(|a| a.phase == Phase::Rest) {
+        if s.group == Group::Quiet || ((s.fallen | s.retired) & 7).count_ones() >= s.group.count() as u32 && self.pair.iter().all(|a| a.phase == Phase::Rest) {
             return;
         }
         if !s.group.arena(p) && self.pair.iter().all(|a| a.phase == Phase::Rest) {
@@ -169,14 +200,14 @@ impl Nest {
             return;
         }
         self.age += dt;
-        let here = s.group.arena(p) && (!(bat || s.group.shelled()) || docked);
+        let here = s.group.arena(p) && (s.group==Group::SpoilTip || !(bat || s.group.shelled()) || docked);
         self.ready = if manual && here { self.ready + dt } else { 0. };
         self.cooldown -= dt;
         let mut hit = 0;
-        let mut impact = [Vec3::ZERO; 2];
+        let mut impact = [Vec3::ZERO; 3];
         ev.retain(|e| {
             if let Event::HitEnemy { id, dir, .. } = *e
-                && (FIRST..FIRST + 2).contains(&id)
+                && (FIRST..FIRST + s.group.count() as u32).contains(&id)
             {
                 hit |= 1 << (id - FIRST);
                 impact[(id - FIRST) as usize] = dir;
@@ -189,7 +220,7 @@ impl Nest {
             self.cooldown = 1.35;
         }
         for (i, a) in self.pair.iter_mut().enumerate() {
-            if s.group == Group::Spider && i == 1 { continue }
+            if i >= s.group.count() { continue }
             let bit = 1 << i;
             if s.fallen & bit != 0 {
                 if a.phase == Phase::Fallen && a.t < 2. {
@@ -308,11 +339,13 @@ impl Nest {
     }
 
     pub fn draw(&self, f: &mut Frame) {
-        let (Some(s), Some([rat, bat, wing, tail])) = (self.state, self.models) else { return };
+        let Some(s) = self.state else { return };
+        let Some([rat,bat,wing,tail])=(if s.group==Group::SumpRats {self.locker}else{self.models}) else {return};
         if s.group == Group::Quiet || f.camera.eye.distance_squared(s.group.den(0)) > 32. * 32. {
             return;
         }
         for (i, a) in self.pair.iter().enumerate() {
+            if i >= s.group.count() { continue }
             let down = a.phase == Phase::Fallen;
             if !down && s.fallen & (1 << i) != 0 {
                 continue;
@@ -350,7 +383,7 @@ impl Nest {
                         f.draws.push(Draw::new(wing, pivot * turn(0., -19. * k + stride * 13., stride.max(0.) * 16. - fold * 62.)));
                     }
                 }
-                if s.group != Group::Reeds && (a.phase == Phase::Warn || (a.phase == Phase::Approach && a.t < 0.85)) {
+                if !matches!(s.group,Group::Reeds|Group::SpoilTip) && (a.phase == Phase::Warn || (a.phase == Phase::Approach && a.t < 0.85)) {
                     let k = 0.5 + a.t.fract();
                     f.draws.push(Draw::new(tail, Mat4::from_translation(a.at.with_y(s.group.floor()+0.027)) * Mat4::from_scale(vec3(k, 1., k))));
                 }
@@ -366,7 +399,8 @@ impl Nest {
                 f.draws.push(Draw::new(tail, root * at(0., -0.05, -0.22) * turn(0., (t * 6.).sin() * 22., 0.)));
             }
         }
-        if let Some(i) = self.active
+        if !matches!(s.group,Group::Reeds|Group::SpoilTip|Group::SumpRats)
+            && let Some(i) = self.active
             && self.pair[i].phase == Phase::Warn
         {
             f.particles.push(Particle {
@@ -469,6 +503,27 @@ fn wing() -> Forge {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mine_encounters_remember_both_rooms_and_require_the_pump() {
+        let ph=Physics::new();
+        let mut nest=Nest::default();
+        nest.restore(Some(Pocket::mine()));
+        let mut ev=vec![];
+        for (group,drained,count) in [(Group::SpoilTip,false,2),(Group::SumpRats,false,0),(Group::SumpRats,true,3),(Group::SpoilTip,true,1)] {
+            let p=group.den(0).with_y(group.floor());
+            for _ in 0..55 { nest.advance(1./60.,p,true,drained,&ph,&mut ev); }
+            let mut targets=vec![];
+            nest.targets(&mut targets);
+            assert_eq!(targets.len(),count);
+            if count>1 {
+                ev.push(Event::HitEnemy{id:FIRST,amount:1.,at:p,dir:Y});
+                nest.advance(1./60.,p,true,drained,&ph,&mut ev);
+                nest.restore(nest.state);
+            }
+        }
+        assert_eq!(nest.state.unwrap().fallen,0x11);
+    }
 
     #[test]
     fn dunes_fall_before_settling_and_cannot_be_shot_twice() {

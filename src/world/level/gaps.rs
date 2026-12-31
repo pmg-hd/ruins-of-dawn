@@ -277,6 +277,7 @@ impl Walk {
             // The open ridge paths have unguarded drops beyond the walkable floor.
             Chapter::Canopy | Chapter::Pass => true,
             Chapter::Roots => true,
+            Chapter::Mine => true,
             Chapter::Prologue => (a..b).contains(&from.z),
             Chapter::Court if self.jumps => (-47.0..-22.0).contains(&from.x) || (39.5..51.0).contains(&from.x),
             // Water everywhere, and its bed below.
@@ -382,6 +383,7 @@ fn rooms() -> &'static [[f32; 6]] {
         Chapter::Prologue => &ROOMS,
         Chapter::Canopy | Chapter::Pass => &[],
         Chapter::Roots => &[],
+        Chapter::Mine => &[],
         Chapter::Court => &COURT,
         Chapter::Harbour => &PORT,
         Chapter::Necropolis => &[[24., 0., 24., 48., 12., 48.]],

@@ -514,6 +514,15 @@ fn artifact(p: &mut Painter, c: Vec2, ch: Option<Chapter>) {
                 }
             }
         }
+        Some(Chapter::Mine) => {
+            for (radius,color) in [(41.,GOLD_DEEP),(34.,GOLD),(26.,GOLD_DEEP)] {
+                for i in 0..8 {
+                    let edge = |j:f32| { let a=j*std::f32::consts::FRAC_PI_4; c+vec2(a.sin(),a.cos())*radius };
+                    p.line(edge(i as f32),edge((i+1) as f32),6.,color);
+                }
+            }
+            for x in [-12.,0.,12.] {p.line(c+vec2(x,-16.),c+vec2(x,16.),5.,TEAL);}
+        }
         Some(Chapter::Pass) => {
             p.line(c-Vec2::Y*51., c-Vec2::Y*19., 6., GOLD_DEEP);
             p.line(c+Vec2::Y*19., c+Vec2::Y*46., 7., GOLD_DEEP);

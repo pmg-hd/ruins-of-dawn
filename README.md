@@ -22,7 +22,7 @@ Run `python tools/check_git_size.py` after staging, or pass `origin/main..HEAD` 
 
 To playtest Marenza directly on desktop, run `cargo run --release -- --playtest harbour` or
 `ruins-of-dawn.exe --playtest harbour`. This opens a fresh expedition with the atlas unlocked.
-Options and checkpoints last until you quit. Your regular saves stay untouched. Use `roots`, `pass` (The Thawing Choir), `canopy` (The Hanging Rain), `necropolis` (The Weight of Noon), `court` or
+Options and checkpoints last until you quit. Your regular saves stay untouched. Use `mine`, `roots`, `pass` (The Thawing Choir), `canopy` (The Hanging Rain), `necropolis` (The Weight of Noon), `court` or
 `prologue` to test those chapters. Combine with `--shot view.png --frames 300` for a repeatable capture.
 
 ## Controls

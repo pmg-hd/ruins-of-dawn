@@ -1,0 +1,293 @@
+# Movement, interaction and combat only. SUNS selects the route.
+wait 180
+branch 1
+go 50.75 6.00
+use 80
+check YardTub
+go 55.00 6.00
+go 50.75 6.00
+use 80
+go 55.00 6.00
+absent YardTub
+go 55.00 3.75
+use 80
+check YardFork
+go 55.00 6.00
+go 50.75 6.00
+use 80
+check YardTub
+go 55.00 6.00
+branch 012
+# AJ
+go 84.75 -0.25
+go 114.50 -6.50
+go 144.25 -12.75
+go 174.00 -19.00
+go 178.25 -19.00
+use 80
+check TipBridge
+go 174.00 -19.00
+# JB
+go 169.50 9.75
+go 165.00 38.50
+go 160.50 67.25
+go 156.00 96.00
+# BK
+go 132.40 106.60
+go 108.80 117.20
+go 85.20 127.80
+go 61.60 138.40
+go 38.00 149.00
+go 33.75 149.00
+use 80
+check LampGrate
+go 38.00 149.00
+# KC
+go 46.00 176.75
+go 54.00 204.50
+go 62.00 232.25
+go 70.00 260.00
+go 51.00 260.00
+dive 44.00 260.00
+wait 110
+go 38.00 260.00
+go 36.75 260.00
+use 80
+check PumpDrain
+go 41.00 260.00
+dive 49.50 260.00
+wait 110
+go 55.00 260.00
+go 70.00 260.00
+# CL
+go 92.00 281.00
+go 114.00 302.00
+go 136.00 323.00
+go 158.00 344.00
+go 158.00 348.25
+use 80
+check Ratchet
+go 158.00 344.00
+# LD
+go 178.40 325.20
+go 198.80 306.40
+go 219.20 287.60
+go 239.60 268.80
+go 260.00 250.00
+branch 12
+dive 260.00 262.00
+dive 260.00 250.00
+wait 30
+branch 012
+go 260.00 245.75
+use 80
+check RailUp
+go 260.00 250.00
+branch 02
+# DM
+go 278.43 247.46
+go 296.86 244.92
+swing 309.64 243.15
+go 328.32 240.58
+go 347.00 238.00
+branch 1
+# DM via the service floor
+go 276.72 247.69
+go 275.36 237.79
+go 296.19 234.91
+go 296.86 244.92
+swing 309.64 243.15
+go 328.32 240.58
+go 347.00 238.00
+branch 012
+go 347.00 242.25
+use 80
+check InspectMirror
+go 347.00 238.00
+branch 1
+# MB
+go 323.12 220.25
+go 299.25 202.50
+go 275.38 184.75
+go 251.50 167.00
+go 227.62 149.25
+go 203.75 131.50
+go 179.88 113.75
+go 156.00 96.00
+# BM
+go 179.88 113.75
+go 203.75 131.50
+go 227.62 149.25
+go 251.50 167.00
+go 275.38 184.75
+go 299.25 202.50
+go 323.12 220.25
+go 347.00 238.00
+branch 012
+# ME
+go 352.25 212.25
+go 357.50 186.50
+go 362.75 160.75
+go 368.00 135.00
+branch 12
+go 368.00 139.25
+use 226
+absent BellTest
+shot buffer
+use 80
+go 368.00 135.00
+branch 012
+go 372.25 135.00
+use 80
+check ShortRail
+go 368.00 135.00
+go 368.00 139.25
+use 240
+check BellTest
+shot bell
+go 368.00 135.00
+# EB
+go 337.71 129.43
+go 307.43 123.86
+go 277.14 118.29
+go 246.86 112.71
+go 216.57 107.14
+go 186.29 101.57
+go 156.00 96.00
+# BN
+go 184.25 85.62
+go 212.50 75.25
+go 240.75 64.88
+go 269.00 54.50
+go 297.25 44.12
+go 325.50 33.75
+go 353.75 23.38
+go 382.00 13.00
+# NF. Walk to the receiver or ride the ore car.
+branch 2
+go 383.51 6.93
+use 80
+check Dispatch
+go 393.15 5.47
+go 419.64 12.05
+go 446.13 18.63
+go 472.62 25.22
+go 499.11 31.80
+dive 504.93 33.25
+go 526.80 38.69
+go 548.68 44.12
+go 555.00 56.00
+branch 01
+go 398.74 17.16
+use 55
+check Dispatch
+go 400.44 17.58
+wait 395
+wait 172 dive
+shot descent
+wait 138
+branch 1
+use 80
+check HandBrake
+branch 01
+wait 420
+check LoadAshore
+go 555.00 56.00
+branch 2
+go 567.00 56.00
+go 555.00 56.00
+branch 012
+check LoadAshore
+# FG
+go 547.86 84.29
+go 540.71 112.57
+go 533.57 140.86
+go 526.43 169.14
+go 519.29 197.43
+go 512.14 225.71
+go 505.00 254.00
+go 500.75 254.00
+use 80
+go 505.00 254.00
+absent CableLoop
+go 509.25 254.00
+use 80
+check CableLoop
+go 505.00 254.00
+go 510.00 258.25
+use 80
+check JawLift
+branch 1
+go 519.78 264.33
+wait 906
+shot cage
+go 530.41 291.53
+go 541.04 318.72
+go 551.67 345.92
+go 562.31 373.11
+go 557.00 387.00
+branch 02
+go 505.00 254.00
+# GO
+go 515.40 280.60
+go 525.80 307.20
+go 536.20 333.80
+go 546.60 360.40
+go 557.00 387.00
+branch 012
+go 561.25 387.00
+use 80
+check SafetyCatch
+go 557.00 387.00
+branch 1
+# OC
+go 526.56 379.06
+go 496.12 371.12
+go 465.69 363.19
+go 435.25 355.25
+go 404.81 347.31
+go 374.38 339.38
+go 343.94 331.44
+go 313.50 323.50
+go 283.06 315.56
+go 252.62 307.62
+go 222.19 299.69
+go 191.75 291.75
+go 161.31 283.81
+go 130.88 275.88
+go 100.44 267.94
+go 70.00 260.00
+# CO
+go 100.44 267.94
+go 130.88 275.88
+go 161.31 283.81
+go 191.75 291.75
+go 222.19 299.69
+go 252.62 307.62
+go 283.06 315.56
+go 313.50 323.50
+go 343.94 331.44
+go 374.38 339.38
+go 404.81 347.31
+go 435.25 355.25
+go 465.69 363.19
+go 496.12 371.12
+go 526.56 379.06
+go 557.00 387.00
+branch 012
+# OH
+go 528.17 389.83
+go 499.33 392.67
+go 470.50 395.50
+go 441.67 398.33
+go 412.83 401.17
+go 384.00 404.00
+go 384.00 408.25
+use 80
+check CopperStamp
+go 384.00 404.00
+go 366.65 404.00
+swing 353.80 404.00
+go 348.75 404.00
+shot clock
+use 90

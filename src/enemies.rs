@@ -175,6 +175,7 @@ impl Enemies {
         }
     }
 
+    pub(crate) fn load_mine(&mut self, gpu: &Gpu, r: &mut Renderer) { self.nest.load_mine(gpu, r); }
     pub(crate) fn load_dunes(&mut self, gpu: &Gpu, r: &mut Renderer) { self.nest.load(gpu, r, true); }
     pub(crate) fn pocket(&self) -> Option<Pocket> {
         self.nest.state

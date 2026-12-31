@@ -212,6 +212,7 @@ impl Fonts {
                 Chapter::Canopy => "canopy.jpg",
                 Chapter::Pass => "pass.jpg",
                 Chapter::Roots => "roots.jpg",
+                Chapter::Mine => "mine.jpg",
                 Chapter::Prologue => "prologue.jpg",
                 Chapter::Court => "court.jpg",
                 Chapter::Harbour => "harbour.jpg",

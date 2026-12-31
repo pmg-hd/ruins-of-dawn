@@ -12,6 +12,7 @@ pub mod heights;
 mod canopy;
 mod pass;
 pub(crate) mod roots;
+pub(crate) mod mine;
 mod abyss;
 mod wadi;
 mod arena;
@@ -45,6 +46,7 @@ pub fn build(chapter: Chapter) -> Level {
         Chapter::Canopy => canopy::build(&mut b),
         Chapter::Pass => pass::build(&mut b),
         Chapter::Roots => roots::build(&mut b),
+        Chapter::Mine => mine::build(&mut b),
         Chapter::Prologue => prologue(&mut b),
         Chapter::Court => court::build(&mut b),
         Chapter::Harbour => harbour::build(&mut b),

@@ -26,6 +26,7 @@ enum Fight {
 pub(super) struct State {
     pub time: f32,
     pub well_time: f32,
+    pub traffic: super::level::mine::Traffic,
     pub scales: super::level::necropolis::Scales,
     pub bells: super::level::harbour::Bells,
     pub checkpoint: u32,
@@ -149,6 +150,15 @@ impl World {
         self.state.time += dt;
         if self.state.has(Flag::CitySeal) { self.state.well_time = (self.state.well_time + dt).min(6.); }
         let before = self.lasting();
+        if let Some(stock) = &self.level.stock {
+            if self.state.has(Flag::PumpDrain) { self.state.well_time = (self.state.well_time - dt).max(4.); }
+            self.state.traffic.tick(dt, &mut self.state.flags, ev);
+            self.state.traffic.chains(player, self.guest.crouching, ev);
+            ph.set_pose(self.cols[stock.cage.col], self.state.traffic.cage(stock), Quat::IDENTITY);
+            let p = self.state.traffic.car(&self.state.flags);
+            ph.set_pose(self.cols[stock.collider], p, super::level::mine::heading());
+            self.usables[stock.brake as usize].pos = p + super::level::mine::brake_pos();
+        }
         self.move_platforms(ph);
         self.move_gates(dt, ph, ev);
         self.settle_blocks(dt, ph);
@@ -451,6 +461,11 @@ impl World {
         }
         for u in &mut self.usables {
             match u.kind {
+                UseKind::Device(mut d) if self.level.stock.is_some() => {
+                    self.state.traffic.adjust(&mut d);
+                    u.kind = UseKind::Device(d);
+                    u.enabled = self.state.traffic.enabled(d, flags);
+                }
                 UseKind::Device(d) => u.enabled = d.ready(flags),
                 UseKind::Tomb(c) => u.enabled = c.ready(flags),
                 UseKind::Port(c) => u.enabled = c.ready(flags),
@@ -485,6 +500,11 @@ impl World {
                 ev.push(Event::Sfx(Sfx::Lever, u.pos));
                 for b in &self.blocks {
                     ev.push(Event::Burst(Burst::Magic, b.pos, Vec3::Y));
+                }
+            }
+            UseKind::Device(d) if self.level.stock.is_some() => {
+                if self.state.traffic.use_control(d, u.pos, &mut self.state.flags, ev) {
+                    ev.push(Event::Progress(self.state.checkpoint));
                 }
             }
             UseKind::Device(d) => {
@@ -603,7 +623,16 @@ impl World {
         s.flags = Flag::of(chapter)
             .filter(|f| f.done_by() <= checkpoint && !(open && respawn) || (respawn && f.outlives_a_fall() && s.flags.contains(f)))
             .collect();
-        s.well_time = if s.has(Flag::CitySeal) { 6. } else { 0. };
+        if let Some(stock) = &self.level.stock {
+            s.traffic.restore(&mut s.flags);
+            ph.set_pose(self.cols[stock.cage.col], s.traffic.cage(stock), Quat::IDENTITY);
+            let p = s.traffic.car(&s.flags);
+            ph.set_pose(self.cols[stock.collider], p, super::level::mine::heading());
+            self.usables[stock.brake as usize].pos = p + super::level::mine::brake_pos();
+        }
+        s.well_time = if self.level.stock.is_some() {
+            if s.has(Flag::PumpDrain) { 4. } else { 6. }
+        } else if s.has(Flag::CitySeal) { 6. } else { 0. };
         s.bells.reset(&s.flags, &s.taken);
         s.scales.reset(&s.flags);
         for fig in &self.level.figures {

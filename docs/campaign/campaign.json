@@ -2118,6 +2118,7 @@
   },
   {
     "id": "06",
+    "chapter": "mine",
     "title": "The Last Ore Train",
     "goal": "Build a railway route on foot, then ride the route you built.",
     "rooms": {

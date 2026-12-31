@@ -26,6 +26,10 @@ fn bot_pass_voyage() { voyage(Chapter::Pass, "04"); }
 #[ignore = "controller replay through both branches"]
 fn bot_roots_voyage() { voyage(Chapter::Roots, "10"); }
 
+#[test]
+#[ignore = "controller replay through both branches"]
+fn bot_mine_voyage() { voyage(Chapter::Mine, "06"); }
+
 fn voyage(chapter:Chapter, sheet:&str) {
     let size = (960, 540);
     let gpu = Gpu::new(None, size).expect("offscreen GPU");
