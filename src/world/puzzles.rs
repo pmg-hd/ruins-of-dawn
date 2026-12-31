@@ -25,6 +25,7 @@ enum Fight {
 #[derive(Clone, Debug, Default)]
 pub(super) struct State {
     pub time: f32,
+    pub bearing: f32,
     pub well_time: f32,
     pub optics: super::level::orrery::Optics,
     pub kiln: super::level::basalt::Kiln,
@@ -112,6 +113,7 @@ pub fn mover_pos(m: &Mover, time: f32) -> Vec3 {
 impl State {
     pub fn new(level: &Level) -> Self {
         Self {
+            bearing: super::level::keep::bearing(&Default::default()),
             gates: vec![0.0; level.gates.len()],
             levers: vec![0.0; level.levers.len()],
             plates: vec![false; level.plates.len()],
@@ -171,6 +173,15 @@ impl World {
         }
         if self.level.shoal.is_some() && self.state.has(Flag::AirLock) {
             self.state.well_time = (self.state.well_time - dt).max(4.);
+        }
+        if let Some(d) = &self.level.drum {
+            use super::level::keep;
+            let s = &mut self.state;
+            keep::ratchet(&mut s.flags, player, ev);
+            s.bearing = keep::turn(s.bearing, &s.flags, dt);
+            let pose = keep::deck(s.bearing);
+            ph.set_pose(self.cols[d.col], pose.at, pose.rot);
+            ph.set_pose(self.cols[d.seat], keep::seat(&s.flags), Quat::IDENTITY);
         }
         self.move_platforms(ph);
         self.move_gates(dt, ph, ev);
@@ -532,6 +543,11 @@ impl World {
                     ev.push(Event::Progress(self.state.checkpoint));
                 }
             }
+            UseKind::Device(d) if self.level.drum.is_some() => {
+                if super::level::keep::operate(d, u.pos, &mut self.state.flags, ev) {
+                    ev.push(Event::Progress(self.state.checkpoint));
+                }
+            }
             UseKind::Device(d) if self.level.chapter == crate::chapter::Chapter::Lagoon => {
                 if super::level::lagoon::operate(d, u.pos, &mut self.state.flags, ev) {
                     ev.push(Event::Progress(self.state.checkpoint));
@@ -659,6 +675,13 @@ impl World {
             let p = s.traffic.car(&s.flags);
             ph.set_pose(self.cols[stock.collider], p, super::level::mine::heading());
             self.usables[stock.brake as usize].pos = p + super::level::mine::brake_pos();
+        }
+        if let Some(d) = &self.level.drum {
+            use super::level::keep;
+            s.bearing = keep::bearing(&s.flags);
+            let pose = keep::deck(s.bearing);
+            ph.set_pose(self.cols[d.col], pose.at, pose.rot);
+            ph.set_pose(self.cols[d.seat], keep::seat(&s.flags), Quat::IDENTITY);
         }
         s.well_time = if self.level.shoal.is_some() {
             if s.has(Flag::AirLock) { 4. } else { 6. }

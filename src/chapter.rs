@@ -20,10 +20,11 @@ pub enum Chapter {
     Basalt,
     Orrery,
     Lagoon,
+    Keep,
 }
 
 impl Chapter {
-    pub const ALL: [Self; 11] = [Self::Prologue, Self::Court, Self::Harbour, Self::Necropolis, Self::Canopy, Self::Pass, Self::Roots, Self::Mine, Self::Basalt, Self::Orrery, Self::Lagoon];
+    pub const ALL: [Self; 12] = [Self::Prologue, Self::Court, Self::Harbour, Self::Necropolis, Self::Canopy, Self::Pass, Self::Roots, Self::Mine, Self::Basalt, Self::Orrery, Self::Lagoon, Self::Keep];
 
     /// The parts of the level can be visited in any order: no checkpoint lies "before" another one.
     pub fn open(self) -> bool {
@@ -36,6 +37,7 @@ impl Chapter {
             Self::Pass => ["destination.04.region", "destination.04.title"],
             Self::Roots => ["destination.10.region", "destination.10.title"],
             Self::Mine => ["destination.06.region", "destination.06.title"],
+            Self::Keep => ["destination.07.region", "destination.07.title"],
             Self::Lagoon => ["destination.05.region", "destination.05.title"],
             Self::Orrery => ["destination.09.region", "destination.09.title"],
             Self::Basalt => ["destination.08.region", "destination.08.title"],
@@ -52,6 +54,7 @@ impl Chapter {
             Self::Pass => ["destination.04.relic", "ui.ending.pass"],
             Self::Roots => ["destination.10.relic", "ui.ending.roots"],
             Self::Mine => ["destination.06.relic", "ui.ending.mine"],
+            Self::Keep => ["destination.07.relic", "ui.ending.keep"],
             Self::Lagoon => ["destination.05.relic", "ui.ending.lagoon"],
             Self::Orrery => ["destination.09.relic", "ui.ending.orrery"],
             Self::Basalt => ["destination.08.relic", "ui.ending.basalt"],
@@ -67,6 +70,7 @@ impl Chapter {
             "pass" => Some(Self::Pass),
             "roots" => Some(Self::Roots),
             "mine" => Some(Self::Mine),
+            "keep" => Some(Self::Keep),
             "lagoon" => Some(Self::Lagoon),
             "orrery" => Some(Self::Orrery),
             "basalt" => Some(Self::Basalt),

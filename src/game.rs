@@ -111,7 +111,7 @@ impl Game {
         let mut enemies = Enemies::new(gpu, r);
         enemies.enlist(gpu, r, &world.spawns);
         if matches!(world.chapter(), Chapter::Mine | Chapter::Orrery | Chapter::Lagoon) { enemies.load_mixed_nest(gpu, r); }
-        if matches!(world.chapter(), Chapter::Necropolis | Chapter::Roots | Chapter::Basalt) { enemies.load_dunes(gpu, r); }
+        if matches!(world.chapter(), Chapter::Necropolis | Chapter::Roots | Chapter::Basalt | Chapter::Keep) { enemies.load_dunes(gpu, r); }
         enemies.prepare(&world);
         Self { trip: None, enemies, combat: Combat::new(gpu, r), kaia: Kaia::new(gpu, r), ui, anim: Animator::new(),
             player: Player::new(c.pos, c.yaw), cam: CameraRig::new(c.yaw), world, ph, checkpoint: 0, particles: Default::default(),
@@ -186,6 +186,9 @@ impl Game {
         self.world.remember(&run.visited);
         self.enemies.forget();
         self.enemies.defeated = run.defeated;
+        if run.chapter == Chapter::Keep {
+            self.enemies.restore_pocket(Some(run.pocket.unwrap_or_else(crate::enemies::Pocket::cloister)));
+        }
         if run.chapter == Chapter::Lagoon {
             self.enemies.restore_pocket(Some(run.pocket.unwrap_or_else(crate::enemies::Pocket::baths)));
         }
@@ -214,7 +217,7 @@ impl Game {
         self.warp(run.checkpoint);
         // Restarting after a fall offers a recovery kit. Loading an existing
         // expedition must preserve the inventory, even if she used the last one.
-        if matches!(run.chapter, Chapter::Harbour | Chapter::Necropolis | Chapter::Canopy | Chapter::Pass | Chapter::Roots | Chapter::Mine | Chapter::Basalt | Chapter::Orrery | Chapter::Lagoon) && run.begun() {
+        if matches!(run.chapter, Chapter::Harbour | Chapter::Necropolis | Chapter::Canopy | Chapter::Pass | Chapter::Roots | Chapter::Mine | Chapter::Basalt | Chapter::Orrery | Chapter::Lagoon | Chapter::Keep) && run.begun() {
             self.player.medkits = run.medkits;
         }
     }
@@ -443,6 +446,7 @@ impl Game {
             use crate::world::level::build::Flag;
             let docked = match self.world.chapter() {
                 Chapter::Roots => true,
+                Chapter::Keep => true,
                 Chapter::Lagoon => self.world.achieved(Flag::Diversion),
                 Chapter::Orrery => self.world.achieved(Flag::MoonAligned),
                 Chapter::Basalt => self.world.achieved(Flag::RibCart),
@@ -523,7 +527,7 @@ impl Game {
             Event::Say(l) => self.ui.say(l),
             Event::Hint(l) => if self.world.chapter() != Chapter::Prologue || !self.ui.settings().passport.unlocked() { self.ui.hint(l) },
             Event::Pickup(p) => {
-                persist |= matches!(self.world.chapter(), Chapter::Harbour | Chapter::Necropolis | Chapter::Canopy | Chapter::Pass | Chapter::Roots | Chapter::Mine | Chapter::Basalt | Chapter::Orrery | Chapter::Lagoon);
+                persist |= matches!(self.world.chapter(), Chapter::Harbour | Chapter::Necropolis | Chapter::Canopy | Chapter::Pass | Chapter::Roots | Chapter::Mine | Chapter::Basalt | Chapter::Orrery | Chapter::Lagoon | Chapter::Keep);
                 match p { Pickup::Gem => self.player.gems += 1, Pickup::Medkit => self.player.medkits = (self.player.medkits + 1).min(5),
                 Pickup::Secret => {
                     self.player.secrets = (self.player.secrets + 1).min(self.world.secrets());
@@ -609,7 +613,7 @@ impl Game {
             heat: self.combat.gauge(&self.player), prompt: self.combat.prompt.or(self.player.prompt), objective: self.world.objective, boss: self.enemies.boss(), lock, cover: self.world.cover(),
             fight: self.enemies.in_combat(), reticle: self.combat.aim.is_some() };
         self.ui.grapple_mark = match self.world.chapter() {
-            Chapter::Basalt | Chapter::Orrery | Chapter::Lagoon => None,
+            Chapter::Basalt | Chapter::Orrery | Chapter::Lagoon | Chapter::Keep => None,
             _ => self.player.grapple_at.and_then(|p| project(&self.cam.cam, aspect, p)),
         };
         self.ui.draw(&mut f.ui, aspect, &hud, touch, device);

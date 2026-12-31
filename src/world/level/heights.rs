@@ -251,7 +251,12 @@ pub(super) fn terrace(b: &mut Builder, p: Vec3, dir: Vec3, seed: u32, cover: boo
         };
         for sign in [-1., 1.] {
             let mut bed = bed.clone();
-            let q = p + vec3(sign * 8., 0.13, -6.);
+            let bed_height = if b.level.chapter == crate::chapter::Chapter::Keep {
+                0.34
+            } else {
+                0.13
+            };
+            let q = p + vec3(sign * 8., bed_height, -6.);
             bed.discs.push((q, 4.5));
             if cover {
                 bed.thickets.push((vec2(q.x, q.z), 2.5));
@@ -521,8 +526,11 @@ pub(super) fn bypass(b: &mut Builder, a: Vec3, c: Vec3, width: f32, rise: f32, m
             end,
             4.,
             mat,
-            (b.level.chapter == crate::chapter::Chapter::Lagoon && start == from)
-                .then_some(Flag::BathShutter),
+            match b.level.chapter {
+                crate::chapter::Chapter::Keep if start == from => Some(Flag::BoarScreen),
+                crate::chapter::Chapter::Lagoon if start == from => Some(Flag::BathShutter),
+                _ => None,
+            },
         );
     }
     for at in [from, to] {

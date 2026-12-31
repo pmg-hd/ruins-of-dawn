@@ -292,6 +292,7 @@ fn tall_grass_keeps_out_of_the_way() {
             Chapter::Pass => 2,
             Chapter::Roots => 2,
             Chapter::Mine => 2,
+            Chapter::Keep => 2,
             Chapter::Lagoon => 2,
             Chapter::Orrery => 2,
             Chapter::Basalt => 2,

@@ -47,7 +47,7 @@ const PLACES: [Destination; 12] = [
     Destination::new("04", 0.47, 0.14, Some(Chapter::Pass)),
     Destination::new("05", 0.36, 0.82, Some(Chapter::Lagoon)),
     Destination::new("06", 0.81, 0.52, Some(Chapter::Mine)),
-    Destination::new("07", 0.25, 0.26, None),
+    Destination::new("07", 0.25, 0.26, Some(Chapter::Keep)),
     Destination::new("08", 0.88, 0.30, Some(Chapter::Basalt)),
     Destination::new("09", 0.68, 0.19, Some(Chapter::Orrery)),
     Destination::new("10", 0.38, 0.43, Some(Chapter::Roots)),

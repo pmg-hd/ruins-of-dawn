@@ -394,9 +394,28 @@ pub enum Flag {
     PearlWeight,
     BeaconLatch,
     Compass,
+    GuardSeat,
+    StagPanel,
+    ChoirStep,
+    ShieldCrypt,
+    WestHalf,
+    BoarScreen,
+    SpearRack,
+    Belfry,
+    EastHalf,
+    BothWings,
+    LinkWings,
+    DeckWest,
+    DeckEast,
+    DeckNorth,
+    BenchOne,
+    RatchetDoor,
+    BenchTwo,
+    FalconPerch,
+    IvoryRook,
 }
 impl Flag {
-    pub const ALL: [Flag; 189] = [
+    pub const ALL: [Flag; 208] = [
         Flag::ClearingWon,
         Flag::WestSeal,
         Flag::EastSeal,
@@ -586,6 +605,25 @@ impl Flag {
         Flag::PearlWeight,
         Flag::BeaconLatch,
         Flag::Compass,
+        Flag::GuardSeat,
+        Flag::StagPanel,
+        Flag::ChoirStep,
+        Flag::ShieldCrypt,
+        Flag::WestHalf,
+        Flag::BoarScreen,
+        Flag::SpearRack,
+        Flag::Belfry,
+        Flag::EastHalf,
+        Flag::BothWings,
+        Flag::LinkWings,
+        Flag::DeckWest,
+        Flag::DeckEast,
+        Flag::DeckNorth,
+        Flag::BenchOne,
+        Flag::RatchetDoor,
+        Flag::BenchTwo,
+        Flag::FalconPerch,
+        Flag::IvoryRook,
     ];
     pub fn of(chapter: Chapter) -> impl Iterator<Item = Flag> {
         Self::ALL.into_iter().filter(move |f| *f == Flag::RelicTaken || f.chapter() == chapter)
@@ -602,11 +640,13 @@ impl Flag {
             f if f <= Flag::YardTub => Chapter::Mine,
             f if f <= Flag::BlackLens => Chapter::Basalt,
             f if f <= Flag::Astrolabe => Chapter::Orrery,
-            _ => Chapter::Lagoon,
+            f if f <= Flag::Compass => Chapter::Lagoon,
+            _ => Chapter::Keep,
         }
     }
     pub fn done_by(self) -> u32 {
         match self {
+            Flag::GuardSeat | Flag::StagPanel | Flag::ChoirStep | Flag::ShieldCrypt | Flag::WestHalf | Flag::BoarScreen | Flag::SpearRack | Flag::Belfry | Flag::EastHalf | Flag::BothWings | Flag::LinkWings | Flag::DeckWest | Flag::DeckEast | Flag::DeckNorth | Flag::BenchOne | Flag::RatchetDoor | Flag::BenchTwo | Flag::FalconPerch | Flag::IvoryRook => u32::MAX,
             Flag::JarVent | Flag::BathShutter | Flag::Towline | Flag::Diversion | Flag::FerryRudder | Flag::SchoolBell | Flag::ReserveFeed | Flag::VentClosed | Flag::MarketClosed | Flag::ArchFeed | Flag::AirLock | Flag::TailPin | Flag::PearlWeight | Flag::BeaconLatch | Flag::Compass => u32::MAX,
             Flag::TransitStep | Flag::CloudScreen | Flag::MirrorDrain | Flag::CrescentRail | Flag::MoonAligned | Flag::IrisLeaf | Flag::LowerPrism | Flag::BeamReady | Flag::StarAperture | Flag::HorizonRay | Flag::StarDisk | Flag::TrackShoe | Flag::BirdAligned | Flag::Astrolabe => u32::MAX,
             Flag::Pumice | Flag::SaltFlap | Flag::HeaderTank | Flag::HammerLock | Flag::RibCart | Flag::RibReady | Flag::RibSocket | Flag::MiddleSpout | Flag::GlassCast | Flag::SprayShield | Flag::SeaValve | Flag::VentOpen | Flag::ArrestCar | Flag::BlackLens => u32::MAX,
@@ -882,6 +922,7 @@ pub struct Level {
     pub levers: Vec<LeverDef>,
     pub items: Vec<Item>,
     pub item_locks: BTreeMap<usize,Flag>,
+    pub drum: Option<super::keep::Drum>,
     pub shoal: Option<(usize,usize)>,
     pub instruments: Option<super::orrery::Instruments>,
     pub molds: Option<super::basalt::Molds>,

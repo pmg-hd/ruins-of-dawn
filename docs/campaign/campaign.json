@@ -2518,6 +2518,7 @@
   },
   {
     "id": "07",
+    "chapter": "keep",
     "title": "The Castle That Turns",
     "goal": "Recognize rooms from their backs as a rotating gallery rewires the keep.",
     "rooms": {

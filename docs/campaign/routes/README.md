@@ -16,6 +16,7 @@ On desktop, run `cargo test --locked --lib bot_canopy_voyage -- --ignored --noca
 | [08](08.txt) | `bot_basalt_voyage` | Quench after the third bell. The return tests recycling and takes the chimney and brine paths. | 2 |
 | [09](09.txt) | `bot_orrery_voyage` | Align the crescent, redirect both mirrors and reconstruct the bird. The return climbs to the two hidden sockets. | 2 |
 | [05](05.txt) | `bot_lagoon_voyage` | Restore the reserve and test the check valve. The second route dives under the stall and visits the bell cup. | 2 |
+| [07](07.txt) | `bot_keep_voyage` | The west and east approaches run in opposite orders. Pass under the tomb, ring the bell and cross the ratchet before moving the bench again. | 2 |
 | [10](10.txt) | `bot_roots_voyage` | Two services release the brake. The return restores the third district and explores the globe and the well. | 2 |
 
 The new gardens and pass use the plan's sector anchors and gated links. The bridges, intakes and hoists use shared moving spans and controls. The older port and necropolis retain their built streets and chambers around the new sectors. The design sheets remain the reference for bespoke machinery, wildlife and final art. These scripted runs exercise known solutions. Record timing, route discovery and landmark recall from first-time players separately under [QA](../qa/README.md).
@@ -103,6 +104,8 @@ For the Marenza crew, set `$env:PORTRAITS` to a new directory and run `cargo tes
 The roof test sweeps release ticks 18 through 125 at −15°, 0° and +15°. It requires at least 24 consecutive ticks of safe high landings at each heading, with a live recovery on every miss. When moving the ring, start with `cargo test --release --locked roof_market_swing_window -- --ignored --nocapture`, then check the swing and the attic route together.
 
 Houses of Air took 535.2 s and 603.3 s in the controller runs. Both returned with the compass. The longest continuous dive was 3.6 s. The alternate route also reopens the market line before the lock seals.
+
+The Castle That Turns took 572.6 s west first and 706.6 s east first. The second run collected both suns, crossed the service bridge and recalled the deck from the stag side. Both unlocked the north ratchet and left with the rook.
 
 ## What to look for
 
