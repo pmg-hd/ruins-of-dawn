@@ -4,7 +4,7 @@ use super::*;
 
 pub fn approach(b: &mut Builder) {
     tile(b, (-12., 12.), (-6., 3.), 4.);
-    wall(b, (-13., 13.), (-8., -6.), 14.);
+    // The approach now extends south through the saddle.
     for x in [(-14., -12.), (12., 14.)] {
         wall(b, x, (-6., 21.), 14.3);
     }
@@ -120,7 +120,7 @@ pub fn approach(b: &mut Builder) {
     wall(b, (14., 23.), (31., 33.), 13.5);
     wall(b, (14., 23.), (39., 40.), 13.8);
     b.solid(Mat::Stone, vec3(12., 6., 33.), vec3(14., 15., 39.));
-    slab(b, vec3(13., 3.14, 36.), vec3(0.86, 2.87, 3.05), Y * 6.5, Shadow);
+    slab(b, vec3(23., 3.14, 36.), vec3(0.86, 2.87, 3.05), Y * 6.5, RayAligned);
     b.item(Pickup::Medkit, vec3(-3., 0.6, 34.));
 }
 
@@ -402,6 +402,8 @@ pub fn well(b: &mut Builder) {
         let z = if i == 0 { 33. } else { 39. };
         lamp(b, vec3(x - 1., -4., z), vec3(0.34, 1.9, 2.3), 6.);
     }
+    // A dry chin shelf clear of the centre swimming lane.
+    b.solid(Mat::Marble, vec3(64.5, -1.1, 40.7), vec3(68., 0.05, 43.6));
     // Breathing statue. A trail of beads and a diagonal shaft of light.
     let p = vec3(66., -6.7, 40.);
     b.solid(Mat::StoneDeep, p - vec3(1.45, 0., 1.45), p + vec3(1.45, 1.03, 1.45));

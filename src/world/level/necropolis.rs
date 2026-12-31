@@ -1,6 +1,7 @@
 //! The Weight of Noon. The court reads a physical shadow even on devices
 //! with shadow maps disabled. East is +X, north +Z. See the 03 survey.
 mod art;
+mod saddle;
 mod journey;
 mod masonry;
 mod route;
@@ -79,5 +80,6 @@ pub(super) fn build(b: &mut Builder) {
     art::bow(b);
     route::survey(b);
     journey::build(b);
+    saddle::build(b);
     skyline(b);
 }

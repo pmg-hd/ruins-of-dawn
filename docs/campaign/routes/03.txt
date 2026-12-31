@@ -1,6 +1,14 @@
 # A–B. Dune, demonstration pan, empty shadow grooves.
 wait 200
 shot arrival
+go 6 -140
+go 6 -104
+go 6 -66
+go 0 -58
+go 0 -48.5
+use 100
+check SledFree
+go 0 -20
 go 0 8
 shot slope
 go 0 19.5
@@ -37,7 +45,8 @@ swing -58 -48
 go -58 -76
 go -84 -76
 shot wadiwon
-fight 2400 WadiWon
+go -93 -79.6
+go -93 -76
 check WadiWon
 go -103 -76
 go -135 -76
@@ -77,7 +86,7 @@ swing -100 58
 go -68 58
 go -57 58
 shot sphinxwon
-fight 2400 SphinxWon
+
 check SphinxWon
 go -38 58
 go -11 58
@@ -133,7 +142,7 @@ swing -7.5 124
 go -39.5 124
 go -69.5 124
 shot lotuswon
-fight 2400 LotusWon
+
 check LotusWon
 go -88.5 124
 go -111 124
@@ -169,7 +178,7 @@ swing 44.5 170
 go 44.5 138
 go 44.5 124
 shot zenithwon
-fight 2400 ZenithWon
+
 check ZenithWon
 go 44.5 105
 go 44.5 86
@@ -216,6 +225,11 @@ go 8 37
 go 8 35.5
 branch 012
 go 14 35.5
+go 18 35.5
+go 18 37.5
+use 100
+check RayAligned
+go 18 35.5
 go 27 35.5
 face 45 36 38
 shot balance
@@ -268,7 +282,7 @@ go 35 -56.4
 swing 35 -69
 go 35 -104
 shot basinwon
-fight 2400 BasinWon
+fight 400
 check BasinWon
 go 35 -123
 go 35 -157
@@ -314,7 +328,8 @@ wait 135
 jump 151 43
 go 128 43
 shot floodwon
-fight 2400 FloodWon
+go 119 46.6
+go 119 43
 check FloodWon
 go 109 43
 go 85 43
@@ -358,7 +373,7 @@ go 188.95 64
 jump 194 64
 go 220 64
 shot terracewon
-fight 2400 TerraceWon
+
 check TerraceWon
 go 239 64
 go 270 64
@@ -388,7 +403,8 @@ go 110 198
 go 110 166
 go 110 144
 shot pyramidwon
-fight 2400 PyramidWon
+go 113.6 136
+go 110 136
 check PyramidWon
 go 110 125
 go 110 94

@@ -9,6 +9,8 @@ fn weight(f: &BTreeSet<Flag>) -> usize {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Control {
+    Prop,
+    Shutter,
     Rotate,
     Push,
     Brick,
@@ -23,6 +25,8 @@ pub enum Control {
 impl Control {
     pub fn prompt(self) -> &'static str {
         match self {
+            Self::Prop => "prompt.brick",
+            Self::Shutter => "prompt.turn_tip",
             Self::Rotate => "prompt.turn_tip",
             Self::Push => "prompt.push_tip",
             Self::Brick => "prompt.brick",
@@ -38,6 +42,8 @@ impl Control {
     pub fn ready(self, f: &BTreeSet<Flag>) -> bool {
         let has = |flag| f.contains(&flag);
         match self {
+            Self::Prop => !has(SledFree),
+            Self::Shutter => has(Shadow) && !has(RayAligned),
             Self::Rotate | Self::Push => !has(Shadow),
             Self::Brick => !has(Niche),
             Self::Jar(_) | Self::Reset => has(Shadow) && !has(Balance),
@@ -59,6 +65,8 @@ impl Control {
         };
         let mut sound = Sfx::Lever;
         match self {
+            Self::Prop => { f.insert(SledFree); sound = Sfx::BlockPush; }
+            Self::Shutter => { f.insert(RayAligned); }
             Self::Rotate => {
                 toggle(f, Turned);
                 s.show(Shot::Match);
@@ -241,7 +249,7 @@ impl World {
                 s.shot = None;
             }
         }
-        for (at, flag) in journey::PADS.into_iter().zip(journey::WEIGHTS) {
+        for &(at, flag) in &journey::TREADLES {
             if (p-at).abs().cmple(vec3(1.34,0.26,1.3)).all() && f.insert(flag) {
                 ev.push(Event::Sfx(Sfx::BlockPush, at));
                 ev.push(Event::Burst(Burst::Dust, at, Y));
@@ -453,6 +461,19 @@ mod tests {
         let mut ev = vec![];
         w.use_item(id, &mut ev);
         ev
+    }
+
+    #[test]
+    fn the_scribe_shutter_needs_a_shadow_and_stays_open() {
+        let mut ph = Physics::new();
+        let mut w = World::from_level(level::build(Chapter::Necropolis), &mut ph);
+        w.restore_deeds(1, &[], &mut ph);
+        assert!(press(&mut w, Control::Shutter).is_empty());
+        press(&mut w, Control::Prop);
+        w.restore_deeds(1, &[SledFree, Shadow], &mut ph);
+        press(&mut w, Control::Shutter);
+        w.restore_deeds(1, &w.deeds(), &mut ph);
+        assert!(w.achieved(SledFree) && w.achieved(RayAligned));
     }
 
     #[test]

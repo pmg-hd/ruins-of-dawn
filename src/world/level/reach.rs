@@ -319,7 +319,7 @@ fn reach_stops_at_noon() {
         if let Some(w) = way(&places,blocked) {panic!("{name}: passed by {}",tell(&w))}
         assert!(lost.is_empty(),"{name}: falls into the void\n{}",cells(&lost,8.));
     };
-    stage("court",1,&[vec3(0.,0.,26.)], |p| p.x>13.9 || p.z>50., |p| p.x < -20.);
+    stage("court",1,&[vec3(0.,0.,26.)], |p| p.x>22.2 || p.z>50., |p| p.x < -20.);
     stage("jackals",3,&[vec3(0.,3.,57.)], |p| p.z>65.2, |p| p.x < -10. || p.z<47.);
     stage("second slit",4,&[vec3(0.,3.,66.)], |p| p.z>71.3, |p| p.z<54. || p.x < -10.);
     stage("lotus stair",5,&[vec3(22.,3.,74.)], |p| p.x>27. && p.z<84., |p| p.z>91. || p.x<18.);

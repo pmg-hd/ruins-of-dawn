@@ -274,9 +274,11 @@ pub enum Flag {
     PyramidWon,
     SouthLotus,
     NorthLotus,
+    SledFree,
+    RayAligned,
 }
 impl Flag {
-    pub const ALL: [Flag; 70] = [
+    pub const ALL: [Flag; 72] = [
         Flag::ClearingWon,
         Flag::WestSeal,
         Flag::EastSeal,
@@ -347,6 +349,8 @@ impl Flag {
         Flag::PyramidWon,
         Flag::SouthLotus,
         Flag::NorthLotus,
+        Flag::SledFree,
+        Flag::RayAligned,
     ];
     pub fn of(chapter: Chapter) -> impl Iterator<Item = Flag> {
         Self::ALL.into_iter().filter(move |f| *f == Flag::RelicTaken || f.chapter() == chapter)
@@ -361,6 +365,7 @@ impl Flag {
     }
     pub fn done_by(self) -> u32 {
         match self {
+            Flag::SledFree | Flag::RayAligned => u32::MAX,
             Flag::ClearingWon => 4,
             Flag::WestSeal | Flag::EastSeal | Flag::DoorOpen => 5,
             Flag::AlcoveOpen | Flag::PlatesHeld | Flag::PuzzleSolved => 6,

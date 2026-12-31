@@ -1,8 +1,7 @@
 //! Four processional roads. Distances below are measured from the last
 //! bend. The last guard post releases the short staircase for return trips.
-use super::super::build::Encounter;
 use super::*;
-use crate::world::SpawnKind::{Archer, Brute, Sentinel};
+use crate::world::{SpawnKind, Watch};
 
 #[derive(Clone, Copy, PartialEq)]
 enum District {
@@ -27,6 +26,11 @@ use Work::*;
 pub(super) fn build(b: &mut Builder) {
     // A previous edition's saves can already be on the far side.
     b.level.rules.joins.extend([
+        (vec![WadiWon], SphinxWon),
+        (vec![DartTwo], LotusWon),
+        (vec![SouthLotus, NorthLotus], ZenithWon),
+        (vec![Drain], BasinWon),
+        (vec![Lid], TerraceWon),
         (vec![DartOne], SphinxWon),
         (vec![Shadow], ZenithWon),
         (vec![Lid], FloodWon),
@@ -234,6 +238,7 @@ fn road(b: &mut Builder, area: District, mut p: Vec3, entry: f32, exit: f32, pla
                 Dive(_) => siphon(b, at, dir, side),
                 Post(_, zone, won) => {
                     lane(b, p, a, a + len);
+                    if zone == 9 { b.footprints.pop(); }
                     guard(b, at, dir, side, zone, won);
                 }
                 Refuge(_) => camp(b, at, dir, None),
@@ -340,6 +345,15 @@ fn siphon(b: &mut Builder, p: Vec3, d: Vec3, s: Vec3) {
 // Both lily pads lock down. Each carries its own half of the bridge,
 // with a permanent low path to the stairs if Kaia tests one alone.
 pub(super) const PADS: [Vec3; 2] = [vec3(-67., 30., 242.4), vec3(-67., 30., 249.6)];
+// J releases the lintel, K seats both halves of the socket, N and the
+// terrace each lower the return stair from its far side. Save names remain
+// stable, including the old combat unlocks.
+pub(super) const TREADLES: [(Vec3, Flag); 5] = [
+    (PADS[0], SouthLotus), (PADS[1], NorthLotus),
+    (vec3(-93., 6., -79.6), WadiWon),
+    (vec3(119., 0., 46.6), FloodWon),
+    (vec3(113.6, 5., 136.), PyramidWon),
+];
 pub(super) const WEIGHTS: [Flag; 2] = [SouthLotus, NorthLotus];
 fn scales_bridge(b: &mut Builder, p: Vec3, d: Vec3, s: Vec3) {
     floor(b, p - s * 6. - Y * 4., p + d * 26. + s * 6. - Y * 4.);
@@ -393,6 +407,7 @@ fn guard(b: &mut Builder, p: Vec3, d: Vec3, s: Vec3, zone: u32, won: Flag) {
                     palm(b, foot, if zone == 5 { 11. } else { 5. + 3. * k as f32 });
                 }
             }
+            9 if sign > 0. => {},
             9 | 11 => {
                 let half = s.abs() * 1.55 + d.abs() * 0.8;
                 b.solid(Mat::StoneDeep, cover - half, cover + half + Y * 1.23);
@@ -414,28 +429,26 @@ fn guard(b: &mut Builder, p: Vec3, d: Vec3, s: Vec3, zone: u32, won: Flag) {
     }
     door(b, gate, d.z != 0., 5., 7., won);
     disk(b, gate + Y * 8.4 - d * 0.92, -d, 1.3);
-    b.level.encounters.push(Encounter {
-        zone: Aabb::new(p - s * 6. - Y, p + s * 6. + d * 24. + Y * 7.),
-        waves: vec![zone, zone + 1],
-        seals: None,
-        won,
-    });
-    let yaw = dir_yaw(-d);
-    let flank = if zone % 4 == 1 { s } else { -s };
-    b.spawn(Sentinel, p + d * 12. - flank * 2., yaw, zone);
-    b.spawn(
-        if zone == 1 { Sentinel } else { Archer },
-        p + d * 18. + flank * if zone == 7 || zone == 11 { 6.8 } else { 2. },
-        yaw,
-        zone,
-    );
-    b.spawn(
-        if zone >= 5 { Brute } else { Sentinel },
-        p + d * 15. + flank * if zone == 3 || zone == 9 || zone == 15 { 6.5 } else { 1.5 },
-        yaw,
-        zone + 1,
-    );
-    b.spawn(if zone % 4 == 1 { Sentinel } else { Archer }, p + d * 21. - flank * 2., yaw, zone + 1);
+    if let Some(&(pad, _)) = TREADLES.iter().find(|(_, flag)| *flag == won) {
+        debug_assert!((pad.y - p.y).abs() < 0.01);
+        slab(b, pad + Y * 0.08, vec3(1.36, 0.1, 1.3), -Y * 0.15, won);
+        let axle = pad + Y * 7.;
+        rod(b, pad + s * 1.55, axle + s * 1.55, 0.074, INK);
+        rod(b, axle + s * 1.55, gate + Y * 7., 0.075, INK);
+    }
+    // Dry coping or cover under the papyrus. The sentry can be avoided,
+    // and neither it nor the optional court encounter powers a gate.
+    if zone == 9 {
+        for k in 0..3 {
+            let at=p+d*(5.+6.*k as f32)+s*3.25;
+            let bed=Island { discs:vec![(at+Y*0.16,3.45)], thickets:vec![(vec2(at.x,at.z),2.1)],
+                bumps:0.05, depth:0.7, grass:0.65, seed:26.+k as f32 * 3.,..Default::default() };
+            super::super::cliffs::finish_island(b,&bed,0);
+        }
+        let a=p+d*17.-s*2.;
+        b.sentry(SpawnKind::Sentinel,a,zone,Watch::Round(a,p+d*8.-s*2.));
+        b.trigger(Aabb::new(p-s*6.-Y,p+s*6.+d*24.+Y*7.), Action::Wake(zone));
+    }
 }
 
 fn scenery(b: &mut Builder, area: District, p: Vec3, d: Vec3, s: Vec3, len: f32, top: f32, works: &[Work], start: f32) {
