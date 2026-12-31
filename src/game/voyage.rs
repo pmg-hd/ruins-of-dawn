@@ -14,6 +14,10 @@ fn bot_marenza_voyage() { voyage(Chapter::Harbour, "02"); }
 #[ignore = "GPU replay of the scales and return via the upper gallery"]
 fn bot_noon_voyage() { voyage(Chapter::Necropolis, "03"); }
 
+#[test]
+#[ignore = "controller replay through both branches"]
+fn bot_canopy_voyage() { voyage(Chapter::Canopy, "01"); }
+
 fn voyage(chapter:Chapter, sheet:&str) {
     let size = (960, 540);
     let gpu = Gpu::new(None, size).expect("offscreen GPU");

@@ -4,6 +4,8 @@ A route is a reproducible test through the real movement, combat and interaction
 
 ## Quick checks
 
+For [01](01.txt), run `cargo test --locked --lib bot_canopy_voyage -- --ignored --nocapture`. The default route opens the intake before the mill. Set `SUNS=2` for the opposite order and both collectibles.
+
 For a hands-on desktop run, use `cargo run --release -- --playtest harbour`. The game starts with a fresh expedition. Progress, rewards and settings stay in memory until exit, including travel and graphics device recovery. The pause heading identifies the temporary session. Use the normal atlas to keep progress.
 
 Run `python tools/check_level.py` for the abstract room and flag checks. Use `python tools/check_level.py 02 --play` for both a direct departure and a return for all three suns. Use `--full` instead for the intermediate totals, optional populations, missed bridge, camera sequences, walks, jumps, gates, water quality changes and frame costs. The runner compiles the locked release tests once. It writes logs and images to a new folder under `target/marenza`.

@@ -124,6 +124,7 @@ pub enum Area {
     Tower,
     Necropolis,
     Vault,
+    Highlands,
 }
 impl Area {
     pub fn indoors(self) -> bool {
@@ -135,7 +136,7 @@ impl Area {
         let z = eye.z;
         let (from, to) = match self {
             // Hollow only where the nave can be seen through the door.
-            Area::Necropolis | Area::Vault => return true,
+            Area::Highlands | Area::Necropolis | Area::Vault => return true,
             Area::Shell => return !(203.4..372.0).contains(&z),
             Area::Vista => return !(216.0..372.0).contains(&z),
             Area::Cliffs => (-1e3, 216.0),
@@ -281,9 +282,24 @@ pub enum Flag {
     NorthLotus,
     SledFree,
     RayAligned,
+    Weir,
+    Sluice,
+    Tension,
+    ScreenOff,
+    Cable,
+    Reed,
+    ForkSet,
+    Filled,
+    Perch,
+    Beat,
+    FarDrain,
+    NearStop,
+    Pawl,
+    BronzeSeed,
+    Trunk,
 }
 impl Flag {
-    pub const ALL: [Flag; 77] = [
+    pub const ALL: [Flag; 92] = [
         Flag::ClearingWon,
         Flag::WestSeal,
         Flag::EastSeal,
@@ -361,6 +377,21 @@ impl Flag {
         Flag::NorthLotus,
         Flag::SledFree,
         Flag::RayAligned,
+        Flag::Weir,
+        Flag::Sluice,
+        Flag::Tension,
+        Flag::ScreenOff,
+        Flag::Cable,
+        Flag::Reed,
+        Flag::ForkSet,
+        Flag::Filled,
+        Flag::Perch,
+        Flag::Beat,
+        Flag::FarDrain,
+        Flag::NearStop,
+        Flag::Pawl,
+        Flag::BronzeSeed,
+        Flag::Trunk,
     ];
     pub fn of(chapter: Chapter) -> impl Iterator<Item = Flag> {
         Self::ALL.into_iter().filter(move |f| *f == Flag::RelicTaken || f.chapter() == chapter)
@@ -370,11 +401,13 @@ impl Flag {
             f if f <= Flag::RelicTaken => Chapter::Prologue,
             f if f <= Flag::TreeWon => Chapter::Court,
             f if f <= Flag::ChainLowered => Chapter::Harbour,
-            _ => Chapter::Necropolis,
+            f if f <= Flag::RayAligned => Chapter::Necropolis,
+            _ => Chapter::Canopy,
         }
     }
     pub fn done_by(self) -> u32 {
         match self {
+            Flag::Weir | Flag::Sluice | Flag::Tension | Flag::ScreenOff | Flag::Cable | Flag::Reed | Flag::ForkSet | Flag::Filled | Flag::Perch | Flag::Beat | Flag::FarDrain | Flag::NearStop | Flag::Pawl | Flag::BronzeSeed | Flag::Trunk => u32::MAX,
             Flag::TowEye | Flag::SailRaised | Flag::VaneFree | Flag::ChoirOpen | Flag::ChainLowered => u32::MAX,
             Flag::SledFree | Flag::RayAligned => u32::MAX,
             Flag::ClearingWon => 4,

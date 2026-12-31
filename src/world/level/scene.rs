@@ -146,6 +146,7 @@ fn rooms(level: &Level) -> Vec<Room<'_>> {
         }
     };
     match level.chapter {
+        Chapter::Canopy => return level.checkpoints.iter().map(|c| room(false, c.pos - vec3(19.,6.,19.), c.pos + vec3(19.,23.,19.))).collect(),
         Chapter::Necropolis => return super::necropolis::rooms(room),
         Chapter::Court => return super::court::rooms(room),
         Chapter::Harbour => return super::harbour::rooms(room),
@@ -237,6 +238,7 @@ impl World {
             }
             let gap = (p.center - eye).length() - p.radius;
             let shades = match self.level.chapter {
+                Chapter::Canopy => true,
                 Chapter::Necropolis => true,
                 Chapter::Court => super::court::shades(p.area, eye),
                 Chapter::Harbour => p.area.indoors() == super::harbour::inside(eye),
@@ -370,6 +372,7 @@ impl World {
                 _ => {}
             }
         }
+        if self.level.chapter == Chapter::Canopy { return; }
         for c in self.checkpoints.iter().filter(|c| near(c.pos, 70.0)) {
             let lit = if self.level.chapter.open() { self.state.known.contains(&c.id) } else { c.id <= self.state.checkpoint };
             let side = yaw_dir(c.yaw + std::f32::consts::FRAC_PI_2);
@@ -424,6 +427,9 @@ impl World {
             flame(&mut f.particles, fire.pos, fire.size, fire.color, t + k as f32 * 3.1);
         }
         let eye = f.camera.eye;
+        if self.level.chapter==Chapter::Canopy && self.state.has(super::Flag::BronzeSeed) {
+            super::canopy::rain(f);
+        }
         for w in self.level.waterfalls.iter().filter(|w| self.env.indoor < 0.9 && (w.top - eye).length() < 190.0) {
             self.strands(&mut f.draws, w, t);
             spray(&mut f.particles, w, t, eye);

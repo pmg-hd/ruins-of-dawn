@@ -2080,7 +2080,7 @@ impl Player {
             if !u.enabled || (u.pos.y - self.pos.y).abs() >= 1.8 || d >= REACH {
                 return None;
             }
-            if matches!(w.chapter(), crate::chapter::Chapter::Harbour | crate::chapter::Chapter::Necropolis) {
+            if matches!(w.chapter(), crate::chapter::Chapter::Harbour | crate::chapter::Chapter::Necropolis | crate::chapter::Chapter::Canopy) {
                 let line = u.pos + Vec3::Y * 0.9 - self.chest();
                 if line.length() > 0.2 && ph.ray(self.chest(), line, line.length() - 0.18).is_some() {
                     return None;
@@ -2162,7 +2162,7 @@ impl Player {
     }
     fn using(&mut self, c: &mut Ctx, id: u32, kind: UseKind, done: bool) {
         let (trigger, total) = match kind {
-            UseKind::Port(_) | UseKind::Tomb(_) => (0.34, 0.72),
+            UseKind::Port(_) | UseKind::Tomb(_) | UseKind::Device(_) => (0.34, 0.72),
             UseKind::Lever => (0.45, 0.95),
             UseKind::Chest => (0.6, 1.2),
             UseKind::Shrine => (0.6, 1.3),
@@ -2243,6 +2243,7 @@ impl Player {
                     UseKind::Shrine => "prompt.shrine",
                     UseKind::Port(p) => p.prompt(),
                     UseKind::Tomb(p) => p.prompt(),
+                    UseKind::Device(d) => d.prompt,
                     UseKind::Relic if c.w.chapter() == crate::chapter::Chapter::Harbour => "prompt.page",
                     UseKind::Relic if c.w.chapter().open() => "prompt.plant",
                     UseKind::Relic | UseKind::Seed => "prompt.relic",

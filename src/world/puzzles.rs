@@ -448,6 +448,7 @@ impl World {
         }
         for u in &mut self.usables {
             match u.kind {
+                UseKind::Device(d) => u.enabled = d.ready(flags),
                 UseKind::Tomb(c) => u.enabled = c.ready(flags),
                 UseKind::Port(c) => u.enabled = c.ready(flags),
                 UseKind::Relic => u.enabled = self.level.rules.relic.is_some_and(|f| flags.contains(&f)) && !flags.contains(&Flag::RelicTaken) && !flags.contains(&Flag::ThirdPage),
@@ -481,6 +482,11 @@ impl World {
                 ev.push(Event::Sfx(Sfx::Lever, u.pos));
                 for b in &self.blocks {
                     ev.push(Event::Burst(Burst::Magic, b.pos, Vec3::Y));
+                }
+            }
+            UseKind::Device(d) => {
+                if d.activate(&mut self.state.flags, u.pos, ev) {
+                    ev.push(Event::Progress(self.state.checkpoint));
                 }
             }
             UseKind::Tomb(c) => {

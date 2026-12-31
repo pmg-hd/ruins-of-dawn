@@ -8,6 +8,8 @@ pub mod scene;
 pub mod shapes;
 pub mod sky;
 
+pub mod heights;
+mod canopy;
 mod abyss;
 mod wadi;
 mod arena;
@@ -38,6 +40,7 @@ pub fn build(chapter: Chapter) -> Level {
     let mut b = Builder::default();
     b.level.chapter = chapter;
     match chapter {
+        Chapter::Canopy => canopy::build(&mut b),
         Chapter::Prologue => prologue(&mut b),
         Chapter::Court => court::build(&mut b),
         Chapter::Harbour => harbour::build(&mut b),

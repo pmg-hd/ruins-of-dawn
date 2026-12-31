@@ -48,6 +48,7 @@ pub enum UseKind {
     Shrine,
     Port(level::harbour::Control),
     Tomb(level::necropolis::Control),
+    Device(level::heights::Device),
     Relic,
     /// Taken along, to be planted where the relic of the chapter belongs.
     Seed,

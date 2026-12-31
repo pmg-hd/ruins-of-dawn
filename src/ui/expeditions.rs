@@ -139,6 +139,7 @@ impl Settings {
 
     pub(super) fn has_relic(&self, c: Chapter) -> bool {
         self.passport.cleared(c)
+            || c == Chapter::Canopy && self.run_of(c).is_some_and(|r| r.deeds.contains(&Flag::BronzeSeed))
             || c == Chapter::Necropolis && self.run_of(c).is_some_and(|r| r.deeds.contains(&Flag::Oar))
             || c == Chapter::Harbour && self.run_of(c).is_some_and(|r| r.deeds.contains(&Flag::ThirdPage))
     }

@@ -209,6 +209,7 @@ impl Fonts {
         let pictures = crate::chapter::Chapter::ALL.map(|chapter| {
             use crate::chapter::Chapter;
             let file = match chapter {
+                Chapter::Canopy => "canopy.jpg",
                 Chapter::Prologue => "prologue.jpg",
                 Chapter::Court => "court.jpg",
                 Chapter::Harbour => "harbour.jpg",

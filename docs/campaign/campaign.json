@@ -1,6 +1,7 @@
 [
   {
     "id": "01",
+    "chapter": "canopy",
     "title": "The Hanging Rain",
     "goal": "Bring rain back to a canopy garden to float its missing staircase.",
     "rooms": {
@@ -226,6 +227,7 @@
     },
     "destination": {
       "id": "01",
+    "chapter": "canopy",
       "titleKey": "destination.01.title",
       "regionKey": "destination.01.region",
       "teaserKey": "destination.01.teaser",

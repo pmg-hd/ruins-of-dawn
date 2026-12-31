@@ -160,6 +160,7 @@ fn atlas_screenshots() {
     game.ui.return_to_map(run, true);
     for (name, w, lang, id, device, card) in [
         ("atlas", 1280, Lang::Es, "00", Device::KeyboardMouse, false),
+        ("canopy", 1280, Lang::Es, "01", Device::KeyboardMouse, true),
         ("necropolis", 1280, Lang::Es, "03", Device::KeyboardMouse, true),
         ("marenza", 1280, Lang::Es419, "02", Device::KeyboardMouse, true),
         ("unavailable", 1280, Lang::Es419, "06", Device::Gamepad, true),
