@@ -23,7 +23,8 @@ fn point(s: &str) -> Vec3 {
 fn views() {
     let list = std::env::var("VIEWS").expect("VIEWS");
     let out = std::path::PathBuf::from(std::env::var("VIEWS_OUT").expect("VIEWS_OUT"));
-    let size = (960, 540);
+    let postcard = std::env::var_os("POSTCARD").is_some();
+    let size = if postcard { (480, 270) } else { (960, 540) };
     let gpu = Gpu::new(None, size).expect("a GPU");
     let mut r = Renderer::new(&gpu, Quality::High);
     let mut g = Game::new(&gpu, &mut r, crate::chapter::tested());
@@ -53,7 +54,12 @@ fn views() {
         }
         f.ui = UiFrame::default();
         r.render(&gpu, &view, &f);
-        gpu.save_png(&tex, &out.join(format!("{}.png", name.trim()))).expect("a writable folder");
+        if postcard {
+            let pixels = image::RgbaImage::from_raw(size.0, size.1, gpu.pixels(&tex).unwrap()).unwrap();
+            image::DynamicImage::ImageRgba8(pixels).into_rgb8().save(out.join(format!("{}.jpg",name.trim()))).unwrap();
+        } else {
+            gpu.save_png(&tex, &out.join(format!("{}.png", name.trim()))).expect("a writable folder");
+        }
         println!("{name}: {} draws, {} lights, {} particles", f.draws.len(), f.lights.len(), f.particles.len());
     }
 }

@@ -164,7 +164,7 @@ impl Ui {
                     MIST.with_w(0.78)
                 };
                 if i == n {
-                    p.rect(row, GOLD.with_w(0.15));
+                    p.rect(row, TEAL.with_w(0.74));
                     p.rect(Rect::new(row.min.x, row.min.y, 3.0, row.size().y), GOLD);
                 }
                 pin(p, vec2(row.min.x + 22.0, y), place, s, 9.0, false);
@@ -217,11 +217,13 @@ impl Ui {
                         p.line(at, at + Vec2::X * 18.0, 1.8, color);
                     }
                 } else {
-                    p.sprite(
-                        Rect::centered(vec2(r.min.x + 27.0, c.y - 4.0), 48.0, 48.0),
-                        p.fonts.pictures[3],
-                        Vec4::ONE,
-                    );
+                    let spine = vec2(r.min.x + 25., c.y);
+                    for sign in [-1., 1.] {
+                        let leaf = [vec2(0.,-7.),vec2(5.*sign,-10.),vec2(12.*sign,-10.),
+                            vec2(12.*sign,7.),vec2(5.*sign,7.),vec2(0.,10.)];
+                        p.stroke(&leaf.map(|v| spine+v), true, 1.65, |_| color);
+                        p.line(spine+vec2(3.*sign,-3.),spine+vec2(9.*sign,-5.),1.35,color);
+                    }
                 }
                 label(
                     p,
@@ -314,11 +316,12 @@ impl Ui {
         let teaser = if compact {
             Rect::new(r.min.x + 335.0, y + 12.0, r.size().x - 608.0, 92.0)
         } else {
-            Rect::centered(pos(121.0), width, 84.0)
+            Rect::centered(pos(117.0), width, 74.0)
         };
         paragraph(p, icons, teaser, &d.text("teaser"), sans(18.0).color(INK));
-        let photo = Rect::centered(pos(if compact { 163.0 } else { 239.0 }), 264.0, 148.5);
+        let photo = Rect::centered(pos(if compact { 163.0 } else { 242.0 }), 270.0, 151.875);
         p.rect(photo.grow(5.0), IVORY);
+        p.rounded_outline(photo.grow(5.0), 1., 1., dark.with_w(0.45));
         if let Some(ch) = d.chapter {
             p.sprite(photo, p.fonts.pictures[ch as usize], Vec4::ONE);
         } else {
@@ -342,13 +345,21 @@ impl Ui {
             ];
             for (k, line) in lines.iter().enumerate() {
                 let q = data + Vec2::Y * k as f32 * 31.0;
-                label(p, q, sans(17.0).color(INK), line, span - 28.0);
-                if k == 0 && !s.has_relic(ch) {
-                    p.diamond(q - Vec2::X * (span * 0.5 - 10.0), 8.0, INK);
+                let mark = q - Vec2::X * (span * 0.5 - 14.);
+                let ink = if k == 1 && count == total { RED } else { dark };
+                match k {
+                    0 => {
+                        p.diamond(mark, 8., ink);
+                        if !s.has_relic(ch) { p.diamond(mark, 5., paper); }
+                    }
+                    1 => sun(p, mark, 9., ink),
+                    _ => {
+                        p.ring(mark, 7., 1.7, ink);
+                        p.stroke(&[mark - Vec2::Y*5., mark, mark+vec2(4.,2.)], false, 1.5, |_| ink);
+                    }
                 }
-                if k == 1 && count == total {
-                    sun(p, q - Vec2::X * (span * 0.5 - 10.0), 10.0, RED);
-                }
+                let style = sans(17.).color(INK).fit(p.fonts, line, span - 39.);
+                p.text(mark + Vec2::X*19., Align::Left, &style, line);
             }
         }
         let status = if compact { vec2(r.max.x - 135.0, y + 73.0) } else { pos(439.0) };

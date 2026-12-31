@@ -55,8 +55,8 @@ pub struct Fonts {
     pub white: Vec2,
     /// Radial falloff, for glows and shadows.
     pub soft: Sprite,
-    /// Actual scenery from the three shipped chapters and Kaia's portrait.
-    pub pictures: [Sprite; 4],
+    /// One in-engine landscape per playable chapter, in Chapter::ALL order.
+    pub pictures: [Sprite; crate::chapter::Chapter::ALL.len()],
 }
 
 /// Every character the fonts provide: Latin-1 plus typographic punctuation.
@@ -206,7 +206,14 @@ impl Fonts {
             .for_each(|c| add(0, LOGO_SIZE, c, &faces));
 
         let first_picture = bitmaps.len();
-        let pictures = ["prologue.jpg", "court.jpg", "harbour.jpg", "kaia.png"].map(|file| {
+        let pictures = crate::chapter::Chapter::ALL.map(|chapter| {
+            use crate::chapter::Chapter;
+            let file = match chapter {
+                Chapter::Prologue => "prologue.jpg",
+                Chapter::Court => "court.jpg",
+                Chapter::Harbour => "harbour.jpg",
+                Chapter::Necropolis => "necropolis.jpg",
+            };
             let bytes = assets::load(&format!("ui/atlas/{file}"));
             let picture = image::load_from_memory(bytes).expect("embedded atlas illustration").to_rgba8();
             bitmaps.push(Bitmap { w: picture.width(), h: picture.height(), alpha: vec![] });
