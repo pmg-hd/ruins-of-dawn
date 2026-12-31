@@ -146,7 +146,7 @@ fn rooms(level: &Level) -> Vec<Room<'_>> {
         }
     };
     match level.chapter {
-        Chapter::Canopy => return level.checkpoints.iter().map(|c| room(false, c.pos - vec3(19.,6.,19.), c.pos + vec3(19.,23.,19.))).collect(),
+        Chapter::Canopy | Chapter::Pass => return level.checkpoints.iter().map(|c| room(false, c.pos - vec3(19.,6.,19.), c.pos + vec3(19.,23.,19.))).collect(),
         Chapter::Necropolis => return super::necropolis::rooms(room),
         Chapter::Court => return super::court::rooms(room),
         Chapter::Harbour => return super::harbour::rooms(room),
@@ -238,8 +238,7 @@ impl World {
             }
             let gap = (p.center - eye).length() - p.radius;
             let shades = match self.level.chapter {
-                Chapter::Canopy => true,
-                Chapter::Necropolis => true,
+                Chapter::Canopy | Chapter::Pass | Chapter::Necropolis => true,
                 Chapter::Court => super::court::shades(p.area, eye),
                 Chapter::Harbour => p.area.indoors() == super::harbour::inside(eye),
                 Chapter::Prologue => true,
@@ -285,6 +284,10 @@ impl World {
     fn paint_machinery(&self, f: &mut Frame, near: &impl Fn(Vec3, f32) -> bool) {
         let (s, t) = (&self.scene, self.state.time);
         let mut put = |mesh: MeshId, at: Vec3, rot: Quat| f.draws.push(Draw::new(mesh, Mat4::from_rotation_translation(rot, at)));
+        if let Some((model,hub))=self.level.flywheel {
+            let phase=if self.state.has(super::Flag::Thaw){t*0.65}else{0.};
+            put(s.models[model],hub,Quat::from_rotation_z(phase));
+        }
         for (g, open) in self.level.gates.iter().zip(&self.state.gates) {
             // The great door shows from the landing meadow.
             if near(g.pos, 230.0) {
@@ -372,7 +375,7 @@ impl World {
                 _ => {}
             }
         }
-        if self.level.chapter == Chapter::Canopy { return; }
+        if matches!(self.level.chapter,Chapter::Canopy | Chapter::Pass) { return; }
         for c in self.checkpoints.iter().filter(|c| near(c.pos, 70.0)) {
             let lit = if self.level.chapter.open() { self.state.known.contains(&c.id) } else { c.id <= self.state.checkpoint };
             let side = yaw_dir(c.yaw + std::f32::consts::FRAC_PI_2);
@@ -429,6 +432,8 @@ impl World {
         let eye = f.camera.eye;
         if self.level.chapter==Chapter::Canopy && self.state.has(super::Flag::BronzeSeed) {
             super::canopy::rain(f);
+        } else if self.level.chapter==Chapter::Pass {
+            super::pass::weather(f,&self.state.flags);
         }
         for w in self.level.waterfalls.iter().filter(|w| self.env.indoor < 0.9 && (w.top - eye).length() < 190.0) {
             self.strands(&mut f.draws, w, t);

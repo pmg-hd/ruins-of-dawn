@@ -502,6 +502,13 @@ fn artifact(p: &mut Painter, c: Vec2, ch: Option<Chapter>) {
             }
             p.line(c + vec2(0.0, 18.0), c + vec2(0.0, 45.0), 3.2, GOLD);
         }
+        Some(Chapter::Pass) => {
+            p.line(c-Vec2::Y*51., c-Vec2::Y*19., 6., GOLD_DEEP);
+            p.line(c+Vec2::Y*19., c+Vec2::Y*46., 7., GOLD_DEEP);
+            p.fill(&[c+vec2(-34.,30.),c+vec2(-16.,-26.),c+vec2(16.,-26.),c+vec2(34.,30.)],GOLD);
+            for y in [5.,14.] { p.line(c+vec2(-21.,y),c+vec2(21.,y),3.,TEAL); }
+            p.line(c+vec2(-38.,30.),c+vec2(38.,30.),7.,GOLD_DEEP);
+        }
         Some(Chapter::Canopy) => {
             for sign in [-1., 1.] {
                 let edge = [vec2(0., 43.), vec2(29., 9.), vec2(31., -11.), vec2(0., -48.)];

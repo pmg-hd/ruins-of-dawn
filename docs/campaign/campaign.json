@@ -227,7 +227,6 @@
     },
     "destination": {
       "id": "01",
-    "chapter": "canopy",
       "titleKey": "destination.01.title",
       "regionKey": "destination.01.region",
       "teaserKey": "destination.01.teaser",
@@ -1305,6 +1304,7 @@
   },
   {
     "id": "04",
+    "chapter": "pass",
     "title": "The Thawing Choir",
     "goal": "Use shelter and steam to climb a pass during repeating gusts.",
     "rooms": {

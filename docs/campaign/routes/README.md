@@ -2,9 +2,20 @@
 
 A route is a reproducible test through the real movement, combat and interaction systems. Keep it next to the level sheet. Name shots after places or actions so that they still work when the approach takes a few extra seconds. [Marenza](02.txt) is the first example. The [runner](../../../src/game/voyage.rs) is compiled for tests only.
 
-## Quick checks
+## Edition 2 controller runs
 
-For [01](01.txt), run `cargo test --locked --lib bot_canopy_voyage -- --ignored --nocapture`. The default route opens the intake before the mill. Set `SUNS=2` for the opposite order and both collectibles.
+On desktop, run `cargo test --locked --lib bot_canopy_voyage -- --ignored --nocapture` with the test names below. The default run skips the suns. Set `SUNS` to the value in the last column to collect every sun before leaving. Each test checks the total, the clear stamp and the return to the atlas.
+
+| Sheet | Test | Route coverage | All suns |
+|---|---|---|---|
+| [01](01.txt) | `bot_canopy_voyage` | The default route opens the intake first. The return starts at the mill and crosses the saddle. Both dive under the screen and swing to the orchid shelf. | 2 |
+| [02](02.txt) | `bot_marenza_voyage` | Towpath, sail, choir, weapon drop, mooring and page aboard the Aurora. | 3 |
+| [03](03.txt) | `bot_noon_voyage` | Wind Cut, sled, shadow, balance, drain and oar. The longer route returns to the niche. | 2 |
+| [04](04.txt) | `bot_pass_voyage` | The default route restores heat first and uses the sheltered shelf. The return takes the exposed crossing first and detours to the ladder after thaw. | 2 |
+
+The new gardens and pass use the plan's sector anchors and gated links. The bridges, intakes and hoists use shared moving spans and controls. The older port and necropolis retain their built streets and chambers around the new sectors. The design sheets remain the reference for bespoke machinery, wildlife and final art. These scripted runs exercise known solutions. Record timing, route discovery and landmark recall from first-time players separately under [QA](../qa/README.md).
+
+## Quick checks
 
 For a hands-on desktop run, use `cargo run --release -- --playtest harbour`. The game starts with a fresh expedition. Progress, rewards and settings stay in memory until exit, including travel and graphics device recovery. The pause heading identifies the temporary session. Use the normal atlas to keep progress.
 

@@ -297,9 +297,23 @@ pub enum Flag {
     Pawl,
     BronzeSeed,
     Trunk,
+    BellRope,
+    Stove,
+    Cloth,
+    Heat,
+    Vent,
+    Trap,
+    Flue,
+    LowBaffle,
+    HighBaffle,
+    Thaw,
+    WindDrive,
+    Ladder,
+    BellStop,
+    EngravedChime,
 }
 impl Flag {
-    pub const ALL: [Flag; 92] = [
+    pub const ALL: [Flag; 106] = [
         Flag::ClearingWon,
         Flag::WestSeal,
         Flag::EastSeal,
@@ -392,6 +406,20 @@ impl Flag {
         Flag::Pawl,
         Flag::BronzeSeed,
         Flag::Trunk,
+        Flag::BellRope,
+        Flag::Stove,
+        Flag::Cloth,
+        Flag::Heat,
+        Flag::Vent,
+        Flag::Trap,
+        Flag::Flue,
+        Flag::LowBaffle,
+        Flag::HighBaffle,
+        Flag::Thaw,
+        Flag::WindDrive,
+        Flag::Ladder,
+        Flag::BellStop,
+        Flag::EngravedChime,
     ];
     pub fn of(chapter: Chapter) -> impl Iterator<Item = Flag> {
         Self::ALL.into_iter().filter(move |f| *f == Flag::RelicTaken || f.chapter() == chapter)
@@ -402,11 +430,13 @@ impl Flag {
             f if f <= Flag::TreeWon => Chapter::Court,
             f if f <= Flag::ChainLowered => Chapter::Harbour,
             f if f <= Flag::RayAligned => Chapter::Necropolis,
-            _ => Chapter::Canopy,
+            f if f <= Flag::Trunk => Chapter::Canopy,
+            _ => Chapter::Pass,
         }
     }
     pub fn done_by(self) -> u32 {
         match self {
+            Flag::BellRope | Flag::Stove | Flag::Cloth | Flag::Heat | Flag::Vent | Flag::Trap | Flag::Flue | Flag::LowBaffle | Flag::HighBaffle | Flag::Thaw | Flag::WindDrive | Flag::Ladder | Flag::BellStop | Flag::EngravedChime => u32::MAX,
             Flag::Weir | Flag::Sluice | Flag::Tension | Flag::ScreenOff | Flag::Cable | Flag::Reed | Flag::ForkSet | Flag::Filled | Flag::Perch | Flag::Beat | Flag::FarDrain | Flag::NearStop | Flag::Pawl | Flag::BronzeSeed | Flag::Trunk => u32::MAX,
             Flag::TowEye | Flag::SailRaised | Flag::VaneFree | Flag::ChoirOpen | Flag::ChainLowered => u32::MAX,
             Flag::SledFree | Flag::RayAligned => u32::MAX,
@@ -687,6 +717,7 @@ pub struct Level {
     pub figures: Vec<super::necropolis::Figure>,
     pub rigging: Vec<super::harbour::Rigging>,
     pub pools: Vec<Aabb>,
+    pub flywheel: Option<(usize, Vec3)>,
 }
 
 const CELL: f32 = 32.0;

@@ -62,6 +62,7 @@ const STOPS: [(f32, f32, fn() -> Environment); 6] =
 pub fn environment(chapter: Chapter, p: Vec3) -> Environment {
     match chapter {
         Chapter::Canopy => return super::canopy::environment(),
+        Chapter::Pass => return super::pass::environment(),
         Chapter::Necropolis => return super::necropolis::environment(p),
         Chapter::Court => return super::court::environment(p),
         Chapter::Harbour => return super::harbour::environment(p),
@@ -95,6 +96,7 @@ pub fn blend(a: &Environment, b: &Environment, k: f32) -> Environment {
 
 /// Gusty breeze outdoors, a faint draught inside.
 pub fn wind(chapter: Chapter, p: Vec3, time: f32) -> Vec3 {
+    if chapter == Chapter::Pass { return super::pass::wind(p, time); }
     let gust = 1.0 + 0.45 * (time * 0.7).sin() + 0.3 * (time * 1.9 + p.x * 0.05).sin();
     let force = 0.35 + 1.9 * (1.0 - environment(chapter, p).indoor);
     vec3(0.92, 0.0, 0.38) * gust * force
@@ -102,7 +104,7 @@ pub fn wind(chapter: Chapter, p: Vec3, time: f32) -> Vec3 {
 
 /// Nobody gets below this height unless something is wrong with the ground. Follows the lowest floor of each section.
 pub fn kill_height(chapter: Chapter, p: Vec3) -> f32 {
-    if chapter == Chapter::Canopy { return -12.; }
+    if matches!(chapter, Chapter::Canopy | Chapter::Pass) { return -12.; }
     if chapter == Chapter::Necropolis { return -14.; }
     if chapter.open() {
         return super::court::kill_height(p);

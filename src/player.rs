@@ -645,7 +645,10 @@ impl Player {
             top.min(WALK).lerp(top, (push - 0.55) / 0.4)
         };
         let speed = speed.min(top);
-        let goal = dir * speed;
+        // Crouching keeps a foothold when the pass is exposed.
+        let goal = if c.w.chapter()==crate::chapter::Chapter::Pass && !self.crouching {
+            dir*speed+c.w.wind*0.23
+        } else { dir*speed };
         let v = flat(self.vel);
         let reversing = goal.dot(v) < -1.0;
         let rate = if goal == Vec3::ZERO {
@@ -2080,7 +2083,7 @@ impl Player {
             if !u.enabled || (u.pos.y - self.pos.y).abs() >= 1.8 || d >= REACH {
                 return None;
             }
-            if matches!(w.chapter(), crate::chapter::Chapter::Harbour | crate::chapter::Chapter::Necropolis | crate::chapter::Chapter::Canopy) {
+            if matches!(w.chapter(), crate::chapter::Chapter::Harbour | crate::chapter::Chapter::Necropolis | crate::chapter::Chapter::Canopy | crate::chapter::Chapter::Pass) {
                 let line = u.pos + Vec3::Y * 0.9 - self.chest();
                 if line.length() > 0.2 && ph.ray(self.chest(), line, line.length() - 0.18).is_some() {
                     return None;

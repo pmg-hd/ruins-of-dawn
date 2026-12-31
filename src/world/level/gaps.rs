@@ -274,7 +274,8 @@ impl Walk {
         // The abyss is there to be crossed. At both ends of it nobody walks off the sides, but whoever wants to jumps over the parapets.
         let (a, b) = if self.jumps { (303.0, 355.0) } else { (308.6, 349.4) };
         let pit = match tested() {
-            Chapter::Canopy => true,
+            // The open ridge paths have unguarded drops beyond the walkable floor.
+            Chapter::Canopy | Chapter::Pass => true,
             Chapter::Prologue => (a..b).contains(&from.z),
             Chapter::Court if self.jumps => (-47.0..-22.0).contains(&from.x) || (39.5..51.0).contains(&from.x),
             // Water everywhere, and its bed below.
@@ -378,7 +379,7 @@ const PORT: [[f32; 6]; 2] = [[-45., -4.8, 42.5, -27., 11.5, 63.], [-12., -4.8, 8
 fn rooms() -> &'static [[f32; 6]] {
     match tested() {
         Chapter::Prologue => &ROOMS,
-        Chapter::Canopy => &[],
+        Chapter::Canopy | Chapter::Pass => &[],
         Chapter::Court => &COURT,
         Chapter::Harbour => &PORT,
         Chapter::Necropolis => &[[24., 0., 24., 48., 12., 48.]],

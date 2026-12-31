@@ -35,7 +35,7 @@ impl Device {
         f.insert(flag);
         let sound = match self.prompt {
             "prompt.collect" => Sfx::Relic,
-            "prompt.drum" | "prompt.bell" => Sfx::Bell,
+            "prompt.drum" | "prompt.rope" | "prompt.bellstop" => Sfx::Bell,
             _ => Sfx::Lever,
         };
         ev.push(Event::Sfx(sound, at));
@@ -296,7 +296,7 @@ pub(super) fn road(b: &mut Builder, a: Vec3, c: Vec3, lock: Option<Flag>, bow: f
     let end = c - dir * 15.88;
     let mid = (start + end) * 0.5 + Y * bow;
     let pitch = (end - start).normalize();
-    let swing = matches!(lock, Some(Flag::Perch));
+    let swing = matches!(lock, Some(Flag::Perch | Flag::Cloth | Flag::BellStop));
     let offset = if swing { dir * 5. } else { pitch * 8. };
     let u = mid - offset;
     let v = mid + offset;
@@ -387,34 +387,77 @@ pub(super) fn crossing(b: &mut Builder, p: Vec3, dir: Vec3) {
 
 // The gate's mechanism sits on the dry bank beyond a short dive.
 pub(super) fn bath(b: &mut Builder, p: Vec3) {
-    let lo = p + vec3(14., -5., -5.);
-    let hi = p + vec3(31., -0.36, 5.);
-    b.solid(Mat::Stone, lo - Y, hi.with_y(lo.y));
-    b.water_rect(vec2(lo.x, lo.z), vec2(hi.x, hi.z), hi.y, 4.64);
+    let sign = if b.level.chapter == crate::chapter::Chapter::Pass {
+        -1.
+    } else {
+        1.
+    };
+    let bank_wall = |b: &mut Builder, mat, lo: Vec3, hi: Vec3| b.solid(mat, lo.min(hi), hi.max(lo));
+    let bank = |x: f32, y, z| vec3(x * sign, y, z);
+    let lo = p + bank(14., -5., -5.);
+    let hi = p + bank(31., -0.36, 5.);
+    bank_wall(b, Mat::Stone, lo - Y, hi.with_y(lo.y));
+    b.water_rect(
+        vec2(lo.x.min(hi.x), lo.z),
+        vec2(lo.x.max(hi.x), hi.z),
+        hi.y,
+        4.64,
+    );
     b.level.pools.push(Aabb::new(lo - Y * 0.1, hi));
-    b.solid(Mat::Stone, p + vec3(21., -2., -5.), p + vec3(22., 4., 5.));
+    bank_wall(
+        b,
+        Mat::Stone,
+        p + bank(21., -2., -5.),
+        p + bank(22., 4., 5.),
+    );
     for z in [-5.5, 5.5] {
         let q = p + Z * z;
-        b.solid(Mat::Rock, q + vec3(14., -6., -0.5), q + vec3(36., 1.9, 0.5));
+        bank_wall(
+            b,
+            Mat::Rock,
+            q + bank(14., -6., -0.5),
+            q + bank(36., 1.9, 0.5),
+        );
     }
     span(
         b,
-        p + X * 16.,
-        p + X * 19.45 - Y * 2.35,
+        p + X * sign * 16.,
+        p + X * sign * 19.45 - Y * 2.35,
         8.,
         Mat::Stone,
         None,
     );
-    span(b, p + X * 22.6 - Y * 4.5, p + X * 31., 8., Mat::Stone, None);
-    b.solid(Mat::Stone, p + vec3(31., -6., -5.), p + vec3(38., 0., 5.));
-    b.solid(Mat::Stone, p + vec3(14., -6., -5.), p + vec3(16., 0., 5.));
+    span(
+        b,
+        p + X * sign * 22.6 - Y * 4.5,
+        p + X * sign * 31.,
+        8.,
+        Mat::Stone,
+        None,
+    );
+    bank_wall(
+        b,
+        Mat::Stone,
+        p + bank(31., -6., -5.),
+        p + bank(38., 0., 5.),
+    );
+    bank_wall(
+        b,
+        Mat::Stone,
+        p + bank(14., -6., -5.),
+        p + bank(16., 0., 5.),
+    );
 }
 
 // A secondary way around the exposed patrol, joining both ends on dry ground.
 pub(super) fn bypass(b: &mut Builder, a: Vec3, c: Vec3, width: f32, rise: f32, mat: Mat) {
     let f = (c - a).with_y(0.).normalize();
     let side = Y.cross(f) * width.signum();
-    let u = a + side * 12. + f * 4.;
+    let u = if b.level.chapter == crate::chapter::Chapter::Pass {
+        a + side * 6. + f * 11.
+    } else {
+        a + side * 12. + f * 4.
+    };
     let v = c + side * 12. - f * 4.;
     let bend = side * width.abs() + Y * rise;
     let from = a.lerp(c, 0.28) + bend;

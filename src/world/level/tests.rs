@@ -289,6 +289,7 @@ fn tall_grass_keeps_out_of_the_way() {
             Chapter::Court => 4,
             Chapter::Harbour => 3,
             Chapter::Canopy => 2,
+            Chapter::Pass => 2,
             Chapter::Necropolis => 2,
         });
         for (_, t) in &w.level.thickets {
@@ -449,4 +450,35 @@ fn the_port_opens_step_by_step() {
     w.use_item(page, &mut ev);
     assert!(w.state.has(Flag::ThirdPage) && !relic(&w));
     assert!(!ev.iter().any(|e| matches!(e, Event::RelicTaken)));
+}
+
+#[test]
+fn feeder_progress_survives_a_reload_without_opening_the_other_wing() {
+    use Flag::*;
+    use crate::world::UseKind;
+    for (chapter, mut feeders, join, award) in [
+        (Chapter::Canopy, vec![Weir, Tension, Cable, ForkSet, Sluice, ScreenOff, Reed], Filled, BronzeSeed),
+        (Chapter::Pass, vec![BellRope, Cloth, Vent, Flue, HighBaffle, Stove, Heat, Trap, LowBaffle], Thaw, EngravedChime),
+    ] {
+        let (mut world, mut ph) = world_of(chapter);
+        let mut events = vec![];
+        let remaining = feeders.pop().unwrap();
+        world.restore_deeds(2, &feeders, &mut ph);
+        let pos = world.checkpoints[2].pos;
+        world.update(1. / 60., &mut ph, pos, 0, &mut events);
+        assert!(feeders.iter().all(|f| world.achieved(*f)));
+        assert!(!world.achieved(join));
+        let control = |w: &World, sets| w.usables.iter().find(|u| matches!(u.kind, UseKind::Device(d) if d.sets == sets)).unwrap().id;
+        world.use_item(control(&world, Some(award)), &mut events);
+        world.use_item(control(&world, None), &mut events);
+        assert!(!world.achieved(award));
+        assert!(!events.iter().any(|e| matches!(e, Event::RelicTaken)));
+        world.use_item(control(&world, Some(remaining)), &mut events);
+        world.update(1. / 60., &mut ph, pos, 0, &mut events);
+        assert!(world.achieved(join));
+        let deeds = world.deeds();
+        world.restore_deeds(2, &deeds, &mut ph);
+        assert!(world.achieved(join));
+        assert!(!world.achieved(award));
+    }
 }
