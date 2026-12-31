@@ -12,13 +12,13 @@ Availability is independent of the cleared stamp, collection progress and best t
 
 ## Destination names
 
-Use the [existing chapter identities](README.md#reading-the-story-out-of-order) for the three playable entries. The labels at left below are internal catalog keys. The player sees localized names. `00` maps to `prologue`, `court` has its own entry, and `02` maps to `harbour`. Keep the Venetian pin on Marenza's lagoon throughout its [redesign](levels/02.md).
+Use the [existing chapter identities](README.md#reading-the-story-out-of-order) for the three playable entries. The labels at left below are internal catalog keys. The player sees localized names. `00` maps to `prologue`, `court` has its own entry, and `02` maps to `harbour`. The [bell district](levels/02.md) keeps the original pin on Marenza's lagoon.
 
 | Key | English | Español (neutro) | Español (Argentina) |
 |---|---|---|---|
 | 00 | The Heart of Dawn | El Corazón del Alba | El Corazón del Alba |
 | court | The Buried Court | La Corte Enterrada | La Corte Enterrada |
-| 02 | The City of Canals | La Ciudad de los Canales | La Ciudad de los Canales |
+| 02 | Bells Below the Quay | Campanas bajo el muelle | Campanas bajo el muelle |
 | 01 | The Hanging Rain | La lluvia suspendida | La lluvia suspendida |
 | 03 | The Weight of Noon | El peso del mediodía | El peso del mediodía |
 | 04 | The Thawing Choir | El coro del deshielo | El coro del deshielo |

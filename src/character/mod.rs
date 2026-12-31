@@ -114,6 +114,7 @@ impl Kaia {
 
     pub fn draw(&self, flash: f32) -> SkinnedDraw {
         SkinnedDraw {
+            atlas: vec4(1., 1., 0., 0.),
             mesh: self.mesh,
             palette: self.skeleton.palette(),
             morphs: self.expression.weights.clone(),

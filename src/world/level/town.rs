@@ -368,8 +368,7 @@ pub fn water(b: &mut Builder, lo: Vec2, hi: Vec2, deep: f32) {
     for (i, j) in (0..n.x as i32).flat_map(|i| (0..n.y as i32).map(move |j| (i, j))) {
         let p = |i: i32, j: i32| lo + (hi - lo) * vec2(i as f32, j as f32) / n;
         let (a, c) = (p(i, j), p(i + 1, j + 1));
-        let q = [vec3(a.x, WATER, c.y), vec3(c.x, WATER, c.y), vec3(c.x, WATER, a.y), vec3(a.x, WATER, a.y)];
-        b.buf(Mat::Water, vec3((a.x + c.x) * 0.5, WATER, (a.y + c.y) * 0.5)).quad(q, Vec3::Y, [[deep, 0.0]; 4], [1.0; 4]);
+        b.water_rect(a, c, WATER, deep);
     }
 }
 
@@ -441,14 +440,6 @@ pub fn post(b: &mut Builder, foot: Vec3, top: f32) {
     let (lo, hi) = (foot - vec3(0.2, 0.0, 0.2), vec3(foot.x + 0.2, top, foot.z + 0.2));
     b.show_tinted(Mat::Wood, lo, hi, TIMBER);
     b.hull(lo, hi, Surface::Wood);
-}
-/// Beam she can hang from. `a`-`c` is its upper front edge.
-pub fn beam(b: &mut Builder, a: Vec3, c: Vec3, normal: Vec3) {
-    let back = c - normal * 0.4 - Vec3::Y * 0.4;
-    let (lo, hi) = (a.min(back), a.max(back).max(c));
-    b.show_tinted(Mat::Wood, lo, hi - Vec3::Y * PROUD, TIMBER);
-    b.hull(lo, hi, Surface::Wood);
-    b.level.ledges.push(crate::world::Ledge { a, b: c, normal, top: false, slippery: false, col: None });
 }
 /// Ladder on the edge of a floor. `foot` is at its lower end, in the plane of the edge.
 pub fn ladder(b: &mut Builder, foot: Vec3, normal: Vec3, h: f32) {
@@ -607,8 +598,12 @@ pub fn ship(b: &mut Builder, at: Vec3, deck: f32) {
             let dz = s * (hull((x + dx - at.x) / len + 0.5, line).x + 0.05);
             let g = b.buf(Mat::Cloth, foot);
             g.tint = vec3(0.42, 0.34, 0.32);
-            g.tube(&[foot + Vec3::Y * h * 0.94, foot + vec3(dx, 0.9, dz)], 0.025, 0.025, 4);
+            let stay = foot + vec3(dx, 0.9, dz);
+            let top = foot + Vec3::Y * h * 0.94;
+            g.tube(&[top, stay], 0.025, 0.025, 4);
             g.tint = Vec3::ONE;
+            let dir = (top - stay).normalize();
+            b.hull_at(Frame3 { at: stay + dir * 1.36, rot: Quat::from_rotation_arc(Vec3::Y, dir) }, vec3(0.026, 1.36, 0.026), Surface::Wood);
         }
         // Pennant in the wind.
         let g = b.buf(Mat::Cloth, foot);
@@ -616,8 +611,9 @@ pub fn ship(b: &mut Builder, at: Vec3, deck: f32) {
         g.surface(8, 1, |u, v| foot + vec3(u * 2.4, h - 0.1 - (1.0 - v) * 0.7 * (1.0 - u) - u * 0.35, (u * 7.0).sin() * 0.22 * u));
         g.tint = Vec3::ONE;
     }
-    let bow = f.p(hull(1.0, 1.0));
-    b.buf(Mat::Wood, bow).tube(&[bow - vec3(0.7, 0.3, 0.0), bow + vec3(4.4, 1.3, 0.0)], 0.2, 0.09, 8);
+    let bow = f.p(hull(1.0, 1.0)).with_y(deck + 1.18);
+    b.buf(Mat::Wood, bow).tube(&[bow - vec3(1.5, 0.73, 0.0), bow + vec3(4.4, 1.3, 0.0)], 0.2, 0.09, 8);
+    b.hull(bow - vec3(1.53, 0.91, 0.17), bow + vec3(0.13, 0.06, 0.17), Surface::Wood);
     wall_lamp(b, vec3(x1, deck + 2.1, at.z + 1.5), Vec3::X);
 }
 /// Where the gangway meets the rail of the ship.

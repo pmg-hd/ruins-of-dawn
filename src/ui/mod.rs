@@ -82,6 +82,8 @@ pub enum UiAction {
 /// What the HUD shows. `prompt`, `objective` and the boss name are i18n keys.
 #[derive(Clone, Debug, Default)]
 pub struct Hud {
+    pub cutaway: bool,
+    pub air: Option<f32>,
     pub hp: f32,
     pub medkits: u32,
     pub arms: Arsenal,
@@ -253,6 +255,9 @@ impl Ui {
     /// Queues a subtitle. `line` is an i18n key; `say.colossus.*` and `say.voice.*` change the speaker.
     pub fn say(&mut self, line: &'static str) {
         if self.screen != Screen::Title {
+            if matches!(line, "say.harbour_page" | "say.harbour_sail") {
+                self.dialogue.clear();
+            }
             self.dialogue.say(line);
         }
     }
@@ -654,6 +659,11 @@ impl Ui {
     fn draw_play(&self, p: &mut Painter, view: &View, icons: &icons::IconSet) {
         if let Some(t) = self.card {
             return self.draw_card(p, t);
+        }
+        if view.hud.cutaway {
+            let size = self.settings.subtitles.factor();
+            self.dialogue.draw(p, icons, vec2(p.w * 0.5, p.h - 38.0), p.w.min(760. * size), size);
+            return;
         }
         let layout = view.touch.layout;
         if self.undrawn.get() > 4 {

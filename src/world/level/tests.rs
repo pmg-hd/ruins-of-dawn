@@ -420,7 +420,7 @@ fn every_guardian_has_room_to_stand() {
     }
 }
 
-/// The three winches lift the gate of the arsenal, and the page can be taken once the captain has fallen.
+/// The garden is optional. Neither owning a weapon nor taking the page is a clear.
 #[test]
 fn the_port_opens_step_by_step() {
     let mut ph = Physics::new();
@@ -428,15 +428,23 @@ fn the_port_opens_step_by_step() {
     let relic = |w: &World| w.usables.iter().any(|u| u.kind == crate::world::UseKind::Relic && u.enabled);
     let mut run = |w: &mut World, at: Vec3, alive: usize| (0..150).for_each(|_| w.update(1.0 / 60.0, &mut ph, at, alive, &mut vec![]));
     let square = vec3(0.0, 0.0, 56.0);
-    for flag in [Flag::StoreChain, Flag::TowerChain, Flag::GardenChain] {
+    for flag in [Flag::TowerChain, Flag::StoreChain, Flag::ClockStopped] {
         assert!(!w.state.has(Flag::ArsenalOpen));
         w.state.flags.insert(flag);
         run(&mut w, square, 0);
     }
     assert!(w.state.has(Flag::ArsenalOpen) && !relic(&w));
-    let wharf = vec3(0.0, 0.0, 102.0);
+    let wharf = vec3(0.0, 0.0, 142.0);
     run(&mut w, wharf, 3);
     assert!(!w.state.has(Flag::WharfWon) && !relic(&w));
     run(&mut w, wharf, 0);
-    assert!(w.state.has(Flag::WharfWon) && relic(&w));
+    assert!(w.state.has(Flag::WharfWon) && !relic(&w));
+    w.aboard(true, &mut vec![]);
+    run(&mut w, wharf, 0);
+    assert!(relic(&w));
+    let page = w.usables.iter().find(|u| u.kind == crate::world::UseKind::Relic).unwrap().id;
+    let mut ev = vec![];
+    w.use_item(page, &mut ev);
+    assert!(w.state.has(Flag::ThirdPage) && !relic(&w));
+    assert!(!ev.iter().any(|e| matches!(e, Event::RelicTaken)));
 }

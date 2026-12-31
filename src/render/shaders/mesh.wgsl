@@ -35,6 +35,7 @@ struct SkinU {
     head: vec4f,         // centre; w = dissolve
     joints: array<vec4f, 768>,
     wet: array<vec4f, 32>,
+    atlas: vec4f,
 }
 @group(2) @binding(0) var<uniform> skin: SkinU;
 
@@ -275,7 +276,7 @@ fn skinned_vertex(v: SkinnedIn, b: Blend) -> VsOut {
     var o: VsOut;
     o.world = vec3f(dot(b.r0, p), dot(b.r1, p), dot(b.r2, p));
     o.normal = normalize(rotate(b, v.normal + v.morph_normal) + vec3f(0.0, 1e-9, 0.0));
-    o.uv = v.uv;
+    o.uv = v.uv * skin.atlas.xy + skin.atlas.zw;
     o.color = vec4f(1.0);
     o.fx = vec4f(skin.face_sun.w, skin.head.w, 0.0, 1.0);
     o.extra = vec4f(o.world - skin.head.xyz, 0.0);
@@ -547,53 +548,6 @@ fn eye(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
     return s.albedo * max(light * 1.10, vec3f(0.66));
 }
 
-struct Water {
-    color: vec3f,
-    alpha: f32,
-}
-
-fn raw_depth(uv: vec2f) -> f32 { return textureSampleLevel(shadow_raw, nearest_smp, uv, 0.0).r; }
-
-fn water(in: VsOut, v: vec3f) -> Water {
-    let t = g.eye.w;
-    let p = in.world.xz;
-    let a = noise(p * 0.055 + vec2f(t * 0.012, t * 0.008));
-    let b = noise(p * 0.083 + vec2f(-t * 0.010, t * 0.013) + 0.37);
-    let n = normalize(vec3f((a.r + b.g - 1.0) * 0.35, 1.0, (a.g + b.r - 1.0) * 0.35));
-    // Metres of water below, which whoever built the mesh knows.
-    let depth = in.uv.x;
-    let shadow = sun_visibility(in.world, vec3f(0.0, 1.0, 0.0), 0.0);
-    let light = mix(ambient_light(n) * 0.75, g.sun_color.rgb, shadow);
-
-    let shallow = mix(mat.color.rgb * in.color.rgb, vec3f(0.35, 0.95, 0.85), 0.25);
-    let deep = mat.color.rgb * in.color.rgb * mat.shade.rgb * 0.75;
-    var c = mix(shallow, deep, smoothstep(0.1, 2.6, depth)) * light;
-
-    // Web of light that drifts over the surface.
-    let web = min(noise(p * 0.11 + a.rg * 0.10 + t * 0.010).b, noise(p * 0.13 - b.rg * 0.10 - t * 0.012).b);
-    // Out at sea it would only flicker.
-    c += light * vec3f(0.55, 0.85, 0.85) * smoothstep(0.20, 0.05, web) * 0.16 * smoothstep(110.0, 35.0, distance(in.world, g.eye.xyz));
-
-    let r = reflect(-v, n);
-    let sky = mix(sky_color(normalize(vec3f(r.x, abs(r.y) + 0.02, r.z))), ambient_light(n) * g.fog.rgb, g.player.w);
-    let fresnel = 0.05 + 0.75 * pow(1.0 - max(dot(n, v), 0.0), 4.0);
-    c = mix(c, sky, fresnel);
-    let glint = pow(max(dot(r, g.sun_dir.xyz), 0.0), 220.0) * shadow;
-    c += g.sun_color.rgb * smoothstep(0.25, 0.6, glint) * 2.5;
-
-    // Shore foam: a solid edge plus rings that roll in.
-    let ragged = a.g * 0.22 + b.r * 0.20;
-    let edge = 1.0 - smoothstep(0.03, 0.07, depth - ragged * 0.3);
-    let ring = smoothstep(0.80, 0.9, fract(depth * 1.6 + t * 0.22 + ragged)) * (1.0 - smoothstep(0.35, 1.25, depth));
-    let foam = max(max(edge, ring * 0.75), smoothstep(0.62, 0.30, a.g + b.g * 0.4 + 0.35 - in.extra.w) * (0.35 + 0.65 * in.extra.w));
-    c = mix(c, light * vec3f(0.94, 0.99, 1.0), foam * 0.9);
-    let alpha = max(mix(0.45, 0.93, smoothstep(0.0, 2.2, depth)), max(foam * 0.95, fresnel));
-    var o: Water;
-    o.color = c;
-    o.alpha = alpha * mat.color.a * in.color.a;
-    return o;
-}
-
 // Coloured light on vivid paint: gold trims stay gold next to a turquoise crystal instead of turning green.
 fn kept_hue(light: vec3f, albedo: vec3f) -> vec3f {
     let high = max(albedo.r, max(albedo.g, albedo.b));
@@ -655,6 +609,7 @@ fn shade(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
         if SHADING != FOLIAGE { amount = plain_fog(dist, in.world.y); }
         c = mix(c, in.haze.rgb, amount);
     } else { c = apply_fog(c, in.world); }
+    if g.water.x > 0.0 { c = submerged(c, in.world, n, dist); }
     if BLENDED { return vec4f(c * s.alpha, s.alpha); }
     return vec4f(c, dist);
 }

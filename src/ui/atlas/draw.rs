@@ -332,7 +332,7 @@ impl Ui {
         let span = teaser.size().x;
         if let Some(ch) = d.chapter {
             let (count, total) = expeditions::suns(s, ch);
-            let relic = if clear { d.text("relic") } else { t("ui.unknown").to_owned() };
+            let relic = if s.has_relic(ch) { d.text("relic") } else { t("ui.unknown").to_owned() };
             let best =
                 s.passport.entries.get(&ch).and_then(|e| e.best).map(hud::play_time).unwrap_or_else(|| "—".into());
             let lines = [
@@ -343,7 +343,7 @@ impl Ui {
             for (k, line) in lines.iter().enumerate() {
                 let q = data + Vec2::Y * k as f32 * 31.0;
                 label(p, q, sans(17.0).color(INK), line, span - 28.0);
-                if k == 0 && !clear {
+                if k == 0 && !s.has_relic(ch) {
                     p.diamond(q - Vec2::X * (span * 0.5 - 10.0), 8.0, INK);
                 }
                 if k == 1 && count == total {
@@ -409,7 +409,7 @@ impl Ui {
         );
         let entry = d.chapter.and_then(|ch| s.passport.entries.get(&ch));
         let stamp = entry.and_then(|e| e.stamp.as_deref());
-        let known = stamp.is_some();
+        let known = d.chapter.is_some_and(|ch| s.has_relic(ch));
         let title = if !a.gallery {
             d.text("title")
         } else if known {

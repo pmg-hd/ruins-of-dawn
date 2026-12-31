@@ -29,6 +29,7 @@ pub enum Item {
     Antialiasing,
     Occlusion,
     Grass,
+    Water,
     Shafts,
     Music,
     Effects,
@@ -73,6 +74,7 @@ impl Item {
             Item::Antialiasing => "ui.options.antialiasing",
             Item::Occlusion => "ui.options.occlusion",
             Item::Grass => "ui.options.grass",
+            Item::Water => "ui.options.water",
             Item::Shafts => "ui.options.shafts",
             Item::Music => "ui.options.music",
             Item::Effects => "ui.options.effects",
@@ -102,6 +104,7 @@ impl Item {
             Item::Antialiasing => "ui.help.antialiasing",
             Item::Occlusion => "ui.help.occlusion",
             Item::Grass => "ui.help.grass",
+            Item::Water => "ui.help.water",
             Item::Shafts => "ui.help.shafts",
             Item::Voice => "ui.help.voice",
             Item::TouchButtons => "ui.help.touch_buttons",
@@ -154,15 +157,15 @@ impl Section {
     fn items(self, ctx: &Context) -> &'static [Item] {
         use Item::*;
         match self {
-            Section::Display => &[Fullscreen, VSync, FrameLimit, ShowFps],
-            Section::Graphics if ctx.phone => &[Quality, Scale, FrameLimit, ShowFps],
+            Section::Display => &[Fullscreen, VSync, FrameLimit, ShowFps, Scale],
+            Section::Graphics if ctx.phone => &[Quality, Scale, FrameLimit, ShowFps, Water],
             Section::Graphics => &[
                 Quality,
-                Scale,
                 Shadows,
                 Occlusion,
                 Antialiasing,
                 Grass,
+                Water,
                 Shafts,
             ],
             Section::Audio => &[Music, Effects, Voice],

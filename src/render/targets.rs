@@ -14,6 +14,7 @@ pub struct Targets {
     pub depth: wgpu::TextureView,
     /// Resolved scene: rgb = linear colour, a = distance to the camera.
     pub hdr: wgpu::TextureView,
+    pub opaque: Option<wgpu::TextureView>,
     pub shafts: wgpu::TextureView,
     pub smooth_shafts: wgpu::TextureView,
     /// Contact shadows: r = light that is left, g = distance to the camera.
@@ -25,6 +26,10 @@ pub struct Targets {
 }
 
 pub fn texture(gpu: &Gpu, label: &str, size: (u32, u32), samples: u32, format: TextureFormat) -> wgpu::TextureView {
+    target(gpu, label, size, samples, format, TextureUsages::empty())
+}
+
+fn target(gpu: &Gpu, label: &str, size: (u32, u32), samples: u32, format: TextureFormat, extra: TextureUsages) -> wgpu::TextureView {
     let usage = if samples > 1 {
         TextureUsages::RENDER_ATTACHMENT
     } else {
@@ -37,7 +42,7 @@ pub fn texture(gpu: &Gpu, label: &str, size: (u32, u32), samples: u32, format: T
         sample_count: samples,
         dimension: wgpu::TextureDimension::D2,
         format,
-        usage,
+        usage: usage | extra,
         view_formats: &[],
         texture_binding_view_dimension: None,
     });
@@ -60,7 +65,15 @@ impl Targets {
             shadows: std::array::from_fn(|_| texture(gpu, "shadow", (s.shadow_size, s.shadow_size), 1, DEPTH_FORMAT)),
             msaa: (s.samples > 1).then(|| texture(gpu, "msaa", size, s.samples, hdr)),
             depth: texture(gpu, "depth", size, s.samples, DEPTH_FORMAT),
-            hdr: texture(gpu, "hdr", size, 1, hdr),
+            hdr: target(
+                gpu,
+                "hdr",
+                size,
+                1,
+                hdr,
+                if s.water == super::Quality::High && s.samples == 1 { TextureUsages::COPY_SRC } else { TextureUsages::empty() },
+            ),
+            opaque: (s.water == super::Quality::High).then(|| target(gpu, "refraction", size, 1, hdr, TextureUsages::COPY_DST)),
             shafts: texture(gpu, "shafts", shafts, 1, hdr),
             smooth_shafts: texture(gpu, "smooth shafts", shafts, 1, hdr),
             occlusion: texture(gpu, "occlusion", occlusion, 1, hdr),

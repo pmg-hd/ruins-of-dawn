@@ -76,7 +76,8 @@ pub const WET_BANDS: usize = 32;
 /// Wetness along the limbs, torso and hair, sampled in the bind pose.
 pub type Moisture = [[f32; 4]; WET_BANDS];
 #[derive(Clone, Debug)]
-pub struct SkinnedDraw { pub mesh: SkinId, /// joint_world * inverse_bind, in world space.
+pub struct SkinnedDraw { /// UV scale and offset in a shared atlas.
+    pub atlas: Vec4, pub mesh: SkinId, /// joint_world * inverse_bind, in world space.
     pub palette: Vec<Mat4>, pub morphs: Vec<f32>, /// Direction the face points at (face shading).
     pub head_fwd: Vec3, pub flash: f32, /// 0..1: fades away.
     pub dissolve: f32, pub wet: Option<Box<Moisture>> }
@@ -101,11 +102,27 @@ pub struct UiVertex { pub pos: [f32; 2], pub uv: [f32; 2], pub color: [u8; 4] }
 #[derive(Clone, Copy, Debug)] pub struct UiBatch { pub tex: Option<TexId>, pub start: u32, pub count: u32 }
 #[derive(Clone, Debug, Default)] pub struct UiFrame { pub verts: Vec<UiVertex>, pub batches: Vec<UiBatch> }
 #[derive(Clone, Debug, Default)]
-pub struct Frame { pub time: f32, pub camera: Camera, pub env: Environment, pub draws: Vec<Draw>, pub skinned: Vec<SkinnedDraw>,
-    pub lights: Vec<PointLight>, pub particles: Vec<Particle>, pub ui: UiFrame, /// 0..1: red vignette / slow motion.
-    pub hurt: f32, pub slowmo: f32, /// 0..1: fade to black.
-    pub fade: f32, /// Lets the grass bend around her.
-    pub player_pos: Vec3 }
+pub struct Frame { /// Camera submersion and speed of a nearby swimmer, in metres per second.
+    /// XZ centre and half-length vector of a moving hull. Zero in still water.
+    pub wake: Vec4,
+    pub immersion: f32,
+    pub swim_speed: f32,
+    pub time: f32,
+    pub camera: Camera,
+    pub env: Environment,
+    pub draws: Vec<Draw>,
+    pub skinned: Vec<SkinnedDraw>,
+    pub lights: Vec<PointLight>,
+    pub particles: Vec<Particle>,
+    pub ui: UiFrame,
+    /// 0..1: red vignette / slow motion.
+    pub hurt: f32,
+    pub slowmo: f32,
+    /// 0..1: fade to black.
+    pub fade: f32,
+    /// Lets the grass bend around her.
+    pub player_pos: Vec3,
+}
 
 // ---------- Input ----------
 #[derive(Clone, Copy, Debug, Default)] pub struct Btn { pub held: bool, pub pressed: bool, pub released: bool }
@@ -139,8 +156,32 @@ impl Input {
 pub enum SprintMode { #[default] Hold, Toggle, Off }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
-pub enum MoveState { #[default] Ground, Jump, Fall, Land, HardLand, Dodge, Slide, Guard, AirKick, LedgeHang, LedgeShimmy, LedgeClimb, LedgeSlip, WallClimb, PoleSwing,
-    GrappleSwing, Push, Interact, Melee, Hurt, Dead, Victory }
+pub enum MoveState {
+    #[default]
+    Ground,
+    Jump,
+    Fall,
+    Land,
+    HardLand,
+    Dodge,
+    Slide,
+    Guard,
+    AirKick,
+    LedgeHang,
+    LedgeShimmy,
+    LedgeClimb,
+    LedgeSlip,
+    WallClimb,
+    PoleSwing,
+    Swim,
+    GrappleSwing,
+    Push,
+    Interact,
+    Melee,
+    Hurt,
+    Dead,
+    Victory,
+}
 #[derive(Clone, Debug)]
 pub struct AnimInput { pub state: MoveState, /// Seconds since the state started.
     pub t: f32, /// Planar m/s.
@@ -194,7 +235,7 @@ pub enum Sfx { StepGrass, StepStone, Jump, Land, HardLand, LedgeGrab, Climb, Sli
     Tick, /// Points of steel out of the floor.
     Spikes, /// Smugglers: they find her, get hurt, and are beaten.
     ManAlert, ManHurt, ManDown, Gunshot, Bark, Growl, Yelp, /// A load of lead at once.
-    Blunderbuss }
+    Blunderbuss, Bell }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)] pub enum Music { #[default] None, Title, Explore, Temple, Combat, Boss, Victory }
 #[derive(Clone, Debug)]
 pub enum Event { Sfx(Sfx, Vec3), Shake(f32), Rumble(f32, f32), Burst(Burst, Vec3, Vec3), HurtPlayer { amount: f32, from: Vec3, melee: Option<u32> },

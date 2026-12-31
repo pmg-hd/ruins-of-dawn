@@ -122,7 +122,8 @@ impl Dialogue {
 }
 
 /// Hints that read differently where only the useful buttons are on screen: there they name what the player sees.
-pub(super) const TOUCH_HINTS: [(&str, &str); 11] = [
+pub(super) const TOUCH_HINTS: [(&str, &str); 12] = [
+    ("hint.dive", "hint.touch.dive"),
     ("hint.move", "hint.touch.move"),
     ("hint.grapple", "hint.touch.grapple"),
     ("hint.push", "hint.touch.push"),
@@ -148,6 +149,7 @@ fn hint_controls(key: &str) -> &'static [Icon] {
         "move" => &[Move, Look],
         // These say in words where to touch.
         _ if key.starts_with("hint.touch.") => &[],
+        "dive" => &[Do(Crouch), Do(Jump)],
         "shimmy" => &[Move],
         "ledge" | "ledge_jump" | "platforms" | "pole" | "vines" | "wave" => &[Do(Jump)],
         "push" | "reset" | "slippery" => &[Do(Interact)],
@@ -211,6 +213,13 @@ impl Hints {
         let Some(key) = self.line else { return };
         let show = ease_out(ramp(self.age, 0.0, HINT_FADE));
         let alpha = show * (1.0 - ramp(self.age, Self::lifetime(key) - HINT_FADE, HINT_FADE));
+        // Diving is a toggle on the D-pad so the same thumb can steer.
+        let key = match (key, icons.device) {
+            ("hint.dive" | "hint.touch.dive", Device::Gamepad) => "hint.pad.dive",
+            ("hint.dive", Device::Touch) if icons.minimal => "hint.touch.dive",
+            ("hint.touch.dive", Device::KeyboardMouse) => "hint.dive",
+            _ => key,
+        };
         let raw = i18n::t(key);
         // Texts that name their controls inline do not need them repeated on the side.
         let mut controls = if raw.contains('{') {

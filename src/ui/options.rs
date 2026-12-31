@@ -22,7 +22,7 @@ impl Ui {
         let s = &self.settings;
         out.extend(match item {
             Fullscreen | VSync | FrameLimit | Quality | Scale | Shadows | Antialiasing
-            | Occlusion | Grass | Shafts => Some(UiAction::Video(s.video)),
+            | Occlusion | Grass | Water | Shafts => Some(UiAction::Video(s.video)),
             Language => Some(UiAction::Language(s.lang)),
             Music | Effects | Voice => Some(self.volume()),
             Sensitivity => Some(UiAction::Sensitivity(s.sensitivity)),
@@ -101,6 +101,7 @@ impl Ui {
             Item::Antialiasing => v.toggle_antialiasing(),
             Item::Occlusion => v.toggle_occlusion(),
             Item::Grass => v.set_grass(next(&QUALITIES, v.grass(), step)),
+            Item::Water => v.set_water(next(&QUALITIES, v.water(), step)),
             Item::Shafts => v.toggle_shafts(),
             Item::InvertY => s.invert_y = !s.invert_y,
             Item::Sprint => s.sprint = next(&[SprintMode::Hold, SprintMode::Toggle, SprintMode::Off], s.sprint, step),
@@ -247,6 +248,7 @@ impl Ui {
                 Quality::Medium => "ui.distance.medium",
                 Quality::High => "ui.distance.high",
             },
+            Item::Water => quality(v.water()),
             Item::Shafts => switch(v.shafts()),
             Item::InvertY => switch(s.invert_y),
             Item::Sprint => match s.sprint {

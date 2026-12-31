@@ -28,6 +28,13 @@ pub const LIMITS: [u32; 6] = [30, 60, 90, 120, 144, 0];
 #[serde(default)]
 pub struct Run {
     pub chapter: Chapter,
+    /// Geometry version, independent of the atlas format.
+    pub layout: u8,
+    /// Known waystones in an open expedition.
+    pub visited: Vec<u32>,
+    /// Defeated crew, indexed by the chapter's stable spawn manifest.
+    pub defeated: u32,
+    pub(crate) pocket: Option<crate::enemies::Pocket>,
     /// What has been achieved, in chapters without an order.
     pub deeds: Vec<Flag>,
     pub checkpoint: u32,
@@ -119,6 +126,9 @@ impl Video {
     pub fn shadows(&self) -> Quality {
         self.tuning.shadows.unwrap_or(self.quality)
     }
+    pub fn water(&self) -> Quality {
+        self.tuning.water.unwrap_or(self.quality)
+    }
     pub fn grass(&self) -> Quality {
         self.tuning.grass.unwrap_or(self.quality)
     }
@@ -146,6 +156,9 @@ impl Video {
     }
     pub fn set_shadows(&mut self, q: Quality) {
         self.tuning.shadows = (q != self.quality).then_some(q);
+    }
+    pub fn set_water(&mut self, q: Quality) {
+        self.tuning.water = (q != self.quality).then_some(q);
     }
     pub fn set_grass(&mut self, q: Quality) {
         self.tuning.grass = (q != self.quality).then_some(q);
@@ -226,6 +239,10 @@ pub struct Settings {
     pub blunderbuss: bool,
     pub(crate) passport: Passport,
     pub(crate) other_slots: Vec<Slot>,
+    /// A failed migration backup must never be overwritten by autosave.
+    pub(crate) unbacked: bool,
+    /// A playtest never reads or changes the player's settings file. Cloned on reload, never serialized.
+    pub(crate) session_only: bool,
     pub(crate) reduced_motion: bool,
 }
 impl Default for Settings {
@@ -250,6 +267,8 @@ impl Default for Settings {
             blunderbuss: false,
             shelf: vec![],
             passport: Passport::default(),
+            unbacked: false,
+            session_only: false,
             other_slots: vec![],
             reduced_motion: false,
         }
@@ -319,6 +338,7 @@ impl Settings {
             "antialiasing": v.tuning.antialiasing,
             "occlusion": v.occlusion,
             "grass": named(v.tuning.grass),
+            "water": named(v.tuning.water),
             "light_shafts": v.tuning.shafts,
             "music": round(self.music),
             "sfx": round(self.sfx),
@@ -368,6 +388,7 @@ impl Settings {
             scale: s.number("render_scale", SCALE).or(v.tuning.scale),
             shadows: s.named("shadows", &QUALITIES).or(v.tuning.shadows),
             antialiasing: s.get("antialiasing").or(v.tuning.antialiasing),
+            water: s.named("water", &QUALITIES).or(v.tuning.water),
             grass: s.named("grass", &QUALITIES).or(v.tuning.grass),
             shafts: s.get("light_shafts").or(v.tuning.shafts),
         };
@@ -402,13 +423,12 @@ impl Settings {
         // One by one: a chapter that this version does not know costs no other.
         let shelf = s.get::<Vec<Value>>("shelf").unwrap_or_default();
         self.shelf = shelf.into_iter().filter_map(|r| serde_json::from_value(r).ok()).collect();
-        // A run in which he has been beaten proves it as well.
-        self.blunderbuss |= self.run.iter().chain(&self.shelf).any(|r| r.deeds.contains(&Flag::WharfWon));
         put(&mut self.reduced_motion, s.get("reduced_motion"));
         let slots = s.get::<Vec<Value>>("other_slots").unwrap_or_default();
         self.other_slots = slots.into_iter().filter_map(|r| serde_json::from_value(r).ok()).collect();
         self.passport = s.get("passport").unwrap_or_else(|| self.legacy_passport());
         self.passport.validate();
+        self.migrate_marenza();
     }
 
     /// Makes `run` the one to go on with. The one of another chapter is kept aside.
@@ -426,9 +446,17 @@ impl Settings {
     pub fn run_of(&self, chapter: Chapter) -> Option<&Run> {
         self.run.iter().chain(&self.shelf).find(|r| r.chapter == chapter)
     }
+    fn old_port(slot: &Value) -> bool {
+        slot.get("run")
+            .into_iter()
+            .chain(slot["shelf"].as_array().into_iter().flatten())
+            .any(|r| r["chapter"] == "harbour" && r["layout"].as_u64().unwrap_or_default() == 0)
+            || slot["other_slots"].as_array().is_some_and(|v| v.iter().any(Self::old_port))
+    }
+
     /// Applies the saved options, if any.
     pub fn load(&mut self) {
-        if let Some(file) = path() {
+        if let Some(file) = self.path() {
             self.read_file(&file);
         }
     }
@@ -441,6 +469,15 @@ impl Settings {
             || fields["shelf"].as_array().is_some_and(|a| a.len() > self.shelf.len())
             || fields["other_slots"].as_array().is_some_and(|a| a.len() > self.other_slots.len())
             || (!legacy && serde_json::from_value::<Passport>(fields["passport"].clone()).is_err());
+        if Self::old_port(&fields) {
+            let backup = path.with_extension("pre-bells.json");
+            if !backup.exists()
+                && let Err(e) = std::fs::copy(path, &backup)
+            {
+                self.unbacked = true;
+                eprintln!("cannot back up Marenza save {}: {e}", path.display());
+            }
+        }
         if legacy || unknown {
             // Keep an exact copy, including fields unknown to this build.
             let backup = path.with_extension(if legacy { "pre-atlas.json" } else { "recovery.json" });
@@ -451,10 +488,13 @@ impl Settings {
         }
     }
     pub fn save(&self) -> bool {
-        let Some(path) = path() else { return false };
+        let Some(path) = self.path() else { return self.session_only };
         self.write_file(&path)
     }
     fn write_file(&self, path: &std::path::Path) -> bool {
+        if self.unbacked {
+            return false;
+        }
         // Written aside first: the process may end halfway.
         let draft = path.with_extension("tmp");
         let written =
@@ -465,15 +505,128 @@ impl Settings {
         }
         true
     }
-}
-
-fn path() -> Option<PathBuf> {
-    crate::journal::folder().map(|p| p.join("settings.json"))
+    fn path(&self) -> Option<PathBuf> {
+        if self.session_only {
+            return None;
+        }
+        crate::journal::folder().map(|p| p.join("settings.json"))
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_playtest_never_opens_a_profile_even_after_switching_slots_or_reloading() {
+        let mut s = Settings { session_only: true, ..Default::default() };
+        assert!(s.path().is_none());
+        s.put_run(Run { chapter: Chapter::Harbour, checkpoint: 6, ..Default::default() });
+        s.new_slot();
+        assert!(s.path().is_none());
+        s.next_slot();
+        let restored = s.clone();
+        assert!(restored.path().is_none());
+        assert_eq!(restored.run.as_ref().unwrap().checkpoint, 6);
+        assert!(!restored.to_json().contains("session_only"));
+    }
+
+    #[test]
+    fn marenza_import_preserves_every_subset_and_never_uses_the_weapon_as_a_key() {
+        use Flag::*;
+        use crate::{
+            player::{RADIUS, HEIGHT},
+            types::{Vec3, vec3},
+            ui::expeditions::sun_ids,
+            world::{World, level, physics::Physics},
+        };
+        let mut ph = Physics::new();
+        let mut world = World::from_level(level::build(Chapter::Harbour), &mut ph);
+        assert_eq!(sun_ids(Chapter::Harbour), &[8, 18, 33]);
+        for mask in 0..8 {
+            let chains: Vec<_> =
+                [TowerChain, StoreChain, GardenChain].into_iter().enumerate().filter(|(k, _)| mask & (1 << k) != 0).map(|(_, v)| v).collect();
+            for (old, landing) in [(0, 0), (1, 1), (2, 2), (3, 3), (4, 2), (5, 2), (6, 6), (7, 7), (8, 8), (9, 9)] {
+                let mut flags = chains.clone();
+                if old >= 7 {
+                    flags.push(ArsenalOpen);
+                }
+                if old == 9 {
+                    flags.push(WharfWon);
+                }
+                let mut s = Settings::default();
+                let taken: Vec<u32> = (0..48).filter(|i| i % 2 == 0).collect();
+                let raw = json!({"captain_beaten":true, "run":{"chapter":"harbour","checkpoint":old,
+                    "gems":47,"medkits":3,"loads":0,"deeds":flags,"taken":taken}});
+                s.merge_json(&raw.to_string());
+                let r = s.run.as_ref().unwrap();
+                assert_eq!((r.layout, r.checkpoint, r.gems, r.medkits, r.loads, r.secrets), (1, landing, 47, 3, 0, 2));
+                assert_eq!(r.taken, taken);
+                world.renew();
+                world.set_taken(&r.taken);
+                world.restore_deeds(r.checkpoint, &r.deeds, &mut ph);
+                ph.step(crate::game::STEP);
+                let at = world.checkpoints[r.checkpoint as usize].pos;
+                assert!(ph.capsule_free(at + Vec3::Y * 0.06, RADIUS, HEIGHT));
+                assert!(ph.ray(at + Vec3::Y * 0.15, -Vec3::Y, 0.30).is_some());
+                assert!(world.swim_surface(at).is_none());
+                assert_eq!(world.taken(), taken);
+                assert!(flags.iter().all(|f| world.achieved(*f)));
+                let sign = ph.ray(vec3(-18., 8., 68.2), -Vec3::Y, 1.);
+                assert!(sign.is_some(), "the blue sign stays open on the way back");
+                assert!(flags.iter().all(|f| r.deeds.contains(f)));
+                for f in [BoatDocked, PinTaken, ClockStopped, ArsenalOpen] {
+                    assert_eq!(r.deeds.contains(&f), old >= 7 || mask == 7);
+                }
+                for f in [WharfWon, ShipReady] {
+                    assert_eq!(r.deeds.contains(&f), old == 9);
+                }
+                assert!(!r.deeds.contains(&ThirdPage));
+                let mut again = Settings::default();
+                again.merge_json(&s.to_json());
+                assert_eq!(again.run, s.run);
+            }
+        }
+    }
+
+    #[test]
+    fn a_new_victory_interrupted_before_the_reward_gets_the_initial_load_once() {
+        use Flag::*;
+        let mut s = Settings::default();
+        s.merge_json(r#"{"run":{"chapter":"harbour","layout":1,"checkpoint":9,"loads":0,"deeds":["WharfWon"]}}"#);
+        let run = s.run.as_mut().unwrap();
+        assert!(run.deeds.contains(&ShipReady) && s.blunderbuss);
+        assert_eq!(run.loads, crate::types::Arsenal::FIRST);
+        run.loads = 0;
+        s.merge_json(&s.to_json());
+        assert_eq!(s.run.unwrap().loads, 0);
+    }
+
+    #[test]
+    fn the_bell_backup_precedes_conversion_in_all_slots() {
+        use Flag::*;
+        let dir = std::path::Path::new("target/marenza").join(format!("migrate-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("settings.json");
+        let raw = json!({"run":{"chapter":"court","checkpoint":3},
+          "shelf":[{"chapter":"harbour","checkpoint":74,"deeds":["GardenOpen"],"taken":[8,33]}],
+          "other_slots":[{"run":{"chapter":"harbour","checkpoint":9,"loads":2,"deeds":["WharfWon"]},
+          "passport":{"entries":{"harbour":{"stamp":"2026-09-30","best":97.75}}}}]})
+        .to_string();
+        std::fs::write(&path, &raw).unwrap();
+        let mut s = Settings::default();
+        s.read_file(&path);
+        assert_eq!(std::fs::read_to_string(path.with_extension("pre-bells.json")).unwrap(), raw);
+        let r = s.run_of(Chapter::Harbour).unwrap();
+        assert_eq!((r.checkpoint, r.taken.as_slice()), (2, &[8, 33][..]));
+        assert_eq!(r.deeds, [GardenOpen]);
+        assert!(s.write_file(&path));
+        s.next_slot();
+        let r = s.run.as_ref().unwrap();
+        assert_eq!((r.checkpoint, r.loads, r.layout), (9, 2, 1));
+        assert!(r.deeds.contains(&ThirdPage) && r.deeds.contains(&ShipReady) && s.blunderbuss);
+        assert_eq!(s.passport.entries[&Chapter::Harbour].best, Some(97.75));
+    }
 
     #[test]
     fn atlas_migration_keeps_the_original_and_round_trips_two_slots() {
@@ -567,6 +720,7 @@ mod tests {
                     shadows: Some(Quality::High),
                     antialiasing: Some(true),
                     grass: Some(Quality::Medium),
+                    water: Some(Quality::High),
                     shafts: Some(true),
                 },
                 occlusion: Some(true),
@@ -716,6 +870,10 @@ mod tests {
                 Quality::Low
             });
             v.set_grass(v.shadows());
+            v.set_water(v.shadows());
+            assert_ne!(v.water(), q);
+            v.set_water(q);
+            assert_eq!(v.tuning.water, None);
             assert!(v.is_custom());
             v.set_shadows(shadows);
             v.set_grass(shadows);

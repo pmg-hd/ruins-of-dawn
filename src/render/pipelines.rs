@@ -166,6 +166,7 @@ impl Layouts {
                     entry(8, BOTH, VOLUME),
                     entry(9, BOTH, VOLUME),
                     entry(10, BOTH, texture(wgpu::TextureSampleType::Depth)),
+                    entry(11, FRAG, texture(COLOR)),
                 ],
             ),
             globals_depth: make("globals depth", &[entry(0, BOTH, uniform::<Globals>(false))]),
@@ -285,7 +286,7 @@ impl Pipelines {
         };
         let Layouts { globals, globals_depth, material, skin, post, ui, ui_texture } = layouts;
         Self {
-            mesh_module: shader!(d, "common", "lighting", "mesh"),
+            mesh_module: shader!(d, "common", "lighting", "mesh", "water"),
             sky_module: shader!(d, "common", "sky"),
             particle_module: shader!(d, "common", "lighting", "particles"),
             shafts_module: shader!(d, "common", "lighting", "shafts"),

@@ -253,7 +253,8 @@ def skirt(rig, surface):
                 r += 0.12 * t ** 0.9 + 0.012 * np.sin(a * 9) * t + (0.02 * t if abs(np.cos(a)) > 0.9 else 0)
                 row.append((np.sin(a) * r, lerp(top, low, t), np.cos(a) * r * 0.96 - 0.02 * t))
                 side = smooth(-0.07, 0.07, np.sin(a) * r)
-                pull = 0.62 * smooth(0.05, 0.75, t)
+                # Let each skirt follow its knee sooner in a crouch.
+                pull = 0.81 * smooth(0.04, 0.72, t)
                 js.append((hips, left, right, 0)), ws.append((1 - pull, pull * side, pull * (1 - side), 0))
             rows.append(row)
         k = 0.0 if first < 90 else 0.5
@@ -310,7 +311,24 @@ def gear_strips(colours):
 LEATHER = {'strap': ('#8a5f3c', '#553524'), 'leather': ('#6a4730', '#40291d'), 'dark': ('#3b3034', '#231c22'), 'gold': ('#d9ab52', '#8d6128'),
            'white': ('#e9e0cf', '#b9ab95')}
 
-def paint(look, vrm, images, meshes, source_pos):
+def forelocks(centre, surface, head, style):
+    """Tapered temple strands, following the skull under each cap."""
+    out = []
+    for s in (-1, 1):
+        for k in range(3):
+            path = []
+            for t in np.linspace(0, 1, 4):
+                yaw = s * (0.84 + 0.176 * k + t * (0.23 if style == 'gunner' else -0.13))
+                length = (0.58 if style == 'thug' else 0.78) + k * 0.09
+                a = 0.16 - length * t
+                d = np.array((np.sin(yaw)*np.cos(a), np.sin(a), np.cos(yaw)*np.cos(a)))
+                hit = surface.cast(centre, d, 0.4)
+                path.append(centre + d * ((hit[0] if hit else 0.088) + 0.004))
+            out.append(K.tube(path, [0.009, 0.014, 0.010, 0.001], 'dark',
+                              np.tile((head, 0, 0, 0), (4, 1)), np.tile((1., 0, 0, 0), (4, 1))))
+    return out
+
+def paint(look, vrm, images, meshes, style):
     """The texture of one raider: `meshes` still have the texture coordinates of the source."""
     sheet = np.zeros((SIZE, SIZE, 4))
     sheet[..., 3] = 1
@@ -324,11 +342,32 @@ def paint(look, vrm, images, meshes, source_pos):
     ax = np.abs(pos[..., 0])
     hands = tan(body)
     if look['gloves']:
-        c = rgb(look['gloves']) * (1 + 0.05 * np.sin(ax * 700))[..., None]
-        hands = np.where((ax < look['gloves_to'])[..., None], c, hands)
+        # Fingerless gloves, worn over the knuckles with a double seam.
+        y, z = pos[..., 1], pos[..., 2]
+        grain = np.sin(210*ax + 37*y) * np.sin(167*z - 71*y)
+        c = rgb(look['gloves']) * (1.14 + 0.095 * grain)[..., None]
+        knuckles = smooth(0.677, 0.718, ax) * smooth(0.759, 0.740, ax)
+        c = lerp(c, rgb('#bc885d'), (knuckles * (0.24 + 0.13*grain))[..., None])
+        stitches = (np.abs(ax-0.646) < 0.005) | ((np.abs(ax-0.668) < 0.004) & (np.sin(310*z + 79*y)>0))
+        c = lerp(c, rgb('#d8a95e'), (0.84*stitches)[..., None])
+        mask = (ax > 0.630) & (ax < look['gloves_to'])
+        hands = np.where(mask[..., None], c, hands)
     hands = np.where((ax < 0.12)[..., None], rgb(look['hair']), hands)
     put('skin', K.bleed(hands, seen))
     face = tan(pixels(vrm.image(images['face']))[..., :3])
+    # Salt and sun on the cheeks. Bake against the facial mesh, not the
+    # whole skin sheet, so the marks never cross the patch strap.
+    pos, _ = K.bake(meshes['face'], face.shape[0])
+    x, y, z = np.moveaxis(pos, -1, 0)
+    front = smooth(0.035, 0.073, z)
+    cheek = np.exp(-((np.abs(x)-0.051)/0.031)**2 - ((y-1.575)/0.017)**2) * front
+    face = lerp(face, rgb('#a25238'), (0.43*cheek)[..., None])
+    scar = smooth(0.003, 0.001, np.abs(x-0.052+(y-1.596)*0.42)) * (np.abs(y-1.597)<0.038)
+    if style != 'gunner':
+        face = lerp(face, rgb('#963f32'), (scar*0.64*front)[..., None])
+    else:
+        freckles = np.sin(871*x + 918*y) * np.cos(513*y - 341*x)
+        face *= (1 - cheek * smooth(0.52, 0.87, freckles)*0.49)[..., None]
     put('face', face)
     tops = pixels(vrm.image(images['tops']))[::2, ::2]
     pos, seen = K.bake(meshes['tops'], 1024)
@@ -339,7 +378,12 @@ def paint(look, vrm, images, meshes, source_pos):
     c *= (1 - 0.25 * smooth(0.5, 0.15, pos[..., 1]))[..., None]
     put('bottoms', K.bleed(c, seen))
     shoes = pixels(vrm.image(images['shoes']))
-    put('shoes', rgb(look['gear']['leather'][0]) * shading(shoes, 0.08, 0.3)[..., None])
+    leather = rgb(look['gear']['leather'][0]) * shading(shoes, 0.08, 0.3)[..., None]
+    pos, seen = K.bake(meshes['shoes'], shoes.shape[0])
+    x, y, z = np.moveaxis(pos, -1, 0)
+    salt = smooth(0.014, 0.003, np.abs(y - 0.031 + 0.004*np.sin(177*z+37*x)))
+    welt = 0.25 + 0.18*np.sin(87*z + 131*x) + 0.11*np.cos(227*z - 92*x)
+    put('shoes', K.bleed(lerp(leather, rgb('#f0dfbd'), (salt*welt)[..., None]), seen))
     put('gear', gear_strips(look['gear']))
     iris = pixels(vrm.image(images['iris']))
     grey = iris[..., :3].mean(-1)
@@ -376,6 +420,8 @@ def thug_tops(source, pos):
     jerkin = lerp(jerkin, rgb('#2f2019'), np.maximum(seam * 0.7, front)[..., None])
     lace = (z > 0) & (ax < 0.03) & (np.abs(np.sin(y * 2 * np.pi / 0.05 + x * 45)) < 0.14)
     jerkin = lerp(jerkin, rgb('#c9a46a'), (lace * 1.0)[..., None])
+    stitches = (np.abs(ax - 0.096) < 0.0038) & (np.sin(y*240) > -0.26)
+    jerkin = lerp(jerkin, rgb('#c9a46a'), (stitches*0.78)[..., None])
     return np.where(shirt[..., None], cloth_, jerkin)
 
 def gunner_tops(source, pos):
@@ -388,6 +434,9 @@ def gunner_tops(source, pos):
     patch = (np.abs(x + 0.09) < 0.035) & (np.abs(y - 1.17) < 0.04) & (z > 0) | (np.abs(ax - 0.42) < 0.035) & (z < 0)
     c = np.where(patch[..., None], rgb('#8a7350') * fold[..., None], c)
     seam = (z > 0) & (ax < 0.0035) | (np.abs(ax - 0.21) < 0.0025)
+    stitches = (np.abs(ax - 0.013) < 0.003) & (np.sin(y*240) > -0.26) & (z>0)
+    stitches |= (np.abs(ax - 0.587) < 0.004) & (np.sin(y*135+z*97) > -0.15)
+    c = lerp(c, rgb('#ddbd77'), (stitches*0.95)[..., None])
     return lerp(c, rgb('#26343a'), (seam * 0.8)[..., None])
 
 def captain_tops(source, pos):
@@ -407,6 +456,10 @@ def captain_tops(source, pos):
     cuff = (ax > 0.50) & (ax < 0.61)
     c = np.where(cuff[..., None], rgb('#2c2a3c') * fold[..., None], c)
     gold = np.maximum.reduce([gold, line(ax - 0.50, 0.004), line(ax - 0.606, 0.004)])
+    # Two embroidered tide marks around the sleeve, in its local T pose.
+    wave = np.sin(np.arctan2(y-1.392, z-0.021)*6) * 0.013
+    embroidery = line(ax - 0.546 + wave, 0.005) + 0.74*line(ax - 0.564 + wave, 0.003)
+    gold = np.maximum(gold, embroidery * cuff)
     knobs = (z > 0) & (((ax - chest - 0.034) ** 2 + ((y * 14) % 1 / 14 - 0.035) ** 2) < 0.009 ** 2) & (y > 1.0) & (y < 1.36)
     return lerp(c, rgb('#d9ab52'), np.maximum(gold, knobs * 1.0)[..., None])
 
@@ -416,9 +469,9 @@ SAMPLE = {'skin': 'M00_001_00_Body_00', 'face': 'M00_000_00_Face_00', 'tops': 'M
           'iris': 'M00_000_00_EyeIris_00', 'white': 'M00_000_00_EyeWhite_00', 'brow': 'M00_000_00_FaceBrow_00', 'eyeline': 'M00_000_00_FaceEyeline_00', 'lash': 'M00_000_00_FaceEyelash_00'}
 
 LOOKS = {
-    'thug': dict(images=FUMIRIYA, skin=(0.90, 0.80, 0.74), gloves=None, gloves_to=0, paint_tops=thug_tops, trousers='#6d6a55', eyes='#6b3f24', hair='#2b1d1a',
+    'thug': dict(images=FUMIRIYA, skin=(0.90, 0.80, 0.74), gloves='#5d392b', gloves_to=0.736, paint_tops=thug_tops, trousers='#6d6a55', eyes='#6b3f24', hair='#2b1d1a',
                  coat=('#5c4233', '#3a2a22'), gear={**LEATHER, 'navy': ('#a33c34', '#6d2428'), 'teal': ('#c4553f', '#8a3230'), 'glow': ('#5d5348', '#3b342e')}),
-    'gunner': dict(images=SAMPLE, skin=(0.96, 0.88, 0.82), gloves='#4a3428', gloves_to=0.70, paint_tops=gunner_tops, trousers='#4c4a56', eyes='#4a5a3a', hair='#4a3020',
+    'gunner': dict(images=SAMPLE, skin=(0.96, 0.88, 0.82), gloves='#4a3428', gloves_to=0.748, paint_tops=gunner_tops, trousers='#4c4a56', eyes='#4a5a3a', hair='#4a3020',
                    coat=('#4f6a68', '#2f3a40'), gear={**LEATHER, 'navy': ('#c79a45', '#8f6528'), 'teal': ('#3d5568', '#263644'), 'glow': ('#53706d', '#4a6462')}),
     'captain': dict(images=SAMPLE, skin=(0.86, 0.75, 0.68), gloves='#2e2529', gloves_to=0.9, paint_tops=captain_tops, trousers='#3a3440', eyes='#8a2f28', hair='#1d1719',
                     coat=('#6a2432', '#2c2a3c'), gear={**LEATHER, 'navy': ('#2f2b3d', '#1b1826'), 'teal': ('#33293a', '#1f1826'), 'white': ('#f0e7d5', '#c9bca6'), 'glow': ('#6a2432', '#5c1f2c')}),
@@ -453,8 +506,8 @@ def raider(name, vrm, out):
         t = centres(tops)
         tops = tops.keep(~((np.abs(t[:, 0]) < 0.085) & (t[:, 1] > rig.at('neck')[1] - 0.012)))
     worn = join(tops, bottoms)
-    meshes = {'skin': skin, 'tops': tops, 'bottoms': bottoms}
-    sheet = paint(look, vrm, look['images'], meshes, None)
+    meshes = {'skin': skin, 'tops': tops, 'bottoms': bottoms, 'face': fc, 'shoes': shoes}
+    sheet = paint(look, vrm, look['images'], meshes, name)
 
     torso, whole = torso_limb(rig, worn), join(fc, skull)
     ears = np.abs(centres(whole)[:, 0]) > 0.084
@@ -465,6 +518,7 @@ def raider(name, vrm, out):
     hips = rig.at('hips')[1]
     folds = lambda a, t: 0.012 + 0.003 * np.sin(a * 5 + t * 6) * (1 - t)
     gear = boots(rig, bottoms, *{'thug': ('leather', 'strap'), 'gunner': ('dark', 'strap', False)}.get(name, ('dark', 'gold')))
+    gear += forelocks(centre, whole, head, name)
     if name != 'thug': gear.append(yoke(tops, under, 'glow'))
     if name == 'thug':
         gear += mask(rig, throat, 'navy') + [shell(whole, centre, lambda a: border(a, -4), folds, 'teal', head)]
@@ -514,7 +568,7 @@ def raider(name, vrm, out):
         m = face(material)
         if place == 'brow':
             # Drawn together over the nose.
-            m.pos[:, 1] -= 0.013 * np.clip(1 - np.abs(m.pos[:, 0]) / 0.06, 0, 1)
+            m.pos[:, 1] -= {'gunner': 0.006, 'thug': 0.016, 'captain': 0.011}[name] * np.clip(1 - np.abs(m.pos[:, 0]) / 0.06, 0, 1)
         lines.append(cell(m, place).finish(0))
     if name == 'captain':
         lines = [m.keep(centres(m)[:, 0] > 0.0).finish(0) for m in lines]
@@ -563,7 +617,9 @@ def hound_shapes():
          ('tail0', at['tail0'], at['tail1'], 0.034, 0.034, 0.03), ('tail1', at['tail1'], at['tail2'], 0.034, 0.030, 0.02), ('tail2', at['tail2'], (0, 0.42, -0.70), 0.030, 0.010, 0.02)]
     for k, n in ((1, 'left'), (-1, 'right')):
         side = lambda x, y, z: (x * k, y, z)
-        s += [(n + 'Ear', side(0.040, 0.945, 0.435), side(0.060, 1.040, 0.430), 0.033, 0.008, 0.014),
+        s += [('head', side(0.038,0.894,0.477), side(0.043,0.87,0.523), 0.039, 0.027, 0.013),
+              ('head', side(0.031,0.937,0.492), side(0.056,0.93,0.503), 0.023,0.012,0.009),
+              (n + 'Ear', side(0.040, 0.945, 0.435), side(0.060, 1.040, 0.430), 0.033, 0.008, 0.014),
               (n + 'Arm0', side(0.072, 0.61, 0.17), at[n + 'Arm0'], 0.070, 0.066, 0.03), (n + 'Arm0', at[n + 'Arm0'], at[n + 'Arm1'], 0.060, 0.040, 0.02),
               (n + 'Arm1', at[n + 'Arm1'], at[n + 'Arm2'], 0.038, 0.027, 0.015), (n + 'Arm2', at[n + 'Arm2'], side(0.097, 0.040, 0.215), 0.028, 0.034, 0.015),
               (n + 'Arm2', side(0.097, 0.034, 0.215), side(0.100, 0.030, 0.262), 0.034, 0.028, 0.012),
@@ -612,7 +668,7 @@ def dressed(rig, shapes, v):
 
 LOW, SPAN = np.array((-0.80, -0.02)), np.array((1.55, 1.12))    # What the side view of the hound shows: z and y.
 
-def hound_coat():
+def hound_coat(patrol):
     """Seen from the side: dark saddle and muzzle over a tan coat. The lowest rows hold plain colours."""
     n = 512
     u, v = K.grid(n, n)
@@ -624,10 +680,19 @@ def hound_coat():
     saddle = smooth(0.60, 0.625, y + wobble + 0.10 * smooth(0.12, 0.34, z) * -1) * smooth(0.40, 0.34, z)
     tail = smooth(-0.40, -0.44, z)
     c = lerp(c, rgb('#3a2c2e'), np.maximum(saddle, tail)[..., None])
-    muzzle = smooth(0.535, 0.56, z + (y - 0.88) * 0.3) * (y > 0.7)
-    ear = smooth(0.955, 0.985, y) * (z > 0.3)
+    # A different bib, mask and ear tips for the first watch, the garden
+    # and the captain's dogs. The stroke direction follows the coat.
+    mane = 0.005 * np.sin(450 * z + 190 * y) + 0.003 * np.cos(680 * z - 111 * y)
+    bib = smooth(0.205, 0.29, z) * smooth(0.32, 0.41, y) * smooth((0.69,0.75,0.64)[patrol], 0.50, y + mane)
+    c = lerp(c, rgb(('#efd7b0', '#fff2de', '#dbad78')[patrol]), bib[...,None])
+    tip = (0.499, 0.544, 0.524)[patrol]
+    muzzle = smooth(tip, tip + 0.028, z + (y - 0.88) * 0.3 + mane) * (y > 0.7)
+    ear = smooth((0.949,0.988,0.968)[patrol], 1.005, y + mane) * (z > 0.3)
     c = lerp(c, rgb('#33272b'), np.maximum(muzzle, ear)[..., None])
-    c = lerp(c, rgb('#5a4030'), (smooth(0.05, 0.03, y))[..., None])
+    brow = np.exp(-((z - 0.499) / 0.031) ** 2 - ((y - 0.939) / 0.011) ** 2)
+    c = lerp(c, rgb('#e6b66c'), brow[..., None])
+    c = lerp(c, rgb('#503529'), smooth(0.086, 0.019, y + mane)[..., None])
+    c *= 1 + (mane * 4.8)[...,None]
     for k, code in enumerate(SWATCHES.values()): c[int(n * 0.94):, k * 64:(k + 1) * 64] = rgb(code)
     return c
 
@@ -681,10 +746,16 @@ def hound(out):
     for s in (-1, 1):
         small += [ball((0.041 * s, 0.920, 0.522), 0.0185, head, 'eye', (0.8, 0.9, 0.8)), ball((0.0445 * s, 0.920, 0.5335), 0.0108, head, 'pupil', (0.9, 1.1, 0.8)),
                   ball((0.0490 * s, 0.9255, 0.5405), 0.0032, head, 'shine', rows=4, cols=6), ball((0.013 * s, 0.853, 0.640), 0.007, head, 'tooth', (0.7, 1.9, 0.7), 4, 6)]
+        # Pads sit inside the load-bearing surface. Visible in a leap.
+        for joint, z in [('Arm2', 0.219), ('Leg3', -0.343)]:
+            j = rig.index[('left' if s > 0 else 'right') + joint]
+            small.append(ball((0.1*s,0.007,z),0.026,j,'nose',(0.91,0.21,1.12),4,6))
+            for x in (-0.017, 0., 0.017):
+                small.append(ball((0.1*s+x,0.017,z+0.046),0.015,j,'nose',(0.61,0.63,1.04),4,6))
     m = join_finished([body.finish(0.8), jaw] + [x.finish(0.0 if k > 2 else 0.5) for k, x in enumerate(small)])
     print('hound', len(m.tri))
     write(out / 'hound.bin', rig, [('fur', m)])
-    K.save(out / 'hound.png', hound_coat())
+    K.save(out / 'hound.png', np.concatenate([hound_coat(i) for i in range(3)], axis=1))
 
 if __name__ == '__main__':
     args = argparse.ArgumentParser(description=__doc__)

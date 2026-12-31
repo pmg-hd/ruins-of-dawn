@@ -225,6 +225,8 @@ pub struct Player {
     pub crouching: bool,
     /// Grapple point the button would use now, for a marker.
     pub grapple_at: Option<Vec3>,
+    /// Fraction of a full breath remaining. Only deep water spends it.
+    pub air: f32,
     /// Seconds in the current state.
     pub t: f32,
     act: Act,
@@ -319,6 +321,7 @@ impl Player {
             lamp: false,
             crouching: false,
             grapple_at: None,
+            air: 1.0,
             t: 0.0,
             act: Act::Free,
             last: MoveState::Ground,
@@ -384,6 +387,9 @@ impl Player {
             Act::Rope(r) => self.swing(c, r),
             Act::Push { id, normal, sound } => self.push(c, id, normal, sound),
             Act::Use { id, kind, done } => self.using(c, id, kind, done),
+        }
+        if self.state != MoveState::Swim {
+            self.air = 1.0;
         }
         self.settle(c, before);
         self.agility.finish(dt, flat(self.body() - before).length(), self.state == MoveState::Guard);
@@ -462,7 +468,7 @@ impl Player {
     /// Her hands are free for the rope. It still needs a ring: `grapple_at`.
     pub fn can_throw(&self) -> bool {
         let free = matches!(self.act, Act::Free | Act::Rope(_) | Act::Pole(_));
-        free && self.alive() && !matches!(self.state, MoveState::Hurt | MoveState::HardLand)
+        free && self.state != MoveState::Swim && self.alive() && !matches!(self.state, MoveState::Hurt | MoveState::HardLand)
     }
     /// She is falling and will land badly unless she rolls. `floor`: metres left to the ground.
     pub fn falls_hard(&self, floor: f32) -> bool {
@@ -524,6 +530,16 @@ impl Player {
 
     // ---------- Free movement ----------
     fn free(&mut self, c: &mut Ctx) {
+        if self.alive()
+            && self.vel.y <= 3.0
+            && let Some(surface) = c.w.swim_surface(self.pos)
+            && self.pos.y < surface - 0.96
+        {
+            return self.swim(c, surface);
+        }
+        if self.state == MoveState::Swim {
+            self.set(MoveState::Fall);
+        }
         match self.state {
             MoveState::Dodge => self.dodge(c),
             MoveState::Slide => self.slide(c),
@@ -568,7 +584,7 @@ impl Player {
             return self.start_dodge(c);
         }
         if self.try_technique(c) { return }
-        if (c.i.interact.pressed || self.interact_buf > 0.0 && self.find_usable(c.w).is_some()) && self.interact(c) {
+        if (c.i.interact.pressed || self.interact_buf > 0.0 && self.find_usable(c.w, c.ph).is_some()) && self.interact(c) {
             self.interact_buf = 0.0;
             return;
         }
@@ -732,6 +748,67 @@ impl Player {
         // The level's reachable gaps are authored for a running takeoff.
         self.vel = self.vel.clamp_length_max(RUN) + flat(self.carrier);
         self.set(MoveState::Fall);
+    }
+
+    /// Hold crouch to dive, release to float. Jump accelerates ascent and
+    /// reaches for the bank using exactly the usual free-climbing rules.
+    fn swim(&mut self, c: &mut Ctx, surface: f32) {
+        if self.state != MoveState::Swim {
+            self.set(MoveState::Swim);
+            self.vel = self.vel.clamp_length_max(3.0);
+            self.agility.interrupt();
+            c.ev.push(Event::Burst(Burst::Drip, self.pos.with_y(surface), Vec3::Y * 2.0));
+        }
+        self.grounded = false;
+        self.crouching = false;
+        self.carrier = Vec3::ZERO;
+        self.peak = self.pos.y;
+        self.grapple_at = None;
+        self.coyote = 0.0;
+        let depth = surface - self.pos.y;
+        if depth <= 1.43 {
+            self.air = (self.air + c.dt * 1.7).min(1.0);
+            if self.jump_buf > 0.0 || c.i.jump.held && c.wish.length() > 0.3 {
+                self.vel = flat(self.vel);
+                return self.jump(c);
+            }
+        } else {
+            self.air = (self.air - c.dt / 32.0).max(0.0);
+            if self.air <= 0.0 {
+                self.hp -= c.dt * 0.20;
+                if self.hp <= 0.0 {
+                    return self.die(c.ev);
+                }
+            }
+            if (self.t * 3.0).fract() < c.dt * 3.0 {
+                c.ev.push(Event::Burst(Burst::Drip, self.chest(), Vec3::Y * 1.3));
+            }
+        }
+        if self.interact_buf > 0.0
+            && let Some(k) = self.find_usable(c.w, c.ph)
+        {
+            let u = c.w.usables[k];
+            if matches!(u.kind, UseKind::Port(_)) {
+                self.interact_buf = 0.0;
+                c.w.use_item(u.id, c.ev);
+            }
+        }
+        let up = if c.i.jump.held {
+            3.5
+        } else if c.i.crouch.held {
+            -2.85
+        } else {
+            ((depth - 1.24) * 6.0).clamp(-2.0, 2.2)
+        };
+        self.vel = toward(self.vel, c.wish * 3.55 + Vec3::Y * up, 18.0 * c.dt);
+        if c.wish.length() > 0.1 {
+            self.face(c.dt, dir_yaw(c.wish), 5.5);
+        }
+        let m = c.ph.move_capsule(self.pos, RADIUS, 1.18, self.vel * c.dt, false);
+        self.pos = m.pos;
+        if m.ceiling && self.vel.y > 0.0 || m.grounded && self.vel.y < 0.0 {
+            self.vel.y = 0.0;
+        }
     }
 
     fn jump(&mut self, c: &mut Ctx) {
@@ -1902,7 +1979,7 @@ impl Player {
 
     // ---------- Blocks and usables ----------
     fn interact(&mut self, c: &mut Ctx) -> bool {
-        if let Some(k) = self.find_usable(c.w) {
+        if let Some(k) = self.find_usable(c.w, c.ph) {
             let u = c.w.usables[k];
             self.act = Act::Use { id: u.id, kind: u.kind, done: false };
             self.vel = Vec3::ZERO;
@@ -1915,12 +1992,21 @@ impl Player {
         self.set(MoveState::Push);
         true
     }
-    fn find_usable(&self, w: &World) -> Option<usize> {
+    fn find_usable(&self, w: &World, ph: &Physics) -> Option<usize> {
         // Wherever she looks: she turns towards it by herself.
         const REACH: f32 = 1.9;
         let near = |u: &crate::world::Usable| {
             let d = flat(u.pos - self.pos).length();
-            (u.enabled && (u.pos.y - self.pos.y).abs() < 1.8 && d < REACH).then_some(d)
+            if !u.enabled || (u.pos.y - self.pos.y).abs() >= 1.8 || d >= REACH {
+                return None;
+            }
+            if w.chapter() == crate::chapter::Chapter::Harbour {
+                let line = u.pos + Vec3::Y * 0.9 - self.chest();
+                if line.length() > 0.2 && ph.ray(self.chest(), line, line.length() - 0.18).is_some() {
+                    return None;
+                }
+            }
+            Some(d)
         };
         w.usables.iter().enumerate().filter_map(|(k, u)| Some((k, near(u)?))).min_by(|a, b| a.1.total_cmp(&b.1)).map(|k| k.0)
     }
@@ -1996,6 +2082,7 @@ impl Player {
     }
     fn using(&mut self, c: &mut Ctx, id: u32, kind: UseKind, done: bool) {
         let (trigger, total) = match kind {
+            UseKind::Port(_) => (0.34, 0.72),
             UseKind::Lever => (0.45, 0.95),
             UseKind::Chest => (0.6, 1.2),
             UseKind::Shrine => (0.6, 1.3),
@@ -2014,13 +2101,16 @@ impl Player {
             c.w.use_item(id, c.ev);
             self.act = Act::Use { id, kind, done: true };
             // The world decides what the relic does; this only guarantees that the game can end.
-            if kind == UseKind::Relic && !c.ev[first..].iter().any(|e| matches!(e, Event::RelicTaken)) {
+            if kind == UseKind::Relic
+                && c.w.chapter() != crate::chapter::Chapter::Harbour
+                && !c.ev[first..].iter().any(|e| matches!(e, Event::RelicTaken))
+            {
                 c.ev.push(Event::RelicTaken)
             }
         }
         if self.t > total {
             self.let_go();
-            self.set(if kind == UseKind::Relic { MoveState::Victory } else { MoveState::Ground })
+            self.set(if kind == UseKind::Relic && c.w.chapter() != crate::chapter::Chapter::Harbour { MoveState::Victory } else { MoveState::Ground })
         }
     }
 
@@ -2065,12 +2155,14 @@ impl Player {
             Act::Free => {}
             _ => return None,
         }
-        if self.grounded && matches!(self.state, MoveState::Ground | MoveState::Land) {
-            if let Some(k) = self.find_usable(c.w) {
+        if self.state == MoveState::Swim || self.grounded && matches!(self.state, MoveState::Ground | MoveState::Land) {
+            if let Some(k) = self.find_usable(c.w, c.ph) {
                 return Some(match c.w.usables[k].kind {
                     UseKind::Lever => "prompt.lever",
                     UseKind::Chest => "prompt.chest",
                     UseKind::Shrine => "prompt.shrine",
+                    UseKind::Port(p) => p.prompt(),
+                    UseKind::Relic if c.w.chapter() == crate::chapter::Chapter::Harbour => "prompt.page",
                     UseKind::Relic if c.w.chapter().open() => "prompt.plant",
                     UseKind::Relic | UseKind::Seed => "prompt.relic",
                 });

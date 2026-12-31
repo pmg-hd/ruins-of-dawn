@@ -136,9 +136,10 @@ impl Gait {
         // Trunk: pitch of hips, spine and chest, positive nose down.
         let bob = 0.012 * (self.clock * 2.6).sin() * (1.0 - going) * 0.4 + going * (1.0 - gallop) * 0.012 * (self.phase * TAU * 2.0).cos() + gallop * 0.035 * wave;
         let flex = gallop * 0.20 * (self.phase * TAU + 0.6).cos();
-        let mut root = vec2(0.0, bob - 0.15 * self.crouch);
+        let impact = if g.mode == Mode::Recover { (g.t * PI / 0.21).clamp(0., PI).sin() } else { 0. };
+        let mut root = vec2(0.0, bob - 0.15 * self.crouch - impact * 0.058);
         let mut pitch = gallop * 0.07 * wave - 0.10 * self.crouch;
-        let mut arched = [pitch, pitch + flex, pitch - 0.3 * flex + 0.16 * self.crouch];
+        let mut arched = [pitch, pitch + flex, pitch - 0.3 * flex + 0.27 * self.crouch + 0.13 * impact];
         let mut stretch = 0.0;
         if let Some(k) = flight {
             root.y += LEAP * (k * PI).sin();
@@ -174,7 +175,8 @@ impl Gait {
             let shoulder = places[2] + turned(rest(first) - rest(2), arched[2]);
             let wrist = rest(first + 2);
             let paws = wrist + vec2(x + 0.05 * self.crouch, y);
-            let paws = paws.lerp(shoulder + vec2(0.36, -0.12), stretch);
+            let tuck = flight.map_or(0., |k| (k * PI).sin().powi(2));
+            let paws = paws.lerp(shoulder + vec2(0.36 - 0.23 * tuck, -0.12 - 0.08 * tuck), stretch);
             let [a, b] = bend(rest(first), rest(first + 1), wrist, shoulder, paws);
             let flat = stretch * 0.9 + (y / 0.14) * 0.7;
             turns[first] = Quat::from_rotation_z(out) * Quat::from_rotation_x(a - arched[2]);
@@ -204,9 +206,14 @@ impl Gait {
         let to = Quat::from_rotation_y(-g.yaw) * (eyes - (g.pos + Vec3::Y * 0.9));
         let goal = if g.mode == Mode::Flee { Vec2::ZERO } else { vec2(to.x.atan2(to.z).clamp(-1.0, 1.0), (-to.y.atan2(to.with_y(0.0).length())).clamp(-0.4, 0.4)) };
         self.look += (goal - self.look) * (1.0 - (-dt * 7.0).exp());
-        let low = 0.30 * self.anger + 0.25 * gallop + 0.25 * self.crouch;
-        turns[3] = Quat::from_rotation_y(self.look.x * 0.5 + self.bend * 0.24) * Quat::from_rotation_z(-side * 0.35 * down) * Quat::from_rotation_x(low - arched[2]);
-        turns[4] = Quat::from_rotation_y(self.look.x * 0.5) * Quat::from_rotation_x(self.look.y - low);
+        let time = self.clock + 0.47 * (g.id / 16) as f32;
+        let idle = (1. - self.anger) * (1. - going) * (1. - down);
+        let sniff = idle * (time * 1.52).cos().max(0.).powi(3) * (0.48 + 0.055 * (time * 16.5).cos());
+        let low = 0.30 * self.anger + 0.25 * gallop + 0.25 * self.crouch + sniff;
+        turns[3] = Quat::from_rotation_y(self.look.x * 0.5 + self.bend * 0.24)
+            * Quat::from_rotation_z(-side * 0.35 * down)
+            * Quat::from_rotation_x(low - arched[2]);
+        turns[4] = Quat::from_rotation_y(self.look.x * 0.5) * Quat::from_rotation_x(self.look.y - low + 1.22 * sniff);
         // Barks as long as the alarm lasts; bites in the air.
         let bark = g.barking().map_or(0.0, |t| (t * 13.0).sin().max(0.0));
         let snarl = 0.12 * self.anger + 0.25 * self.crouch * self.anger;
@@ -214,13 +221,15 @@ impl Gait {
         turns[4] *= Quat::from_rotation_x(-0.22 * bark);
         // The tail wags at ease, stands up in a fight and hides when it runs away.
         let tail = if g.mode == Mode::Flee || hurt > 0.0 { 0.75 } else { -0.65 * self.anger - 0.35 * gallop };
-        let wag = (self.clock * if g.hunting() { 9.0 } else { 5.0 }).sin() * if g.hunting() { 0.08 } else { 0.22 };
+        let wag = (time * if g.hunting() { 9.0 } else { 5.0 }).sin() * if g.hunting() { 0.08 } else { 0.22 };
         for k in 6..9 {
             // It swings out against the turn.
             turns[k] = Quat::from_rotation_y(wag + self.bend * 0.35 + self.turn * 0.05) * Quat::from_rotation_x((tail + 0.10 * wave * going) * if k == 6 { 0.8 } else { 0.35 });
         }
         for k in [9, 10] {
-            turns[k] = Quat::from_rotation_x(-0.55 * self.anger - 0.3 * gallop - 0.4 * hurt);
+            let flick = idle * (time * 2.4 + (k - 9) as f32 * 1.7).sin().max(0.).powi(18);
+            turns[k] = Quat::from_rotation_x(-0.55 * self.anger - 0.3 * gallop - 0.4 * hurt - 0.49 * flick)
+                * Quat::from_rotation_z(flick * if k == 9 { 0.26 } else { -0.26 });
         }
 
         for (k, q) in turns.into_iter().enumerate() {

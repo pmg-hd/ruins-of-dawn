@@ -565,57 +565,20 @@ fn bot_solves_the_court() {
     println!("{} secrets on the way", b.secrets);
 }
 
-/// All three winches of the port, the way back from each of them, and the ship.
+/// The optional garden keeps the two-block puzzle independently of the
+/// expedition. The full game replay in game/voyage.rs covers the main route.
 #[test]
 #[ignore = "depends on the feel of the controls"]
-fn bot_solves_the_port() {
+fn bot_solves_the_port_garden() {
     let mut b = Bot::in_chapter(Chapter::Harbour);
-    let route = b.w.level.route.clone();
-    let next = std::cell::Cell::new(0);
-    let go = |b: &mut Bot, upto: Vec3| {
-        while next.get() < route.len() {
-            let leg = &route[next.get()];
-            assert!(b.play(leg), "leg {} {:?} to {:.1} failed: {:?} at {:.2}", next.get(), leg.how, leg.to, b.p.state, b.p.pos);
-            next.set(next.get() + 1);
-            if leg.to.distance(upto) < 0.1 {
-                return;
-            }
-        }
-        panic!("no leg goes to {upto}");
-    };
-    let time = |b: &Bot, what: &str| println!("{what} after {:.0} s", b.frames as f32 * DT);
-    let play = |b: &mut Bot, how, to: Vec3| assert!(b.play(&Leg { how, from: b.p.pos, to }), "{how:?} to {to:.1}: {:?} at {:.2}", b.p.state, b.p.pos);
-    go(&mut b, vec3(-43.0, 4.4, 51.2));
-    b.pull_lever(-Vec3::Z);
-    assert!(b.w.state.has(Flag::StoreChain));
-    time(&b, "chain of the warehouse");
-    let hp = b.p.hp;
-    play(&mut b, Move::Drop, vec3(-39.0, -0.7, 51.2));
-    b.walk(-32.4, 46.0);
-    play(&mut b, Move::Vines, vec3(-31.0, 4.2, 46.0));
-    play(&mut b, Move::Mantle, vec3(-30.5, 4.2, 46.0));
-    b.walk(-29.0, 53.0);
-    b.walk(-26.4, 53.0);
-    play(&mut b, Move::Drop, vec3(-22.0, 0.0, 53.0));
-    b.walk(-10.0, 50.0);
-    b.walk(0.0, 50.0);
-    assert!(b.p.hp >= hp, "hurt on the way back");
-
-    go(&mut b, vec3(15.3, 17.6, 57.0));
-    b.pull_lever(Vec3::X);
-    assert!(b.w.state.has(Flag::TowerChain));
-    time(&b, "chain of the tower");
-    b.walk(12.8, 58.0);
-    b.walk(14.0, 60.0);
-    for (y, z) in [(13.2, 62.0), (8.8, 57.0), (4.4, 61.0), (0.0, 57.0)] {
-        let there = move |b: &Bot| flat(vec3(15.4, y, z) - b.p.pos).normalize_or(Vec3::Z);
-        assert!(b.until(300, there, Vec2::Y, |b| b.grounded() && (b.p.pos.y - y).abs() < 0.1), "to {y}: {:?} at {:.2}", b.p.state, b.p.pos);
-        b.wait(40);
-    }
-    assert!(b.p.hp >= hp, "hurt on the way down");
-    b.walk(15.0, 51.0);
-
-    go(&mut b, vec3(28.8, 0.0, 53.0));
+    b.walk(-1.5, 7.5);
+    b.walk(11., 7.5);
+    b.walk(11., 19.55);
+    assert!(b.play(&Leg { how: Move::Jump, from: b.p.pos, to: vec3(11., 0., 23.) }));
+    b.walk(11., 38.);
+    b.walk(16., 48.);
+    b.walk(24., 53.);
+    b.walk(28.8, 53.);
     b.walk(29.6, 50.0);
     b.move_block(0, Vec3::X, 6.8);
     b.walk(31.6, 50.4);
@@ -625,20 +588,10 @@ fn bot_solves_the_port() {
     b.move_block(1, Vec3::X, 7.6);
     b.wait(200);
     assert!(b.w.state.has(Flag::GardenOpen), "blocks at {:.2} and {:.2}", b.block(0), b.block(1));
-    go(&mut b, vec3(44.2, 0.0, 53.0));
+    b.walk(39., 53.);
+    b.walk(44.2, 53.);
     b.pull_lever(Vec3::X);
-    assert!(b.w.state.has(Flag::GardenChain) && b.w.state.has(Flag::ArsenalOpen));
-    time(&b, "chain of the garden");
-    b.wait(200);
-    b.walk(38.0, 53.0);
-    b.walk(37.0, 56.6);
-    b.walk(33.0, 57.0);
-    b.walk(29.0, 53.0);
-    b.walk(23.0, 53.0);
-    b.walk(22.0, 49.0);
-    go(&mut b, vec3(3.4, 1.8, 114.6));
-    time(&b, "on board");
-    println!("{} secrets on the way", b.secrets);
+    assert!(b.w.state.has(Flag::GardenChain) && !b.w.state.has(Flag::ArsenalOpen));
 }
 
 /// Whoever falls gets wet or full of sand, and is back where the crossing starts within seconds.
@@ -661,7 +614,14 @@ fn every_pit_has_a_way_out() {
 
     // The canals: up on every quay, both sides of them.
     let mut b = Bot::in_chapter(Chapter::Harbour);
-    for (at, edge) in [((5.0, -9.0), (2.0, -9.0)), ((5.0, 0.0), (8.0, 0.0)), ((5.0, 30.0), (8.0, 30.0)), ((10.0, 76.0), (10.0, 74.0)), ((-9.0, 80.0), (-9.0, 82.0)), ((-22.0, 112.0), (-22.0, 108.0))] {
+    for (at, edge) in [
+        ((5.0, -9.0), (2.0, -9.0)),
+        ((5.0, 0.0), (8.0, 0.0)),
+        ((5.0, 30.0), (8.0, 30.0)),
+        ((10.0, 76.0), (10.0, 74.0)),
+        ((23.0, 80.0), (23.0, 74.0)),
+        ((-6.0, 150.0), (-6.0, 148.0)),
+    ] {
         let [from, edge] = [at, edge].map(|(x, z)| vec3(x, 0.0, z));
         let out = (edge - from).normalize();
         b.p.pos = from - Vec3::Y * 2.1;
@@ -740,4 +700,57 @@ fn stranded(b: &Bot) {
         }
     }
     assert!(faults.is_empty(), "\n{}", faults.join("\n"));
+}
+
+/// Sweep the first arc at 60 Hz instead of teaching the route a perfect
+/// release tick. A failed crossing must leave a live player on the awning,
+/// the takeoff side or a reachable handhold.
+#[test]
+#[ignore = "release window with the full Marenza collision mesh"]
+fn roof_market_swing_window() {
+    let mut b = Bot::in_chapter(Chapter::Harbour);
+    b.w.restore_deeds(4, &[Flag::BoatDocked], &mut b.ph);
+    let edge = vec3(-26.82, 9., 73.6);
+    let aim = (vec3(-14., 9., 76.25) - edge).normalize();
+    for degrees in [-15_f32, 0., 15.] {
+        let heading = Quat::from_rotation_y(degrees.to_radians()) * aim;
+        let mut best = 0;
+        let mut streak = 0;
+        let mut first = None;
+        let mut last = None;
+        for release in 18..=125 {
+            b.p = Player::new(edge, dir_yaw(heading));
+            for _ in 0..8 {
+                b.step(heading, Vec2::ZERO, |_| {});
+            }
+            for tick in 0..=release {
+                b.step(heading, Vec2::Y, |i| {
+                    i.jump = press(tick == 0 || tick == release);
+                    i.jump.held |= tick < 12;
+                    i.grapple = press(tick == 12);
+                });
+                if tick == 16 {
+                    assert_eq!(b.p.state, MoveState::GrappleSwing, "yaw {degrees}");
+                }
+            }
+            for _ in 0..180 {
+                if b.grounded() || b.hanging() {
+                    break;
+                }
+                b.step(heading, Vec2::Y, |i| i.jump.held = true);
+            }
+            let at = b.p.pos;
+            assert!(b.p.hp > 0. && (b.grounded() || b.hanging()) && at.y > 4.5, "yaw {degrees}, release {release} at {at:.2} {:?}", b.p.state);
+            if at.x >= -16.45 && at.y >= 8.3 {
+                streak += 1;
+                best = best.max(streak);
+                first.get_or_insert(release);
+                last = Some(release);
+            } else {
+                streak = 0;
+            }
+        }
+        println!("yaw {degrees}, first {first:?}, last {last:?}, longest clean window {best} ticks");
+        assert!(best >= 24, "only {best} ticks at yaw {degrees}");
+    }
 }

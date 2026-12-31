@@ -115,8 +115,11 @@ pub enum Area {
     Cistern,
     /// The port city: its streets and squares, the walled garden, the wharf behind the arsenal, and two buildings from inside.
     Town,
+    Yard,
     Garden,
     Wharf,
+    Aurora,
+    Canvas,
     Store,
     Tower,
 }
@@ -149,7 +152,7 @@ impl Area {
             Area::TileHall => return super::court::sees_tiles(eye),
             Area::ClockHall => return super::court::sees_clock(eye),
             Area::RootHall => return super::court::sees_roots(eye),
-            Area::Town | Area::Garden | Area::Wharf | Area::Store | Area::Tower => return super::harbour::sees(self, eye),
+            Area::Town | Area::Yard | Area::Garden | Area::Wharf | Area::Aurora | Area::Canvas | Area::Store | Area::Tower => return super::harbour::sees(self, eye),
         };
         (from..to).contains(&z)
     }
@@ -224,16 +227,23 @@ pub enum Flag {
     Flow,
     TreeSealed,
     TreeWon,
-    /// The port: the three winches that hold the gate of the arsenal, the pavilion in the garden, that gate, and the fight on the wharf.
+    /// Marenza. Retain all six original deed names for saves.
     StoreChain,
     TowerChain,
     GardenOpen,
     GardenChain,
     ArsenalOpen,
     WharfWon,
+    BoatDocked,
+    ClockStopped,
+    ChapelOpen,
+    ShipReady,
+    TideBell,
+    ThirdPage,
+    PinTaken,
 }
 impl Flag {
-    pub const ALL: [Flag; 34] = [
+    pub const ALL: [Flag; 41] = [
         Flag::ClearingWon,
         Flag::WestSeal,
         Flag::EastSeal,
@@ -268,6 +278,13 @@ impl Flag {
         Flag::GardenChain,
         Flag::ArsenalOpen,
         Flag::WharfWon,
+        Flag::BoatDocked,
+        Flag::ClockStopped,
+        Flag::ChapelOpen,
+        Flag::ShipReady,
+        Flag::TideBell,
+        Flag::ThirdPage,
+        Flag::PinTaken,
     ];
     pub fn of(chapter: Chapter) -> impl Iterator<Item = Flag> {
         Self::ALL.into_iter().filter(move |f| *f == Flag::RelicTaken || f.chapter() == chapter)
@@ -296,8 +313,11 @@ impl Flag {
             Flag::HighFlow => 9,
             Flag::DeepFlow | Flag::Flow => 10,
             Flag::TreeSealed | Flag::TreeWon => 11,
-            Flag::StoreChain => 4,
-            Flag::TowerChain => 6,
+            Flag::BoatDocked => 4,
+            Flag::TowerChain => 5,
+            Flag::StoreChain | Flag::ClockStopped | Flag::PinTaken => 7,
+            Flag::TideBell | Flag::ThirdPage | Flag::ChapelOpen => u32::MAX,
+            Flag::ShipReady => 9,
             Flag::GardenOpen | Flag::GardenChain | Flag::ArsenalOpen => 7,
             Flag::WharfWon => 9,
         }
@@ -540,6 +560,8 @@ pub struct Level {
     pub shafts: Vec<(Vec3, Vec3, f32)>,
     pub route: Vec<Leg>,
     pub boss: (Vec3, f32),
+    pub rigging: Vec<super::harbour::Rigging>,
+    pub pools: Vec<Aabb>,
 }
 
 const CELL: f32 = 32.0;
@@ -590,6 +612,13 @@ impl Builder {
             self.level.chunks.push(Chunk { area, model });
         }
         self.level
+    }
+
+    /// One flat patch. Depth in metres is carried in UV.x, as on terrain.
+    /// Add a pool separately for swimming. Distant sea and fountains can be visual only.
+    pub fn water_rect(&mut self, lo: Vec2, hi: Vec2, y: f32, depth: f32) {
+        let p = [vec3(lo.x, y, hi.y), vec3(hi.x, y, hi.y), vec3(hi.x, y, lo.y), vec3(lo.x, y, lo.y)];
+        self.buf(Mat::Water, (p[0] + p[2]) * 0.5).quad(p, Vec3::Y, [[depth, 0.0]; 4], [1.0; 4]);
     }
 
     // ---------- Solids ----------

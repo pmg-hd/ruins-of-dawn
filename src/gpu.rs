@@ -213,6 +213,12 @@ impl Gpu {
     }
 
     pub fn save_png(&self, tex: &wgpu::Texture, path: &Path) -> Result<(), String> {
+        let px = self.pixels(tex)?;
+        image::save_buffer(path, &px, tex.width(), tex.height(), image::ColorType::Rgba8).map_err(|e| e.to_string())
+    }
+
+    /// Tightly packed RGBA rows from an offscreen target, without the GPU's row padding.
+    pub(crate) fn pixels(&self, tex: &wgpu::Texture) -> Result<Vec<u8>, String> {
         let (w, h) = (tex.width(), tex.height());
         let row = (w * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
         let buf = self.device.create_buffer(&wgpu::BufferDescriptor {
@@ -237,7 +243,7 @@ impl Gpu {
             let s = y * row as usize;
             px.extend_from_slice(&data[s..s + w as usize * 4]);
         }
-        image::save_buffer(path, &px, w, h, image::ColorType::Rgba8).map_err(|e| e.to_string())
+        Ok(px)
     }
 }
 

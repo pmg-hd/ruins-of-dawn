@@ -117,7 +117,8 @@ impl Crew {
             return;
         }
         self.figures.retain(|f| all.iter().any(|g| g.id == f.id));
-        for (n, g) in all.iter().enumerate().filter(|(_, g)| flesh(g.kind) && g.mode != Mode::Gone && !g.offstage()) {
+        for (n, g) in all.iter().enumerate().filter(|(_, g)| flesh(g.kind) && g.mode != Mode::Gone && (!g.offstage() || g.kind == SpawnKind::Captain))
+        {
             let k = self.figures.iter().position(|f| f.id == g.id).or_else(|| {
                 let kit = self.kits.iter().find(|k| k.kind == g.kind)?;
                 self.figures.push(Figure::new(g.id, &kit.model));
@@ -146,7 +147,26 @@ impl Crew {
         let Some((f, kit)) = self.figures.iter().find(|f| f.id == g.id).zip(self.kits.iter().find(|k| k.kind == g.kind)) else { return };
         let dissolve = g.dissolve();
         let head_fwd = f.skeleton.rot(f.head) * Vec3::Z;
-        frame.skinned.push(SkinnedDraw { mesh: kit.mesh, palette: f.skeleton.palette(), morphs: vec![], head_fwd, flash: g.flash * 0.25, dissolve, wet: None });
+        let atlas = if g.kind == SpawnKind::Hound {
+            let coat = match g.zone {
+                2 => 0.,
+                3 | 30 => 1.,
+                _ => 2.,
+            };
+            vec4(1. / 3., 1., coat / 3., 0.)
+        } else {
+            vec4(1., 1., 0., 0.)
+        };
+        frame.skinned.push(SkinnedDraw {
+            atlas,
+            mesh: kit.mesh,
+            palette: f.skeleton.palette(),
+            morphs: vec![],
+            head_fwd,
+            flash: g.flash * 0.25,
+            dissolve,
+            wet: None,
+        });
         if f.recoil > 0.35 {
             let k = (f.recoil - 0.35) / 0.65;
             let at = self.muzzle(g);
@@ -258,6 +278,19 @@ impl Figure {
             curl(pose, 1, 1.25);
         }
         GUARD.mirrored().apply(pose, chest, 0, self.arms[0]);
+        // He seats a charge while behind cover. The sabre stays low
+        // so its edge clears the lock as the gun comes to the chest.
+        if g.kind == SpawnKind::Captain && g.ducking() {
+            let weight = smooth(g.t * 4.);
+            let bring = arm([-0.40, -0.74, 0.43], [0.37, 0.47, 0.78], [0.05, 0.92, 0.38]);
+            let seat = arm([-0.47, -0.66, 0.41], [0.43, 0.78, 0.4], [0.1, 0.76, 0.68]);
+            bring.mix(&seat, 0.5 - 0.5 * (g.t * 6.2).cos()).mirrored().apply(pose, chest, 0, weight);
+            LOW.apply(pose, chest, 1, weight);
+        }
+        if g.kind == SpawnKind::Gunner && g.mode == Mode::Windup {
+            let lift = 0.13 * (std::f32::consts::PI * g.t / g.timing().windup).sin();
+            pose.rot[3] *= Quat::from_rotation_y(lift);
+        }
         if g.kind != SpawnKind::Thug {
             curl(pose, usize::from(!blade), 1.1);
         }
@@ -478,7 +511,19 @@ fn sabre(f: &mut Forge) {
     f.lit(Solid::block(vec3(0.020, 0.008, 0.058), vec2(0.8, 0.8)), at(0.0, 0.064, 0.0), 0.004, BRASS);
     f.lit(Solid::arc(0.076, 0.010, 0.018, 9, 0.0, TAU * 0.5), at(0.0, -0.010, 0.018) * turn(0.0, -90.0, 0.0) * turn(0.0, 0.0, -90.0), 0.003, BRASS);
     // The cutting side faces +X of the outline, away from the knuckles once turned.
-    let blade = Solid::blade(&[(0.0, -0.016, 0.018, 0.0055), (0.25, -0.020, 0.016, 0.005), (0.50, -0.040, -0.002, 0.0045), (0.68, -0.070, -0.034, 0.004), (0.80, -0.100, -0.092, 0.002)]);
+    let blade = Solid::blade(&[
+        (0.0, -0.016, 0.018, 0.0055),
+        (0.25, -0.020, 0.016, 0.005),
+        (0.357, -0.029, 0.009, 0.0047),
+        (0.365, -0.021, 0.008, 0.0047),
+        (0.372, -0.030, 0.008, 0.0047),
+        (0.50, -0.040, -0.002, 0.0045),
+        (0.56, -0.050, -0.013, 0.0044),
+        (0.568, -0.042, -0.015, 0.0043),
+        (0.578, -0.053, -0.016, 0.0043),
+        (0.68, -0.070, -0.034, 0.004),
+        (0.80, -0.100, -0.092, 0.002),
+    ]);
     f.lit(blade, at(0.0, 0.070, 0.0) * turn(0.0, 90.0, 0.0), 0.002, STEEL);
 }
 

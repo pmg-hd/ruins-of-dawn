@@ -63,24 +63,31 @@ impl Soup {
     fn new(w: &World) -> Self {
         let l = &w.level;
         let mut tris = vec![];
-        let mut add = |m: &Model, at: Vec3, area: Option<Area>| {
+        let mut transformed = |m: &Model, at: Vec3, rot: Quat, area: Option<Area>| {
             use Mat::*;
             for (mat, g) in m.iter().filter(|(m, _)| !matches!(m, Leaf | Vine | Banner | Grass | Fall | Streak | Shaft | Mist | Water)) {
                 for t in g.idx.chunks_exact(3) {
                     let v = [t[0], t[1], t[2]].map(|i| &g.verts[i as usize]);
-                    let p = v.map(|v| Vec3::from(v.pos) + at);
+                    let p = v.map(|v| rot * Vec3::from(v.pos) + at);
                     let n = (p[1] - p[0]).cross(p[2] - p[0]);
                     if n.length() < 1e-7 {
                         continue;
                     }
                     // The renderer turns every face towards its normals.
-                    let side: Vec3 = v.iter().map(|v| Vec3::from(v.normal)).sum();
+                    let side: Vec3 = v.iter().map(|v| rot * Vec3::from(v.normal)).sum();
                     let n = n.normalize() * if n.dot(side) < 0.0 { -1.0 } else { 1.0 };
                     let look = v.map(|v| vec3(v.color[0] as f32 / 255.0, v.uv[0], v.uv[1]));
                     tris.push(Tri { p, n, mat: *mat, area, look });
                 }
             }
         };
+        for r in &l.rigging {
+            if r.collision().is_some() {
+                let (at, rot) = r.pose(&w.state.bells, &w.state.flags, w.state.time);
+                transformed(&l.models[r.model], at, rot, None);
+            }
+        }
+        let mut add = |m: &Model, at, area| transformed(m, at, Quat::IDENTITY, area);
         l.chunks.iter().for_each(|c| add(&c.model, Vec3::ZERO, Some(c.area)));
         l.gates.iter().for_each(|g| add(&l.models[g.model], puzzles::gate_pos(g, 1.0), None));
         l.movers.iter().for_each(|m| add(&l.models[m.model], m.a, None));
@@ -111,6 +118,9 @@ impl Soup {
     }
     /// Closest triangle along a ray, among those that `pick` takes.
     fn cast(&self, o: Vec3, d: Vec3, max: f32, pick: impl Fn(&Tri) -> bool) -> Option<(f32, &Tri)> {
+        self.find(o, d, max, pick, false)
+    }
+    fn find(&self, o: Vec3, d: Vec3, max: f32, pick: impl Fn(&Tri) -> bool, any: bool) -> Option<(f32, &Tri)> {
         let inv = d.recip();
         let mut best = max;
         let mut hit = None;
@@ -134,6 +144,9 @@ impl Soup {
                 let q = s.cross(e1);
                 let (v, at) = (d.dot(q) * k, e2.dot(q) * k);
                 if u >= -1e-5 && v >= -1e-5 && u + v <= 1.0 + 1e-5 && at > 1e-4 && at < best && pick(t) {
+                    if any {
+                        return Some((at, t));
+                    }
                     (best, hit) = (at, Some(t));
                 }
             }
@@ -353,7 +366,7 @@ const COURT: [[f32; 6]; 6] = [
     [51.1, 0.0, 3.0, 64.0, 9.0, 23.0],
     [-14.0, 0.0, 46.0, 14.0, 14.0, 84.0],
 ];
-const PORT: [[f32; 6]; 2] = [[-45.0, -0.7, 43.0, -27.0, 10.0, 63.0], [11.0, 0.0, 55.0, 19.0, 17.2, 63.0]];
+const PORT: [[f32; 6]; 2] = [[-45., -4.8, 43., -27., 11.5, 63.], [-12., -4.8, 82., 12., 14., 115.]];
 fn rooms() -> &'static [[f32; 6]] {
     match tested() {
         Chapter::Prologue => &ROOMS,
@@ -364,8 +377,14 @@ fn rooms() -> &'static [[f32; 6]] {
 /// Where the sky, or the bottom of the abyss, may be seen from inside: centre and half size.
 fn openings() -> Vec<(Vec3, Vec3)> {
     if tested() == Chapter::Harbour {
-        // The hatch, the door, and the stairwell up to the belfry.
-        return vec![(vec3(-26.5, 5.7, 53.0), vec3(0.8, 1.6, 1.3)), (vec3(15.0, 1.6, 54.5), vec3(1.4, 1.8, 0.8)), (vec3(15.0, 17.4, 62.0), vec3(4.1, 0.6, 1.1))];
+        // Underpass, service stair, return lane, customs grille and lift.
+        return vec![
+            (vec3(-26.5, -3.1, 53.), vec3(0.65, 1.85, 3.1)),
+            (vec3(-38., 6.7, 63.5), vec3(2.1, 2.6, 0.65)),
+            (vec3(-43., 1.8, 63.5), vec3(1.8, 1.9, 0.65)),
+            (vec3(0., 2.6, 81.18), vec3(2.7, 2.7, 1.1)),
+            (vec3(-12.5, 7.15, 111.), vec3(0.65, 2.6, 3.1)),
+        ];
     }
     if tested() == Chapter::Court {
         return vec![
@@ -608,7 +627,9 @@ fn twins() -> Vec<(&'static Tri, &'static Tri, Vec3)> {
             for (i, a) in list.iter().enumerate() {
                 for b in &list[i + 1..] {
                     let (s, t) = (&tris[*a.min(b)], &tris[*a.max(b)]);
-                    if (s.depth() - t.depth()).abs() > GAP || !done.insert((a.min(b), a.max(b))) {
+                    // Pairs entirely in the next slice are checked there.
+                    if (s.depth() - t.depth()).abs() > GAP || s.depth().min(t.depth()) / 0.05 >= (d + 1) as f32 || !done.insert((a.min(b), a.max(b)))
+                    {
                         continue;
                     }
                     let Some((size, at)) = overlap(s, t) else { continue };
@@ -632,8 +653,13 @@ fn no_two_faces_share_a_plane() {
     });
     let inside = WALK.spots.iter().filter(|p| taken.insert((**p / 3.0).round().as_ivec3())).copied();
     let eyes: Vec<Vec3> = route.chain(inside).flat_map(|p| [0, 2].map(|k| eyes(p, k))).flatten().collect();
-    let mut faults = Faults::new();
-    for (a, b, at) in twins() {
+    // The folds of a statue touch each other. Reject those before tracing
+    // thousands of visibility rays. Each chunk checks every eye as before.
+    let candidates = twins();
+    let visible = |&(a, b, at): &(&Tri, &Tri, Vec3)| {
+        if a.mat == b.mat && matches!(a.mat, Mat::Marble | Mat::Kit | Mat::KitDeep) {
+            return None;
+        }
         let from = at + a.n * 0.02;
         let shown = |t: &Tri, e: Vec3| t.area.is_none_or(|a| a.shows_from(e));
         let seen = eyes.iter().any(|e| {
@@ -642,13 +668,19 @@ fn no_two_faces_share_a_plane() {
                 && d.length() < 90.0
                 && shown(a, *e)
                 && shown(b, *e)
-                && PLACE.soup.cast(from, d.normalize(), d.length(), |_| true).is_none()
+                && PLACE.soup.find(from, d.normalize(), d.length(), |_| true, true).is_none()
         });
-        // The folds of a statue touch each other.
-        if seen && !(a.mat == b.mat && matches!(a.mat, Mat::Marble | Mat::Kit | Mat::KitDeep)) {
-            let (a, b) = if a.mat <= b.mat { (a, b) } else { (b, a) };
-            faults.entry(format!("{:?} and {:?} in the same plane", a.mat, b.mat)).or_default().push(at);
+        seen.then(|| (a.mat.min(b.mat), a.mat.max(b.mat), at))
+    };
+    let mut faults = Faults::new();
+    std::thread::scope(|scope| {
+        let jobs: Vec<_> = candidates
+            .chunks(1 + candidates.len() / 4)
+            .map(|chunk| scope.spawn(move || chunk.iter().filter_map(visible).collect::<Vec<_>>()))
+            .collect();
+        for (a, b, at) in jobs.into_iter().flat_map(|h| h.join().unwrap()) {
+            faults.entry(format!("{a:?} and {b:?} in the same plane")).or_default().push(at);
         }
-    }
+    });
     assert!(faults.is_empty(), "\n{}", list(&faults));
 }

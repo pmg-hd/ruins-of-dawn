@@ -6,6 +6,9 @@ use crate::{anim::Animator, audio::{Audio, Surroundings}, camera::CameraRig, cha
     player::Player, render::Renderer, types::*, ui::{Hud, Run, Screen, TouchLayout, Ui, UiAction, Video, touch::{Layout, Situation}}, voice::{Line, Voice}, world::{World, physics::Physics}};
 use std::collections::HashMap;
 
+#[cfg(test)]
+mod voyage;
+
 pub const STEP: f32 = 1.0 / 60.0;
 /// Frames that last hardly longer than a step, in seconds, do not make the next one start.
 const SLACK: f32 = 1e-4;
@@ -107,6 +110,7 @@ impl Game {
         ui.chapter = chapter;
         let mut enemies = Enemies::new(gpu, r);
         enemies.enlist(gpu, r, &world.spawns);
+        enemies.prepare(&world);
         Self { trip: None, enemies, combat: Combat::new(gpu, r), kaia: Kaia::new(gpu, r), ui, anim: Animator::new(),
             player: Player::new(c.pos, c.yaw), cam: CameraRig::new(c.yaw), world, ph, checkpoint: 0, particles: Default::default(),
             time: 0.0, acc: 0.0, motion: Motion::default(), slowmo: 0.0, hurt: 0.0, fade: 1.0, dead_t: 0.0, mood: Reader::default(), voice: Voice::default(), voice_gain: 1.0, stats: Stats::default(), pending: Input::default(), grass: None }
@@ -117,11 +121,16 @@ impl Game {
         let c = self.world.checkpoints.iter().copied().find(|c| c.id == id).unwrap_or(self.world.checkpoints[0]);
         self.checkpoint = c.id;
         self.world.restore(c.id, &mut self.ph);
+        self.enemies.restore_pocket(self.enemies.pocket());
         if self.world.chapter().open() || self.ui.settings().passport.cleared(self.world.chapter()) {
             self.enemies.reset_open(c.id, &self.world.fights(true), &self.world.fights(false))
         } else { self.enemies.reset(c.id) }
         self.ph.step(STEP);
         self.player.respawn(c.pos, c.yaw);
+        if self.world.achieved(crate::world::level::build::Flag::WharfWon) && !self.player.arms.blunderbuss {
+            self.player.arms = Arsenal::won(Arsenal::FIRST);
+            self.ui.keep_blunderbuss(self.progress(None));
+        }
         self.combat.reset_actions();
         self.pending = Input::default();
         self.cam.snap(c.pos, c.yaw);
@@ -137,13 +146,31 @@ impl Game {
         self.stats = Stats::default();
         self.world.renew();
         self.enemies.forget();
+        if self.world.chapter() == Chapter::Harbour {
+            self.enemies.restore_pocket(Some(crate::enemies::Pocket::shed(self.ui.settings().passport.slot, 1)));
+        }
         self.warp(c.id);
     }
     pub fn stats(&self) -> Stats { self.stats }
 
     fn progress(&self, left: Option<u64>) -> Run {
         let p = &self.player;
-        Run { chapter: self.world.chapter(), deeds: self.world.deeds(), checkpoint: self.checkpoint, gems: p.gems, secrets: p.secrets, medkits: p.medkits, loads: p.arms.loads, taken: self.world.taken(), stats: self.stats, left }
+        Run {
+            chapter: self.world.chapter(),
+            layout: u8::from(self.world.chapter() == Chapter::Harbour),
+            visited: self.world.visited(),
+            defeated: self.enemies.defeated,
+            pocket: self.enemies.pocket(),
+            deeds: self.world.deeds(),
+            checkpoint: self.checkpoint,
+            gems: p.gems,
+            secrets: p.secrets,
+            medkits: p.medkits,
+            loads: p.arms.loads,
+            taken: self.world.taken(),
+            stats: self.stats,
+            left,
+        }
     }
     fn resume(&mut self, run: &Run) {
         self.world.renew();
@@ -151,11 +178,22 @@ impl Game {
             self.world.revisit_aethra();
         }
         self.world.restore_deeds(run.checkpoint, &run.deeds, &mut self.ph);
-        self.warp(run.checkpoint);
+        self.world.remember(&run.visited);
+        self.enemies.forget();
+        self.enemies.defeated = run.defeated;
+        if run.chapter == Chapter::Harbour {
+            self.enemies.restore_pocket(run.pocket.or_else(|| Some(crate::enemies::Pocket::shed(self.ui.settings().passport.slot, 1))));
+        }
+        self.player.arms = if self.ui.settings().blunderbuss { Arsenal::won(run.loads) } else { Arsenal::default() };
         self.world.set_taken(&run.taken);
         (self.player.gems, self.player.secrets, self.player.medkits) = (run.gems, run.secrets, run.medkits.max(1));
-        if self.ui.settings().blunderbuss { self.player.arms = Arsenal::won(run.loads) }
         self.stats = run.stats;
+        self.warp(run.checkpoint);
+        // Restarting after a fall offers a recovery kit. Loading an existing
+        // expedition must preserve the inventory, even if she used the last one.
+        if run.chapter == Chapter::Harbour && run.begun() {
+            self.player.medkits = run.medkits;
+        }
     }
 
     fn travel(&mut self, to: Chapter, why: Trip, req: &mut Vec<Request>) {
@@ -368,14 +406,23 @@ impl Game {
         self.time += STEP;
         if self.ui.screen == Screen::Play { self.stats.seconds += STEP; }
         self.world.guest = Presence { pos: self.player.pos, vel: self.player.vel, crouching: self.player.crouching };
+        self.world.aboard(self.player.arms.blunderbuss, ev);
         self.world.update(STEP, &mut self.ph, self.player.pos, self.enemies.standing(&self.world.fight_zones()), ev);
         self.ph.step(STEP);
         // She waits while the title card of the chapter hides her.
-        let (still, hidden) = (Input::default(), self.ui.curtain() > 0.6);
+        let (still, hidden) = (Input::default(), self.ui.curtain() > 0.6 || self.world.steering(i));
         let i = if hidden { &still } else { i };
         self.player.agility.configure(self.ui.settings().sprint);
         self.combat.update(STEP, i, &mut self.player, &self.cam.cam, &mut self.enemies, &self.ph, ev);
         self.player.update(STEP, i, self.cam.yaw, self.combat.aim, &mut self.world, &mut self.ph, ev);
+        if let Some(old) = self.enemies.pocket() {
+            let manual = !hidden && self.player.state == MoveState::Ground && self.ui.screen == Screen::Play;
+            let docked = self.world.achieved(crate::world::level::build::Flag::BoatDocked);
+            self.enemies.watch_pocket(STEP, self.player.pos, manual, docked, &self.ph, ev);
+            if self.enemies.pocket() != Some(old) {
+                ev.push(Event::Progress(self.world.current_checkpoint()));
+            }
+        }
         self.enemies.update(STEP, self.player.pos, &self.world, &self.ph, ev);
         // Block only direct weapon strikes. Spikes, gunfire and shockwaves still hurt.
         let hits: Vec<_> = ev.iter().filter_map(|e| match *e {
@@ -431,17 +478,27 @@ impl Game {
             }
             Event::Shake(a) => self.cam.shake(a),
             Event::Rumble(s, t) => req.push(Request::Rumble(s, t)),
-            Event::EnemyDied(_) => self.stats.kills += 1,
+            Event::EnemyDied(id) => {
+                self.stats.kills += 1;
+                if self.world.chapter() == Chapter::Harbour {
+                    if self.enemies.remember(id) == Some(crate::world::SpawnKind::Captain) {
+                        self.world.captain_fell();
+                    }
+                    persist = true;
+                }
+            }
             Event::Checkpoint(id) | Event::Progress(id) => { self.checkpoint = id; persist = true }
             Event::Say(l) => self.ui.say(l),
             Event::Hint(l) => if self.world.chapter() != Chapter::Prologue || !self.ui.settings().passport.unlocked() { self.ui.hint(l) },
-            Event::Pickup(p) => match p { Pickup::Gem => self.player.gems += 1, Pickup::Medkit => self.player.medkits = (self.player.medkits + 1).min(5),
+            Event::Pickup(p) => {
+                persist |= self.world.chapter() == Chapter::Harbour;
+                match p { Pickup::Gem => self.player.gems += 1, Pickup::Medkit => self.player.medkits = (self.player.medkits + 1).min(5),
                 Pickup::Secret => {
                     self.player.secrets = (self.player.secrets + 1).min(self.world.secrets());
                     persist = true;
                 }
                 Pickup::Loads => self.player.arms.fill(2),
-                Pickup::Blunderbuss => { self.player.arms = Arsenal::won(Arsenal::FIRST); self.ui.keep_blunderbuss(self.progress(None)); self.ui.hint("combat.hint_blunderbuss") } },
+                Pickup::Blunderbuss => if !self.player.arms.blunderbuss { self.player.arms = Arsenal::won(Arsenal::FIRST); self.ui.keep_blunderbuss(self.progress(None)); self.ui.hint("combat.hint_blunderbuss") } } },
             Event::SlowMo(t) => self.slowmo = self.slowmo.max(t),
             Event::RelicTaken => cleared = true,
             Event::Trigger(_) | Event::HitEnemy { .. } | Event::HurtPlayer { .. } | Event::Burst(..) => {}
@@ -473,7 +530,25 @@ impl Game {
     /// The world as of the last step.
     fn scene(&self) -> Frame {
         let mut f = Frame { time: self.time, camera: self.cam.cam, env: self.world.env, player_pos: self.player.pos, ..Default::default() };
+        self.world.direct_view(&mut f.camera, self.ui.settings().reduced_motion);
+        if self.player.state == MoveState::Swim {
+            f.swim_speed = self.player.vel.length();
+        }
         self.world.draw(&mut f);
+        if let Some(xf) = self.world.passage() {
+            let mut kaia = self.kaia.draw(0.);
+            for bone in &mut kaia.palette {
+                *bone = xf * *bone;
+            }
+            kaia.head_fwd = xf.transform_vector3(kaia.head_fwd);
+            f.skinned.push(kaia);
+            f.player_pos = xf.transform_point3(self.player.pos);
+            f.particles.clear();
+            return f;
+        }
+        if self.world.on_watch() {
+            self.enemies.show_captain(&mut f);
+        }
         self.enemies.draw(&mut f);
         self.combat.draw(&self.kaia, &self.player, &mut f);
         f.skinned.push(self.kaia.draw((self.hurt - 0.75).max(0.0) * 1.4));
@@ -497,7 +572,7 @@ impl Game {
                 project(&self.cam.cam, aspect, crown + Vec3::Y * 0.54).map(|at| (at, left))
             })
         } else { None };
-        let hud = Hud { stamina, slide_recharge: a.slide_recharge(), incoming, chain: self.combat.chain, chain_time: self.combat.chain_time, counter: self.combat.counter,
+        let hud = Hud { cutaway: self.world.cutaway(), air: (self.player.state == MoveState::Swim).then_some(self.player.air), stamina, slide_recharge: a.slide_recharge(), incoming, chain: self.combat.chain, chain_time: self.combat.chain_time, counter: self.combat.counter,
             hp: self.player.hp, medkits: self.player.medkits, arms: self.player.arms, gems: self.player.gems, secrets: self.player.secrets, secrets_total: self.world.secrets(), focus: self.combat.focus,
             heat: self.combat.gauge(&self.player), prompt: self.combat.prompt.or(self.player.prompt), objective: self.world.objective, boss: self.enemies.boss(), lock, cover: self.world.cover(),
             fight: self.enemies.in_combat(), reticle: self.combat.aim.is_some() };
@@ -600,6 +675,38 @@ mod tests {
 
     /// Whoever else is still standing, here or anywhere in the town: with the captain the fight is over, it is saved, and the ship can be taken.
     #[test]
+    fn a_lost_drop_is_reconciled_only_on_the_first_safe_landing() {
+        use crate::world::level::build::Flag::*;
+        let Ok(gpu) = Gpu::new(None, (64, 64)) else { return eprintln!("no GPU: skipped") };
+        let mut r = Renderer::new(&gpu, Quality::Lowest);
+        let mut g = Game::new(&gpu, &mut r, Chapter::Harbour);
+        let mut audio = Audio::new(None);
+        g.ui.return_to_map(Run::default(), true);
+        g.start_here();
+        g.warp(8);
+        g.player.pos = vec3(0., 0.1, 141.);
+        for _ in 0..20 {
+            g.update(STEP, &Input::default(), &mut audio);
+        }
+        let captain = g.enemies.captain().unwrap();
+        g.dispatch(vec![Event::EnemyDied(captain)], &mut audio, &mut vec![]);
+        let saved = g.ui.saved_run().unwrap().clone();
+        assert!(saved.deeds.contains(&WharfWon) && !saved.deeds.contains(&ShipReady));
+        assert!(!g.player.arms.blunderbuss);
+        g.resume(&saved);
+        for _ in 0..15 {
+            g.update(STEP, &Input::default(), &mut audio);
+        }
+        assert!(g.player.arms.blunderbuss && g.world.achieved(ShipReady));
+        assert_eq!(g.player.arms.loads, Arsenal::FIRST);
+        assert!(g.enemies.captain().is_none());
+        g.player.arms.loads = 1;
+        let spent = g.progress(None);
+        g.resume(&spent);
+        assert_eq!(g.player.arms.loads, 1);
+    }
+
+    #[test]
     fn beating_the_captain_ends_the_port() {
         let Ok(gpu) = Gpu::new(None, (64, 64)) else { return eprintln!("no GPU: skipped") };
         let mut r = Renderer::new(&gpu, Quality::Low);
@@ -614,7 +721,7 @@ mod tests {
         run(&mut g, 0.2, &idle);
         let street = g.enemies.zones_for_test().into_iter().min().expect("somebody in the street");
         g.enemies.simulate(STEP, g.player.pos, None, &g.ph, &mut vec![Event::Trigger(street)]);
-        g.player.pos = vec3(0.0, 0.1, 101.0);
+        g.player.pos = vec3(0.0, 0.1, 141.0);
         run(&mut g, 4.0, &idle);
         let captain = g.enemies.captain().expect("the captain is there");
         assert!(g.enemies.alive() >= 3 && !g.player.arms.blunderbuss && g.world.fights(true).is_empty());
@@ -623,7 +730,7 @@ mod tests {
         let before = g.progress(None);
         g.resume(&before);
         assert!(!g.player.arms.blunderbuss);
-        g.player.pos = vec3(0.0, 0.1, 101.0);
+        g.player.pos = vec3(0.0, 0.1, 141.0);
         run(&mut g, 4.0, &idle);
         assert_eq!(g.enemies.captain(), Some(captain));
 
@@ -641,12 +748,28 @@ mod tests {
         run(&mut g, 4.0, &idle);
         assert!(g.player.arms.blunderbuss && g.enemies.captain().is_none() && g.enemies.boss().is_none());
 
+        // Spending the last load cannot cause a second grant.
+        let spent = Run { loads: 0, medkits: 0, ..after.clone() };
+        g.resume(&spent);
+        run(&mut g, 1., &idle);
+        assert!(g.player.arms.blunderbuss && g.player.arms.loads == 0 && g.player.medkits == 0);
+
         let table = g.world.usables.iter().find(|u| u.kind == crate::world::UseKind::Relic).expect("the page of the map").clone();
         assert!(table.enabled);
         g.player.respawn(table.pos + Vec3::Y * 0.05, dir_yaw(table.facing));
         run(&mut g, 0.5, &idle);
         run(&mut g, 0.05, &Input { interact: Btn { held: true, pressed: true, released: false }, ..Default::default() });
         run(&mut g, 6.0, &idle);
+        assert_eq!(g.ui.screen, Screen::Play);
+        let found = g.ui.saved_run().unwrap().clone();
+        assert!(found.deeds.contains(&crate::world::level::build::Flag::ThirdPage));
+        g.resume(&found);
+        let sail =
+            g.world.usables.iter().find(|u| matches!(u.kind, crate::world::UseKind::Port(crate::world::level::harbour::Control::Sail))).unwrap();
+        g.player.respawn(sail.pos + Vec3::Y * 0.05, 0.);
+        run(&mut g, 0.5, &idle);
+        run(&mut g, 0.05, &Input { interact: Btn { held: true, pressed: true, released: false }, ..Default::default() });
+        run(&mut g, 6.5, &idle);
         assert_eq!(g.ui.screen, Screen::Levels);
         let replay = g.ui.settings().departure(Chapter::Harbour, true).expect("revisit");
         assert!(replay.deeds.contains(&crate::world::level::build::Flag::WharfWon));
@@ -860,9 +983,12 @@ mod tests {
 
     impl Phone {
         fn new(size: (u32, u32), q: Quality) -> Option<Self> {
+            Self::in_chapter(size, q, Default::default())
+        }
+        fn in_chapter(size: (u32, u32), q: Quality, chapter: Chapter) -> Option<Self> {
             let gpu = Gpu::new(None, size).ok()?;
             let mut r = Renderer::new(&gpu, q);
-            let mut g = Game::new(&gpu, &mut r, Default::default());
+            let mut g = Game::new(&gpu, &mut r, chapter);
             g.ui.screen = Screen::Play;
             Some(Self { gpu, r, g, input: InputState::default(), audio: Audio::new(None), frame: Frame::default(), dt: STEP + 1e-6 })
         }
@@ -923,6 +1049,37 @@ mod tests {
             let tex = self.gpu.offscreen();
             self.r.render(&self.gpu, &tex.create_view(&Default::default()), &self.frame);
             self.gpu.save_png(&tex, &std::path::Path::new(&out).join(format!("{name}_{}.png", self.gpu.size.0))).expect("a writable folder");
+        }
+    }
+
+    #[test]
+    fn two_thumbs_can_dive_and_ring_the_drowned_bell() {
+        use crate::world::level::build::Flag;
+        let Some(mut p) = Phone::in_chapter(WINDOW, Quality::Lowest, Chapter::Harbour) else { return eprintln!("no GPU: skipped") };
+        p.start(5);
+        p.down(9, vec2(800., 200.));
+        p.up(9);
+        p.place(vec3(0., -1.59, 91.), 0.);
+        assert!(p.state() == MoveState::Swim && p.shows(DODGE) && p.shows(JUMP));
+        for (leg, end) in [(1, 99.), (2, 110.)] {
+            p.down(2, Phone::at(DODGE));
+            p.walk(Vec2::Y);
+            assert!(p.until(300, |p| p.g.player.pos.z >= end), "leg {leg} stopped at {}", p.g.player.pos);
+            p.walk(Vec2::ZERO);
+            assert!(p.g.player.pos.y < -3. && p.g.player.air < 1.);
+            if leg == 1 {
+                p.up(2);
+                p.run(145);
+                assert_eq!(p.g.player.air, 1.);
+                p.save("chapel");
+            } else {
+                p.run(20);
+                assert!(p.shows(CONTEXT));
+                p.save("clapper");
+                p.up(2);
+                p.tap(CONTEXT);
+                assert!(p.g.world.achieved(Flag::StoreChain));
+            }
         }
     }
 

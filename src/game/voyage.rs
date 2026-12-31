@@ -1,0 +1,325 @@
+//! Repeatable controller runs through the complete game. No teleporting,
+//! free healing, damage injection, forced targets or puzzle state edits.
+use super::*;
+use crate::render::Quality;
+use std::{env, fs, path::PathBuf};
+
+mod review;
+
+#[test]
+#[ignore = "full GPU and combat replay"]
+fn bot_marenza_voyage() {
+    let size = (960, 540);
+    let gpu = Gpu::new(None, size).expect("offscreen GPU");
+    let mut renderer = Renderer::new(&gpu, if env::var_os("LOW").is_some() { Quality::Lowest } else { Quality::High });
+    renderer.tuning.water = match env::var("WATER").as_deref() {
+        Ok("lowest") => Some(Quality::Lowest),
+        Ok("low") => Some(Quality::Low),
+        Ok("medium") => Some(Quality::Medium),
+        Ok("high") => Some(Quality::High),
+        _ => None,
+    };
+    if let Ok(lang) = env::var("PLAY_LANG") {
+        crate::i18n::set(crate::i18n::Lang::from_code(&lang).unwrap());
+    }
+    let mut g = Game::new(&gpu, &mut renderer, Chapter::Harbour);
+    let meter = env::var_os("METER").is_some();
+    renderer.measure = meter;
+    let mut audio = Audio::new(None);
+    g.ui.return_to_map(Run::default(), true);
+    let run = g.ui.settings().departure(Chapter::Harbour, true).unwrap();
+    g.arrive(Trip::Expedition { run: Box::new(run), fresh: true });
+    let tex = gpu.offscreen();
+    let view = tex.create_view(&Default::default());
+    let path = env::var("ROUTE").unwrap_or_else(|_| "docs/campaign/routes/02.txt".into());
+    let route = fs::read_to_string(path).unwrap();
+    let out = env::var_os("SHOTS").map(PathBuf::from);
+    if let Some(dir) = &out {
+        fs::create_dir_all(dir).unwrap();
+    }
+    let device = match env::var("PAD").as_deref() {
+        Ok("touch") => Device::Touch,
+        Ok("full") => {
+            let mut s = g.ui.settings().clone();
+            s.touch = TouchLayout::Full;
+            s.session_only = true;
+            g.ui.adopt(s);
+            Device::Touch
+        }
+        Ok("pad") => Device::Gamepad,
+        _ => Device::KeyboardMouse,
+    };
+    let mut held = Input::default();
+    let mut frame = 0;
+    let mut air = 1.0_f32;
+    let mut log = String::new();
+    let mut last = None;
+    // Show the contextual controls that would be offered at each marker.
+    // Bindings and finger gestures are exercised separately in the phone tests.
+    let mut thumbs = crate::ui::thumbs::Thumbs::default();
+    let mut review = review::Review::new(&env::var("STRIPS").unwrap_or_default());
+    let mut shot = |g: &mut Game, tick: u32, name: Option<&str>| {
+        let Some(dir) = &out else { return };
+        if device == Device::Touch && name.is_none() {
+            thumbs.update(STEP, g.situation().as_ref());
+        }
+        let sample = review.due(tick, name, size);
+        if !sample && name.is_none() {
+            return;
+        }
+        let touch = TouchView {
+            active: device == Device::Touch,
+            height_px: size.1,
+            layout: thumbs.layout(),
+            buttons: thumbs.buttons(),
+            near: thumbs.near(),
+            ..Default::default()
+        };
+        let f = g.frame(size, &touch, device);
+        if let Some(name) = name {
+            let cam = &f.camera;
+            println!("shot {name} frame {tick} eye {:.2} target {:.2} fov {:.2}", cam.eye, cam.target, cam.fov_y);
+        }
+        renderer.render(&gpu, &view, &f);
+        if meter && let Some(label) = name {
+            // Warm the pipelines, then isolate a static frame. Do not
+            // include readback, PNG compression or the solver in the time.
+            let drain = || gpu.device.poll(wgpu::PollType::wait_indefinitely()).expect("frame");
+            drain();
+            let mut times = [0.; 7];
+            for dt in &mut times {
+                let now = std::time::Instant::now();
+                renderer.render(&gpu, &view, &f);
+                drain();
+                *dt = now.elapsed().as_secs_f32() * 1000.;
+            }
+            times.sort_by(f32::total_cmp);
+            let draws: u32 = renderer.load.iter().map(|v| v[0] as u32).sum();
+            let tris: u32 = renderer.load.iter().map(|v| v[1] as u32).sum();
+            println!("meter {label} {:?} median {:.2} ms, {draws} draws, {tris} tris, {} lights", renderer.resolution(), times[3], f.lights.len());
+        }
+        let pixels = gpu.pixels(&tex).unwrap();
+        let picture = image::RgbaImage::from_raw(size.0, size.1, pixels).unwrap();
+        if let Some(label) = name {
+            picture.save(dir.join(format!("{label}.png"))).unwrap();
+        }
+        if sample {
+            review.add(dir, tick, &picture);
+        }
+    };
+    let suns: u32 = env::var("SUNS").unwrap_or_else(|_| "0".into()).parse().unwrap();
+    assert!(suns <= 3);
+    let mut skip = false;
+    for (line, raw) in route.lines().enumerate() {
+        let text = raw.split('#').next().unwrap().trim();
+        if text.is_empty() {
+            continue;
+        }
+        let mut words = text.split_whitespace();
+        let op = words.next().unwrap();
+        if op == "miss" {
+            skip = env::var_os("MISS").is_none();
+            continue;
+        }
+        if op == "pocket" {
+            skip = env::var_os("VISIT_SHED").is_none();
+            continue;
+        }
+        if op == "branch" {
+            skip = !words.next().unwrap().contains(&suns.to_string());
+            continue;
+        }
+        if skip {
+            continue;
+        }
+        if op == "shot" {
+            let name = words.next().unwrap();
+            shot(&mut g, frame, Some(name));
+            continue;
+        }
+        if op == "bridge" {
+            let mut gone = false;
+            let visible = |g: &Game| g.ph.ray(vec3(-28.5, 5.55, 111.95), -Vec3::Y, 1.1).is_some();
+            for _ in 0..640 {
+                if !visible(&g) {
+                    gone = true;
+                }
+                if gone && visible(&g) {
+                    break;
+                }
+                held = Input::default();
+                g.update(STEP, &held, &mut audio);
+                frame += 1;
+                shot(&mut g, frame, None);
+            }
+            assert!(gone && visible(&g));
+            continue;
+        }
+        if op == "absent" {
+            let name = words.next().unwrap();
+            assert!(!g.world.deeds().iter().any(|f| format!("{f:?}") == name), "unexpected {name}");
+            continue;
+        }
+        if op == "check" {
+            let name = words.next().unwrap();
+            assert!(g.world.deeds().iter().any(|f| format!("{f:?}") == name), "missing {name}");
+            continue;
+        }
+        if op == "suns" {
+            assert_eq!(g.player.secrets, words.next().unwrap().parse::<u32>().unwrap());
+            continue;
+        }
+        let mut num = || words.next().unwrap().parse::<f32>().unwrap();
+        let timed = matches!(op, "wait" | "fight" | "use" | "face" | "hold" | "rest");
+        let max = if timed { num() as usize } else { 650 };
+        let target = if matches!(op, "wait" | "fight" | "use" | "rest") { Vec3::ZERO } else { vec3(num(), 0., num()) };
+        let buttons: Vec<_> = words.collect();
+        let has = |s: &str| buttons.contains(&s);
+        assert!(timed || matches!(op, "go" | "jump" | "dive" | "swing"), "unknown route command {text}");
+        let mut marker = buttons.iter().find_map(|s| s.strip_prefix('@')).map(|m| {
+            let (n, label) = m.split_once('=').expect("@tick=marker");
+            (n.parse::<usize>().expect("marker tick"), label)
+        });
+        let mut hooked = false;
+        let mut done = false;
+        let mut fired = 0;
+        let mut clear_for = 0;
+        for n in 0..max {
+            let p = &g.player;
+            let rel = (target - p.pos).with_y(0.);
+            let dir = rel.normalize_or_zero();
+            let gap = rel.length();
+            let swing = op == "swing";
+            let near = gap < if swing || op == "jump" { 0.38 } else { 0.18 };
+            if !timed && near && (op == "go" || op == "dive" || p.on_ground() && n > 10) {
+                done = true;
+                break;
+            }
+            let mut wish = if near || timed && !matches!(op, "hold") { Vec3::ZERO } else { dir * (gap * 0.8).min(1.) };
+            let mut face = if !timed || matches!(op, "face" | "hold") { dir } else { Vec3::ZERO };
+            let mut jump = op == "jump" && n < 32;
+            let mut grapple = false;
+            if swing {
+                if n < 12 {
+                    jump = true;
+                }
+                if n == 12 {
+                    grapple = true;
+                }
+                if p.state == MoveState::GrappleSwing {
+                    hooked = true;
+                    if p.vel.dot(dir) < 0. {
+                        wish = -dir;
+                    }
+                    jump = gap < 5.45 && p.vel.y > 0.2 && p.vel.dot(dir) > 3.;
+                }
+            }
+            let mut fire = false;
+            let mut guard = false;
+            let mut strike = false;
+            if op == "fight" {
+                if has("boss") {
+                    if g.world.achieved(crate::world::level::build::Flag::ShipReady) {
+                        done = true;
+                        break;
+                    }
+                    // Respond to the same shield cue and focus meter as the HUD.
+                    guard = g.enemies.incoming(&g.ph).is_some_and(|(_, left)| left < crate::player::PARRY * 0.8);
+                }
+                let nearest = g
+                    .enemies
+                    .targets()
+                    .into_iter()
+                    .filter(|t| {
+                        let d = t.pos - p.chest();
+                        d.length() < 26. && g.ph.ray(p.chest(), d, d.length() - 0.2).is_none()
+                    })
+                    .min_by(|a, b| a.pos.distance_squared(p.pos).total_cmp(&b.pos.distance_squared(p.pos)));
+                // A guard can stagger Kaia just as she starts a climb. Wait for a
+                // short clear opening instead of relying on one exact combat tick.
+                if has("clear") {
+                    let close = nearest.as_ref().is_some_and(|t| t.pos.distance_squared(p.pos) < 36.);
+                    clear_for = if close || !p.on_ground() { 0 } else { clear_for + 1 };
+                    if clear_for >= 30 && n >= 120 {
+                        done = true;
+                        break;
+                    }
+                }
+                if let Some(t) = nearest {
+                    face = (t.pos - p.pos).with_y(0.).normalize_or_zero();
+                    fire = !guard;
+                    strike = has("boss") && fire && (g.combat.can_burst(p.state) || g.combat.counter > 0.);
+                    fired += 1;
+                }
+            }
+            let cam = yaw_dir(g.cam.yaw);
+            let mv = vec2(wish.dot(cam.cross(Vec3::Y)), wish.dot(cam));
+            let look = if face.length() > 0.01 {
+                let yaw = face.dot(cam.cross(Vec3::Y)).atan2(face.dot(cam));
+                vec2(yaw.clamp(-0.085, 0.085), 0.)
+            } else {
+                Vec2::ZERO
+            };
+            let btn = |on: bool, old: Btn| Btn { held: on, pressed: on && !old.held, released: !on && old.held };
+            let i = Input {
+                mv,
+                look,
+                device,
+                guard: btn(guard, held.guard),
+                melee: btn(strike, held.melee),
+                fire: btn(fire, held.fire),
+                aim: btn(fire, held.aim),
+                heal: btn(p.hp < 0.58 && p.medkits > 0 && frame % 65 == 0, held.heal),
+                interact: btn(op == "use" && n == 0, held.interact),
+                jump: btn(jump || has("jump"), held.jump),
+                grapple: btn(grapple, held.grapple),
+                crouch: btn(op == "dive" || has("dive"), held.crouch),
+                sprint: btn(has("sprint"), held.sprint),
+                ..Default::default()
+            };
+            g.update(STEP, &i, &mut audio);
+            held = i;
+            frame += 1;
+            shot(&mut g, frame, None);
+            if let Some((tick, name)) = marker && n + 1 == tick {
+                shot(&mut g, frame, Some(name));
+                marker = None;
+            }
+            air = air.min(g.player.air);
+            if last != Some(g.player.state) {
+                use std::fmt::Write;
+                writeln!(log, "{frame} {:?} {:.2}", g.player.state, g.player.pos).unwrap();
+                last = Some(g.player.state);
+            }
+            if g.player.hp <= 0. || g.ui.screen == Screen::Levels {
+                break;
+            }
+        }
+        println!(
+            "{frame:5} line {:3} {text:24} {:?} {:.2} hp {:.2} kits {} cp {} kills {} air {:.2} prompt {:?}",
+            line + 1,
+            g.player.state,
+            g.player.pos,
+            g.player.hp,
+            g.player.medkits,
+            g.checkpoint,
+            g.stats.kills,
+            g.player.air,
+            g.player.prompt
+        );
+        assert!(marker.is_none(), "late marker in {text}");
+        if op == "fight" {
+            println!("fired {fired} left {:?}", g.enemies.targets());
+        }
+        if (!timed || has("clear") || has("boss")) && !done || op == "swing" && !hooked || g.player.hp <= 0. {
+            shot(&mut g, frame, Some("failure"));
+            println!("{}", log.lines().rev().take(16).collect::<Vec<_>>().join("\n"));
+            panic!("failed at line {}: {text}", line + 1);
+        }
+    }
+    review.finish(out.as_deref());
+    println!("finished at {frame} frames, {:.1} s, {:.1} s longest dive, {:?}, {:?}", g.stats.seconds, 32. * (1. - air), g.stats, g.world.deeds());
+    assert_eq!(g.ui.screen, Screen::Levels);
+    assert_eq!(g.player.secrets, suns);
+    assert!(g.ui.settings().passport.cleared(Chapter::Harbour) && g.player.arms.blunderbuss);
+}

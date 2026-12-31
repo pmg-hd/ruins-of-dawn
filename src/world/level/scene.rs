@@ -217,7 +217,23 @@ impl World {
             let outdoors = matches!(a, Area::Cliffs | Area::Clearing | Area::Vista) && self.level.chapter == Chapter::Prologue;
             a.shows_from(eye) || outdoors && door.as_ref().is_some_and(|d| d.sees(center, radius))
         };
+        let voyage = self.state.bells.voyage();
+        if let Some(xf) = voyage {
+            let centre = xf.transform_point3(super::harbour::SHIP);
+            let bow = xf.transform_vector3(Vec3::X * 15.);
+            f.wake = vec4(centre.x, centre.z, bow.x, bow.z);
+        }
         for p in &self.scene.pieces {
+            if let Some(transform) = voyage {
+                match p.area {
+                    Area::Canvas | Area::Aurora => {
+                        f.draws.push(Draw::new(p.mesh, transform));
+                        continue;
+                    }
+                    Area::Vista=>{},
+                    _=>continue,
+                }
+            }
             let gap = (p.center - eye).length() - p.radius;
             let shades = match self.level.chapter {
                 Chapter::Court => super::court::shades(p.area, eye),
@@ -229,6 +245,9 @@ impl World {
                 continue;
             }
             f.draws.push(Draw::new(p.mesh, Mat4::IDENTITY));
+        }
+        if voyage.is_some() {
+            return;
         }
         self.paint_lawns(f, &seen, &cone);
         self.paint_thickets(f, &seen, &cone);
@@ -268,8 +287,14 @@ impl World {
                 put(s.models[g.model], puzzles::gate_pos(g, *open), Quat::IDENTITY);
             }
         }
+        for r in &self.level.rigging {
+            if near(r.at, 80.0) {
+                let (at, rot) = r.pose(&self.state.bells, &self.state.flags, t);
+                put(s.models[r.model], at, rot);
+            }
+        }
         for m in &self.level.movers {
-            let at = puzzles::mover_pos(m, t);
+            let at = self.state.platform(m);
             if near(at, 80.0) {
                 put(s.models[m.model], at, Quat::IDENTITY);
             }
@@ -321,10 +346,17 @@ impl World {
                         put(s.props.seed, u.pos - u.facing * 1.0 + Vec3::Y * 1.65 + bob, Quat::from_rotation_y(t * 0.4));
                     }
                 }
-                UseKind::Relic if !self.state.has(super::build::Flag::RelicTaken) => {
+                UseKind::Relic
+                    if !self.state.has(super::build::Flag::RelicTaken)
+                        && (!self.state.has(super::build::Flag::ThirdPage) || self.state.bells.reading()) =>
+                {
                     let port = self.level.chapter == Chapter::Harbour;
                     let at = u.pos - u.facing * 1.0 + Vec3::Y * if port { 1.55 } else { 1.95 } + bob;
-                    let (mesh, turn) = if port { (s.props.page, dir_yaw(u.facing) + (t * 0.8).sin() * 0.5) } else { (s.props.heart, t * 0.6) };
+                    let (mesh, turn) = if port {
+                        (s.props.page, dir_yaw(u.facing) + (t * 0.8).sin() * if self.state.bells.reading() { 0.1 } else { 0.5 })
+                    } else {
+                        (s.props.heart, t * 0.6)
+                    };
                     put(mesh, at, Quat::from_rotation_y(turn));
                 }
                 _ => {}
@@ -333,7 +365,10 @@ impl World {
         for c in self.checkpoints.iter().filter(|c| near(c.pos, 70.0)) {
             let lit = if self.level.chapter.open() { self.state.known.contains(&c.id) } else { c.id <= self.state.checkpoint };
             let side = yaw_dir(c.yaw + std::f32::consts::FRAC_PI_2);
-            put(s.props.waystone[lit as usize], c.pos + side * 2.7 + yaw_dir(c.yaw) * 1.6, Quat::from_rotation_y(c.yaw));
+            // Keep the second wharf marker out of the captain's charge lane.
+            // The safe restart still faces straight down the gangway.
+            let offset = if self.level.chapter == Chapter::Harbour && c.id == 9 { 11.0 } else { 2.7 };
+            put(s.props.waystone[lit as usize], c.pos + side * offset + yaw_dir(c.yaw) * 1.6, Quat::from_rotation_y(c.yaw));
         }
     }
 

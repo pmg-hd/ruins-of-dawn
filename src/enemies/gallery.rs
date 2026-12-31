@@ -357,3 +357,68 @@ fn cost_at(gap: f32) {
         before = s.resources;
     }
 }
+
+/// Pose review under the same evening light and against the same buildings
+/// as the encounters. Only this gallery stages poses. The voyage plays them.
+#[test]
+#[ignore = "writes character sheets"]
+fn marenza_crew() {
+    use bodies::Attack;
+    use guardian::Mode;
+    use crate::chapter::Chapter;
+    let out = std::path::PathBuf::from(var("PORTRAITS").unwrap_or_else(|| "target/marenza/portraits".into()));
+    std::fs::create_dir_all(&out).unwrap();
+    let gpu = Gpu::new(None, (720, 720)).unwrap();
+    let mut r = Renderer::new(&gpu, if var("LOW").is_some() { Quality::Lowest } else { Quality::High });
+    let mut ph = Physics::new();
+    let w = World::new(&gpu, &mut r, &mut ph, Chapter::Harbour);
+    ph.step(STEP);
+    let mut crew = Crew::default();
+    crew.enlist(&gpu, &mut r, &w.spawns);
+    let tex = gpu.offscreen();
+    let view = tex.create_view(&Default::default());
+    for (k, kind) in
+        [SpawnKind::Thug, SpawnKind::Gunner, SpawnKind::Captain, SpawnKind::Hound, SpawnKind::Hound, SpawnKind::Hound].into_iter().enumerate()
+    {
+        let dog = kind == SpawnKind::Hound;
+        let port = if dog { [2, 3, 31][k - 3] } else { 2 };
+        let pos = if k == 2 || k == 5 { vec3(2., 0., 139.) } else { vec3(4., 0., 43.) };
+        let mut guard = Guardian::new((1 + k as u32) * ID_STEP, kind, port, pos, 0.);
+        guard.attack = match kind {
+            SpawnKind::Thug => Attack::Swipe,
+            SpawnKind::Gunner => Attack::Bolt,
+            _ => Attack::Lunge,
+        };
+        guard.aim = pos + vec3(0., 1.35, 6.);
+        let t = guard.timing();
+        for (mode, seconds, side) in [
+            (Mode::Hunt, 0.8, "front"),
+            (Mode::Hunt, 0.8, "rear"),
+            (Mode::Windup, t.windup * 0.83, "side"),
+            (Mode::Strike, t.active * 0.5, "strike"),
+            (Mode::Recover, 0.12, "recover"),
+        ] {
+            guard.mode = mode;
+            for i in 0..(seconds / STEP).ceil() as usize {
+                guard.t = i as f32 * STEP;
+                crew.follow(STEP, std::slice::from_ref(&guard), guard.aim, &ph);
+            }
+            let target = pos + Vec3::Y * if dog { if mode == Mode::Strike { 0.95 } else { 0.58 } } else { 0.96 };
+            let angle = match side {
+                "front" => 0.34,
+                "side" => 1.44,
+                "rear" => 3.42,
+                "strike" => -1.26,
+                _ => -0.5,
+            };
+            let eye = target + yaw_dir(angle) * if dog { 2.25 } else { 3.38 } + Vec3::Y * 0.26;
+            let camera = Camera { eye, target, fov_y: 0.77, ..CameraRig::new(0.).cam };
+            let mut f = Frame { time: seconds, camera, env: crate::world::level::harbour::environment(eye), ..Default::default() };
+            w.draw(&mut f);
+            crew.draw(&guard, &mut f);
+            assert_eq!(f.skinned.len(), 1);
+            r.render(&gpu, &view, &f);
+            gpu.save_png(&tex, &out.join(format!("{kind:?}-{port}-{side}.png"))).unwrap();
+        }
+    }
+}

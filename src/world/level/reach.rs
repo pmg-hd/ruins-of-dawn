@@ -248,10 +248,33 @@ fn reach_stops_at_the_gates_of_the_desert() {
 #[ignore = "a minute"]
 fn reach_stops_at_the_gates_of_the_port() {
     use Flag::*;
-    // With the third one the gate opens.
-    let chains = [StoreChain, TowerChain, GardenOpen];
-    let wharf = [vec3(-23.5, -5.0, 90.8), vec3(23.5, 60.0, 126.0)];
-    holds(Chapter::Harbour, &[("city", &chains, vec3(9.0, 0.0, 38.0), wharf), ("pavilion", &chains[..2], vec3(28.8, 0.0, 53.0), [vec3(43.4, -1.0, 50.4), vec3(47.8, 4.0, 55.6)])]);
+    let stages = [BoatDocked, TowerChain, StoreChain, PinTaken, ClockStopped, ArsenalOpen];
+    let stage = |name: &str, n: usize, seeds: &[Vec3], forbidden: fn(Vec3) -> bool, bound: fn(Vec3) -> bool| {
+        let [places, lost] = reach(Chapter::Harbour, &stages[..n], seeds, |p| forbidden(p) || bound(p));
+        println!("{name}: {} places", places.len());
+        assert!(places.len() > 100, "{name}: she cannot leave the start");
+        if let Some(w) = way(&places, forbidden) {
+            panic!("{name}: passed by {}", tell(&w));
+        }
+        assert!(lost.is_empty(), "{name}: falls out of the world\n{}", cells(&lost, 8.0));
+    };
+    stage(
+        "customs, shed, pavilion",
+        0,
+        &[vec3(9., 0., 38.), vec3(-36.4, 0., 51.), vec3(-43., 0., 57.)],
+        |p| p.z > 82.6 || p.z > 63.9 && p.y > 4.1 && p.x < 0.0 || p.x > 43.4 && p.x < 47.8 && p.y < 4.0 && (50.4..55.6).contains(&p.z),
+        |_| false,
+    );
+    stage("loft", 1, &[vec3(-36., 9., 74.), vec3(0., 8.5, 73.), vec3(0., 0., 79.)], |p| p.z > 82.5, |p| p.z < 49.);
+    stage("nave", 2, &[vec3(0., 0., 86.), vec3(-8., 0., 111.)], |p| p.z > 82.6 && (p.x < -13. || p.z > 116.), |p| p.z < 81.);
+    stage(
+        "clock",
+        3,
+        &[vec3(-16., 4.7, 110.), vec3(-38., 4.7, 110.), vec3(-44., 0., 85.)],
+        |p| p.z > 130.9 || p.z < 81.,
+        |p| p.x > -11. && p.z < 115.,
+    );
+    stage("quay", 6, &[vec3(0., 0., 137.4)], |p| p.z > 152.8, |p| p.z < 129.);
 }
 #[test]
 #[ignore = "two minutes"]

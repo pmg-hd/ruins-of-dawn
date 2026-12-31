@@ -5,6 +5,20 @@ use std::io::Cursor;
 
 /// Every take of a cue.
 pub fn takes(cue: Cue) -> Vec<Sample> {
+    if cue == Cue::Game(crate::types::Sfx::Bell) {
+        // A single bronze impact. The lip and waist have inharmonic modes
+        // with different decay times and a slight beating of the lowest pair.
+        let strike: Vec<f32> = (0..(RATE * 2.4) as usize)
+            .map(|n| {
+                let t = n as f32 / RATE;
+                let modes = [(246., 1., 2.), (247.8, 0.45, 2.), (511., 0.62, 3.), (608., 0.4, 4.), (1382., 0.4, 7.), (3271., 0.35, 33.)];
+                modes.into_iter().map(|(hz, gain, decay)| gain * (hz * std::f32::consts::TAU * t).sin() * (-decay * t).exp()).sum::<f32>()
+                    * (t * 350.).min(1.)
+                    * ((2.4 - t) * 10.).min(1.)
+            })
+            .collect();
+        return vec![Sample::one_shot(&strike)];
+    }
     let name = match cue {
         Cue::Game(s) => snake_case(&format!("{s:?}")),
         other => snake_case(&format!("{other:?}")),

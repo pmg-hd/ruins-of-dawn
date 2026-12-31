@@ -20,6 +20,11 @@ SDL3 is compiled from source by Cargo. Every asset is embedded, so the result is
 Keep each tracked file below 50 MB (50,000,000 bytes). Store builds and video captures in `dist/`.
 Run `python tools/check_git_size.py` after staging, or pass `origin/main..HEAD` to check the outgoing commits too.
 
+To playtest Marenza directly on desktop, run `cargo run --release -- --playtest harbour` or
+`ruins-of-dawn.exe --playtest harbour`. This opens a fresh expedition with the atlas unlocked.
+Options and checkpoints last until you quit. Your regular saves stay untouched. Use `court` or
+`prologue` to test those chapters. Combine with `--shot view.png --frames 300` for a repeatable capture.
+
 ## Controls
 | Action | Keyboard and mouse | Gamepad (Xbox labels) |
 |---|---|---|
@@ -40,6 +45,14 @@ Run `python tools/check_git_size.py` after staging, or pass `origin/main..HEAD` 
 | Lamp | L | View |
 | Pause | Esc | Menu |
 | Full screen or window | Alt+Enter, F11 | — |
+
+**Swimming.** In deep water hold X to dive, release to float and use Space to climb out.
+On a gamepad tap D-pad down to dive and tap again to float. Use A to surface and climb.
+On touch hold the down arrows underwater. Watch the air gauge and surface to refill it.
+
+**Water quality.** Options → Graphics → Water follows the graphics preset until you change it.
+Very low keeps the original surface. Low adds ripples and underwater light, Medium adds wakes and
+lamp reflections, and High uses the scene for reflections and refraction on supported devices.
 
 **Close combat.** Tap melee up to three times to build to a spinning finisher. Aim the next hit with movement.
 Tap in the air for one flying kick per jump. Slide on the ground, then jump or strike to follow through.

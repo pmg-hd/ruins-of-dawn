@@ -302,6 +302,17 @@ impl CameraRig {
         };
         let relaxed = self.still > PATIENCE;
         match p.state {
+            Swim => {
+                f.height = 1.12;
+                f.dist = 3.35;
+                f.fov = BASE_FOV + 0.11;
+                if relaxed {
+                    if speed > 1.0 {
+                        f.yaw = Some(self.behind(p.vel, TURN));
+                    }
+                    f.pitch = Some((if p.air < 1.0 { -0.03 } else { -0.21 }, 0.8));
+                }
+            }
             GrappleSwing | PoleSwing => {
                 (f.dist, f.fov) = (6.4, BASE_FOV + 0.12);
                 if relaxed && speed > 3.0 && p.state == GrappleSwing {

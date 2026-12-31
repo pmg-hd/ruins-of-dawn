@@ -1,7 +1,7 @@
 
 # Field guide to expedition design
 
-These are construction and acceptance criteria for the [planned expeditions](README.md). When prototyping, start with the project's [level design rules](../../.claude/skills/level-design/SKILL.md). The game uses metres and Y up. For the orientation used in Marenza, add `(east, elevation, -south)` to a local game origin when converting a survey point. Check north, camera facing and scale before building collision.
+These are construction and acceptance criteria for the [planned expeditions](README.md). When prototyping, start with the project's [level design rules](../../.claude/skills/level-design/SKILL.md). The game uses metres and Y up. The SVGs are surveys. Check handedness, camera facing and scale before building collision. Marenza faces +Z north with +X to the left. Its [playable route](levels/02.md#playable-layout) folds the return under the market to fit the existing town. Use the world coordinates in the route for captures.
 
 ## Engine baseline
 
@@ -10,7 +10,7 @@ These are construction and acceptance criteria for the [planned expeditions](REA
 | [Player](../../src/player.rs) | Capsule radius 0.32 m, height 1.65 m standing and 1 m crouched. Run at 5.2 m/s. Allow for 1.25 m of jump height and 2.3 m of ledge reach above the feet. Use 3–3.5 m as a comfortable running gap until measured on each control scheme. |
 | [Agility](../../src/player/agility.rs) | Check routes with sprint turned off and on. A sprint, slide or slide jump must never bypass a required gate. Provide room to recover stamina before a demanding sequence. |
 | [World](../../src/world/level/mod.rs) | The grapple has a 14 m range limit. Test line of sight and release with the actual controller and [camera](../../src/camera.rs). Preserve free climbing on solid edges. A common miss should land below the 5.5 m damage threshold. A 13 m fall is lethal. |
-| [Water](../../src/world/water.rs) | Current water contact supports surface and spray effects on [Kaia](../../src/character/wet.rs). Swimming, oxygen, breathable pockets and submerged camera transitions are future mechanics. Verify them separately before requiring a dive. Use dry test paths to evaluate room order in the meantime. |
+| [Water](../../src/world/water.rs) | Keep [Kaia's contact effects](../../src/character/wet.rs). Use the [shared surface](../ARCHITECTURE.md#water), then opt in to swimming with bounded pools. Hold dive to descend, release to float and check both sides of every arch. Breath lasts 32 s. A surface stop of 0.6 s refills it. Verify the exit with two thumbs. |
 | [Checkpoints and rules](../../src/world/level/build.rs) | Use the existing builder and durable puzzle flags. The linear prologue and the open chapters restore differently. Validate checkpoint placement, completed actions, pickups and return routes independently. |
 
 ## Reading the drawings
@@ -88,6 +88,8 @@ Use one simple state machine per creature. Idle → warning → locked attack �
 Persist level version, flags, pickup IDs, solved switches, reversible apparatus state, cart location, water stage, enemy selection, defeated members and last dry checkpoint. On restore, build geometry from flags, apply reversible state, settle moving platforms, check capsule clearance, then place Kaia with a safe facing. Never serialize her suspended on a rope. A save during a transition restores the last stable endpoint. Permanently solved objects stay solved after local reset. Keep each sun once earned. Reconcile checkpoint visibility and counters against the saved collection before returning control.
 
 ### Acceptance pass
+
+Start with [the repeatable checks](routes/README.md). Include a graph, route and named camera turns with every playable sheet. Use `python tools/check_level.py` for the graph alone, add the sheet ID and `--play` during construction, then run `--full` for handoff. Keep a separate record of human and phone results.
 
 1. Start clean, solve without secrets and exit. Repeat after collecting every local sun. Verify exactly one collection event per ID across death, save, reload and revisit. Use the original pickup sound and UI. Test the exit with every possible sun count, including three in Marenza. Verify the local relic cannot substitute for a sun.
 2. Run the level-specific failure case. Reverse all independent branches. Deliberately reset each reversible puzzle in a wrong state. Check for through-wall interactions, rope shortcuts, jumps onto locked geometry, inaccessible switches and props that can be pushed out of reach.

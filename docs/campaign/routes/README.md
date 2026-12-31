@@ -1,0 +1,71 @@
+# Reviewing a playable route
+
+A route is a reproducible test through the real movement, combat and interaction systems. Keep it next to the level sheet. Name shots after places or actions so that they still work when the approach takes a few extra seconds. [Marenza](02.txt) is the first example. The [runner](../../../src/game/voyage.rs) is compiled for tests only.
+
+## Quick checks
+
+For a hands-on desktop run, use `cargo run --release -- --playtest harbour`. The game starts with a fresh expedition. Progress, rewards and settings stay in memory until exit, including travel and graphics device recovery. The pause heading identifies the temporary session. Use the normal atlas to keep progress.
+
+Run `python tools/check_level.py` for the abstract room and flag checks. Use `python tools/check_level.py 02 --play` for both a direct departure and a return for all three suns. Use `--full` instead for the intermediate totals, optional populations, missed bridge, camera sequences, walks, jumps, gates, water quality changes and frame costs. The runner compiles the locked release tests once. It writes logs and images to a new folder under `target/marenza`.
+
+Open `index.html` in the printed review folder. The [offline viewer](../../../tools/level_review.py) pairs shots by marker across routes and presets. Use the arrow keys, click a picture to enlarge it and look at the contact sheet for the whole turn. A missing side indicates that the selected branch never visits that marker. Click the camera details for a reusable `VIEWS` entry. The seven-sample medians measure static rendering on the test machine. Check frame pacing and touch input on a phone separately.
+
+To compare two revisions, run `python tools/level_review.py "$run" --before "$older" --sheet 02` with the two review folders. Keep both folders in place. This rebuilds only the newer index. Match the same route and preset before assessing a change.
+
+The [camera list](02.csv) records the all-suns trip. Each new run produces its own `cameras.csv` in world metres at 60 ticks per second with the vertical field of view in radians. Each `views.txt` can also be passed to the free camera. Set `$run` below to the printed review folder. Use the controller route for character motion, puzzle state and the moving ship.
+
+```powershell
+$env:CHAPTER = 'harbour'
+$env:VIEWS = Get-Content -Raw "$run/return/views.txt"
+$env:VIEWS_OUT = 'target/marenza/scout'
+New-Item -ItemType Directory -Force $env:VIEWS_OUT
+cargo test --release --locked level::views::views -- --ignored --nocapture
+```
+
+To add a playable sheet, copy the `review` fields of 02 in [campaign.json](../campaign.json). Set `chapter`, the controller test, the gate test, ignored `mechanics` tests, ordinary `contracts` tests, any supported populations and shot names for the direct water and return sequences. Keep the ID in the route filename and the test filter specific. The runner fails on zero tests, missing shots, missed sequence starts and nonzero exits.
+
+For a repeatable run, open PowerShell at the project root. Choose a new output directory for each comparison so old pictures cannot pass for a successful run.
+
+```powershell
+$env:SUNS = '3'
+$env:PLAY_LANG = 'es-AR'
+$env:WATER = 'high'
+$env:SHOTS = 'target/marenza/manual-high'
+$env:STRIPS = 'peal,clapper,attic,arsenal,sail'
+cargo test --locked --release bot_marenza_voyage -- --ignored --nocapture
+```
+
+Inspect the full-size stills and each `*-sequence.png` in reading order. A sheet starts at its named shot, then samples the follow camera every six simulation ticks for up to 3.6 seconds. The last cells can be empty if the expedition ends early. Overlapping sequences share the same frame. Misspelled or skipped markers fail the check. Clear `STRIPS` for stills only and clear both `STRIPS` and `SHOTS` to repeat just the controller run.
+
+| Switch | Check |
+| --- | --- |
+| `SUNS=0` through `3` | Sail directly or return from the chart table for one, two or three suns. Choose markers on the selected branch. |
+| `SHED=quiet`, `rats`, `bats` | With `VISIT_SHED=1`, visit the optional dry corner. Leave `SHED` unset for normal selection. |
+| `WATER=lowest`, `low`, `medium`, `high` | Compare the same clues at different water settings. Set `LOW=1` for the whole lowest preset. |
+| `PLAY_LANG=en`, `es-AR`, `es-419` | Check card, instructions, dialogue and return. |
+| `PAD=pad`, `touch`, `full` | Review gamepad prompts or the compact and full touch layouts. The route supplies actions directly. Test actual bindings and ergonomics separately. |
+| `MISS=1` | Repeat the loose board and step off the bridge to find the lower stair. |
+| `METER=1` | Record the median of seven warm renders at each still, waiting for GPU completion. Excludes gameplay, readback and image compression. |
+| `ROUTE=target/…/trial.txt` | Try alternative timing or approaches in a copy without changing the reference run. |
+
+## Authoring a route
+
+Use world X and Z in metres. One second has 60 ticks. Keep the beginning and end playable through the same departure and return functions as the atlas.
+
+- Use `go x z`, `jump x z`, `swing x z` or `dive x z` to reach a target. The swing must actually attach. Use `face ticks x z` to turn and `hold ticks x z` to steer for a fixed time. Add `sprint`, `jump` or `dive` to hold that control. Append `@46=swing` to capture tick 46 of a continuous action without interrupting it.
+- Use `use ticks` for a single interaction followed by enough time to see the result. Pair it with `check FlagName` after the change or `absent FlagName` on a failed attempt. Place `shot name` **before** a tricky turn, release, landing or change of objective.
+- `fight ticks` aims at the nearest visible opponent and fires. `fight ticks clear` has a time limit and waits for a grounded opening of half a second without a visible threat within 6 m. It allows a climb without requiring every optional enemy to be dead. Use `fight ticks boss` for the captain. Check the reward separately. Test at least one different arrival time.
+- `wait ticks` lets time pass. Use a visible phase when possible. Marenza's `bridge` waits for a complete departure and return of the walkway at its landing. Adapt that observation to the new mechanism.
+- `branch 23` selects runs collecting two or three suns until the next branch. `branch 0123` rejoins the main route. Assert totals with `suns n`. Use `miss` or `pocket` in place of a branch for an optional recovery or nest visit and rejoin with `branch 0123`. Include a return after the required discovery and an explicit departure.
+
+## Character review
+
+For the Marenza crew, set `$env:PORTRAITS` to a new directory and run `cargo test --release --locked marenza_crew -- --ignored`. Repeat with `$env:LOW = '1'` and a different directory. Compare front, rear, windup, strike and recovery in evening light. These are staged poses. The `captain`, `wharf` and `customs` markers capture actual play. Check the view at the shoulder and the muzzle against bright stucco, the hound's chest before the leap and the feet as they touch ground again.
+
+The roof test sweeps release ticks 18 through 125 at −15°, 0° and +15°. It requires at least 24 consecutive ticks of safe high landings at each heading, with a live recovery on every miss. When moving the ring, start with `cargo test --release --locked roof_market_swing_window -- --ignored --nocapture`, then check the swing and the attic route together.
+
+## What to look for
+
+Turn back after every interaction. Keep the camera's orbit clear of signs, pillars and the back of a door. Check a missed landing in both directions. Watch the aiming shoulder as enemies enter view. In water, test the whole opening at different angles and make sure the object being used cannot block its own interaction ray.
+
+When a frame fails, repeat that named window after the change. Preserve the gate checks, collision tests and secret count. A successful controller run demonstrates that the route works. First-clear time and discovery still need fresh players.

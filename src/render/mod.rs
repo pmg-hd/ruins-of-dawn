@@ -49,6 +49,7 @@ pub struct Tuning {
     /// Multisampling. Without it edges are smoothed afterwards, which is cheaper.
     pub antialiasing: Option<bool>,
     pub grass: Option<Quality>,
+    pub water: Option<Quality>,
     /// Light shafts.
     pub shafts: Option<bool>,
 }
@@ -56,6 +57,7 @@ pub struct Tuning {
 /// What each quality level changes.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Settings {
+    water: Quality,
     shadow_size: u32,
     shadow_taps: u32,
     render_scale: f32,
@@ -89,6 +91,7 @@ struct Settings {
 impl Settings {
     fn new(q: Quality, t: Tuning, msaa: bool, max_texture: u32) -> Self {
         let mut s = Self::preset(q);
+        s.water = t.water.unwrap_or(q);
         if let Some(scale) = t.scale {
             (s.render_scale, s.max_height) = (scale.clamp(0.25, 2.0), max_texture);
         }
@@ -111,6 +114,7 @@ impl Settings {
     fn preset(q: Quality) -> Self {
         match q {
             Quality::Lowest => Self {
+                water: Quality::Lowest,
                 shadow_size: 640,
                 render_scale: 0.6,
                 max_height: 432,
@@ -125,6 +129,7 @@ impl Settings {
                 ..Self::preset(Quality::Low)
             },
             Quality::Low => Self {
+                water: Quality::Low,
                 shadow_size: 1024,
                 shadow_taps: 1,
                 render_scale: 0.67,
@@ -145,6 +150,7 @@ impl Settings {
                 min_size: 0.006,
             },
             Quality::Medium => Self {
+                water: Quality::Medium,
                 shadow_size: 1536,
                 shadow_taps: 4,
                 render_scale: 0.8,
@@ -165,6 +171,7 @@ impl Settings {
                 min_size: 0.004,
             },
             Quality::High => Self {
+                water: Quality::High,
                 shadow_size: 2048,
                 shadow_taps: 9,
                 render_scale: 1.0,
@@ -295,6 +302,7 @@ fn buffer_group(gpu: &Gpu, layout: &wgpu::BindGroupLayout, buffer: &wgpu::Buffer
 struct Screen {
     targets: Targets,
     globals_group: wgpu::BindGroup,
+    water_group: Option<wgpu::BindGroup>,
     backdrop_group: wgpu::BindGroup,
     /// Reads the scene and writes the first bloom level.
     scene_group: wgpu::BindGroup,
@@ -448,7 +456,10 @@ impl Renderer {
             (settings.render_scale, settings.max_height) = (settings.render_scale * k, (settings.max_height as f32 * k) as u32);
         }
         // The distance is needed for some effects.
-        let plain = settings.simple && settings.samples == 1 && !settings.shafts && !settings.occlusion;
+        if self.hdr != wgpu::TextureFormat::Rgba16Float && settings.water == Quality::High {
+            settings.water = Quality::Medium;
+        }
+        let plain = settings.water != Quality::High && settings.simple && settings.samples == 1 && !settings.shafts && !settings.occlusion;
         let hdr = self.compact.filter(|_| plain).unwrap_or(self.hdr);
         if self.pipelines.configure(&settings, hdr, gpu.format) {
             self.warmed = (0, 0);
@@ -548,8 +559,9 @@ impl Renderer {
         // Unused inputs.
         let none = &self.store.white.view;
         let screen = Screen {
-            globals_group: self.globals_group(gpu, &self.per_frame.globals, &targets.shadows, &self.clouds),
-            backdrop_group: self.globals_group(gpu, &self.per_frame.backdrop_globals, &targets.shadows, &self.clouds),
+            globals_group: self.globals_group(gpu, &self.per_frame.globals, &targets.shadows, &self.clouds, none),
+            water_group: targets.opaque.as_ref().map(|v| self.globals_group(gpu, &self.per_frame.globals, &targets.shadows, &self.clouds, v)),
+            backdrop_group: self.globals_group(gpu, &self.per_frame.backdrop_globals, &targets.shadows, &self.clouds, none),
             scene_group: post(&targets.hdr, none, none, none),
             bloom_groups: targets.bloom.iter().map(|b| post(b, none, none, none)).collect(),
             shafts_group: post(&targets.shafts, none, none, none),
@@ -561,7 +573,14 @@ impl Renderer {
         self.screen = Some(screen);
     }
 
-    fn globals_group(&self, gpu: &Gpu, uniforms: &Stream, [near, far]: &[wgpu::TextureView; CASCADES], clouds: &wgpu::TextureView) -> wgpu::BindGroup {
+    fn globals_group(
+        &self,
+        gpu: &Gpu,
+        uniforms: &Stream,
+        [near, far]: &[wgpu::TextureView; CASCADES],
+        clouds: &wgpu::TextureView,
+        opaque: &wgpu::TextureView,
+    ) -> wgpu::BindGroup {
         use wgpu::BindingResource as R;
         let noise = self.store.texture(Some(self.noise)).unwrap_or(&self.store.white);
         gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -579,6 +598,7 @@ impl Renderer {
                 wgpu::BindGroupEntry { binding: 8, resource: R::TextureView(&self.rooms.color) },
                 wgpu::BindGroupEntry { binding: 9, resource: R::TextureView(&self.rooms.from) },
                 wgpu::BindGroupEntry { binding: 10, resource: R::TextureView(far) },
+                wgpu::BindGroupEntry { binding: 11, resource: R::TextureView(opaque) },
             ],
         })
     }
@@ -588,7 +608,8 @@ impl Renderer {
         let moved = self.clouds_sun.is_none_or(|old| old.dot(sun) < 0.985);
         let Some(screen) = self.screen.as_ref().filter(|_| moved) else { return };
         // The panorama cannot be read while it is being painted.
-        let group = self.globals_group(gpu, &self.per_frame.backdrop_globals, &screen.targets.shadows, &self.store.white.view);
+        let group =
+            self.globals_group(gpu, &self.per_frame.backdrop_globals, &screen.targets.shadows, &self.store.white.view, &self.store.white.view);
         let pipeline = self.pipelines.build_clouds(gpu, CLOUDS_FORMAT);
         let mut pass = color_pass(enc, &self.clouds, wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT));
         pass.set_pipeline(&pipeline);
@@ -679,17 +700,31 @@ impl Renderer {
             Some(m) => (m, Some(&t.hdr)),
             None => (&t.hdr, None),
         };
+        // Only the highest water setting needs to see the opaque colour and
+        // distance. Keep tile memory local everywhere else, even indoors on High.
+        let snapshot = t.opaque.as_ref().filter(|_| scene.transparent.iter().any(|item| {
+            let Transparent::Mesh { batch, part } = item else { return false };
+            let mat = self.store.meshes[batch.mesh].parts()[*part].mat;
+            self.store.materials[mat.0 as usize].shading == Shading::Water
+        }));
         let store = if resolve_target.is_some() { wgpu::StoreOp::Discard } else { wgpu::StoreOp::Store };
         let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("scene"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view,
                 depth_slice: None,
-                resolve_target,
-                ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store },
+                resolve_target: resolve_target.map(|v| snapshot.unwrap_or(v)),
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                    store: if snapshot.is_some() { wgpu::StoreOp::Store } else { store },
+                },
             })],
-            depth_stencil_attachment: Some(clear_depth(&t.depth, 0.0, wgpu::StoreOp::Discard)),
-            timestamp_writes: self.stamps(timed, None, Some(stopwatch::SCENE)),
+            depth_stencil_attachment: Some(clear_depth(
+                &t.depth,
+                0.0,
+                if snapshot.is_some() { wgpu::StoreOp::Store } else { wgpu::StoreOp::Discard },
+            )),
+            timestamp_writes: self.stamps(timed && snapshot.is_none(), None, Some(stopwatch::SCENE)),
             ..Default::default()
         });
         pass.set_bind_group(0, &screen.globals_group, &[]);
@@ -702,7 +737,31 @@ impl Renderer {
             pass.set_pipeline(p);
             pass.draw(0..3, 0..1);
         }
-        pass.set_bind_group(0, &screen.globals_group, &[]);
+        if let Some(opaque) = snapshot {
+            drop(pass);
+            if resolve_target.is_none() {
+                enc.copy_texture_to_texture(t.hdr.texture().as_image_copy(), opaque.texture().as_image_copy(), t.hdr.texture().size());
+            }
+            pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("transparent over water"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view,
+                    resolve_target,
+                    depth_slice: None,
+                    ops: wgpu::Operations { load: wgpu::LoadOp::Load, store },
+                })],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &t.depth,
+                    depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Discard }),
+                    stencil_ops: None,
+                }),
+                timestamp_writes: self.stamps(timed, None, Some(stopwatch::SCENE)),
+                ..Default::default()
+            });
+            pass.set_bind_group(0, screen.water_group.as_ref().unwrap(), &[]);
+        } else {
+            pass.set_bind_group(0, &screen.globals_group, &[]);
+        }
         for t in &scene.transparent {
             self.draw_transparent(&mut pass, scene, t);
         }
@@ -951,5 +1010,31 @@ fn clear_depth(view: &wgpu::TextureView, far: f32, store: wgpu::StoreOp) -> wgpu
         view,
         depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(far), store }),
         stencil_ops: None,
+    }
+}
+
+#[test]
+#[ignore = "switch water quality on a live offscreen device"]
+fn water_can_change_without_reloading_the_chapter() {
+    use crate::{chapter::Chapter, game::Game, input::TouchView};
+    use Quality::*;
+    let gpu = Gpu::new(None, (640, 360)).expect("offscreen GPU");
+    let mut r = Renderer::new(&gpu, Lowest);
+    let mut game = Game::new(&gpu, &mut r, Chapter::Harbour);
+    game.warp(3);
+    let tex = gpu.offscreen();
+    let view = tex.create_view(&Default::default());
+    for preset in [Lowest, High] {
+        r.quality = preset;
+        for water in [Lowest, High, Medium, Low, High, Lowest] {
+            r.tuning.water = Some(water);
+            let f = game.frame(gpu.size, &TouchView::default(), Device::KeyboardMouse);
+            r.render(&gpu, &view, &f);
+            gpu.device.poll(wgpu::PollType::wait_indefinitely()).expect("water pass");
+            let s = r.screen.as_ref().unwrap();
+            let snapshot = water == High && r.hdr == wgpu::TextureFormat::Rgba16Float;
+            assert_eq!(s.targets.opaque.is_some(), snapshot);
+            assert_eq!(s.water_group.is_some(), snapshot);
+        }
     }
 }

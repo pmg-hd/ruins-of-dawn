@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cuaderno de campo · Ruins of Dawn</title>
+<style>
+:root{color-scheme:dark;--ink:#0d1a21;--paper:#f6edd6;--muted:#afc2c6;--gold:#f4c57d;--line:#334952}
+*{box-sizing:border-box}
+body{max-width:1870px;margin:auto;padding:2.4vw 3.4vw;background:var(--ink);color:var(--paper);font:15px/1.45 system-ui,sans-serif}
+header,nav,.row,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,footer,nav{justify-content:space-between}
+header{padding-bottom:20px;border-bottom:1px solid var(--line)}
+h1{font:normal clamp(25px,2.6vw,40px) Georgia,serif;margin:2px 0}
+small,.letter{color:var(--gold);font-size:12px;font-weight:650;letter-spacing:.14em;text-transform:uppercase}
+p{margin:.5em 0}
+nav{padding:20px 0}
+button,select,a{font:inherit;color:inherit;cursor:pointer}
+button,select{border:1px solid var(--line);border-radius:6px;padding:8px 12px;background:#192a32}
+select{max-width:100%}
+button:hover,select:hover{border-color:var(--gold)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+#count,time{color:var(--muted);font:14px Consolas,monospace;white-space:nowrap}
+main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2vw}
+article{min-width:0}
+article .row{padding-bottom:12px}
+article select{flex:1;min-width:100px;font-weight:600}
+.letter{font:bold 20px Georgia;color:var(--gold)}
+article+article .letter{color:#8ed4d1}
+img{display:block;width:100%;aspect-ratio:16/9;object-fit:contain}
+a.image,.empty{display:block;overflow:hidden;border-radius:5px;background:#071117}
+a.image:hover img{opacity:.88}
+.empty{aspect-ratio:16/9;display:grid;place-items:center;color:var(--muted);font-style:italic}
+aside{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;margin:9px 0;font-size:13px;color:var(--muted)}
+a{color:var(--gold);text-underline-offset:4px}
+details{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+summary{cursor:pointer}
+code{user-select:all;display:block;color:#c6e2e6;margin:6px 0;font-size:13px}
+#rail{display:flex;gap:10px;overflow-x:auto;scrollbar-color:#566d75 var(--ink);padding:6px 4px 16px;margin:24px -4px 8px}
+#rail button{position:relative;flex:0 0 clamp(124px,11vw,185px);text-align:left;padding:4px;background:transparent;color:var(--muted);font-size:13px}
+#rail img{border-radius:3px}
+#rail span{display:block;padding:5px 3px 1px}
+#rail button[aria-current=true]{color:var(--gold);border-color:currentColor;background:#2e302c}
+footer{color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding:14px 0}
+dialog{width:fit-content;max-width:98vw;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--ink);color:inherit}
+dialog::backdrop{background:#040a0eeb}
+dialog img{width:auto;max-width:94vw;max-height:80vh;aspect-ratio:auto}
+dialog .row{justify-content:space-between;margin-top:9px}
+[hidden]{display:none!important}
+@media(max-width:840px){body{padding:18px}main{grid-template-columns:1fr;gap:24px}header svg,.keys{display:none}select{font-size:14px}nav{padding:15px 0}#markers{flex:1;min-width:90px}nav .row{width:100%}#rail{margin-top:12px}}
+</style>
+<header>
+  <div class="row">
+    <svg width="53" height="53" viewBox="-32 -32 64 64" fill="none" stroke="#e8bd79" aria-hidden="true">
+      <circle r="23"/><circle r="19" stroke-dasharray="1 4"/>
+      <path d="M0-31 5-5 31 0 5 5 0 31-5 5-31 0-5-5Z" fill="#e8bd79"/>
+      <path d="M0-26V0L4-4ZM26 0H0L4 4ZM0 26V0L-4 4ZM-26 0H0L-4-4Z" stroke="none" fill="#14262e"/>
+    </svg>
+    <div><small>Ruins of Dawn &nbsp; / &nbsp; Revisión de nivel</small><h1>Cuaderno de campo</h1></div>
+  </div>
+  <div class="keys">Usá ← y → para recorrer las tomas</div>
+</header>
+<nav aria-label="Recorrido">
+  <div class="row">
+    <button id="back" aria-label="Toma anterior">←</button>
+    <select id="markers" aria-label="Elegir toma"></select>
+    <button id="next" aria-label="Toma siguiente">→</button>
+    <span id="count" aria-live="polite"></span>
+  </div>
+  <button id="swap">Intercambiar A y B ⇄</button>
+</nav>
+<main></main>
+<template>
+  <article>
+    <div class="row"><span class="letter"></span><select></select><time></time></div>
+    <a class="image"><img alt=""></a>
+    <div class="empty">Esta ruta no pasa por acá.</div>
+    <aside><span></span><a class="strip">Ver secuencia ↗</a></aside>
+    <details><summary>Posición y objetivo de la cámara</summary><code></code></details>
+  </article>
+</template>
+<div id="rail" role="group" aria-label="Miniaturas en orden de recorrido"></div>
+<footer><span>Cada par comparte un marcador. El tiempo puede variar entre rutas.</span>
+<span>Mediana de 7 renders estáticos en el equipo de prueba.</span></footer>
+<dialog><img alt=""><div class="row"><span></span><button>Cerrar · Esc</button></div></dialog>
+<script>
+"use strict";
+const runs = /*CAMERAS*/[];
+const $ = (q, root=document) => root.querySelector(q);
+const rail = $("#rail"), select = $("#markers"), modal = $("dialog");
+const titles = {
+  direct:"Directa · Alta · Teclado", return:"Regreso · Mínima · Táctil",
+  recovery:"Caídas y recuperación", quiet:"Cobertizo tranquilo", bats:"Murciélagos", rats:"Ratas"
+};
+function label(id) {
+  const key = id.split("/").pop();
+  return (id.startsWith("before/") ? "Anterior · " : "") + (titles[key] || key);
+}
+const find = (run, name) => run.shots.find(s => s.name === name);
+function zoom(e) {
+  e.preventDefault();
+  const link = e.currentTarget;
+  $("img",modal).src = link.href;
+  $("img",modal).alt = $("span",modal).textContent = link.title;
+  modal.showModal();
+}
+$("button",modal).onclick = () => modal.close();
+modal.onclick = e => { if(e.target === modal) modal.close(); };
+function column(letter, initial) {
+  const el = $("template").content.firstElementChild.cloneNode(true);
+  $(".letter",el).textContent = letter;
+  const picker = $("select",el);
+  picker.setAttribute("aria-label","Ruta " + letter);
+  for (const r of runs) picker.add(new Option(label(r.id),r.id));
+  picker.value = initial.id;
+  picker.onchange = organize;
+  $(".strip",el).onclick = $(".image",el).onclick = zoom;
+  $("main").append(el);
+  return {el,picker};
+}
+function show({el,picker}, run, name) {
+  const s = find(run,name);
+  $(".empty",el).hidden = !!s;
+  for (const q of ["time",".image","aside","details"]) $(q,el).hidden = !s;
+  if (!s) return;
+  const sec = Math.floor(s.tick/60);
+  $("time",el).textContent = Math.floor(sec/60) + ":" + String(sec%60).padStart(2,"0") + " · f" + s.tick;
+  const caption = name + " · " + label(picker.value);
+  $(".image",el).href = $("img",el).src = s.image;
+  $(".image",el).title = $("img",el).alt = caption;
+  $("aside span",el).textContent = s.cost || "";
+  const strip = $(".strip",el);
+  strip.hidden = !s.strip;
+  if (s.strip) {
+    strip.href = s.strip;
+    strip.title = caption + " · 10 imágenes por segundo";
+  }
+  $("code",el).textContent = s.view;
+}
+function draw() {
+  const i = select.selectedIndex;
+  $("#count").textContent = (i + 1) + " / " + select.length;
+  columns.forEach((c,n) => show(c,pair[n],select.value));
+  for (const b of rail.children) b.setAttribute("aria-current",String(b.value === select.value));
+  const current = rail.children[i];
+  rail.scrollLeft = current.offsetLeft - rail.offsetLeft - (rail.clientWidth-current.offsetWidth)/2;
+}
+function choose(name) {
+  select.value = name;
+  location.hash = "shot-" + encodeURIComponent(name);
+  draw();
+}
+function organize() {
+  pair = columns.map(c => runs[c.picker.selectedIndex]);
+  // Preserve branch order even when a marker only exists on one route.
+  const order = [];
+  for (const r of pair) {
+    let next = order.length;
+    for (const {name} of [...r.shots].reverse()) {
+      const i = order.indexOf(name);
+      if (i < 0) order.splice(next,0,name);
+      else next = i;
+    }
+  }
+  const name = select.value || location.hash.slice(6);
+  rail.replaceChildren();
+  select.replaceChildren();
+  for (const key of order) {
+    select.add(new Option(key,key));
+    const b = document.createElement("button");
+    const im = new Image();
+    im.alt = "";
+    im.loading = "lazy";
+    im.src = (find(pair[0],key) || find(pair[1],key)).image;
+    const title = document.createElement("span");
+    b.value = title.textContent = key;
+    b.onclick = () => choose(key);
+    b.append(im,title);
+    rail.append(b);
+  }
+  if (order.includes(name)) select.value = name;
+  draw();
+}
+let pair;
+const columns = [column("A",runs[0]),column("B",runs.find(r => r.id==="before/direct") || runs[1] || runs[0])];
+const step = d => choose(select.options[(select.selectedIndex+d+select.length)%select.length].value);
+select.onchange = () => choose(select.value);
+$("#back").onclick = () => step(-1);
+$("#next").onclick = () => step(1);
+$("#swap").onclick = () => {
+  const [{picker:a},{picker:b}] = columns;
+  [a.value,b.value] = [b.value,a.value];
+  organize();
+};
+window.onhashchange = () => {
+  const key = location.hash.slice(6);
+  if ([...select.options].some(o => o.value === key)) { select.value = key; draw(); }
+};
+window.onkeydown = e => {
+  if (e.altKey || e.ctrlKey || e.metaKey || modal.open || e.target.tagName==="SELECT") return;
+  if (["ArrowLeft","ArrowRight"].includes(e.key)) {
+    e.preventDefault();
+    step(e.key === "ArrowLeft" ? -1 : 1);
+  }
+};
+if (runs.length) organize();
+</script>
+</html>

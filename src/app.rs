@@ -20,6 +20,8 @@ pub struct Options {
     pub blunderbuss: bool,
     /// Starts with that chapter.
     pub chapter: Option<Chapter>,
+    /// Fresh expedition with a temporary atlas and options, including after travel or device loss.
+    pub playtest: bool,
     /// Scripted input, see `Script`.
     pub script: Script,
     /// Screenshot every N frames: `out.png` -> `out_0001.png`.
@@ -33,7 +35,24 @@ pub struct Options {
     pub lose_gpu: Option<u32>,
 }
 impl Default for Options {
-    fn default() -> Self { Self { size: None, fullscreen: None, shot: None, frames: None, warp: None, blunderbuss: false, chapter: None, script: Script::default(), every: None, quality: None, trace: false, lang: None, lose_gpu: None } }
+    fn default() -> Self {
+        Self {
+            size: None,
+            fullscreen: None,
+            shot: None,
+            frames: None,
+            warp: None,
+            blunderbuss: false,
+            chapter: None,
+            playtest: false,
+            script: Script::default(),
+            every: None,
+            quality: None,
+            trace: false,
+            lang: None,
+            lose_gpu: None,
+        }
+    }
 }
 impl Options {
     pub fn from_args(mut args: impl Iterator<Item = String>) -> Result<Self, String> {
@@ -47,7 +66,14 @@ impl Options {
                 "--every" => o.every = Some(num(val()?)?.max(1)),
                 "--blunderbuss" => o.blunderbuss = true,
                 "--warp" => o.warp = Some(num(val()?)?),
-                "--chapter" => { let v = val()?; o.chapter = Some(Chapter::from_code(&v).ok_or(format!("unknown chapter: {v}"))?) }
+                "--chapter" | "--playtest" => {
+                    if o.playtest || a == "--playtest" && o.chapter.is_some() {
+                        return Err("choose one chapter for a playtest".into());
+                    }
+                    let v = val()?;
+                    o.chapter = Some(Chapter::from_code(&v).ok_or(format!("unknown chapter: {v}"))?);
+                    o.playtest = a == "--playtest";
+                }
                 "--script" => o.script = Script::parse(&val()?)?,
                 "--lose-gpu" => o.lose_gpu = Some(num(val()?)?),
                 "--trace" => o.trace = true,
@@ -115,13 +141,37 @@ fn trace(g: &Game, n: u32) {
     println!("{n:5} {:?} pos {:.2} {:.2} {:.2} yaw {:.2} hp {:.2} cp {} enemies {} {:?}", p.state, p.pos.x, p.pos.y, p.pos.z, p.yaw, p.hp, g.checkpoint, g.enemies.alive(), g.ui.screen);
 }
 
+/// Enter through the same inventory, chapter card and return path as a first trip from the map.
+fn playtest_trip(ui: &mut Ui, chapter: Chapter) -> Trip {
+    if chapter == Chapter::Prologue { return Trip::NewGame }
+    ui.return_to_map(Default::default(), true);
+    let run = ui.settings().departure(chapter, true).expect("the prologue opened the atlas");
+    Trip::Expedition { run: Box::new(run), fresh: true }
+}
+
+fn start_at(o: &Options, g: &mut Game, headless: bool) {
+    if o.playtest {
+        let trip = playtest_trip(&mut g.ui, g.world.chapter());
+        g.arrive(trip);
+    }
+    if let Some(w) = o.warp {
+        g.ui.screen = Screen::Play;
+        g.warp(w);
+    } else if !headless && !o.playtest {
+        if o.chapter.is_some() { g.start_here() } else { g.reopen(now()) }
+    }
+}
+
 fn headless(o: &Options, path: &std::path::Path) -> Result<(), String> {
     let size = o.size.unwrap_or((1280, 720));
     let gpu = Gpu::new(None, size)?;
     let mut r = Renderer::new(&gpu, o.quality.unwrap_or(Quality::High));
     let mut g = Game::new(&gpu, &mut r, o.chapter.unwrap_or_default());
     let mut audio = Audio::new(None);
-    if let Some(w) = o.warp { g.ui.screen = Screen::Play; g.warp(w) }
+    if o.playtest {
+        g.ui.adopt(Settings { session_only: true, ..g.ui.settings().clone() });
+    }
+    start_at(o, &mut g, true);
     if o.blunderbuss { g.player.arms = Arsenal::won(Arsenal::FIRST) }
     let tex = gpu.offscreen();
     let view = tex.create_view(&Default::default());
@@ -476,7 +526,7 @@ pub fn run(o: Options) -> Result<(), String> {
     sdl3::hint::set("SDL_ORIENTATIONS", "LandscapeLeft LandscapeRight");
     sdl3::hint::set("SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS", "0");
     let sdl = sdl3::init().map_err(|e| e.to_string())?;
-    let mut settings = Settings { lang: o.lang.unwrap_or_else(i18n::detect), ..Default::default() };
+    let mut settings = Settings { lang: o.lang.unwrap_or_else(i18n::detect), session_only: o.playtest, ..Default::default() };
     settings.load();
     // The command line counts as the player's latest choice. A size asks for a window.
     if let Some(l) = o.lang { settings.lang = l }
@@ -496,7 +546,7 @@ pub fn run(o: Options) -> Result<(), String> {
     let Some((mut gpu, mut r, mut g)) = load(&window, &mut events, &mut unfocused, settings, first)? else { return Ok(()) };
     let mut audio = Audio::new(Some(&sdl));
     let mut input = InputState::new(Some(&sdl));
-    if let Some(w) = o.warp { g.ui.screen = Screen::Play; g.warp(w) } else if o.chapter.is_some() { g.start_here() } else { g.reopen(now()) }
+    start_at(&o, &mut g, false);
     let started = Instant::now();
     let (mut last, mut n, mut active) = (Instant::now(), 0u32, true);
     let (mut returned, mut times_away) = (None, 0);
@@ -665,6 +715,25 @@ mod tests {
         assert_eq!(parse("--fullscreen --size 800x600").map(|o| (o.fullscreen, o.size)), Ok((Some(true), Some((800, 600)))));
         assert_eq!(parse("").map(|o| (o.fullscreen, o.size)), Ok((None, None)));
         assert!(parse("--size 800").is_err());
+    }
+
+    #[test]
+    fn a_playtest_has_its_own_atlas() {
+        let parse = |s: &str| Options::from_args(s.split_whitespace().map(String::from));
+        assert!(parse("--playtest").is_err() && parse("--playtest unknown").is_err());
+        assert!(parse("--playtest court --chapter harbour").is_err());
+        assert!(parse("--chapter harbour --playtest court").is_err());
+        assert!(!parse("--chapter harbour").unwrap().playtest);
+        let o = parse("--playtest harbour --lang es-419").unwrap();
+        assert_eq!((o.chapter, o.playtest), (Some(Chapter::Harbour), true));
+        let mut ui = Ui::default();
+        let Trip::Expedition { run, fresh } = playtest_trip(&mut ui, Chapter::Harbour) else { panic!("expected a trip") };
+        assert!(fresh && ui.settings().passport.unlocked());
+        assert_eq!((run.chapter, run.checkpoint), (Chapter::Harbour, 0));
+        assert!(!ui.settings().blunderbuss && run.deeds.is_empty());
+        ui.land(*run, fresh);
+        assert_eq!(ui.saved_run().unwrap().chapter, Chapter::Harbour);
+        assert_eq!(playtest_trip(&mut ui, Chapter::Prologue), Trip::NewGame);
     }
 
     #[test]

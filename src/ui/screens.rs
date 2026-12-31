@@ -87,7 +87,8 @@ impl Ui {
                 backdrop(p, 0.74);
                 let c = vec2(p.w, p.h) * 0.5;
                 panel(p, Rect::centered(c, 640.0, 284.0));
-                let q = Paragraph::balanced(p.fonts, icons, t("ui.confirm_return"), sans(22.0), 570.0);
+                let key = if self.settings.session_only { "ui.playtest.return" } else { "ui.confirm_return" };
+                let q = Paragraph::balanced(p.fonts, icons, t(key), sans(22.0), 570.0);
                 p.paragraph(c - vec2(0.0, 60.0 + q.height() * 0.5), Align::Center, &q, usize::MAX, icons);
                 let rows = self.rows(p.w, p.h);
                 rows.iter().for_each(|r| self.draw_row(p, r, &rows));
@@ -155,7 +156,8 @@ impl Ui {
             p.with_offset(vec2((show - 1.0) * 30.0, 0.0), |p| {
                 let rows = self.rows(p.w, p.h);
                 let top = rows.first().map_or(0.0, |r| r.rect.min.y);
-                heading(p, vec2(c, top - 74.0), "ui.pause.title", 340.0, self.age);
+                let title = if self.settings.session_only { "ui.playtest.title" } else { "ui.pause.title" };
+                heading(p, vec2(c, top - 74.0), title, 340.0, self.age);
                 rows.iter().for_each(|r| self.draw_row(p, r, &rows));
             });
             p.with_offset(vec2((1.0 - show) * 30.0, 0.0), |p| {
@@ -200,6 +202,8 @@ impl Ui {
             let label = if row.item == Item::Continue && !self.settings.other_slots.is_empty() {
                 slot = format!("{} · {}", t(row.item.label()), tf("ui.slot", &[("n", &self.settings.passport.slot.to_string())]));
                 &slot
+            } else if row.item == Item::SaveReturn && self.settings.session_only {
+                t("ui.pause_map")
             } else { t(row.item.label()) };
             draw_button(p, row, glow, self.time, label);
         }

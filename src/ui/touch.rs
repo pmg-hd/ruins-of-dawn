@@ -300,6 +300,10 @@ pub fn wanted(s: &Situation, crouched: bool, moving: bool) -> [Option<Want>; SLO
     if matches!(s.state, LedgeSlip | Dead | Victory) {
         return out;
     }
+    if s.state == Swim {
+        out[JUMP] = Some(press(Action::Jump, Some("ui.touch.surface")));
+        out[DODGE] = Some(press(Action::Crouch, Some("ui.touch.dive")));
+    }
     let hands_free = matches!(
         s.state,
         Ground | Jump | Fall | Land | HardLand | Dodge | Melee | Hurt | Guard | Slide | AirKick

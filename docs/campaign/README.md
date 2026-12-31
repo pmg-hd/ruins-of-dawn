@@ -1,6 +1,6 @@
 # Ruins of Dawn · Kaia's atlas
 
-**Scope** · Three existing chapters are playable. The nine grey expeditions, the redesign of Marenza and [Kaia's house](Kaia-home.md) are design work for a later phase. The atlas opens when Kaia completes the memory of Aethra. From there she can retrace a journey or open any available page.
+**Scope** · Three existing chapters are playable. Marenza uses the bell route. The nine grey expeditions and [Kaia's house](Kaia-home.md) are design work for a later phase. The atlas opens when Kaia completes the memory of Aethra. From there she can retrace a journey or open any available page.
 
 This specification adapts the expedition design book v1.2 to [the existing game](../ARCHITECTURE.md). The [world map](World-map.md) covers access, travel, localization and saves. The [field guide](Field-guide.md) covers construction, movement, encounters and playtesting. The linked level sheets contain solutions and secret routes. Keep those and the diagrams out of player-facing screens.
 
@@ -12,7 +12,7 @@ The chapter cards locate an event in Kaia's life. The player chooses the order i
 |---|---|---|
 | `prologue` · 00 · The Heart of Dawn | One year ago the lamps in Aethra were going out. Inside the temple, Kaia reads that the Heart sustains the land's light and water. Her mother's compass stopped here. Kaia believes her mother turned back for her. | Defeating the Colossus lets Kaia reach the Heart. Taking it restores the light and completes the memory. The remaining pages open for travel. Five little suns. |
 | `court` · The Buried Court | A year of travel brings Kaia to the oasis drawn on the second page. The city lies under sand. Three sun mechanisms open the gate. Restoring the sluices brings water to the tree. | Kaia plants the seed of light. The tree wakes. The seed bears a ship's seal and the name of a port. Record a drawing of the seal and leave the seed planted. Five little suns. |
-| `harbour` · 02 · The City of Canals | Weeks later in Marenza, the seal identifies the *Aurora*. Pirates led by the Tide Captain also want the third page. Kaia can glimpse the northern ice from the bell tower. | The captain's defeat yields the blunderbuss. The third page, in her mother's hand on the chart table, sends the *Aurora* north. Three little suns. |
+| `harbour` · 02 · Bells Below the Quay | Weeks later in Marenza, the seal identifies the *Aurora*. Pirates led by the Tide Captain also want the third page. Kaia can glimpse the northern ice from the bell tower. | The captain's defeat yields the blunderbuss. The third page, in her mother's hand on the chart table, sends the *Aurora* north. Three little suns. |
 
 **Continuity checks**
 
@@ -44,4 +44,4 @@ The **333 minutes** budget covers these ten proposed main routes only. It exclud
 
 1. Start each future prototype with an observable change to a familiar landmark. Run the route with only the equipment available after Aethra. The [graph](campaign.json) records room centres, time budgets, legal links, required flags, encounter choices, pickup routes by room and failure tests. The illustrated sheets describe the actions. Neither file spawns content.
 2. Check both feeder orders in 01, air and safe returns in 05, all six ordered district pairs in 10 and a walkable fallback for the mine cart in 06. Measure proposed water and movement mechanics against the actual controller before relying on them.
-3. For each release, verify an uninterrupted clear, returns from each safe checkpoint and all secrets after completion. Include old saves, out-of-order trips and all three languages. Only expose a playable action once the chapter loader, collision, camera, persistence and control tests pass. Marenza keeps its current geometry until the [migration checks](levels/02.md#save-migration) pass.
+3. For each release, verify an uninterrupted clear, returns from each safe checkpoint and all secrets after completion. Include old saves, out-of-order trips and all three languages. Only expose a playable action once the chapter loader, collision, camera, persistence and control tests pass. Use the [Marenza migration](levels/02.md#save-migration) and [controller routes](routes/README.md) as a worked example.

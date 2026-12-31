@@ -229,7 +229,16 @@ impl HudState {
     }
 
     fn draw_agility(&self, p: &mut Painter, origin: Vec2, h: &Hud, icons: &IconSet) {
-        if let Some((value, tired, sprint)) = h.stamina {
+        if let Some(air) = h.air {
+            let color = if air < 0.22 { theme::DANGER } else { vec4(0.39, 0.94, 1.0, 1.0) };
+            p.capsule(origin, origin + vec2(181., 0.), 23.0, theme::NIGHT.with_w(0.8));
+            p.text(origin, Align::Left, &sans(16.).color(color), t("ui.hud.air"));
+            let start = origin + vec2(46., 0.);
+            p.capsule(start, start + vec2(130., 0.), 7., theme::MIST.with_w(0.3));
+            if air > 0.0 {
+                p.capsule(start, start + vec2(130. * air, 0.), 7., color);
+            }
+        } else if let Some((value, tired, sprint)) = h.stamina {
             let color = if tired { theme::DANGER } else if value < 0.25 { theme::WARNING } else { theme::GOLD_BRIGHT };
             let at = |t: f32| origin + vec2(24.0 + t * 141.0, 0.0);
             p.glow(origin + vec2(84.0, 0.0), vec2(133.0, 23.0), theme::ABYSS.with_w(0.55));

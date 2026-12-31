@@ -1,0 +1,281 @@
+# A. Cross the bridge, isolate the lookout and jump the washout.
+wait 200
+shot arrival
+go -1.5 7.5
+go 10.9 7.5
+go 11 12
+face 40 11 28
+shot board
+fight 220
+go 11 19.3
+miss
+go 11 14
+go 11 16.8
+shot repeat
+go 11 19.3
+branch 0123
+jump 11 23.6
+go 11 36
+shot customs
+fight 300
+go 9 43
+fight 380
+go 0 47
+fight 300
+go -10 49
+face 28 -15 57
+shot mural
+go -18 52.8
+go -20.55 53
+wait 40
+shot water
+dive -30 53 @80=swim
+shot tunnel
+go -33.4 51
+wait 90
+jump -36.3 51
+wait 30
+shot shed
+go -40.8 50.5
+go -40.8 47.72
+jump -40.8 46.45
+wait 18
+use 100
+check BoatDocked
+shot drift
+face 60 -37 57
+shot gondola
+wait 90
+go -40.9 51
+pocket
+# Optional dry detour. Works with all three populations.
+go -40.9 50.5
+go -34 48.3
+go -31 47.1
+face 45 -29 46
+wait 100
+shot pocket
+fight 530
+go -35.5 50
+go -40.9 51
+branch 0123
+go -42 52.5
+go -41.5 56.6
+jump -38.8 56.6
+go -38 58.05
+jump -38 61.35
+go -38 65
+go -38 73.6
+go -33 73.6
+face 46 -12 76
+shot ridge
+go -26.64 73.6
+swing -14 76.25 @46=swing
+go -8 74
+go 0 73
+face 50 0 77
+shot bells
+go 0 79.4
+use 85
+shot aurora
+# Miss the last note. There is no sound device on the replay.
+go 0 75
+use 60
+go -3 75
+use 60
+go 0 75
+use 60
+absent TowerChain
+shot wrong
+use 60
+go -3 75
+use 60
+go 3 75
+use 100
+check TowerChain
+shot peal
+go 3.9 72
+go 3.9 52
+go 0 52
+fight 340
+go 0 70
+fight 180
+go 0 86
+shot nave
+go 0 91
+wait 50
+dive 0 98
+go 0 100
+wait 100
+shot chapel
+dive 0 109.9 @82=pews
+hold 32 0 111 dive
+shot clapper
+use 1
+check StoreChain
+go -6.5 110.5
+wait 110
+jump -8.18 110.5
+jump -9.8 110.5
+go -11.35 110.5
+jump -13.9 110.5
+go -21 110
+miss
+# Miss the bridge and use the lower stairs on the near bank.
+go -21 97.1
+go -25 97.1
+wait 70
+shot fall
+go -25 86
+go -17 86
+go -17 110
+go -21 110
+branch 0123
+shot bridge
+go -22.5 110
+bridge
+shot crossing
+go -36 110
+go -36 108
+go -38 108
+use 60
+check PinTaken
+go -36 113
+use 120
+shot unlock
+wait 144
+shot sentry
+check ArsenalOpen
+go -38 115
+go -38 119.5
+go -23 119.5
+go -23 125
+go 0 125
+face 35 0 140
+shot arsenal
+go 0 132
+fight 460
+go 0 140.2
+shot wharf
+fight 650
+shot captain
+fight 4950 boss
+check ShipReady
+wait 245
+face 45 1 165
+shot lock
+go 1 132
+go 1 155
+go -2 155.8
+use 90
+check TideBell
+go 1 155.8
+go 1 164.4
+go 3.5 166.6
+shot page
+use 120
+check ThirdPage
+shot handwriting
+branch 123
+# H to G, down the unlocked service passage to C.
+go 1 165
+go 1 148
+go 1 125
+go -23 125
+go -23 119.5
+go -38 119.5
+go -38 115
+go -43.8 114.5
+go -43.8 96
+shot return
+go -43.8 80
+go -43 67
+go -43 57
+go -41.5 56.6
+jump -38.8 56.6
+go -38 58.05
+jump -38 61.35
+go -38 65
+go -38 73.6
+go -33 73.6
+go -26.64 73.6
+# D. Miss the swing, find the blue shutter, return and climb.
+go -21 74
+go -18 68.1
+shot shutter
+jump -18 66
+go -18 66
+suns 1
+shot attic
+go -18 70
+go -25.4 74
+jump -27.5 74
+go -26.64 73.6
+swing -14 76.25
+go -8 74
+go 0 73
+go 3.9 72
+go 3.9 52
+go 0 52
+branch 23
+go 0 91
+wait 50
+dive 0 98
+go 0 100
+wait 100
+# F. Find the parallel passage and unlock the upper hatch.
+dive 6.92 99.46
+dive 10 98.38
+go 10 102.6
+wait 100
+shot organ
+suns 2
+use 150
+check ChapelOpen
+go 0 102
+dive 0 92
+go 0 90
+wait 100
+jump 0 87
+go 0 53
+branch 3
+go 21 53
+go 28.8 53
+# A hit can interrupt the climb. Allow up to 1,240 ticks, ending
+# after half a second on the ground with no visible threat within 6 m.
+fight 1240 clear
+go 29.5 47.7
+jump 27.8 47.7
+jump 26.5 47.7
+go 26.5 42.1
+shot garden
+suns 3
+go 29 43
+go 29.7 53
+go 0 53
+branch 123
+go -18 52.8
+go -20.55 53
+wait 40
+dive -30 53
+go -33.4 51
+wait 90
+jump -36.3 51
+go -40.9 51
+go -42 52.5
+go -43 55
+go -43 66
+go -43.8 79
+go -43.8 114.5
+go -38 115
+go -38 119.5
+go -23 119.5
+go -23 125
+go 1 125
+go 1 164.4
+branch 0123
+go 2 168.2
+shot ice
+use 120
+shot sail
+wait 270

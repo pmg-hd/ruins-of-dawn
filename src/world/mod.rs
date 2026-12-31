@@ -46,6 +46,7 @@ pub enum UseKind {
     Lever,
     Chest,
     Shrine,
+    Port(level::harbour::Control),
     Relic,
     /// Taken along, to be planted where the relic of the chapter belongs.
     Seed,
@@ -239,6 +240,15 @@ impl World {
         self.level.chapter
     }
     /// What has been achieved and the checkpoint does not tell, to save a run.
+    pub fn visited(&self) -> Vec<u32> {
+        if self.chapter().open() { self.state.known.iter().copied().collect() } else { Vec::new() }
+    }
+    pub fn remember(&mut self, visited: &[u32]) {
+        self.state.known.extend(visited.iter().copied().filter(|id| self.checkpoints.iter().any(|c| c.id == *id)));
+    }
+    pub fn current_checkpoint(&self) -> u32 {
+        self.state.checkpoint
+    }
     pub fn deeds(&self) -> Vec<Flag> {
         self.state.flags.iter().copied().filter(|f| f.outlives_a_fall()).collect()
     }
@@ -266,7 +276,12 @@ impl World {
     }
     /// Zones whose fight is over for good, or those of the others.
     pub fn fights(&self, won: bool) -> Vec<u32> {
-        self.level.encounters.iter().filter(|e| self.state.has(e.won) == won).flat_map(|e| e.waves.iter().copied()).collect()
+        let mut zones: Vec<_> = self.level.encounters.iter().filter(|e| self.state.has(e.won) == won).flat_map(|e| e.waves.iter().copied()).collect();
+        // The advance guard is free to patrol independently until the captain falls.
+        if won && self.level.chapter == Chapter::Harbour && self.state.has(Flag::WharfWon) {
+            zones.push(30);
+        }
+        zones
     }
     /// Zones of all the fights that something waits for.
     pub fn fight_zones(&self) -> Vec<u32> {
@@ -274,6 +289,31 @@ impl World {
     }
     pub fn secrets(&self) -> u32 {
         self.level.items.iter().filter(|i| i.kind == Pickup::Secret).count() as u32
+    }
+
+    /// Only surveyed deep water affects locomotion. Shallow canals remain walkable.
+    pub fn swim_surface(&self, p: Vec3) -> Option<f32> {
+        self.level.pools.iter().find(|b| b.has(p)).map(|b| b.hi.y)
+    }
+
+    pub fn on_watch(&self)->bool {self.state.bells.on_watch()}
+    pub fn cutaway(&self)->bool { self.state.bells.showing() }
+    pub fn passage(&self)->Option<Mat4> { self.state.bells.voyage() }
+    pub fn direct_view(&self, camera:&mut Camera, reduced_motion:bool) {
+        self.state.bells.view(camera,reduced_motion);
+    }
+    pub fn steering(&mut self, i:&Input) -> bool {
+        self.state.bells.steer(i);
+        self.state.bells.sailing()
+    }
+    pub fn achieved(&self, flag: Flag) -> bool {
+        self.state.has(flag)
+    }
+
+    pub fn aboard(&mut self, armed: bool, events: &mut Vec<Event>) {
+        if armed && self.state.has(Flag::WharfWon) && self.state.flags.insert(Flag::ShipReady) {
+            events.push(Event::Progress(self.state.checkpoint));
+        }
     }
 
     /// Skip skinning the water probes on dry ground, even while drying off.
@@ -308,6 +348,13 @@ impl World {
     }
 
     pub fn draw(&self, f: &mut Frame) {
+        if let Some(y) = self.swim_surface(f.camera.eye) {
+            let k = ((y - f.camera.eye.y) * 2.5).clamp(0., 1.);
+            f.immersion = k;
+            f.env.fog_color = f.env.fog_color.lerp(vec3(0.07, 0.39, 0.46), k);
+            f.env.fog_density += 0.073 * k;
+            f.env.ambient = f.env.ambient.lerp(vec3(0.50, 0.86, 0.98), k);
+        }
         self.paint(f);
         self.fauna.draw(f);
     }

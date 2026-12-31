@@ -1,0 +1,113 @@
+//! Check the width of the swim lanes, including approaches beside the authored route.
+use crate::{
+    chapter::Chapter,
+    game::STEP,
+    player::Player,
+    types::*,
+    world::{
+        World,
+        level::{self, build::Flag},
+        physics::Physics,
+    },
+};
+
+fn port() -> (World, Physics) {
+    let mut ph = Physics::new();
+    let w = World::from_level(level::build(Chapter::Harbour), &mut ph);
+    (w, ph)
+}
+
+fn advance(p: &mut Player, i: &Input, w: &mut World, ph: &mut Physics) {
+    let mut events = Vec::new();
+    w.update(STEP, ph, p.pos, 0, &mut events);
+    ph.step(STEP);
+    p.update(STEP, i, p.yaw, None, w, ph, &mut events);
+}
+
+#[test]
+fn customs_arch_is_clear_both_ways_across_the_towline() {
+    let (mut w, mut ph) = port();
+    let mut dive = Input { mv: Vec2::Y, ..Default::default() };
+    dive.crouch.held = true;
+    for dir in [-1.0, 1.0] {
+        // A post at x=-27.2 used to bisect the underwater opening.
+        for lane in 0..=6 {
+            let z = 51.5 + lane as f32 * 0.5;
+            w.restore(2, &mut ph);
+            let mut p = Player::new(vec3(-26.5 - dir * 3.0, -3.45, z), dir_yaw(Vec3::X * dir));
+            for _ in 0..130 {
+                advance(&mut p, &dive, &mut w, &mut ph);
+            }
+            assert_eq!(p.state, MoveState::Swim, "lane {z}, direction {dir}");
+            assert!((p.pos.x + 26.5) * dir > 3.0, "blocked at {:?}", p.pos);
+        }
+    }
+}
+
+#[test]
+fn the_submerged_clapper_can_be_released_from_both_sides() {
+    let (mut w, mut ph) = port();
+    for dx in [-1.1, 0.0, 1.1] {
+        let deeds = [Flag::BoatDocked, Flag::TowerChain];
+        w.restore_deeds(5, &deeds, &mut ph);
+        let mut p = Player::new(vec3(dx, -4.5, 110.45), 0.0);
+        let mut dive = Input::default();
+        dive.crouch.held = true;
+        for _ in 0..15 {
+            advance(&mut p, &dive, &mut w, &mut ph);
+        }
+        assert_eq!(p.prompt, Some("prompt.clapper"), "approach {dx}");
+        assert!(!w.achieved(Flag::StoreChain));
+        dive.interact.pressed = true;
+        dive.interact.held = true;
+        advance(&mut p, &dive, &mut w, &mut ph);
+        assert!(w.achieved(Flag::StoreChain));
+        assert_eq!(p.state, MoveState::Swim);
+    }
+}
+
+#[test]
+fn the_canopy_and_the_gate_follow_the_saved_pin() {
+    let (mut w, mut ph) = port();
+    for docked in [true, false, true] {
+        w.restore_deeds(3, if docked { &[Flag::BoatDocked] } else { &[] }, &mut ph);
+        ph.step(STEP);
+        for x in [-31.5, -38.0] {
+            let canopy = ph.ray(vec3(x, 3., 56.6), -Vec3::Y, 1.6);
+            assert_eq!(canopy.is_some(), (x == -38.) == docked);
+        }
+        assert_eq!(ph.ray(vec3(-38., 5.4, 62.), Vec3::Z, 3.).is_none(), docked);
+    }
+}
+
+#[test]
+fn surface_for_air_or_restart_on_dry_land() {
+    let (mut w, mut ph) = port();
+    let deeds = [Flag::BoatDocked, Flag::TowerChain];
+    w.restore_deeds(5, &deeds, &mut ph);
+    let mut p = Player::new(vec3(0., -1.58, 99.6), 0.);
+    let mut dive = Input::default();
+    dive.crouch.held = true;
+    for _ in 0..60 * 30 {
+        advance(&mut p, &dive, &mut w, &mut ph);
+    }
+    assert!(p.air < 0.1 && p.hp == 1.);
+    for _ in 0..60 * 4 {
+        advance(&mut p, &Input::default(), &mut w, &mut ph);
+    }
+    assert_eq!((p.air, p.hp), (1., 1.));
+    for _ in 0..60 * 39 {
+        advance(&mut p, &dive, &mut w, &mut ph);
+    }
+    assert_eq!(p.state, MoveState::Dead);
+    let c = w.checkpoints[5];
+    w.restore(c.id, &mut ph);
+    p.respawn(c.pos, c.yaw);
+    for _ in 0..30 {
+        advance(&mut p, &Input::default(), &mut w, &mut ph);
+    }
+    assert_eq!(p.state, MoveState::Ground);
+    assert_eq!((p.air, p.hp), (1., 1.));
+    assert!(deeds.into_iter().all(|f| w.achieved(f)));
+    assert!(!w.achieved(Flag::StoreChain));
+}

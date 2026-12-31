@@ -171,6 +171,43 @@ pub fn page() -> Model {
     };
     line(Mat::Cloth, vec3(0.45, 0.3, 0.3), 0.006, &[(-0.26, 0.1), (-0.16, 0.16), (-0.1, 0.06), (0.02, 0.1), (0.1, 0.24), (0.24, 0.28)]);
     line(Mat::Cloth, vec3(0.8, 0.26, 0.24), 0.007, &[(-0.2, -0.28), (-0.06, -0.2), (0.04, -0.06), (0.14, 0.02), (0.2, 0.16)]);
+    let ink = vec3(0.33, 0.21, 0.19);
+    let tide = vec3(0.12, 0.39, 0.49);
+    let red = vec3(0.76, 0.22, 0.12);
+    line(Mat::Cloth, ink, 0.006, &[(-0.28, -0.37), (-0.28, 0.37), (0.28, 0.37), (0.28, -0.37), (-0.28, -0.37)]);
+    for (x, y) in [(-0.19, 0.19), (-0.115, 0.21), (-0.034, 0.17)] {
+        line(Mat::Cloth, tide, 0.008, &[(x - 0.042, y), (x, y + 0.086), (x + 0.051, y - 0.022)]);
+    }
+    // A three-pointed peak, a broken line of ink and a star at the end
+    // of the voyage. Read the actual note in the current language.
+    line(Mat::Cloth, ink, 0.007, &[(0.05, 0.24), (0.108, 0.33), (0.162, 0.27), (0.19, 0.31), (0.236, 0.25)]);
+    for r in 0..3 {
+        let marks: Vec<_> = (0..=25)
+            .map(|i| {
+                let v = i as f32;
+                let x = 0.01 + v * 0.008;
+                let y = -0.31 + r as f32 * 0.05 + 0.009 * (v * 1.54).sin() + 0.006 * (v * 0.57).cos();
+                (x, y)
+            })
+            .collect();
+        line(Mat::Cloth, ink, 0.004, &marks);
+    }
+    for (x, y) in [(-0.2, -0.28), (-0.06, -0.2), (0.04, -0.06), (0.14, 0.02), (0.2, 0.16)] {
+        let dot: Vec<_> = (0..=8)
+            .map(|i| {
+                let a = i as f32 * PI / 4.;
+                (x + 0.017 * a.cos(), y + 0.017 * a.sin())
+            })
+            .collect();
+        line(Mat::Cloth, red, 0.009, &dot);
+    }
+    let ring: Vec<_> = (0..=24)
+        .map(|i| {
+            let a = i as f32 * PI / 12.;
+            (-0.20 + 0.055 * a.cos(), -0.12 + 0.055 * a.sin())
+        })
+        .collect();
+    line(Mat::Cloth, tide, 0.006, &ring);
     line(Mat::Glow, Vec3::ONE, 0.008, &[(-0.2, -0.05), (-0.2, -0.19)]);
     line(Mat::Glow, Vec3::ONE, 0.008, &[(-0.27, -0.12), (-0.13, -0.12)]);
     m

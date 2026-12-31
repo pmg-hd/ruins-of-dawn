@@ -7,6 +7,16 @@ description: Rules for building or changing a level of Ruins of Dawn (layout, cl
 
 What the game wants to be: the exploration of the classic Tomb Raiders with the look of a modern anime adventure. The player looks at a place, understands it and finds the way. The level never says it.
 
+## The short pass for a new sheet
+
+1. Read the [field guide](../../../docs/campaign/Field-guide.md), sheet, sector and detail SVGs. List each threshold, its permanent fact, the visible response, the way back and the dry restart. Run `python tools/check_level.py` before building. Resolve the graph first.
+2. Fix a world origin, handedness and floor height for each sector. Sketch the return and missed jump below every crossing. Keep the old pickup and encounter indices on a redesign. Record old checkpoint → dry landing before moving a wall.
+3. Build the smallest playable circuit through the last interaction. Pair each closed gate with a reach test from the side that is still open. Add a [route](../../../docs/campaign/routes/README.md) and `review` entry in `campaign.json`. Record actions at 60 Hz, including a wrong answer, falls, a return from the final find and the separate exit. A camera marker belongs at the decision.
+4. Run `python tools/check_level.py 02 --play` with the relevant ID. Open the printed `index.html`, pair the same marker across presets and enlarge both frames. Move occluders, test wide approaches and add art in the leftover space. Put markers for awkward turns in `review.turns` and crossings in `review.water`.
+5. Run `python tools/check_level.py 02 --full` and the release suite before handoff. Check the strips, gate log and worst frame against the previous run on the same machine. Record the slow place, cost, device and unresolved issues. A scripted finish measures execution. Use fresh players for discovery and pacing.
+
+Repeat the affected shot for a lighting change. Recheck both directions, recovery and the closed side for geometry changes. For saved state changes, round-trip the old slots and reload before and after every permanent action. Keep this checklist short and put chapter-specific exceptions in its sheet.
+
 ## 1. No hand-holding
 
 - Kaia climbs **any** edge within her reach, marked or not. Never build something that looks climbable and is not.
@@ -31,6 +41,12 @@ Free climbing opens ways nobody planned. That is fine as long as they do not ski
 - No precipices and no void under ordinary jumps. A missed jump costs a few metres and some seconds: she lands on a lower floor, in water or on sand, and there is a way back up from there.
 - Deadly places are rare, announced (spikes, a deep shaft in a tomb) and close to a checkpoint.
 - Solid ground up to the horizon. Whoever climbs over a wall must not fall through the world.
+
+### Water and moving floors
+
+- Use `Builder::water_rect` for a flat surface. Only add a matching `Level::pools` volume when the bed and all exits are safe to swim. Change [water.wgsl](../../../src/render/shaders/water.wgsl) once for the whole game. A rope or opening must read on Very low.
+- Check a submerged passage down its centre and near each side wall in both directions with the capsule moving. Rays alone miss posts, camera turns and hands reaching around a clapper. Test breathing, exhaustion and a dry restart.
+- Drive a moving mesh and its hull from the same pose. Check both endpoints on reload, the approach while it moves and the return after it has gone. A decorative part can obstruct its own use ray.
 
 ## 4. Measures
 
@@ -66,6 +82,12 @@ Jumps that need the last pixel of an edge are bugs. So are levers and items that
 - Faces never share a plane (`PROUD` apart), otherwise they flicker.
 - 30 stable frames per second on a weak phone: big shapes, few materials, decoration near the way.
 
+### Check the camera in motion
+
+- Mark the instant before an interaction, a turn back or the first aimed shot. Watch the next three seconds from the follow camera. A still can miss the sign behind the rope, the post beside a water exit or the edge of the arch behind the shoulder.
+- Repeat after a miss and from the return direction. Check the highest return swing, side aim through narrow doorways and the base of each column. Give the camera clearance under cloth and around moving flags. Match the shape of the plinth in collision.
+- Keep a [controller route with named shots](../../../docs/campaign/routes/README.md) beside the sheet. Use `SHOTS` and `STRIPS` to compare those same turns after an edit. For a hands-on pass, use `--playtest <chapter>` (Marenza uses `harbour`). The regular profile stays untouched.
+
 ## 7. Before it is done
 
 All of them, for the level that changed and for its neighbours. `CHAPTER=court` picks the chapter where a tool looks at one only.
@@ -80,4 +102,4 @@ All of them, for the level that changed and for its neighbours. `CHAPTER=court` 
 | `CHAPTER=... cargo test --release budget -- --ignored --nocapture` | what a frame costs |
 | `VIEWS="name:eye>target;..." VIEWS_OUT=dir cargo test --release views -- --ignored` | pictures: look at them, from where the player stands |
 
-A shortcut that `reach.rs` finds is closed as section 2 says, not by taking the check away.
+Close shortcuts as in section 2 and preserve the reach check. Keep local builds and temporary captures in `dist/` and `target/`. Before pushing, use `python tools/check_git_size.py origin/main..HEAD` to check every outgoing file against the project's 50 MB limit.

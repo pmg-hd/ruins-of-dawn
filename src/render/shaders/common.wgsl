@@ -25,9 +25,11 @@ struct Globals {
     sky_horizon: vec4f,
     fog: vec4f,            // rgb, w = density
     screen: vec4f,         // size, 1 / size
+    water: vec4f,          // x = immersion, y = swimmer speed
+    wake: vec4f,           // hull centre and forward half-length in XZ
     shadow: vec4f,         // 1 / cascade size, texel sizes in metres, far radius
     shadow_center: vec4f,  // xyz, w = light count
-    misc: vec4f,           // x = outline scale for the field of view, y = unused, z = thinnest outline at 1 m, in metres, w = number of movers
+    misc: vec4f,           // x = outline scale for the field of view, y = water quality, z = thinnest outline at 1 m, in metres, w = number of movers
     lights: array<Light, 16>,
     rooms: array<Room, 16>,
     movers: array<Mover, 12>,
@@ -36,6 +38,7 @@ struct Globals {
 @group(0) @binding(0) var<uniform> g: Globals;
 // Sun shadows around the player: near, and far (10) with the same as plain depth (3).
 @group(0) @binding(1) var shadow_near: texture_depth_2d;
+@group(0) @binding(11) var opaque_scene: texture_2d<f32>;
 @group(0) @binding(10) var shadow_far: texture_depth_2d;
 @group(0) @binding(2) var shadow_cmp: sampler_comparison;
 @group(0) @binding(3) var shadow_raw: texture_2d<f32>;

@@ -6,6 +6,8 @@ pub mod forge;
 pub mod guardian;
 pub mod hazards;
 mod hound;
+mod nest;
+pub(crate) use nest::Pocket;
 pub mod models;
 pub mod ragdoll;
 pub mod raiders;
@@ -144,6 +146,8 @@ pub struct Enemies {
     drops: Vec<Loot>,
     encounters: Vec<Encounter>,
     spawns: Vec<Spawn>,
+    pub(crate) defeated: u32,
+    nest: nest::Nest,
     /// Duties by index in `spawns`.
     watches: Vec<(usize, Watch)>,
     crouching: bool,
@@ -166,13 +170,36 @@ impl Enemies {
     /// Loads the bodies that only some levels need.
     pub fn enlist(&mut self, gpu: &Gpu, r: &mut Renderer, spawns: &[Spawn]) {
         self.crew.enlist(gpu, r, spawns);
+        if spawns.iter().any(|s| s.kind == SpawnKind::Captain) {
+            self.nest.load(gpu, r);
+        }
     }
 
-    pub fn update(&mut self, dt: f32, player: Vec3, w: &World, ph: &Physics, ev: &mut Vec<Event>) {
+    pub(crate) fn pocket(&self) -> Option<Pocket> {
+        self.nest.state
+    }
+    pub(crate) fn restore_pocket(&mut self, p: Option<Pocket>) {
+        self.nest.restore(p);
+    }
+    pub(crate) fn watch_pocket(&mut self, dt: f32, player: Vec3, manual: bool, docked: bool, ph: &Physics, ev: &mut Vec<Event>) {
+        self.nest.advance(dt, player, manual, docked, ph, ev);
+    }
+    pub(crate) fn remember(&mut self, id: u32) -> Option<SpawnKind> {
+        let index = (id / ID_STEP).checked_sub(1)?;
+        let spawn = self.spawns.get(index as usize)?;
+        self.defeated |= 1u32.checked_shl(index)?;
+        Some(spawn.kind)
+    }
+
+    pub(crate) fn prepare(&mut self, w: &World) {
         if self.spawns.len() != w.spawns.len() {
             self.watches = w.watches.clone();
             self.populate(&w.spawns);
         }
+    }
+
+    pub fn update(&mut self, dt: f32, player: Vec3, w: &World, ph: &Physics, ev: &mut Vec<Event>) {
+        self.prepare(w);
         (self.crouching, self.cover) = (w.guest.crouching, w.cover());
         self.bare = !w.grass_near(player, 14.0);
         let arena = (w.boss_radius > 1.0).then_some((w.boss_center, w.boss_radius));
@@ -251,7 +278,7 @@ impl Enemies {
             let cleared = self.encounters.iter().any(|e| e.zone == s.zone && e.cleared.is_some());
             let id = (k as u32 + 1) * ID_STEP;
             match s.kind {
-                _ if cleared => {}
+                _ if cleared || self.defeated & 1u32.checked_shl(k as u32).unwrap_or(0) != 0 => {}
                 SpawnKind::Colossus => self.boss = Some(Colossus::new(id, s.zone, s.pos, s.yaw)),
                 kind => {
                     let watch = self.watches.iter().find(|(i, _)| *i == k).map(|(_, w)| *w);
@@ -346,6 +373,7 @@ impl Enemies {
 
     pub fn targets(&self) -> Vec<Target> {
         let mut v: Vec<_> = self.guardians.iter().filter(|g| g.exposed()).map(Guardian::target).collect();
+        self.nest.targets(&mut v);
         if let Some(b) = &self.boss {
             b.targets(&mut v);
         }
@@ -427,6 +455,8 @@ impl Enemies {
     }
     /// Everybody stands up again, for a new game.
     pub fn forget(&mut self) {
+        self.defeated = 0;
+        self.nest.restore(None);
         self.encounters.iter_mut().for_each(|e| e.cleared = None);
         self.hints.clear();
     }

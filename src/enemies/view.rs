@@ -26,7 +26,15 @@ fn mood(angry: bool) -> (usize, Vec3) {
 }
 
 impl Enemies {
+    /// The shot through the lock shows the real captain at his post. The
+    /// cinematic never wakes the encounter or puts him on the target list.
+    pub fn show_captain(&self, f: &mut Frame) {
+        if let Some(g) = self.guardians.iter().find(|g| g.kind == SpawnKind::Captain && g.offstage()) {
+            self.crew.draw(g, f);
+        }
+    }
     pub fn draw(&self, f: &mut Frame) {
+        self.nest.draw(f);
         for g in self.guardians.iter().filter(|g| g.mode != Mode::Gone && !g.offstage()) {
             if flesh(g.kind) { self.draw_raider(g, f) } else { draw_guardian(&self.models, g, self.time, f) }
             draw_mark(&self.models, g, f);

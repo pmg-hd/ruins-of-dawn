@@ -19,8 +19,11 @@ anime look: cel shading, painted sky, dense grass. Characters, story and names a
   broken aqueduct and a deep one in a cistern bring the water back and open the dam, in any order. 4) Hollow of the great tree: the last fight,
   and the seed is planted. 5 secrets.
 - **The port, on the way from the desert to the ice (`harbour.rs`, its pieces in `town.rs`):** canals and squares, and people instead of statues.
-  1) Quays along a canal. 2) Square with three winches in any order: a flooded warehouse, the bell tower, a walled garden with blocks and plates.
-  Together they lift the gate of the arsenal. 3) Wharf: raiders, their captain and a hound, then the ship with the next page of the map. 3 secrets.
+  The [bell route](campaign/levels/02.md) goes through a mooring, the roof market, the ringers' procession, a submerged clapper and the clock bridge.
+  The garden and three suns are optional. Defeating the captain and securing his weapon open the pier. Take the third page, then return for missing suns or set sail.
+  `harbour/district.rs` builds the traversal, `bells.rs` owns the moving parts and cutaways, and `details.rs` adds local landmarks.
+  The `harbour` identity stays fixed. `Settings::migrate_marenza` maps layout zero to dry checkpoints in layout one and preserves the old item order.
+  Flags, known checkpoints, defeated crew and the optional shed population live on the run. Reloading settles mechanisms at their saved endpoints.
 
 ## Visual target
 The look of a top-tier anime open-world RPG, pushed as far as this engine can go:
@@ -30,6 +33,21 @@ The look of a top-tier anime open-world RPG, pushed as far as this engine can go
 - **Metal and gems:** painted matcap highlight, emissive cores with bloom.
 - **Lines:** outlines coloured per material (dark tint of the base colour), constant width on screen, thinner with distance.
 - **Edges:** depth-aware rim light on the lit side. **Grade:** bright, saturated, airy; bloom on highlights only.
+
+## Water
+
+Build horizontal water with `Builder::water_rect(lo, hi, y, depth)`. Custom surfaces use `Shading::Water`, bed depth in metres in `uv.x` and shore foam in `extra.w`. All chapters use [one shader](../src/render/shaders/water.wgsl). Wave phase follows world position. The surface and the wetness queries have the same extent. For deep swimming also supply a matching `Level::pools` box with its top at the surface, a solid bed and reachable exits. The player and the lens query these volumes independently. A canal or fountain can remain shallow.
+
+| Graphics → Water | Added work |
+| --- | --- |
+| Very low | Original surface and sky highlights. Basic underwater absorption keeps submerged play readable. |
+| Low | Directional ripples, depth tint, broken foam and underwater caustics |
+| Medium | Local lights, close wave detail and wakes around swimmers and moving hulls |
+| High | Copy the opaque HDR scene once when water is visible. Refract against its distance channel and trace nearby reflections in screen space. Fade to the sky outside the view. |
+
+For a moving hull supply `Frame::wake` with the XZ centre and the XZ vector from the centre to the bow. Leave it zero otherwise. Match the vertices of adjacent water patches, even at the horizon, because vertical displacement is sampled at each vertex.
+
+The setting follows the preset unless overridden. High falls back to Medium without a suitable HDR target. Lower choices release the extra texture and keep a single scene pass. Keep interactable cues in geometry and test quality changes on the live renderer. See the [review command](campaign/routes/README.md) for cost comparisons.
 
 ## Secondary motion
 The ponytail has three connected chains of ten spring bones under a fixed tie. The fringe and the two side locks use shorter chains.

@@ -69,6 +69,78 @@ pub(crate) struct Slot {
 }
 
 impl Settings {
+    /// The shipped manifest was kept in order (including all consumables).
+    /// Version zero has an unordered tower, store and garden. None of these
+    /// alone proves a gondola ride or a clock solution.
+    pub(super) fn migrate_marenza(&mut self) {
+        use Flag::*;
+        let upgrade = |r: &mut Run, book: &Passport, armed: &mut bool| {
+            if r.chapter != Chapter::Harbour {
+                return;
+            }
+            let cleared = book.cleared(Chapter::Harbour);
+            // Only the new layout can prove the physical drop was pending.
+            // Legacy or already-armed runs own their exact remaining loads.
+            if r.layout == 1 && r.deeds.contains(&WharfWon) && !r.deeds.contains(&ShipReady) && !*armed && r.loads == 0 {
+                r.loads = crate::types::Arsenal::FIRST;
+            }
+            if r.layout == 0 {
+                // A cleared passport proves the page was picked up, even on
+                // an old revisit where the transient relic flag was dropped.
+                let won = r.deeds.contains(&WharfWon) || cleared;
+                let open = won || r.deeds.contains(&ArsenalOpen) || [StoreChain, TowerChain, GardenChain].iter().all(|f| r.deeds.contains(f));
+                let old = r.checkpoint;
+                r.checkpoint = match old {
+                    0 => 0,
+                    1 => 1,
+                    2 | 4 | 5 => 2,
+                    3 => 3,
+                    6 => 6,
+                    7 if open => 7,
+                    8 | 9 if won => 9,
+                    8 | 9 if open => 8,
+                    _ => {
+                        eprintln!("unresolved Marenza checkpoint {old}, retaining pre-bells backup");
+                        2
+                    }
+                };
+                if open {
+                    r.deeds.extend([BoatDocked, TowerChain, StoreChain, ClockStopped, PinTaken, ArsenalOpen]);
+                }
+                if won {
+                    r.deeds.push(WharfWon);
+                }
+                if cleared {
+                    r.deeds.push(ThirdPage);
+                }
+                if r.taken.iter().any(|id| *id >= 48) {
+                    eprintln!("unknown Marenza item, retaining original IDs and pre-bells backup");
+                }
+                r.layout = 1;
+            }
+            if r.deeds.contains(&WharfWon) {
+                *armed = true;
+                r.deeds.push(ShipReady);
+            }
+            r.deeds.sort_unstable();
+            r.deeds.dedup();
+            let found = [8, 18, 33].iter().filter(|id| r.taken.contains(id)).count() as u32;
+            r.secrets = r.secrets.max(found).min(3);
+        };
+        for r in self.run.iter_mut().chain(&mut self.shelf) {
+            upgrade(r, &self.passport, &mut self.blunderbuss);
+        }
+        for s in &mut self.other_slots {
+            for r in s.run.iter_mut().chain(&mut s.shelf) {
+                upgrade(r, &s.passport, &mut s.blunderbuss);
+            }
+        }
+    }
+
+    pub(super) fn has_relic(&self, c: Chapter) -> bool {
+        self.passport.cleared(c) || c == Chapter::Harbour && self.run_of(c).is_some_and(|r| r.deeds.contains(&Flag::ThirdPage))
+    }
+
     /// Old builds only wrote a later chapter after taking the previous relic.
     /// Even the final Aethra checkpoint alone says nothing about that interaction.
     pub(super) fn legacy_passport(&self) -> Passport {
@@ -143,10 +215,15 @@ impl Settings {
             // Old shelves can contain a higher total than the active chapter.
             r.gems = last.gems.max(r.gems);
             r.medkits = last.medkits;
-            r.loads = last.loads;
+            if self.run_of(c).is_none() {
+                r.loads = last.loads;
+            }
         }
-        if c == Chapter::Harbour && self.blunderbuss && !r.deeds.contains(&Flag::WharfWon) {
-            r.deeds.push(Flag::WharfWon);
+        if c == Chapter::Harbour {
+            r.layout = 1;
+            // Each slot has one persistent expedition per chapter. A fresh
+            // revisit restarts the clock, not the collection or its inhabitants.
+            r.pocket.get_or_insert_with(|| crate::enemies::Pocket::shed(self.passport.slot, r.layout as u32));
         }
         Some(r)
     }

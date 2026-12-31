@@ -336,7 +336,43 @@ impl Animator {
         if matches!(i.state, MoveState::Ground | MoveState::Victory) && i.look_at.is_none() && i.aim.is_none() {
             body.rot[rig::HEAD] *= self.face.tilt();
         }
+        if i.state == MoveState::Swim {
+            Self::swim(&mut body, i);
+        }
         self.write(&body, dt, i);
+    }
+
+    /// Rotate about the hips. The body rolls into the reaching shoulder
+    /// while the other arm pulls below it, with two kicks per stroke.
+    fn swim(body: &mut Body, i: &AnimInput) {
+        let k = smooth(0.12, 3.2, i.speed);
+        let phase = i.t * 5.6;
+        let pitch = (0.26 + k * 1.06 - i.vy * 0.105).clamp(0.0, 1.63);
+        body.hips = Vec3::Y * (phase.cos() * 0.034 + k * 0.11);
+        let q = &mut body.rot;
+        q[0] = Quat::from_rotation_x(pitch) * Quat::from_rotation_y(phase.cos() * k * 0.24);
+        for joint in &mut q[rig::SPINE..=rig::UPPER_CHEST] {
+            *joint = Quat::from_rotation_x(-0.048);
+        }
+        q[rig::NECK] = Quat::from_rotation_x(-pitch * 0.37);
+        q[rig::HEAD] = Quat::from_rotation_x(-pitch * 0.30);
+        for h in 0..2 {
+            let (s, arm, thigh) = (side(h), rig::UPPER_ARM[h], rig::UPPER_LEG[h]);
+            let (pull, reach) = (s * phase.sin(), s * phase.cos());
+            let scull = vec3(s * 0.72, -0.52 + pull * 0.10, 0.3 + reach * 0.35);
+            let stroke = vec3(s * (0.24 + 0.52 * pull.abs()), reach, pull * 0.85);
+            let upper = scull.lerp(stroke, k).normalize();
+            let forearm = (upper + vec3(-s * 0.44, -0.25, 0.68) * (1.0 - reach.max(0.) * k)).normalize();
+            q[rig::SHOULDER[h]] = Quat::IDENTITY;
+            q[arm] = Quat::from_rotation_arc(Vec3::X * s, upper);
+            q[arm + 1] = q[arm].inverse() * Quat::from_rotation_arc(upper, forearm) * q[arm];
+            q[arm + 2] = Quat::IDENTITY;
+            let kick = s * (phase * 2.0).sin();
+            q[thigh] = Quat::from_rotation_x(-0.14 + kick * 0.22) * Quat::from_rotation_z(s * 0.10);
+            q[thigh + 1] = Quat::from_rotation_x(0.26 + kick * 0.19);
+            q[thigh + 2] = Quat::from_rotation_x(0.41);
+            q[thigh + 3] = Quat::IDENTITY;
+        }
     }
 
     pub fn set_expression(&mut self, f: Face, seconds: f32) {
@@ -496,6 +532,7 @@ impl Animator {
             self.stop = if (0.19..0.37).contains(&(p % 0.5)) != (p >= 0.5) { C::StopR } else { C::Stop }
         }
         match i.state {
+            MoveState::Swim => Air,
             MoveState::Ground if self.finishing(i) => self.motion.unwrap_or(Locomotion),
             MoveState::Ground if i.aim.is_some() => Strafe,
             MoveState::Ground if self.braking => Play(self.stop),
@@ -1891,6 +1928,7 @@ mod face {
                 let thoughtful = if thinking { smooth(0.0, 0.4, t) * (1.0 - uneasy) * 0.91 } else { 0.0 };
                 Face { thoughtful, mouth_a: pant, sorrow: 0.73 * uneasy, fun: calm.fun * (1.0 - uneasy), ..calm }
             }
+            MoveState::Swim => Face { thoughtful: 0.46, ..Default::default() },
             MoveState::Jump => Face { mouth_a: 0.3 * smooth(0.35, 0.1, t), fun: 0.25, ..Default::default() },
             MoveState::Fall if i.vy < -9.5 => Face { surprised: 0.85, mouth_o: 0.6, ..Default::default() },
             MoveState::Fall => Face { surprised: 0.2, mouth_o: 0.12, ..Default::default() },

@@ -296,7 +296,16 @@
       "reward": "Blunderbuss",
       "required": true
     },
-    "chapter": "harbour"
+    "chapter": "harbour",
+    "review": {
+      "test": "bot_marenza_voyage",
+      "water": ["water", "tunnel", "clapper", "sail"],
+      "turns": ["gondola", "ridge", "wrong", "peal", "crossing", "sentry", "attic", "organ"],
+      "gate_test": "reach_stops_at_the_gates_of_the_port",
+      "mechanics": ["roof_market_swing_window", "bot_solves_the_port_garden"],
+      "contracts": ["water_tests", "marenza_import", "shed_waits_for_control", "a_lost_drop", "beating_the_captain", "two_thumbs_can_dive"],
+      "populations": ["quiet", "rats", "bats"]
+    }
   },
   {
     "id": "03",

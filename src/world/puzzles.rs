@@ -25,6 +25,7 @@ enum Fight {
 #[derive(Clone, Debug, Default)]
 pub(super) struct State {
     pub time: f32,
+    pub bells: super::level::harbour::Bells,
     pub checkpoint: u32,
     /// Set from the profile on a return trip. A normal restart clears it.
     revisiting_aethra: bool,
@@ -121,6 +122,9 @@ impl State {
     pub fn has(&self, f: Flag) -> bool {
         self.flags.contains(&f)
     }
+    pub fn platform(&self, m: &Mover) -> Vec3 {
+        if self.has(Flag::ClockStopped) { m.a } else { mover_pos(m, self.time) }
+    }
     pub fn powered(&self, p: Power) -> bool {
         match p {
             Power::Plate(k) => self.plates[k],
@@ -154,6 +158,16 @@ impl World {
             if all.iter().all(|f| self.state.has(*f)) {
                 self.state.flags.insert(*then);
             }
+        }
+        if self.level.chapter == crate::chapter::Chapter::Harbour {
+            self.state.bells.tick(dt, player, &self.state.flags, &self.state.taken, ev);
+            for r in &self.level.rigging {
+                if let Some((col, pitch)) = r.collision() {
+                    let (pos, rot) = r.pose(&self.state.bells, &self.state.flags, self.state.time);
+                    ph.set_pose(self.cols[col], pos, rot * pitch);
+                }
+            }
+            self.objective = super::level::harbour::objective(&self.state.flags);
         }
         self.run_triggers(player, ev);
         self.collect(player, ev);
@@ -238,7 +252,7 @@ impl World {
 
     fn move_platforms(&mut self, ph: &mut Physics) {
         for m in &self.level.movers {
-            ph.set_pose(self.cols[m.col], mover_pos(m, self.state.time), Quat::IDENTITY);
+            ph.set_pose(self.cols[m.col], self.state.platform(m), Quat::IDENTITY);
         }
     }
 
@@ -297,6 +311,17 @@ impl World {
             self.state.flags.insert(flag);
         } else if !for_good.is_some_and(|f| self.state.has(f)) {
             self.state.flags.remove(&flag);
+        }
+    }
+
+    // The checkpoint and the weapon drop can be a few frames apart.
+    // Commit the captain's defeat even when the wave is still warming up.
+    pub(crate) fn captain_fell(&mut self) {
+        self.state.flags.insert(Flag::WharfWon);
+        for (e, f) in self.level.encounters.iter().zip(&mut self.state.fights) {
+            if e.won == Flag::WharfWon {
+                *f = Fight::Won;
+            }
         }
     }
 
@@ -414,7 +439,8 @@ impl World {
         }
         for u in &mut self.usables {
             match u.kind {
-                UseKind::Relic => u.enabled = self.level.rules.relic.is_some_and(|f| flags.contains(&f)) && !flags.contains(&Flag::RelicTaken),
+                UseKind::Port(c) => u.enabled = c.ready(flags),
+                UseKind::Relic => u.enabled = self.level.rules.relic.is_some_and(|f| flags.contains(&f)) && !flags.contains(&Flag::RelicTaken) && !flags.contains(&Flag::ThirdPage),
                 UseKind::Seed => u.enabled = self.level.rules.seed.is_some_and(|(needs, sets)| flags.contains(&needs) && !flags.contains(&sets)),
                 UseKind::Shrine => u.enabled = !self.level.rules.plates.is_some_and(|(f, _)| flags.contains(&f)),
                 _ => {}
@@ -430,6 +456,9 @@ impl World {
                 let l = *l;
                 let before = self.lasting();
                 self.state.flags.insert(l.sets);
+                if l.sets == Flag::GardenChain {
+                    self.state.bells.garden();
+                }
                 if let Some((secs, _)) = l.runs {
                     self.state.clocks.push((l.sets, secs));
                 }
@@ -443,6 +472,19 @@ impl World {
                 for b in &self.blocks {
                     ev.push(Event::Burst(Burst::Magic, b.pos, Vec3::Y));
                 }
+            }
+            UseKind::Port(c) => {
+                let before = self.lasting();
+                c.pull(&mut self.state.bells, &mut self.state.flags, u.pos, ev);
+                self.keep(before, ev);
+            }
+            UseKind::Relic if self.level.chapter == crate::chapter::Chapter::Harbour => {
+                self.state.flags.insert(Flag::ThirdPage);
+                self.state.bells.read();
+                ev.push(Event::Progress(self.state.checkpoint));
+                ev.push(Event::Say("say.harbour_page"));
+                ev.push(Event::Sfx(Sfx::Relic, u.pos));
+                ev.push(Event::Burst(Burst::Heal, u.pos + Vec3::Y, Vec3::Y));
             }
             UseKind::Relic => {
                 self.state.flags.insert(Flag::RelicTaken);
@@ -525,7 +567,19 @@ impl World {
             ph.set_enabled(self.cols[d.col], true);
         }
         // Where the way is up to the player a checkpoint tells nothing about what has been done. Only a jump there stands for all of it.
-        s.flags = Flag::of(chapter).filter(|f| f.done_by() <= checkpoint && !(open && respawn) || (respawn && f.outlives_a_fall() && s.flags.contains(f))).collect();
+        s.flags = Flag::of(chapter)
+            .filter(|f| f.done_by() <= checkpoint && !(open && respawn) || (respawn && f.outlives_a_fall() && s.flags.contains(f)))
+            .collect();
+        s.bells.reset(&s.flags, &s.taken);
+        for r in &self.level.rigging {
+            if let Some((col, pitch)) = r.collision() {
+                let (pos, rot) = r.pose(&s.bells, &s.flags, s.time);
+                ph.set_pose(self.cols[col], pos, rot * pitch);
+            }
+        }
+        for m in &self.level.movers {
+            ph.set_pose(self.cols[m.col], s.platform(m), Quat::IDENTITY);
+        }
         if s.revisiting_aethra {
             // The first clear proved these shortcuts and the boss fight.
             // Leave the final object usable so a return trip can still end there.
