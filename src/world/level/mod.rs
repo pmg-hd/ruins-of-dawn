@@ -13,6 +13,7 @@ mod canopy;
 mod pass;
 pub(crate) mod roots;
 pub(crate) mod mine;
+pub(crate) mod orrery;
 pub(crate) mod basalt;
 mod abyss;
 mod wadi;
@@ -48,6 +49,7 @@ pub fn build(chapter: Chapter) -> Level {
         Chapter::Pass => pass::build(&mut b),
         Chapter::Roots => roots::build(&mut b),
         Chapter::Mine => mine::build(&mut b),
+        Chapter::Orrery => orrery::build(&mut b),
         Chapter::Basalt => basalt::build(&mut b),
         Chapter::Prologue => prologue(&mut b),
         Chapter::Court => court::build(&mut b),

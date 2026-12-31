@@ -110,7 +110,7 @@ impl Game {
         ui.chapter = chapter;
         let mut enemies = Enemies::new(gpu, r);
         enemies.enlist(gpu, r, &world.spawns);
-        if world.chapter() == Chapter::Mine { enemies.load_mine(gpu, r); }
+        if matches!(world.chapter(), Chapter::Mine | Chapter::Orrery) { enemies.load_mixed_nest(gpu, r); }
         if matches!(world.chapter(), Chapter::Necropolis | Chapter::Roots | Chapter::Basalt) { enemies.load_dunes(gpu, r); }
         enemies.prepare(&world);
         Self { trip: None, enemies, combat: Combat::new(gpu, r), kaia: Kaia::new(gpu, r), ui, anim: Animator::new(),
@@ -186,6 +186,9 @@ impl Game {
         self.world.remember(&run.visited);
         self.enemies.forget();
         self.enemies.defeated = run.defeated;
+        if run.chapter == Chapter::Orrery {
+            self.enemies.restore_pocket(Some(run.pocket.unwrap_or_else(crate::enemies::Pocket::fold)));
+        }
         if run.chapter == Chapter::Basalt {
             self.enemies.restore_pocket(Some(run.pocket.unwrap_or_else(crate::enemies::Pocket::coast)));
         }
@@ -208,7 +211,7 @@ impl Game {
         self.warp(run.checkpoint);
         // Restarting after a fall offers a recovery kit. Loading an existing
         // expedition must preserve the inventory, even if she used the last one.
-        if matches!(run.chapter, Chapter::Harbour | Chapter::Necropolis | Chapter::Canopy | Chapter::Pass | Chapter::Roots | Chapter::Mine | Chapter::Basalt) && run.begun() {
+        if matches!(run.chapter, Chapter::Harbour | Chapter::Necropolis | Chapter::Canopy | Chapter::Pass | Chapter::Roots | Chapter::Mine | Chapter::Basalt | Chapter::Orrery) && run.begun() {
             self.player.medkits = run.medkits;
         }
     }
@@ -437,6 +440,7 @@ impl Game {
             use crate::world::level::build::Flag;
             let docked = match self.world.chapter() {
                 Chapter::Roots => true,
+                Chapter::Orrery => self.world.achieved(Flag::MoonAligned),
                 Chapter::Basalt => self.world.achieved(Flag::RibCart),
                 Chapter::Mine => self.world.achieved(Flag::PumpDrain),
                 Chapter::Necropolis => self.world.achieved(Flag::Shadow),
@@ -515,7 +519,7 @@ impl Game {
             Event::Say(l) => self.ui.say(l),
             Event::Hint(l) => if self.world.chapter() != Chapter::Prologue || !self.ui.settings().passport.unlocked() { self.ui.hint(l) },
             Event::Pickup(p) => {
-                persist |= matches!(self.world.chapter(), Chapter::Harbour | Chapter::Necropolis | Chapter::Canopy | Chapter::Pass | Chapter::Roots | Chapter::Mine | Chapter::Basalt);
+                persist |= matches!(self.world.chapter(), Chapter::Harbour | Chapter::Necropolis | Chapter::Canopy | Chapter::Pass | Chapter::Roots | Chapter::Mine | Chapter::Basalt | Chapter::Orrery);
                 match p { Pickup::Gem => self.player.gems += 1, Pickup::Medkit => self.player.medkits = (self.player.medkits + 1).min(5),
                 Pickup::Secret => {
                     self.player.secrets = (self.player.secrets + 1).min(self.world.secrets());
@@ -600,7 +604,10 @@ impl Game {
             hp: self.player.hp, medkits: self.player.medkits, arms: self.player.arms, gems: self.player.gems, secrets: self.player.secrets, secrets_total: self.world.secrets(), focus: self.combat.focus,
             heat: self.combat.gauge(&self.player), prompt: self.combat.prompt.or(self.player.prompt), objective: self.world.objective, boss: self.enemies.boss(), lock, cover: self.world.cover(),
             fight: self.enemies.in_combat(), reticle: self.combat.aim.is_some() };
-        self.ui.grapple_mark = self.player.grapple_at.and_then(|p| project(&self.cam.cam, aspect, p));
+        self.ui.grapple_mark = match self.world.chapter() {
+            Chapter::Basalt | Chapter::Orrery => None,
+            _ => self.player.grapple_at.and_then(|p| project(&self.cam.cam, aspect, p)),
+        };
         self.ui.draw(&mut f.ui, aspect, &hud, touch, device);
         f
     }

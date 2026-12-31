@@ -26,6 +26,7 @@ enum Fight {
 pub(super) struct State {
     pub time: f32,
     pub well_time: f32,
+    pub optics: super::level::orrery::Optics,
     pub kiln: super::level::basalt::Kiln,
     pub traffic: super::level::mine::Traffic,
     pub scales: super::level::necropolis::Scales,
@@ -163,6 +164,10 @@ impl World {
         if self.level.molds.is_some() {
             if self.state.has(Flag::SaltFlap) { self.state.well_time = (self.state.well_time - dt).max(4.); }
             self.state.kiln.tick(self.state.time, dt, player, ev);
+        }
+        if self.level.instruments.is_some() {
+            self.state.optics.tick(dt);
+            if self.state.has(Flag::MirrorDrain) { self.state.well_time = (self.state.well_time - dt).max(4.); }
         }
         self.move_platforms(ph);
         self.move_gates(dt, ph, ev);
@@ -518,6 +523,11 @@ impl World {
                     ev.push(Event::Progress(self.state.checkpoint));
                 }
             }
+            UseKind::Device(d) if self.level.instruments.is_some() => {
+                if self.state.optics.operate(d, u.pos, &mut self.state.flags, ev) {
+                    ev.push(Event::Progress(self.state.checkpoint));
+                }
+            }
             UseKind::Device(d) => {
                 if d.activate(&mut self.state.flags, u.pos, ev) {
                     ev.push(Event::Progress(self.state.checkpoint));
@@ -641,11 +651,14 @@ impl World {
             ph.set_pose(self.cols[stock.collider], p, super::level::mine::heading());
             self.usables[stock.brake as usize].pos = p + super::level::mine::brake_pos();
         }
-        s.well_time = if self.level.molds.is_some() {
+        s.well_time = if self.level.instruments.is_some() {
+            if s.has(Flag::MirrorDrain) { 4. } else { 6. }
+        } else if self.level.molds.is_some() {
             if s.has(Flag::SaltFlap) { 4. } else { 6. }
         } else if self.level.stock.is_some() {
             if s.has(Flag::PumpDrain) { 4. } else { 6. }
         } else if s.has(Flag::CitySeal) { 6. } else { 0. };
+        s.optics.restore(&s.flags);
         s.kiln.reset(&s.flags);
         s.bells.reset(&s.flags, &s.taken);
         s.scales.reset(&s.flags);

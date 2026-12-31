@@ -3309,6 +3309,7 @@
   },
   {
     "id": "09",
+    "chapter": "orrery",
     "title": "The Sky in Pieces",
     "goal": "Reconstruct a constellation by moving both light and the observer.",
     "rooms": {

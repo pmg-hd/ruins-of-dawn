@@ -19,6 +19,8 @@ pub(crate) enum Group {
     SumpRats,
     ShoreSkitter,
     HammerBeetles,
+    FoldBeetles,
+    DomeBats,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
@@ -31,6 +33,7 @@ pub(crate) struct Pocket {
 }
 
 impl Pocket {
+    pub fn fold() -> Self { Self { group: Group::FoldBeetles, ..Self::default() } }
     pub fn coast() -> Self { Self { group: Group::ShoreSkitter, ..Self::default() } }
     pub fn mine() -> Self { Self { group:Group::SpoilTip, ..Self::default() } }
     pub fn nursery() -> Self { Self {group:Group::Reeds,..Self::default()} }
@@ -127,11 +130,13 @@ fn shelter(p: Vec3) -> bool {
 
 impl Group {
     fn count(self) -> usize { match self {Group::Spider | Group::ShoreSkitter=>1,Group::SumpRats=>3,_=>2} }
-    fn floor(self) -> f32 { match self {Group::Reeds=>31.,Group::SpoilTip=>34.,Group::SumpRats=>6., Group::ShoreSkitter=>9., Group::HammerBeetles=>42.,_=>0.} }
+    fn floor(self) -> f32 { match self {Group::Reeds=>31.,Group::SpoilTip=>34.,Group::SumpRats=>6., Group::ShoreSkitter=>9., Group::HammerBeetles=>42., Group::FoldBeetles=>22., Group::DomeBats=>38.,_=>0.} }
     fn spider(self) -> bool { matches!(self, Group::Spider | Group::Reeds | Group::ShoreSkitter) }
-    fn shelled(self) -> bool { matches!(self,Group::Beetles|Group::SpoilTip|Group::HammerBeetles) || self.spider() }
+    fn shelled(self) -> bool { matches!(self,Group::Beetles|Group::SpoilTip|Group::HammerBeetles|Group::FoldBeetles) || self.spider() }
     fn den(self, i: usize) -> Vec3 {
         match self {
+            Group::FoldBeetles => vec3(111.+i as f32*2.,22.23,36.),
+            Group::DomeBats => vec3(237.+i as f32*2.,43.7,121.),
             Group::ShoreSkitter => vec3(295.,13.,3.),
             Group::HammerBeetles => vec3(540.+i as f32*2.,42.23,223.),
             Group::SpoilTip => vec3(181.+2.*i as f32,34.23,-13.),
@@ -143,7 +148,7 @@ impl Group {
         }
     }
     fn arena(self, p: Vec3) -> bool {
-        if matches!(self, Group::ShoreSkitter | Group::HammerBeetles) {
+        if matches!(self, Group::ShoreSkitter | Group::HammerBeetles | Group::FoldBeetles | Group::DomeBats) {
             let d = (p-self.den(0)).abs();
             d.x < 4.4 && d.z < 3.6 && (p.y-self.floor()).abs() < 0.3
         } else if self == Group::SpoilTip {
@@ -163,7 +168,7 @@ impl Nest {
         let forms = if desert { [shell(false), shell(true), leg(), ripple()] } else { [rat(), bat(), wing(), tail()] };
         self.models = Some(forms.map(|f| r.add_mesh(gpu, &f.build(mat, mat))));
     }
-    pub fn load_mine(&mut self,gpu:&Gpu,r:&mut Renderer) {
+    pub fn load_mixed_nest(&mut self,gpu:&Gpu,r:&mut Renderer) {
         self.load(gpu,r,false);
         self.locker=self.models.take();
         self.load(gpu,r,true);
@@ -187,6 +192,8 @@ impl Nest {
         // to the current room and the high nibble remembers the other room.
         if let Some(mut pocket)=self.state {
             let next=match pocket.group {
+                Group::FoldBeetles if docked && p.distance(Group::DomeBats.den(0)) < 22. => Some(Group::DomeBats),
+                Group::DomeBats if p.distance(Group::FoldBeetles.den(0)) < 22. => Some(Group::FoldBeetles),
                 Group::ShoreSkitter if docked && p.distance(Group::HammerBeetles.den(0)) < 22. => Some(Group::HammerBeetles),
                 Group::HammerBeetles if p.distance(Group::ShoreSkitter.den(0)) < 22. => Some(Group::ShoreSkitter),
                 Group::SpoilTip if docked && p.distance(Group::SumpRats.den(0))<22.=>Some(Group::SumpRats),
@@ -201,7 +208,7 @@ impl Nest {
             }
         }
         let Some(s) = &mut self.state else { return };
-        let bat = s.group == Group::Bats;
+        let bat = matches!(s.group, Group::Bats | Group::DomeBats);
         if s.group == Group::Quiet || ((s.fallen | s.retired) & 7).count_ones() >= s.group.count() as u32 && self.pair.iter().all(|a| a.phase == Phase::Rest) {
             return;
         }
@@ -210,7 +217,7 @@ impl Nest {
             return;
         }
         self.age += dt;
-        let here = s.group.arena(p) && (matches!(s.group, Group::SpoilTip | Group::ShoreSkitter) || !(bat || s.group.shelled()) || docked);
+        let here = s.group.arena(p) && (matches!(s.group, Group::SpoilTip | Group::ShoreSkitter | Group::FoldBeetles) || !(bat || s.group.shelled()) || docked);
         self.ready = if manual && here { self.ready + dt } else { 0. };
         self.cooldown -= dt;
         let mut hit = 0;
@@ -350,7 +357,7 @@ impl Nest {
 
     pub fn draw(&self, f: &mut Frame) {
         let Some(s) = self.state else { return };
-        let Some([rat,bat,wing,tail])=(if s.group==Group::SumpRats {self.locker}else{self.models}) else {return};
+        let Some([rat,bat,wing,tail])=(if matches!(s.group, Group::SumpRats | Group::DomeBats) {self.locker}else{self.models}) else {return};
         if s.group == Group::Quiet || f.camera.eye.distance_squared(s.group.den(0)) > 32. * 32. {
             return;
         }
@@ -361,7 +368,7 @@ impl Nest {
                 continue;
             }
             let t = self.age + i as f32 * 0.79;
-            let bird = s.group == Group::Bats;
+            let bird = matches!(s.group, Group::Bats | Group::DomeBats);
             let rest = a.phase == Phase::Rest;
             let bob = if rest || down {
                 0.
@@ -513,6 +520,25 @@ fn wing() -> Forge {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn observatory_bats_wait_for_the_return_beam() {
+        let ph = Physics::new();
+        let mut nest = Nest::default();
+        nest.restore(Some(Pocket::fold()));
+        for (group, lit, count) in [
+            (Group::FoldBeetles, false, 2),
+            (Group::DomeBats, false, 0),
+            (Group::DomeBats, true, 2),
+        ] {
+            let p = group.den(0).with_y(group.floor());
+            for _ in 0..60 { nest.advance(1./60., p, true, lit, &ph, &mut vec![]); }
+            let mut targets = vec![];
+            nest.targets(&mut targets);
+            assert_eq!(targets.len(), count);
+            nest.restore(nest.state);
+        }
+    }
 
     #[test]
     fn basalt_trolley_bay_stays_quiet_until_delivery() {

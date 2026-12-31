@@ -520,6 +520,19 @@ fn artifact(p: &mut Painter, c: Vec2, ch: Option<Chapter>) {
             p.fill(&[c-vec2(26.,0.), c-vec2(0.,33.), c+vec2(12.,-6.), c+vec2(-7.,12.)], AETHER);
             p.line(c+vec2(-7.,12.), c+vec2(26.,0.), 3., GOLD);
         }
+        Some(Chapter::Orrery) => {
+            for radius in [42., 34.] {
+                for i in 0..32 {
+                    let endpoint = |n: i32| {
+                        let a = n as f32 * std::f32::consts::TAU / 32.;
+                        c + vec2(a.cos(), a.sin()) * radius
+                    };
+                    p.line(endpoint(i), endpoint(i+1), 3., GOLD);
+                }
+            }
+            p.star(c, 29., 0., GOLD_DEEP);
+            p.diamond(c, 10., TEAL);
+        }
         Some(Chapter::Mine) => {
             for (radius,color) in [(41.,GOLD_DEEP),(34.,GOLD),(26.,GOLD_DEEP)] {
                 for i in 0..8 {

@@ -32,6 +32,10 @@ fn bot_mine_voyage() { voyage(Chapter::Mine, "06"); }
 
 #[test]
 #[ignore = "controller replay through both branches"]
+fn bot_orrery_voyage() { voyage(Chapter::Orrery, "09"); }
+
+#[test]
+#[ignore = "controller replay through both branches"]
 fn bot_basalt_voyage() { voyage(Chapter::Basalt, "08"); }
 
 fn voyage(chapter:Chapter, sheet:&str) {

@@ -146,7 +146,7 @@ fn rooms(level: &Level) -> Vec<Room<'_>> {
         }
     };
     match level.chapter {
-        Chapter::Roots | Chapter::Basalt | Chapter::Mine | Chapter::Canopy | Chapter::Pass => return level.checkpoints.iter().map(|c| room(false, c.pos - vec3(19.,6.,19.), c.pos + vec3(19.,23.,19.))).collect(),
+        Chapter::Roots | Chapter::Basalt | Chapter::Orrery | Chapter::Mine | Chapter::Canopy | Chapter::Pass => return level.checkpoints.iter().map(|c| room(false, c.pos - vec3(19.,6.,19.), c.pos + vec3(19.,23.,19.))).collect(),
         Chapter::Necropolis => return super::necropolis::rooms(room),
         Chapter::Court => return super::court::rooms(room),
         Chapter::Harbour => return super::harbour::rooms(room),
@@ -238,7 +238,7 @@ impl World {
             }
             let gap = (p.center - eye).length() - p.radius;
             let shades = match self.level.chapter {
-                Chapter::Roots | Chapter::Basalt | Chapter::Mine | Chapter::Canopy | Chapter::Pass | Chapter::Necropolis => true,
+                Chapter::Roots | Chapter::Basalt | Chapter::Orrery | Chapter::Mine | Chapter::Canopy | Chapter::Pass | Chapter::Necropolis => true,
                 Chapter::Court => super::court::shades(p.area, eye),
                 Chapter::Harbour => p.area.indoors() == super::harbour::inside(eye),
                 Chapter::Prologue => true,
@@ -295,6 +295,9 @@ impl World {
         }
         if let Some(molds) = &self.level.molds {
             molds.pose(&self.state.kiln, t, &self.state.flags, |id, p, q| put(s.models[id], p, q));
+        }
+        if let Some(instruments) = &self.level.instruments {
+            instruments.pose(&self.state.optics, &self.state.flags, |id, p, q| put(s.models[id], p, q));
         }
         for rotor in &self.level.rotors {
             if near(rotor.hub, 210.) {
@@ -393,7 +396,7 @@ impl World {
                 _ => {}
             }
         }
-        if matches!(self.level.chapter,Chapter::Roots | Chapter::Basalt | Chapter::Mine | Chapter::Canopy | Chapter::Pass) { return; }
+        if matches!(self.level.chapter,Chapter::Roots | Chapter::Basalt | Chapter::Orrery | Chapter::Mine | Chapter::Canopy | Chapter::Pass) { return; }
         for c in self.checkpoints.iter().filter(|c| near(c.pos, 70.0)) {
             let lit = if self.level.chapter.open() { self.state.known.contains(&c.id) } else { c.id <= self.state.checkpoint };
             let side = yaw_dir(c.yaw + std::f32::consts::FRAC_PI_2);

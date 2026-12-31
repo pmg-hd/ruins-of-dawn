@@ -303,14 +303,16 @@ impl World {
     }
 
     pub fn on_watch(&self)->bool {self.state.bells.on_watch()}
-    pub fn cutaway(&self)->bool { self.state.bells.showing() || self.state.scales.showing() }
+    pub fn cutaway(&self)->bool { self.state.bells.showing() || self.state.scales.showing() || self.state.optics.looking() }
     pub fn passage(&self)->Option<Mat4> { self.state.bells.voyage() }
     pub fn direct_view(&self, camera:&mut Camera, reduced_motion:bool) {
         self.state.bells.view(camera,reduced_motion);
         self.state.scales.view(camera, reduced_motion);
+        self.state.optics.view(camera);
     }
     pub fn steering(&mut self, i:&Input) -> bool {
         self.state.bells.steer(i);
+        self.state.optics.release(i);
         self.state.bells.sailing() || self.state.scales.steer(i)
     }
     pub fn achieved(&self, flag: Flag) -> bool {

@@ -164,6 +164,7 @@ fn atlas_screenshots() {
         ("pass", 1280, Lang::Es, "04", Device::KeyboardMouse, true),
         ("roots", 1280, Lang::Es, "10", Device::KeyboardMouse, true),
         ("mine", 1280, Lang::Es, "06", Device::KeyboardMouse, true),
+        ("orrery", 1280, Lang::Es, "09", Device::KeyboardMouse, true),
         ("basalt", 1280, Lang::Es, "08", Device::KeyboardMouse, true),
         ("necropolis", 1280, Lang::Es, "03", Device::KeyboardMouse, true),
         ("marenza", 1280, Lang::Es419, "02", Device::KeyboardMouse, true),
