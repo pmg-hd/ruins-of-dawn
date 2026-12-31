@@ -141,6 +141,7 @@ impl Settings {
         self.passport.cleared(c)
             || c == Chapter::Canopy && self.run_of(c).is_some_and(|r| r.deeds.contains(&Flag::BronzeSeed))
             || c == Chapter::Pass && self.run_of(c).is_some_and(|r| r.deeds.contains(&Flag::EngravedChime))
+            || c == Chapter::Roots && self.run_of(c).is_some_and(|r| r.deeds.contains(&Flag::CitySeal))
             || c == Chapter::Necropolis && self.run_of(c).is_some_and(|r| r.deeds.contains(&Flag::Oar))
             || c == Chapter::Harbour && self.run_of(c).is_some_and(|r| r.deeds.contains(&Flag::ThirdPage))
     }

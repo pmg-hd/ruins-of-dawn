@@ -146,7 +146,7 @@ fn rooms(level: &Level) -> Vec<Room<'_>> {
         }
     };
     match level.chapter {
-        Chapter::Canopy | Chapter::Pass => return level.checkpoints.iter().map(|c| room(false, c.pos - vec3(19.,6.,19.), c.pos + vec3(19.,23.,19.))).collect(),
+        Chapter::Roots | Chapter::Canopy | Chapter::Pass => return level.checkpoints.iter().map(|c| room(false, c.pos - vec3(19.,6.,19.), c.pos + vec3(19.,23.,19.))).collect(),
         Chapter::Necropolis => return super::necropolis::rooms(room),
         Chapter::Court => return super::court::rooms(room),
         Chapter::Harbour => return super::harbour::rooms(room),
@@ -238,7 +238,7 @@ impl World {
             }
             let gap = (p.center - eye).length() - p.radius;
             let shades = match self.level.chapter {
-                Chapter::Canopy | Chapter::Pass | Chapter::Necropolis => true,
+                Chapter::Roots | Chapter::Canopy | Chapter::Pass | Chapter::Necropolis => true,
                 Chapter::Court => super::court::shades(p.area, eye),
                 Chapter::Harbour => p.area.indoors() == super::harbour::inside(eye),
                 Chapter::Prologue => true,
@@ -284,6 +284,15 @@ impl World {
     fn paint_machinery(&self, f: &mut Frame, near: &impl Fn(Vec3, f32) -> bool) {
         let (s, t) = (&self.scene, self.state.time);
         let mut put = |mesh: MeshId, at: Vec3, rot: Quat| f.draws.push(Draw::new(mesh, Mat4::from_rotation_translation(rot, at)));
+        if let Some((_, model)) = self.level.well {
+            put(s.models[model], Vec3::Y * super::roots::water_offset(self.state.well_time), Quat::IDENTITY);
+        }
+        for rotor in &self.level.rotors {
+            if near(rotor.hub, 210.) {
+                let angle = if self.state.has(rotor.drive) { t * rotor.speed } else { 0. };
+                put(s.models[rotor.model], rotor.hub, Quat::from_axis_angle(rotor.axis, angle));
+            }
+        }
         if let Some((model,hub))=self.level.flywheel {
             let phase=if self.state.has(super::Flag::Thaw){t*0.65}else{0.};
             put(s.models[model],hub,Quat::from_rotation_z(phase));
@@ -375,7 +384,7 @@ impl World {
                 _ => {}
             }
         }
-        if matches!(self.level.chapter,Chapter::Canopy | Chapter::Pass) { return; }
+        if matches!(self.level.chapter,Chapter::Roots | Chapter::Canopy | Chapter::Pass) { return; }
         for c in self.checkpoints.iter().filter(|c| near(c.pos, 70.0)) {
             let lit = if self.level.chapter.open() { self.state.known.contains(&c.id) } else { c.id <= self.state.checkpoint };
             let side = yaw_dir(c.yaw + std::f32::consts::FRAC_PI_2);
@@ -394,7 +403,7 @@ impl World {
     fn paint_items(&self, f: &mut Frame, near: &impl Fn(Vec3, f32) -> bool) {
         let t = self.state.time;
         for (k, (i, taken)) in self.level.items.iter().zip(&self.state.taken).enumerate() {
-            if *taken || !near(i.pos, 70.0) {
+            if *taken || !near(i.pos, 70.0) || self.level.item_locks.get(&k).is_some_and(|flag| !self.state.has(*flag)) {
                 continue;
             }
             let phase = k as f32 * 0.7;

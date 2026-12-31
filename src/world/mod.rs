@@ -295,7 +295,11 @@ impl World {
 
     /// Only surveyed deep water affects locomotion. Shallow canals remain walkable.
     pub fn swim_surface(&self, p: Vec3) -> Option<f32> {
-        self.level.pools.iter().find(|b| b.has(p)).map(|b| b.hi.y)
+        let (k,b) = self.level.pools.iter().enumerate().find(|(_,b)| b.has(p))?;
+        let offset = if self.level.well.is_some_and(|(id,_)| id == k) {
+            level::roots::water_offset(self.state.well_time)
+        } else { 0. };
+        (p.y <= b.hi.y + offset).then_some(b.hi.y + offset)
     }
 
     pub fn on_watch(&self)->bool {self.state.bells.on_watch()}

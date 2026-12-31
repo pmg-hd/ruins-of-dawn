@@ -25,6 +25,7 @@ enum Fight {
 #[derive(Clone, Debug, Default)]
 pub(super) struct State {
     pub time: f32,
+    pub well_time: f32,
     pub scales: super::level::necropolis::Scales,
     pub bells: super::level::harbour::Bells,
     pub checkpoint: u32,
@@ -146,6 +147,7 @@ impl World {
 
     pub(super) fn tick(&mut self, dt: f32, ph: &mut Physics, player: Vec3, alive: usize, ev: &mut Vec<Event>) {
         self.state.time += dt;
+        if self.state.has(Flag::CitySeal) { self.state.well_time = (self.state.well_time + dt).min(6.); }
         let before = self.lasting();
         self.move_platforms(ph);
         self.move_gates(dt, ph, ev);
@@ -396,7 +398,8 @@ impl World {
     }
 
     fn collect(&mut self, player: Vec3, ev: &mut Vec<Event>) {
-        for (i, taken) in self.level.items.iter().zip(&mut self.state.taken) {
+        for (i_index,(i, taken)) in self.level.items.iter().zip(&mut self.state.taken).enumerate() {
+            if self.level.item_locks.get(&i_index).is_some_and(|f| !self.state.flags.contains(f)) {continue;}
             let body = Aabb::new(player, player + Vec3::Y * 1.6);
             let reach = if i.kind == Pickup::Gem { 0.8 } else { 1.0 };
             if *taken || body.distance(i.pos) > reach {
@@ -600,6 +603,7 @@ impl World {
         s.flags = Flag::of(chapter)
             .filter(|f| f.done_by() <= checkpoint && !(open && respawn) || (respawn && f.outlives_a_fall() && s.flags.contains(f)))
             .collect();
+        s.well_time = if s.has(Flag::CitySeal) { 6. } else { 0. };
         s.bells.reset(&s.flags, &s.taken);
         s.scales.reset(&s.flags);
         for fig in &self.level.figures {

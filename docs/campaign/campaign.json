@@ -3702,6 +3702,7 @@
   },
   {
     "id": "10",
+    "chapter": "roots",
     "title": "The City Under Roots",
     "goal": "Choose a route through three districts and bring two of their services back online.",
     "rooms": {

@@ -2083,7 +2083,7 @@ impl Player {
             if !u.enabled || (u.pos.y - self.pos.y).abs() >= 1.8 || d >= REACH {
                 return None;
             }
-            if matches!(w.chapter(), crate::chapter::Chapter::Harbour | crate::chapter::Chapter::Necropolis | crate::chapter::Chapter::Canopy | crate::chapter::Chapter::Pass) {
+            if matches!(w.chapter(), crate::chapter::Chapter::Harbour | crate::chapter::Chapter::Necropolis | crate::chapter::Chapter::Canopy | crate::chapter::Chapter::Pass | crate::chapter::Chapter::Roots) {
                 let line = u.pos + Vec3::Y * 0.9 - self.chest();
                 if line.length() > 0.2 && ph.ray(self.chest(), line, line.length() - 0.18).is_some() {
                     return None;

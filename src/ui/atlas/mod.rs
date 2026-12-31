@@ -50,7 +50,7 @@ const PLACES: [Destination; 12] = [
     Destination::new("07", 0.25, 0.26, None),
     Destination::new("08", 0.88, 0.30, None),
     Destination::new("09", 0.68, 0.19, None),
-    Destination::new("10", 0.38, 0.43, None),
+    Destination::new("10", 0.38, 0.43, Some(Chapter::Roots)),
 ];
 pub(super) fn destination(c: Chapter) -> &'static Destination {
     PLACES.iter().find(|d| d.chapter == Some(c)).expect("chapter has an atlas pin")

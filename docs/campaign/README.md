@@ -24,6 +24,7 @@ The chapter cards locate an event in Kaia's life. The player chooses the order i
 | `harbour` · 02 · Bells Below the Quay | Weeks later in Marenza, the seal identifies the *Aurora*. Pirates led by the Tide Captain also want the third page. Kaia can glimpse the northern ice from the bell tower. | The captain's defeat yields the blunderbuss. The third page, in her mother's hand on the chart table, sends the *Aurora* north. Three little suns. |
 | `necropolis` · 03 · The Weight of Noon | The restored needle casts a shadow across four grooves. Follow that count from the balance hall through a flooded gallery to a buried barge. | Rest the obsidian oar at the bow and confirm departure at the sail. Two little suns. |
 | `pass` · 04 · The Thawing Choir | Restore the spring and the high vent, then direct steam through the two baffles. | Free the summit engine and take the engraved chime. Two little suns. |
+| `roots` · 10 · The City Under Roots | Any two of the water, wind and garden wards can power the archive. | The third service opens the globe alcove. Take the city seal and confirm departure at the well. Two little suns. |
 
 **Continuity checks**
 

@@ -290,6 +290,7 @@ fn tall_grass_keeps_out_of_the_way() {
             Chapter::Harbour => 3,
             Chapter::Canopy => 2,
             Chapter::Pass => 2,
+            Chapter::Roots => 2,
             Chapter::Necropolis => 2,
         });
         for (_, t) in &w.level.thickets {

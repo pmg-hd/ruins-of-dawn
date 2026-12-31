@@ -14,6 +14,7 @@ pub(crate) enum Group {
     Bats,
     Beetles,
     Spider,
+    Reeds,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
@@ -26,6 +27,7 @@ pub(crate) struct Pocket {
 }
 
 impl Pocket {
+    pub fn nursery() -> Self { Self {group:Group::Reeds,..Self::default()} }
     pub fn dunes(slot: usize) -> Self {
         let mut rng = crate::world::terrain::Rng::new(0x9aa2 ^ (slot as u32 + 1).wrapping_mul(0x753dd));
         let group = if rng.unit() < 0.75 { Group::Beetles } else { Group::Spider };
@@ -117,16 +119,21 @@ fn shelter(p: Vec3) -> bool {
 }
 
 impl Group {
-    fn desert(self) -> bool { matches!(self, Group::Beetles | Group::Spider) }
+    fn floor(self) -> f32 { if self == Group::Reeds {31.} else {0.} }
+    fn spider(self) -> bool { matches!(self, Group::Spider | Group::Reeds) }
+    fn shelled(self) -> bool { self == Group::Beetles || self.spider() }
     fn den(self, i: usize) -> Vec3 {
         match self {
             Group::Beetles => vec3(3.5 + 4. * i as f32, 0.23, 33.3),
             Group::Spider => vec3(6., 5.6, 34.),
+            Group::Reeds => vec3(219. + i as f32*4., 35.5, 192.),
             _ => home(i, self == Group::Bats),
         }
     }
     fn arena(self, p: Vec3) -> bool {
-        if self.desert() {
+        if self == Group::Reeds {
+            (217.0..226.0).contains(&p.x) && (188.5..195.0).contains(&p.z) && (p.y-self.floor()).abs()<0.3
+        } else if self.shelled() {
             (1.0..10.0).contains(&p.x) && (32.0..40.8).contains(&p.z) && p.y.abs() < 0.2
         } else { shelter(p) }
     }
@@ -162,7 +169,7 @@ impl Nest {
             return;
         }
         self.age += dt;
-        let here = s.group.arena(p) && (!(bat || s.group.desert()) || docked);
+        let here = s.group.arena(p) && (!(bat || s.group.shelled()) || docked);
         self.ready = if manual && here { self.ready + dt } else { 0. };
         self.cooldown -= dt;
         let mut hit = 0;
@@ -201,7 +208,7 @@ impl Nest {
                 ev.push(Event::Sfx(Sfx::Rustle, a.at));
                 ev.push(Event::Burst(Burst::Dust, a.at, Y));
                 ev.push(Event::EnemyDied(FIRST + i as u32));
-                if s.group.desert() {
+                if s.group.shelled() {
                     a.begin(Phase::Fallen);
                     a.velocity = impact[i].with_y(0.).normalize_or_zero() * 3.6 + Y * 3.9;
                 } else {
@@ -210,7 +217,7 @@ impl Nest {
                 continue;
             }
             let perch = s.group.den(i);
-            let height = if bat { 1.22 } else if s.group.desert() { 0.23 } else { 0.19 };
+            let height = s.group.floor() + if bat { 1.22 } else if s.group.shelled() { 0.23 } else { 0.19 };
             let pos = p.with_y(height);
             let sight = p + Y * 1.12 - a.at;
             let seen = here && ph.ray(a.at, sight, (sight.length() - 0.18).max(0.)).is_none();
@@ -238,7 +245,7 @@ impl Nest {
                     }
                 }
                 Phase::Approach => {
-                    if s.group == Group::Spider && a.at.y > height {
+                    if s.group.spider() && a.at.y > height {
                         a.at.y = (a.at.y - dt * 5.2).max(height);
                         continue;
                     }
@@ -270,11 +277,11 @@ impl Nest {
                 Phase::Strike => {
                     let k = (a.t / if bat { 0.50 } else { 0.36 }).min(1.);
                     let next = a.origin + a.dir * (k * if bat { 4. } else { 2. });
-                    if s.group.arena(next.with_y(0.)) {
+                    if s.group.arena(next.with_y(s.group.floor())) {
                         a.at = next;
                     }
                     if !a.touched && a.at.distance(pos) < 0.58 && seen && manual {
-                        ev.push(Event::HurtPlayer { amount: if s.group.desert() { 0.07 } else { 0.03 }, from: a.at, melee: None });
+                        ev.push(Event::HurtPlayer { amount: if s.group.shelled() { 0.07 } else { 0.03 }, from: a.at, melee: None });
                         a.touched = true;
                     }
                     if k >= 1. {
@@ -330,9 +337,9 @@ impl Nest {
             };
             let fold = if down { (a.t * 2.).min(1.) } else { 0. };
             let xf = root * turn(tilt, 0., fold * 174.);
-            if s.group.desert() {
+            if s.group.shelled() {
                 if rest { continue }
-                let spider = s.group == Group::Spider;
+                let spider = s.group.spider();
                 let count = if spider { 4 } else { 3 };
                 f.draws.push(Draw::new(if spider { bat } else { rat }, xf));
                 for side in [-1., 1.] {
@@ -343,9 +350,9 @@ impl Nest {
                         f.draws.push(Draw::new(wing, pivot * turn(0., -19. * k + stride * 13., stride.max(0.) * 16. - fold * 62.)));
                     }
                 }
-                if a.phase == Phase::Warn || (a.phase == Phase::Approach && a.t < 0.85) {
+                if s.group != Group::Reeds && (a.phase == Phase::Warn || (a.phase == Phase::Approach && a.t < 0.85)) {
                     let k = 0.5 + a.t.fract();
-                    f.draws.push(Draw::new(tail, Mat4::from_translation(a.at.with_y(0.027)) * Mat4::from_scale(vec3(k, 1., k))));
+                    f.draws.push(Draw::new(tail, Mat4::from_translation(a.at.with_y(s.group.floor()+0.027)) * Mat4::from_scale(vec3(k, 1., k))));
                 }
                 continue;
             }

@@ -1,4 +1,4 @@
-//! Shared construction for the two open-air expeditions. Survey coordinates
+//! Shared construction for the open-air expeditions. Survey coordinates
 //! are east, south, elevation. In game +Z points north and Y is elevation.
 use super::{build::*, shapes::Frame3};
 use crate::{
@@ -32,6 +32,14 @@ impl Device {
             ev.push(Event::RelicTaken);
             return false;
         };
+        // A wrong inscription springs back. Earlier stones remain seated.
+        if matches!(flag, Flag::LeafStone) && !f.contains(&Flag::Wave)
+            || flag == Flag::NamesLift && !f.contains(&Flag::LeafStone)
+            || flag == Flag::Brake && !f.contains(&Flag::ArchivePower)
+        {
+            ev.push(Event::Sfx(Sfx::BlockPush, at));
+            return false;
+        }
         f.insert(flag);
         let sound = match self.prompt {
             "prompt.collect" => Sfx::Relic,
@@ -387,22 +395,43 @@ pub(super) fn crossing(b: &mut Builder, p: Vec3, dir: Vec3) {
 
 // The gate's mechanism sits on the dry bank beyond a short dive.
 pub(super) fn bath(b: &mut Builder, p: Vec3) {
-    let sign = if b.level.chapter == crate::chapter::Chapter::Pass {
-        -1.
-    } else {
-        1.
-    };
+    inlet(
+        b,
+        p,
+        if b.level.chapter == crate::chapter::Chapter::Pass {
+            -1.
+        } else {
+            1.
+        },
+        false,
+    );
+}
+
+pub(super) fn inlet(b: &mut Builder, p: Vec3, sign: f32, well: bool) {
     let bank_wall = |b: &mut Builder, mat, lo: Vec3, hi: Vec3| b.solid(mat, lo.min(hi), hi.max(lo));
     let bank = |x: f32, y, z| vec3(x * sign, y, z);
     let lo = p + bank(14., -5., -5.);
     let hi = p + bank(31., -0.36, 5.);
     bank_wall(b, Mat::Stone, lo - Y, hi.with_y(lo.y));
-    b.water_rect(
-        vec2(lo.x.min(hi.x), lo.z),
-        vec2(lo.x.max(hi.x), hi.z),
-        hi.y,
-        4.64,
-    );
+    if well {
+        let mut m = Model::new();
+        let corners = [
+            vec3(lo.x, hi.y, hi.z),
+            hi,
+            vec3(hi.x, hi.y, lo.z),
+            lo.with_y(hi.y),
+        ];
+        buf(&mut m, Mat::Water).quad(corners, Y, [[4.64, 0.]; 4], [1.; 4]);
+        let id = b.model(m);
+        b.level.well = Some((b.level.pools.len(), id));
+    } else {
+        b.water_rect(
+            vec2(lo.x.min(hi.x), lo.z),
+            vec2(lo.x.max(hi.x), hi.z),
+            hi.y,
+            4.64,
+        );
+    }
     b.level.pools.push(Aabb::new(lo - Y * 0.1, hi));
     bank_wall(
         b,
@@ -480,4 +509,50 @@ pub(super) fn bypass(b: &mut Builder, a: Vec3, c: Vec3, width: f32, rise: f32, m
             8,
         );
     }
+}
+
+// Visible mechanical parts. Their angles follow the same persistent
+// circuit as the clutch. Traversable machinery has its own collider.
+pub struct Rotor {
+    pub model: usize,
+    pub hub: Vec3,
+    pub axis: Vec3,
+    pub drive: Flag,
+    pub speed: f32,
+}
+
+pub(super) fn wheel(b: &mut Builder, hub: Vec3, axis: Vec3, r: f32, drive: Flag, blades: bool) {
+    let side = Y.cross(axis);
+    let mut m = Model::new();
+    let mut rim = Vec::new();
+    for i in 0..=16 {
+        let a = i as f32 * std::f32::consts::TAU / 16.;
+        let v = (side * a.cos() + Y * a.sin()) * r;
+        rim.push(v);
+        if i % 2 != 0 || i == 16 {
+            continue;
+        }
+        buf(&mut m, Mat::Wood).tube(&[Vec3::ZERO, v], r * 0.064, r * 0.034, 9);
+        let rot = Quat::from_mat3(&glam::Mat3::from_cols(
+            v.normalize(),
+            axis.cross(v).normalize(),
+            axis,
+        ));
+        let (at, half) = if blades {
+            (v * 0.61, vec3(0.36, 0.12, 0.02) * r)
+        } else {
+            (v, vec3(0.07, 0.09, 0.24) * r)
+        };
+        buf(&mut m, Mat::Trim).bevel_box(Frame3 { at, rot }, half, 0.014);
+    }
+    buf(&mut m, Mat::Wood).tube(&rim, r * 0.059, r * 0.059, 9);
+    buf(&mut m, Mat::Trim).tube(&[-axis * r * 0.33, axis * r * 0.33], 0.18 * r, 0.18 * r, 12);
+    let model = b.model(m);
+    b.level.rotors.push(Rotor {
+        model,
+        hub,
+        axis,
+        drive,
+        speed: if blades { 1.8 } else { 0.55 },
+    });
 }

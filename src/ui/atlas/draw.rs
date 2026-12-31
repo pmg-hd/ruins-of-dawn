@@ -502,6 +502,18 @@ fn artifact(p: &mut Painter, c: Vec2, ch: Option<Chapter>) {
             }
             p.line(c + vec2(0.0, 18.0), c + vec2(0.0, 45.0), 3.2, GOLD);
         }
+        Some(Chapter::Roots) => {
+            for i in 0..3 {
+                let a = i as f32 * std::f32::consts::TAU/3.;
+                let d = vec2(a.sin(), -a.cos());
+                let side = vec2(d.y, -d.x);
+                p.line(c, c+d*36., 10., GOLD_DEEP);
+                for j in -2..=2 {
+                    let tip = d*47. + side*j as f32*5.;
+                    p.line(c+d*26., c+tip, 3., GOLD);
+                }
+            }
+        }
         Some(Chapter::Pass) => {
             p.line(c-Vec2::Y*51., c-Vec2::Y*19., 6., GOLD_DEEP);
             p.line(c+Vec2::Y*19., c+Vec2::Y*46., 7., GOLD_DEEP);
