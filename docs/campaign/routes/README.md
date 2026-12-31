@@ -15,6 +15,17 @@ On desktop, run `cargo test --locked --lib bot_canopy_voyage -- --ignored --noca
 
 The new gardens and pass use the plan's sector anchors and gated links. The bridges, intakes and hoists use shared moving spans and controls. The older port and necropolis retain their built streets and chambers around the new sectors. The design sheets remain the reference for bespoke machinery, wildlife and final art. These scripted runs exercise known solutions. Record timing, route discovery and landmark recall from first-time players separately under [QA](../qa/README.md).
 
+### Desktop replay results
+
+The Windows controller runs below finished with zero deaths. Times are simulation seconds from the game clock. The two test routes can take different branches. Neither run measures blind exploration or establishes a shortest path.
+
+| Sheet | No suns | All suns | Longest dive across both runs |
+|---|---:|---:|---:|
+| 01 | 569.8 | 594.8 | 3.6 |
+| 02 | 725.9 | 925.0 | 4.9 |
+| 03 | 825.4 | 945.6 | 5.4 |
+| 04 | 517.6 | 622.7 | 3.6 |
+
 ## Quick checks
 
 For a hands-on desktop run, use `cargo run --release -- --playtest harbour`. The game starts with a fresh expedition. Progress, rewards and settings stay in memory until exit, including travel and graphics device recovery. The pause heading identifies the temporary session. Use the normal atlas to keep progress.
