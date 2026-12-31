@@ -14,6 +14,7 @@ pub struct Expression {
     pub eyes: Vec2,
     names: Vec<String>,
     since_blink: f32,
+    squint: f32,
     until_glance: f32,
     glance: Vec2,
     seed: u32,
@@ -24,26 +25,68 @@ impl Expression {
         Self { weights: vec![0.0; morphs.len()], names: morphs.iter().map(|m| m.name.clone()).collect(), ..Default::default() }
     }
 
+    pub fn reset(&mut self) {
+        self.since_blink = 0.0;
+        self.squint = 0.0;
+        self.until_glance = 0.0;
+        self.eyes = Vec2::ZERO;
+        self.seed = 0;
+    }
+
+    /// React to water hitting the eyes. Open them again well before the hair dries.
+    pub fn spray(&mut self, dt: f32, exposure: f32) {
+        if exposure == 0.0 && self.squint == 0.0 { return }
+        let goal = ((exposure - 0.08) * 1.38).clamp(0.0, 1.0);
+        let rate = if goal > self.squint { 36.0 } else { 13.0 };
+        self.squint += (goal - self.squint) * (1.0 - (-rate * dt).exp());
+        if self.squint < 0.001 { self.squint = 0.0 }
+    }
+
     /// `look` is the wanted eye direction in head axes, if anything catches her attention.
     pub fn update(&mut self, dt: f32, face: &Face, look: Option<Vec3>) {
-        let own = self.own_blink(dt, face.blink);
-        let smiling = face.joy.clamp(0.0, 1.0);
+        let wink = face.wink.clamp(-1.0, 1.0);
+        let joy = face.joy.clamp(0.0, 1.0);
+        let close = face.blink.max(self.squint);
+        let blink = close.max(self.own_blink(dt, close.max(joy))).clamp(0.0, 1.0) * (1.0 - wink.abs());
+        let open = (1.0 - joy) * (1.0 - blink - wink.abs()) / (face.angry + face.sorrow + face.surprised).max(1.0);
+        let brows = 1.0 / (face.angry + face.sorrow + face.surprised + joy + face.fun + face.thoughtful).max(1.0);
+        let vowels = face.mouth_a + face.mouth_i + face.mouth_u + face.mouth_e + face.mouth_o;
+        let speech = 1.0 / vowels.max(1.0);
+        let lips = (1.0 - vowels).max(0.0) / (face.angry + face.sorrow + face.surprised + joy + face.fun).max(1.0);
         for (w, name) in self.weights.iter_mut().zip(&self.names) {
             let v = match name.as_str() {
-                // The joyful face already closes the eyes; adding both would push the lids through the cheeks.
-                "blink" => face.blink.max(own) * (1.0 - smiling),
-                "joy" => face.joy,
-                "angry" => face.angry,
-                "sorrow" => face.sorrow,
-                "surprised" => face.surprised,
-                "fun" => face.fun,
-                "mouth_a" => face.mouth_a,
-                "mouth_o" => face.mouth_o,
+                // A blink or a wink moves the lids, without interrupting the brow or the mouth.
+                "blink" => blink * (1.0 - joy),
+                "wink_l" => wink * (1.0 - joy),
+                "wink_r" => -wink * (1.0 - joy),
+                "joy" => joy,
+                "angry" => face.angry * open,
+                "sorrow" => face.sorrow * open,
+                "surprised" => face.surprised * open,
+                "brow_joy" => joy * brows,
+                "brow_angry" => face.angry * brows,
+                "brow_sorrow" => face.sorrow * brows,
+                "brow_surprised" => face.surprised * brows,
+                "brow_fun" => face.fun * brows * 0.58,
+                "brow_thought" => face.thoughtful * brows,
+                "mouth_joy" => joy * lips,
+                "mouth_angry" => face.angry * lips,
+                "mouth_sorrow" => face.sorrow * lips,
+                "mouth_surprised" => face.surprised * lips,
+                "mouth_fun" => face.fun * lips,
+                "mouth_a" => face.mouth_a * speech,
+                "mouth_i" => face.mouth_i * speech,
+                "mouth_u" => face.mouth_u * speech,
+                "mouth_e" => face.mouth_e * speech,
+                "mouth_o" => face.mouth_o * speech,
                 _ => 0.0,
             };
             *w = v.clamp(0.0, 1.0);
         }
-        let goal = look.map_or_else(|| self.idle_glance(dt), |d| vec2(d.x.atan2(d.z), d.y.atan2(vec2(d.x, d.z).length())));
+        let goal = look.map_or_else(
+            || self.idle_glance(dt) + vec2(0.126, 0.061) * face.thoughtful,
+            |d| vec2(d.x.atan2(d.z), d.y.atan2(vec2(d.x, d.z).length())),
+        );
         self.eyes += (goal.clamp(-EYE_RANGE, EYE_RANGE) - self.eyes) * (1.0 - (-dt * 22.0).exp());
     }
 
@@ -84,6 +127,24 @@ mod tests {
     }
 
     #[test]
+    fn spray_closes_the_eyes_without_cutting_off_speech() {
+        let mut e = expression();
+        let f = Face { mouth_a: 0.41, ..Default::default() };
+        for water in [1.0, 0.0] {
+            for _ in 0..18 {
+                e.spray(1.0 / 60.0, water);
+                e.update(1.0 / 60.0, &f, None);
+            }
+            assert!((e.weights[0] - water).abs() < 0.03);
+            assert_eq!(e.weights[2], 0.41);
+        }
+        e.spray(0.1, 1.0);
+        e.reset();
+        e.update(0.0, &f, None);
+        assert_eq!(e.weights[0], 0.0);
+    }
+
+    #[test]
     fn blinks_on_its_own_only_when_nobody_else_does() {
         let mut e = expression();
         let mut blinks = 0;
@@ -100,6 +161,26 @@ mod tests {
         let mut e = expression();
         e.update(0.016, &Face { joy: 1.0, blink: 1.0, mouth_a: 2.0, ..Default::default() }, None);
         assert_eq!(e.weights, [0.0, 1.0, 1.0]);
+    }
+
+    #[test]
+    fn winks_close_only_one_eye_while_talking() {
+        let m = super::super::model::Model::parse(crate::assets::load("kaia/kaia.bin")).unwrap();
+        let mut e = Expression::new(&m.morphs);
+        assert!(m.morphs.iter().all(|m| !m.deltas.is_empty()));
+        for (wink, closed, open) in [(1.0, "wink_l", "wink_r"), (-1.0, "wink_r", "wink_l")] {
+            let face = Face { wink, blink: 1.0, fun: 0.8, mouth_o: 0.9, mouth_i: 0.4, ..Default::default() };
+            e.update(1.0 / 60.0, &face, None);
+            let index = |name| m.morphs.iter().position(|m| m.name == name).unwrap();
+            let w = |name| e.weights[index(name)];
+            assert_eq!((w(closed), w(open), w("blink")), (1.0, 0.0, 0.0));
+            assert!(w("brow_fun") > 0.0 && w("mouth_fun") == 0.0);
+            assert!((w("mouth_o") + w("mouth_i") - 1.0).abs() < 1e-5);
+            for &(vertex, delta, _) in &m.morphs[index(closed)].deltas {
+                let x = m.verts[vertex as usize].pos[0];
+                assert!(x * wink >= -0.005 || Vec3::from(delta).length() < 0.0001, "{closed} also moves x={x}");
+            }
+        }
     }
 
     #[test]

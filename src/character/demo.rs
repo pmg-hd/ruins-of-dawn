@@ -1,13 +1,15 @@
 //! Portraits of Kaia with the real renderer, to judge model, materials and physics without the rest of the game:
 //! `KAIA_DEMO=directory cargo test --lib character::demo`. Without the variable it is a plain smoke test.
 //! `KAIA_SHOTS=face,back` picks some of the shots; `KAIA_LIGHT` is where the sun stands (degrees to her left, 180 = behind her),
-//! `shade` or `temple`.
+//! `shade`, `temple` or `studio`. Set `KAIA_GEAR` to include the combat attachments.
+//! `view0`, `view45`, ..., `view315` form a turnaround. `neutral` through `determined` exercise the expression sheet.
 use super::Kaia;
+use crate::anim::Animator;
 use crate::{gpu::Gpu, render::{Quality, Renderer}, types::*};
 use std::path::Path;
 
 /// (name, eye, target, seconds of simulation before the shot, motion)
-const SHOTS: [(&str, Vec3, Vec3, f32, Motion); 16] = [
+const SHOTS: &[(&str, Vec3, Vec3, f32, Motion)] = &[
     ("front", vec3(0.0, 1.05, 3.9), vec3(0.0, 0.87, 0.0), 1.0, Motion::Stand),
     ("back", vec3(-1.0, 1.25, -3.8), vec3(0.0, 0.87, 0.0), 1.0, Motion::Stand),
     ("side", vec3(3.9, 1.05, 0.4), vec3(0.0, 0.87, 0.0), 1.0, Motion::Stand),
@@ -15,7 +17,6 @@ const SHOTS: [(&str, Vec3, Vec3, f32, Motion); 16] = [
     ("face", vec3(0.0, 1.56, 0.95), vec3(0.0, 1.535, 0.0), 1.0, Motion::Stand),
     ("face_side", vec3(0.62, 1.58, 0.75), vec3(0.0, 1.535, 0.0), 1.0, Motion::Stand),
     ("eyes", vec3(0.0, 1.55, 0.86), vec3(0.0, 1.54, 0.3), 1.0, Motion::Stand),
-    ("smile", vec3(-0.3, 1.56, 0.95), vec3(0.0, 1.535, 0.0), 1.0, Motion::Smile),
     ("shoulder", vec3(0.9, 1.75, 1.0), vec3(0.05, 1.34, 0.0), 1.0, Motion::Stand),
     ("waist", vec3(1.0, 1.1, 1.5), vec3(0.0, 0.92, 0.0), 1.0, Motion::Stand),
     ("nape", vec3(-0.35, 1.85, -1.15), vec3(0.0, 1.48, 0.0), 1.0, Motion::Stand),
@@ -24,53 +25,67 @@ const SHOTS: [(&str, Vec3, Vec3, f32, Motion); 16] = [
     ("run_side", vec3(3.8, 1.2, 0.8), vec3(0.0, 0.87, 0.0), 1.36, Motion::Run),
     ("turn", vec3(0.6, 1.3, -3.8), vec3(0.0, 0.9, 0.0), 1.14, Motion::Turn),
     ("fall", vec3(2.6, 0.6, -2.8), vec3(0.0, 0.95, 0.0), 0.6, Motion::Fall),
+    ("bind", vec3(0.0, 1.2, 4.65), vec3(0.0, 0.90, 0.0), 1.0, Motion::Bind),
+    ("idle", vec3(0.0, 1.15, 4.1), vec3(0.0, 0.9, 0.0), 1.85, Motion::Play(MoveState::Ground)),
+    ("wade", vec3(0.0, 1.15, 4.1), vec3(0.0, 0.9, 0.0), 1.85, Motion::Play(MoveState::Ground)),
+    ("wet", vec3(0.0, 1.15, 4.1), vec3(0.0, 0.9, 0.0), 1.85, Motion::Play(MoveState::Ground)),
+    ("wet_back", vec3(0.0, 1.18, -4.1), vec3(0.0, 0.9, 0.0), 1.85, Motion::Play(MoveState::Ground)),
+    ("idle_back", vec3(0.0, 1.18, -4.1), vec3(0.0, 0.9, 0.0), 1.85, Motion::Play(MoveState::Ground)),
+    ("hang", vec3(2.4, 1.23, -3.9), vec3(0.0, 1.0, 0.0), 2.0, Motion::Play(MoveState::LedgeHang)),
+    ("hang_front", vec3(1.1, 1.39, 2.45), vec3(0.0, 1.36, 0.0), 1.0, Motion::Play(MoveState::LedgeHang)),
+    ("sprint", vec3(-3.0, 1.4, -2.9), vec3(0.0, 0.89, 0.0), 1.4, Motion::Run),
+    ("aim", vec3(-1.7, 1.48, 1.45), vec3(0.0, 1.29, 0.0), 1.3, Motion::Aim),
+    ("left", vec3(1.3, 1.07, 0.35), vec3(0.0, 0.88, 0.0), 1.0, Motion::Stand),
+    ("right", vec3(-1.3, 1.07, 0.35), vec3(0.0, 0.88, 0.0), 1.0, Motion::Stand),
+    ("chamber", vec3(-3.5, 1.25, 1.7), vec3(0.0, 0.88, 0.0), 0.14, Motion::Play(MoveState::Melee)),
+    ("attack", vec3(-1.7, 1.17, 3.7), vec3(0.0, 0.88, 0.0), 0.24, Motion::Play(MoveState::Melee)),
+    ("roundhouse", vec3(2.8, 1.26, 3.04), vec3(0.0, 0.88, 0.0), 0.23, Motion::Play(MoveState::Melee)),
+    ("spin", vec3(-2.8, 1.26, 3.1), vec3(0.0, 0.88, 0.0), 0.40, Motion::Play(MoveState::Melee)),
+    ("spin_side", vec3(3.9, 1.26, -0.5), vec3(0.0, 0.88, 0.0), 0.40, Motion::Play(MoveState::Melee)),
+    ("spin_back", vec3(0.3, 1.26, -3.9), vec3(0.0, 0.88, 0.0), 0.40, Motion::Play(MoveState::Melee)),
+    ("slide", vec3(-2.2, 1.51, 3.85), vec3(0.0, 0.44, 0.33), 0.24, Motion::Play(MoveState::Slide)),
+    ("slide_side", vec3(6.2, 0.93, 0.09), vec3(0.0, 0.44, 0.14), 0.24, Motion::Play(MoveState::Slide)),
+    ("guard", vec3(1.27, 1.56, 3.72), vec3(0.0, 0.85, 0.0), 0.16, Motion::Play(MoveState::Guard)),
+    ("guard_side", vec3(3.90, 1.53, 0.4), vec3(0.0, 0.85, 0.0), 0.28, Motion::Play(MoveState::Guard)),
+    ("counter", vec3(-2.74, 1.42, 3.25), vec3(0.0, 0.87, 0.30), 0.18, Motion::Play(MoveState::Melee)),
+    ("counter_side", vec3(-4.55, 1.29, 0.0), vec3(0.0, 0.87, 0.21), 0.18, Motion::Play(MoveState::Melee)),
+    ("air_kick", vec3(-3.25, 1.59, 3.47), vec3(0.0, 0.95, 0.28), 0.20, Motion::Play(MoveState::AirKick)),
+    ("air_side", vec3(5.66, 1.10, 0.02), vec3(0.0, 0.95, 0.22), 0.20, Motion::Play(MoveState::AirKick)),
+    ("victory", vec3(0.1, 1.66, 1.32), vec3(0.0, 1.51, 0.0), 3.6, Motion::Play(MoveState::Victory)),
+    ("think_side", vec3(-1.45, 1.48, 0.21), vec3(0.0, 1.39, 0.0), 1.2, Motion::Play(MoveState::Ground)),
+    ("think_alt", vec3(1.45, 1.48, 0.21), vec3(0.0, 1.39, 0.0), 2.2, Motion::Play(MoveState::Ground)),
 ];
 
 #[derive(Clone, Copy, PartialEq)]
 enum Motion {
     Stand,
-    Smile,
+    Expression,
     Run,
     Turn,
     Fall,
+    Bind,
+    Aim,
+    Play(MoveState),
 }
 
 fn bone(name: &str) -> usize {
     BONE_NAMES.iter().position(|b| *b == name).unwrap()
 }
 
-fn pose(motion: Motion, t: f32) -> Pose {
+fn pose(motion: Motion) -> Pose {
     let mut p = Pose::default();
+    if motion == Motion::Bind { return p; }
     let mut set = |name: &str, x: f32, y: f32, z: f32| p.rot[bone(name)] = Quat::from_euler(glam::EulerRot::YXZ, y, x, z);
     set("leftUpperArm", 0.0, 0.0, -1.22);
     set("rightUpperArm", 0.0, 0.0, 1.22);
     set("leftLowerArm", 0.0, -0.25, 0.0);
     set("rightLowerArm", 0.0, 0.25, 0.0);
     match motion {
-        Motion::Stand | Motion::Smile | Motion::Turn => {
+        Motion::Stand | Motion::Expression | Motion::Turn => {
             set("rightUpperLeg", -0.06, 0.0, -0.05);
             set("leftUpperLeg", 0.04, 0.1, 0.05);
         }
-        Motion::Run => {
-            let s = (t * 11.0).sin();
-            set("spine", 0.16, 0.0, 0.0);
-            set("leftUpperLeg", -0.9 * s, 0.0, 0.0);
-            set("rightUpperLeg", 0.9 * s, 0.0, 0.0);
-            set("leftLowerLeg", 0.6 + 0.5 * s, 0.0, 0.0);
-            set("rightLowerLeg", 0.6 - 0.5 * s, 0.0, 0.0);
-            set("leftUpperArm", 0.7 * s, 0.0, -1.15);
-            set("rightUpperArm", -0.7 * s, 0.0, 1.15);
-            set("leftLowerArm", 0.0, -1.3, 0.0);
-            set("rightLowerArm", 0.0, 1.3, 0.0);
-        }
-        Motion::Fall => {
-            set("spine", 0.2, 0.0, 0.0);
-            set("leftUpperLeg", -0.7, 0.0, 0.0);
-            set("leftLowerLeg", 1.1, 0.0, 0.0);
-            set("rightLowerLeg", 0.5, 0.0, 0.0);
-            set("leftUpperArm", 0.0, 0.0, 0.3);
-            set("rightUpperArm", 0.0, 0.0, -0.1);
-        }
+        _ => unreachable!(),
     }
     p
 }
@@ -78,7 +93,7 @@ fn pose(motion: Motion, t: f32) -> Pose {
 /// Root transform; the camera follows the position.
 fn root(motion: Motion, t: f32) -> (Vec3, Quat) {
     match motion {
-        Motion::Stand | Motion::Smile => (Vec3::ZERO, Quat::IDENTITY),
+        Motion::Stand | Motion::Expression | Motion::Bind | Motion::Play(_) | Motion::Aim => (Vec3::ZERO, Quat::IDENTITY),
         Motion::Run => (vec3(0.0, 0.0, 6.0 * t), Quat::IDENTITY),
         Motion::Turn => (Vec3::ZERO, Quat::from_rotation_y(((t - 1.0) * 9.0).clamp(0.0, 3.1))),
         Motion::Fall => (vec3(0.0, 6.0 * t - 9.0 * t * t + 4.0, 3.0 * t), Quat::IDENTITY),
@@ -105,11 +120,28 @@ fn light(frame: &mut Frame, canopy: MeshId, name: &str) {
     }
 }
 
-fn ground(gpu: &Gpu, r: &mut Renderer) -> MeshId {
-    let mat = r.add_material(gpu, &Material { color: vec4(0.55, 0.66, 0.45, 1.0), double_sided: true, ..Default::default() });
-    let corner = |x: f32, z: f32| Vertex { pos: [x * 60.0, 0.0, z * 60.0], normal: [0.0, 1.0, 0.0], uv: [0.0; 2], color: [255, 255, 255, 0] };
-    let verts = vec![corner(-1.0, -1.0), corner(-1.0, 1.0), corner(1.0, 1.0), corner(1.0, -1.0)];
-    r.add_mesh(gpu, &MeshData { verts, indices: vec![0, 1, 2, 0, 2, 3], parts: vec![Part { start: 0, count: 6, mat }] })
+fn ground(gpu: &Gpu, r: &mut Renderer, studio: bool) -> MeshId {
+    let color = if studio { vec4(0.95, 0.95, 1.0, 1.0) } else { vec4(0.55, 0.66, 0.45, 1.0) };
+    let shading = if studio { Shading::Unlit } else { Shading::Toon };
+    let mat = r.add_material(gpu, &Material { color, shading, double_sided: true, ..Default::default() });
+    let corner = |x, y, z| Vertex { pos: [x, y, z], normal: [0.0, 1.0, 0.0], uv: [0.0; 2], color: [255, 255, 255, 0] };
+    let z = if studio { -2.5 } else { -60.0 };
+    let mut verts = vec![corner(-60.0, 0.0, z), corner(-60.0, 0.0, 60.0), corner(60.0, 0.0, 60.0), corner(60.0, 0.0, z)];
+    let mut indices = vec![0, 1, 2, 0, 2, 3];
+    if studio {
+        // A seamless backdrop that turns with the camera for side-by-side comparisons.
+        let (mut a, mut b) = (0, 3);
+        for k in 1..=13 {
+            let theta = (k as f32 / 12.0).min(1.0) * std::f32::consts::FRAC_PI_2;
+            let height = if k == 13 { 12.0 } else { 2.0 * (1.0 - theta.cos()) };
+            let next = verts.len() as u32;
+            verts.extend([-60.0, 60.0].map(|x| corner(x, height, z - 2.0 * theta.sin())));
+            indices.extend([next, a, b, next, b, next + 1]);
+            (a, b) = (next, next + 1);
+        }
+    }
+    let parts = vec![Part { start: 0, count: indices.len() as u32, mat }];
+    r.add_mesh(gpu, &MeshData { verts, indices, parts })
 }
 
 #[test]
@@ -117,31 +149,96 @@ fn renders_portraits() {
     let out = std::env::var("KAIA_DEMO").ok();
     let only = std::env::var("KAIA_SHOTS").unwrap_or_default();
     let sun = std::env::var("KAIA_LIGHT").unwrap_or_default();
-    let size = if out.is_some() { (620, 900) } else { (64, 96) };
+    let studio = sun == "studio";
+    let size = if out.is_none() { (64, 96) } else if studio { (1240, 1800) } else { (620, 900) };
     let Ok(gpu) = Gpu::new(None, size) else { return eprintln!("no GPU: skipped") };
     let mut r = Renderer::new(&gpu, Quality::High);
     let mut kaia = Kaia::new(&gpu, &mut r);
-    let floor = ground(&gpu, &mut r);
-    let count = if out.is_some() { SHOTS.len() } else { 1 };
-    for (name, eye, target, seconds, motion) in SHOTS.into_iter().take(count) {
+    let floor = ground(&gpu, &mut r, studio);
+    let mut gear = std::env::var_os("KAIA_GEAR").map(|_| crate::combat::Combat::new(&gpu, &mut r));
+    let rest = Face::default();
+    let expressions = [
+        ("neutral", rest),
+        ("smile", Face { fun: 0.85, ..rest }),
+        ("wink", Face { fun: 0.75, wink: 1.0, ..rest }),
+        ("surprise", Face { surprised: 0.9, mouth_o: 0.57, ..rest }),
+        ("annoyed", Face { angry: 0.95, blink: 0.22, ..rest }),
+        ("thoughtful", Face { thoughtful: 0.94, ..rest }),
+        ("happy", Face { joy: 1.0, ..rest }),
+        ("sad", Face { sorrow: 0.82, blink: 0.17, ..rest }),
+        ("determined", Face { angry: 0.65, mouth_a: 0.40, ..rest }),
+    ];
+    let portraits = expressions.map(|(name, _)| if name == "thoughtful" {
+        (name, vec3(-0.18, 1.57, 1.00), vec3(0.0, 1.51, 0.0), 2.15, Motion::Play(MoveState::Ground))
+    } else {
+        (name, vec3(-0.18, 1.57, 1.00), vec3(0.0, 1.545, 0.0), 1.0, Motion::Expression)
+    });
+    let views = ["view0", "view45", "view90", "view135", "view180", "view225", "view270", "view315"];
+    let turnaround: Vec<_> = views.iter().enumerate().map(|(i, &name)| {
+        let eye = yaw_dir(-(i as f32) * std::f32::consts::FRAC_PI_4) * 3.84 + Vec3::Y * 0.98;
+        (name, eye, vec3(0.0, 0.875, 0.0), 1.0, Motion::Stand)
+    }).collect();
+    let shots = SHOTS.iter().chain(&portraits).chain(&turnaround);
+    for &(name, eye, target, seconds, motion) in shots.take(if out.is_some() { usize::MAX } else { 1 }) {
         if !only.is_empty() && !only.split(',').any(|o| o == name) {
             continue;
         }
         kaia.reset_physics();
-        let smile = Face { fun: 0.8, mouth_a: 0.25, ..Default::default() };
-        let face = if motion == Motion::Smile { smile } else { Face::default() };
+        kaia.look_at(None);
+        let mut anim = Animator::new();
+        let face = expressions.iter().find(|e| e.0 == name).map_or(rest, |e| e.1);
+        if matches!(name, "thoughtful" | "think_side" | "think_alt") {
+            anim.preview_thought(name == "think_alt");
+        }
         let steps = (seconds * 60.0) as u32;
         for n in 0..=steps {
             let t = n as f32 / 60.0;
             let (pos, rot) = root(motion, t);
-            kaia.update(1.0 / 60.0, pos, rot, &pose(motion, t), &face, vec3(1.2, 0.0, 0.4));
+            let mut input = AnimInput { t, ..Default::default() };
+            match motion {
+                Motion::Run => { input.speed = 6.0; input.local_vel = vec2(0.0, 6.0); }
+                Motion::Fall => { input.state = MoveState::Fall; input.vy = 6.0 - t * 18.0; }
+                Motion::Aim => { input.aim = Some(vec3(-0.7, 1.45, 8.0)); input.look_at = input.aim; }
+                Motion::Play(state) => {
+                    input.state = state;
+                    input.combo = match name { "roundhouse" => 1, "counter" | "counter_side" => 3, "spin" | "spin_side" | "spin_back" => 2, _ => 0 };
+                    if state == MoveState::LedgeHang { input.hands = Some([vec3(0.2, 1.95, 0.34), vec3(-0.2, 1.95, 0.34)]); }
+                }
+                _ => {
+                    let mut p = pose(motion);
+                    p.rot[bone("head")] = face.tilt();
+                    kaia.update(1.0 / 60.0, pos, rot, &p, &face, vec3(1.2, 0.0, 0.4));
+                    continue;
+                }
+            }
+            anim.update(1.0 / 60.0, pos, rot, &input);
+            kaia.hang_at(&input, rot);
+            kaia.look_at(input.look_at);
+            kaia.update(1.0 / 60.0, pos, rot, &anim.pose, &anim.face, vec3(1.2, 0.0, 0.4));
+            if matches!(name, "wet" | "wet_back" | "wade") {
+                let surface = if name == "wade" { 0.89 } else { 1.8 };
+                // Photograph her shortly after she steps out of the water.
+                let water = (n + 20 < steps).then_some(|p: Vec3| if p.y <= surface { 1.0 } else { 0.0 });
+                let _ = kaia.water(1.0 / 60.0, Vec3::X, water);
+            }
         }
         let (pos, _) = root(motion, seconds);
         let mut frame = Frame { player_pos: pos, ..Default::default() };
         light(&mut frame, floor, &sun);
-        frame.camera = Camera { eye: eye + pos, target: target + pos, fov_y: 0.46, ..Default::default() };
-        frame.draws.push(Draw::new(floor, Mat4::IDENTITY));
+        frame.camera = Camera { eye: eye + pos, target: target + pos, fov_y: if target.y < 1.0 && target.y > 0.8 { 0.51 } else { 0.46 }, ..Default::default() };
+        let backdrop = if studio {
+            let yaw = eye.x.atan2(eye.z);
+            frame.env.sun_dir = -(yaw_dir(yaw + 0.55) * 0.8 + Vec3::Y * 0.6);
+            frame.env.fog_density = 0.0;
+            Mat4::from_rotation_translation(Quat::from_rotation_y(yaw), pos)
+        } else { Mat4::IDENTITY };
+        frame.draws.push(Draw::new(floor, backdrop));
         frame.skinned.push(kaia.draw(0.0));
+        if let Some(combat) = &mut gear {
+            combat.armed = anim.armed;
+            combat.aim = (motion == Motion::Aim).then_some(vec3(-0.7, 1.45, 8.0));
+            combat.draw(&kaia, &crate::player::Player::new(pos, 0.0), &mut frame);
+        }
         let tex = gpu.offscreen();
         r.render(&gpu, &tex.create_view(&Default::default()), &frame);
         if let Some(dir) = &out {

@@ -73,6 +73,7 @@ pub struct Thumbs {
     fingers: Vec<Finger>,
     /// Centre of the floating stick; it follows a thumb that drifts away.
     stick: Vec2,
+    sprint: bool,
     drag: Vec2,
     buttons: Buttons,
     layout: Layout,
@@ -153,6 +154,7 @@ impl Thumbs {
         match role {
             Role::Stick => {
                 self.stick = pos;
+                self.sprint = false;
                 None
             }
             Role::Look => {
@@ -172,6 +174,7 @@ impl Thumbs {
                 match a {
                     Action::Aim => (self.aim_on, self.linger) = (!self.aim_on, 0.0),
                     Action::Jump | Action::Dodge => self.crouch_on = false,
+                    Action::Slide | Action::Guard => (self.crouch_on, self.linger) = (false, 0.0),
                     // Striking while she aims lets the focus loose, so the shots before it must not count as aiming.
                     Action::Melee => self.linger = 0.0,
                     _ => {}
@@ -212,6 +215,17 @@ impl Thumbs {
             Role::Look => self.drag += delta,
             Role::Stick => {
                 let away = pos - self.stick;
+                // Leave a second ring beyond the ordinary run. Pulling back
+                // below the first ring releases it without lifting the thumb.
+                if away.length() < touch::STICK_RADIUS * 0.86 {
+                    self.sprint = false;
+                    f.start = self.stick;
+                } else if pos.distance(f.start) >= touch::STICK_RADIUS * 1.38 {
+                    // Pushing beyond the ring leaves the aim assist after
+                    // a shot. A held trigger or explicit aim still wins.
+                    if !self.sprint { self.linger = 0.0; }
+                    self.sprint = true;
+                }
                 self.stick += away - away.clamp_length_max(touch::STICK_RADIUS);
             }
             Role::Edge { left } => {
@@ -267,6 +281,7 @@ impl Thumbs {
     pub fn up(&mut self, id: u64, cancelled: bool) -> Option<Cue> {
         let i = self.fingers.iter().position(|f| f.id == id)?;
         let f = self.fingers.remove(i);
+        if f.role == Role::Stick { self.sprint = false; }
         let Role::Button { at, want, act } = f.role else {
             return None;
         };
@@ -349,7 +364,7 @@ impl Thumbs {
             touch::everything()
         } else {
             let fight = self.fight > 0.0;
-            touch::wanted(&Situation { fight, ..*s }, self.crouch_on)
+            touch::wanted(&Situation { fight, ..*s }, self.crouch_on, self.push().length() >= 0.48)
         };
         for (slot, want) in self.buttons.iter_mut().zip(want) {
             slot.update(dt, want);
@@ -368,6 +383,7 @@ impl Thumbs {
     pub fn aiming(&self) -> bool {
         self.aim_on || self.linger > 0.0 || self.firing()
     }
+    pub fn sprinting(&self) -> bool { self.sprint && self.stick().is_some() }
     pub fn crouching(&self) -> bool {
         self.crouch_on
     }
@@ -635,6 +651,27 @@ mod tests {
         t.up(1, false);
         wait(&mut t, 1.0, &FIGHT);
         assert!(!t.aiming());
+    }
+
+    #[test]
+    fn a_sprint_after_a_shot_immediately_drops_only_automatic_aim() {
+        let mut t = during(FIGHT);
+        let start = vec2(215.0, 552.0);
+        t.down(1, start, W);
+        t.down(2, at(ATTACK), W);
+        t.up(2, false);
+        t.moved(1, start - Vec2::Y * touch::STICK_RADIUS);
+        assert!(t.aiming());
+        t.moved(1, start - Vec2::Y * 120.0);
+        assert!(!t.aiming() && t.sprinting());
+        t.down(2, at(ATTACK), W);
+        assert!(t.aiming());
+        t.up(2, false);
+        let center = t.stick().unwrap().0;
+        t.moved(1, center);
+        t.aim_on = true;
+        t.moved(1, center - Vec2::Y * 120.0);
+        assert!(t.aiming() && t.sprinting());
     }
 
     #[test]

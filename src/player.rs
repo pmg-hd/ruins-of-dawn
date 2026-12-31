@@ -9,6 +9,8 @@ use crate::{
         physics::{ColId, Moved, Physics, Surface},
     },
 };
+mod agility;
+pub use agility::{Agility, PARRY, RECOVER_AT};
 use glam::FloatExt as _;
 use std::f32::consts::{PI, TAU};
 
@@ -212,6 +214,7 @@ pub struct Player {
     pub gems: u32,
     pub secrets: u32,
     pub invulnerable: f32,
+    pub agility: Agility,
     pub anim: AnimInput,
     /// Grapple end while active.
     pub rope: Option<Vec3>,
@@ -309,6 +312,7 @@ impl Player {
             gems: 0,
             secrets: 0,
             invulnerable: 0.0,
+            agility: Agility::default(),
             anim: AnimInput::default(),
             rope: None,
             prompt: None,
@@ -367,6 +371,7 @@ impl Player {
         let c = &mut Ctx { dt, i, wish: cam * mv.y + right_of(cam) * mv.x, cam, aim, w, ph, ev };
         let before = self.body();
         self.timers(c);
+        self.agility.begin(c, self.grounded);
         if self.alive() {
             self.anytime(c)
         }
@@ -381,6 +386,7 @@ impl Player {
             Act::Use { id, kind, done } => self.using(c, id, kind, done),
         }
         self.settle(c, before);
+        self.agility.finish(dt, flat(self.body() - before).length(), self.state == MoveState::Guard);
         self.prompt = if self.alive() { self.find_prompt(c) } else { None };
         self.fill_anim(c);
     }
@@ -461,7 +467,7 @@ impl Player {
     /// She is falling and will land badly unless she rolls. `floor`: metres left to the ground.
     pub fn falls_hard(&self, floor: f32) -> bool {
         let fallen = self.peak - self.pos.y;
-        self.state == MoveState::Fall && fallen > 0.9 && (HARD_FALL..DEADLY_FALL).contains(&(fallen + floor))
+        matches!(self.state, MoveState::Fall | MoveState::AirKick) && fallen > 0.9 && (HARD_FALL..DEADLY_FALL).contains(&(fallen + floor))
     }
 
     fn die(&mut self, ev: &mut Vec<Event>) {
@@ -479,6 +485,7 @@ impl Player {
         if self.invulnerable > 0.0 || !self.alive() || amount <= 0.0 {
             return;
         }
+        self.agility.interrupt();
         self.hp = (self.hp - amount).max(0.0);
         self.invulnerable = 0.8;
         ev.extend([Event::Sfx(Sfx::Hurt, self.pos), Event::Shake(0.25 + amount), Event::Rumble(0.6, 0.2)]);
@@ -519,6 +526,14 @@ impl Player {
     fn free(&mut self, c: &mut Ctx) {
         match self.state {
             MoveState::Dodge => self.dodge(c),
+            MoveState::Slide => self.slide(c),
+            MoveState::Guard => self.defend(c),
+            MoveState::AirKick => {
+                self.fly(c);
+                if self.state == MoveState::AirKick && self.t >= 0.43 {
+                    self.set(if self.vel.y > 0.0 { MoveState::Jump } else { MoveState::Fall })
+                }
+            }
             MoveState::Hurt => {
                 self.glide(c, 6.0);
                 if self.hurt_t <= 0.0 {
@@ -552,6 +567,7 @@ impl Player {
         if self.dodge_buf > 0.0 && self.dodge_wait <= 0.0 {
             return self.start_dodge(c);
         }
+        if self.try_technique(c) { return }
         if (c.i.interact.pressed || self.interact_buf > 0.0 && self.find_usable(c.w).is_some()) && self.interact(c) {
             self.interact_buf = 0.0;
             return;
@@ -582,6 +598,9 @@ impl Player {
             STRAFE
         } else if c.i.walk.held {
             WALK
+        } else if self.agility.wants_sprint() && push > 0.75 {
+            self.agility.sprinting = true;
+            agility::SPRINT
         } else {
             RUN
         };
@@ -664,26 +683,28 @@ impl Player {
             return;
         }
         self.stride = 0.0;
-        self.foot_down(self.pos, c.ev);
+        self.foot_down(self.pos, c.w, c.ev);
     }
-    fn foot_down(&self, at: Vec3, ev: &mut Vec<Event>) {
+    fn foot_down(&self, at: Vec3, w: &World, ev: &mut Vec<Event>) {
         let grass = self.surface == Surface::Grass;
         if !self.crouching {
             ev.push(Event::Sfx(if grass { Sfx::StepGrass } else { Sfx::StepStone }, at))
         }
-        if self.speed > 4.0 && !grass {
+        if let Some(p) = w.splash(at) {
+            ev.push(Event::Burst(Burst::Splash, p, Vec3::Y))
+        } else if self.speed > 4.0 && !grass {
             ev.push(Event::Burst(Burst::Dust, at, -flat(self.vel).normalize_or_zero() * 0.3))
         }
     }
-    /// Steps heard exactly when the animation plants a foot (`Animator::footsteps`: 0 left, 1 right). Once the game calls this,
+    /// Steps heard exactly where and when the animation plants a foot. Once the game calls this,
     /// the steps counted by distance stop.
-    pub fn animated_footsteps(&mut self, feet: &[u8], ev: &mut Vec<Event>) {
+    pub fn animated_footsteps(&mut self, feet: impl Iterator<Item = Vec3>, w: &World, ev: &mut Vec<Event>) {
         self.animated_steps = true;
         if !self.grounded || self.speed < 0.3 {
             return;
         }
-        for f in feet {
-            self.foot_down(self.pos + right_of(yaw_dir(self.yaw)) * if *f == 0 { -0.1 } else { 0.1 }, ev)
+        for foot in feet {
+            self.foot_down(foot, w, ev)
         }
     }
 
@@ -708,12 +729,14 @@ impl Player {
         self.coyote = COYOTE;
         self.peak = self.pos.y;
         self.jumped = false;
-        self.vel += flat(self.carrier);
+        // The level's reachable gaps are authored for a running takeoff.
+        self.vel = self.vel.clamp_length_max(RUN) + flat(self.carrier);
         self.set(MoveState::Fall);
     }
 
     fn jump(&mut self, c: &mut Ctx) {
         (self.jump_buf, self.coyote) = (0.0, 0.0);
+        if self.grounded { self.vel = flat(self.vel).clamp_length_max(RUN); }
         // A tap on glass is too short to hold the button on purpose: every jump goes to full height.
         self.committed = c.i.device == Device::Touch || self.leaps_at_something(c);
         let up = (2.0 * G_UP * JUMP_HEIGHT).sqrt();
@@ -855,7 +878,10 @@ impl Player {
         let roll = self.dodge_buf > 0.0 && fall < DEADLY_FALL;
         let burst = if self.surface == Surface::Grass { Burst::Leaves } else { Burst::Dust };
         if fall > 0.5 {
-            c.ev.push(Event::Burst(burst, self.pos, Vec3::Y * 0.2))
+            c.ev.push(match c.w.splash(self.pos) {
+                Some(p) => Event::Burst(Burst::Splash, p, Vec3::Y),
+                None => Event::Burst(burst, self.pos, Vec3::Y * 0.2),
+            })
         }
         if damage > 0.0 {
             self.hp = (self.hp - damage * if roll { 0.5 } else { 1.0 }).max(0.0);
@@ -899,6 +925,7 @@ impl Player {
         if self.t > 0.12 && self.grounded && self.dodge_buf > 0.0 && self.dodge_wait <= 0.0 {
             return self.start_dodge(c);
         }
+        if self.t >= 0.12 && self.grounded && self.try_technique(c) { return }
         if self.t > 0.55 {
             self.set(if self.grounded { MoveState::Ground } else { MoveState::Fall })
         }
@@ -920,7 +947,10 @@ impl Player {
         self.crouching = true;
         self.set(MoveState::Dodge);
         c.sfx(Sfx::Dodge, self.pos);
-        c.ev.push(Event::Burst(Burst::Dust, self.pos, -self.dodge_dir * 0.6));
+        c.ev.push(match c.w.splash(self.pos) {
+            Some(p) => Event::Burst(Burst::Splash, p, Vec3::Y),
+            None => Event::Burst(Burst::Dust, self.pos, -self.dodge_dir * 0.6),
+        });
     }
     fn dodge(&mut self, c: &mut Ctx) {
         let k = self.t / DODGE_TIME;
@@ -2227,17 +2257,7 @@ mod tests {
                 self.held.mv = vec2(mv.0, mv.1);
                 self.ph.step(DT);
                 self.p.update(DT, &self.held.clone(), self.cam, self.aim, &mut self.w, &mut self.ph, &mut self.ev);
-                for b in [
-                    &mut self.held.jump,
-                    &mut self.held.dodge,
-                    &mut self.held.interact,
-                    &mut self.held.grapple,
-                    &mut self.held.crouch,
-                    &mut self.held.heal,
-                ] {
-                    b.pressed = false;
-                    b.released = false
-                }
+                self.held.consume();
                 assert!(self.p.pos.is_finite() && self.p.vel.is_finite() && self.p.rot().is_finite());
                 assert_eq!(self.p.anim.state, self.p.state);
                 if self.seen.last() != Some(&self.p.state) {
@@ -2282,6 +2302,119 @@ mod tests {
     fn grapple(i: &mut Input) -> &mut Btn {
         &mut i.grapple
     }
+    const FORWARD: (f32, f32) = (0.0, 1.0);
+    fn sprint(i: &mut Input) -> &mut Btn { &mut i.sprint }
+    fn slide(i: &mut Input) -> &mut Btn { &mut i.slide }
+    fn guard(i: &mut Input) -> &mut Btn { &mut i.guard }
+
+    #[test]
+    fn sprint_has_a_budget_a_rest_and_a_second_wind() {
+        let mut r = Rig::new(Vec3::ZERO);
+        r.press(sprint).run(60, (0.0, 0.0));
+        assert_eq!(r.p.agility.stamina, 1.0);
+        r.run(60, FORWARD);
+        assert!(r.p.agility.sprinting && (r.p.vel.z - agility::SPRINT).abs() < 0.02);
+        r.run(235, FORWARD);
+        assert!(r.p.agility.exhausted && r.p.agility.stamina < 0.01);
+        assert!((r.p.vel.z - RUN).abs() < 0.01);
+        r.run(52, FORWARD);
+        assert!(r.p.agility.exhausted && r.p.agility.stamina > 0.08);
+        r.run(78, FORWARD);
+        assert!(r.p.agility.sprinting && !r.p.agility.exhausted);
+        r.let_go(sprint).run(240, (0.0, 0.0));
+        assert_eq!(r.p.agility.stamina, 1.0);
+    }
+
+    #[test]
+    fn sprint_modes_and_reset() {
+        let mut r = Rig::new(Vec3::ZERO);
+        r.p.agility.configure(SprintMode::Toggle);
+        r.press(sprint).run(1, FORWARD).let_go(sprint).run(30, FORWARD);
+        assert!(r.p.agility.sprinting);
+        r.press(sprint).run(20, FORWARD);
+        assert_eq!(r.p.vel.z, RUN);
+        r.p.agility.configure(SprintMode::Off);
+        r.press(sprint).run(30, FORWARD);
+        assert!(!r.p.agility.sprinting && r.p.vel.z == RUN);
+        r.p.agility.configure(SprintMode::Hold);
+        r.run(30, FORWARD);
+        assert!(r.p.agility.sprinting);
+        r.p.respawn(Vec3::ZERO, 0.0);
+        assert!(!r.p.agility.wants_sprint() && r.p.agility.stamina == 1.0);
+    }
+
+    #[test]
+    fn holding_sprint_into_stone_can_recover_energy() {
+        let mut r = Rig::new(Vec3::ZERO);
+        r.solid(vec3(-3.0, -0.1, 3.0), vec3(3.0, 4.0, 3.25));
+        r.press(sprint).run(32, FORWARD);
+        assert!(!r.p.agility.sprinting && r.p.agility.stamina < 1.0);
+        r.run(110, FORWARD);
+        assert!(r.p.pos.z < 3.0);
+        assert_eq!(r.p.agility.stamina, 1.0);
+    }
+
+    #[test]
+    fn slide_is_ready_only_after_both_recovery_and_recharge() {
+        let mut r = Rig::new(Vec3::ZERO);
+        let still = (0.0, 0.0);
+        assert_eq!(r.p.agility.slide_recharge(), None);
+        r.press(slide).run(1, still).let_go(slide);
+        assert_eq!(r.p.agility.slide_recharge(), Some(0.0));
+        r.run(24, still);
+        assert!((0.48..0.54).contains(&r.p.agility.slide_recharge().unwrap()));
+        r.run(24, still);
+        assert_eq!(r.p.agility.slide_recharge(), None);
+        r.p.agility.stamina = 0.18;
+        r.press(slide).run(58, still).let_go(slide);
+        assert!(r.p.agility.exhausted && r.p.agility.slide_recharge().is_some());
+        r.press(slide).run(1, still).let_go(slide);
+        assert_ne!(r.p.state, MoveState::Slide);
+        r.run(63, still);
+        assert_eq!(r.p.agility.slide_recharge(), None);
+    }
+
+    #[test]
+    fn slide_has_a_low_capsule_and_cannot_jump_into_a_ceiling() {
+        let mut r = Rig::new(Vec3::ZERO);
+        r.solid(vec3(-1.0, 1.10, 1.1), vec3(1.0, 1.45, 4.7));
+        r.press(slide).run(11, FORWARD);
+        assert_eq!(r.p.state, MoveState::Slide);
+        assert!(r.p.crouching && r.p.invulnerable == 0.0);
+        r.press(jump).run(26, FORWARD);
+        assert!(r.p.crouching && r.p.on_ground() && (3.5..4.7).contains(&r.p.pos.z), "{:?}", r.p.pos);
+        r.run(65, FORWARD);
+        assert!(!r.p.crouching && r.p.pos.z > 5.0);
+    }
+
+    #[test]
+    fn slide_stops_at_stone_and_can_chain_into_a_normal_jump() {
+        let mut r = Rig::new(Vec3::ZERO);
+        r.solid(vec3(-2.0, -0.1, 2.1), vec3(2.0, 2.1, 2.2));
+        r.press(slide).run(28, FORWARD);
+        assert!(r.p.pos.z < 1.81 && r.p.state != MoveState::Slide);
+        for action in [slide as fn(&mut Input) -> &mut Btn, sprint] {
+            let mut r = Rig::new(Vec3::ZERO);
+            r.press(action).run(16, FORWARD).press(jump).run(1, FORWARD);
+            assert!(r.p.state == MoveState::Jump && r.p.vel.z <= RUN && !r.p.crouching);
+        }
+    }
+
+    #[test]
+    fn parry_window_is_directional_and_does_not_repeat_while_held() {
+        let mut r = Rig::new(Vec3::ZERO);
+        r.press(guard).run(2, FORWARD);
+        assert_eq!(r.p.intercept(-Vec3::Z), None);
+        assert_eq!(r.p.intercept(Vec3::Z), Some(true));
+        assert_eq!(r.p.intercept(Vec3::Z), Some(false));
+        r.run(60, FORWARD);
+        assert_eq!(r.p.intercept(Vec3::Z), Some(false));
+        assert!(r.p.agility.stamina < 0.80);
+        r.p.agility.stamina = 0.12;
+        assert_eq!(r.p.intercept(Vec3::Z), None);
+        assert!(r.p.agility.exhausted);
+    }
+
     fn heal(i: &mut Input) -> &mut Btn {
         &mut i.heal
     }

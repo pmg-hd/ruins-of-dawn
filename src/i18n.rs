@@ -1,38 +1,59 @@
 //! Localised text. Code only ever holds keys; strings live in `assets/i18n/<code>.json`.
 use std::{collections::HashMap, sync::{LazyLock, atomic::{AtomicU8, Ordering}}};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)] pub enum Lang { #[default] En, Es }
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Lang {
+    #[default]
+    En,
+    /// The original Argentine translation and legacy `es` preference.
+    Es,
+    Es419,
+}
 impl Lang {
-    pub const ALL: [Lang; 2] = [Lang::En, Lang::Es];
-    pub fn code(self) -> &'static str { match self { Lang::En => "en", Lang::Es => "es" } }
+    pub const ALL: [Lang; 3] = [Lang::En, Lang::Es, Lang::Es419];
+    pub fn code(self) -> &'static str {
+        match self { Self::En => "en", Self::Es => "es-AR", Self::Es419 => "es-419" }
+    }
     /// Name of the language in that language, for the options menu.
-    pub fn native_name(self) -> &'static str { match self { Lang::En => "English", Lang::Es => "Español" } }
-    /// Accepts `es`, `es-AR`, `es_419`...
+    pub fn native_name(self) -> &'static str { t_in(self, "ui.language_name") }
+    /// Saved preferences and the command line historically used `es` for Argentina.
     pub fn from_code(c: &str) -> Option<Lang> {
-        let base = c.split(['-', '_']).next()?.to_ascii_lowercase();
-        Self::ALL.into_iter().find(|l| l.code() == base)
+        if c.eq_ignore_ascii_case("es") { return Some(Self::Es) }
+        Self::from_device(c, "")
+    }
+    /// SDL may report a language with no region. Only Argentina opts into voseo.
+    fn from_device(language: &str, country: &str) -> Option<Lang> {
+        let mut parts = language.split(['-', '_', '.', '@']);
+        let base = parts.next()?;
+        if base.eq_ignore_ascii_case("en") { return Some(Self::En) }
+        if !base.eq_ignore_ascii_case("es") { return None }
+        let ar = country.eq_ignore_ascii_case("AR") || parts.any(|p| p.eq_ignore_ascii_case("AR"));
+        Some(if ar { Self::Es } else { Self::Es419 })
     }
 }
 
 type Table = HashMap<String, String>;
-static TABLES: LazyLock<[Table; 2]> = LazyLock::new(|| Lang::ALL.map(|l| {
-    serde_json::from_slice(crate::assets::load(&format!("i18n/{}.json", l.code()))).unwrap_or_else(|e| panic!("bad locale {}: {e}", l.code()))
+type Catalogs = [Table; Lang::ALL.len()];
+static TABLES: LazyLock<Catalogs> = LazyLock::new(|| Lang::ALL.map(|l| {
+    let file = if l == Lang::Es { "es" } else { l.code() };
+    serde_json::from_slice(crate::assets::load(&format!("i18n/{file}.json"))).unwrap_or_else(|e| panic!("bad locale {}: {e}", l.code()))
 }));
 static CURRENT: AtomicU8 = AtomicU8::new(0);
 
 pub fn set(l: Lang) { CURRENT.store(l as u8, Ordering::Relaxed) }
 pub fn current() -> Lang { Lang::ALL[CURRENT.load(Ordering::Relaxed) as usize] }
 
-/// Current language, then English, then the key itself so a missing string is visible instead of fatal.
-pub fn t(key: &str) -> &str {
-    let tables: &'static [Table; 2] = &TABLES;
-    tables[current() as usize].get(key).or_else(|| tables[0].get(key)).map_or(key, |s| s.as_str())
+/// Use neutral Spanish before English for a missing regional translation.
+fn lookup<'a>(tables: &'a Catalogs, l: Lang, key: &'a str) -> &'a str {
+    if let Some(s) = tables[l as usize].get(key) { return s }
+    #[cfg(debug_assertions)]
+    if !key.is_empty() { eprintln!("missing translation ({}) for {key}", l.code()) }
+    if l == Lang::Es && let Some(s) = tables[Lang::Es419 as usize].get(key) { return s }
+    tables[Lang::En as usize].get(key).map_or(key, String::as_str)
 }
+pub fn t(key: &str) -> &str { t_in(current(), key) }
 /// Text in a given language, whatever the current one is.
-pub fn t_in(l: Lang, key: &str) -> &str {
-    let tables: &'static [Table; 2] = &TABLES;
-    tables[l as usize].get(key).map_or(key, |s| s.as_str())
-}
+pub fn t_in(l: Lang, key: &str) -> &str { lookup(&TABLES, l, key) }
 /// Replaces `{name}` placeholders: `tf("hud.gems", &[("n", "3")])`.
 pub fn tf(key: &str, args: &[(&str, &str)]) -> String {
     args.iter().fold(t(key).to_owned(), |s, (k, v)| s.replace(&format!("{{{k}}}"), v))
@@ -48,7 +69,11 @@ pub fn detect() -> Lang {
         let found = (0..n as usize).find_map(|i| {
             let l = *list.add(i);
             if l.is_null() || (*l).language.is_null() { return None }
-            Lang::from_code(&std::ffi::CStr::from_ptr((*l).language).to_string_lossy())
+            let language = std::ffi::CStr::from_ptr((*l).language).to_string_lossy();
+            let country = if (*l).country.is_null() { "".into() } else {
+                std::ffi::CStr::from_ptr((*l).country).to_string_lossy()
+            };
+            Lang::from_device(&language, &country)
         });
         SDL_free(list.cast());
         found.unwrap_or_default()
@@ -74,7 +99,7 @@ mod tests {
     }
     /// Quoted strings that look like keys, outside comments.
     fn keys_in(source: &str) -> Vec<&str> {
-        const PREFIXES: [&str; 8] = ["ui.", "game.", "say.", "hint.", "prompt.", "objective.", "enemy.", "combat."];
+        const PREFIXES: [&str; 10] = ["ui.", "game.", "say.", "hint.", "prompt.", "objective.", "enemy.", "combat.", "stealth.", "destination."];
         let code = source.lines().map(|l| l.split("//").next().unwrap_or_default());
         let quoted = code.flat_map(|l| l.split('"').skip(1).step_by(2));
         let plain = |s: &&str| s.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '.' || c == '_') && !s.ends_with('.');
@@ -100,5 +125,46 @@ mod tests {
         }
     }
     #[test]
-    fn region_codes_resolve() { assert_eq!(Lang::from_code("es-AR"), Some(Lang::Es)); assert_eq!(Lang::from_code("fr"), None) }
+    fn region_codes_resolve() {
+        for l in Lang::ALL {
+            assert_eq!(Lang::from_code(l.code()), Some(l));
+            assert_eq!(Lang::ALL.iter().filter(|other| other.native_name() == l.native_name()).count(), 1);
+        }
+        assert_eq!(Lang::from_code("es"), Some(Lang::Es));
+        assert_eq!(Lang::from_code("es-AR"), Some(Lang::Es));
+        assert_eq!(Lang::from_code("ES_419"), Some(Lang::Es419));
+        assert_eq!(Lang::from_code("es_MX"), Some(Lang::Es419));
+        assert_eq!(Lang::from_code("fr"), None);
+        assert_eq!(Lang::from_device("es", "ar"), Some(Lang::Es));
+        assert_eq!(Lang::from_device("es", ""), Some(Lang::Es419));
+        assert_eq!(Lang::from_device("es", "ES"), Some(Lang::Es419));
+        assert_eq!(Lang::from_device("en", "AR"), Some(Lang::En));
+    }
+
+    #[test]
+    fn every_destination_has_a_card_without_fallback() {
+        for lang in Lang::ALL {
+            let table = &TABLES[lang as usize];
+            let places = (0..=10).map(|id| format!("{id:02}")).chain(["court".to_owned()]);
+            for id in places {
+                for field in ["title", "region", "teaser", "relic"] {
+                    let key = format!("destination.{id}.{field}");
+                    assert!(table.contains_key(&key), "{lang:?} lacks {key}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn spanish_fallback_is_one_way() {
+        let mut tables = Catalogs::default();
+        fn get(t: &Catalogs, l: Lang) -> &str { lookup(t, l, "sample") }
+        tables[Lang::Es419 as usize].insert("sample".into(), "neutral".into());
+        assert_eq!(get(&tables, Lang::En), "sample");
+        tables[Lang::En as usize].insert("sample".into(), "English".into());
+        assert_eq!(get(&tables, Lang::Es), "neutral");
+        tables[Lang::Es419 as usize].clear();
+        assert_eq!(get(&tables, Lang::Es), "English");
+        assert_eq!(get(&tables, Lang::Es419), "English");
+    }
 }

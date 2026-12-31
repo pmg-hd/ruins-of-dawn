@@ -103,6 +103,7 @@ impl Ui {
             Item::Grass => v.set_grass(next(&QUALITIES, v.grass(), step)),
             Item::Shafts => v.toggle_shafts(),
             Item::InvertY => s.invert_y = !s.invert_y,
+            Item::Sprint => s.sprint = next(&[SprintMode::Hold, SprintMode::Toggle, SprintMode::Off], s.sprint, step),
             Item::TouchButtons => {
                 s.touch = next(&[TouchLayout::Minimal, TouchLayout::Full], s.touch, step)
             }
@@ -112,6 +113,7 @@ impl Ui {
                 s.stick = next(&VIEWS, s.stick, step)
             }
             Item::Language => s.lang = next(&Lang::ALL, s.lang, step),
+            Item::ReducedMotion => s.reduced_motion = !s.reduced_motion,
             Item::Subtitles => {
                 const SIZES: [TextSize; 3] = [TextSize::Normal, TextSize::Large, TextSize::Huge];
                 s.subtitles = next(&SIZES, s.subtitles, step)
@@ -225,6 +227,7 @@ impl Ui {
             Item::Sensitivity => return format!("{:.1}", s.sensitivity),
             _ if item.is_slider() => return percent(self.amount(item)),
             Item::Language => return s.lang.native_name().into(),
+            Item::ReducedMotion => switch(s.reduced_motion),
             Item::FrameLimit => match self.frame_limit() {
                 0 => "ui.limit.none",
                 n => return tf("ui.fps", &[("n", &n.to_string())]),
@@ -246,6 +249,11 @@ impl Ui {
             },
             Item::Shafts => switch(v.shafts()),
             Item::InvertY => switch(s.invert_y),
+            Item::Sprint => match s.sprint {
+                SprintMode::Hold => "ui.sprint.hold",
+                SprintMode::Toggle => "ui.sprint.toggle",
+                SprintMode::Off => "ui.sprint.off",
+            },
             Item::TouchButtons => match s.touch {
                 TouchLayout::Minimal => "ui.touch.minimal",
                 TouchLayout::Full => "ui.touch.full",

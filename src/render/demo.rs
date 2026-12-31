@@ -233,7 +233,7 @@ fn mannequin(gpu: &Gpu, r: &mut Renderer, skin: MatId, hair: MatId, cloth: MatId
     let data = SkinnedMeshData { verts: b.0.verts.iter().map(rigid).collect(), indices: b.0.indices, parts: b.0.parts, morphs: vec![smile], joints: 1 };
     let mesh = r.add_skinned(gpu, &data);
     let yaw = 2.6;
-    SkinnedDraw { mesh, palette: vec![Mat4::from_rotation_y(yaw)], morphs: vec![0.5], head_fwd: yaw_dir(yaw), flash: 0.0, dissolve: 0.0 }
+    SkinnedDraw { mesh, palette: vec![Mat4::from_rotation_y(yaw)], morphs: vec![0.5], head_fwd: yaw_dir(yaw), flash: 0.0, dissolve: 0.0, wet: None }
 }
 
 #[test]

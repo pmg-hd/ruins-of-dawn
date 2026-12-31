@@ -626,7 +626,6 @@ impl Renderer {
             self.store.skinned[item.mesh].blend_morphs(gpu, item.slot, &f.skinned[item.source].morphs);
         }
         let encode = if gpu.format.has_srgb_suffix() { 0.0 } else { 1.0 };
-        let aspect = gpu.size.0 as f32 / gpu.size.1.max(1) as f32;
         let pf = &mut self.per_frame;
         pf.globals.write(gpu, &[*globals]);
         pf.backdrop_globals.write(gpu, &[globals.with(outside)]);
@@ -637,7 +636,7 @@ impl Renderer {
         pf.particles.write(gpu, &scene.particles);
         pf.write_skins(gpu, &self.layouts, &scene.skins);
         pf.ui_vertices.write(gpu, &f.ui.verts);
-        pf.ui_uniform.write(gpu, &[UiU { scale: [2.0 / (720.0 * aspect), -2.0 / 720.0, encode, 0.0] }]);
+        pf.ui_uniform.write(gpu, &[ui_screen(gpu)]);
         pf.post.write(
             gpu,
             &[PostU {
@@ -851,6 +850,76 @@ impl Renderer {
                 pass.draw(b.start..end, 0..1);
             }
         }
+    }
+}
+
+fn ui_screen(gpu: &Gpu) -> UiU {
+    let aspect = gpu.size.0 as f32 / gpu.size.1.max(1) as f32;
+    let encode = if gpu.format.has_srgb_suffix() { 0.0 } else { 1.0 };
+    UiU { scale: [2.0 / (720.0 * aspect), -2.0 / 720.0, encode, 0.0] }
+}
+
+/// Only the single-texture UI pass survives a change of scene. Its bind group
+/// retains the font atlas without retaining any of the previous level's assets.
+pub(crate) struct AtlasPass {
+    pipeline: wgpu::RenderPipeline,
+    texture: wgpu::BindGroup,
+    group: wgpu::BindGroup,
+    uniform: Stream,
+    vertices: Stream,
+}
+
+impl Renderer {
+    pub(crate) fn into_atlas(self, id: TexId) -> Option<AtlasPass> {
+        Some(AtlasPass {
+            pipeline: self.pipelines.ui()?.clone(),
+            texture: self.store.texture(Some(id))?.ui_group.clone(),
+            group: self.per_frame.ui_group,
+            uniform: self.per_frame.ui_uniform,
+            vertices: self.per_frame.ui_vertices,
+        })
+    }
+}
+
+impl AtlasPass {
+    pub(crate) fn draw(&mut self, gpu: &Gpu, target: &wgpu::TextureView, frame: &UiFrame) {
+        self.vertices.write(gpu, &frame.verts);
+        self.uniform.write(gpu, &[ui_screen(gpu)]);
+        let mut enc = gpu.device.create_command_encoder(&Default::default());
+        {
+            let mut pass = color_pass(&mut enc, target, wgpu::LoadOp::Clear(wgpu::Color::BLACK));
+            pass.set_pipeline(&self.pipeline);
+            pass.set_bind_group(0, &self.group, &[]);
+            pass.set_bind_group(1, &self.texture, &[]);
+            pass.set_vertex_buffer(0, self.vertices.buffer.slice(..));
+            pass.draw(0..frame.verts.len() as u32, 0..1);
+        }
+        gpu.queue.submit([enc.finish()]);
+    }
+}
+
+/// The loading UI works after the entire scene renderer has been dropped.
+/// Set FLIGHT_OUT to keep the offscreen GPU picture.
+#[test]
+fn expedition_flight_on_gpu() {
+    use crate::{ui::Ui, chapter::Chapter};
+    let Ok(gpu) = Gpu::new(None, (1280, 720)) else { return eprintln!("no GPU: skipped") };
+    let mut renderer = Renderer::new(&gpu, Quality::Low);
+    renderer.pipelines.ensure_fixed(&gpu);
+    let ui = Ui::new(&gpu, &mut renderer);
+    let mut flight = renderer.into_atlas(ui.atlas_texture()).expect("map resources");
+    let texture = gpu.offscreen();
+    let target = texture.create_view(&Default::default());
+    for (to, seconds, ready) in [(Chapter::Prologue, 0.22, true), (Chapter::Court, 5., false),
+        (Chapter::Court, 5., true), (Chapter::Harbour, 1.35, true)] {
+        let frame = ui.flight_frame(gpu.size, to, seconds, ready);
+        assert_eq!(frame.batches.len(), 1);
+        assert!(frame.verts.iter().all(|v| Vec2::from(v.pos).is_finite()));
+        flight.draw(&gpu, &target, &frame);
+    }
+    gpu.device.poll(wgpu::PollType::wait_indefinitely()).expect("flight pass");
+    if let Some(path) = std::env::var_os("FLIGHT_OUT") {
+        gpu.save_png(&texture, std::path::Path::new(&path)).expect("flight picture");
     }
 }
 

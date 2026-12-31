@@ -7,3 +7,5 @@ android/**/build/
 android/local.properties
 android/app/src/main/jniLibs/
 dist/
+# Local high-resolution sculpt and VRM inputs for the character builder.
+/art/kaia/source/

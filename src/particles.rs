@@ -82,6 +82,15 @@ const fn stars(count: u32, from: Vec4, to: Vec4, size: f32, speed: f32, life: f3
 }
 
 const DUST: &[Emitter] = &[Emitter { spread: Spread::Ground, radius: 0.12, ..smoke(8, SAND, 0.13, 2.9, 1.5, 0.75) }];
+const SPLASH: &[Emitter] = &[
+    Emitter { additive: false, ..hoop(14, fade(PALE, 0.62), 0.014, 0.067, 1.82, 0.48) },
+    Emitter { spread: Spread::Cone(0.92), additive: false, radius: 0.052, gravity: 9.81, streak: 0.021,
+        ..streaks(9, fade(PALE, 0.85), fade(PALE, 0.0), 2.2, 0.38) },
+];
+const DRIP: &[Emitter] = &[Emitter {
+    spread: Spread::Cone(0.25), additive: false, gravity: 9.81, drag: 0.45, streak: 0.013, size: 0.016,
+    ..streaks(1, fade(PALE, 0.92), fade(AETHER, 0.18), 1.0, 0.46)
+}];
 const MUZZLE: &[Emitter] = &[flash(AETHER, 0.22, 0.07), Emitter { spread: Spread::Cone(0.35), gravity: 0.0, ..streaks(6, PALE, AETHER, 6.0, 0.13) }];
 const IMPACT: &[Emitter] = &[
     flash(PALE, 0.26, 0.09),
@@ -125,6 +134,8 @@ const SPARKLE: &[Emitter] = &[
 fn emitters(b: Burst) -> &'static [Emitter] {
     match b {
         Burst::Dust => DUST,
+        Burst::Splash => SPLASH,
+        Burst::Drip => DRIP,
         Burst::Muzzle => MUZZLE,
         Burst::Impact => IMPACT,
         Burst::Slash => SLASH,
@@ -279,7 +290,7 @@ fn clear_the_view(f: &mut Frame) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    const ALL: [Burst; 9] = [Burst::Dust, Burst::Muzzle, Burst::Impact, Burst::Slash, Burst::Magic, Burst::Explosion, Burst::Leaves, Burst::Heal, Burst::Sparkle];
+    const ALL: [Burst; 11] = [Burst::Dust, Burst::Splash, Burst::Drip, Burst::Muzzle, Burst::Impact, Burst::Slash, Burst::Magic, Burst::Explosion, Burst::Leaves, Burst::Heal, Burst::Sparkle];
 
     #[test]
     fn bursts_are_finite_repeatable_and_die_out() {

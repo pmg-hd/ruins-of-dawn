@@ -104,7 +104,7 @@ def diamond(ink):
 
 
 def main():
-    wide, close = (240, 180, 1060), (350, 205, 800)
+    wide, close = (240, 180, 1060), (300, 280, 860)
     pictures = {256: tile(wide, 15), 128: tile(wide, 18), 64: tile(close, 24), 48: tile(close, 28), 32: diamond(56), 24: diamond(62), 16: diamond(66)}
     icons = []
     for n, im in pictures.items():
@@ -131,7 +131,7 @@ def main():
             back.alpha_composite(canvas)
             shape = Image.new("L", (288, 288))
             ImageDraw.Draw(shape).ellipse((0, 0, 287, 287), fill=255)
-            sheet.paste(back.crop((72, 72, 360, 360)).resize((200, 200), Image.LANCZOS), (x + 20, y), shape.resize((200, 200)))
+            sheet.paste(back.crop((72, 72, 360, 360)).resize((200, 200), Image.LANCZOS), (sheet.width - 236, y), shape.resize((200, 200)))
         big = [i.resize((128, 128), Image.NEAREST) for i in icons[3:]]
         for k, i in enumerate(big[:4]):
             sheet.paste(i, (300 + k * 140, 150), i)

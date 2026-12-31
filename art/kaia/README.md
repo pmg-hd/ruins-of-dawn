@@ -1,0 +1,89 @@
+# Kaia · Character design
+
+Kaia is the adult explorer the player controls in *Ruins of Dawn*. Use the two original sheets for design decisions and the render below to check what ships.
+
+[Eight views at 45° intervals](turnaround.png) · [Modelling, expression and rigging sheet](model-sheet.png) · [Source credits](../../assets/kaia/CREDITS.txt)
+
+![Kaia from eight angles and with nine expressions, rendered with the game camera in studio lighting](in-engine.jpg)
+
+## Silhouette and materials
+
+- Keep a single high, golden ponytail. A dark elastic frames the raised root. Taper the locks at different lengths down to the lower back. Leave both green irises readable beneath the fringe.
+- The fitted olive halter has slim shoulder straps, a crossed back and a dark underband. Match the cargo shorts to the top. Keep the seams, back pockets, belt pouches, buckles and laces visible in the side and rear views.
+- A silver compass hangs from a dark choker. The armband and thigh strap are on **her right**. Fingerless gloves leave the fingertips free to curl around a ledge, a weapon or a grapple.
+- The combat kit adds the second pistol behind the belt and the launcher on her left forearm. Draw the right pistol from the thigh. Leave the left leg free. The studio sheet hides the detachable equipment.
+- In the bind pose she faces +Z, with +X on her left. Check skinning with the arms extended, then in the game’s relaxed stance. The soles should touch the floor as the foot rolls onto the toes.
+
+## Acting and secondary motion
+
+The face combines 23 sparse shapes for eyelids, brows and mouth. Keep a neutral gaze, a slight smile, a one-sided wink, surprise, annoyance, thought, joy, sadness and resolve distinct at portrait distance. The eyes track targets independently of the head. A blink can interrupt a smile without stopping speech.
+
+| In play | Acting direction |
+|---|---|
+| Waiting | Small glances and irregular blinks. Occasionally raise the right index finger towards the chin, look up, then lower the arm. Both weight-bearing stances have a take. |
+| Aiming and kicking | Draw in the brows, narrow the eyes and open the mouth briefly with effort. |
+| Falling and catching a ledge | Widen the eyes on a long drop and show strain under load. |
+| Hurt or low on health | Lower the gaze and soften the inner brows. |
+| Victory | Smile, wink, then close both eyes in a laugh. |
+| Dialogue | Blend five vowel shapes around the current character of Kaia’s localised subtitle. Close on punctuation, M, P and B. This approximates speech from text. There is no recorded phoneme track. |
+| Spray | Narrow the eyelids when the stream hits her eyes. Reopen them quickly as she moves away, even if her hair remains wet. |
+
+The tied crest follows the skull. Three linked ten-joint chains drive sixteen overlapping locks. Shorter chains move the fringe and the two side locks. Inertia, wind and contacts with the body, floor and ledge drive the motion. A checkpoint reset clears stored velocity. The fitted top shares the torso weights and two damped bust joints. They respond to changes of velocity, ignore wind and have a 0.075 radian limit.
+
+## Clothing and water
+
+The halter and shorts follow the body with no loose panels. Their pattern, seams and pockets come from the sculpt. GarmentCode can simulate sewing from flat patterns. These fitted pieces already have their shape and move with the body, so they use the existing skeleton.
+
+The engine samples the animated surface against actual water depth, active canals and the spray of waterfalls. Moisture travels with the surface, wicks a short distance at the hems and dries faster in wind. Cotton darkens, leather takes a narrower highlight and skin sheds its film sooner. All pieces stay opaque. Water can reach the ends of the ponytail independently of the crown. Wet locks darken and respond less to wind. Drops fall from saturated tips, hems, cuffs and boots for a short time after leaving the water.
+
+![Dry, partially wet and soaked materials in studio lighting, followed by three shots in the prologue](materials.jpg)
+
+## Model and build
+
+The game embeds the files under [assets/kaia](../../assets/kaia/) and [assets/anims](../../assets/anims/). Building or playing the game requires no source models or Python tools.
+
+| Asset | Shipped data |
+|---|---|
+| Dressed body, including boots | 18,399 triangles. One connected surface with openings under the choker and the two cuffs. |
+| Whole character, before detachable combat gear | 26,102 vertices, 37,807 triangles, 102 joints, up to four weights per vertex |
+| Body atlas | 2048 × 2048, indexed PNG. Alpha carries a material mask for steel, leather, cloth and skin. |
+| Animation library | 57 clips, including both contemplative idles, the three-kick combo, guard, counter, flying kick and slide |
+
+### Rebuilding the assets
+
+Keep the following inputs in the ignored `art/kaia/source/` directory. The full-resolution sculpt stays available for future reductions. Keep it out of the game's embedded assets.
+
+| Local filename | Source |
+|---|---|
+| `meshy-f3aea7be.glb` | Project owner's textured Meshy task `01a2cb76-2b25-70b3-ad25-e281f3aea7be`. The full export has 720,164 vertices and 1,281,844 triangles. |
+| `Vita.vrm` | [VRoid Vita at the pinned commit](https://github.com/madjin/vrm-samples/blob/e16eb187100149a315ad92c3c9968f1d5baa6c7d/vroid/beta/Vita.vrm) |
+| `Sendagaya_Shino.vrm` | [VRoid Sendagaya Shino at the pinned commit](https://github.com/madjin/vrm-samples/blob/e16eb187100149a315ad92c3c9968f1d5baa6c7d/vroid/beta/Sendagaya_Shino.vrm) |
+
+From the repository root, in a Python 3.12 environment, run the character builder before the animation baker. The latter reads the new contact hulls from `kaia.bin`.
+
+```sh
+python -m pip install numpy==2.5.4 Pillow==13.0.0 scipy==1.18.1 pymeshlab==2025.7.post1 xatlas==0.0.11
+python tools/build_kaia.py --src art/kaia/source
+python tools/build_anims.py
+cargo test --locked --lib -- character:: anim:: world::water::
+```
+
+[The outfit builder](../../tools/kaia_outfit.py) welds texture seams before a topology-preserving reduction. It checks the openings and connectivity before unwrapping, then transfers colour from the original 8K atlas. The animated head, hands and eyes replace the corresponding regions of the static sculpt. [The hair builder](../../tools/kaia_hair.py) generates the strands and binds them to their own chains. The clips, including the toe contact during the spinning kick, are authored in [build_anims.py](../../tools/build_anims.py).
+
+The [launcher portrait](../icon_kaia.png) is a transparent 1536 × 1536 render of the smiling rig. Run `python tools/build_icon.py target/icons.png` to rebuild the Windows and Android icons and preview the crops. The smallest sizes and the Android monochrome icon retain the star.
+
+### Reviewing the result
+
+In PowerShell, capture the eight views and expressions using the same renderer as the game.
+
+```powershell
+$env:KAIA_DEMO = 'target/kaia/review'
+New-Item -ItemType Directory -Force -Path $env:KAIA_DEMO | Out-Null
+$env:KAIA_LIGHT = 'studio'
+$env:KAIA_SHOTS = 'view0,view45,view90,view135,view180,view225,view270,view315,neutral,smile,wink,surprise,annoyed,thoughtful,happy,sad,determined'
+cargo test --locked --lib character::demo
+```
+
+For the motion review, set `KAIA_GEAR=1` and choose `idle,idle_back,run_side,hang,aim,attack,roundhouse,spin_side`. To compare materials as above, omit the combat attachments and capture `idle,wade,wet,idle_back,wet_back`. The wet studio shots apply controlled water levels, then let the surface drain for a third of a second. In play only contact with level water or spray wets Kaia.
+
+Run `cargo test --locked --lib game::tests::wading` to replay a walk from the start of the prologue to the first waterfall. The test checks both the shallow crossing and the spray, the moisture retained on leaving the water and the reset at a checkpoint.

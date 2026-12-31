@@ -55,8 +55,15 @@ impl Dialogue {
     }
     /// Kaia's mouth is moving.
     pub fn talking(&self) -> bool {
-        self.line
-            .is_some_and(|k| speaker(k) == "ui.speaker.kaia" && self.age < Self::typing_time(k))
+        self.speech().is_some()
+    }
+    /// Localised line and fractional character position of the typewriter.
+    pub fn speech(&self) -> Option<(&str, f32)> {
+        let key = self.line?;
+        if speaker(key) != "ui.speaker.kaia" || self.age >= Self::typing_time(key) {
+            return None;
+        }
+        Some((i18n::t(key), self.age * CHARS_PER_SECOND))
     }
     pub fn update(&mut self, dt: f32, ev: &mut Vec<Event>) {
         let Some(key) = self.line else {
@@ -115,7 +122,7 @@ impl Dialogue {
 }
 
 /// Hints that read differently where only the useful buttons are on screen: there they name what the player sees.
-pub(super) const TOUCH_HINTS: [(&str, &str); 10] = [
+pub(super) const TOUCH_HINTS: [(&str, &str); 11] = [
     ("hint.move", "hint.touch.move"),
     ("hint.grapple", "hint.touch.grapple"),
     ("hint.push", "hint.touch.push"),
@@ -124,6 +131,7 @@ pub(super) const TOUCH_HINTS: [(&str, &str); 10] = [
     ("hint.dodge", "hint.touch.dodge"),
     ("combat.hint_focus", "hint.touch.focus"),
     ("combat.hint_heat", "hint.touch.heat"),
+    ("combat.hint_guard", "hint.touch.guard"),
     ("combat.hint_blunderbuss", "hint.touch.blunderbuss"),
     ("combat.hint_grapple", "hint.touch.plates"),
 ];
@@ -162,7 +170,14 @@ pub struct Hints {
 }
 impl Hints {
     pub fn show(&mut self, key: &'static str) {
-        if self.line != Some(key) && !self.queue.contains(&key) {
+        if self.line == Some(key) || self.queue.contains(&key) { return }
+        // Switch lessons as soon as the guardians close the distance. Keep
+        // regular story and traversal hints in their original order.
+        if matches!(key, "combat.hint_guard" | "hint.touch.guard")
+            && let Some(current @ ("hint.shoot" | "hint.touch.shoot")) = self.line {
+            self.age = self.age.max(Self::lifetime(current) - HINT_FADE);
+            self.queue.push_front(key);
+        } else {
             self.queue.push_back(key);
         }
     }
@@ -192,7 +207,7 @@ impl Hints {
         }
     }
     /// `size` is what the letters may grow to; they stay smaller beside a long row of controls.
-    pub fn draw(&self, p: &mut Painter, icons: &IconSet, top: Vec2, max: f32, size: f32) {
+    pub fn draw(&self, p: &mut Painter, icons: &IconSet, y: f32, span: (f32, f32), size: f32) {
         let Some(key) = self.line else { return };
         let show = ease_out(ramp(self.age, 0.0, HINT_FADE));
         let alpha = show * (1.0 - ramp(self.age, Self::lifetime(key) - HINT_FADE, HINT_FADE));
@@ -216,15 +231,20 @@ impl Hints {
         } else {
             widths.iter().sum::<f32>() + 28.0
         };
-        let room = (max - 100.0 - side).max(240.0);
+        let max = (p.w - 540.0).clamp(420.0, 760.0);
+        let room = ((max - 100.0).min(span.1 - span.0) - side).max(240.0);
         let style = sans(20.0 * size.min(room / 320.0).max(1.0));
         let text = Paragraph::balanced(p.fonts, icons, raw, style, room);
         let size = vec2(side + text.width() + 100.0, text.height().max(ICON) + 30.0);
-        let r = Rect::new(top.x - size.x * 0.5, top.y, size.x, size.y);
+        // The transparent ends of the ribbon can overlap the HUD, the
+        // contents cannot. Keep short hints centred whenever they fit.
+        let half = (size.x - 100.0) * 0.5;
+        let x = (p.w * 0.5).max(span.0 + half).min(span.1 - half);
+        let r = Rect::new(x - size.x * 0.5, y, size.x, size.y);
         p.with_alpha(alpha, |p| {
             p.with_offset(vec2(0.0, (show - 1.0) * 14.0), |p| {
                 ribbon_panel(p, r);
-                p.star(vec2(top.x, r.min.y), 9.0, 0.0, theme::GOLD);
+                p.star(vec2(x, r.min.y), 9.0, 0.0, theme::GOLD);
                 let middle = r.center().y;
                 let mut x = r.min.x + 50.0;
                 for (icon, width) in controls.iter().zip(&widths) {
@@ -295,6 +315,29 @@ mod tests {
     fn speakers_come_from_the_key() {
         assert_eq!(speaker("say.colossus.wake"), "ui.speaker.colossus");
         assert_eq!(speaker("say.intro"), "ui.speaker.kaia");
+    }
+
+    #[test]
+    fn speech_follows_kaia_only_while_the_line_types() {
+        let mut d = Dialogue { line: Some("say.colossus.wake"), ..Default::default() };
+        assert!(d.speech().is_none());
+        d.line = Some("say.abyss");
+        d.age = 2.5 / CHARS_PER_SECOND;
+        assert_eq!(d.speech(), Some((i18n::t("say.abyss"), 2.5)));
+        d.age = Dialogue::typing_time("say.abyss");
+        assert!(d.speech().is_none());
+    }
+
+    #[test]
+    fn guard_replaces_the_shooting_lesson_in_reach() {
+        for (aim, guard) in [("hint.shoot", "combat.hint_guard"), ("hint.touch.shoot", "hint.touch.guard")] {
+            let mut h = Hints::default();
+            h.show(aim);
+            h.update(0.01);
+            h.show(guard);
+            for _ in 0..38 { h.update(1.0 / 60.0); }
+            assert_eq!(h.line, Some(guard));
+        }
     }
 
     #[test]

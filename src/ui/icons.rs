@@ -35,6 +35,9 @@ impl Icon {
         ("fire", Icon::Do(Action::Fire)),
         ("aim", Icon::Do(Action::Aim)),
         ("melee", Icon::Do(Action::Melee)),
+        ("guard", Icon::Do(Action::Guard)),
+        ("slide", Icon::Do(Action::Slide)),
+        ("sprint", Icon::Do(Action::Sprint)),
         ("heal", Icon::Do(Action::Heal)),
         ("walk", Icon::Do(Action::Walk)),
         ("crouch", Icon::Do(Action::Crouch)),
@@ -85,7 +88,7 @@ impl IconSet<'_> {
 
     /// On a touch screen walking is a gentle push of the stick.
     fn resolve(&self, icon: Icon) -> Icon {
-        let gentle = icon == Icon::Do(Action::Walk) && self.device == Device::Touch;
+        let gentle = icon == Icon::Do(Action::Walk) && self.device != Device::KeyboardMouse;
         if gentle { Icon::Move } else { icon }
     }
     pub fn width(&self, fonts: &Fonts, icon: Icon, h: f32) -> f32 {
@@ -137,6 +140,7 @@ impl IconSet<'_> {
                 side_arrows(p, c, h * 0.27, h * 0.13, theme::IVORY);
                 p.disc(c, h * 0.08, theme::IVORY);
             }
+            (Icon::Do(Action::Sprint), Device::Touch) => touch_button(p, c, h * 0.5, Action::Sprint, false),
             (Icon::Do(a), _) => self.action(p, a, c, h),
         }
     }
@@ -182,6 +186,7 @@ fn source_width(fonts: &Fonts, s: Source, h: f32) -> f32 {
         Source::Key(k) => (fonts.width(&key_style(h), &key_label(k)) + h * 0.62).max(h),
         Source::Mouse(_) => h * 0.72,
         Source::Trigger(_) | Source::Pad(Button::LeftShoulder | Button::RightShoulder) => h * 1.32,
+        Source::Pad(Button::Back) => h * 1.65,
         Source::Pad(_) | Source::Touch(_) => h,
     }
 }
@@ -265,6 +270,7 @@ fn pad_label(b: Button, style: PadStyle) -> &'static str {
         Button::North => ["Y", "", "X"],
         Button::LeftShoulder => ["LB", "L1", "L"],
         Button::RightShoulder => ["RB", "R1", "R"],
+        Button::Back => ["View", "Share", "-"],
         Button::LeftStick => ["LS", "L3", "LS"],
         Button::RightStick => ["RS", "R3", "RS"],
         _ => ["", "", ""],
@@ -275,6 +281,12 @@ fn pad_button(p: &mut Painter, c: Vec2, h: f32, b: Button, style: PadStyle) {
     match b {
         Button::DPadUp | Button::DPadDown | Button::DPadLeft | Button::DPadRight => {
             dpad(p, c, h, b)
+        }
+        Button::Back => {
+            let r = Rect::centered(c, h * 1.6, h * 0.82);
+            plate(p, r, h * 0.25);
+            p.rounded_outline(r, h * 0.25, h * 0.05, theme::IVORY.with_w(0.85));
+            p.text(c, Align::Center, &sans(h * 0.44), pad_label(b, style));
         }
         Button::Start => {
             p.disc(c, h * 0.48, theme::NIGHT.with_w(0.9));
@@ -475,6 +487,22 @@ pub fn pictogram(p: &mut Painter, c: Vec2, r: f32, a: Action, color: Vec4) {
             }
         }
         Action::Melee => slash(pen),
+        Action::Guard => {
+            pen.path(&[(0.0, -0.64), (0.49, -0.42), (0.43, 0.19), (0.0, 0.60), (-0.43, 0.19), (-0.49, -0.42)], true, 0.11);
+            pen.star((0.0, -0.08), 0.31);
+        }
+        Action::Slide => {
+            pen.bar((-0.51, 0.43), (0.64, 0.43), 0.1);
+            pen.bar((-0.45, -0.25), (-0.08, 0.18), 0.18);
+            pen.bar((-0.08, 0.18), (0.52, 0.18), 0.14);
+            pen.path(&[(-0.08, 0.16), (0.18, -0.20), (0.42, 0.17)], false, 0.12);
+            pen.bar((-0.54, -0.48), (-0.53, -0.47), 0.29);
+        }
+        Action::Sprint => {
+            for x in [-0.48, 0.03] {
+                pen.path(&[(x, -0.5), (x + 0.38, 0.0), (x - 0.23, 0.5)], false, 0.21);
+            }
+        }
         Action::Heal => {
             let points = plus_points(pen.c, pen.r * 0.62, pen.r * 0.21);
             pen.p.fill(&points, color);

@@ -62,6 +62,7 @@ pub struct Springs {
 struct Sheet {
     strands: Vec<Strand>,
     seams: Vec<Seam>,
+    hair: bool,
     /// Outer side of cloth; hair has none.
     studs: Vec<Stud>,
     phase: f32,
@@ -181,10 +182,12 @@ impl Springs {
     /// The next step starts from the rest shape, at rest.
     pub fn reset(&mut self) {
         self.root = None;
+        self.wall = None;
+        self.beat = 0.0;
     }
 
     /// `s` holds the solved body; the joints of every strand are written back to it. `root` is at her feet, on the floor.
-    pub fn step(&mut self, h: f32, s: &mut Skeleton, root: (Vec3, Quat), wind: Vec3) {
+    pub fn step(&mut self, h: f32, s: &mut Skeleton, root: (Vec3, Quat), wind: Vec3, hair: [f32; 4]) {
         let last = self.root.replace(root).filter(|last| last.0.distance(root.0) < TELEPORT);
         let draught = last.map_or(0.0, |last| (root.0.distance(last.0) / h).min(6.0) * 0.25) + wind.length().min(3.0);
         self.beat = (self.beat + h * TAU * (0.45 + 0.3 * draught)) % (TAU * 64.0);
@@ -200,7 +203,8 @@ impl Springs {
             }
             let middle = sheet.middle();
             for strand in &mut sheet.strands {
-                strand.advance(h, s, wind, self.beat + sheet.phase, Around { obstacles: &obstacles, middle: &middle, closing: false });
+                let around = Around { obstacles: &obstacles, middle: &middle, closing: false };
+                strand.advance(h, s, wind, self.beat + sheet.phase, around, if sheet.hair { hair } else { [0.0; 4] });
             }
             sheet.sew(s, &obstacles);
             obstacles.cloth.push(sheet.studs.iter().map(|p| (s.point(p.joint, p.at), s.rot(p.joint) * p.out)).collect());
@@ -229,7 +233,7 @@ impl Sheet {
                 contact.out = (under && !trunk.contains(&k.joint)).then_some(stud.out);
             }
         }
-        Self { strands, seams, studs, phase }
+        Self { strands, seams, studs, phase, hair: !cloth }
     }
 
     fn studs(model: &Model, strands: &[Strand]) -> Vec<Stud> {
@@ -399,20 +403,24 @@ impl Strand {
     }
 
     /// Integrates one step and leaves the strand in a valid shape.
-    fn advance(&mut self, h: f32, s: &mut Skeleton, wind: Vec3, beat: f32, around: Around) {
+    fn advance(&mut self, h: f32, s: &mut Skeleton, wind: Vec3, beat: f32, around: Around, wet: [f32; 4]) {
         let keep_speed = (-self.damping * h).exp();
         let body = s.rot(self.anchor);
         let count = self.nodes.len() as f32;
+        let [top, tip] = if s.rest(self.nodes[0].joint).z < -0.1 { [wet[2], wet[3]] } else { [wet[0], wet[1]] };
         // Gear and soft parts swing with her, not with the wind.
         let ripples = if self.is_short() { 0.0 } else { RIPPLE * (self.damping + self.air) };
         for i in 0..self.nodes.len() {
             let n = &mut self.nodes[i];
             let (base, frame) = s.follow(n.joint);
-            let speed = ((n.pos - n.prev) / h).clamp_length_max(MAX_SPEED) * keep_speed;
-            let pull = (base + frame * n.dir * n.len - n.pos) * self.stiffness;
-            let weight = (Vec3::NEG_Y - body * n.sag) * self.gravity;
-            // The loose end is lighter, so the air holds it back more.
             let depth = (i + 1) as f32 / count;
+            let water = top + (tip - top) * depth;
+            // Damp locks cling together. Increased mass reduces the effect
+            // of drag and leaves less of the dry curl supported at rest.
+            let speed = ((n.pos - n.prev) / h).clamp_length_max(MAX_SPEED) * keep_speed * (1.0 - 4.0 * h * water).max(0.0);
+            let pull = (base + frame * n.dir * n.len - n.pos) * self.stiffness;
+            let weight = (Vec3::NEG_Y - body * n.sag * (1.0 - 0.24 * water)) * self.gravity;
+            // The loose end is lighter, so the air holds it back more.
             let flow = wind - speed;
             let along = (n.pos - base).normalize_or(Vec3::NEG_Y);
             let across = flow.cross(along).clamp_length_max(RIPPLE_AIR);
@@ -420,7 +428,8 @@ impl Strand {
             let ripple = (across * sin + across.cross(along) * (0.6 * cos)) * (ripples * depth);
             n.was = along;
             n.prev = n.pos;
-            n.pos += (speed + (pull + weight + flow * ((0.5 + depth) * self.air) + ripple) * h) * h;
+            let air = (flow * ((0.5 + depth) * self.air) + ripple) * (1.0 - 0.58 * water);
+            n.pos += (speed + (pull + weight + air) * h) * h;
             let tug = self.constrain_node(i, s, around);
             if i > 0 {
                 // The modelled shape already accounts for the weight it carries.
@@ -573,7 +582,7 @@ mod tests {
         }
         fn step(&mut self, pos: Vec3, rot: Quat, pose: &Pose, wind: Vec3) {
             self.s.pose(pos, rot, pose);
-            self.springs.step(H, &mut self.s, (pos, rot), wind);
+            self.springs.step(H, &mut self.s, (pos, rot), wind, [0.0; 4]);
         }
         fn strands(&self) -> impl Iterator<Item = &Strand> {
             self.springs.sheets.iter().flat_map(|s| &s.strands)
@@ -704,6 +713,27 @@ mod tests {
                 assert!(r.stretch() < 0.02, "whiplash of {}", r.stretch());
             }
         }
+    }
+
+    #[test]
+    fn the_wet_ponytail_catches_less_wind() {
+        let drift = |wet| {
+            let mut r = Rig::new();
+            let mut offsets = vec![];
+            for n in 0..180 {
+                r.s.pose(Vec3::ZERO, Quat::IDENTITY, &Pose::default());
+                r.springs.step(H, &mut r.s, (Vec3::ZERO, Quat::IDENTITY), Vec3::X * 3.0, [wet; 4]);
+                if n < 60 { continue }
+                for strand in r.strands().filter(|s| s.nodes.len() > 5) {
+                    let last = strand.nodes.last().unwrap();
+                    let rest = r.s.rest(last.joint) + last.dir * last.len;
+                    offsets.push((last.pos.x - rest.x).abs());
+                }
+            }
+            offsets.iter().sum::<f32>() / offsets.len() as f32
+        };
+        let (dry, wet) = (drift(0.0), drift(1.0));
+        assert!(dry > 0.01 && wet < dry * 0.9, "dry {dry} m, wet {wet} m");
     }
 
     #[test]

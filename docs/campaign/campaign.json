@@ -1,0 +1,1409 @@
+[
+  {
+    "id": "01",
+    "title": "The Hanging Rain",
+    "goal": "Bring rain back to a canopy garden to float its missing staircase.",
+    "rooms": {
+      "A": {
+        "name": "Fern Steps",
+        "x": 0,
+        "y": 108,
+        "z": 0,
+        "minutes": 2,
+        "tags": []
+      },
+      "B": {
+        "name": "Empty Crown",
+        "x": 0,
+        "y": 72,
+        "z": 2,
+        "minutes": 4,
+        "tags": [
+          "CP"
+        ]
+      },
+      "C": {
+        "name": "Root Mill",
+        "x": 0,
+        "y": 36,
+        "z": 6,
+        "minutes": 4,
+        "tags": [
+          "Sun"
+        ]
+      },
+      "D": {
+        "name": "Eel Ford",
+        "x": 36,
+        "y": 72,
+        "z": 0,
+        "minutes": 4,
+        "tags": [
+          "W",
+          "!"
+        ]
+      },
+      "E": {
+        "name": "Splitter",
+        "x": 36,
+        "y": 36,
+        "z": 5,
+        "minutes": 5,
+        "tags": [
+          "CP",
+          "P"
+        ]
+      },
+      "F": {
+        "name": "Orchid Span",
+        "x": 72,
+        "y": 72,
+        "z": 11,
+        "minutes": 4,
+        "tags": [
+          "Hk",
+          "Sun"
+        ]
+      },
+      "G": {
+        "name": "Rain Organ",
+        "x": 72,
+        "y": 36,
+        "z": 13,
+        "minutes": 4,
+        "tags": [
+          "CP"
+        ]
+      },
+      "H": {
+        "name": "Seed Vault",
+        "x": 72,
+        "y": 0,
+        "z": 12,
+        "minutes": 3,
+        "tags": []
+      }
+    },
+    "links": [
+      "AB",
+      "BC",
+      "BD",
+      "CE",
+      "DE",
+      "BF",
+      "FG",
+      "GH",
+      "EH"
+    ],
+    "awards": {
+      "C": "tension",
+      "D": "screen",
+      "E": "fill",
+      "G": "pawl",
+      "H": "seed"
+    },
+    "requires": {
+      "E": "tension+screen",
+      "BF": "fill",
+      "GH": "pawl",
+      "EH": "seed"
+    },
+    "secrets": [
+      {
+        "id": "rod.01.sun.1",
+        "room": "C"
+      },
+      {
+        "id": "rod.01.sun.2",
+        "room": "F"
+      }
+    ],
+    "encounter": {
+      "room": "D",
+      "base": "2 reed spiders",
+      "alternate": "1 marsh skitter under the fallen log",
+      "cue": "Broken roots shake on the far dry bank. Climb the left buttress to bypass them."
+    },
+    "test": "Drain the fork repeatedly with only one intake active. The stair must stay below the jump envelope. Load after filling and confirm the pawl at G is still independent.",
+    "final_relic": {
+      "proposal": "Bronze seed",
+      "room": "H",
+      "required": true,
+      "flag": "seed"
+    }
+  },
+  {
+    "id": "02",
+    "title": "Bells Below the Quay",
+    "goal": "Trace the bell routes in Marenza, defeat the Tide Captain, secure the blunderbuss and recover the third page aboard the Aurora.",
+    "rooms": {
+      "A": {
+        "name": "Salt Landing",
+        "x": 0,
+        "y": 108,
+        "z": 0,
+        "minutes": 3,
+        "tags": []
+      },
+      "B": {
+        "name": "Customs House",
+        "x": 0,
+        "y": 72,
+        "z": 1,
+        "minutes": 4,
+        "tags": [
+          "CP",
+          "W",
+          "Sun"
+        ]
+      },
+      "C": {
+        "name": "Boat Shed",
+        "x": 36,
+        "y": 72,
+        "z": 1,
+        "minutes": 4,
+        "tags": [
+          "!"
+        ]
+      },
+      "D": {
+        "name": "Roof Market",
+        "x": 36,
+        "y": 36,
+        "z": 9,
+        "minutes": 5,
+        "tags": [
+          "CP",
+          "Hk",
+          "Sun"
+        ]
+      },
+      "E": {
+        "name": "Ringer Loft",
+        "x": 0,
+        "y": 36,
+        "z": 7,
+        "minutes": 5,
+        "tags": [
+          "P"
+        ]
+      },
+      "F": {
+        "name": "Flooded Nave",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "minutes": 4,
+        "tags": [
+          "CP",
+          "W",
+          "Sun"
+        ]
+      },
+      "G": {
+        "name": "Clock Yard",
+        "x": 36,
+        "y": 0,
+        "z": 5,
+        "minutes": 4,
+        "tags": []
+      },
+      "I": {
+        "name": "Pirate Quay",
+        "x": 72,
+        "y": 0,
+        "z": 5,
+        "minutes": 4,
+        "tags": [
+          "CP",
+          "Boss"
+        ]
+      },
+      "H": {
+        "name": "Lantern Pier",
+        "x": 108,
+        "y": 0,
+        "z": 5,
+        "minutes": 3,
+        "tags": []
+      }
+    },
+    "links": [
+      "AB",
+      "BC",
+      "CD",
+      "DE",
+      "EB",
+      "EF",
+      "FG",
+      "GC",
+      "GI",
+      "IH"
+    ],
+    "awards": {
+      "C": "boat",
+      "E": "peal",
+      "F": "bell",
+      "G": "stop",
+      "I": "boss_and_trabuco",
+      "H": "third_page"
+    },
+    "requires": {
+      "CD": "boat",
+      "EB": "peal",
+      "EF": "peal",
+      "FG": "bell",
+      "GC": "stop",
+      "GI": "stop",
+      "IH": "boss_and_trabuco"
+    },
+    "secrets": [
+      {
+        "source": "canal",
+        "room": "D"
+      },
+      {
+        "source": "warehouse",
+        "room": "F"
+      },
+      {
+        "source": "garden",
+        "room": "B"
+      }
+    ],
+    "encounter": {
+      "room": "C",
+      "base": "2 dock rats",
+      "alternate": "2 roost bats leave the rafters after the pin comes out",
+      "cue": "Gnawing and moving sacks precede them. Vault the mooring bollards or climb the hull."
+    },
+    "test": "Enter a wrong final note with sound off. Flags must clear and the procession must remain visible from B. Verify the gondola stays at its stop after reload.",
+    "final_relic": {
+      "canonical": "The third page",
+      "room": "H",
+      "required": true,
+      "flag": "third_page"
+    },
+    "fixed_encounter": {
+      "room": "I",
+      "faction": "pirates",
+      "boss": "Captain",
+      "escort": [
+        "Hound",
+        "Gunner"
+      ],
+      "reward": "Blunderbuss",
+      "required": true
+    },
+    "chapter": "harbour"
+  },
+  {
+    "id": "03",
+    "title": "The Weight of Noon",
+    "goal": "Use the shadow of a buried monument to weigh a door.",
+    "rooms": {
+      "A": {
+        "name": "Wind Cut",
+        "x": 0,
+        "y": 108,
+        "z": 4,
+        "minutes": 3,
+        "tags": []
+      },
+      "B": {
+        "name": "Sun Court",
+        "x": 0,
+        "y": 72,
+        "z": 0,
+        "minutes": 4,
+        "tags": [
+          "CP",
+          "!"
+        ]
+      },
+      "C": {
+        "name": "Jackal Walk",
+        "x": 0,
+        "y": 36,
+        "z": 3,
+        "minutes": 5,
+        "tags": [
+          "Hk",
+          "Sun"
+        ]
+      },
+      "D": {
+        "name": "Broken Needle",
+        "x": 36,
+        "y": 36,
+        "z": 8,
+        "minutes": 4,
+        "tags": []
+      },
+      "E": {
+        "name": "Balance Hall",
+        "x": 36,
+        "y": 72,
+        "z": 0,
+        "minutes": 6,
+        "tags": [
+          "CP",
+          "P"
+        ]
+      },
+      "F": {
+        "name": "Buried Well",
+        "x": 72,
+        "y": 72,
+        "z": -3,
+        "minutes": 4,
+        "tags": [
+          "W"
+        ]
+      },
+      "G": {
+        "name": "False Treasury",
+        "x": 72,
+        "y": 36,
+        "z": 3,
+        "minutes": 4,
+        "tags": [
+          "CP",
+          "Sun"
+        ]
+      },
+      "H": {
+        "name": "Sun Barge",
+        "x": 72,
+        "y": 0,
+        "z": 5,
+        "minutes": 3,
+        "tags": [
+          "Hk"
+        ]
+      }
+    },
+    "links": [
+      "AB",
+      "BC",
+      "CD",
+      "DB",
+      "BE",
+      "EF",
+      "FG",
+      "GE",
+      "GH"
+    ],
+    "awards": {
+      "D": "shadow",
+      "E": "balance",
+      "F": "drain",
+      "G": "lid",
+      "H": "oar"
+    },
+    "requires": {
+      "DB": "shadow",
+      "BE": "shadow",
+      "EF": "balance",
+      "FG": "drain",
+      "GE": "lid",
+      "GH": "lid"
+    },
+    "secrets": [
+      {
+        "id": "rod.03.sun.1",
+        "room": "C"
+      },
+      {
+        "id": "rod.03.sun.2",
+        "room": "G"
+      }
+    ],
+    "encounter": {
+      "room": "B",
+      "base": "2 dune beetles",
+      "alternate": "1 reed spider drops from the torn canopy",
+      "cue": "Sand ripples beside the south columns only on the return from D. Stay on the scaffold edge to skirt them."
+    },
+    "test": "Save with jars two and three on the scale. Restore and remove two. Check that optional sand still builds after the lid opens and cannot bury a jar.",
+    "final_relic": {
+      "proposal": "Obsidian oar",
+      "room": "H",
+      "required": true,
+      "flag": "oar"
+    }
+  },
+  {
+    "id": "04",
+    "title": "The Thawing Choir",
+    "goal": "Use shelter and steam to climb a pass during repeating gusts.",
+    "rooms": {
+      "A": {
+        "name": "Prayer Flags",
+        "x": 72,
+        "y": 108,
+        "z": 0,
+        "minutes": 3,
+        "tags": []
+      },
+      "B": {
+        "name": "Cloister",
+        "x": 72,
+        "y": 72,
+        "z": 4,
+        "minutes": 4,
+        "tags": [
+          "CP"
+        ]
+      },
+      "C": {
+        "name": "Kitchen Spring",
+        "x": 36,
+        "y": 72,
+        "z": 6,
+        "minutes": 5,
+        "tags": [
+          "W",
+          "!"
+        ]
+      },
+      "D": {
+        "name": "Wind Arcade",
+        "x": 108,
+        "y": 72,
+        "z": 9,
+        "minutes": 5,
+        "tags": [
+          "Hk",
+          "Sun"
+        ]
+      },
+      "E": {
+        "name": "Choir Loft",
+        "x": 72,
+        "y": 36,
+        "z": 12,
+        "minutes": 5,
+        "tags": [
+          "CP",
+          "P"
+        ]
+      },
+      "F": {
+        "name": "Summit Engine",
+        "x": 72,
+        "y": 0,
+        "z": 20,
+        "minutes": 4,
+        "tags": [
+          "CP"
+        ]
+      },
+      "G": {
+        "name": "Rope Walk",
+        "x": 36,
+        "y": 0,
+        "z": 14,
+        "minutes": 3,
+        "tags": [
+          "Sun"
+        ]
+      },
+      "H": {
+        "name": "White Gate",
+        "x": 108,
+        "y": 0,
+        "z": 23,
+        "minutes": 4,
+        "tags": [
+          "Hk"
+        ]
+      }
+    },
+    "links": [
+      "AB",
+      "BC",
+      "BD",
+      "CE",
+      "DE",
+      "EF",
+      "FG",
+      "GB",
+      "FH"
+    ],
+    "awards": {
+      "C": "heat",
+      "D": "vent",
+      "E": "thaw",
+      "F": "wind",
+      "G": "ladder",
+      "H": "chime"
+    },
+    "requires": {
+      "E": "heat+vent",
+      "EF": "thaw",
+      "FH": "wind",
+      "GB": "ladder"
+    },
+    "secrets": [
+      {
+        "id": "rod.04.sun.1",
+        "room": "D"
+      },
+      {
+        "id": "rod.04.sun.2",
+        "room": "G"
+      }
+    ],
+    "encounter": {
+      "room": "C",
+      "base": "2 roost bats",
+      "alternate": "1 frost prowler circles the far dry stove",
+      "cue": "Steam dislodges them in the dry stove room. Their shadows cross the wall first. Pass underneath the low lintel."
+    },
+    "test": "Solve the east wing first and reload during a lull. Grant a fresh warning before pressure. Verify G can be skipped and the H net never receives wind force.",
+    "final_relic": {
+      "proposal": "Engraved chime",
+      "room": "H",
+      "required": true,
+      "flag": "chime"
+    }
+  },
+  {
+    "id": "05",
+    "title": "Houses of Air",
+    "goal": "Explore a city by making its ceilings breathable one block at a time.",
+    "rooms": {
+      "A": {
+        "name": "Seawall",
+        "x": 0,
+        "y": 108,
+        "z": 1,
+        "minutes": 3,
+        "tags": [
+          "W"
+        ]
+      },
+      "B": {
+        "name": "Bath Steps",
+        "x": 0,
+        "y": 72,
+        "z": 0,
+        "minutes": 4,
+        "tags": [
+          "CP",
+          "W",
+          "Sun"
+        ]
+      },
+      "C": {
+        "name": "Tiled Baths",
+        "x": 36,
+        "y": 72,
+        "z": -3,
+        "minutes": 5,
+        "tags": [
+          "W"
+        ]
+      },
+      "D": {
+        "name": "Cistern Bridge",
+        "x": 36,
+        "y": 36,
+        "z": 6,
+        "minutes": 4,
+        "tags": [
+          "CP",
+          "Hk",
+          "!"
+        ]
+      },
+      "E": {
+        "name": "School of Fish",
+        "x": 0,
+        "y": 36,
+        "z": -4,
+        "minutes": 5,
+        "tags": [
+          "W"
+        ]
+      },
+      "F": {
+        "name": "Inverted Plaza",
+        "x": 72,
+        "y": 36,
+        "z": -2,
+        "minutes": 6,
+        "tags": [
+          "CP",
+          "W",
+          "P"
+        ]
+      },
+      "G": {
+        "name": "Pearl Lock",
+        "x": 108,
+        "y": 36,
+        "z": -5,
+        "minutes": 4,
+        "tags": [
+          "CP",
+          "W",
+          "Sun"
+        ]
+      },
+      "H": {
+        "name": "Breakwater",
+        "x": 108,
+        "y": 72,
+        "z": 4,
+        "minutes": 3,
+        "tags": [
+          "Hk"
+        ]
+      }
+    },
+    "links": [
+      "AB",
+      "BC",
+      "CD",
+      "DB",
+      "BE",
+      "EF",
+      "FC",
+      "FG",
+      "GH"
+    ],
+    "awards": {
+      "C": "shutter",
+      "D": "divert",
+      "E": "trap",
+      "F": "arch",
+      "G": "pearl",
+      "H": "compass"
+    },
+    "requires": {
+      "CD": "shutter",
+      "DB": "divert",
+      "BE": "divert",
+      "EF": "trap",
+      "FC": "arch",
+      "FG": "arch",
+      "GH": "pearl"
+    },
+    "secrets": [
+      {
+        "id": "rod.05.sun.1",
+        "room": "B"
+      },
+      {
+        "id": "rod.05.sun.2",
+        "room": "G"
+      }
+    ],
+    "encounter": {
+      "room": "D",
+      "base": "2 marsh skitters",
+      "alternate": "2 roost bats from the side tunnel",
+      "cue": "They climb from the overflow onto the wide dry winch deck after diversion. Sidestep to the chain ladder."
+    },
+    "test": "Close every F valve and reload. Market air persists. Test both directions from every surface with slow touch turns. Check the E tube cannot surface into D geometry.",
+    "final_relic": {
+      "proposal": "Mother-of-pearl compass",
+      "room": "H",
+      "required": true,
+      "flag": "compass"
+    }
+  },
+  {
+    "id": "06",
+    "title": "The Last Ore Train",
+    "goal": "Build a railway route on foot, then ride the route you built.",
+    "rooms": {
+      "A": {
+        "name": "Weigh Station",
+        "x": 0,
+        "y": 108,
+        "z": 5,
+        "minutes": 3,
+        "tags": []
+      },
+      "B": {
+        "name": "Dispatch",
+        "x": 0,
+        "y": 72,
+        "z": 2,
+        "minutes": 4,
+        "tags": [
+          "CP"
+        ]
+      },
+      "C": {
+        "name": "Pump Sump",
+        "x": 0,
+        "y": 36,
+        "z": 2,
+        "minutes": 4,
+        "tags": [
+          "W",
+          "!"
+        ]
+      },
+      "D": {
+        "name": "Switchback",
+        "x": 36,
+        "y": 36,
+        "z": 4,
+        "minutes": 5,
+        "tags": [
+          "Hk",
+          "P",
+          "Sun"
+        ]
+      },
+      "E": {
+        "name": "Signal Box",
+        "x": 36,
+        "y": 72,
+        "z": 7,
+        "minutes": 5,
+        "tags": [
+          "CP"
+        ]
+      },
+      "F": {
+        "name": "Runaway Cut",
+        "x": 72,
+        "y": 72,
+        "z": 1,
+        "minutes": 4,
+        "tags": [
+          "CP",
+          "Sun"
+        ]
+      },
+      "G": {
+        "name": "Ore Hoist",
+        "x": 72,
+        "y": 36,
+        "z": -2,
+        "minutes": 5,
+        "tags": [
+          "CP"
+        ]
+      },
+      "H": {
+        "name": "Assay Office",
+        "x": 72,
+        "y": 0,
+        "z": 9,
+        "minutes": 3,
+        "tags": [
+          "Hk"
+        ]
+      }
+    },
+    "links": [
+      "AB",
+      "BC",
+      "CD",
+      "DE",
+      "EB",
+      "BF",
+      "FG",
+      "GD",
+      "GH"
+    ],
+    "awards": {
+      "C": "pump",
+      "E": "test",
+      "F": "load",
+      "G": "lift",
+      "H": "stamp"
+    },
+    "requires": {
+      "CD": "pump",
+      "EB": "test",
+      "BF": "test",
+      "FG": "load",
+      "GD": "lift",
+      "GH": "lift"
+    },
+    "secrets": [
+      {
+        "id": "rod.06.sun.1",
+        "room": "D"
+      },
+      {
+        "id": "rod.06.sun.2",
+        "room": "F"
+      }
+    ],
+    "encounter": {
+      "room": "C",
+      "base": "3 dock rats",
+      "alternate": "2 reed spiders on the bench approach",
+      "cue": "They run out of the dry tool locker after pumping. Jump onto the tool bench and walk past."
+    },
+    "test": "Save before the test and after dispatch. Restore to a stopped cart at the last buffer or at G. Never duplicate the load. Complete entirely on foot and with missed brake input.",
+    "final_relic": {
+      "proposal": "Copper assay stamp",
+      "room": "H",
+      "required": true,
+      "flag": "stamp"
+    }
+  },
+  {
+    "id": "07",
+    "title": "The Castle That Turns",
+    "goal": "Recognize rooms from their backs as a rotating gallery rewires the keep.",
+    "rooms": {
+      "A": {
+        "name": "Postern",
+        "x": 36,
+        "y": 108,
+        "z": 0,
+        "minutes": 3,
+        "tags": []
+      },
+      "B": {
+        "name": "Pivot Hall",
+        "x": 36,
+        "y": 72,
+        "z": 3,
+        "minutes": 5,
+        "tags": [
+          "CP",
+          "P",
+          "Sun"
+        ]
+      },
+      "C": {
+        "name": "West Chapel",
+        "x": 0,
+        "y": 72,
+        "z": 3,
+        "minutes": 4,
+        "tags": [
+          "Sun"
+        ]
+      },
+      "D": {
+        "name": "Moat Crypt",
+        "x": 0,
+        "y": 36,
+        "z": -2,
+        "minutes": 5,
+        "tags": [
+          "CP",
+          "W"
+        ]
+      },
+      "E": {
+        "name": "East Armoury",
+        "x": 72,
+        "y": 72,
+        "z": 3,
+        "minutes": 4,
+        "tags": [
+          "Hk",
+          "!"
+        ]
+      },
+      "F": {
+        "name": "Bell Passage",
+        "x": 72,
+        "y": 36,
+        "z": 9,
+        "minutes": 5,
+        "tags": [
+          "CP"
+        ]
+      },
+      "G": {
+        "name": "North Gallery",
+        "x": 36,
+        "y": 36,
+        "z": 4,
+        "minutes": 5,
+        "tags": [
+          "CP"
+        ]
+      },
+      "H": {
+        "name": "Falcon Room",
+        "x": 36,
+        "y": 0,
+        "z": 8,
+        "minutes": 3,
+        "tags": [
+          "Hk"
+        ]
+      }
+    },
+    "links": [
+      "AB",
+      "BC",
+      "CD",
+      "DB",
+      "BE",
+      "EF",
+      "FB",
+      "BG",
+      "GH"
+    ],
+    "awards": {
+      "D": "west",
+      "F": "east",
+      "G": "bench",
+      "H": "rook"
+    },
+    "requires": {
+      "DB": "west",
+      "FB": "east",
+      "BG": "west+east",
+      "GH": "bench"
+    },
+    "secrets": [
+      {
+        "id": "rod.07.sun.1",
+        "room": "C"
+      },
+      {
+        "id": "rod.07.sun.2",
+        "room": "B"
+      }
+    ],
+    "encounter": {
+      "room": "E",
+      "base": "1 brass sentinel",
+      "alternate": "3 dock rats emerge from the hollow suit instead",
+      "cue": "The visor rises as Kaia enters the practice floor. Circle behind the rack or climb the spears to break sight."
+    },
+    "test": "Enter east first, recall the deck from the wing and quit halfway through turning. Restore at a detent. Verify the second collectible stays reachable with both shields open.",
+    "final_relic": {
+      "proposal": "Ivory rook",
+      "room": "H",
+      "required": true,
+      "flag": "rook"
+    }
+  },
+  {
+    "id": "08",
+    "title": "Black Glass Island",
+    "goal": "Read a cooling cycle and cast a path over the crater.",
+    "rooms": {
+      "A": {
+        "name": "Ash Strand",
+        "x": 0,
+        "y": 108,
+        "z": 0,
+        "minutes": 3,
+        "tags": []
+      },
+      "B": {
+        "name": "Casting Floor",
+        "x": 0,
+        "y": 72,
+        "z": 2,
+        "minutes": 4,
+        "tags": [
+          "CP"
+        ]
+      },
+      "C": {
+        "name": "Sea Cave",
+        "x": 36,
+        "y": 72,
+        "z": 0,
+        "minutes": 4,
+        "tags": [
+          "W",
+          "Sun"
+        ]
+      },
+      "D": {
+        "name": "Hammer Deck",
+        "x": 72,
+        "y": 72,
+        "z": 6,
+        "minutes": 5,
+        "tags": [
+          "CP",
+          "Hk",
+          "!"
+        ]
+      },
+      "E": {
+        "name": "Mixing Booth",
+        "x": 72,
+        "y": 36,
+        "z": 8,
+        "minutes": 6,
+        "tags": [
+          "P"
+        ]
+      },
+      "F": {
+        "name": "Glass Causeway",
+        "x": 0,
+        "y": 36,
+        "z": 4,
+        "minutes": 4,
+        "tags": [
+          "CP",
+          "Hk",
+          "Sun"
+        ]
+      },
+      "G": {
+        "name": "Furnace Crown",
+        "x": 36,
+        "y": 36,
+        "z": 7,
+        "minutes": 5,
+        "tags": [
+          "CP"
+        ]
+      },
+      "H": {
+        "name": "Caldera Rim",
+        "x": 36,
+        "y": 0,
+        "z": 11,
+        "minutes": 3,
+        "tags": []
+      }
+    },
+    "links": [
+      "AB",
+      "BC",
+      "CD",
+      "DE",
+      "EB",
+      "BF",
+      "FG",
+      "GE",
+      "GH"
+    ],
+    "awards": {
+      "C": "water",
+      "D": "rib",
+      "E": "cast",
+      "G": "vent",
+      "H": "lens"
+    },
+    "requires": {
+      "DE": "rib+water",
+      "EB": "cast",
+      "BF": "cast",
+      "GE": "vent",
+      "GH": "vent"
+    },
+    "secrets": [
+      {
+        "id": "rod.08.sun.1",
+        "room": "C"
+      },
+      {
+        "id": "rod.08.sun.2",
+        "room": "F"
+      }
+    ],
+    "encounter": {
+      "room": "D",
+      "base": "2 dune beetles",
+      "alternate": "2 roost bats in the outer alcove",
+      "cue": "Stone flakes fall from the cool trolley bay after delivery. Take the raised track around the nest."
+    },
+    "test": "Quench immediately, recycle and repeat after the third bell. Check that a load during casting returns to the dry controls with materials intact. Disable particles and read vents by caps.",
+    "final_relic": {
+      "proposal": "Black glass lens",
+      "room": "H",
+      "required": true,
+      "flag": "lens"
+    }
+  },
+  {
+    "id": "09",
+    "title": "The Sky in Pieces",
+    "goal": "Reconstruct a constellation by moving both light and the observer.",
+    "rooms": {
+      "A": {
+        "name": "Sundial Stairs",
+        "x": 0,
+        "y": 108,
+        "z": 0,
+        "minutes": 3,
+        "tags": []
+      },
+      "B": {
+        "name": "Broken Orrery",
+        "x": 0,
+        "y": 72,
+        "z": 4,
+        "minutes": 4,
+        "tags": [
+          "CP",
+          "!"
+        ]
+      },
+      "C": {
+        "name": "Mirror Pool",
+        "x": 36,
+        "y": 72,
+        "z": 1,
+        "minutes": 5,
+        "tags": [
+          "W"
+        ]
+      },
+      "D": {
+        "name": "Moon Carriage",
+        "x": 36,
+        "y": 108,
+        "z": 7,
+        "minutes": 4,
+        "tags": [
+          "Sun"
+        ]
+      },
+      "E": {
+        "name": "Prism Stacks",
+        "x": 0,
+        "y": 36,
+        "z": 8,
+        "minutes": 5,
+        "tags": [
+          "CP",
+          "Hk",
+          "P"
+        ]
+      },
+      "F": {
+        "name": "Star Cage",
+        "x": 36,
+        "y": 36,
+        "z": 13,
+        "minutes": 5,
+        "tags": [
+          "Sun"
+        ]
+      },
+      "G": {
+        "name": "Observer Rail",
+        "x": 72,
+        "y": 36,
+        "z": 16,
+        "minutes": 5,
+        "tags": [
+          "CP"
+        ]
+      },
+      "H": {
+        "name": "Dawn Lens",
+        "x": 72,
+        "y": 0,
+        "z": 20,
+        "minutes": 3,
+        "tags": [
+          "Hk"
+        ]
+      }
+    },
+    "links": [
+      "AB",
+      "BC",
+      "CD",
+      "DB",
+      "BE",
+      "EF",
+      "FG",
+      "GC",
+      "GH"
+    ],
+    "awards": {
+      "C": "pool",
+      "D": "moon",
+      "E": "beam",
+      "F": "stars",
+      "G": "bird",
+      "H": "dial"
+    },
+    "requires": {
+      "CD": "pool",
+      "DB": "moon",
+      "BE": "moon",
+      "EF": "beam",
+      "FG": "stars",
+      "GC": "bird",
+      "GH": "bird"
+    },
+    "secrets": [
+      {
+        "id": "rod.09.sun.1",
+        "room": "D"
+      },
+      {
+        "id": "rod.09.sun.2",
+        "room": "F"
+      }
+    ],
+    "encounter": {
+      "room": "B",
+      "base": "2 roost bats",
+      "alternate": "1 brass sentinel patrolling the outside of the dial",
+      "cue": "They wake on the return beam, cross the empty side of the court and settle if left alone. Hug the chart wall."
+    },
+    "test": "Complete all projections with reflections and bloom off. Check that the socket remains reachable after the ring locks. Restore with the camera facing away from the eyepiece and reacquire the bird.",
+    "final_relic": {
+      "proposal": "Five-point astrolabe",
+      "room": "H",
+      "required": true,
+      "flag": "dial"
+    }
+  },
+  {
+    "id": "10",
+    "title": "The City Under Roots",
+    "goal": "Choose a route through three districts and bring two of their services back online.",
+    "rooms": {
+      "A": {
+        "name": "Broken Stair",
+        "x": 36,
+        "y": 108,
+        "z": 0,
+        "minutes": 3,
+        "tags": []
+      },
+      "B": {
+        "name": "Forum",
+        "x": 36,
+        "y": 72,
+        "z": 2,
+        "minutes": 4,
+        "tags": [
+          "CP",
+          "!"
+        ]
+      },
+      "C": {
+        "name": "Cistern Ward",
+        "x": 0,
+        "y": 72,
+        "z": -2,
+        "minutes": 7,
+        "tags": [
+          "W"
+        ]
+      },
+      "D": {
+        "name": "Wind Ward",
+        "x": 72,
+        "y": 72,
+        "z": 7,
+        "minutes": 7,
+        "tags": [
+          "Hk"
+        ]
+      },
+      "E": {
+        "name": "Garden Ward",
+        "x": 36,
+        "y": 36,
+        "z": 10,
+        "minutes": 7,
+        "tags": [
+          "Hk"
+        ]
+      },
+      "F": {
+        "name": "Archive",
+        "x": 36,
+        "y": 0,
+        "z": 6,
+        "minutes": 5,
+        "tags": [
+          "CP",
+          "P",
+          "Sun"
+        ]
+      },
+      "G": {
+        "name": "Lift of Names",
+        "x": 72,
+        "y": 0,
+        "z": 12,
+        "minutes": 5,
+        "tags": [
+          "CP",
+          "Hk"
+        ]
+      },
+      "H": {
+        "name": "Surface Well",
+        "x": 108,
+        "y": 0,
+        "z": 15,
+        "minutes": 4,
+        "tags": [
+          "W",
+          "Sun"
+        ]
+      }
+    },
+    "links": [
+      "AB",
+      "BC",
+      "BD",
+      "BE",
+      "CF",
+      "DF",
+      "EF",
+      "FG",
+      "GB",
+      "GH"
+    ],
+    "awards": {
+      "C": "mill",
+      "D": "fan",
+      "E": "root",
+      "F": "brake",
+      "G": "lift",
+      "H": "seal"
+    },
+    "requires": {
+      "CF": "mill",
+      "DF": "fan",
+      "EF": "root",
+      "F": "mill+fan/mill+root/fan+root",
+      "FG": "brake",
+      "GB": "lift",
+      "GH": "lift"
+    },
+    "secrets": [
+      {
+        "id": "rod.10.sun.1",
+        "room": "F"
+      },
+      {
+        "id": "rod.10.sun.2",
+        "room": "H"
+      }
+    ],
+    "encounter": {
+      "room": "B",
+      "base": "1 brass sentinel",
+      "alternate": "2 reed spiders in the dry fountain",
+      "cue": "After the first service starts, the empty outer arcade wakes. Rubble blocks its sight to all ramps. Keep the inner ring free."
+    },
+    "test": "Test all six ordered ward pairs plus all three together. Ride the G lift back for the missing ward after opening H. Verify the globe remains usable and the well ladder always extends below water.",
+    "final_relic": {
+      "proposal": "City seal",
+      "room": "H",
+      "required": true,
+      "flag": "seal"
+    }
+  }
+]

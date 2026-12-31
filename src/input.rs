@@ -47,6 +47,9 @@ pub enum Action {
     Fire,
     Aim,
     Melee,
+    Guard,
+    Slide,
+    Sprint,
     Heal,
     Walk,
     Crouch,
@@ -69,7 +72,7 @@ impl Action {
     pub const ALL: [Action; Action::COUNT] = {
         use Action::*;
         [
-            Forward, Backward, Left, Right, Jump, Interact, Grapple, Dodge, Fire, Aim, Melee, Heal,
+            Forward, Backward, Left, Right, Jump, Interact, Grapple, Dodge, Fire, Aim, Melee, Guard, Slide, Sprint, Heal,
             Walk, Crouch, Lamp, FirstWeapon, SecondWeapon, SwapWeapon, Pause, Confirm, Back, NavUp, NavDown, NavLeft, NavRight, PrevTab,
             NextTab,
         ]
@@ -121,13 +124,17 @@ impl Default for Bindings {
             (Right, K::Right),
             (Jump, K::Space),
             (Interact, K::E),
-            (Grapple, K::Q),
-            (Dodge, K::LShift),
-            (Dodge, K::RShift),
+            (Grapple, K::R),
+            (Dodge, K::LCtrl),
+            (Dodge, K::RCtrl),
+            (Sprint, K::LShift),
+            (Sprint, K::RShift),
+            (Slide, K::C),
             (Melee, K::F),
+            (Guard, K::Q),
             (Heal, K::H),
-            (Walk, K::LCtrl),
-            (Crouch, K::C),
+            (Walk, K::Z),
+            (Crouch, K::X),
             (Lamp, K::L),
             (FirstWeapon, K::_1),
             (SecondWeapon, K::_2),
@@ -161,10 +168,12 @@ impl Default for Bindings {
             (Interact, B::West),
             (Grapple, B::North),
             (Melee, B::RightShoulder),
-            (Crouch, B::LeftShoulder),
-            (Walk, B::LeftStick),
+            (Guard, B::LeftShoulder),
+            (Sprint, B::LeftStick),
+            (Slide, B::RightStick),
             (Heal, B::DPadUp),
-            (Lamp, B::DPadDown),
+            (Crouch, B::DPadDown),
+            (Lamp, B::Back),
             (FirstWeapon, B::DPadLeft),
             (SecondWeapon, B::DPadRight),
             (Pause, B::Start),
@@ -184,6 +193,7 @@ impl Default for Bindings {
             (Aim, Source::Trigger(Axis::TriggerLeft)),
         ];
         all.extend(keys.map(|(a, k)| (a, Source::Key(k))));
+        all.extend([(Melee, Source::Mouse(M::X1)), (Guard, Source::Mouse(M::X2)), (Grapple, Source::Mouse(M::Middle))]);
         all.extend(pad.map(|(a, b)| (a, Source::Pad(b))));
         all.extend(
             touch::FULL
@@ -250,6 +260,9 @@ pub struct TouchView {
     pub near: bool,
     /// Mouse or menu finger in virtual pixels, and whether it is pressing.
     pub pointer: Option<(Vec2, bool)>,
+    /// Logarithmic zoom requested by the wheel or two menu fingers this frame.
+    pub zoom: f32,
+    pub pinching: bool,
     pub pad: PadStyle,
     /// Height of the window in physical pixels; 0 = unknown.
     pub height_px: u32,
@@ -313,9 +326,13 @@ pub struct InputState {
     axes: [f32; 6],
     look_edge: f32,
     nav: Repeater,
+    pad_crouch: bool,
     thumbs: Thumbs,
     /// Finger that points at a menu.
     pointing: Option<u64>,
+    second_pointer: Option<(u64, Vec2)>,
+    zoom: f32,
+    zoom_shown: f32,
     pads: Vec<(JoystickId, Gamepad)>,
     pad_style: PadStyle,
     pad_system: Option<sdl3::GamepadSubsystem>,
@@ -348,8 +365,12 @@ impl Default for InputState {
             axes: [0.0; 6],
             look_edge: 0.0,
             nav: Repeater::default(),
+            pad_crouch: false,
             thumbs: Thumbs::default(),
             pointing: None,
+            second_pointer: None,
+            zoom: 0.0,
+            zoom_shown: 0.0,
             pads: vec![],
             pad_style: PadStyle::default(),
             pad_system: None,
@@ -395,6 +416,7 @@ impl InputState {
             Sdl::MouseMotion {
                 x, y, xrel, yrel, ..
             } => self.mouse_moved(vec2(x, y) * to_virtual, vec2(xrel, yrel)),
+            Sdl::MouseWheel { y, .. } if !self.gameplay => self.zoom += y * 0.18,
             Sdl::MouseButtonDown {
                 mouse_btn, x, y, ..
             } => {
@@ -451,12 +473,15 @@ impl InputState {
     }
     fn release_all(&mut self) {
         self.down.clear();
+        self.pad_crouch = false;
         self.hits.clear();
         self.axes = [0.0; 6];
         self.pointer_down = false;
         self.pointer_hit = false;
         self.thumbs = Thumbs::default();
         self.pointing = None;
+        self.second_pointer = None;
+        self.zoom = 0.0;
     }
 
     fn mouse_moved(&mut self, pos: Vec2, rel: Vec2) {
@@ -520,21 +545,29 @@ impl InputState {
         if self.gameplay {
             let cue = self.thumbs.down(id, pos, self.width);
             self.act(cue);
+        } else if self.pointing.is_some() {
+            self.second_pointer = Some((id, pos));
         } else {
             self.pointing = Some(id);
             self.point(pos, true);
         }
     }
     fn finger_moved(&mut self, id: u64, pos: Vec2) {
+        let span = |s: &Self| s.pointer.zip(s.second_pointer).map(|(a, (_, b))| a.distance(b).max(16.0));
+        let before = span(self);
         if self.pointing == Some(id) {
             self.pointer = Some(pos);
         }
+        if let Some((finger, at)) = &mut self.second_pointer && *finger == id { *at = pos; }
+        if let Some((a, b)) = before.zip(span(self)) { self.zoom += (b / a).ln(); }
         let cue = self.thumbs.moved(id, pos);
         self.act(cue);
     }
     fn finger_up(&mut self, id: u64, cancelled: bool) {
+        if self.second_pointer.is_some_and(|(f, _)| f == id) { self.second_pointer = None; }
         if self.pointing == Some(id) {
             self.pointing = None;
+            self.second_pointer = None;
             self.pointer_down = false;
             if cancelled {
                 self.pointer = None;
@@ -596,7 +629,14 @@ impl InputState {
                 at(Action::Melee),
                 at(Action::Heal),
             );
+            (i.guard, i.slide, i.sprint) = (at(Action::Guard), at(Action::Slide), at(Action::Sprint));
             (i.walk, i.crouch, i.lamp) = (at(Action::Walk), at(Action::Crouch), at(Action::Lamp));
+            // The D-pad and the left stick use the same thumb.
+            self.pad_crouch = self.device == Device::Gamepad && (self.pad_crouch ^ i.crouch.pressed)
+                && !(i.jump.pressed || i.slide.pressed || i.dodge.pressed || i.sprint.pressed || i.guard.pressed);
+            if self.device == Device::Gamepad {
+                i.crouch.held = self.pad_crouch;
+            }
             (i.first, i.second, i.swap) = (
                 at(Action::FirstWeapon),
                 at(Action::SecondWeapon),
@@ -614,7 +654,9 @@ impl InputState {
             i.page = at(Action::NextTab).pressed as i32 - at(Action::PrevTab).pressed as i32;
         }
         self.mouse = Vec2::ZERO;
-        self.pointer_shown = self.pointer_down || std::mem::take(&mut self.pointer_hit);
+        self.zoom_shown = std::mem::take(&mut self.zoom);
+        // Consume the edge even while held, so releasing a drag ends it this frame.
+        self.pointer_shown = std::mem::take(&mut self.pointer_hit) || self.pointer_down;
         if let Some(c) = &self.cursor {
             c.show_cursor(self.device == Device::KeyboardMouse);
         }
@@ -623,6 +665,7 @@ impl InputState {
 
     fn change_mode(&mut self, gameplay: bool) {
         self.gameplay = gameplay;
+        self.pad_crouch = false;
         // Directions may stay held: nobody wants to press W again after closing a menu.
         self.stale = Action::ALL.map(|a| !a.is_direction());
         self.hits.clear();
@@ -633,6 +676,8 @@ impl InputState {
         // Fingers that are still down mean nothing in the new screen.
         self.thumbs = Thumbs::default();
         self.pointing = None;
+        self.second_pointer = None;
+        self.zoom = 0.0;
         self.down.retain(|s| s.device() != Device::Touch);
         self.pointer_down = false;
         self.pointer_hit = false;
@@ -648,6 +693,7 @@ impl InputState {
         let thumbs = self.device == Device::Touch;
         match a {
             Action::Aim if thumbs => now = self.thumbs.aiming(),
+            Action::Sprint if thumbs => now = self.thumbs.sprinting(),
             Action::Crouch if thumbs => now |= self.thumbs.crouching(),
             _ => {}
         }
@@ -727,6 +773,8 @@ impl InputState {
                 .pointer
                 .filter(|_| !self.gameplay && self.device != Device::Gamepad)
                 .map(|p| (p, self.pointer_shown)),
+            zoom: self.zoom_shown,
+            pinching: self.second_pointer.is_some(),
             pad: self.pad_style,
             height_px: self.height_px,
         }
@@ -1040,6 +1088,85 @@ pub mod tests {
     }
 
     #[test]
+    fn a_long_push_sprints_once_and_releases_without_lifting_the_thumb() {
+        for mut s in [playing(), during(CALM)] {
+            let base = vec2(245.0, 510.0);
+            feed(&mut s, [finger(1, base, true), slide(1, base - Vec2::Y * 78.0)]);
+            let jog = s.poll(DT, true);
+            assert!(jog.mv.y > 0.99 && !jog.sprint.held);
+            for d in [92.0, 104.0, 116.0] {
+                feed(&mut s, [slide(1, base - Vec2::Y * d)]);
+            }
+            assert!(s.poll(DT, true).sprint.pressed);
+            let held = s.poll(DT, true);
+            assert!(held.sprint.held && !held.sprint.pressed);
+            feed(&mut s, [slide(1, base - Vec2::Y * 88.0)]);
+            let release = s.poll(DT, true);
+            assert!(release.sprint.released && release.mv.y > 0.4);
+            feed(&mut s, [slide(1, base - Vec2::Y * 164.0)]);
+            assert!(s.poll(DT, true).sprint.pressed);
+            feed(&mut s, [finger(1, base, false)]);
+            assert!(s.poll(DT, true).sprint.released);
+        }
+    }
+
+    #[test]
+    fn close_combat_controls_do_not_steal_interact_or_dodge() {
+        use Scancode::*;
+        let mut s = playing();
+        feed(&mut s, [key(W, true), key(LShift, true), key(C, true)]);
+        let i = s.poll(DT, true);
+        assert!(i.mv == Vec2::Y && i.sprint.pressed && i.slide.pressed && !i.dodge.pressed && !i.crouch.held);
+        feed(&mut s, [key(Q, true), key(F, true)]);
+        let i = s.poll(DT, true);
+        assert!(i.guard.pressed && i.melee.pressed && !i.interact.pressed && i.sprint.held && !i.sprint.pressed);
+        feed(&mut s, [key(E, true), key(LCtrl, true)]);
+        let i = s.poll(DT, true);
+        assert!(i.dodge.pressed && i.interact.pressed && !i.guard.pressed && !i.melee.pressed);
+
+        let mut pad_input = playing();
+        feed(&mut pad_input, [pad(Button::DPadDown)]);
+        assert!(pad_input.poll(DT, true).crouch.held);
+        feed(&mut pad_input, [pad(Button::LeftStick), pad(Button::RightStick)]);
+        let i = pad_input.poll(DT, true);
+        assert!(i.sprint.pressed && i.slide.pressed && !i.crouch.held);
+        feed(&mut pad_input, [pad(Button::LeftShoulder), pad(Button::RightShoulder)]);
+        let i = pad_input.poll(DT, true);
+        assert!(i.guard.pressed && i.melee.pressed && !i.dodge.pressed);
+    }
+
+    #[test]
+    fn atlas_keyboard_and_dpad_confirm_only_once_and_do_not_jump_on_arrival() {
+        use crate::{chapter::Chapter, ui::{Run, Ui, UiAction}};
+        for gamepad in [false, true] {
+            let mut s = InputState::new(None);
+            let mut u = Ui::default();
+            u.update(DT, &Input::default(), &mut vec![]);
+            u.return_to_map(Run::default(), true);
+            let mut press = |k, b, release: bool| {
+                feed(&mut s, [if gamepad { pad(b) } else { key(k, true) }]);
+                let actions = u.update(DT, &s.poll(DT, false), &mut vec![]);
+                if release {
+                    let up = Sdl::GamepadButtonUp { timestamp: 0, which: JoystickId::new(1), button: b };
+                    feed(&mut s, [if gamepad { up } else { key(k, false) }]);
+                    assert!(u.update(DT, &s.poll(DT, false), &mut vec![]).is_empty());
+                }
+                actions
+            };
+            assert!(press(Scancode::Tab, Button::RightShoulder, true).is_empty());
+            assert!(press(Scancode::Down, Button::DPadDown, true).is_empty());
+            assert!(press(Scancode::Return, Button::South, true).is_empty());
+            assert!(press(Scancode::Escape, Button::East, true).is_empty());
+            assert!(press(Scancode::Return, Button::South, true).is_empty());
+            assert_eq!(press(Scancode::Return, Button::South, false),
+                [UiAction::Play { chapter: Chapter::Court, fresh: true }]);
+            assert!(u.update(DT, &s.poll(DT, false), &mut vec![]).is_empty());
+            let i = s.poll(DT, true);
+            assert!(!i.jump.pressed && !i.fire.pressed && !i.interact.pressed);
+        }
+    }
+
+    #[test]
     fn the_stick_follows_a_drifting_thumb() {
         let mut s = playing();
         let start = vec2(250.0, 500.0);
@@ -1293,7 +1420,7 @@ pub mod tests {
             b.first(Action::Jump, Device::KeyboardMouse),
             Some(Source::Key(Scancode::F))
         );
-        assert_eq!(b.first(Action::Melee, Device::KeyboardMouse), None);
+        assert_eq!(b.first(Action::Melee, Device::KeyboardMouse), Some(Source::Mouse(MouseButton::X1)));
         assert_eq!(
             b.first(Action::Jump, Device::Gamepad),
             Some(Source::Pad(Button::South))
@@ -1314,9 +1441,9 @@ pub mod tests {
                 a == Action::SwapWeapon || b.first(a, Device::KeyboardMouse).is_some(),
                 "{a:?} on keyboard"
             );
-            assert!(a == Action::SwapWeapon || b.first(a, Device::Gamepad).is_some(), "{a:?} on gamepad");
+            assert!(matches!(a, Action::SwapWeapon | Action::Walk) || b.first(a, Device::Gamepad).is_some(), "{a:?} on gamepad");
             // Touch players walk by pushing the stick gently, and one button swaps the weapons.
-            let other = matches!(a, Action::Walk | Action::FirstWeapon | Action::SecondWeapon);
+            let other = matches!(a, Action::Walk | Action::Sprint | Action::FirstWeapon | Action::SecondWeapon);
             if (a.is_gameplay() && !other) || a == Action::Pause {
                 assert!(b.first(a, Device::Touch).is_some(), "{a:?} on touch");
             }

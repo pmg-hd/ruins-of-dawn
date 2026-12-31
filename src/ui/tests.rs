@@ -162,29 +162,32 @@ fn continue_appears_with_a_checkpoint() {
 }
 
 #[test]
-fn any_chapter_she_has_been_to_can_be_played_again() {
+fn atlas_requires_a_clear_and_an_explicit_departure() {
     let mut b = Bench::new(Screen::Title);
-    let has = |b: &Bench, item| b.ui.rows(1280.0, 720.0).iter().any(|r| r.item == item);
-    let (first, second) = (Chapter::Prologue, Chapter::Court);
-    b.ui.set_run(Some(Run { checkpoint: 3, ..Default::default() }));
-    assert!(!has(&b, Item::Levels), "there is only one");
-    b.ui.set_run(Some(Run { chapter: second, checkpoint: 3, ..Default::default() }));
-    b.ui.shelve(Run::default());
+    b.ui.set_run(Some(Run { checkpoint: 10, ..Default::default() }));
+    assert!(!b.items().contains(&Item::Levels));
+    b.ui.show_map();
+    assert_eq!(b.ui.screen, Screen::Title);
+    b.ui.set_run(Some(Run { chapter: Chapter::Court, checkpoint: 3, ..Default::default() }));
+    b.ui.settings.passport = b.ui.settings.legacy_passport();
     b.choose(Item::Levels);
-    assert!(b.ui.screen == Screen::Levels && b.ui.live_backdrop() && !b.ui.in_game());
-    // The second one asks whether to go on, and Back leads to the list again.
-    b.choose(Item::Level(second));
-    assert!(has(&b, Item::GoOn) && has(&b, Item::StartOver) && !has(&b, Item::Level(first)));
+    assert!(b.ui.screen == Screen::Levels && !b.ui.live_backdrop() && !b.ui.in_game());
+    assert!(b.step(&confirm()).is_empty());
     b.step(&back());
-    assert!(b.ui.screen == Screen::Levels && has(&b, Item::Level(first)));
-    b.choose(Item::Level(second));
-    assert!(b.choose(Item::GoOn).contains(&UiAction::Play { chapter: second, fresh: false }));
-    b.ui.screen = Screen::Title;
-    b.wait(0.1);
-    b.choose(Item::Levels);
-    // Nothing to go on with in the first one: it starts at once.
-    assert!(b.choose(Item::Level(first)).contains(&UiAction::Play { chapter: first, fresh: true }));
-    assert_eq!(b.ui.screen, Screen::Play);
+    assert_eq!(b.ui.screen, Screen::Levels);
+    assert!(b.step(&confirm()).is_empty());
+    assert_eq!(b.step(&confirm()), [UiAction::Play { chapter: Chapter::Court, fresh: false }]);
+    b.step(&back());
+    b.step(&nav(0.0, 1.0));
+    assert_eq!(b.ui.settings.passport.focus, "02");
+    assert!(b.step(&confirm()).is_empty());
+    assert_eq!(b.step(&confirm()), [UiAction::Play { chapter: Chapter::Harbour, fresh: true }]);
+    b.step(&back());
+    b.step(&back());
+    assert_eq!(b.ui.screen, Screen::Title);
+    b.choose(Item::Continue);
+    assert_eq!(b.ui.screen, Screen::Levels);
+    assert_eq!(b.ui.settings.passport.focus, "02");
 }
 
 #[test]
@@ -219,6 +222,30 @@ fn pause_resumes_with_the_same_button() {
 }
 
 #[test]
+fn title_and_pause_offer_every_language_and_keep_the_checkpoint() {
+    for root in [Screen::Title, Screen::Pause] {
+        let mut b = Bench::new(root);
+        let run = Run { checkpoint: 3, taken: vec![2, 5], ..Default::default() };
+        b.ui.set_run(Some(run.clone()));
+        b.wait(0.1);
+        b.choose(Item::Options);
+        b.option(Item::Language);
+        for lang in [Lang::Es, Lang::Es419, Lang::En] {
+            assert_eq!(b.step(&confirm()), [UiAction::Language(lang)]);
+            assert_eq!(b.ui.value_text(Item::Language), lang.native_name());
+            assert_eq!(b.ui.saved_run(), Some(&run));
+        }
+        // Tapping the left half of the choice cycles backwards.
+        b.touch.active = true;
+        assert_eq!(b.click(Item::Language), [UiAction::Language(Lang::Es419)]);
+        b.step(&back());
+        assert_eq!(b.ui.screen, root);
+        assert_eq!(b.ui.settings().lang, Lang::Es419);
+        assert_eq!(b.ui.saved_run(), Some(&run));
+    }
+}
+
+#[test]
 fn options_change_with_keys_and_apply_at_once() {
     let mut b = Bench::new(Screen::Pause);
     b.wait(0.1);
@@ -241,6 +268,12 @@ fn options_change_with_keys_and_apply_at_once() {
             .zip(expected)
             .all(|(a, b)| (a - b).abs() < 1e-3);
         assert!(close, "{out:?}");
+    }
+    b.option(Item::Sprint);
+    assert_eq!(b.ui.settings().sprint, SprintMode::Hold);
+    for mode in [SprintMode::Toggle, SprintMode::Off, SprintMode::Hold] {
+        b.step(&confirm());
+        assert_eq!(b.ui.settings().sprint, mode);
     }
     b.option(Item::InvertY);
     assert_eq!(b.step(&confirm()), [UiAction::InvertY(true)]);
@@ -373,17 +406,17 @@ fn narrow_windows_can_still_be_clicked() {
 
 #[test]
 fn death_and_ending_ignore_early_presses() {
-    for (screen, wait, action) in [
-        (Screen::Dead, 0.6, UiAction::RestartCheckpoint),
-        (Screen::Ending, 3.1, UiAction::NextChapter),
-    ] {
+    for (screen, wait) in [(Screen::Dead, 0.6), (Screen::Ending, 3.1)] {
         let mut b = Bench::new(Screen::Play);
         b.wait(0.1);
+        b.ui.return_to_map(Run::default(), true);
         b.ui.screen = screen;
         assert!(b.step(&confirm()).is_empty());
         assert_eq!(b.ui.screen, screen);
         b.wait(wait);
-        assert_eq!(b.step(&confirm()), [action]);
+        let out = b.step(&confirm());
+        if screen == Screen::Dead { assert_eq!(out, [UiAction::RestartCheckpoint]); }
+        else { assert_eq!(b.ui.screen, Screen::Levels); }
     }
 }
 
@@ -503,6 +536,8 @@ fn text_stays_on_screen_at_every_aspect_and_language() {
             checkpoint: 1,
             ..Default::default()
         }));
+        // Exercise the whole map and the extra menu entries after a clear.
+        b.ui.return_to_map(b.ui.saved_run().unwrap().clone(), true);
         for aspect in [
             4.0 / 3.0,
             16.0 / 10.0,
@@ -576,9 +611,9 @@ fn credits_stay_inside_their_card() {
 
 const ALL_ROWS: Context = Context {
     can_continue: true,
-    levels: &crate::chapter::Chapter::ALL,
-    picked: false,
-    more: true,
+    unlocked: true,
+    slots: true,
+    returning: false,
     can_exit: true,
     touch: true,
     phone: false,
@@ -775,7 +810,7 @@ fn touch_buttons_and_their_names_stay_on_screen() {
                     ..CALM
                 };
                 b.touch.buttons = Default::default();
-                for (slot, want) in b.touch.buttons.iter_mut().zip(touch::wanted(&all, false)) {
+                for (slot, want) in b.touch.buttons.iter_mut().zip(touch::wanted(&all, false, false)) {
                     slot.update(0.0, want);
                     slot.update(1.0, want);
                 }

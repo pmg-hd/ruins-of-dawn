@@ -17,6 +17,7 @@ const EYE = 4u;
 const FOLIAGE = 5u;
 const WATER = 6u;
 const UNLIT = 7u;
+const OUTFIT = 8u;
 
 struct MaterialU {
     color: vec4f,
@@ -33,6 +34,7 @@ struct SkinU {
     face_sun: vec4f,     // x = 1 when left of the face, y = turn, z = height, w = flash
     head: vec4f,         // centre; w = dissolve
     joints: array<vec4f, 768>,
+    wet: array<vec4f, 32>,
 }
 @group(2) @binding(0) var<uniform> skin: SkinU;
 
@@ -44,7 +46,7 @@ struct VsOut {
     @location(2) uv: vec2f,
     @location(3) @interpolate(perspective, centroid) color: vec4f,   // tint; a = opacity
     @location(4) fx: vec4f,      // flash, dissolve, phase, 1 = skinned
-    @location(5) extra: vec4f,   // characters: xyz = position from the centre of the head; others: x = 1 if it can move, y = 1 in a crown of leaves, w = wind weight
+    @location(5) extra: vec4f,   // characters: position from the centre of the head, wetness. Others: movable, crown of leaves, unused, wind.
     @location(6) @interpolate(flat) face_sun: vec3f,
     @location(7) @interpolate(perspective, centroid) around: vec4f,  // foliage: light of the room, and what is left of the lamps
     @location(8) haze: vec4f,    // simple scenery: colour and amount of the fog
@@ -257,6 +259,17 @@ fn skin_matrix(v: SkinnedIn) -> Blend {
 
 fn rotate(b: Blend, n: vec3f) -> vec3f { return vec3f(dot(b.r0.xyz, n), dot(b.r1.xyz, n), dot(b.r2.xyz, n)); }
 
+// Bind-space coordinates match the probes in character/wet.rs. The wet
+// line stays attached to the garment when a knee bends or an arm lifts.
+fn wetness(p: vec3f) -> f32 {
+    let arm = abs(p.x) > 0.17 && p.y > 1.23;
+    let f = select(clamp(p.y / 0.06, 0.0, 23.0), 24.0 + clamp((abs(p.x) - 0.17) / 0.07, 0.0, 6.0), arm);
+    let row = mix(skin.wet[u32(f)], skin.wet[u32(ceil(f))], fract(f));
+    let lr = mix(row.xy, row.zw, smoothstep(-0.062, 0.032, p.z));
+    let width = mix(0.009, 0.072, smoothstep(0.84, 0.98, p.y));
+    return mix(lr.x, lr.y, smoothstep(-width, width, p.x));
+}
+
 fn skinned_vertex(v: SkinnedIn, b: Blend) -> VsOut {
     let p = vec4f(v.pos + v.morph_pos, 1.0);
     var o: VsOut;
@@ -266,6 +279,13 @@ fn skinned_vertex(v: SkinnedIn, b: Blend) -> VsOut {
     o.color = vec4f(1.0);
     o.fx = vec4f(skin.face_sun.w, skin.head.w, 0.0, 1.0);
     o.extra = vec4f(o.world - skin.head.xyz, 0.0);
+    if SHADING == OUTFIT { o.extra.w = wetness(v.pos); }
+    if SHADING == HAIR {
+        let w = skin.wet[31];
+        let sides = mix(w.y, w.x, smoothstep(1.43, 1.65, v.pos.y));
+        let tail = mix(w.w, w.z, smoothstep(1.13, 1.52, v.pos.y));
+        o.extra.w = mix(sides, tail, smoothstep(-0.10, -0.16, v.pos.z) * smoothstep(1.74, 1.62, v.pos.y));
+    }
     o.face_sun = skin.face_sun.xyz;
     o.clip = g.view_proj * vec4f(o.world, 1.0);
     // In front of the fringe, but behind everything else.
@@ -450,13 +470,34 @@ fn skin_or_cloth(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
     var metal = 0.0;
     if !CUTOUT && !BLENDED && SHADING == SKIN { metal = clamp(2.0 - 2.0 * s.alpha, 0.0, 1.0); }
     // Gold stays warm in the shade.
-    let shade = mix(character_shade(), vec3f(0.98, 0.78, 0.55), metal);
+    var shade = mix(character_shade(), vec3f(0.98, 0.78, 0.55), metal);
+    if SHADING == OUTFIT {
+        // Opaque atlas. Alpha distinguishes steel, leather, cotton and skin.
+        metal = 1.0 - smoothstep(0.04, 0.25, s.alpha);
+        let fabric = mix(vec3f(0.59, 0.52, 0.57), vec3f(0.65, 0.64, 0.57), smoothstep(0.38, 0.62, s.alpha));
+        shade = mix(mix(fabric, character_shade(), smoothstep(0.73, 0.94, s.alpha)), vec3f(0.68, 0.73, 0.82), metal);
+    }
     var c = two_tone(s.albedo, shade, ambient, s.albedo * sun, lit);
     // Polished: it mirrors the sky where it looks up, and the ground below the horizon.
     let up = dot(n, vec3f(g.view[0].y, g.view[1].y, g.view[2].y));
     let ground = 0.20 * smoothstep(0.05, -0.15, up);
     let glint = smoothstep(0.30, 0.38, up) * smoothstep(0.75, 0.6, up);
     c += metal * (mix(ambient * 0.5, sun * 0.6, lit) * (0.15 + s.albedo) * glint - c * ground);
+    if SHADING == OUTFIT && in.extra.w > 0.001 {
+        // Water fills the fibres, reducing scattered light. The much smoother
+        // surface of wet leather catches narrower highlights. Always opaque.
+        let flesh = smoothstep(0.74, 0.94, s.alpha);
+        let cotton = smoothstep(0.39, 0.61, s.alpha) * (1.0 - flesh);
+        let leather = max(0.0, 1.0 - cotton - flesh - metal);
+        let damp = smoothstep(0.0, 0.9, in.extra.w);
+        let film = in.extra.w * in.extra.w;
+        let reflection = reflect(-v, n);
+        let gloss = pow(max(0.0, dot(reflection, g.sun_dir.xyz)), 26.0 + leather * 42.0) * shadow;
+        let fresnel = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 4.0);
+        c *= 1.0 - damp * (0.46 * cotton + 0.31 * leather + 0.044 * flesh);
+        let sky = ambient * vec3f(0.71, 0.84, 1.0) * (0.055 + 0.24 * fresnel);
+        c += film * (sky + sun * gloss * 0.47) * (0.18 * cotton + 0.58 * leather + 0.14 * flesh + 0.31 * metal);
+    }
     return c + rim(n, v, shadow) * (0.35 + s.albedo);
 }
 
@@ -492,7 +533,11 @@ fn hair(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
     let c = two_tone(s.albedo, mat.shade.rgb, ambient, bright, lit);
     // Cream in the light around her, so that it stands out in the shade as well.
     let cream = mix(ambient * vec3f(1.0, 0.92, 0.76), character_sun() * vec3f(1.0, 0.97, 0.86), lit);
-    return mix(c, max(c, cream), ring * crown * 0.75) + rim(n, v, shadow) * (0.3 + s.albedo);
+    // Water deepens the colour and concentrates the highlights on the locks.
+    let wet = in.extra.w;
+    let lock = c * (1.0 - vec3f(0.22, 0.26, 0.30) * wet);
+    let shine = mix(ring * crown * 0.75, ring * ring * (0.16 + 0.73 * crown), wet);
+    return mix(lock, max(lock, cream), shine) + rim(n, v, shadow) * (0.3 + s.albedo);
 }
 
 // Eyes gather light: they are always a little brighter than the face around them.
@@ -574,7 +619,7 @@ fn shade(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
     }
     if SHADING == TOON {
         if SKINNED { c = skin_or_cloth(in, n, v, s); } else { c = toon(in, n, v, s, around.rgb); }
-    } else if SHADING == SKIN { c = skin_or_cloth(in, n, v, s); }
+    } else if SHADING == SKIN || SHADING == OUTFIT { c = skin_or_cloth(in, n, v, s); }
     else if SHADING == FACE { c = face(in, n, v, s); }
     else if SHADING == HAIR { c = hair(in, n, v, s); }
     else if SHADING == EYE { c = eye(in, n, v, s); }

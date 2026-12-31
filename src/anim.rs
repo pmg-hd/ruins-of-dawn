@@ -14,11 +14,11 @@ use std::f32::consts::PI;
 /// Grip point in front of the wrist: along the fingers and towards the palm.
 const GRIP: Vec2 = vec2(0.078, 0.02);
 /// Ball of the foot relative to the ankle, on the sole.
-const BALL: Vec3 = vec3(0.0, -0.125, 0.11);
+const BALL: Vec3 = vec3(0.0, -0.14, 0.11);
 /// Joint of the toes, relative to the ankle: the toes stay flat while the heel rises.
 const PIVOT: Vec3 = vec3(0.0, -0.065, 0.1105);
 /// Tip of the boot, relative to the ankle.
-const TIP: Vec3 = vec3(0.0, -0.10, 0.19);
+const TIP: Vec3 = vec3(0.0, -0.11, 0.164);
 /// How far the kneecap is from the middle of the knee.
 const KNEE: f32 = 0.07;
 /// A foot in mid swing stays this far off the ground.
@@ -229,6 +229,7 @@ impl Fingers {
     const LOOSE_FIST: Self = Self { curl: [0.45, 0.45, 0.52, 0.56, 0.6], spread: 0.0 };
     const FIST: Self = Self { curl: [0.75, 0.9, 0.95, 0.95, 0.95], spread: 0.0 };
     const PISTOL: Self = Self { curl: [0.55, 0.42, 0.85, 0.88, 0.9], spread: 0.0 };
+    const THINK: Self = Self { curl: [0.55, 0.09, 0.72, 0.79, 0.82], spread: 0.10 };
     const LEDGE: Self = Self { curl: [0.25, 0.42, 0.42, 0.42, 0.42], spread: 0.15 };
     const BAR: Self = Self { curl: [0.7, 0.85, 0.88, 0.9, 0.9], spread: 0.0 };
     const FLAT: Self = Self { curl: [0.05, 0.06, 0.05, 0.05, 0.06], spread: 0.6 };
@@ -281,7 +282,7 @@ struct Foot {
 /// She stands on something, so nothing of her may be below it.
 fn grounded(s: MoveState) -> bool {
     use MoveState::*;
-    matches!(s, Ground | Land | HardLand | Dodge | Push | Interact | Melee | Hurt | Dead | Victory)
+    matches!(s, Ground | Land | HardLand | Dodge | Slide | Guard | Push | Interact | Melee | Hurt | Dead | Victory)
 }
 
 impl Animator {
@@ -330,16 +331,26 @@ impl Animator {
         self.hold(&mut body, dt, pos, rot, i);
         self.clear_floor(&mut body, dt, pos, rot, i);
         self.look(&mut body, dt, pos, rot, i);
+        let thinking = matches!(self.fidget, Some(C::IdleLook | C::IdleLookR | C::IdleThink | C::IdleThinkR));
+        self.face = self.mood.update(dt, i, self.effort, self.clock, thinking);
+        if matches!(i.state, MoveState::Ground | MoveState::Victory) && i.look_at.is_none() && i.aim.is_none() {
+            body.rot[rig::HEAD] *= self.face.tilt();
+        }
         self.write(&body, dt, i);
-        self.face = self.mood.update(dt, i, self.effort, self.clock);
     }
 
     pub fn set_expression(&mut self, f: Face, seconds: f32) {
         self.mood.hold(f, seconds)
     }
-    /// Moves the mouth while she talks.
+    /// Fallback for a line without text.
     pub fn set_talking(&mut self, on: bool) {
-        self.mood.talking = on
+        self.mood.talking = on;
+        self.mood.speech = None;
+    }
+    /// Localised subtitle and its current character position, or silence.
+    pub fn set_dialogue(&mut self, line: Option<(&str, f32)>) {
+        self.mood.talking = false;
+        self.mood.speech = line.map(|(text, cursor)| face::vowels(text, cursor));
     }
 
     /// Tracks speed, turning, exertion and jumps of the root.
@@ -395,7 +406,7 @@ impl Animator {
         }
         let hard = match i.state {
             MoveState::Ground => smooth(2.0, 6.0, i.speed) * 0.7,
-            MoveState::LedgeClimb | MoveState::LedgeSlip | MoveState::Melee | MoveState::Dodge | MoveState::Push | MoveState::WallClimb => 0.9,
+            MoveState::LedgeClimb | MoveState::LedgeSlip | MoveState::Melee | MoveState::Dodge | MoveState::AirKick | MoveState::Slide | MoveState::Push | MoveState::WallClimb => 0.9,
             MoveState::Dead => 0.0,
             _ => 0.45,
         };
@@ -421,10 +432,17 @@ impl Animator {
         }
     }
 
+    /// Pose either stance for the model sheet without waiting for the random idle.
+    #[cfg(test)]
+    pub(crate) fn preview_thought(&mut self, other: bool) {
+        self.fidget = Some(if other { C::IdleThinkR } else { C::IdleThink });
+    }
+
     /// Plays a fidget now and then while she waits: never the same kind twice in a row, and on the leg she stands on.
     fn wait(&mut self, dt: f32, waiting: bool, curious: bool) {
-        const FIDGETS: [[C; 2]; 5] = [
+        const FIDGETS: [[C; 2]; 6] = [
             [C::IdleLook, C::IdleLookR],
+            [C::IdleThink, C::IdleThinkR],
             [C::IdleHair, C::IdleHairR],
             [C::IdleStretch, C::IdleStretchR],
             [C::IdleGlove, C::IdleGloveR],
@@ -446,7 +464,7 @@ impl Animator {
             }
             None if self.still > self.patience && (other || half < 4.0) => {
                 // While something nearby has her attention she does not look around.
-                let first = curious as usize;
+                let first = if curious { 2 } else { 0 };
                 let kinds = FIDGETS.len() - first;
                 let pick = first + (self.dice() * kinds as f32) as usize % kinds;
                 self.fidgeted = if pick == self.fidgeted { first + (pick - first + 1) % kinds } else { pick };
@@ -511,7 +529,10 @@ impl Animator {
             MoveState::GrappleSwing => Swing(C::Rope),
             MoveState::Push => Travel(if i.local_vel.y < -0.05 || (i.local_vel.y < 0.05 && self.motion == Some(Travel(C::Pull))) { C::Pull } else { C::Push }),
             MoveState::Interact => Play(C::Lever),
-            MoveState::Melee => Play([C::Kick1, C::Kick2, C::Kick3][i.combo as usize % 3]),
+            MoveState::Melee => Play([C::Kick1, C::Kick2, C::Kick3, C::Counter][i.combo as usize % 4]),
+            MoveState::Guard => Play(C::Guard),
+            MoveState::AirKick => Play(C::AirKick),
+            MoveState::Slide => Play(C::Slide),
             MoveState::Hurt => Play(C::Hurt),
             MoveState::Dead => Play(C::Death),
             MoveState::Victory => Play(C::Victory),
@@ -851,7 +872,7 @@ impl Animator {
             Some(Motion::Play(c)) => c == self.stop && self.braking || Some(c) == self.fidget,
             _ => false,
         };
-        let footed = walking || grounded(i.state) && matches!(self.motion, Some(Motion::Play(_) | Motion::Travel(_)));
+        let footed = walking || i.state != MoveState::Slide && grounded(i.state) && matches!(self.motion, Some(Motion::Play(_) | Motion::Travel(_)));
         let load = if walking { self.accel * if i.aim.is_some() { 0.5 } else { 1.0 } } else { Vec3::ZERO };
         let dip = self.dip.to(-0.05 * smooth(12.0, 32.0, load.length()), DIP_HALF_LIFE, dt).max(-0.24);
         let lean = (load * 0.0105).clamp_length_max(0.24);
@@ -1048,9 +1069,14 @@ impl Animator {
             let wrist = eye + apart.lerp(long, self.both);
             let barrel = target.map_or(self.aim_dir, |t| (t - wrist).normalize_or(self.aim_dir));
             let barrel = Quat::from_axis_angle(across, -0.38 * r) * if barrel.dot(self.aim_dir) > 0.9 { barrel } else { self.aim_dir };
-            // The way there and back leads past the holster on the thigh.
-            let leg = rig::UPPER_LEG[h];
-            let holster = w.pos[leg] + w.rot[leg] * vec3(0.075 * s, -0.10, 0.03);
+            // Wrists pass over the handles on the back of the belt (left)
+            // and the thigh (right) on the way to the aiming pose.
+            let (anchor, offset) = if h == 0 {
+                (0, vec3(0.178, 0.038, -0.082))
+            } else {
+                (rig::UPPER_LEG[h], vec3(-0.112, 0.046, 0.091))
+            };
+            let holster = w.pos[anchor] + w.rot[anchor] * offset;
             let up = smooth(0.1, 0.9, weight);
             let hand = rig::hand(h, vec3(0.0, -1.0, 0.25), Vec3::NEG_X * s).slerp(rig::hand(h, barrel, -across * s), up);
             let out = across * (s * 0.12 * (up * PI).sin());
@@ -1205,7 +1231,8 @@ impl Animator {
 
     /// Turns neck and head towards `look_at` (or the aim point) within comfortable limits.
     fn look(&mut self, body: &mut Body, dt: f32, pos: Vec3, rot: Quat, i: &AnimInput) {
-        let busy = matches!(i.state, MoveState::Dead | MoveState::Dodge | MoveState::Hurt | MoveState::LedgeClimb | MoveState::LedgeSlip | MoveState::Melee);
+        let busy = matches!(i.state, MoveState::Dead | MoveState::Dodge | MoveState::Hurt | MoveState::LedgeClimb | MoveState::LedgeSlip | MoveState::Melee
+            | MoveState::Guard | MoveState::Slide | MoveState::AirKick);
         let w = body.world();
         let (chest, _) = yaw_pitch(w.rot[rig::UPPER_CHEST] * Vec3::Z);
         let (yaw, pitch) = yaw_pitch(w.rot[rig::HEAD] * Vec3::Z);
@@ -1256,6 +1283,8 @@ impl Animator {
         let both = |f| [f, f];
         match i.state {
             MoveState::Ground if self.speed > 2.4 => both(Fingers::LOOSE_FIST),
+            MoveState::Ground if matches!(self.fidget, Some(C::IdleThink | C::IdleThinkR)) && (0.35..3.1).contains(&self.clock) =>
+                [Fingers::RELAXED, Fingers::THINK],
             MoveState::Fall | MoveState::Hurt => both(Fingers::OPEN),
             MoveState::LedgeHang | MoveState::LedgeShimmy | MoveState::WallClimb => both(Fingers::LEDGE),
             MoveState::LedgeClimb if self.clock < 0.3 => both(Fingers::LEDGE),
@@ -1263,7 +1292,8 @@ impl Animator {
             MoveState::PoleSwing | MoveState::GrappleSwing | MoveState::Interact => both(Fingers::BAR),
             MoveState::Push | MoveState::HardLand | MoveState::LedgeClimb => both(Fingers::FLAT),
             MoveState::Dodge if self.dodge != Some(C::Roll) => both(Fingers::FLAT),
-            MoveState::Melee => both(Fingers::FIST),
+            MoveState::Melee | MoveState::AirKick | MoveState::Guard => both(Fingers::FIST),
+            MoveState::Slide => [Fingers::FLAT, Fingers::LOOSE_FIST],
             MoveState::Victory => [Fingers::RELAXED, Fingers::LEDGE],
             _ => both(Fingers::RELAXED),
         }
@@ -1365,6 +1395,15 @@ fn fidget(c: C) -> bool {
 fn transition(from: Motion, to: Motion) -> f32 {
     use Motion::*;
     match (from, to) {
+        (_, Play(C::Guard)) => 0.048,
+        (_, Play(C::Counter | C::AirKick)) => 0.037,
+        (Locomotion | Strafe, Play(C::Slide)) => 0.045,
+        // From the supporting palm on the ground to an overhead grip is
+        // nearly a half turn. Give that arm room to swing both ways.
+        (Play(C::Slide), Play(C::Climb | C::Slip)) => 0.11,
+        (_, Play(C::Slide)) => 0.088,
+        (Play(C::Slide), Locomotion | Air) => 0.046,
+        (Play(C::Guard), _) => 0.046,
         (_, Play(C::Hurt | C::Kick1 | C::Kick2 | C::Kick3)) => 0.035,
         (_, Play(C::Roll | C::CartwheelL | C::CartwheelR | C::Backflip | C::Land | C::LandHard)) => 0.045,
         (_, Play(C::Climb | C::Slip)) => 0.05,
@@ -1391,6 +1430,7 @@ mod clip {
         };
     }
     clip_ids!(Idle "idle", IdleLook "idle_look", IdleLookR "idle_look_r", IdleHair "idle_hair", IdleHairR "idle_hair_r",
+        IdleThink "idle_think", IdleThinkR "idle_think_r",
         IdleStretch "idle_stretch", IdleStretchR "idle_stretch_r", IdleGlove "idle_glove", IdleGloveR "idle_glove_r",
         IdleBoot "idle_boot", IdleBootR "idle_boot_r", Stop "stop", StopR "stop_r",
         Walk "walk", Jog "jog", Run "run", Sprint "sprint", AimIdle "aim_idle", AimF "aim_f", AimB "aim_b", AimL "aim_l", AimR "aim_r",
@@ -1398,7 +1438,8 @@ mod clip {
         Crouch "crouch", CrouchWalk "crouch_walk",
         Roll "roll", CartwheelL "cartwheel_l", CartwheelR "cartwheel_r", Backflip "backflip",
         Hang "hang", ShimmyL "shimmy_l", ShimmyR "shimmy_r", Slip "slip", Climb "climb", Wall "wall", Pole "pole", Rope "rope",
-        Push "push", Pull "pull", Lever "lever", Kick1 "kick_1", Kick2 "kick_2", Kick3 "kick_3", Hurt "hurt", Death "death", Victory "victory");
+        Push "push", Pull "pull", Lever "lever", Kick1 "kick_1", Kick2 "kick_2", Kick3 "kick_3", Hurt "hurt", Death "death", Victory "victory",
+        Guard "guard", Counter "counter", AirKick "air_kick", Slide "slide");
 
     #[derive(serde::Deserialize)]
     struct Header {
@@ -1724,6 +1765,16 @@ mod rig {
     }
 }
 
+impl Face {
+    /// Small head accents for the idle and victory poses. The clip still
+    /// leads the movement and a specific gaze target takes priority.
+    pub(crate) fn tilt(&self) -> Quat {
+        let pitch = self.sorrow * 0.097 + self.angry * 0.068 - self.surprised * 0.064 - self.joy * 0.048;
+        let roll = -self.wink * 0.114 + self.fun * 0.032 + self.joy * 0.065 - self.sorrow * 0.045;
+        Quat::from_rotation_z(roll) * Quat::from_rotation_x(pitch)
+    }
+}
+
 /// Expressions, blinking and the talking mouth.
 mod face {
     use super::{ease, smooth};
@@ -1735,14 +1786,43 @@ mod face {
         held: Face,
         hold: f32,
         pub talking: bool,
+        pub speech: Option<[f32; 5]>,
         talk: f32,
         time: f32,
         next_blink: f32,
         blink: f32,
         seed: u32,
     }
-    fn channels(f: &mut Face) -> [&mut f32; 8] {
-        [&mut f.blink, &mut f.joy, &mut f.angry, &mut f.sorrow, &mut f.surprised, &mut f.fun, &mut f.mouth_a, &mut f.mouth_o]
+    fn channels(f: &mut Face) -> [&mut f32; 13] {
+        [&mut f.blink, &mut f.wink, &mut f.joy, &mut f.angry, &mut f.sorrow, &mut f.surprised, &mut f.fun, &mut f.thoughtful,
+         &mut f.mouth_a, &mut f.mouth_i, &mut f.mouth_u, &mut f.mouth_e, &mut f.mouth_o]
+    }
+
+    /// Approximate the five mouth shapes from letters around the text cursor.
+    /// Anticipate a vowel by one character to allow for the time the lips take
+    /// to move. Close on bilabials and punctuation, including a Spanish ellipsis.
+    pub fn vowels(text: &str, cursor: f32) -> [f32; 5] {
+        let mut weights = [0.0_f32; 5];
+        let mut close = 0.0_f32;
+        let at = cursor + 1.0;
+        for (k, c) in text.chars().enumerate().skip((at - 2.0) as usize).take(6) {
+            let d = (k as f32 - at).abs();
+            let i = match c.to_ascii_lowercase() {
+                'a' | 'á' | 'Á' => 0,
+                'i' | 'í' | 'Í' | 'y' => 1,
+                'u' | 'ú' | 'Ú' | 'ü' | 'Ü' => 2,
+                'e' | 'é' | 'É' => 3,
+                'o' | 'ó' | 'Ó' => 4,
+                'p' | 'b' | 'm' | '.' | ',' | '…' | '!' | '?' | '¿' | '¡' | ':' | ';' => {
+                    close = close.max(smooth(1.35, 0.26, d));
+                    continue;
+                }
+                _ => continue,
+            };
+            weights[i] = weights[i].max(smooth(2.1, 0.25, d) * [0.83, 0.62, 0.59, 0.68, 0.74][i]);
+        }
+        let scale = (1.0 - close) * 0.86 / weights.iter().sum::<f32>().max(0.86);
+        weights.map(|v| v * scale)
     }
     impl Mood {
         pub fn hold(&mut self, f: Face, seconds: f32) {
@@ -1754,13 +1834,20 @@ mod face {
             self.seed = self.seed.wrapping_mul(1664525).wrapping_add(1013904223);
             (self.seed >> 16) as f32 / 65535.0
         }
-        pub fn update(&mut self, dt: f32, i: &AnimInput, effort: f32, t: f32) -> Face {
+        pub fn update(&mut self, dt: f32, i: &AnimInput, effort: f32, t: f32, thinking: bool) -> Face {
+            if self.time == 0.0 {
+                self.next_blink = 1.8 + self.noise();
+            }
             self.time += dt;
             self.hold = (self.hold - dt).max(0.0);
-            let mut goal = if self.hold > 0.0 { self.held } else { expression(i, effort, t) };
+            let mut goal = if self.hold > 0.0 { self.held } else { expression(i, effort, t, thinking) };
             let keep = self.now.blink;
-            for (x, g) in channels(&mut self.now).into_iter().zip(channels(&mut goal)) {
-                ease(x, *g, 0.05, dt);
+            if let Some([a, i, u, e, o]) = self.speech {
+                (goal.mouth_a, goal.mouth_i, goal.mouth_u, goal.mouth_e, goal.mouth_o) = (a, i, u, e, o);
+            }
+            for (k, (x, g)) in channels(&mut self.now).into_iter().zip(channels(&mut goal)).enumerate() {
+                let lip = self.speech.is_some() && k >= 8;
+                ease(x, *g, if lip { 0.016 } else { 0.05 }, dt);
             }
             self.now.blink = keep + (goal.blink - keep) * (1.0 - (-dt * 9.0f32).exp());
             let mut f = self.now;
@@ -1777,22 +1864,33 @@ mod face {
             f.blink = f.blink.max(smooth(0.0, 0.8, lid) * (self.blink > 0.0) as u8 as f32);
             ease(&mut self.talk, self.talking as u8 as f32, 0.04, dt);
             if self.talk > 0.01 {
-                // Two incommensurate syllable rates look like speech without needing phonemes.
-                let s = (self.time * 21.0).sin() * 0.5 + (self.time * 13.7 + 1.0).sin() * 0.5;
-                f.mouth_a = f.mouth_a.max(self.talk * smooth(-0.3, 0.9, s) * 0.65);
-                f.mouth_o = f.mouth_o.max(self.talk * smooth(0.2, 1.0, (self.time * 7.3).sin()) * 0.4);
+                // Without a subtitle, vary the timing and shape of each syllable.
+                let beat = self.time * 4.2 + (self.time * 3.1).sin() * 0.22;
+                let opening = self.talk * smooth(0.02, 0.88, (beat.fract() * std::f32::consts::PI).sin());
+                let (lip, amount) = match beat as u32 % 11 {
+                    0 | 5 | 9 => (&mut f.mouth_a, 0.73),
+                    2 | 8 => (&mut f.mouth_i, 0.61),
+                    4 => (&mut f.mouth_u, 0.53),
+                    3 | 7 | 10 => (&mut f.mouth_e, 0.60),
+                    _ => (&mut f.mouth_o, 0.65),
+                };
+                *lip = lip.max(opening * amount);
             }
             f
         }
     }
     /// Expression that goes with what the body is doing.
-    fn expression(i: &AnimInput, effort: f32, t: f32) -> Face {
-        let calm = Face { fun: 0.12, ..Default::default() };
+    fn expression(i: &AnimInput, effort: f32, t: f32, thinking: bool) -> Face {
+        let calm = Face { fun: 0.10, ..Default::default() };
         let strain = |k: f32| Face { angry: 0.45 * k, blink: 0.22 * k, mouth_a: 0.1 * k, ..Default::default() };
         let pant = 0.22 * smooth(0.45, 0.8, effort);
         match i.state {
-            MoveState::Ground | MoveState::Land if i.aim.is_some() => Face { angry: 0.35, blink: 0.06, ..Default::default() },
-            MoveState::Ground | MoveState::Land => Face { mouth_a: pant, sorrow: 0.35 * smooth(0.35, 0.1, i.hp), ..calm },
+            MoveState::Ground | MoveState::Land if i.aim.is_some() => Face { angry: 0.57, blink: 0.08, ..Default::default() },
+            MoveState::Ground | MoveState::Land => {
+                let uneasy = smooth(0.38, 0.12, i.hp);
+                let thoughtful = if thinking { smooth(0.0, 0.4, t) * (1.0 - uneasy) * 0.91 } else { 0.0 };
+                Face { thoughtful, mouth_a: pant, sorrow: 0.73 * uneasy, fun: calm.fun * (1.0 - uneasy), ..calm }
+            }
             MoveState::Jump => Face { mouth_a: 0.3 * smooth(0.35, 0.1, t), fun: 0.25, ..Default::default() },
             MoveState::Fall if i.vy < -9.5 => Face { surprised: 0.85, mouth_o: 0.6, ..Default::default() },
             MoveState::Fall => Face { surprised: 0.2, mouth_o: 0.12, ..Default::default() },
@@ -1806,10 +1904,16 @@ mod face {
             MoveState::LedgeSlip if t < 0.7 => Face { surprised: 0.9, mouth_a: 0.55, ..Default::default() },
             MoveState::LedgeSlip => strain(1.0),
             MoveState::PoleSwing | MoveState::GrappleSwing => Face { fun: 0.6, mouth_a: 0.18, ..Default::default() },
-            MoveState::Melee => Face { angry: 0.65, mouth_a: 0.35 * smooth(0.4, 0.2, t), ..Default::default() },
+            MoveState::Guard => Face { angry: 0.54, blink: 0.11, ..Default::default() },
+            MoveState::Slide => Face { angry: 0.36, fun: 0.1, ..Default::default() },
+            MoveState::Melee | MoveState::AirKick => Face { angry: 0.65, mouth_a: 0.35 * smooth(0.4, 0.2, t), ..Default::default() },
             MoveState::Hurt => Face { sorrow: 0.6, blink: 0.75, mouth_a: 0.45, ..Default::default() },
             MoveState::Dead => Face { sorrow: 0.5, blink: smooth(0.6, 1.3, t), mouth_a: 0.15 * smooth(1.6, 0.8, t), ..Default::default() },
-            MoveState::Victory => Face { fun: 0.9, joy: smooth(3.0, 3.4, t), ..Default::default() },
+            MoveState::Victory => {
+                let wink = smooth(1.43, 1.54, t) * smooth(1.93, 1.79, t);
+                let joy = smooth(2.92, 3.32, t);
+                Face { fun: 0.85 * (1.0 - joy), joy, wink, ..Default::default() }
+            }
         }
     }
 }
@@ -1818,7 +1922,10 @@ mod face {
 mod tests {
     use super::*;
     const DT: f32 = 1.0 / 60.0;
-    const EVERY: [MoveState; 19] = [
+    const EVERY: [MoveState; 22] = [
+        MoveState::Guard,
+        MoveState::Slide,
+        MoveState::AirKick,
         MoveState::Ground,
         MoveState::Jump,
         MoveState::Fall,
@@ -1983,6 +2090,7 @@ mod tests {
     }
     #[test]
     fn every_transition_is_continuous() {
+        let mut failures = vec![];
         for from in EVERY {
             for to in EVERY {
                 let mut s = Stage::new();
@@ -1993,9 +2101,12 @@ mod tests {
                 s.run(0.6, 0.0, 1.0, 0.0);
                 let quick = |m| from == m || to == m;
                 let most = if quick(MoveState::Dodge) { 0.94 } else if quick(MoveState::Melee) { 0.8 } else { 0.62 };
-                assert!(s.worst < most && s.cut < 4, "{from:?} -> {to:?}: {:.2} rad in one step, {}, {} held back", s.worst, s.at, s.cut);
+                if s.worst >= most || s.cut >= 4 {
+                    failures.push(format!("{from:?} -> {to:?}: {:.2} rad in one step, {}, {} held back", s.worst, s.at, s.cut));
+                }
             }
         }
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
     }
     #[test]
     fn running_starts_turns_and_stops_smoothly() {
@@ -2024,6 +2135,8 @@ mod tests {
             (MoveState::Ground, 0, false, true, 0.8, -3.2, 0.0, 0.0),
             (MoveState::Ground, 0, false, true, 0.8, 0.0, -3.2, 0.0),
             (MoveState::Ground, 0, false, false, 0.8, 0.0, 0.0, 0.0),
+            (MoveState::Guard, 0, false, false, 0.25, 0.0, 0.0, 0.0),
+            (MoveState::Melee, 3, false, false, 0.36, 0.0, 1.0, 0.0),
             (MoveState::Melee, 0, false, false, 0.42, 0.0, 1.0, 0.0),
             (MoveState::Melee, 1, false, false, 0.45, 0.0, 1.0, 0.0),
             (MoveState::Melee, 2, false, false, 0.7, 0.0, 1.0, 0.0),
@@ -2050,7 +2163,54 @@ mod tests {
         }
         assert!(s.depth.0 < 0.015, "{:.1} cm below the ground: {}", s.depth.0 * 100.0, s.depth.1);
     }
+    #[test]
+    fn kicks_clear_the_torso_on_the_way_up_and_back() {
+        let mut s = Stage::new();
+        s.run(0.6, 0.0, 0.0, 0.0);
+        for (combo, steps) in [(0, 26), (1, 27), (2, 42)] {
+            s.enter(MoveState::Melee);
+            s.i.combo = combo;
+            for _ in 0..steps {
+                s.step(0.0, 1.0, 0.0);
+                let w = s.world();
+                for (&leg, side) in rig::UPPER_LEG.iter().zip([1.0, -1.0]) {
+                    let front = w.pos[3] + w.rot[3] * vec3(0.053 * side, 0.013, 0.097);
+                    let thigh = w.pos[leg + 1] - w.pos[leg];
+                    let k = ((front - w.pos[leg]).dot(thigh) / thigh.length_squared()).clamp(0.0, 1.0);
+                    let distance = front.distance(w.pos[leg] + k * thigh);
+                    // Combined radius of the torso and the thigh tapering towards the knee.
+                    assert!(distance > 0.177 - 0.045 * k, "kick {combo} at {:.3}, {distance:.3} m", s.i.t);
+                }
+            }
+        }
+    }
     /// A roll ends in a stride: one foot stands and carries her while the other one steps past.
+    #[test]
+    fn a_slide_keeps_the_heel_low_and_a_flying_kick_reaches_forward() {
+        let mut s = Stage::new();
+        s.run(0.8, 0.0, 7.2, 0.0);
+        s.enter(MoveState::Slide);
+        s.a.crouching = true;
+        s.run(0.22, 0.0, 9.8, 0.0);
+        let w = s.world();
+        let boot = w.pos[rig::UPPER_LEG[1] + 2];
+        let palm = rig::grip(&w, 0);
+        assert!(boot.z > 0.84 && boot.y < 0.23 && palm.y < 0.16, "heel {boot} and hand {palm}");
+        assert!(w.pos[rig::HEAD].y < 0.9);
+        s.run(0.30, 0.0, 2.5, 0.0);
+        assert!(s.depth.0 < 0.015, "sank {} m at {}", s.depth.0, s.depth.1);
+
+        s.a.crouching = false;
+        s.enter(MoveState::Jump);
+        s.i.vy = 4.5;
+        s.run(0.12, 0.0, 5.2, 0.0);
+        s.enter(MoveState::AirKick);
+        s.run(0.20, 0.0, 5.2, 0.0);
+        let w = s.world();
+        let boot = w.pos[rig::UPPER_LEG[1] + 2];
+        assert!(boot.z > 0.84 && (0.5..1.03).contains(&boot.y), "heel {boot}");
+    }
+
     #[test]
     fn a_roll_ends_on_her_feet() {
         let mut s = Stage::new();
@@ -2126,6 +2286,7 @@ mod tests {
             (0.0, 1.9, false, false),
             (0.0, 3.4, false, false),
             (0.0, 5.2, false, false),
+            (0.0, 7.2, false, false),
             (0.0, 1.6, false, true),
             (3.2, 0.0, true, false),
             (-3.2, 0.0, true, false),
@@ -2156,7 +2317,7 @@ mod tests {
     }
     #[test]
     fn feet_follow_ramps() {
-        for (slope, speed) in [(0.0, 1.8), (0.4, 1.8), (-0.4, 1.8), (0.4, 5.2)] {
+        for (slope, speed) in [(0.0, 1.8), (0.4, 1.8), (-0.4, 1.8), (0.4, 5.2), (0.4, 7.2), (-0.4, 7.2)] {
             let mut s = Stage::new();
             let (mut worst, mut planted) = (0.0f32, 0);
             for k in 0..240 {
@@ -2284,6 +2445,92 @@ mod tests {
         s.run(0.4, 0.0, 0.0, 0.0);
         let w = s.world();
         assert!(rig::grip(&w, 1).distance(vec3(-0.2, 1.95, 0.34)) < 0.02 && rig::grip(&w, 0).y < 1.5);
+    }
+    #[test]
+    fn thinking_keeps_the_fingertip_in_front_of_the_chin_in_both_stances() {
+        use crate::character::{model::Model, skeleton::Skeleton};
+        let model = Model::parse(crate::assets::load("kaia/kaia.bin")).unwrap();
+        let mut rig = Skeleton::new(&model);
+        let head = model.joint("head").unwrap();
+        let index = model.joint("rightIndexDistal").unwrap();
+        let tip = model.verts.iter().filter(|v| v.joints[0] as usize == index)
+            .min_by(|a, b| a.pos[0].total_cmp(&b.pos[0])).unwrap();
+        for other in [false, true] {
+            let mut s = Stage::new();
+            s.a.preview_thought(other);
+            for step in 0..160 {
+                s.step(0.0, 0.0, 0.0);
+                if step < 55 { continue }
+                rig.pose(s.pos, s.rot(), &s.a.pose);
+                let finger = rig.point(index, tip.pos.into());
+                let local = rig.world(head).inverse().transform_point3(finger);
+                assert!(s.a.face.thoughtful > 0.85);
+                assert!(local.x.abs() < 0.055 && local.y.abs() < 0.032 && (0.098..0.142).contains(&local.z),
+                    "tip relative to head {local} at step {step}, other leg {other}");
+            }
+        }
+    }
+
+    #[test]
+    fn expressions_follow_the_action_and_relax_after_a_wink() {
+        let mut s = Stage::new();
+        s.i.hp = 0.1;
+        s.run(0.5, 0.0, 0.0, 0.0);
+        assert!(s.a.face.sorrow > 0.65);
+        s.i.aim = Some(vec3(0.0, 1.1, 5.0));
+        s.run(0.5, 0.0, 0.0, 0.0);
+        assert!(s.a.face.angry > 0.5 && s.a.face.sorrow < 0.01);
+        s.enter(MoveState::Victory);
+        s.run(1.7, 0.0, 0.0, 0.0);
+        assert!(s.a.face.fun > 0.8 && s.a.face.wink > 0.85);
+        s.run(1.9, 0.0, 0.0, 0.0);
+        assert!(s.a.face.joy > 0.98 && s.a.face.wink < 0.01);
+        s.enter(MoveState::Ground);
+        s.run(0.5, 0.0, 0.0, 0.0);
+        assert!(s.a.face.joy < 0.01 && s.a.face.fun > 0.08);
+    }
+
+    #[test]
+    fn vowels_follow_the_subtitle_and_the_lips_close_on_stops() {
+        for (k, c) in [" á ", " Í ", " ü ", " é ", " o "].into_iter().enumerate() {
+            let v = face::vowels(c, 0.0);
+            assert!(v[k] > 0.55);
+            assert_eq!(v.iter().sum::<f32>(), v[k]);
+        }
+        for stop in ["ama", "aba", "apa", "a…a", "a.a"] {
+            assert_eq!(face::vowels(stop, 0.0), [0.0; 5]);
+        }
+        let mut s = Stage::new();
+        for _ in 0..5 {
+            s.a.set_dialogue(Some((" O ", 0.0)));
+            s.step(0.0, 0.0, 0.0);
+        }
+        assert!(s.a.face.mouth_o > 0.65 && s.a.face.mouth_a == 0.0);
+        s.a.set_dialogue(None);
+        s.run(0.50, 0.0, 0.0, 0.0);
+        assert!(s.a.face.mouth_o < 0.01);
+    }
+
+    #[test]
+    fn dialogue_uses_five_vowels_and_pauses_between_syllables() {
+        let mut s = Stage::new();
+        s.a.set_talking(true);
+        let mut seen = [false; 5];
+        let mut closed = 0;
+        for _ in 0..195 {
+            s.step(0.0, 0.0, 0.0);
+            let f = s.a.face;
+            let vowels = [f.mouth_a, f.mouth_i, f.mouth_u, f.mouth_e, f.mouth_o];
+            for (hit, v) in seen.iter_mut().zip(vowels) {
+                *hit |= v > 0.4;
+            }
+            closed += (vowels.iter().sum::<f32>() < 0.05) as usize;
+        }
+        assert!(seen.into_iter().all(|v| v) && closed > 8);
+        s.a.set_talking(false);
+        s.run(0.5, 0.0, 0.0, 0.0);
+        let f = s.a.face;
+        assert_eq!(f.mouth_a + f.mouth_i + f.mouth_u + f.mouth_e + f.mouth_o, 0.0);
     }
     #[test]
     fn head_turns_with_limits_and_eyes_blink() {

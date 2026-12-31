@@ -11,16 +11,18 @@ use super::{
     theme::{self, ease_back, ease_in_out, ease_out, ramp},
 };
 use crate::{
-    i18n::{t, tf},
+    i18n::{Lang, t, tf},
     input::Action,
     types::*,
 };
 
 /// Icon and description of every line of the controls page.
-const CONTROLS: [(Icon, &str); 15] = [
+const CONTROLS: [(Icon, &str); 18] = [
     (Icon::Move, "ui.controls.move"),
     (Icon::Look, "ui.controls.look"),
     (Icon::Do(Action::Jump), "ui.controls.jump"),
+    (Icon::Do(Action::Sprint), "ui.controls.sprint"),
+    (Icon::Do(Action::Slide), "ui.controls.slide"),
     (Icon::Do(Action::Dodge), "ui.controls.dodge"),
     (Icon::Do(Action::Interact), "ui.controls.interact"),
     (Icon::Do(Action::Grapple), "ui.controls.grapple"),
@@ -28,6 +30,7 @@ const CONTROLS: [(Icon, &str); 15] = [
     (Icon::Do(Action::Aim), "ui.controls.aim"),
     (Icon::Do(Action::SecondWeapon), "ui.controls.weapon"),
     (Icon::Do(Action::Melee), "ui.controls.melee"),
+    (Icon::Do(Action::Guard), "ui.controls.guard"),
     (Icon::Do(Action::Heal), "ui.controls.heal"),
     (Icon::Do(Action::Crouch), "ui.controls.crouch"),
     (Icon::Do(Action::Walk), "ui.controls.walk"),
@@ -35,7 +38,7 @@ const CONTROLS: [(Icon, &str); 15] = [
     (Icon::Do(Action::Pause), "ui.controls.pause"),
 ];
 /// The same for a touch screen that only shows the useful buttons.
-const CONTROLS_MINIMAL: [(Icon, &str); 11] = [
+const CONTROLS_MINIMAL: [(Icon, &str); 14] = [
     (Icon::Move, "ui.controls.touch_move"),
     (Icon::Look, "ui.controls.touch_look"),
     (Icon::Do(Action::Jump), "ui.controls.jump"),
@@ -43,7 +46,10 @@ const CONTROLS_MINIMAL: [(Icon, &str); 11] = [
     (Icon::Do(Action::Grapple), "ui.controls.grapple"),
     (Icon::Do(Action::Fire), "ui.controls.touch_fire"),
     (Icon::Do(Action::SwapWeapon), "ui.controls.weapon"),
+    (Icon::Do(Action::Sprint), "ui.controls.touch_sprint"),
+    (Icon::Do(Action::Slide), "ui.controls.slide"),
     (Icon::Do(Action::Melee), "ui.controls.touch_melee"),
+    (Icon::Do(Action::Guard), "ui.controls.guard"),
     (Icon::Do(Action::Dodge), "ui.controls.touch_dodge"),
     (Icon::Do(Action::Heal), "ui.controls.touch_heal"),
     (Icon::Do(Action::Pause), "ui.controls.pause"),
@@ -77,6 +83,15 @@ impl Ui {
         match self.screen {
             Screen::Play => {}
             Screen::Title => self.draw_title(p),
+            Screen::Pause if self.returning => {
+                backdrop(p, 0.74);
+                let c = vec2(p.w, p.h) * 0.5;
+                panel(p, Rect::centered(c, 640.0, 284.0));
+                let q = Paragraph::balanced(p.fonts, icons, t("ui.confirm_return"), sans(22.0), 570.0);
+                p.paragraph(c - vec2(0.0, 60.0 + q.height() * 0.5), Align::Center, &q, usize::MAX, icons);
+                let rows = self.rows(p.w, p.h);
+                rows.iter().for_each(|r| self.draw_row(p, r, &rows));
+            }
             Screen::Pause => self.draw_pause(p, view, icons, show),
             Screen::Options => self.page(p, "ui.menu.options", show, |p, rows| {
                 self.draw_options(p, icons, rows);
@@ -93,17 +108,13 @@ impl Ui {
                 draw_credits(p, icons, r, 19.0);
                 rows.iter().for_each(|r| self.draw_row(p, r, rows));
             }),
-            Screen::Levels => self.page(p, self.picked.map_or("ui.menu.levels", |c| c.card()[1]), show, |p, rows| {
-                for row in rows {
-                    self.draw_row(p, row, rows);
-                }
-            }),
+            Screen::Levels => self.draw_atlas(p, icons),
             Screen::Dead => self.draw_dead(p, show),
             Screen::Ending => self.draw_ending(p, view, icons),
         }
         if matches!(
             self.screen,
-            Screen::Pause | Screen::Options | Screen::Controls | Screen::Credits | Screen::Levels
+            Screen::Pause | Screen::Options | Screen::Controls | Screen::Credits
         ) {
             p.with_alpha(show, |p| draw_footer(p, icons));
         }
@@ -185,7 +196,12 @@ impl Ui {
         if row.item.is_value() {
             self.draw_value_row(p, row, glow);
         } else {
-            draw_button(p, row, glow, self.time);
+            let slot;
+            let label = if row.item == Item::Continue && !self.settings.other_slots.is_empty() {
+                slot = format!("{} · {}", t(row.item.label()), tf("ui.slot", &[("n", &self.settings.passport.slot.to_string())]));
+                &slot
+            } else { t(row.item.label()) };
+            draw_button(p, row, glow, self.time, label);
         }
     }
 
@@ -193,11 +209,17 @@ impl Ui {
         let labels: Vec<_> = self.sections().iter().map(|s| s.label()).collect();
         draw_tabs(p, icons, rows[0].rect, &labels, self.section);
         rows[1..].iter().for_each(|r| self.draw_row(p, r, rows));
-        if let Some(help) = rows.get(self.menu.selected).and_then(|r| r.item.help()) {
-            let at = vec2(p.w * 0.5, rows[rows.len() - 1].rect.min.y - 26.0);
-            let style = sans(18.0).color(theme::MIST);
-            p.text(at, Align::Center, &style, t(help));
-        }
+        let Some(row) = rows.get(self.menu.selected) else { return };
+        let languages;
+        let help = if row.item == Item::Language {
+            languages = Lang::ALL.map(Lang::native_name).join("   ·   ");
+            &languages
+        } else if let Some(key) = row.item.help() {
+            t(key)
+        } else { return };
+        let at = vec2(p.w * 0.5, rows[rows.len() - 1].rect.min.y - 26.0);
+        let style = sans(18.0).color(theme::MIST).fit(p.fonts, help, 780.0);
+        p.text(at, Align::Center, &style, help);
     }
 
     fn draw_value_row(&self, p: &mut Painter, row: &Row, glow: f32) {
@@ -273,9 +295,9 @@ impl Ui {
         let width = (panel.size().x - 120.0) * 0.5;
         let minimal = self.settings.touch == TouchLayout::Minimal;
         let (list, pitch): (&[_], f32) = if icons.device == Device::Touch && minimal {
-            (&CONTROLS_MINIMAL, 58.0)
+            (&CONTROLS_MINIMAL, 51.0)
         } else {
-            (&CONTROLS, 45.0)
+            (&CONTROLS, 40.0)
         };
         let half = list.len().div_ceil(2);
         for (i, (icon, label)) in list.iter().enumerate() {
@@ -300,6 +322,12 @@ impl Ui {
                 icons.draw(p, *i, vec2(from, y), h);
                 from += icons.width(p.fonts, *i, h) + GAP;
             }
+            let label = match (*icon, icons.device) {
+                (Icon::Do(Action::Sprint), Device::Touch) => "ui.controls.touch_sprint",
+                (Icon::Do(Action::Walk), Device::Gamepad | Device::Touch) => "ui.controls.gentle",
+                (Icon::Do(Action::Crouch), Device::Gamepad) => "ui.controls.toggle_crouch",
+                _ => label,
+            };
             let style = sans(20.0).fit(p.fonts, t(label), width - ICONS - 24.0);
             p.text(vec2(x + ICONS + 14.0, y), Align::Left, &style, t(label));
             if i % half + 1 < half {
@@ -596,7 +624,7 @@ fn draw_tabs(p: &mut Painter, icons: &IconSet, r: Rect, labels: &[&str], active:
     }
 }
 
-fn draw_button(p: &mut Painter, row: &Row, glow: f32, time: f32) {
+fn draw_button(p: &mut Painter, row: &Row, glow: f32, time: f32, label: &str) {
     let (r, c) = (row.rect, row.rect.center());
     if glow > 0.01 {
         let band = Rect::centered(c, r.size().x, r.size().y - 8.0);
@@ -625,7 +653,6 @@ fn draw_button(p: &mut Painter, row: &Row, glow: f32, time: f32) {
         }
     }
     let color = theme::mix(theme::IVORY.with_w(0.955), theme::GOLD_BRIGHT, glow);
-    let label = t(row.item.label());
     let style = display(27.0).color(color).tracking(0.05).shadow(0.6).fit(
         p.fonts,
         label,

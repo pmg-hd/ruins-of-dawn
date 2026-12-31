@@ -1,18 +1,15 @@
 //! Menu structure, layout and navigation. Drawing lives in `screens`.
 use super::{Screen, paint::Rect, theme::approach};
-use crate::{chapter::Chapter, types::*};
+use crate::types::*;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd)]
 pub enum Item {
     Continue,
     NewGame,
-    /// The chapters she has been to.
     Levels,
-    Level(Chapter),
-    /// Goes on in the chosen chapter.
-    GoOn,
-    StartOver,
-    NextChapter,
+    Slot,
+    ReturnMap,
+    SaveReturn,
     Resume,
     Restart,
     Options,
@@ -38,11 +35,13 @@ pub enum Item {
     Voice,
     Sensitivity,
     InvertY,
+    Sprint,
     TouchButtons,
     TouchSize,
     TouchOpacity,
     Stick,
     Language,
+    ReducedMotion,
     Subtitles,
     /// Tabs of the options and controls pages.
     Tabs,
@@ -52,11 +51,10 @@ impl Item {
         match self {
             Item::Continue => "ui.menu.continue",
             Item::NewGame => "ui.menu.new_game",
-            Item::Levels => "ui.menu.levels",
-            Item::Level(c) => c.card()[1],
-            Item::GoOn => "ui.menu.continue",
-            Item::StartOver => "ui.menu.start_over",
-            Item::NextChapter => "ui.menu.next_chapter",
+            Item::Levels => "ui.map",
+            Item::Slot => "ui.slot_next",
+            Item::ReturnMap => "ui.pause_map",
+            Item::SaveReturn => "ui.return_yes",
             Item::Resume => "ui.menu.resume",
             Item::Restart => "ui.menu.restart",
             Item::Options => "ui.menu.options",
@@ -81,11 +79,13 @@ impl Item {
             Item::Voice => "ui.options.voice",
             Item::Sensitivity => "ui.options.sensitivity",
             Item::InvertY => "ui.options.invert_y",
+            Item::Sprint => "ui.options.sprint",
             Item::TouchButtons => "ui.options.touch_buttons",
             Item::TouchSize => "ui.options.touch_size",
             Item::TouchOpacity => "ui.options.touch_opacity",
             Item::Stick => "ui.options.stick",
             Item::Language => "ui.options.language",
+            Item::ReducedMotion => "ui.reduced",
             Item::Subtitles => "ui.options.subtitles",
         }
     }
@@ -169,13 +169,14 @@ impl Section {
             Section::Controls if ctx.touch => &[
                 Sensitivity,
                 InvertY,
+                Sprint,
                 TouchButtons,
                 TouchSize,
                 TouchOpacity,
                 Stick,
             ],
-            Section::Controls => &[Sensitivity, InvertY],
-            Section::Language => &[Language, Subtitles],
+            Section::Controls => &[Sensitivity, InvertY, Sprint],
+            Section::Language => &[Language, Subtitles, ReducedMotion],
         }
     }
 }
@@ -219,12 +220,9 @@ impl Row {
 #[derive(Clone, Copy, Debug)]
 pub struct Context {
     pub can_continue: bool,
-    /// Chapters to choose from.
-    pub levels: &'static [Chapter],
-    /// The chosen one has a run to go on with.
-    pub picked: bool,
-    /// Another chapter follows.
-    pub more: bool,
+    pub unlocked: bool,
+    pub slots: bool,
+    pub returning: bool,
     pub can_exit: bool,
     /// The game is or has been played with fingers.
     pub touch: bool,
@@ -263,9 +261,10 @@ pub fn rows(screen: Screen, ctx: &Context, w: f32, h: f32) -> Vec<Row> {
         Screen::Play => vec![],
         Screen::Title => {
             let mut items = vec![NewGame, Options, Controls, Credits];
-            if ctx.levels.len() > 1 {
+            if ctx.unlocked {
                 items.insert(1, Levels);
             }
+            if ctx.slots { items.insert(1, Slot); }
             if ctx.can_continue {
                 items.insert(0, Continue);
             }
@@ -273,14 +272,14 @@ pub fn rows(screen: Screen, ctx: &Context, w: f32, h: f32) -> Vec<Row> {
                 items.push(Exit);
             }
             let top = h - 34.0 - ROW * items.len() as f32;
-            column(&items, title_center(w), top.min(h * 0.5 + 58.0), 340.0)
+            column(&items, title_center(w), top.min(h * 0.5 + 58.0), 412.0)
         }
-        Screen::Pause => column(
-            &[Resume, Restart, Options, Controls, QuitToTitle],
-            pause_center(w),
-            h * 0.5 - 90.0,
-            400.0,
-        ),
+        Screen::Pause if ctx.returning => column(&[Back, SaveReturn], w * 0.5, h * 0.5 + 4.0, 420.0),
+        Screen::Pause => {
+            let mut items = vec![Resume, Restart, Options, Controls, QuitToTitle];
+            if ctx.unlocked { items.insert(2, ReturnMap); }
+            column(&items, pause_center(w), h * 0.5 - 90.0, 400.0)
+        }
         Screen::Options => {
             let left = panel.min.x + 45.0;
             let mut rows = vec![tabs(panel)];
@@ -306,20 +305,14 @@ pub fn rows(screen: Screen, ctx: &Context, w: f32, h: f32) -> Vec<Row> {
             back(&mut rows);
             rows
         }
-        Screen::Levels => {
-            let items: Vec<Item> = if ctx.picked { vec![GoOn, StartOver] } else { ctx.levels.iter().map(|c| Level(*c)).collect() };
-            let mut rows = column(&items, w * 0.5, panel.min.y + 150.0, 560.0);
-            back(&mut rows);
-            rows
-        }
+        Screen::Levels => vec![], // The atlas has its own spatial navigation.
         Screen::Credits => {
             let mut rows = vec![];
             back(&mut rows);
             rows
         }
         Screen::Dead => column(&[Restart, QuitToTitle], w * 0.5, h * 0.5 + 92.0, 440.0),
-        Screen::Ending if ctx.more => column(&[NextChapter, QuitToTitle], w * 0.5, h - 34.0 - 2.0 * ROW, 360.0),
-        Screen::Ending => column(&[QuitToTitle], w * 0.5, h - 84.0, 360.0),
+        Screen::Ending => column(&[Levels], w * 0.5, h - 84.0, 410.0),
     }
 }
 fn tabs(panel: Rect) -> Row {
@@ -475,9 +468,9 @@ mod tests {
     use super::*;
     const CTX: Context = Context {
         can_continue: true,
-        levels: &Chapter::ALL,
-        picked: false,
-        more: true,
+        unlocked: true,
+        slots: true,
+        returning: false,
         can_exit: true,
         touch: true,
         phone: false,
@@ -501,7 +494,6 @@ mod tests {
                 Screen::Options,
                 Screen::Controls,
                 Screen::Credits,
-                Screen::Levels,
                 Screen::Dead,
                 Screen::Ending,
             ] {

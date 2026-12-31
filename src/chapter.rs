@@ -16,9 +16,6 @@ pub enum Chapter {
 impl Chapter {
     pub const ALL: [Self; 3] = [Self::Prologue, Self::Court, Self::Harbour];
 
-    pub fn next(self) -> Option<Self> {
-        Self::ALL.get(self as usize + 1).copied()
-    }
     /// The parts of the level can be visited in any order: no checkpoint lies "before" another one.
     pub fn open(self) -> bool {
         self != Self::Prologue

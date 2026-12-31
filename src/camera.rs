@@ -291,9 +291,10 @@ impl CameraRig {
         use MoveState::*;
         let speed = flat(p.vel).length();
         let run = ((p.anim.speed - 3.0) / 2.2).clamp(0.0, 1.0);
+        let sprint = if p.agility.sprinting { ((p.anim.speed - crate::player::RUN) * 0.5).clamp(0.0, 1.0) } else { 0.0 };
         let mut f = Framing {
-            dist: 4.0 + 0.35 * run,
-            fov: BASE_FOV + 0.06 * run,
+            dist: 4.0 + 0.35 * run + 0.23 * sprint,
+            fov: BASE_FOV + 0.06 * run + 0.055 * sprint,
             shoulder: 0.0,
             height: if p.crouching { 1.0 } else { PIVOT },
             yaw: None,
@@ -322,6 +323,16 @@ impl CameraRig {
                 }
             }
             Dead => f.dist = 5.0,
+            // Leave both the windup and the opponent in frame when a lunge changes direction.
+            Guard | Melee | AirKick => {
+                f.dist = 4.5;
+                f.fov = BASE_FOV + 0.08;
+            }
+            Slide => {
+                f.height = 0.82;
+                f.dist = 4.65;
+                f.fov = BASE_FOV + 0.10;
+            }
             // Running towards the camera is left alone, or it would spin around.
             _ if relaxed && speed > 1.5 => {
                 f.yaw = Some(self.behind(p.vel, TURN));

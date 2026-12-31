@@ -3,7 +3,8 @@
 A third-person action adventure with an anime look, written in Rust on SDL3 and wgpu. Climb a gorge of forgotten ruins,
 face the Colossus and then find your own way through lands on the other side of the world, as Kaia, an explorer with twin aether pistols and a grapple.
 
-Runs on Windows (Vulkan, DirectX 12) and Android 8 or newer (Vulkan, OpenGL ES 3.1), and on Linux for development. English and Spanish.
+Runs on Windows (Vulkan, DirectX 12) and Android 8 or newer (Vulkan, OpenGL ES 3.1), and on Linux for development.
+Choose English, Español (Argentina) or Español (neutro) under Options → Language.
 
 ## Build
 | Target | Command | Needs |
@@ -16,32 +17,62 @@ GitHub Actions tests every push to `main`, plays the APK on an emulated phone an
 [releases/tag/nightly](https://github.com/pmg-hd/ruins-of-dawn/releases/tag/nightly). Pushing a tag such as `v0.1.0` publishes a release.
 
 SDL3 is compiled from source by Cargo. Every asset is embedded, so the result is a single executable or APK.
+Keep each tracked file below 50 MB (50,000,000 bytes). Store builds and video captures in `dist/`.
+Run `python tools/check_git_size.py` after staging, or pass `origin/main..HEAD` to check the outgoing commits too.
 
 ## Controls
-| Action | Keyboard and mouse |
-|---|---|
-| Move / look | WASD / mouse |
-| Jump, climb up | Space |
-| Interact, recover grip | E |
-| Grapple | Q |
-| Dodge | Shift |
-| Aim / fire | Right / left button |
-| Melee | F |
-| Medkit | H |
-| Pistols / blunderbuss | 1 / 2 |
-| Walk / crouch / lamp | Ctrl / C / L |
-| Pause | Esc |
-| Full screen or window | Alt+Enter, F11 |
+| Action | Keyboard and mouse | Gamepad (Xbox labels) |
+|---|---|---|
+| Move / look | WASD / mouse | Left / right stick |
+| Jump, climb up | Space | A |
+| Sprint | Shift | Click left stick |
+| Slide tackle | C | Click right stick |
+| Dodge | Ctrl | B |
+| Interact, push, recover grip | E | X |
+| Grapple | R or middle mouse | Y |
+| Aim / fire | Right / left mouse | LT / RT |
+| Combo, flying kick, counter | F or mouse X1 | RB |
+| Guard, parry | Q or mouse X2 | LB |
+| Medkit | H | D-pad up |
+| Pistols / blunderbuss | 1 / 2 | D-pad left / right |
+| Walk | Z | Tilt the left stick gently |
+| Crouch | Hold X | Tap D-pad down |
+| Lamp | L | View |
+| Pause | Esc | Menu |
+| Full screen or window | Alt+Enter, F11 | — |
 
-Gamepads and touch are supported too; prompts change to match the device in use.
+**Close combat.** Tap melee up to three times to build to a spinning finisher. Aim the next hit with movement.
+Tap in the air for one flying kick per jump. Slide on the ground, then jump or strike to follow through.
+Hold guard to block a frontal weapon strike or press just before impact to parry. A successful parry staggers the attacker.
+Tap melee when the counter prompt appears. Dodge gunfire, hazards and shockwaves.
+
+**Stamina.** Choose Hold (default), Toggle or Off under Options → Controls → Sprint. Sprinting, sliding and
+blocking share the gold bar. Lower your guard and ease off the sprint to recover. After exhaustion, wait for the
+diamond at 40%. Toggle switches off at exhaustion. A well-timed parry restores stamina.
+
+**Touch.** Push the left thumb farther for sprint. Pull back to jog. The compact layout offers Slide while
+moving and Guard in a fight. Tap Attack at close range or in midair to strike, or hold to aim and fire.
+The full layout has separate attack buttons. The sprint setting applies to both layouts.
+
+## Kaia's atlas
+Take the Heart of Dawn at the end of the prologue to open the map. From there you can return to Aethra,
+explore the Buried Court or sail to Marenza in any order. The nine grey pins have previews only.
+Open the map from the pause menu to leave an expedition at its latest checkpoint. New Game starts a separate
+save. Use Switch save on the title screen to go back to an earlier one.
+
+Use the arrows or D-pad to move, Enter or A to open a card and confirm a trip, and Esc or B to go back.
+Tab, Page Down or RB cycles through the map, list and tools. Page Up or LB goes the other way.
+Click or tap a pin to inspect it, drag the paper to move it, and use the wheel or pinch to zoom.
 
 ## Project
+- [Campaign and lore](docs/campaign/README.md), [world map](docs/campaign/World-map.md) and [Kaia's future home](docs/campaign/Kaia-home.md)
+- [Kaia's model sheet, turnaround and rig](art/kaia/README.md)
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): design, module contracts, testing without a screen.
 - [assets/CREDITS.md](assets/CREDITS.md): sources and licences.
 - Add a language: copy `assets/i18n/en.json`, translate the values, add the language in `src/i18n.rs`. `cargo test` checks the keys.
 
 ## Author and licence
 Created by **Pablo Medina**. The code is under the [MIT licence](LICENSE). Models, animations, sounds and fonts keep their own licences,
-listed in [assets/CREDITS.md](assets/CREDITS.md); all of them allow redistribution.
+listed in [assets/CREDITS.md](assets/CREDITS.md). [Kaia's source notes](assets/kaia/CREDITS.txt) identify the project's Meshy model and the public-domain inputs.
 
 SDL3's Java classes in `android/app/src/main/java/org/libsdl` are under the zlib licence.

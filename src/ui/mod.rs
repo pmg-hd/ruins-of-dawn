@@ -16,6 +16,8 @@ use crate::{
 };
 use std::cell::{Cell, RefCell};
 
+mod atlas;
+mod expeditions;
 mod dialogue;
 mod font;
 mod hud;
@@ -62,8 +64,7 @@ pub enum UiAction {
     Continue,
     /// Starts a chapter from its beginning, or goes on with the run it has.
     Play { chapter: Chapter, fresh: bool },
-    /// On to the next chapter, from the last screen of this one.
-    NextChapter,
+    ReturnMap,
     /// Back to the last checkpoint of the run that is going on.
     RestartCheckpoint,
     QuitToTitle,
@@ -88,6 +89,14 @@ pub struct Hud {
     pub secrets: u32,
     pub secrets_total: u32,
     pub focus: f32,
+    /// Remaining energy, winded, sprint engaged. Hidden at rest.
+    pub stamina: Option<(f32, bool, bool)>,
+    pub slide_recharge: Option<f32>,
+    pub chain: u16,
+    pub chain_time: f32,
+    pub counter: f32,
+    /// A blockable attack in virtual pixels and seconds to contact.
+    pub incoming: Option<(Vec2, f32)>,
     pub heat: f32,
     pub prompt: Option<&'static str>,
     pub objective: &'static str,
@@ -114,9 +123,8 @@ struct View {
 }
 
 pub struct Ui {
-    /// The one that is going on.
-    /// Chosen from the list of chapters.
-    picked: Option<Chapter>,
+    atlas: atlas::Atlas,
+    returning: bool,
     pub chapter: Chapter,
     /// Seconds since the title card of the chapter came up.
     card: Option<f32>,
@@ -205,7 +213,8 @@ impl Ui {
         Self {
             chapter: Chapter::default(),
             card: None,
-            picked: None,
+            atlas: Default::default(),
+            returning: false,
             screen: Screen::Title,
             bindings: Bindings::default(),
             grapple_mark: None,
@@ -261,6 +270,9 @@ impl Ui {
     /// Kaia is speaking right now (lip sync).
     pub fn talking(&self) -> bool {
         self.dialogue.talking()
+    }
+    pub fn speech(&self) -> Option<(&str, f32)> {
+        self.dialogue.speech()
     }
     pub fn settings(&self) -> &Settings {
         &self.settings
@@ -323,8 +335,8 @@ impl Ui {
     /// A run is going on, even if a menu covers it.
     pub fn in_game(&self) -> bool {
         match self.screen {
-            Screen::Title | Screen::Ending => false,
-            Screen::Options | Screen::Controls | Screen::Credits | Screen::Levels => self.parent.0 != Screen::Title,
+            Screen::Title | Screen::Ending | Screen::Levels => false,
+            Screen::Options | Screen::Controls | Screen::Credits => self.parent.0 == Screen::Pause,
             _ => true,
         }
     }
@@ -340,8 +352,8 @@ impl Ui {
     /// The 3D scene behind the current screen should keep moving: title and the pages opened from it.
     pub fn live_backdrop(&self) -> bool {
         match self.screen {
-            Screen::Pause => false,
-            Screen::Options | Screen::Controls | Screen::Credits | Screen::Levels => self.parent.0 == Screen::Title,
+            Screen::Pause | Screen::Levels | Screen::Ending => false,
+            Screen::Options | Screen::Controls | Screen::Credits => self.parent.0 == Screen::Title,
             _ => true,
         }
     }
@@ -384,8 +396,14 @@ impl Ui {
                 self.hints.update(dt);
             }
         }
-        for c in self.menu_commands(i, &view) {
-            self.run(c, &view, &mut out, ev);
+        if self.screen == Screen::Levels {
+            self.atlas_input(i, &view, &mut out, ev);
+        } else {
+            for c in self.menu_commands(i, &view) {
+                let before = (self.screen, self.returning);
+                self.run(c, &view, &mut out, ev);
+                if before != (self.screen, self.returning) { break }
+            }
         }
         if self.screen == Screen::Dead {
             self.revive = if self.menu.selected == 0 { self.revive + dt } else { 0.0 };
@@ -431,6 +449,9 @@ impl Ui {
             opacity: self.settings.touch_opacity,
             stick: self.settings.stick,
             stick_known: self.settings.stick_known,
+            slide_recharge: view.hud.slide_recharge,
+            sprint: view.hud.stamina.is_some_and(|(_, _, requested)| requested),
+            parry: view.hud.incoming.is_some_and(|(_, t)| t <= crate::player::PARRY),
         }
     }
 
@@ -465,10 +486,10 @@ impl Ui {
 
     fn rows(&self, w: f32, h: f32) -> Vec<Row> {
         let ctx = Context {
-            can_continue: self.settings.run.is_some(),
-            levels: self.settings.reached(),
-            picked: self.picked.is_some(),
-            more: self.chapter.next().is_some(),
+            can_continue: self.settings.run.is_some() || self.settings.passport.on_map,
+            unlocked: self.settings.passport.unlocked(),
+            slots: !self.settings.other_slots.is_empty(),
+            returning: self.returning,
             can_exit: !cfg!(target_os = "android"),
             touch: self.touched,
             phone: self.phone,
@@ -516,25 +537,25 @@ impl Ui {
                 self.stats = None;
                 self.start(UiAction::NewGame, out);
             }
+            Item::Continue if self.settings.passport.on_map => self.show_map(),
             Item::Continue => self.start(UiAction::Continue, out),
-            Item::NextChapter => self.start(UiAction::NextChapter, out),
-            Item::Levels => {
-                self.picked = None;
-                self.open_page(Screen::Levels);
+            Item::Levels if self.settings.passport.unlocked() => {
+                self.settings.passport.on_map = true;
+                self.show_map();
+                self.save();
             }
-            Item::Level(chapter) => {
-                if self.settings.run_of(chapter).is_some_and(|r| r.begun()) {
-                    self.picked = Some(chapter);
-                    self.entered(Screen::Levels);
-                } else {
-                    self.start(UiAction::Play { chapter, fresh: true }, out);
-                }
+            Item::Slot => {
+                self.settings.next_slot();
+                self.menu.selected = 0;
+                self.save();
             }
-            Item::GoOn | Item::StartOver => {
-                if let Some(chapter) = self.picked.take() {
-                    self.stats = None;
-                    self.start(UiAction::Play { chapter, fresh: item == Item::StartOver }, out);
-                }
+            Item::ReturnMap if self.settings.passport.unlocked() => {
+                self.returning = true;
+                self.menu.open();
+            }
+            Item::SaveReturn if self.returning => {
+                self.returning = false;
+                out.push(UiAction::ReturnMap);
             }
             Item::Restart => self.start(UiAction::RestartCheckpoint, out),
             Item::Resume => {
@@ -551,7 +572,6 @@ impl Ui {
             }
             Item::Credits => self.open_page(Screen::Credits),
             Item::QuitToTitle => {
-                self.screen = Screen::Title;
                 out.push(UiAction::QuitToTitle);
             }
             Item::Exit => out.push(UiAction::Exit),
@@ -577,15 +597,16 @@ impl Ui {
     /// `false` when there is nowhere to go.
     fn go_back(&mut self, out: &mut Vec<UiAction>) -> bool {
         match self.screen {
+            Screen::Pause if self.returning => {
+                self.returning = false;
+                self.menu.open();
+                self.menu.selected = 2;
+            }
             Screen::Pause => {
                 self.screen = Screen::Play;
                 out.push(UiAction::Resume);
             }
-            Screen::Options | Screen::Controls | Screen::Credits | Screen::Levels => {
-                if self.picked.take().is_some() {
-                    self.entered(self.screen);
-                    return true;
-                }
+            Screen::Options | Screen::Controls | Screen::Credits => {
                 self.save();
                 let (screen, row) = self.parent;
                 self.screen = screen;
@@ -664,20 +685,17 @@ impl Ui {
             (to - from).min(760.0 * size),
             size,
         );
-        let center = p.w * 0.5;
         // Below the boss bar, and on narrow screens also below the objective beside it.
         let top = match view.hud.boss {
             None => 44.0,
             Some(_) if p.w < 1200.0 => 236.0,
             Some(_) => 118.0,
         };
-        self.hints.draw(
-            p,
-            icons,
-            vec2(center, top),
-            (p.w - 540.0).clamp(420.0, 760.0),
-            size,
-        );
+        // Keep the tutorial between the objective and the pause/lamp buttons.
+        let tired = view.hud.stamina.is_some_and(|(_, tired, _)| tired) && p.w >= 1280.0;
+        let left = if top >= 236.0 { 0.0 } else { touch::safe_margin(p.w) + if tired { 426.0 } else { 350.0 } };
+        let right = if touching { layout.top_span(p.w) - 8.0 } else { p.w };
+        self.hints.draw(p, icons, top, (left, right), size);
     }
 }
 

@@ -4,8 +4,7 @@ use std::collections::HashMap;
 
 /// Outline thickness in metres at 1 m.
 const LINE: f32 = 0.0016;
-const PLUM: Vec3 = vec3(0.16, 0.12, 0.26);
-const LEATHER_SHADE: Vec3 = vec3(0.60, 0.50, 0.62);
+const UMBER: Vec3 = vec3(0.19, 0.11, 0.10);
 
 struct Look {
     texture: Option<&'static str>,
@@ -19,9 +18,10 @@ fn look(part: &str) -> Look {
     let hair = Material { shading: Shading::Hair, color: vec4(1.06, 1.045, 1.0, 1.0), shade: vec3(0.95, 0.83, 0.71), outline_color: vec3(0.42, 0.24, 0.1), ..m.clone() };
     let eye = Material { shading: Shading::Eye, shade: vec3(0.8, 0.82, 0.92), ..m.clone() };
     let line = Material { shading: Shading::Eye, alpha: Alpha::Blend, double_sided: true, ..m.clone() };
-    let cloth = Material { shading: Shading::Skin, shade: vec3(0.74, 0.65, 0.67), outline: LINE, outline_color: PLUM, ..m.clone() };
+    let cloth = Material { shading: Shading::Outfit, shade: vec3(0.89, 0.71, 0.67), outline: LINE, outline_color: UMBER, ..m.clone() };
     let (texture, material) = match part {
-        "skin" => ("skin", Material { shading: Shading::Skin, shade: vec3(0.90, 0.70, 0.70), outline: LINE, outline_color: vec3(0.45, 0.2, 0.24), ..m }),
+        "skin" => ("skin", Material { outline_color: vec3(0.36, 0.16, 0.18), ..cloth }),
+        "outfit" => ("outfit", cloth),
         "face" => ("face", Material { shading: Shading::Face, shade: vec3(0.94, 0.77, 0.76), outline: LINE, outline_color: vec3(0.45, 0.2, 0.24), ..m }),
         "mouth" => ("mouth", eye),
         "eye_white" => ("eye_white", eye),
@@ -31,12 +31,11 @@ fn look(part: &str) -> Look {
         "lash" => ("lash", line),
         "brow" => ("brow", line),
         "hair" => ("hair", Material { double_sided: true, outline: LINE, ..hair }),
-        "ribbon" => ("ribbon", Material { shade: vec3(0.58, 0.62, 0.86), double_sided: true, outline: LINE * 0.8, ..cloth }),
-        "suit" => ("suit", Material { alpha: Alpha::Cutout, double_sided: true, ..cloth }),
-        "boots" => ("boots", Material { double_sided: true, shade: LEATHER_SHADE, ..cloth }),
-        "gear" => ("gear", Material { shade: LEATHER_SHADE, ..cloth }),
-        "cloth" => ("cloth", cloth),
-        "glow" => ("gear", Material { shading: Shading::Unlit, emissive: vec3(0.35, 0.9, 0.9), outline: LINE, ..m }),
+        "elastic" => return Look {
+            texture: None, map: None,
+            material: Material { shading: Shading::Skin, color: vec4(0.040, 0.028, 0.028, 1.0), double_sided: true, ..cloth },
+        },
+        "gear" => ("gear", cloth),
         _ => return Look { texture: None, map: None, material: cloth },
     };
     let map = match part {

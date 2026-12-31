@@ -303,6 +303,7 @@ fn skin(d: &SkinnedDraw, face: Option<FaceAnchor>, sun: Vec3) -> SkinU {
         face_sun: [1.0, 0.0, 1.0, d.flash],
         head: [0.0, 0.0, 0.0, d.dissolve],
         joints: [rows(&Mat4::IDENTITY); MAX_JOINTS],
+        wet: d.wet.as_deref().copied().unwrap_or_default(),
     };
     for (out, m) in u.joints.iter_mut().zip(&d.palette) {
         *out = rows(m);

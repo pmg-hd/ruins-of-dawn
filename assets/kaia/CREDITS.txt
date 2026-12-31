@@ -1,7 +1,16 @@
-Kaia is built by tools/build_kaia.py from two VRoid Studio sample models published by pixiv Inc. under CC0 1.0:
-  Vita             face, body, suit and boots
+Kaia, Ruins of Dawn
+
+The project's original character sheets are in art/kaia/.
+The clothed body and boots come from the project owner's private, textured Meshy export.
+  Task 01a2cb76-2b25-70b3-ad25-e281f3aea7be
+  Retopology, UV transfer, corrections to the fit and a new skin binding in tools/kaia_outfit.py.
+The Meshy contribution is separate from the public-domain VRoid sources below.
+
+Two VRoid Studio samples by pixiv Inc., CC0 1.0
+  Vita             head, hands, humanoid skeleton and source facial morphs
   Sendagaya Shino  line art of the lashes and eyelids
-The hair, ribbons, irises and brow colours are made from scratch by tools/kaia_hair.py.
 Downloaded from https://github.com/madjin/vrm-samples (vroid/beta), commit e16eb187100149a315ad92c3c9968f1d5baa6c7d.
-Licence: https://creativecommons.org/publicdomain/zero/1.0/ (see also the VRoid help page linked in that repository's README).
-Added geometry, retouched textures, eyes and rig changes were made for this project.
+Licence https://creativecommons.org/publicdomain/zero/1.0/ (see also the VRoid help page linked in that repository's README).
+
+The ponytail, elastic, irises, retouched face, glove paint, leather fittings, compass, secondary rig
+and material responses were made for this game. See art/kaia/README.md for the build process.

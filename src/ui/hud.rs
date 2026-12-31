@@ -221,10 +221,84 @@ impl HudState {
         let left = touch::safe_margin(p.w);
         self.draw_cover(p, corner(p, icons.device, layout));
         self.draw_vitals(p, vec2(left + 58.0, 64.0), h);
+        self.draw_agility(p, vec2(left + 122.0, 108.0), h, icons);
         self.draw_objective(p, vec2(left + 18.0, 138.0), icons);
         self.draw_reticle(p, h);
         self.draw_boss(p);
         self.draw_prompt(p, icons, layout);
+    }
+
+    fn draw_agility(&self, p: &mut Painter, origin: Vec2, h: &Hud, icons: &IconSet) {
+        if let Some((value, tired, sprint)) = h.stamina {
+            let color = if tired { theme::DANGER } else if value < 0.25 { theme::WARNING } else { theme::GOLD_BRIGHT };
+            let at = |t: f32| origin + vec2(24.0 + t * 141.0, 0.0);
+            p.glow(origin + vec2(84.0, 0.0), vec2(133.0, 23.0), theme::ABYSS.with_w(0.55));
+            p.capsule(origin + vec2(5.0, 0.0), at(1.0), 21.0, theme::NIGHT.with_w(0.78));
+            icons::pictogram(p, origin + vec2(7.0, 0.0), 11.0, Action::Sprint, if sprint || tired { color } else { theme::MIST });
+            p.capsule(at(0.0), at(1.0), 6.5, theme::MIST.with_w(0.32));
+            if value > 0.0 {
+                p.capsule(at(0.0), at(value), 6.5, color);
+                p.glow(at(value), vec2(10.0, 9.0), color.with_w(0.6));
+            }
+            for tick in 1..5 {
+                let c = at(tick as f32 * 0.2);
+                p.line(c + vec2(1.0, -4.0), c + vec2(-1.0, 4.0), 1.7, theme::NIGHT);
+            }
+            if tired {
+                p.diamond(at(crate::player::RECOVER_AT), 4.6, theme::IVORY);
+                // On narrow screens the tutorial starts right beside the bar.
+                let text = t("ui.hud.exhausted");
+                let label = sans(17.0).color(theme::GOLD_BRIGHT).shadow(1.0);
+                if p.w >= 1280.0 {
+                    p.text(at(1.0) + vec2(20.0, 0.0), Align::Left, &label, text);
+                } else {
+                    p.text(at(0.5) - vec2(0.0, 21.0), Align::Center, &label, text);
+                }
+            }
+        }
+        if let Some((at, left)) = h.incoming {
+            // The two wings close on the shield when the timing window opens.
+            let ready = left <= crate::player::PARRY;
+            let open = ramp(left, crate::player::PARRY, 0.28);
+            let color = if ready { theme::GOLD_BRIGHT } else { theme::IVORY };
+            p.with_alpha(1.0 - ramp(left, 0.38, 0.1), |p| {
+                if ready { p.glow(at, Vec2::splat(45.0), theme::GOLD.with_w(0.8)); }
+                p.disc(at, 18.0, theme::ABYSS.with_w(0.86));
+                p.ring(at, 17.0, if ready { 2.5 } else { 1.2 }, color);
+                icons::pictogram(p, at, 17.5, Action::Guard, color);
+                for side in [-1.0, 1.0] {
+                    let tip = at + vec2(21.0 + 15.0 * open, 0.0) * side;
+                    let tail = tip + vec2(7.0 * side, 0.0);
+                    for y in [-7.0, 7.0] {
+                        p.capsule(tip, tail + vec2(0.0, y), 5.0, theme::ABYSS.with_w(0.65));
+                        p.capsule(tip, tail + vec2(0.0, y), 2.7, color);
+                    }
+                }
+            });
+        }
+        let left = origin + vec2(-100.0, 174.0);
+        if h.chain >= 2 {
+            let ttl = h.chain_time;
+            p.with_alpha((ttl * 4.0).min(1.0), |p| {
+                let c = left + vec2(54.0, 0.0);
+                p.glow(c, vec2(126.0, 54.0), theme::ABYSS.with_w(0.76));
+                let pop = 1.0 + 0.24 * ramp(ttl, 1.45, 0.20);
+                let count = format!("{}×", h.chain);
+                let style = display(34.0 * pop).color(theme::GOLD_BRIGHT).shadow(0.96);
+                let at = left + vec2(8.0 + p.fonts.width(&style, &count), 2.0);
+                p.text(left, Align::Left, &style, &count);
+                p.text(at, Align::Left, &sans(17.0).shadow(0.98), t("ui.hud.combo"));
+                let start = left + vec2(0.0, 23.0);
+                p.capsule(start, start + vec2(109.0, 0.0), 3.5, theme::NIGHT);
+                p.capsule(start, start + vec2(109.0 * ttl / crate::combat::CHAIN_TIME, 0.0), 3.5, theme::GOLD);
+            });
+        }
+        if h.counter > 0.0 {
+            let button = if icons.minimal { Action::Fire } else { Action::Melee };
+            p.with_alpha((h.counter * 7.0).min(1.0), |p| {
+                pill(p, Some((icons, Icon::Do(button))), t("ui.hud.counter"), (left + vec2(0.0, 64.0), Align::Left), (226.0, 46.0));
+            });
+        }
     }
 
     fn draw_vitals(&self, p: &mut Painter, c: Vec2, h: &Hud) {

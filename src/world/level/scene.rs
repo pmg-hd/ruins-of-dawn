@@ -383,7 +383,7 @@ impl World {
         let eye = f.camera.eye;
         for w in self.level.waterfalls.iter().filter(|w| self.env.indoor < 0.9 && (w.top - eye).length() < 190.0) {
             self.strands(&mut f.draws, w, t);
-            spray(&mut f.particles, w, t);
+            spray(&mut f.particles, w, t, eye);
         }
         for c in self.level.conduits.iter().filter(|c| !c.path.is_empty() && self.state.powered(c.power) && near(c.at, 60.0)) {
             for i in 0..8 {
@@ -480,15 +480,32 @@ fn flame(out: &mut Vec<Particle>, at: Vec3, size: f32, color: Vec3, t: f32) {
     out.push(spark);
 }
 
-fn spray(out: &mut Vec<Particle>, w: &Waterfall, t: f32) {
+fn spray(out: &mut Vec<Particle>, w: &Waterfall, t: f32, eye: Vec3) {
+    let distance = w.impact(0.0).distance(eye);
     for i in 0..9 {
         let h = |s: i32| hash(i, 53, s);
-        let life = (t * 0.2 + h(1)).fract();
-        let foot = w.point(h(3) - 0.5, 0.97);
-        let p = foot + w.out * (life * 3.0 - 1.0 + h(2)) + Vec3::Y * (life * 7.0 - 1.0);
-        let mut puff = glow(p, 2.4 + life * 4.0, vec3(0.92, 0.98, 1.0), (1.0 - life) * life * 1.3);
+        let life = (t * (0.48 + h(4) * 0.26) + h(1)).fract();
+        let foot = w.impact((i as f32 + h(3)) / 9.0 - 0.5);
+        let p = foot + w.out * (life * 0.6 + h(2) * 0.22) + Vec3::Y * (life * 0.97 - 0.10);
+        let size = (0.28 + life * 0.64) * (1.0 + (distance * 0.05).min(1.4));
+        let mut puff = glow(p, size, vec3(0.92, 0.98, 1.0), (1.0 - life) * life * 1.07);
         (puff.sprite, puff.additive) = (Sprite::Smoke, false);
         out.push(puff);
+    }
+    // Short arcs of spray close to the player, falling back into the pool.
+    let fade = ((16.0 - distance) / 6.0).clamp(0.0, 1.0);
+    if fade <= 0.0 { return }
+    for i in 0..24 {
+        let h = |s: i32| hash(i, 71, s);
+        let speed = 1.65 + h(1) * 1.85;
+        let flight = 2.0 * speed / 9.81;
+        let age = (t / flight + h(2)).fract() * flight;
+        let drift = w.out * (0.25 + 1.15 * h(4)) + Vec3::Y.cross(w.out) * (h(5) - 0.5);
+        let pos = w.impact(h(3) - 0.5) + (drift + Vec3::Y * (speed - 4.905 * age)) * age;
+        let mut drop = glow(pos, 0.012 + 0.009 * h(6), vec3(0.82, 0.96, 1.0), 0.74 * fade);
+        drop.sprite = Sprite::Spark;
+        drop.stretch = (drift + Vec3::Y * (speed - 9.81 * age)) * 0.019;
+        out.push(drop);
     }
 }
 

@@ -1191,21 +1191,37 @@ pub struct Waterfall {
     pub top: Vec3,
     pub out: Vec3,
     pub width: f32,
+    /// Vertical and horizontal travel from the lip to the pool.
     pub drop: f32,
+    pub reach: f32,
 }
 impl Waterfall {
+    // The transparent mesh extends below the waterline so it can fade out.
+    const EXTEND: f32 = 1.5;
+
+    pub fn time_at_drop(&self, below: f32) -> f32 {
+        ((below / (self.drop * Self::EXTEND) + 0.12) / 1.12).clamp(0.0, 1.0)
+    }
+
+    pub fn impact(&self, u: f32) -> Vec3 {
+        self.point(u, self.time_at_drop(self.drop))
+    }
+
     /// Point of the sheet: `u` across in -0.5..0.5, `t` from the lip to the bottom in 0..1.
     pub fn point(&self, u: f32, t: f32) -> Vec3 {
         let side = Vec3::Y.cross(self.out);
-        let fall = (t * 1.12 - 0.12).max(0.0);
-        let ahead = (t * 9.0).min(1.0) * 1.6 + fall.sqrt() * 1.8 - 1.2 + (1.0 - 4.0 * u * u) * 0.4;
+        let fall = (t * 1.12 - 0.12).max(0.0) * Self::EXTEND;
+        // After leaving the lip, horizontal distance grows with time and
+        // vertical distance with its square. The middle leads the edges.
+        let lip = (t * 9.0).min(1.0) * 1.6 - 0.8;
+        let ahead = lip + fall.sqrt() * (self.reach - 0.8) - 1.6 * u * u;
         self.top + side * u * self.width * (1.0 + t * 0.25) + self.out * ahead - Vec3::Y * fall * self.drop
     }
 }
 
 /// Sheet of falling water starting at the lip `top`, pouring along `out`. The moving strands are drawn every frame.
-pub fn waterfall(b: &mut Builder, top: Vec3, out: Vec3, width: f32, drop: f32) {
-    let w = Waterfall { top, out, width, drop };
+pub fn waterfall(b: &mut Builder, top: Vec3, out: Vec3, width: f32, drop: f32, reach: f32) {
+    let w = Waterfall { top, out, width, drop, reach };
     b.level.waterfalls.push(w);
     let side = Vec3::Y.cross(out);
     let g = b.buf(Mat::Fall, top);
@@ -1221,7 +1237,7 @@ pub fn waterfall(b: &mut Builder, top: Vec3, out: Vec3, width: f32, drop: f32) {
             // Ragged at the sides, dissolving into spray at the bottom.
             let alpha = (1.0 - (u.abs() * 2.0).powi(6)) * (1.0 - t).powf(0.4) * (t * 30.0 + 0.4).min(1.0);
             let color = vec3(0.6, 0.88, 0.98).lerp(Vec3::ONE, (0.25 + t).min(1.0));
-            g.vert(w.point(u, t), n, [(u + 0.5) * repeats, t * drop / 26.0], color, alpha);
+            g.vert(w.point(u, t), n, [(u + 0.5) * repeats, t * drop * Waterfall::EXTEND / 26.0], color, alpha);
         }
     }
     let stride = COLS as u32 + 1;

@@ -2,6 +2,7 @@
 use crate::{
     chapter::Chapter,
     game::Stats,
+    types::SprintMode,
     i18n::Lang,
     render::{Quality, Tuning},
     world::level::build::Flag,
@@ -9,6 +10,7 @@ use crate::{
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Map, Value, json};
 use std::path::PathBuf;
+use super::expeditions::{Passport, Slot};
 
 pub const SENSITIVITY: (f32, f32) = (0.3, 2.5);
 /// Size of the rendered picture relative to the window.
@@ -209,6 +211,7 @@ pub struct Settings {
     pub subtitles: TextSize,
     pub sensitivity: f32,
     pub invert_y: bool,
+    pub sprint: SprintMode,
     pub touch: TouchLayout,
     pub touch_size: f32,
     pub touch_opacity: f32,
@@ -221,6 +224,9 @@ pub struct Settings {
     pub shelf: Vec<Run>,
     /// She has won it from the captain once, and keeps it in every chapter from then on.
     pub blunderbuss: bool,
+    pub(crate) passport: Passport,
+    pub(crate) other_slots: Vec<Slot>,
+    pub(crate) reduced_motion: bool,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -234,6 +240,7 @@ impl Default for Settings {
             subtitles: TextSize::default(),
             sensitivity: 1.0,
             invert_y: false,
+            sprint: SprintMode::Hold,
             touch: TouchLayout::default(),
             touch_size: 1.0,
             touch_opacity: 1.0,
@@ -242,6 +249,9 @@ impl Default for Settings {
             run: None,
             blunderbuss: false,
             shelf: vec![],
+            passport: Passport::default(),
+            other_slots: vec![],
+            reduced_motion: false,
         }
     }
 }
@@ -255,6 +265,11 @@ const QUALITIES: [(&str, Quality); 4] = [
 const LAYOUTS: [(&str, TouchLayout); 2] = [
     ("minimal", TouchLayout::Minimal),
     ("full", TouchLayout::Full),
+];
+const SPRINT_MODES: [(&str, SprintMode); 3] = [
+    ("hold", SprintMode::Hold),
+    ("toggle", SprintMode::Toggle),
+    ("off", SprintMode::Off),
 ];
 const STICKS: [(&str, StickView); 3] = [
     ("hidden", StickView::Hidden),
@@ -311,6 +326,7 @@ impl Settings {
             "subtitles": name_of(&TEXT_SIZES, self.subtitles),
             "sensitivity": round(self.sensitivity),
             "invert_y": self.invert_y,
+            "sprint": name_of(&SPRINT_MODES, self.sprint),
             "touch": name_of(&LAYOUTS, self.touch),
             "touch_size": round(self.touch_size),
             "touch_opacity": round(self.touch_opacity),
@@ -319,6 +335,9 @@ impl Settings {
             "run": self.run,
             "shelf": self.shelf,
             "captain_beaten": self.blunderbuss,
+            "passport": self.passport,
+            "other_slots": self.other_slots,
+            "reduced_motion": self.reduced_motion,
         });
         serde_json::to_string_pretty(&all).unwrap_or_default()
     }
@@ -364,6 +383,7 @@ impl Settings {
         put(&mut self.subtitles, s.named("subtitles", &TEXT_SIZES));
         put(&mut self.sensitivity, s.number("sensitivity", SENSITIVITY));
         put(&mut self.invert_y, s.get("invert_y"));
+        put(&mut self.sprint, s.named("sprint", &SPRINT_MODES));
         put(&mut self.touch, s.named("touch", &LAYOUTS));
         put(&mut self.touch_size, s.number("touch_size", TOUCH_SIZE));
         put(
@@ -384,6 +404,11 @@ impl Settings {
         self.shelf = shelf.into_iter().filter_map(|r| serde_json::from_value(r).ok()).collect();
         // A run in which he has been beaten proves it as well.
         self.blunderbuss |= self.run.iter().chain(&self.shelf).any(|r| r.deeds.contains(&Flag::WharfWon));
+        put(&mut self.reduced_motion, s.get("reduced_motion"));
+        let slots = s.get::<Vec<Value>>("other_slots").unwrap_or_default();
+        self.other_slots = slots.into_iter().filter_map(|r| serde_json::from_value(r).ok()).collect();
+        self.passport = s.get("passport").unwrap_or_else(|| self.legacy_passport());
+        self.passport.validate();
     }
 
     /// Makes `run` the one to go on with. The one of another chapter is kept aside.
@@ -401,27 +426,44 @@ impl Settings {
     pub fn run_of(&self, chapter: Chapter) -> Option<&Run> {
         self.run.iter().chain(&self.shelf).find(|r| r.chapter == chapter)
     }
-    /// Every chapter up to the furthest she has been to.
-    pub fn reached(&self) -> &'static [Chapter] {
-        let far = self.run.iter().chain(&self.shelf).map(|r| r.chapter as usize).max();
-        &Chapter::ALL[..far.map_or(0, |n| n + 1)]
-    }
-
     /// Applies the saved options, if any.
     pub fn load(&mut self) {
-        if let Some(json) = path().and_then(|p| std::fs::read_to_string(p).ok()) {
-            self.merge_json(&json);
+        if let Some(file) = path() {
+            self.read_file(&file);
         }
     }
-    pub fn save(&self) {
-        let Some(path) = path() else { return };
+    fn read_file(&mut self, path: &std::path::Path) {
+        let Ok(json) = std::fs::read_to_string(path) else { return };
+        let fields = serde_json::from_str::<Value>(&json).unwrap_or_default();
+        self.merge_json(&json);
+        let legacy = fields.get("passport").is_none();
+        let unknown = fields.get("run").is_some_and(|r| !r.is_null()) && self.run.is_none()
+            || fields["shelf"].as_array().is_some_and(|a| a.len() > self.shelf.len())
+            || fields["other_slots"].as_array().is_some_and(|a| a.len() > self.other_slots.len())
+            || (!legacy && serde_json::from_value::<Passport>(fields["passport"].clone()).is_err());
+        if legacy || unknown {
+            // Keep an exact copy, including fields unknown to this build.
+            let backup = path.with_extension(if legacy { "pre-atlas.json" } else { "recovery.json" });
+            if !backup.exists() && let Err(e) = std::fs::copy(path, &backup) {
+                eprintln!("cannot back up save {}: {e}", path.display());
+            }
+            if unknown { eprintln!("unknown saved expedition in {}, check backup", path.display()); }
+        }
+    }
+    pub fn save(&self) -> bool {
+        let Some(path) = path() else { return false };
+        self.write_file(&path)
+    }
+    fn write_file(&self, path: &std::path::Path) -> bool {
         // Written aside first: the process may end halfway.
         let draft = path.with_extension("tmp");
         let written =
-            std::fs::write(&draft, self.to_json()).and_then(|()| std::fs::rename(&draft, &path));
+            std::fs::write(&draft, self.to_json()).and_then(|()| std::fs::rename(&draft, path));
         if let Err(e) = written {
             eprintln!("options not saved to {}: {e}", path.display());
+            return false;
         }
+        true
     }
 }
 
@@ -432,6 +474,83 @@ fn path() -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn atlas_migration_keeps_the_original_and_round_trips_two_slots() {
+        use crate::ui::expeditions::{sun_ids, suns};
+        let dir = std::path::Path::new("target/levels").join(format!("save-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("settings.json");
+        let legacy = r#"{"lang":"es","run":{"chapter":"harbour","checkpoint":9,"deeds":["WharfWon"],"loads":4,"gems":13},"shelf":[{"chapter":"court","checkpoint":5,"taken":[2,4]}]}"#;
+        std::fs::write(&path, legacy).unwrap();
+        let mut s = Settings::default();
+        s.read_file(&path);
+        assert!(s.passport.unlocked() && s.blunderbuss);
+        assert_eq!(s.lang, Lang::Es);
+        assert_eq!(s.run_of(Chapter::Court).unwrap().taken, [2,4]);
+        assert!(s.passport.cleared(Chapter::Court));
+        assert!(!s.passport.cleared(Chapter::Harbour));
+        let replay = s.departure(Chapter::Harbour, true).unwrap();
+        assert_eq!((replay.checkpoint, replay.loads, replay.gems), (0,4,13));
+        assert!(replay.deeds.contains(&Flag::WharfWon));
+        s.passport.on_map = true;
+        s.passport.focus = "09".into();
+        s.passport.zoom = 1.7;
+        s.passport.pan = crate::types::vec2(0.05, -0.08);
+        s.passport.collapsed = true;
+        s.reduced_motion = true;
+        let first = s.passport.clone();
+        s.new_slot();
+        assert!(!s.passport.unlocked() && s.run.is_none() && s.shelf.is_empty() && !s.blunderbuss);
+        assert!(s.departure(Chapter::Court,true).is_none());
+        let ids = sun_ids(Chapter::Prologue);
+        assert_eq!(Chapter::ALL.map(|c|sun_ids(c).len()),[5,5,3]);
+        s.put_run(Run { taken: vec![ids[0],ids[0],ids[4]], checkpoint:10, ..Default::default() });
+        s.lang = Lang::Es419;
+        assert!(s.write_file(&path));
+        let mut reloaded = Settings::default();
+        reloaded.read_file(&path);
+        assert_eq!(s, reloaded);
+        assert!(!reloaded.passport.unlocked());
+        assert_eq!(suns(&reloaded, Chapter::Prologue), (2,5));
+        reloaded.next_slot();
+        assert_eq!(reloaded.passport,first);
+        assert!(reloaded.blunderbuss && reloaded.reduced_motion);
+        assert_eq!(reloaded.lang,Lang::Es419);
+        assert_eq!(reloaded.run.as_ref().unwrap().checkpoint,9);
+        assert_eq!(std::fs::read_to_string(path.with_extension("pre-atlas.json")).unwrap(),legacy);
+        reloaded.next_slot();
+        assert_eq!(reloaded,s);
+    }
+
+    #[test]
+    fn an_unknown_slot_keeps_its_neighbors_and_a_recovery_copy() {
+        let dir = std::path::Path::new("target/levels").join(format!("save-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("future.json");
+        let json = r#"{"passport":{},"other_slots":[{"run":{"checkpoint":4}},{"run":{"chapter":"unknown"}},{"run":{"checkpoint":6}}]}"#;
+        std::fs::write(&path, json).unwrap();
+        let mut s = Settings::default();
+        s.read_file(&path);
+        assert_eq!(s.other_slots.len(), 2);
+        for id in [4, 6] {
+            s.next_slot();
+            assert_eq!(s.run.as_ref().unwrap().checkpoint, id);
+        }
+        assert!(s.write_file(&path));
+        assert_eq!(std::fs::read_to_string(path.with_extension("recovery.json")).unwrap(), json);
+    }
+
+    #[test]
+    fn only_a_canonical_clear_or_an_old_later_chapter_unlocks_the_map() {
+        let mut s = Settings::default();
+        s.merge_json(r#"{"run":{"checkpoint":10,"secrets":5},"shelf":[{"chapter":"unrecognized"}]}"#);
+        assert!(!s.passport.unlocked());
+        s.merge_json(r#"{"run":{"chapter":"court"},"shelf":[{"chapter":"prologue"}]}"#);
+        assert!(s.passport.unlocked() && !s.passport.cleared(Chapter::Court));
+        assert!(!s.passport.on_map);
+        assert_eq!(s.passport.origin, Chapter::Court);
+    }
 
     #[test]
     fn survives_a_round_trip() {
@@ -464,6 +583,7 @@ mod tests {
             voice: 0.5,
             subtitles: TextSize::Huge,
             sensitivity: 1.7,
+            sprint: SprintMode::Toggle,
             invert_y: true,
             touch: TouchLayout::Full,
             touch_size: 1.2,
@@ -479,11 +599,15 @@ mod tests {
                 ..Default::default()
             }),
             shelf: vec![Run { chapter: Chapter::Court, checkpoint: 5, ..Default::default() }],
+            ..Default::default()
         };
-        for a in [a, Settings::default()] {
-            let mut b = Settings::default();
-            b.merge_json(&a.to_json());
-            assert_eq!(a, b);
+        for mut a in [a, Settings::default()] {
+            for lang in Lang::ALL {
+                a.lang = lang;
+                let mut b = Settings::default();
+                b.merge_json(&a.to_json());
+                assert_eq!(a, b);
+            }
         }
     }
 
@@ -535,9 +659,9 @@ mod tests {
         let run = |chapter, checkpoint| Run { chapter, checkpoint, ..Default::default() };
         let (first, second) = (Chapter::Prologue, Chapter::Court);
         let mut s = Settings::default();
-        assert!(s.reached().is_empty());
+        assert!(!s.passport.unlocked());
         s.put_run(run(second, 7));
-        assert_eq!(s.reached(), [first, second], "files from before there was a shelf");
+        assert!(s.legacy_passport().unlocked(), "files from before there was a shelf");
         s.put_run(run(first, 1));
         s.put_run(run(first, 2));
         assert_eq!((s.run_of(first), s.run_of(second)), (Some(&run(first, 2)), Some(&run(second, 7))));

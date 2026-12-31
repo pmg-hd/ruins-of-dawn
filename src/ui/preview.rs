@@ -96,7 +96,8 @@ impl Canvas {
             c.truncate().map(to_linear).extend(c.w)
         };
         let c: Vec4 = (0..3).map(|n| linear(t[n].color) * k[n]).sum();
-        self.px[i] = self.px[i].lerp(c.truncate(), c.w * sample(tex, uv));
+        let texel = sample(tex, uv);
+        self.px[i] = self.px[i].lerp(c.truncate() * texel.truncate(), c.w * texel.w);
     }
     fn save(&self, path: &Path) {
         let bytes: Vec<u8> = self
@@ -116,13 +117,15 @@ fn owns(a: Vec2, b: Vec2, area: f32) -> bool {
     let d = (b - a) * area.signum();
     d.y > 0.0 || (d.y == 0.0 && d.x < 0.0)
 }
-fn sample(tex: &TextureData, uv: Vec2) -> f32 {
+fn sample(tex: &TextureData, uv: Vec2) -> Vec4 {
     let p = uv * vec2(tex.w as f32, tex.h as f32) - 0.5;
     let f = p - p.floor();
     let at = |dx: i32, dy: i32| {
         let x = (p.x.floor() as i32 + dx).clamp(0, tex.w as i32 - 1);
         let y = (p.y.floor() as i32 + dy).clamp(0, tex.h as i32 - 1);
-        tex.rgba[(y as u32 * tex.w + x as u32) as usize * 4 + 3] as f32 / 255.0
+        let start = (y as u32 * tex.w + x as u32) as usize * 4;
+        let texel = Vec4::from_array(std::array::from_fn(|i| tex.rgba[start+i] as f32 / 255.0));
+        texel.truncate().map(to_linear).extend(texel.w)
     };
     let row = |dy: i32| at(0, dy) * (1.0 - f.x) + at(1, dy) * f.x;
     row(0) * (1.0 - f.y) + row(1) * f.y
@@ -145,7 +148,7 @@ struct Shot {
     /// On a touch screen, what could be done.
     situation: Situation,
     phone: bool,
-    /// Of the options; their second row is selected.
+    /// Tab of the options page.
     tab: usize,
 }
 impl Shot {
@@ -240,7 +243,7 @@ impl Shot {
         let want = if self.situation.layout.full {
             touch::everything()
         } else {
-            touch::wanted(&self.situation, false)
+            touch::wanted(&self.situation, false, self.touch.stick.is_some())
         };
         let mut touch = TouchView {
             layout: self.situation.layout,
@@ -260,7 +263,8 @@ impl Shot {
                 (self.prepare)(&mut ui);
             }
             if self.screen == Screen::Options {
-                (ui.section, ui.menu.selected) = (self.tab, 2);
+                ui.section = self.tab;
+                ui.menu.selected = if ui.sections()[self.tab] == Section::Language { 1 } else { 2 };
             }
             for (slot, want) in touch.buttons.iter_mut().zip(want) {
                 slot.update(1.0 / 60.0, want);
@@ -283,7 +287,7 @@ impl Shot {
     }
 }
 
-/// Every tab of the options in both languages, on a phone and on small and large windows.
+/// Every tab of the options in all languages, on a phone and on small and large windows.
 fn options() -> Vec<Shot> {
     let (pc, phone) = (Section::all(false), Section::all(true));
     let mut all = vec![];
@@ -358,7 +362,20 @@ fn shots() -> Vec<Shot> {
             ..Default::default()
         }))
     };
-    let both = |u: &mut Ui| u.set_run(Some(Run { chapter: crate::chapter::Chapter::Court, checkpoint: 2, ..Default::default() }));
+    fn both(u: &mut Ui) {
+        u.set_run(Some(Run { chapter: Chapter::Court, checkpoint: 2, ..Default::default() }));
+        u.settings.passport = u.settings.legacy_passport();
+        if u.screen == Screen::Levels {
+            u.settings.passport.on_map = true;
+            u.show_map();
+        }
+    }
+    fn card(u: &mut Ui, id: &str) {
+        both(u);
+        u.settings.passport.focus = id.into();
+        let confirm = Btn { held: true, pressed: true, released: false };
+        u.update(1.0 / 60.0, &Input { confirm, ..Default::default() }, &mut vec![]);
+    }
     let prompt = |h: &mut Hud| h.prompt = Some("ui.controls.interact");
 
     let phone = |name: &str| Shot::new(name, Play).size(1560, 720).device(Touch).es();
@@ -378,7 +395,12 @@ fn shots() -> Vec<Shot> {
         Shot::new("title", Title).prepare(can_continue),
         Shot::new("title_levels", Title).prepare(both).es(),
         Shot::new("title_levels_4x3", Title).size(800, 600).prepare(both),
-        Shot::new("levels", Levels).prepare(both).es(),
+        Shot::new("levels", Levels).size(1280, 720).prepare(both).es(),
+        Shot::new("levels_port", Levels).size(1600, 900).lang(Lang::Es419).prepare(|u| card(u, "02")),
+        Shot::new("levels_revisit", Levels).size(1280, 720).device(Gamepad).prepare(|u| card(u, "00")),
+        Shot::new("levels_unavailable", Levels).size(960, 720).lang(Lang::Es419).prepare(|u| card(u, "06")),
+        phone("levels_phone").screen(Levels).prepare(both),
+        phone("levels_phone_card").screen(Levels).lang(Lang::Es419).prepare(|u| card(u, "court")),
         Shot::new("title_early", Title).at(1.1),
         Shot::new("title_es_4x3", Title)
             .size(800, 600)
@@ -458,6 +480,29 @@ fn shots() -> Vec<Shot> {
             .at(2.6),
         phone("touch_calm").doing(CALM).prepare(known),
         phone("touch_first_time").prepare(|u| u.hint("hint.move")),
+        phone("touch_tired_4x3")
+            .size(960, 720)
+            .lang(Lang::Es419)
+            .doing(Situation { layout: Layout { size: 1.25, ..ALL }, ..battle })
+            .hud(|h| {
+                h.stamina = Some((0.21, true, false));
+                h.slide_recharge = Some(0.525);
+                h.objective = "objective.cross_cliffs";
+            })
+            .prepare(|u| u.hint("hint.move"))
+            .at(2.0),
+        phone("touch_parry_4x3")
+            .size(960, 720)
+            .lang(Lang::Es419)
+            .doing(Situation { layout: Layout { size: 1.25, ..CALM.layout }, ..battle })
+            .hud(|h| {
+                h.stamina = Some((0.6, false, false));
+                h.slide_recharge = Some(0.6);
+                h.incoming = Some((vec2(480.0, 280.0), 0.16));
+                h.objective = "objective.defeat_guardians";
+            })
+            .prepare(|u| u.hint("combat.hint_guard"))
+            .at(2.0),
         phone("touch_hanging")
             .doing(Situation {
                 state: MoveState::LedgeHang,

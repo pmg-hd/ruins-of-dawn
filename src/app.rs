@@ -2,6 +2,7 @@
 use crate::{audio::Audio, chapter::Chapter, game::{Game, Request}, gpu::Gpu, i18n::{self, Lang, t}, journal, loading::{Splash, reached}, input::{InputState, TouchView}, render::{Quality, Renderer}, types::*, ui::{Placement, Screen, Settings}};
 use sdl3::{event::{Event as Sdl, WindowEvent}, keyboard::{Keycode, Mod}, rect::Rect as Area, video::{Display, FullscreenType, WindowPos}};
 use std::{path::PathBuf, sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed}, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
+use crate::{game::Trip, render::AtlasPass, ui::Ui};
 
 #[derive(Debug, Clone)]
 pub struct Options {
@@ -65,7 +66,7 @@ impl Options {
 /// `START-END:ACTION[=x,y]` separated by `;`, in frames. E.g. `0-90:mv=0,1;40:jump;60-80:look=0.02,0`.
 /// A button stays held for the whole range; `pressed` only on the first frame.
 #[derive(Debug, Clone, Default)] pub struct Script(Vec<(u32, u32, String, Vec2)>);
-const BUTTONS: [&str; 18] = ["jump", "interact", "grapple", "dodge", "fire", "aim", "melee", "heal", "walk", "crouch", "lamp", "first", "second", "swap", "pause", "confirm", "back", "none"];
+const BUTTONS: [&str; 21] = ["jump", "interact", "grapple", "dodge", "fire", "aim", "melee", "guard", "slide", "sprint", "heal", "walk", "crouch", "lamp", "first", "second", "swap", "pause", "confirm", "back", "none"];
 impl Script {
     pub fn parse(s: &str) -> Result<Self, String> {
         let mut v = vec![];
@@ -90,7 +91,8 @@ impl Script {
             match name.as_str() {
                 "mv" if on => i.mv = *v, "look" if on => i.look = *v, "nav" if on => i.nav = *v,
                 "jump" => i.jump = btn, "interact" => i.interact = btn, "grapple" => i.grapple = btn, "dodge" => i.dodge = btn, "fire" => i.fire = btn,
-                "aim" => i.aim = btn, "melee" => i.melee = btn, "heal" => i.heal = btn, "walk" => i.walk = btn, "crouch" => i.crouch = btn, "lamp" => i.lamp = btn, "first" => i.first = btn, "second" => i.second = btn, "swap" => i.swap = btn,
+                "aim" => i.aim = btn, "melee" => i.melee = btn,
+                "guard" => i.guard = btn, "slide" => i.slide = btn, "sprint" => i.sprint = btn, "heal" => i.heal = btn, "walk" => i.walk = btn, "crouch" => i.crouch = btn, "lamp" => i.lamp = btn, "first" => i.first = btn, "second" => i.second = btn, "swap" => i.swap = btn,
                 "pause" => i.pause = btn, "confirm" => i.confirm = btn, "back" => i.back = btn, _ => {}
             }
         }
@@ -104,7 +106,8 @@ fn log(msg: &str) { sdl3::log::log(msg) }
 /// Shows the error to the user even without a console.
 pub fn fatal(msg: &str) {
     log(&format!("fatal: {msg}"));
-    let _ = sdl3::messagebox::show_simple_message_box(sdl3::messagebox::MessageBoxFlag::ERROR, t("game.title"), msg, None);
+    let details = format!("{}\n\n{msg}", t("ui.error.fatal"));
+    let _ = sdl3::messagebox::show_simple_message_box(sdl3::messagebox::MessageBoxFlag::ERROR, t("game.title"), &details, None);
 }
 
 fn trace(g: &Game, n: u32) {
@@ -320,6 +323,19 @@ fn wants_fullscreen(key: Option<Keycode>, keymod: Mod) -> bool {
 
 type Loaded = (Gpu, Renderer, Game);
 
+struct Flight {
+    ui: Ui,
+    pass: AtlasPass,
+}
+
+impl Flight {
+    /// Consume the scene before spawning its replacement, retaining only the map.
+    fn new(game: Game, renderer: Renderer) -> Option<Self> {
+        let pass = renderer.into_atlas(game.ui.atlas_texture())?;
+        Some(Self { ui: game.ui, pass })
+    }
+}
+
 /// Opens the GPU and loads everything that lives there, while the window stays alive. `None`: the player did not want to wait.
 fn load(window: &Window, events: &mut sdl3::EventPump, unfocused: &mut Option<Instant>, settings: Settings, chapter: Chapter) -> Result<Option<Loaded>, String> {
     let start = Instant::now();
@@ -327,30 +343,52 @@ fn load(window: &Window, events: &mut sdl3::EventPump, unfocused: &mut Option<In
     gpu.tallest = window.video.displays().unwrap_or_default().iter().map(pixel_height).max().unwrap_or(0);
     let info = gpu.adapter.get_info();
     log(&format!("GPU: {} ({:?}, {} {}), {}x{}, open in {:.1} s", info.name, info.backend, info.driver, info.driver_info, gpu.size.0, gpu.size.1, start.elapsed().as_secs_f32()));
-    fill(gpu, window, events, unfocused, settings, chapter)
+    fill(gpu, window, events, unfocused, settings, chapter, None, None)
 }
 /// Loads a chapter with the GPU that is already open.
-fn fill(mut gpu: Gpu, window: &Window, events: &mut sdl3::EventPump, unfocused: &mut Option<Instant>, settings: Settings, chapter: Chapter) -> Result<Option<Loaded>, String> {
+fn fill(mut gpu: Gpu, window: &Window, events: &mut sdl3::EventPump, unfocused: &mut Option<Instant>,
+        settings: Settings, chapter: Chapter, mut flight: Option<Flight>, mut input: Option<&mut InputState>) -> Result<Option<Loaded>, String> {
     let start = Instant::now();
+    let mut times_away = TIMES_AWAY.load(Relaxed);
     let vsync = settings.video.vsync;
-    let mut splash = Splash::new(&gpu);
+    let duration = if settings.passport.origin == chapter || settings.reduced_motion { 0.35 } else { 2.1 };
+    let mut splash = flight.is_none().then(|| Splash::new(&gpu));
     let worker = gpu.sibling();
-    if gpu.takes_turns() {
+    let serial = gpu.takes_turns();
+    let mut draw = |gpu: &mut Gpu, flight: &mut Option<Flight>, elapsed, ready| {
         if let Some(t) = gpu.acquire() {
-            splash.draw(&gpu, &t.texture.create_view(&Default::default()));
+            let view = t.texture.create_view(&Default::default());
+            if let Some(f) = flight {
+                let frame = f.ui.flight_frame(gpu.size, chapter, elapsed, ready);
+                f.pass.draw(gpu, &view, &frame);
+            } else if let Some(s) = &mut splash {
+                s.draw(gpu, &view);
+            }
             gpu.present(t);
+            return true
         }
+        false
+    };
+    if serial { draw(&mut gpu, &mut flight, 0., false); }
+    if serial && flight.is_none() {
         let (r, g) = prepare(&worker, settings, chapter);
         gpu.set_vsync(vsync);
         return Ok(Some((gpu, r, g)));
     }
     let work = std::thread::Builder::new().name("loading".into()).stack_size(16 << 20).spawn(move || prepare(&worker, settings, chapter)).map_err(|e| e.to_string())?;
-    let (mut quit, mut pictures) = (false, 0);
-    while !work.is_finished() {
+    let (mut quit, mut pictures, mut resize) = (false, 0, None);
+    let flying = flight.is_some();
+    let mut animation_start = (!serial).then_some(start);
+    let mut skip = false;
+    let mut tick = |ready: bool| {
         for e in events.poll_iter() {
+            if let Some(i) = &mut input {
+                i.event(&e, gpu.size);
+                skip |= matches!(e, Sdl::MouseButtonDown { mouse_btn: sdl3::mouse::MouseButton::Left, .. } | Sdl::FingerDown { .. });
+            }
             match e {
                 Sdl::Quit { .. } => quit = true,
-                Sdl::Window { win_event: WindowEvent::PixelSizeChanged(w, h), .. } => gpu.resize(w as u32, h as u32),
+                Sdl::Window { win_event: WindowEvent::PixelSizeChanged(w, h), .. } => resize = Some((w as u32, h as u32)),
                 Sdl::Window { win_event: WindowEvent::FocusLost, .. } => *unfocused = Some(Instant::now()),
                 Sdl::Window { win_event: WindowEvent::FocusGained, .. } => *unfocused = None,
                 _ => {}
@@ -361,16 +399,40 @@ fn fill(mut gpu: Gpu, window: &Window, events: &mut sdl3::EventPump, unfocused: 
             gpu.drop_surface();
             std::process::exit(0)
         }
-        // A phone takes the window away with the game in the background; the main loop deals with the rest.
-        if AWAY.load(Relaxed) { gpu.drop_surface() }
-        else if gpu.restore_surface(&window.sdl).is_ok() && !(!ANDROID && window.sdl.is_minimized()) && let Some(t) = gpu.acquire() {
-            splash.draw(&gpu, &t.texture.create_view(&Default::default()));
-            gpu.present(t);
-            pictures += 1;
+        // Keep releases, hotplug and remapped confirms alive. Menu presses cannot
+        // become shots or jumps when InputState switches back to gameplay.
+        if let Some(i) = &mut input { skip |= i.poll(0., false).confirm.pressed; }
+        if quit || gpu.lost() { return false }
+        // GLES owns one context. While the worker uses it the main thread
+        // can still pump SDL, but must defer surface changes and drawing.
+        if serial && !ready {
+            std::thread::sleep(Duration::from_millis(12));
+            return true
+        }
+        // Even a complete background/foreground cycle during a GLES load
+        // can replace the native window while the worker owns the context.
+        let current = TIMES_AWAY.load(Relaxed);
+        if current != times_away || AWAY.load(Relaxed) {
+            times_away = current;
+            gpu.drop_surface();
+        }
+        if !AWAY.load(Relaxed) {
+            if let Some((w, h)) = resize.take() { gpu.resize(w, h) }
+            let elapsed = animation_start.get_or_insert_with(Instant::now).elapsed().as_secs_f32();
+            let done = ready && (skip || elapsed >= duration);
+            if gpu.restore_surface(&window.sdl).is_ok() && (ANDROID || !window.sdl.is_minimized())
+                && draw(&mut gpu, &mut flight, if done { duration } else { elapsed }, ready) {
+                pictures += 1;
+            }
+            if done { return false }
         }
         std::thread::sleep(Duration::from_millis(12));
-    }
-    let (r, g) = work.join().map_err(|_| "the game could not be loaded")?;
+        true
+    };
+    while !work.is_finished() && tick(false) {}
+    let (r, g) = work.join().map_err(|_| t("ui.error.load"))?;
+    if flying { while tick(true) {} }
+    if flying && !quit && (gpu.lost() || gpu.exhausted()) { return Err(t("ui.error.load").into()) }
     log(&format!("loaded in {:.1} s, {pictures} pictures meanwhile", start.elapsed().as_secs_f32()));
     gpu.set_vsync(vsync);
     Ok((!quit).then_some((gpu, r, g)))
@@ -407,20 +469,20 @@ pub fn run(o: Options) -> Result<(), String> {
         // Panics would otherwise vanish: Android discards stderr.
         std::panic::set_hook(Box::new(|p| log(&format!("fatal: {p}"))));
     }
-    i18n::set(o.lang.unwrap_or_else(|| if o.shot.is_some() { Lang::En } else { i18n::detect() }));
+    i18n::set(o.lang.unwrap_or_default());
     if let Some(p) = &o.shot { return headless(&o, p) }
     if !ANDROID { journal::open() }
-    let mut settings = Settings { lang: i18n::current(), ..Default::default() };
+    // SDL overrides the orientation of the Android manifest: without this, a resizable window follows the phone into portrait.
+    sdl3::hint::set("SDL_ORIENTATIONS", "LandscapeLeft LandscapeRight");
+    sdl3::hint::set("SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS", "0");
+    let sdl = sdl3::init().map_err(|e| e.to_string())?;
+    let mut settings = Settings { lang: o.lang.unwrap_or_else(i18n::detect), ..Default::default() };
     settings.load();
     // The command line counts as the player's latest choice. A size asks for a window.
     if let Some(l) = o.lang { settings.lang = l }
     if let Some(q) = o.quality { settings.video.set_quality(q) }
     if let Some(on) = o.fullscreen.or(o.size.map(|_| false)) { settings.video.fullscreen = on }
     i18n::set(settings.lang);
-    // SDL overrides the orientation of the Android manifest: without this, a resizable window follows the phone into portrait.
-    sdl3::hint::set("SDL_ORIENTATIONS", "LandscapeLeft LandscapeRight");
-    sdl3::hint::set("SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS", "0");
-    let sdl = sdl3::init().map_err(|e| e.to_string())?;
     let video = sdl.video().map_err(|e| e.to_string())?;
     let mut window = Window::open(video.clone(), ANDROID || settings.video.fullscreen, settings.window, o.size)?;
     // SDL forgets its watchers when the last user of the event system goes away: this one stays.
@@ -487,7 +549,7 @@ pub fn run(o: Options) -> Result<(), String> {
             if losses.1.elapsed() > Duration::from_secs(120) { losses.0 = 0 }
             losses = (losses.0 + 1, Instant::now());
             log(&format!("the GPU was lost after {n} frames, for the {}. time", losses.0));
-            if losses.0 > 3 { return Err("the graphics driver stopped working".into()) }
+            if losses.0 > 3 { return Err(t("ui.error.driver").into()) }
             g.leave(Some(now()));
             gpu.drop_surface();
             let Some(all) = load_again(&window, &mut events, &mut unfocused, g.ui.settings(), g.world.chapter())? else { break };
@@ -521,6 +583,7 @@ pub fn run(o: Options) -> Result<(), String> {
         let device = real.device;
         let i = if o.script.is_empty() { real } else { o.script.at(n) };
         let mut next = None;
+        let language = i18n::current();
         for q in g.update(dt, &i, &mut audio) {
             match q {
                 Request::Exit => break 'main,
@@ -533,14 +596,33 @@ pub fn run(o: Options) -> Result<(), String> {
                 }
             }
         }
+        if !ANDROID && language != i18n::current() {
+            let _ = window.sdl.set_title(t("game.title"));
+        }
         if let Some(to) = next {
             // The old level goes first: a phone has no room for two.
             let (settings, trip) = (g.ui.settings().clone(), g.trip.take());
-            drop((g, r));
+            let flight = if matches!(trip, Some(Trip::Expedition { .. })) {
+                Flight::new(g, r)
+            } else {
+                drop((g, r));
+                None
+            };
             let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
-            let Some(all) = fill(gpu, &window, &mut events, &mut unfocused, settings, to)? else { return Ok(()) };
-            (gpu, r, g) = all;
-            if let Some(t) = trip { g.arrive(t) }
+            match fill(gpu, &window, &mut events, &mut unfocused, settings.clone(), to, flight, Some(&mut input)) {
+                Ok(None) => return Ok(()),
+                Ok(Some(all)) => {
+                    (gpu, r, g) = all;
+                    if let Some(t) = trip { g.arrive(t) }
+                }
+                Err(e) => {
+                    let Some(Trip::Expedition { fresh, .. }) = trip else { return Err(e) };
+                    log(&format!("flight to {to:?} failed: {e}"));
+                    let Some(all) = load_again(&window, &mut events, &mut unfocused, &settings, settings.passport.origin)? else { return Ok(()) };
+                    (gpu, r, g) = all;
+                    g.ui.failed_flight(fresh);
+                }
+            }
             g.ui.refresh = window.refresh();
             (last, returned) = (Instant::now(), Some(n));
             continue

@@ -146,7 +146,7 @@ impl Crew {
         let Some((f, kit)) = self.figures.iter().find(|f| f.id == g.id).zip(self.kits.iter().find(|k| k.kind == g.kind)) else { return };
         let dissolve = g.dissolve();
         let head_fwd = f.skeleton.rot(f.head) * Vec3::Z;
-        frame.skinned.push(SkinnedDraw { mesh: kit.mesh, palette: f.skeleton.palette(), morphs: vec![], head_fwd, flash: g.flash * 0.25, dissolve });
+        frame.skinned.push(SkinnedDraw { mesh: kit.mesh, palette: f.skeleton.palette(), morphs: vec![], head_fwd, flash: g.flash * 0.25, dissolve, wet: None });
         if f.recoil > 0.35 {
             let k = (f.recoil - 0.35) / 0.65;
             let at = self.muzzle(g);

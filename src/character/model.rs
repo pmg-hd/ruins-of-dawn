@@ -223,6 +223,29 @@ mod tests {
     }
 
     #[test]
+    fn the_reduced_outfit_is_bound_to_the_secondary_joints() {
+        let m = kaia();
+        // Keep the whole character within the previous 38k triangle budget.
+        assert!(m.indices.len() <= 38_000 * 3);
+        let outfit = m.parts.iter().find(|p| p.material == "outfit").unwrap();
+        let mut dressed = vec![false; m.verts.len()];
+        for &i in &m.indices[outfit.start as usize..(outfit.start + outfit.count) as usize] {
+            dressed[i as usize] = true;
+        }
+        for name in ["leftBust", "rightBust"] {
+            let j = m.joint(name).unwrap();
+            let attached = m.verts.iter().zip(&dressed).filter(|(v, used)| {
+                **used && v.joints.iter().zip(v.weights).any(|(&bone, w)| bone as usize == j && w > 0.5)
+            }).count();
+            assert!(attached > 100, "only {attached} vertices on {name}");
+            assert!(m.chains.iter().any(|c| c.joints == [j] && c.air == 0.0));
+        }
+        let tails: Vec<_> = m.chains.iter().filter(|c| m.joints[c.joints[0]].name.starts_with("pony")).collect();
+        assert_eq!(tails.len(), 3);
+        assert!(tails.iter().all(|c| c.joints.len() >= 8) && tails[1..].iter().all(|c| c.sewn));
+    }
+
+    #[test]
     fn stands_on_the_ground_facing_forward() {
         let m = kaia();
         let low = m.verts.iter().map(|v| v.pos[1]).fold(f32::MAX, f32::min);

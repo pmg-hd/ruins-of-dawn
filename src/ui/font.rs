@@ -55,6 +55,8 @@ pub struct Fonts {
     pub white: Vec2,
     /// Radial falloff, for glows and shadows.
     pub soft: Sprite,
+    /// Actual scenery from the three shipped chapters and Kaia's portrait.
+    pub pictures: [Sprite; 4],
 }
 
 /// Every character the fonts provide: Latin-1 plus typographic punctuation.
@@ -203,6 +205,13 @@ impl Fonts {
             .into_iter()
             .for_each(|c| add(0, LOGO_SIZE, c, &faces));
 
+        let first_picture = bitmaps.len();
+        let pictures = ["prologue.jpg", "court.jpg", "harbour.jpg", "kaia.png"].map(|file| {
+            let bytes = assets::load(&format!("ui/atlas/{file}"));
+            let picture = image::load_from_memory(bytes).expect("embedded atlas illustration").to_rgba8();
+            bitmaps.push(Bitmap { w: picture.width(), h: picture.height(), alpha: vec![] });
+            picture
+        });
         let packed = pack(&bitmaps);
         let atlas_size = vec2(ATLAS_WIDTH as f32, packed.height as f32);
         let sprite = |i: usize| {
@@ -239,8 +248,17 @@ impl Fonts {
             faces,
             white: (white.uv_min + white.uv_max) * 0.5,
             soft: sprite(1),
+            pictures: std::array::from_fn(|i| sprite(first_picture + i)),
         };
-        (fonts, compose(&bitmaps, &packed))
+        let mut texture = compose(&bitmaps[..first_picture], &packed);
+        for (picture, &(x, y)) in pictures.iter().zip(&packed.places[first_picture..]) {
+            let stride = picture.width() as usize * 4;
+            for (row, bytes) in picture.as_raw().chunks_exact(stride).enumerate() {
+                let start = ((y as usize + row) * ATLAS_WIDTH as usize + x as usize) * 4;
+                texture.rgba[start..start + stride].copy_from_slice(bytes);
+            }
+        }
+        (fonts, texture)
     }
 
     fn face(&self, f: Face) -> &Typeface {

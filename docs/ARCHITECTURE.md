@@ -3,12 +3,13 @@
 Third-person action adventure. Movement, ledges, grapple and twin pistols in the spirit of mid-2000s tomb-exploration games, with an
 anime look: cel shading, painted sky, dense grass. Characters, story and names are original.
 
-- **Lead:** Kaia, an adult explorer. Golden blonde, knee-length twin tails tied with turquoise and gold ribbons, blue eyes,
-  blue and turquoise suit, two aether pistols and a grapple.
+- **Lead** — Kaia is an adult explorer with green eyes and a single high blonde ponytail. She wears an olive halter and cargo shorts,
+  a dark choker with a compass, fingerless gloves and leather boots. She carries twin aether pistols and a grapple.
+  The [character specification](../art/kaia/README.md) includes her turnaround, facial expressions and rig.
 - **Premise:** the Heart of Dawn, which gives Aethra its water and its light, is fading. Kaia seeks it inside the temple.
 - **Story:** a journey through the lands of the world. The first chapter, on Aethra, is a memory that teaches the moves. She then
-  crosses the world with her mother's map, and a year later the next page ends in a desert: every land has its own look and is one continuous stretch of 3 or 4 levels. From there on nobody tells the player what to do:
-  no objectives and no guiding hints, and the parts can be solved in any order.
+  crosses the world with her mother's map. The oasis a year later and Marenza weeks after that are pages in her story.
+  Players can explore these pages in any order once they take the Heart. See [campaign continuity](campaign/README.md).
 - **Falling:** nothing floats and there is no abyss. A missed jump ends on solid ground or in shallow water a few metres below, with a way back up.
   The heights that kill (`kill_height`) are only a safety net.
 - **Aethra (20 to 30 min):** 1) Gorge: jumps, ledges, climbing. 2) Temple clearing: first fight. 3) Temple: block-and-plate puzzle,
@@ -31,10 +32,16 @@ The look of a top-tier anime open-world RPG, pushed as far as this engine can go
 - **Edges:** depth-aware rim light on the lit side. **Grade:** bright, saturated, airy; bloom on highlights only.
 
 ## Secondary motion
-One spring-bone solver at a fixed step drives hair, clothing (coat tails, cape, ribbons, sleeves) and bust. The twin tails are long chains (8 to 12 joints) and
-must stay stable at any speed. Colliders on head, neck, chest,
-upper arms, hips and thighs keep everything outside the body. Wind, jumps, turns, swings and landings must all read in hair and cloth.
-Bust motion stays subtle and natural: high stiffness, strong damping, a few degrees at most, no motion while idle beyond breathing.
+The ponytail has three connected chains of ten spring bones under a fixed tie. The fringe and the two side locks use shorter chains.
+Body capsules, the ground and the wall at a ledge constrain motion. The fitted top follows the torso and two highly damped bust joints.
+They react to acceleration, settle after landing and ignore wind.
+
+`world/water.rs` indexes the rendered pools, sluices and canals before upload. The animated surface samples their depth and the
+spray from waterfalls at 60 Hz. Wetness stays in garment coordinates as Kaia moves. The material mask controls how cotton, leather,
+steel and skin respond to light. Wet clothes remain opaque. Spray can darken just the tips of the ponytail and damp their response
+to wind. Away from water the engine skips the contact probes while wet clothing and hair continue to dry. The same surface query
+places splashes at the feet. The lips follow the position of the subtitle cursor while Kaia speaks. Direct spray on her face
+narrows the eyelids independently of that motion. The upper hem, shorts, gloves, boots and hair release drops after immersion.
 
 ## Rules
 - Contracts live in `src/types.rs`. The simulation builds a `Frame`; the renderer only reads it. Systems talk through `Vec<Event>`.
@@ -46,18 +53,40 @@ Bust motion stays subtle and natural: high stiffness, strong damping, a few degr
 - Must run on Vulkan, DX12 and GLES 3.1 (Android): `downlevel_defaults` limits, no mandatory compute, no optional features.
 - Never `unwrap` anything that depends on hardware or user input.
 - **Language:** all code, comments, docs, logs and commit messages are in English. Player-facing text is never written in code: use a key
-  with `i18n::t` / `i18n::tf`, and add it to every file in `assets/i18n/` (`en.json`, `es.json`). `cargo test` fails if a key is missing.
-  Spanish copy is neutral Rioplatense (voseo), short. `Event::Say`, `Event::Hint`, `Hud::prompt`, `Hud::objective` and boss names carry keys.
+  with `i18n::t` / `i18n::tf`, and add it to every file in `assets/i18n/`. Tests compare keys and placeholders.
+  Keep English in `en.json`, Argentine Spanish with voseo in `es.json` and neutral Spanish with tú in `es-419.json`.
+  Legacy preference `es` means `es-AR`. The neutral catalog falls back to English and provides the first fallback for Argentine Spanish.
+  `Event::Say`, `Event::Hint`, `Hud::prompt`, `Hud::objective` and boss names carry keys.
 - Key prefixes per owner: `ui.*`, `say.*`, `hint.*`, `prompt.*`, `objective.*`, `enemy.*`.
+
+## Movement and close combat
+
+`InputState` turns a long push on the floating stick into the same sprint button as Shift or a left stick click.
+The trigger sits at 1.38 stick radii. A return below 0.86 releases it. `Settings.sprint` persists Hold, Toggle or Off.
+The latch belongs to the player. A respawn clears it. The HUD reads the same stamina value used by the controller.
+
+- The normal run is 5.2 m/s. Sprint reaches 7.2 m/s for 4.5 seconds on a full bar. A running takeoff keeps the original
+  reach of traversal jumps. Standing still or pressing into a wall costs nothing.
+- A slide uses 18% stamina and the crouched capsule for up to 0.52 s. It can lead into a jump at 0.15 s, guard at
+  0.23 s or a strike at 0.24 s if there is headroom. It does not grant dodge immunity.
+- A frontal melee hit in the first 0.20 s of guard staggers its owner, adds 18% stamina and 25% focus and opens a
+  0.82 s counter window. The first instant of the return strike still covers the front. Holding guard blocks later
+  blows for 24% each. Release guard for recovery. Only direct strikes carry a melee attacker ID.
+- Stamina refills over three seconds after a 0.70 s delay. Exhaustion clears at 40%.
+- `Combat` queues one press per swing and checks the line of sight at impact. Slide and air kick track each
+  opponent hit during the move. An airborne kick keeps vertical velocity and respects gravity and fall damage.
+  Hit count expires after 1.65 s without a hit or when Kaia takes damage.
+
+Use `--script "0-108:mv=0,1;0-60:sprint;64:slide;79-105:jump;86:melee"` at checkpoint 0 to check the movement sequence.
 
 ## Modules
 | Module | Files | Delivers |
 |---|---|---|
 | render | `src/render/` | `Renderer`: shadows, toon, outlines, sky, water, grass, particles, bloom, UI pass |
-| character | `src/character/`, `tools/build_kaia.py`, `assets/kaia/` | `Kaia`: model, expressions, hair physics |
+| character | `src/character/`, `tools/build_kaia.py`, `tools/kaia_hair.py`, `tools/kaia_outfit.py`, `assets/kaia/` | Kaia's model, expressions, hair, secondary motion and wetness |
 | animation | `src/anim.rs`, `tools/build_anims.py`, `assets/anims/` | `Animator`: `AnimInput` -> `Pose` + `Face` |
 | world | `src/world/`, `assets/kit/` | `World`: geometry, collision, ledges, puzzles, checkpoints |
-| player | `src/player.rs`, `src/camera.rs` | `Player`, `CameraRig` |
+| player | `src/player.rs`, `src/player/agility.rs`, `src/camera.rs` | Locomotion, stamina, guard, slide, air movement and camera |
 | combat | `src/combat.rs`, `src/enemies.rs` | `Combat`, `Enemies`: guardians and Colossus |
 | captain | `src/enemies/captain.rs` | how he hides, loads, shoots, charges and jumps aside; the same plans in the same order, so that he can be learned |
 | falls | `src/enemies/ragdoll.rs` | bodies of people who are beaten, and the weapons they drop |
@@ -78,7 +107,7 @@ Bust motion stays subtle and natural: high stiffness, strong damping, a few degr
 - `app::Pace` keeps the frame limit and sleeps before the input is read. When the monitor already sets nearly the same beat, the limit steps back.
   Phones start at 60: many refresh at 90 or 120 Hz, which costs heat and battery. It gets faster only if the
   player wants it.
-- Command line: `--fullscreen`, `--windowed`, `--size 1600x900` (a window of that size), `--quality low|medium|high`, `--lang es`. They count as the
+- Command line: `--fullscreen`, `--windowed`, `--size 1600x900` (a window of that size), `--quality low|medium|high`, `--lang en|es-AR|es-419`. They count as the
   player's latest choice.
 
 ## Animals, grass and guards on watch
@@ -95,10 +124,16 @@ Bust motion stays subtle and natural: high stiffness, strong damping, a few degr
   shadows in screen space on the high preset.
 
 ## Chapters
-- **How levels are designed, with all the measures and the checks they have to pass: `.claude/skills/level-design/SKILL.md`.**
+- [Campaign sheets and maps](campaign/README.md), [construction and playtesting](campaign/Field-guide.md) and [atlas rules](campaign/World-map.md).
 - `world/level/reach.rs` explores everything Kaia can get to with the real controls. She climbs any solid edge, so this is what proves that no
   gate can be passed by.
-- Every chapter keeps its own saved run (`Settings::run` is the current one, `Settings::shelf` has the others); the title lists them.
+- Every chapter keeps its own saved run. `Settings::run` is the current one and `Settings::shelf` holds the others.
+  `passport` stores completion, timing, origin and map state for that save. New Game moves the old slot to `other_slots`.
+  The first migration keeps a copy in `settings.pre-atlas.json`. A later chapter in an old save grants atlas access.
+  Reaching the last prologue checkpoint alone leaves it locked.
+- `ui/atlas` maps stable destination keys to optional playable chapters. Planned pins have no travel target.
+  Keep availability separate from completion and never infer a discovery percentage from a checkpoint.
+  `cargo test --lib atlas_screenshots -- --ignored` writes GPU previews to `target/levels/`.
 - `chapter.rs` lists them. `world/level/mod.rs` builds the level of one, and its `Rules` say which flags open what and where the relic is.
 - In an open chapter (`Chapter::open`) the checkpoints have no order: a run keeps its deeds, the flags that outlive a fall. In the others the
   number of the checkpoint tells everything.

@@ -26,6 +26,8 @@ enum Fight {
 pub(super) struct State {
     pub time: f32,
     pub checkpoint: u32,
+    /// Set from the profile on a return trip. A normal restart clears it.
+    revisiting_aethra: bool,
     pub flags: BTreeSet<Flag>,
     /// 0 = shut, 1 = open.
     pub gates: Vec<f32>,
@@ -133,6 +135,10 @@ fn reading_time(key: &str) -> f32 {
 }
 
 impl World {
+    pub(crate) fn revisit_aethra(&mut self) {
+        self.state.revisiting_aethra = true;
+    }
+
     pub(super) fn tick(&mut self, dt: f32, ph: &mut Physics, player: Vec3, alive: usize, ev: &mut Vec<Event>) {
         self.state.time += dt;
         let before = self.lasting();
@@ -225,7 +231,7 @@ impl World {
             if now && v.x < d.half.x && v.z < d.half.y && v.y < 0.7 {
                 // Back to where she came from.
                 let from = player + self.guest.vel.with_y(0.0).normalize_or(Vec3::Z);
-                ev.push(Event::HurtPlayer { amount: 0.3, from });
+                ev.push(Event::HurtPlayer { amount: 0.3, from, melee: None });
             }
         }
     }
@@ -520,15 +526,21 @@ impl World {
         }
         // Where the way is up to the player a checkpoint tells nothing about what has been done. Only a jump there stands for all of it.
         s.flags = Flag::of(chapter).filter(|f| f.done_by() <= checkpoint && !(open && respawn) || (respawn && f.outlives_a_fall() && s.flags.contains(f))).collect();
+        if s.revisiting_aethra {
+            // The first clear proved these shortcuts and the boss fight.
+            // Leave the final object usable so a return trip can still end there.
+            s.flags.extend([Flag::WestSeal, Flag::EastSeal, Flag::DoorOpen, Flag::AlcoveOpen,
+                Flag::PlatesHeld, Flag::PuzzleSolved, Flag::BossWon]);
+        }
         (s.says.clear(), s.hints.clear());
         (s.say_wait, s.hint_wait) = (0.6, 1.2);
         self.objective = self.level.rules.objective;
         for (t, fired) in self.level.triggers.iter().zip(&mut s.fired) {
             let past = t.stage < checkpoint && !open;
             match t.act {
-                Action::Say(_) | Action::Hint(_) => *fired |= past,
+                Action::Say(_) | Action::Hint(_) => *fired |= past || s.revisiting_aethra,
                 Action::Objective(k) => {
-                    *fired = past;
+                    *fired = past || s.revisiting_aethra;
                     if past {
                         self.objective = k;
                     }
@@ -537,6 +549,7 @@ impl World {
                 Action::Wake(_) => *fired = past,
             }
         }
+        if s.revisiting_aethra { self.objective = ""; }
         for (e, f) in self.level.encounters.iter().zip(&mut s.fights) {
             *f = if s.flags.contains(&e.won) { Fight::Won } else { Fight::Idle };
         }

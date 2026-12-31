@@ -90,6 +90,7 @@ pub struct SkinU {
     /// Centre of the head in world space; w = 1 when the mesh has a face.
     pub head: [f32; 4],
     pub joints: [[[f32; 4]; 3]; MAX_JOINTS],
+    pub wet: Moisture,
 }
 
 /// Per-instance vertex data of static meshes.

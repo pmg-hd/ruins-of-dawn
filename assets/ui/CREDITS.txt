@@ -15,3 +15,7 @@ Changes: subset to Latin-1 plus typographic punctuation, variable weight pinned,
 `kern` table, renamed. Reproduce with src/ui/build_fonts.py.
 
 Icons, ornaments and touch controls are drawn by code in src/ui and use no external assets.
+
+atlas/
+  prologue.jpg, court.jpg and harbour.jpg are in-game views of the existing chapters.
+  kaia.png uses the project's Android launcher artwork. The chart and plane are drawn in src/ui/atlas.

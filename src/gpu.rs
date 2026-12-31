@@ -58,7 +58,7 @@ impl Gpu {
             required_features: adapter.features() & (wgpu::Features::TIMESTAMP_QUERY | wgpu::Features::RG11B10UFLOAT_RENDERABLE),
             ..Default::default()
         }))
-        .map_err(|e| format!("could not open the GPU: {e}"))?;
+        .map_err(|e| format!("{}\n{e}", crate::i18n::t("ui.error.gpu_open")))?;
         let exhausted = Arc::new(AtomicBool::new(false));
         let lost = Arc::new(AtomicBool::new(false));
         if window.is_some() {
@@ -98,7 +98,7 @@ impl Gpu {
             compatible_surface: surface.as_ref(),
             ..Default::default()
         }))
-        .map_err(|e| format!("no compatible GPU: {e}"))?;
+        .map_err(|e| format!("{}\n{e}", crate::i18n::t("ui.error.gpu_missing")))?;
         Ok((instance, surface, adapter))
     }
 
@@ -126,7 +126,7 @@ impl Gpu {
         let caps = surface.get_capabilities(&self.adapter);
         let mut c = surface
             .get_default_config(&self.adapter, self.size.0, self.size.1)
-            .ok_or("the surface is not supported by the GPU")?;
+            .ok_or_else(|| crate::i18n::t("ui.error.gpu_surface"))?;
         c.format = caps.formats.iter().copied().find(|f| f.has_srgb_suffix()).unwrap_or(c.format);
         c.present_mode = present_mode(&caps.present_modes, self.vsync);
         self.format = c.format;

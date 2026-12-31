@@ -1,7 +1,7 @@
 //! Touch controls: where the buttons are, when each one is there, and how they look.
 //!
 //! `Layout` is shared by `thumbs`, which turns fingers into presses, and by the drawing code. The minimal layout has
-//! eight places that never move. Each one only appears while it is useful, see `wanted`.
+//! ten places that never move. Each one only appears while it is useful, see `wanted`.
 use super::{
     hud, icons,
     paint::Painter,
@@ -54,22 +54,24 @@ const fn top(action: Action, corner: Corner, x: f32, y: f32, radius: f32) -> Tou
 }
 
 /// Every action has its own button, always on screen.
-pub const FULL: [TouchButton; 12] = [
+pub const FULL: [TouchButton; 14] = [
     button(Action::Jump, 104.0, 108.0, 56.0, None),
     button(Action::Fire, 96.0, 250.0, 50.0, Some(0.0)),
-    button(Action::Aim, 206.0, 206.0, 42.0, Some(0.0)),
+    button(Action::Aim, 308.0, 384.0, 42.0, Some(0.0)),
     button(Action::Dodge, 244.0, 92.0, 46.0, None),
     button(Action::Melee, 330.0, 172.0, 40.0, None),
     button(Action::Grapple, 304.0, 280.0, 40.0, None),
     button(Action::Interact, 206.0, 330.0, 44.0, None),
     button(Action::Heal, 88.0, 366.0, 36.0, None),
-    button(Action::Crouch, 356.0, 72.0, 34.0, None),
+    button(Action::Crouch, 88.0, 441.0, 34.0, None),
     button(Action::SwapWeapon, 182.0, 420.0, 34.0, None),
     top(Action::Pause, Corner::TopRight, 52.0, 52.0, 30.0),
     top(Action::Lamp, Corner::TopRight, 132.0, 52.0, 30.0),
+    button(Action::Guard, 206.0, 206.0, 42.0, None),
+    button(Action::Slide, 356.0, 72.0, 39.0, None),
 ];
-/// Order: `JUMP`, `DODGE`, `ATTACK`, `CONTEXT`, `HEAL`, `GAUGE`, `PAUSE`, `SWAP`.
-pub const MINIMAL: [TouchButton; 8] = [
+/// Order: `JUMP`, `DODGE`, `ATTACK`, `CONTEXT`, `HEAL`, `GAUGE`, `PAUSE`, `SWAP`, `GUARD`, `SWEEP`.
+pub const MINIMAL: [TouchButton; 10] = [
     button(Action::Jump, 112.0, 112.0, 62.0, Some(14.0)),
     button(Action::Dodge, 262.0, 88.0, 50.0, Some(14.0)),
     button(Action::Fire, 96.0, 268.0, 56.0, Some(0.0)),
@@ -79,6 +81,8 @@ pub const MINIMAL: [TouchButton; 8] = [
     top(Action::Heal, Corner::TopLeft, 58.0, 64.0, 44.0),
     top(Action::Pause, Corner::TopRight, 52.0, 52.0, 36.0),
     button(Action::SwapWeapon, 208.0, 356.0, 36.0, Some(SLIDE)),
+    button(Action::Guard, 358.0, 228.0, 44.0, None),
+    button(Action::Slide, 378.0, 92.0, 41.0, None),
 ];
 pub const JUMP: usize = 0;
 pub const DODGE: usize = 1;
@@ -88,6 +92,8 @@ pub const HEAL: usize = 4;
 pub const GAUGE: usize = 5;
 pub const PAUSE: usize = 6;
 pub const SWAP: usize = 7;
+pub const GUARD: usize = 8;
+pub const SWEEP: usize = 9;
 pub const SLOTS: usize = FULL.len();
 
 /// A thumb landing left of this fraction of the screen moves Kaia.
@@ -285,7 +291,7 @@ fn press(action: Action, label: Option<&'static str>) -> Want {
 
 /// The buttons of the minimal layout that help right now, in the order of `MINIMAL`.
 /// `crouched`: a tap on the context button made her crouch.
-pub fn wanted(s: &Situation, crouched: bool) -> [Option<Want>; SLOTS] {
+pub fn wanted(s: &Situation, crouched: bool, moving: bool) -> [Option<Want>; SLOTS] {
     use MoveState::*;
     let mut out = [None; SLOTS];
     out[JUMP] = Some(press(Action::Jump, None));
@@ -296,10 +302,14 @@ pub fn wanted(s: &Situation, crouched: bool) -> [Option<Want>; SLOTS] {
     }
     let hands_free = matches!(
         s.state,
-        Ground | Jump | Fall | Land | HardLand | Dodge | Melee | Hurt
+        Ground | Jump | Fall | Land | HardLand | Dodge | Melee | Hurt | Guard | Slide | AirKick
     );
     let holding = matches!(s.state, LedgeHang | LedgeShimmy | WallClimb | PoleSwing);
+    if (moving || s.fight) && matches!(s.state, Ground | Land | Slide | Guard | Melee) {
+        out[SWEEP] = Some(press(Action::Slide, Some("ui.touch.slide")));
+    }
     if hands_free && s.fight {
+        out[GUARD] = Some(press(Action::Guard, Some("ui.touch.guard")));
         out[ATTACK] = Some(Want {
             does: Does::Attack,
             icon: Action::Fire,
@@ -384,6 +394,9 @@ pub struct Context {
     pub stick: StickView,
     /// The player has already moved with the thumb and needs no lesson.
     pub stick_known: bool,
+    pub sprint: bool,
+    pub slide_recharge: Option<f32>,
+    pub parry: bool,
 }
 
 /// Eased highlights.
@@ -417,7 +430,7 @@ pub fn draw(p: &mut Painter, view: &TouchView, ctx: &Context, glow: &Glow, time:
         if view.layout.full {
             draw_all(p, view, ctx, time);
         } else {
-            draw_useful(p, view, glow, time);
+            draw_useful(p, view, glow, ctx, time);
         }
     });
 }
@@ -438,10 +451,11 @@ fn draw_all(p: &mut Painter, view: &TouchView, ctx: &Context, time: f32) {
         }
         let icon = if b.action == Action::SwapWeapon { other_weapon(ctx.arms.weapon) } else { b.action };
         let pressed = view.buttons[i].down;
-        let suggested = ctx.prompt == Some(b.action);
+        let suggested = ctx.prompt == Some(b.action) || b.action == Action::Guard && ctx.parry;
         let useful = match b.action {
             Action::Interact | Action::Grapple => suggested,
             Action::Heal => ctx.medkits > 0,
+            Action::Slide => ctx.slide_recharge.is_none(),
             _ => true,
         };
         let c = center(&b, width);
@@ -458,10 +472,18 @@ fn draw_all(p: &mut Painter, view: &TouchView, ctx: &Context, time: f32) {
         p.with_alpha(alpha, |p| {
             icons::touch_button(p, c, b.radius, icon, pressed)
         });
+        if b.action == Action::Slide { slide_ring(p, c, b.radius, ctx); }
     }
 }
 
-fn draw_useful(p: &mut Painter, view: &TouchView, glow: &Glow, time: f32) {
+fn slide_ring(p: &mut Painter, c: Vec2, radius: f32, ctx: &Context) {
+    let Some(progress) = ctx.slide_recharge else { return };
+    let start = -TAU * 0.25;
+    p.ring(c, radius + 3.0, 5.0, theme::ABYSS.with_w(0.65));
+    p.arc(c, radius + 3.0, start, start + TAU * progress, 3.5, |_| theme::GOLD_BRIGHT);
+}
+
+fn draw_useful(p: &mut Painter, view: &TouchView, glow: &Glow, ctx: &Context, time: f32) {
     let width = p.w;
     for (i, b) in view.layout.table().enumerate() {
         let (slot, c) = (&view.buttons[i], center(&b, width));
@@ -472,10 +494,13 @@ fn draw_useful(p: &mut Painter, view: &TouchView, glow: &Glow, time: f32) {
         }
         let Some(now) = slot.now else { continue };
         let show = ease_in_out(ramp(now.age, 0.05, SETTLE - 0.03));
-        let suggested = if i == CONTEXT { 1.0 } else { named };
+        let suggested = if i == CONTEXT || i == GUARD && ctx.parry { 1.0 } else { named };
         halo(p, c, b.radius, suggested * show, time);
-        let alpha = if slot.down { 1.0 } else { resting(i, named) };
+        let alpha = if slot.down { 1.0 } else if i == SWEEP && ctx.slide_recharge.is_some() { 0.38 } else { resting(i, named) };
         p.with_alpha(show * alpha, |p| face(p, i, &b, c, &now, slot.down));
+        if i == SWEEP {
+            p.with_alpha(show, |p| slide_ring(p, c, b.radius, ctx));
+        }
         if i == ATTACK {
             p.with_alpha(show * glow.kick, |p| kick_badge(p, &b, c));
         }
@@ -504,12 +529,8 @@ fn face(p: &mut Painter, slot: usize, b: &TouchButton, c: Vec2, s: &Shown, down:
     }
     let Some(label) = s.want.label else { return };
     if slot == CONTEXT {
-        // On narrow screens Kaia stands where the label would be, so it goes above the button.
-        let (max, at) = if p.w < 1200.0 {
-            (230.0, c + vec2(52.0, -b.radius - 30.0))
-        } else {
-            (250.0, c - vec2(b.radius + 10.0, 0.0))
-        };
+        // Leave room on the left for the bracer icon.
+        let (max, at) = (182.0, c + vec2(-22.0, -b.radius - 26.0));
         return hud::pill(p, None, t(label), (at, Align::Right), (max, 44.0));
     }
     p.with_alpha(1.0 - ramp(s.age, NAMED - 0.4, 0.4), |p| {
@@ -559,6 +580,21 @@ fn draw_stick(p: &mut Painter, view: &TouchView, ctx: &Context, time: f32) {
             let slide = 0.5 - 0.5 * (time * TAU / 2.0).cos();
             stick(p, rest, rest - vec2(0.0, 40.0 * slide), 0.4);
         }
+    }
+    if ctx.sprint && let Some((center, knob)) = held && center.distance(knob) > STICK_RADIUS * 0.6 {
+        // The thumb hides the knob. Two small marks just ahead confirm sprint.
+        let dir = (knob - center).normalize();
+        let wing = dir.perp() * 10.0;
+        p.with_alpha(ctx.opacity, |p| {
+            for offset in [37.0, 46.0] {
+                let tip = knob + dir * offset;
+                let tail = tip - dir * 6.0;
+                for side in [-wing, wing] {
+                    p.capsule(tail + side, tip, 6.0, theme::NIGHT.with_w(0.72));
+                    p.capsule(tail + side, tip, 3.2, theme::GOLD_BRIGHT);
+                }
+            }
+        });
     }
 }
 fn stick(p: &mut Painter, center: Vec2, knob: Vec2, alpha: f32) {
@@ -610,7 +646,10 @@ pub mod tests {
         medkits: 2,
         arms: Arsenal { weapon: Weapon::Pistols, blunderbuss: false, loads: 0 },
     };
-    const STATES: [MoveState; 19] = [
+    const STATES: [MoveState; 22] = [
+        Slide,
+        Guard,
+        AirKick,
         Ground,
         Jump,
         Fall,
@@ -633,7 +672,7 @@ pub mod tests {
     ];
 
     fn on(s: &Situation) -> Vec<usize> {
-        let w = wanted(s, false);
+        let w = wanted(s, false, false);
         (0..SLOTS).filter(|&i| w[i].is_some()).collect()
     }
 
@@ -663,7 +702,7 @@ pub mod tests {
             };
             let free = matches!(
                 state,
-                Ground | Jump | Fall | Land | HardLand | Dodge | Melee | Hurt
+                Ground | Jump | Fall | Land | HardLand | Dodge | Melee | Hurt | Guard | Slide | AirKick
             );
             let holding = matches!(state, LedgeHang | LedgeShimmy | WallClimb | PoleSwing);
             assert_eq!(on(&calm).contains(&DODGE), holding, "{state:?}");
@@ -679,7 +718,12 @@ pub mod tests {
                     ..calm
                 };
                 let drawn = on(&all).into_iter().filter(|i| ![GAUGE, PAUSE].contains(i));
-                assert!(drawn.count() <= 5, "{state:?}");
+                // A dedicated parry must remain available even when focus is full.
+                assert_eq!(on(&all).contains(&GUARD), free && fight, "{state:?}");
+                let can_slide = matches!(state, Ground | Land | Slide | Guard | Melee);
+                assert_eq!(on(&all).contains(&SWEEP), can_slide && fight, "{state:?}");
+                assert_eq!(wanted(&all, false, true)[SWEEP].is_some(), can_slide, "{state:?}");
+                assert!(drawn.count() <= 5 + usize::from(fight) + usize::from(fight && can_slide), "{state:?}");
                 assert!(on(&all).contains(&JUMP) && on(&all).contains(&PAUSE));
             }
         }
@@ -729,7 +773,7 @@ pub mod tests {
             grapple: true,
             ..CALM
         };
-        let offer = |s: &Situation| wanted(s, false)[CONTEXT].map(|w| (w.does, w.label));
+        let offer = |s: &Situation| wanted(s, false, false)[CONTEXT].map(|w| (w.does, w.label));
         let does = |s: &Situation| offer(s).map(|o| o.0);
         assert_eq!(does(&s), Some(Does::Press(Action::Grapple)));
         for key in [
@@ -755,7 +799,7 @@ pub mod tests {
         assert_eq!(does(&s), Some(Does::Burst));
         s.burst = false;
         assert_eq!(offer(&s), Some((Does::Crouch, Some("prompt.hide"))));
-        let up = wanted(&s, true)[CONTEXT].and_then(|w| w.label);
+        let up = wanted(&s, true, false)[CONTEXT].and_then(|w| w.label);
         assert_eq!(up, Some("prompt.stand"));
         s.hide = false;
         assert_eq!(does(&s), Some(Does::Press(Action::Grapple)));

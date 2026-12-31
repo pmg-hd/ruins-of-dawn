@@ -5,6 +5,7 @@ pub mod level;
 pub mod physics;
 mod puzzles;
 pub mod terrain;
+mod water;
 use crate::{chapter::Chapter, gpu::Gpu, render::Renderer, types::*};
 use level::build::{Flag, Level, Shape};
 use physics::{ColId, Physics};
@@ -138,6 +139,7 @@ pub struct World {
     scene: level::scene::Scene,
     fauna: fauna::Fauna,
     cover: level::cover::Cover,
+    water: water::Water,
 }
 
 fn closest(places: impl Iterator<Item = Vec3>, to: Vec3) -> Option<Vec3> {
@@ -180,6 +182,7 @@ impl World {
             boss_center: level.boss.0,
             boss_radius: level.boss.1,
             state: puzzles::State::new(&level),
+            water: water::Water::new(&level),
             fauna: fauna::Fauna::new(&level, ph),
             level,
             cols,
@@ -273,10 +276,21 @@ impl World {
         self.level.items.iter().filter(|i| i.kind == Pickup::Secret).count() as u32
     }
 
+    /// Skip skinning the water probes on dry ground, even while drying off.
+    pub fn water_contact(&self, feet: Vec3) -> Option<impl Fn(Vec3) -> f32 + '_> {
+        self.water.nearby(feet, &self.level.waterfalls)
+            .then_some(|p| self.water.contact(p, &self.state, &self.level.waterfalls))
+    }
+
+    /// Ripple origin just above the surface over a submerged foot.
+    pub fn splash(&self, p: Vec3) -> Option<Vec3> {
+        self.water.surface(p, &self.state).filter(|&y| y >= p.y).map(|y| p.with_y(y + 0.018))
+    }
+
     /// Closest point of falling water, for the sound.
     pub fn water_near(&self, ear: Vec3) -> Option<Vec3> {
         let falls = self.level.waterfalls.iter().map(|w| {
-            let (top, foot) = (w.point(0.0, 0.0), w.point(0.0, 1.0));
+            let (top, foot) = (w.point(0.0, 0.0), w.impact(0.0));
             let k = (ear - top).dot(foot - top) / (foot - top).length_squared().max(1e-3);
             top.lerp(foot, k.clamp(0.0, 1.0))
         });

@@ -644,7 +644,8 @@ def relaxed(side=1):
         Lf=(0.095, 0, 0.075, 0, 17),
         Lk=8,
         La=(6, 15, 16, 24),
-        Ra=(-3, 13, 12, 13),
+        # Leave clearance for the grip just above the thigh strap.
+        Ra=(-5, 18, 12, 13),
         Bw=(8, 0, 14),
     )
     return p if side > 0 else mirrored(p)
@@ -781,6 +782,13 @@ def standing():
             lag={"n": 0.06, "a": 0.06},
         ),
     )
+    # A finger at the chin, then a glance up. Keep the right hand free of
+    # the grapple in both stances. Bring it forward before lifting it.
+    for name, base in [("idle_think", a), ("idle_think_r", b2)]:
+        lift = pose(base, Rh=(.19, 1.13, .246), Re=(.75, -1, .25), Rg=(-.48, .68, .40, -.8, -.18, -.56))
+        think = pose(base, hd=(3, 0, -4), Rh=(.046, 1.293, .195), Re=(1, -1, .45), Rg=(-.35, 1, -.47, -.78, 0, -1))
+        up = pose(think, hd=(-2, 7, -7), Rh=(.029, 1.304, .192))
+        clip(name, keyed([(0, base), (.45, lift), (.90, think), (1.40, think), (1.9, up), (2.65, up), (3.18, lift), (3.8, base)]))
     # Brakes on the front foot when she stops running.
     brake = pose(
         a,
@@ -1256,7 +1264,8 @@ def hull():
     for _ in range(joints):
         n = data[at]
         name, parent = data[at + 1 : at + 1 + n].decode(), struct.unpack_from("<h", data, at + 1 + n)[0]
-        owner.append(B[name] if name in B else owner[parent] if name[-6:] in ("oximal", "ediate", "Distal") else -1)
+        attached = name.endswith(("Proximal", "Intermediate", "Distal", "Bust"))
+        owner.append(B[name] if name in B else owner[parent] if attached else -1)
         at += 15 + n
     row = np.dtype([("pos", "<f4", 3), ("skip", "u1", 14), ("joint", "u1", 4), ("weight", "<u2", 4), ("outline", "u1", 8)])
     v = np.frombuffer(data, row, verts, at)
@@ -1269,7 +1278,7 @@ def hull():
         name = data[at + 1 : at + 1 + n].decode()
         first, count = struct.unpack_from("<2I", data, at + 1 + n)
         at += 9 + n
-        solid[index[first : first + count]] |= name in ("skin", "face", "hair", "suit", "boots", "gear")
+        solid[index[first : first + count]] |= name in ("skin", "face", "hair", "elastic", "outfit", "gear")
     bone = np.array(owner)[v["joint"][np.arange(verts), v["weight"].argmax(1)]]
     ways = np.array([(x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1) if x or y or z], float)
     out = []
@@ -1638,27 +1647,93 @@ def on_ball(ctl, s, x, z):
     return ctl
 
 
-def pivot(ctl, S, at, t0, t1, blend=0.08):
+def pivot(ctl, S, at, t0, t1, blend):
     """Moves the body so that she turns around the ball of one foot, and not around her hips. `at` = track of that foot."""
     T = np.arange(len(ctl["hx"])) / FPS
     w = np.clip((T - t0) / blend + 1, 0, 1) * np.clip((t1 - T) / blend + 1, 0, 1)
     ball = B[S + "Toes"]
     for _ in range(3):
-        _, _, P, _ = solve(ctl)
-        ctl["hx"] = ctl["hx"] + (at[0] - P[:, ball, 0]) * w
-        ctl["hz"] = ctl["hz"] + (at[1] - P[:, ball, 2]) * w
+        _, _, P, G = solve(ctl)
+        # When she rolls onto the tip, rotating around the toe *joint*
+        # drags the boot sideways. Anchor the contact patch of the curved
+        # tread. Blend the nearest points as the load shifts to the edge.
+        tread = P[:, ball, None] + qrot(G[:, ball, None], HULL[ball])
+        height = tread[:, :, 1]
+        low = height.min(axis=1)
+        weights = np.exp((low[:, None] - height) / 0.005)
+        patch = np.einsum("ni,nij->nj", weights, tread) / weights.sum(1, keepdims=True)
+        ctl["hx"] = ctl["hx"] + (at[0] - patch[:, 0]) * w
+        ctl["hz"] = ctl["hz"] + (at[1] - patch[:, 2]) * w
+        ctl["hy"] = ctl["hy"] - low * w
     return ctl
+
+
+def agility():
+    # Absorb a strike on the left bracer. The right fist waits by the cheek.
+    guard = pose(
+        hip=(0.0, -0.095, -0.04), hr=(-27, 8, 1), sp=(5, 9, -3), hd=(6, -2, 2),
+        Lf=(0.115, 0, 0.22, 0, 1), Rf=(0.16, 0, -0.255, 6, 35), Lk=12, Rk=4,
+        Lh=(0.075, 1.405, 0.307), Le=(0.4, -1, 0.24), Ls=(1, 10),
+        Rh=(0.166, 1.345, 0.175), Re=(0.6, -1, 0.12), Bw=(2, 0, 0),
+    )
+    catch = pose(guard, hip=(0.025, -0.12, -0.005), hr=(-32, 5, 0), sp=(4, 7, 5),
+                 Lh=(-0.045, 1.37, 0.385), Le=(1.2, -1, 0.65), Rh=(0.145, 1.30, 0.23), hd=(9, 0, -3))
+    clear = pose(guard, Lh=(0.30, 1.405, 0.34), Le=(0.7, -1, 0.45), hd=(5, 6, 1), sp=(1, 20, -4))
+    clip("guard", keyed([(0, guard), (0.083, catch), (0.16, catch), (0.255, clear), (0.44, guard)], hands="root"))
+
+    # Riposte, rotating through the rear foot into a right cross, then recoil.
+    coil = pose(clear, hip=(-0.04, -0.133, -0.05), hr=(-35, 10, -3), sp=(1, -5, -2),
+                Rh=(0.26, 1.19, 0.09), Lh=(0.14, 1.39, 0.315))
+    cross = pose(guard, hip=(0.03, -0.061, 0.08), hr=(19, 10, 1), sp=(11, 30, 5), hd=(3, 0, 0),
+                 Rs=(2, 21), Rh=(0.02, 1.27, 0.79), Re=(0.6, -1, -0.2),
+                 Lh=(0.21, 1.36, 0.25), Ls=(0, -12), Rf=(0.115, 0, -0.24, 49, 1))
+    back = pose(guard, hr=(4, 11, 0), Rh=(0.12, 1.28, 0.365), hip=(0.025, -0.08, 0.04))
+    clip("counter", keyed([(0, clear), (0.055, coil), (0.155, cross), (0.20, cross),
+                           (0.31, back), (0.495, guard)], hands="root"))
+
+    # The airborne leg extends heel first. The other folds away from the hip.
+    tuck = pose(hip=(0, 0, 0), hr=(9, -17, 1), sp=(8, -15, 0), hd=(9, 0, 1),
+                Rf=(0.155, 0.48, 0.22, 3, 8), Rk=15, Lf=(0.14, 0.27, -0.31, 36, 3),
+                La=(38, 34, 12, 98), Ra=(-18, 29, -8, 61))
+    flying = pose(tuck, hip=(0.0, -0.065, 0.04), hr=(28, -41, 8), sp=(14, -12, -11), hd=(0, 2, -5),
+                  Rf=(0.055, 0.66, 1.065, -63, 7), Rk=20, Lf=(0.195, 0.37, -0.37, 40, 16), Lk=12,
+                  La=(32, 30, 22, 95), Ra=(-58, 47, -14, 34))
+    land = pose(tuck, hr=(-4, 2, 0), sp=(7, 0, 2), Rf=(0.1, 0.16, 0.21, -4, 4),
+                Lf=(0.11, 0.06, -0.23, 24, 2), La=(13, 48, 0, 50), Ra=(-8, 41, 0, 26))
+    clip("air_kick", keyed([(0, tuck), (0.065, tuck), (0.145, flying), (0.258, flying),
+                            (0.35, tuck), (0.445, land)], lag={"a": 0.018}), quick=True)
+
+    # Drop onto the left palm and outside hip. Keep the right heel skimming
+    # the ground, fold the left leg outwards, then drive up from that foot.
+    dip = pose(hip=(0, -0.27, -0.01), hr=(9, -9, 0), sp=(7, -12, 1), hd=(3, 0, 0),
+               Rf=(0.105, 0.08, 0.42, -22, 1), Lf=(0.19, 0, -0.12, 14, 25), Lk=12,
+               La=(-34, 30, 4, 25), Ra=(36, 27, 17, 61))
+    low = pose(dip, hip=(0.015, -0.821, 0.0), hr=(8, -60, -8), sp=(17, -21, 3), hd=(-7, -3, 0),
+               Rf=(0.06, 0.0, 1.032, -76, 10), Rk=8, Lf=(0.27, 0.0, 0.34, 0, 36), Lk=7,
+               Lh=(0.29, 0.032, -0.402), Le=(1, 0, -1), Lg=(0.28, -0.1, -1, 0, -1, 0),
+               Ra=(57, 16, 0, 60))
+    glide = pose(low, hip=(0.023, -0.828, 0.022), hr=(12, -65, -9), sp=(18, -16, 7),
+                 Rf=(0.115, 0.0, 1.058, -72, 8), hd=(-9, 2, 2), Ra=(50, 23, 6, 53))
+    fold = pose(dip, hip=(0.054, -0.56, 0.025), hr=(8, -10, -3), sp=(19, 9, 4),
+                Rf=(0.13, 0, 0.57, -32, 5), Lf=(0.21, 0, 0.16, 1, 39), Lk=25,
+                La=(-25, 36, 1, 26), Ra=(57, 13, 22, 52))
+    up = pose(dip, hip=(0.03, -0.075, 0.012), hr=(-7, 15, 0), sp=(5, 11, 0),
+              Rf=(0.125, 0.08, -0.16, 35, 2), Lf=(0.11, 0.0, 0.115, 0, 6),
+              La=(-26, 16, 3, 55), Ra=(21, 18, 16, 75))
+    clip("slide", keyed([(0, dip), (0.137, low), (0.30, glide), (0.415, fold), (0.535, up)], hands="root"), quick=True)
 
 
 def fighting():
     g = pose(**GUARD, hip=(0, -0.05, 0), hr=(-16, 6, 0), sp=(4, 10, 0), hd=(0, 0, 0), Lf=(0.07, 0, 0.14, 0, 6), Rf=(0.07, 0, -0.15, 14, 20))
-    # 1: the left foot steps in, and the right one kicks to the front and goes back where it came from.
+    # 1: chamber to the outside and extend from the knee. Keep the bent
+    # thigh clear of the rib cage on the way up and on the recoil.
     chamber = pose(
         g,
         hip=(0.03, -0.03, 0.02),
         hr=(4, -4, -3),
         sp=(10, 2, 2),
-        Rf=(0.06, 0.62, 0.16, 10, 0),
+        Rf=(0.135, 0.47, 0.24, 8, 0),
+        Rk=18,
         Lf=(0.03, 0, 0.10, 0, 10),
         La=(40, 24, 20, 95),
         Ra=(-20, 28, 0, 70),
@@ -1669,7 +1744,8 @@ def fighting():
         hr=(14, -20, -3),
         sp=(14, -6, 2),
         hd=(6, 0, 0),
-        Rf=(0.02, 0.98, 0.74, -30, 0),
+        Rf=(0.07, 0.96, 0.85, -30, 0),
+        Rk=6,
         Lf=(0.03, 0, 0.10, 8, 14),
         La=(30, 34, 10, 80),
         Ra=(-42, 34, 0, 40),
@@ -1761,7 +1837,7 @@ def fighting():
                     hip=(0.02, -0.06, 0),
                     sp=(6, -14, 0),
                     Bff=1,
-                    Lf=(0.05, 0.02, 0, 0, 0),
+                    Lf=(0.05, 0.0, 0, 18, 0),
                     Rf=(0.07, 0.30, -0.10, 30, 0),
                     La=(20, 60, 0, 30),
                     Ra=(0, 60, 0, 30),
@@ -1775,7 +1851,7 @@ def fighting():
                     hr=(0, 0, 0),
                     sp=(6, 0, 0),
                     Bff=1,
-                    Lf=(0.05, -0.01, 0, 0, 0),
+                    Lf=(0.05, 0.0, 0, 24, 0),
                     Rf=(0.62, 0.86, 0.10, -10, 40),
                     La=(10, 75, 0, 20),
                     Ra=(-10, 60, 0, 20),
@@ -1788,7 +1864,7 @@ def fighting():
                     hip=(0.02, -0.05, 0),
                     Bff=1,
                     sp=(6, 10, 0),
-                    Lf=(0.05, 0, 0, 0, 0),
+                    Lf=(0.05, 0, 0, 14, 0),
                     Rf=(0.20, 0.40, 0.05, 20, 10),
                     La=(20, 50, 0, 50),
                     Ra=(10, 50, 0, 50),
@@ -1800,7 +1876,7 @@ def fighting():
         over={"hyaw": turn, "hroll": -24 * tilt},
         head="chest",
     )
-    clip("kick_3", pivot(c, "left", (0.07, stepping(times(dur), 0.02, 0.12, 0.14) + TOES[2]), 0.20, 0.60))
+    clip("kick_3", pivot(c, "left", (0.07, stepping(times(dur), 0.02, 0.12, 0.14) + TOES[2]), 0.21, 0.61, 0.17))
 
     hit = pose(
         g,
@@ -1969,6 +2045,7 @@ def build():
     swinging()
     working()
     fighting()
+    agility()
 
 
 def pack(path):

@@ -13,7 +13,7 @@ use super::{
 };
 use crate::{
     types::*,
-    world::{SpawnKind, Watch},
+    world::{SpawnKind, Watch, physics::Physics},
 };
 
 const ASSEMBLE: f32 = 1.25;
@@ -355,6 +355,39 @@ impl Guardian {
         }
         t
     }
+    /// Closing speed and reach of an attack that can meet Kaia's guard.
+    fn melee_motion(&self) -> Option<(f32, f32)> {
+        match self.attack {
+            Attack::Swipe | Attack::Backswing => Some((6.0, 2.5)),
+            Attack::Bash => Some((6.0, 2.7)),
+            Attack::Lunge if person(self.kind) => Some((10.0, 2.2)),
+            Attack::Lunge => Some((10.5, 1.25)),
+            Attack::Slam | Attack::Bolt => None,
+        }
+    }
+
+    /// Use the same line for the onscreen warning and the physical hit.
+    pub(super) fn clear_swing(&self, ph: &Physics, player: Vec3) -> bool {
+        steer::visible(ph, self.center(), player + Vec3::Y * 1.1)
+    }
+
+    /// Estimate contact for the guard cue, accounting for a moving lunge.
+    /// This never advances the attack or decides whether it connects.
+    pub(super) fn incoming(&self, player: Vec3) -> Option<f32> {
+        if self.hit_done || !matches!(self.mode, Mode::Windup | Mode::Strike) { return None }
+        let (speed, reach) = self.melee_motion()?;
+        let to = player - self.pos;
+        if to.y.abs() > 1.5 || angle_diff(self.yaw, dir_yaw(to)).abs() >= 1.25 { return None }
+        let time = self.timing();
+        let (windup, active) = if self.mode == Mode::Windup {
+            ((time.windup - self.t).max(0.0), time.active)
+        } else {
+            (0.0, time.active - self.t)
+        };
+        let travel = ((flat(to).length() - reach) / speed).max(0.0);
+        (travel <= active && windup + travel <= 0.48).then_some(windup + travel)
+    }
+
     /// Seconds until an archer that is charging lets go; `None` otherwise.
     pub fn drawing(&self) -> Option<f32> {
         (self.mode == Mode::Windup && self.attack == Attack::Bolt).then(|| self.timing().windup - self.t)
@@ -802,23 +835,16 @@ impl Guardian {
                 f.sfx(if lead { Sfx::Gunshot } else { Sfx::EnemyShot }, from);
                 f.burst(if lead { Burst::Dust } else { Burst::Magic }, from, dir);
             }
-            Attack::Swipe | Attack::Backswing | Attack::Bash => {
+            Attack::Swipe | Attack::Backswing | Attack::Bash | Attack::Lunge => {
+                let Some((speed, reach)) = self.melee_motion() else { return };
+                let lunge = self.attack == Attack::Lunge;
                 if self.t <= f.dt * 1.5 {
-                    f.sfx(Sfx::MeleeSwing, self.center());
+                    let bark = lunge && !person(self.kind);
+                    f.sfx(if bark { Sfx::Bark } else { Sfx::MeleeSwing }, self.center());
                 }
                 // Short lunge that never runs through the player.
-                if flat(f.player - self.pos).length() > 1.25 {
-                    self.shift(f, fwd * 6.0 * f.dt);
-                }
-                let reach = if self.attack == Attack::Bash { 2.7 } else { 2.5 };
-                self.cut(f, reach, time.damage);
-            }
-            Attack::Lunge => {
-                if self.t <= f.dt * 1.5 {
-                    f.sfx(if person(self.kind) { Sfx::MeleeSwing } else { Sfx::Bark }, self.center());
-                }
-                let (speed, reach) = if person(self.kind) { (10.0, 2.2) } else { (10.5, 1.25) };
-                if flat(f.player - self.pos).length() > 0.95 {
+                let stop = if lunge { 0.95 } else { 1.25 };
+                if flat(f.player - self.pos).length() > stop {
                     self.shift(f, fwd * speed * f.dt);
                 }
                 self.cut(f, reach, time.damage);
@@ -852,15 +878,13 @@ impl Guardian {
         let to = f.player - self.pos;
         let dist = flat(to).length();
         let front = angle_diff(self.yaw, dir_yaw(to)).abs() < 1.25;
-        if to.y.abs() > 1.5 || self.hit_done {
+        if to.y.abs() > 1.5 || self.hit_done || dist >= reach + NEAR || !self.clear_swing(f.ph, f.player) {
             return;
         }
-        if dist < reach + NEAR {
-            *f.near_miss = true;
-        }
+        *f.near_miss = true;
         if dist < reach && front {
             self.hit_done = true;
-            f.hurt(damage, self.pos);
+            f.ev.push(Event::HurtPlayer { amount: damage, from: self.pos, melee: Some(self.id) });
             f.burst(Burst::Impact, f.player + Vec3::Y * 1.1, yaw_dir(self.yaw));
         }
     }
@@ -959,6 +983,11 @@ impl Guardian {
         0.0
     }
     fn stagger(&mut self, f: &mut Field, tokens: &mut Tokens, hz: &mut Hazards, dir: Vec3) {
+        self.recoil(tokens, hz, dir);
+        f.burst(Burst::Dust, self.pos, Vec3::Y);
+    }
+
+    pub(super) fn recoil(&mut self, tokens: &mut Tokens, hz: &mut Hazards, dir: Vec3) {
         tokens.release(self.id);
         hz.cancel(self.id);
         self.poise = stats(self.kind).poise;
@@ -967,7 +996,6 @@ impl Guardian {
         self.rig.kick(dir * 4.0 + Vec3::Y * 1.5);
         self.tactics.drop_it();
         self.go(Mode::Stagger);
-        f.burst(Burst::Dust, self.pos, Vec3::Y);
     }
     fn die(&mut self, f: &mut Field, tokens: &mut Tokens, hz: &mut Hazards, dir: Vec3) {
         tokens.release(self.id);

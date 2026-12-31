@@ -31,7 +31,7 @@ pub struct SkinVertex {
     pub outline: [f32; 4],
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub enum Shading { #[default] Toon, Skin, Face, Hair, Eye, Foliage, Water, Unlit }
+pub enum Shading { #[default] Toon, Skin, Face, Hair, Eye, Foliage, Water, Unlit, Outfit }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Alpha { #[default] Opaque, Cutout, Blend }
 #[derive(Clone, Debug)]
@@ -72,11 +72,14 @@ pub struct Draw { pub mesh: MeshId, pub xf: Mat4, pub tint: Vec4, /// 0..1: whit
     pub flash: f32, /// 0..1: dissolves into particles.
     pub dissolve: f32 }
 impl Draw { pub fn new(mesh: MeshId, xf: Mat4) -> Self { Self { mesh, xf, tint: Vec4::ONE, flash: 0.0, dissolve: 0.0 } } }
+pub const WET_BANDS: usize = 32;
+/// Wetness along the limbs, torso and hair, sampled in the bind pose.
+pub type Moisture = [[f32; 4]; WET_BANDS];
 #[derive(Clone, Debug)]
 pub struct SkinnedDraw { pub mesh: SkinId, /// joint_world * inverse_bind, in world space.
     pub palette: Vec<Mat4>, pub morphs: Vec<f32>, /// Direction the face points at (face shading).
     pub head_fwd: Vec3, pub flash: f32, /// 0..1: fades away.
-    pub dissolve: f32 }
+    pub dissolve: f32, pub wet: Option<Box<Moisture>> }
 #[derive(Clone, Copy, Debug)] pub struct PointLight { pub pos: Vec3, pub color: Vec3, pub radius: f32 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)] pub enum Sprite { Soft, Spark, Ring, Leaf, Smoke, Star, Beam }
 #[derive(Clone, Copy, Debug)]
@@ -111,13 +114,15 @@ pub struct Frame { pub time: f32, pub camera: Camera, pub env: Environment, pub 
 pub struct Input { /// x right, y forward; length 0..1.
     pub mv: Vec2, /// Radians this frame; x right, y up.
     pub look: Vec2, pub jump: Btn, pub interact: Btn, pub grapple: Btn, pub dodge: Btn, pub fire: Btn, pub aim: Btn, pub melee: Btn,
+    pub guard: Btn, pub slide: Btn, pub sprint: Btn,
     pub heal: Btn, pub walk: Btn, pub crouch: Btn, pub lamp: Btn, /// The first weapon, the second one, and whichever she does not hold.
     pub first: Btn, pub second: Btn, pub swap: Btn, pub pause: Btn, pub confirm: Btn, pub back: Btn, pub nav: Vec2, /// -1 or 1: the previous or next tab of a page.
     pub page: i32, pub device: Device }
 impl Input {
     /// The buttons that drive Kaia.
-    fn actions(&mut self) -> [&mut Btn; 14] {
+    fn actions(&mut self) -> [&mut Btn; 17] {
         [&mut self.jump, &mut self.interact, &mut self.grapple, &mut self.dodge, &mut self.fire, &mut self.aim, &mut self.melee, &mut self.heal,
+            &mut self.guard, &mut self.slide, &mut self.sprint,
             &mut self.walk, &mut self.crouch, &mut self.lamp, &mut self.first, &mut self.second, &mut self.swap]
     }
     /// Adds the presses, releases and turning of an earlier frame that no fixed step has seen.
@@ -130,8 +135,11 @@ impl Input {
 }
 
 // ---------- Movement and animation ----------
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SprintMode { #[default] Hold, Toggle, Off }
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
-pub enum MoveState { #[default] Ground, Jump, Fall, Land, HardLand, Dodge, LedgeHang, LedgeShimmy, LedgeClimb, LedgeSlip, WallClimb, PoleSwing,
+pub enum MoveState { #[default] Ground, Jump, Fall, Land, HardLand, Dodge, Slide, Guard, AirKick, LedgeHang, LedgeShimmy, LedgeClimb, LedgeSlip, WallClimb, PoleSwing,
     GrappleSwing, Push, Interact, Melee, Hurt, Dead, Victory }
 #[derive(Clone, Debug)]
 pub struct AnimInput { pub state: MoveState, /// Seconds since the state started.
@@ -164,7 +172,13 @@ pub const BONE_NAMES: [&str; BONES] = ["hips", "spine", "chest", "upperChest", "
     pub hips: Vec3, pub rot: [Quat; BONES] }
 impl Default for Pose { fn default() -> Self { Self { hips: Vec3::ZERO, rot: [Quat::IDENTITY; BONES] } } }
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Face { pub blink: f32, pub joy: f32, pub angry: f32, pub sorrow: f32, pub surprised: f32, pub fun: f32, pub mouth_a: f32, pub mouth_o: f32 }
+pub struct Face {
+    pub blink: f32,
+    /// Positive closes her left eye, negative her right.
+    pub wink: f32,
+    pub joy: f32, pub angry: f32, pub sorrow: f32, pub surprised: f32, pub fun: f32, pub thoughtful: f32,
+    pub mouth_a: f32, pub mouth_i: f32, pub mouth_u: f32, pub mouth_e: f32, pub mouth_o: f32,
+}
 
 /// What the world and its creatures can notice of Kaia.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -183,14 +197,14 @@ pub enum Sfx { StepGrass, StepStone, Jump, Land, HardLand, LedgeGrab, Climb, Sli
     Blunderbuss }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)] pub enum Music { #[default] None, Title, Explore, Temple, Combat, Boss, Victory }
 #[derive(Clone, Debug)]
-pub enum Event { Sfx(Sfx, Vec3), Shake(f32), Rumble(f32, f32), Burst(Burst, Vec3, Vec3), HurtPlayer { amount: f32, from: Vec3 },
+pub enum Event { Sfx(Sfx, Vec3), Shake(f32), Rumble(f32, f32), Burst(Burst, Vec3, Vec3), HurtPlayer { amount: f32, from: Vec3, melee: Option<u32> },
     HitEnemy { id: u32, amount: f32, at: Vec3, dir: Vec3 }, EnemyDied(u32), Checkpoint(u32), Trigger(u32),
     /// Something worth keeping changed, or she is back at a checkpoint she knew already: saves the run without any fuss.
     Progress(u32),
     /// i18n keys, see `crate::i18n`.
     Say(&'static str), Hint(&'static str),
     Pickup(Pickup), SlowMo(f32), RelicTaken }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)] pub enum Burst { Dust, Muzzle, Impact, Slash, Magic, Explosion, Leaves, Heal, Sparkle }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)] pub enum Burst { Dust, Splash, Drip, Muzzle, Impact, Slash, Magic, Explosion, Leaves, Heal, Sparkle }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)] pub enum Pickup { Gem, Medkit, Secret, /// Loads for the blunderbuss.
     Loads, Blunderbuss }
 /// What Kaia shoots with. The twin pistols never run out.

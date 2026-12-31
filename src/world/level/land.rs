@@ -294,13 +294,18 @@ fn falls(b: &mut Builder, land: &Land) {
     for (from, dir, up, w) in FALLS {
         b.area = if from.y > 154.0 { Area::Clearing } else { Area::Cliffs };
         let floor = level_at(from).unwrap_or(bed(from));
-        let (mut p, mut n) = (from, 0);
-        while land.height(p) < floor + up && n < 200 {
-            (p, n) = (p + dir * 0.25, n + 1);
+        let (mut p, mut bank) = (from, from);
+        for _ in 0..200 {
+            let y = land.height(p);
+            if y >= floor + up { break }
+            if y < floor - 0.08 { bank = p }
+            p += dir * 0.25;
         }
         let at = vec3(p.x, floor + up + 0.2, p.y) + vec3(dir.x, 0.0, dir.y) * 0.4;
-        // Longer than the way down: the sheet fades out towards its end.
-        terrain::waterfall(b, at, -vec3(dir.x, 0.0, dir.y), w, (up + 0.2) * 1.5);
+        // Clear the slope and touch down inside the pool, where a running
+        // character can pass through the visible sheet and catch the spray.
+        let reach = at.xz().distance(bank) + 0.9;
+        terrain::waterfall(b, at, -vec3(dir.x, 0.0, dir.y), w, up + 0.2, reach);
     }
 }
 

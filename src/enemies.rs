@@ -89,7 +89,7 @@ pub struct Field<'a> {
 impl Field<'_> {
     pub fn hurt(&mut self, amount: f32, from: Vec3) {
         *self.near_miss = true;
-        self.ev.push(Event::HurtPlayer { amount, from });
+        self.ev.push(Event::HurtPlayer { amount, from, melee: None });
     }
     pub fn sfx(&mut self, s: Sfx, at: Vec3) {
         self.ev.push(Event::Sfx(s, at));
@@ -319,6 +319,30 @@ impl Enemies {
     }
 
     // ---------- Queries ----------
+
+    /// Teach guard on the approach of a visible melee attacker. A gunner,
+    /// an archer or the Colossus would teach the wrong response.
+    pub fn closing_in(&self, player: Vec3, ph: &Physics) -> bool {
+        self.guardians.iter().any(|g| g.hunting() && g.exposed()
+            && matches!(g.kind, SpawnKind::Sentinel | SpawnKind::Thug | SpawnKind::Hound | SpawnKind::Captain)
+            && g.pos.distance_squared(player) < 5.5 * 5.5 && (g.pos.y - player.y).abs() < 1.5
+            && g.clear_swing(ph, player))
+    }
+
+    /// Crown and time to contact for the first visible, blockable blow.
+    pub fn incoming(&self, ph: &Physics) -> Option<(Vec3, f32)> {
+        self.guardians.iter().filter_map(|g| {
+            let left = g.incoming(self.player)?;
+            g.clear_swing(ph, self.player).then(|| (g.crown(), left))
+        }).min_by(|a, b| a.1.total_cmp(&b.1))
+    }
+
+    /// Only the attacker whose weapon met her bracer loses its attack token.
+    pub fn parried(&mut self, id: u32, dir: Vec3) {
+        if let Some(g) = self.guardians.iter_mut().find(|g| g.id == id && g.awake()) {
+            g.recoil(&mut self.tokens, &mut self.hazards, dir);
+        }
+    }
 
     pub fn targets(&self) -> Vec<Target> {
         let mut v: Vec<_> = self.guardians.iter().filter(|g| g.exposed()).map(Guardian::target).collect();
