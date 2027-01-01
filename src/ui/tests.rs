@@ -884,3 +884,116 @@ fn touch_hints_replace_real_ones() {
     }
     assert_eq!(dialogue::touch_hint("hint.jump"), "hint.jump");
 }
+
+#[test]
+fn outfits_can_be_changed_from_pause_and_title() {
+    use crate::character::Outfit;
+    for screen in [Screen::Pause,Screen::Title] {
+        let mut b=Bench::new(screen);
+        b.wait(0.4);
+        b.choose(Item::Options);
+        b.wait(0.35);
+        b.option(Item::Costume);
+        assert_eq!(b.ui.settings().clothes.outfit, Outfit::Expedition);
+        assert!(b.ui.fitting().is_some());
+        for outfit in Outfit::ALL.into_iter().skip(1).chain([Outfit::Expedition]) {
+            b.select(Item::Costume);
+            b.step(&nav(1.,0.));
+            assert_eq!(b.ui.settings().clothes.outfit,outfit);
+            assert_eq!(b.items().contains(&Item::Beanie),outfit==Outfit::Winter);
+            if outfit==Outfit::Winter {
+                b.choose(Item::Beanie);
+                assert!(b.ui.settings().clothes.hat);
+            }
+        }
+        b.step(&nav(-1.,0.));
+        b.choose(Item::Spin);
+        b.choose(Item::Stance);
+        assert_eq!(b.ui.fitting().map(|(a,b,_)|(a,b)),Some((1,1)));
+        b.step(&back());
+        assert_eq!(b.ui.screen,screen);
+        assert_eq!(b.ui.settings().clothes.outfit,Outfit::Rain);
+        assert!(b.ui.fitting().is_none());
+    }
+}
+
+#[test]
+#[ignore = "GPU fitting room and actual pause menu. Optional KAIA_STUDIO=directory"]
+fn photo_fitting_room() {
+    use crate::{character::{Outfit,Clothes},game::Game,render::Renderer,gpu::Gpu,chapter::Chapter};
+    let dir=std::env::var_os("KAIA_STUDIO").map(std::path::PathBuf::from);
+    let lang=std::env::var("PLAY_LANG").unwrap_or_else(|_|"es-419".to_string());
+    let _guard=in_language(Lang::from_code(&lang).unwrap());
+    if let Some(dir)=&dir {std::fs::create_dir_all(dir).unwrap();}
+    let wide=std::env::var("FIT_WIDTH").ok().map(|s|s.parse().unwrap()).unwrap_or(1280);
+    let size=(wide,720);
+    let gpu=Gpu::new(None,size).expect("GPU for fitting room");
+    let mut r=Renderer::new(&gpu,Quality::High);
+    let mut g=Game::new(&gpu,&mut r,Chapter::Home);
+    g.ui.screen=Screen::Options;
+    g.ui.section=g.ui.sections().iter().position(|s|*s==Section::Kaia).unwrap();
+    g.ui.menu.selected=1;
+    let target=gpu.offscreen();
+    let view=target.create_view(&Default::default());
+    let touch=TouchView::default();
+    let head=g.kaia.bone("head");
+    let pose=g.kaia.draw(0.).palette;
+    let mesh=g.kaia.draw(0.).mesh;
+    for _ in 0..40 {g.ui.update(DT,&Input::default(),&mut vec![]);}
+    g.fit_clothes(&gpu,&mut r);
+    let initial=r.skin_resources();
+    for (index,(outfit,hat)) in Outfit::ALL.into_iter().map(|o|(o,false))
+        .chain([(Outfit::Winter,true),(Outfit::Expedition,false)]).enumerate() {
+        g.ui.settings.clothes=Clothes{outfit,hat};
+        g.fit_clothes(&gpu,&mut r);
+        assert_eq!(r.skin_resources(),initial);
+        for (k,(turn,stance)) in [(0,0),(1,0),(4,0),(6,1),(7,2)].into_iter().enumerate(){
+            g.ui.fitting=(turn,stance);
+            g.ui.update(DT,&Input::default(),&mut vec![]);
+            let frame=g.frame(size,&touch,Device::Gamepad);
+            assert_eq!(frame.skinned.len(),1);
+            assert_eq!(frame.skinned[0].mesh,mesh);
+            r.render(&gpu,&view,&frame);
+            if let Some(dir)=&dir {
+                let file=format!("{index}-{}-{k}.png", if hat{"hat"}else{outfit.key()});
+                gpu.save_png(&target,&dir.join(file)).unwrap();
+            }
+        }
+        assert_eq!(g.kaia.bone("head"),head);
+        assert_eq!(g.kaia.draw(0.).palette,pose);
+    }
+    g.ui.screen=Screen::Play;
+    let frame=g.frame(size,&touch,Device::Gamepad);
+    assert!(frame.skinned.iter().any(|s|s.mesh==mesh));
+}
+
+#[test]
+fn touch_can_turn_the_model_and_toggle_the_wool_hat() {
+    use crate::character::Outfit;
+    let mut b = Bench::new(Screen::Options);
+    b.ui.phone = true;
+    b.touch.active = true;
+    b.aspect = 4./3.;
+    b.wait(0.35);
+    let tap = |b:&mut Bench, item:Item| {
+        let row=b.ui.rows(960.,720.).into_iter().find(|r|r.item==item).unwrap();
+        let spot = vec2(row.value_rect().max.x-16.,row.rect.center().y);
+        for down in [true,false] {
+            b.touch.pointer=Some((spot,down));
+            b.draw();
+            b.step(&Input::default());
+        }
+    };
+    tap(&mut b,Item::Tabs);
+    assert!(b.ui.fitting().is_some());
+    for _ in 0..3 {tap(&mut b,Item::Costume);}
+    assert_eq!(b.ui.settings().clothes.outfit,Outfit::Winter);
+    tap(&mut b,Item::Beanie);
+    assert!(b.ui.settings().clothes.hat);
+    tap(&mut b,Item::Spin);
+    tap(&mut b,Item::Stance);
+    assert_eq!(b.ui.fitting().map(|(a,b,_)|(a,b)), Some((1,1)));
+    tap(&mut b,Item::Costume);
+    assert!(!b.items().contains(&Item::Beanie));
+    assert_eq!(b.ui.settings().clothes.outfit,Outfit::Casual);
+}

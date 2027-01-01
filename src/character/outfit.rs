@@ -1,0 +1,289 @@
+//! Clothes are offsets on Kaia's own bind pose. The only new vertices are trim.
+//! See tools/kaia_clothes.py. Base indices, joints and expression keys never move.
+use super::model::{Model, NamedPart};
+use crate::{assets, types::*};
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Outfit {
+    #[default]
+    Expedition,
+    Sport,
+    Field,
+    Winter,
+    Casual,
+    Dive,
+    Track,
+    Rain,
+}
+
+impl Outfit {
+    pub const ALL: [Self; 8] = [
+        Self::Expedition,
+        Self::Sport,
+        Self::Field,
+        Self::Winter,
+        Self::Casual,
+        Self::Dive,
+        Self::Track,
+        Self::Rain,
+    ];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Expedition => "expedition",
+            Self::Sport => "sport",
+            Self::Field => "field",
+            Self::Winter => "winter",
+            Self::Casual => "casual",
+            Self::Dive => "dive",
+            Self::Track => "track",
+            Self::Rain => "rain",
+        }
+    }
+
+    pub(super) fn skin(self) -> &'static str {
+        match self {
+            Self::Casual | Self::Track => "wear/bare",
+            Self::Winter => "wear/glove",
+            _ => "skin",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Clothes {
+    pub outfit: Outfit,
+    pub hat: bool,
+}
+
+impl Clothes {
+    pub(super) fn apply(self, model: &mut Model) -> Option<()> {
+        if self.outfit == Outfit::Expedition {
+            return Some(());
+        }
+        let base = model.verts.len();
+        let mut changed = vec![false; base];
+        let body = model.parts.iter().find(|p| p.material == "outfit")?;
+        for &i in &model.indices[body.start as usize..(body.start + body.count) as usize] {
+            if !std::mem::replace(&mut changed[i as usize], true) {
+                // Bottom strip of the new atlas is reserved for hardware and seams.
+                model.verts[i as usize].uv[1] *= 1536. / 1600.;
+            }
+        }
+        let data = assets::load(&format!("kaia/wear/{}.fit", self.outfit.key()));
+        Pattern(data).apply(model, base, &changed)?;
+        if self.outfit == Outfit::Winter && self.hat {
+            changed.fill(false);
+            let hair = model.parts.iter().find(|p| p.material == "hair")?;
+            for &i in &model.indices[hair.start as usize..(hair.start + hair.count) as usize] {
+                changed[i as usize] = true;
+            }
+            Pattern(assets::load("kaia/wear/hat.fit")).apply(model, base, &changed)?;
+        }
+        Some(())
+    }
+}
+
+struct Pattern<'a>(&'a [u8]);
+
+impl Pattern<'_> {
+    fn bytes<const N: usize>(&mut self) -> Option<[u8; N]> {
+        let (a, b) = self.0.split_at_checked(N)?;
+        self.0 = b;
+        a.try_into().ok()
+    }
+    fn count(&mut self) -> Option<usize> {
+        Some(u32::from_le_bytes(self.bytes()?) as usize)
+    }
+    fn vec(&mut self, scale: f32) -> Option<Vec3> {
+        let mut f = || Some(i16::from_le_bytes(self.bytes()?) as f32 / scale);
+        Some(vec3(f()?, f()?, f()?))
+    }
+
+    fn apply(&mut self, m: &mut Model, base: usize, body: &[bool]) -> Option<()> {
+        if self.bytes::<4>()? != *b"KAIF" || self.count()? != 1 || self.count()? != base {
+            return None;
+        }
+        let (edits, extra, indices, runs) =
+            (self.count()?, self.count()?, self.count()?, self.count()?);
+        if self.count()? != m.joints.len()
+            || edits > base
+            || extra > u16::MAX as usize
+            || !indices.is_multiple_of(3)
+            || indices > self.0.len() / 2
+            || runs > m.indices.len()
+        {
+            return None;
+        }
+        for _ in 0..edits {
+            let i = u16::from_le_bytes(self.bytes()?) as usize;
+            if !*body.get(i)? {
+                return None;
+            }
+            let v = m.verts.get_mut(i)?;
+            v.pos = (Vec3::from(v.pos) + self.vec(100_000.)?).to_array();
+            let n = self.vec(32767.)?;
+            if n.length_squared() > 0.5 {
+                v.normal = n.to_array();
+                v.outline[..3].copy_from_slice(&v.normal);
+            }
+        }
+
+        // Remove complete triangle runs within individual pieces. Keep the
+        // original start of every other part for accessories like the hat.
+        let mut hidden = vec![false; m.indices.len()];
+        for _ in 0..runs {
+            let start = self.count()?;
+            let count = self.count()?;
+            if !start.is_multiple_of(3) || !count.is_multiple_of(3) {
+                return None;
+            }
+            hidden.get_mut(start..start.checked_add(count)?)?.fill(true);
+        }
+        for p in &mut m.parts {
+            let a = p.start as usize;
+            let b = a + p.count as usize;
+            if !hidden[a..b].contains(&true) {
+                continue;
+            }
+            if !matches!(p.material.as_str(), "gear" | "hair" | "elastic") {
+                return None;
+            }
+            let mut at = a;
+            for (i, &skip) in hidden[a..b].iter().enumerate() {
+                if !skip {
+                    m.indices[at] = m.indices[a + i];
+                    at += 1;
+                }
+            }
+            p.count = (at - a) as u32;
+        }
+        let first = m.verts.len() as u32;
+        for _ in 0..extra {
+            let pos = self.vec(10_000.)?.to_array();
+            let normal = self.vec(32767.)?.try_normalize().unwrap_or(Vec3::Y);
+            let uv = [
+                u16::from_le_bytes(self.bytes()?) as f32 / 65535.,
+                u16::from_le_bytes(self.bytes()?) as f32 / 65535.,
+            ];
+            let joints = self.bytes::<4>()?.map(u16::from);
+            let w = self.bytes::<4>()?.map(f32::from);
+            let sum = w.iter().sum::<f32>();
+            if sum <= 0. || joints.iter().any(|j| *j as usize >= m.joints.len()) {
+                return None;
+            }
+            let weights = w.map(|w| w / sum);
+            let outline = normal
+                .extend(self.bytes::<1>()?[0] as f32 / 255.)
+                .to_array();
+            m.verts.push(SkinVertex {
+                pos,
+                normal: normal.to_array(),
+                uv,
+                joints,
+                weights,
+                outline,
+            });
+        }
+        let start = m.indices.len() as u32;
+        for _ in 0..indices {
+            let i = u16::from_le_bytes(self.bytes()?) as usize;
+            if i >= extra {
+                return None;
+            }
+            m.indices.push(first + i as u32);
+        }
+        if !self.0.is_empty() {
+            return None;
+        }
+        m.parts.push(NamedPart {
+            material: "outfit".to_string(),
+            start,
+            count: indices as u32,
+        });
+        Some(())
+    }
+}
+
+#[test]
+fn every_fit_keeps_the_explorer() {
+    let original = Model::parse(assets::load("kaia/kaia.bin")).unwrap();
+    let bytes = |m: &Model| bytemuck::cast_slice::<_, u8>(&m.verts).to_vec();
+    for outfit in Outfit::ALL {
+        for hat in [false, true] {
+            let mut m = original.clone();
+            Clothes { outfit, hat }
+                .apply(&mut m)
+                .expect("shipped fitting");
+            if outfit == Outfit::Expedition {
+                assert_eq!(m.indices, original.indices);
+                assert!(bytes(&m) == bytes(&original));
+            } else {
+                assert!(m.verts.len() > original.verts.len());
+                let image = assets::load(&format!("kaia/wear/{}.png", outfit.key()));
+                assert!(image.starts_with(b"\x89PNG"));
+            }
+            for (u, v) in original.verts.iter().zip(&m.verts) {
+                assert_eq!(u.joints, v.joints);
+                assert_eq!(u.weights, v.weights);
+            }
+            for (a, b) in original.parts.iter().zip(&m.parts) {
+                let tucked = hat && outfit == Outfit::Winter && a.material == "hair";
+                if a.material != "outfit" && !tucked {
+                    for &i in &original.indices[a.start as usize..(a.start + a.count) as usize] {
+                        let id = i as usize;
+                        assert_eq!(
+                            bytemuck::bytes_of(&original.verts[id]),
+                            bytemuck::bytes_of(&m.verts[id])
+                        );
+                    }
+                }
+                if !matches!(a.material.as_str(), "gear" | "elastic" | "hair") {
+                    assert_eq!(a.count, b.count);
+                }
+                if a.material == "elastic" {
+                    assert_eq!(b.count == 0, outfit == Outfit::Winter && hat);
+                }
+                if a.material == "hair" {
+                    let has_tail = m.indices[b.start as usize..(b.start + b.count) as usize]
+                        .iter()
+                        .any(|i| {
+                            m.joints[m.verts[*i as usize].joints[0] as usize]
+                                .name
+                                .starts_with("pony")
+                        });
+                    assert_eq!(has_tail, !(outfit == Outfit::Winter && hat));
+                }
+            }
+            for v in &m.verts[original.verts.len()..] {
+                assert!(v.joints.iter().all(|j| (*j as usize) < m.joints.len()));
+                assert!((v.weights.iter().sum::<f32>() - 1.).abs() < 0.001);
+                assert!(v.uv.iter().all(|u| (0.0..=1.0).contains(u)));
+                assert!(v.pos[1] >= -0.001 && v.pos[1] < 1.8);
+            }
+            assert!(m.indices.iter().all(|i| (*i as usize) < m.verts.len()));
+            assert!(m.indices.len() < 50_000 * 3);
+        }
+    }
+}
+
+#[test]
+fn a_damaged_or_obsolete_pattern_fails_closed() {
+    let file = assets::load("kaia/wear/winter.fit");
+    let original = Model::parse(assets::load("kaia/kaia.bin")).unwrap();
+    for n in [0, 9, 31, 32, file.len() / 2, file.len() - 1] {
+        assert!(
+            Pattern(&file[..n])
+                .apply(
+                    &mut original.clone(),
+                    original.verts.len(),
+                    &vec![true; original.verts.len()]
+                )
+                .is_none()
+        );
+    }
+    assert!(Pattern(file).apply(&mut original.clone(), 1, &[]).is_none());
+}

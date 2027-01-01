@@ -50,15 +50,34 @@ fn look(part: &str) -> Look {
 #[derive(Default)]
 pub struct Wardrobe {
     textures: HashMap<&'static str, TexId>,
+    slots: HashMap<String, MatId>,
 }
 
 impl Wardrobe {
     pub fn material(&mut self, gpu: &Gpu, r: &mut Renderer, part: &str) -> MatId {
+        if let Some(id)=self.slots.get(part) { return *id; }
         let Look { texture, map, mut material } = look(part);
         let mut load = |name| *self.textures.entry(name).or_insert_with(|| r.add_texture(gpu, &decode(name)));
         material.base = texture.map(&mut load);
         material.emissive_tex = map.map(&mut load);
-        r.add_material(gpu, &material)
+        let id=r.add_material(gpu, &material);
+        self.slots.insert(part.to_owned(),id);
+        id
+    }
+
+    pub fn change(&self,gpu:&Gpu,r:&mut Renderer,old:super::Outfit,next:super::Outfit) {
+        if old==next{return;}
+        let replace=|r:&mut Renderer,part:&str,name:&str|{
+            let mut m=look(part).material;
+            m.base=Some(self.textures[part]);
+            r.rebind(gpu,self.slots[part],&m,&decode(name));
+        };
+        let name=match next {
+            super::Outfit::Expedition => "outfit".to_owned(),
+            _=> format!("wear/{}",next.key()),
+        };
+        replace(r,"outfit",&name);
+        if old.skin()!=next.skin(){replace(r,"skin",next.skin());}
     }
 }
 

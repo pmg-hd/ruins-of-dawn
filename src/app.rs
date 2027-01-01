@@ -181,6 +181,7 @@ fn headless(o: &Options, path: &std::path::Path) -> Result<(), String> {
     let mut k = 0;
     for n in 0..total {
         g.update(crate::game::STEP, &o.script.at(n), &mut audio);
+        g.fit_clothes(&gpu,&mut r);
         if o.trace && n % 15 == 0 { trace(&g, n) }
         if o.every.is_some_and(|e| n % e == e - 1) { k += 1; shoot(&mut g, &mut r, &path.with_file_name(format!("{}_{k:04}.png", path.file_stem().unwrap_or_default().to_string_lossy())))? }
     }
@@ -503,6 +504,7 @@ fn prepare(gpu: &Gpu, settings: Settings, chapter: Chapter) -> (Renderer, Game) 
     let _ = gpu.device.poll(wgpu::PollType::Poll);
     done("first picture", 1.0);
     g.ui.adopt(settings);
+    g.fit_clothes(gpu,&mut r);
     (r, g)
 }
 /// A driver that has just crashed may need a moment.
@@ -647,6 +649,7 @@ pub fn run(o: Options) -> Result<(), String> {
                 }
             }
         }
+        g.fit_clothes(&gpu,&mut r);
         if !ANDROID && language != i18n::current() {
             let _ = window.sdl.set_title(t("game.title"));
         }

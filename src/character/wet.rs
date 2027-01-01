@@ -70,6 +70,9 @@ impl Wet {
         wet
     }
 
+    /// Move the contact probes with the new hem without drying her off.
+    pub fn fit(&mut self, model: &Model) { self.samples=Self::new(model).samples; }
+
     pub fn reset(&mut self) {
         self.amount.fill([0.0; 4]);
         self.active = false;

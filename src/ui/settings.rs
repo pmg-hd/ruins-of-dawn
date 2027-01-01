@@ -214,6 +214,7 @@ impl TextSize {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
     pub lang: Lang,
+    pub clothes: crate::character::Clothes,
     pub video: Video,
     /// `None` until the game has run in a window.
     pub window: Option<Placement>,
@@ -250,6 +251,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             lang: Lang::En,
+            clothes: Default::default(),
             video: Video::default(),
             window: None,
             music: 0.7,
@@ -361,6 +363,7 @@ impl Settings {
             "passport": self.passport,
             "other_slots": self.other_slots,
             "reduced_motion": self.reduced_motion,
+            "clothes": self.clothes,
         });
         serde_json::to_string_pretty(&all).unwrap_or_default()
     }
@@ -427,6 +430,7 @@ impl Settings {
         let shelf = s.get::<Vec<Value>>("shelf").unwrap_or_default();
         self.shelf = shelf.into_iter().filter_map(|r| serde_json::from_value(r).ok()).collect();
         put(&mut self.reduced_motion, s.get("reduced_motion"));
+        put(&mut self.clothes, s.get("clothes"));
         let slots = s.get::<Vec<Value>>("other_slots").unwrap_or_default();
         self.other_slots = slots.into_iter().filter_map(|r| serde_json::from_value(r).ok()).collect();
         self.home = s.get("home").unwrap_or_default();
@@ -519,6 +523,21 @@ impl Settings {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn outfit_round_trip_and_migration() {
+        use crate::character::{Clothes,Outfit};
+        let mut s=super::Settings::default();
+        s.merge_json(r#"{"sfx":0.3}"#);
+        assert_eq!(s.clothes,Clothes::default());
+        s.clothes=Clothes{outfit: Outfit::Winter,hat:true};
+        let mut loaded=super::Settings::default();
+        loaded.merge_json(&s.to_json());
+        assert_eq!(loaded.clothes,s.clothes);
+        loaded.merge_json(r#"{"clothes":{"outfit":"unknown"},"sfx":0.5}"#);
+        assert_eq!(loaded.clothes,s.clothes);
+        assert_eq!(loaded.sfx,0.5);
+    }
+
     use super::*;
 
     #[test]

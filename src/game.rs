@@ -23,6 +23,7 @@ const SLACK: f32 = 1e-4;
 
 pub struct Game {
     pub trip: Option<Trip>,
+    studio: Option<crate::character::Studio>,
     pub world: World, pub ph: Physics, pub player: Player, pub cam: CameraRig, pub enemies: Enemies, pub combat: Combat, pub kaia: Kaia,
     pub anim: Animator, pub ui: Ui, pub checkpoint: u32, pub particles: crate::particles::Particles,
     time: f32, /// How far the picture is ahead of the simulation; mostly negative.
@@ -114,7 +115,7 @@ impl Game {
         if matches!(world.chapter(), Chapter::Mine | Chapter::Orrery | Chapter::Lagoon) { enemies.load_mixed_nest(gpu, r); }
         if matches!(world.chapter(), Chapter::Necropolis | Chapter::Roots | Chapter::Basalt | Chapter::Keep) { enemies.load_dunes(gpu, r); }
         enemies.prepare(&world);
-        Self { trip: None, enemies, combat: Combat::new(gpu, r), kaia: Kaia::new(gpu, r), ui, anim: Animator::new(),
+        Self { trip: None, studio: None, enemies, combat: Combat::new(gpu, r), kaia: Kaia::new(gpu, r), ui, anim: Animator::new(),
             player: Player::new(c.pos, c.yaw), cam: CameraRig::new(c.yaw), world, ph, checkpoint: 0, particles: Default::default(),
             time: 0.0, acc: 0.0, motion: Motion::default(), slowmo: 0.0, hurt: 0.0, fade: 1.0, dead_t: 0.0, mood: Reader::default(), voice: Voice::default(), voice_gain: 1.0, stats: Stats::default(), pending: Input::default(), grass: None }
     }
@@ -645,7 +646,21 @@ impl Game {
         f
     }
 
+    /// Called on the render thread after the menu has handled input.
+    pub(crate) fn fit_clothes(&mut self,gpu:&Gpu,r:&mut Renderer) {
+        self.kaia.wear(gpu,r,self.ui.settings().clothes);
+        if self.ui.fitting().is_some() && self.studio.is_none(){
+            self.studio=Some(crate::character::Studio::new(gpu,r));
+        }
+    }
+
     pub fn frame(&mut self, size: (u32, u32), touch: &TouchView, device: Device) -> Frame {
+        if let (Some(preview),Some(studio))=(self.ui.fitting(),&mut self.studio) {
+            let aspect=size.0 as f32/size.1.max(1) as f32;
+            let mut f=studio.show(&self.kaia,preview,aspect);
+            self.ui.draw(&mut f.ui,aspect,&Hud::default(),touch,device);
+            return f;
+        }
         let mut f = self.scene();
         self.motion.rewind(self.late(), &mut f);
         f.time -= self.late() * STEP;

@@ -111,6 +111,15 @@ fn voyage(chapter:Chapter, sheet:&str) {
         let run = g.ui.settings().departure(chapter, true).unwrap();
         g.arrive(Trip::Expedition { run: Box::new(run), fresh: true });
     }
+    if let Ok(key)=env::var("KAIA_FIT") {
+        let mut s=g.ui.settings().clone();
+        s.session_only=true;
+        let hat=key=="hat";
+        let outfit=crate::character::Outfit::ALL.into_iter().find(|o|o.key()==if hat{"winter"}else{&key}).unwrap();
+        s.clothes=crate::character::Clothes{outfit,hat};
+        g.ui.adopt(s);
+        g.fit_clothes(&gpu,&mut renderer);
+    }
     let before = g.ui.settings().clone();
     let tex = gpu.offscreen();
     let view = tex.create_view(&Default::default());

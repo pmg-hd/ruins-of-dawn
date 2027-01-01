@@ -78,6 +78,11 @@ Choose **Kaia's house** on the title screen to explore the watermill, display yo
 The pool, stream and garden are open from the start. The house has its own mementos and records in each save.
 For a temporary visit use `--playtest home`. See the [house guide](docs/campaign/Kaia-home.md) for controls and routes.
 
+From the title screen or during a pause, open **Options → Kaia** to try on an outfit.
+Turn the model and try running or taking a guard stance. The winter coat has a separate beanie switch.
+Expedition remains the default. Clothing is cosmetic and follows your choice between levels.
+The [wardrobe guide](docs/Kaia-wardrobe.md) covers the controls, fitting process and checks.
+
 ## Kaia's atlas
 Take the Heart of Dawn at the end of the prologue to open the map. You can revisit Aethra, explore the Buried Court
 or choose any of the ten expeditions. All twelve destinations are playable.

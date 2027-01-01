@@ -14,3 +14,7 @@ Licence https://creativecommons.org/publicdomain/zero/1.0/ (see also the VRoid h
 
 The ponytail, elastic, irises, retouched face, glove paint, leather fittings, compass, secondary rig
 and material responses were made for this game. See art/kaia/README.md for the build process.
+
+The optional clothing in wear/ was tailored for this game from the project owner's costume designs.
+tools/kaia_clothes.py generates the fitted offsets, accessories and material maps on the original rig.
+The wardrobe keeps the same face, expression keys, equipment anchors and animation clips.
