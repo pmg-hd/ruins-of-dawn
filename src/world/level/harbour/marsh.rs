@@ -67,7 +67,7 @@ fn paths(b: &mut Builder) {
     district::pool(b, (-102., -62.), (-20., 5.));
     b.solid(
         Mat::StoneDeep,
-        vec3(-102., -5.72, 5.),
+        vec3(-102., -5.72, 4.891),
         vec3(-62., -2.598, 5.584),
     );
     // No invisible drop from the controls. A grate follows the edge,
@@ -199,8 +199,8 @@ fn paths(b: &mut Builder) {
         }
     }
     for x in [-88., -72.] {
-        ladder(b, vec3(x, -4.8, -3.702), N, 4.8);
-        ladder(b, vec3(x, -4.8, -8.298), S, 4.8);
+        capped_ladder(b, vec3(x, -4.8, -3.702), N, 4.8);
+        capped_ladder(b, vec3(x, -4.8, -8.298), S, 4.8);
     }
     // Two shallow arches with air between them protect a quiet approach.
     for (j, x) in [-71.69, -87.676].into_iter().enumerate() {

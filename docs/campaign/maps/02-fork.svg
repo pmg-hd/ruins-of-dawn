@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1560 1020" width="1560" height="1020" font-family="Segoe UI, Arial, sans-serif"><title>Choices and recoveries</title>
-<rect x="0.00" y="0.00" width="1560.00" height="1020.00" fill="#0d1b27" stroke="none" rx="0"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1560 1839" width="1560" height="1839" font-family="Segoe UI, Arial, sans-serif"><title>Choices and recoveries</title>
+<rect x="0.00" y="0.00" width="1560.00" height="1839.00" fill="#0d1b27" stroke="none" rx="0"/>
 <text x="48.00" y="53.00" text-anchor="start" font-weight="700" font-size="15" letter-spacing="1.8" fill="#6cdeca">02    /    BELLS BELOW THE QUAY</text>
 <text x="48.00" y="108.00" text-anchor="start" font-weight="600" font-size="39" letter-spacing="0" fill="#fff4dd">Choices and recoveries</text>
-<text x="1510.00" y="100.00" text-anchor="end" font-weight="400" font-size="19" letter-spacing="0" fill="#b1c6cb">Three crossings    /    diagrammatic distances</text>
+<text x="1510.00" y="100.00" text-anchor="end" font-weight="400" font-size="19" letter-spacing="0" fill="#b1c6cb">Six crossings    /    diagrammatic distances</text>
 <polyline points="48.00,137.00 1512.00,137.00" fill="none" stroke="#345164" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
 <rect x="48.00" y="171.00" width="1463.00" height="247.00" fill="#152c3a" stroke="#345164" rx="21"/>
 <text x="78.00" y="220.00" text-anchor="start" font-weight="700" font-size="15" letter-spacing="1.8" fill="#efa95c">J</text>
@@ -49,4 +49,55 @@
 <text x="964.00" y="802.00" text-anchor="start" font-weight="700" font-size="15" letter-spacing="1.8" fill="#6cdeca">RETURN</text>
 <text x="964.00" y="849.00" text-anchor="start" font-weight="400" font-size="20" letter-spacing="0" fill="#b1c6cb">The ring works in both directions.</text>
 <text x="964.00" y="881.00" text-anchor="start" font-weight="400" font-size="20" letter-spacing="0" fill="#b1c6cb">The casting lifts only after both drums turn.</text>
+<g transform="translate(0,819)">
+<rect x="48.00" y="171.00" width="1463.00" height="247.00" fill="#152c3a" stroke="#345164" rx="21"/>
+<text x="78.00" y="220.00" text-anchor="start" font-weight="700" font-size="15" letter-spacing="1.8" fill="#efa95c">C</text>
+<text x="133.00" y="222.00" text-anchor="start" font-weight="600" font-size="26" letter-spacing="0" fill="#fff4dd">Over the dyers’ lane</text>
+<polyline points="147.00,316.00 242.00,316.00 321.00,269.00 619.00,269.00 698.00,316.00 804.00,316.00" fill="none" stroke="#6cdeca" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<polyline points="242.00,316.00 321.00,361.00 619.00,361.00 698.00,316.00" fill="none" stroke="#efa95c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 8"/>
+<circle cx="147.00" cy="316.00" r="8" fill="#0d1b27" stroke="#b1c6cb" stroke-width="3"/>
+<circle cx="804.00" cy="316.00" r="8" fill="#0d1b27" stroke="#b1c6cb" stroke-width="3"/>
+<text x="147.00" y="358.00" text-anchor="middle" font-weight="600" font-size="19" letter-spacing="0" fill="#fff4dd">Stretcher</text>
+<text x="804.00" y="358.00" text-anchor="middle" font-weight="600" font-size="19" letter-spacing="0" fill="#fff4dd">Mooring</text>
+<text x="470.00" y="255.00" text-anchor="middle" font-weight="500" font-size="18" letter-spacing="0" fill="#6cdeca">Ropes, rollers and balcony</text>
+<text x="470.00" y="390.00" text-anchor="middle" font-weight="500" font-size="18" letter-spacing="0" fill="#efa95c">Canal door or street patrol</text>
+<polyline points="922.00,217.00 922.00,373.00" fill="none" stroke="#345164" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<text x="964.00" y="256.00" text-anchor="start" font-weight="700" font-size="15" letter-spacing="1.8" fill="#6cdeca">RETURN</text>
+<text x="964.00" y="303.00" text-anchor="start" font-weight="400" font-size="20" letter-spacing="0" fill="#b1c6cb">The last pier has a wall ladder.</text>
+<text x="964.00" y="335.00" text-anchor="start" font-weight="400" font-size="20" letter-spacing="0" fill="#b1c6cb">Drop one level at a time in the guild.</text>
+</g>
+<g transform="translate(0,1092)">
+<rect x="48.00" y="171.00" width="1463.00" height="247.00" fill="#152c3a" stroke="#345164" rx="21"/>
+<text x="78.00" y="220.00" text-anchor="start" font-weight="700" font-size="15" letter-spacing="1.8" fill="#efa95c">M</text>
+<text x="133.00" y="222.00" text-anchor="start" font-weight="600" font-size="26" letter-spacing="0" fill="#fff4dd">Into the reed shop</text>
+<polyline points="147.00,316.00 242.00,316.00 321.00,269.00 619.00,269.00 698.00,316.00 804.00,316.00" fill="none" stroke="#6cdeca" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<polyline points="242.00,316.00 321.00,361.00 619.00,361.00 698.00,316.00" fill="none" stroke="#efa95c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 8"/>
+<circle cx="147.00" cy="316.00" r="8" fill="#0d1b27" stroke="#b1c6cb" stroke-width="3"/>
+<circle cx="804.00" cy="316.00" r="8" fill="#0d1b27" stroke="#b1c6cb" stroke-width="3"/>
+<text x="147.00" y="358.00" text-anchor="middle" font-weight="600" font-size="19" letter-spacing="0" fill="#fff4dd">Air pocket</text>
+<text x="804.00" y="358.00" text-anchor="middle" font-weight="600" font-size="19" letter-spacing="0" fill="#fff4dd">Intake</text>
+<text x="470.00" y="255.00" text-anchor="middle" font-weight="500" font-size="18" letter-spacing="0" fill="#6cdeca">Ladder behind the first vault</text>
+<text x="470.00" y="390.00" text-anchor="middle" font-weight="500" font-size="18" letter-spacing="0" fill="#efa95c">Second dive to the patrol</text>
+<polyline points="922.00,217.00 922.00,373.00" fill="none" stroke="#345164" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<text x="964.00" y="256.00" text-anchor="start" font-weight="700" font-size="15" letter-spacing="1.8" fill="#6cdeca">RETURN</text>
+<text x="964.00" y="303.00" text-anchor="start" font-weight="400" font-size="20" letter-spacing="0" fill="#b1c6cb">Both routes meet above the pistons.</text>
+<text x="964.00" y="335.00" text-anchor="start" font-weight="400" font-size="20" letter-spacing="0" fill="#b1c6cb">The first stroke also lowers the bridge.</text>
+</g>
+<g transform="translate(0,1365)">
+<rect x="48.00" y="171.00" width="1463.00" height="247.00" fill="#152c3a" stroke="#345164" rx="21"/>
+<text x="78.00" y="220.00" text-anchor="start" font-weight="700" font-size="15" letter-spacing="1.8" fill="#efa95c">N</text>
+<text x="133.00" y="222.00" text-anchor="start" font-weight="600" font-size="26" letter-spacing="0" fill="#fff4dd">Under the heat shield</text>
+<polyline points="147.00,316.00 242.00,316.00 321.00,269.00 619.00,269.00 698.00,316.00 804.00,316.00" fill="none" stroke="#6cdeca" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<polyline points="242.00,316.00 321.00,361.00 619.00,361.00 698.00,316.00" fill="none" stroke="#efa95c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 8"/>
+<circle cx="147.00" cy="316.00" r="8" fill="#0d1b27" stroke="#b1c6cb" stroke-width="3"/>
+<circle cx="804.00" cy="316.00" r="8" fill="#0d1b27" stroke="#b1c6cb" stroke-width="3"/>
+<text x="147.00" y="358.00" text-anchor="middle" font-weight="600" font-size="19" letter-spacing="0" fill="#fff4dd">Stop pin</text>
+<text x="804.00" y="358.00" text-anchor="middle" font-weight="600" font-size="19" letter-spacing="0" fill="#fff4dd">Clock</text>
+<text x="470.00" y="255.00" text-anchor="middle" font-weight="500" font-size="18" letter-spacing="0" fill="#6cdeca">Ride low in the cradle</text>
+<text x="470.00" y="390.00" text-anchor="middle" font-weight="500" font-size="18" letter-spacing="0" fill="#efa95c">Slide or leave the tracks</text>
+<polyline points="922.00,217.00 922.00,373.00" fill="none" stroke="#345164" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<text x="964.00" y="256.00" text-anchor="start" font-weight="700" font-size="15" letter-spacing="1.8" fill="#6cdeca">RETURN</text>
+<text x="964.00" y="303.00" text-anchor="start" font-weight="400" font-size="20" letter-spacing="0" fill="#b1c6cb">A fall puts you on the cooling floor.</text>
+<text x="964.00" y="335.00" text-anchor="start" font-weight="400" font-size="20" letter-spacing="0" fill="#b1c6cb">Walk back to the pin to recall the cradle.</text>
+</g>
 </svg>

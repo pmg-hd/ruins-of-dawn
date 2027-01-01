@@ -481,7 +481,7 @@ fn chain(b: &mut Builder) {
     bells::stripe(
         b,
         corner + E * 0.393 + Y * 0.161,
-        corner + E * 0.393 - Y * 5.672,
+        corner + E * 0.393 - Y * 2.383,
         0.061,
     );
 }

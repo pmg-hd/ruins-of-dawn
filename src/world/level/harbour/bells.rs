@@ -62,6 +62,7 @@ impl Control {
             CallBird => !has(QuayBird),
             InspectLock | Capstan(_) => !has(TowEye),
             TideWheel(_) => has(ArsenalOpen) && !has(ChainLowered),
+            Vent(2) => has(TowerChain) && !has(LungOne) && !has(ChoirOpen),
             Vent(_) => has(TowerChain) && !has(ChoirOpen),
             Reef(_) => has(BoatDocked) && !has(SailRaised),
             Lookout => true,
@@ -85,6 +86,7 @@ impl Control {
             CallBird => Some((View::Bird, 0.)),
             InspectLock => Some((View::Berths, 0.)),
             Reef(_) => Some((View::Loom, 0.)),
+            Vent(2) => Some((View::Windchest, 0.)),
             Vent(_) => Some((View::Organ, 0.)),
             TideWheel(_) => Some((View::Astrolabe(false), 0.)),
             Capstan(_) => Some((View::Docks, 0.)),
@@ -220,6 +222,7 @@ pub enum View {
     Crossing,
     Loom,
     Organ,
+    Windchest,
     Flags,
     Lookout,
     Arsenal,
@@ -236,6 +239,7 @@ pub struct Bells {
     canvas: reef::Canvas,
     breath: organ::Breath,
     pub(super) courier: courier::Courier,
+    carriage: cradle::Cradle,
     clock: astrolabe::Clock,
     swift: swift::Flight,
     weights: [f32; 2],
@@ -248,6 +252,9 @@ pub struct Bells {
 }
 
 impl Bells {
+    pub(crate) fn carriage(&self) -> Vec3 {
+        self.carriage.at()
+    }
     pub(crate) fn basket(&self) -> Vec3 {
         self.courier.at()
     }
@@ -332,6 +339,11 @@ impl Bells {
                     0.899,
                 )
             }
+            View::Windchest => (
+                vec3(40.918, 9.692, 96.43),
+                vec3(49.866, 7.024, 101.588),
+                1.217,
+            ),
             View::Organ => (
                 vec3(73.187, 4.217, 107.798),
                 vec3(73.756, 3.748, 116.61),
@@ -377,6 +389,7 @@ impl Bells {
         taken: &[bool],
         ev: &mut Vec<Event>,
     ) {
+        self.carriage.tick(p, flags.contains(&PinTaken), dt, ev);
         if taken[8] {
             self.sign = (self.sign + dt * 1.65).min(1.);
         }
@@ -400,6 +413,7 @@ impl Bells {
                 View::Docks => 3.04,
                 View::Berths => 40.,
                 View::Loom => 2.6,
+                View::Windchest => 3.18,
                 View::Organ => 3.43,
                 View::Crossing => 3.45,
                 View::Flags => 1.9,

@@ -2,6 +2,7 @@
 //! original captain's cover layout. North is +Z, screen right is -X.
 mod bells;
 mod district;
+mod dyeworks;
 mod quarters;
 mod marsh;
 mod convoy;
@@ -15,6 +16,8 @@ mod exchange;
 mod reef;
 mod carver;
 mod organ;
+mod windchest;
+mod cradle;
 mod courier;
 mod details;
 mod shoals;
@@ -39,6 +42,15 @@ use crate::{
     world::{SpawnKind, UseKind, Watch, physics::Surface, terrain, terrain::Island},
 };
 use std::f32::consts::PI;
+
+// The top rung covers the full lip, including both corners of the
+// climbing volume. A swimmer can put either foot there from the quay.
+fn capped_ladder(b: &mut Builder, foot: Vec3, normal: Vec3, h: f32) {
+    town::ladder(b, foot, normal, h);
+    let lip = foot + normal * 0.086 + Vec3::Y * (h - 0.063);
+    let half = Vec3::Y.cross(normal).abs() * 0.412 + normal.abs() * 0.068 + Vec3::Y * 0.057;
+    b.show_at(Mat::Wood, Frame3::at(lip), half, vec3(1.05, 0.84, 0.68));
+}
 
 /// Bottom of everything that stands in the water.
 const DEEP: f32 = BED - 0.5;
@@ -108,6 +120,8 @@ pub fn rooms<'a>(room: impl Fn(bool, Vec3, Vec3) -> Room<'a>) -> Vec<Room<'a>> {
     let (dim, dark, warm) = (vec3(0.8, 0.74, 0.86), vec3(0.2, 0.16, 0.2), vec3(1.4, 1.1, 0.84));
     let hall = |lo: Vec3, hi: Vec3, ends: [Vec3; 2]| Room { sky: dark, ends, air: [dim, dark], ..room(true, lo, hi) };
     vec![
+        hall(vec3(31., 0., 90.), vec3(63., 13.583, 110.), [warm, dim]),
+        hall(vec3(-84., 0., 26.), vec3(-56., 12.68, 39.), [dim, warm]),
         hall(vec3(-116., -1., 31.), vec3(-96., 10., 53.), [dim, warm]),
         hall(vec3(73., 0., 97.), vec3(83., 23.4, 107.), [warm, dim]),
         hall(vec3(-46.0, -5.0, 42.0), vec3(-26.0, 12., 64.0), [dim, dim]),
@@ -136,6 +150,7 @@ pub fn build(b: &mut Builder) {
             (vec![Flag::TowerChain], Flag::SailRaised),
             (vec![Flag::TowerChain], Flag::VaneFree),
             (vec![Flag::SluiceOpen], Flag::ChoirOpen),
+            (vec![Flag::ChoirOpen], Flag::LungOne),
             (vec![Flag::WharfWon], Flag::ChainLowered),
             (vec![Flag::StoreChain], Flag::SluiceOpen),
             (vec![Flag::PinTaken], Flag::FoundryOpen),

@@ -72,7 +72,13 @@ fn dyers(b: &mut Builder) {
                 bolt(
                     b,
                     q,
-                    if j == 0 { 4.019 } else { 2.943 },
+                    if k < 2 {
+                        1.893
+                    } else if j == 0 {
+                        4.019
+                    } else {
+                        2.943
+                    },
                     1.283,
                     dye,
                     (k * 5 + j) as f32,

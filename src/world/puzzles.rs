@@ -139,6 +139,7 @@ impl State {
         if let Some(at) = self.rain.position(m) { return at; }
         if let Some(p) = self.city.position(m) { return p; }
         if m.requires == Some(Flag::SluiceOpen) { return self.bells.basket(); }
+        if m.requires == Some(Flag::PinTaken) { return self.bells.carriage(); }
         if m.requires == Some(Flag::RibSocket) { return self.kiln.platform(m); }
         if m.requires == Some(Flag::FalconPerch) { return self.castle.platform(m); }
         if m.requires == Some(Flag::TrackShoe) {
