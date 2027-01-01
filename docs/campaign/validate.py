@@ -7,7 +7,8 @@ def check(d):
     flags=d['awards']
     gates=d['requires']
     assert set(gates)<=set(d['links'])|set(rooms)
-    assert len({(r['x'],r['y']) for r in rooms.values()})==len(rooms)
+    axes = 'xyz' if 'halfHeight' in d.get('survey', {}) else 'xy'
+    assert len({tuple(r[k] for k in axes) for r in rooms.values()})==len(rooms)
     start=('A',frozenset())
     seen={start}
     todo=[start]

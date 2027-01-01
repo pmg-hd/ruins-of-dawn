@@ -85,9 +85,12 @@ impl Soup {
         // A solved mechanism and the boarding deck can both support a player.
         if let Some(instruments) = &l.instruments {
             instruments.pose(&w.state.optics, &w.state.flags, |id,p,q| transformed(&l.models[id],p,q,None));
-            for rotor in &l.rotors {
-                transformed(&l.models[rotor.model], rotor.hub, rotor.rotation(w.state.time, w.state.has(rotor.drive)), None);
-            }
+        }
+        if let Some(garden) = &l.garden {
+            garden.draw(&w.state.rain, w.state.time, &w.state.flags, |id,p,q| transformed(&l.models[id],p,q,None));
+        }
+        for rotor in &l.rotors {
+            transformed(&l.models[rotor.model], rotor.hub, rotor.rotation(w.state.time, w.state.has(rotor.drive)), None);
         }
         for r in &l.rigging {
             if r.collision().is_some() {

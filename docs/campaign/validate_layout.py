@@ -21,7 +21,16 @@ def check(d):
     if survey:
         assert survey['source']=='checkpoints' and survey['axes']=='x, -z, y'
         assert sorted(survey['order'])==sorted(r)
-        assert survey['radius']>0 and spacing>=2*survey['radius']
+        assert survey['radius']>0
+        if 'halfHeight' in survey:
+            # The controller uses axis-aligned checkpoint boxes. Two floors
+            # may share a projection only if their trigger volumes are disjoint.
+            assert survey['halfHeight']>0
+            extent=dict(x=survey['radius'],y=survey['radius'],z=survey['halfHeight'])
+            for a,b in itertools.combinations(r,2):
+                assert any(abs(r[a][k]-r[b][k])>2*h for k,h in extent.items()),(n,a,b)
+        else:
+            assert spacing>=2*survey['radius']
         assert d['review']['gate_test'] and d['review']['test']
         for (a,b),lane in d['lanes'].items():
             assert lane['planM']==round(dist(a,b)) and lane['deltaZ']==r[b]['z']-r[a]['z']

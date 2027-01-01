@@ -375,3 +375,43 @@ fn reach_stops_at_the_orrery() {
     }
     assert!(failures.is_empty(),"{}",failures.join("\n"));
 }
+
+/// Try both a running jump and the climbing state machine along the
+/// exposed lip of each locked span. A lowered deck is a legal landing.
+/// Crossing to the far bank from it while unpowered is a bypass.
+fn closed_crossings(chapter: Chapter, spans: &[(&str, Vec3, Vec3, f32)]) {
+    let mut errors = Vec::new();
+    for &(name, lip, along, length) in spans {
+        let side = Vec3::Y.cross(along);
+        let seed = lip - along * 0.78;
+        let across = |p: Vec3| (p - lip).dot(along) >= length - 0.37 && p.y > lip.y - 1.55;
+        let end = |p: Vec3| {
+            across(p) || (p - lip).dot(side).abs() > 5.33 || (p - lip).dot(along) < -3.12 || p.y < lip.y - 9.5
+        };
+        let [places, _] = reach(chapter, &[], &[seed], end);
+        println!("{name}: {} places", places.len());
+        assert!(places.len() >= 10, "{name}: the near bank cannot be used");
+        if let Some(path) = way(&places, across) {
+            errors.push(format!("{name}: {}", tell(&path)));
+        }
+    }
+    assert!(errors.is_empty(), "{}", errors.join("\n"));
+}
+
+#[test]
+#[ignore = "runs the real controller along each raised bank of the garden"]
+fn reach_stops_at_the_garden() {
+    use Vec3 as V;
+    closed_crossings(Chapter::Canopy, &[
+        ("weir", vec3(-52.,16.,20.), V::Z, 10.),
+        ("mill lock", vec3(-52.,22.,64.), V::Z, 9.),
+        ("reed fen", vec3(52.,8.,19.98), V::Z, 10.04),
+        ("eel screen", vec3(52.,14.44,68.), V::Z, 8.57),
+        ("west race", vec3(-30.,26.,100.), V::X, 10.),
+        ("east race", vec3(31.,24.,100.), -V::X, 10.),
+        ("hollow fig", vec3(0.,16.,24.), V::Z, 8.89),
+        ("greenhouse", vec3(0.,30.,67.08), V::Z, 8.85),
+        ("drum", vec3(21.,41.,150.), V::X, 10.),
+        ("organ", vec3(48.,47.,131.), -V::Z, 11.2),
+    ]);
+}

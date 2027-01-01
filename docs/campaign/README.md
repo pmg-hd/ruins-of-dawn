@@ -20,7 +20,7 @@ The chapter cards locate an event in Kaia's life. The player chooses the order i
 |---|---|---|
 | `prologue` · 00 · The Heart of Dawn | One year ago the lamps in Aethra were going out. Inside the temple, Kaia reads that the Heart sustains the land's light and water. Her mother's compass stopped here. Kaia believes her mother turned back for her. | Defeating the Colossus lets Kaia reach the Heart. Taking it restores the light and completes the memory. The remaining pages open for travel. Five little suns. |
 | `court` · The Buried Court | A year of travel brings Kaia to the oasis drawn on the second page. The city lies under sand. Three sun mechanisms open the gate. Restoring the sluices brings water to the tree. | Kaia plants the seed of light. The tree wakes. The seed bears a ship's seal and the name of a port. Record a drawing of the seal and leave the seed planted. Five little suns. |
-| `canopy` · 01 · The Hanging Rain | The mill and reed intake supply the same basin. Each feeder can be restored first. | Release the rain organ and collect the bronze seed. Two little suns. |
+| `canopy` · 01 · The Hanging Rain | Restore the rope mill and measuring jars in either order. Route both streams through a coupled fork. | Echo the drum sequence. Balance the two basins, plant the seed and ride the blossom. Two little suns. |
 | `harbour` · 02 · Bells Below the Quay | Weeks later in Marenza, the seal identifies the *Aurora*. Pirates led by the Tide Captain also want the third page. Kaia can glimpse the northern ice from the bell tower. | The captain's defeat yields the blunderbuss. The third page, in her mother's hand on the chart table, sends the *Aurora* north. Three little suns. |
 | `necropolis` · 03 · The Weight of Noon | The restored needle casts a shadow across four grooves. Follow that count from the balance hall through a flooded gallery to a buried barge. | Rest the obsidian oar at the bow and confirm departure at the sail. Two little suns. |
 | `pass` · 04 · The Thawing Choir | Restore the spring and the high vent, then direct steam through the two baffles. | Free the summit engine and take the engraved chime. Two little suns. |
@@ -53,7 +53,7 @@ Run `python validate.py`, `python validate_world.py` and `python validate_layout
 
 | Design | Biome | Sectors | XY projection | Z span |
 |---|---|---:|---:|---:|
-| [01 · The Hanging Rain](levels/01.md) | Canopy / rivers and hanging gardens | 14 | 2,302 m | 57 m |
+| [01 · The Hanging Rain](levels/01.md) | Canopy / rivers and hanging gardens | 14 | 873 m | 42 m |
 | [02 · Bells Below the Quay](levels/02.md) | Marenza / lagoon and maritime gardens | 15 | 1,857 m | 26 m |
 | [03 · The Weight of Noon](levels/03.md) | Dune necropolis / wind, stone and groundwater | 14 | 2,021 m | 52 m |
 | [04 · The Thawing Choir](levels/04.md) | High pass / alpine thaw | 14 | 1,985 m | 111 m |
@@ -66,7 +66,7 @@ Run `python validate.py`, `python validate_world.py` and `python validate_layout
 
 ## Reading the plates
 
-Plan axes are X east, Y south, Z up, in metres relative to a local datum. North is up. Each view uses a consistent XY scale and a 100 m ruler. A ring marks an orientation landmark. Sector symbols are not walls. Minor bends improve drawing legibility. Read labels in the index and review the actual lane schedule. A dashed segment requires a persistent state. Rust identifies a return route or alternate connection. Vertical profiles follow one solution with horizontal distance in plan and exaggerated height. Small puzzle plates show relationships only.
+Plan axes are X east, Y south, Z up, in metres relative to a local datum. North is up. Use the legend on each sheet. In the checkpoint surveys, the index shows altitude, stacked circles share a projection and the elevation profile uses schematic horizontal spacing. The earlier concept plans use a 100 m ruler. A ring marks an orientation landmark. Sector symbols are not walls. Minor bends improve drawing legibility. Read labels in the index and review the actual lane schedule. A dashed segment requires a persistent state. Rust identifies a return route or alternate connection. Vertical profiles follow one solution with horizontal distance in plan and exaggerated height. Small puzzle plates show relationships only.
 
 Block ordinary working areas around 30 × 24 m, main courts around 56 × 44 m and shafts around 20 × 20 m. Dry approaches need generous camera clearance. Keep narrow entrances short and provide a view past their exit. A line between anchors describes a landscape interval, never a prescribed straight corridor. Where lines cross without a shared sector, separate the floors or bend behind terrain. Keep at least 5 m clear plus structure at an overpass. Split steep rises into shelves, ramps and lifts. Place a rest every 4–6 m of technical climbing.
 
@@ -101,7 +101,7 @@ Measure the current controller at 30 and 60 fps, with touch, keyboard and pad. L
 
 | Map | Hook geometry and recovery | Water and visibility |
 |---|---|---|
-| 01 | Offset the second pivot 25° right. The first shelf must hold an idle player. | Put a dry ledge beneath the stair before enabling the spill. Keep the D shaft visible from the root fan. |
+| 01 | Check the return swing and the two bamboo landings from behind the player. | Recover on the catch net. Test a one-sided fill before crossing the fig. |
 | 02 | Line up D along the roof ridge. Disable hook targets on decorative laundry poles. | Keep the bridge underpass short. The nave has two legs divided by the chapel. |
 | 03 | Offset the C trench swing away from the darts. Park the H ring beyond the curved bow. | The breathing statue has a dry chin ledge above both water states. |
 | 04 | Align D downwind. At H start the lull with the bell, visible cloth and a swinging weight. | A single kitchen dive links two warm surfaces. No freezing or stamina penalty. |

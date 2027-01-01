@@ -1,1 +1,96 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="470" viewBox="0 0 1120 470" font-family="DejaVu Sans,sans-serif"><rect width="100%" height="100%" fill="#102338"/><text x="36" y="40" fill="#ffd483" font-size="22" text-anchor="start" font-weight="700">01   /   E     +     FEEDER TERRACE</text><text x="1080" y="39" fill="#adc7dc" font-size="15" text-anchor="end" font-weight="400">FUNCTIONAL DETAIL   /   NTS</text><polyline points="246,98 558,158" stroke="#7dded8" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="none"/><polyline points="870,98 558,158" stroke="#7dded8" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="none"/><polyline points="558,158 558,278" stroke="#7dded8" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="none"/><polyline points="558,158 870,338" stroke="#7dded8" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="none"/><rect x="170.0" y="77.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="246" y="104" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">West flow</text><rect x="794.0" y="77.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="870" y="104" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">East flow</text><rect x="482.0" y="137.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="558" y="164" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Fork</text><rect x="482.0" y="257.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="558" y="284" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Cup</text><rect x="794.0" y="317.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="870" y="344" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Waste</text><rect x="170.0" y="317.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="246" y="344" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Stair view</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1560 936" width="1560" height="936" font-family="Segoe UI, Arial, sans-serif"><title>How the forest fills</title><desc>Workshop sequence    /    spoilers</desc>
+<rect x="0" y="0" width="1560" height="936" rx="0" fill="#0b1824" stroke="none"/>
+<text x="48" y="53" font-size="16" fill="#6acdc8" font-weight="700" text-anchor="start" letter-spacing="2">01    /    THE HANGING RAIN</text>
+<text x="48" y="108" font-size="39" fill="#eee8d9" font-weight="600" text-anchor="start" letter-spacing="0">How the forest fills</text>
+<text x="1509" y="99" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="end" letter-spacing="0">Workshop sequence    /    spoilers</text>
+<polyline points="48.00,137.00 1512.00,137.00" fill="none" stroke="#324452" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<circle cx="91" cy="210" r="22" fill="#0b1824" stroke="#f3b868" stroke-width="2.5"/>
+<text x="91" y="217" font-size="20" fill="#f3b868" font-weight="700" text-anchor="middle" letter-spacing="0">C</text>
+<text x="134" y="219" font-size="25" fill="#eee8d9" font-weight="600" text-anchor="start" letter-spacing="0">Six turns</text>
+<text x="73" y="503" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">A handle pays one turn to the next weight.</text>
+<text x="73" y="529" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">Bring all three to their brass notch.</text>
+<circle cx="590" cy="210" r="22" fill="#0b1824" stroke="#f3b868" stroke-width="2.5"/>
+<text x="590" y="217" font-size="20" fill="#f3b868" font-weight="700" text-anchor="middle" letter-spacing="0">M</text>
+<text x="633" y="219" font-size="25" fill="#eee8d9" font-weight="600" text-anchor="start" letter-spacing="0">Two measures</text>
+<text x="572" y="503" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">Fill the large vessel. Pour into the small</text>
+<text x="572" y="529" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">one. Empty the small vessel. Repeat the</text>
+<text x="572" y="555" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">pour, fill and pour.</text>
+<circle cx="1082" cy="210" r="22" fill="#0b1824" stroke="#f3b868" stroke-width="2.5"/>
+<text x="1082" y="217" font-size="20" fill="#f3b868" font-weight="700" text-anchor="middle" letter-spacing="0">E</text>
+<text x="1125" y="219" font-size="25" fill="#eee8d9" font-weight="600" text-anchor="start" letter-spacing="0">One outlet</text>
+<text x="1064" y="503" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">An outer elbow turns the fork backwards.</text>
+<text x="1064" y="529" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">Follow both rivulets until the centre</text>
+<text x="1064" y="555" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">points into the stem.</text>
+<polyline points="143.00,279.00 143.00,442.00" fill="none" stroke="#bdcbd1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="104.00,440.00 120.00,440.00" fill="none" stroke="#85b7d4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="104.00,414.00 120.00,414.00" fill="none" stroke="#85b7d4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="104.00,388.00 120.00,388.00" fill="none" stroke="#f3b868" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="104.00,362.00 120.00,362.00" fill="none" stroke="#85b7d4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="104.00,336.00 120.00,336.00" fill="none" stroke="#85b7d4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="104.00,310.00 120.00,310.00" fill="none" stroke="#85b7d4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="104.00,284.00 120.00,284.00" fill="none" stroke="#85b7d4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<rect x="124" y="291" width="38" height="34" rx="6" fill="#604932" stroke="#f3b868"/>
+<text x="143" y="471" font-size="18" fill="#f3b868" font-weight="600" text-anchor="middle" letter-spacing="0">5</text>
+<polyline points="261.00,279.00 261.00,442.00" fill="none" stroke="#bdcbd1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="222.00,440.00 238.00,440.00" fill="none" stroke="#85b7d4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="222.00,414.00 238.00,414.00" fill="none" stroke="#85b7d4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="222.00,388.00 238.00,388.00" fill="none" stroke="#f3b868" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="222.00,362.00 238.00,362.00" fill="none" stroke="#85b7d4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="222.00,336.00 238.00,336.00" fill="none" stroke="#85b7d4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="222.00,310.00 238.00,310.00" fill="none" stroke="#85b7d4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="222.00,284.00 238.00,284.00" fill="none" stroke="#85b7d4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<rect x="242" y="395" width="38" height="34" rx="6" fill="#604932" stroke="#f3b868"/>
+<text x="261" y="471" font-size="18" fill="#f3b868" font-weight="600" text-anchor="middle" letter-spacing="0">1</text>
+<polyline points="379.00,279.00 379.00,442.00" fill="none" stroke="#bdcbd1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="340.00,440.00 356.00,440.00" fill="none" stroke="#85b7d4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="340.00,414.00 356.00,414.00" fill="none" stroke="#85b7d4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="340.00,388.00 356.00,388.00" fill="none" stroke="#f3b868" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="340.00,362.00 356.00,362.00" fill="none" stroke="#85b7d4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="340.00,336.00 356.00,336.00" fill="none" stroke="#85b7d4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="340.00,310.00 356.00,310.00" fill="none" stroke="#85b7d4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="340.00,284.00 356.00,284.00" fill="none" stroke="#85b7d4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<rect x="360" y="421" width="38" height="34" rx="6" fill="#604932" stroke="#f3b868"/>
+<text x="379" y="471" font-size="18" fill="#f3b868" font-weight="600" text-anchor="middle" letter-spacing="0">0</text>
+<rect x="644" y="272" width="108" height="175" rx="10" fill="#0b1824" stroke="#eee8d9"/>
+<rect x="649" y="303" width="98" height="140" rx="7" fill="#286768" stroke="none"/>
+<polyline points="643.00,412.00 753.00,412.00" fill="none" stroke="#bdcbd1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="643.00,377.00 753.00,377.00" fill="none" stroke="#bdcbd1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="643.00,342.00 753.00,342.00" fill="none" stroke="#bdcbd1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="643.00,307.00 753.00,307.00" fill="none" stroke="#f3b868" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="643.00,272.00 753.00,272.00" fill="none" stroke="#bdcbd1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="698" y="472" font-size="18" fill="#eee8d9" font-weight="600" text-anchor="middle" letter-spacing="0">4 / 5</text>
+<rect x="807" y="342" width="108" height="105" rx="10" fill="#0b1824" stroke="#eee8d9"/>
+<rect x="812" y="338" width="98" height="105" rx="7" fill="#286768" stroke="none"/>
+<polyline points="806.00,412.00 916.00,412.00" fill="none" stroke="#bdcbd1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="806.00,377.00 916.00,377.00" fill="none" stroke="#bdcbd1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="806.00,342.00 916.00,342.00" fill="none" stroke="#bdcbd1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="861" y="472" font-size="18" fill="#eee8d9" font-weight="600" text-anchor="middle" letter-spacing="0">3 / 3</text>
+<circle cx="1135" cy="366" r="62" fill="#0b1824" stroke="#f3b868" stroke-width="3"/>
+<polyline points="1135.00,272.00 1135.00,366.00 1200.00,366.00" fill="none" stroke="#6acdc8" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<circle cx="1135" cy="366" r="8" fill="#f3b868" stroke="#f3b868" stroke-width="2"/>
+<circle cx="1266" cy="366" r="62" fill="#0b1824" stroke="#f3b868" stroke-width="3"/>
+<polyline points="1201.00,366.00 1331.00,366.00 1266.00,366.00 1266.00,458.00" fill="none" stroke="#6acdc8" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<circle cx="1266" cy="366" r="8" fill="#f3b868" stroke="#f3b868" stroke-width="2"/>
+<circle cx="1397" cy="366" r="62" fill="#0b1824" stroke="#f3b868" stroke-width="3"/>
+<polyline points="1332.00,366.00 1397.00,366.00 1397.00,272.00" fill="none" stroke="#6acdc8" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<circle cx="1397" cy="366" r="8" fill="#f3b868" stroke="#f3b868" stroke-width="2"/>
+<polyline points="69.00,625.00 1485.00,625.00" fill="none" stroke="#324452" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<circle cx="91" cy="690" r="21" fill="#0b1824" stroke="#6acdc8" stroke-width="2.5"/>
+<text x="91" y="697" font-size="20" fill="#6acdc8" font-weight="700" text-anchor="middle" letter-spacing="0">O</text>
+<text x="134" y="699" font-size="25" fill="#eee8d9" font-weight="600" text-anchor="start" letter-spacing="0">Echo the impacts</text>
+<text x="73" y="768" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">Strike the middle skin, then left, right</text>
+<text x="73" y="794" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">and middle. A miss resets the count and</text>
+<text x="73" y="820" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">plays back every drop.</text>
+<circle cx="590" cy="690" r="21" fill="#0b1824" stroke="#6acdc8" stroke-width="2.5"/>
+<text x="590" y="697" font-size="20" fill="#6acdc8" font-weight="700" text-anchor="middle" letter-spacing="0">G</text>
+<text x="633" y="699" font-size="25" fill="#eee8d9" font-weight="600" text-anchor="start" letter-spacing="0">Cross the bamboo</text>
+<text x="572" y="768" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">Jump to the two stumps, then to the far</text>
+<text x="572" y="794" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">drain. If the vine net catches a fall,</text>
+<text x="572" y="820" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">climb back to the takeoff.</text>
+<circle cx="1082" cy="690" r="21" fill="#0b1824" stroke="#6acdc8" stroke-width="2.5"/>
+<text x="1082" y="697" font-size="20" fill="#6acdc8" font-weight="700" text-anchor="middle" letter-spacing="0">H</text>
+<text x="1125" y="699" font-size="25" fill="#eee8d9" font-weight="600" text-anchor="start" letter-spacing="0">Plant the seed</text>
+<text x="1064" y="768" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">Plant the bronze seed inside the petal</text>
+<text x="1064" y="794" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">ring. Look back for both workshops as the</text>
+<text x="1064" y="820" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">crown unfurls.</text>
+</svg>

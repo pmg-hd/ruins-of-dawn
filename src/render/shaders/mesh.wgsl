@@ -21,6 +21,7 @@ const OUTFIT = 8u;
 const MIRROR = 9u;
 const MASONRY = 10u;
 const BRONZE = 11u;
+const TIMBER = 12u;
 
 struct MaterialU {
     color: vec4f,
@@ -332,6 +333,19 @@ fn surface(in: VsOut) -> Surface {
     let t = textureSample(base_tex, mat_smp, in.uv);
     var s: Surface;
     s.albedo = t.rgb * mat.color.rgb * in.color.rgb;
+    if SHADING == TIMBER {
+        // Follow the local fibres when a plank or an entire basket moves.
+        // The two frequencies are filtered separately before differentiating
+        // the surface so distant roof ridges stay steady while running.
+        let wood = in.uv;
+        let rings = noise(wood * vec2f(0.26,0.043)).gb;
+        let phase = wood.x * 58.0 + 2.3 * rings.x + 0.4 * sin(wood.y * 12.0);
+        let fine = 1.0 - smoothstep(0.44,2.6,fwidth(phase));
+        let streak = 0.5 + 0.5 * sin(phase + 0.5 * sin(phase * 2.0));
+        let split = smoothstep(0.62,0.83,rings.y) * smoothstep(0.74,0.96,streak);
+        let fibre = (0.12 * (streak - 0.5) - 0.44 * split) * fine;
+        s.albedo *= 0.87 + rings.x * 0.28 + fibre;
+    }
     s.alpha = t.a * mat.color.a * in.color.a;
     if VEILED { s.alpha *= 0.42; }
     // Without a glow the second texture holds shading data.
@@ -457,7 +471,11 @@ fn relief(in: VsOut, n: vec3f, v: vec3f, source: Surface, around: vec3f) -> vec3
     let stain = g.water.z + 0.35 + wash * 0.9 + grain.y * 0.16 - p.y;
     let outside = max(g.water_bounds.xy - p.xz, p.xz - g.water_bounds.zw);
     let bank = max(outside.x, outside.y);
-    let wet = smoothstep(-0.33, 0.35, stain) * (1.0 - smoothstep(0.0, 3.1, bank));
+    var wet = smoothstep(-0.33, 0.35, stain) * (1.0 - smoothstep(0.0, 3.1, bank));
+    if SHADING == TIMBER {
+        let drip = noise(uv * vec2f(0.17,0.014)).r;
+        wet = max(wet, 0.52 * smoothstep(0.57, 0.84, wash + 0.26 * (drip - 0.4)));
+    }
     let submerged_depth = g.water.w - p.y;
     let below = smoothstep(-0.05, 0.28, submerged_depth) * (1.0 - smoothstep(0.0, 0.15, bank));
     let moss = smoothstep(0.48, 0.73, wash + 0.2 * (grain.x - 0.5)) * wet;
@@ -636,7 +654,7 @@ fn shade(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
         if in.extra.x > 0.5 { around = max(around, vec4f(0.62, 0.66, 0.74, 0.0)); }
         around = vec4f(kept_hue(around.rgb, s.albedo), around.w);
     }
-    if SHADING == MASONRY || SHADING == BRONZE { c = relief(in, n, v, s, around.rgb); }
+    if SHADING == MASONRY || SHADING == BRONZE || SHADING == TIMBER { c = relief(in, n, v, s, around.rgb); }
     else if SHADING == TOON {
         if SKINNED { c = skin_or_cloth(in, n, v, s); } else { c = toon(in, n, v, s, around.rgb); }
     } else if SHADING == SKIN || SHADING == OUTFIT { c = skin_or_cloth(in, n, v, s); }
@@ -676,7 +694,7 @@ fn shade(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
     // Winding is reversed for mirrored instances, so trust the view direction instead of `front` alone.
     var n = normalize(in.normal);
     if !front && dot(n, v) < 0.0 { n = -n; }
-    if SHADING == MASONRY || SHADING == BRONZE { n = relief_normal(in, n, s); }
+    if SHADING == MASONRY || SHADING == BRONZE || SHADING == TIMBER { n = relief_normal(in, n, s); }
     var c = shade(in, n, v, s) + s.emissive + burn;
     c = mix(c, vec3f(1.6, 1.5, 1.45), clamp(in.fx.x, 0.0, 1.0) * 0.8);
     if SIMPLE && !SKINNED {

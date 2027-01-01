@@ -1,258 +1,411 @@
-# Full controller replay. SUNS=2 takes both detours.
-wait 175
-# A
-# AB
-go 136.00 27.00
-go 152.00 54.00
-go 168.00 81.00
-go 184.00 108.00
-go 200.00 135.00
-branch 0
-# BK
-go 222.50 112.50
-go 245.00 90.00
-go 267.50 67.50
-go 290.00 45.00
-go 312.50 22.50
-go 335.00 0.00
-go 339.25 0.00
-use 75
+# The hanging rain. The solution can start with either of the two feeders.
+wait 253
+shot fern
+go -7 -36
+go -11 -24
+go -4 -14
+shot fig
+go 0 0
+face 61 0 20
+shot arch
+branch 1
+# Reassemble the fork on the first visit. It runs the basket even
+# before the second feeder is charged. The fig must stay closed.
+go 16 0
+go 27.45 -7.46
+go 43 -2.15
+go 52 0
+go 56.23 0
+use 115
 check Sluice
-go 335.00 0.00
-# KD
-go 345.00 31.67
-go 355.00 63.33
-go 365.00 95.00
-fight 490
-go 365.00 95.00
-go 384.00 95.00
-dive 391.00 95.00
-wait 110
-go 397.00 95.00
-go 398.25 95.00
-use 75
+go 52 0
+go 52 20
+go 52 37
+fight 552
+go 52 50
+go 62.51 50
+shot ford
+go 69.2 46
+dive 83.5 46
+wait 105
+shot pool
+go 85.59 54
+hold 154 100 54 dive @103=fan
+go 98.5 54
+wait 35
+go 105.91 50
+go 109.68 50
+shot catch
+use 107
 check ScreenOff
-go 394.00 95.00
-dive 385.50 95.00
-wait 110
-go 380.00 95.00
-go 365.00 95.00
-# DM
-go 365.00 125.00
-go 365.00 155.00
-go 365.00 185.00
-go 369.25 185.00
-use 75
+go 100.43 54
+dive 85.34 54
+wait 106
+go 82.91 46
+hold 168 69 46 dive @85=eel
+go 71 46
+wait 45
+go 62.15 50
+go 52 50
+go 52 70
+go 52 89
+fight 465 @36=dart
+go 52 100
+go 55.65 103.32
+use 40
+absent Reed
+go 55.65 96.68
+use 66
+go 55.65 100
+use 61
+shot measures
+go 55.65 103.32
+use 52
+go 55.65 100
+use 52
+go 55.65 96.68
+use 64
+absent Reed
+go 55.65 100
+use 83
 check Reed
-go 365.00 185.00
-# MD
-go 365.00 155.00
-go 365.00 125.00
-go 365.00 95.00
-# DK
-go 355.00 63.33
-go 345.00 31.67
-go 335.00 0.00
-# KB
-go 312.50 22.50
-go 290.00 45.00
-go 267.50 67.50
-go 245.00 90.00
-go 222.50 112.50
-go 200.00 135.00
-# BJ
-go 171.00 128.00
-go 142.00 121.00
-go 113.00 114.00
-go 84.00 107.00
-go 55.00 100.00
-fight 490
-go 55.00 100.00
-go 50.75 100.00
-use 75
-check Weir
-go 55.00 100.00
-# JC
-go 51.25 130.00
-go 47.50 160.00
-go 43.75 190.00
-go 40.00 220.00
-go 44.25 220.00
-use 75
-check Tension
-go 40.00 220.00
-# CL
-go 46.00 247.00
-go 52.00 274.00
-go 58.00 301.00
-go 64.00 328.00
-go 70.00 355.00
-go 70.00 359.25
-use 75
-check Cable
-go 70.00 355.00
-# LE
-go 98.00 346.00
-go 126.00 337.00
-go 154.00 328.00
-go 182.00 319.00
-branch 12
-# BJ
-go 171.00 128.00
-go 142.00 121.00
-go 113.00 114.00
-go 84.00 107.00
-go 55.00 100.00
-fight 490
-go 55.00 100.00
-go 50.75 100.00
-use 75
-check Weir
-go 55.00 100.00
-# JC
-go 51.25 130.00
-go 47.50 160.00
-go 43.75 190.00
-go 40.00 220.00
-branch 12
-go 27.00 220.00
-go 40.00 220.00
-branch 12
-go 44.25 220.00
-use 75
-check Tension
-go 40.00 220.00
-# CL
-go 46.00 247.00
-go 52.00 274.00
-go 58.00 301.00
-go 64.00 328.00
-go 70.00 355.00
-go 70.00 359.25
-use 75
-check Cable
-go 70.00 355.00
-# LC
-go 64.00 328.00
-go 58.00 301.00
-go 52.00 274.00
-go 46.00 247.00
-go 40.00 220.00
-# CK
-go 57.00 193.70
-go 74.00 167.40
-go 91.00 141.10
-go 108.00 114.80
-go 125.00 88.50
-go 142.00 62.20
-go 159.00 35.90
-go 176.00 9.60
-go 193.00 -16.70
-go 210.00 -43.00
-go 241.25 -32.25
-go 272.50 -21.50
-go 303.75 -10.75
-go 335.00 0.00
-go 339.25 0.00
-use 75
-check Sluice
-go 335.00 0.00
-# KD
-go 345.00 31.67
-go 355.00 63.33
-go 365.00 95.00
-fight 490
-go 365.00 95.00
-go 384.00 95.00
-dive 391.00 95.00
-wait 110
-go 397.00 95.00
-go 398.25 95.00
-use 75
-check ScreenOff
-go 394.00 95.00
-dive 385.50 95.00
-wait 110
-go 380.00 95.00
-go 365.00 95.00
-# DM
-go 365.00 125.00
-go 365.00 155.00
-go 365.00 185.00
-go 369.25 185.00
-use 75
-check Reed
-go 365.00 185.00
-# ME
-go 339.17 205.83
-go 313.33 226.67
-go 287.50 247.50
-go 261.67 268.33
-go 235.83 289.17
-branch 012
-go 210.00 310.00
-go 210.00 314.25
-use 75
+shot turn
+go 52 100
+go 21 100
+go 0 100
+shot splitter
+go -3.32 103.56
+use 51
+use 52
+shot fork
+go 3.32 103.56
+use 52
+use 51
+use 52
+go 0 103.56
+use 63
+absent Filled
+use 106
 check ForkSet
-go 210.00 310.00
-# EB
-go 208.33 280.83
-go 206.67 251.67
-go 205.00 222.50
-go 203.33 193.33
-go 201.67 164.17
-go 200.00 135.00
-# BN
-go 220.00 152.50
-go 240.00 170.00
-go 260.00 187.50
-go 280.00 205.00
-go 280.00 209.25
-use 75
-check Perch
-go 280.00 205.00
-# NF
-go 309.46 218.60
-go 338.92 232.19
-swing 350.63 237.60
-go 380.31 251.30
-go 410.00 265.00
-branch 2
-go 397.00 265.00
-go 410.00 265.00
+absent Filled
+go 0 100
+go 18 100
+go 18 93.58
+wait 70
+go 18 87
+wait 624 @301=early
+landed 16
+go 18 4
+go 18 -2.34
+go 8 -2.34
+go 0 0
+
 branch 012
-# FO
-go 435.00 283.75
-go 460.00 302.50
-go 485.00 321.25
-go 510.00 340.00
-go 514.25 340.00
-use 75
+go -18 0
+go -27 0
+shot brook
+go -42 0
+fight 535 @47=beetle
+go -52 0
+go -57.21 0
+use 102
+check Weir
+shot teeth
+go -52 0
+go -52 18
+go -52 31
+go -52 50
+shot mill
+go -55.43 53.32
+use 50
+absent Tension
+go -55.43 46.68
+use 48
+use 49
+use 49
+shot transfer
+go -55.43 50
+use 54
+absent Tension
+use 98
+check Tension
+shot knot
+go -52 50
+branch 12
+go -52 43.83
+go -59 43.83
+go -66.37 43.83
+shot wheel
+jump -70.29 43.83
+go -73 43.83
+go -73 45
+shot drum_sun
+go -73 43.83
+go -69.87 43.83
+jump -65.97 43.83
+go -59 43.83
+go -52 43.83
+go -52 50
+branch 012
+go -52 65
+go -52 72.29
+shot claw
+miss
+go -52 75.2
+wait 64
+wait 38 dive
+wait 20
+landed 17.63
+shot tumble
+go -52 72.14
+wait 43
+landed 22
+go -52 70
+go -52 72.29
+branch 012
+swing -52 84.3
+go -52 100
+go -52 104.18
+use 153
+check Cable
+shot crane
+go -52 100
+branch 02
+go -52 90
+go -52 83.72
+swing -52 71.84
+go -52 50
+go -40 48
+shot basket
+go -35 48
+wait 645 @332=ride
+landed 8
+go 43 12
+go 52 0
+go 56.23 0
+use 115
+check Sluice
+go 52 0
+go 52 20
+go 52 37
+fight 552
+go 52 50
+go 62.51 50
+shot ford
+go 69.2 46
+dive 83.5 46
+wait 105
+shot pool
+go 85.59 54
+hold 154 100 54 dive @103=fan
+go 98.5 54
+wait 35
+go 105.91 50
+go 109.68 50
+shot catch
+use 107
+check ScreenOff
+go 100.43 54
+dive 85.34 54
+wait 106
+go 82.91 46
+hold 168 69 46 dive @85=eel
+go 71 46
+wait 45
+go 62.15 50
+go 52 50
+go 52 70
+go 52 89
+fight 465 @36=dart
+go 52 100
+go 55.65 103.32
+use 40
+absent Reed
+go 55.65 96.68
+use 66
+go 55.65 100
+use 61
+shot measures
+go 55.65 103.32
+use 52
+go 55.65 100
+use 52
+go 55.65 96.68
+use 64
+absent Reed
+go 55.65 100
+use 83
+check Reed
+shot turn
+go 52 100
+go 21 100
+go 0 100
+shot splitter
+go -3.32 103.56
+use 51
+use 52
+shot fork
+go 3.32 103.56
+use 52
+use 51
+use 52
+go 0 103.56
+use 63
+absent Filled
+use 138
+check ForkSet
+branch 1
+go -32 100
+go -21 100
+go 0 100
+branch 012
+check Filled
+shot rise
+wait 107
+shot unfurl
+go 0 100
+go 18 100
+go 18 93.58
+branch 1
+go 18 91.45
+wait 588
+branch 02
+wait 70
+branch 012
+go 18 87
+wait 624 @301=spill
+landed 16
+go 18 4
+go 18 -2.34
+go 8 -2.34
+go 0 0
+go 0 18
+shot leaves
+go 0 24
+go 1.91 28.42
+go 0 32.89
+go 0 40.98
+fight 466
+go 0 50
+go -4.21 50
+use 112
+check Perch
+shot perch
+go 0 50
+go 0 67
+go 0 75.3
+swing 0 87
+go 0 100
+shot blooms
+branch 2
+go 0 96
+go -8 96
+go -18.1 96
+go -18.1 104
+shot purple
+go -18.1 96
+go -8 96
+go 0 96
+go 0 100
+branch 012
+face 48 0 118
+shot greenhouse
+go 0 117.3
+shot vine
+swing 0 129.2
+go 0 141.89
+shot enclave
+go 0 150
+go -5.46 150
+use 254 @92=listen
+go 3.32 153.37
+use 247 @135=error
+absent Beat
+go 0 153.37
+use 42
+go -3.32 153.37
+use 42
+go 3.32 153.37
+use 45
+go 0 153.37
+use 101
 check Beat
-go 510.00 340.00
-# OG
-go 485.00 357.50
-go 460.00 375.00
-go 435.00 392.50
-go 410.00 410.00
-go 410.00 414.25
-use 75
+shot drum
+go 0 150
+go 22 150
+go 52 150
+shot organ
+go 52 159.88
+shot stems
+miss
+go 52 162.14
+wait 60
+wait 37 dive
+wait 31
+landed 39.13
+shot net
+go 52 159.53
+wait 58
+landed 45
+go 52 156
+go 52 159.88
+branch 012
+jump 53.02 164.01
+go 52.5 165.92
+jump 51.33 169.81
+go 50.87 171.98
+jump 52 175.93
+go 52 177.6
+use 119
 check FarDrain
-go 410.00 410.00
-go 414.25 410.00
-use 75
+absent Pawl
+go 55 176.54
+go 57 176.28
+go 57 158.2
+go 54 158.2
+go 54 155.04
+go 54 156.29
+go 56 156.29
+go 56 155.54
+face 41 56 140
+use 25
+hold 394 56 140 @225=stopper
+use 130
 check NearStop
-go 410.00 410.00
-# GH
-go 381.67 410.83
-go 353.33 411.67
-go 325.00 412.50
-go 296.67 413.33
-go 268.33 414.17
-go 240.00 415.00
-go 240.00 419.25
-use 75
+check Pawl
+shot released
+go 52 150
+go 48 147
+go 48 130
+go 48 100
+go 52 100
+shot crown
+go 52 95.78
+use 162
 check BronzeSeed
-go 240.00 415.00
-go 247.00 415.00
-use 90
+branch 2
+go 52 100
+go 48 105
+go 43 105
+go 38.75 105
+wait 450 @218=descend
+landed 24
+go 10.61 105
+go 15.1 105
+wait 450 @228=climb
+landed 49
+go 43 105
+go 49 105
+go 52 100
+go 53.42 97.08
+branch 012
+go 53.4 96.16
+go 56 93
+shot seed
+use 135
+shot sprout
+wait 247
+shot rain
+wait 185
+shot garden
+wait 123

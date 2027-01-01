@@ -159,6 +159,20 @@ pub fn materials(gpu: &Gpu, r: &mut Renderer, chapter: Chapter) -> BTreeMap<Mat,
             };
             return (m, Material { shading, color: tone.extend(1.), emissive: d.emissive * 0.15, ..d });
         }
+        if chapter == Chapter::Canopy {
+            let (tone, shading) = match m {
+                Mat::Wood => (vec3(1., 0.92, 0.73), Shading::Timber),
+                Mat::Stone => (vec3(0.76, 0.82, 0.66), Shading::Masonry),
+                Mat::StoneDeep => (vec3(0.49, 0.65, 0.57), Shading::Masonry),
+                Mat::Rock => (vec3(0.68, 0.74, 0.67), Shading::Masonry),
+                Mat::Paving => (vec3(0.9, 0.84, 0.64), Shading::Masonry),
+                Mat::PavingDeep => (vec3(0.32, 0.56, 0.53), Shading::Masonry),
+                Mat::Gold => (vec3(0.86, 0.53, 0.32), Shading::Bronze),
+                Mat::Trim => (vec3(1., 0.83, 0.56), Shading::Bronze),
+                _ => return (m, d),
+            };
+            return (m, Material { shading, color: tone.extend(1.), emissive: d.emissive * 0.12, ..d });
+        }
         // Sandstone instead of the pale stone of the mountains.
         let (color, shade) = match m {
             // Pale stone of the coast in the evening sun.

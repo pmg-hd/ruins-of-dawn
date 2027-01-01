@@ -36,10 +36,41 @@ fn lever(w: &World, sets: Flag) -> u32 {
     w.level.levers.iter().find(|l| l.sets == sets).expect("a lever").usable
 }
 
+// A stacked plan must match the actual save indices and the boxes
+// that can fire on each floor, including the short vertical extent.
+fn check_survey(level: &Level, plan: &serde_json::Value) {
+    use super::build::Action;
+    let survey = &plan["survey"];
+    let order = survey["order"].as_array().unwrap();
+    assert_eq!(order.len(), level.checkpoints.len());
+    let radius = survey["radius"].as_f64().unwrap() as f32;
+    let height = survey["halfHeight"].as_f64().unwrap() as f32;
+    let half = vec3(radius, height, radius);
+    for (id, c) in order.iter().zip(&level.checkpoints) {
+        let room = &plan["rooms"][id.as_str().unwrap()];
+        let [east, south, up] = ["x", "y", "z"].map(|k| room[k].as_f64().unwrap() as f32);
+        assert_eq!(c.pos, vec3(east, up, -south), "checkpoint {id}");
+        if c.id == 0 {
+            continue;
+        }
+        let zone = level.triggers.iter()
+            .find(|t| matches!(t.act, Action::Checkpoint(n) if n == c.id)).unwrap().zone;
+        assert_eq!(zone.lo, c.pos - half, "lower bound of {id}");
+        assert_eq!(zone.hi, c.pos + half, "upper bound of {id}");
+    }
+}
+
 #[test]
 fn checkpoints_stand_on_solid_ground() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/docs/campaign/campaign.json");
+    let sheets: Vec<serde_json::Value> = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     for chapter in Chapter::ALL {
         let (mut w, mut ph) = world_of(chapter);
+        for plan in sheets.iter().filter(|p| p["survey"]["halfHeight"].is_number()) {
+            if Chapter::from_code(plan["chapter"].as_str().unwrap()).unwrap() == chapter {
+                check_survey(&w.level, plan);
+            }
+        }
         let list = w.checkpoints.clone();
         assert!(list.len() >= 7);
         for (k, c) in list.iter().enumerate() {
@@ -479,7 +510,23 @@ fn feeder_progress_survives_a_reload_without_opening_the_other_wing() {
         world.use_item(control(&world, None), &mut events);
         assert!(!world.achieved(award));
         assert!(!events.iter().any(|e| matches!(e, Event::RelicTaken)));
-        world.use_item(control(&world, Some(remaining)), &mut events);
+        if chapter == Chapter::Canopy {
+            for flag in [Weir, Sluice, ScreenOff, Tension, Cable] {
+                assert_eq!(world.level.rotors.iter().filter(|r| r.drive == flag).count(), 1);
+            }
+            let taps: Vec<_> = world.usables.iter()
+                .filter(|u| matches!(u.kind, UseKind::Device(d) if d.sets == Some(remaining))).map(|u| u.id).collect();
+            assert_eq!(taps.len(), 3);
+            // Empty, fill, transfer. Even five full measures leave the branch shut.
+            for i in [2, 0, 1, 2, 1, 0] {
+                world.use_item(taps[i], &mut events);
+                world.update(1. / 60., &mut ph, pos, 0, &mut events);
+                assert!(!world.achieved(remaining) && !world.achieved(join));
+            }
+            world.use_item(taps[1], &mut events);
+        } else {
+            world.use_item(control(&world, Some(remaining)), &mut events);
+        }
         world.update(1. / 60., &mut ph, pos, 0, &mut events);
         assert!(world.achieved(join));
         let deeds = world.deeds();

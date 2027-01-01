@@ -316,6 +316,12 @@ impl World {
         if let Some(models) = self.level.shoal {
             super::lagoon::animate(models, t, &self.state.flags, |id, p, q| put(s.models[id], p, q));
         }
+        if let Some(garden) = &self.level.garden {
+            garden.draw(&self.state.rain, t, &self.state.flags, |id,p,q| put(s.models[id],p,q));
+            if let Some(b) = self.level.pools.first() {
+                f.waterline = Some((b.hi.y, b.hi.y, vec4(b.lo.x,b.lo.z,b.hi.x,b.hi.z)));
+            }
+        }
         if let Some(instruments) = &self.level.instruments {
             if let Some((id,_)) = self.level.well {
                 let top = self.level.pools[id].hi.y;
@@ -473,7 +479,7 @@ impl World {
         }
         let eye = f.camera.eye;
         if self.level.chapter==Chapter::Canopy && self.state.has(super::Flag::BronzeSeed) {
-            super::canopy::rain(f);
+            super::canopy::rain(f, &self.state.rain);
         } else if self.level.chapter==Chapter::Pass {
             super::pass::weather(f,&self.state.flags);
         }

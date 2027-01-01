@@ -579,7 +579,11 @@ impl Game {
             kaia.head_fwd = xf.transform_vector3(kaia.head_fwd);
             f.skinned.push(kaia);
             f.player_pos = xf.transform_point3(self.player.pos);
-            f.particles.clear();
+            // The living crown casts its pollen into the rain above
+            // the ravine. Both effects are drawn in world space.
+            if self.world.chapter() != Chapter::Canopy {
+                f.particles.clear();
+            }
             return f;
         }
         if self.world.on_watch() {

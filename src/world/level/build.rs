@@ -927,6 +927,7 @@ pub struct Level {
     pub drum: Option<super::keep::Drum>,
     pub shoal: Option<(usize,usize)>,
     pub instruments: Option<super::orrery::Instruments>,
+    pub(crate) garden: Option<super::canopy::Garden>,
     pub molds: Option<super::basalt::Molds>,
     pub stock: Option<super::mine::Stock>,
     pub well: Option<(usize,usize)>,

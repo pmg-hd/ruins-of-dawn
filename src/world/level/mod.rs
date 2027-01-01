@@ -10,7 +10,8 @@ pub mod sky;
 
 mod gears;
 pub mod heights;
-mod canopy;
+pub(crate) mod canopy;
+mod craft;
 mod pass;
 pub(crate) mod roots;
 pub(crate) mod mine;

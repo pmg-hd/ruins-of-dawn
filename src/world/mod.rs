@@ -303,17 +303,18 @@ impl World {
     }
 
     pub fn on_watch(&self)->bool {self.state.bells.on_watch()}
-    pub fn cutaway(&self)->bool { self.state.bells.showing() || self.state.scales.showing() || self.state.optics.looking() }
-    pub fn passage(&self)->Option<Mat4> { self.state.bells.voyage().or_else(|| self.state.optics.passage()) }
+    pub fn cutaway(&self)->bool { self.state.bells.showing() || self.state.scales.showing() || self.state.optics.looking() || self.state.rain.looking() }
+    pub fn passage(&self)->Option<Mat4> { self.state.bells.voyage().or_else(|| self.state.optics.passage()).or_else(|| self.state.rain.passage()) }
     pub fn direct_view(&self, camera:&mut Camera, reduced_motion:bool) {
         self.state.bells.view(camera,reduced_motion);
         self.state.scales.view(camera, reduced_motion);
         self.state.optics.view(camera, reduced_motion);
+        self.state.rain.view(camera, reduced_motion);
     }
     pub fn steering(&mut self, i:&Input) -> bool {
         self.state.bells.steer(i);
         self.state.optics.release(i);
-        self.state.bells.sailing() || self.state.optics.passage().is_some() || self.state.scales.steer(i)
+        self.state.rain.steer(i) || self.state.bells.sailing() || self.state.optics.passage().is_some() || self.state.scales.steer(i)
     }
     pub fn achieved(&self, flag: Flag) -> bool {
         self.state.has(flag)

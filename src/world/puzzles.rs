@@ -28,6 +28,7 @@ pub(super) struct State {
     pub bearing: f32,
     pub well_time: f32,
     pub optics: super::level::orrery::Optics,
+    pub rain: super::level::canopy::Rain,
     pub kiln: super::level::basalt::Kiln,
     pub traffic: super::level::mine::Traffic,
     pub scales: super::level::necropolis::Scales,
@@ -130,6 +131,7 @@ impl State {
         self.flags.contains(&f)
     }
     pub fn platform(&self, m: &Mover) -> Vec3 {
+        if let Some(at) = self.rain.position(m) { return at; }
         if m.requires == Some(Flag::TrackShoe) {
             return self.optics.car.position();
         }
@@ -169,6 +171,10 @@ impl World {
         if self.level.molds.is_some() {
             if self.state.has(Flag::SaltFlap) { self.state.well_time = (self.state.well_time - dt).max(4.); }
             self.state.kiln.tick(self.state.time, dt, player, ev);
+        }
+        if self.level.garden.is_some() {
+            self.state.rain.tick(dt, player, &self.state.flags, ev);
+            self.objective = super::level::canopy::objective(&self.state.flags);
         }
         if self.level.instruments.is_some() {
             self.state.optics.tick(dt, ev);
@@ -381,7 +387,15 @@ impl World {
             }
         }
         let Some((flag, for_good)) = self.level.rules.plates else { return };
-        let rail_ready = flag != Flag::TrackShoe || self.state.has(Flag::StarDisk);
+        let rail_ready = match flag {
+            Flag::TrackShoe => self.state.has(Flag::StarDisk),
+            // Standing on the drain makes it dip, but only the stopper
+            // can hold it shut after the player walks away.
+            Flag::NearStop => self.state.has(Flag::Beat) && self.blocks.iter().any(|b| {
+                self.level.plates.iter().any(|p| flat_distance(p.pos,b.pos) < ON_PLATE)
+            }),
+            _ => true,
+        };
         if held == self.level.plates.len() && rail_ready {
             self.state.flags.insert(flag);
         } else if !for_good.is_some_and(|f| self.state.has(f)) {
@@ -522,6 +536,9 @@ impl World {
                 }
                 UseKind::Device(d) if self.level.molds.is_some() => u.enabled = self.state.kiln.ready(d, flags),
                 UseKind::Device(d) if self.level.chapter == crate::chapter::Chapter::Lagoon => u.enabled = super::level::lagoon::ready(d, flags),
+                UseKind::Device(d) if self.level.garden.is_some() => {
+                    u.enabled = d.ready(flags) && self.state.rain.passage().is_none();
+                }
                 UseKind::Device(d) if d.prompt == super::level::orrery::CAR_BRAKE => {
                     u.pos = self.state.optics.car.switch();
                     u.enabled = d.ready(flags) && self.state.optics.car.docked();
@@ -569,6 +586,11 @@ impl World {
             }
             UseKind::Device(d) if self.level.molds.is_some() => {
                 if self.state.kiln.operate(d, u.pos, &mut self.state.flags, ev) {
+                    ev.push(Event::Progress(self.state.checkpoint));
+                }
+            }
+            UseKind::Device(d) if self.level.garden.is_some() => {
+                if self.state.rain.operate(d, u.pos, &mut self.state.flags, ev) {
                     ev.push(Event::Progress(self.state.checkpoint));
                 }
             }
@@ -629,6 +651,7 @@ impl World {
     }
 
     pub(crate) fn block_latched(&self, id: u32) -> bool {
+        if self.level.garden.is_some() { return self.state.has(Flag::NearStop); }
         if self.level.instruments.is_some() { return self.state.has(Flag::TrackShoe); }
         self.level.chapter == crate::chapter::Chapter::Necropolis
             && [Flag::DartOne, Flag::DartTwo].get(id as usize).is_some_and(|f| self.state.has(*f))
@@ -728,6 +751,7 @@ impl World {
             if s.has(Flag::PumpDrain) { 4. } else { 6. }
         } else if s.has(Flag::CitySeal) { 6. } else { 0. };
         s.optics.restore(&s.flags);
+        s.rain.restore(&s.flags);
         s.kiln.reset(&s.flags);
         s.bells.reset(&s.flags, &s.taken);
         s.scales.reset(&s.flags);

@@ -3,147 +3,147 @@
     "id": "01",
     "chapter": "canopy",
     "title": "The Hanging Rain",
-    "goal": "Bring rain back to a canopy garden to float its missing staircase.",
+    "goal": "Bring both streams through the fig, play the rain and plant the bronze seed above the orchid garden.",
     "rooms": {
       "A": {
-        "name": "Fern Steps",
-        "x": 120,
-        "y": 445,
-        "z": 6,
+        "name": "Fern steps",
+        "x": 0,
+        "y": 52,
+        "z": 7,
         "tags": [],
-        "brief": "Walk under a leaking trough. A fallen pod lands in a stone cup and a little stair tips down. Let the player remove the pod and cross on roots either way. Frame the same cup shape high above the clearing."
+        "brief": "Descend into a fern hollow. The open upper crown stays in view as the trail curls left along the stream."
       },
       "B": {
-        "name": "Empty Crown",
-        "x": 200,
-        "y": 310,
+        "name": "Heart of the fig",
+        "x": 0,
+        "y": 0,
         "z": 10,
         "tags": [
           "CP"
         ],
-        "brief": "A dry circular stair hangs folded over a shallow pool. Follow the western roots via J to the mill, or head southeast via K to the ford. A canopy opening frames the orchid span beyond N."
+        "brief": "Inspect the broken leaf stair. Follow the orange wheelhouse west or the lower reed bank east. Look for this hollow again from the hanging basket."
       },
       "C": {
-        "name": "Root Mill",
-        "x": 40,
-        "y": 225,
-        "z": 24,
+        "name": "The six turns",
+        "x": -52,
+        "y": -50,
+        "z": 19,
         "tags": [
           "Sun"
         ],
-        "brief": "Climb around the stationary wheel via three broken paddles. Roll the vine spool into its cradle to tension the upper feeder. A paddle moves, exposing the ascent to L. Keep a fixed ladder on the axle for the reverse trip."
+        "brief": "Three rope drums share six turns. Move a turn to the next drum, keeping all three weights level with the brass collars before taking the vine."
       },
       "D": {
-        "name": "Eel Ford",
-        "x": 365,
-        "y": 350,
-        "z": 4,
+        "name": "Eel screen",
+        "x": 52,
+        "y": -50,
+        "z": 8,
         "tags": [
           "W",
           "!",
           "Grass",
           "Fauna"
         ],
-        "brief": "Swim under the root fan to a light shaft. Pull the reed screen off the intake from its dry back. Ride the slow eddy to a stair toward M or return through the clear grate to K."
+        "brief": "Look from the lily bank for the fanned grille. Dive beneath two arches with a breath between them. Rise on the far side to free the screen."
       },
       "E": {
-        "name": "Splitter",
-        "x": 210,
-        "y": 135,
-        "z": 32,
+        "name": "Split leaf",
+        "x": 0,
+        "y": -100,
+        "z": 24,
         "tags": [
           "CP",
           "P"
         ],
-        "brief": "Turn a forked stone lip on the terrace with both feed mouths in view. Trace an empty line toward L or M. When the basin fills a spillway lowers the return cradle to B."
+        "brief": "Test an outer gear and watch the centre counterrotate. Feed both branches into one downward spout. The tuned fork calls a basket even on a dry side."
       },
       "F": {
-        "name": "Orchid Span",
-        "x": 410,
-        "y": 180,
-        "z": 46,
+        "name": "Orchid house",
+        "x": 0,
+        "y": -100,
+        "z": 33,
         "tags": [
           "Hk",
           "Sun"
         ],
-        "brief": "From the newly exposed anchor near N swing to a broad orchid shelf over a canopy pool. Wait for the spray to clear the second hook and land on the tiled balcony. A miss lands on a net above the pool beside its recovery ladder."
+        "brief": "Follow the ribs over the distributor. Check the shaded side of the greenhouse for an inspection stair before the next swing."
       },
       "G": {
-        "name": "Rain Organ",
-        "x": 410,
-        "y": 35,
-        "z": 55,
+        "name": "Reed organ",
+        "x": 52,
+        "y": -150,
+        "z": 45,
         "tags": [
           "CP"
         ],
-        "brief": "Three bamboo drains feed a rocking bridge. Stand beneath the eaves to see which end sinks. Open the drain above the far end and block the near one. Cross once the far tip rests on the stone sill and a pawl catches."
+        "brief": "Follow the bronze run to the far basin. Cross the two staggered bamboo stumps and release the drain. Return on the side walk and slide the stopper into the near ring."
       },
       "H": {
-        "name": "Seed Vault",
-        "x": 240,
-        "y": 30,
-        "z": 61,
+        "name": "Crown nursery",
+        "x": 52,
+        "y": -100,
+        "z": 49,
         "tags": [],
-        "brief": "Take the bronze seed from the root cage. Run down the dry side of the overflow as rain starts. Kick down a vine to E before stepping through the fern arch."
+        "brief": "Collect the bronze seed. The narrow basket returns to the lower distributor. Plant the seed at the heart of the flower for the rise above the forest."
       },
       "J": {
-        "name": "Brook Teeth",
-        "brief": "Walk up alternating bands of pebble and grass. Sluice teeth pulse in threes. Slide beneath the dry last tooth to drive a retaining peg. The peg locks the passage open and frees the mill brake at C. A ditch returns to the approach.",
+        "name": "Spill mill",
+        "brief": "Read the turning vanes through the roots. Pass the antlered beetle in the grass and release the western headrace.",
         "tags": [
           "!"
         ],
-        "x": 55,
-        "y": 345,
-        "z": 16
+        "x": -52,
+        "y": 0,
+        "z": 13
       },
       "K": {
-        "name": "Bittern Hide",
-        "brief": "Follow reed tips upstream past a heron blind. Crawl in the tall grass behind the tipping bucket. Stand on the counterweight and flip the intake latch during its pause. The released bucket jams against the stop. A mud ramp skirts its sweep.",
+        "name": "Sedge gate",
+        "brief": "Push through two stands of reeds to a horizontal paddle wheel. Release its bucket to cross the marsh.",
         "tags": [
           "Grass",
           "Fauna",
           "CP"
         ],
-        "x": 335,
-        "y": 445,
+        "x": 52,
+        "y": 0,
         "z": 8
       },
       "L": {
-        "name": "Crown Crane",
-        "brief": "From a fork in the fig tree, follow the taut spool line from C. Climb the moving counterweight, swing to its far axle and put the cable over the grooved wheel. A hanging net leads to a ladder on the trunk. The axle remains parked. The hollow trunk route to K spans a saddle south of B. Return to C by the downhill chute.",
+        "name": "Cable loft",
+        "brief": "Swing over the west race and engage the cable. Cross to the distributor or take the lower basket east from the mill.",
         "tags": [],
-        "x": 70,
-        "y": 90,
-        "z": 39
+        "x": -52,
+        "y": -100,
+        "z": 26
       },
       "M": {
-        "name": "Reed Terrace",
-        "brief": "See two channels below the spill. Trace the clear one back to the screen in D. Push a float into its mouth and climb the buoyant raft to fix it under a bamboo elbow. The raft rises a permanent handrail beside the spill.",
+        "name": "The two measures",
+        "brief": "Read the bands on two planters. Use the five and three measures to lift the float to its brass stop.",
         "tags": [
           "Fauna",
           "CP"
         ],
-        "x": 365,
-        "y": 260,
-        "z": 22
+        "x": 52,
+        "y": -100,
+        "z": 21
       },
       "N": {
-        "name": "Nest Balcony",
-        "brief": "From the raised stair, pass behind the waterfall to a slab with three worn claw marks. Push its other end down to expose a fixed anchor on the orchid route. An outer root ramp rises back to the hinge. Keep the anchor visible through mist.",
+        "name": "Hornbill perch",
+        "brief": "Climb the unfolding stair through the fig. Find cover from the ranged beetle and release the perch for the high crossing.",
         "tags": [],
-        "x": 280,
-        "y": 240,
-        "z": 38
+        "x": 0,
+        "y": -50,
+        "z": 26
       },
       "O": {
-        "name": "Drummer Fig",
-        "brief": "Climb the inside of a hollow trunk. Compare an open flute and a plugged one. Unplug the high reed and watch the drum on the near side dip, exposing the organ linkage at G. Step out onto the old bark walkway.",
+        "name": "The four drops",
+        "brief": "Use the side lever to play the rain. Watch each skin dip and repeat the four impacts on the three drums. A missed strike replays the demonstration.",
         "tags": [
           "CP"
         ],
-        "x": 510,
-        "y": 105,
-        "z": 50
+        "x": 0,
+        "y": -150,
+        "z": 39
       }
     },
     "links": [
@@ -168,7 +168,7 @@
     "awards": {
       "C": "tension",
       "D": "screen",
-      "E": "fill",
+      "E": "fork",
       "G": "pawl",
       "H": "seed",
       "J": "weir",
@@ -179,10 +179,9 @@
       "O": "beat"
     },
     "requires": {
-      "E": "cable+reed+tension+screen",
       "GH": "pawl",
       "EH": "seed",
-      "BN": "fill",
+      "BN": "fork+reed+cable",
       "C": "weir",
       "D": "sluice",
       "L": "tension",
@@ -194,36 +193,38 @@
       "OG": "beat",
       "CL": "tension",
       "DM": "screen",
-      "EB": "fill",
-      "CK": "sluice/weir"
+      "EB": "fork",
+      "CK": "weir",
+      "JC": "weir",
+      "KD": "sluice"
     },
     "route": "A → B → J → C → L → C → K → D → M → E → B → N → F → O → G → H",
-    "solution": "At E the fork starts facing the waste chute. Rotate one detent toward the carved pair of leaves. With C tensioned and D cleared, two solid streams hit the same cup. One stream only tilts the stair and exposes a drip line pointing to the missing feeder. Lock the fork on success. At G the middle drain only waters flowers, showing that flow matters more than the number of open taps.",
+    "solution": "At the mill pass three turns from the heavy drum to its neighbour, then two from the second drum to the last. At the planters fill, pour, empty the small vessel, pour again, fill and pour. Align the leaf by turning the left elbow twice and the right three times, then the centre twice. At the rain drums strike centre, left, right, centre. Drain the far end and cover the near end.",
     "secrets": [
       {
         "id": "rod.01.sun.1",
         "room": "C",
-        "route": "A glint travels past a gap in the paddles. Climb the fixed axle ladder and step behind the hub. Drop onto the raised bank."
+        "route": "Look past the falling water. Take the short stair behind the weighing table, jump the missing planks to the wheel and jump back. The race and vine catch a short landing."
       },
       {
         "id": "rod.01.sun.2",
         "room": "F",
-        "route": "Look beneath the first landing through a notch in the petals. Lower onto the maintenance lip and circle the trunk. A vine returns to the shelf."
+        "route": "Take the steps down along the west side of the orchid house. Look behind the big flower on the maintenance platform, then climb back."
       }
     ],
     "encounter": {
       "room": "D",
-      "base": "2 reed spiders",
-      "alternate": "1 marsh skitter under the fallen log",
-      "cue": "Broken roots shake on the far dry bank. Climb the left buttress to bypass them."
+      "base": "A stag beetle on the near bank",
+      "alternate": "Skirt the fight through reeds before taking the water.",
+      "cue": "Watch the antlers cross the path on the approach to the lily bank."
     },
-    "test": "Drain the fork repeatedly with only one intake active. The stair must stay below the jump envelope. Load after filling and confirm the pawl at G is still independent.",
+    "test": "Try the two feeder orders. Return on the empty basket with the fork set, check that the fig is shut and finish the other branch. Reload after a calibration and try the final approach in reduced motion.",
     "final_relic": {
       "proposal": "Bronze seed",
       "room": "H",
       "required": true,
       "flag": "seed",
-      "presentation": "The feeder cups echo its split-leaf stamp. Place it inside the opening root cage where the water meets the garden."
+      "presentation": "The seed opens a return lift. Plant it in the ring beyond the nursery to raise the blossom through the canopy."
     },
     "destination": {
       "id": "01",
@@ -250,8 +251,9 @@
       "B14850"
     ],
     "returns": {
-      "EB": "A spillway cradle from the fork to the foot of the new stair. Climb the service rope back up. At L and M fit rapid downhill chutes to C and D, with instant call ropes for the ascent.",
-      "CK": "A dry bypass inside the fallen tree spans the wet lowlands. Kick down either ladder. The fork can be inspected from one wing, but the stair needs both."
+      "EB": "Set the channels to recall the cradle between the distributor and the east side of the fig. It works with one feeder.",
+      "CK": "Open the west weir to use the rope basket between the mill and the sedges.",
+      "EH": "After taking the seed, ride down to the distributor and back before planting it."
     },
     "routeNodes": [
       "A",
@@ -271,10 +273,10 @@
       "G",
       "H"
     ],
-    "referencePlanMetres": 2302,
+    "referencePlanMetres": 873,
     "firstClearTargetMinutes": [
-      25,
-      40
+      20,
+      45
     ],
     "anchor": "B",
     "shortGrass": [
@@ -291,114 +293,194 @@
       "K",
       "M"
     ],
-    "artDirection": "Stage the hollow fig as a vertical compass. Its split crown appears from the fern stairs, its dry ribs from the ford, its flooded roots from the balcony. On the last pass a sheet of rain occupies the negative space of the trunk. Keep the crown silhouette at minimum LOD.",
-    "landform": "Roll the lower shelf in three 2–4 m humps over 25–40 m each. Carve a 7 m stream cut and two broken terraces rather than a flat forest. Separate high cable walk and reed beds by a limestone escarpment. Keep the upper branch landings level. Put spill noise on the side that still needs water.",
-    "planting": "Low waving blades along A and J show dry footing. Two 6 × 12 m cattail islands in K and a 4 × 9 m pocket on the inside bend of D conceal a crouched approach. Keep a V-shaped opening in each toward the intake. Pale fern tips catch the late rain.",
-    "wildlife": "One bittern rises from K as the bucket tips. Two shoals of four silver fish turn at the shallow lip of D. Tree frogs chirp from M and stop briefly on footfall. Their cycles continue independently of puzzle state.",
-    "memoryTest": "At F, ask where the low ford sits and which way to head to revisit the axle. The canopy opening and the twin water lines should answer without a prompt.",
+    "artDirection": "Use the split fig as a compass. Root buttresses carry the orange mill, dark reeds frame the grotto and a glazed orchid house sits directly above the distributor. In the last downpour interleaved coral petals rise high enough to look back into the organ.",
+    "landform": "Three limestone shelves enclose a 40 by 32 metre flooded grotto. The lower distributor and the orchid house share a projection. The upper garden is 28 metres above the measuring vessels.",
+    "planting": "Cut reeds frame the bucket and the near diving bank. Orchids clasp the timber braces, lily pads mark the breaths and hanging vines leave the gears clear.",
+    "wildlife": "Beetles patrol the dry edges of the waterworks. Birds cross the canopy and the terraces remain clear over the staggered jumps.",
+    "memoryTest": "At the nursery, ask which floor holds the fork, which basket goes there and where the fallen seed belongs.",
     "secondaryEncounter": {
-      "room": "J",
-      "brief": "Two reed spiders at the sheltered end of the peg deck after release. Silk on the underside gives warning. Slip past on the grass shelf or vault the trunk. Stop at the first sluice tooth."
+      "room": "N",
+      "brief": "A ranged beetle watches the landing above the open fig. Its silhouette breaks the light under the perch. The other two nests guard the mill and measuring vessels."
     },
     "lanes": {
       "AB": {
-        "planM": 157,
-        "deltaZ": 4,
+        "planM": 52,
+        "deltaZ": 3,
         "opens": "open"
       },
       "GH": {
-        "planM": 170,
-        "deltaZ": 6,
+        "planM": 50,
+        "deltaZ": 4,
         "opens": "pawl"
       },
       "EH": {
-        "planM": 109,
-        "deltaZ": 29,
+        "planM": 52,
+        "deltaZ": 25,
         "opens": "seed"
       },
       "BJ": {
-        "planM": 149,
-        "deltaZ": 6,
+        "planM": 52,
+        "deltaZ": 3,
         "opens": "open"
       },
       "JC": {
-        "planM": 121,
-        "deltaZ": 8,
-        "opens": "open"
+        "planM": 50,
+        "deltaZ": 6,
+        "opens": "weir"
       },
       "BK": {
-        "planM": 191,
+        "planM": 52,
         "deltaZ": -2,
         "opens": "open"
       },
       "KD": {
-        "planM": 100,
-        "deltaZ": -4,
-        "opens": "open"
+        "planM": 50,
+        "deltaZ": 0,
+        "opens": "sluice"
       },
       "CL": {
-        "planM": 138,
-        "deltaZ": 15,
+        "planM": 50,
+        "deltaZ": 7,
         "opens": "tension"
       },
       "LE": {
-        "planM": 147,
-        "deltaZ": -7,
+        "planM": 52,
+        "deltaZ": -2,
         "opens": "cable"
       },
       "DM": {
-        "planM": 90,
-        "deltaZ": 18,
+        "planM": 50,
+        "deltaZ": 13,
         "opens": "screen"
       },
       "ME": {
-        "planM": 199,
-        "deltaZ": 10,
+        "planM": 52,
+        "deltaZ": 3,
         "opens": "reed"
       },
       "BN": {
-        "planM": 106,
-        "deltaZ": 28,
-        "opens": "fill"
+        "planM": 50,
+        "deltaZ": 16,
+        "opens": "fork+reed+cable"
       },
       "NF": {
-        "planM": 143,
-        "deltaZ": 8,
+        "planM": 50,
+        "deltaZ": 7,
         "opens": "perch"
       },
       "FO": {
-        "planM": 125,
-        "deltaZ": 4,
+        "planM": 50,
+        "deltaZ": 6,
         "opens": "open"
       },
       "OG": {
-        "planM": 122,
-        "deltaZ": 5,
+        "planM": 52,
+        "deltaZ": 6,
         "opens": "beat"
       },
       "EB": {
-        "planM": 175,
-        "deltaZ": -22,
-        "opens": "fill"
+        "planM": 100,
+        "deltaZ": -14,
+        "opens": "fork"
       },
       "CK": {
-        "planM": 368,
-        "deltaZ": -16,
-        "opens": "sluice/weir"
+        "planM": 115,
+        "deltaZ": -11,
+        "opens": "weir"
       }
     },
     "routeChoices": [
       {
-        "segment": "J → C",
-        "brief": "On the lip above J, tee the walk into a wheel-height ledge and a hollow trunk. On the high path, sprint across two roots and mantle a dry hub. Inside, crouch through a split and push a rotten timber downhill to make a ramp. Each exit sees the other from opposite sides of the axle. Spin the hub once to send water over the log, changing the return view."
+        "segment": "West first",
+        "brief": "Free the weir and take the swing beyond the mill. Use the mill basket to reach the fen, leaving the fork until both branches flow."
       },
       {
-        "segment": "K → D",
-        "brief": "The old eel fence curls into the bank, creating two valid approaches. Walk its raised crosspieces in view of the spiders or let reeds break sight and emerge under the lowest slat. A fish pool and smooth rock bank join before the dive. Show the screen only from behind."
+        "segment": "East first",
+        "brief": "Dive for the screen and solve the measures. Call the spillway cradle with one feeder. The distributor will come alive on the way back from the cable loft."
       }
     ],
-    "blindTest": "A blind player should connect the two feed streams to the dipping stair, even if they visited the splitter before repairing the second stream. Shut off particles and test by cup movement alone.",
-    "consequence": "The garden is dry at B. Let the wheel move on one side and reeds bow on the other. With one feed it tips but never becomes a reachable shortcut. With both, the rising stair becomes the shortest path to N. Return by riding the spill, not by climbing both wings twice."
+    "blindTest": "Check that a first visitor can read the counterrotation, count four impacts without audio and locate the breath between arches. Time pauses and failed attempts separately.",
+    "consequence": "Two intakes and one aligned fork unfold the stair through the fig. The pawl couples the near stopper to the distant drain. The seed starts rain before the player decides whether to leave.",
+    "review": {
+      "test": "bot_canopy_voyage",
+      "water": [
+        "ford",
+        "pool",
+        "fan",
+        "catch",
+        "eel",
+        "dart",
+        "measures",
+        "turn"
+      ],
+      "turns": [
+        "fern",
+        "fig",
+        "arch",
+        "beetle",
+        "mill",
+        "transfer",
+        "knot",
+        "wheel",
+        "drum_sun",
+        "claw",
+        "crane",
+        "basket",
+        "ride",
+        "splitter",
+        "fork",
+        "rise",
+        "unfurl",
+        "spill",
+        "leaves",
+        "perch",
+        "purple",
+        "greenhouse",
+        "vine",
+        "listen",
+        "error",
+        "drum",
+        "organ",
+        "stems",
+        "stopper",
+        "released",
+        "crown",
+        "descend",
+        "climb",
+        "seed",
+        "sprout",
+        "rain",
+        "garden"
+      ],
+      "gate_test": "reach_stops_at_the_garden",
+      "contracts": [
+        "level::canopy::",
+        "feeder_progress_survives_a_reload"
+      ],
+      "reduced_motion": true
+    },
+    "survey": {
+      "source": "checkpoints",
+      "radius": 8.01,
+      "halfHeight": 1.41,
+      "axes": "x, -z, y",
+      "order": [
+        "A",
+        "B",
+        "J",
+        "C",
+        "L",
+        "K",
+        "D",
+        "M",
+        "E",
+        "N",
+        "F",
+        "O",
+        "G",
+        "H"
+      ]
+    }
   },
   {
     "id": "02",

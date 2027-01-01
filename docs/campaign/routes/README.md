@@ -8,7 +8,7 @@ On desktop, run `cargo test --locked --lib bot_canopy_voyage -- --ignored --noca
 
 | Sheet | Test | Route coverage | All suns |
 |---|---|---|---|
-| [01](01.txt) | `bot_canopy_voyage` | The default route opens the intake first. The return starts at the mill and crosses the saddle. Both dive under the screen and swing to the orchid shelf. | 2 |
+| [01](01.txt) | `bot_canopy_voyage` | The mill opens first. SUNS=1 reverses the feeders and tests the one-sided distributor. SUNS=2 jumps to the mill sun and rides the crown basket down and back. MISS=1 recovers from the swing and the bamboo net. | 2 |
 | [02](02.txt) | `bot_marenza_voyage` | Towpath, sail, choir, weapon drop, mooring and page aboard the Aurora. | 3 |
 | [03](03.txt) | `bot_noon_voyage` | Wind Cut, sled, shadow, balance, drain and oar. The longer route returns to the niche. | 2 |
 | [04](04.txt) | `bot_pass_voyage` | The default route restores heat first and uses the sheltered shelf. The return takes the exposed crossing first and detours to the ladder after thaw. | 2 |
@@ -29,7 +29,7 @@ The Windows controller runs below finished with zero deaths. Times are simulatio
 
 | Sheet | No suns | All suns | Longest dive across both runs |
 |---|---:|---:|---:|
-| 01 | 569.8 | 594.8 | 3.6 |
+| 01 | 413.2 | 472.6 | 6.9 |
 | 02 | 725.9 | 925.0 | 4.9 |
 | 03 | 825.4 | 945.6 | 5.4 |
 | 04 | 517.6 | 622.7 | 3.6 |

@@ -943,9 +943,10 @@ pub fn tree(b: &mut Builder, at: Vec3, h: f32, spread: f32, hue: f32, seed: u32)
 pub fn far_tree(b: &mut Builder, at: Vec3, h: f32, spread: f32, hue: f32, share: f32, seed: u32) {
     let mut rng = Rng::new(seed);
     let (top, r) = (at + Vec3::Y * h, 0.15 + h * 0.035);
+    let tip=if b.level.chapter==crate::chapter::Chapter::Canopy {1.0} else {1.2};
     let wood = b.buf(Mat::Wood, at);
     wood.tint = vec3(0.86, 0.76, 0.72);
-    limb(wood, &[(-0.1, 1.8), (0.12, 1.1), (1.2, 0.5)].map(|(t, k)| (at + Vec3::Y * h * t, r * k)), 5);
+    limb(wood, &[(-0.1, 1.8), (0.12, 1.1), (tip, 0.5)].map(|(t, k)| (at + Vec3::Y * h * t, r * k)), 5);
     wood.tint = Vec3::ONE;
     let mut masses = vec![(top + Vec3::Y * spread * 0.45, spread)];
     for k in 0..3 {
