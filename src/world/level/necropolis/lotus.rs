@@ -94,7 +94,12 @@ pub(super) fn garden(b: &mut Builder) {
         } else {
             ((hi, 124.), lo)
         };
-        tile(b, (-26., 17.), border, 9.);
+        if dir > 0. {
+            tile(b, (-26., -0.75), border, 9.);
+            tile(b, (4.75, 17.), border, 9.);
+        } else {
+            tile(b, (-26., 17.), border, 9.);
+        }
         tile(b, (-26., 17.), (lo, hi), bed);
         b.water_rect(vec2(-26., lo), vec2(17., hi), water, water - bed);
         b.level
@@ -127,7 +132,7 @@ pub(super) fn garden(b: &mut Builder) {
         for i in 0..12 {
             let seed = 161 + i + 74 * j as i32;
             let x = -24.78 + 3.57 * i as f32;
-            if (x + 12.).abs() < 2.6 || x > 12. {
+            if (x + 12.).abs() < 2.6 || x > 12. || (dir > 0. && (x - 2.).abs() < 3.) {
                 continue;
             }
             let v = hash(7, i, seed);

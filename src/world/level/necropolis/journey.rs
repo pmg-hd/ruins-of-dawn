@@ -10,13 +10,12 @@ mod oasis;
 mod pyramid;
 
 pub(super) const BRIDGE: Vec3 = vec3(-3., 21., 163.);
-pub(super) const PADS: [Vec3; 2] = [vec3(-8., 21., 159.4), vec3(-8., 21., 166.6)];
+pub(super) const PADS: [Vec3; 2] = [vec3(-18., 14.2, 144.6), vec3(-8., 27.1, 166.6)];
 pub(super) const WEIGHTS: [Flag; 2] = [SouthLotus, NorthLotus];
-pub(super) const TREADLES: [(Vec3, Flag); 4] = [
+pub(super) const TREADLES: [(Vec3, Flag); 3] = [
     (PADS[0], SouthLotus),
     (PADS[1], NorthLotus),
     (vec3(-63., 6., 61.6), SphinxWon),
-    (vec3(128., 6., 51.), FloodWon),
 ];
 
 pub(super) fn build(b: &mut Builder) {
@@ -196,7 +195,7 @@ fn scales_bridge(b: &mut Builder, p: Vec3, d: Vec3, s: Vec3) {
         let color = if i == 0 { JADE } else { CLAY };
         let half = vec3(1.36, 0.1, 1.3);
         slab(b, pad + Y * 0.08, half, -Y * 0.15, flag);
-        let edge = pad + X * 3.8;
+        let edge = pad + X * 1.73;
         for k in 0..=i {
             stud(
                 b,
@@ -205,7 +204,12 @@ fn scales_bridge(b: &mut Builder, p: Vec3, d: Vec3, s: Vec3) {
                 0.21,
             );
         }
-        tint(b, pad + X * 2.43 + Y * 0.021, vec3(1.04, 0.02, 0.09), color);
+        tint(
+            b,
+            pad - X * 1.63 + Y * 0.024,
+            vec3(0.22, 0.019, 0.66),
+            color,
+        );
         let mid = p + d * (6.5 + 13. * i as f32);
         let top = mid + Y * 8.7;
         rod(b, top - s * 6., top + s * 6., 0.23, color);

@@ -162,6 +162,7 @@ impl Control {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Shot {
+    Span(usize),
     Dial,
     Yard,
     Match,
@@ -179,6 +180,8 @@ pub struct Scales {
     dial: eclipse::Dial,
     departed: bool,
     spool: [f32; 2],
+    pending_span: Option<usize>,
+    flood: [f32; 2],
     shot: Option<(Shot, f32)>,
     jars: [f32; 3],
     turn: f32,
@@ -197,6 +200,7 @@ impl Scales {
     pub fn reset(&mut self, f: &BTreeSet<Flag>) {
         *self = Self {
             spool: journey::WEIGHTS.map(|k| f.contains(&k) as u8 as f32),
+            flood: [f.contains(&FloodWon) as u8 as f32; 2],
             hoist: crane::Hoist::load(f),
             dial:eclipse::Dial::load(f),
             jars: JARS.map(|flag| f.contains(&flag) as u8 as f32),
@@ -221,6 +225,16 @@ impl Scales {
         self.shot.is_some()
     }
     pub fn steer(&mut self, i: &Input) -> bool {
+        // Wait for Kaia to stand on the stone. A runner crossing the
+        // edge gets the sound and moving winch without a one-frame cut.
+        if let Some(leaf) = self.pending_span {
+            if i.look.length() > 0.01 || i.jump.pressed || i.fire.pressed || i.aim.held {
+                self.pending_span = None;
+            } else if self.shot.is_none() && i.mv.length() <= 0.1 {
+                self.pending_span = None;
+                self.show(Shot::Span(leaf));
+            }
+        }
         if let Some((kind, t)) = self.shot {
             if kind == Shot::Sail {
                 if i.interact.pressed && t > 0.65 {
@@ -238,6 +252,10 @@ impl Scales {
         let Some((kind, t)) = self.shot else { return };
         let d = if still { 0. } else { t };
         let (eye, at, fov) = match kind {
+            Shot::Span(i) => {
+                let span = journey::BRIDGE + X * (6.5 + i as f32 * 13.);
+                (vec3(9.25,27.74,163.), span - Y * (2.37 - d.min(1.65)), 1.24)
+            }
             Shot::Dial => (vec3(103.5,37.42,151.7),vec3(103.5,39.25,168.),0.89),
             Shot::Yard => (vec3(-69., 2.97, -13.2), vec3(-69., 1.46, -28.), 0.88),
             Shot::Match => (vec3(39., 11., 72.), vec3(40., 9.6, 77.), 0.85),
@@ -298,10 +316,24 @@ impl World {
                 s.shot = None;
             }
         }
+        let pans = ballast::loads(p, &self.blocks, f, ev);
+        for (arm, down) in s.flood.iter_mut().zip(pans) {
+            if down && *arm == 0. { ev.push(Event::Sfx(Sfx::PlateDown,p)); }
+            chase(arm, down, 1.72);
+        }
         for &(at, flag) in &journey::TREADLES {
             if (p-at).abs().cmple(vec3(1.34,0.26,1.3)).all() && f.insert(flag) {
+                if let Some(i) = journey::WEIGHTS.iter().position(|k| *k == flag) {
+                    s.pending_span = Some(i);
+                }
                 ev.push(Event::Sfx(Sfx::BlockPush, at));
                 ev.push(Event::Burst(Burst::Dust, at, Y));
+            }
+        }
+        if let Some(i) = s.pending_span {
+            let distance = (p - journey::PADS[i]).abs();
+            if distance.max_element() > 1.44 || distance.y > 0.33 {
+                s.pending_span = None;
             }
         }
         if p.z > 9. && f.insert(SandStep) {
@@ -424,6 +456,7 @@ pub enum Motion {
     Hand(usize),
     Ram(usize),
     Spool(usize),
+    Plummet(usize),
     Fish(usize, bool),
     Cap(usize),
     Shade,
@@ -458,6 +491,7 @@ impl Figure {
         let tilt = (s.load() - 4.) * 0.16;
         match self.motion {
             Motion::Fish(i,tail) => {let (p,q)=floodplain::swim(i,time,tail); at+=p;rot=q;}
+            Motion::Plummet(i) => at += Y * (s.flood[i] * 3.22),
             Motion::Spool(i) => rot=Quat::from_rotation_x(PI * 1.5 * s.spool[i]),
             Motion::Ram(k) => at += s.hoist.ram(k),
             Motion::Barge => return Some(barque::transform(s.flight().unwrap_or(0.))),

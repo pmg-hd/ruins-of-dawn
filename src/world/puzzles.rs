@@ -728,7 +728,7 @@ impl World {
         if self.level.shoal.is_some() { return self.state.has(Flag::Diversion); }
         if self.level.instruments.is_some() { return self.state.has(Flag::TrackShoe); }
         self.level.chapter == crate::chapter::Chapter::Necropolis
-            && [Flag::DartOne, Flag::DartTwo].get(id as usize).is_some_and(|f| self.state.has(*f))
+            && super::level::necropolis::block_dock(id as usize).is_some_and(|(key,_)| self.state.has(key))
     }
 
     pub(super) fn slide_block(&mut self, id: u32, delta: Vec3, ph: &mut Physics) -> Vec3 {
@@ -776,8 +776,11 @@ impl World {
             let home = self.level.blocks[k].home;
             let locked = solved || self.level.block_pawls.get(k).is_some_and(|f| self.state.has(*f));
             b.pos = if locked { self.level.plates[k].pos.with_y(home.y) } else { home };
-            if self.level.chapter == crate::chapter::Chapter::Necropolis && self.state.has([Flag::DartOne, Flag::DartTwo][k]) {
-                b.pos.x = -2.5;
+            if self.level.chapter == crate::chapter::Chapter::Necropolis
+                && let Some((key, dock)) = super::level::necropolis::block_dock(k)
+                && self.state.has(key)
+            {
+                b.pos = dock.with_y(home.y);
             }
             self.state.rest[k] = 9.0;
             ph.set_pose(b.col, b.pos, Quat::IDENTITY);

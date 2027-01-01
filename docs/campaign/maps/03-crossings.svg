@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="868" viewBox="0 0 1440 868" font-family="Segoe UI, DejaVu Sans, sans-serif" fill="#f4e6c9">
+<title>The Weight of Noon · the two gauges, the river balance and the rigger paths</title>
+<desc>Two sections and a plan. Water through the lotus garden reaches a lower tread, then the roofs. At the river a right angle in the tracks separates the stone from the footprints. Two climbs above the mast lead to the broken staging above the procession.</desc>
+<defs>
+ <pattern id="water" patternUnits="userSpaceOnUse" width="34" height="12"><path d="M0 5q8-5 17 0t17 0" fill="none" stroke="#51b5be" opacity=".5"/></pattern>
+ <pattern id="stone" patternUnits="userSpaceOnUse" width="54" height="26"><rect width="54" height="26" fill="#34414a"/><path d="M0 0h54M0 13h54M8 0v13M35 13v13" fill="none" stroke="#586064"/></pattern>
+ <marker id="end" viewBox="0 0 10 8" markerUnits="userSpaceOnUse" orient="auto" refX="8" refY="4" markerWidth="15" markerHeight="12"><path fill="#ffcf76" d="M0 0l10 4-10 4z"/></marker>
+</defs>
+<path fill="#0b1923" d="M0 0H1440V868H0z"/>
+<text x="52" y="56" font-size="18" fill="#8bdccc" letter-spacing="3">03   /   THE WEIGHT OF NOON</text>
+<text x="50" y="115" font-size="44" font-weight="600">A path above and a path below</text>
+<text x="1384" y="111" text-anchor="end" font-size="18" fill="#9eb8bd">Route notes   /   heights in metres</text>
+<g fill="#112734" stroke="#34515d" stroke-width="2">
+ <rect x="50" y="161" width="425" height="646" rx="16"/><rect x="507" y="161" width="425" height="646" rx="16"/><rect x="964" y="161" width="426" height="646" rx="16"/>
+</g>
+<g fill="#8bdccc" font-size="16" letter-spacing="2">
+ <text x="77" y="204">K   /   SECTION</text><text x="534" y="204">R   /   PLAN</text><text x="991" y="204">N   /   SECTION</text>
+</g>
+<g font-size="28" font-weight="600">
+ <text x="76" y="247">The measuring well</text><text x="533" y="247">The plumb bobs</text><text x="990" y="247">The pyramid shoulder</text>
+</g>
+<g fill="url(#stone)" stroke="#a69575" stroke-width="1.7">
+ <path d="M76 524h67v15H76zm63 0h20v26h-20zm-63 87h373v9H76zm98-87h35v58h-35zm46-1h34v87h-34zm45-54h59v141h-59zm69-68h36v209h-36zm56-75h53v284h-53z"/>
+ <path d="M991 559h72v61h-72zm80-117h49v178h-49zm81 0h43v178h-43zm61-79h36v257h-36zm62 0h31v257h-31zm62 0h28v257h-28z"/>
+</g>
+<path fill="#155168" d="M140 540h80v70h-80z"/><path fill="url(#water)" d="M140 540h80v70h-80z"/>
+<path d="M129 517q28 87 63 79t37-79q10-60 51-60l64-67 57-78m-56 74q32-72 55-72" fill="none" stroke="#ffcf76" stroke-width="3" marker-end="url(#end)"/>
+<path d="M90 504l64-107h178" stroke="#a389dd" fill="none" stroke-width="3" stroke-dasharray="8 5"/>
+<path d="M270 465h49" stroke="#65e2cf" stroke-width="8"/><path d="M393 322h47" stroke="#fc8c63" stroke-width="8"/>
+<g font-size="17">
+ <text x="79" y="367" fill="#cbb9fa">Patrol stair</text><text x="242" y="307" fill="#fcad8d">Roof 27.1</text><text x="242" y="383">Bridge 21</text>
+ <text x="163" y="446" fill="#8bdccc">Gauge 14.2</text><text x="80" y="569" fill="#a1d6ef">8.44</text>
+</g>
+<g stroke="#eac37d" fill="none" stroke-width="3">
+ <path d="M565 518H690V407m-125 131h146V407"/><circle cx="700" cy="528" r="25"/>
+ <path d="M700 406v-57m139 70v-70"/>
+ <path d="M685 300l15-11 15 11v29l-15 12-15-12zM824 300l15-11 15 11v29l-15 12-15-12z"/>
+</g>
+<rect x="554" y="502" width="51" height="51" rx="5" fill="url(#stone)" stroke="#ecd6aa" stroke-width="3"/>
+<rect x="671" y="360" width="58" height="58" rx="3" fill="#256385" stroke="#6dc6df" stroke-width="3"/>
+<circle cx="839" cy="395" r="39" fill="#753d35" stroke="#ee9d7c" stroke-width="3"/>
+<path d="M614 528h85v-96" stroke="#ffcf76" stroke-width="4" marker-end="url(#end)" fill="none"/>
+<g fill="#ffdca1"><ellipse cx="829" cy="393" rx="6" ry="13"/><ellipse cx="847" cy="405" rx="6" ry="13"/></g>
+<g font-size="17">
+ <text x="538" y="395">Square pan</text><text x="839" y="465" text-anchor="middle">Foot pan</text>
+ <text x="553" y="583">Sled</text><text x="665" y="583">Pivot</text>
+</g>
+<g stroke="#deb074" fill="none">
+ <path d="M1193 436h166" stroke-width="8"/>
+ <path d="M1179 367l37 69 37-69 45 69 52-69" stroke-width="4"/>
+ <path d="M1092 436q47-91 84 0l49-81m0 0q23-47 61 0 40-58 67 0" stroke="#ffcf76" stroke-width="3" marker-end="url(#end)"/>
+ <path d="M1137 303v87" stroke-width="3"/><circle cx="1137" cy="303" r="8" stroke-width="4"/>
+ <path d="M1257 354v75l-3 1-15-59" stroke-width="3" stroke="#fc8c63" stroke-dasharray="6 3"/>
+ <path d="M1024 545h313" stroke-width="3" stroke="#a389dd" stroke-dasharray="8 5"/>
+</g>
+<g font-size="17">
+ <text x="997" y="318">West sling</text><text x="1356" y="300" text-anchor="end">Ridge 30.52</text>
+ <text x="991" y="427">23.85</text><text x="1203" y="474">Joists 24.18</text>
+ <text x="1001" y="523" fill="#cbb9fa">Forecourt 16</text>
+</g>
+<path stroke="#34515d" d="M76 650H449m84 0h373m84 0h374"/>
+<g font-size="18" fill="#d3dfe1">
+ <text x="77" y="694">Swim under the patrol bridge.<tspan x="77" dy="32">From the upper stair, descend into</tspan><tspan x="77" dy="32">the same well in reverse order.</tspan></text>
+ <text x="534" y="694">Each pan lifts one bob.<tspan x="534" dy="32">Leave the stone on the square, then</tspan><tspan x="534" dy="32">stand on the second pan to latch it.</tspan></text>
+ <text x="991" y="694">Cross above the archer or face him.<tspan x="991" dy="32">Recover from a missed jump on the</tspan><tspan x="991" dy="32">joists below the gap.</tspan></text>
+</g>
+</svg>

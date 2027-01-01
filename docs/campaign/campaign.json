@@ -1444,7 +1444,7 @@
       },
       "K": {
         "name": "Lotus Garden",
-        "brief": "Follow the fountains along the central path, or swim under the patrol bridge for supplies. Climb to the two coloured weights and raise both halves of the causeway.",
+        "brief": "The garden fills a measuring well under the lotus bridge. Dive past the grating to the lower gauge or climb the western stair past the watch. One weight hangs above the awnings, the other sits inside the well. Each raises half the causeway.",
         "tags": [
           "CP"
         ],
@@ -1474,7 +1474,7 @@
       },
       "N": {
         "name": "Eastern Sun Temple",
-        "brief": "Face the ibis archer on the pavement of rays. Four jumps along an uneven cornice lead to the stair around the shoulder of the pyramid.",
+        "brief": "At the west mast, the riggers left a sling above the patrol. Follow their staging around the pyramid or cross the forecourt and scale the broken cornice under fire. Both ways meet at the stair to the three moons.",
         "tags": [
           "!"
         ],
@@ -1520,7 +1520,7 @@
         "y": -39,
         "z": 6,
         "name": "River Shrine",
-        "brief": "Cross the gap above the canal and find the disc between the reed capitals. Follow the two brass channels into the gallery back to the well."
+        "brief": "Follow the bronze rails from the sled to the square pan. Turn the stone through the right angle and compare the plumb bobs. Footprints mark the second load. When both bobs rise, the river gate holds open."
       },
       "S": {
         "tags": [
@@ -1602,7 +1602,7 @@
       "H": "eclipse"
     },
     "route": "A → O → L → B → J → P → C → D → K → Q → D → B → E → F → M → R → F → G → N → S → H",
-    "solution": "Transfer the capstone top to east, band to centre, top to centre, base to east, top to west, band to east and top to east. Protect the two dart openings with the blocks. Lift both spans. Turn the scarab and push the broken needle across. Open the fourth groove and weigh four with the first and third jars. Dive in two breaths at each pool. Release the lid that rises furthest. Wind the outer wheel four times, the middle twice and the inner once. Seat the oar before crossing the final gap.",
+    "solution": "Transfer the capstone top to east, band to centre, top to centre, base to east, top to west, band to east and top to east. Protect the two dart openings with the blocks. Reach the gauge inside the well and the weight above the awnings in either order. Turn the scarab and push the broken needle across. Open the fourth groove and weigh four with the first and third jars. Dive in two breaths at each pool. Slide the river stone to the turning ring and then onto the square. Stand between the footprints. Release the lid that rises furthest. Wind the outer wheel four times, the middle twice and the inner once. Seat the oar before crossing the final gap.",
     "secrets": [
       {
         "id": "rod.03.sun.1",
@@ -1621,7 +1621,7 @@
       "alternate": "One reed spider under the torn canopy",
       "cue": "Watch the sand ripple below the scaffold on the way back from the needle. Take the high side to skirt the encounter."
     },
-    "test": "Reload the crane with its top stone in the air and submit an invalid transfer. Revisit the light lid after taking the oar. Confirm that both optional suns can still be reached. Reload after each turn at the summit.",
+    "test": "Reload the crane with a stone in the air. Reverse the order of the garden weights across a save. Stand on the river pan alone, move the stone round the bend and reload with both weights latched. Miss the first gap above the riggers, recover on the joists and return for both suns after taking the oar.",
     "final_relic": {
       "proposal": "Obsidian oar",
       "room": "H",
@@ -1656,7 +1656,7 @@
     "returns": {
       "CB": "The guardian opens both the processional gate and the connection to the court. The trench remains accessible for the hidden brick.",
       "DB": "Descend the scaffold and skirt the ambush. The shadow remains on the court after a reload.",
-      "RF": "The treadle below the second sun disc lifts the portcullis from the river side and gives access to the north stair.",
+      "RF": "The river gate latches when the sled and the traveller hold the scales together. Walk through the gallery to the well and climb the northern stair.",
       "GE": "After the empty dish lifts, climb down the side ladder to the balance hall. It works for the trip back as well.",
       "GH": "The meridian opens the stair from the wharf back to the lids. Both secrets remain available until casting off."
     },
@@ -1709,7 +1709,7 @@
     "memoryTest": "At the oar, ask which silhouette indicated the destination of the crane, which relief identified the shutter and how to get back to the trench.",
     "secondaryEncounter": {
       "room": "N",
-      "brief": "An ibis archer patrols the pavement between the tent and the jackal. The earlier quarry, gardens and dry outlet have three jackal patrols. The first tall archer guards the outer court."
+      "brief": "A jackal stands watch below the riggers while the ibis archer covers the forecourt. A submerged opening skirts the lotus sentry. The quarry and the dry outlet have their own patrols."
     },
     "lanes": {
       "AO": {
@@ -1830,8 +1830,16 @@
     },
     "routeChoices": [
       {
+        "segment": "K to Q",
+        "brief": "The submerged channel leads to the lower weight unseen. From the guarded stair the roofs come first, with a drop back into the well."
+      },
+      {
         "segment": "D to B",
         "brief": "Drop below the scaffold for the ambush or take its outside lip. The shutter can be opened from either approach."
+      },
+      {
+        "segment": "G to S",
+        "brief": "Climb from the sling to the staging at 30.52 m. Under the three gaps a second set of joists at 24.18 m gives a way back up. The notch opens onto the same stair as the lower route."
       },
       {
         "segment": "After the oar",
@@ -1845,6 +1853,15 @@
       "test": "bot_noon_voyage",
       "water": [
         "lotuswon",
+        "emerald",
+        "mouth",
+        "gauge",
+        "stonescale",
+        "counter",
+        "lash",
+        "tooth",
+        "loom",
+        "redhalf",
         "well",
         "lintel",
         "statue",
@@ -1853,7 +1870,20 @@
         "pool",
         "papyrus",
         "vault",
-        "gate"
+        "gate",
+        "cistern",
+        "onebob",
+        "turntable",
+        "ballast",
+        "both",
+        "mast",
+        "lookout",
+        "spar",
+        "eyrie",
+        "riggers",
+        "reach",
+        "lastgap",
+        "notch"
       ],
       "turns": [
         "arrival",
@@ -1870,7 +1900,11 @@
         "pull",
         "trench",
         "hook",
+        "floodmark",
         "columns",
+        "clay",
+        "wellmouth",
+        "jade",
         "lilies",
         "zenithwon",
         "passage",
@@ -1880,9 +1914,13 @@
         "level",
         "caravan",
         "floodwon",
+        "stonepan",
+        "floodreturn",
         "treasury",
         "light",
+        "sketch",
         "terracewon",
+        "assault",
         "sanctuary",
         "pyramid",
         "summit",

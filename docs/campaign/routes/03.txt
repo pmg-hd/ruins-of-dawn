@@ -149,6 +149,54 @@ go 22.5 86
 # Lotus court. Climb the basins and restore both halves.
 go 22.5 104
 go 22.5 111
+branch 12
+go 20.529 111
+go 20.529 113.49
+face 27 19.265 113.49
+wait 6
+prompt prompt.translate
+use 46
+shot floodmark
+go 20.529 111
+branch 0
+quiet 5
+face 38 12.3 118.21
+go 18.345 117.25
+go 12.71 118.216
+dive 4.026 118.326 @76=lotuswon
+wait 85
+go 2 118.393
+face 42 2 125
+shot emerald
+hold 168 2 132 dive @112=mouth
+go 2 134
+wait 107
+shot gauge
+face 43 -8 135
+shot reed
+go -2 134.385
+go -2 137.921
+jump -2 141.661
+wait 22
+go -2 144.603
+face 51 -18 144.603
+shot stonescale
+go -13.665 144.607
+jump -15.733 144.607
+wait 87
+landed 14.2
+go -18 144.6
+wait 126 @52=counter
+check SouthLotus
+absent NorthLotus
+shot jade
+go -18 146.883
+jump -18 149.927
+wait 108
+landed 21
+go -18 152.94
+quiet end
+branch 12
 go 5 111
 shot lotuswon
 check LotusWon
@@ -158,17 +206,57 @@ go -31 111
 go -31 123
 go -31 150
 shot columns
-go -31 163
-go -12 163
-go -8 159.4
-check SouthLotus
-absent NorthLotus
-go -8 166.6
+go -31 152.94
+go -18 152.94
+branch 012
+go -11.07 152.94
+face 42 -8 152.94
+shot lash
+jump -8.84 152.94
+wait 110
+landed 27.1
+go -8 152.94
+go -8 154.994
+face 52 -8 167
+shot tooth
+jump -8 159.643 sprint @36=loom
+go -8 161.017
+jump -8 165.193
+go -8 166.601
+wait 123 @61=redhalf
 check NorthLotus
-wait 83
+shot clay
+go -8 169.52
+go -8 171.041
+wait 66
+go -8 174.71
+go -11.743 173.19
+go -11.743 163
+branch 12
+absent SouthLotus
+go -11.743 152.994
+go -18 152.994
+go -18 148.234
+face 34 -18 143.811
+shot wellmouth
+wait 46 lower
+hold 97 -18 145.038 dive
+wait 35
+go -18 144.6
+wait 126 @54=counter
+check SouthLotus
+shot jade
+go -18 146.883
+jump -18 149.927
+wait 106
+landed 21
+go -18 153.641
+go -11.743 153.641
+go -11.743 163
+branch 012
+go -5.133 163
 face 55 3 163
 shot lilies
-go -8 163
 go 27 163
 go 40 163
 go 44.5 157
@@ -289,7 +377,30 @@ go 128 8.4
 swing 128 21 @43=cistern
 go 128 38
 shot floodwon
+# With only a traveller on the scale a single marker rises.
 go 128 51
+wait 68
+absent FloodWon
+shot onebob
+go 128 43
+go 117.646 43
+go 117.624 45.79
+hold 37 120.41 45.79
+use 30
+hold 228 126 45.79 @124=turntable
+use 27
+go 121 43.491
+go 123.786 43.491
+hold 41 123.786 46.37
+use 28
+hold 203 123.786 51.734 @122=ballast
+use 29
+wait 47
+absent FloodWon
+shot stonepan
+go 128 48.13
+go 128 51
+wait 87 @51=both
 check FloodWon
 go 128 43
 face 45 108 43
@@ -324,9 +435,79 @@ go 68 82
 go 86 82
 # Climb around the sun boat.
 go 108 82
+branch 12
+go 132.728 82
+go 132.728 79.39
+face 24 134 79.39
+wait 6
+prompt prompt.translate
+use 46
+shot sketch
+go 132.728 82
+branch 0
+quiet 143
+go 139.4 82
+go 141.687 85.744 crouch
+face 38 141.687 90
+shot mast
+go 141.687 88.445 crouch
+jump 141.687 90.901
+wait 118
+landed 23.85
+shot lookout
+go 139.458 91.613
+go 139.458 95.279
+face 41 139.458 106
+shot ropes
+swing 139.458 107.267 @46=spar
+go 138.25 107.56
+go 138.25 110.258
+jump 138.25 112.432
+wait 134
+landed 30.52
+face 53 144 112.53
+shot eyrie
+go 144.271 112.808
+go 144.271 119.534
+miss
+go 144.271 117.848
+jump 144.271 121.031
+wait 60
+wait 51 dive
+wait 19
+landed 24.18
+shot joist
+go 144.271 120.561
+jump 144.271 118.867
+wait 90
+landed 30.52
+go 144.271 118.782
+go 144.271 119.534
+branch 0
+face 38 144.27 125
+shot riggers
+quiet end
+jump 144.271 123.917 sprint @38=reach
+go 144.271 128.671
+jump 144.271 132.572
+go 144.271 141.811
+go 136.432 141.819
+face 41 131.82 141.819
+shot lastgap
+jump 132.687 141.819
+go 131.965 141.868
+go 131.965 143.809
+face 41 131.965 151
+shot notch
+wait 59 lower
+hold 113 131.965 147.991 dive
+wait 73
+go 131.964 152
+check TerraceWon
+branch 12
 go 148 82
 shot terracewon
-fight 590
+fight 769 @62=assault
 check TerraceWon
 go 155 82
 go 155 100
@@ -344,6 +525,7 @@ go 155 135.95
 jump 155 141
 go 155 152
 go 137 152
+branch 012
 go 116 152
 face 92 133 117
 shot summit

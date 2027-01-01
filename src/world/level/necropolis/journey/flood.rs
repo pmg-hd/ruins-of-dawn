@@ -96,7 +96,7 @@ pub(super) fn build(b: &mut Builder) {
     stone(b, (111.72, 113.), (31.85, 37.), 15.48, Mat::Stone);
     stone(b, (111.76, 113.), (49., 57.), 15.14, Mat::Stone);
     camp(b, vec3(131., 6., 39.), -X, None);
-    pad(b, FloodWon, Z);
+    ballast::build(b);
     throat(b, vec3(111.73, 6., 43.), -X, FloodWon);
     tile(b, (109., 113.), (37., 49.), 6.);
     stair(b, vec3(109., 6., 43.), vec3(96., 0., 43.), 12.);

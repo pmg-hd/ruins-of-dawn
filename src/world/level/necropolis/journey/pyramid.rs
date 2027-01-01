@@ -30,18 +30,17 @@ pub(super) fn build(b: &mut Builder) {
         SpawnKind::Archer,
         13,
     );
+    sentry(
+        b,
+        vec3(155., 16., 101.54),
+        vec3(155., 16., 89.736),
+        SpawnKind::Sentinel,
+        143,
+    );
     b.item(Pickup::Medkit, vec3(142., 16.56, 71.));
     tile(b, (149., 161.), (110., 113.), 16.);
     broken(b, vec3(155., 16., 113.), Z, X, true);
     tile(b, (149., 161.), (139., 158.), 16.);
-    citadel::parapet(
-        b,
-        vec3(148.24, 16., 110.),
-        vec3(148.24, 16., 146.),
-        X,
-        0.76,
-        true,
-    );
     stone(b, (161., 162.43), (109.89, 158.15), 22.36, Mat::Stone);
     stair(b, vec3(149., 16., 152.), vec3(117., 32., 152.), 12.);
     citadel::parapet(
@@ -55,11 +54,20 @@ pub(super) fn build(b: &mut Builder) {
     citadel::parapet(
         b,
         vec3(124., 28.51, 145.23),
+        vec3(130.14, 25.46, 145.23),
+        Z,
+        0.77,
+        false,
+    );
+    citadel::parapet(
+        b,
+        vec3(133.68, 23.661, 145.23),
         vec3(149.14, 16., 145.23),
         Z,
         0.77,
         false,
     );
+    riggers::build(b);
     citadel::parapet(
         b,
         vec3(117., 32., 158.79),

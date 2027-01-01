@@ -249,7 +249,7 @@ pub(super) fn altar(b: &mut Builder) {
         let p = vec3(98. + i as f32, 32.028, 155.45);
         rod(b, p, p + X * 0.91, 0.055, TONES[i / 4]);
     }
-    b.near(vec3(103.5, 32., 156.5), 6.86, Action::Hint("hint.eclipse"));
+    b.inscription(vec3(111.46, 32., 155.77), -Z, "hint.eclipse");
 }
 
 #[cfg(test)]

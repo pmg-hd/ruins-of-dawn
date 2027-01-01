@@ -314,7 +314,7 @@ pub(super) fn build(b: &mut Builder) {
         rod(b, at - side, at + side, 0.068, BRASS);
     }
     stud(b, front + Y * 3.67, Z, 0.21);
-    b.near(p + Z * 7.3, 7.91, Action::Hint("hint.noon_crane"));
+    b.inscription(p + X * 6.91 + Z * 6.83, Z, "hint.noon_crane");
 }
 
 #[cfg(test)]

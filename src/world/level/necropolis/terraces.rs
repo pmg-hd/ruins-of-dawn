@@ -181,7 +181,7 @@ pub(super) fn build(b: &mut Builder) {
     lotus::flower(b, urn + Y * 2.86, -Z, 4.16, vec3(0.68, 0.22, 0.82));
     ring(b, urn + Y * 0.09, Y, 4.15, 0.091, Mat::Gold);
     for k in [-1., 1.] {
-        let canopy = vec3(if k > 0. { -13.6 } else { -38.01 }, 21., 165.4);
+        let canopy = vec3(if k > 0. { -16.38 } else { -38.01 }, 21., 165.4);
         let n = if k > 0. { -Z } else { X };
         shade(
             b,
@@ -217,13 +217,7 @@ pub(super) fn build(b: &mut Builder) {
             papyrus(b, foot, 12.76, 0.87, color);
             winch(b, foot + Y * 12.42 - Z * sign * 1.56 - X * 0.45, i, color);
         }
-        rod(
-            b,
-            at + Y * 0.061 + X * 1.87,
-            post.with_y(at.y + 0.061),
-            0.071,
-            color,
-        );
+        nilometer::cord(b, at, post, i, color);
         rod(b, post, top + Z * 4.23 * k + Y * 0.65, 0.084, BRASS);
         ring(b, at + Y * 0.026, Y, 2.04, 0.083, Mat::Trim);
         stonework(
