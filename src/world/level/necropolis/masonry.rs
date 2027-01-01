@@ -115,6 +115,7 @@ pub fn slab(b: &mut Builder, at: Vec3, half: Vec3, lift: Vec3, flag: Flag) {
 }
 pub fn figure(b: &mut Builder, m: Model, origin: Vec3, motion: Motion) {
     let col = match motion {
+        Motion::Barge => Some(b.mesh_hull(&m[&Mat::Wood], Surface::Wood)),
         Motion::Cap(col) => Some(col),
         Motion::Lid(_) => Some(b.mesh_hull(&m[&Mat::Marble], Surface::Stone)),
         _ => None,
@@ -146,20 +147,4 @@ pub fn lamp(b: &mut Builder, p: Vec3, c: Vec3, r: f32) {
 }
 pub fn camp(b: &mut Builder, p: Vec3, dir: Vec3, need: Option<Flag>) {
     b.checkpoint_after(p, dir_yaw(dir), Aabb::around(p, vec3(2.6, 0.7, 2.6)), need);
-}
-pub fn skyline(b: &mut Builder) {
-    b.area = Area::Vista;
-    for i in 0..37 {
-        let a = i as f32 * 2. * PI / 37.;
-        let p = vec3(36., -13., 52.) + yaw_dir(a) * (334. + (a * 9.).cos() * 11.);
-        let h = 29. + (a * 7.).sin() * 9.;
-        let g = b.buf(Mat::Rock, p);
-        g.tint = SAND;
-        g.lathe(Frame3::at(p), &[(26., 0.), (19., h * 0.74), (17.6, h * 0.8), (12., h), (0., h)], 10, false);
-        g.tint = Vec3::ONE;
-        if i % 4 == 0 {
-            let g = b.buf(Mat::Stone, p);
-            g.lathe(Frame3::yaw(p + Y * (h - 6.), PI / 4.), &[(22., 0.), (20., 4.), (0.06, 29.)], 4, false);
-        }
-    }
 }

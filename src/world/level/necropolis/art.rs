@@ -10,7 +10,7 @@ fn stroke(b: &mut Builder, points: &[Vec3], r: f32, color: Vec3) {
 }
 
 // A woven panel with a swallowtail hem. Keep the pleats close to the wall.
-fn standard(b: &mut Builder, top: Vec3, n: Vec3, height: f32, half: f32, c: Vec3) {
+pub(super) fn standard(b: &mut Builder, top: Vec3, n: Vec3, height: f32, half: f32, c: Vec3) {
     let x = Y.cross(n);
     let at = |u: f32, v: f32| {
         let a = u * 2. - 1.;
@@ -158,13 +158,6 @@ pub fn bow(b: &mut Builder) {
     b.gems(vec3(80.5, 1.51, 106.6), vec3(80.5, 5.55, 99.), 5, 0.);
     for i in 0..4 {
         stud(b, bow + vec3((i as f32 - 1.5) * 0.38, 0.068, -2.55), Y, 0.125);
-    }
-    // The rig is visible from the bow and never crosses the swing.
-    for s in [-1., 1.] {
-        let top = vec3(72. + s * 3.7, 17.47, 120.2);
-        rod(b, top, top - X * s * 3.7, 0.135, INK);
-        rod(b, top, vec3(72. + s * 7.62, 11., 113.1), 0.055, BRASS);
-        rod(b, top, vec3(72. + s * 10.8, 14., 113.17), 0.039, BRASS);
     }
 }
 

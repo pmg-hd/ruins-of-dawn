@@ -10,7 +10,7 @@ On desktop, run `cargo test --locked --lib bot_canopy_voyage -- --ignored --noca
 |---|---|---|---|
 | [01](01.txt) | `bot_canopy_voyage` | The mill opens first. SUNS=1 reverses the feeders and tests the one-sided distributor. SUNS=2 jumps to the mill sun and rides the crown basket down and back. MISS=1 recovers from the swing and the bamboo net. | 2 |
 | [02](02.txt) | `bot_marenza_voyage` | Towpath, sail, choir, weapon drop, mooring and page aboard the Aurora. | 3 |
-| [03](03.txt) | `bot_noon_voyage` | Wind Cut, sled, shadow, balance, drain and oar. The longer route returns to the niche. | 2 |
+| [03](03.txt) | `bot_noon_voyage` | Crane, jackal court, needle, balance, reservoirs and eclipse. Return from the barque for the shelf and niche. | 2 |
 | [04](04.txt) | `bot_pass_voyage` | The default route restores heat first and uses the sheltered shelf. The return takes the exposed crossing first and detours to the ladder after thaw. | 2 |
 | [05](05.txt) | `bot_lagoon_voyage` | Restore the reserve and test the check valve. The second route dives under the stall and visits the bell cup. | 2 |
 | [06](06.txt) | `bot_mine_voyage` | The freight ride and the walking trestle share a receiver. Try a failed switch, recall and an overshoot. | 2 |
@@ -19,7 +19,7 @@ On desktop, run `cargo test --locked --lib bot_canopy_voyage -- --ignored --noca
 | [09](09.txt) | `bot_orrery_voyage` | Balance both gauges, seat the moon, latch the mirrors, fit both counterweights, sight the bird and fly away. SUNS=1 and 2 reverse the transfer sequence. MISS=1 drops from the lens bracket, the roof, the moving car and the first disk. Recover on foot and call the car back. | 2 |
 | [10](10.txt) | `bot_roots_voyage` | Two services release the brake. The return restores the third district and explores the globe and the well. | 2 |
 
-The new gardens and pass use the plan's sector anchors and gated links. The bridges, intakes and hoists use shared moving spans and controls. The older port and necropolis retain their built streets and chambers around the new sectors. The design sheets remain the reference for bespoke machinery, wildlife and final art. These scripted runs exercise known solutions. Record timing, route discovery and landmark recall from first-time players separately under [QA](../qa/README.md).
+The new gardens and pass use the plan's sector anchors and gated links. The bridges, intakes and hoists use shared moving spans and controls. The necropolis links its chambers with the aqueduct, the lotus garden and the cistern below the pyramid. The design sheets remain the reference for bespoke machinery, wildlife and final art. These scripted runs exercise known solutions. Record timing, route discovery and landmark recall from first-time players separately under [QA](../qa/README.md).
 
 In the mine, `SUNS=0` rides past the manual brake and tests the buffer. `SUNS=1` tries both forks at the weigh station, recalls a failed test, brakes by hand and rides the cage to the inspection gallery. It also uses the lower crane approach and traverses both return links in both directions (877.9 s with one sun). `SUNS=2` uses the walking trestle and crouches under the beam. The two return links from the hut and the collar use service walks. The signal box uses a working test railway in place of the pair of reflected views.
 
@@ -31,7 +31,7 @@ The Windows controller runs below finished with zero deaths. Times are simulatio
 |---|---:|---:|---:|
 | 01 | 413.2 | 472.6 | 6.9 |
 | 02 | 725.9 | 925.0 | 4.9 |
-| 03 | 825.4 | 945.6 | 5.4 |
+| 03 | 577.7 | 697.9 | 7.3 |
 | 04 | 517.6 | 622.7 | 3.6 |
 | 06 | 512.6 | 557.8 | 2.5 |
 | 08 | 496.2 | 538.3 | 2.3 |
@@ -46,7 +46,7 @@ Run `python tools/check_level.py` for the abstract room and flag checks. Use `py
 
 For [The Sky in Pieces](09.txt), use `--playtest orrery` or `python tools/check_level.py 09 --full`. Compare Kaia and the far bank inside the moving mirror at `reflection`, the two gauges at `pour`, and the five inlaid symbols at `score`. The return trip also tests the rail car in both directions. At `ledge_net`, `winch_net` and `dial_net`, check for a clear climb back from below. `MISS=1` lets go of the roof to climb out of the repair cradle. Follow the last four jumps, the swing to the berth, and the flight with and without reduced motion. The run times below measure execution with all answers known.
 
-For the [Necropolis](03.txt), use `--playtest necropolis` or `python tools/check_level.py 03 --full`. Open the latest `target/necropolis/<timestamp>/index.html`. Compare the dark tip with the last groove at `shadow`, count the four studs at `heavy`, check the descent at `ladder` and follow a missed swing back up to `bow`. The two-sun branch returns from the bow through G and E before collecting the niche in C.
+For the [Necropolis](03.txt), use `--playtest necropolis` or `python tools/check_level.py 03 --full`. Open the latest `target/necropolis/<timestamp>/index.html`. Check the blocked transfer at `tooheavy`, compare the dark tip with the last groove at `shadow`, and follow the coupled discs from `gear` to `eclipse`. Watch the deck and both wings through `voyage`. The two-sun branch returns from the bow through G and E before collecting the niche in C.
 
 Open `index.html` in the printed review folder. The [offline viewer](../../../tools/level_review.py) pairs shots by marker across routes and presets. Use the arrow keys, click a picture to enlarge it and look at the contact sheet for the whole turn. A missing side indicates that the selected branch never visits that marker. Click the camera details for a reusable `VIEWS` entry. The seven-sample medians measure static rendering on the test machine. Check frame pacing and touch input on a phone separately.
 
@@ -84,7 +84,7 @@ Inspect the full-size stills and each `*-sequence.png` in reading order. A sheet
 | `WATER=lowest`, `low`, `medium`, `high` | Compare the same clues at different water settings. Set `LOW=1` for the whole lowest preset. |
 | `PLAY_LANG=en`, `es-AR`, `es-419` | Check card, instructions, dialogue and return. |
 | `PAD=pad`, `touch`, `full` | Review gamepad prompts or the compact and full touch layouts. The route supplies actions directly. Test actual bindings and ergonomics separately. |
-| `MISS=1` | Repeat the loose board and step off the bridge to find the lower stair. In 03, miss both swings and skirt the ambush. |
+| `MISS=1` | Repeat the loose board and step off the bridge to find the lower stair. In 03, miss the crossings and skirt the ambush. |
 | `METER=1` | Record the median of seven warm renders at each still, waiting for GPU completion. Excludes gameplay, readback and image compression. |
 | `ROUTE=target/…/trial.txt` | Try alternative timing or approaches in a copy without changing the reference run. |
 

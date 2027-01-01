@@ -4,6 +4,7 @@ use crate::{gpu::Gpu, render::Renderer, types::*};
 use std::f32::consts::{PI, TAU};
 
 mod canopy;
+mod desert;
 mod orrery;
 
 const IVORY: Paint = Paint::new(0.90, 0.86, 0.77);
@@ -24,6 +25,7 @@ pub struct Models {
     pub sentinel: Vec<Piece>,
     pub wardens: [Vec<Piece>; 2],
     pub beetles: [Vec<Piece>; 2],
+    pub masks: [Vec<Piece>; 2],
     pub archer: Vec<Piece>,
     pub brute: Vec<Piece>,
     pub colossus: Vec<Piece>,
@@ -71,6 +73,7 @@ impl Models {
         let (sentinel, archer, brute, colossus) = (sentinel(&mut k), archer(&mut k), brute(&mut k), colossus(&mut k));
         let wardens = orrery::wardens(&mut k, &sentinel, &archer);
         let beetles = canopy::beetles(&mut k, &sentinel, &archer);
+        let masks = desert::guardians(&mut k, &sentinel, &archer);
         let marker = fx_material(gpu, r, &marker_texture(), vec3(1.0, 0.30, 0.22));
         let wall = fx_material(gpu, r, &wave_texture(), vec3(1.0, 0.62, 0.34));
         let blade = fx_material(gpu, r, &slash_texture(), vec3(1.0, 0.42, 0.40));
@@ -78,7 +81,7 @@ impl Models {
         Self {
             doubt: (0..=MARK_STEPS).map(|k| r.add_mesh(gpu, &doubt(k as f32 / MARK_STEPS as f32, plain))).collect(),
             alarm: r.add_mesh(gpu, &alarm(plain)),
-            sentinel, wardens, beetles, archer, brute, colossus, boulder, bolt,
+            sentinel, wardens, beetles, masks, archer, brute, colossus, boulder, bolt,
             disc: r.add_mesh(gpu, &disc(PI, marker)),
             sector: r.add_mesh(gpu, &disc(SWEEP_HALF, marker)),
             wave: r.add_mesh(gpu, &wave_ring(wall)),

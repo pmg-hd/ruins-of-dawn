@@ -1,1 +1,73 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="470" viewBox="0 0 1120 470" font-family="DejaVu Sans,sans-serif"><rect width="100%" height="100%" fill="#102338"/><text x="36" y="40" fill="#ffd483" font-size="22" text-anchor="start" font-weight="700">03   /   E     +     JAR BALANCE</text><text x="1080" y="39" fill="#adc7dc" font-size="15" text-anchor="end" font-weight="400">FUNCTIONAL DETAIL   /   NTS</text><polyline points="246,98 636,218" stroke="#7dded8" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="none"/><polyline points="870,98 636,218" stroke="#7dded8" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="none"/><polyline points="636,218 636,338" stroke="#7dded8" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="none"/><rect x="170.0" y="77.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="246" y="104" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">One</text><rect x="482.0" y="77.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="558" y="104" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Two</text><rect x="794.0" y="77.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="870" y="104" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Three</text><rect x="248.0" y="197.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="324" y="224" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Reset</text><rect x="560.0" y="197.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="636" y="224" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Pan</text><rect x="560.0" y="317.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="636" y="344" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Gate</text><rect x="170.0" y="317.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="246" y="344" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Four studs</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1560 917" width="1560" height="917" font-family="Segoe UI, Arial, sans-serif"><title>Solar machinery</title><desc>Three readings    /    quarry, court, summit</desc>
+<rect x="0" y="0" width="1560" height="917" rx="0" fill="#0b1824" stroke="none"/>
+<text x="48" y="53" font-size="16" fill="#6acdc8" font-weight="700" text-anchor="start" letter-spacing="2">03    /    THE WEIGHT OF NOON</text>
+<text x="48" y="108" font-size="39" fill="#eee8d9" font-weight="600" text-anchor="start" letter-spacing="0">Solar machinery</text>
+<text x="1509" y="99" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="end" letter-spacing="0">Three readings    /    quarry, court, summit</text>
+<polyline points="48.00,137.00 1512.00,137.00" fill="none" stroke="#324452" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<circle cx="88" cy="206" r="20" fill="#0b1824" stroke="#6acdc8" stroke-width="2.5"/>
+<text x="88" y="213" font-size="20" fill="#6acdc8" font-weight="700" text-anchor="middle" letter-spacing="0">J</text>
+<text x="129" y="214" font-size="26" fill="#eee8d9" font-weight="600" text-anchor="start" letter-spacing="0">Restore the cap</text>
+<text x="72" y="538" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">Lift the smallest course first. Build on</text>
+<text x="72" y="564" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">the empty outline. No wider course can</text>
+<text x="72" y="590" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">rest on top of a narrow one.</text>
+<circle cx="596" cy="206" r="20" fill="#0b1824" stroke="#6acdc8" stroke-width="2.5"/>
+<text x="596" y="213" font-size="20" fill="#6acdc8" font-weight="700" text-anchor="middle" letter-spacing="0">E</text>
+<text x="637" y="214" font-size="26" fill="#eee8d9" font-weight="600" text-anchor="start" letter-spacing="0">Weigh the shadow</text>
+<text x="580" y="538" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">The fourth groove is the target. Move</text>
+<text x="580" y="564" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">jars on and off the brass pan. Try an</text>
+<text x="580" y="590" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">overload and clear the tray.</text>
+<circle cx="1089" cy="206" r="20" fill="#0b1824" stroke="#6acdc8" stroke-width="2.5"/>
+<text x="1089" y="213" font-size="20" fill="#6acdc8" font-weight="700" text-anchor="middle" letter-spacing="0">S</text>
+<text x="1130" y="214" font-size="26" fill="#eee8d9" font-weight="600" text-anchor="start" letter-spacing="0">Align the crescents</text>
+<text x="1073" y="538" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">Each wheel turns two rings. Count the</text>
+<text x="1073" y="564" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">dots for each pigment. The outer wheel</text>
+<text x="1073" y="590" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">moves the inner crescent twice.</text>
+<polyline points="83.00,457.00 189.00,457.00" fill="none" stroke="#eee8d9" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<rect x="79.5" y="417" width="113" height="36" rx="5" fill="#ef8266" stroke="none"/>
+<rect x="95.5" y="375" width="81" height="36" rx="5" fill="#85b7d4" stroke="none"/>
+<rect x="112.0" y="333" width="48" height="36" rx="5" fill="#f3b868" stroke="none"/>
+<text x="136" y="490" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="middle" letter-spacing="0">West</text>
+<polyline points="218.00,457.00 324.00,457.00" fill="none" stroke="#eee8d9" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="271" y="490" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="middle" letter-spacing="0">Centre</text>
+<polyline points="353.00,457.00 459.00,457.00" fill="none" stroke="#eee8d9" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="353.00,449.00 406.00,320.00 459.00,449.00" fill="none" stroke="#f3b868" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 5"/>
+<text x="406" y="490" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="middle" letter-spacing="0">East</text>
+<rect x="606" y="358" width="68" height="81" rx="17" fill="#164457" stroke="#ef8266"/>
+<rect x="621" y="332" width="38" height="28" rx="6" fill="#ef8266" stroke="none"/>
+<circle cx="640.0" cy="402" r="5" fill="#f3b868" stroke="#f3b868" stroke-width="2"/>
+<text x="640" y="486" font-size="22" fill="#ef8266" font-weight="600" text-anchor="middle" letter-spacing="0">1</text>
+<rect x="734" y="332" width="68" height="107" rx="17" fill="#164457" stroke="#85b7d4"/>
+<rect x="749" y="306" width="38" height="28" rx="6" fill="#85b7d4" stroke="none"/>
+<circle cx="760.0" cy="402" r="5" fill="#f3b868" stroke="#f3b868" stroke-width="2"/>
+<circle cx="776.0" cy="402" r="5" fill="#f3b868" stroke="#f3b868" stroke-width="2"/>
+<text x="768" y="486" font-size="22" fill="#85b7d4" font-weight="600" text-anchor="middle" letter-spacing="0">2</text>
+<rect x="862" y="306" width="68" height="133" rx="17" fill="#164457" stroke="#6acdc8"/>
+<rect x="877" y="280" width="38" height="28" rx="6" fill="#6acdc8" stroke="none"/>
+<circle cx="880.0" cy="402" r="5" fill="#f3b868" stroke="#f3b868" stroke-width="2"/>
+<circle cx="896.0" cy="402" r="5" fill="#f3b868" stroke="#f3b868" stroke-width="2"/>
+<circle cx="912.0" cy="402" r="5" fill="#f3b868" stroke="#f3b868" stroke-width="2"/>
+<text x="896" y="486" font-size="22" fill="#6acdc8" font-weight="600" text-anchor="middle" letter-spacing="0">3</text>
+<polyline points="585.00,450.00 955.00,450.00" fill="none" stroke="#f3b868" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<circle cx="1286" cy="379" r="54" fill="none" stroke="#6acdc8" stroke-width="5"/>
+<circle cx="1247.8162338159264" cy="340.81623381592647" r="14" fill="#f3b868" stroke="#f3b868" stroke-width="2"/>
+<circle cx="1251.8162338159264" cy="336.81623381592647" r="11" fill="#0b1824" stroke="none" stroke-width="2"/>
+<circle cx="1286" cy="379" r="86" fill="none" stroke="#85b7d4" stroke-width="5"/>
+<circle cx="1225.1888168179569" cy="439.8111831820431" r="14" fill="#f3b868" stroke="#f3b868" stroke-width="2"/>
+<circle cx="1229.1888168179569" cy="435.8111831820431" r="11" fill="#0b1824" stroke="none" stroke-width="2"/>
+<circle cx="1286" cy="379" r="124" fill="none" stroke="#ef8266" stroke-width="5"/>
+<circle cx="1410.0" cy="379.0" r="14" fill="#f3b868" stroke="#f3b868" stroke-width="2"/>
+<circle cx="1414.0" cy="375.0" r="11" fill="#0b1824" stroke="none" stroke-width="2"/>
+<polyline points="1286.00,234.00 1286.00,370.00" fill="none" stroke="#eee8d9" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 6"/>
+<circle cx="1286" cy="230" r="13" fill="#f3b868" stroke="#f3b868" stroke-width="2"/>
+<polyline points="72.00,698.00 1487.00,698.00" fill="none" stroke="#365362" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="72" y="747" font-size="21" fill="#f3b868" font-weight="600" text-anchor="start" letter-spacing="0">Seven transfers</text>
+<text x="72" y="797" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">Top to east and band to centre. Stack them in</text>
+<text x="72" y="823" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">the centre. Move the base east and unstack</text>
+<text x="72" y="849" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">the centre.</text>
+<text x="580" y="747" font-size="21" fill="#f3b868" font-weight="600" text-anchor="start" letter-spacing="0">Four units</text>
+<text x="580" y="797" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">First plus third. Leave the second jar off.</text>
+<text x="580" y="823" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">The shutter opens on a level beam.</text>
+<text x="1073" y="747" font-size="21" fill="#f3b868" font-weight="600" text-anchor="start" letter-spacing="0">Seven turns</text>
+<text x="1073" y="797" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">Wind the outer wheel four times, the middle</text>
+<text x="1073" y="823" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">twice and the inner once.</text>
+</svg>

@@ -9,6 +9,8 @@ fn weight(f: &BTreeSet<Flag>) -> usize {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Control {
+    Hoist(usize),
+    Dial(usize),
     Prop,
     Shutter,
     Rotate,
@@ -25,6 +27,8 @@ pub enum Control {
 impl Control {
     pub fn prompt(self) -> &'static str {
         match self {
+            Self::Dial(i) => ["prompt.inner_moon","prompt.blue_moon","prompt.outer_moon"][i],
+            Self::Hoist(_) => "prompt.noon_crane",
             Self::Prop => "prompt.brick",
             Self::Shutter => "prompt.turn_tip",
             Self::Rotate => "prompt.turn_tip",
@@ -42,6 +46,8 @@ impl Control {
     pub fn ready(self, f: &BTreeSet<Flag>) -> bool {
         let has = |flag| f.contains(&flag);
         match self {
+            Self::Dial(_) => has(Lid) && !has(PyramidWon),
+            Self::Hoist(_) => !has(WadiWon),
             Self::Prop => !has(SledFree),
             Self::Shutter => has(Shadow) && !has(RayAligned),
             Self::Rotate | Self::Push => !has(Shadow),
@@ -65,6 +71,19 @@ impl Control {
         };
         let mut sound = Sfx::Lever;
         match self {
+            Self::Dial(i) => {
+                s.show(Shot::Dial);
+                if s.dial.spin(i,f) {sound=Sfx::Bell;}
+            }
+            Self::Hoist(i) => {
+                s.show(Shot::Yard);
+                sound=if s.hoist.use_post(i) { Sfx::Lever } else { Sfx::BlockPush };
+                s.hoist.save(f);
+                if s.hoist.solved(){
+                    f.insert(WadiWon);
+                    sound=Sfx::Bell;
+                }
+            }
             Self::Prop => { f.insert(SledFree); sound = Sfx::BlockPush; }
             Self::Shutter => { f.insert(RayAligned); }
             Self::Rotate => {
@@ -131,6 +150,7 @@ impl Control {
                 s.show(Shot::Prow);
             }
             Self::Leave => {
+                sound=Sfx::GrappleRelease;
                 s.show(Shot::Sail);
                 ev.push(Event::Say("say.noon_leave"));
             }
@@ -142,6 +162,8 @@ impl Control {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Shot {
+    Dial,
+    Yard,
     Match,
     Shadow,
     Weigh,
@@ -153,6 +175,10 @@ enum Shot {
 }
 #[derive(Default, Clone, Debug)]
 pub struct Scales {
+    hoist: crane::Hoist,
+    dial: eclipse::Dial,
+    departed: bool,
+    spool: [f32; 2],
     shot: Option<(Shot, f32)>,
     jars: [f32; 3],
     turn: f32,
@@ -170,6 +196,9 @@ pub fn tread(k: usize) -> Vec3 {
 impl Scales {
     pub fn reset(&mut self, f: &BTreeSet<Flag>) {
         *self = Self {
+            spool: journey::WEIGHTS.map(|k| f.contains(&k) as u8 as f32),
+            hoist: crane::Hoist::load(f),
+            dial:eclipse::Dial::load(f),
             jars: JARS.map(|flag| f.contains(&flag) as u8 as f32),
             turn: f.contains(&Turned) as u8 as f32,
             raised: f.contains(&Lid) as u8 as f32,
@@ -180,6 +209,14 @@ impl Scales {
     fn show(&mut self, what: Shot) {
         self.shot = Some((what, 0.));
     }
+    fn flight(&self) -> Option<f32> {
+        if let Some((Shot::Sail,t))=self.shot {Some(t)} else if self.departed {Some(barque::DURATION)} else {None}
+    }
+    // The mesh carries her through physics. Applying a second transform
+    // in the camera would send her above the sail.
+    pub fn wake(&self,f:&mut Frame) {
+        if let Some(t)=self.flight(){barque::pollen(f,t);}
+    }
     pub fn showing(&self) -> bool {
         self.shot.is_some()
     }
@@ -187,7 +224,7 @@ impl Scales {
         if let Some((kind, t)) = self.shot {
             if kind == Shot::Sail {
                 if i.interact.pressed && t > 0.65 {
-                    self.shot = Some((kind, 5.));
+                    self.shot = Some((kind, barque::DURATION));
                 }
                 return true;
             }
@@ -201,6 +238,8 @@ impl Scales {
         let Some((kind, t)) = self.shot else { return };
         let d = if still { 0. } else { t };
         let (eye, at, fov) = match kind {
+            Shot::Dial => (vec3(103.5,37.42,151.7),vec3(103.5,39.25,168.),0.89),
+            Shot::Yard => (vec3(-69., 2.97, -13.2), vec3(-69., 1.46, -28.), 0.88),
             Shot::Match => (vec3(39., 11., 72.), vec3(40., 9.6, 77.), 0.85),
             Shot::Shadow if t < 1.4 => (vec3(37., 13., 69.), vec3(39. + d, 10., 77.), 0.92),
             Shot::Shadow => (vec3(6.4, 5.67, 32.1), vec3(6.35, 0., 34.95), 1.23),
@@ -209,7 +248,7 @@ impl Scales {
             Shot::Compare => (vec3(72., 6.43, 66.), vec3(72., 5.76, 74.), 0.91),
             Shot::Lid => (vec3(72., 6., 68.), vec3(68., 5., 78.), 0.84),
             Shot::Prow => (vec3(67.3, 7., 96.), vec3(72., 6., 98.), 0.89),
-            Shot::Sail => (vec3(77. + d, 7.55 + d * 0.68, 106.6 - d * 0.34), vec3(72., 5.06, 96.), 0.91),
+            Shot::Sail => barque::view(t,still),
         };
         (cam.eye, cam.target, cam.fov_y) = (eye, at, fov);
     }
@@ -231,19 +270,29 @@ fn ray(k: usize, x: f32) -> Vec3 {
 impl World {
     pub(crate) fn weigh(&mut self, dt: f32, p: Vec3, ev: &mut Vec<Event>) {
         let (s, f, t) = (&mut self.state.scales, &mut self.state.flags, self.state.time);
+        s.hoist.tick(dt);
+        s.dial.advance(dt);
         let chase = |v: &mut f32, on: bool, speed: f32| {
             *v = (*v + if on { dt * speed } else { -dt * speed }).clamp(0., 1.);
         };
         if let Some((kind, elapsed)) = &mut s.shot {
             *elapsed += dt;
             let duration = match kind {
-                Shot::Sail => 4.8,
+                Shot::Sail => {
+                    for (at,sound) in [(0.82,Sfx::Rustle),(2.16,Sfx::Lever),(3.82,Sfx::Bell),(5.32,Sfx::Flutter),(7.46,Sfx::Flutter)] {
+                        if *elapsed>=at && *elapsed-dt<at {
+                            ev.push(Event::Sfx(sound,barque::transform(*elapsed).0));
+                        }
+                    }
+                    barque::DURATION
+                },
                 Shot::Shadow => 4.2,
                 Shot::Weigh => 1.65,
                 _ => 2.25,
             };
             if *elapsed >= duration {
                 if *kind == Shot::Sail {
+                    s.departed=true;
                     ev.push(Event::RelicTaken);
                 }
                 s.shot = None;
@@ -258,6 +307,9 @@ impl World {
         if p.z > 9. && f.insert(SandStep) {
             ev.push(Event::Burst(Burst::Dust, vec3(2., 1.5, 13.), -Y));
             ev.push(Event::Sfx(Sfx::BlockPush, p));
+        }
+        for (i,key) in journey::WEIGHTS.iter().enumerate() {
+            chase(&mut s.spool[i],f.contains(key),1./1.65);
         }
         chase(&mut s.turn, f.contains(&Turned), 1.1);
         chase(&mut s.raised, f.contains(&Lid), 0.68);
@@ -332,7 +384,7 @@ impl World {
         } else if f.contains(&Oar) {
             "objective.prow"
         } else if f.contains(&Lid) && !f.contains(&PyramidWon) {
-            "objective.pyramid"
+            if p.y>=31. && p.x<121. { "objective.eclipse" } else { "objective.pyramid" }
         } else if f.contains(&Lid) {
             "objective.oar"
         } else if f.contains(&Drain) && !f.contains(&FloodWon) {
@@ -343,9 +395,17 @@ impl World {
             "objective.drain"
         } else if f.contains(&Shadow) {
             "objective.weigh"
-        } else if !f.contains(&SphinxWon) {
+        } else if !f.contains(&SledFree) {
+            "objective.noon_sled"
+        } else if !f.contains(&WadiWon) && p.x < -36. && p.z < -5. {
+            "objective.noon_silhouette"
+        } else if !f.contains(&WadiWon) {
             "objective.wadi"
-        } else if f.contains(&LotusWon) && p.z > 230. && p.x < -37. && !journey::WEIGHTS.iter().all(|k|f.contains(k)) {
+        } else if !f.contains(&SphinxWon) {
+            "objective.noon_paws"
+        } else if !f.contains(&DartTwo) {
+            "objective.noon_darts"
+        } else if f.contains(&LotusWon) && p.z > 143. && p.x < 16. && !journey::WEIGHTS.iter().all(|k|f.contains(k)) {
             "objective.lilies"
         } else if f.contains(&DartTwo) && !f.contains(&ZenithWon) {
             "objective.lotus"
@@ -357,6 +417,14 @@ impl World {
 
 #[derive(Clone, Copy)]
 pub enum Motion {
+    Course(usize),
+    Orbit(usize),
+    Barge,
+    Wing(usize),
+    Hand(usize),
+    Ram(usize),
+    Spool(usize),
+    Fish(usize, bool),
     Cap(usize),
     Shade,
     Pan,
@@ -389,6 +457,14 @@ impl Figure {
         let mut rot = Quat::IDENTITY;
         let tilt = (s.load() - 4.) * 0.16;
         match self.motion {
+            Motion::Fish(i,tail) => {let (p,q)=floodplain::swim(i,time,tail); at+=p;rot=q;}
+            Motion::Spool(i) => rot=Quat::from_rotation_x(PI * 1.5 * s.spool[i]),
+            Motion::Ram(k) => at += s.hoist.ram(k),
+            Motion::Barge => return Some(barque::transform(s.flight().unwrap_or(0.))),
+            Motion::Wing(i) => return Some(barque::rib(s.flight().unwrap_or(0.),i)),
+            Motion::Orbit(i) => rot=s.dial.pose(i),
+            Motion::Hand(i) => rot=s.dial.handle(i),
+            Motion::Course(k) => at += s.hoist.offset(k),
             Motion::Cap(_) => {
                 at.x += s.carry * 3.;
                 rot = Quat::from_rotation_y((1. - s.turn) * PI);
@@ -464,6 +540,29 @@ mod tests {
     }
 
     #[test]
+    fn loading_with_a_pending_move_keeps_both_the_puzzle_and_its_gate(){
+        let mut ph=Physics::new();
+        let mut w=World::from_level(level::build(Chapter::Necropolis),&mut ph);
+        let yard=vec3(-48.,-3.,-17.);
+        w.restore_deeds(8,&[SledFree,SandStep],&mut ph);
+        for (i,k) in [0,2,0,2,1,2,1,0,2,1,0,1,2,0,2].into_iter().enumerate(){
+            press(&mut w,Control::Hoist(k));
+            w.restore_deeds(8,&w.deeds(),&mut ph);
+            for _ in 0..3 {w.update(1./60.,&mut ph,yard,0,&mut vec![]);}
+            assert_eq!(w.achieved(WadiWon),i==14);
+        }
+        w.restore_deeds(15,&[Lid,TerraceWon],&mut ph);
+        let summit=vec3(111.,32.,152.);
+        for (i,k) in [2,2,2,2,1,1,0].into_iter().enumerate(){
+            press(&mut w,Control::Dial(k));
+            w.restore_deeds(15,&w.deeds(),&mut ph);
+            for _ in 0..3 {w.update(1./60.,&mut ph,summit,0,&mut vec![]);}
+            assert_eq!(w.achieved(PyramidWon),i==6);
+        }
+        assert!(!w.achieved(Oar));
+    }
+
+    #[test]
     fn the_scribe_shutter_needs_a_shadow_and_stays_open() {
         let mut ph = Physics::new();
         let mut w = World::from_level(level::build(Chapter::Necropolis), &mut ph);
@@ -486,11 +585,11 @@ mod tests {
                 w.update(1./60., &mut ph, journey::PADS[k], 0, &mut vec![]);
                 w.restore_deeds(3, &w.deeds(), &mut ph);
                 ph.step(1./60.);
-                for (i,x) in [-56.5,-43.5].into_iter().enumerate() {
-                    let h = ph.ray(vec3(x,31.,246.), -Y, 6.).unwrap();
+                for (i,dx) in [6.5,19.5].into_iter().enumerate() {
+                    let h = ph.ray(journey::BRIDGE+X*dx+Y, -Y, 6.).unwrap();
                     let raised = k != first || i == first;
                     assert_eq!(w.achieved(journey::WEIGHTS[i]),raised);
-                    assert_eq!(h.point.y>29.9,raised);
+                    assert_eq!(h.point.y>journey::BRIDGE.y-0.1,raised);
                 }
             }
         }
@@ -502,14 +601,14 @@ mod tests {
         let mut w = World::from_level(level::build(Chapter::Necropolis), &mut ph);
         for k in 0..3 {
             w.restore_deeds(6, &[Shadow, Balance, Drain], &mut ph);
-            let mut rider = tread(k) + Z * 3.3 + Y * (2.53 + k as f32 * 0.23);
+            let mut rider = tread(k) + Z * 3.3 + Y * (2.86 + k as f32 * 0.23);
             ph.step(1. / 60.);
             for frame in 0..32 {
                 w.update(1. / 60., &mut ph, tread(k), 0, &mut vec![]);
                 ph.step(1. / 60.);
                 let depression = ((frame + 1) as f32 / 20.).min(1.);
                 let pedal = tread(k) + Y * (0.178 - depression * 0.074);
-                let lid = tread(k) + Z * 3.3 + Y * (2.53 + k as f32 * 0.23 + depression * [2.8, 1.45, 0.62][k]);
+                let lid = tread(k) + Z * 3.3 + Y * (2.86 + k as f32 * 0.23 + depression * [2.8, 1.45, 0.62][k]);
                 let ride = ph.move_capsule(rider, crate::player::RADIUS, crate::player::HEIGHT, Vec3::ZERO, true);
                 assert!(ride.grounded && (ride.pos.y - lid.y).abs() < 0.05, "{k} {frame} {ride:?}");
                 rider = ride.pos;
@@ -600,7 +699,7 @@ mod tests {
         assert!(w.achieved(Oar) && w.achieved(OarRested));
         assert!(press(&mut w, Control::Take).is_empty());
         let mut ev = press(&mut w, Control::Leave);
-        for _ in 0..380 {
+        for _ in 0..790 {
             w.update(1. / 60., &mut ph, vec3(72., 7., 119.), 0, &mut ev);
         }
         assert_eq!(ev.iter().filter(|e| matches!(e, Event::RelicTaken)).count(), 1);

@@ -80,4 +80,4 @@ if __name__=='__main__':
     assert w['localMap']==False and w['worldSelectorOnly']
     data=read('campaign.json')
     for d in data:check(d)
-    assert sum(len(d['rooms']) for d in data)==141
+    assert sum(len(d['rooms']) for d in data)==145

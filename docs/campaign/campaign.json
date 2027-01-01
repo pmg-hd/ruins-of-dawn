@@ -968,197 +968,259 @@
   {
     "id": "03",
     "title": "The Weight of Noon",
-    "goal": "Use the shadow of a buried monument to weigh a door.",
+    "goal": "Repair the needle and transfer its shadow to the balance. Raise an empty lid, align the three crescents and give the sun barque its oar.",
     "rooms": {
       "A": {
-        "name": "Wind Cut",
-        "x": 36,
-        "y": 423,
-        "z": 24,
+        "name": "Gate of the Horizons",
+        "x": 0,
+        "y": 86,
+        "z": 14,
         "tags": [],
-        "brief": "Slide into a sunny saddle. Loose sand fills a model cup through a crack, raising an empty pan to make a step. Walk up beside it to inspect the motion. Start the crest fork here. The second, full-size device at O repeats this lesson."
+        "brief": "Look over the paired pylons from the cut in the ridge. Descend into the palms or use the inner line beside the sled."
       },
       "B": {
         "name": "Sun Court",
-        "x": 188,
-        "y": 330,
-        "z": 8,
+        "x": 0,
+        "y": -26,
+        "z": 0,
         "tags": [
           "CP",
           "!",
           "Fauna"
         ],
-        "brief": "At the west side of the Sun Court the heavy door hangs above the dust. Its relief balances a disk with a feather. Through a slit see the missing top of the obelisk. Choose the west ravine J or scout the disconnected light channel at L. The lower scribe door stays open. Its upper ray needs D."
+        "brief": "Find the four grooves across the sand. The west descent leads to the quarry. Return from the scaffold above the court to read the shadow and open the eastern shutter."
       },
       "C": {
-        "name": "Jackal Walk",
-        "x": 70,
-        "y": 172,
-        "z": 20,
+        "name": "Jackal Hall",
+        "x": 0,
+        "y": -57,
+        "z": 3,
         "tags": [
           "Hk",
           "Sun"
         ],
-        "brief": "Push one block across a dart slit. Locate a second slit in the moving shadow and pull the other block from a protected recess. Swing across the trench toward K. A stair returns from the catch shelf."
+        "brief": "Two dart mouths fire along separate tracks. Push one block and pull the other until each intercepts a dart at the turquoise square. Cross the trench or investigate its lower steps."
       },
       "D": {
         "name": "Broken Needle",
-        "x": 220,
-        "y": 192,
-        "z": 41,
+        "x": 22,
+        "y": -74,
+        "z": 3,
         "tags": [],
-        "brief": "Bring the seated tip down its quarry rail and match the two beetle halves. Its completed silhouette crosses the fourth groove in B. The scaffold back to B descends past the engraved scale. Preserve a basket to J."
+        "brief": "The upper half of the scarab is facing backwards. Follow the side stair into the garden. Return above the trench to turn the cap and slide it into the shaft of light."
       },
       "E": {
-        "name": "Balance Hall",
-        "x": 399,
-        "y": 330,
-        "z": 3,
+        "name": "Feather Balance",
+        "x": 27,
+        "y": -36,
+        "z": 0,
         "tags": [
           "CP",
           "P"
         ],
-        "brief": "Enter through the upper scribe door. From the central plinth study the current balance. Use engraved handles to recall the one- and three-stud jars from the south and north alcoves. A two-stud practice vessel rests beside the pan. Set the correct load to raise the way to M. All three return to low sockets on reset."
+        "brief": "Test the three vessels on the pan. The grooves in the court give the required weight. Watch the beam tip and remove an urn if the drain opens instead of the eastern gate."
       },
       "F": {
-        "name": "Buried Well",
-        "x": 577,
-        "y": 171,
-        "z": -11,
+        "name": "Breathing Well",
+        "x": 52,
+        "y": -36,
+        "z": 0,
         "tags": [
           "W",
           "Fauna"
         ],
-        "brief": "Dive under a half-submerged lintel, surface at the breathing statue, then follow the beam through a cracked wall. Pull a drain chain from the dry ledge. Rising stepping stones reveal the inner gallery."
+        "brief": "Dive through two lintels and breathe beside the statue. Pull the chain from the far shelf. Follow the new channel south before taking the rising stones north."
       },
       "G": {
-        "name": "False Treasury",
-        "x": 418,
-        "y": 106,
-        "z": 14,
+        "name": "Three Suspended Lids",
+        "x": 72,
+        "y": -61,
+        "z": 3,
         "tags": [
           "CP",
           "Sun"
         ],
-        "brief": "Pull the pin beneath the lightest of three hanging lids. Test each by stepping on its connected treadle. The light lid rises farthest, exposing H. Lower a rope to E. Heavy lids spill sand into shallow recovery pits."
+        "brief": "Stand on each pedal. Compare how far the lids rise under the same load and release the light one. A heavier lid remains available for the shelf."
       },
       "H": {
-        "name": "Sun Barge",
-        "x": 259,
-        "y": 39,
-        "z": 31,
+        "name": "Solar Wharf",
+        "x": 68,
+        "y": -91.8,
+        "z": 5,
         "tags": [
           "Hk"
         ],
-        "brief": "Find the obsidian oar on the high embalming rack. Use the barge ring to cross the cut and return the oar to the ceremonial boat. Commit the existing relic event at its canonical step. Leave a catch chute and walkable route back before departure."
+        "brief": "Take the obsidian oar and seat it at the prow. Swing over the sand, climb aboard and release the mooring. The boat carries Kaia above the sun temple."
       },
       "J": {
-        "name": "Jackal Ravine",
-        "brief": "Two routes around a sand ridge converge beneath a hanging lintel. Climb stepping ledges above a jackal head and knock loose a chock. The lintel drops across a ravine. A ledge below lets Kaia climb back. See the untouched east face of B between the ears.",
+        "name": "Capstone Quarry",
+        "brief": "Cross the four missing spans of the aqueduct. A jackal guard patrols the quarry floor. Use the crane to rebuild the outline on the eastern bed without resting a wide course on a narrow one.",
         "tags": [],
-        "x": 35,
-        "y": 295,
-        "z": 17
+        "x": -48,
+        "y": 17,
+        "z": -3
       },
       "K": {
-        "name": "Quarry Rim",
-        "brief": "After the dart crossing, traverse a cliff shelf to a quarry crane. Match its broken half-beetle wheel with the carving at D. Rotate the cradle to receive the needle tip. If the swing misses, a spoil heap leads to the drum. The parked cradle becomes a ramp.",
+        "name": "Lotus Garden",
+        "brief": "Follow the fountains along the central path, or swim under the patrol bridge for supplies. Climb to the two coloured weights and raise both halves of the causeway.",
         "tags": [
           "CP"
         ],
-        "x": 145,
-        "y": 50,
-        "z": 34
+        "x": 10,
+        "y": -111,
+        "z": 9
       },
       "L": {
-        "name": "Sun Scribes",
-        "brief": "Scout the lower scribe terrace freely. Once D is seated, a brass ray from B strikes one of four shutters. Climb behind the lit shutter and slide its counterweight out. A stripe reaches the balance beam at E. The wrong shutter casts a broken stripe and slides home.",
+        "name": "Lower Sled",
+        "brief": "The floor in the saddle drops toward the old entrance of the sun court. The second landing remains a dry restart below the stone chock.",
         "tags": [],
-        "x": 315,
-        "y": 405,
-        "z": 15
+        "x": 0,
+        "y": 0,
+        "z": 4
       },
       "M": {
-        "name": "Lotus Cistern",
-        "brief": "Climb the empty pan to a wind scoop. Descend the outer rim into an oasis on two switchbacks. Follow water spilling from a tilted jar behind reeds. Release the intake pin on dry land to lift the well grille. Look back to see the disk of E in the cliff.",
+        "name": "Cistern Outlet",
+        "brief": "Pass below two submerged seals. Take air in the chamber of fish and surface below the caravan tents. The far bank offers cover or a straight run toward the eastern arch.",
         "tags": [
           "Grass",
           "Fauna",
           "CP"
         ],
-        "x": 557,
-        "y": 344,
-        "z": 8
+        "x": 88,
+        "y": 26,
+        "z": 0
       },
       "N": {
-        "name": "Burial Gallery",
-        "brief": "The drain exposes a low mouth under the well. Light the raking grooves with the manual flashlight or a wall mirror. Roll the unsealed bier into the low socket to raise the stair. The hollow knock and missing clay seals anticipate the empty lid in G.",
+        "name": "Eastern Sun Temple",
+        "brief": "Face the ibis archer on the pavement of rays. Four jumps along an uneven cornice lead to the stair around the shoulder of the pyramid.",
         "tags": [
           "!"
         ],
-        "x": 535,
-        "y": 65,
-        "z": 4
+        "x": 138,
+        "y": -82,
+        "z": 16
       },
       "O": {
         "name": "Dune Saddle",
-        "brief": "Take the windy crest for a clear sight of the needle or descend the steep slip face to a sheltered footpath. Both lead to a half-buried sled. Move its prop so wind-blown sand fills the bowl from A and opens the lower passage. A side stair climbs back to the crest.",
+        "brief": "Free the chock under the counterweight and watch the stone leaf rise between the two pylons. The lower court becomes visible beyond the cut.",
         "tags": [
           "CP"
         ],
-        "x": 127,
-        "y": 492,
-        "z": 15
+        "x": 0,
+        "y": 58,
+        "z": 8
+      },
+      "P": {
+        "tags": [
+          "CP"
+        ],
+        "x": -66,
+        "y": -58,
+        "z": 6,
+        "name": "Court of the Paws",
+        "brief": "Swing under the stone arch. The path along the bottom returns to the takeoff. An archer patrols the courtyard beyond the giant black guardian."
+      },
+      "Q": {
+        "tags": [
+          "CP"
+        ],
+        "x": 41,
+        "y": -157,
+        "z": 21,
+        "name": "High Awning",
+        "brief": "Under the green cloth turn toward the broken stair. Swing from the keystone and descend to the upper end of the needle."
+      },
+      "R": {
+        "tags": [
+          "CP"
+        ],
+        "x": 131,
+        "y": -39,
+        "z": 6,
+        "name": "River Shrine",
+        "brief": "Cross the gap above the canal and find the disc between the reed capitals. Follow the two brass channels into the gallery back to the well."
+      },
+      "S": {
+        "tags": [
+          "CP"
+        ],
+        "x": 111,
+        "y": -152,
+        "z": 32,
+        "name": "Eclipse Terrace",
+        "brief": "The brass studs show which two rings each handwheel advances and by how much. Gather three crescents on the noon meridian to open the descent to the wharf."
       }
     },
     "links": [
-      "DB",
-      "GE",
-      "GH",
       "AO",
-      "OB",
+      "OL",
+      "LB",
       "BJ",
-      "JC",
-      "CK",
-      "KD",
-      "BL",
-      "LE",
-      "EM",
-      "MF",
-      "FN",
-      "NG",
-      "JD"
+      "JP",
+      "PC",
+      "CB",
+      "CD",
+      "DK",
+      "KQ",
+      "QD",
+      "DB",
+      "BE",
+      "EF",
+      "FM",
+      "MR",
+      "RF",
+      "FG",
+      "GE",
+      "GN",
+      "NS",
+      "SH",
+      "GH"
     ],
     "awards": {
+      "O": "entry",
+      "B": "beam",
+      "J": "capstone",
+      "P": "paws",
+      "C": "darts",
+      "K": "bridge",
+      "Q": "crossing",
       "D": "shadow",
       "E": "balance",
-      "F": "drain",
+      "F": "chain",
+      "M": "outlet",
+      "R": "flood",
       "G": "lid",
-      "H": "oar",
-      "J": "lintel",
-      "K": "socket",
-      "L": "beam",
-      "M": "well",
-      "N": "gallery",
-      "O": "entry"
+      "N": "terrace",
+      "S": "eclipse",
+      "H": "oar"
     },
     "requires": {
+      "OL": "entry",
+      "JP": "capstone",
+      "PC": "paws",
+      "CB": "paws",
+      "CD": "darts",
+      "DK": "darts",
+      "KQ": "bridge",
+      "QD": "crossing",
+      "D": "crossing",
       "DB": "shadow",
+      "B": "shadow",
+      "BE": "beam",
+      "EF": "balance",
+      "FM": "chain",
+      "MR": "outlet",
+      "RF": "flood",
+      "FG": "flood",
       "GE": "lid",
-      "GH": "lid",
-      "EM": "balance",
-      "FN": "drain",
-      "OB": "entry",
-      "JC": "lintel",
-      "KD": "socket",
-      "LE": "beam",
-      "MF": "well",
-      "NG": "gallery",
-      "JD": "shadow",
-      "L": "shadow"
+      "GN": "lid",
+      "NS": "terrace",
+      "SH": "eclipse",
+      "GH": "eclipse",
+      "H": "eclipse"
     },
-    "route": "A → O → B → J → C → K → D → B → L → E → M → F → N → G → H",
-    "solution": "At D align the two half beetles. The restored shadow marks groove four in the court. The fourth shutter in L projects four bars over the scale. Place the one- and three-stud jars on the pan. Excess opens a low drain, too little lifts a ceiling vent. Return all three to the rack with the pedal. At G take the right lid when facing in from N.",
+    "route": "A → O → L → B → J → P → C → D → K → Q → D → B → E → F → M → R → F → G → N → S → H",
+    "solution": "Transfer the capstone top to east, band to centre, top to centre, base to east, top to west, band to east and top to east. Protect the two dart openings with the blocks. Lift both spans. Turn the scarab and push the broken needle across. Open the fourth groove and weigh four with the first and third jars. Dive in two breaths at each pool. Release the lid that rises furthest. Wind the outer wheel four times, the middle twice and the inner once. Seat the oar before crossing the final gap.",
     "secrets": [
       {
         "id": "rod.03.sun.1",
@@ -1173,17 +1235,17 @@
     ],
     "encounter": {
       "room": "B",
-      "base": "2 dune beetles",
-      "alternate": "1 reed spider drops from the torn canopy",
-      "cue": "Sand ripples beside the south columns only on the return from D. Stay on the scaffold edge to skirt them."
+      "base": "Two dune beetles",
+      "alternate": "One reed spider under the torn canopy",
+      "cue": "Watch the sand ripple below the scaffold on the way back from the needle. Take the high side to skirt the encounter."
     },
-    "test": "Save with jars two and three on the scale. Restore and remove two. Check that optional sand still builds after the lid opens and cannot bury a jar.",
+    "test": "Reload the crane with its top stone in the air and submit an invalid transfer. Revisit the light lid after taking the oar. Confirm that both optional suns can still be reached. Reload after each turn at the summit.",
     "final_relic": {
       "proposal": "Obsidian oar",
       "room": "H",
       "required": true,
       "flag": "oar",
-      "presentation": "Seat the oar at the barge and use the existing expedition completion script."
+      "presentation": "Set the oar on the stone bow and cast off from the high berth. Sixteen fabric panels open as the curved boat lifts Kaia above the pyramids."
     },
     "destination": {
       "id": "03",
@@ -1210,30 +1272,39 @@
       "2D9D97"
     ],
     "returns": {
-      "BL": "Visit the low scribe court before or after the quarry. The high slit only catches the fourth ray once the tip is in place. A descending sled on the far side returns to B in under 20 s.",
-      "JD": "When the gnomon seats, a quarry basket descends into the jackal head. The two previously separate ledges line up. Call it for a direct return to the quarry ridge."
+      "CB": "The guardian opens both the processional gate and the connection to the court. The trench remains accessible for the hidden brick.",
+      "DB": "Descend the scaffold and skirt the ambush. The shadow remains on the court after a reload.",
+      "RF": "The treadle below the second sun disc lifts the portcullis from the river side and gives access to the north stair.",
+      "GE": "After the empty dish lifts, climb down the side ladder to the balance hall. It works for the trip back as well.",
+      "GH": "The meridian opens the stair from the wharf back to the lids. Both secrets remain available until casting off."
     },
     "routeNodes": [
       "A",
       "O",
+      "L",
       "B",
       "J",
+      "P",
       "C",
+      "D",
       "K",
+      "Q",
       "D",
       "B",
-      "L",
       "E",
-      "M",
       "F",
-      "N",
+      "M",
+      "R",
+      "F",
       "G",
+      "N",
+      "S",
       "H"
     ],
-    "referencePlanMetres": 2021,
+    "referencePlanMetres": 1112,
     "firstClearTargetMinutes": [
-      25,
-      40
+      20,
+      45
     ],
     "anchor": "D",
     "shortGrass": [
@@ -1249,138 +1320,243 @@
       "M",
       "F"
     ],
-    "artDirection": "The clipped obelisk is the one vertical break in a serrated dune horizon. Reveal it against blue stone at O, as a cropped base through J and as a completed needle framed in the pool at M. Restore the silhouette when the socket locks. Sandstone in warm large courses, tiny turquoise seal inlays and lapis only at water and funerary machinery. Reserve the feather shape for balances.",
-    "landform": "Crescent dunes rise 5, 9 and 13 m above the basin. Use 15–22° long approach faces and loose 30–34° lee faces as intentional slides only. Shape a reversible rock rib beside every slide, irregular lateral ripples under 0.12 m and a hard level crest for scouting. Split the quarry climb into a lower bench, crane perch and high cable. Sun Court spans 65 × 50 m around an 8 m deep cut. Preserve view to the scribe slit while hiding the pan behind its stone wall.",
-    "planting": "Coarse low bunchgrass lives on the sheltered foot of A and O, thinning on the crest. A single damp band in M supports 3 staggered papyrus beds 5 × 9 m each. The middle bed lets a crouched player slip past the well sentry. Leave a dry route along the upper lip. No indoor lawns.",
-    "wildlife": "A pair of vultures circle over B, sand lizards dart into scree at J and three small fish scatter from reed shadows at M. A blind pale shoal lives only in the lit water at F. Keep the barge chamber silent until the oar seats.",
-    "memoryTest": "Stand at the well after draining it. Ask the player to identify the quarry side and return to the balance without using the entry dune. Verify that the restored needle appears through the west slit.",
+    "artDirection": "Battered sandstone, dark stone jackals, hammered copper, papyrus capitals and a fan of dyed cloth under low sun. The matching animal masks distinguish the weapons of the guards. From the boat, read the causeway, the high temple and the three moons at once.",
+    "landform": "A cut in a sandstone shelf descends to a dry wadi, climbs to a raised lotus garden, crosses a real cistern, then steps around the shoulder of the solar pyramid.",
+    "planting": "Windblown drifts collect beside the palms in the western gorge. Wet edges carry open lotus flowers and papyrus. Long grass on the lower outlet shelters the detour around the guard.",
+    "wildlife": "Striped fish cross the air chamber. Birds flush from the courtyards. Jackals hold the dry banks. Ibis archers have a clear shot across their forecourts.",
+    "memoryTest": "At the oar, ask which silhouette indicated the destination of the crane, which relief identified the shutter and how to get back to the trench.",
     "secondaryEncounter": {
       "room": "N",
-      "brief": "Two small desert scorpions in the dry burial porch. Sand scratching precedes a short straight sting. Stay on the raised bier runner. Additionally place one marsh skitter on the outer bank at M, out of reach of the intake and swimmers."
+      "brief": "An ibis archer patrols the pavement between the tent and the jackal. The earlier quarry, gardens and dry outlet have three jackal patrols. The first tall archer guards the outer court."
     },
     "lanes": {
-      "DB": {
-        "planM": 142,
-        "deltaZ": -33,
-        "opens": "shadow"
-      },
-      "GE": {
-        "planM": 225,
-        "deltaZ": -11,
-        "opens": "lid"
-      },
-      "GH": {
-        "planM": 173,
-        "deltaZ": 17,
-        "opens": "lid"
-      },
       "AO": {
-        "planM": 114,
-        "deltaZ": -9,
+        "planM": 28,
+        "deltaZ": -6,
         "opens": "open"
       },
-      "OB": {
-        "planM": 173,
-        "deltaZ": -7,
+      "OL": {
+        "planM": 58,
+        "deltaZ": -4,
         "opens": "entry"
       },
+      "LB": {
+        "planM": 26,
+        "deltaZ": -4,
+        "opens": "open"
+      },
       "BJ": {
-        "planM": 157,
+        "planM": 64,
+        "deltaZ": -3,
+        "opens": "open"
+      },
+      "JP": {
+        "planM": 77,
         "deltaZ": 9,
-        "opens": "open"
+        "opens": "capstone"
       },
-      "JC": {
-        "planM": 128,
-        "deltaZ": 3,
-        "opens": "lintel"
+      "PC": {
+        "planM": 66,
+        "deltaZ": -3,
+        "opens": "paws"
       },
-      "CK": {
-        "planM": 143,
-        "deltaZ": 14,
-        "opens": "open"
+      "CB": {
+        "planM": 31,
+        "deltaZ": -3,
+        "opens": "paws"
       },
-      "KD": {
-        "planM": 161,
-        "deltaZ": 7,
-        "opens": "socket"
+      "CD": {
+        "planM": 28,
+        "deltaZ": 0,
+        "opens": "darts"
       },
-      "BL": {
-        "planM": 147,
-        "deltaZ": 7,
-        "opens": "open"
+      "DK": {
+        "planM": 39,
+        "deltaZ": 6,
+        "opens": "darts"
       },
-      "LE": {
-        "planM": 113,
-        "deltaZ": -12,
+      "KQ": {
+        "planM": 55,
+        "deltaZ": 12,
+        "opens": "bridge"
+      },
+      "QD": {
+        "planM": 85,
+        "deltaZ": -18,
+        "opens": "crossing"
+      },
+      "DB": {
+        "planM": 53,
+        "deltaZ": -3,
+        "opens": "shadow"
+      },
+      "BE": {
+        "planM": 29,
+        "deltaZ": 0,
         "opens": "beam"
       },
-      "EM": {
-        "planM": 159,
-        "deltaZ": 5,
+      "EF": {
+        "planM": 25,
+        "deltaZ": 0,
         "opens": "balance"
       },
-      "MF": {
-        "planM": 174,
-        "deltaZ": -19,
-        "opens": "well"
+      "FM": {
+        "planM": 72,
+        "deltaZ": 0,
+        "opens": "chain"
       },
-      "FN": {
-        "planM": 114,
-        "deltaZ": 15,
-        "opens": "drain"
+      "MR": {
+        "planM": 78,
+        "deltaZ": 6,
+        "opens": "outlet"
       },
-      "NG": {
-        "planM": 124,
-        "deltaZ": 10,
-        "opens": "gallery"
+      "RF": {
+        "planM": 79,
+        "deltaZ": -6,
+        "opens": "flood"
       },
-      "JD": {
-        "planM": 212,
-        "deltaZ": 24,
-        "opens": "shadow"
+      "FG": {
+        "planM": 32,
+        "deltaZ": 3,
+        "opens": "flood"
+      },
+      "GE": {
+        "planM": 51,
+        "deltaZ": -3,
+        "opens": "lid"
+      },
+      "GN": {
+        "planM": 69,
+        "deltaZ": 13,
+        "opens": "lid"
+      },
+      "NS": {
+        "planM": 75,
+        "deltaZ": 16,
+        "opens": "terrace"
+      },
+      "SH": {
+        "planM": 74,
+        "deltaZ": -27,
+        "opens": "eclipse"
+      },
+      "GH": {
+        "planM": 31,
+        "deltaZ": 2,
+        "opens": "eclipse"
       }
     },
     "routeChoices": [
       {
-        "segment": "B → J → C",
-        "brief": "Let the player approach from the east first and see a dark slit with no source. From the court, follow jackal ears up a dune spine for a high broken stair, or drop into a wadi past the lintel counterweight and shimmy round its back. Meet at the chock. Crossing the new lintel puts the test darts against a clean silhouette. On return the paw shadows are shorter and the east slit is bright."
+        "segment": "D to B",
+        "brief": "Drop below the scaffold for the ambush or take its outside lip. The shutter can be opened from either approach."
       },
       {
-        "segment": "M → F",
-        "brief": "The last approach to the well crosses sunken reed terraces. Take a direct run along the dry coping with a mantle at the end, or follow the basin's shaded side in cover, discovering a submerged opening beneath a lotus carving. Keep an emergent ledge before the first actual dive. The two paths rejoin above the breathing statue."
+        "segment": "After the oar",
+        "brief": "Follow the opened stair to the sand shelf, continue by the ladder to the jackal niche, or cast off immediately."
       }
     ],
-    "blindTest": "At least four of five should explain which mark determines the target load. Verify the two-stud jar cannot be cloned and that choosing the scribe terrace first never seals the west wing.",
-    "consequence": "Let the player scout L before restoring the needle. Its shutter silhouettes mean little until the shadow lands on four. When the beam reaches E, cast four discontinuous bars across the central plinth. Never put the answer in Kaia’s dialogue. When the right weights seat, lower the empty-pan stair and reveal the oasis below. Preserve a visible full-lap return via the treasury rope.",
+    "blindTest": "Time a new player from the first movement to boarding. Separate crane, shadow, breath and eclipse decisions from travel and retries. Verify that the gear ratios and matching stud counts can be read without relying on hue.",
+    "consequence": "The restored needle points at the required load. The empty lid opens the upper route. The spot under the sail shifts into the sky when Kaia releases the boat.",
     "chapter": "necropolis",
     "review": {
       "test": "bot_noon_voyage",
       "water": [
+        "lotuswon",
+        "well",
         "lintel",
+        "statue",
         "crack",
-        "chain"
+        "chain",
+        "pool",
+        "papyrus",
+        "vault",
+        "gate"
       ],
       "turns": [
-        "wadiwon",
+        "arrival",
+        "ridge",
+        "aqueduct",
+        "hound",
+        "quarry",
+        "liftstone",
+        "tooheavy",
+        "cap",
+        "gorge",
+        "guardian",
+        "push",
+        "pull",
+        "trench",
         "hook",
+        "columns",
         "lilies",
+        "zenithwon",
+        "passage",
         "scarab",
         "shadow",
         "heavy",
-        "ladder",
+        "level",
+        "caravan",
+        "floodwon",
+        "treasury",
+        "light",
         "terracewon",
+        "sanctuary",
+        "pyramid",
+        "summit",
+        "clocks",
+        "gear",
+        "blue",
+        "eclipse",
+        "sundown",
+        "barge",
+        "sand",
+        "shelf",
+        "ladder",
+        "niche",
         "bow",
-        "departure"
+        "sail",
+        "departure",
+        "wings",
+        "ascent",
+        "voyage"
       ],
       "gate_test": "reach_stops_at_noon",
       "contracts": [
-        "level::necropolis::scales::tests",
+        "level::necropolis::",
         "noon_keeps_partial",
         "noon_ambush"
       ],
       "populations": [
         "beetles",
         "spider"
+      ],
+      "reduced_motion": true
+    },
+    "survey": {
+      "source": "checkpoints",
+      "radius": 2.6,
+      "halfHeight": 0.7,
+      "axes": "x, -z, y",
+      "order": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F",
+        "G",
+        "H",
+        "J",
+        "P",
+        "K",
+        "Q",
+        "M",
+        "R",
+        "N",
+        "S",
+        "L",
+        "O"
       ]
     }
   },

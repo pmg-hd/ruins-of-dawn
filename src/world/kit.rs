@@ -173,6 +173,21 @@ pub fn materials(gpu: &Gpu, r: &mut Renderer, chapter: Chapter) -> BTreeMap<Mat,
             };
             return (m, Material { shading, color: tone.extend(1.), emissive: d.emissive * 0.12, ..d });
         }
+        if chapter == Chapter::Necropolis {
+            let (tone, shading) = match m {
+                Mat::Stone => (vec3(1., 0.80, 0.59), Shading::Masonry),
+                Mat::Paving => (vec3(0.98, 0.89, 0.67), Shading::Masonry),
+                Mat::PavingDeep => (vec3(0.72, 0.59, 0.49), Shading::Masonry),
+                Mat::StoneDeep => (vec3(0.57, 0.54, 0.58), Shading::Masonry),
+                Mat::Marble => (vec3(0.96, 0.89, 0.74), Shading::Masonry),
+                Mat::Rock => (vec3(0.98, 0.62, 0.39), Shading::Masonry),
+                Mat::Wood => (vec3(0.96, 0.74, 0.57), Shading::Timber),
+                Mat::Gold | Mat::Trim => (vec3(1., 0.74, 0.37), Shading::Bronze),
+                Mat::Water => return (m, Material { color: vec4(0.13, 0.61, 0.57, 1.), ..d }),
+                _ => return (m, d),
+            };
+            return (m, Material { color: tone.extend(1.), shading, emissive: d.emissive * 0.096, ..d });
+        }
         // Sandstone instead of the pale stone of the mountains.
         let (color, shade) = match m {
             // Pale stone of the coast in the evening sun.
@@ -181,7 +196,7 @@ pub fn materials(gpu: &Gpu, r: &mut Renderer, chapter: Chapter) -> BTreeMap<Mat,
             Mat::StoneDeep if port => (vec3(0.76, 0.68, 0.66), vec3(0.56, 0.5, 0.68)),
             Mat::PavingDeep if port => (vec3(0.8, 0.72, 0.68), vec3(0.56, 0.5, 0.68)),
             Mat::Water if port => (vec3(0.16, 0.56, 0.62), d.shade),
-            _ if !matches!(chapter, Chapter::Court | Chapter::Necropolis) => return (m, d),
+            _ if chapter != Chapter::Court => return (m, d),
             Mat::Stone => (vec3(1.0, 0.88, 0.7), vec3(0.74, 0.6, 0.68)),
             Mat::Paving => (vec3(1.0, 0.9, 0.74), vec3(0.76, 0.63, 0.7)),
             Mat::StoneDeep => (vec3(0.78, 0.66, 0.6), vec3(0.58, 0.48, 0.64)),

@@ -10,7 +10,7 @@ This edition replaces the old compact 36 m grid, chapter times and route orders.
 
 The proposal catalog covers eleven pins. The game retains a twelfth pin for the Court and keeps [Kaia's home](Kaia-home.md) outside the selector. Numbers are survey IDs. Keep the save names below. The starter catalogs under locales are reference text. The shipped translations live under assets/i18n, with es.json for Argentina. Only implemented destinations can start a trip.
 
-[Controller reviews](routes/README.md) include the pre-expansion surveys for [Marenza](routes/02.md) and [the Necropolis](routes/03.md). The existing review keys in campaign.json continue to select their tests. Treat design distances as targets. Record human results under qa separately.
+[Controller reviews](routes/README.md) include [Marenza](routes/02.md) and the [new Necropolis survey](routes/03.md). The existing review keys in campaign.json continue to select their tests. Treat design distances as targets. Record human results under qa separately.
 
 ## Reading the story out of order
 
@@ -22,7 +22,7 @@ The chapter cards locate an event in Kaia's life. The player chooses the order i
 | `court` · The Buried Court | A year of travel brings Kaia to the oasis drawn on the second page. The city lies under sand. Three sun mechanisms open the gate. Restoring the sluices brings water to the tree. | Kaia plants the seed of light. The tree wakes. The seed bears a ship's seal and the name of a port. Record a drawing of the seal and leave the seed planted. Five little suns. |
 | `canopy` · 01 · The Hanging Rain | Restore the rope mill and measuring jars in either order. Route both streams through a coupled fork. | Echo the drum sequence. Balance the two basins, plant the seed and ride the blossom. Two little suns. |
 | `harbour` · 02 · Bells Below the Quay | Weeks later in Marenza, the seal identifies the *Aurora*. Pirates led by the Tide Captain also want the third page. Kaia can glimpse the northern ice from the bell tower. | The captain's defeat yields the blunderbuss. The third page, in her mother's hand on the chart table, sends the *Aurora* north. Three little suns. |
-| `necropolis` · 03 · The Weight of Noon | The restored needle casts a shadow across four grooves. Follow that count from the balance hall through a flooded gallery to a buried barge. | Rest the obsidian oar at the bow and confirm departure at the sail. Two little suns. |
+| `necropolis` · 03 · The Weight of Noon | The restored needle casts a shadow across four grooves. Follow that count from the balance hall through a flooded gallery to a buried barge. | Seat the obsidian oar and launch the solar barque. Two little suns. |
 | `pass` · 04 · The Thawing Choir | Restore the spring and the high vent, then direct steam through the two baffles. | Free the summit engine and take the engraved chime. Two little suns. |
 | `lagoon` · 05 · Houses of Air | Divert the inlet and seal the reserve before routing air beneath the customs arch. | Recover the mother-of-pearl compass and cross to the lighthouse. Two little suns. |
 | `mine` · 06 · The Last Ore Train | Clear the sump, align two turnouts and ring the assay bell with the test tub. | Release the freight car and close the hoist jaw. Take the copper stamp and punch out. Two little suns. |
@@ -40,7 +40,7 @@ The chapter cards locate an event in Kaia's life. The player chooses the order i
 
 ## Start here
 
-1. Read the acceptance contract and terrain notes. Start with the short desert build and Marenza. Preserve and extend their existing playable structures. The 10 designs below expand to 141 sectors including 60 new areas. The prologue and Court remain outside this redesign.
+1. Read the acceptance contract and terrain notes. Start with the short desert build and Marenza. Preserve and extend their existing playable structures. The 10 chapters cover 145 sectors. The rebuilt chapters below measure the path between surveyed checkpoints. The prologue and Court remain outside this redesign.
 2. Match the campaign JSON to the actual loader and movement values. Work in a staging copy. Place the landmarks, terrain and branch returns at scale, then walk the routes before authoring detail. Reconnect legacy puzzles according to the revised schedule. The sector dimensions are adjustable after testing. Keep the route choices and distant consequences.
 3. Capture a run, reverse the branches, test every sun after clearing, and invite blind play. Record real results. A working gate graph does not prove that a level takes half an hour.
 4. The source ZIP also includes a standalone Atlas.html. This directory contains individual Markdown briefs, editable SVGs, full-size visual references, campaign and locale files, tests and blank QA sheets. On desktop open the HTML offline. Use the raw files for implementation.
@@ -55,7 +55,7 @@ Run `python validate.py`, `python validate_world.py` and `python validate_layout
 |---|---|---:|---:|---:|
 | [01 · The Hanging Rain](levels/01.md) | Canopy / rivers and hanging gardens | 14 | 873 m | 42 m |
 | [02 · Bells Below the Quay](levels/02.md) | Marenza / lagoon and maritime gardens | 15 | 1,857 m | 26 m |
-| [03 · The Weight of Noon](levels/03.md) | Dune necropolis / wind, stone and groundwater | 14 | 2,021 m | 52 m |
+| [03 · The Weight of Noon](levels/03.md) | Dune necropolis / wind, stone and groundwater | 18 | 1,112 m | 35 m |
 | [04 · The Thawing Choir](levels/04.md) | High pass / alpine thaw | 14 | 1,985 m | 111 m |
 | [05 · Houses of Air](levels/05.md) | Drowned harbor / tidal limestone | 14 | 1,980 m | 26 m |
 | [06 · The Last Ore Train](levels/06.md) | Copper gorge / broken strata | 14 | 2,092 m | 50 m |

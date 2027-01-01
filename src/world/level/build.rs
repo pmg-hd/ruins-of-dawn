@@ -415,9 +415,29 @@ pub enum Flag {
     BenchTwo,
     FalconPerch,
     IvoryRook,
+    // The quarry and the summit store their physical intermediate poses.
+    // Append to keep the numeric order of earlier deeds intact.
+    CrownCentre,
+    CrownEast,
+    BandCentre,
+    BandEast,
+    BaseCentre,
+    BaseEast,
+    HungCrown,
+    HungBand,
+    HungBase,
+    SmallEighth,
+    SmallQuarter,
+    SmallHalf,
+    BlueEighth,
+    BlueQuarter,
+    BlueHalf,
+    RedEighth,
+    RedQuarter,
+    RedHalf,
 }
 impl Flag {
-    pub const ALL: [Flag; 208] = [
+    pub const ALL: [Flag; 226] = [
         Flag::ClearingWon,
         Flag::WestSeal,
         Flag::EastSeal,
@@ -626,6 +646,24 @@ impl Flag {
         Flag::BenchTwo,
         Flag::FalconPerch,
         Flag::IvoryRook,
+        Flag::CrownCentre,
+        Flag::CrownEast,
+        Flag::BandCentre,
+        Flag::BandEast,
+        Flag::BaseCentre,
+        Flag::BaseEast,
+        Flag::HungCrown,
+        Flag::HungBand,
+        Flag::HungBase,
+        Flag::SmallEighth,
+        Flag::SmallQuarter,
+        Flag::SmallHalf,
+        Flag::BlueEighth,
+        Flag::BlueQuarter,
+        Flag::BlueHalf,
+        Flag::RedEighth,
+        Flag::RedQuarter,
+        Flag::RedHalf,
     ];
     pub fn of(chapter: Chapter) -> impl Iterator<Item = Flag> {
         Self::ALL.into_iter().filter(move |f| *f == Flag::RelicTaken || f.chapter() == chapter)
@@ -643,7 +681,8 @@ impl Flag {
             f if f <= Flag::BlackLens => Chapter::Basalt,
             f if f <= Flag::Astrolabe => Chapter::Orrery,
             f if f <= Flag::Compass => Chapter::Lagoon,
-            _ => Chapter::Keep,
+            f if f <= Flag::IvoryRook => Chapter::Keep,
+            _ => Chapter::Necropolis,
         }
     }
     pub fn done_by(self) -> u32 {
@@ -658,6 +697,9 @@ impl Flag {
             Flag::Weir | Flag::Sluice | Flag::Tension | Flag::ScreenOff | Flag::Cable | Flag::Reed | Flag::ForkSet | Flag::Filled | Flag::Perch | Flag::Beat | Flag::FarDrain | Flag::NearStop | Flag::Pawl | Flag::BronzeSeed | Flag::Trunk => u32::MAX,
             Flag::TowEye | Flag::SailRaised | Flag::VaneFree | Flag::ChoirOpen | Flag::ChainLowered => u32::MAX,
             Flag::SledFree | Flag::RayAligned => u32::MAX,
+            Flag::CrownCentre | Flag::CrownEast | Flag::BandCentre | Flag::BandEast | Flag::BaseCentre | Flag::BaseEast
+                | Flag::HungCrown | Flag::HungBand | Flag::HungBase | Flag::SmallEighth | Flag::SmallQuarter | Flag::SmallHalf
+                | Flag::BlueEighth | Flag::BlueQuarter | Flag::BlueHalf | Flag::RedEighth | Flag::RedQuarter | Flag::RedHalf => u32::MAX,
             Flag::ClearingWon => 4,
             Flag::WestSeal | Flag::EastSeal | Flag::DoorOpen => 5,
             Flag::AlcoveOpen | Flag::PlatesHeld | Flag::PuzzleSolved => 6,

@@ -316,6 +316,15 @@ impl World {
         if let Some(models) = self.level.shoal {
             super::lagoon::animate(models, t, &self.state.flags, |id, p, q| put(s.models[id], p, q));
         }
+        if self.level.chapter == Chapter::Necropolis {
+            let p = f.camera.eye;
+            if let Some(b) = self.level.pools.iter().min_by(|a, b| {
+                let gap = |box_: &super::build::Aabb| p.distance_squared(p.clamp(box_.lo, box_.hi));
+                gap(a).total_cmp(&gap(b))
+            }) {
+                f.waterline = Some((b.hi.y, b.hi.y, vec4(b.lo.x,b.lo.z,b.hi.x,b.hi.z)));
+            }
+        }
         if let Some(garden) = &self.level.garden {
             garden.draw(&self.state.rain, t, &self.state.flags, |id,p,q| put(s.models[id],p,q));
             if let Some(b) = self.level.pools.first() {
@@ -478,6 +487,7 @@ impl World {
             flame(&mut f.particles, fire.pos, fire.size, fire.color, t + k as f32 * 3.1);
         }
         let eye = f.camera.eye;
+        if self.level.chapter==Chapter::Necropolis { self.state.scales.wake(f); }
         if self.level.chapter==Chapter::Canopy && self.state.has(super::Flag::BronzeSeed) {
             super::canopy::rain(f, &self.state.rain);
         } else if self.level.chapter==Chapter::Pass {

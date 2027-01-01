@@ -319,6 +319,11 @@ fn reach_stops_at_noon() {
         if let Some(w) = way(&places,blocked) {panic!("{name}: passed by {}",tell(&w))}
         assert!(lost.is_empty(),"{name}: falls into the void\n{}",cells(&lost,8.));
     };
+    stage("sled",0,&[vec3(0.,8.,-48.)], |p| p.z> -40., |p| p.z< -52. || p.x.abs()>10.);
+    stage("quarry",1,&[vec3(-78.,-3.,-10.)], |p| p.z> -4., |p| p.z< -14. || (p.x+78.).abs()>9.);
+    stage("guardian",2,&[vec3(-39.,6.,58.)], |p| p.x> -32., |p| p.x< -43. || (p.z-58.).abs()>9.);
+    stage("flood return",12,&[vec3(117.,6.,43.)], |p| p.x<110., |p| p.x>122. || (p.z-43.).abs()>9.);
+    stage("eclipse",15,&[vec3(106.,32.,152.)], |p| p.z<145.8, |p| p.z>156. || (p.x-106.).abs()>8.);
     stage("court",1,&[vec3(0.,0.,26.)], |p| p.x>22.2 || p.z>50., |p| p.x < -20.);
     stage("jackals",3,&[vec3(0.,3.,57.)], |p| p.z>65.2, |p| p.x < -10. || p.z<47.);
     stage("second slit",4,&[vec3(0.,3.,66.)], |p| p.z>71.3, |p| p.z<54. || p.x < -10.);

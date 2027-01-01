@@ -1,6 +1,20 @@
 //! The Weight of Noon. The court reads a physical shadow even on devices
 //! with shadow maps disabled. East is +X, north +Z. See the 03 survey.
 mod art;
+mod rites;
+mod desert;
+mod barque;
+mod citadel;
+mod eclipse;
+mod caravan;
+mod floodplain;
+mod terraces;
+mod lotus;
+mod idol;
+mod cliffs;
+mod carving;
+mod crane;
+mod sunrise;
 mod saddle;
 mod journey;
 mod masonry;
@@ -81,5 +95,13 @@ pub(super) fn build(b: &mut Builder) {
     route::survey(b);
     journey::build(b);
     saddle::build(b);
-    skyline(b);
+    sunrise::build(b);
+    cliffs::wadi(b);
+    idol::court(b);
+    terraces::build(b);
+    floodplain::build(b);
+    caravan::build(b);
+    citadel::build(b);
+    rites::sanctum(b);
+    desert::dunes(b);
 }

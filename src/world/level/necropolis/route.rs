@@ -153,12 +153,7 @@ pub fn jackal(b: &mut Builder) {
         let snout = vec3(8.92, 3.81, z);
         b.solid(Mat::Stone, snout - vec3(0.23, 0.81, 0.94), snout + vec3(0.28, 2.85, 0.94));
         b.hull(snout - vec3(0.46, 0.81, 0.92), snout + vec3(0.21, 2.8, 0.92), Surface::Stone);
-        tint(b, snout, vec3(0.41, 0.35, 0.43), INK);
-        tint(b, snout + Y * 0.86, vec3(0.27, 0.6, 0.84), LAPIS);
-        for side in [-1., 1.] {
-            stud(b, snout + vec3(-0.29, 1., side * 0.47), -X, 0.16);
-            rod(b, snout + Y * 1.51 + Z * side * 0.63, snout + Y * 2.71 + Z * side * 0.77, 0.15, INK);
-        }
+        rites::mask(b, snout);
         prop(b, snout, vec3(0.47, 0.042, 0.042), BRASS, Motion::Dart(k));
         let flag = if k == 0 { DartOne } else { DartTwo };
         // A bar high on the colonnade rises as the matching slit is protected.
@@ -309,6 +304,7 @@ pub fn balance(b: &mut Builder) {
             buf(&mut m, Mat::Gold).tube(&[a, a - Z * 0.12], 0.113, 0.1, 9);
             stud(b, p + vec3(dx, 0.37, -0.655), -Z, 0.106);
         }
+        rites::jar(&mut m, k);
         figure(b, m, p + Y * 0.71, Motion::Jar(k));
     }
     // Brass scale, weighted feather, folding drain, upper vent and return pedal.
@@ -474,6 +470,7 @@ pub fn treasury(b: &mut Builder) {
         let h = 0.27 + 0.23 * k as f32;
         buf(&mut m, Mat::Marble).lathe(Frame3::at(Vec3::ZERO), &[(0., 0.), (1.62, 0.), (1.54, h), (1.4, h + 0.18), (0., h + 0.18)], 16, false);
         buf(&mut m, Mat::Gold).cylinder(Frame3::at(Y * 0.12), 1.66, 1.66, 0.095, 16);
+        rites::lid(&mut m, k, h);
         figure(b, m, p + Z * 3.3 + Y * 2.08, Motion::Lid(k));
         for x in [-1., 1.] {
             let top = p + Z * 3.3 + X * x + Y * 9.;
@@ -522,7 +519,7 @@ pub fn barge(b: &mut Builder) {
     wall(b, (84., 86.), (97., 121.), 18.);
     tile(b, (84., 86.), (91., 97.), 5.);
     door(b, vec3(68., 3., 84.28), true, 4., 8., PyramidWon);
-    wall(b, (60., 84.), (121., 123.), 11.36);
+    wall(b, (60., 84.), (121., 123.), 17.48);
     stair(b, vec3(68., 3., 84.), vec3(68., 5., 89.), 4.);
     for x in [(60., 66.), (70., 84.)] {
         wall(b, x, (84., 89.), 14.);
@@ -563,33 +560,9 @@ pub fn barge(b: &mut Builder) {
     for x in [(60., 68.), (76., 84.)] {
         wall(b, x, (113., 118.), 15.);
     }
-    tile(b, (60., 84.), (118., 121.), 7.);
+    tile(b, (60., 84.), (118., 121.), 6.67);
     use_at(b, vec3(72., 7., 119.4), Z, Control::Leave);
-    for side in [-1., 1.] {
-        let a = vec3(72. + side * 3.7, 7., 120.2);
-        rod(b, a, a + Y * 11., 0.16, BRASS);
-    }
-    b.solid(Mat::Marble, vec3(68.16, 7., 119.75), vec3(75.84, 8.34, 120.33));
-    for x in [68.3, 75.7] {
-        b.hull(vec3(x - 0.17, 7., 120.04), vec3(x + 0.17, 18., 120.36), Surface::Wood);
-    }
-    tint(b, vec3(72., 8.28, 120.), vec3(3.9, 0.17, 0.37), LAPIS);
-    disk(b, vec3(72., 7.57, 119.72), -Z, 0.51);
-    let fabric = b.buf(Mat::Cloth, vec3(72., 13., 120.));
-    for (low, high, c) in [(0., 0.083, CLAY), (0.083, 0.12, LAPIS), (0.12, 0.17, BRASS), (0.17, 0.83, SAND), (0.83, 0.92, CLAY), (0.92, 1., BRASS)] {
-        fabric.tint = c;
-        fabric.surface(28, 9, |u, v| {
-            let a = 2. * u - 1.;
-            let t = high - v * (high - low);
-            vec3(
-                72. + a * 3.71,
-                10.33 + 7.09 * t + 0.42 * (1. - t) * a * a,
-                120.1 - (t * PI).sin() * (1.1 - 0.86 * a * a) + 0.035 * (a * 46. + t * 3.).cos(),
-            )
-        });
-    }
-    fabric.tint = Vec3::ONE;
-    disk(b, vec3(72., 13.43, 118.88), -Z, 1.12);
+    barque::moor(b);
 }
 
 pub fn survey(b: &mut Builder) {
