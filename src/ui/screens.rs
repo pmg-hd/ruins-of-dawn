@@ -83,6 +83,9 @@ impl Ui {
         match self.screen {
             Screen::Play => {}
             Screen::Title => self.draw_title(p),
+            Screen::Pause if self.house.panel.is_some() => {
+                self.draw_home_panel(p,icons);
+            }
             Screen::Pause if self.returning => {
                 backdrop(p, 0.74);
                 let c = vec2(p.w, p.h) * 0.5;
@@ -161,7 +164,9 @@ impl Ui {
                 rows.iter().for_each(|r| self.draw_row(p, r, &rows));
             });
             p.with_offset(vec2((1.0 - show) * 30.0, 0.0), |p| {
-                draw_journal(p, view, icons)
+                if self.chapter == crate::chapter::Chapter::Home {
+                    self.draw_home_record(p)
+                } else { draw_journal(p, view, icons) }
             });
         });
     }
@@ -202,6 +207,8 @@ impl Ui {
             let label = if row.item == Item::Continue && !self.settings.other_slots.is_empty() {
                 slot = format!("{} · {}", t(row.item.label()), tf("ui.slot", &[("n", &self.settings.passport.slot.to_string())]));
                 &slot
+            } else if row.item == Item::Restart && self.chapter == crate::chapter::Chapter::Home {
+                t(if self.house.clock.is_some_and(|(_,k)|k<crate::world::level::home::STAGES){"home.backlap"}else{"home.reset"})
             } else if row.item == Item::SaveReturn && self.settings.session_only {
                 t("ui.pause_map")
             } else { t(row.item.label()) };

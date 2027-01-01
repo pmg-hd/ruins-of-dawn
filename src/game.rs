@@ -6,6 +6,7 @@ use crate::{anim::Animator, audio::{Audio, Surroundings}, camera::CameraRig, cha
     player::Player, render::Renderer, types::*, ui::{Hud, Run, Screen, TouchLayout, Ui, UiAction, Video, touch::{Layout, Situation}}, voice::{Line, Voice}, world::{World, physics::Physics}};
 use std::collections::HashMap;
 
+mod home;
 #[cfg(test)]
 mod voyage;
 
@@ -18,7 +19,7 @@ const SLACK: f32 = 1e-4;
     Travel(Chapter), Video(Video), Rumble(f32, f32) }
 
 /// Why another chapter is loaded.
-#[derive(Clone, Debug, PartialEq)] pub enum Trip { NewGame, Expedition { run: Box<Run>, fresh: bool }, Continue }
+#[derive(Clone, Debug, PartialEq)] pub enum Trip { NewGame, Home, Expedition { run: Box<Run>, fresh: bool }, Continue }
 
 pub struct Game {
     pub trip: Option<Trip>,
@@ -129,6 +130,7 @@ impl Game {
         } else { self.enemies.reset(c.id) }
         self.ph.step(STEP);
         self.player.respawn(c.pos, c.yaw);
+        if self.world.chapter() == Chapter::Home { self.player.medkits = 0; }
         if self.world.achieved(crate::world::level::build::Flag::WharfWon) && !self.player.arms.blunderbuss {
             self.player.arms = Arsenal::won(Arsenal::FIRST);
             self.ui.keep_blunderbuss(self.progress(None));
@@ -144,7 +146,10 @@ impl Game {
     pub fn new_game(&mut self) {
         let c = self.world.checkpoints[0];
         self.player = Player::new(c.pos, c.yaw);
-        if self.ui.settings().blunderbuss { self.player.arms = Arsenal::won(Arsenal::FIRST) }
+        if self.world.chapter() == Chapter::Home {
+            self.ui.house = Default::default();
+            self.world.start_visit(self.ui.settings().visit(), &mut self.ph);
+        } else if self.ui.settings().blunderbuss { self.player.arms = Arsenal::won(Arsenal::FIRST) }
         self.stats = Stats::default();
         self.world.renew();
         self.enemies.forget();
@@ -235,6 +240,12 @@ impl Game {
     /// The first moment in a chapter that was loaded for `why`.
     pub fn arrive(&mut self, why: Trip) {
         match why {
+            Trip::Home => {
+                if self.world.chapter() != Chapter::Home { return }
+                self.ui.mark_home(None);
+                self.new_game();
+                self.ui.open_chapter()
+            }
             Trip::NewGame => {
                 self.ui.new_slot();
                 self.new_game();
@@ -255,13 +266,21 @@ impl Game {
 
     /// Pauses and saves. `at`: the player went to another app and may come back; `None`: the game closes.
     pub fn leave(&mut self, at: Option<u64>) {
-        if self.ui.in_game() { self.ui.set_run(Some(self.progress(at))) }
+        if self.world.chapter() == Chapter::Home {
+            self.ui.mark_home(at.filter(|_| self.ui.in_game()));
+        } else if self.ui.in_game() { self.ui.set_run(Some(self.progress(at))) }
         else if let Some(run) = self.ui.saved_run().cloned() { self.ui.set_run(Some(Run { left: None, ..run })) }
         if self.ui.screen == Screen::Play { self.ui.screen = Screen::Pause }
         self.ui.save();
     }
     /// Android ends waiting apps when it needs their memory. After a short absence the player finds the game as it was, not the title.
     pub fn reopen(&mut self, now: u64) {
+        if self.world.chapter() == Chapter::Home && self.ui.settings().recent_home(now) {
+            self.ui.mark_home(None);
+            self.new_game();
+            self.ui.screen = Screen::Pause;
+            return
+        }
         if self.ui.settings().passport.on_map { self.ui.show_map(); return }
         const SHORT: u64 = 60 * 60;
         let here = self.world.chapter();
@@ -311,6 +330,14 @@ impl Game {
             if !matches!(self.ui.screen, Screen::Play | Screen::Ending | Screen::Dead) { self.cam.yaw += dt * 0.05 }
         }
         if live { self.voice.update(dt) }
+        if self.world.chapter() == Chapter::Home {
+            self.world.home.inspect=match self.ui.house.panel{
+                Some(crate::ui::home::Panel::Case(k))=>Some(k),
+                _=>None,
+            };
+            self.world.home.turn=self.ui.home_turn();
+            self.world.home.bookmark=self.ui.settings().home.bookmark;
+        }
         let (mood, stings) = self.mood.read(dt, self.facts(), &ev);
         audio.score(mood, &stings);
         self.dispatch(ev, audio, &mut req);
@@ -338,6 +365,10 @@ impl Game {
 
     fn ui_action(&mut self, a: UiAction, audio: &mut Audio, req: &mut Vec<Request>) {
         match a {
+            UiAction::Home => {
+                if self.world.chapter() == Chapter::Home { self.arrive(Trip::Home) }
+                else { self.travel(Chapter::Home, Trip::Home, req) }
+            }
             UiAction::NewGame => {
                 if self.world.chapter() == Chapter::Prologue { self.arrive(Trip::NewGame) }
                 else { self.travel(Chapter::Prologue, Trip::NewGame, req) }
@@ -350,6 +381,7 @@ impl Game {
                     self.arrive(trip);
                 } else { self.travel(chapter, trip, req) }
             }
+            UiAction::ReturnMap if self.world.chapter() == Chapter::Home => self.ui.show_map(),
             UiAction::ReturnMap => self.ui.return_to_map(self.progress(None), false),
             UiAction::Resume => self.ui.screen = Screen::Play,
             // The menus have already moved on to `Screen::Play` by now.
@@ -362,6 +394,7 @@ impl Game {
                 }
                 self.ui.screen = Screen::Play
             }
+            UiAction::RestartCheckpoint if self.world.chapter()==Chapter::Home && self.world.home.lap.is_some()=>self.back_to_bell(),
             UiAction::RestartCheckpoint => { self.warp(self.checkpoint); self.ui.screen = Screen::Play }
             UiAction::QuitToTitle => { self.leave(None); self.new_game(); self.ui.screen = Screen::Title }
             UiAction::Exit => req.push(Request::Exit),
@@ -416,8 +449,8 @@ impl Game {
             grapple: p.grapple_at.is_some() && p.can_throw(),
             burst: c.can_burst(p.state),
             hide,
-            fight: self.enemies.in_combat() || self.enemies.targets().iter().any(|t| t.pos.distance(p.chest()) < THREAT),
-            near: c.near || p.can_air_kick() || c.counter > 0.0
+            fight: self.at_range() || self.near_bag() || self.enemies.in_combat() || self.enemies.targets().iter().any(|t| t.pos.distance(p.chest()) < THREAT),
+            near: self.near_bag() || c.near || p.can_air_kick() || c.counter > 0.0
                 || matches!(p.state, MoveState::Melee | MoveState::Slide | MoveState::AirKick),
             hard_landing: p.falls_hard(floor),
             floor,
@@ -430,7 +463,7 @@ impl Game {
     /// One fixed simulation step.
     fn step(&mut self, i: &Input, ev: &mut Vec<Event>) {
         self.time += STEP;
-        if self.ui.screen == Screen::Play { self.stats.seconds += STEP; }
+        if self.ui.screen == Screen::Play && self.world.chapter() != Chapter::Home { self.stats.seconds += STEP; }
         self.world.guest = Presence { pos: self.player.pos, vel: self.player.vel, crouching: self.player.crouching };
         self.world.aboard(self.player.arms.blunderbuss, ev);
         self.world.update(STEP, &mut self.ph, self.player.pos, self.enemies.standing(&self.world.fight_zones()), ev);
@@ -441,6 +474,7 @@ impl Game {
         self.player.agility.configure(self.ui.settings().sprint);
         self.combat.update(STEP, i, &mut self.player, &self.cam.cam, &mut self.enemies, &self.ph, ev);
         self.player.update(STEP, i, self.cam.yaw, self.combat.aim, &mut self.world, &mut self.ph, ev);
+        if self.world.chapter() == Chapter::Home { self.visit_step(i,ev); }
         if let Some(old) = self.enemies.pocket() {
             let manual = !hidden && self.player.state == MoveState::Ground && self.ui.screen == Screen::Play;
             use crate::world::level::build::Flag;
@@ -515,7 +549,10 @@ impl Game {
         let mut cleared = false;
         let mut persist = false;
         for e in ev { match e {
-            Event::Sfx(s, p) => { match s { Sfx::Shot => self.stats.shots += 1, Sfx::ShotHit => self.stats.hits += 1, _ => {} }
+            Event::Sfx(s, p) => {
+                if self.world.chapter() != Chapter::Home {
+                    match s { Sfx::Shot => self.stats.shots += 1, Sfx::ShotHit => self.stats.hits += 1, _ => {} }
+                }
                 audio.play(s, p);
                 if let Some(l) = self.voice.react(s, p, self.player.pos) { audio.say(Line { gain: l.gain * self.voice_gain, ..l }, self.player.chest()) }
             }
@@ -547,7 +584,7 @@ impl Game {
             Event::Trigger(_) | Event::HitEnemy { .. } | Event::HurtPlayer { .. } | Event::Burst(..) => {}
         } }
         // One commit after all simultaneous pickups have updated the inventory.
-        if self.ui.screen == Screen::Play {
+        if self.ui.screen == Screen::Play && self.world.chapter() != Chapter::Home {
             if cleared {
                 self.ui.stats = Some(self.stats);
                 self.ui.return_to_map(self.progress(None), true);
@@ -577,7 +614,12 @@ impl Game {
         if self.player.state == MoveState::Swim {
             f.swim_speed = self.player.vel.length();
         }
+        let inspecting = self.world.chapter() == Chapter::Home && self.home_camera(&mut f.camera);
         self.world.draw(&mut f);
+        if inspecting {
+            f.player_pos = f.camera.target;
+            return f;
+        }
         if let Some(xf) = self.world.passage() {
             let mut kaia = self.kaia.draw(0.);
             for bone in &mut kaia.palette {
@@ -608,7 +650,7 @@ impl Game {
         self.motion.rewind(self.late(), &mut f);
         f.time -= self.late() * STEP;
         // Keep the shadow and light origin aboard a moving vehicle.
-        if self.world.passage().is_none() { f.player_pos = self.seen_player().0; }
+        if self.world.passage().is_none() && self.ui.house.panel.is_none() { f.player_pos = self.seen_player().0; }
         (f.hurt, f.fade, f.slowmo) = (self.hurt, self.fade.max(self.ui.curtain()), if self.slowmo > 0.0 { 1.0 } else { 0.0 });
         let aspect = size.0 as f32 / size.1.max(1) as f32;
         let lock = self.lock().and_then(|t| project(&self.cam.cam, aspect, t.pos).map(|p| (p, t.hp)));
@@ -620,7 +662,7 @@ impl Game {
                 project(&self.cam.cam, aspect, crown + Vec3::Y * 0.54).map(|at| (at, left))
             })
         } else { None };
-        let hud = Hud { cutaway: self.world.cutaway(), can_release: self.player.can_release(), depth: self.player.depth(&self.world), air: (self.player.state == MoveState::Swim).then_some(self.player.air), stamina, slide_recharge: a.slide_recharge(), incoming, chain: self.combat.chain, chain_time: self.combat.chain_time, counter: self.combat.counter,
+        let hud = Hud { cutaway: self.world.cutaway(), can_release: self.player.can_release(), depth: self.player.depth(&self.world), air: (self.world.chapter() != Chapter::Home && self.player.state == MoveState::Swim).then_some(self.player.air), stamina, slide_recharge: a.slide_recharge(), incoming, chain: self.combat.chain, chain_time: self.combat.chain_time, counter: self.combat.counter,
             hp: self.player.hp, medkits: self.player.medkits, arms: self.player.arms, gems: self.player.gems, secrets: self.player.secrets, secrets_total: self.world.secrets(), focus: self.combat.focus,
             heat: self.combat.gauge(&self.player), prompt: self.combat.prompt.or(self.player.prompt), objective: self.world.objective, boss: self.enemies.boss(), lock, cover: self.world.cover(),
             fight: self.enemies.in_combat(), reticle: self.combat.aim.is_some() };

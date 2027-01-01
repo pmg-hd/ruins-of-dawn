@@ -88,7 +88,7 @@ def review_build(level, full, run, exe):
 
     spec, chapter = level["review"], level["chapter"]
     route = BOOK / "routes" / (level["id"] + ".txt")
-    switches = "LOW WATER SUNS SHED VISIT_SHED MISS METER PLAY_LANG PAD ROUTE SHOTS STRIPS VOYAGE_CLIPS ONLY ADAPT PORTRAITS REDUCED".split()
+    switches = "LOW WATER SUNS ALBUM SHED VISIT_SHED MISS METER PLAY_LANG PAD ROUTE TOUR SHOTS STRIPS VOYAGE_CLIPS ONLY ADAPT PORTRAITS REDUCED".split()
     env = {k: v for k, v in os.environ.items() if k not in switches}
     env.update(CHAPTER=chapter, ROUTE=str(route))
 
@@ -114,6 +114,29 @@ def review_build(level, full, run, exe):
             csv.writer(f).writerows([["name", "tick", "eye", "target", "fov_y"], *rows])
         views = ";".join(f"{name}:{eye}>{target}" for name, _, eye, target, _ in rows)
         (folder / "views.txt").write_text(views, encoding="utf8")
+
+    if chapter == "home":
+        # The house never grants campaign suns. Exercise the same circuit
+        # against two different shelves, then check the optional detours.
+        play("direct", ALBUM="empty", WATER="high", PLAY_LANG="es-AR", METER="1",
+             STRIPS="bell,launch,ropes,deck,bookcase,wheel,cascade,entry" if full else "")
+        play("return", ALBUM="full", LOW="1", WATER="lowest", PLAY_LANG="es-419", PAD="touch", METER="1",
+             STRIPS="chart,copy,page1,arch,guard,range,springboard" if full else "")
+        if full:
+            play("gallery", TOUR="gallery", ALBUM="full", PLAY_LANG="es-AR")
+            play("mixed", ALBUM="mixed", PAD="pad", PLAY_LANG="en", WATER="medium")
+            play("pool", TOUR="pool", ALBUM="mixed", PAD="full", REDUCED="1", STRIPS="bob,play")
+            play("stones", TOUR="stones", ALBUM="empty", PLAY_LANG="en", STRIPS="steps")
+        print(f'Open {gallery(run, sheet=chapter)} to compare the visits', flush=True)
+        if full:
+            test("gaps", "level::gaps", ignored=False)
+            test("jumps", "nobody_jumps_out_of_a_room")
+            test("profiles", "home::tests::an_afternoon", ignored=False)
+            test("album", "home_album_follows", ignored=False)
+            test("menus", "home_bookmarks_labels", ignored=False)
+            test("suns", "gallery_tracks_every_actual_sun_id", ignored=False)
+            test("budget", "budget::cost_of_every_checkpoint")
+        return
 
     n = len(level["secrets"])
     play("direct", SUNS="0", WATER="high", PLAY_LANG="es-AR", METER="1",
@@ -144,11 +167,16 @@ def review_build(level, full, run, exe):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("sheet", nargs="?", help="two-digit sheet ID, e.g. 02")
+    parser.add_argument("sheet", nargs="?", help="two-digit sheet ID (e.g. 02), or home")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--play", action="store_true", help="direct and all-suns controller runs with stills")
     mode.add_argument("--full", action="store_true", help="all branches, camera strips, geometry and budget")
     args = parser.parse_args()
+    if args.sheet == "home":
+        if not (args.play or args.full):
+            parser.error("The house has no campaign graph. Choose --play or --full.")
+        check_play({"id": "home", "chapter": "home", "review": {"test": "bot_home_voyage"}}, args.full)
+        return
     levels = json.loads((BOOK / "campaign.json").read_text(encoding="utf8"))
     selected = [l for l in levels if not args.sheet or args.sheet == l["id"]]
     if not selected:

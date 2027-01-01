@@ -10,6 +10,7 @@ use crate::{assets, chapter::Chapter, gpu::Gpu, render::Renderer, types::*};
 use std::{collections::BTreeMap, sync::LazyLock};
 
 mod enamel;
+mod mill;
 
 static PIECES: LazyLock<BTreeMap<String, Buf>> = LazyLock::new(|| {
     if !assets::exists("kit/kit.bin") {
@@ -81,17 +82,19 @@ fn texture(gpu: &Gpu, r: &mut Renderer, path: &str, repeat: bool) -> Option<TexI
 
 /// One renderer material per `Mat`.
 pub fn materials(gpu: &Gpu, r: &mut Renderer, chapter: Chapter) -> BTreeMap<Mat, MatId> {
-    let port = chapter == Chapter::Harbour;
+    // Both places use glazed roof tiles, plaster and hand-painted timber.
+    let port = matches!(chapter, Chapter::Harbour | Chapter::Home);
     let mut town = |n: &str, rep: bool| if port || chapter == Chapter::Orrery { texture(gpu, r, &format!("town/{n}"), rep) } else { None };
     let (plaster, tiles, panes, panes_glow) = (town("plaster.jpg", true), if port { town("tiles.jpg",true) } else { None }, town("panes.png", false), town("panes_glow.png", false));
     let tiles = if chapter == Chapter::Orrery { Some(enamel::glaze(gpu, r)) } else { tiles };
+    let home = (chapter == Chapter::Home).then(|| (mill::terrazzo(gpu,r),mill::pine(gpu,r)));
     let mut tex = |n: &str, rep: bool| texture(gpu, r, &format!("kit/{n}"), rep);
     let stone = tex("stone.jpg", true);
-    let paving = tex("paving.jpg", true);
+    let paving = home.map(|v| v.0).or_else(|| tex("paving.jpg", true));
     let rock = tex("rock.jpg", true);
     let ground = tex("ground.jpg", true);
     let gold = tex("gold.jpg", true);
-    let wood = tex("wood.jpg", true);
+    let wood = home.map(|v| v.1).or_else(|| tex("wood.jpg", true));
     let kit = tex("kit_out.png", false);
     let kit_deep = tex("kit_deep.png", false);
     let mural = tex("mural.png", false);
@@ -146,6 +149,15 @@ pub fn materials(gpu: &Gpu, r: &mut Renderer, chapter: Chapter) -> BTreeMap<Mat,
     };
     let list: Vec<(Mat, Material)> = Mat::ALL.into_iter().map(|m| {
         let d = look(m);
+        if chapter == Chapter::Home {
+            match m {
+                Mat::Wood => return (m,Material { shading:Shading::Timber, color:vec4(1.,0.968,0.929,1.), shade:vec3(0.713,0.757,0.837), ..d }),
+                Mat::Ground => return (m,Material { color:vec4(0.723,0.889,0.534,1.), shade:vec3(0.653,0.728,0.745), ..d }),
+                // Glazing for the aquarium. Its clear face catches blue sky above the fish.
+                Mat::Pane => return (m,Material { color:vec4(0.236,0.811,0.909,0.155), double_sided:true, alpha:Alpha::Blend, ..Material::default() }),
+                _ => {}
+            }
+        }
         if port {
             let (tone, shading) = match m {
                 Mat::Stone => (vec3(0.946,0.883,0.767), Shading::Ashlar),

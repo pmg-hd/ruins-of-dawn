@@ -6,6 +6,7 @@ use crate::types::*;
 pub enum Item {
     Continue,
     NewGame,
+    Home,
     Levels,
     Slot,
     ReturnMap,
@@ -46,12 +47,17 @@ pub enum Item {
     Subtitles,
     /// Tabs of the options and controls pages.
     Tabs,
+    Browse,
+    TurnPiece,
 }
 impl Item {
     pub fn label(self) -> &'static str {
         match self {
             Item::Continue => "ui.menu.continue",
             Item::NewGame => "ui.menu.new_game",
+            Item::Home => "home.title",
+            Item::Browse => "home.browse",
+            Item::TurnPiece => "home.turn",
             Item::Levels => "ui.map",
             Item::Slot => "ui.slot_next",
             Item::ReturnMap => "ui.pause_map",
@@ -263,7 +269,7 @@ pub fn rows(screen: Screen, ctx: &Context, w: f32, h: f32) -> Vec<Row> {
     match screen {
         Screen::Play => vec![],
         Screen::Title => {
-            let mut items = vec![NewGame, Options, Controls, Credits];
+            let mut items = vec![NewGame, Home, Options, Controls, Credits];
             if ctx.unlocked {
                 items.insert(1, Levels);
             }

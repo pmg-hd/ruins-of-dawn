@@ -338,7 +338,7 @@ fn tall_grass_keeps_out_of_the_way() {
             Chapter::Prologue => 10,
             Chapter::Court => 4,
             Chapter::Harbour => 3,
-            Chapter::Canopy => 2,
+            Chapter::Home | Chapter::Canopy => 2,
             Chapter::Pass => 2,
             Chapter::Roots => 2,
             Chapter::Mine => 2,
@@ -441,7 +441,7 @@ fn there_are_five_secrets_and_plenty_of_gems() {
 
 #[test]
 fn geometry_is_sane() {
-    for chapter in Chapter::ALL {
+    for chapter in Chapter::ALL.into_iter().chain([Chapter::Home]) {
         let l: Level = super::build(chapter);
         let (mut tris, mut verts) = (0, 0);
         for c in &l.chunks {

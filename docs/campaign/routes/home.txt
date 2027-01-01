@@ -1,0 +1,509 @@
+# A visit without warps, direct state edits or an expedition clock.
+# Interactions, menus, grabs, dives and punches all use player input.
+tour 0 atrium swallows relics library mill race practice orchard spring windowsill
+tour pool ball
+tour stones ford
+tour gallery atrium exhibits
+
+part atrium
+wait 346
+go 0 -2.036
+shot desk
+use 51
+shot map
+wait 1 right
+wait 32
+shot listed
+home stamp 1
+wait 1 back
+wait 16
+go -3.419 -2.78
+go -7 0
+go -10.778 0
+go -15 0
+go -21 0
+shot gallery
+
+part swallows
+go -26.816 0
+face 46 -26.83 -6.1
+shot bellview
+go -26.83 -5.545
+face 38 -26.83 -17
+shot bell
+use 8
+shot run
+go -26.83 -8.88
+jump -26.83 -12.48 @25=leap
+shot low
+hold 53 -26.83 -16.847 lower @22=slide
+go -26.83 -16.538
+face 42 -33 -16.481
+shot mantle
+go -28.67 -16.556
+jump -32.31 -16.546 @30=hold
+go -36.28 -16.546
+face 38 -36.3 -11.69
+shot bar
+go -36.29 -14.59
+hold 58 -36.285 -4.28 jump @36=catch
+hold 16 -36.288 -4.28
+jump -36.28 -5.27 @29=launch
+shot rings
+go -36.3 -2.79
+swing -36.3 10.61 @49=swing
+shot deck
+go -36.32 16.417
+face 47 -29 17.54
+shot pergola
+go -29.4 17.98
+go -28.542 15.565
+jump -26.83 10.298
+face 48 -26.83 0
+shot finale
+jump -26.83 5.12
+go -26.83 0
+shot finish
+home stage 8
+home record
+home found 1
+
+part relics
+face 36 -14 0
+go -21.34 0
+go -16.17 0
+go -13.904 2.349
+face 44 -14 4.3
+shot chart
+use 64
+shot copy
+home piece 2
+wait 1 down
+wait 14
+wait 1 right
+wait 30
+shot rot
+wait 1 back
+wait 17
+go -10.16 0
+go -3.45 -1.05
+go 0 -2.672
+
+part library
+go 3.232 -2.289
+go 3.72 4.15
+face 46 5.521 9
+shot window
+go 4.193 7.719
+use 59
+shot hint
+wait 1 right
+wait 31
+shot clue
+wait 1 back
+wait 15
+go 5.201 1.57
+go 6.18 0
+go 9.483 0
+go 10.76 -2.354
+face 53 10.96 -3.9
+shot read
+use 49
+shot page1
+wait 1 right
+wait 31
+shot page2
+home page 1
+wait 1 right
+wait 26
+shot page3
+wait 1 right
+wait 26
+shot page4
+home page 3
+wait 1 back
+wait 9
+go 13.99 0
+go 14 3.4
+face 52 14 5.49
+use 92
+shot feed
+home feed
+go 14 0
+go 17.49 -2.26
+face 60 20 -2.5
+shot bookcase
+use 53
+shot sliding
+wait 77
+home shelf
+
+part mill
+go 21.911 -1.732
+face 50 24.447 -3.783
+shot boatfar
+go 23.582 -2.808
+home found 2
+shot taken
+go 26 -2.51
+shot arc
+go 30 -2.51
+face 38 34.1 4.56
+shot wheel
+go 35.7 -2.511
+face 40 32.87 4
+shot mill
+go 41 -2.53
+face 39 32.87 4
+shot bend
+go 42.473 1.129
+go 43.64 7.959
+face 43 46.5 12
+shot picnic
+go 45.13 10.694
+face 38 47.152 13.09
+shot kite
+go 46.44 11.96
+home found 3
+go 42.91 10.755
+face 59 33 10
+shot stream
+go 43 23
+go 41.51 24.51
+face 44 34 24
+shot steps
+go 40.64 28.241
+face 46 35.441 36.77
+shot cascade
+
+part race
+go 39.955 26.777
+go 37.489 29.414
+go 36.096 33.892
+home swim
+face 37 35.66 37.422
+shot source
+go 35.487 30.851
+face 54 35.43 23.817
+shot school
+go 35.517 28.367
+dive 35.501 25.711
+dive 35.515 22.511 @37=under
+home swim
+shot behind
+dive 35.55 18.931
+shot below
+go 35.718 13.52
+shot resurface
+go 35.971 7.76
+shot channel
+go 36.296 1.44
+face 33 35.6 -3.56
+shot arch
+dive 35.8 -5.341 @51=pass
+go 35.6 -8.612
+go 35.52 -15.812
+face 45 35.53 -23
+shot ropes
+go 35.495 -22.29
+shot underneath
+dive 35.512 -27.349
+go 35.53 -32.436
+face 64 35.51 -36.189
+shot sluice
+go 35.487 -25.881
+dive 35.492 -16.72
+go 35.506 -8.563
+face 46 30 -8.426
+shot water
+go 29.041 -8.233
+home ground
+shot climb
+
+part practice
+go 23.871 -8.862
+go 13.888 -9.827
+go 5.261 -11.951
+face 43 6.72 -16
+shot pavilion
+go 6.66 -14.54
+face 28 6.7 -16
+shot guard
+wait 15 punch
+shot jab
+wait 55
+go 6.7 -14.539
+face 24 6.7 -16
+wait 33 punch
+shot bag
+wait 69
+go 6.67 -12.11
+go 11.286 -12.478
+go 16.8 -18.333
+face 54 16.8 -32
+shot range
+wait 48 aim=0 fire @23=aim
+shot red
+wait 42 aim=1 fire
+wait 42 aim=2 fire
+wait 42 aim=3 fire
+wait 42 aim=4 fire
+shot five
+home targets 5
+home bag 2
+wait 335
+shot reset
+
+
+part orchard
+go 16.781 -12.431
+go 9.262 -11.51
+go 0 -11.882
+face 45 2 -29
+shot gate
+go -3.394 -19.612
+face 42 0.38 -33.775
+shot cedars
+go -4.38 -17.301
+go -6.788 -14.272
+face 41 -14.533 -23.056
+shot orchard
+go -11.87 -22.57
+face 26 -15 -25
+shot book
+go -12.787 -24.516
+home found 4
+face 55 0 -8.738
+shot south
+go -16.13 -18.895
+go -18.134 -10.335
+face 53 -8 -6.732
+shot wall
+go -23.89 -9.532
+go -23.781 0.483
+face 42 -36 1
+shot course
+go -23.74 8.561
+go -20.233 12.12
+face 53 -29 19
+shot outsideyard
+go -15.216 15.972
+face 48 0 18
+shot bath
+
+part spring
+go -13.461 16.018
+go -11.859 18
+go -13.85 19.28
+go -13.89 24.36
+face 39 -3 24.37
+go -7.11 24.37
+home found 5
+shot springboard
+hold 58 -2.69 24.37 jump @27=diveboard
+wait 77
+shot entry
+
+face 56 9 22
+go 0 22
+face 56 9 22
+shot swim
+dive 4.05 22 @41=submerge
+dive 8.3 22
+shot crab
+dive 12.48 22
+home found 6
+shot tunnel
+dive 18.648 22
+wait 103
+shot outside
+go 20.353 20
+go 20.291 17.1
+face 57 20.35 24
+shot lagoon
+
+home ground
+
+part windowsill
+go 20.291 13.588
+go 17.945 10.628
+go 11.366 10.371
+go 8.918 12.617
+go 0.243 12.641
+go 0 8.243
+go 4.336 7.677
+face 43 5.406 9.31
+shot room
+use 53
+home sill 0
+shot ship
+wait 1 right
+wait 26
+home sill 1
+shot glass
+wait 1 right
+wait 26
+home sill 2
+shot button
+wait 1 right
+wait 26
+home sill 3
+shot jewel
+wait 1 right
+wait 26
+home sill 4
+shot paper
+wait 1 right
+wait 26
+home sill 5
+shot flower
+wait 1 back
+wait 17
+home ground
+
+part ball
+wait 333
+go -3.56 -2.61
+go -3.5 4
+go 0 8
+go 0 13
+go 0 20.62
+face 61 -5.41 22.9
+shot bob
+go -2.354 21.581
+home swim
+face 31 -4.38 21.98
+shot play
+use 74 @23=volley
+home volley
+shot ball
+wait 96
+go -3.779 21.784
+face 61 0 15
+go 0 18.87
+go 0 12.86
+home ground
+shot stairs
+
+part ford
+wait 341
+go 3.972 -3.6
+go 5.321 0
+go 9.248 0
+face 39 15 -3.21
+shot reading
+go 10.392 -1.93
+face 51 10.962 -4.08
+shot book
+go 13.91 -2.57
+face 45 16.994 -5.67
+shot hearth
+go 14.02 1.31
+face 44 14.03 5.21
+shot bubbles
+go 14 3.536
+shot coral
+go 14 0
+go 17.533 -2.18
+face 60 20 -2.5
+shot folio
+use 119
+go 23.64 -2.861
+home found
+go 26 -2.51
+shot arc
+go 30 -2.51
+face 38 34.1 4.56
+shot wheel
+go 35.7 -2.511
+face 40 32.87 4
+shot mill
+go 41 -2.53
+face 39 32.87 4
+shot orchard
+go 42.473 1.129
+go 43.64 7.959
+face 43 46.5 12
+shot picnic
+go 45.13 10.694
+face 38 47.152 13.09
+shot kite
+go 46.44 11.96
+home found 2
+go 42.91 10.755
+face 59 33 10
+shot stream
+go 43 23
+go 41.51 24.51
+face 44 34 24
+shot steps
+go 40.64 28.241
+face 46 35.441 36.77
+shot cascade
+
+go 41.432 24.663
+go 40.11 24.771
+jump 37.178 24.474
+home ground
+shot leap
+jump 33.664 24.961
+home ground
+jump 30.467 24.531
+home ground
+face 48 37 22
+shot cross
+wait 7
+
+part exhibits
+go -16.17 0
+go -13.904 2.349
+face 44 -14 4.3
+use 64
+shot gift02
+home piece 2
+wait 1 right
+wait 22
+home piece 3
+shot gift03
+wait 1 right
+wait 22
+home piece 4
+shot gift04
+wait 1 right
+wait 22
+home piece 5
+shot gift05
+wait 1 right
+wait 22
+home piece 6
+shot gift06
+wait 1 right
+wait 22
+home piece 7
+shot gift07
+wait 1 right
+wait 22
+home piece 8
+shot gift08
+wait 1 right
+wait 22
+home piece 9
+shot gift09
+wait 1 right
+wait 22
+home piece 10
+shot gift10
+wait 1 right
+wait 22
+home piece 11
+shot gift11
+wait 1 right
+wait 22
+home piece 0
+shot gift00
+wait 1 right
+wait 22
+home piece 1
+shot gift01
+wait 1 back
+wait 17

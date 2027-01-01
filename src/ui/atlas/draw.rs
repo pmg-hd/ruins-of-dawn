@@ -481,7 +481,7 @@ fn artifact(p: &mut Painter, c: Vec2, ch: Option<Chapter>) {
     p.disc(c, 78.0, INK);
     p.ring(c, 73.0, 1.4, GOLD);
     match ch {
-        None => p.diamond(c, 39.0, GREY),
+        None | Some(Chapter::Home) => p.diamond(c, 39.0, GREY),
         Some(Chapter::Prologue) => {
             for i in 0..12 {
                 let v = Vec2::from_angle(i as f32 * std::f32::consts::PI / 6.0);

@@ -4,10 +4,10 @@ use super::{Run, Settings, Ui};
 use crate::{
     chapter::Chapter,
     types::*,
-    world::level::{self, build::Flag},
+    world::level::build::Flag,
 };
 use serde::{Deserialize, Serialize};
-use std::{collections::HashMap, sync::LazyLock};
+use std::collections::HashMap;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -65,6 +65,7 @@ pub(crate) struct Slot {
     run: Option<Run>,
     shelf: Vec<Run>,
     passport: Passport,
+    home: super::home::Album,
     blunderbuss: bool,
 }
 
@@ -179,6 +180,7 @@ impl Settings {
             run: self.run.take(),
             shelf: std::mem::take(&mut self.shelf),
             passport: std::mem::take(&mut self.passport),
+            home: std::mem::take(&mut self.home),
             blunderbuss: std::mem::take(&mut self.blunderbuss),
         }
     }
@@ -192,6 +194,7 @@ impl Settings {
         let next = self.other_slots.remove(0);
         (self.run, self.shelf, self.passport, self.blunderbuss) =
             (next.run, next.shelf, next.passport, next.blunderbuss);
+        self.home = next.home;
         self.passport.validate();
     }
 
@@ -209,7 +212,7 @@ impl Settings {
 
     /// Carry inventory from the last successful landing. Pickup IDs and deeds are local.
     pub(crate) fn departure(&self, c: Chapter, fresh: bool) -> Option<Run> {
-        if !self.passport.unlocked() {
+        if c == Chapter::Home || !self.passport.unlocked() {
             return None;
         }
         let mut r = self.run_of(c).cloned().unwrap_or(Run { chapter: c, ..Default::default() });
@@ -242,38 +245,60 @@ impl Settings {
     }
 }
 
-/// Stable local pickup IDs already used by Run::taken. Build the small data
-/// manifests once, without a scene, physics, or GPU allocations.
-pub(super) fn sun_ids(chapter: Chapter) -> &'static [u32] {
-    static SUNS: LazyLock<HashMap<Chapter, Vec<u32>>> = LazyLock::new(|| {
-        Chapter::ALL
-            .into_iter()
-            .map(|c| {
-                let level = level::build(c);
-                (
-                    c,
-                    level
-                        .items
-                        .iter()
-                        .enumerate()
-                        .filter_map(|(id, i)| (i.kind == Pickup::Secret).then_some(id as u32))
-                        .collect(),
-                )
-            })
-            .collect()
-    });
-    &SUNS[&chapter]
+/// Local indices in Run::taken, also used for the sockets in the gallery.
+/// A visit should never have to build the twelve campaign maps. The regression
+/// test below checks the pickup order in the actual maps.
+pub(super) const fn sun_ids(chapter: Chapter) -> &'static [u32] {
+    use Chapter::*;
+    match chapter {
+        Prologue => &[5, 22, 41, 63, 69],
+        Court => &[19, 24, 26, 45, 46],
+        Harbour => &[8, 18, 33],
+        Necropolis => &[6, 20],
+        Canopy | Roots | Mine | Orrery | Keep => &[0, 1],
+        Pass => &[2, 3],
+        Basalt => &[1, 2],
+        Lagoon => &[1, 3],
+        Home => &[],
+    }
+}
+
+#[test]
+fn gallery_tracks_every_actual_sun_id() {
+    for c in Chapter::ALL {
+        let level = crate::world::level::build(c);
+        let ids: Vec<_> = level.items.iter().enumerate()
+            .filter_map(|(id, i)| (i.kind == Pickup::Secret).then_some(id as u32))
+            .collect();
+        assert_eq!(sun_ids(c), ids, "{c:?}");
+        assert!(ids.len() <= u16::BITS as usize);
+    }
+}
+
+impl Settings {
+    /// Use the same sockets in the atlas count, the relief and its close-up.
+    /// Earlier saves sometimes kept a count without all of the individual IDs.
+    pub(super) fn sun_mask(&self, c: Chapter) -> u16 {
+        let Some(run) = self.run_of(c) else { return 0 };
+        let ids = sun_ids(c);
+        let mut marks = 0u16;
+        for (n, id) in ids.iter().enumerate() {
+            if run.taken.contains(id) {
+                marks |= 1 << n;
+            }
+        }
+        for n in 0..ids.len() {
+            if marks.count_ones() >= run.secrets {
+                break;
+            }
+            marks |= 1 << n;
+        }
+        marks
+    }
 }
 
 pub(super) fn suns(s: &Settings, c: Chapter) -> (u32, u32) {
-    let ids = sun_ids(c);
-    let total = ids.len() as u32;
-    let found = s.run_of(c).map_or(0, |r| {
-        let taken = ids.iter().filter(|id| r.taken.contains(id)).count() as u32;
-        // Some older profiles have a count but no item list.
-        taken.max(r.secrets).min(total)
-    });
-    (found, total)
+    (s.sun_mask(c).count_ones(), sun_ids(c).len() as u32)
 }
 
 fn today() -> String {

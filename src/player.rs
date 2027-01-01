@@ -796,7 +796,7 @@ impl Player {
                 return self.jump(c);
             }
         } else {
-            self.air = (self.air - c.dt / 32.0).max(0.0);
+            self.air = if c.w.chapter() == crate::chapter::Chapter::Home { 1.0 } else { (self.air - c.dt / 32.0).max(0.0) };
             if self.air <= 0.0 {
                 self.hp -= c.dt * 0.20;
                 if self.hp <= 0.0 {
@@ -827,7 +827,11 @@ impl Player {
         if c.wish.length() > 0.1 {
             self.face(c.dt, dir_yaw(c.wish), 5.5);
         }
-        let m = c.ph.move_capsule(self.pos, RADIUS, 1.18, self.vel * c.dt, false);
+        // On the shallow steps at home, regain a footing from a surface swim.
+        // Physics still requires walkable ground within the normal step height.
+        let wade = c.w.chapter() == crate::chapter::Chapter::Home && depth < 1.46
+            && !c.i.crouch.held && c.wish.length_squared() > 0.01;
+        let m = c.ph.move_capsule(self.pos, RADIUS, 1.18, self.vel * c.dt, wade);
         self.pos = m.pos;
         if m.ceiling && self.vel.y > 0.0 || m.grounded && self.vel.y < 0.0 {
             self.vel.y = 0.0;
@@ -983,7 +987,7 @@ impl Player {
                 None => Event::Burst(burst, self.pos, Vec3::Y * 0.2),
             })
         }
-        if damage > 0.0 {
+        if damage > 0.0 && c.w.chapter() != crate::chapter::Chapter::Home {
             self.hp = (self.hp - damage * if roll { 0.5 } else { 1.0 }).max(0.0);
             c.sfx(Sfx::Hurt, self.pos);
             if self.hp <= 0.0 {

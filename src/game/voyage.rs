@@ -7,6 +7,39 @@ use std::{env, fs, path::PathBuf};
 mod review;
 mod reel;
 
+// A route with alternatives can reuse whole stretches of normal inputs.
+// Keep source line numbers so a failure still points at the command in
+// the checked-in file, even on a second visit to the same landing.
+fn itinerary(route: &str, suns: u32) -> Vec<(usize, &str)> {
+    let mut paths = std::collections::BTreeMap::new();
+    let mut parts = std::collections::BTreeMap::new();
+    let mut here = None;
+    for (line, raw) in route.lines().enumerate() {
+        let mut words = raw.split('#').next().unwrap().split_whitespace();
+        match words.next() {
+            Some("tour") => {
+                let name = words.next().expect("tour name");
+                assert!(paths.insert(name, words.collect::<Vec<_>>()).is_none(), "duplicate tour {name}");
+            }
+            Some("part") => {
+                let name = words.next().expect("part name");
+                assert!(parts.insert(name, Vec::new()).is_none(), "duplicate part {name}");
+                here = Some(name);
+            }
+            _ => if let Some(name) = here { parts.get_mut(name).unwrap().push((line, raw)); },
+        }
+    }
+    if paths.is_empty() { return route.lines().enumerate().collect(); }
+    let name = env::var("TOUR").unwrap_or_else(|_|suns.to_string());
+    let order = paths.get(name.as_str()).unwrap_or_else(||panic!("unknown tour {name}"));
+    let mut commands = vec![];
+    for part in order {
+        let block = parts.get(*part).unwrap_or_else(||panic!("missing part {part}"));
+        commands.extend(block.iter().copied());
+    }
+    commands
+}
+
 #[test]
 #[ignore = "full GPU and combat replay"]
 fn bot_marenza_voyage() { voyage(Chapter::Harbour, "02"); }
@@ -47,6 +80,10 @@ fn bot_orrery_voyage() { voyage(Chapter::Orrery, "09"); }
 #[ignore = "controller replay through both branches"]
 fn bot_basalt_voyage() { voyage(Chapter::Basalt, "08"); }
 
+#[test]
+#[ignore = "requires an offscreen GPU and a controller route"]
+fn bot_home_voyage() { voyage(Chapter::Home, "home"); }
+
 fn voyage(chapter:Chapter, sheet:&str) {
     let size = if env::var_os("VOYAGE_CLIPS").is_some() { (1280,720) } else { (960,540) };
     let gpu = Gpu::new(None, size).expect("offscreen GPU");
@@ -65,9 +102,16 @@ fn voyage(chapter:Chapter, sheet:&str) {
     let meter = env::var_os("METER").is_some();
     renderer.measure = meter;
     let mut audio = Audio::new(None);
-    g.ui.return_to_map(Run::default(), true);
-    let run = g.ui.settings().departure(chapter, true).unwrap();
-    g.arrive(Trip::Expedition { run: Box::new(run), fresh: true });
+    if chapter == Chapter::Home {
+        let profile = env::var("ALBUM").unwrap_or_else(|_| "empty".into());
+        g.ui.adopt(super::home::tests::sample(&profile));
+        g.arrive(Trip::Home);
+    } else {
+        g.ui.return_to_map(Run::default(), true);
+        let run = g.ui.settings().departure(chapter, true).unwrap();
+        g.arrive(Trip::Expedition { run: Box::new(run), fresh: true });
+    }
+    let before = g.ui.settings().clone();
     let tex = gpu.offscreen();
     let view = tex.create_view(&Default::default());
     let path = env::var("ROUTE").unwrap_or_else(|_| format!("docs/campaign/routes/{sheet}.txt"));
@@ -158,7 +202,7 @@ fn voyage(chapter:Chapter, sheet:&str) {
     let suns: u32 = env::var("SUNS").unwrap_or_else(|_| "0".into()).parse().unwrap();
     assert!(suns <= g.world.secrets());
     let mut skip = false;
-    for (line, raw) in route.lines().enumerate() {
+    for (line, raw) in itinerary(&route, suns) {
         let text = raw.split('#').next().unwrap().trim();
         if text.is_empty() {
             continue;
@@ -216,6 +260,35 @@ fn voyage(chapter:Chapter, sheet:&str) {
         if op == "absent" {
             let name = words.next().unwrap();
             assert!(!g.world.deeds().iter().any(|f| format!("{f:?}") == name), "unexpected {name}");
+            continue;
+        }
+        if op == "home" {
+            assert_eq!(chapter,Chapter::Home);
+            let v=&g.world.home;
+            let s=&g.ui.settings().home;
+            let check=words.next().unwrap();
+            let value=words.next().unwrap_or("1").parse::<usize>().unwrap();
+            let actual=match check{
+                "targets"=>s.targets as usize,
+                "bag"=>s.punches as usize,
+                "page"=>s.bookmark as usize,
+                "stamp"=>s.page as usize,
+                "feed"=>usize::from(v.food>0.),
+                "sill"=>match g.ui.house.panel{
+                    Some(crate::ui::home::Panel::Sill(k))=>k,
+                    _=>panic!("the windowsill is closed"),
+                },
+                "piece"=>v.inspect.unwrap(),
+                "shelf"=>usize::from(v.shelf>=1.),
+                "found"=>s.curios.count_ones() as usize,
+                "stage"=>v.gate,
+                "record"=>usize::from(s.lap_ticks.is_some()),
+                "volley"=>usize::from(v.ball.tapped),
+                "ground"=>usize::from(g.player.on_ground() && g.player.pos.y> -0.18),
+                "swim"=>usize::from(g.player.state==MoveState::Swim),
+                _=>panic!("unknown home check {check}")
+            };
+            assert_eq!(actual,value,"{}",text);
             continue;
         }
         if op == "check" {
@@ -321,7 +394,22 @@ fn voyage(chapter:Chapter, sheet:&str) {
             }
             let cam = yaw_dir(g.cam.yaw);
             let mv = vec2(wish.dot(cam.cross(Vec3::Y)), wish.dot(cam));
-            let look = if face.length() > 0.01 {
+            let bull=if chapter==Chapter::Home{
+                strike=has("punch") && n==0;
+                buttons.iter().find_map(|s|s.strip_prefix("aim=")).map(|j|{
+                    let k=j.parse::<usize>().unwrap();
+                    crate::world::level::home::RANGE[k]
+                })
+            }else{None};
+            let look = if let Some(bull)=bull{
+                // Use the view and the player's normal turn inputs. Hit detection
+                // still comes from a muzzle trace against the physical target.
+                let d=(bull-g.cam.cam.eye).normalize();
+                let aim=(g.cam.cam.target-g.cam.cam.eye).normalize();
+                let a=d.dot(cam.cross(Vec3::Y)).atan2(d.dot(cam));
+                fire=n>23 && aim.dot(d)>0.99962 && has("fire");
+                vec2(a.clamp(-0.085,0.085),(d.y.asin()-aim.y.asin()).clamp(-0.048,0.048))
+            }else if face.length() > 0.01 {
                 let yaw = face.dot(cam.cross(Vec3::Y)).atan2(face.dot(cam));
                 vec2(yaw.clamp(-0.085, 0.085), 0.)
             } else {
@@ -335,9 +423,14 @@ fn voyage(chapter:Chapter, sheet:&str) {
                 guard: btn(guard, held.guard),
                 melee: btn(strike, held.melee),
                 fire: btn(fire, held.fire),
-                aim: btn(fire, held.aim),
+                aim: btn(fire || bull.is_some(), held.aim),
                 heal: btn(p.hp < 0.58 && p.medkits > 0 && frame % 65 == 0, held.heal),
                 interact: btn(op == "use" && n == 0, held.interact),
+                nav: if chapter == Chapter::Home && n==0 {
+                    vec2((has("right") as i8 - has("left") as i8) as f32,(has("up") as i8 -has("down") as i8)as f32)
+                }else{Vec2::ZERO},
+                back:btn(chapter == Chapter::Home && has("back") && n==0,held.back),
+                confirm:btn(chapter == Chapter::Home && has("ok") && n==0,held.confirm),
                 jump: btn(jump || has("jump"), held.jump),
                 grapple: btn(grapple, held.grapple),
                 crouch: btn(op == "dive" || has("dive"), held.crouch),
@@ -388,6 +481,12 @@ fn voyage(chapter:Chapter, sheet:&str) {
     review.finish(out.as_deref());
     if let Some(reel) = reel { reel.finish(); }
     println!("finished at {frame} frames, {:.1} s, {:.1} s longest dive, {:?}, {:?}", g.stats.seconds, 32. * (1. - air), g.stats, g.world.deeds());
+    if chapter == Chapter::Home {
+        assert_eq!(g.ui.screen, Screen::Play);
+        assert_eq!(g.stats.seconds, 0.);
+        super::home::tests::unchanged(&before, g.ui.settings());
+        return
+    }
     assert_eq!(g.ui.screen, Screen::Levels);
     assert_eq!(g.player.secrets, suns);
     assert!(g.ui.settings().passport.cleared(chapter));

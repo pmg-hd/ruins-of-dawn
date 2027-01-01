@@ -1,0 +1,449 @@
+//! A visit is independent from the run kept in the atlas.
+
+use super::*;
+use crate::{
+    ui::home::Panel,
+    world::level::home::{self as estate, BOOK, PANEL, WINDOW, plinth},
+};
+
+enum Activity {
+    View(Panel),
+    Door,
+    Feed,
+    Lap,
+    Cancel,
+}
+impl Activity {
+    fn prompt(&self, back: bool) -> &'static str {
+        match *self {
+            Self::View(Panel::Table) => "home.table",
+            Self::View(Panel::Book) => "home.book",
+            Self::View(Panel::Sill(_)) => "home.looksill",
+            Self::View(Panel::Case(_)) => "home.case",
+            Self::Door if back => "home.catch",
+            Self::Door => "home.pull",
+            Self::Feed => "home.feed",
+            Self::Lap => "home.start",
+            Self::Cancel => "home.stop",
+        }
+    }
+}
+impl Game {
+    fn at_home(&self) -> Option<Activity> {
+        let v = &self.world.home;
+        let p = self.player.pos;
+        if p.y.abs() > 0.46 || !self.player.on_ground() {
+            return None;
+        }
+        if p.distance(estate::START) < 1.956 {
+            return Some(if v.lap.is_some() {
+                Activity::Cancel
+            } else {
+                Activity::Lap
+            });
+        }
+        if (3.788..7.821).contains(&p.x) && (7.014..9.219).contains(&p.z) {
+            let k = (0..estate::NESTS.len()).min_by(|a, b| {
+                p.distance_squared(estate::sill(*a))
+                    .total_cmp(&p.distance_squared(estate::sill(*b)))
+            })?;
+            return Some(Activity::View(Panel::Sill(k)));
+        }
+        if p.length() < 2.67 {
+            return Some(Activity::View(Panel::Table));
+        }
+        if p.distance(BOOK) < 2.071 {
+            return Some(Activity::View(Panel::Book));
+        }
+        if p.x > 11.42 && p.x < 16.68 && (p.z - WINDOW.z).abs() < 1.27 && v.food <= 0. {
+            return Some(Activity::Feed);
+        }
+        if !v.open && (p.x - PANEL.x).abs() < 2.527 && (p.z - PANEL.z).abs() < 1.459 {
+            return Some(Activity::Door);
+        }
+        if p.x < -8.591 && p.z.abs() > 1.708 && p.z.abs() < 4.231 {
+            return (0..Chapter::ALL.len())
+                .filter_map(|k| {
+                    let d = plinth(k) - p;
+                    (d.x.abs() <= 1.086 && d.z.abs() < 2.577).then_some((d.x.abs(), k))
+                })
+                .min_by(|a, b| a.0.total_cmp(&b.0))
+                .map(|(_, k)| Activity::View(Panel::Case(k)));
+        }
+        None
+    }
+
+    pub(super) fn at_range(&self) -> bool {
+        let p = self.player.pos;
+        self.world.chapter() == Chapter::Home
+            && (9.84..23.4).contains(&p.x)
+            && (-32.49..-15.18).contains(&p.z)
+            && p.y < 3.
+    }
+    pub(super) fn near_bag(&self) -> bool {
+        self.world.chapter() == Chapter::Home
+            && self.player.chest().distance(self.world.home.bag_at()) < 2.658
+    }
+    fn practice(&mut self, ev: &mut Vec<Event>) {
+        self.ui.house.score = None;
+        self.ui.house.fists = None;
+        if self.near_bag() {
+            let bag = self.world.home.bag_at();
+            if let Some(push) = self.combat.contact(bag, 0.41) {
+                let point = bag - push.normalize() * 0.411;
+                self.world.home.velocity += push;
+                self.ui.punch();
+                ev.extend([
+                    Event::Sfx(Sfx::MeleeHit, point),
+                    Event::Burst(Burst::Impact, point, -push),
+                    Event::Rumble(0.221, 0.063),
+                ]);
+            }
+            self.ui.house.fists = Some(self.ui.settings().home.punches);
+        }
+        if self.at_range() {
+            let down = &mut self.world.home.down;
+            // Score the painted rings, not their wooden frame or the upright.
+            if let Some((k, hit)) = ev.iter().rev().find_map(|e| {
+                let Event::Burst(Burst::Impact, p, _) = e else {
+                    return None;
+                };
+                estate::RANGE.iter().enumerate().find_map(|(k, q)| {
+                    let d = *p - *q;
+                    (down[k] == 0.
+                        && (d.z - 0.112).abs() < 0.035
+                        && d.x * d.x + d.y * d.y < 0.655 * 0.655)
+                        .then_some((k, *p))
+                })
+            }) {
+                down[k] = 4.7;
+                ev.push(Event::Sfx(Sfx::Bell, hit));
+                ev.push(Event::Burst(Burst::Sparkle, hit, Vec3::Y));
+                let n = down.iter().filter(|s| **s > 0.).count() as u8;
+                self.ui.range_record(n);
+                if n == 5 {
+                    self.ui.note_at_home("home.perfect")
+                }
+            }
+            self.ui.house.score = Some(down.iter().filter(|s| **s > 0.).count() as u8);
+        }
+    }
+
+    pub(super) fn back_to_bell(&mut self) {
+        let p = estate::START;
+        let yaw = std::f32::consts::PI;
+        self.player.respawn(p, yaw);
+        self.player.medkits = 0;
+        self.combat.reset_actions();
+        self.pending = Input::default();
+        self.cam.snap(p, yaw);
+        self.kaia.reset_physics();
+        self.motion = Motion::default();
+        self.ui.house = Default::default();
+        self.world.home.lap = None;
+        self.world.home.gate = 0;
+        self.ui.screen = Screen::Play;
+    }
+
+    fn circuit(&mut self, ev: &mut Vec<Event>) {
+        let v = &mut self.world.home;
+        let p = self.player.pos;
+        if let Some(ticks) = v.lap {
+            if p.x > -22.36 || p.z > 23.453 || p.z < -22.253 {
+                v.lap = None;
+                v.gate = 0;
+                self.ui.house.clock = None;
+                self.ui.note_at_home("home.stopped");
+                return;
+            }
+            let gate = estate::GATES[v.gate];
+            let elapsed = ticks.saturating_add(1);
+            v.lap = Some(elapsed);
+            if self.player.on_ground() && (p - gate.at).abs().cmple(gate.zone).all() {
+                v.gate += 1;
+                ev.extend([
+                    Event::Sfx(Sfx::Bell, p),
+                    Event::Burst(Burst::Sparkle, gate.at + Vec3::Y, Vec3::Y),
+                ]);
+                if v.gate == estate::STAGES {
+                    v.lap = None;
+                    self.ui.finish_lap(elapsed);
+                }
+            }
+            self.ui.house.clock = Some((elapsed, v.gate));
+        } else if self.ui.house.note.is_none() {
+            self.ui.house.clock = None;
+        }
+    }
+
+    pub(super) fn visit_step(&mut self, i: &Input, ev: &mut Vec<Event>) {
+        if self.ui.screen != Screen::Play {
+            return;
+        }
+        if let Some((s, t)) = self.ui.house.note {
+            self.ui.house.note = (t > STEP).then_some((s, t - STEP));
+        }
+        let p = self.player.pos;
+        for (k, at) in estate::NESTS.into_iter().enumerate() {
+            let d = at - self.player.body();
+            if self.world.home.found & (1 << k) == 0
+                && d.with_y(0.).length() < 1.079
+                && (-0.147..1.565).contains(&d.y)
+            {
+                self.world.home.found |= 1 << k;
+                self.ui.keep_curio(k);
+                ev.extend([
+                    Event::Sfx(Sfx::Bell, at),
+                    Event::Burst(Burst::Sparkle, at, Vec3::Y),
+                ]);
+            }
+        }
+        let ball = &mut self.world.home.ball;
+        let chest = self.player.chest();
+        if ball.advance(STEP, chest, self.player.vel) {
+            ev.push(Event::Burst(
+                Burst::Splash,
+                ball.pos - Vec3::Y * 0.349,
+                Vec3::Y,
+            ));
+        }
+        if self.player.state == MoveState::Swim && ball.reach(chest) {
+            self.player.prompt = Some("home.tap");
+            if i.interact.pressed {
+                ball.flick(yaw_dir(self.cam.yaw));
+                ev.extend([
+                    Event::Burst(Burst::Splash, ball.pos, Vec3::Y),
+                    Event::Rumble(0.127, 0.056),
+                ]);
+                self.player.prompt = None;
+            }
+        }
+        self.circuit(ev);
+        self.practice(ev);
+        if let Some(a) = self.at_home() {
+            self.player.prompt = Some(a.prompt(p.x > PANEL.x));
+            if i.interact.pressed {
+                self.player.prompt = None;
+                match a {
+                    Activity::Lap => {
+                        self.world.home.lap = Some(0);
+                        self.world.home.gate = 0;
+                        self.ui.note_at_home("home.follow");
+                        ev.push(Event::Sfx(Sfx::Bell, p));
+                    }
+                    Activity::Cancel => {
+                        self.back_to_bell();
+                        self.ui.note_at_home("home.stopped")
+                    }
+                    Activity::View(panel) => {
+                        self.ui.visit_panel(panel);
+                        ev.push(Event::Sfx(Sfx::UiAccept, p));
+                    }
+                    Activity::Door => {
+                        self.world.home.open = true;
+                        self.ui.note_at_home("home.spring");
+                        ev.push(Event::Sfx(Sfx::DoorOpen, PANEL));
+                    }
+                    Activity::Feed => {
+                        self.world.home.food = 6.42;
+                        self.ui.note_at_home("home.fish");
+                        ev.push(Event::Sfx(Sfx::Rustle, WINDOW));
+                    }
+                }
+            }
+        }
+    }
+
+    pub(super) fn home_camera(&self, camera: &mut Camera) -> bool {
+        let Some(panel) = self.ui.house.panel else {
+            return false;
+        };
+        let (p, eye, span) = match panel {
+            Panel::Sill(k) => {
+                let focus = estate::sill(k) + vec3(-0.399, 0.004, 0.);
+                (focus, focus + vec3(0., 0.334, -1.467), 0.581)
+            }
+            Panel::Case(k) => {
+                let q = plinth(k);
+                let side = q.z.signum();
+                let focus = q + vec3(-0.757 * side, 1.512, 0.);
+                (focus, focus + vec3(0., 0.227, -side * 2.476), 0.841)
+            }
+            Panel::Table => {
+                let p = vec3(-1.019, 0.731, 0.);
+                (p, p + vec3(0., 3.936, -1.928), 0.816)
+            }
+            Panel::Book => {
+                let p = BOOK + vec3(0.769, 1.078, 0.);
+                (p, p + vec3(0., 1.825, 0.787), 0.718)
+            }
+        };
+        camera.eye = eye;
+        camera.target = p;
+        camera.fov_y = span;
+        true
+    }
+}
+
+#[cfg(test)]
+pub(super) mod tests {
+    use crate::{
+        chapter::Chapter,
+        game::*,
+        render::Quality,
+        ui::{Run, Settings},
+        world::level::{build::Flag, home::TABLE_LANDING},
+    };
+
+    pub(crate) fn sample(profile: &str) -> Settings {
+        let mut s = Settings {
+            session_only: true,
+            lang: crate::i18n::current(),
+            ..Default::default()
+        };
+        if profile == "empty" {
+            return s;
+        }
+        let full = profile == "full";
+        assert!(full || profile == "mixed");
+        s.passport.focus = "02".into();
+        s.passport.zoom = 1.47;
+        s.passport.pan = vec2(0.11, -0.24);
+        s.passport.origin = Chapter::Harbour;
+        s.blunderbuss = true;
+        for (i, c) in Chapter::ALL.into_iter().enumerate() {
+            if !full
+                && !matches!(
+                    c,
+                    Chapter::Prologue
+                        | Chapter::Court
+                        | Chapter::Harbour
+                        | Chapter::Orrery
+                        | Chapter::Keep
+                )
+            {
+                continue;
+            }
+            let run = Run {
+                chapter: c,
+                layout: u8::from(c == Chapter::Harbour),
+                taken: if full {
+                    (0..240).collect()
+                } else {
+                    vec![8, 17, 24]
+                },
+                secrets: if full {
+                    20
+                } else {
+                    u32::from(c == Chapter::Orrery)
+                },
+                gems: 63,
+                medkits: 3,
+                loads: 2,
+                deeds: if c == Chapter::Harbour {
+                    vec![Flag::WharfWon, Flag::ThirdPage]
+                } else {
+                    vec![]
+                },
+                stats: Stats {
+                    seconds: 462.25,
+                    shots: 45,
+                    hits: 39,
+                    kills: 12,
+                    deaths: 2,
+                },
+                checkpoint: if c == Chapter::Harbour { 9 } else { 0 },
+                ..Default::default()
+            };
+            if c == Chapter::Harbour {
+                s.run = Some(run)
+            } else {
+                s.shelf.push(run)
+            }
+            if full || c != Chapter::Harbour && c != Chapter::Orrery {
+                s.passport.entries.entry(c).or_default().stamp =
+                    Some(format!("2026-12-{:02}", i + 1));
+            }
+        }
+        s
+    }
+
+    pub(crate) fn unchanged(before: &Settings, now: &Settings) {
+        assert_eq!(before.run, now.run);
+        assert_eq!(before.shelf, now.shelf);
+        assert_eq!(before.passport, now.passport);
+        assert_eq!(before.other_slots, now.other_slots);
+        assert_eq!(before.blunderbuss, now.blunderbuss);
+    }
+
+    #[test]
+    fn an_afternoon_at_home_preserves_a_journey() {
+        let Ok(gpu) = Gpu::new(None, (96, 54)) else {
+            return eprintln!("no GPU: skipped");
+        };
+        let mut renderer = Renderer::new(&gpu, Quality::Low);
+        let mut g = Game::new(&gpu, &mut renderer, Chapter::Home);
+        let mut audio = Audio::new(None);
+        for profile in ["empty", "mixed", "full"] {
+            let before = sample(profile);
+            assert!(before.departure(Chapter::Home, true).is_none());
+            g.ui.adopt(before.clone());
+            g.arrive(Trip::Home);
+            assert_eq!(g.ui.screen, Screen::Play);
+            assert_eq!(g.player.pos, TABLE_LANDING);
+            let mut commands = vec![];
+            g.dispatch(vec![Event::Progress(0)], &mut audio, &mut commands);
+            assert_eq!(
+                g.world.home.display,
+                match profile {
+                    "empty" => 0,
+                    "mixed" => 0b100000000111,
+                    _ => 0xfff,
+                }
+            );
+            g.ui.keep_curio(1);
+            g.ui.finish_lap(1101);
+            g.ui.finish_lap(1303);
+            g.ui.range_record(4);
+            g.ui.range_record(2);
+            // Reset while running returns to the bell. A second reset returns
+            // to the table, even for a visit started with an occupied slot.
+            g.world.home.lap = Some(211);
+            g.world.home.gate = 3;
+            g.ui_action(UiAction::RestartCheckpoint, &mut audio, &mut commands);
+            assert_eq!(g.player.pos, crate::world::level::home::START);
+            assert!(g.world.home.lap.is_none());
+            assert_eq!(g.world.home.gate, 0);
+            g.ui_action(UiAction::RestartCheckpoint, &mut audio, &mut commands);
+            assert_eq!(g.player.pos, TABLE_LANDING);
+            g.player.respawn(vec3(2., -3.633, 21.4), 0.);
+            for _ in 0..36 {
+                g.update(STEP + 1e-6, &Input::default(), &mut audio);
+            }
+            assert_eq!(g.player.state, MoveState::Swim);
+            g.leave(Some(4200));
+            assert!(g.ui.settings().recent_home(4201));
+            assert!(!g.ui.settings().recent_home(7801));
+            g.reopen(4204);
+            assert_eq!(g.player.pos, TABLE_LANDING);
+            assert_eq!(g.ui.screen, Screen::Pause);
+            assert_ne!(g.player.state, MoveState::Swim);
+            assert_eq!(g.ui.settings().home.lap_ticks, Some(1101));
+            assert_eq!(g.ui.settings().home.targets, 4);
+            assert_eq!(g.world.home.found, 2);
+            g.ui_action(UiAction::QuitToTitle, &mut audio, &mut commands);
+            assert_eq!(g.ui.screen, Screen::Title);
+            assert_eq!(g.stats().seconds, 0.);
+            assert!(!g.ui.settings().recent_home(4206));
+            if before.run.is_some() {
+                g.ui_action(UiAction::Continue, &mut audio, &mut commands);
+                assert!(matches!(
+                    commands.as_slice(),
+                    [Request::Travel(Chapter::Harbour)]
+                ));
+                assert_eq!(g.trip.take(), Some(Trip::Continue));
+            }
+            unchanged(&before, g.ui.settings());
+        }
+    }
+}

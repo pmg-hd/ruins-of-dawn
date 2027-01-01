@@ -21,6 +21,8 @@ pub enum Chapter {
     Orrery,
     Lagoon,
     Keep,
+    /// Optional free play. Kept outside the journey, stamps and sun totals.
+    Home,
 }
 
 impl Chapter {
@@ -33,6 +35,7 @@ impl Chapter {
     /// Texts of the card it opens with: when or which, and the name.
     pub fn card(self) -> [&'static str; 2] {
         match self {
+            Self::Home => ["home.region", "home.title"],
             Self::Canopy => ["destination.01.region", "destination.01.title"],
             Self::Pass => ["destination.04.region", "destination.04.title"],
             Self::Roots => ["destination.10.region", "destination.10.title"],
@@ -50,6 +53,7 @@ impl Chapter {
     /// Title and text of the screen after its last step.
     pub fn ending(self) -> [&'static str; 2] {
         match self {
+            Self::Home => ["home.title", "home.region"],
             Self::Canopy => ["destination.01.relic", "ui.ending.canopy"],
             Self::Pass => ["destination.04.relic", "ui.ending.pass"],
             Self::Roots => ["destination.10.relic", "ui.ending.roots"],
@@ -66,6 +70,7 @@ impl Chapter {
     }
     pub fn from_code(s: &str) -> Option<Self> {
         match s {
+            "home" => Some(Self::Home),
             "canopy" => Some(Self::Canopy),
             "pass" => Some(Self::Pass),
             "roots" => Some(Self::Roots),

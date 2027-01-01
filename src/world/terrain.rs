@@ -910,12 +910,23 @@ pub fn palm(b: &mut Builder, at: Vec3, h: f32, seed: u32) {
 // ---------- Trees and vines ----------
 /// Tree with round leafy canopies. `h` is the height of the lowest canopy.
 pub fn tree(b: &mut Builder, at: Vec3, h: f32, spread: f32, hue: f32, seed: u32) {
+    make_tree(b, at, h, spread, hue, seed, false);
+}
+
+/// Where the canopy can be reached from above, support feet on the real
+/// branches and the flared trunk instead of an upright bounding box.
+pub fn climbable_tree(b: &mut Builder, at: Vec3, h: f32, spread: f32, hue: f32, seed: u32) {
+    make_tree(b, at, h, spread, hue, seed, true);
+}
+
+fn make_tree(b: &mut Builder, at: Vec3, h: f32, spread: f32, hue: f32, seed: u32, branches: bool) {
     let mut rng = Rng::new(seed);
     let bend = vec3(rng.range(-0.5, 0.5), 0.0, rng.range(-0.5, 0.5)) * h * 0.18;
     let trunk = |t: f32| at + Vec3::Y * h * t + bend * t.max(0.0).powf(1.6);
     let top = trunk(1.0);
     let r = 0.13 + h * 0.035;
-    let wood = b.buf(Mat::Wood, at);
+    let mut mesh = Buf::default();
+    let wood = if branches { &mut mesh } else { b.buf(Mat::Wood, at) };
     wood.tint = vec3(0.86, 0.76, 0.72);
     let flare = [(-0.14, 2.5), (-0.02, 2.0), (0.06, 1.42), (0.16, 1.14), (0.4, 0.95), (0.72, 0.78), (1.0, 0.62), (1.3, 0.3)];
     limb(wood, &flare.map(|(t, k)| (trunk(t), r * k)), 10);
@@ -936,7 +947,12 @@ pub fn tree(b: &mut Builder, at: Vec3, h: f32, spread: f32, hue: f32, seed: u32)
     for k in 0..masses.len() {
         canopy(leaves, &masses, k, f32::MIN, mid, spread * 1.7, hue, 1.0, &mut rng);
     }
-    b.hull(at - vec3(r, 0.5, r), at + vec3(r, h, r), Surface::Wood);
+    if branches {
+        b.mesh_hull(&mesh, Surface::Wood);
+        b.buf(Mat::Wood, at).append(&mesh, Mat4::IDENTITY);
+    } else {
+        b.hull(at - vec3(r, 0.5, r), at + vec3(r, h, r), Surface::Wood);
+    }
 }
 
 /// The same tree for slopes that nobody reaches: no collision, and only a `share` of the leaves.

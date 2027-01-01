@@ -30,6 +30,7 @@ mod clearing;
 mod cliffs;
 pub mod court;
 pub mod harbour;
+pub(crate) mod home;
 pub mod necropolis;
 #[cfg(test)]
 mod gaps;
@@ -59,6 +60,7 @@ pub fn build(chapter: Chapter) -> Level {
         Chapter::Basalt => basalt::build(&mut b),
         Chapter::Prologue => prologue(&mut b),
         Chapter::Court => court::build(&mut b),
+        Chapter::Home => home::build(&mut b),
         Chapter::Harbour => harbour::build(&mut b),
         Chapter::Necropolis => necropolis::build(&mut b),
     }

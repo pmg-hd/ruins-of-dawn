@@ -1,22 +1,32 @@
 # Kaia's house · Casa de Kaia
 
-**Future concept.** An optional place to spend time between [expeditions](README.md). Keep it off the current map and outside campaign completion. A visit should be worthwhile after finding a single sun.
+A visit to the old watermill in Aethra can start from the title screen before the first expedition. Pick **Kaia's house** in the active save. The house has no pin, completion screen or time limit. The [atlas](README.md) still has twelve destinations.
 
-## An afternoon at home
+## An afternoon by the stream
 
-Kaia sets her travel bag under a map table. Light from the courtyard catches a little sun on a shelf. A brass rubbing lies beside it. Looking up from the rubbing reveals the same shape on a practice ring outside. Kaia can take the long way along the gallery, drop into the pool, climb out by the library or sit down with a book. Every room leads back to the table.
+The map table sits between two open arches. Through one lies the pool. Through the other, the practice range and the orchard. Look for painted swallows by the west door and running water beyond the books. The garden path goes all the way around the house.
 
-| Place | What the player can do | What changes on return |
-|---|---|---|
-| Map table | Browse dated stamps, open the atlas or resume the trip left in progress. | The open page follows the last visit. Preserve the expedition's checkpoint and focus. |
-| Gallery | Rotate collected pieces, read their labels and inspect the suns by region. | Show one entry per earned ID. A drawing of the restored Heart, a rubbing of the seed seal and the chart page respect where the originals belong. Empty spaces give away no locations. |
-| Parkour courtyard and roof | Practise a short jump, ledge transfer, bar release, grapple swing and slide. Offer a linked route over the pergola for longer runs. | A manual reset returns Kaia to the starting stone. Practice times stay separate from expedition records. |
-| Pool and veranda | Wade, swim, climb the shallow steps or try the return ledge under the balcony. Let fabric and hair dry in sunlight. | Offer a dry exit on each side. Wait for the swimming controller before designing deep water. No drowning, timed exit or combat. |
-| Library | Sit to read travel notes and illustrated books, mark a page and change languages while reading. | Restore the bookmark by entry and page ID. Use Kaia's own observations and approved texts. Keep new family history out of incidental books. |
-| Nooks | Find a carved boat under a bench, a pressed flower in a book or a loose brass button by the diving board. | Place the curios together on a windowsill. They have their own IDs and never affect expedition totals. |
+| Place | What to try |
+|---|---|
+| Table | Browse dated stamps and regional suns. Resume a journey directly or open the atlas when available. |
+| Gallery | Examine a stand, change shelves and turn a collected object in eighths of a turn. Empty cases can still hold suns. The Heart, the seed seal and the chart are represented by drawings and copies. |
+| Library | Read four illustrated entries, switch languages and return to the same page. Feed the fish. A draft gives away the way to the mill. |
+| Courtyard | Strike the bag with a combo or a flying kick. At the range, knock down five bullseyes before the first one springs back. A hit on the wood does not score. |
+| Drying racks | Ring the bell to time a lap. Eight landings link a low slide, a mantle, a bar release, the grapple and a descent from the wisteria. Follow the golden swallow. Free practice also works without the clock. |
+| Pool | Dive from the board, tap the beach ball, swim under the flower beds or climb out at either end. Kaia has unlimited air here and can practise falls without injury. |
+| Stream | Cross by either bridge or the stepping stones. Swim from the cascade under the arches to the sluice. Explore both banks and the picnic blanket. |
+| Windowsill | Inspect the six stands beside the pool entrance. A missing object offers one clue. An object found outdoors appears here immediately. |
 
-## Conditions for a later prototype
+Use **Interact** (E, gamepad X or the context button) for the table, exhibits, book, fish, secret panel, bell and ball. Move left or right on a selected row, or tap either side of its value. Use the regular [movement and combat controls](../../README.md#controls) to train. Pause to see the current save's records or return to the bell during a lap. At other times the return command takes Kaia to the map table. Quit to title to end the visit.
 
-- Start with the loop from the table to the gallery, courtyard, pool and library. Frame it with the local stone, foliage and warm light of Aethra. Use an original floor plan and props. Test that the player can see a way back from every landing.
-- Read collection state from the same profile as the atlas. Save only domestic state separately, such as bookmarks, curios and practice records. A visit grants no weapons, supplies, achievements tied to expeditions or story progress.
-- Try an empty gallery, a mixed collection and a completed album. Switch the language with a book open. Suspend in the pool, then resume on dry ground. Return to an unfinished expedition and compare checkpoint, inventory, timer, captain outcome and sun IDs before and after.
+## Saves
+
+Each slot keeps its own six objects, atlas page, bookmark, best lap in simulation ticks, best simultaneous target count and total contacts with the bag. The house reads earned pieces and sun IDs from the same expedition records as the atlas. A legacy count fills only the missing sockets. A suspended visit reopened within an hour starts at the dry table. Current activity, ball, clock and moving doors start afresh. No visit spends supplies, changes campaign time, awards suns or replaces a checkpoint.
+
+## Reproducing a visit
+
+- `cargo run --release -- --playtest home` opens an isolated visit. Use the main title screen to see pieces earned on a real save.
+- `python tools/check_level.py home --play` follows the [controller itinerary](routes/home.txt) with an empty gallery and a completed collection. It writes camera positions and stills under `target/home`.
+- `python tools/check_level.py home --full` adds a mixed profile, every display, a pool game, the stepping-stone return, camera strips, geometry checks, record isolation, language changes, touch menus and a frame cost report.
+
+The itinerary uses normal input to take each turn. The record tests also suspend a swimmer and compare the saved trip, inventory, captain outcome, timers and sun IDs across visits and slot switches.

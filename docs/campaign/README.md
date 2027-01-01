@@ -8,7 +8,7 @@ This edition replaces the old compact 36 m grid, chapter times and route orders.
 
 ## Game integration
 
-The proposal catalog covers eleven pins. The game retains a twelfth pin for the Court and keeps [Kaia's home](Kaia-home.md) outside the selector. Numbers are survey IDs. Keep the save names below. The starter catalogs under locales are reference text. The shipped translations live under assets/i18n, with es.json for Argentina. Only implemented destinations can start a trip.
+The proposal catalog covers eleven pins. The game retains a twelfth pin for the Court and opens [Kaia's home](Kaia-home.md) directly from the title screen. Numbers are survey IDs. Keep the save names below. The starter catalogs under locales are reference text. The shipped translations live under assets/i18n, with es.json for Argentina. Only implemented destinations can start a trip.
 
 [Controller reviews](routes/README.md) include [Marenza](routes/02.md) and the [new Necropolis survey](routes/03.md). The existing review keys in campaign.json continue to select their tests. Treat design distances as targets. Record human results under qa separately.
 

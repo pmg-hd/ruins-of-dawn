@@ -57,7 +57,7 @@ def gallery(run, before=None, sheet=None):
     if sheet:
         locale = Path(__file__).resolve().parents[1] / "assets/i18n/es.json"
         strings = json.loads(locale.read_text(encoding="utf8"))
-        prefix = f"destination.{sheet}."
+        prefix = "home." if sheet == "home" else f"destination.{sheet}."
         levels = [strings.get(prefix + key) for key in ("region", "title")]
         title = " · ".join(filter(None, levels))
         if title:

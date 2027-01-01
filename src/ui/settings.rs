@@ -237,6 +237,7 @@ pub struct Settings {
     pub shelf: Vec<Run>,
     /// She has won it from the captain once, and keeps it in every chapter from then on.
     pub blunderbuss: bool,
+    pub(crate) home: super::home::Album,
     pub(crate) passport: Passport,
     pub(crate) other_slots: Vec<Slot>,
     /// A failed migration backup must never be overwritten by autosave.
@@ -266,6 +267,7 @@ impl Default for Settings {
             run: None,
             blunderbuss: false,
             shelf: vec![],
+            home: Default::default(),
             passport: Passport::default(),
             unbacked: false,
             session_only: false,
@@ -355,6 +357,7 @@ impl Settings {
             "run": self.run,
             "shelf": self.shelf,
             "captain_beaten": self.blunderbuss,
+            "home": self.home,
             "passport": self.passport,
             "other_slots": self.other_slots,
             "reduced_motion": self.reduced_motion,
@@ -426,6 +429,7 @@ impl Settings {
         put(&mut self.reduced_motion, s.get("reduced_motion"));
         let slots = s.get::<Vec<Value>>("other_slots").unwrap_or_default();
         self.other_slots = slots.into_iter().filter_map(|r| serde_json::from_value(r).ok()).collect();
+        self.home = s.get("home").unwrap_or_default();
         self.passport = s.get("passport").unwrap_or_else(|| self.legacy_passport());
         self.passport.validate();
         self.migrate_marenza();
@@ -516,6 +520,41 @@ impl Settings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn home_album_follows_the_slot_and_keeps_exact_sun_positions() {
+        let mut s = Settings { session_only: true, ..Default::default() };
+        // A save with no album and a mixture of exact IDs, duplicates and an old count.
+        s.merge_json(r#"{"run":{"checkpoint":6,"taken":[69,69,78],"secrets":2}}"#);
+        assert_eq!(s.home, Default::default());
+        assert_eq!(s.visit().suns[0], 0b10001);
+        let run = s.run.clone();
+        s.home.curios = 0b101011;
+        s.home.bookmark = 2;
+        s.home.page = 11;
+        s.home.lap_ticks = Some(1452);
+        s.home.targets = 4;
+        s.home.punches = 94;
+        let first = s.home.clone();
+        s.new_slot();
+        assert_eq!(s.home, Default::default());
+        assert_eq!(s.visit().display, 0);
+        assert_eq!(s.visit().suns, [0; 12]);
+        s.put_run(Run { checkpoint: 1, taken: vec![22,63,63,77], ..Default::default() });
+        s.home.curios = 4;
+        let mut loaded = Settings { session_only: true, ..Default::default() };
+        loaded.merge_json(&s.to_json());
+        assert_eq!(loaded.home, s.home);
+        assert_eq!(loaded.visit().suns[0], 0b01010);
+        loaded.next_slot();
+        assert_eq!(loaded.home, first);
+        assert_eq!(loaded.visit().found, first.curios);
+        assert_eq!(loaded.run, run);
+        assert_eq!(loaded.visit().suns[0], 0b10001);
+        loaded.next_slot();
+        assert_eq!(loaded.home, s.home);
+        assert!(loaded.path().is_none());
+    }
 
     #[test]
     fn a_playtest_never_opens_a_profile_even_after_switching_slots_or_reloading() {

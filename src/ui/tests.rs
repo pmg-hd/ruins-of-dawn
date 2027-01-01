@@ -142,6 +142,55 @@ fn title_starts_a_game_with_every_device() {
 }
 
 #[test]
+fn home_bookmarks_labels_and_table_work_with_fingers_and_keys() {
+    use super::home::Panel;
+    let mut b = Bench::new(Screen::Title);
+    b.wait(0.1);
+    b.touch.active = true;
+    assert_eq!(b.click(Item::Home), [UiAction::Home]);
+    b.ui.chapter = Chapter::Home;
+    b.ui.visit_panel(Panel::Table);
+    assert_eq!(b.items(), [Item::Browse, Item::Back]);
+    assert_eq!(b.click(Item::Back), [UiAction::Resume]);
+    assert_eq!(b.ui.house.panel, None);
+    let run = Run { checkpoint: 4, taken: vec![22, 69], ..Default::default() };
+    b.ui.set_run(Some(run.clone()));
+    b.ui.visit_panel(Panel::Book);
+    b.choose(Item::Browse);
+    assert_eq!(b.ui.settings().home.bookmark, 1);
+    for lang in [Lang::Es, Lang::Es419, Lang::En] {
+        assert_eq!(b.choose(Item::Language), [UiAction::Language(lang)]);
+        assert_eq!(b.ui.house.panel, Some(Panel::Book));
+        assert_eq!(b.ui.settings().home.bookmark, 1);
+    }
+    assert_eq!(b.step(&back()), [UiAction::Resume]);
+    b.ui.visit_panel(Panel::Book);
+    assert_eq!(b.ui.settings().home.bookmark, 1);
+    b.click(Item::Browse);
+    assert_eq!(b.ui.settings().home.bookmark, 0);
+    b.step(&back());
+    b.ui.visit_panel(Panel::Case(0));
+    assert!(!b.items().contains(&Item::TurnPiece));
+    b.ui.settings.passport.entries.entry(Chapter::Prologue).or_default().stamp = Some("2026-12-31".into());
+    b.choose(Item::TurnPiece);
+    assert_eq!(b.ui.house.turn, 1);
+    b.choose(Item::Browse);
+    assert_eq!(b.ui.house.turn, 0);
+    assert!(!b.items().contains(&Item::TurnPiece));
+    b.step(&back());
+    b.ui.visit_panel(Panel::Table);
+    b.choose(Item::Browse);
+    assert_eq!(b.ui.settings().home.page, 1);
+    assert_eq!(b.choose(Item::Levels), [UiAction::ReturnMap]);
+    assert_eq!(b.ui.house.panel, None);
+    b.ui.visit_panel(Panel::Table);
+    assert_eq!(b.click(Item::Continue), [UiAction::Continue]);
+    assert_eq!(b.ui.saved_run(), Some(&run));
+    assert_eq!(b.ui.house.panel, None);
+    assert_eq!(b.ui.screen, Screen::Play);
+}
+
+#[test]
 fn continue_appears_with_a_checkpoint() {
     let mut b = Bench::new(Screen::Title);
     let has = |b: &Bench| {

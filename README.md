@@ -72,6 +72,12 @@ diamond at 40%. Toggle switches off at exhaustion. A well-timed parry restores s
 moving and Guard in a fight. Tap Attack at close range or in midair to strike, or hold to aim and fire.
 The full layout has separate attack buttons. The sprint setting applies to both layouts.
 
+## Between expeditions
+
+Choose **Kaia's house** on the title screen to explore the watermill, display your collection and practise in the courtyard.
+The pool, stream and garden are open from the start. The house has its own mementos and records in each save.
+For a temporary visit use `--playtest home`. See the [house guide](docs/campaign/Kaia-home.md) for controls and routes.
+
 ## Kaia's atlas
 Take the Heart of Dawn at the end of the prologue to open the map. You can revisit Aethra, explore the Buried Court
 or choose any of the ten expeditions. All twelve destinations are playable.
@@ -85,7 +91,7 @@ Tab, Page Down or RB cycles through the map, list and tools. Page Up or LB goes 
 Click or tap a pin to inspect it, drag the paper to move it, and use the wheel or pinch to zoom.
 
 ## Project
-- [Campaign and lore](docs/campaign/README.md), [world map](docs/campaign/World-map.md) and [Kaia's future home](docs/campaign/Kaia-home.md)
+- [Campaign and lore](docs/campaign/README.md), [world map](docs/campaign/World-map.md) and [Kaia's house](docs/campaign/Kaia-home.md)
 - [Kaia's model sheet, turnaround and rig](art/kaia/README.md)
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): design, module contracts, testing without a screen.
 - [assets/CREDITS.md](assets/CREDITS.md): sources and licences.
