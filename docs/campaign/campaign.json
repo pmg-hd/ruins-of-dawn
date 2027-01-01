@@ -3021,7 +3021,7 @@
         "tags": [
           "CP"
         ],
-        "brief": "The winding wheel faces three routes. Choose the key shop or the signal branch. A third line climbing back to dispatch needs a successful bell test."
+        "brief": "A guard patrols the winding wheel. The ore tubs above the spring bypass the patrol and rejoin the lamproom incline. The other bore leads to the signal yard. The up line to dispatch still needs a clear bell."
       },
       "C": {
         "name": "The blue sump",
@@ -3045,7 +3045,7 @@
           "P",
           "Sun"
         ],
-        "brief": "Release the first switch and look under the timber hopper. The chain crane swings across the washing flume. A ladder brings a dropped worker back to the hook."
+        "brief": "The hopper hides a surveyor’s sun. Opposite it, a stone weight rests against the coal chute. The fork and the twin rails connect it to a hanging bridge. The crane beyond the bridge spans the wash floor."
       },
       "E": {
         "name": "Red buffers",
@@ -3055,7 +3055,7 @@
         "tags": [
           "CP"
         ],
-        "brief": "The engine driver needs the test tub to ring the bell. Compare the two dead ends, recall a stranded tub and set both switches. The west switch still depends on the sorted load."
+        "brief": "The test tub stops at the first wrong tongue. Recall it to release the switch. The west line comes from the washery. Follow the other line up the outside of the canopy. The gauge with two brass rings marks the east lever."
       },
       "F": {
         "name": "The receiver",
@@ -3076,7 +3076,7 @@
         "tags": [
           "CP"
         ],
-        "brief": "Fit the suspended cable to a wheel of the right diameter. Trip the vise. Take the open stair or ride two counterweighted lifts, with a transfer on the limestone face."
+        "brief": "The suspended cable fits only one of the wheels. Follow it up the receiver and swing to the brake over the sheaves. From the landing below, walk up the stairs or change cars on the limestone face."
       },
       "H": {
         "name": "The last departure",
@@ -3177,15 +3177,16 @@
       "L": "ratchet",
       "M": "mirror",
       "N": "dispatch",
-      "O": "catch"
+      "O": "catch",
+      "D": "weight"
     },
     "requires": {
       "JB": "bridge",
       "KC": "grate",
       "CL": "pump",
       "LD": "ratchet",
-      "DM": "ratchet",
-      "E": "ratchet+mirror",
+      "DM": "weight",
+      "E": "weight+mirror",
       "EK": "mirror",
       "BN": "test",
       "NF": "dispatch",
@@ -3193,10 +3194,11 @@
       "GO": "lift",
       "OH": "catch",
       "BG": "lift",
-      "OM": "catch"
+      "OM": "catch",
+      "D": "ratchet"
     },
     "route": "A → J → B → K → C → L → D → M → E → B → N → F → G → O → H",
-    "solution": "Compare two pairs. On the first weighing the pan with seals three and four rises. On the second the pans balance. Choose the fourth seal and reject it. At the lamp match the top profile with the loose teeth. Pull the lever with one notch, two, three, one, one and three. Dive to the pump. In the sorting shed number the long track 1 and the sidings 2 and 3. Move one wagon at a time. Follow 1→2, 1→3, 2→3, 1→2, 1→2, 3→1, 2→3, 2→1, 3→2, 3→1 and 2→1. Set the west points. Read the arrow in the silver. Repeat halo, triangle, diamond, diamond, triangle. Set the east points, test the bell and dispatch the freight car. Place the cable on the wide pulley and close the jaw. At the boiler add two, add five, add two, vent three twice and add two three times. Take the stamp and swing onto the footplate to start the engine.",
+    "solution": "Compare two pairs. On the first weighing the pan with seals three and four rises. On the second the pans balance. Choose the fourth seal and reject it. At the lamp match the top profile with the loose teeth. Pull the lever with one notch, two, three, one, one and three. Dive to the pump. In the sorting shed number the long track 1 and the sidings 2 and 3. Move one wagon at a time. Follow 1→2, 1→3, 2→3, 1→2, 1→2, 3→1, 2→3, 2→1, 3→2, 3→1 and 2→1. Pull the counterweight away from the coal chute until it seats in the west fork. Cross the span it lowers. Read the arrow in the silver. Repeat halo, triangle, diamond, diamond, triangle. Reach the east lever from the steel stair or the lamp ladder, set the points, test the bell and dispatch the freight car. Place the cable on the wide pulley. Take the ladder behind it, ride the hook across the sheaves and set the brake to close the jaw. At the boiler add two, add five, add two, vent three twice and add two three times. Take the stamp and swing onto the footplate to start the engine.",
     "secrets": [
       {
         "id": "rod.06.sun.1",
@@ -3212,10 +3214,10 @@
     "encounter": {
       "room": "B",
       "base": "The copper armadillo guarding the winding wheel sweeps across the three exits.",
-      "alternate": "The headframe interrupts its charge. Make for the lamproom while it turns.",
+      "alternate": "The headframe screens the siding. The tubs pass above the guard and return to the main incline under a low drum.",
       "cue": "Paired shoulder plates turn to expose a red miners’ lamp."
     },
-    "test": "Read the signal first, then start at the lamproom on a second run. Reload during shunting. Check the water on both sides of the pump. Try both dead ends before ringing the bell. Reach the receiver on foot and while riding. Fall into the repair pit, climb out and depart with the stamp.",
+    "test": "Pass a live patrol without waking it to combat. Miss the first tub, cross the ash shelf and climb back onto the loading dock. Cross both tubs, return to the winding wheel through the bore and read the signal first on another visit. Recall the tub from each buffer. Check the washery weight after reload. Test both approaches to the high cabin, ride above the sheaves, recover a missed jump and depart with the stamp.",
     "final_relic": {
       "proposal": "Copper assay stamp",
       "room": "H",
@@ -3335,7 +3337,7 @@
       "DM": {
         "planM": 65,
         "deltaZ": 0,
-        "opens": "ratchet"
+        "opens": "weight"
       },
       "ME": {
         "planM": 61,
@@ -3390,8 +3392,16 @@
     },
     "routeChoices": [
       {
+        "segment": "Ore tubs",
+        "brief": "Slip behind the winding wheel. Jump the two empty pans and duck under the drum. The ash floor below has ladders and a clear view of the rock cut. The lower bore remains open both ways."
+      },
+      {
         "segment": "Signal branch",
         "brief": "From the winding wheel, cross two gaps inside the old bore to read the signal before sorting any wagons. The spillway now leads to the flooded works."
+      },
+      {
+        "segment": "Cabin",
+        "brief": "The cantilevered stair above the signal line and a broken service bridge lead to the same lever as the ladder under the canopy. The landing below the gap is a recovery path."
       },
       {
         "segment": "Freight line",
@@ -3402,8 +3412,8 @@
         "brief": "At the gold circle a lift leaves once. Change cars at the intermediate landing 11 m up. Call an empty car from either bank or walk the western stair."
       }
     ],
-    "blindTest": "Without revealing solutions, record the weighings, attempts at the lamproom, cancelled transfers, signal order, pressure overshoot and whether the player recognises a safe ladder below the skips. Separate traversal, recovery and discovery.",
-    "consequence": "The pump lowers the water by 2.70 m. A space opens for a breath under the copper hood. The sorted cars release the west switch and the reflected signal releases the eastern one.",
+    "blindTest": "Record where players first recognise the tubs as a path, the two weighing attempts, cancelled shunts, signal order and pressure overshoot. Ask which rail moved after the pull and how they found the upper cabin. Separate discovery time from execution and recovery.",
+    "consequence": "Draining the sump opens a breathing space under the copper hood. Sorting the freight admits the crew to the washery. Seating its weight sets the west points and lowers the bridge. The reflected signal releases the east lever in the high cabin.",
     "review": {
       "test": "bot_mine_voyage",
       "water": [
@@ -3412,8 +3422,22 @@
         "blue",
         "echo",
         "pumping",
-        "bore",
-        "propeller"
+        "propeller",
+        "tubs",
+        "ore",
+        "sorters",
+        "drum",
+        "chute",
+        "stone",
+        "feeder",
+        "draw",
+        "lowered",
+        "cagework",
+        "tongue",
+        "patrol",
+        "cable",
+        "sheave",
+        "brake"
       ],
       "turns": [
         "halt",
@@ -3471,7 +3495,15 @@
         "vise",
         "die",
         "tunnel",
-        "arch"
+        "arch",
+        "bore",
+        "draw",
+        "lowered",
+        "cagework",
+        "tongue",
+        "cable",
+        "sheave",
+        "brake"
       ],
       "gate_test": "reach_stops_at_the_mine",
       "contracts": [
@@ -3483,7 +3515,11 @@
       "sun_turns": {
         "1": [
           "exchange",
-          "cage"
+          "cage",
+          "steps",
+          "valley",
+          "tongue",
+          "sheave"
         ]
       }
     },

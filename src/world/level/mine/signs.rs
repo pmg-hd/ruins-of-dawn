@@ -194,22 +194,14 @@ pub(super) fn controls(b: &mut Builder) {
                 i,
             );
         }
-        b.near(at + Z * 1.82, 5.91, Action::Hint(hint));
+        b.inscription(at - X * 5.938 + Z * 3.737, -Z, hint);
     }
     for (q, d, text, needs, tag) in [
         (A - X * 5., -X, "prompt.testcar", None, YardTub),
         (A - Z * 3., -Z, "prompt.turnout", None, YardFork),
         (C - X * 5., -X, "prompt.pump", Some(LampGrate), PumpDrain),
-        (D - Z * 5., -Z, "prompt.mine_west", Some(Ratchet), RailUp),
         (
-            E - X * 4.23 - Z * 3.53,
-            -Z,
-            "prompt.mine_west",
-            Some(Ratchet),
-            RailUp,
-        ),
-        (
-            E + X * 4.23 - Z * 3.53,
+            signals::EAST,
             -Z,
             "prompt.mine_east",
             Some(InspectMirror),
@@ -225,13 +217,7 @@ pub(super) fn controls(b: &mut Builder) {
         (N - Z * 6., -Z, "prompt.dispatch", Some(BellTest), Dispatch),
         (G + X * 5., X, "prompt.wide", Some(LoadAshore), CableLoop),
         (G - X * 5., -X, "prompt.narrow", Some(LoadAshore), CableLoop),
-        (
-            G + X * 5. + Z * 5.,
-            Z,
-            "prompt.jaw",
-            Some(LoadAshore),
-            JawLift,
-        ),
+        (signals::BRAKE, X, "prompt.jaw", Some(LoadAshore), JawLift),
         (
             H + Z * 5.,
             Z,
@@ -252,9 +238,10 @@ pub(super) fn controls(b: &mut Builder) {
             0,
         );
     }
-    b.near(E, 6.13, Action::Hint("hint.mine_points"));
-    b.near(G, 6.33, Action::Hint("hint.mine_jaw"));
-    b.near(N, 6.1, Action::Hint("hint.mine_grade"));
+    b.inscription(D + vec3(3.913, 0., -3.764), Z, "reading.mine_counter");
+    b.inscription(E + vec3(-3.671, 0., -3.171), Z, "hint.mine_points");
+    b.inscription(G + vec3(-3.577, 0., -3.539), -Z, "hint.mine_jaw");
+    b.inscription(N + vec3(3.758, 0., -4.241), Z, "hint.mine_grade");
     b.usable(
         UseKind::Device(Device {
             prompt: "prompt.mine_depart",

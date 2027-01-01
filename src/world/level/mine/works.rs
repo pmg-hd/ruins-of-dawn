@@ -310,6 +310,7 @@ pub(crate) fn objective(f: &Keys) -> &'static str {
         (LampGrate, "objective.mine_teeth"),
         (PumpDrain, "objective.mine_pump"),
         (Ratchet, "objective.mine_sort"),
+        (RailUp, "objective.mine_weight"),
         (InspectMirror, "objective.mine_signal"),
         (BellTest, "objective.mine_bell"),
         (Dispatch, "objective.mine_dispatch"),

@@ -91,7 +91,13 @@ fn bore(b: &mut Builder, p: Vec3, d: Vec3, r: f32, depth: f32, rise: f32, seed: 
             let f = Frame3::yaw(a.with_y((a.y - 14.) * 0.5), yaw);
             b.solid_at(mat, f, vec3(0.366, (a.y + 14.) * 0.5 + 0.066, 0.499));
             let q = a - side * k * 0.732;
-            if i == 0 || k.signum() == t.signum() {
+            if seed == 612 && i == 2 && k > 0. {
+                // Hang the washery light from the arch. A wall sconce here
+                // sits at eye height between the towpath and the weight.
+                let lamp = q + Y * 1.872;
+                pipe(b, &[lamp + Y * 0.53, q + Y * 3.79], 0.067, IRON);
+                lamp_housing(b, lamp, true);
+            } else if i == 0 || k.signum() == t.signum() {
                 lamp_housing(b, q - Y * 0.471, i != 0);
             }
         }

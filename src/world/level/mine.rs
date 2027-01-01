@@ -70,6 +70,8 @@ mod machines;
 mod pit;
 mod platforms;
 mod rolling;
+mod siding;
+mod signals;
 mod signs;
 mod smith;
 mod station;
@@ -112,6 +114,8 @@ pub(super) fn build(b: &mut Builder) {
     }
     strata::canyon(b);
     pit::build(b);
+    siding::build(b);
+    signals::build(b);
     platforms::build(b);
     // The two original secrets and first aid kit keep their save slots.
     b.item(Pickup::Medkit, K - Z * 6. + Y * 0.55);

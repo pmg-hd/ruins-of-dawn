@@ -269,7 +269,7 @@ fn survey(b: &mut Builder) {
 
 pub(super) fn build(b: &mut Builder) {
     survey(b);
-    gate(b, D + X * 13., D + X * 24., 5.87, Ratchet);
+    gate(b, D + X * 13., D + X * 24., 5.87, RailUp);
     pier(b, D + X * 24., D + X * 27., 5.83, None);
     derrick(b, D + X * 32., X, 5.95);
     pier(b, D + X * 37., M - X * 13., 5.46, None);

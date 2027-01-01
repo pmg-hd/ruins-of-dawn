@@ -83,7 +83,16 @@ fn rise(b: &mut Builder, a: Vec3, c: Vec3, w: f32) {
     for k in [-1., 1.] {
         let s = Y.cross(d) * k;
         for (q, r) in [(a, m - d * 3.), (m + d * 3., c)] {
-            let foot = q.lerp(r, 0.54);
+            // A handrail must end *before* the branch it serves. Keep
+            // the lower storey and the diagonal braces clear of the turn.
+            let crossing = if q != a && a == B + Z * 13. && s.x < 0. {
+                Some((0.454, 0.707))
+            } else if q != a && a == M - Z * 13. && s.x > 0. {
+                Some((0.219, 0.51))
+            } else {
+                None
+            };
+            let foot = q.lerp(r, if crossing.is_some() { 0.812 } else { 0.54 });
             let m = foot + s * (w * 0.5 + 0.416);
             tube(
                 b,
@@ -94,7 +103,16 @@ fn rise(b: &mut Builder, a: Vec3, c: Vec3, w: f32) {
                 WHITE,
             );
             let shift = s * (w * 0.5 + 0.14) + Y * 1.024;
-            girder(b, q + shift, r + shift, 0.12, 0.128, Mat::Wood, WHITE);
+            if let Some((from, to)) = crossing {
+                for (edge, t) in [(q, from), (r, to)] {
+                    let pin = q.lerp(r, t) + shift;
+                    girder(b, edge + shift, pin, 0.12, 0.128, Mat::Wood, WHITE);
+                    tube(b, pin - Y * 1.443, pin + Y * 0.246, 0.164, Mat::Trim, IRON);
+                    ring(b.buf(Mat::Gold, pin), pin - Y * 0.213, Y, 0.172, 0.051, 12);
+                }
+            } else {
+                girder(b, q + shift, r + shift, 0.12, 0.128, Mat::Wood, WHITE);
+            }
             for x in [0.029, 0.954] {
                 let c = q.lerp(r, x) + s * (w * 0.5 + 0.14);
                 tube(b, c - Y * 1.33, c + Y * 1.18, 0.165, Mat::Trim, IRON);
@@ -111,7 +129,7 @@ pub(super) fn gate(b: &mut Builder, a: Vec3, c: Vec3, w: f32, f: Flag) {
     // A low deck would let a clever jump reach the washery ladders
     // or the lower braces on the descending trestle. These two spans
     // rest overhead in their guide towers while the line is locked.
-    let overhead = f == Dispatch || (f == Ratchet && a.x > 0.);
+    let overhead = matches!(f, Dispatch | RailUp);
     let (travel, height) = if overhead { (-8., 9.73) } else { (8., 4.6) };
     super::super::craft::pier_at(b, a, c, w, Some((f, Y * travel)));
     for (p, s) in [(a, 1.), (c, -1.)] {

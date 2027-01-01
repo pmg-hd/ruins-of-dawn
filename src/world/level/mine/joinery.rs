@@ -31,8 +31,11 @@ pub(super) fn boards(b: &mut Builder, p: Vec3) {
     }
     wood.tint = Vec3::ONE;
     wood.uv_scale = scale;
+    // At the washery the two straps flank the carriage, clear of
+    // both the socket and the studs on the back of the weight.
+    let inner = if p == D { 5.612 } else { 4.77 };
     for s in [-1., 1.] {
-        for (n, r) in [(4.77, 0.147), (10.317, 0.223)] {
+        for (n, r) in [(inner, 0.147), (10.317, 0.223)] {
             let a = p + X * n * s;
             b.show_at(
                 Mat::Trim,

@@ -1,0 +1,168 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1560 900" width="1560" height="900" font-family="Segoe UI, Arial, sans-serif" stroke-linejoin="round" stroke-linecap="round" fill="none">
+<title>The winding works</title><desc>Service routes    /    Crossings and recovery</desc>
+<rect x="0" y="0" width="1560" height="900" rx="0" fill="#0b1824" stroke="none"/>
+<text x="50" y="52" font-size="16" fill="#62d3cb" text-anchor="start" font-weight="700" letter-spacing="2">06    /    THE LAST ORE TRAIN</text>
+<text x="48" y="108" font-size="39" fill="#f5ecd9" text-anchor="start" font-weight="600">The winding works</text>
+<text x="1512" y="102" font-size="19" fill="#b8cbd4" text-anchor="end" font-weight="400">Service routes    /    Crossings and recovery</text>
+<path d="M48 139H1512M48 801H1512" stroke="#416274" stroke-width="1.5" />
+<g transform="translate(52 0)">
+<text x="0" y="194" font-size="15" fill="#62d3cb" text-anchor="start" font-weight="700" letter-spacing="1.4">B    /    WEST SIDING</text>
+<text x="0" y="238" font-size="29" fill="#f5ecd9" text-anchor="start" font-weight="600">Riding the ore line</text>
+<text x="0" y="271" font-size="18" fill="#e3ae60" text-anchor="start" font-weight="500">Section through the headframe</text>
+<path d="M12 392H90 M372 568H432" stroke="#b8cbd4" stroke-width="5" />
+<rect x="7" y="393" width="83" height="198" rx="4" fill="#314959" stroke="none"/>
+<rect x="371" y="568" width="69" height="24" rx="4" fill="#314959" stroke="none"/>
+<rect x="41" y="327" width="286" height="8" rx="2" fill="#314959" stroke="#b8cbd4"/>
+<path d="M46 336V591 M313 335V590" stroke="#314959" stroke-width="10" />
+<rect x="76" y="524" width="245" height="22" rx="2" fill="#314959" stroke="#b8cbd4"/>
+<rect x="132" y="397" width="72" height="31" rx="4" fill="#314959" stroke="#e3ae60"/>
+<rect x="127" y="394" width="82" height="8" rx="1" fill="#ef8a76" stroke="none"/>
+<path d="M136 397V336M200 397V336" stroke="#b8cbd4" stroke-width="2.7" />
+<rect x="242" y="415" width="72" height="31" rx="4" fill="#314959" stroke="#e3ae60"/>
+<rect x="237" y="412" width="82" height="8" rx="1" fill="#ef8a76" stroke="none"/>
+<path d="M246 415V336M310 415V336" stroke="#b8cbd4" stroke-width="2.7" />
+<path d="M314 416L373 566" stroke="#f5ecd9" stroke-width="7" />
+<path d="M89 394v131m16 0v-131" stroke="#e3ae60" stroke-width="3" />
+<path d="M89 401h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M89 411h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M89 421h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M89 431h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M89 441h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M89 451h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M89 461h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M89 471h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M89 481h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M89 491h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M89 501h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M89 511h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M89 521h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M225 417v109m16 0v-109" stroke="#e3ae60" stroke-width="3" />
+<path d="M225 424h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M225 434h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M225 444h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M225 454h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M225 464h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M225 474h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M225 484h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M225 494h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M225 504h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M225 514h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M225 524h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M14 372H76 Q103 324 139 378 H189 Q214 334 252 397 H305 L380 550 H425" stroke="#62d3cb" stroke-width="4" stroke-dasharray="8 6" />
+<circle cx="286" cy="390" r="11" stroke="#ef8a76" fill="#314959" stroke-width="4"/>
+<circle cx="27" cy="350" r="15" stroke="#e3ae60" fill="#0b1824" stroke-width="2"/>
+<text x="27" y="355" font-size="15" fill="#e3ae60" text-anchor="middle" font-weight="700">B</text>
+<circle cx="416" cy="526" r="15" stroke="#e3ae60" fill="#0b1824" stroke-width="2"/>
+<text x="416" y="531" font-size="15" fill="#e3ae60" text-anchor="middle" font-weight="700">K</text>
+<text x="100" y="312" font-size="16" fill="#b8cbd4" text-anchor="start" font-weight="600">Travelling beam</text>
+<text x="117" y="482" font-size="16" fill="#b8cbd4" text-anchor="start" font-weight="600">Ash floor</text>
+<text x="19" y="618" font-size="16" fill="#b8cbd4" text-anchor="start" font-weight="600">Lower bore to K</text>
+<path d="M168 612H424" stroke="#62d3cb" stroke-width="3" stroke-dasharray="9 7" />
+<text x="0" y="660" font-size="18" fill="#b8cbd4" text-anchor="start" font-weight="400">Behind the headframe, two suspended</text>
+<text x="0" y="689" font-size="18" fill="#b8cbd4" text-anchor="start" font-weight="400">pans cross the ash floor. The low drum</text>
+<text x="0" y="718" font-size="18" fill="#b8cbd4" text-anchor="start" font-weight="400">leaves space for a crouched worker.</text>
+<text x="0" y="747" font-size="18" fill="#b8cbd4" text-anchor="start" font-weight="400">Ladders lead out of the spill. Both</text>
+<text x="0" y="776" font-size="18" fill="#b8cbd4" text-anchor="start" font-weight="400">lines rejoin below the main tunnel.</text>
+</g>
+<path d="M530 172v598" stroke="#304957" stroke-width="1" />
+<g transform="translate(550 0)">
+<text x="0" y="194" font-size="15" fill="#62d3cb" text-anchor="start" font-weight="700" letter-spacing="1.4">D  +  E    /    THE POINTS</text>
+<text x="0" y="238" font-size="29" fill="#f5ecd9" text-anchor="start" font-weight="600">Two separate crews</text>
+<text x="0" y="271" font-size="18" fill="#e3ae60" text-anchor="start" font-weight="500">How the west and east routes meet</text>
+<text x="0" y="319" font-size="16" fill="#b8cbd4" text-anchor="start" font-weight="600">Washery</text>
+<text x="277" y="319" font-size="16" fill="#b8cbd4" text-anchor="start" font-weight="600">Signal cabin</text>
+<path d="M33 392H191 M33 433H191" stroke="#b8cbd4" stroke-width="4" />
+<path d="M41 379v65" stroke="#314959" stroke-width="6" />
+<path d="M62 379v65" stroke="#314959" stroke-width="6" />
+<path d="M83 379v65" stroke="#314959" stroke-width="6" />
+<path d="M104 379v65" stroke="#314959" stroke-width="6" />
+<path d="M125 379v65" stroke="#314959" stroke-width="6" />
+<path d="M146 379v65" stroke="#314959" stroke-width="6" />
+<path d="M167 379v65" stroke="#314959" stroke-width="6" />
+<path d="M188 379v65" stroke="#314959" stroke-width="6" />
+<rect x="170" y="378" width="63" height="68" rx="1" fill="#314959" stroke="#b8cbd4"/>
+<rect x="125" y="389" width="41" height="46" rx="2" fill="#e3ae60" stroke="none"/>
+<circle cx="51" cy="411" r="26" stroke="#62d3cb" fill="#0b1824" stroke-width="3"/>
+<path d="M143 412H46L61 401M46 412l15 11" stroke="#62d3cb" stroke-width="4" />
+<circle cx="34" cy="357" r="15" stroke="#e3ae60" fill="#0b1824" stroke-width="2"/>
+<text x="34" y="362" font-size="15" fill="#e3ae60" text-anchor="middle" font-weight="700">D</text>
+<circle cx="407" cy="357" r="15" stroke="#e3ae60" fill="#0b1824" stroke-width="2"/>
+<text x="407" y="362" font-size="15" fill="#e3ae60" text-anchor="middle" font-weight="700">E</text>
+<rect x="288" y="376" width="88" height="54" rx="2" fill="#314959" stroke="#e3ae60"/>
+<path d="M374 425v59m16 0v-59" stroke="#e3ae60" stroke-width="3" />
+<path d="M374 432h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M374 442h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M374 452h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M374 462h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M374 472h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M374 482h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M277 374l55 -35 54 35 M311 413l26 -26" stroke="#e3ae60" stroke-width="6" />
+<circle cx="337" cy="387" r="6" stroke="#ef8a76" fill="#ef8a76" stroke-width="2"/>
+<path d="M51 442V503L147 541M326 435V504L248 541" stroke="#e3ae60" stroke-width="3" />
+<path d="M4 563H403M4 578H403 M99 563L153 525H190M193 563L253 525H291" stroke="#b8cbd4" stroke-width="4" />
+<path d="M5 570H392" stroke="#62d3cb" stroke-width="3" stroke-dasharray="8 6" />
+<circle cx="404" cy="570" r="21" stroke="#e3ae60" fill="#314959" stroke-width="3"/>
+<circle cx="404" cy="570" r="6" stroke="#e3ae60" fill="#e3ae60" stroke-width="1"/>
+<text x="3" y="610" font-size="16" fill="#b8cbd4" text-anchor="start" font-weight="600">Test tub</text>
+<text x="337" y="610" font-size="16" fill="#b8cbd4" text-anchor="start" font-weight="600">Bell</text>
+<text x="0" y="660" font-size="18" fill="#b8cbd4" text-anchor="start" font-weight="400">Pull the load out of its chute. The</text>
+<text x="0" y="689" font-size="18" fill="#b8cbd4" text-anchor="start" font-weight="400">weight sets the first pair of points</text>
+<text x="0" y="718" font-size="18" fill="#b8cbd4" text-anchor="start" font-weight="400">and lowers the suspended bridge.</text>
+<text x="0" y="747" font-size="18" fill="#b8cbd4" text-anchor="start" font-weight="400">The second lever sits upstairs, above</text>
+<text x="0" y="776" font-size="18" fill="#b8cbd4" text-anchor="start" font-weight="400">the lamp ladder and the broken stair.</text>
+</g>
+<path d="M1028 172v598" stroke="#304957" stroke-width="1" />
+<g transform="translate(1048 0)">
+<text x="0" y="194" font-size="15" fill="#62d3cb" text-anchor="start" font-weight="700" letter-spacing="1.4">G    /    RECEIVING BAY</text>
+<text x="0" y="238" font-size="29" fill="#f5ecd9" text-anchor="start" font-weight="600">The hanging brake</text>
+<text x="0" y="271" font-size="18" fill="#e3ae60" text-anchor="start" font-weight="500">Crossing above the hoist cable</text>
+<rect x="76" y="346" width="306" height="12" rx="2" fill="#314959" stroke="#b8cbd4"/>
+<path d="M82 357V592 M371 357V592" stroke="#314959" stroke-width="11" />
+<path d="M81 407L134 357 M371 407L317 357" stroke="#b8cbd4" stroke-width="5" />
+<circle cx="219" cy="359" r="18" stroke="#e3ae60" fill="#314959" stroke-width="4"/>
+<circle cx="219" cy="385" r="7" stroke="#e3ae60" fill="#314959" stroke-width="3"/>
+<path d="M218 390L159 448 M218 390L270 451" stroke="#e3ae60" stroke-width="2" stroke-dasharray="6 6" />
+<rect x="64" y="478" width="88" height="11" rx="2" fill="#314959" stroke="#b8cbd4"/>
+<rect x="283" y="478" width="81" height="11" rx="2" fill="#314959" stroke="#b8cbd4"/>
+<rect x="365" y="534" width="42" height="11" rx="2" fill="#314959" stroke="#b8cbd4"/>
+<path d="M47 477v112m16 0v-112" stroke="#e3ae60" stroke-width="3" />
+<path d="M47 484h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M47 494h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M47 504h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M47 514h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M47 524h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M47 534h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M47 544h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M47 554h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M47 564h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M47 574h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M47 584h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M148 482v106m16 0v-106" stroke="#e3ae60" stroke-width="3" />
+<path d="M148 489h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M148 499h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M148 509h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M148 519h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M148 529h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M148 539h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M148 549h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M148 559h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M148 569h16" stroke="#e3ae60" stroke-width="2" />
+<path d="M148 579h16" stroke="#e3ae60" stroke-width="2" />
+<rect x="10" y="588" width="423" height="15" rx="2" fill="#314959" stroke="#b8cbd4"/>
+<circle cx="340" cy="445" r="15" stroke="#ef8a76" fill="#314959" stroke-width="4"/>
+<path d="M340 465V478M340 445L318 426" stroke="#ef8a76" stroke-width="5" />
+<text x="294" y="412" font-size="16" fill="#ef8a76" text-anchor="start" font-weight="600">Brake</text>
+<circle cx="28" cy="555" r="15" stroke="#e3ae60" fill="#0b1824" stroke-width="2"/>
+<text x="28" y="560" font-size="15" fill="#e3ae60" text-anchor="middle" font-weight="700">G</text>
+<path d="M57 459H138Q217 531 298 460H316" stroke="#62d3cb" stroke-width="4" stroke-dasharray="7 6" />
+<text x="160" y="323" font-size="16" fill="#b8cbd4" text-anchor="start" font-weight="600">Hook and sheave</text>
+<text x="179" y="569" font-size="16" fill="#b8cbd4" text-anchor="start" font-weight="600">Recovery floor</text>
+<text x="0" y="660" font-size="18" fill="#b8cbd4" text-anchor="start" font-weight="400">The slack loop slips off the small</text>
+<text x="0" y="689" font-size="18" fill="#b8cbd4" text-anchor="start" font-weight="400">wheel. Look up from the larger one</text>
+<text x="0" y="718" font-size="18" fill="#b8cbd4" text-anchor="start" font-weight="400">to see the high brake. From the far</text>
+<text x="0" y="747" font-size="18" fill="#b8cbd4" text-anchor="start" font-weight="400">platform the stepped descent leads</text>
+<text x="0" y="776" font-size="18" fill="#b8cbd4" text-anchor="start" font-weight="400">back to the cage of the first lift.</text>
+</g>
+<text x="48" y="853" font-size="19" fill="#f5ecd9" text-anchor="start" font-weight="500">The signal yard and the lamproom can be explored in either order. The freight car still needs both tongues set.</text>
+<text x="1511" y="853" font-size="15" fill="#62d3cb" text-anchor="end" font-weight="700" letter-spacing="1.3">RUINS OF DAWN     /     06</text>
+</svg>
