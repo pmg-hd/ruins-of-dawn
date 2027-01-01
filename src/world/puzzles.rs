@@ -32,6 +32,7 @@ pub(super) struct State {
     pub tide: super::level::lagoon::Tide,
     pub rain: super::level::canopy::Rain,
     pub kiln: super::level::basalt::Kiln,
+    pub city: super::level::roots::City,
     pub traffic: super::level::mine::Traffic,
     pub castle: super::level::keep::Clock,
     pub scales: super::level::necropolis::Scales,
@@ -136,6 +137,7 @@ impl State {
     pub fn platform(&self, m: &Mover) -> Vec3 {
         if let Some(at) = self.choir.position(m) { return at; }
         if let Some(at) = self.rain.position(m) { return at; }
+        if let Some(p) = self.city.position(m) { return p; }
         if m.requires == Some(Flag::SluiceOpen) { return self.bells.basket(); }
         if m.requires == Some(Flag::RibSocket) { return self.kiln.platform(m); }
         if m.requires == Some(Flag::FalconPerch) { return self.castle.platform(m); }
@@ -179,6 +181,10 @@ impl World {
             let p = self.state.traffic.car(&self.state.flags);
             ph.set_pose(self.cols[stock.collider], p, super::level::mine::heading());
             self.usables[stock.brake as usize].pos = p + super::level::mine::brake_pos();
+        }
+        if self.level.wards.is_some() {
+            self.state.city.tick(self.state.time, dt, player, &self.state.flags, ev);
+            self.objective = super::level::roots::objective(&self.state.flags, self.state.checkpoint);
         }
         if self.level.molds.is_some() {
             if self.state.has(Flag::SaltFlap) { self.state.well_time = (self.state.well_time - dt).max(4.); }
@@ -338,6 +344,9 @@ impl World {
         let s = &self.state;
         for rotor in &self.level.rotors {
             ph.set_pose(self.cols[rotor.col], rotor.hub, rotor.rotation(s.time, s.has(rotor.drive)));
+        }
+        if let Some(city) = &self.level.wards {
+            city.collision(&s.city, s.time, &s.flags, |col, p, q| ph.set_pose(self.cols[col], p, q));
         }
         if let Some(m) = &self.level.molds {
             m.collision(&s.kiln, s.time, &s.flags, |col, p, q| ph.set_pose(self.cols[col], p, q));
@@ -562,6 +571,7 @@ impl World {
                     u.kind = UseKind::Device(d);
                     u.enabled = self.state.traffic.enabled(d, flags);
                 }
+                UseKind::Device(d) if self.level.wards.is_some() => u.enabled = self.state.city.ready(d, u.pos, flags),
                 UseKind::Device(d) if self.level.molds.is_some() => u.enabled = self.state.kiln.ready(d, flags),
                 UseKind::Device(d) if self.level.chapter == crate::chapter::Chapter::Lagoon => u.enabled = self.state.tide.ready(d, flags),
                 UseKind::Device(d) if self.level.loft.is_some() => {
@@ -612,6 +622,11 @@ impl World {
             }
             UseKind::Device(d) if self.level.stock.is_some() => {
                 if self.state.traffic.use_control(d, u.pos, &mut self.state.flags, ev) {
+                    ev.push(Event::Progress(self.state.checkpoint));
+                }
+            }
+            UseKind::Device(d) if self.level.wards.is_some() => {
+                if self.state.city.operate(d, u.pos, &mut self.state.flags, ev) {
                     ev.push(Event::Progress(self.state.checkpoint));
                 }
             }
@@ -799,6 +814,7 @@ impl World {
         s.tide.restore(&s.flags);
         if self.level.molds.is_some() { super::level::basalt::restore_casts(&mut s.flags); }
         s.kiln.reset(&s.flags);
+        if self.level.wards.is_some() { s.city.reset(&s.flags); }
         s.bells.reset(&s.flags, &s.taken);
         s.scales.reset(&s.flags);
         for fig in &self.level.figures {
@@ -840,6 +856,7 @@ impl World {
         }
         if self.level.stock.is_some() { self.objective = super::level::mine::objective(&s.flags); }
         if self.level.drum.is_some() { self.objective = super::level::keep::objective(&s.flags, s.checkpoint); }
+        if self.level.wards.is_some() { self.objective = super::level::roots::objective(&s.flags, s.checkpoint); }
         if self.level.molds.is_some() { self.objective = super::level::basalt::objective(&s.flags, s.checkpoint); }
         if s.revisiting_aethra { self.objective = ""; }
         for (e, f) in self.level.encounters.iter().zip(&mut s.fights) {

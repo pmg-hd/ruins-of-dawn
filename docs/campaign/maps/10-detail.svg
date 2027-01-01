@@ -1,1 +1,149 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="470" viewBox="0 0 1120 470" font-family="DejaVu Sans,sans-serif"><rect width="100%" height="100%" fill="#102338"/><text x="36" y="40" fill="#ffd483" font-size="22" text-anchor="start" font-weight="700">10   /   F     +     ARCHIVE BRAKE</text><text x="1080" y="39" fill="#adc7dc" font-size="15" text-anchor="end" font-weight="400">FUNCTIONAL DETAIL   /   NTS</text><polyline points="246,98 558,218" stroke="#7dded8" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="none"/><polyline points="558,98 558,218" stroke="#7dded8" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="none"/><polyline points="870,98 558,218" stroke="#7dded8" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="none"/><polyline points="558,218 324,338" stroke="#7dded8" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="none"/><polyline points="558,218 792,338" stroke="#7dded8" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="none"/><rect x="170.0" y="77.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="246" y="104" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Water</text><rect x="482.0" y="77.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="558" y="104" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Roots</text><rect x="794.0" y="77.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="870" y="104" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Wind</text><rect x="482.0" y="197.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="558" y="224" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Brake</text><rect x="248.0" y="317.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="324" y="344" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Bolt I</text><rect x="716.0" y="317.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="792" y="344" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Bolt II</text><rect x="950.0" y="197.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="1026" y="224" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Map room</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1560 1024" width="1560" height="1024" font-family="Segoe UI, Arial, sans-serif"><title>A seed that keeps rolling</title><desc>Seen from the handles    /    the far edge is at the top</desc>
+<rect x="0" y="0" width="1560" height="1024" rx="0" fill="#0b1824" stroke="none"/>
+<text x="48" y="53" font-size="16" fill="#6acdc8" font-weight="700" text-anchor="start" letter-spacing="2">10    /    THE CITY UNDER ROOTS</text>
+<text x="48" y="108" font-size="39" fill="#eee8d9" font-weight="600" text-anchor="start" letter-spacing="0">A seed that keeps rolling</text>
+<text x="1509" y="99" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="end" letter-spacing="0">Seen from the handles    /    the far edge is at the top</text>
+<polyline points="48.00,137.00 1512.00,137.00" fill="none" stroke="#324452" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<rect x="95" y="175" width="624" height="756" rx="23" fill="#132c3c" stroke="#335064"/>
+<text x="139" y="238" font-size="29" fill="#eee8d9" font-weight="600" text-anchor="start" letter-spacing="0">Orchard of stone</text>
+<text x="665" y="232" font-size="19" fill="#6acdc8" font-weight="500" text-anchor="end" letter-spacing="0">5 × 5</text>
+<rect x="569.8" y="707.8" width="103.2" height="103.2" rx="5" fill="#214451" stroke="none"/>
+<circle cx="621.4" cy="759.4" r="22" fill="#f3b868" stroke="#fcda8f" stroke-width="2"/>
+<circle cx="614.4" cy="753.4" r="6" fill="#ffedbc" stroke="#ffedbc" stroke-width="2"/>
+<rect x="462.6" y="707.8" width="103.2" height="103.2" rx="5" fill="#1b3d48" stroke="none"/>
+<rect x="355.4" y="707.8" width="103.2" height="103.2" rx="5" fill="#214451" stroke="none"/>
+<rect x="248.2" y="707.8" width="103.2" height="103.2" rx="5" fill="#be9d74" stroke="none"/>
+<polyline points="284.80,774.40 314.80,744.40" fill="none" stroke="#0b1824" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="284.80,744.40 314.80,774.40" fill="none" stroke="#0b1824" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<rect x="141.0" y="707.8" width="103.2" height="103.2" rx="5" fill="#214451" stroke="none"/>
+<rect x="569.8" y="600.6" width="103.2" height="103.2" rx="5" fill="#1b3d48" stroke="none"/>
+<rect x="462.6" y="600.6" width="103.2" height="103.2" rx="5" fill="#be9d74" stroke="none"/>
+<polyline points="499.20,667.20 529.20,637.20" fill="none" stroke="#0b1824" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="499.20,637.20 529.20,667.20" fill="none" stroke="#0b1824" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<rect x="355.4" y="600.6" width="103.2" height="103.2" rx="5" fill="#1b3d48" stroke="none"/>
+<path d="M 386.0 673.2 Q 378.0 629.2 428.0 631.2 Q 436.0 675.2 386.0 673.2" fill="#6acdc8"/>
+<polyline points="407.00,660.20 407.00,644.20" fill="none" stroke="#0b1824" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<rect x="248.2" y="600.6" width="103.2" height="103.2" rx="5" fill="#214451" stroke="none"/>
+<rect x="141.0" y="600.6" width="103.2" height="103.2" rx="5" fill="#1b3d48" stroke="none"/>
+<rect x="569.8" y="493.4" width="103.2" height="103.2" rx="5" fill="#214451" stroke="none"/>
+<rect x="462.6" y="493.4" width="103.2" height="103.2" rx="5" fill="#1b3d48" stroke="none"/>
+<rect x="355.4" y="493.4" width="103.2" height="103.2" rx="5" fill="#214451" stroke="none"/>
+<rect x="248.2" y="493.4" width="103.2" height="103.2" rx="5" fill="#1b3d48" stroke="none"/>
+<rect x="141.0" y="493.4" width="103.2" height="103.2" rx="5" fill="#214451" stroke="none"/>
+<rect x="569.8" y="386.2" width="103.2" height="103.2" rx="5" fill="#1b3d48" stroke="none"/>
+<rect x="462.6" y="386.2" width="103.2" height="103.2" rx="5" fill="#214451" stroke="none"/>
+<rect x="355.4" y="386.2" width="103.2" height="103.2" rx="5" fill="#1b3d48" stroke="none"/>
+<rect x="248.2" y="386.2" width="103.2" height="103.2" rx="5" fill="#214451" stroke="none"/>
+<rect x="141.0" y="386.2" width="103.2" height="103.2" rx="5" fill="#1b3d48" stroke="none"/>
+<rect x="569.8" y="279.0" width="103.2" height="103.2" rx="5" fill="#214451" stroke="none"/>
+<rect x="462.6" y="279.0" width="103.2" height="103.2" rx="5" fill="#1b3d48" stroke="none"/>
+<rect x="355.4" y="279.0" width="103.2" height="103.2" rx="5" fill="#be9d74" stroke="none"/>
+<polyline points="392.00,345.60 422.00,315.60" fill="none" stroke="#0b1824" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="392.00,315.60 422.00,345.60" fill="none" stroke="#0b1824" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<rect x="248.2" y="279.0" width="103.2" height="103.2" rx="5" fill="#1b3d48" stroke="none"/>
+<rect x="141.0" y="279.0" width="103.2" height="103.2" rx="5" fill="#214451" stroke="none"/>
+<circle cx="193" cy="869" r="26" fill="#0b1824" stroke="#f3b868" stroke-width="2"/>
+<text x="193" y="878" font-size="28" fill="#eee8d9" font-weight="500" text-anchor="middle" letter-spacing="0">↺</text>
+<circle cx="300" cy="869" r="26" fill="#0b1824" stroke="#f3b868" stroke-width="2"/>
+<text x="300" y="878" font-size="28" fill="#eee8d9" font-weight="500" text-anchor="middle" letter-spacing="0">←</text>
+<circle cx="407" cy="869" r="26" fill="#0b1824" stroke="#f3b868" stroke-width="2"/>
+<text x="407" y="878" font-size="28" fill="#eee8d9" font-weight="500" text-anchor="middle" letter-spacing="0">↓</text>
+<circle cx="514" cy="869" r="26" fill="#0b1824" stroke="#f3b868" stroke-width="2"/>
+<text x="514" y="878" font-size="28" fill="#eee8d9" font-weight="500" text-anchor="middle" letter-spacing="0">↑</text>
+<circle cx="621" cy="869" r="26" fill="#0b1824" stroke="#f3b868" stroke-width="2"/>
+<text x="621" y="878" font-size="28" fill="#eee8d9" font-weight="500" text-anchor="middle" letter-spacing="0">→</text>
+<rect x="843" y="175" width="624" height="756" rx="23" fill="#132c3c" stroke="#335064"/>
+<text x="887" y="238" font-size="29" fill="#eee8d9" font-weight="600" text-anchor="start" letter-spacing="0">The counterweight</text>
+<text x="1413" y="232" font-size="19" fill="#6acdc8" font-weight="500" text-anchor="end" letter-spacing="0">7 × 7</text>
+<rect x="1348.4285714285716" y="738.4285714285714" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#214451" stroke="none"/>
+<circle cx="1384.7142857142858" cy="774.7142857142858" r="22" fill="#f3b868" stroke="#fcda8f" stroke-width="2"/>
+<circle cx="1377.7142857142858" cy="768.7142857142858" r="6" fill="#ffedbc" stroke="#ffedbc" stroke-width="2"/>
+<rect x="1271.857142857143" y="738.4285714285714" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#1b3d48" stroke="none"/>
+<rect x="1195.2857142857142" y="738.4285714285714" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#214451" stroke="none"/>
+<path d="M 1210.5714285714284 795.7142857142858 Q 1202.5714285714284 751.7142857142858 1252.5714285714284 753.7142857142858 Q 1260.5714285714284 797.7142857142858 1210.5714285714284 795.7142857142858" fill="#6acdc8"/>
+<polyline points="1222.57,782.71 1222.57,766.71" fill="none" stroke="#0b1824" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="1231.57,782.71 1231.57,766.71" fill="none" stroke="#0b1824" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="1240.57,782.71 1240.57,766.71" fill="none" stroke="#0b1824" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<rect x="1118.7142857142858" y="738.4285714285714" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#1b3d48" stroke="none"/>
+<rect x="1042.142857142857" y="738.4285714285714" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#be9d74" stroke="none"/>
+<polyline points="1063.43,789.71 1093.43,759.71" fill="none" stroke="#0b1824" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="1063.43,759.71 1093.43,789.71" fill="none" stroke="#0b1824" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<rect x="965.5714285714286" y="738.4285714285714" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#1b3d48" stroke="none"/>
+<rect x="889.0" y="738.4285714285714" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#214451" stroke="none"/>
+<rect x="1348.4285714285716" y="661.8571428571429" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#1b3d48" stroke="none"/>
+<rect x="1271.857142857143" y="661.8571428571429" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#214451" stroke="none"/>
+<rect x="1195.2857142857142" y="661.8571428571429" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#1b3d48" stroke="none"/>
+<rect x="1118.7142857142858" y="661.8571428571429" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#214451" stroke="none"/>
+<rect x="1042.142857142857" y="661.8571428571429" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#1b3d48" stroke="none"/>
+<rect x="965.5714285714286" y="661.8571428571429" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#be9d74" stroke="none"/>
+<polyline points="986.86,713.14 1016.86,683.14" fill="none" stroke="#0b1824" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="986.86,683.14 1016.86,713.14" fill="none" stroke="#0b1824" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<rect x="889.0" y="661.8571428571429" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#1b3d48" stroke="none"/>
+<rect x="1348.4285714285716" y="585.2857142857142" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#be9d74" stroke="none"/>
+<polyline points="1369.71,636.57 1399.71,606.57" fill="none" stroke="#0b1824" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="1369.71,606.57 1399.71,636.57" fill="none" stroke="#0b1824" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<rect x="1271.857142857143" y="585.2857142857142" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#1b3d48" stroke="none"/>
+<rect x="1195.2857142857142" y="585.2857142857142" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#214451" stroke="none"/>
+<rect x="1118.7142857142858" y="585.2857142857142" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#1b3d48" stroke="none"/>
+<rect x="1042.142857142857" y="585.2857142857142" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#be9d74" stroke="none"/>
+<polyline points="1063.43,636.57 1093.43,606.57" fill="none" stroke="#0b1824" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="1063.43,606.57 1093.43,636.57" fill="none" stroke="#0b1824" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<rect x="965.5714285714286" y="585.2857142857142" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#be9d74" stroke="none"/>
+<polyline points="986.86,636.57 1016.86,606.57" fill="none" stroke="#0b1824" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="986.86,606.57 1016.86,636.57" fill="none" stroke="#0b1824" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<rect x="889.0" y="585.2857142857142" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#214451" stroke="none"/>
+<rect x="1348.4285714285716" y="508.7142857142857" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#1b3d48" stroke="none"/>
+<rect x="1271.857142857143" y="508.7142857142857" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#214451" stroke="none"/>
+<rect x="1195.2857142857142" y="508.7142857142857" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#1b3d48" stroke="none"/>
+<rect x="1118.7142857142858" y="508.7142857142857" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#be9d74" stroke="none"/>
+<polyline points="1140.00,560.00 1170.00,530.00" fill="none" stroke="#0b1824" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="1140.00,530.00 1170.00,560.00" fill="none" stroke="#0b1824" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<rect x="1042.142857142857" y="508.7142857142857" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#1b3d48" stroke="none"/>
+<rect x="965.5714285714286" y="508.7142857142857" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#214451" stroke="none"/>
+<rect x="889.0" y="508.7142857142857" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#1b3d48" stroke="none"/>
+<path d="M 904.2857142857143 566.0 Q 896.2857142857143 522.0 946.2857142857143 524.0 Q 954.2857142857143 568.0 904.2857142857143 566.0" fill="#6acdc8"/>
+<polyline points="925.29,553.00 925.29,537.00" fill="none" stroke="#0b1824" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<rect x="1348.4285714285716" y="432.1428571428571" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#214451" stroke="none"/>
+<rect x="1271.857142857143" y="432.1428571428571" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#1b3d48" stroke="none"/>
+<rect x="1195.2857142857142" y="432.1428571428571" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#214451" stroke="none"/>
+<rect x="1118.7142857142858" y="432.1428571428571" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#1b3d48" stroke="none"/>
+<rect x="1042.142857142857" y="432.1428571428571" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#214451" stroke="none"/>
+<rect x="965.5714285714286" y="432.1428571428571" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#1b3d48" stroke="none"/>
+<rect x="889.0" y="432.1428571428571" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#214451" stroke="none"/>
+<rect x="1348.4285714285716" y="355.57142857142856" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#1b3d48" stroke="none"/>
+<rect x="1271.857142857143" y="355.57142857142856" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#214451" stroke="none"/>
+<rect x="1195.2857142857142" y="355.57142857142856" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#1b3d48" stroke="none"/>
+<rect x="1118.7142857142858" y="355.57142857142856" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#214451" stroke="none"/>
+<rect x="1042.142857142857" y="355.57142857142856" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#1b3d48" stroke="none"/>
+<rect x="965.5714285714286" y="355.57142857142856" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#be9d74" stroke="none"/>
+<polyline points="986.86,406.86 1016.86,376.86" fill="none" stroke="#0b1824" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="986.86,376.86 1016.86,406.86" fill="none" stroke="#0b1824" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<rect x="889.0" y="355.57142857142856" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#1b3d48" stroke="none"/>
+<rect x="1348.4285714285716" y="279.0" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#214451" stroke="none"/>
+<path d="M 1363.7142857142858 336.2857142857143 Q 1355.7142857142858 292.2857142857143 1405.7142857142858 294.2857142857143 Q 1413.7142857142858 338.2857142857143 1363.7142857142858 336.2857142857143" fill="#6acdc8"/>
+<polyline points="1380.21,323.29 1380.21,307.29" fill="none" stroke="#0b1824" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="1389.21,323.29 1389.21,307.29" fill="none" stroke="#0b1824" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<rect x="1271.857142857143" y="279.0" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#be9d74" stroke="none"/>
+<polyline points="1293.14,330.29 1323.14,300.29" fill="none" stroke="#0b1824" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="1293.14,300.29 1323.14,330.29" fill="none" stroke="#0b1824" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<rect x="1195.2857142857142" y="279.0" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#be9d74" stroke="none"/>
+<polyline points="1216.57,330.29 1246.57,300.29" fill="none" stroke="#0b1824" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="1216.57,300.29 1246.57,330.29" fill="none" stroke="#0b1824" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<rect x="1118.7142857142858" y="279.0" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#1b3d48" stroke="none"/>
+<rect x="1042.142857142857" y="279.0" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#be9d74" stroke="none"/>
+<polyline points="1063.43,330.29 1093.43,300.29" fill="none" stroke="#0b1824" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="1063.43,300.29 1093.43,330.29" fill="none" stroke="#0b1824" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<rect x="965.5714285714286" y="279.0" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#1b3d48" stroke="none"/>
+<rect x="889.0" y="279.0" width="72.57142857142857" height="72.57142857142857" rx="5" fill="#214451" stroke="none"/>
+<circle cx="941" cy="869" r="26" fill="#0b1824" stroke="#f3b868" stroke-width="2"/>
+<text x="941" y="878" font-size="28" fill="#eee8d9" font-weight="500" text-anchor="middle" letter-spacing="0">↺</text>
+<circle cx="1048" cy="869" r="26" fill="#0b1824" stroke="#f3b868" stroke-width="2"/>
+<text x="1048" y="878" font-size="28" fill="#eee8d9" font-weight="500" text-anchor="middle" letter-spacing="0">←</text>
+<circle cx="1155" cy="869" r="26" fill="#0b1824" stroke="#f3b868" stroke-width="2"/>
+<text x="1155" y="878" font-size="28" fill="#eee8d9" font-weight="500" text-anchor="middle" letter-spacing="0">↓</text>
+<circle cx="1262" cy="869" r="26" fill="#0b1824" stroke="#f3b868" stroke-width="2"/>
+<text x="1262" y="878" font-size="28" fill="#eee8d9" font-weight="500" text-anchor="middle" letter-spacing="0">↑</text>
+<circle cx="1369" cy="869" r="26" fill="#0b1824" stroke="#f3b868" stroke-width="2"/>
+<text x="1369" y="878" font-size="28" fill="#eee8d9" font-weight="500" text-anchor="middle" letter-spacing="0">→</text>
+<text x="784" y="980" font-size="21" fill="#bdcbd1" font-weight="500" text-anchor="middle" letter-spacing="0">Roll to the next stop. Land on the leaves in order of vein count. The round handle resets the tray.</text>
+</svg>

@@ -89,6 +89,9 @@ impl Soup {
         if let Some(instruments) = &l.instruments {
             instruments.pose(&w.state.optics, &w.state.flags, |id,p,q| transformed(&l.models[id],p,q,None));
         }
+        if let Some(walls) = &l.wards {
+            walls.pose(&w.state.city, w.state.time, &w.state.flags, |id,p,q| transformed(&l.models[id], p, q, None));
+        }
         if let Some(m) = &l.molds {
             m.pose(&w.state.kiln, w.state.time, &w.state.flags, |id,p,q| transformed(&l.models[id], p, q, None));
         }

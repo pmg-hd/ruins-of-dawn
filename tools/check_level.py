@@ -147,6 +147,10 @@ def review_build(level, full, run, exe):
         for k in range(1, n):
             play(f"sun-{k}", SUNS=str(k), WATER="low" if k == 1 else "medium", PLAY_LANG="en", PAD="pad",
                  STRIPS=",".join(spec.get("sun_turns", {}).get(str(k), [])))
+        for name in spec.get("tours", []):
+            play("tour-" + name, TOUR=name, SUNS="0", PAD="full", PLAY_LANG="es-AR")
+        for name in spec.get("all_suns_tours", []):
+            play("tour-" + name, TOUR=name, SUNS=str(n), PAD="pad", PLAY_LANG="es-419")
         for group in spec.get("populations", []):
             play(group, VISIT_SHED="1", SHED=group, SUNS="0", PAD="full")
         play("recovery", MISS="1", SUNS="0")
