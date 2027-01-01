@@ -491,9 +491,38 @@ pub enum Flag {
     LampBit3,
     LampBit4,
     LampBit5,
+    AssayBit0,
+    AssayBit1,
+    AssayBit2,
+    AssayBit3,
+    AssayBit4,
+    StencilBit0,
+    StencilBit1,
+    StencilBit2,
+    StencilBit3,
+    StencilBit4,
+    StencilBit5,
+    StencilBit6,
+    ShuntBit0,
+    ShuntBit1,
+    ShuntBit2,
+    ShuntBit3,
+    ShuntBit4,
+    ShuntBit5,
+    ShuntBit6,
+    ShuntBit7,
+    SignalBit0,
+    SignalBit1,
+    SignalBit2,
+    BoilerBit0,
+    BoilerBit1,
+    BoilerBit2,
+    BoilerBit3,
+    BoilerBit4,
+    BoilerBit5,
 }
 impl Flag {
-    pub const ALL: [Flag; 282] = [
+    pub const ALL: [Flag; 311] = [
         Flag::ClearingWon,
         Flag::WestSeal,
         Flag::EastSeal,
@@ -776,6 +805,35 @@ impl Flag {
         Flag::LampBit3,
         Flag::LampBit4,
         Flag::LampBit5,
+        Flag::AssayBit0,
+        Flag::AssayBit1,
+        Flag::AssayBit2,
+        Flag::AssayBit3,
+        Flag::AssayBit4,
+        Flag::StencilBit0,
+        Flag::StencilBit1,
+        Flag::StencilBit2,
+        Flag::StencilBit3,
+        Flag::StencilBit4,
+        Flag::StencilBit5,
+        Flag::StencilBit6,
+        Flag::ShuntBit0,
+        Flag::ShuntBit1,
+        Flag::ShuntBit2,
+        Flag::ShuntBit3,
+        Flag::ShuntBit4,
+        Flag::ShuntBit5,
+        Flag::ShuntBit6,
+        Flag::ShuntBit7,
+        Flag::SignalBit0,
+        Flag::SignalBit1,
+        Flag::SignalBit2,
+        Flag::BoilerBit0,
+        Flag::BoilerBit1,
+        Flag::BoilerBit2,
+        Flag::BoilerBit3,
+        Flag::BoilerBit4,
+        Flag::BoilerBit5,
     ];
     pub fn of(chapter: Chapter) -> impl Iterator<Item = Flag> {
         Self::ALL.into_iter().filter(move |f| *f == Flag::RelicTaken || f.chapter() == chapter)
@@ -796,11 +854,17 @@ impl Flag {
             f if f <= Flag::IvoryRook => Chapter::Keep,
             f if f <= Flag::RedHalf => Chapter::Necropolis,
             f if f <= Flag::BellRankSixteen => Chapter::Pass,
-            _ => Chapter::Lagoon,
+            f if f <= Flag::LampBit5 => Chapter::Lagoon,
+            _ => Chapter::Mine,
         }
     }
     pub fn done_by(self) -> u32 {
         match self {
+            Flag::AssayBit0 | Flag::AssayBit1 | Flag::AssayBit2 | Flag::AssayBit3 | Flag::AssayBit4
+                | Flag::StencilBit0 | Flag::StencilBit1 | Flag::StencilBit2 | Flag::StencilBit3 | Flag::StencilBit4 | Flag::StencilBit5 | Flag::StencilBit6
+                | Flag::ShuntBit0 | Flag::ShuntBit1 | Flag::ShuntBit2 | Flag::ShuntBit3 | Flag::ShuntBit4 | Flag::ShuntBit5 | Flag::ShuntBit6 | Flag::ShuntBit7
+                | Flag::SignalBit0 | Flag::SignalBit1 | Flag::SignalBit2
+                | Flag::BoilerBit0 | Flag::BoilerBit1 | Flag::BoilerBit2 | Flag::BoilerBit3 | Flag::BoilerBit4 | Flag::BoilerBit5 => u32::MAX,
             Flag::ShoalBit0 | Flag::ShoalBit1 | Flag::ShoalBit2 | Flag::ShoalBit3 | Flag::ShoalBit4 | Flag::ShoalBit5 | Flag::ShoalBit6 | Flag::ShoalBit7 | Flag::ShoalBit8 | Flag::ShoalBit9 | Flag::ShoalBit10 | Flag::ShoalBit11 | Flag::ShoalBit12 | Flag::ShoalBit13 | Flag::ShoalBit14 | Flag::ShoalBit15
                 | Flag::LessonBit0 | Flag::LessonBit1 | Flag::LessonBit2
                 | Flag::KeelBit0 | Flag::KeelBit1 | Flag::KeelBit2 | Flag::KeelBit3

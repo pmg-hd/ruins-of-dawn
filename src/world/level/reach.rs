@@ -460,3 +460,25 @@ fn reach_stops_at_the_harbour_locks() {
         ("breakwater",vec3(-30.,19.,207.),V::X,11.),
     ]);
 }
+
+#[test]
+#[ignore = "try jumping and mantling over every locked trestle"]
+fn reach_stops_at_the_mine() {
+    use Vec3 as V;
+    closed_crossings(Chapter::Mine, &[
+        ("weigh house", vec3(-42.,24.,0.), V::X,15.),
+        ("sump", vec3(-68.,14.,75.), V::Z,12.),
+        ("sorting yard",vec3(-55.,9.,123.), V::X,13.),
+        ("washery",vec3(13.,18.,123.),V::X,11.),
+        ("dispatch",vec3(0.,24.,-13.),-V::Z,14.),
+        ("spillway", vec3(30.,25.,62.), V::X,11.),
+        ("spillway back", vec3(41.,25.,62.), -V::X,11.),
+        ("parallel trestle",vec3(60.15,23.5,-72.16),V::X,13.7),
+        ("freight trestle",vec3(60.62,22.99,-62.),V::X,12.71),
+        ("receiver",vec3(134.,16.,-49.), V::Z,12.),
+        ("inspection hatch",vec3(70.,25.,0.), V::X,13.),
+        ("jaw",vec3(126.,16.,13.),V::Z,11.),
+        ("rear signals",vec3(108.,38.,66.),V::X,13.),
+        ("steam valve",vec3(141.,38.,79.),V::Z,11.),
+    ]);
+}

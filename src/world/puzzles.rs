@@ -163,10 +163,15 @@ impl World {
         if self.state.has(Flag::CitySeal) { self.state.well_time = (self.state.well_time + dt).min(6.); }
         let before = self.lasting();
         if let Some(stock) = &self.level.stock {
-            if self.state.has(Flag::PumpDrain) { self.state.well_time = (self.state.well_time - dt).max(4.); }
+            if self.state.has(Flag::PumpDrain) { self.state.well_time = (self.state.well_time - dt).max(2.); }
             self.state.traffic.tick(dt, &mut self.state.flags, ev);
+            self.objective = super::level::mine::objective(&self.state.flags);
             self.state.traffic.chains(player, self.guest.crouching, ev);
-            ph.set_pose(self.cols[stock.cage.col], self.state.traffic.cage(stock), Quat::IDENTITY);
+            if self.state.has(Flag::JawLift) { self.state.traffic.hoist(stock,player,dt,ev); }
+            for (i,cage) in stock.cages.iter().enumerate(){
+                let pose = self.state.traffic.platform(cage,i);
+                for col in [cage.col,cage.rails] { ph.set_pose(self.cols[col], pose, Quat::IDENTITY); }
+            }
             let p = self.state.traffic.car(&self.state.flags);
             ph.set_pose(self.cols[stock.collider], p, super::level::mine::heading());
             self.usables[stock.brake as usize].pos = p + super::level::mine::brake_pos();
@@ -750,7 +755,10 @@ impl World {
             .collect();
         if let Some(stock) = &self.level.stock {
             s.traffic.restore(&mut s.flags);
-            ph.set_pose(self.cols[stock.cage.col], s.traffic.cage(stock), Quat::IDENTITY);
+            for (i,cage) in stock.cages.iter().enumerate(){
+                let pose = s.traffic.platform(cage,i);
+                for col in [cage.col,cage.rails] { ph.set_pose(self.cols[col], pose, Quat::IDENTITY); }
+            }
             let p = s.traffic.car(&s.flags);
             ph.set_pose(self.cols[stock.collider], p, super::level::mine::heading());
             self.usables[stock.brake as usize].pos = p + super::level::mine::brake_pos();
@@ -769,7 +777,7 @@ impl World {
         } else if self.level.molds.is_some() {
             if s.has(Flag::SaltFlap) { 4. } else { 6. }
         } else if self.level.stock.is_some() {
-            if s.has(Flag::PumpDrain) { 4. } else { 6. }
+            if s.has(Flag::PumpDrain) { 2. } else { 6. }
         } else if s.has(Flag::CitySeal) { 6. } else { 0. };
         s.optics.restore(&s.flags);
         s.rain.restore(&s.flags);
@@ -815,6 +823,7 @@ impl World {
                 Action::Wake(_) => *fired = past,
             }
         }
+        if self.level.stock.is_some() { self.objective = super::level::mine::objective(&s.flags); }
         if s.revisiting_aethra { self.objective = ""; }
         for (e, f) in self.level.encounters.iter().zip(&mut s.fights) {
             *f = if s.flags.contains(&e.won) { Fight::Won } else { Fight::Idle };

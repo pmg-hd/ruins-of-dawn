@@ -86,6 +86,17 @@ impl Soup {
         if let Some(instruments) = &l.instruments {
             instruments.pose(&w.state.optics, &w.state.flags, |id,p,q| transformed(&l.models[id],p,q,None));
         }
+        if let Some(stock) = &l.stock {
+            let rail = &w.state.traffic;
+            stock.plant.draw(rail, w.state.time, &w.state.flags, |id,p,q| transformed(&l.models[id],p,q,None));
+            transformed(&l.models[stock.cart], rail.car(&w.state.flags), super::mine::heading(), None);
+            for (i,cage) in stock.cages.iter().enumerate(){
+                transformed(&l.models[cage.model], rail.platform(cage,i), Quat::IDENTITY, None);
+            }
+            for p in [rail.tub(), rail.empty(&w.state.flags)] {
+                transformed(&l.models[stock.tub], p, Quat::IDENTITY, None);
+            }
+        }
         if let Some(port) = &l.shoal {
             port.draw(&w.state.tide, w.state.time, &w.state.flags, |id,p,q| transformed(&l.models[id],p,q,None));
         }

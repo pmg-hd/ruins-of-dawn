@@ -2581,156 +2581,153 @@
     "id": "06",
     "chapter": "mine",
     "title": "The Last Ore Train",
-    "goal": "Build a railway route on foot, then ride the route you built.",
+    "goal": "Restart the ore railway by tracing a false weight, rebuilding the load and reading the last signal across the canyon.",
     "rooms": {
       "A": {
-        "name": "Weigh Station",
-        "x": 55,
-        "y": 439,
+        "name": "Winding halt",
+        "x": -67,
+        "y": 62,
         "z": 38,
         "tags": [
           "Fauna"
         ],
-        "brief": "Push an empty tub down a short track. It follows the visible switch tongue, strikes a buffer and uncovers a ramp. Reset it with the capstan and test the other fork for a view of the shaft."
+        "brief": "Climb down under the copper canopy. A demonstration tub at the ticket window can take either track. Read the two colours on the switch before looking out over the cut."
       },
       "B": {
-        "name": "Dispatch",
-        "x": 156,
-        "y": 349,
-        "z": 26,
+        "name": "Queen of the Cut",
+        "x": 0,
+        "y": 0,
+        "z": 24,
         "tags": [
           "CP"
         ],
-        "brief": "Use the cutaway model of the mine to study the two switch tongues. The loaded cart is chained until a test tub hits the bell. Follow the left catwalk via the lamp room. The model shows machinery only, never the playable floor plan."
+        "brief": "The winding wheel faces three routes. Choose the key shop or the signal branch. A third line climbing back to dispatch needs a successful bell test."
       },
       "C": {
-        "name": "Pump Sump",
-        "x": 70,
-        "y": 185,
-        "z": 6,
+        "name": "The blue sump",
+        "x": -68,
+        "y": -62,
+        "z": 14,
         "tags": [
           "W",
           "!",
           "Fauna"
         ],
-        "brief": "Swim under the collapsed rail bed to the pump room, surface beside the flywheel and open the bypass. Water falls below the first switch. Reach it by a ladder from either side."
+        "brief": "Swim beneath the salt ribs. Follow mineral blooms through the two submerged openings to the pump. Draining the gallery changes both the diving line and the dry route to the sidings."
       },
       "D": {
-        "name": "Switchback",
-        "x": 260,
-        "y": 195,
-        "z": 32,
+        "name": "The points cabin",
+        "x": 0,
+        "y": -123,
+        "z": 18,
         "tags": [
           "Hk",
           "P",
           "Sun"
         ],
-        "brief": "Walk both branches. One ends in rubble, one climbs above the bin. Set the first tongue. Swing from the parked crane to the inspector’s side. A mesh ramp returns to the switch."
+        "brief": "Release the first switch and look under the timber hopper. The chain crane swings across the washing flume. A ladder brings a dropped worker back to the hook."
       },
       "E": {
-        "name": "Signal Box",
-        "x": 368,
-        "y": 310,
-        "z": 46,
+        "name": "Red buffers",
+        "x": 65,
+        "y": -62,
+        "z": 25,
         "tags": [
           "CP"
         ],
-        "brief": "Align the second tongue with the brass bell. Send a test tub from the hand crank and watch its route in two convex mirrors. A rung ladder drops to B on a successful test. Both switches stay locked afterward."
+        "brief": "The engine driver needs the test tub to ring the bell. Compare the two dead ends, recall a stranded tub and set both switches. The west switch still depends on the sorted load."
       },
       "F": {
-        "name": "Runaway Cut",
-        "x": 555,
-        "y": 389,
-        "z": 12,
+        "name": "The receiver",
+        "x": 134,
+        "y": 62,
+        "z": 16,
         "tags": [
           "CP",
           "Sun"
         ],
-        "brief": "Descend by car or service walk from N. Duck at the dangling chains and brake at the gravel. An overshoot activates a buffer and rolls back to the receiver. The service path can call the same car. Keep the unloaded return walk free."
+        "brief": "Brake at the last approach or let the buffer stop the car. The service walk returns to dispatch. A shrine survives in the far wall of the quarry."
       },
       "G": {
-        "name": "Ore Hoist",
-        "x": 505,
-        "y": 191,
-        "z": 2,
+        "name": "The double jaw",
+        "x": 134,
+        "y": 0,
+        "z": 16,
         "tags": [
           "CP"
         ],
-        "brief": "Once the car settles, feed the slack cable around the wide pulley and close the jaw. Lower a ladder to D and start the lift. Its inspection stop gives access to O."
+        "brief": "Fit the suspended cable to a wheel of the right diameter. Trip the vise. Take the open stair or ride two counterweighted lifts, with a transfer on the limestone face."
       },
       "H": {
-        "name": "Assay Office",
-        "x": 384,
-        "y": 41,
-        "z": 52,
+        "name": "The last departure",
+        "x": 134,
+        "y": -128,
+        "z": 44,
         "tags": [
           "Hk"
         ],
-        "brief": "Take the copper stamp. Cross the upper truss by hooking an ore bucket over the shaft, land at the time clock and punch out. A catch platform feeds back to the lift."
+        "brief": "Recover the copper stamp, cross the mail crane to the train and signal the driver. Watch the pistons take up the load as the engine leaves the cut."
       },
       "J": {
-        "name": "Spoil Tip",
-        "brief": "Cross waste humps to the broken bridge. Follow a worn line under the timbers to an axle. Drop its brake lever so the counterweighted half swings level. A gully returns from below.",
+        "name": "The weigh house",
+        "brief": "Five sealed skips hide a light charge. Swing pairs over the pans, watch which end rises and isolate the false seal. The inspector will only accept a ticket after a second comparison.",
         "tags": [
           "Grass",
           "Fauna",
           "!"
         ],
-        "x": 174,
-        "y": 464,
-        "z": 34
+        "x": -67,
+        "y": 0,
+        "z": 24
       },
       "K": {
-        "name": "Lamp Room",
-        "brief": "Use the flashlight through vent slats to distinguish a vertical ladder from its reflection. Open a rack from behind to expose a dry descent to the pump. The slats are visible in spill light even with shadows disabled.",
+        "name": "The lamproom",
+        "brief": "Under the oil lamp, slide five brass teeth into the silhouette of the missing key. Two group shifters and a rocker share the same rack.",
         "tags": [
           "CP"
         ],
-        "x": 38,
-        "y": 296,
-        "z": 16
+        "x": 0,
+        "y": -62,
+        "z": 14
       },
       "L": {
-        "name": "Crusher Foot",
-        "brief": "With the sump drained, pass beneath the idle crusher and climb its ribs. Use the outer ladder to pin the ratchet under the first switch. The ore chute remains an alternate descent to C.",
+        "name": "Four wagons",
+        "brief": "At the traverser, rebuild the rake shown on the order strip. The two short sidings each have room for a pair of wagons. The last one in must come out first.",
         "tags": [],
-        "x": 158,
-        "y": 101,
-        "z": 18
+        "x": -68,
+        "y": -123,
+        "z": 9
       },
       "M": {
-        "name": "Inspector’s Hut",
-        "brief": "After the crane landing, climb through a timber inspection window. Slide a dusty mirror out of storage into the test viewer. Look back at the first tongue in D and note which side faces rubble. A catwalk returns there for correction.",
+        "name": "Rear signals",
+        "brief": "Look into the inspector's silver and repeat the signal reflected above the doorway. A reversible spillway path from the signal branch now reaches the key shop.",
         "tags": [
           "CP"
         ],
-        "x": 347,
-        "y": 207,
-        "z": 44
+        "x": 65,
+        "y": -123,
+        "z": 18
       },
       "N": {
-        "name": "Brake House",
-        "brief": "Once the test bell sounds, take the upper control path beside the parked loaded cart. Pull out the brake shoe from its dry handle. Choose to board at the stop or open the walking lane. Both actions release the car down the same track.",
+        "name": "Dispatch",
+        "brief": "The brake unlocks at either platform. Choose the walking trestle or the freight car. The chain curtain is low enough to strike a standing passenger.",
         "tags": [
           "CP"
         ],
-        "x": 382,
-        "y": 432,
-        "z": 23
+        "x": 0,
+        "y": 62,
+        "z": 31
       },
       "O": {
-        "name": "Cage Collar",
-        "brief": "Stop the ore lift at an inspection balcony and look down through a broken floor. Reach around the guide rail to lock a safety collar. The cage parks at the upper office and a second ladder stays down to the balcony.",
+        "name": "Steam accumulator",
+        "brief": "Use the two feeds and the exhaust to bring the needle to each brass stop in order. The safety valve prevents overpressure.",
         "tags": [],
-        "x": 557,
-        "y": 58,
-        "z": 31
+        "x": 134,
+        "y": -66,
+        "z": 38
       }
     },
     "links": [
-      "EB",
-      "FG",
-      "GD",
       "AJ",
       "JB",
       "BK",
@@ -2739,12 +2736,15 @@
       "LD",
       "DM",
       "ME",
+      "EB",
+      "EK",
       "BN",
       "NF",
+      "FG",
       "GO",
       "OH",
-      "MB",
-      "OC"
+      "BG",
+      "OM"
     ],
     "awards": {
       "C": "pump",
@@ -2760,48 +2760,48 @@
       "O": "catch"
     },
     "requires": {
-      "EB": "test",
-      "FG": "load",
-      "GD": "lift",
-      "CL": "pump",
-      "BN": "test",
-      "GO": "lift",
       "JB": "bridge",
       "KC": "grate",
+      "CL": "pump",
       "LD": "ratchet",
-      "ME": "mirror",
+      "DM": "ratchet",
+      "E": "ratchet+mirror",
+      "EK": "mirror",
+      "BN": "test",
       "NF": "dispatch",
+      "FG": "load",
+      "GO": "lift",
       "OH": "catch",
-      "MB": "mirror",
-      "OC": "catch"
+      "BG": "lift",
+      "OM": "catch"
     },
     "route": "A → J → B → K → C → L → D → M → E → B → N → F → G → O → H",
-    "solution": "At D select the uphill curved rail, at E the short straight. A failed tub stops beside the wrong tongue and rings a dull plate. Recall from either station. The bell releases B. F runs on a protected lower stretch after the two switches, with a remote catch brake for a missed input. In G a narrow pulley slips and visibly unwinds. An open jaw shows moving cable but no lift.",
+    "solution": "Compare two pairs. On the first weighing the pan with seals three and four rises. On the second the pans balance. Choose the fourth seal and reject it. At the lamp match the top profile with the loose teeth. Pull the lever with one notch, two, three, one, one and three. Dive to the pump. In the sorting shed number the long track 1 and the sidings 2 and 3. Move one wagon at a time. Follow 1→2, 1→3, 2→3, 1→2, 1→2, 3→1, 2→3, 2→1, 3→2, 3→1 and 2→1. Set the west points. Read the arrow in the silver. Repeat halo, triangle, diamond, diamond, triangle. Set the east points, test the bell and dispatch the freight car. Place the cable on the wide pulley and close the jaw. At the boiler add two, add five, add two, vent three twice and add two three times. Take the stamp and swing onto the footplate to start the engine.",
     "secrets": [
       {
         "id": "rod.06.sun.1",
         "room": "D",
-        "route": "The dead rail catches the headlamp in a tin mirror. Crawl under its buffer to a survey shelf. Return by the ramp beneath the crane."
+        "route": "Duck under the marked mouth of the hopper, collect the surveyor’s sun behind it and crawl back out."
       },
       {
         "id": "rod.06.sun.2",
         "room": "F",
-        "route": "Take the service path to the gravel stripe and look behind its brake lever. Climb two timber pegs to a miners’ shrine. Walk back from G if you rode past."
+        "route": "Jump from the end of the receiving platform to the two crystal clusters. Return across the same gap or catch the worker’s ladder from the lower bracket."
       }
     ],
     "encounter": {
-      "room": "C",
-      "base": "3 dock rats",
-      "alternate": "2 reed spiders on the bench approach",
-      "cue": "They run out of the dry tool locker after pumping. Jump onto the tool bench and walk past."
+      "room": "B",
+      "base": "The copper armadillo guarding the winding wheel sweeps across the three exits.",
+      "alternate": "The headframe interrupts its charge. Make for the lamproom while it turns.",
+      "cue": "Paired shoulder plates turn to expose a red miners’ lamp."
     },
-    "test": "Save before the test and after dispatch. Restore to a stopped cart at the last buffer or at G. Never duplicate the load. Complete entirely on foot and with missed brake input.",
+    "test": "Read the signal first, then start at the lamproom on a second run. Reload during shunting. Check the water on both sides of the pump. Try both dead ends before ringing the bell. Reach the receiver on foot and while riding. Fall into the repair pit, climb out and depart with the stamp.",
     "final_relic": {
       "proposal": "Copper assay stamp",
       "room": "H",
       "required": true,
       "flag": "stamp",
-      "presentation": "Impressions on the test tubs match the worn die. Leave it in the open press beside the last shift ledger."
+      "presentation": "Recover the stamp under the two water towers. Swing to the footplate and signal the driver. Connecting rods drive the wheels as the locomotive crosses a steel arch between the two falls."
     },
     "destination": {
       "id": "06",
@@ -2828,8 +2828,9 @@
       "F0C987"
     ],
     "returns": {
-      "MB": "A bucket lift from the mirror booth goes straight to dispatch. The brake stays locked until the test succeeds.",
-      "OC": "The collar frees a miners’ service cage to the sump porch. Leave its bell operable from both ends so a skipped secret is recoverable."
+      "EK": "The reflected signal admits traffic across the spillway. Reach it before the lamproom and return through the lower works.",
+      "BG": "Raising the double jaw releases the centre branch back to the winding wheel. It bypasses dispatch.",
+      "OM": "The pressure latch releases the high service stair from the accumulator to the silver. Descend to the signal box or go back to the steam landing."
     },
     "routeNodes": [
       "A",
@@ -2848,133 +2849,246 @@
       "O",
       "H"
     ],
-    "referencePlanMetres": 2092,
+    "referencePlanMetres": 990,
     "firstClearTargetMinutes": [
-      25,
-      40
+      20,
+      45
     ],
-    "anchor": "G",
+    "anchor": "B",
     "shortGrass": [
-      "A",
-      "J",
-      "C"
+      "K",
+      "C",
+      "E"
     ],
     "tallGrass": [
-      "J"
+      "K",
+      "C",
+      "E"
     ],
     "habitats": [
-      "A",
       "J",
-      "C"
+      "B",
+      "C",
+      "E",
+      "F"
     ],
-    "artDirection": "A burnt-orange headframe crosses the upper skyline at the entrance. Far below, its twin cables and three timber braces become the return landmark. Distinguish high track by split sleepers, pump level by pale mineral rings and the office by a row of punched windows. Lanterns light faces of machinery rather than a line of breadcrumbs.",
-    "landform": "Build tilted terraces into a gorge. Start with 3–7 m spoil hills over shale, a 20 m pit at the pump and a separated trestle shelf above the runout. Show the same rail from below, from the turnout and from the moving tub. Use independent collision for rail, carriage and service walk. Do not let track crossings create exits.",
-    "planting": "Scrubby low grass at the weigh station. Tall dry seed heads on the inner bend of J form two 5 × 8 m pockets between spoil ridges. Retain a sightline to the axle. Moss follows daylight at C. No meadow under the mountain.",
-    "wildlife": "A kestrel hovers over the outer ledge. Sparrows burst out of the tip when the bridge drops. Tiny cave shrimp drift in a clean side pool near C. Their reflections stop at the drain line.",
-    "memoryTest": "Pause at the ore hoist. Ask which track goes toward dispatch and which returns to the first switch. Distinct sleeper cuts and the rising cable should make the difference visible.",
+    "artDirection": "A copper railway through a rust red canyon. Blue-green mineral veins cut the bedding. Brass fasteners, worn wood, painted steel, glazed enamel and black iron give the machinery scale. Cold lamps mark water and warm ones lead uphill.",
+    "landform": "Ledges share the same eroded foundation as the ribs above the galleries. The central headframe serves two slopes of the quarry. A high viaduct over falling water leads to the last tunnel.",
+    "planting": "The only low beds of grass grow beside the aquifer in the lamproom, pump yard and points cabin. Crystal seams and mineral lines replace lawns on the dry ledges.",
+    "wildlife": "Six sentries draw on the shells and digging claws of armadillos and the ears and wing ribs of cave bats.",
+    "memoryTest": "From the headframe, point toward the pump and the signal box. Outside the station, predict which dial will move and which side of the car offers an escape.",
     "secondaryEncounter": {
-      "room": "J",
-      "brief": "A pair of dune beetles move between spoil mounds behind the bridge axle. Loose shale gives warning. Slip between tall tufts or take the high bench. Never spawn on tracks."
+      "room": "E",
+      "brief": "The bat lamp tenders have broad ears, articulated shoulders and a bow. One watches the switchboard, another the far end of the sump and a third the double jaw. The other two plated guards patrol the dry hopper and the receiver."
     },
     "lanes": {
-      "EB": {
-        "planM": 216,
-        "deltaZ": -20,
-        "opens": "test"
-      },
-      "FG": {
-        "planM": 204,
-        "deltaZ": -10,
-        "opens": "load"
-      },
-      "GD": {
-        "planM": 245,
-        "deltaZ": 30,
-        "opens": "lift"
-      },
       "AJ": {
-        "planM": 122,
-        "deltaZ": -4,
+        "planM": 62,
+        "deltaZ": -14,
         "opens": "open"
       },
       "JB": {
-        "planM": 116,
-        "deltaZ": -8,
+        "planM": 67,
+        "deltaZ": 0,
         "opens": "bridge"
       },
       "BK": {
-        "planM": 129,
+        "planM": 62,
         "deltaZ": -10,
         "opens": "open"
       },
       "KC": {
-        "planM": 116,
-        "deltaZ": -10,
+        "planM": 68,
+        "deltaZ": 0,
         "opens": "grate"
       },
       "CL": {
-        "planM": 122,
-        "deltaZ": 12,
+        "planM": 61,
+        "deltaZ": -5,
         "opens": "pump"
       },
       "LD": {
-        "planM": 139,
-        "deltaZ": 14,
+        "planM": 68,
+        "deltaZ": 9,
         "opens": "ratchet"
       },
       "DM": {
-        "planM": 88,
-        "deltaZ": 12,
-        "opens": "open"
+        "planM": 65,
+        "deltaZ": 0,
+        "opens": "ratchet"
       },
       "ME": {
-        "planM": 105,
-        "deltaZ": 2,
+        "planM": 61,
+        "deltaZ": 7,
+        "opens": "open"
+      },
+      "EB": {
+        "planM": 90,
+        "deltaZ": -1,
+        "opens": "open"
+      },
+      "EK": {
+        "planM": 65,
+        "deltaZ": -11,
         "opens": "mirror"
       },
       "BN": {
-        "planM": 241,
-        "deltaZ": -3,
+        "planM": 62,
+        "deltaZ": 7,
         "opens": "test"
       },
       "NF": {
-        "planM": 178,
-        "deltaZ": -11,
+        "planM": 134,
+        "deltaZ": -15,
         "opens": "dispatch"
       },
+      "FG": {
+        "planM": 62,
+        "deltaZ": 0,
+        "opens": "load"
+      },
       "GO": {
-        "planM": 143,
-        "deltaZ": 29,
+        "planM": 66,
+        "deltaZ": 22,
         "opens": "lift"
       },
       "OH": {
-        "planM": 174,
-        "deltaZ": 21,
+        "planM": 62,
+        "deltaZ": 6,
         "opens": "catch"
       },
-      "MB": {
-        "planM": 238,
-        "deltaZ": -18,
-        "opens": "mirror"
+      "BG": {
+        "planM": 134,
+        "deltaZ": -8,
+        "opens": "lift"
       },
-      "OC": {
-        "planM": 503,
-        "deltaZ": -25,
+      "OM": {
+        "planM": 89,
+        "deltaZ": -20,
         "opens": "catch"
       }
     },
     "routeChoices": [
       {
-        "segment": "D → M",
-        "brief": "Traverse a short industrial yard before the swing. The upper lane crosses a paired beam and drops to the crane hook. The lower lane threads between idle pistons and climbs the opposite side of the same crane base. Let the player view the bad buffer from either route. Return to see the recovered tub parked on its siding."
+        "segment": "Signal branch",
+        "brief": "From the winding wheel, cross two gaps inside the old bore to read the signal before sorting any wagons. The spillway now leads to the flooded works."
       },
       {
-        "segment": "N → F",
-        "brief": "The loaded rail descent tests reading braces and braking. The walkway detour traverses a lateral trestle, a low slide and an inspection shelf overlooking a missed brake. Show the same danger before commitment. The service path and cart share one destination trigger."
+        "segment": "Freight line",
+        "brief": "Brake the moving car or let it rebound from the buffers. An outer trestle lets a stranded rider reach either end on foot. Duck at the old beam."
+      },
+      {
+        "segment": "Hoist",
+        "brief": "At the gold circle a lift leaves once. Change cars at the intermediate landing 11 m up. Call an empty car from either bank or walk the western stair."
       }
     ],
-    "blindTest": "After a failed empty tub, the player should be able to locate the incorrect turnout from the stopped cart. Run both the full ride and the entire walking path. Compare reward, arrival and save state.",
-    "consequence": "The faulty tub can be seen from two separated heights. At E reflected light shows the track an actual tub took and the dull impact identifies the stop. Correct it by calling the tub and walking back on the maintenance balcony. The loaded car passes below that mistake later."
+    "blindTest": "Without revealing solutions, record the weighings, attempts at the lamproom, cancelled transfers, signal order, pressure overshoot and whether the player recognises a safe ladder below the skips. Separate traversal, recovery and discovery.",
+    "consequence": "The pump lowers the water by 2.70 m. A space opens for a breath under the copper hood. The sorted cars release the west switch and the reflected signal releases the eastern one.",
+    "review": {
+      "test": "bot_mine_voyage",
+      "water": [
+        "spring",
+        "green",
+        "blue",
+        "echo",
+        "pumping",
+        "bore",
+        "propeller"
+      ],
+      "turns": [
+        "halt",
+        "incline",
+        "cutting",
+        "weigh",
+        "rise",
+        "level",
+        "mark",
+        "tip",
+        "miner",
+        "queen",
+        "teeth",
+        "key",
+        "under",
+        "pocket",
+        "back",
+        "pumpwalk",
+        "sort",
+        "lift",
+        "siding",
+        "transfer",
+        "rake",
+        "hopper",
+        "derrick",
+        "signal",
+        "wrong",
+        "glass",
+        "triangles",
+        "second",
+        "bell",
+        "trestle",
+        "dispatch",
+        "parallel",
+        "shrine",
+        "receiver",
+        "bat",
+        "jaw",
+        "grade",
+        "steam",
+        "feed",
+        "vent",
+        "pressure",
+        "hollow",
+        "skips",
+        "station",
+        "crane",
+        "cab",
+        "whistle",
+        "pistons",
+        "bend",
+        "train",
+        "slack",
+        "seated",
+        "vise",
+        "die",
+        "tunnel",
+        "arch"
+      ],
+      "gate_test": "reach_stops_at_the_mine",
+      "contracts": [
+        "level::mine::",
+        "return_to_the_pump"
+      ],
+      "populations": [],
+      "reduced_motion": true,
+      "sun_turns": {
+        "1": [
+          "exchange",
+          "cage"
+        ]
+      }
+    },
+    "survey": {
+      "source": "checkpoints",
+      "radius": 8.01,
+      "halfHeight": 1.41,
+      "axes": "x, -z, y",
+      "order": [
+        "A",
+        "J",
+        "B",
+        "K",
+        "C",
+        "L",
+        "D",
+        "M",
+        "E",
+        "N",
+        "F",
+        "G",
+        "O",
+        "H"
+      ]
+    }
   },
   {
     "id": "07",

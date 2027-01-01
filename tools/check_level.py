@@ -122,7 +122,8 @@ def review_build(level, full, run, exe):
          STRIPS=",".join(spec["turns"]) if full else "")
     if full:
         for k in range(1, n):
-            play(f"sun-{k}", SUNS=str(k), WATER="low" if k == 1 else "medium", PLAY_LANG="en", PAD="pad")
+            play(f"sun-{k}", SUNS=str(k), WATER="low" if k == 1 else "medium", PLAY_LANG="en", PAD="pad",
+                 STRIPS=",".join(spec.get("sun_turns", {}).get(str(k), [])))
         for group in spec.get("populations", []):
             play(group, VISIT_SHED="1", SHED=group, SUNS="0", PAD="full")
         play("recovery", MISS="1", SUNS="0")

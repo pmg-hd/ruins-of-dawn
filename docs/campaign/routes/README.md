@@ -13,7 +13,7 @@ On desktop, run `cargo test --locked --lib bot_canopy_voyage -- --ignored --noca
 | [03](03.txt) | `bot_noon_voyage` | Crane, jackal court, needle, balance, reservoirs and eclipse. Return from the barque for the shelf and niche. | 2 |
 | [04](04.txt) | `bot_pass_voyage` | The hot spring comes first on the sheltered route. SUNS=1 starts at the loom. SUNS=2 returns on the cable with the chime and makes a round trip to the ice shelf. MISS=1 recovers after the broken span and a missed swing. | 2 |
 | [05](05.txt) | `bot_lagoon_voyage` | Trade fish, shift two caissons, play the missing note, lower customs and answer the whale. SUNS=1 reverses mistakes on the sign, the shells, the valves and the pearl. SUNS=2 takes the broken roof and the drain, doubles back to the mill and opens the beacon return. MISS=1 recovers at the tow line and the breakwater. | 2 |
-| [06](06.txt) | `bot_mine_voyage` | The freight ride and the walking trestle share a receiver. Try a failed switch, recall and an overshoot. | 2 |
+| [06](06.txt) | `bot_mine_voyage` | Weigh the skips, build the key and the rake, read the reflected signal and ride the locomotive into the tunnel. | 2 |
 | [07](07.txt) | `bot_keep_voyage` | The west and east approaches run in opposite orders. Pass under the tomb, ring the bell and cross the ratchet before moving the bench again. | 2 |
 | [08](08.txt) | `bot_basalt_voyage` | Quench after the third bell. The return tests recycling and takes the chimney and brine paths. | 2 |
 | [09](09.txt) | `bot_orrery_voyage` | Balance both gauges, seat the moon, latch the mirrors, fit both counterweights, sight the bird and fly away. SUNS=1 and 2 reverse the transfer sequence. MISS=1 drops from the lens bracket, the roof, the moving car and the first disk. Recover on foot and call the car back. | 2 |
@@ -21,7 +21,7 @@ On desktop, run `cargo test --locked --lib bot_canopy_voyage -- --ignored --noca
 
 The new gardens and pass use the plan's sector anchors and gated links. The bridges, intakes and hoists use shared moving spans and controls. The necropolis links its chambers with the aqueduct, the lotus garden and the cistern below the pyramid. The design sheets remain the reference for bespoke machinery, wildlife and final art. These scripted runs exercise known solutions. Record timing, route discovery and landmark recall from first-time players separately under [QA](../qa/README.md).
 
-In the mine, `SUNS=0` rides past the manual brake and tests the buffer. `SUNS=1` tries both forks at the weigh station, recalls a failed test, brakes by hand and rides the cage to the inspection gallery. It also uses the lower crane approach and traverses both return links in both directions (877.9 s with one sun). `SUNS=2` uses the walking trestle and crouches under the beam. The two return links from the hut and the collar use service walks. The signal box uses a working test railway in place of the pair of reflected views.
+In the mine, `SUNS=0` rides the freight car through to its buffer. `SUNS=1` takes the signal branch first, tries both forks at the halt, recalls both failed tubs, brakes by hand and tests the pair of inspection lifts in both directions (742.8 s with one sun). It returns via the high service stair. `SUNS=2` tries a wrong signal, ducks under the low beam on the walking trestle and jumps to the crystal shrine. Both detours visit the hopper, surface under the drained hood and test a bad weighing. The recovery run drops into the skip pit and climbs out before the crossing. All three routes try the loose cable, trip the jaw, align the gauge and leave on the steam engine.
 
 ### Desktop replay results
 
@@ -34,7 +34,7 @@ The Windows controller runs below finished with zero deaths. Times are simulatio
 | 03 | 577.7 | 697.9 | 7.3 |
 | 04 | 436.1 | 569.4 | 7.6 |
 | 05 | 500.0 | 699.5 | 9.2 |
-| 06 | 512.6 | 557.8 | 2.5 |
+| 06 | 492.8 | 659.5 | 11.2 |
 | 08 | 496.2 | 538.3 | 2.3 |
 | 09 | 410.2 | 485.5 | 8.2 |
 | 10 | 440.2 | 843.4 | 3.6 |

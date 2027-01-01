@@ -11,6 +11,7 @@ use crate::{
     world::{physics::Surface, terrain},
 };
 
+pub(super) mod fixtures;
 pub(super) mod flora;
 
 const X: Vec3 = Vec3::X;
@@ -111,6 +112,12 @@ pub(super) fn stair(b: &mut Builder, from: Vec3, to: Vec3, width: f32, mat: Mat)
 /// Cut joists to fit the actual span. The decking sits on a continuous
 /// bed and a pair of longitudinal beams. No seams between colliders.
 pub(super) fn pier(b: &mut Builder, a: Vec3, c: Vec3, width: f32, key: Option<Flag>) {
+    pier_at(b, a, c, width, key.map(|flag| (flag, Y * 8.)));
+}
+
+/// A suspended span can descend from its overhead guides instead of
+/// coming up from the pit. The same offset moves the deck and its hull.
+pub(super) fn pier_at(b: &mut Builder, a: Vec3, c: Vec3, width: f32, motion: Option<(Flag, Vec3)>) {
     assert!((a.y - c.y).abs() < 0.001);
     let dir = (c - a).normalize();
     let side = Y.cross(dir);
@@ -146,8 +153,8 @@ pub(super) fn pier(b: &mut Builder, a: Vec3, c: Vec3, width: f32, key: Option<Fl
         wood.tube(&[q - dir * half.z, q + dir * half.z], 0.17, 0.17, 8);
     }
     let hull = half - vec3(0.094, 0., 0.042);
-    if let Some(flag) = key {
-        heights::moving(b, m, at - Y * 8., hull, rot, Y * 8., flag);
+    if let Some((flag, travel)) = motion {
+        heights::moving(b, m, at - travel, hull, rot, travel, flag);
     } else {
         b.buf(Mat::Wood, at)
             .append(wood, Mat4::from_translation(at));

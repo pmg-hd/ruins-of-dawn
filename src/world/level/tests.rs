@@ -611,3 +611,54 @@ fn customs_tide_and_school_survive_a_return_to_the_market() {
         assert!((w.swim_surface(vec3(59.,-4.,31.)).unwrap()-1.51).abs()<0.01);
     }
 }
+
+#[test]
+fn return_to_the_pump_restores_the_air_pocket_and_the_shunting_state() {
+    use Flag::*;
+    use crate::world::UseKind;
+    let (mut w,mut ph)=world_of(Chapter::Mine);
+    let control=|w:&World, flag, index| w.usables.iter()
+        .filter(|u| matches!(u.kind,UseKind::Device(d) if d.sets==Some(flag))).nth(index).unwrap().id;
+    let mut ev=vec![];
+    let under=vec3(-34.,11.3,62.);
+    w.restore_deeds(4,&[TipBridge,LampGrate],&mut ph);
+    assert!((w.swim_surface(under).unwrap()-13.48).abs()<0.01);
+    w.use_item(control(&w,PumpDrain,0), &mut ev);
+    for _ in 0..260 { w.update(1./60.,&mut ph,vec3(-68.,14.,62.),0,&mut ev); }
+    assert!(w.swim_surface(under).is_none());
+    assert!((w.swim_surface(under.with_y(6.)).unwrap()-10.78).abs()<0.01);
+    let start=w.deeds();
+    for i in [0,1] { w.use_item(control(&w,Ratchet,i),&mut ev); }
+    let saved=w.deeds();
+    assert_ne!(start,saved);
+    for cp in [2,4,5] {
+        w.restore_deeds(cp,&saved,&mut ph);
+        assert_eq!(w.deeds(),saved);
+        assert!(w.swim_surface(under).is_none() && !w.achieved(Ratchet));
+    }
+    // Reverse that transfer after loading a save made in motion.
+    for i in [1,0] { w.use_item(control(&w,Ratchet,i),&mut ev); }
+    assert_eq!(w.deeds(),start);
+    // Old saves with only the original latches still have the dry way back.
+    w.restore_deeds(9,&[TipBridge,LampGrate,PumpDrain,Ratchet,RailUp,InspectMirror,ShortRail,BellTest,Dispatch],&mut ph);
+    assert!(w.achieved(LoadAshore) && !w.achieved(JawLift));
+    assert_eq!(w.objective,"objective.mine_jaw");
+}
+
+#[test]
+fn return_to_the_pump_on_foot_requires_ducking_under_the_crossbeam() {
+    let (mut w,mut ph)=world_of(Chapter::Mine);
+    w.open_everything(&mut ph);
+    ph.step(1./60.);
+    let at=vec3(88.168,20.56,-72.16);
+    assert!(!ph.capsule_free(at+Vec3::Y*0.05, RADIUS,HEIGHT));
+    for d in [Vec3::X,-Vec3::X] {
+        let mut p=at-d*1.72;
+        for _ in 0..35 {
+            let m=ph.move_capsule(p,RADIUS,crate::player::CROUCH_HEIGHT,d*0.1,true);
+            assert!(m.grounded);
+            p=m.pos;
+        }
+        assert!((p-at).dot(d)>1.6);
+    }
+}

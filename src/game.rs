@@ -581,7 +581,7 @@ impl Game {
             f.player_pos = xf.transform_point3(self.player.pos);
             // The living crown casts its pollen into the rain above
             // the ravine. Both effects are drawn in world space.
-            if self.world.chapter() != Chapter::Canopy {
+            if !matches!(self.world.chapter(),Chapter::Canopy|Chapter::Mine) {
                 f.particles.clear();
             }
             return f;
@@ -600,7 +600,8 @@ impl Game {
         let mut f = self.scene();
         self.motion.rewind(self.late(), &mut f);
         f.time -= self.late() * STEP;
-        f.player_pos = self.seen_player().0;
+        // Keep the shadow and light origin aboard a moving vehicle.
+        if self.world.passage().is_none() { f.player_pos = self.seen_player().0; }
         (f.hurt, f.fade, f.slowmo) = (self.hurt, self.fade.max(self.ui.curtain()), if self.slowmo > 0.0 { 1.0 } else { 0.0 });
         let aspect = size.0 as f32 / size.1.max(1) as f32;
         let lock = self.lock().and_then(|t| project(&self.cam.cam, aspect, t.pos).map(|p| (p, t.hp)));
