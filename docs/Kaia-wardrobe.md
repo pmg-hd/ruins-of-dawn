@@ -15,6 +15,8 @@ Open **Options → Kaia** from the title screen or the pause menu. Use left and 
 
 The choice belongs to player preferences. It stays through travel, retries and loading another save. Playtest sessions keep preferences in memory only. All outfits are available immediately. Clothing has no effect on health, air, detection, weapon access, movement or collision.
 
+The [eight original design sheets](../art/kaia/outfits/README.md) include a second view of Winter with its beanie. They pair each outfit with the poses most likely to reveal fitting problems.
+
 ## Fit a new outfit
 
 1. Keep `assets/kaia/kaia.bin` and the expedition textures intact. The generator takes its measurements from the shipped bind pose. It does not need the private source sculpt or the original reference sheets.
