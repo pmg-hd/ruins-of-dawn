@@ -258,11 +258,13 @@ impl Houses {
             }
         }
         for (i, m) in self.lights.iter().enumerate() {
-            put(
-                *m,
-                C + GLASS + corner(i) * 2.05,
-                Quat::from_rotation_z(c.turns[2][i] * FRAC_PI_2),
-            );
+            for center in [C + GLASS, glasshouse::ROSE] {
+                put(
+                    *m,
+                    center + corner(i) * 2.05,
+                    Quat::from_rotation_z(c.turns[2][i] * FRAC_PI_2),
+                );
+            }
         }
     }
 }

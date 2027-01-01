@@ -35,7 +35,7 @@ pub(super) fn approach(b: &mut Builder) {
         plinth(b, p + vec3(0., 8.6, -40.), 5., 4., Mat::PavingDeep);
         let a = p + vec3(-5. * k, 8.6, -40.);
         let c = vec3(k * 14.4, 32.6, -40.);
-        road(b, a, c, 6.47, Mat::Stone);
+        windward::build(b, a, c, k);
     }
     super::super::craft::pier(
         b,
@@ -60,7 +60,7 @@ pub(super) fn wings(b: &mut Builder) {
     // Western wing. A processional stair rises into a lower, flooded cemetery.
     road(b, K - X * 14., K - X * 21., 8.56, Mat::PavingDeep);
     grille(b, K - X * 17.25, -X, 10.67, StagPanel, PINE);
-    flight(b, K - X * 21., C + X * 14., 8.56);
+    glasshouse::build(b);
     plinth(b, C, 14., 14., Mat::Paving);
     let rear = C + vec3(-15.97, 0., -7.42);
     plinth(b, rear, 1.97, 3.67, Mat::Stone);
@@ -112,10 +112,7 @@ pub(super) fn high(b: &mut Builder) {
     let start = G - X * 6. + Z * 12.;
     road(b, start, start + Z * 8.5, 6.98, Mat::PavingDeep);
     grille(b, start + Z * 4.25, Z, 9.51, BenchTwo, BRASS);
-    let turn = vec3(-6., 32.5, 99.5);
-    flight(b, start + Z * 8.5, turn, 6.98);
-    plinth(b, turn + vec3(3., 0., 1.8), 7., 1.8, Mat::PavingDeep);
-    flight(b, turn + vec3(6., 0., 3.6), O - Z * 12., 6.98);
+    eyrie::build(b, start + Z * 8.5);
     plinth(b, O, 14., 12., Mat::Paving);
     super::winch::build(b);
     let a = O - X * 14.;

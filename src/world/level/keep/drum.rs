@@ -221,7 +221,9 @@ fn bearing_house(b: &mut Builder) {
             b.show_at(Mat::Stone, base, vec3(5.32, 1.53, 5.313), STORM);
             b.hull_at(base, vec3(5.226, 1.506, 5.219), Surface::Stone);
             let r = q + Y * 3.;
-            tube(b, r, r + Y * 7.94, 2.63, Mat::StoneDeep, IVORY);
+            // The new north-east pier carries the covered walk under the breach.
+            let height = if k > 0. && i < 0. { 5.41 } else { 7.94 };
+            tube(b, r, r + Y * height, 2.63, Mat::StoneDeep, IVORY);
         }
     }
 }

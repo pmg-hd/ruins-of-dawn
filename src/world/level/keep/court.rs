@@ -159,7 +159,6 @@ pub(super) fn fit(b: &mut Builder) {
         (J, 4, None, GuardSeat, "prompt.guardseat"),
         (H, 4, Some(IvoryRook), RookCrown, "prompt.guardseat"),
         (K, 3, Some(GuardSeat), StagPanel, "prompt.stagpanel"),
-        (M, 3, Some(GuardSeat), BoarScreen, "prompt.boarscreen"),
         (C, 4, Some(StagPanel), ChoirStep, "prompt.choirstep"),
         (E, 3, Some(BoarScreen), SpearRack, "prompt.spearrack"),
         (N, 3, Some(SpearRack), Belfry, "prompt.belfry"),
@@ -185,8 +184,8 @@ pub(super) fn fit(b: &mut Builder) {
             BenchOne,
         ),
         (
-            G + X * 4.58 + Z * 6.56,
-            X,
+            G + vec3(-8.64, 2.91, 6.78),
+            -X,
             "prompt.benchtwo",
             RatchetDoor,
             BenchTwo,

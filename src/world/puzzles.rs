@@ -406,8 +406,21 @@ impl World {
 
     fn press_plates(&mut self, player: Vec3, ev: &mut Vec<Event>) {
         let mut held = 0;
-        for (p, down) in self.level.plates.iter().zip(&mut self.state.plates) {
-            let block = self.blocks.iter().any(|b| flat_distance(p.pos, b.pos) < ON_PLATE);
+        let solved = self.level.rules.plates.is_some_and(|(key, _)| self.state.has(key));
+        for (i, (p, down)) in self.level.plates.iter().zip(&mut self.state.plates).enumerate() {
+            let block = if let Some(&key) = self.level.block_pawls.get(i) {
+                let b = &self.blocks[i];
+                // A boot can depress the pan but cannot engage the pawl.
+                // Each carriage answers only to its own socket.
+                let seated = flat_distance(p.pos, b.pos) < ON_PLATE
+                    && (b.pos.y - b.half.y - p.pos.y).abs() < 0.15;
+                if seated && !solved && self.state.flags.insert(key) {
+                    ev.push(Event::Sfx(Sfx::Bell, p.pos));
+                }
+                seated
+            } else {
+                self.blocks.iter().any(|b| flat_distance(p.pos, b.pos) < ON_PLATE)
+            };
             let d = (player - p.pos).abs();
             let now = block || (d.x < p.half && d.z < p.half && d.y < 0.4);
             held += block as usize;
@@ -422,6 +435,7 @@ impl World {
         let Some((flag, for_good)) = self.level.rules.plates else { return };
         let rail_ready = match flag {
             Flag::TrackShoe => self.state.has(Flag::StarDisk),
+            Flag::BoarScreen => self.state.has(Flag::GuardSeat),
             Flag::Diversion => self.state.has(Flag::Towline),
             // Standing on the drain makes it dip, but only the stopper
             // can hold it shut after the player walks away.
@@ -706,6 +720,9 @@ impl World {
     }
 
     pub(crate) fn block_latched(&self, id: u32) -> bool {
+        if let Some(&f) = self.level.block_pawls.get(id as usize) {
+            return self.state.has(f) || self.level.rules.plates.is_some_and(|(all, _)| self.state.has(all));
+        }
         if self.level.garden.is_some() { return self.state.has(Flag::NearStop); }
         if self.level.shoal.is_some() { return self.state.has(Flag::Diversion); }
         if self.level.instruments.is_some() { return self.state.has(Flag::TrackShoe); }
@@ -756,7 +773,8 @@ impl World {
     fn place_blocks(&mut self, ph: &mut Physics, solved: bool) {
         for (k, b) in self.blocks.iter_mut().enumerate() {
             let home = self.level.blocks[k].home;
-            b.pos = if solved { self.level.plates[k].pos.with_y(home.y) } else { home };
+            let locked = solved || self.level.block_pawls.get(k).is_some_and(|f| self.state.has(*f));
+            b.pos = if locked { self.level.plates[k].pos.with_y(home.y) } else { home };
             if self.level.chapter == crate::chapter::Chapter::Necropolis && self.state.has([Flag::DartOne, Flag::DartTwo][k]) {
                 b.pos.x = -2.5;
             }
@@ -871,7 +889,9 @@ impl World {
             *a = if s.flags.contains(&l.sets) { 1.0 } else { 0.0 };
         }
         let solved = self.level.rules.plates.is_some_and(|(f, _)| s.has(f));
-        s.plates.iter_mut().for_each(|p| *p = solved);
+        for (i, p) in s.plates.iter_mut().enumerate() {
+            *p = solved || self.level.block_pawls.get(i).is_some_and(|f| s.flags.contains(f));
+        }
         self.sync_apparatus(ph);
         self.place_blocks(ph, solved);
         self.refresh_usables();

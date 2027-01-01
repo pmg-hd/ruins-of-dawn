@@ -5,9 +5,20 @@ use signals::*;
 pub(super) const WHEEL: &str = "prompt.keep_wheel";
 pub(super) const GAP: f32 = 2.97;
 pub(super) fn handle(p: Vec3, n: usize, i: usize) -> Vec3 {
+    if p == C && i < 2 {
+        return glasshouse::STOPS[i];
+    }
     p + X * ((i as f32 - (n as f32 - 1.) * 0.5) * GAP) + Z * 3.84
 }
 fn index(at: Vec3, p: Vec3, n: usize) -> usize {
+    if p == C {
+        return (0..n)
+            .min_by(|&a, &b| {
+                at.distance_squared(handle(p, n, a))
+                    .total_cmp(&at.distance_squared(handle(p, n, b)))
+            })
+            .unwrap();
+    }
     ((at.x - handle(p, n, 0).x) / GAP)
         .round()
         .clamp(0., (n - 1) as f32) as usize
@@ -37,7 +48,7 @@ impl Default for Clock {
             upper: true,
             aboard: false,
             tiles: GAMES.map(|g| g.tile(g.start().pos)),
-            turns: TRAINS.map(|t| t.initial.map(f32::from)),
+            turns: TRAINS.map(|t| display(t, &Keys::new()).map(f32::from)),
             swing: 0.,
             tide: 0.,
             hour: 0.,
@@ -49,6 +60,21 @@ impl Default for Clock {
             hold: 0.,
             detent: 0.,
         }
+    }
+}
+fn display(t: Train, f: &Keys) -> [u8; 4] {
+    if t.key == BoarScreen {
+        // A solved old profile already has the screen deed. Earlier
+        // three-drum positions never count as a seated counterweight.
+        let mut pose = t.end;
+        for (i, key) in mews::PAWLS.into_iter().enumerate() {
+            if !f.contains(&BoarScreen) && !f.contains(&key) {
+                pose[i] = (pose[i] + 1) % 3;
+            }
+        }
+        pose
+    } else {
+        t.read(f)
     }
 }
 fn travel(f: &Keys) -> f32 {
@@ -86,7 +112,7 @@ impl Clock {
     pub(crate) fn restore(&mut self, f: &Keys) {
         *self = Self {
             tiles: GAMES.map(|g| g.tile(g.read(f).pos)),
-            turns: TRAINS.map(|t| t.read(f).map(f32::from)),
+            turns: TRAINS.map(|t| display(t, f).map(f32::from)),
             swing: bird(f) as f32,
             tide: moon(f) as f32,
             hour: sequence(f) as f32,
@@ -145,7 +171,7 @@ impl Clock {
             self.tiles[i] = self.tiles[i].move_towards(p, dt * 14.);
         }
         for (t, angle) in TRAINS.iter().zip(&mut self.turns) {
-            for (x, y) in angle.iter_mut().zip(t.read(f)) {
+            for (x, y) in angle.iter_mut().zip(display(*t, f)) {
                 if t.key == SpearRack {
                     ease(x, y as f32, dt * 2.36);
                 } else {
@@ -205,7 +231,9 @@ impl Clock {
         ev.push(Event::Rumble(0.11, 0.09));
     }
     pub(crate) fn ready(&self, d: Device, f: &Keys, bearing: f32) -> bool {
-        if self.depart.is_some() || self.detent > 0. || !d.ready(f) {
+        // The mews lift is driven by the three block catches, including
+        // when restoring older saves with the former drum position bits.
+        if d.sets == Some(BoarScreen) || self.depart.is_some() || self.detent > 0. || !d.ready(f) {
             return false;
         }
         if d.prompt == WHEEL {
@@ -255,7 +283,15 @@ impl Clock {
             }
             next == g.complete()
         } else if let Some(t) = TRAINS.iter().find(|t| t.key == k) {
-            if k == SpearRack {
+            if k == ChoirStep && index(at, C, 4) < 2 {
+                self.focus = Camera {
+                    eye: glasshouse::ROSE - Z * 13.84 - Y * 1.186,
+                    target: glasshouse::ROSE,
+                    fov_y: 0.863,
+                    ..Default::default()
+                };
+                self.hold = 2.08;
+            } else if k == SpearRack {
                 self.focus = Camera {
                     eye: E + vec3(-16.4, 3.491, 19.97),
                     target: E + vec3(-3.949, 1.983, 20.),
@@ -296,8 +332,16 @@ impl Clock {
         } else {
             if matches!(k, BenchOne | BenchTwo) {
                 self.focus = Camera {
-                    eye: G + vec3(-8.36, 5.26, -7.75),
-                    target: G + vec3(-2.57, 1.26, 5.21),
+                    eye: G + if k == BenchOne {
+                        vec3(-8.36, 5.26, -7.75)
+                    } else {
+                        vec3(3.57, 5.78, 4.88)
+                    },
+                    target: G + if k == BenchOne {
+                        vec3(-2.57, 1.26, 5.21)
+                    } else {
+                        vec3(-5.51, 1.89, 10.81)
+                    },
                     fov_y: 0.927,
                     ..Default::default()
                 };
@@ -334,53 +378,16 @@ impl Clock {
         }
     }
 }
-pub(crate) fn objective(f: &Keys, cp: u32) -> &'static str {
-    if !f.contains(&GuardSeat) {
-        return "objective.keep";
+pub(crate) fn objective(f: &Keys, _cp: u32) -> &'static str {
+    if f.contains(&RookCrown) {
+        "objective.keep_crown"
+    } else if f.contains(&IvoryRook) {
+        "objective.keep_rook"
+    } else if f.contains(&BenchTwo) && !f.contains(&FalconPerch) {
+        "objective.keep_hawk"
+    } else if f.contains(&BothWings) {
+        "objective.keep_ivory"
+    } else {
+        "objective.keep_pair"
     }
-    if !f.contains(&BothWings) {
-        if cp == 2 {
-            return if f.contains(&WestHalf) {
-                "objective.keep_boar"
-            } else if f.contains(&EastHalf) {
-                "objective.keep_stag"
-            } else {
-                "objective.keep_pair"
-            };
-        }
-        if (7..=10).contains(&cp) || f.contains(&WestHalf) {
-            return if !f.contains(&BoarScreen) {
-                "objective.keep_boar"
-            } else if !f.contains(&SpearRack) {
-                "objective.keep_rack"
-            } else if !f.contains(&Belfry) {
-                "objective.keep_bell"
-            } else if !f.contains(&EastHalf) {
-                "objective.keep_east"
-            } else {
-                "objective.keep_stag"
-            };
-        }
-        return if !f.contains(&StagPanel) {
-            "objective.keep_stag"
-        } else if !f.contains(&ChoirStep) {
-            "objective.keep_glass"
-        } else if !f.contains(&ShieldCrypt) {
-            "objective.keep_crypt"
-        } else if !f.contains(&WestHalf) {
-            "objective.keep_west"
-        } else {
-            "objective.keep_boar"
-        };
-    }
-    [
-        (DeckNorth, "objective.keep_lion"),
-        (BenchTwo, "objective.keep_cart"),
-        (FalconPerch, "objective.keep_hawk"),
-        (IvoryRook, "objective.keep_ivory"),
-        (RookCrown, "objective.keep_rook"),
-    ]
-    .into_iter()
-    .find_map(|(k, t)| (!f.contains(&k)).then_some(t))
-    .unwrap_or("objective.keep_crown")
 }

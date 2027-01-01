@@ -51,15 +51,14 @@ fn runner(b: &mut Builder, from: Vec3, to: Vec3, color: Vec3) {
 
 fn ascent(b: &mut Builder) {
     let a = vec3(-6., 24., 85.5);
-    let turn = vec3(-6., 32.5, 99.5);
-    let bend = turn + vec3(6., 0., 3.6);
-    runner(b, a, turn, LAKE);
-    runner(b, bend, O - Z * 12., LAKE);
+    runner(b, a, eyrie::TURN, LAKE);
+    runner(b, eyrie::FOLD, eyrie::CREST, LAKE);
     runner(b, O - X * 23., H + X * 19., WINE);
-    for (p, q) in [(a, turn), (bend, O - Z * 12.)] {
+    for (p, q) in [(a, eyrie::TURN), (eyrie::FOLD, eyrie::CREST)] {
+        let side = Y.cross((q - p).with_y(0.).normalize());
         for s in [-1., 1.] {
             for j in 0..3 {
-                let r = p.lerp(q, 0.173 + 0.37 * j as f32) + X * s * 3.731;
+                let r = p.lerp(q, 0.173 + 0.37 * j as f32) + side * s * 3.731;
                 let lip = r + Y * 1.426;
                 tube(b, r.with_y(-15.32), lip, 0.588, Mat::StoneDeep, IVORY);
                 tube(b, lip - Y * 0.73, lip, 0.722, Mat::Marble, IVORY);
@@ -73,25 +72,6 @@ fn ascent(b: &mut Builder) {
             }
         }
     }
-    let p = turn - X * 5.76 + Z * 8.93;
-    tower(b, p, 5.371, 19.179, true, 2);
-    let q = p - Z * 5.369;
-    standard(b, q + Y * 12.462, -Z, 1.847, 9.113, 2);
-    ivy(b, q + Y * 9.729 + X * 1.825, -Z, 1.83, 8.542);
-    let face = turn + vec3(1.129, 0., 4.238);
-    crenels(b, face - X * 3.164, Z, 6.731);
-    let back = turn + vec3(5.943, 0., -0.443);
-    crenels(b, back, -Z, 6.481);
-    tube(
-        b,
-        turn + vec3(-4.421, -1.279, 1.),
-        turn + vec3(-4.421, 7.915, 1.),
-        0.317,
-        Mat::Wood,
-        STORM,
-    );
-    pennon(b, turn + vec3(-4.421, 7.86, 1.), 6.284, LAKE);
-
     // Leave the upper and lower station mouths entirely open.
     let p = O + X * 12.671;
     bay(b, p, X, 17.041, 9.473, 11.382, 1.74);
@@ -132,7 +112,7 @@ fn ascent(b: &mut Builder) {
         pennon(b, a + Y * 12.934, 4.862, if k > 0. { LAKE } else { WINE });
         brazier(b, O + vec3(k * 4.913, 0., -7.613), false);
     }
-    let post = O - X * 12.164 - Z * 10.074;
+    let post = O - X * 14.347 - Z * 8.872;
     tower(b, post, 3.851, 12.403, false, 2);
     // Window cut through the wall above the first bend in the stair.
     let q = O - Z * 11.636;

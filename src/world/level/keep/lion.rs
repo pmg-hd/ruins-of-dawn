@@ -133,7 +133,35 @@ fn shutters(b: &mut Builder) {
     }
     head(b, B + Z * 7.824 + Y * 7.467, 1.37);
 }
+// The stalled wagon is just high enough to reach the lion keeper's workbench.
+fn rostrum(b: &mut Builder) {
+    let platform = G + vec3(-8.42, 2.91, 7.79);
+    slab(b, platform, 4.16, 3.62, 0.654, Mat::PavingDeep);
+    solid(
+        b,
+        Mat::StoneDeep,
+        platform - Y * 1.731,
+        vec3(4.051, 1.246, 3.499),
+        IVORY,
+    );
+    let lip = platform + X * 4.16 - Z * 3.62 + Y * 0.027;
+    b.ledge(lip + Z * 0.048, lip + Z * 3.288, X, true);
+    for n in [0.434, 2.972, 5.806] {
+        let q = lip + Z * n - X * 0.195;
+        tube(b, q - Y * 3., q - Y * 0.61, 0.224, Mat::Stone, IVORY);
+        tube(b, q - Y * 0.95, q - Y * 0.693, 0.29, Mat::Gold, IVORY);
+    }
+    let beacon = platform - X * 2.89 - Z * 2.42;
+    brazier(b, beacon, true);
+    for s in [-1., 1.] {
+        let p = platform - X * 3.941 + Z * 3.16 * s;
+        tube(b, p - Y * 0.05, p + Y * 1.172, 0.18, Mat::Stone, IVORY);
+        ball(b.buf(Mat::Gold, p), p + Y * 1.18, 0.232);
+    }
+    crenels(b, platform - X * 3.944, -X, 4.967);
+}
 fn court(b: &mut Builder) {
+    rostrum(b);
     let lintel = G + Z * 0.627 + Y * 7.5;
     head(b, lintel, 2.461);
     for s in [-1., 1.] {

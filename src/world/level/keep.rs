@@ -68,13 +68,16 @@ mod courts;
 mod crown;
 mod crypt;
 mod drum;
+mod eyrie;
 mod falcon;
 mod forge;
 mod gatehouse;
+mod glasshouse;
 mod heraldry;
 mod lion;
 mod livery;
 mod masonry;
+mod mews;
 mod procession;
 #[cfg(test)]
 mod proofs;
@@ -84,6 +87,7 @@ mod signals;
 mod towers;
 mod wards;
 mod winch;
+mod windward;
 pub use clock::Clock;
 pub(crate) use clock::objective;
 pub use drum::Drum;
@@ -163,4 +167,5 @@ pub(super) fn build(b: &mut Builder) {
     ] {
         b.item(Pickup::Medkit, p + Y * 0.59);
     }
+    mews::build(b);
 }
