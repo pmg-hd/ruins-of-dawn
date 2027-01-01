@@ -1,1 +1,125 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="470" viewBox="0 0 1120 470" font-family="DejaVu Sans,sans-serif"><rect width="100%" height="100%" fill="#102338"/><text x="36" y="40" fill="#ffd483" font-size="22" text-anchor="start" font-weight="700">06   /   D     +     RAIL TEST CIRCUIT</text><text x="1080" y="39" fill="#adc7dc" font-size="15" text-anchor="end" font-weight="400">FUNCTIONAL DETAIL   /   NTS</text><polyline points="168,98 402,158" stroke="#7dded8" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="none"/><polyline points="402,158 246,338" stroke="#7dded8" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="none"/><polyline points="402,158 714,218" stroke="#7dded8" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="none"/><polyline points="714,218 870,98" stroke="#7dded8" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="none"/><polyline points="714,218 870,398" stroke="#7dded8" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="none"/><polyline points="870,398 558,398" stroke="#7dded8" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="none"/><rect x="92.0" y="77.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="168" y="104" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Dispatch</text><rect x="326.0" y="137.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="402" y="164" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Switch I</text><rect x="170.0" y="317.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="246" y="344" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Rubble</text><rect x="638.0" y="197.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="714" y="224" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Switch II</text><rect x="794.0" y="77.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="870" y="104" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Buffer</text><rect x="794.0" y="377.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="870" y="404" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Bell</text><rect x="482.0" y="377.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="558" y="404" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Runout</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1560 965" width="1560" height="965" font-family="Segoe UI, Arial, sans-serif"><title>The traverser</title><desc>Sorting shed    /    L    /    eleven transfers</desc>
+<rect x="0" y="0" width="1560" height="965" rx="0" fill="#0b1824" stroke="none"/>
+<text x="48" y="53" font-size="16" fill="#6acdc8" font-weight="700" text-anchor="start" letter-spacing="2">06    /    THE LAST ORE TRAIN</text>
+<text x="48" y="108" font-size="39" fill="#eee8d9" font-weight="600" text-anchor="start" letter-spacing="0">The traverser</text>
+<text x="1509" y="99" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="end" letter-spacing="0">Sorting shed    /    L    /    eleven transfers</text>
+<polyline points="48.00,137.00 1512.00,137.00" fill="none" stroke="#324452" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="83" y="225" font-size="23" fill="#f3b868" font-weight="600" text-anchor="start" letter-spacing="0">01    /    Incoming rake</text>
+<text x="94" y="291" font-size="17" fill="#eee8d9" font-weight="600" text-anchor="middle" letter-spacing="0">1</text>
+<rect x="125" y="261" width="300" height="48" rx="7" fill="#203342" stroke="#3d596b"/>
+<polyline points="119.00,271.00 425.00,271.00" fill="none" stroke="#87979c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="119.00,299.00 425.00,299.00" fill="none" stroke="#87979c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="125.00,264.00 125.00,306.00" fill="none" stroke="#ef8266" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<rect x="143" y="266" width="55" height="38" rx="6" fill="#eee8d9" stroke="#0b1824"/>
+<text x="170" y="292" font-size="21" fill="#0b1824" font-weight="700" text-anchor="middle" letter-spacing="0">4</text>
+<rect x="211" y="266" width="55" height="38" rx="6" fill="#ef8266" stroke="#0b1824"/>
+<text x="238" y="292" font-size="21" fill="#0b1824" font-weight="700" text-anchor="middle" letter-spacing="0">2</text>
+<rect x="279" y="266" width="55" height="38" rx="6" fill="#f3b868" stroke="#0b1824"/>
+<text x="306" y="292" font-size="21" fill="#0b1824" font-weight="700" text-anchor="middle" letter-spacing="0">3</text>
+<rect x="347" y="266" width="55" height="38" rx="6" fill="#6acdc8" stroke="#0b1824"/>
+<text x="374" y="292" font-size="21" fill="#0b1824" font-weight="700" text-anchor="middle" letter-spacing="0">1</text>
+<text x="94" y="364" font-size="17" fill="#eee8d9" font-weight="600" text-anchor="middle" letter-spacing="0">2</text>
+<rect x="125" y="334" width="158" height="48" rx="7" fill="#203342" stroke="#3d596b"/>
+<polyline points="119.00,344.00 283.00,344.00" fill="none" stroke="#87979c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="119.00,372.00 283.00,372.00" fill="none" stroke="#87979c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="125.00,337.00 125.00,379.00" fill="none" stroke="#ef8266" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="94" y="437" font-size="17" fill="#eee8d9" font-weight="600" text-anchor="middle" letter-spacing="0">3</text>
+<rect x="125" y="407" width="158" height="48" rx="7" fill="#203342" stroke="#3d596b"/>
+<polyline points="119.00,417.00 283.00,417.00" fill="none" stroke="#87979c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="119.00,445.00 283.00,445.00" fill="none" stroke="#87979c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="125.00,410.00 125.00,452.00" fill="none" stroke="#ef8266" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="149.00,488.00 373.00,488.00 360.00,479.00" fill="none" stroke="#bdcbd1" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="373.00,488.00 360.00,497.00" fill="none" stroke="#bdcbd1" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="260" y="518" font-size="14" fill="#bdcbd1" font-weight="600" text-anchor="middle" letter-spacing="1">OPEN END</text>
+<text x="590" y="225" font-size="23" fill="#f3b868" font-weight="600" text-anchor="start" letter-spacing="0">02    /    After five transfers</text>
+<text x="601" y="291" font-size="17" fill="#eee8d9" font-weight="600" text-anchor="middle" letter-spacing="0">1</text>
+<rect x="632" y="261" width="300" height="48" rx="7" fill="#203342" stroke="#3d596b"/>
+<polyline points="626.00,271.00 932.00,271.00" fill="none" stroke="#87979c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="626.00,299.00 932.00,299.00" fill="none" stroke="#87979c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="632.00,264.00 632.00,306.00" fill="none" stroke="#ef8266" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="601" y="364" font-size="17" fill="#eee8d9" font-weight="600" text-anchor="middle" letter-spacing="0">2</text>
+<rect x="632" y="334" width="158" height="48" rx="7" fill="#203342" stroke="#3d596b"/>
+<polyline points="626.00,344.00 790.00,344.00" fill="none" stroke="#87979c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="626.00,372.00 790.00,372.00" fill="none" stroke="#87979c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="632.00,337.00 632.00,379.00" fill="none" stroke="#ef8266" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<rect x="650" y="339" width="55" height="38" rx="6" fill="#ef8266" stroke="#0b1824"/>
+<text x="677" y="365" font-size="21" fill="#0b1824" font-weight="700" text-anchor="middle" letter-spacing="0">2</text>
+<rect x="718" y="339" width="55" height="38" rx="6" fill="#eee8d9" stroke="#0b1824"/>
+<text x="745" y="365" font-size="21" fill="#0b1824" font-weight="700" text-anchor="middle" letter-spacing="0">4</text>
+<text x="601" y="437" font-size="17" fill="#eee8d9" font-weight="600" text-anchor="middle" letter-spacing="0">3</text>
+<rect x="632" y="407" width="158" height="48" rx="7" fill="#203342" stroke="#3d596b"/>
+<polyline points="626.00,417.00 790.00,417.00" fill="none" stroke="#87979c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="626.00,445.00 790.00,445.00" fill="none" stroke="#87979c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="632.00,410.00 632.00,452.00" fill="none" stroke="#ef8266" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<rect x="650" y="412" width="55" height="38" rx="6" fill="#f3b868" stroke="#0b1824"/>
+<text x="677" y="438" font-size="21" fill="#0b1824" font-weight="700" text-anchor="middle" letter-spacing="0">3</text>
+<rect x="718" y="412" width="55" height="38" rx="6" fill="#6acdc8" stroke="#0b1824"/>
+<text x="745" y="438" font-size="21" fill="#0b1824" font-weight="700" text-anchor="middle" letter-spacing="0">1</text>
+<polyline points="656.00,488.00 880.00,488.00 867.00,479.00" fill="none" stroke="#bdcbd1" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="880.00,488.00 867.00,497.00" fill="none" stroke="#bdcbd1" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="767" y="518" font-size="14" fill="#bdcbd1" font-weight="600" text-anchor="middle" letter-spacing="1">OPEN END</text>
+<text x="1097" y="225" font-size="23" fill="#f3b868" font-weight="600" text-anchor="start" letter-spacing="0">03    /    Dispatch order</text>
+<text x="1108" y="291" font-size="17" fill="#eee8d9" font-weight="600" text-anchor="middle" letter-spacing="0">1</text>
+<rect x="1139" y="261" width="300" height="48" rx="7" fill="#203342" stroke="#3d596b"/>
+<polyline points="1133.00,271.00 1439.00,271.00" fill="none" stroke="#87979c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="1133.00,299.00 1439.00,299.00" fill="none" stroke="#87979c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="1139.00,264.00 1139.00,306.00" fill="none" stroke="#ef8266" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<rect x="1157" y="266" width="55" height="38" rx="6" fill="#6acdc8" stroke="#0b1824"/>
+<text x="1184" y="292" font-size="21" fill="#0b1824" font-weight="700" text-anchor="middle" letter-spacing="0">1</text>
+<rect x="1225" y="266" width="55" height="38" rx="6" fill="#ef8266" stroke="#0b1824"/>
+<text x="1252" y="292" font-size="21" fill="#0b1824" font-weight="700" text-anchor="middle" letter-spacing="0">2</text>
+<rect x="1293" y="266" width="55" height="38" rx="6" fill="#f3b868" stroke="#0b1824"/>
+<text x="1320" y="292" font-size="21" fill="#0b1824" font-weight="700" text-anchor="middle" letter-spacing="0">3</text>
+<rect x="1361" y="266" width="55" height="38" rx="6" fill="#eee8d9" stroke="#0b1824"/>
+<text x="1388" y="292" font-size="21" fill="#0b1824" font-weight="700" text-anchor="middle" letter-spacing="0">4</text>
+<text x="1108" y="364" font-size="17" fill="#eee8d9" font-weight="600" text-anchor="middle" letter-spacing="0">2</text>
+<rect x="1139" y="334" width="158" height="48" rx="7" fill="#203342" stroke="#3d596b"/>
+<polyline points="1133.00,344.00 1297.00,344.00" fill="none" stroke="#87979c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="1133.00,372.00 1297.00,372.00" fill="none" stroke="#87979c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="1139.00,337.00 1139.00,379.00" fill="none" stroke="#ef8266" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="1108" y="437" font-size="17" fill="#eee8d9" font-weight="600" text-anchor="middle" letter-spacing="0">3</text>
+<rect x="1139" y="407" width="158" height="48" rx="7" fill="#203342" stroke="#3d596b"/>
+<polyline points="1133.00,417.00 1297.00,417.00" fill="none" stroke="#87979c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="1133.00,445.00 1297.00,445.00" fill="none" stroke="#87979c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="1139.00,410.00 1139.00,452.00" fill="none" stroke="#ef8266" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="1163.00,488.00 1387.00,488.00 1374.00,479.00" fill="none" stroke="#bdcbd1" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="1387.00,488.00 1374.00,497.00" fill="none" stroke="#bdcbd1" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="1274" y="518" font-size="14" fill="#bdcbd1" font-weight="600" text-anchor="middle" letter-spacing="1">OPEN END</text>
+<polyline points="67.00,583.00 1491.00,583.00" fill="none" stroke="#365463" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="83" y="649" font-size="16" fill="#6acdc8" font-weight="700" text-anchor="start" letter-spacing="2">TRANSFERS</text>
+<text x="139" y="702" font-size="15" fill="#bdcbd1" font-weight="400" text-anchor="middle" letter-spacing="0">01</text>
+<rect x="85" y="727" width="108" height="63" rx="11" fill="#173646" stroke="#42627a"/>
+<text x="139" y="766" font-size="22" fill="#eee8d9" font-weight="600" text-anchor="middle" letter-spacing="0">1 → 2</text>
+<text x="266" y="702" font-size="15" fill="#bdcbd1" font-weight="400" text-anchor="middle" letter-spacing="0">02</text>
+<rect x="212" y="727" width="108" height="63" rx="11" fill="#173646" stroke="#42627a"/>
+<text x="266" y="766" font-size="22" fill="#eee8d9" font-weight="600" text-anchor="middle" letter-spacing="0">1 → 3</text>
+<text x="393" y="702" font-size="15" fill="#bdcbd1" font-weight="400" text-anchor="middle" letter-spacing="0">03</text>
+<rect x="339" y="727" width="108" height="63" rx="11" fill="#173646" stroke="#42627a"/>
+<text x="393" y="766" font-size="22" fill="#eee8d9" font-weight="600" text-anchor="middle" letter-spacing="0">2 → 3</text>
+<text x="520" y="702" font-size="15" fill="#bdcbd1" font-weight="400" text-anchor="middle" letter-spacing="0">04</text>
+<rect x="466" y="727" width="108" height="63" rx="11" fill="#173646" stroke="#42627a"/>
+<text x="520" y="766" font-size="22" fill="#eee8d9" font-weight="600" text-anchor="middle" letter-spacing="0">1 → 2</text>
+<text x="647" y="702" font-size="15" fill="#bdcbd1" font-weight="400" text-anchor="middle" letter-spacing="0">05</text>
+<rect x="593" y="727" width="108" height="63" rx="11" fill="#173646" stroke="#42627a"/>
+<text x="647" y="766" font-size="22" fill="#eee8d9" font-weight="600" text-anchor="middle" letter-spacing="0">1 → 2</text>
+<text x="774" y="702" font-size="15" fill="#bdcbd1" font-weight="400" text-anchor="middle" letter-spacing="0">06</text>
+<rect x="720" y="727" width="108" height="63" rx="11" fill="#173646" stroke="#42627a"/>
+<text x="774" y="766" font-size="22" fill="#eee8d9" font-weight="600" text-anchor="middle" letter-spacing="0">3 → 1</text>
+<text x="901" y="702" font-size="15" fill="#bdcbd1" font-weight="400" text-anchor="middle" letter-spacing="0">07</text>
+<rect x="847" y="727" width="108" height="63" rx="11" fill="#173646" stroke="#42627a"/>
+<text x="901" y="766" font-size="22" fill="#eee8d9" font-weight="600" text-anchor="middle" letter-spacing="0">2 → 3</text>
+<text x="1028" y="702" font-size="15" fill="#bdcbd1" font-weight="400" text-anchor="middle" letter-spacing="0">08</text>
+<rect x="974" y="727" width="108" height="63" rx="11" fill="#173646" stroke="#42627a"/>
+<text x="1028" y="766" font-size="22" fill="#eee8d9" font-weight="600" text-anchor="middle" letter-spacing="0">2 → 1</text>
+<text x="1155" y="702" font-size="15" fill="#bdcbd1" font-weight="400" text-anchor="middle" letter-spacing="0">09</text>
+<rect x="1101" y="727" width="108" height="63" rx="11" fill="#173646" stroke="#42627a"/>
+<text x="1155" y="766" font-size="22" fill="#eee8d9" font-weight="600" text-anchor="middle" letter-spacing="0">3 → 2</text>
+<text x="1282" y="702" font-size="15" fill="#bdcbd1" font-weight="400" text-anchor="middle" letter-spacing="0">10</text>
+<rect x="1228" y="727" width="108" height="63" rx="11" fill="#173646" stroke="#42627a"/>
+<text x="1282" y="766" font-size="22" fill="#eee8d9" font-weight="600" text-anchor="middle" letter-spacing="0">3 → 1</text>
+<text x="1409" y="702" font-size="15" fill="#bdcbd1" font-weight="400" text-anchor="middle" letter-spacing="0">11</text>
+<rect x="1355" y="727" width="108" height="63" rx="11" fill="#173646" stroke="#42627a"/>
+<text x="1409" y="766" font-size="22" fill="#eee8d9" font-weight="600" text-anchor="middle" letter-spacing="0">2 → 1</text>
+<text x="85" y="853" font-size="21" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">Take the wagon nearest the open end. Select its destination. Choosing the same line twice cancels the pickup. Each short siding</text>
+<text x="85" y="885" font-size="21" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">accepts two wagons. The stamp counts stay legible without colour.</text>
+</svg>

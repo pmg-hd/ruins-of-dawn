@@ -25,7 +25,7 @@ The chapter cards locate an event in Kaia's life. The player chooses the order i
 | `necropolis` · 03 · The Weight of Noon | The restored needle casts a shadow across four grooves. Follow that count from the balance hall through a flooded gallery to a buried barge. | Seat the obsidian oar and launch the solar barque. Two little suns. |
 | `pass` · 04 · The Thawing Choir | Turn the four elbows, repair a linked loom and balance two interdependent bellows above the hot spring. | Ride the cable to the chimes. Sort four bells and call the white crane. Two little suns. |
 | `lagoon` · 05 · Houses of Air | Exchange the shoals, follow a broken score, recover air at customs and route a pearl through a tilted lock. | Align the lighthouse, leap across the breakwater and call the whale with the keeper’s horn. Two little suns. |
-| `mine` · 06 · The Last Ore Train | Clear the sump, align two turnouts and ring the assay bell with the test tub. | Release the freight car and close the hoist jaw. Take the copper stamp and punch out. Two little suns. |
+| `mine` · 06 · The Last Ore Train | Weigh five skips, cut the key, dive through the sump and rebuild the ore train. Read the rear signals in the silver. | Use the freight car or the trestle. Bring the steam needle to three marks and board the moving engine. Two little suns. |
 | `keep` · 07 · The Castle That Turns | Call the rotating oak span from either court. Open both shields, ratchet the bench through the gallery and dock the falcon. | Take the ivory rook and swing out through the breach. |
 | `basalt` · 08 · Black Glass Island | Fill the header tank, fit the rib and quench three plates. | Cross the causeway and take the black glass lens to the launch. Two little suns. |
 | `orrery` · 09 · The Sky in Pieces | Measure four units of water, lock the crescent and aim the two mirrors. | Read the score, seat the weights and line up the bird. Cross the rising disks and fly the astrolabe home. Two little suns. |
@@ -58,7 +58,7 @@ Run `python validate.py`, `python validate_world.py` and `python validate_layout
 | [03 · The Weight of Noon](levels/03.md) | Dune necropolis / wind, stone and groundwater | 18 | 1,112 m | 35 m |
 | [04 · The Thawing Choir](levels/04.md) | High pass / alpine thaw | 14 | 856 m | 56 m |
 | [05 · Houses of Air](levels/05.md) | Drowned harbor / tidal limestone | 14 | 973 m | 25 m |
-| [06 · The Last Ore Train](levels/06.md) | Copper gorge / broken strata | 14 | 2,092 m | 50 m |
+| [06 · The Last Ore Train](levels/06.md) | Copper gorge / broken strata | 14 | 990 m | 35 m |
 | [07 · The Castle That Turns](levels/07.md) | Sea cliffs / split limestone keep | 14 | 2,217 m | 57 m |
 | [08 · Black Glass Island](levels/08.md) | Ash coast / basalt terraces | 14 | 1,932 m | 101 m |
 | [09 · The Sky in Pieces](levels/09.md) | Cloud ridge / mirrored terraces | 14 | 785 m | 54 m |
@@ -106,7 +106,7 @@ Measure the current controller at 30 and 60 fps, with touch, keyboard and pad. L
 | 03 | Offset the C trench swing away from the darts. Park the H ring beyond the curved bow. | The breathing statue has a dry chin ledge above both water states. |
 | 04 | Align D downwind. At H start the lull with the bell, visible cloth and a swinging weight. | A single kitchen dive links two warm surfaces. No freezing or stamina penalty. |
 | 05 | The rope leaves K for the west side of D. Recover below the tow line or the broken quay by climbing the striped face from the lower deck. | Verify that the shift at F changes the breathing space beneath customs. Revisit the school and both side chambers at low tide. |
-| 06 | Mechanically lock the crane before it can be targeted. A bucket at H rests against a bumper. | Show the pump wheel through the clear side of the rail bed. Leave a permanent ladder at low water. |
+| 06 | Fix the load to the moving traverser and save the resulting order. Keep the closed washery above the reach of both rescue ladders. | Compare the air pocket above the waterline before and after pumping. Walk the trestle both ways and let the engine enter the tunnel. |
 | 07 | Use the banner crossbar above the cases. At H the perch projects outside the battlement. | Keep an air gap behind the tomb. Surface before turning the key. |
 | 08 | Place the D hook on the frame, clear of the hammer. F starts on the last cold rib. | Separate the sea cave and hot runoff with continuous rock. No ambiguous swimmable lava. |
 | 09 | Check both balcony swings at E, the roof recovery at F and the landing after the third disk at H. | Test both mirror faces on low detail. Use the shape of each receiver and the locking pins as additional cues. |

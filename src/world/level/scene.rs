@@ -217,7 +217,8 @@ impl World {
         let door = Cone::through_the_door(eye);
         // A second view through the silver sees masonry behind Kaia.
         // Reuse the same draws, including objects outside the player frustum.
-        f.mirror = self.level.instruments.as_ref().and_then(|i| i.reflection(&self.state.optics, eye));
+        f.mirror = self.level.instruments.as_ref().and_then(|i| i.reflection(&self.state.optics, eye))
+            .or_else(|| self.level.stock.as_ref().and_then(|stock| stock.plant.reflection(eye)));
         let reflected = f.mirror.map(|m| {
             let n = m.rotation * -Vec3::Z;
             let eye = eye - 2. * n * (eye - m.center).dot(n);
@@ -294,15 +295,20 @@ impl World {
 
     fn paint_machinery(&self, f: &mut Frame, near: &impl Fn(Vec3, f32) -> bool) {
         let (s, t) = (&self.scene, self.state.time);
+        if self.level.stock.is_some() { self.state.traffic.exhaust(t, f); }
         let mut put = |mesh: MeshId, at: Vec3, rot: Quat| f.draws.push(Draw::new(mesh, Mat4::from_rotation_translation(rot, at)));
         if let Some((_, model)) = self.level.well {
             put(s.models[model], Vec3::Y * super::roots::water_offset(self.state.well_time), Quat::IDENTITY);
         }
         if let Some(stock) = &self.level.stock {
+            stock.plant.draw(&self.state.traffic, t, &self.state.flags, |id,p,q| put(s.models[id],p,q));
+            if let Some(m) = f.mirror { put(s.models[stock.plant.silver], m.center, m.rotation); }
             put(s.models[stock.cart], self.state.traffic.car(&self.state.flags), super::mine::heading());
             put(s.models[stock.tub], self.state.traffic.tub(), Quat::IDENTITY);
             put(s.models[stock.tub], self.state.traffic.empty(&self.state.flags), Quat::IDENTITY);
-            put(s.models[stock.cage.model], self.state.traffic.cage(stock), Quat::IDENTITY);
+            for (i,cage) in stock.cages.iter().enumerate(){
+                put(s.models[cage.model], self.state.traffic.platform(cage,i), Quat::IDENTITY);
+            }
         }
         if let Some(molds) = &self.level.molds {
             molds.pose(&self.state.kiln, t, &self.state.flags, |id, p, q| put(s.models[id], p, q));
@@ -316,7 +322,7 @@ impl World {
         if let Some(port) = &self.level.shoal {
             port.draw(&self.state.tide, t, &self.state.flags, |id, p, q| put(s.models[id], p, q));
         }
-        if matches!(self.level.chapter, Chapter::Necropolis | Chapter::Pass | Chapter::Lagoon) {
+        if matches!(self.level.chapter, Chapter::Necropolis | Chapter::Pass | Chapter::Lagoon | Chapter::Mine) {
             let p = f.camera.eye;
             if let Some((i, b)) = self.level.pools.iter().enumerate().min_by(|(_,a), (_,b)| {
                 let gap = |box_: &super::build::Aabb| p.distance_squared(p.clamp(box_.lo, box_.hi));
