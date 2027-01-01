@@ -12,7 +12,7 @@ On desktop, run `cargo test --locked --lib bot_canopy_voyage -- --ignored --noca
 | [02](02.txt) | `bot_marenza_voyage` | Towpath, sail, choir, weapon drop, mooring and page aboard the Aurora. | 3 |
 | [03](03.txt) | `bot_noon_voyage` | Crane, jackal court, needle, balance, reservoirs and eclipse. Return from the barque for the shelf and niche. | 2 |
 | [04](04.txt) | `bot_pass_voyage` | The hot spring comes first on the sheltered route. SUNS=1 starts at the loom. SUNS=2 returns on the cable with the chime and makes a round trip to the ice shelf. MISS=1 recovers after the broken span and a missed swing. | 2 |
-| [05](05.txt) | `bot_lagoon_voyage` | Restore the reserve and test the check valve. The second route dives under the stall and visits the bell cup. | 2 |
+| [05](05.txt) | `bot_lagoon_voyage` | Trade fish, shift two caissons, play the missing note, lower customs and answer the whale. SUNS=1 reverses mistakes on the sign, the shells, the valves and the pearl. SUNS=2 takes the broken roof and the drain, doubles back to the mill and opens the beacon return. MISS=1 recovers at the tow line and the breakwater. | 2 |
 | [06](06.txt) | `bot_mine_voyage` | The freight ride and the walking trestle share a receiver. Try a failed switch, recall and an overshoot. | 2 |
 | [07](07.txt) | `bot_keep_voyage` | The west and east approaches run in opposite orders. Pass under the tomb, ring the bell and cross the ratchet before moving the bench again. | 2 |
 | [08](08.txt) | `bot_basalt_voyage` | Quench after the third bell. The return tests recycling and takes the chimney and brine paths. | 2 |
@@ -33,6 +33,7 @@ The Windows controller runs below finished with zero deaths. Times are simulatio
 | 02 | 725.9 | 925.0 | 4.9 |
 | 03 | 577.7 | 697.9 | 7.3 |
 | 04 | 436.1 | 569.4 | 7.6 |
+| 05 | 500.0 | 699.5 | 9.2 |
 | 06 | 512.6 | 557.8 | 2.5 |
 | 08 | 496.2 | 538.3 | 2.3 |
 | 09 | 410.2 | 485.5 | 8.2 |
@@ -77,6 +78,21 @@ cargo test --locked --release bot_marenza_voyage -- --ignored --nocapture
 
 Inspect the full-size stills and each `*-sequence.png` in reading order. A sheet starts at its named shot, then samples the follow camera every six simulation ticks for up to 3.6 seconds. The last cells can be empty if the expedition ends early. Overlapping sequences share the same frame. Misspelled or skipped markers fail the check. Clear `STRIPS` for stills only and clear both `STRIPS` and `SHOTS` to repeat just the controller run.
 
+### Motion review
+
+For an optional silent H.264 recording, install FFmpeg with libx264 on PATH and point `SHOTS` at a fresh directory. List the starting markers and the number of whole seconds to record after each one in `VOYAGE_CLIPS`. For example, from a clean PowerShell session:
+
+```powershell
+$env:SHOTS = 'target/orrery/review-take-01'
+$env:PLAY_LANG = 'es-419'
+$env:SUNS = '2'
+$env:VOYAGE_CLIPS = 'reflection:12,upper:5,dawn:21'
+cargo test --release --locked --lib bot_orrery_voyage -- --ignored --nocapture
+Remove-Item Env:VOYAGE_CLIPS,Env:SHOTS,Env:PLAY_LANG,Env:SUNS
+```
+
+Open `09-playtest.mp4` next to the stills. The game renders the actual camera and HUD on alternate simulation ticks, yielding 30 frames per second at normal speed. The encoder joins the selected intervals in route order, merges overlaps and stops at the end of play. Missing markers fail the run. The ordinary test suite and level checker do not require FFmpeg.
+
 | Switch | Check |
 | --- | --- |
 | `SUNS=0` through `3` | Sail directly or return from the chart table for one, two or three suns. In the Necropolis use 0–2. Choose markers on the selected branch. |
@@ -107,8 +123,6 @@ The roof test sweeps release ticks 18 through 125 at −15°, 0° and +15°. It 
 
 Run `python tools/check_level.py 04 --full` for [The Thawing Choir](../levels/04.md). At `cloister` both branches should be recognisable. Check the four pipe ends at `kindle`, then read the same cloth marks from above and behind the shuttles. In the water, compare the two return dives and verify that each staggered lintel leaves a breath of air in the middle chamber. The empty cable car must return when called from the high side. At `call`, stop touching the controls until the crane banks. Repeat with reduced motion and check the silhouette against the glacier.
 
-Houses of Air took 535.2 s and 603.3 s in the controller runs. Both returned with the compass. The longest continuous dive was 3.6 s. The alternate route also reopens the market line before the lock seals.
-
 The Castle That Turns took 572.6 s west first and 706.6 s east first. The second run collected both suns, crossed the service bridge and recalled the deck from the stag side. Both unlocked the north ratchet and left with the rook.
 
 ## What to look for
@@ -116,3 +130,5 @@ The Castle That Turns took 572.6 s west first and 706.6 s east first. The second
 Turn back after every interaction. Keep the camera's orbit clear of signs, pillars and the back of a door. Check a missed landing in both directions. Watch the aiming shoulder as enemies enter view. In water, test the whole opening at different angles and make sure the object being used cannot block its own interaction ray.
 
 Check puzzle views at walking speed and again after stopping. Approach a treadle from the side, pause without moving the stick and check whether the last step cancelled the view. Compare two wrong answers from the same camera. When a frame fails, repeat that named window after the change. Preserve the gate checks, collision tests and secret count. A successful controller run demonstrates that the route works. First-clear time and discovery still need fresh players.
+
+Run `python tools/check_level.py 05 --full` for [Houses of Air](../levels/05.md). Compare the first sun below the hull with the dry return to the mill. At `shoal` check the raised fish and their destinations, then count the two fish at `primer`. Read the broken medallion at `echo`. Compare the high and low water lines at `draining` and `pocket`. The handrail of the lock should leave the second side passage clear. Watch the pearl fall through a correct path and spill down a wrong one. At the breakwater walk off the front, climb back up and finish the jumps. The whale and calf must be visible from both the moving and still cameras.

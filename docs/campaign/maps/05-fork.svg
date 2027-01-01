@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1560 779" width="1560" height="779" font-family="Segoe UI, Arial, sans-serif"><title>What the sea gives back</title><desc>Customs and dry returns    /    D, F and O</desc>
+<rect x="0" y="0" width="1560" height="779" rx="0" fill="#0b1824" stroke="none"/>
+<text x="48" y="53" font-size="16" fill="#6acdc8" font-weight="700" text-anchor="start" letter-spacing="2">05    /    HOUSES OF AIR</text>
+<text x="48" y="108" font-size="39" fill="#eee8d9" font-weight="600" text-anchor="start" letter-spacing="0">What the sea gives back</text>
+<text x="1509" y="99" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="end" letter-spacing="0">Customs and dry returns    /    D, F and O</text>
+<polyline points="48.00,137.00 1512.00,137.00" fill="none" stroke="#324452" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="88" y="214" font-size="23" fill="#eee8d9" font-weight="600" text-anchor="start" letter-spacing="0">Flooded</text>
+<rect x="88" y="315.25" width="623" height="221.5" rx="0" fill="#155473" stroke="none"/>
+<rect x="299" y="253" width="201" height="77.5" rx="0" fill="#81664a" stroke="none"/>
+<rect x="234" y="228" width="58" height="203.75" rx="0" fill="#c78c57" stroke="none"/>
+<rect x="506" y="228" width="58" height="203.75" rx="0" fill="#c78c57" stroke="none"/>
+<polyline points="88.00,315.25 711.00,315.25" fill="none" stroke="#6acdc8" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="93" y="297.25" font-size="17" fill="#6acdc8" font-weight="400" text-anchor="start" letter-spacing="0">7.51 m</text>
+<polyline points="88.00,537.00 711.00,537.00" fill="none" stroke="#bdcbd1" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="116.00,387.00 215.00,472.00 306.00,472.00 393.00,433.00 486.00,470.00 583.00,470.00 691.00,385.00" fill="none" stroke="#f3b868" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="816" y="214" font-size="23" fill="#eee8d9" font-weight="600" text-anchor="start" letter-spacing="0">Air supply restored</text>
+<rect x="816" y="382.75" width="623" height="154.0" rx="0" fill="#155473" stroke="none"/>
+<rect x="1027" y="253" width="201" height="77.5" rx="0" fill="#81664a" stroke="none"/>
+<rect x="962" y="228" width="58" height="203.75" rx="0" fill="#c78c57" stroke="none"/>
+<rect x="1234" y="228" width="58" height="203.75" rx="0" fill="#c78c57" stroke="none"/>
+<polyline points="816.00,382.75 1439.00,382.75" fill="none" stroke="#6acdc8" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="821" y="364.75" font-size="17" fill="#6acdc8" font-weight="400" text-anchor="start" letter-spacing="0">4.81 m</text>
+<polyline points="816.00,537.00 1439.00,537.00" fill="none" stroke="#bdcbd1" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="844.00,387.00 943.00,472.00 1034.00,472.00 1121.00,390.25 1214.00,470.00 1311.00,470.00 1419.00,385.00" fill="none" stroke="#f3b868" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="1127" y="361.5" font-size="18" fill="#eee8d9" font-weight="600" text-anchor="middle" letter-spacing="0">Air</text>
+<circle cx="213" cy="638" r="22" fill="#0b1824" stroke="#f3b868" stroke-width="2.5"/>
+<text x="213" y="645" font-size="20" fill="#f3b868" font-weight="700" text-anchor="middle" letter-spacing="0">D</text>
+<text x="213" y="703" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="middle" letter-spacing="0">Mill</text>
+<polyline points="305.00,638.00 720.00,638.00" fill="none" stroke="#6acdc8" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="9 7"/>
+<circle cx="775" cy="638" r="22" fill="#0b1824" stroke="#f3b868" stroke-width="2.5"/>
+<text x="775" y="645" font-size="20" fill="#f3b868" font-weight="700" text-anchor="middle" letter-spacing="0">F</text>
+<text x="775" y="703" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="middle" letter-spacing="0">Customs</text>
+<polyline points="867.00,638.00 1282.00,638.00" fill="none" stroke="#6acdc8" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="9 7"/>
+<circle cx="1337" cy="638" r="22" fill="#0b1824" stroke="#f3b868" stroke-width="2.5"/>
+<text x="1337" y="645" font-size="20" fill="#f3b868" font-weight="700" text-anchor="middle" letter-spacing="0">O</text>
+<text x="1337" y="703" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="middle" letter-spacing="0">Beacon</text>
+</svg>

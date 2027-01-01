@@ -1,235 +1,395 @@
-# Movement, interaction and combat only. SUNS selects the route.
-wait 180
-branch 2
-go 46.00 5.00
-dive 39.00 5.00
-wait 110
-go 33.00 5.00
-go 31.00 5.00
-go 36.00 5.00
-dive 44.50 5.00
-wait 110
-go 50.00 5.00
-go 65.00 5.00
-branch 02
-# AB
-go 75.17 30.67
-go 85.33 56.33
-go 95.50 82.00
-go 105.67 107.67
-go 115.83 133.33
-go 126.00 159.00
-branch 2
-go 107.00 159.00
-dive 100.00 159.00
-wait 110
-go 94.00 159.00
-go 92.00 159.00
-go 97.00 159.00
-dive 105.50 159.00
-wait 110
-go 111.00 159.00
-go 126.00 159.00
-branch 02
-# BJ
-go 144.17 136.00
-go 162.33 113.00
-go 180.50 90.00
-go 198.67 67.00
-go 216.83 44.00
-go 235.00 21.00
-go 235.00 16.75
-use 80
+# The whale harbour. Follow the openings under the keels.
+wait 284
+shot arrival
+go 10 -63
+shot keel
+go 10 -49
+go 10 -45
+dive 10 -30.5 @94=hull
+wait 138
+shot breath
+branch 12
+go 22 -31
+dive 34 -31 @72=till
+wait 133
+go 44 -31
+go 47.7 -31
+shot coin
+go 39 -31
+dive 22 -31
+wait 137
+go 10 -31
+branch 012
+go 7.5 -31
+dive 7.5 -21.83 @81=port
+wait 118
+go 10 -12
+fight 475 @31=crab
+go 10 0
+face 55 -27 0
+shot market
+go -4 0
+go -22 0
+go -36 0
+go -42 0
+face 56 -42 9
+shot sign
+branch 12
+go -45.06 4.32
+use 65
+use 65
+go -42 4.32
+use 65
+use 65
+branch 012
+go -45.06 4.32
+use 65
+go -38.94 4.32
+use 65
+use 65
+go -45.06 4.32
+use 65
+use 65 @42=shoal
+use 65
+go -38.94 4.32
+use 65
+use 65
+use 65
+go -45.06 4.32
+use 65
+use 65
+use 65
+go -38.94 4.32
+use 65
+use 65
+go -45.06 4.32
+use 65
 check JarVent
-go 235.00 21.00
-# JC
-go 254.40 39.60
-go 273.80 58.20
-go 293.20 76.80
-go 312.60 95.40
-go 332.00 114.00
-go 313.00 114.00
-dive 306.00 114.00
-wait 110
-go 300.00 114.00
-go 298.75 114.00
-use 80
+shot switch
+go -52 2.1
+go -59 3.3
+shot baths
+dive -77.5 3.3 @149=glaze
+wait 154
+go -77.5 -3.3
+dive -88.5 -3.3 @119=shell
+wait 122
+go -100 0
+go -112 0
+go -117 0
+use 122
 check BathShutter
-go 303.00 114.00
-dive 311.50 114.00
-wait 110
-go 317.00 114.00
-go 332.00 114.00
-branch 0
-# CK
-go 338.00 144.33
-go 344.00 174.67
-go 350.00 205.00
+go -112 0
+go -112 24.13
+shot split
+branch 01
+go -109 24.44
+go -109 28
+go -109 47
+go -109 55
 branch 2
-go 344.55 115.60
-go 352.74 136.38
-go 356.70 156.40
-go 360.66 176.42
-go 361.00 198.75
-go 350.00 205.00
-branch 02
-go 354.25 205.00
-use 80
+go -114.81 24.46
+go -115 36
+go -115 37.72
+jump -114.72 42.05
+go -114.72 43.06
+jump -115 47.43
+go -115 53
+branch 012
+fight 516 @42=spearfish
+go -112 64
+go -112 69
+use 109
 check Towline
-go 350.00 205.00
-# KD
-go 331.46 218.53
-go 312.91 232.05
-swing 302.49 239.65
-go 283.75 253.33
-go 265.00 267.00
-go 265.00 271.25
-use 80
+go -106 64
+go -88 64
+go -76.87 64
+shot tow
+miss
+go -74.46 64
+wait 136
+landed 11.43
+shot missed
+go -77.72 64
+wait 105
+landed 16
+go -78.85 64
+go -76.87 64
+branch 012
+swing -64.68 64
+go -52 64
+fight 521
+go -42 64
+shot mill
+go -42 57.07
+go -37.68 57.07
+go -37.68 58.54
+face 42 -37.68 76
+use 26
+hold 427 -37.68 76 @163=caisson
+use 109
+absent Diversion
+go -42 65
+go -42 71.17
+go -46.32 71.17
+go -46.32 69.46
+face 42 -46.32 53
+use 26
+hold 428 -46.32 53
+use 128
 check Diversion
-go 265.00 267.00
-# DB
-go 241.83 249.00
-go 218.67 231.00
-go 195.50 213.00
-go 172.33 195.00
-go 149.17 177.00
-go 126.00 159.00
-# BL
-go 105.25 174.00
-go 84.50 189.00
-go 63.75 204.00
-go 43.00 219.00
-go 38.75 219.00
-use 80
+shot current
+go -42 64
+go -27 64
+go -10 64
+go 10 64
+go 10 44
+go 10 31
+go 10 0
+go 26 0
+go 49 0
+go 59 0
+shot ferry
+go 64 0
+use 103
 check FerryRudder
-go 43.00 219.00
-# LE
-go 41.75 243.75
-go 40.50 268.50
-go 39.25 293.25
-go 38.00 318.00
-go 19.00 318.00
-dive 12.00 318.00
-wait 110
-go 6.00 318.00
-go 4.75 318.00
-use 80
+go 59 0
+go 59 12
+shot school
+go 55.29 17
+dive 55.29 38 @131=whale
+wait 197 @98=primer
+face 46 52.86 44
+shot reprise
+go 62.91 38
+dive 62.91 50.44 @134=desks
+wait 151
+go 59 62
+go 59 71
+face 53 59 85
+shot lesson
+branch 12
+go 55.94 79.32
+use 65
+go 59 79.32
+use 65
+branch 012
+go 62.06 79.32
+use 65 @40=echo
+go 55.94 79.32
+use 65
+go 59 79.32
+use 65
+go 55.94 79.32
+use 65
+go 62.06 79.32
+use 65
 check SchoolBell
-go 9.00 318.00
-dive 17.50 318.00
-wait 110
-go 23.00 318.00
-go 38.00 318.00
-branch 0
-# EM
-go 63.33 328.33
-go 88.67 338.67
-go 114.00 349.00
-go 139.33 359.33
-go 164.67 369.67
-go 190.00 380.00
+branch 01
+go 69 77
+go 69 86.81
+go 63.54 86.81
+go 60.61 86.68
+go 59.25 86.81
+go 59 104
+go 59 120
+go 59 137
+go 41 137
 branch 2
-go 50.00 309.00
-go 81.00 303.00
-go 100.00 303.00
-dive 107.00 303.00
-wait 110
-go 113.00 303.00
-go 116.00 303.00
-go 137.67 324.67
-go 159.33 346.33
-go 181.00 368.00
-go 190.00 380.00
-branch 02
-go 190.00 375.75
-use 80
+go 59 77
+go 46 77
+go 44 80
+go 44 86.95
+go 44 92
+dive 44 108 @141=drain
+wait 125
+go 44 120
+go 44 137
+branch 012
+go 34 137
+fight 522 @30=lion
+go 24 137
+go 24 142
+use 105
 check ReserveFeed
-go 190.00 380.00
-# MF
-go 218.43 366.43
-go 246.86 352.86
-go 275.29 339.29
-go 303.71 325.71
-go 332.14 312.14
-go 360.57 298.57
-go 389.00 285.00
-branch 2
-go 389.00 280.75
-use 80
-check MarketClosed
-go 389.00 285.00
-branch 02
-go 384.00 280.75
-use 80
-check VentClosed
-go 389.00 285.00
-go 394.00 280.75
-use 80
-check ArchFeed
-go 389.00 285.00
-branch 2
+go 24 137
+go 0 137
+shot shells
+go -24 137
+go -42 137
+face 60 -42 146
+shot valves
+branch 12
+go -42 141.32
+use 65
+go -38.94 141.32
+use 65
+go -45.06 141.32
+use 65
 absent AirLock
-go 389.00 280.75
-use 80
-go 389.00 285.00
-branch 02
+shot leak
+go -42 141.32
+use 285
+branch 0
+go -45.06 141.32
+use 79
+go -38.94 141.32
+use 280 @131=draining
+branch 012
 check AirLock
-shot plaza
-# FN
-go 413.80 294.80
-go 438.60 304.60
-go 463.40 314.40
-go 488.20 324.20
-go 513.00 334.00
-go 513.00 338.25
-use 80
+go -50 138
+go -56 137
+shot lock
+go -60 139.4
+dive -78.5 139.4 @118=customs
+wait 153
+shot pocket
+go -78.5 134.8
+dive -88.72 134.8
+wait 135
+go -101 137
+fight 498
+go -113 137
+go -118 137
+use 126
 check TailPin
-go 513.00 334.00
-# NG
-go 520.40 308.60
-go 527.80 283.20
-go 535.20 257.80
-go 542.60 232.40
-go 550.00 207.00
-go 569.00 207.00
-dive 576.00 207.00
-wait 110
-go 582.00 207.00
-go 583.25 207.00
-use 80
-check PearlWeight
+go -113 137
 branch 2
-go 582 207
-go 582 210
-go 582 207
-branch 02
-go 579.00 207.00
-dive 570.50 207.00
-wait 110
-go 565.00 207.00
-go 550.00 207.00
-# GO
-go 531.60 187.00
-go 513.20 167.00
-go 494.80 147.00
-go 476.40 127.00
-go 458.00 107.00
-go 458.00 102.75
-use 80
+# Return through a working lock at the lower tide. Rest under the roof.
+go -103 137
+go -94 134.8
+dive -78.5 134.8 @111=homeward
+wait 179
+shot reserve
+go -78.5 139.4
+dive -68.34 139.4
+wait 138
+go -56 137
+go -42 137
+go -42 122
+shot stair
+go -42 101
+go -42 83
+go -42 64
+shot loop
+go -42 89
+go -42 109
+go -42 137
+go -56 137
+go -61.5 139.4
+dive -78.5 139.4
+wait 172
+go -78.5 134.8
+dive -88.72 134.8
+wait 152
+go -101 137
+go -113 137
+branch 012
+go -113 149
+go -115.41 153.3
+dive -115.41 169.34 @140=chain
+wait 147
+branch 2
+go -97 170.8
+dive -88.1 170.8
+wait 131
+go -76 170.8
+go -72.3 170.8
+shot pearl
+go -81 170.8
+dive -99 170.8
+wait 139
+branch 012
+go -109.62 170.8
+dive -109.62 180.96
+wait 131
+go -113 193
+go -113 207
+face 62 -113 217
+shot cup
+branch 12
+go -113 211.32
+use 272 @133=spill
+absent PearlWeight
+branch 012
+go -119.12 211.32
+use 65
+go -106.88 211.32
+use 65
+go -113 211.32
+use 322 @136=ball
+check PearlWeight
+go -103 208
+go -89 207
+go -65 207
+go -52 207
+fight 513
+go -42 207
+branch 2
+go -42 194
+go -42 174
+shot down
+go -42 150
+go -50 149
+go -50 137
+go -42 137
+shot square
+go -50 137
+go -50 150
+go -42 150
+go -42 177
+go -42 197
+go -42 207
+branch 012
+face 64 -42 217
+shot iris
+go -38.94 211.32
+use 65 @40=lens
+use 65
+use 65
+go -42 211.32
+use 65
+use 65
+go -45.06 211.32
+use 65
+use 65
+use 65
 check BeaconLatch
-go 458.00 107.00
-# OH
-go 481.40 90.60
-go 504.80 74.20
-go 528.20 57.80
-go 551.60 41.40
-go 575.00 25.00
-go 575.00 29.25
-use 80
+go -33 207
+go -18 207
+go -3 207
+shot breakwater
+go 4.54 207
+miss
+go 6.58 207
+wait 138
+landed 20.61
+shot surf
+go 3.65 207
+wait 105
+landed 27
+go 2.12 207
+go 4.54 207
+branch 012
+jump 9.84 207
+go 10.94 207
+jump 15.95 207.66
+go 16.91 207.66
+jump 21.9 206.65
+go 22.86 206.65
+jump 27.48 207
+go 38 207
+go 40 207
+use 104
 check Compass
-go 575.00 25.00
-go 592.35 25.00
-swing 605.20 25.00
-go 611.25 25.00
-shot door
-use 90
+shot compass
+go 45 207
+go 45 215.2
+use 119
+wait 102
+shot breach
+wait 114
+shot sky
+wait 137
+shot dive
+wait 174

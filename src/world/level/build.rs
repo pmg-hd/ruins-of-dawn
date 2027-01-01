@@ -462,9 +462,38 @@ pub enum Flag {
     BellRankFour,
     BellRankEight,
     BellRankSixteen,
+    ShoalBit0,
+    ShoalBit1,
+    ShoalBit2,
+    ShoalBit3,
+    ShoalBit4,
+    ShoalBit5,
+    ShoalBit6,
+    ShoalBit7,
+    ShoalBit8,
+    ShoalBit9,
+    ShoalBit10,
+    ShoalBit11,
+    ShoalBit12,
+    ShoalBit13,
+    ShoalBit14,
+    ShoalBit15,
+    LessonBit0,
+    LessonBit1,
+    LessonBit2,
+    KeelBit0,
+    KeelBit1,
+    KeelBit2,
+    KeelBit3,
+    LampBit0,
+    LampBit1,
+    LampBit2,
+    LampBit3,
+    LampBit4,
+    LampBit5,
 }
 impl Flag {
-    pub const ALL: [Flag; 253] = [
+    pub const ALL: [Flag; 282] = [
         Flag::ClearingWon,
         Flag::WestSeal,
         Flag::EastSeal,
@@ -718,6 +747,35 @@ impl Flag {
         Flag::BellRankFour,
         Flag::BellRankEight,
         Flag::BellRankSixteen,
+        Flag::ShoalBit0,
+        Flag::ShoalBit1,
+        Flag::ShoalBit2,
+        Flag::ShoalBit3,
+        Flag::ShoalBit4,
+        Flag::ShoalBit5,
+        Flag::ShoalBit6,
+        Flag::ShoalBit7,
+        Flag::ShoalBit8,
+        Flag::ShoalBit9,
+        Flag::ShoalBit10,
+        Flag::ShoalBit11,
+        Flag::ShoalBit12,
+        Flag::ShoalBit13,
+        Flag::ShoalBit14,
+        Flag::ShoalBit15,
+        Flag::LessonBit0,
+        Flag::LessonBit1,
+        Flag::LessonBit2,
+        Flag::KeelBit0,
+        Flag::KeelBit1,
+        Flag::KeelBit2,
+        Flag::KeelBit3,
+        Flag::LampBit0,
+        Flag::LampBit1,
+        Flag::LampBit2,
+        Flag::LampBit3,
+        Flag::LampBit4,
+        Flag::LampBit5,
     ];
     pub fn of(chapter: Chapter) -> impl Iterator<Item = Flag> {
         Self::ALL.into_iter().filter(move |f| *f == Flag::RelicTaken || f.chapter() == chapter)
@@ -737,11 +795,16 @@ impl Flag {
             f if f <= Flag::Compass => Chapter::Lagoon,
             f if f <= Flag::IvoryRook => Chapter::Keep,
             f if f <= Flag::RedHalf => Chapter::Necropolis,
-            _ => Chapter::Pass,
+            f if f <= Flag::BellRankSixteen => Chapter::Pass,
+            _ => Chapter::Lagoon,
         }
     }
     pub fn done_by(self) -> u32 {
         match self {
+            Flag::ShoalBit0 | Flag::ShoalBit1 | Flag::ShoalBit2 | Flag::ShoalBit3 | Flag::ShoalBit4 | Flag::ShoalBit5 | Flag::ShoalBit6 | Flag::ShoalBit7 | Flag::ShoalBit8 | Flag::ShoalBit9 | Flag::ShoalBit10 | Flag::ShoalBit11 | Flag::ShoalBit12 | Flag::ShoalBit13 | Flag::ShoalBit14 | Flag::ShoalBit15
+                | Flag::LessonBit0 | Flag::LessonBit1 | Flag::LessonBit2
+                | Flag::KeelBit0 | Flag::KeelBit1 | Flag::KeelBit2 | Flag::KeelBit3
+                | Flag::LampBit0 | Flag::LampBit1 | Flag::LampBit2 | Flag::LampBit3 | Flag::LampBit4 | Flag::LampBit5 => u32::MAX,
             Flag::FlameQuarter | Flag::FlameHalf | Flag::AshQuarter | Flag::AshHalf | Flag::CoilQuarter | Flag::CoilHalf | Flag::HearthQuarter | Flag::HearthHalf
                 | Flag::SilkOne | Flag::SilkTwo | Flag::SilkThree | Flag::SilkFour | Flag::SilkFive | Flag::SilkSix
                 | Flag::HotOne | Flag::HotTwo | Flag::HotFour | Flag::HotEight | Flag::ColdOne | Flag::ColdTwo | Flag::ColdFour | Flag::ColdEight
@@ -1026,7 +1089,7 @@ pub struct Level {
     pub items: Vec<Item>,
     pub item_locks: BTreeMap<usize,Flag>,
     pub drum: Option<super::keep::Drum>,
-    pub shoal: Option<(usize,usize)>,
+    pub(crate) shoal: Option<super::lagoon::Port>,
     pub instruments: Option<super::orrery::Instruments>,
     pub(crate) loft: Option<super::pass::Loft>,
     pub(crate) garden: Option<super::canopy::Garden>,

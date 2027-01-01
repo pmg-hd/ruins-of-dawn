@@ -24,7 +24,7 @@ The chapter cards locate an event in Kaia's life. The player chooses the order i
 | `harbour` · 02 · Bells Below the Quay | Weeks later in Marenza, the seal identifies the *Aurora*. Pirates led by the Tide Captain also want the third page. Kaia can glimpse the northern ice from the bell tower. | The captain's defeat yields the blunderbuss. The third page, in her mother's hand on the chart table, sends the *Aurora* north. Three little suns. |
 | `necropolis` · 03 · The Weight of Noon | The restored needle casts a shadow across four grooves. Follow that count from the balance hall through a flooded gallery to a buried barge. | Seat the obsidian oar and launch the solar barque. Two little suns. |
 | `pass` · 04 · The Thawing Choir | Turn the four elbows, repair a linked loom and balance two interdependent bellows above the hot spring. | Ride the cable to the chimes. Sort four bells and call the white crane. Two little suns. |
-| `lagoon` · 05 · Houses of Air | Divert the inlet and seal the reserve before routing air beneath the customs arch. | Recover the mother-of-pearl compass and cross to the lighthouse. Two little suns. |
+| `lagoon` · 05 · Houses of Air | Exchange the shoals, follow a broken score, recover air at customs and route a pearl through a tilted lock. | Align the lighthouse, leap across the breakwater and call the whale with the keeper’s horn. Two little suns. |
 | `mine` · 06 · The Last Ore Train | Clear the sump, align two turnouts and ring the assay bell with the test tub. | Release the freight car and close the hoist jaw. Take the copper stamp and punch out. Two little suns. |
 | `keep` · 07 · The Castle That Turns | Call the rotating oak span from either court. Open both shields, ratchet the bench through the gallery and dock the falcon. | Take the ivory rook and swing out through the breach. |
 | `basalt` · 08 · Black Glass Island | Fill the header tank, fit the rib and quench three plates. | Cross the causeway and take the black glass lens to the launch. Two little suns. |
@@ -49,7 +49,7 @@ The chapter cards locate an event in Kaia's life. The player chooses the order i
 
 [Acceptance](Acceptance.md) · [Landscape and wildlife](Ecology.md) · [Field guide](Field-guide.md) · [Concept art](Visual-development.md) · [World selector](World-map.md) · [Playtest instructions](qa/README.md)
 
-Run `python validate.py`, `python validate_world.py` and `python validate_layout.py` in this directory. The final command audits reference distances, state and document consistency. Chapter 09 uses its playable court centres and a separate controller replay for distance and pacing checks. For actual field results run `python qa/score.py`. The supplied empty sheet must return UNTESTED. Python 3 standard library only.
+Run `python validate.py`, `python validate_world.py` and `python validate_layout.py` in this directory. The final command audits reference distances, state and document consistency. A surveyed plan uses playable checkpoint centres for distance and a separate controller replay to check pacing. For actual field results run `python qa/score.py`. The supplied empty sheet must return UNTESTED. Python 3 standard library only.
 
 | Design | Biome | Sectors | XY projection | Z span |
 |---|---|---:|---:|---:|
@@ -57,7 +57,7 @@ Run `python validate.py`, `python validate_world.py` and `python validate_layout
 | [02 · Bells Below the Quay](levels/02.md) | Marenza / lagoon and maritime gardens | 15 | 1,857 m | 26 m |
 | [03 · The Weight of Noon](levels/03.md) | Dune necropolis / wind, stone and groundwater | 18 | 1,112 m | 35 m |
 | [04 · The Thawing Choir](levels/04.md) | High pass / alpine thaw | 14 | 856 m | 56 m |
-| [05 · Houses of Air](levels/05.md) | Drowned harbor / tidal limestone | 14 | 1,980 m | 26 m |
+| [05 · Houses of Air](levels/05.md) | Drowned harbor / tidal limestone | 14 | 973 m | 25 m |
 | [06 · The Last Ore Train](levels/06.md) | Copper gorge / broken strata | 14 | 2,092 m | 50 m |
 | [07 · The Castle That Turns](levels/07.md) | Sea cliffs / split limestone keep | 14 | 2,217 m | 57 m |
 | [08 · Black Glass Island](levels/08.md) | Ash coast / basalt terraces | 14 | 1,932 m | 101 m |
@@ -105,7 +105,7 @@ Measure the current controller at 30 and 60 fps, with touch, keyboard and pad. L
 | 02 | Line up D along the roof ridge. Disable hook targets on decorative laundry poles. | Keep the bridge underpass short. The nave has two legs divided by the chapel. |
 | 03 | Offset the C trench swing away from the darts. Park the H ring beyond the curved bow. | The breathing statue has a dry chin ledge above both water states. |
 | 04 | Align D downwind. At H start the lull with the bell, visible cloth and a swinging weight. | A single kitchen dive links two warm surfaces. No freezing or stamina penalty. |
-| 05 | D faces across the cistern. At H let the hook face inland so a miss avoids the outflow. | Require a full refill at the market and customs roofs. Split the vertical climb at the midpoint shelf. |
+| 05 | The rope leaves K for the west side of D. Recover below the tow line or the broken quay by climbing the striped face from the lower deck. | Verify that the shift at F changes the breathing space beneath customs. Revisit the school and both side chambers at low tide. |
 | 06 | Mechanically lock the crane before it can be targeted. A bucket at H rests against a bumper. | Show the pump wheel through the clear side of the rail bed. Leave a permanent ladder at low water. |
 | 07 | Use the banner crossbar above the cases. At H the perch projects outside the battlement. | Keep an air gap behind the tomb. Surface before turning the key. |
 | 08 | Place the D hook on the frame, clear of the hammer. F starts on the last cold rib. | Separate the sea cave and hot runoff with continuous rock. No ambiguous swimmable lava. |

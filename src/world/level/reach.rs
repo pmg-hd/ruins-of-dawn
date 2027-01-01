@@ -440,3 +440,23 @@ fn reach_stops_at_the_choir(){
         ("chimes", vec3(66.,55.,187.), V::Z,11.),
     ]);
 }
+
+// The dry crossings are checked from the accessible side of the lock.
+// For the two return spurs a player first sees the opposite edge.
+#[test]
+#[ignore = "climb, jump and fall at every port bridge"]
+fn reach_stops_at_the_harbour_locks() {
+    use Vec3 as V;
+    closed_crossings(Chapter::Lagoon, &[
+        ("steam shutter", vec3(-112.,5.5,12.), V::Z,11.),
+        ("towing line",vec3(-99.,16.,64.), V::X,11.),
+        ("cistern",vec3(-18.,16.,64.),-V::X,11.),
+        ("market ferry",vec3(22.,2.,0.), V::X,11.),
+        ("school",vec3(59.,2.,88.), V::Z,11.),
+        ("reserve",vec3(12.,8.,137.),-V::X,11.),
+        ("customs stair",vec3(-42.,8.,104.),V::Z,11.),
+        ("beacon stair",vec3(-42.,8.,161.),V::Z,11.),
+        ("counterweight",vec3(-100.,8.,207.),V::X,11.),
+        ("breakwater",vec3(-30.,19.,207.),V::X,11.),
+    ]);
+}

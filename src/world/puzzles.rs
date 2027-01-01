@@ -29,6 +29,7 @@ pub(super) struct State {
     pub well_time: f32,
     pub optics: super::level::orrery::Optics,
     pub choir: super::level::pass::Choir,
+    pub tide: super::level::lagoon::Tide,
     pub rain: super::level::canopy::Rain,
     pub kiln: super::level::basalt::Kiln,
     pub traffic: super::level::mine::Traffic,
@@ -190,8 +191,12 @@ impl World {
             self.objective = super::level::orrery::objective(&self.state.flags);
             if self.state.has(Flag::MirrorDrain) { self.state.well_time = (self.state.well_time - dt).max(4.); }
         }
-        if self.level.shoal.is_some() && self.state.has(Flag::AirLock) {
-            self.state.well_time = (self.state.well_time - dt).max(4.);
+        if self.level.shoal.is_some() {
+            self.state.tide.tick(dt, &mut self.state.flags, self.state.checkpoint, ev);
+            self.objective = super::level::lagoon::objective(&self.state.flags);
+            if self.state.has(Flag::AirLock) {
+                self.state.well_time = (self.state.well_time - dt).max(2.);
+            }
         }
         if let Some(d) = &self.level.drum {
             use super::level::keep;
@@ -395,6 +400,7 @@ impl World {
         let Some((flag, for_good)) = self.level.rules.plates else { return };
         let rail_ready = match flag {
             Flag::TrackShoe => self.state.has(Flag::StarDisk),
+            Flag::Diversion => self.state.has(Flag::Towline),
             // Standing on the drain makes it dip, but only the stopper
             // can hold it shut after the player walks away.
             Flag::NearStop => self.state.has(Flag::Beat) && self.blocks.iter().any(|b| {
@@ -541,7 +547,7 @@ impl World {
                     u.enabled = self.state.traffic.enabled(d, flags);
                 }
                 UseKind::Device(d) if self.level.molds.is_some() => u.enabled = self.state.kiln.ready(d, flags),
-                UseKind::Device(d) if self.level.chapter == crate::chapter::Chapter::Lagoon => u.enabled = super::level::lagoon::ready(d, flags),
+                UseKind::Device(d) if self.level.chapter == crate::chapter::Chapter::Lagoon => u.enabled = self.state.tide.ready(d, flags),
                 UseKind::Device(d) if self.level.loft.is_some() => {
                     u.enabled = self.state.choir.ready(d, flags);
                 }
@@ -619,7 +625,7 @@ impl World {
                 }
             }
             UseKind::Device(d) if self.level.chapter == crate::chapter::Chapter::Lagoon => {
-                if super::level::lagoon::operate(d, u.pos, &mut self.state.flags, ev) {
+                if self.state.tide.operate(d, u.pos, &mut self.state.flags, ev) {
                     ev.push(Event::Progress(self.state.checkpoint));
                 }
             }
@@ -666,6 +672,7 @@ impl World {
 
     pub(crate) fn block_latched(&self, id: u32) -> bool {
         if self.level.garden.is_some() { return self.state.has(Flag::NearStop); }
+        if self.level.shoal.is_some() { return self.state.has(Flag::Diversion); }
         if self.level.instruments.is_some() { return self.state.has(Flag::TrackShoe); }
         self.level.chapter == crate::chapter::Chapter::Necropolis
             && [Flag::DartOne, Flag::DartTwo].get(id as usize).is_some_and(|f| self.state.has(*f))
@@ -756,7 +763,7 @@ impl World {
             ph.set_pose(self.cols[d.seat], keep::seat(&s.flags), Quat::IDENTITY);
         }
         s.well_time = if self.level.shoal.is_some() {
-            if s.has(Flag::AirLock) { 4. } else { 6. }
+            if s.has(Flag::AirLock) { 2. } else { 6. }
         } else if self.level.instruments.is_some() {
             if s.has(Flag::MirrorDrain) { 4. } else { 6. }
         } else if self.level.molds.is_some() {
@@ -767,6 +774,7 @@ impl World {
         s.optics.restore(&s.flags);
         s.rain.restore(&s.flags);
         s.choir.restore(&s.flags);
+        s.tide.restore(&s.flags);
         s.kiln.reset(&s.flags);
         s.bells.reset(&s.flags, &s.taken);
         s.scales.reset(&s.flags);
