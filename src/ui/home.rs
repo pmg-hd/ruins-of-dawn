@@ -15,15 +15,48 @@ pub(crate) struct Album {
     pub punches: u16,
     /// A suspended visit always resumes at the dry table.
     left: Option<u64>,
+    /// She has been told that the house is open.
+    welcomed: bool,
+    /// Pieces she has already seen in the gallery.
+    shown: u16,
 }
 
 impl Settings {
+    /// The scene behind the title: where "Continue" leads.
+    pub(crate) fn first_chapter(&self, now: u64) -> Chapter {
+        if self.recent_home(now) || self.passport.on_map && self.passport.unlocked() {
+            return Chapter::Home;
+        }
+        self.run.as_ref().map(|r| r.chapter).unwrap_or_default()
+    }
     pub(crate) fn recent_home(&self, now: u64) -> bool {
-        self.home.left.is_some_and(|t| now.saturating_sub(t) < 3600)
+        self.passport.unlocked() && self.home.left.is_some_and(|t| now.saturating_sub(t) < 3600)
     }
 }
 
 impl Ui {
+    /// What is new since her last visit, told once.
+    pub(crate) fn welcome(&mut self) {
+        if !self.settings.passport.unlocked() {
+            return;
+        }
+        let pieces = self.settings.visit().display;
+        let home = &mut self.settings.home;
+        let fresh = pieces & !home.shown != 0;
+        let first = !home.welcomed;
+        if !first && !fresh {
+            return;
+        }
+        (home.welcomed, home.shown) = (true, home.shown | pieces);
+        self.save();
+        let piece = fresh.then_some(("home.newpiece", 4.5));
+        if first {
+            self.house.note = Some(("home.welcome", 6.5));
+            self.house.next = piece;
+        } else {
+            self.house.note = piece;
+        }
+    }
     pub(crate) fn mark_home(&mut self, left: Option<u64>) {
         if self.settings.home.left != left {
             self.settings.home.left = left;
@@ -106,6 +139,8 @@ pub(crate) struct Overlay {
     pub panel: Option<Panel>,
     pub turn: i32,
     pub note: Option<(&'static str, f32)>,
+    /// Follows the note.
+    pub next: Option<(&'static str, f32)>,
     pub clock: Option<(u32, usize)>,
     pub score: Option<u8>,
     pub fists: Option<u16>,

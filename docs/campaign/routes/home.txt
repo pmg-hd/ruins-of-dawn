@@ -1,9 +1,28 @@
 # A visit without warps, direct state edits or an expedition clock.
 # Interactions, menus, grabs, dives and punches all use player input.
-tour 0 atrium swallows relics library mill race practice orchard spring windowsill
+tour 0 wardrobe atrium swallows relics library mill race practice orchard spring windowsill
 tour pool ball
 tour stones ford
+tour wardrobe wardrobe
 tour gallery atrium exhibits
+
+part wardrobe
+wait 346
+go -4.6 -2.9
+go -4.6 3.6
+go -5.75 5.332
+face 40 -7.3 5.332
+shot wardrobe
+use 51
+shot clothes
+wait 1 right
+wait 32
+shot outfit
+wait 1 back
+wait 16
+go -4.6 3.6
+go -4.6 -2.9
+go 0 -3.6
 
 part atrium
 wait 346

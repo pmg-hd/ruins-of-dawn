@@ -47,7 +47,6 @@ pub enum Item {
     Subtitles,
     Costume,
     Beanie,
-    Spin,
     Stance,
     /// Tabs of the options and controls pages.
     Tabs,
@@ -100,7 +99,6 @@ impl Item {
             Item::ReducedMotion => "ui.reduced",
             Item::Costume => "wear.look",
             Item::Beanie => "wear.hat",
-            Item::Spin => "wear.angle",
             Item::Stance => "wear.pose",
             Item::Subtitles => "ui.options.subtitles",
         }
@@ -148,16 +146,15 @@ pub enum Section {
     Audio,
     Controls,
     Language,
-    Kaia,
 }
 impl Section {
     /// A phone has no window, and its screen always waits for the refresh: little is left to choose, on a single page.
     pub fn all(phone: bool) -> &'static [Section] {
         use Section::*;
         if phone {
-            &[Graphics, Audio, Controls, Language, Kaia]
+            &[Graphics, Audio, Controls, Language]
         } else {
-            &[Display, Graphics, Audio, Controls, Language, Kaia]
+            &[Display, Graphics, Audio, Controls, Language]
         }
     }
     pub fn label(self) -> &'static str {
@@ -167,7 +164,6 @@ impl Section {
             Section::Audio => "ui.section.audio",
             Section::Controls => "ui.section.controls",
             Section::Language => "ui.section.language",
-            Section::Kaia => "wear.tab",
         }
     }
     fn items(self, ctx: &Context) -> &'static [Item] {
@@ -196,7 +192,6 @@ impl Section {
             ],
             Section::Controls => &[Sensitivity, InvertY, Sprint],
             Section::Language => &[Language, Subtitles, ReducedMotion],
-            Section::Kaia => &[Costume, Spin, Stance, Beanie],
         }
     }
 }
@@ -260,6 +255,12 @@ pub fn page_panel(w: f32, h: f32) -> Rect {
     Rect::centered(vec2(w * 0.5, h * 0.5 + 6.0), 880.0, 610.0)
 }
 
+/// The clothes page beside the model.
+pub fn wardrobe_card(w: f32, h: f32) -> Rect {
+    let r = page_panel(w, h);
+    Rect::new(r.min.x, r.min.y + 100., 544., r.size().y - 100.)
+}
+
 pub fn rows(screen: Screen, ctx: &Context, w: f32, h: f32) -> Vec<Row> {
     use Item::*;
     let column = |items: &[Item], center: f32, top: f32, width: f32| -> Vec<Row> {
@@ -280,9 +281,9 @@ pub fn rows(screen: Screen, ctx: &Context, w: f32, h: f32) -> Vec<Row> {
     match screen {
         Screen::Play => vec![],
         Screen::Title => {
-            let mut items = vec![NewGame, Home, Options, Controls, Credits];
+            let mut items = vec![NewGame, Options, Controls, Credits];
             if ctx.unlocked {
-                items.insert(1, Levels);
+                items.insert(1, Home);
             }
             if ctx.slots { items.insert(1, Slot); }
             if ctx.can_continue {
@@ -305,14 +306,6 @@ pub fn rows(screen: Screen, ctx: &Context, w: f32, h: f32) -> Vec<Row> {
             let mut rows = vec![tabs(panel)];
             let top = rows[0].rect.max.y + 14.0;
             let items = ctx.section.items(ctx);
-            if ctx.section == Section::Kaia {
-                let x=panel.min.x+28.;
-                rows.extend(items.iter().enumerate().map(|(i, item)| Row{
-                    item:*item, rect:Rect::new(x, panel.center().y - 66. + i as f32*55., 487., ROW),
-                }));
-                rows.push(Row{item:Back,rect:Rect::centered(vec2(x+243.,panel.max.y-42.),260.,ROW)});
-                return rows;
-            }
             // Above the help and "Back".
             let room = panel.max.y - 108.0 - top;
             let pitch = OPTION_PITCH.min((room / items.len() as f32).floor());
@@ -328,6 +321,14 @@ pub fn rows(screen: Screen, ctx: &Context, w: f32, h: f32) -> Vec<Row> {
             back(&mut rows);
             rows
         }
+        Screen::Wardrobe => {
+            let x = panel.min.x + 28.;
+            let mut rows: Vec<_> = [Costume, Stance, Beanie].into_iter().enumerate().map(|(i, item)| Row {
+                item, rect: Rect::new(x, panel.center().y - 96. + i as f32 * 58., 487., ROW),
+            }).collect();
+            rows.push(Row { item: Back, rect: Rect::centered(vec2(x + 243., panel.max.y - 42.), 260., ROW) });
+            rows
+        }
         Screen::Controls => {
             let mut rows = vec![tabs(panel)];
             back(&mut rows);
@@ -340,7 +341,7 @@ pub fn rows(screen: Screen, ctx: &Context, w: f32, h: f32) -> Vec<Row> {
             rows
         }
         Screen::Dead => column(&[Restart, QuitToTitle], w * 0.5, h * 0.5 + 92.0, 440.0),
-        Screen::Ending => column(&[Levels], w * 0.5, h - 84.0, 410.0),
+        Screen::Ending => column(&[Home], w * 0.5, h - 84.0, 410.0),
     }
 }
 fn tabs(panel: Rect) -> Row {
@@ -387,6 +388,11 @@ impl Menu {
             was_down: self.was_down,
             ..Default::default()
         };
+    }
+
+    /// The pointer went down before and is still down.
+    pub fn holding(&self) -> bool {
+        self.was_down
     }
 
     pub fn animate(&mut self, dt: f32) {
@@ -524,6 +530,7 @@ mod tests {
                 Screen::Credits,
                 Screen::Dead,
                 Screen::Ending,
+                Screen::Wardrobe,
             ] {
                 let rows = rows(s, &CTX, w, 720.0);
                 assert!(!rows.is_empty());

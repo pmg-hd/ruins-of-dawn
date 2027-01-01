@@ -74,21 +74,22 @@ The full layout has separate attack buttons. The sprint setting applies to both 
 
 ## Between expeditions
 
-Choose **Kaia's house** on the title screen to explore the watermill, display your collection and practise in the courtyard.
+Finish the prologue to open Kaia's house. She returns here after every expedition. Choose the next destination at the map table
+and her clothes at the wardrobe, explore the watermill, display your collection and practise in the courtyard.
 The pool, stream and garden are open from the start. The house has its own mementos and records in each save.
 For a temporary visit use `--playtest home`. See the [house guide](docs/campaign/Kaia-home.md) for controls and routes.
 
-From the title screen or during a pause, open **Options → Kaia** to try on an outfit.
-Turn the model and try running or taking a guard stance. The winter coat has a separate beanie switch.
+Open the wardrobe beside the map table to try on an outfit.
+Drag Kaia with the mouse or a finger, or use the right stick, to turn her. Try running or taking a guard stance. The winter coat has a separate beanie switch.
 Kaia starts in the field vest. Saved choices stay as they were. Clothing is cosmetic and follows your choice between levels.
 The [wardrobe guide](docs/Kaia-wardrobe.md) covers the controls, fitting process and checks.
 
 ## Kaia's atlas
-Take the Heart of Dawn at the end of the prologue to open the map. You can revisit Aethra, explore the Buried Court
+The atlas lies on the map table at home. You can revisit Aethra, explore the Buried Court
 or choose any of the ten expeditions. All twelve destinations are playable.
 Finishing a trip shows elapsed play time, personal best when available, secrets, gems, falls, guardians defeated,
-shots and accuracy. Continue returns you to the map.
-Open the map from the pause menu to leave an expedition at its latest checkpoint. New Game starts a separate
+shots and accuracy. From there Kaia goes home or repeats the expedition.
+Choose **Return home** in the pause menu to leave an expedition at its latest checkpoint. New Game starts a separate
 save. Use Switch save on the title screen to go back to an earlier one.
 
 Use the arrows or D-pad to move, Enter or A to open a card and confirm a trip, and Esc or B to go back.

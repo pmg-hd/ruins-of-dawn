@@ -17,7 +17,8 @@ impl Ui {
         let aspect = size.0.max(1) as f32 / size.1.max(1) as f32;
         let mut f = UiFrame::default();
         let mut p = Painter::new(&mut f, &self.fonts, self.tex, aspect, size.1);
-        let from = self.settings.passport.origin;
+        // Every flight starts at Kaia's house, which stands in Aethra.
+        let from = Chapter::Prologue;
         let (a, b) = (destination(from), destination(to));
         let place = b.text("region");
         let same = from == to;

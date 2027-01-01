@@ -147,7 +147,10 @@ fn home_bookmarks_labels_and_table_work_with_fingers_and_keys() {
     let mut b = Bench::new(Screen::Title);
     b.wait(0.1);
     b.touch.active = true;
+    assert!(!b.items().contains(&Item::Home), "the house opens after the prologue");
+    b.ui.settings.passport.entries.entry(Chapter::Prologue).or_default().stamp = Some(String::new());
     assert_eq!(b.click(Item::Home), [UiAction::Home]);
+    b.ui.settings.passport = Default::default();
     b.ui.chapter = Chapter::Home;
     b.ui.visit_panel(Panel::Table);
     assert_eq!(b.items(), [Item::Browse, Item::Back]);
@@ -219,7 +222,10 @@ fn atlas_requires_a_clear_and_an_explicit_departure() {
     assert_eq!(b.ui.screen, Screen::Title);
     b.ui.set_run(Some(Run { chapter: Chapter::Court, checkpoint: 3, ..Default::default() }));
     b.ui.settings.passport = b.ui.settings.legacy_passport();
-    b.choose(Item::Levels);
+    assert!(!b.items().contains(&Item::Levels), "the atlas lies on the table at home");
+    b.wait(0.1);
+    b.ui.chapter = Chapter::Home;
+    b.ui.show_map();
     assert!(b.ui.screen == Screen::Levels && !b.ui.live_backdrop() && !b.ui.in_game());
     assert!(b.step(&confirm()).is_empty());
     b.step(&back());
@@ -232,10 +238,13 @@ fn atlas_requires_a_clear_and_an_explicit_departure() {
     assert!(b.step(&confirm()).is_empty());
     assert_eq!(b.step(&confirm()), [UiAction::Play { chapter: Chapter::Harbour, fresh: true }]);
     b.step(&back());
-    b.step(&back());
-    assert_eq!(b.ui.screen, Screen::Title);
-    b.choose(Item::Continue);
-    assert_eq!(b.ui.screen, Screen::Levels);
+    assert_eq!(b.step(&back()), [UiAction::Resume]);
+    assert_eq!(b.ui.screen, Screen::Play);
+    // Between two expeditions "Continue" goes on at home.
+    b.ui.settings.passport.on_map = true;
+    b.ui.screen = Screen::Title;
+    b.wait(0.1);
+    assert_eq!(b.choose(Item::Continue), [UiAction::Home]);
     assert_eq!(b.ui.settings.passport.focus, "02");
 }
 
@@ -465,7 +474,7 @@ fn death_and_ending_ignore_early_presses() {
         b.wait(wait);
         let out = b.step(&confirm());
         if screen == Screen::Dead { assert_eq!(out, [UiAction::RestartCheckpoint]); }
-        else { assert_eq!(b.ui.screen, Screen::Levels); }
+        else { assert_eq!(out, [UiAction::Home]); }
     }
 }
 
@@ -562,6 +571,7 @@ fn text_stays_on_screen_at_every_aspect_and_language() {
         Screen::Levels,
         Screen::Dead,
         Screen::Ending,
+        Screen::Wardrobe,
     ];
     for lang in Lang::ALL {
         let _guard = in_language(lang);
@@ -680,7 +690,7 @@ fn menu_labels_keep_a_readable_size() {
     let ui = Ui::default();
     for lang in Lang::ALL {
         let _guard = in_language(lang);
-        let menus = [Screen::Title, Screen::Pause, Screen::Dead, Screen::Ending];
+        let menus = [Screen::Title, Screen::Pause, Screen::Dead, Screen::Ending, Screen::Wardrobe];
         let menus = menus.map(|screen| (screen, Section::Audio)).into_iter();
         let options = option_pages().map(|(_, section)| (Screen::Options, section));
         for (screen, section) in menus.chain(options) {
@@ -886,14 +896,15 @@ fn touch_hints_replace_real_ones() {
 }
 
 #[test]
-fn outfits_can_be_changed_from_pause_and_title() {
+fn outfits_are_chosen_at_the_wardrobe() {
     use crate::character::Outfit;
-    for screen in [Screen::Pause,Screen::Title] {
-        let mut b=Bench::new(screen);
+    {
+        let mut b=Bench::new(Screen::Play);
+        b.ui.chapter=Chapter::Home;
         b.wait(0.4);
-        b.choose(Item::Options);
+        b.ui.open_wardrobe();
         b.wait(0.35);
-        b.option(Item::Costume);
+        assert!(b.ui.visiting() && !b.ui.live_backdrop());
         assert_eq!(b.ui.settings().clothes.outfit, Outfit::Field);
         assert!(b.ui.fitting().is_some());
         for outfit in Outfit::ALL.into_iter().skip(1).chain([Outfit::Field]) {
@@ -907,11 +918,15 @@ fn outfits_can_be_changed_from_pause_and_title() {
             }
         }
         b.step(&nav(-1.,0.));
-        b.choose(Item::Spin);
         b.choose(Item::Stance);
-        assert_eq!(b.ui.fitting().map(|(a,b,_)|(a,b)),Some((1,1)));
-        b.step(&back());
-        assert_eq!(b.ui.screen,screen);
+        let turn=|b:&Bench| b.ui.fitting().unwrap().0;
+        b.step(&Input{page:1,..Default::default()});
+        assert!((turn(&b)-std::f32::consts::FRAC_PI_4).abs()<1e-4);
+        b.step(&Input{turn:0.3,..Default::default()});
+        assert!((turn(&b)-std::f32::consts::FRAC_PI_4-0.3).abs()<1e-4);
+        assert_eq!(b.ui.fitting().unwrap().1,1);
+        assert_eq!(b.step(&back()),[UiAction::Resume]);
+        assert_eq!(b.ui.screen,Screen::Play);
         assert_eq!(b.ui.settings().clothes.outfit,Outfit::Rain);
         assert!(b.ui.fitting().is_none());
     }
@@ -930,9 +945,7 @@ fn photo_fitting_room() {
     let gpu=Gpu::new(None,size).expect("GPU for fitting room");
     let mut r=Renderer::new(&gpu,Quality::High);
     let mut g=Game::new(&gpu,&mut r,Chapter::Home);
-    g.ui.screen=Screen::Options;
-    g.ui.section=g.ui.sections().iter().position(|s|*s==Section::Kaia).unwrap();
-    g.ui.menu.selected=1;
+    g.ui.open_wardrobe();
     let target=gpu.offscreen();
     let view=target.create_view(&Default::default());
     let touch=TouchView::default();
@@ -948,7 +961,7 @@ fn photo_fitting_room() {
         g.fit_clothes(&gpu,&mut r);
         assert_eq!(r.skin_resources(),initial);
         for (k,(turn,stance)) in [(0,0),(1,0),(4,0),(6,1),(7,2)].into_iter().enumerate(){
-            g.ui.fitting=(turn,stance);
+            g.ui.fitting=(turn as f32*std::f32::consts::FRAC_PI_4,stance);
             g.ui.update(DT,&Input::default(),&mut vec![]);
             let frame=g.frame(size,&touch,Device::Gamepad);
             assert_eq!(frame.skinned.len(),1);
@@ -970,7 +983,7 @@ fn photo_fitting_room() {
 #[test]
 fn touch_can_turn_the_model_and_toggle_the_wool_hat() {
     use crate::character::Outfit;
-    let mut b = Bench::new(Screen::Options);
+    let mut b = Bench::new(Screen::Wardrobe);
     b.ui.phone = true;
     b.touch.active = true;
     b.aspect = 4./3.;
@@ -984,15 +997,33 @@ fn touch_can_turn_the_model_and_toggle_the_wool_hat() {
             b.step(&Input::default());
         }
     };
-    tap(&mut b,Item::Tabs);
     assert!(b.ui.fitting().is_some());
     for _ in 0..3 {tap(&mut b,Item::Costume);}
     assert_eq!(b.ui.settings().clothes.outfit,Outfit::Winter);
     tap(&mut b,Item::Beanie);
     assert!(b.ui.settings().clothes.hat);
-    tap(&mut b,Item::Spin);
     tap(&mut b,Item::Stance);
-    assert_eq!(b.ui.fitting().map(|(a,b,_)|(a,b)), Some((1,1)));
+    assert_eq!(b.ui.fitting().map(|(a,b,_)|(a,b)), Some((0.,1)), "the rows do not turn her");
+    // A swipe across Kaia turns her and ends over the rows without touching them.
+    let before=(b.ui.menu.selected,b.ui.settings().clone());
+    let swipe=|b:&mut Bench,at:Option<Vec2>| {
+        b.touch.pointer=at.map(|p|(p,true));
+        b.draw();
+        assert!(b.step(&Input::default()).is_empty());
+        b.ui.fitting().unwrap().0
+    };
+    assert_eq!(swipe(&mut b,Some(vec2(700.,400.))),0.);
+    let right=swipe(&mut b,Some(vec2(800.,400.)));
+    assert!((0.8..1.3).contains(&right),"{right}");
+    let left=swipe(&mut b,Some(vec2(300.,300.)));
+    assert!((left-(right-5.25).rem_euclid(std::f32::consts::TAU)).abs()<1e-3,"back past the front: {left}");
+    let released=swipe(&mut b,None);
+    assert_ne!(released,0.);
+    b.wait(3.);
+    let rest=b.ui.fitting().unwrap().0;
+    b.wait(0.5);
+    assert_eq!(b.ui.fitting().unwrap().0,rest,"she comes to rest");
+    assert_eq!((b.ui.menu.selected,b.ui.settings().clone()),before);
     tap(&mut b,Item::Costume);
     assert!(!b.items().contains(&Item::Beanie));
     assert_eq!(b.ui.settings().clothes.outfit,Outfit::Casual);

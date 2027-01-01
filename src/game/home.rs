@@ -3,11 +3,12 @@
 use super::*;
 use crate::{
     ui::home::Panel,
-    world::level::home::{self as estate, BOOK, PANEL, WINDOW, plinth},
+    world::level::home::{self as estate, BOOK, PANEL, WARDROBE, WINDOW, plinth},
 };
 
 enum Activity {
     View(Panel),
+    Wardrobe,
     Door,
     Feed,
     Lap,
@@ -20,6 +21,7 @@ impl Activity {
             Self::View(Panel::Book) => "home.book",
             Self::View(Panel::Sill(_)) => "home.looksill",
             Self::View(Panel::Case(_)) => "home.case",
+            Self::Wardrobe => "home.wardrobe",
             Self::Door if back => "home.catch",
             Self::Door => "home.pull",
             Self::Feed => "home.feed",
@@ -48,6 +50,9 @@ impl Game {
                     .total_cmp(&p.distance_squared(estate::sill(*b)))
             })?;
             return Some(Activity::View(Panel::Sill(k)));
+        }
+        if p.distance(WARDROBE) < 1.45 {
+            return Some(Activity::Wardrobe);
         }
         if p.length() < 2.67 {
             return Some(Activity::View(Panel::Table));
@@ -180,8 +185,10 @@ impl Game {
         if self.ui.screen != Screen::Play {
             return;
         }
-        if let Some((s, t)) = self.ui.house.note {
-            self.ui.house.note = (t > STEP).then_some((s, t - STEP));
+        // Nothing is read over the title card.
+        if let Some((s, t)) = self.ui.house.note && self.ui.curtain() == 0. {
+            let next = self.ui.house.next.take_if(|_| t <= STEP);
+            self.ui.house.note = if t > STEP { Some((s, t - STEP)) } else { next };
         }
         let p = self.player.pos;
         for (k, at) in estate::NESTS.into_iter().enumerate() {
@@ -238,6 +245,10 @@ impl Game {
                     Activity::View(panel) => {
                         self.ui.visit_panel(panel);
                         ev.push(Event::Sfx(Sfx::UiAccept, p));
+                    }
+                    Activity::Wardrobe => {
+                        self.ui.open_wardrobe();
+                        ev.push(Event::Sfx(Sfx::DoorOpen, p));
                     }
                     Activity::Door => {
                         self.world.home.open = true;
@@ -422,9 +433,16 @@ pub(super) mod tests {
             }
             assert_eq!(g.player.state, MoveState::Swim);
             g.leave(Some(4200));
-            assert!(g.ui.settings().recent_home(4201));
+            // A save from before the clear has no house to come back to.
+            let open = before.passport.unlocked();
+            assert_eq!(g.ui.settings().recent_home(4201), open);
+            assert_eq!(g.ui.settings().first_chapter(4201) == Chapter::Home, open);
             assert!(!g.ui.settings().recent_home(7801));
             g.reopen(4204);
+            if !open {
+                assert_eq!(g.ui.screen, Screen::Pause);
+                g.new_game();
+            }
             assert_eq!(g.player.pos, TABLE_LANDING);
             assert_eq!(g.ui.screen, Screen::Pause);
             assert_ne!(g.player.state, MoveState::Swim);
@@ -445,5 +463,85 @@ pub(super) mod tests {
             }
             unchanged(&before, g.ui.settings());
         }
+    }
+
+    fn press(pick: impl Fn(&mut Input) -> &mut Btn) -> Input {
+        let mut i = Input::default();
+        *pick(&mut i) = Btn { held: true, pressed: true, released: false };
+        i
+    }
+
+    #[test]
+    fn every_journey_starts_and_ends_at_home() {
+        let Ok(gpu) = Gpu::new(None, (96, 54)) else {
+            return eprintln!("no GPU: skipped");
+        };
+        let mut r = Renderer::new(&gpu, Quality::Low);
+        let (mut audio, mut req) = (Audio::new(None), vec![]);
+        let mut level = Game::new(&gpu, &mut r, Chapter::Prologue);
+        level.arrive(Trip::NewGame);
+        level.ui_action(UiAction::Home, &mut audio, &mut req);
+        assert!(req.is_empty() && level.trip.is_none(), "the prologue comes first");
+        level.stats.seconds = 70.;
+        level.dispatch(vec![Event::RelicTaken], &mut audio, &mut req);
+        assert_eq!(level.ui.screen, Screen::Levels);
+        level.update(STEP, &Input::default(), &mut audio);
+        assert_eq!(level.update(STEP, &press(|i| &mut i.confirm), &mut audio), [Request::Travel(Chapter::Home)]);
+        let trip = level.trip.take().expect("the way home");
+        assert_eq!(trip, Trip::Home);
+
+        let mut g = Game::new(&gpu, &mut r, Chapter::Home);
+        g.ui.adopt(level.ui.settings().clone());
+        assert_eq!(g.ui.settings().first_chapter(0), Chapter::Home);
+        g.arrive(trip);
+        assert_eq!((g.ui.screen, g.player.pos), (Screen::Play, TABLE_LANDING));
+        assert_eq!(g.world.home.display, 1, "the Heart is in the gallery");
+        assert_eq!(g.ui.house.note.unwrap().0, "home.welcome");
+        let mut told = vec![];
+        for _ in 0..(18. / STEP) as u32 {
+            g.update(STEP + 1e-6, &Input::default(), &mut audio);
+            if let Some((s, _)) = g.ui.house.note && told.last() != Some(&s) {
+                told.push(s);
+            }
+        }
+        assert_eq!(told, ["home.welcome", "home.newpiece"]);
+
+        // The clothes hang within a few steps of the table.
+        g.player.respawn(crate::world::level::home::WARDROBE, -std::f32::consts::FRAC_PI_2);
+        for _ in 0..30 {
+            g.update(STEP + 1e-6, &Input::default(), &mut audio);
+        }
+        assert_eq!(g.player.prompt, Some("home.wardrobe"));
+        for _ in 0..3 {
+            g.update(STEP + 1e-6, &press(|i| &mut i.interact), &mut audio);
+        }
+        assert_eq!(g.ui.screen, Screen::Wardrobe);
+        g.update(STEP, &press(|i| &mut i.back), &mut audio);
+        assert_eq!(g.ui.screen, Screen::Play);
+
+        // A short absence at the map does not outlive the next departure.
+        g.ui_action(UiAction::ReturnMap, &mut audio, &mut req);
+        g.leave(Some(4200));
+        assert!(g.ui.settings().recent_home(4201));
+        level.ui.adopt(g.ui.settings().clone());
+        level.arrive(Trip::Expedition { run: Box::new(level.ui.settings().departure(Chapter::Prologue, true).unwrap()), fresh: true });
+        level.leave(Some(4300));
+        assert!(!level.ui.settings().recent_home(4301));
+        assert_eq!(level.ui.settings().first_chapter(4301), Chapter::Prologue);
+        // A cold start between expeditions waits at the title, in front of the furnished house.
+        g.ui.mark_home(None);
+        g.world.home.display = 0;
+        g.ui.screen = Screen::Title;
+        g.reopen(9000);
+        assert_eq!((g.ui.screen, g.world.home.display), (Screen::Title, 1));
+
+        // Both are told only once.
+        g.arrive(Trip::Home);
+        assert!(g.ui.house.note.is_none());
+        g.ui_action(UiAction::ReturnMap, &mut audio, &mut req);
+        assert_eq!(g.ui.screen, Screen::Levels);
+        req.clear();
+        g.ui_action(UiAction::Play { chapter: Chapter::Prologue, fresh: true }, &mut audio, &mut req);
+        assert_eq!(req, [Request::Travel(Chapter::Prologue)]);
     }
 }

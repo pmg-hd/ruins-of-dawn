@@ -97,7 +97,7 @@ impl Ui {
                 rows.iter().for_each(|r| self.draw_row(p, r, &rows));
             }
             Screen::Pause => self.draw_pause(p, view, icons, show),
-            Screen::Options if self.fitting().is_some() => {
+            Screen::Wardrobe => {
                 p.with_alpha(show, |p| self.draw_fitting(p,icons));
             }
             Screen::Options => self.page(p, "ui.menu.options", show, |p, rows| {
@@ -121,7 +121,7 @@ impl Ui {
         }
         if matches!(
             self.screen,
-            Screen::Pause | Screen::Options | Screen::Controls | Screen::Credits
+            Screen::Pause | Screen::Options | Screen::Controls | Screen::Credits | Screen::Wardrobe
         ) {
             p.with_alpha(show, |p| draw_footer(p, icons));
         }
@@ -222,13 +222,11 @@ impl Ui {
     fn draw_fitting(&self,p:&mut Painter,icons:&IconSet) {
         let bounds=menu::page_panel(p.w,p.h);
         let rows=self.rows(p.w,p.h);
-        let tabs=rows[0].rect;
-        let card=Rect::new(bounds.min.x,tabs.max.y+18.,544.,bounds.max.y-tabs.max.y-18.);
+        let card=menu::wardrobe_card(p.w,p.h);
+        let top=card.min.y;
         let shade=theme::ABYSS;
-        p.gradient(Rect::new(0.,0.,p.w,tabs.max.y+20.),[shade,shade,shade.with_w(0.),shade.with_w(0.)]);
+        p.gradient(Rect::new(0.,0.,p.w,top+40.),[shade,shade,shade.with_w(0.),shade.with_w(0.)]);
         heading(p,vec2(p.w*0.5,bounds.min.y+48.),"wear.title",500.,self.age);
-        let labels:Vec<_>=self.sections().iter().map(|s|s.label()).collect();
-        draw_tabs(p,icons,tabs,&labels,self.section);
         panel(p,card);
         let k=self.settings.clothes.outfit;
         let styles=crate::character::Outfit::ALL;
@@ -240,7 +238,17 @@ impl Ui {
             let at=c+vec2((i as f32-3.5)*17.,27.);
             if i==index {p.star(at,7.,0.,theme::GOLD);} else {p.diamond(at,2.2,theme::MIST.with_w(0.57));}
         }
-        rows[1..].iter().for_each(|r| self.draw_row(p,r,&rows));
+        rows.iter().for_each(|r| self.draw_row(p,r,&rows));
+        let hint=t(match icons.device {
+            Device::KeyboardMouse => "wear.drag",
+            Device::Touch => "wear.swipe",
+            Device::Gamepad => "wear.stick",
+        });
+        // Above her head, see the camera in `Studio::show`.
+        let x=p.w*0.5+p.h*0.5*1.16/1.49*(p.w/p.h*0.75).min(1.);
+        let room=2.*(p.w-x).min(x-card.max.x)-20.;
+        let hint=Paragraph::balanced(p.fonts,icons,hint,sans(18.).color(theme::MIST),room);
+        p.paragraph(vec2(x,top+2.),Align::Center,&hint,usize::MAX,icons);
         let note=t("wear.note");
         p.text(vec2(c.x,card.max.y-94.),Align::Center,&sans(17.).color(theme::MIST).fit(p.fonts,note,463.),note);
     }

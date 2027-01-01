@@ -1,6 +1,6 @@
 # World map and return trips
 
-**Binding campaign rule** · New Game enters the existing prologue directly. Hide the map and block all shortcuts to it until the prologue's canonical ending has been committed. Finishing it opens the selector immediately. From then on all ten expeditions and the prologue itself are selectable in any order. No relic thresholds, adjacent-route requirements, difficulty locks or sun quotas. Never auto-launch the next numbered chapter.
+**Binding campaign rule** · New Game enters the existing prologue directly. Hide the map and block all shortcuts to it until the prologue's canonical ending has been committed. Finishing it opens [Kaia's house](Kaia-home.md), where the selector lies on the map table. Every expedition ends there. From then on all ten expeditions and the prologue itself are selectable in any order. No relic thresholds, adjacent-route requirements, difficulty locks or sun quotas. Never auto-launch the next numbered chapter.
 
 The numbers are internal reference keys. 00 is a proposed alias for the existing prologue. 01 is a separate jungle expedition. Bind 02 to the current Venetian slot once its new layout passes migration tests. Preserve any other shipped destinations by stable ID and give them the same post-prologue access. Do not create duplicates or silently drop existing maps. Treat the waterfall title, map regions and pins as creative proposals. Existing narrative, pickup counts and saved inventory remain authoritative.
 
@@ -46,13 +46,14 @@ The atlas lists recommended display strings in English, neutral Latin American S
 |---|---|---|
 | New slot | Start | Load the prologue directly, no departure screen. |
 | Prologue unfinished | Continue | Restore its checkpoint. Pause can save and quit to title. No destination picker. |
-| First prologue clear | Original ending succeeds | Save completion, rewards and map unlock atomically. Focus the prologue pin and pan out to the world. No fake flight. |
+| First prologue clear | Original ending succeeds | Save completion, rewards and map unlock atomically. Show the results, then arrive at Kaia's house. Focus the prologue pin. |
 | On map | Select a pin or list item | Open its expedition card. Moving focus costs nothing. Confirm the primary action to load. |
-| On map | Quit and continue | Return to the map with the last focused pin, zoom and filters restored. |
+| On map | Close | Stand beside the table at home. |
+| Between expeditions | Quit and continue | Return to the house. The map keeps its last focused pin, zoom and filters. |
 | In an expedition | Continue from title | Resume that expedition directly. No repeated flight or progress reset. |
-| In an expedition | Return to map | Confirm, persist the latest safe checkpoint and all earned items, then return. A canceled prompt changes nothing. |
-| At a normal exit | Finish | Save clear and best eligible time. Stamp the journal, return to the map and focus that region. |
-| Already cleared | Revisit | Enter from the start or resume an unfinished revisit. Retain all earned items. Return to the map at any time. |
+| In an expedition | Return home | Confirm, persist the latest safe checkpoint and all earned items, then arrive at the house. A canceled prompt changes nothing. |
+| At a normal exit | Finish | Save clear and best eligible time. Stamp the journal and show the results. Go home or repeat the expedition. The map focuses that region. |
+| Already cleared | Revisit | Enter from the start or resume an unfinished revisit. Retain all earned items. Return home at any time. |
 | All destinations cleared | Continue | Keep the map open permanently for remaining secrets and free exploration. |
 
 ### Player-facing screen
@@ -67,7 +68,7 @@ Place fictional regions according to biome and existing art direction. Anchor th
 
 ### Flight while loading
 
-1. On confirmation, snapshot the departing slot and start target loading immediately. Take the last successfully visited location as origin. A same-location revisit gets a brief passport stamp and fade in place. Never fly an artificial loop.
+1. On confirmation, snapshot the departing slot and start target loading immediately. Every flight leaves from the house in Aethra. A revisit to Aethra gets a brief passport stamp and fade in place. Never fly an artificial loop.
 2. Over roughly 0.3 seconds zoom out to frame the route. Animate a small propeller plane tangent to a curved path for about 1.8 seconds. Reveal red dashes only behind it. Follow gently, wrap the map across the shortest longitude and keep localized names upright.
 3. Near the destination, bank once and straighten. If loading takes longer, hold over the destination with the propeller turning and a localized status. Show real progress only if measured. Never restart the whole flight. On fast loads allow immediate skip. Respect reduced motion with a static itinerary and fade.
 4. Enter only after the destination, collision, checkpoint, camera and player inventory are ready. Stamp arrival and fade in over 0.25 seconds. Skipping suppresses animation only. Consume the input so Kaia cannot jump or fire on arrival. Do not advance timers, AI, oxygen or physics during travel.

@@ -240,11 +240,13 @@ impl Game {
     }
     /// The first moment in a chapter that was loaded for `why`.
     pub fn arrive(&mut self, why: Trip) {
+        // A visit that was suspended earlier is over now.
+        self.ui.mark_home(None);
         match why {
             Trip::Home => {
                 if self.world.chapter() != Chapter::Home { return }
-                self.ui.mark_home(None);
                 self.new_game();
+                self.ui.welcome();
                 self.ui.open_chapter()
             }
             Trip::NewGame => {
@@ -268,9 +270,11 @@ impl Game {
     /// Pauses and saves. `at`: the player went to another app and may come back; `None`: the game closes.
     pub fn leave(&mut self, at: Option<u64>) {
         if self.world.chapter() == Chapter::Home {
-            self.ui.mark_home(at.filter(|_| self.ui.in_game()));
-        } else if self.ui.in_game() { self.ui.set_run(Some(self.progress(at))) }
-        else if let Some(run) = self.ui.saved_run().cloned() { self.ui.set_run(Some(Run { left: None, ..run })) }
+            self.ui.mark_home(at.filter(|_| self.ui.visiting()));
+        } else if self.ui.in_game() {
+            self.ui.mark_home(None);
+            self.ui.set_run(Some(self.progress(at)))
+        } else if let Some(run) = self.ui.saved_run().cloned() { self.ui.set_run(Some(Run { left: None, ..run })) }
         if self.ui.screen == Screen::Play { self.ui.screen = Screen::Pause }
         self.ui.save();
     }
@@ -282,7 +286,11 @@ impl Game {
             self.ui.screen = Screen::Pause;
             return
         }
-        if self.ui.settings().passport.on_map { self.ui.show_map(); return }
+        if self.ui.settings().passport.on_map {
+            // The title stays, with the house as she left it behind it.
+            if self.world.chapter() == Chapter::Home { self.new_game() }
+            return
+        }
         const SHORT: u64 = 60 * 60;
         let here = self.world.chapter();
         let Some(run) = self.ui.saved_run().filter(|r| r.chapter == here && r.left.is_some_and(|t| now.saturating_sub(t) < SHORT)).cloned() else { return };
@@ -366,6 +374,8 @@ impl Game {
 
     fn ui_action(&mut self, a: UiAction, audio: &mut Audio, req: &mut Vec<Request>) {
         match a {
+            // The house belongs to the time after the prologue. Older saves can still hold a visit from before.
+            UiAction::Home if !self.ui.settings().passport.unlocked() => {}
             UiAction::Home => {
                 if self.world.chapter() == Chapter::Home { self.arrive(Trip::Home) }
                 else { self.travel(Chapter::Home, Trip::Home, req) }
@@ -383,11 +393,14 @@ impl Game {
                 } else { self.travel(chapter, trip, req) }
             }
             UiAction::ReturnMap if self.world.chapter() == Chapter::Home => self.ui.show_map(),
-            UiAction::ReturnMap => self.ui.return_to_map(self.progress(None), false),
+            UiAction::ReturnMap => {
+                // Leaving an expedition early also ends at the table. Without a safe copy she stays to try again.
+                if self.ui.return_to_map(self.progress(None), false) { self.ui_action(UiAction::Home, audio, req) }
+            }
             UiAction::Resume => self.ui.screen = Screen::Play,
             // The menus have already moved on to `Screen::Play` by now.
             UiAction::Continue => {
-                if self.ui.settings().passport.on_map { self.ui.show_map(); return }
+                if self.ui.settings().passport.on_map { return self.ui_action(UiAction::Home, audio, req) }
                 match self.ui.saved_run().cloned() {
                     Some(run) if run.chapter != self.world.chapter() => return self.travel(run.chapter, Trip::Continue, req),
                     Some(run) => { self.new_game(); self.resume(&run) },
@@ -1022,7 +1035,11 @@ mod tests {
             assert_eq!(saved.secrets, 5);
             assert!(ids.iter().all(|id| saved.taken.contains(id)));
             g.resume(&saved);
+            req.clear();
             g.ui_action(UiAction::ReturnMap, &mut audio, &mut req);
+            assert_eq!(req, [Request::Travel(Chapter::Home)]);
+            assert_eq!(g.trip.take(), Some(Trip::Home));
+            assert!(g.ui.settings().passport.on_map);
             assert_eq!(g.ui.settings().passport.entries[&Chapter::Prologue].best, Some(234.0));
         }
     }

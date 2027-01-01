@@ -143,9 +143,9 @@ fn trace(g: &Game, n: u32) {
 
 /// Enter through the same inventory, chapter card and return path as a first trip from the map.
 fn playtest_trip(ui: &mut Ui, chapter: Chapter) -> Trip {
-    if chapter == Chapter::Home { return Trip::Home }
     if chapter == Chapter::Prologue { return Trip::NewGame }
     ui.return_to_map(Default::default(), true);
+    if chapter == Chapter::Home { return Trip::Home }
     let run = ui.settings().departure(chapter, true).expect("the prologue opened the atlas");
     Trip::Expedition { run: Box::new(run), fresh: true }
 }
@@ -403,7 +403,8 @@ fn fill(mut gpu: Gpu, window: &Window, events: &mut sdl3::EventPump, unfocused: 
     let start = Instant::now();
     let mut times_away = TIMES_AWAY.load(Relaxed);
     let vsync = settings.video.vsync;
-    let duration = if settings.passport.origin == chapter || settings.reduced_motion { 0.35 } else { 2.1 };
+    // Only a real flight takes time of its own; the way home does not wait.
+    let duration = if flight.is_none() || chapter == Chapter::Prologue || settings.reduced_motion { 0.35 } else { 2.1 };
     let mut splash = flight.is_none().then(|| Splash::new(&gpu));
     let worker = gpu.sibling();
     let serial = gpu.takes_turns();
@@ -545,7 +546,7 @@ pub fn run(o: Options) -> Result<(), String> {
     // Since when another window has the keyboard.
     let mut unfocused: Option<Instant> = None;
     // Where the player left off, so that going on needs no other wait.
-    let first = o.chapter.or_else(|| settings.recent_home(now()).then_some(Chapter::Home)).or(settings.run.as_ref().map(|r| r.chapter)).unwrap_or_default();
+    let first = o.chapter.unwrap_or_else(|| settings.first_chapter(now()));
     let Some((mut gpu, mut r, mut g)) = load(&window, &mut events, &mut unfocused, settings, first)? else { return Ok(()) };
     let mut audio = Audio::new(Some(&sdl));
     let mut input = InputState::new(Some(&sdl));
@@ -605,9 +606,12 @@ pub fn run(o: Options) -> Result<(), String> {
             if losses.0 > 3 { return Err(t("ui.error.driver").into()) }
             g.leave(Some(now()));
             gpu.drop_surface();
-            let Some(all) = load_again(&window, &mut events, &mut unfocused, g.ui.settings(), g.world.chapter())? else { break };
+            // The results of an expedition are already saved. She goes on at home.
+            let cleared = g.ui.screen == Screen::Levels && g.world.chapter() != Chapter::Home;
+            let here = if cleared { Chapter::Home } else { g.world.chapter() };
+            let Some(all) = load_again(&window, &mut events, &mut unfocused, g.ui.settings(), here)? else { break };
             (gpu, r, g) = all;
-            g.reopen(now());
+            if cleared { g.arrive(Trip::Home) } else { g.reopen(now()) }
             (last, returned) = (Instant::now(), Some(n));
         }
         let lost = gpu.surface.is_none();
@@ -670,11 +674,16 @@ pub fn run(o: Options) -> Result<(), String> {
                     if let Some(t) = trip { g.arrive(t) }
                 }
                 Err(e) => {
-                    let Some(Trip::Expedition { fresh, .. }) = trip else { return Err(e) };
+                    let failed = match trip {
+                        Some(Trip::Expedition { fresh, .. }) => Some(fresh),
+                        Some(Trip::Home) => None,
+                        _ => return Err(e),
+                    };
                     log(&format!("flight to {to:?} failed: {e}"));
-                    let Some(all) = load_again(&window, &mut events, &mut unfocused, &settings, settings.passport.origin)? else { return Ok(()) };
+                    let Some(all) = load_again(&window, &mut events, &mut unfocused, &settings, Chapter::Home)? else { return Ok(()) };
                     (gpu, r, g) = all;
-                    g.ui.failed_flight(fresh);
+                    g.arrive(Trip::Home);
+                    if let Some(fresh) = failed { g.ui.failed_flight(fresh) }
                 }
             }
             g.ui.refresh = window.refresh();
@@ -738,6 +747,9 @@ mod tests {
         ui.land(*run, fresh);
         assert_eq!(ui.saved_run().unwrap().chapter, Chapter::Harbour);
         assert_eq!(playtest_trip(&mut ui, Chapter::Prologue), Trip::NewGame);
+        let mut ui = Ui::default();
+        assert_eq!(playtest_trip(&mut ui, Chapter::Home), Trip::Home);
+        assert!(ui.settings().passport.unlocked());
     }
 
     #[test]
