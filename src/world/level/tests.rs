@@ -725,3 +725,31 @@ fn keep_reloads_both_gears_and_the_intermediate_crown() {
     assert!(w.achieved(RookCrown));
     assert_eq!(w.objective,"objective.keep_crown");
 }
+
+#[test]
+fn basalt_reloads_three_glass_beds_from_both_generations_of_the_save(){
+    use Flag::*;
+    let (mut w,mut ph)=world_of(Chapter::Basalt);
+    let legacy=[Pumice,SaltFlap,HeaderTank,HammerLock,RibCart,RibReady,RibSocket,MiddleSpout];
+    let mut saved=legacy.to_vec();
+    w.restore_deeds(8,&saved,&mut ph);
+    assert_eq!(w.objective,"objective.basalt_plates");
+    for (key,z) in [(SecondPour,36.),(FirstPour,52.),(ThirdPour,20.)]{
+        saved.push(key);
+        if key==ThirdPour{saved.push(GlassCast);}
+        w.restore_deeds(8,&saved,&mut ph);
+        ph.step(1./60.);
+        for (flag,depth) in [(FirstPour,52.),(SecondPour,36.),(ThirdPour,20.)]{
+            let roof=ground(&ph,vec3(0.,24.,depth));
+            assert_eq!(roof.is_some_and(|v|(v-24.).abs()<0.074),saved.contains(&flag),"{flag:?} after {z}");
+        }
+    }
+    w.restore_deeds(9,&[legacy.as_slice(),&[GlassCast]].concat(),&mut ph);
+    assert!(w.achieved(FirstPour)&&w.achieved(SecondPour)&&w.achieved(ThirdPour));
+    assert_eq!(w.objective,"objective.basalt_baffle");
+    w.restore_deeds(3,&[Pumice],&mut ph);
+    let probe=vec3(99.33,2.1,-85.);
+    assert!((w.swim_surface(probe).unwrap()-8.851).abs()<0.02);
+    w.restore_deeds(4,&[Pumice,SaltFlap],&mut ph);
+    assert!((w.swim_surface(probe).unwrap()-7.501).abs()<0.02);
+}

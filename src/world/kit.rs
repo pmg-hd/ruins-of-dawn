@@ -139,6 +139,7 @@ pub fn materials(gpu: &Gpu, r: &mut Renderer, chapter: Chapter) -> BTreeMap<Mat,
             Mat::Tiles => Material { base: tiles, shade: vec3(0.68, 0.54, 0.7), ..base },
             Mat::Pane => Material { base: panes, emissive_tex: panes_glow, emissive: vec3(1.1, 1.1, 1.1), alpha: Alpha::Cutout, shade: vec3(0.68, 0.6, 0.76), ..base },
             Mat::Cloth => Material { double_sided: true, shade: vec3(0.7, 0.62, 0.76), ..base },
+            Mat::Magma => Material { shading: Shading::Magma, ..base },
             Mat::Silver => Material { shading: Shading::Mirror, ..base },
             Mat::Water => Material { color: vec4(0.2, 0.62, 0.74, 1.0), shading: Shading::Water, double_sided: true, ..base },
         }
@@ -179,6 +180,25 @@ pub fn materials(gpu: &Gpu, r: &mut Renderer, chapter: Chapter) -> BTreeMap<Mat,
                 _ => return (m,d),
             };
             return (m, Material { shading, color: tone.extend(1.), emissive: d.emissive * 0.13, ..d });
+        }
+        if chapter == Chapter::Basalt {
+            let (tone, shading) = match m {
+                Mat::Pane => return (m, Material { shading: Shading::Obsidian, ..Material::default() }),
+                Mat::Stone => (vec3(0.752,0.719,0.659), Shading::Masonry),
+                Mat::StoneDeep => (vec3(0.476,0.53,0.62), Shading::Basalt),
+                Mat::Paving => (vec3(0.804,0.765,0.642), Shading::Ashlar),
+                Mat::PavingDeep => (vec3(0.52,0.57,0.609), Shading::Ashlar),
+                Mat::Wood => (vec3(0.824,0.473,0.28), Shading::Timber),
+                Mat::Tiles => (vec3(1.0,0.772,0.622), Shading::Glaze),
+                Mat::Rock => (vec3(0.429,0.49,0.625), Shading::Basalt),
+                Mat::Gold => (vec3(0.981,0.72,0.342), Shading::Bronze),
+                Mat::Trim => (vec3(0.941,0.87,0.79), Shading::Bronze),
+                Mat::Marble => (vec3(0.938,0.993,0.98), Shading::Glaze),
+                Mat::Glow => return (m, Material { color: vec4(0.27,0.879,0.818,1.), emissive: vec3(0.06,0.377,0.481), ..d }),
+                Mat::Ember => return (m, Material { color: vec4(1.,0.691,0.375,1.), emissive: vec3(0.43,0.162,0.035), ..d }),
+                _ => return (m, d),
+            };
+            return (m, Material { shading, color: tone.extend(1.), emissive: d.emissive * 0.04, ..d });
         }
         if chapter == Chapter::Keep {
             if m == Mat::Pane {

@@ -135,7 +135,7 @@ fn shelter(p: Vec3) -> bool {
 
 impl Group {
     fn count(self) -> usize { match self {Group::Spider | Group::ShoreSkitter=>1,Group::SumpRats=>3,_=>2} }
-    fn floor(self) -> f32 { match self {Group::Reeds=>31.,Group::SpoilTip=>34.,Group::SumpRats=>6., Group::ShoreSkitter=>9., Group::HammerBeetles=>42., Group::FoldBeetles | Group::DomeBats => crate::world::level::orrery::nest(self == Group::DomeBats).y, Group::Overflow=>17., Group::Cloister=>24.,Group::ShellRats=>3.,_=>0.} }
+    fn floor(self) -> f32 { match self {Group::Reeds=>31.,Group::SpoilTip=>34.,Group::SumpRats=>6., Group::ShoreSkitter=>9., Group::HammerBeetles=>38., Group::FoldBeetles | Group::DomeBats => crate::world::level::orrery::nest(self == Group::DomeBats).y, Group::Overflow=>17., Group::Cloister=>24.,Group::ShellRats=>3.,_=>0.} }
     fn spider(self) -> bool { matches!(self, Group::Spider | Group::Reeds | Group::Cloister | Group::ShoreSkitter | Group::Overflow) }
     fn shelled(self) -> bool { matches!(self,Group::Beetles|Group::SpoilTip|Group::HammerBeetles|Group::FoldBeetles) || self.spider() }
     fn den(self, i: usize) -> Vec3 {
@@ -145,8 +145,8 @@ impl Group {
             Group::ShellRats => vec3(196.+i as f32*2.,3.19,386.),
             Group::FoldBeetles => crate::world::level::orrery::nest(false) + vec3(-2.5+i as f32*2.,0.23,0.),
             Group::DomeBats => crate::world::level::orrery::nest(true) + vec3(-2.5+i as f32*2.,5.7,0.),
-            Group::ShoreSkitter => vec3(295.,13.,3.),
-            Group::HammerBeetles => vec3(540.+i as f32*2.,42.23,223.),
+            Group::ShoreSkitter => vec3(76.,13.,-69.),
+            Group::HammerBeetles => vec3(143.+i as f32*2.,38.23,-7.),
             Group::SpoilTip => vec3(181.+2.*i as f32,34.23,-13.),
             Group::SumpRats => vec3(63.+2.*i as f32,6.19,269.),
             Group::Beetles => vec3(3.5 + 4. * i as f32, 0.23, 33.3),

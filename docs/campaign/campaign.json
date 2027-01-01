@@ -3620,170 +3620,169 @@
     "id": "08",
     "chapter": "basalt",
     "title": "Black Glass Island",
-    "goal": "Read a cooling cycle and cast a path over the crater.",
+    "goal": "Bridge the molten channel and return the black lens to the strand.",
     "rooms": {
       "A": {
-        "name": "Ash Strand",
-        "x": 63,
-        "y": 454,
-        "z": 4,
+        "name": "The strand",
+        "x": -30,
+        "y": 138,
+        "z": 6,
         "tags": [
           "Fauna"
         ],
-        "brief": "A wave washes over black stone and steam rises. Walk across an already cooled patch beside a glowing crack. A loose rock breaks the brittle fringe and reveals solid dark ribs below."
+        "brief": "Follow the iron pipes from the slip to the broken dyke. The black tideway below it still has its service ladder. Look for the return cable above the boathouse."
       },
       "B": {
-        "name": "Casting Floor",
-        "x": 178,
-        "y": 336,
+        "name": "The caldera balcony",
+        "x": 0,
+        "y": 0,
         "z": 24,
         "tags": [
           "CP"
         ],
-        "brief": "From the mold balcony study three gaps. The first plate is incomplete, the second has no gutter and the third lacks a rib. Follow the white crust through K toward the sea inlet."
+        "brief": "Three casting beds are empty. Turn inland toward the high forging bell or follow the pipes down to the flooded cave. Return from the far lip on cooled glass."
       },
       "C": {
-        "name": "Sea Cave",
-        "x": 375,
-        "y": 390,
-        "z": 3,
+        "name": "The blue chimney",
+        "x": 137,
+        "y": 75,
+        "z": 9,
         "tags": [
           "W",
           "Sun",
           "Fauna"
         ],
-        "brief": "Swim in cold surf under a basalt arch. Enter a sheltered bubble cove between waves, then climb the dry chain. Lift the sluice to fill the header tank. A rear ladder bypasses the swell on return."
+        "brief": "Swim the two submerged lava tubes under the mineral ribs. Look up for air in the chimney. Open the head tank on the landing. A dry ledge disappears behind the fall."
       },
       "D": {
-        "name": "Hammer Deck",
-        "x": 534,
-        "y": 215,
-        "z": 42,
+        "name": "The die yard",
+        "x": 137,
+        "y": 0,
+        "z": 38,
         "tags": [
           "CP",
           "Hk",
           "!"
         ],
-        "brief": "Hook the stopped hammer frame, cross during the steam lull and land on the counterweight. The grate below catches misses. Load the rib trolley and send it to the routing shed M."
+        "brief": "Release an iron rib from its rack. It can leave the yard when cooling water arrives. A chain spans the broken arch below the rails."
       },
       "E": {
-        "name": "Mixing Booth",
-        "x": 311,
-        "y": 176,
-        "z": 65,
+        "name": "The casting lip",
+        "x": 0,
+        "y": -72,
+        "z": 24,
         "tags": [
           "P"
         ],
-        "brief": "Line up the center gutter with the empty mold. Open the pour lever and release water once all three plates rise. Watch the surface go from rippling to cracked to a dull ridged finish. The return tram stops at B."
+        "brief": "Use the embossed sample to set the spout and read the fill marks. Cool each of the three castings separately. A cracked one can go back to the furnace."
       },
       "F": {
-        "name": "Glass Causeway",
-        "x": 48,
-        "y": 165,
-        "z": 34,
+        "name": "The black comb",
+        "x": -67,
+        "y": -72,
+        "z": 36,
         "tags": [
           "CP",
           "Hk",
           "Sun"
         ],
-        "brief": "Cross the cooled plates. Between them the raised ribs remain safe. Shaking caps precede each jet. Swing off the final chain to the foot of an ascending stair to G."
+        "brief": "Watch for shaking vents from each cold refuge. The fluted cliffs conceal a sun below the last refuge. Swing across the cleft toward the steam crown."
       },
       "G": {
-        "name": "Furnace Crown",
-        "x": 166,
-        "y": 48,
-        "z": 75,
+        "name": "The condenser",
+        "x": -135,
+        "y": -72,
+        "z": 44,
         "tags": [
           "CP"
         ],
-        "brief": "Open the seaward shutter before closing the inland one to lower the exit carriage and open a maintenance bridge to E. A relief valve reopens on excess pressure. Ride toward O."
+        "brief": "Divert the seawater before touching the inland shutter. The cisterns have different capacities on this side. Equalize their head before closing the last valve."
       },
       "H": {
-        "name": "Caldera Rim",
-        "x": 382,
-        "y": 36,
-        "z": 104,
+        "name": "The lens house",
+        "x": -135,
+        "y": 60,
+        "z": 60,
         "tags": [
           "Fauna"
         ],
-        "brief": "Take the black glass lens from the carriage. Wait beneath the lintel for falling ash to stop and descend the outer rim toward the launch. Show the three cooled plates below."
+        "brief": "Retrieve the black lens. Seat it in the carriage, then ride the cable back over the sea gate toward the strand as the caldera flares."
       },
       "J": {
-        "name": "Pumice Garden",
-        "brief": "Sprint between protected rims after a burst of spray. A loose slab moves when a small outlet rattles. Stand on its cool end and fix it under a stone catch. The upper stair clears the steam.",
+        "name": "The test furnace",
+        "brief": "Compare the shadow on the tiles with the brass outline. Each plate flips several cuts across the glass. Restore the little flame to prime the bellows.",
         "tags": [],
-        "x": 185,
-        "y": 471,
-        "z": 13
+        "x": 0,
+        "y": 75,
+        "z": 14
       },
       "K": {
-        "name": "Tide Bellows",
-        "brief": "Walk along a basalt bench between two blowholes. Only the outer one smells of salt, shown by white deposits. Turn its flap on a dry high shelf. The waterline falls below the cave entrance. Side steps remain above the tide.",
+        "name": "The salt pans",
+        "brief": "The large tank has eight measures. The other two can hold five and three. Run a hose until a tank fills or empties. Divide the brine between the two brass collars.",
         "tags": [
           "Grass",
           "Fauna",
           "CP",
           "!"
         ],
-        "x": 287,
-        "y": 448,
+        "x": 68,
+        "y": 75,
         "z": 9
       },
       "L": {
-        "name": "Basalt Organ",
-        "brief": "Ascend columns in three groups. Topple a loose brace toward a pair of parallel splits. The brace spans them and jams the hammer frame, making its ring safe to use. Ladder rungs face the lower pool.",
+        "name": "The hammer mill",
+        "brief": "Bring the two sides of the suspended bell level with its locking pins. Moving a weight even one bay has a different effect on either end.",
         "tags": [],
-        "x": 527,
-        "y": 363,
-        "z": 22
+        "x": 68,
+        "y": 0,
+        "z": 23
       },
       "M": {
-        "name": "Casting Shed",
-        "brief": "Follow trolley rails above the molds. Route a fork toward the cracked third mold using its matching rib profile. The rib drops into a receiver, changing the third float from tilted to upright. A wrong setting rolls the trolley to a hand return.",
+        "name": "The switch house",
+        "brief": "Follow the fire from the inlet through the four bent guides. Align the outlet before driving the rib into the mould. An incomplete guide throws the rib back.",
         "tags": [
           "CP"
         ],
-        "x": 428,
-        "y": 154,
-        "z": 55
+        "x": 91,
+        "y": -72,
+        "z": 38
       },
       "N": {
-        "name": "Ash Sluice",
-        "brief": "After casting, circle the cooling basin to the downwind end. Pull the hanging shield across a leaking pipe. It becomes the first permanent refuge. The return ramp has a sightline to all three plates.",
+        "name": "The ash baffle",
+        "brief": "A second, larger shadow screen controls the spray curtain on the high road. Look for cuts that share a shutter and close the split plume.",
         "tags": [],
-        "x": 51,
-        "y": 286,
-        "z": 27
+        "x": -67,
+        "y": 0,
+        "z": 24
       },
       "O": {
-        "name": "Chimney Crown",
-        "brief": "Ride the pressure carriage to a chimney ledge. Slide below a stone wind hood and arrest the carriage with the retaining hook from above. The lens drawer faces H. A sheltered lift call returns the car from either end.",
+        "name": "The cable head",
+        "brief": "The cable brake has three discs. Restack them on the spindle marked with a cone. Lift the lightest disc on a rod first. A larger disc will not seat on a smaller one.",
         "tags": [
           "CP"
         ],
-        "x": 269,
-        "y": 90,
-        "z": 92
+        "x": -135,
+        "y": -6,
+        "z": 52
       }
     },
     "links": [
-      "EB",
-      "FG",
-      "GE",
       "AJ",
       "JB",
       "BK",
       "KC",
       "CL",
+      "BL",
       "LD",
       "DM",
+      "ML",
       "ME",
+      "EB",
       "BN",
       "NF",
+      "FG",
       "GO",
-      "OH",
-      "LB",
-      "MC"
+      "OH"
     ],
     "awards": {
       "C": "water",
@@ -3799,47 +3798,46 @@
       "O": "car"
     },
     "requires": {
-      "EB": "cast",
-      "GE": "vent",
-      "DM": "rib+water",
-      "BN": "cast",
-      "GO": "vent",
       "JB": "ventcap",
       "KC": "tide",
+      "CL": "water",
       "LD": "frame",
+      "DM": "rib+water",
+      "ML": "guide",
       "ME": "guide",
+      "EB": "cast",
+      "BN": "cast",
       "NF": "shield",
-      "OH": "car",
-      "LB": "frame",
-      "MC": "guide"
+      "GO": "vent",
+      "OH": "car"
     },
     "route": "A → J → B → K → C → L → D → M → E → B → N → F → G → O → H",
-    "solution": "At E seat the gutter at its middle notch. With the rib and water ready, pour until the third float hits its bell, then quench. Early water produces a thin pitted cast that tips back into the mold. Recycle with the foot pedal. Successful plates stay solid. Vents hiss and shake for two seconds, blow for two and settle for six. Never reheat a plate under Kaia.",
+    "solution": "Copy the flame on the test furnace. Divide the brine into two equal measures and open the head tank. Balance the hammer and free the rib. Complete the guide and fit the rib. Cast three bridges. Restore the second screen, cross the steam field, divert the sea, level the tanks and close the inland shutter. Move the three brake discs onto the marked spindle. Secure the lens in the carriage and ride the cable home.",
     "secrets": [
       {
         "id": "rod.08.sun.1",
         "room": "C",
-        "route": "The dark arch has a second reflection during a retreating wave. Slip behind the thin cascade into a dry lava tube. Return by its ladder to the tank."
+        "route": "Follow the wet ledge behind the upper spray. The star is inside a cleft, visible from the narrow end of the fall."
       },
       {
         "id": "rod.08.sun.2",
         "room": "F",
-        "route": "At refuge two look back through the gap between ribs. Descend the cold stepped side to a glass pocket. A ladder inside the same rib returns above the vents."
+        "route": "Leave the line of the vents at the black comb and descend into the open crack. Climb back by the ladder on the cold side."
       }
     ],
     "encounter": {
       "room": "D",
-      "base": "2 dune beetles",
-      "alternate": "2 roost bats in the outer alcove",
-      "cue": "Stone flakes fall from the cool trolley bay after delivery. Take the raised track around the nest."
+      "base": "The forge guard watches the track.",
+      "alternate": "Releasing the rib disturbs the beetles under the empty rack.",
+      "cue": "A pair of flat shells rises from the iron flakes."
     },
-    "test": "Quench immediately, recycle and repeat after the third bell. Check that a load during casting returns to the dry controls with materials intact. Disable particles and read vents by caps.",
+    "test": "Do the machinery first, then the tanks. Try a short pour, a bad fork and a premature closure. Save with one plate down and leave the lens on the summit before the last flight.",
     "final_relic": {
       "proposal": "Black glass lens",
       "room": "H",
-      "required": true,
       "flag": "lens",
-      "presentation": "Ridges on the casting plates match the mold scar around the glass. Cradle it in the carriage above the cooled channel."
+      "required": true,
+      "presentation": "Remove the cut lens and take it down the return cable to the blue harbour."
     },
     "destination": {
       "id": "08",
@@ -3866,8 +3864,8 @@
       "E5C089"
     ],
     "returns": {
-      "LB": "Locking the hammer opens a cooled drain along the inside of the cliff, discharging at the back of the balcony. Put ladder rungs above the waterline.",
-      "MC": "The empty rib trolley coasts to the intake house. Ride it to revisit the cave or recall it from the mold shed."
+      "BL": "The roped flue is open from the start. Balancing the hammer lowers a second, wider span for the way back.",
+      "ML": "Drive the iron rib home to release the cable cradle. It answers a call from either landing."
     },
     "routeNodes": [
       "A",
@@ -3886,134 +3884,291 @@
       "O",
       "H"
     ],
-    "referencePlanMetres": 1932,
+    "referencePlanMetres": 1073,
     "firstClearTargetMinutes": [
-      25,
-      40
+      20,
+      45
     ],
-    "anchor": "D",
+    "anchor": "B",
     "shortGrass": [
       "A",
       "J",
-      "K"
+      "K",
+      "L",
+      "D",
+      "F"
     ],
     "tallGrass": [
-      "K"
+      "K",
+      "D"
     ],
     "habitats": [
       "A",
-      "C",
+      "J",
       "K",
-      "H"
+      "C",
+      "L",
+      "D",
+      "F",
+      "G"
     ],
-    "artDirection": "Frame a hanging stone hammer in the cold sea arch at C. Its flat face blocks the horizon at D and casts a recognizable shadow across the cast plates. Look for a silhouette even on the ash side. Charcoal octagonal columns, oxidized copper gutters, cool spray and orange fissures. Distinguish safe surfaces with solid ribs and still caps.",
-    "landform": "Use a 9 m black sand berm, a low wet shelf and a 20 m staircase of irregular basalt stacks. Split the height above G across a chimney and raised carriage. Ash streaks bend at terraces. Keep horizontal landings independent from decorative rock facets.",
-    "planting": "Salt-tolerant short blades on the leeward coast. One wet lee hollow at K supports a tall 6 × 11 m stand beside a fresh seep. Use a narrow basalt screen as a second escape. Never grow grass on hot plates or inside vent plumes.",
-    "wildlife": "Petrels ride the outer wind, small fish shelter in the sea cave, a rock crab slips into the cold blowhole and a flock circles offshore after the last ash fall. No fish in the forge channel.",
-    "memoryTest": "Ask where the sea intake lies from the high carriage. The hammer edge and two differently colored channels should let a player retrace the cold route.",
+    "artDirection": "Salt-white ribs of stone frame the hot orange channel. Cooled glass reflects cyan light. Dark iron and vermilion ceramics separate the upper forges from the wet green of the sea gates.",
+    "landform": "A fractured volcanic island. Vertical pipes are drilled into sea stacks at the south wall. Ash terraces descend from the high lip toward a breached crater.",
+    "planting": "Wind-stunted trees, agaves and bright succulents collect in the grooves of the basalt. The lower cistern has a hanging fringe of kelp.",
+    "wildlife": "Spiders in the pans and dark-shelled beetles under the rack. The forge guards wear slag armour.",
+    "memoryTest": "At the far spout, point back to the three beds, the intake, the hammer and the way home.",
     "secondaryEncounter": {
       "room": "K",
-      "brief": "One marsh skitter guards a tide pool away from the moving flaps. Shell clicks carry over the breaking waves. Wait behind grass or climb to the high shelf."
+      "brief": "A skitter drops into the salt pans. Sentinels patrol the wide landings outside the workings."
     },
     "lanes": {
-      "EB": {
-        "planM": 208,
-        "deltaZ": -41,
-        "opens": "cast"
-      },
-      "FG": {
-        "planM": 166,
-        "deltaZ": 41,
-        "opens": "open"
-      },
-      "GE": {
-        "planM": 193,
-        "deltaZ": -10,
-        "opens": "vent"
-      },
       "AJ": {
-        "planM": 123,
-        "deltaZ": 9,
+        "planM": 70,
+        "deltaZ": 8,
         "opens": "open"
       },
       "JB": {
-        "planM": 135,
-        "deltaZ": 11,
+        "planM": 75,
+        "deltaZ": 10,
         "opens": "ventcap"
       },
       "BK": {
-        "planM": 156,
+        "planM": 101,
         "deltaZ": -15,
         "opens": "open"
       },
       "KC": {
-        "planM": 105,
-        "deltaZ": -6,
+        "planM": 69,
+        "deltaZ": 0,
         "opens": "tide"
       },
       "CL": {
-        "planM": 154,
-        "deltaZ": 19,
+        "planM": 102,
+        "deltaZ": 14,
+        "opens": "water"
+      },
+      "BL": {
+        "planM": 68,
+        "deltaZ": -1,
         "opens": "open"
       },
       "LD": {
-        "planM": 148,
-        "deltaZ": 20,
+        "planM": 69,
+        "deltaZ": 15,
         "opens": "frame"
       },
       "DM": {
-        "planM": 122,
-        "deltaZ": 13,
+        "planM": 85,
+        "deltaZ": 0,
         "opens": "rib+water"
       },
-      "ME": {
-        "planM": 119,
-        "deltaZ": 10,
+      "ML": {
+        "planM": 76,
+        "deltaZ": -15,
         "opens": "guide"
       },
+      "ME": {
+        "planM": 91,
+        "deltaZ": -14,
+        "opens": "guide"
+      },
+      "EB": {
+        "planM": 72,
+        "deltaZ": 0,
+        "opens": "cast"
+      },
       "BN": {
-        "planM": 136,
-        "deltaZ": 3,
+        "planM": 67,
+        "deltaZ": 0,
         "opens": "cast"
       },
       "NF": {
-        "planM": 121,
-        "deltaZ": 7,
+        "planM": 72,
+        "deltaZ": 12,
         "opens": "shield"
       },
+      "FG": {
+        "planM": 68,
+        "deltaZ": 8,
+        "opens": "open"
+      },
       "GO": {
-        "planM": 111,
-        "deltaZ": 17,
+        "planM": 66,
+        "deltaZ": 8,
         "opens": "vent"
       },
       "OH": {
-        "planM": 125,
-        "deltaZ": 12,
+        "planM": 66,
+        "deltaZ": 8,
         "opens": "car"
-      },
-      "LB": {
-        "planM": 350,
-        "deltaZ": 2,
-        "opens": "frame"
-      },
-      "MC": {
-        "planM": 242,
-        "deltaZ": -52,
-        "opens": "guide"
       }
     },
     "routeChoices": [
       {
-        "segment": "B → K",
-        "brief": "Follow the shore along a wet rock lip by timing one wave, or climb the fossil chimney and descend its opposite side using grass as cover. Both reveal the salt deposit from different heights. When the first crust turns dull, use the high view as a forecast for the plates."
+        "segment": "Two trades",
+        "brief": "Either reach the mill first by rope or follow the seaward path into the salt pans. The die waits for both jobs."
       },
       {
-        "segment": "L → D",
-        "brief": "A staggered block path along the cooling face reaches the crane from above. The brine path crosses the dry intake stones and climbs through the back of the frame. The player learns the steam rhythm by seeing a fluttering cap in profile on either approach. Rejoin on a generous launch pad."
+        "segment": "Two returns",
+        "brief": "Climb to the yard through the tank chimney, or go back through the water. Once the guide is connected, the switch house has its own way down to the mill."
       }
     ],
-    "blindTest": "Ask players to distinguish a usable plate and a vent warning in grayscale with no hot particles. A failed cast may cost a local retry but never a trip back to the cave.",
-    "consequence": "From E watch three separate ridges gain solid edges and the spill turn to steam. The tram returns the player past the new walkable profile. Cracked and ridged plates must read differently on minimum quality. The first cool refuge is visible from the original balcony."
+    "blindTest": "Log the first prediction at each screen, the number of pours and what the player understood after a bad casting. Track time spent in discovery separately from transit and recovery.",
+    "consequence": "The view from the first balcony changes one cast at a time. The second baffle gives the cooled plates a purpose. The last cable journey ends above the first jetty.",
+    "survey": {
+      "source": "checkpoints",
+      "radius": 8.01,
+      "halfHeight": 1.41,
+      "axes": "x, -z, y",
+      "order": [
+        "A",
+        "J",
+        "B",
+        "K",
+        "C",
+        "L",
+        "D",
+        "M",
+        "E",
+        "N",
+        "F",
+        "G",
+        "O",
+        "H"
+      ]
+    },
+    "review": {
+      "test": "bot_basalt_voyage",
+      "water": [
+        "teeth",
+        "ebb",
+        "salt",
+        "chimney",
+        "blue",
+        "basin",
+        "head"
+      ],
+      "turns": [
+        "jetty",
+        "pipes",
+        "ashguard",
+        "breach",
+        "veil",
+        "coal",
+        "flame",
+        "spill",
+        "gate",
+        "pit",
+        "lip",
+        "inlet",
+        "crack",
+        "saltern",
+        "skitter",
+        "brine",
+        "eight",
+        "five",
+        "three",
+        "hollow",
+        "halves",
+        "teeth",
+        "ebb",
+        "salt",
+        "chimney",
+        "blue",
+        "basin",
+        "head",
+        "tap",
+        "spray",
+        "cool",
+        "elbow",
+        "flight",
+        "hammer",
+        "iron",
+        "pair",
+        "firststop",
+        "mill",
+        "incline",
+        "bellguard",
+        "dispatch",
+        "freight",
+        "rack",
+        "fire",
+        "forks",
+        "jam",
+        "bend",
+        "links",
+        "linked",
+        "socket",
+        "wheel",
+        "ride",
+        "landed",
+        "rise",
+        "forge",
+        "dies",
+        "fracture",
+        "second",
+        "span2",
+        "third",
+        "span3",
+        "one",
+        "span1",
+        "glow",
+        "over",
+        "weld",
+        "veil2",
+        "split",
+        "plume",
+        "ash",
+        "comb",
+        "flutes",
+        "sun",
+        "chain",
+        "condenser",
+        "pans",
+        "ten",
+        "siphon",
+        "small",
+        "even",
+        "pressure",
+        "cable",
+        "heavy",
+        "brake",
+        "restack",
+        "largest",
+        "tower",
+        "gap",
+        "jewel",
+        "iris",
+        "cradle",
+        "crown",
+        "flash",
+        "cliff",
+        "slide",
+        "erupt",
+        "voyage",
+        "haven"
+      ],
+      "gate_test": "reach_stops_at_the_island",
+      "contracts": [
+        "level::basalt::",
+        "basalt_reloads"
+      ],
+      "populations": [],
+      "reduced_motion": true,
+      "sun_turns": {
+        "1": [
+          "flue",
+          "early",
+          "bellroad",
+          "gutter",
+          "fringe",
+          "inside",
+          "turnback",
+          "undercut",
+          "upstream"
+        ]
+      }
+    }
   },
   {
     "id": "09",

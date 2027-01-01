@@ -175,9 +175,7 @@ pub(super) fn device(
 
 pub(super) fn terrace(b: &mut Builder, p: Vec3, dir: Vec3, seed: u32, cover: bool, green: bool) {
     let mut g = super::shapes::Buf::default();
-    g.tint = if b.level.chapter == crate::chapter::Chapter::Basalt {
-        vec3(0.34, 0.33, 0.41)
-    } else if green {
+    g.tint = if green {
         vec3(0.65, 0.79, 0.59)
     } else {
         vec3(0.89, 0.93, 1.)
@@ -196,7 +194,7 @@ pub(super) fn terrace(b: &mut Builder, p: Vec3, dir: Vec3, seed: u32, cover: boo
     );
     b.mesh_hull(&g, Surface::Stone);
     b.buf(
-        if green || b.level.chapter == crate::chapter::Chapter::Basalt {
+        if green {
             Mat::Rock
         } else {
             Mat::Marble
@@ -417,52 +415,6 @@ pub(super) fn inlet(b: &mut Builder, p: Vec3, sign: f32, well: bool) {
         p + bank(14., -6., -5.),
         p + bank(16., 0., 5.),
     );
-}
-
-// A secondary way around the exposed patrol, joining both ends on dry ground.
-pub(super) fn bypass(b: &mut Builder, a: Vec3, c: Vec3, width: f32, rise: f32, mat: Mat) {
-    let f = (c - a).with_y(0.).normalize();
-    let side = Y.cross(f) * width.signum();
-    let u = if matches!(
-        b.level.chapter,
-        crate::chapter::Chapter::Pass | crate::chapter::Chapter::Basalt
-    ) {
-        a + side * 6. + f * 11.
-    } else {
-        a + side * 12. + f * 4.
-    };
-    let v = c + side * 12. - f * 4.;
-    let bend = side * width.abs() + Y * rise;
-    let from = a.lerp(c, 0.28) + bend;
-    let to = a.lerp(c, 0.72) + bend;
-    for (start, end) in [(u, from), (from, to), (to, v)] {
-        span(
-            b,
-            start,
-            end,
-            4.,
-            mat,
-            match b.level.chapter {
-                crate::chapter::Chapter::Lagoon if start == from => Some(Flag::BathShutter),
-                _ => None,
-            },
-        );
-    }
-    for at in [from, to] {
-        b.buf(Mat::Rock, at)
-            .tube(&[at.with_y(-29.), at - Y * 0.5], 3.3, 1.8, 8);
-        for s in [-1., 1.] {
-            let foot = at + side * s * 1.85;
-            b.buf(Mat::Wood, foot)
-                .tube(&[foot - Y, foot + Y * 3.], 0.14, 0.11, 7);
-        }
-        b.buf(Mat::Wood, at).tube(
-            &[at + Y * 3. - side * 2., at + Y * 3. + side * 2.],
-            0.2,
-            0.2,
-            8,
-        );
-    }
 }
 
 // Visible mechanical parts. Their angles follow the same persistent

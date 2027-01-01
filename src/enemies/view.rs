@@ -84,6 +84,7 @@ fn draw_pieces(f: &mut Frame, rig: &Rig, pieces: &[Piece], mood: impl Fn(usize) 
 }
 
 fn draw_guardian(m: &Models, g: &Guardian, time: f32, f: &mut Frame) {
+    let basalt = f.env.chapter == crate::chapter::Chapter::Basalt;
     let keep = f.env.chapter == crate::chapter::Chapter::Keep;
     let mine = f.env.chapter == crate::chapter::Chapter::Mine;
     let tide = f.env.chapter == crate::chapter::Chapter::Lagoon;
@@ -92,6 +93,8 @@ fn draw_guardian(m: &Models, g: &Guardian, time: f32, f: &mut Frame) {
     let canopy = f.env.chapter == crate::chapter::Chapter::Canopy;
     let sky = f.env.chapter == crate::chapter::Chapter::Orrery;
     let pieces = match g.kind {
+        SpawnKind::Sentinel if basalt => &m.glassmakers[0],
+        SpawnKind::Archer if basalt => &m.glassmakers[1],
         SpawnKind::Sentinel if keep => &m.castellans[0],
         SpawnKind::Archer if keep => &m.castellans[1],
         SpawnKind::Sentinel if mine => &m.miners[0],

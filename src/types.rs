@@ -31,7 +31,7 @@ pub struct SkinVertex {
     pub outline: [f32; 4],
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub enum Shading { #[default] Toon, Skin, Face, Hair, Eye, Foliage, Water, Unlit, Outfit, Mirror, Masonry, Bronze, Timber, Rime, Glaze, Ore, Ashlar, Slate }
+pub enum Shading { #[default] Toon, Skin, Face, Hair, Eye, Foliage, Water, Unlit, Outfit, Mirror, Masonry, Bronze, Timber, Rime, Glaze, Ore, Ashlar, Slate, Basalt, Obsidian, Magma }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Alpha { #[default] Opaque, Cutout, Blend }
 #[derive(Clone, Debug)]
