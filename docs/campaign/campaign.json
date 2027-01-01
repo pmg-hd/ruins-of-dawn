@@ -485,164 +485,170 @@
   {
     "id": "02",
     "title": "Bells Below the Quay",
-    "goal": "Trace the procession, recover the trabuco from the captain, read the third page and sail on the Aurora.",
+    "goal": "Follow the procession across Marenza, free the harbour chain, recover the captain’s blunderbuss and read the Third Page aboard the Aurora.",
     "rooms": {
       "A": {
         "name": "Salt Landing",
-        "x": 48,
-        "y": 455,
-        "z": 2,
-        "tags": [
-          "Fauna"
-        ],
-        "brief": "Step on a loose mooring board. The rope strikes a bell and a brass bird swings above the door. Repeat from the other side to see the bird point along the line."
-      },
-      "B": {
-        "name": "Customs House",
-        "x": 105,
-        "y": 320,
-        "z": 4,
+        "x": 11,
+        "y": -16.83,
+        "z": 0,
         "tags": [
           "CP",
-          "W"
+          "Fauna"
         ],
-        "brief": "See the tower through a locked grille. Follow a relief inlaid along the customs walk from a raised boat to a fish, a wing and a crown. Turn the corner under the bridge before the crown appears. Repeated wakes make the boat the beginning, never a fourth pull. A lookout watches the open towpath. Slip under the bridge into J."
+        "brief": "Sight the shut grating from the mooring board. Its brass heron hauls the net and unlatches the street gate. Follow the same line past the broken quay."
+      },
+      "B": {
+        "name": "Orange Square",
+        "x": -13,
+        "y": -57.8,
+        "z": 0,
+        "tags": [
+          "CP",
+          "W",
+          "Sun"
+        ],
+        "brief": "Read the procession on the green sign. Follow the striped rope under the bridge to the salt shed. The garden east of the well hides the third sun."
       },
       "C": {
-        "name": "Boat Shed",
-        "x": 342,
-        "y": 368,
-        "z": 3,
+        "name": "High Mooring",
+        "x": -113,
+        "y": -36.5,
+        "z": 4.4,
         "tags": [
+          "CP",
           "!"
         ],
-        "brief": "Free a gondola using the pin reached via its roof. The hull drifts to a stop beneath a drying balcony. Cross the canopy to the loft steps. Leave a permanently accessible ladder beside the stop."
+        "brief": "Walk past the dyers. Cross the swinging bars and free the pin at the far bollard. The gondola moves into the salt shed and the short lane opens."
       },
       "D": {
         "name": "Roof Market",
-        "x": 452,
-        "y": 200,
-        "z": 21,
+        "x": -26.64,
+        "y": -73.6,
+        "z": 9,
         "tags": [
           "CP",
           "Hk",
           "Sun"
         ],
-        "brief": "Trace the three lines above the market. Swing diagonally between laundry poles toward L. A lower awning catches a short attempt. At midpoint see the underside of the customs relief through the arcade. The high court and its clamp remain outside aiming range."
+        "brief": "Catch the brass ring above the awnings. A miss drops Kaia beside the blue shutter and a ladder back to the same jump."
       },
       "E": {
         "name": "Ringer Loft",
-        "x": 236,
-        "y": 175,
-        "z": 28,
+        "x": 0,
+        "y": -75,
+        "z": 8.5,
         "tags": [
           "P"
         ],
-        "brief": "At the loft, look through slats to inspect the three weather vanes. The symbols identify cords, with no text saying what to pull. Play the procession. The EB trapdoor opens to a service stair, the canal grille rises and reveals Choir Lane."
+        "brief": "Match each pictured creature to a cord. The overhead flags remember a good stroke. The stair below the loft leads back to the square."
       },
       "F": {
         "name": "Flooded Nave",
-        "x": 55,
-        "y": 94,
-        "z": 3,
+        "x": 0,
+        "y": -110.98,
+        "z": -4.15,
         "tags": [
           "CP",
           "W",
-          "Sun",
-          "Fauna"
+          "Sun"
         ],
-        "brief": "Follow the low bell through the drowned nave. Surface in the side chapel before a second dive to the trapped clapper. Free it from weeds to raise the access platform to N. Retain existing air recovery and a return chain."
+        "brief": "Surface between the ribs before diving to the low bell. Its clapper breaks the seal on the west crossing. A second air shaft hides a sun."
       },
       "G": {
         "name": "Clock Yard",
-        "x": 300,
-        "y": 65,
-        "z": 15,
-        "tags": [],
-        "brief": "Catch the pendulum bridge on its long pause. Lower the stair to C. From its side walk, move the stop pin to park the bridge in line with O. Preserve any existing chain and arsenal sequence upstream of the boss."
+        "x": -36,
+        "y": -113,
+        "z": 4.7,
+        "tags": [
+          "CP"
+        ],
+        "brief": "Seat the stop pin in the exposed escapement. The clock releases the return passage beneath the market and the stair to the arsenal."
       },
       "I": {
         "name": "Pirate Quay",
-        "x": 510,
-        "y": 78,
-        "z": 5,
+        "x": 0,
+        "y": -140,
+        "z": 0,
         "tags": [
           "CP",
           "Boss"
         ],
-        "brief": "Enter the dry quay after the ropewalk checkpoint. Keep the existing captain fight and trabuco grant. Sink the reward grille only when both have committed. Frame the Aurora through the opening."
+        "brief": "Use the cargo for cover. Take the captain’s blunderbuss and clear his escort to free the wharf."
       },
       "H": {
         "name": "Lantern Pier",
-        "x": 634,
-        "y": 147,
-        "z": 4,
+        "x": 2.684,
+        "y": -168.934,
+        "z": 1.8,
         "tags": [
           "Fauna"
         ],
-        "brief": "Keep the existing third page (La tercera hoja) and its reading scene. Use the tide bell as a harbor prop. After reading, keep the clock shortcut open for all three suns. Board the Aurora only on confirmation and preserve the voyage and maternal dialogue."
+        "brief": "Board the Aurora and read the Third Page. The helm begins departure. The stern, pier and district stay accessible until then."
       },
       "J": {
-        "name": "Salt Marsh",
-        "brief": "Skirt the exposed towpath past the customs lookout or crouch in tall salt grass beside a reed bed. Inspect a dismantled tow eye under a stone bridge. Slide the brass collar onto its matching spindle. The boom swings clear of the shed. A shallow shelf returns to the bank.",
+        "name": "Customs Basin",
+        "x": -82,
+        "y": 28,
+        "z": 7,
         "tags": [
-          "Grass",
-          "Fauna",
-          "Sun"
+          "CP",
+          "W"
         ],
-        "x": 210,
-        "y": 420,
-        "z": 2
+        "brief": "Choose the four dock jumps or swim through the two vaults. From the gallery, work the paired capstans to slide six lighters and free the boat with the gold eye."
       },
       "K": {
-        "name": "Sail Loft",
-        "brief": "Climb off the gondola onto a drying frame. The sail hides a pulley until you walk around it. Raise the sail from the back, exposing the fish vane and a new gangway. The fish's forked tail repeats on the middle cord. Fall into canvas and climb by its seam.",
+        "name": "Loft of Sails",
+        "x": -38,
+        "y": -61.427,
+        "z": 4.2,
         "tags": [
-          "CP"
+          "P"
         ],
-        "x": 480,
-        "y": 333,
-        "z": 11
+        "brief": "Step across the moored hull. Each rope shortens the next panel as its own rises. Join the three pieces of the painted carp."
       },
       "L": {
         "name": "Swifts’ Court",
-        "brief": "Cross the diagonal market swing into a roof garden. At the split chimney, walk behind the wing vane and unclamp its rope. A matching bird rotates at E. Follow the line to a parapet where the crown finial is visible beyond it. A drain stair returns to D.",
+        "x": -9.213,
+        "y": -75.26,
+        "z": 10.887,
         "tags": [
           "Fauna"
         ],
-        "x": 342,
-        "y": 230,
-        "z": 27
+        "brief": "Land on the three brass perches in the order the swift visits them. Its last flight frees the vane above the loft stair."
       },
       "M": {
         "name": "Choir Lane",
-        "brief": "After the peal, follow a descending stair through a ruined choir school. Two organ pipes vent over a flooded alley. Pull the chain at the pipe that breathes out to raise a diving grille. A bad pull briefly bubbles from the floor. Both controls are dry.",
+        "x": 78,
+        "y": -100,
+        "z": 17.6,
         "tags": [
-          "CP"
+          "CP",
+          "W"
         ],
-        "x": 86,
-        "y": 217,
-        "z": 10
+        "brief": "Swim through both tide marks. Follow the cloth on the two organ mouths, then climb to the drum. Return by the cable basket or on foot."
       },
       "N": {
-        "name": "Tideworks",
-        "brief": "From the risen platform follow the brass axle to a dry bellows room. Step behind the stationary bellows, slide a wooden dog into the empty cog and watch the long pendulum pause at G. A missed ledge drops to the service quay.",
-        "tags": [],
-        "x": 166,
-        "y": 35,
-        "z": 8
-      },
-      "O": {
-        "name": "Ropewalk",
-        "brief": "Use the parked bridge to reach the covered ropewalk. A patrol crosses the open court. Use the abandoned garden or leap across the loading frame to lower the mooring chain. The mooring gate is separate from the reward grille. Reach a dry checkpoint before the captain can detect Kaia.",
+        "name": "Bell Foundry",
+        "x": -86.49,
+        "y": -93.411,
+        "z": 9.205,
         "tags": [
-          "Grass",
-          "CP",
+          "Hk",
           "!"
         ],
-        "x": 416,
-        "y": 34,
-        "z": 7
+        "brief": "Cross the hot moulds, wind the first drum and swing to the second gallery. Once both drums lift the casting, fetch the pin behind it."
+      },
+      "O": {
+        "name": "Tide Gate",
+        "x": 8.69,
+        "y": -122.473,
+        "z": 0,
+        "tags": [
+          "CP",
+          "P"
+        ],
+        "brief": "The sun turns the moon backwards. The pearl ratchet turns only the moon. Place both hands in their matching sockets to lower the chain."
       }
     },
     "links": [
@@ -662,10 +668,10 @@
       "NG",
       "GO",
       "OI",
-      "LB",
-      "NJ"
+      "LB"
     ],
     "awards": {
+      "A": "heron",
       "C": "boat",
       "E": "peal",
       "F": "bell",
@@ -686,7 +692,7 @@
       "CK": "boat",
       "EM": "peal",
       "FN": "bell",
-      "GO": "stop",
+      "GO": "stop+peal+bell",
       "JC": "float",
       "KD": "signal",
       "LE": "weather",
@@ -694,41 +700,41 @@
       "NG": "escapement",
       "OI": "chain",
       "LB": "weather",
-      "NJ": "escapement"
+      "AB": "heron"
     },
     "route": "A → B → J → C → K → D → L → E → M → F → N → G → O → I → H",
-    "solution": "Facing the window the cords are crown, fish, wing from left to right. Pull middle, right, left. Each correct stroke tips a bird toward the next street and leaves a flag raised. A wrong stroke drops flags with a muffled clack. No timing window. Mirror the sound with moving ropes, distinct silhouettes and flags. The F clapper always rises toward the surface when released.",
+    "solution": "Read from the boat. Fish, wing, crown. Pull the middle, right and left cords facing the window. A wrong stroke drops the flags. Follow the blowing organ mouth in the order left, right, right, left. The sun gear advances clockwise and backs the moon up one detent.",
     "secrets": [
       {
         "id": "rod.02.sun.1",
         "room": "D",
-        "route": "A laundry line ends inside an open attic. Drop one roof below the market and mantle the blue shutter. Exit by its hinged sign."
+        "route": "Drop from the crossing to the awning and climb into the blue shutter. Return to the ring by the ladder."
       },
       {
         "id": "rod.02.sun.2",
         "room": "F",
-        "route": "See a brass reflection from the chapel air pocket. Dive behind the organ pipes into a parallel air shaft. Pull the short chain to reopen the chapel hatch."
+        "route": "Take the east passage from the air pocket to the small shaft behind the pipes. Surface and open the chapel hatch."
       },
       {
         "id": "rod.02.sun.3",
-        "room": "J",
-        "route": "Preserve the third shipped ID and its recovery rules. If displaced, peek past the broken oar in the tall grass and duck beneath the bridge to a dry toll ledge. Return along its bank."
+        "room": "B",
+        "route": "Enter the garden east of the square, climb the low crate beside the hedge, then follow the wall back to the orange trees."
       }
     ],
     "encounter": {
-      "room": "C",
-      "base": "2 dock rats",
-      "alternate": "2 roost bats leave the rafters after the pin comes out",
-      "cue": "Gnawing and moving sacks precede them. Vault the mooring bollards or climb the hull."
+      "room": "B",
+      "base": "Two dock rats can guard the dry bay in the salt shed.",
+      "alternate": "Two bats can leave the rafters. On some visits the shed stays quiet.",
+      "cue": "Gnawed sacks and piles of grain mark the side bay. The upper route bypasses it."
     },
-    "test": "Enter a wrong final note with sound off. Flags must clear and the procession must remain visible from B. Verify the gondola stays at its stop after reload.",
+    "test": "Miss the last cord with sound muted. Verify that the flags fall and allow another try. Check the heron on a second crossing. Reload the rope, sail, swift, organ and tide clock in progress.",
     "final_relic": {
       "proposal": "The Third Page",
       "canonicalSpanish": "La tercera hoja",
       "room": "H",
       "required": true,
       "flag": "lantern",
-      "presentation": "Preserve the canonical page, reading and sailing events. Keep the legacy flag name as a design alias only. The bell is a dock prop."
+      "presentation": "Read the Third Page at the table. The pier bell can be rung independently. Take the wheel to cast off."
     },
     "fixed_encounter": {
       "room": "I",
@@ -767,8 +773,9 @@
       "C85849"
     ],
     "returns": {
-      "LB": "Drop a rope beside the procession in the customs arcade. Recheck the mural and climb straight back to the roof junction. A different arch serves the existing EB trapdoor.",
-      "NJ": "The tide drain reopens a lower towpath under the clock. It surfaces at the boathouse marsh. Screen the air pocket from the swimming channel with a hanging arch."
+      "EB": "Exit the loft by the stair to the orange trees. The lower grille stays open after the peal.",
+      "GC": "After stopping the clock use the service passage below the market to reach the dyers and the open salt shed.",
+      "LB": "The last perch unlatches the stair. Climb back up from the square after a fall."
     },
     "routeNodes": [
       "A",
@@ -787,165 +794,172 @@
       "I",
       "H"
     ],
-    "referencePlanMetres": 1857,
+    "referencePlanMetres": 749,
     "firstClearTargetMinutes": [
       25,
       40
     ],
     "anchor": "E",
     "shortGrass": [
-      "A",
-      "J",
-      "L",
-      "O"
+      "B",
+      "F"
     ],
     "tallGrass": [
-      "J",
-      "O"
+      "B"
     ],
     "habitats": [
       "A",
-      "J",
-      "L",
+      "B",
       "F",
+      "L",
       "H"
     ],
-    "artDirection": "Keep the red belfry and the low ribs of the market bridge on different axes. From the quay the belfry is framed by a bridge, from K it peeks over a drying sail, from D the bird silhouettes sit below it. At sea level after the dive, the clock face replaces the bells as the distant goal. Evening peach facades, teal canal shadow, chalk cornices and dark ropes against sky. Preserve the existing gondolas and tilted awnings.",
-    "landform": "Keep water level constant across districts. Vary the banks with 1–3 m stepped flood walls, sloped boat ramps, a 6 m island garden behind customs and a sequence of ridge tiles from +11 to +28 m. Lay the market over a pedestrian arcade. Roof returns descend via laundry courts to familiar water. No new mountain between existing plazas.",
-    "planting": "Patchy short grass between market cobbles where carts do not pass. Tall reeds at J run parallel to a lookout for 14 m with a bend after 6 m. The abandoned garden at O offers a second 8 × 5 m blind. Keep both exits readable. Leave working docks bare.",
-    "wildlife": "Mullet turn below the bridge at J. Three swifts pass the chimney at L when the clamp moves. A heron leaves the canal on approach from A and gulls wheel beyond the Aurora. Neither birds nor sails obscure the vanes or the subtitle band.",
-    "memoryTest": "After the peal, ask for the way back to the procession without crossing the market again. After the captain, ask for the low route toward the marsh. Verify on a first clear with three missed suns.",
+    "artDirection": "Warm limestone and peach stucco against teal water. Follow the dyed cloth from the bridge to the sail, the three caps of the glass house to the cable and the crossing bells to the foundry. Shelves, cut stone, recessed lights, tide marks and ironwork break up the walls.",
+    "landform": "Districts sit on a continuous quay. The basin floor lies 4.8 m below street level. The organ tower rises over the canal and carries a 57 m cable back to the arcade.",
+    "planting": "Planters, orange trees and flowering boxes frame the market. Eelgrass and sponges grow on the drowned stones beside the striped cable. The dry garden behind the well has a tall hedge and open sightlines across the fountain.",
+    "wildlife": "Shoals share the channel with the loading piles. Pigeons scatter across the square. The brass heron works the gate, a swift leads the roof route and gulls accompany the Aurora.",
+    "memoryTest": "After the peal find the mural via the stairs. After reading the page return through the clock to the blue shutter. Check the route without a map.",
     "secondaryEncounter": {
-      "room": "O",
-      "brief": "Existing pirate sentry and dog on a short quay patrol. Dog sniffs before a lunge. Keep its original perception rules and let players wait behind the garden wall. Do not let the captain join this group. Retain existing pirate actors and their combat tells."
+      "room": "C",
+      "brief": "A brawler patrols the far bank of the dye canal. A gunner holds the end of the street and a hound guards the turn towards the mooring."
     },
     "lanes": {
       "AB": {
-        "planM": 147,
-        "deltaZ": 2,
-        "opens": "open"
+        "planM": 47,
+        "deltaZ": 0,
+        "opens": "heron"
       },
       "EB": {
-        "planM": 195,
-        "deltaZ": -24,
+        "planM": 22,
+        "deltaZ": -8.5,
         "opens": "peal"
       },
       "GC": {
-        "planM": 306,
-        "deltaZ": -12,
+        "planM": 109,
+        "deltaZ": -0.3,
         "opens": "stop"
       },
       "IH": {
-        "planM": 142,
-        "deltaZ": -1,
+        "planM": 29,
+        "deltaZ": 1.8,
         "opens": "boss_and_trabuco"
       },
       "BJ": {
-        "planM": 145,
-        "deltaZ": -2,
+        "planM": 110,
+        "deltaZ": 7,
         "opens": "open"
       },
       "JC": {
-        "planM": 142,
-        "deltaZ": 1,
+        "planM": 72,
+        "deltaZ": -2.6,
         "opens": "float"
       },
       "CK": {
-        "planM": 142,
-        "deltaZ": 8,
+        "planM": 79,
+        "deltaZ": -0.2,
         "opens": "boat"
       },
       "KD": {
-        "planM": 136,
-        "deltaZ": 10,
+        "planM": 17,
+        "deltaZ": 4.8,
         "opens": "signal"
       },
       "DL": {
-        "planM": 114,
-        "deltaZ": 6,
+        "planM": 18,
+        "deltaZ": 1.887,
         "opens": "open"
       },
       "LE": {
-        "planM": 119,
-        "deltaZ": 1,
+        "planM": 9,
+        "deltaZ": -2.387,
         "opens": "weather"
       },
       "EM": {
-        "planM": 156,
-        "deltaZ": -18,
+        "planM": 82,
+        "deltaZ": 9.1,
         "opens": "peal"
       },
       "MF": {
-        "planM": 127,
-        "deltaZ": -7,
+        "planM": 79,
+        "deltaZ": -21.75,
         "opens": "gallery"
       },
       "FN": {
-        "planM": 126,
-        "deltaZ": 5,
+        "planM": 88,
+        "deltaZ": 13.355,
         "opens": "bell"
       },
       "NG": {
-        "planM": 137,
-        "deltaZ": 7,
+        "planM": 54,
+        "deltaZ": -4.505,
         "opens": "escapement"
       },
       "GO": {
-        "planM": 120,
-        "deltaZ": -8,
-        "opens": "stop"
+        "planM": 46,
+        "deltaZ": -4.7,
+        "opens": "stop+peal+bell"
       },
       "OI": {
-        "planM": 104,
-        "deltaZ": -2,
+        "planM": 20,
+        "deltaZ": 0,
         "opens": "chain"
       },
       "LB": {
-        "planM": 254,
-        "deltaZ": -23,
+        "planM": 18,
+        "deltaZ": -10.887,
         "opens": "weather"
-      },
-      "NJ": {
-        "planM": 388,
-        "deltaZ": -6,
-        "opens": "escapement"
       }
     },
     "routeChoices": [
       {
-        "segment": "B → J → C",
-        "brief": "Give customs a busy quay and an old counting house. From the exposed bollards, balance above the canal to a crane chain and drop onto the spindle. From the lower route, hide among reeds then swim below one arch. Meet in the dry collar recess. Cross the opened boom above the rope marks that were only visible from below. Keep the canal useful even after the lookout falls."
+        "segment": "B → J",
+        "brief": "Jump four gaps between timber docks, or follow the flood line through two drowned arches and a pocket of air. Both routes reach the stairs behind the customs house."
+      },
+      {
+        "segment": "M → F",
+        "brief": "Use the organ and drum. Board the cable basket over the glass market or climb down and walk the arcade through the open gate."
       },
       {
         "segment": "N → G",
-        "brief": "The clock weights hang in an open pit under the square. From its west lip, follow the maintenance stair behind the brass face to reach the start of the bridge. The alternate is a running leap from a perforated scaffold to a parked gear, then a short climb across its timber collar. The common bridge begins beyond both. An opening frames the original boat shed below."
+        "brief": "A missed swing drops into the cooling bed. Climb the cold kiln and canvas scaffold to resume on the far side. Swing back if the first drum is still down."
       }
     ],
     "blindTest": "At least four of five new players should reconstruct the procession and match the icons to their cords after the solve. A lucky solve stays valid. If guessing dominates, move the relief into the natural turnaround view and show one working bird at A. Avoid a longer password.",
-    "consequence": "At A demonstrate the little bird following the rope. At B make the wrecked ship panel face the direction of reading. The prow passes first through fish, then wing, then crown. At K and L separate the symbols physically. From E allow a sightline down to the procession or a quick return via L. After the peal open the bell stair, flood the low nave with sound and let the player identify the new entrance by the rising grille.",
+    "consequence": "A first step makes the heron lift the net over the route. Its rope and the procession introduce visual feedback. At the loft the peal opens the grille under the ringer’s feet. Lowering the chain, defeating the captain, reading the page and departing have separate payoffs.",
     "chapter": "harbour",
     "review": {
       "test": "bot_marenza_voyage",
       "water": [
         "water",
         "tunnel",
+        "gulf",
+        "vaults",
         "clapper",
-        "sail"
+        "sail",
+        "light"
       ],
       "turns": [
+        "heron",
+        "overview",
+        "dyers",
         "bars",
         "gondola",
         "ridge",
         "wrong",
         "peal",
         "belfry",
+        "courier",
         "crossing",
+        "trough",
         "casting",
-        "sentry",
+        "anchor",
         "attic",
-        "organ"
+        "organ",
+        "garden",
+        "return",
+        "undercroft"
       ],
-      "gate_test": "reach_stops_at_the_gates_of_the_port",
+      "gate_test": "gates_of_the_port",
       "mechanics": [
         "roof_market_swing_window",
         "bot_solves_the_port_garden"
@@ -956,12 +970,310 @@
         "shed_waits_for_control",
         "a_lost_drop",
         "beating_the_captain",
-        "two_thumbs_can_dive"
+        "two_thumbs_can_dive",
+        "level::harbour::",
+        "both_hands_follow_the_wheel"
       ],
       "populations": [
         "quiet",
         "rats",
         "bats"
+      ],
+      "sun_turns": {
+        "1": [
+          "pocketair",
+          "dyers"
+        ],
+        "2": [
+          "chapel",
+          "organ"
+        ]
+      },
+      "reduced_motion": true
+    },
+    "survey": {
+      "source": "checkpoints",
+      "axes": "x, -z, y",
+      "landingAxes": "x, y, z",
+      "landings": [
+        {
+          "room": "A",
+          "feet": [
+            -1.5,
+            0,
+            -10
+          ]
+        },
+        {
+          "room": "A",
+          "feet": [
+            11,
+            0,
+            11.6
+          ],
+          "lo": [
+            8.6,
+            -1,
+            9.6
+          ],
+          "hi": [
+            14,
+            3,
+            14
+          ]
+        },
+        {
+          "room": "B",
+          "feet": [
+            9,
+            0,
+            38
+          ],
+          "lo": [
+            -4,
+            -1,
+            35
+          ],
+          "hi": [
+            25,
+            3,
+            40
+          ]
+        },
+        {
+          "room": "B",
+          "feet": [
+            -36.4,
+            0,
+            51
+          ],
+          "lo": [
+            -40.5,
+            -0.1,
+            48.7
+          ],
+          "hi": [
+            -35,
+            1,
+            52.8
+          ]
+        },
+        {
+          "room": "D",
+          "feet": [
+            -36,
+            9,
+            74
+          ],
+          "lo": [
+            -41,
+            8.9,
+            72
+          ],
+          "hi": [
+            -29,
+            10,
+            80
+          ]
+        },
+        {
+          "room": "F",
+          "feet": [
+            0,
+            0,
+            86
+          ],
+          "lo": [
+            -10,
+            -0.3,
+            83.4
+          ],
+          "hi": [
+            10,
+            2,
+            89
+          ]
+        },
+        {
+          "room": "B",
+          "feet": [
+            28.6,
+            0,
+            53
+          ],
+          "lo": [
+            27.4,
+            -1,
+            49.4
+          ],
+          "hi": [
+            29.6,
+            3,
+            56.6
+          ]
+        },
+        {
+          "room": "O",
+          "feet": [
+            3.4,
+            0,
+            125
+          ],
+          "lo": [
+            -14,
+            -1,
+            123
+          ],
+          "hi": [
+            14,
+            4,
+            127.9
+          ]
+        },
+        {
+          "room": "I",
+          "feet": [
+            0,
+            0,
+            132
+          ],
+          "lo": [
+            -3,
+            -1,
+            130.4
+          ],
+          "hi": [
+            3,
+            4,
+            133.4
+          ]
+        },
+        {
+          "room": "I",
+          "feet": [
+            0,
+            0,
+            137.4
+          ],
+          "lo": [
+            -24,
+            -3,
+            135
+          ],
+          "hi": [
+            24,
+            8,
+            178
+          ]
+        },
+        {
+          "room": "C",
+          "feet": [
+            -99,
+            4.2,
+            42
+          ],
+          "lo": [
+            -100.9,
+            3.4,
+            40
+          ],
+          "hi": [
+            -97.1,
+            5,
+            44
+          ]
+        },
+        {
+          "room": "M",
+          "feet": [
+            78,
+            0,
+            95
+          ],
+          "lo": [
+            74.5,
+            -1,
+            93.3
+          ],
+          "hi": [
+            81.5,
+            1,
+            96.7
+          ]
+        },
+        {
+          "room": "G",
+          "feet": [
+            -41,
+            4.7,
+            113.7
+          ],
+          "lo": [
+            -43,
+            3.7,
+            111.7
+          ],
+          "hi": [
+            -39,
+            5.7,
+            115.7
+          ]
+        },
+        {
+          "room": "J",
+          "feet": [
+            -52,
+            0,
+            -5.73
+          ],
+          "lo": [
+            -55.1,
+            -0.79,
+            -8.78
+          ],
+          "hi": [
+            -48.9,
+            0.79,
+            -2.68
+          ]
+        },
+        {
+          "room": "J",
+          "feet": [
+            -101,
+            0,
+            -6
+          ],
+          "lo": [
+            -104.1,
+            -0.79,
+            -9.05
+          ],
+          "hi": [
+            -97.9,
+            0.79,
+            -2.95
+          ]
+        },
+        {
+          "room": "J",
+          "feet": [
+            -96.6,
+            7,
+            -26.637
+          ],
+          "lo": [
+            -99.7,
+            6.21,
+            -29.687
+          ],
+          "hi": [
+            -93.5,
+            7.79,
+            -23.587
+          ]
+        }
       ]
     }
   },

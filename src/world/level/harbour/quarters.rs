@@ -3,8 +3,7 @@
 use super::*;
 use Flag::*;
 use Side::*;
-use bells::{TEAL, WINE, stripe};
-use district::cloth_floor;
+use bells::stripe;
 
 const Y: Vec3 = Vec3::Y;
 pub(super) const MOORING: Vec3 = vec3(-113., 4.4, 36.5);
@@ -21,6 +20,7 @@ pub(super) fn build(b: &mut Builder) {
     lock(b);
     details::sluice(b);
     belfry(b);
+    courier::build(b);
     b.area = Area::Yard;
     foundry(b);
     details::casting(b);
@@ -181,13 +181,13 @@ fn warehouse(b: &mut Builder) {
 /// F. The low bell's grille and the short return through the arcade share
 /// the bell tower's drum. Two flooded vaults break up the long canal.
 fn lock(b: &mut Builder) {
-    house(b, (64., 108.), (74., 82.), 15., 5, &[(N, Canal)]);
+    house(b, (64., 108.), (74., 82.), 22.98, 5, &[(N, Canal)]);
     house(b, (98., 108.), (82., 122.), 16., 3, &[(W, Street)]);
     house(b, (64., 108.), (122., 130.), 12., 1, &[(S, Street)]);
     house(b, (13., 21.), (90., 116.), 13., 2, &[(E, Canal), (S, Canal)]);
     house(b, (13., 30.), (116., 122.), 15., 4, &[(W, Street), (S, Canal)]);
     house(b, (31., 63.), (90., 110.), 12., 7, &[(W, Canal), (N, Street), (S, Canal), (E, Street)]);
-    house(b, (85., 98.), (82., 100.), 11., 6, &[(W, Street), (N, Street)]);
+    house(b, (85., 98.), (82., 100.), 22.53, 6, &[(W, Street), (N, Street)]);
     // Retain the original north bank of the Grand Canal. There is no
     // way in from the garden or out to the arsenal behind the tower.
     wall(b, Mat::Plaster, PAINT[5], vec3(13., -5., 82.), vec3(46., 14., 83.), &[]);
@@ -229,10 +229,10 @@ fn lock(b: &mut Builder) {
         lamp(b, vec3(x, 3., 90.), S);
     }
     planks(b, vec3(35., 6., 83.), vec3(63., 6.4, 90.));
-    for (x, z) in [(30., 113.), (47., 111.), (65., 118.), (71., 91.), (95., 112.)] {
+    for (x, z) in [(30., 113.), (47., 111.), (65., 118.), (71., 91.), (86.24, 118.86)] {
         lamp_post(b, vec3(x, 0., z));
     }
-    for (x, z) in [(38., 118.), (54., 112.7), (69., 106.), (89., 106.)] {
+    for (x, z) in [(38., 118.), (54., 112.7), (80.911, 114.589), (81.34, 108.)] {
         goods(b, "crate", vec3(x, 0., z), 0., 1.45);
         goods(b, "barrel", vec3(x + 1.5, 0., z), 0., 0.68);
     }
@@ -265,10 +265,11 @@ fn belfry(b: &mut Builder) {
         let door = [(a - 1.65, a + 1.65, 0., 4.)];
         wall(b, Mat::Plaster, BRICK, foot - e - Y * 0.5, foot + e + Y * top, if n == S { &door } else { &[] });
         let windows = [(a - 2.95, a - 0.4, 18.9, 22.2), (a + 0.4, a + 2.95, 18.9, 22.2)];
-        wall(b, Mat::Plaster, PAINT[3], foot - e + Y * top, foot + e + Y * 23.4, &windows);
+        let south=[(a-1.872,a+1.872,0.,22.314)];
+        wall(b, Mat::Plaster, PAINT[3], foot - e + Y * top, foot + e + Y * 23.4, if n==S {&south} else {&windows});
         for i in -6..=6 {
             let p = foot + along * (i as f32 * 0.47);
-            if i != 0 {
+            if i != 0 && n!=S {
                 b.solid(Mat::Wood, p + vec3(-0.054, 18.9, -0.054), p + vec3(0.054, 22.2, 0.054));
             }
         }
@@ -276,6 +277,7 @@ fn belfry(b: &mut Builder) {
             pane(b, foot + n * 0.56 + Y * y, n, 1.64, Pane::GothicLit);
         }
         for y in [9., 17.4, 23.] {
+            if n==S && y==17.4 {continue}
             let p = foot + n * 0.5 + Y * y;
             let half = along.abs() * 4.98 + n.abs() * 0.24;
             b.show(Mat::Stone, p - half, p + half + Y * 0.35);
@@ -369,44 +371,7 @@ fn foundry(b: &mut Builder) {
         beacon(b, vec3(-99.35, 10.8, z), 0.49, flag);
         post(b, vec3(-99.35, 4.7, z), 10.37);
     }
-    // Brass-shod frames carry the upper galleries. Falls cost at most
-    // 4.5 m. The two lower loading platforms face different ends.
-    for (z, start, dir, flag, cloth) in [(87., -57., -1., CraneEast, TEAL), (110., -92., 1., CraneWest, WINE)] {
-        for (d, length, y) in [(0., 6., 6.9), (6., 7., 9.2), (16., 6., 9.2), (25., 10., 9.2)] {
-            let x = start + dir * (d + length * 0.5);
-            let half = length * 0.5;
-            let lo = vec3(x - half, y - 0.44, z - 2.3);
-            let hi = vec3(x + half, y, z + 2.3);
-            if d == 16. {
-                cloth_floor(b, lo, hi, cloth);
-            } else {
-                planks(b, lo, hi);
-                // Square timber sill under the chamfered plank corners.
-                let at = (lo + hi) * 0.5 - Y * 0.1;
-                b.buf(Mat::Wood, at).bevel_box(Frame3::at(at), (hi - lo) * 0.5 + vec3(0.028, -0.15, 0.028), 0.);
-            }
-            for dx in [-half + 0.4, half - 0.4] {
-                for dz in [-1.95, 1.95] {
-                    post(b, vec3(x + dx, 4.7, z + dz), y - 0.43);
-                }
-            }
-        }
-        let end = start + dir * 32.;
-        winch(b, vec3(end, 9.2, z), -E * dir, flag, Some(StoreChain));
-        let guide = vec3(end + dir * 1.25, 13.6, z);
-        post(b, vec3(guide.x, 9.2, z - 1.9), 13.78);
-        post(b, vec3(guide.x, 9.2, z + 1.9), 13.78);
-        b.solid(Mat::Wood, guide - vec3(0.13, 0.12, 1.8), guide + vec3(0.13, 0.12, 1.8));
-        stripe(b, guide, guide.with_y(10.1), 0.062);
-        b.hull(guide.with_y(10.44) - vec3(0.07, 0., 0.07), guide + vec3(0.07, 0., 0.07), Surface::Wood);
-        let pulley = vec3(-99.35, 13.6, if z < 99. { 96. } else { 103. });
-        stripe(b, guide, pulley, 0.071);
-        stripe(b, pulley, pulley.with_y(11.2), 0.071);
-        for (d, y) in [(2., 6.9), (8., 9.2), (18., 9.2), (28., 9.2)] {
-            b.start_route(vec3(start + dir * d, y, z));
-            b.go(Move::Walk, vec3(start + dir * (d + 2.), y, z));
-        }
-    }
+    casting::build(b);
     for (x, z) in [(-63., 96.), (-72., 103.), (-82., 96.), (-94., 104.)] {
         goods(b, "crate", vec3(x, 4.7, z), 0., 1.6);
         goods(b, "barrel", vec3(x + 1.7, 4.7, z), 0.3, 0.72);

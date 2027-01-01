@@ -7,6 +7,11 @@ go 11 12
 face 40 11 28
 shot board
 fight 220
+go 11 16.83
+check QuayBird
+shot heron
+wait 100
+shot net
 go 11 19.3
 miss
 go 11 14
@@ -46,40 +51,75 @@ shot ropewalk
 go -49 38
 go -51 37
 go -51 20
-# J. Salt flats and drying arcade.
+# J. Customs. The two approaches meet above the cut.
 go -52 16
-go -52 -22
-go -52 -58
-go -52 -98
-go -52 -141
-go -52 -165
-go -91 -165
-go -132 -165
-fight 430
-go -174 -165
-go -174 -184
-go -214 -184
-go -254 -184
-go -254 -165
-go -294 -165.6
-go -334 -165.6
-go -369 -165
-go -369 -121
-go -369 -80
-go -369 -40
-go -369 -28
-go -346 -28
-use 105
+go -52 -6
+face 50 -90 -6
+shot gulf
+branch 03
+go -65.67 -6
+jump -69.47 -6
+go -73.69 -6
+jump -77.51 -6
+go -81.69 -6
+jump -85.55 -6
+go -89.68 -6
+jump -93.62 -6
+go -101 -6
+branch 12
+go -52 -15
+go -64 -15
+wait 62
+dive -78 -15 @83=divers
+wait 98
+shot pocketair
+dive -101 -15 @113=secondvault
+wait 90
+jump -103 -15
+go -104 -6
+branch 0123
+fight 490 clear
+go -111 -6
+go -111 -28
+go -82 -28
+face 67 -82 -46
+shot overview
+use 37
+shot beforehaul
+absent TowEye
+# A blocked pull and then the shortest solution.
+go -90.516 -31.18
+use 70 @45=jammed
+absent TowEye
+go -88.468 -31.18
+use 70
+use 70
+go -80.976 -31.18
+use 70
+use 70 @45=passage
+go -83.024 -31.18
+use 70
+use 70
+go -77.230 -31.18
+use 70
+use 70
+go -83.024 -31.18
+use 70
+go -90.516 -31.18
+use 70
+use 70 @45=carriers
+go -71.786 -31.18
+use 70
+use 70
+use 70
+go -90.516 -31.18
+use 70 @45=cargo
 check TowEye
-go -346 -31
-go -325 -31
-go -280 -31
-go -238 -31
-go -195 -31
-go -153 -31
-go -109 -31
-go -78 -28
-go -52 -28
+go -90.516 -27
+go -55 -27
+go -47 -27
+go -47 -19
+go -52 -19
 go -52 20
 face 40 -85 20
 shot dyers
@@ -139,8 +179,22 @@ jump -38.8 56.6
 go -38 58.05
 jump -38 61.35
 wait 25
-use 75
+face 43 -38 68
+shot halves
+go -39.307 61.427
+use 53 @43=knot
+absent SailRaised
+go -36.693 61.417
+use 56
+use 56
+use 58 @42=weft
+go -38 61.432
+use 55
+absent SailRaised
+use 69 @57=carp
 check SailRaised
+wait 84
+shot cleared
 go -38 65
 go -38 73.6
 go -33 73.6
@@ -148,11 +202,21 @@ face 46 -12 76
 shot ridge
 go -26.64 73.6
 swing -14 76.25 @46=swing
-go -8 74
-go -8 77
-use 65
+# L. Return to the bird's path after landing on an empty ledge.
+go -11.45 73.62
+wait 91 @49=flight
+check SwiftAwake
+jump -13.63 78.55
+go -13.63 78.55
+wait 89 @51=highwing
+check SwiftHigh
+jump -9.21 75.26
+go -9.21 75.26
+wait 120 @92=release
 check VaneFree
-go -8 74
+go -9.21 72.74
+wait 48
+landed 8.5
 go 0 73
 face 50 0 77
 shot bells
@@ -202,8 +266,25 @@ fight 450 clear
 go 52 114
 fight 460 clear
 go 66 114
+go 73.8 114
+go 73.8 108.91
+go 73.8 110.2
+face 53 73.8 117
+shot bellows
+go 77.5 114
+use 80 @50=backwash
+absent LungOne
 go 70 114
-use 72
+use 86 @75=exhale
+check LungOne
+go 77.52 114
+use 79
+check LungTwo
+use 79
+check LungThree
+absent ChoirOpen
+go 70 114
+use 113 @81=organlock
 check ChoirOpen
 go 66 114
 go 66 94
@@ -229,6 +310,8 @@ go 78.7 100
 shot drum
 use 80
 check SluiceOpen
+# Two descents from the bell. Turn back on foot on the recovery run.
+miss
 go 78 105
 wait 70
 go 78 100
@@ -240,6 +323,20 @@ wait 70
 go 78 86
 go 40 86
 shot arcade
+regular
+go 78 94.2
+go 78 86.5
+face 64 18 86.5
+shot higharcade
+go 73.65 86.5
+wait 194
+shot courier
+wait 252
+shot arcade
+wait 101
+landed 0.164
+go 14 86.4
+branch 0123
 go 0 86
 go 0 91
 wait 50
@@ -293,26 +390,46 @@ go -62.24 87
 jump -64.3 87
 go -69.55 87
 jump -74 87
-go -78.55 87
+go -78.32 87
 jump -83.2 87
 go -88.25 87
-use 65
+use 119 @86=raise
 check CraneEast
 absent FoundryOpen
-go -88 94
-go -95 95
-go -95 110
-go -92.7 110
-jump -91 110
-go -86.76 110
-jump -85 110
-go -79.45 110
-jump -75 110
-go -70.45 110
-jump -66 110
+go -86.49 87
+go -86.49 93.411
+face 58 -86.49 110
+shot hook
+branch 3
+# Drop to the cooling bed and climb back to the far awning.
+go -86.49 101.45
+wait 30
+landed 4.7
+shot trough
+go -90.71 101.45
+go -90.71 105.53
+jump -91.07 108.14
+go -90.67 108.14
+jump -88.21 108.14
+go -86.49 106.13
+wait 29
+landed 9.244
+shot apron
+swing -86.49 91.79 @53=backswing
+go -86.49 93.411
+branch 0123
+swing -86.49 106.46 @49=castflight
+go -84.15 109.74
+jump -79.52 110.93
+go -78.46 110.19
+jump -73.85 108.18
+go -72.65 108.7
+jump -68.3 109.85
+go -66.96 109.84
+jump -63.48 110.09
 go -60.75 110
 shot crane
-use 75
+use 139 @114=hoisted
 check CraneWest
 check FoundryOpen
 go -61 101
@@ -336,8 +453,22 @@ go -38 115
 go -38 119.5
 go -23 119.5
 go -23 125
+# O. Sun and moon. Try the lunar ratchet before adjusting the gear.
 go -8 125
-use 75
+face 49 11 122.47
+shot anchor
+go 8.69 124.37
+use 71 @61=pearl
+go 8.7 120.574
+use 51
+use 51
+use 68 @55=eclipse
+absent ChainLowered
+go 8.69 124.37
+use 49
+use 50
+use 67 @48=springtide
+wait 140 @42=drawchain
 check ChainLowered
 go 0 125
 face 35 0 140
@@ -377,7 +508,12 @@ go -38 115
 go -43.8 114.5
 go -43.8 96
 shot return
+go -43.8 87.84
+face 33 -43.8 102
+shot stairdrum
 go -43.8 80
+face 34 -43.8 60
+shot undercroft
 go -43 67
 go -43 57
 go -41.5 56.6
@@ -385,7 +521,6 @@ jump -38.8 56.6
 go -38 58.05
 jump -38 61.35
 wait 25
-use 75
 check SailRaised
 go -38 65
 go -38 73.6
@@ -404,11 +539,9 @@ go -25.4 74
 jump -27.5 74
 go -26.64 73.6
 swing -14 76.25
-go -8 74
-go -8 77
-use 65
+go -11.3 73.34
+go -8 73.42
 check VaneFree
-go -8 74
 go 0 73
 go 3.9 72
 go 3.9 52
@@ -472,6 +605,12 @@ go 1 164.4
 branch 0123
 go 2 168.2
 shot ice
-use 120
+use 120 @67=helm
+shot yards
+wait 100 @39=billow
 shot sail
-wait 270
+wait 130 @61=gulls
+shot light
+wait 139
+shot mountains
+wait 81

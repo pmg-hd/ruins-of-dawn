@@ -255,32 +255,6 @@ pub fn clock(b: &mut Builder) {
     }
 }
 
-pub fn canvas(b: &mut Builder) {
-    for (x, h) in [(SHIP.x - 3.4, 15.), (SHIP.x + 6.6, 13.)] {
-        for (y, w, height) in [(h * 0.5, 4.6, 3.35), (h * 0.8, 3.4, 3.55)] {
-            let mid = vec3(x + 0.29, DECK - 0.43 + y, SHIP.z);
-            for k in 0..9 {
-                let g = b.buf(Mat::Cloth, mid);
-                g.tint = if k == 0 || k == 8 {
-                    TEAL
-                } else if k % 2 == 0 {
-                    IVORY
-                } else {
-                    vec3(1., 0.96, 0.83)
-                };
-                let point = |u: f32, v: f32| {
-                    let t = 2. * (k as f32 + u) / 9. - 1.;
-                    let billow = (v * PI).sin() * (1. - t * t * 0.8);
-                    mid + vec3(0.22 + billow * 0.77 + v * 0.4, -height * v + v * 0.42 * (1. - t * t), t * w * (1. - 0.13 * v))
-                };
-                g.surface(2, 8, point);
-
-                g.tint = Vec3::ONE;
-            }
-        }
-    }
-}
-
 /// Match the three new entrances to the brass and limestone of customs.
 pub fn ropewalk(b: &mut Builder) {
     // The loading hatch sits above eye level. Its two uprights continue
@@ -338,7 +312,7 @@ pub fn sluice(b: &mut Builder) {
             wall_lamp(b, vec3(x, 2.4, z), n);
         }
     }
-    for x in [67., 89.] {
+    for x in [67.] {
         for z in [103., 117.] {
             b.column(vec3(x, 0., z), 4.6, 0.42);
         }

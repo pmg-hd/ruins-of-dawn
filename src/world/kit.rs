@@ -146,6 +146,25 @@ pub fn materials(gpu: &Gpu, r: &mut Renderer, chapter: Chapter) -> BTreeMap<Mat,
     };
     let list: Vec<(Mat, Material)> = Mat::ALL.into_iter().map(|m| {
         let d = look(m);
+        if port {
+            let (tone, shading) = match m {
+                Mat::Stone => (vec3(0.946,0.883,0.767), Shading::Ashlar),
+                Mat::StoneDeep => (vec3(0.542,0.686,0.744), Shading::Ashlar),
+                Mat::Paving => (vec3(0.966,0.912,0.861), Shading::Inlay),
+                Mat::PavingDeep => (vec3(0.564,0.642,0.725), Shading::Inlay),
+                Mat::Rock => (vec3(0.862,0.828,0.777), Shading::Masonry),
+                Mat::Plaster => (vec3(1.,0.952,0.905), Shading::Masonry),
+                Mat::Wood => (vec3(0.966,0.827,0.684), Shading::Timber),
+                Mat::Gold => return (m, Material { shading: Shading::Bronze,
+                    color: vec4(0.997,0.864,0.571,1.), shade:vec3(0.7,0.494,0.326), ..Material::default() }),
+                Mat::Trim => (vec3(0.919,0.903,0.853), Shading::Bronze),
+                Mat::Tiles => (vec3(0.973,0.904,0.854), Shading::Glaze),
+                Mat::Marble => (vec3(0.994,0.979,0.904), Shading::Alabaster),
+                Mat::Cloth => (vec3(0.997,0.994,0.964), Shading::Weave),
+                _ => return (m,d),
+            };
+            return (m, Material { shading, color: tone.extend(1.), emissive:d.emissive * 0.081, ..d });
+        }
         if chapter == Chapter::Orrery {
             let (tone, shading) = match m {
                 Mat::Stone => (vec3(0.94, 0.83, 0.68), Shading::Masonry),

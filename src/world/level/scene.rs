@@ -261,7 +261,14 @@ impl World {
             }
             f.draws.push(Draw::new(p.mesh, Mat4::IDENTITY));
         }
-        if voyage.is_some() {
+        if let Some(ship)=voyage {
+            // Offshore only. Keep each drawing in the same ship frame
+            // used for Kaia and the wake, including roll and pitch.
+            for r in &self.level.rigging {
+                if let Some(local)=r.passage(&self.state.bells) {
+                    f.draws.push(Draw::new(self.scene.models[r.model],ship*local));
+                }
+            }
             return;
         }
         self.paint_lawns(f, &seen, &cone);
@@ -370,7 +377,7 @@ impl World {
             }
         }
         for r in &self.level.rigging {
-            if near(r.at, 80.0) {
+            if !r.at_sea() && near(r.at, 80.0) {
                 let (at, rot) = r.pose(&self.state.bells, &self.state.flags, t);
                 put(s.models[r.model], at, rot);
             }

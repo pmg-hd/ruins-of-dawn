@@ -49,12 +49,12 @@ The chapter cards locate an event in Kaia's life. The player chooses the order i
 
 [Acceptance](Acceptance.md) · [Landscape and wildlife](Ecology.md) · [Field guide](Field-guide.md) · [Concept art](Visual-development.md) · [World selector](World-map.md) · [Playtest instructions](qa/README.md)
 
-Run `python validate.py`, `python validate_world.py` and `python validate_layout.py` in this directory. The final command audits reference distances, state and document consistency. A surveyed plan uses playable checkpoint centres for distance and a separate controller replay to check pacing. For actual field results run `python qa/score.py`. The supplied empty sheet must return UNTESTED. Python 3 standard library only.
+Run `python validate.py`, `python validate_world.py` and `python validate_layout.py` in this directory. The final command audits reference distances, state and document consistency. A surveyed plan uses playable checkpoint centres or explicit interaction landmarks for distance and a separate controller replay to check pacing. For actual field results run `python qa/score.py`. The supplied empty sheet must return UNTESTED. Python 3 standard library only.
 
 | Design | Biome | Sectors | XY projection | Z span |
 |---|---|---:|---:|---:|
 | [01 · The Hanging Rain](levels/01.md) | Canopy / rivers and hanging gardens | 14 | 873 m | 42 m |
-| [02 · Bells Below the Quay](levels/02.md) | Marenza / lagoon and maritime gardens | 15 | 1,857 m | 26 m |
+| [02 · Bells Below the Quay](levels/02.md) | Marenza / lagoon and maritime gardens | 15 | 749 m | 21.75 m |
 | [03 · The Weight of Noon](levels/03.md) | Dune necropolis / wind, stone and groundwater | 18 | 1,112 m | 35 m |
 | [04 · The Thawing Choir](levels/04.md) | High pass / alpine thaw | 14 | 856 m | 56 m |
 | [05 · Houses of Air](levels/05.md) | Drowned harbor / tidal limestone | 14 | 973 m | 25 m |
@@ -66,7 +66,7 @@ Run `python validate.py`, `python validate_world.py` and `python validate_layout
 
 ## Reading the plates
 
-Plan axes are X east, Y south, Z up, in metres relative to a local datum. North is up. Use the legend on each sheet. In the checkpoint surveys, the index shows altitude, stacked circles share a projection and the elevation profile uses schematic horizontal spacing. The earlier concept plans use a 100 m ruler. A ring marks an orientation landmark. Sector symbols are not walls. Minor bends improve drawing legibility. Read labels in the index and review the actual lane schedule. A dashed segment requires a persistent state. Rust identifies a return route or alternate connection. Vertical profiles follow one solution with horizontal distance in plan and exaggerated height. Small puzzle plates show relationships only.
+Plan axes are X east, Y south, Z up, in metres relative to a local datum. North is up. Use the legend on each sheet. In the checkpoint surveys, the index shows altitude, stacked circles share a projection and the elevation profile uses schematic horizontal spacing. Marenza projects distinct interaction landmarks and lists the dry save boxes separately. The earlier concept plans use a 100 m ruler. A ring marks an orientation landmark. Sector symbols are not walls. Minor bends improve drawing legibility. Read labels in the index and review the actual lane schedule. A dashed segment requires a persistent state. Rust identifies a return route or alternate connection. Vertical profiles follow one solution with horizontal distance in plan and exaggerated height. Small puzzle plates show relationships only.
 
 Block ordinary working areas around 30 × 24 m, main courts around 56 × 44 m and shafts around 20 × 20 m. Dry approaches need generous camera clearance. Keep narrow entrances short and provide a view past their exit. A line between anchors describes a landscape interval, never a prescribed straight corridor. Where lines cross without a shared sector, separate the floors or bend behind terrain. Keep at least 5 m clear plus structure at an overpass. Split steep rises into shelves, ramps and lifts. Place a rest every 4–6 m of technical climbing.
 

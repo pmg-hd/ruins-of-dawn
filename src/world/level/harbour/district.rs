@@ -198,6 +198,7 @@ pub fn shed(b: &mut Builder) {
         post(b, vec3(x, MUD, 62.64), 3.88);
     }
     ladder(b, vec3(-41., MUD, 56.6), E, -MUD);
+    b.show_tinted(Mat::Wood, vec3(-41.08, -0.165, 55.62), vec3(-40.861, 0.017, 57.572), DARK);
     grate(b, vec3(-38., 4.2, 63.5), 4.1, 5., SailRaised);
     b.floor(vec3(-44.7, -5., 63.), vec3(-41.3, 0., 64.));
     grate(b, vec3(-43., 0., 63.5), 3.5, 3.6, ClockStopped);
@@ -294,17 +295,22 @@ pub fn roofs(b: &mut Builder) {
     }
     b.go(Move::Swing, anchor);
     b.go(Move::Swing, vec3(-14.5, 8.5, 76.2));
-    b.go(Move::Walk, vec3(-8., 8.5, 75.));
+    b.go(Move::Walk, vec3(-11.45, 8.5, 73.62));
+    // These perches rise above a safe return deck. Approach at the
+    // south end to keep clear of the third perch's support.
+    b.leg(Move::Grab, vec3(-12.96, 8.5, 76.), vec3(-13.44, 9.911, 77.64));
+    b.leg(Move::Drop, vec3(-9.12, 10.887, 74.348), vec3(-8., 8.5, 73.66));
     for (j, z) in [69.1, 79.4].into_iter().enumerate() {
         // The return swing from the blue shutter finishes higher. Hang the
         // north line above the camera as it turns towards the landing.
         let height = if j == 0 { 13.4 } else { 15. };
         post(b, vec3(-34.5, if j == 0 { 4.2 } else { 9. }, z), height);
-        post(b, vec3(-8., if j == 0 { 0. } else { 8.5 }, z), height);
+        let peg=if j==0{-8.0}else{-6.724};
+        post(b, vec3(peg, if j == 0 { 0. } else { 8.5 }, z), height);
         for i in 0..13 {
             let point = |k: usize| {
                 let t = k as f32 / 13.;
-                vec3(-34.5 + 26.5 * t, height - 0.05 - 3.8 * t * (1. - t), z)
+                vec3(-34.5 + (34.5+peg) * t, height - 0.05 - 3.8 * t * (1. - t), z)
             };
             let (a, c) = (point(i), point(i + 1));
             rail(b, a, c, 0.035);
@@ -565,12 +571,14 @@ pub fn yard(b: &mut Builder) {
     let mut flight = Model::new();
     for i in 0..20 {
         let step = vec3(-44., (i + 1) as f32 * 0.235, 85.25 + i as f32 * 0.5) - center;
-        buf(&mut flight, Mat::Wood).bevel_box(Frame3::at(step - Y * 0.29), vec3(1.6, 0.29, 0.25), 0.025);
+        buf(&mut flight, Mat::Wood).bevel_box(Frame3::at(step - Y * 0.29), vec3(1.648, 0.29, 0.25), 0.023);
         buf(&mut flight, Mat::Gold).bevel_box(Frame3::at(step - Y * 0.05 + S * 0.25), vec3(1.58, 0.04, 0.028), 0.01);
     }
     let col = b.hull_at(Frame3 { at: start, rot: pitch }, vec3(1.6, 0.22, 5.53), Surface::Wood);
     b.footprints.pop();
+    stair::leads(&mut flight, center);
     moving(b, center, Motion::Stair(col, pitch), flight);
+    stair::build(b);
     b.solid(Mat::Trim, vec3(-45.67, 4.41, 94.80), vec3(-42.33, 4.73, 95.31));
     stairs(b, -19., -15., vec2(87., 0.), vec2(96., 4.7), 20);
     // The service passage has a door at both ends. Neither side of the

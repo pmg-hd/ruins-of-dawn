@@ -9,7 +9,7 @@ On desktop, run `cargo test --locked --lib bot_canopy_voyage -- --ignored --noca
 | Sheet | Test | Route coverage | All suns |
 |---|---|---|---|
 | [01](01.txt) | `bot_canopy_voyage` | The mill opens first. SUNS=1 reverses the feeders and tests the one-sided distributor. SUNS=2 jumps to the mill sun and rides the crown basket down and back. MISS=1 recovers from the swing and the bamboo net. | 2 |
-| [02](02.txt) | `bot_marenza_voyage` | Towpath, sail, choir, weapon drop, mooring and page aboard the Aurora. | 3 |
+| [02](02.txt) | `bot_marenza_voyage` | Heron gates, cargo lock, sail, swift, chimes, pipes, cable basket, casting bell, tide dial, captain, page and departure. | 3 |
 | [03](03.txt) | `bot_noon_voyage` | Crane, jackal court, needle, balance, reservoirs and eclipse. Return from the barque for the shelf and niche. | 2 |
 | [04](04.txt) | `bot_pass_voyage` | The hot spring comes first on the sheltered route. SUNS=1 starts at the loom. SUNS=2 returns on the cable with the chime and makes a round trip to the ice shelf. MISS=1 recovers after the broken span and a missed swing. | 2 |
 | [05](05.txt) | `bot_lagoon_voyage` | Trade fish, shift two caissons, play the missing note, lower customs and answer the whale. SUNS=1 reverses mistakes on the sign, the shells, the valves and the pearl. SUNS=2 takes the broken roof and the drain, doubles back to the mill and opens the beacon return. MISS=1 recovers at the tow line and the breakwater. | 2 |
@@ -30,7 +30,7 @@ The Windows controller runs below finished with zero deaths. Times are simulatio
 | Sheet | No suns | All suns | Longest dive across both runs |
 |---|---:|---:|---:|
 | 01 | 413.2 | 472.6 | 6.9 |
-| 02 | 725.9 | 925.0 | 4.9 |
+| 02 | 642.1 | 853.3 | 4.9 |
 | 03 | 577.7 | 697.9 | 7.3 |
 | 04 | 436.1 | 569.4 | 7.6 |
 | 05 | 500.0 | 699.5 | 9.2 |
@@ -101,7 +101,7 @@ Open `09-playtest.mp4` next to the stills. The game renders the actual camera an
 | `WATER=lowest`, `low`, `medium`, `high` | Compare the same clues at different water settings. Set `LOW=1` for the whole lowest preset. |
 | `PLAY_LANG=en`, `es-AR`, `es-419` | Check card, instructions, dialogue and return. |
 | `PAD=pad`, `touch`, `full` | Review gamepad prompts or the compact and full touch layouts. The route supplies actions directly. Test actual bindings and ergonomics separately. |
-| `MISS=1` | Repeat the loose board and step off the bridge to find the lower stair. In 03, miss the crossings and skirt the ambush. |
+| `MISS=1` | Repeat the loose board, descend from the belfry on foot and step off the bridge to find the lower stair. In 03, miss the crossings and skirt the ambush. |
 | `METER=1` | Record the median of seven warm renders at each still, waiting for GPU completion. Excludes gameplay, readback and image compression. |
 | `ROUTE=target/…/trial.txt` | Try alternative timing or approaches in a copy without changing the reference run. |
 
