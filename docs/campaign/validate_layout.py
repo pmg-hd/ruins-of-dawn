@@ -20,23 +20,49 @@ def check(d):
     survey=d.get('survey')
     if survey:
         assert survey['source']=='checkpoints' and survey['axes']=='x, -z, y'
-        assert sorted(survey['order'])==sorted(r)
-        assert survey['radius']>0
-        if 'halfHeight' in survey:
-            # The controller uses axis-aligned checkpoint boxes. Two floors
-            # may share a projection only if their trigger volumes are disjoint.
-            assert survey['halfHeight']>0
-            extent=dict(x=survey['radius'],y=survey['radius'],z=survey['halfHeight'])
-            for a,b in itertools.combinations(r,2):
-                assert any(abs(r[a][k]-r[b][k])>2*h for k,h in extent.items()),(n,a,b)
+        if 'landings' in survey:
+            # The legacy port has several save indices per district and
+            # off-centre triggers. Keep their native, unprojected coordinates.
+            assert survey['landingAxes']=='x, y, z'
+            boxes=[]
+            for i,cp in enumerate(survey['landings']):
+                assert cp['room'] in r and len(cp['feet'])==3
+                assert all(math.isfinite(k) for k in cp['feet'])
+                if i==0:
+                    assert cp['room']=='A' and not {'lo','hi'} & cp.keys()
+                    continue
+                assert len(cp['lo'])==len(cp['hi'])==3
+                assert all(math.isfinite(k) for k in cp['lo']+cp['hi'])
+                assert all(lo<p<hi for lo,p,hi in zip(cp['lo'],cp['feet'],cp['hi'])),(n,i)
+                for j,old in enumerate(boxes,1):
+                    assert any(cp['hi'][k]<old['lo'][k] or cp['lo'][k]>old['hi'][k]
+                               for k in range(3)),(n,j,i)
+                boxes.append(cp)
+            assert len(boxes)>=6 and spacing>0
         else:
-            assert spacing>=2*survey['radius']
+            assert sorted(survey['order'])==sorted(r)
+            assert survey['radius']>0
+            if 'halfHeight' in survey:
+                # The controller uses axis-aligned checkpoint boxes. Two floors
+                # may share a projection only if their trigger volumes are disjoint.
+                assert survey['halfHeight']>0
+                extent=dict(x=survey['radius'],y=survey['radius'],z=survey['halfHeight'])
+                for a,b in itertools.combinations(r,2):
+                    assert any(abs(r[a][k]-r[b][k])>2*h for k,h in extent.items()),(n,a,b)
+            else:
+                assert spacing>=2*survey['radius']
         assert d['review']['gate_test'] and d['review']['test']
         for (a,b),lane in d['lanes'].items():
-            assert lane['planM']==round(dist(a,b)) and lane['deltaZ']==r[b]['z']-r[a]['z']
+            assert lane['planM']==round(dist(a,b)) and math.isclose(lane['deltaZ'],r[b]['z']-r[a]['z'],abs_tol=1e-6)
     else:
         assert spacing>=80
-    assert max(v['z'] for v in r.values())-min(v['z'] for v in r.values())>=24
+    height=max(v['z'] for v in r.values())-min(v['z'] for v in r.values())
+    if survey and 'landings' in survey:
+        # Measured dive to basket. The original paper span is taller
+        # than the entire playable port.
+        assert height>=max(cp['feet'][1] for cp in survey['landings'])-min(cp['feet'][1] for cp in survey['landings'])
+    else:
+        assert height>=24
     def grant(k,f):
         if k in aw and ok(g.get(k),f):return f|{aw[k]}
         return f

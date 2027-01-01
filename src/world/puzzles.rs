@@ -136,6 +136,7 @@ impl State {
     pub fn platform(&self, m: &Mover) -> Vec3 {
         if let Some(at) = self.choir.position(m) { return at; }
         if let Some(at) = self.rain.position(m) { return at; }
+        if m.requires == Some(Flag::SluiceOpen) { return self.bells.basket(); }
         if m.requires == Some(Flag::RibSocket) { return self.kiln.platform(m); }
         if m.requires == Some(Flag::FalconPerch) { return self.castle.platform(m); }
         if m.requires == Some(Flag::TrackShoe) {
@@ -216,6 +217,10 @@ impl World {
             d.collision(&s.castle,s.bearing, |id,p,q|ph.set_pose(self.cols[id],p,q));
             self.usables[d.wheel as usize].pos = d.control(s.bearing);
         }
+        if self.level.chapter == crate::chapter::Chapter::Harbour {
+            let open = self.state.has(Flag::SluiceOpen);
+            self.state.bells.fly(player, open, dt, ev);
+        }
         self.move_platforms(ph);
         self.sync_apparatus(ph);
         self.move_gates(dt, ph, ev);
@@ -231,14 +236,14 @@ impl World {
             }
         }
         if self.level.chapter == crate::chapter::Chapter::Harbour {
-            self.state.bells.tick(dt, player, &self.state.flags, &self.state.taken, ev);
+            self.state.bells.tick(dt, player, &mut self.state.flags, &self.state.taken, ev);
             for r in &self.level.rigging {
                 if let Some((col, pitch)) = r.collision() {
                     let (pos, rot) = r.pose(&self.state.bells, &self.state.flags, self.state.time);
                     ph.set_pose(self.cols[col], pos, rot * pitch);
                 }
             }
-            self.objective = super::level::harbour::objective(&self.state.flags);
+            self.objective = super::level::harbour::objective(&self.state.flags, player);
         }
         if self.level.chapter == crate::chapter::Chapter::Necropolis {
             self.weigh(dt, player, ev);
@@ -651,9 +656,12 @@ impl World {
                 ev.push(Event::Progress(self.state.checkpoint));
             }
             UseKind::Port(c) => {
-                let before = self.lasting();
+                // A capstan can move a barge back one position, clearing bits.
+                let before = self.state.flags.clone();
                 c.pull(&mut self.state.bells, &mut self.state.flags, u.pos, ev);
-                self.keep(before, ev);
+                if before != self.state.flags {
+                    ev.push(Event::Progress(self.state.checkpoint));
+                }
             }
             UseKind::Relic if self.level.chapter == crate::chapter::Chapter::Harbour => {
                 self.state.flags.insert(Flag::ThirdPage);

@@ -41,6 +41,25 @@ fn lever(w: &World, sets: Flag) -> u32 {
 fn check_survey(level: &Level, plan: &serde_json::Value) {
     use super::build::Action;
     let survey = &plan["survey"];
+    if let Some(landings) = survey["landings"].as_array() {
+        // One district can have several dry restarts. The port also
+        // has non-centred boxes, including the entire post-battle pier.
+        assert_eq!(survey["landingAxes"], "x, y, z");
+        assert_eq!(level.checkpoints.len(), landings.len());
+        let read = |v: &serde_json::Value| Vec3::from_array(serde_json::from_value(v.clone()).unwrap());
+        for (i, (cp, saved)) in level.checkpoints.iter().zip(landings).enumerate() {
+            assert_eq!(cp.id as usize, i);
+            assert!(cp.pos.abs_diff_eq(read(&saved["feet"]), 0.0001), "landing {i}");
+            if i == 0 {
+                continue;
+            }
+            let zone = level.triggers.iter()
+                .find(|t| matches!(t.act, Action::Checkpoint(n) if n == cp.id)).unwrap().zone;
+            assert!(zone.lo.abs_diff_eq(read(&saved["lo"]), 0.0001), "lower corner of {i}");
+            assert!(zone.hi.abs_diff_eq(read(&saved["hi"]), 0.0001), "upper corner of {i}");
+        }
+        return;
+    }
     let order = survey["order"].as_array().unwrap();
     assert_eq!(order.len(), level.checkpoints.len());
     let radius = survey["radius"].as_f64().unwrap() as f32;
@@ -66,7 +85,7 @@ fn checkpoints_stand_on_solid_ground() {
     let sheets: Vec<serde_json::Value> = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     for chapter in Chapter::ALL {
         let (mut w, mut ph) = world_of(chapter);
-        for plan in sheets.iter().filter(|p| p["survey"]["halfHeight"].is_number()) {
+        for plan in sheets.iter().filter(|p| p["survey"]["halfHeight"].is_number() || p["survey"]["landings"].is_array()) {
             if Chapter::from_code(plan["chapter"].as_str().unwrap()).unwrap() == chapter {
                 check_survey(&w.level, plan);
             }

@@ -13,6 +13,9 @@ use std::f32::consts::PI;
 
 /// Grip point in front of the wrist: along the fingers and towards the palm.
 const GRIP: Vec2 = vec2(0.078, 0.02);
+/// Relative to the soles when holding the helm, facing along local +Z.
+pub(crate) const WHEEL_HUB: Vec3 = vec3(0., 1.136, 0.322);
+pub(crate) const WHEEL_RADIUS: f32 = 0.458;
 /// Ball of the foot relative to the ankle, on the sole.
 const BALL: Vec3 = vec3(0.0, -0.14, 0.11);
 /// Joint of the toes, relative to the ankle: the toes stay flat while the heel rises.
@@ -1258,6 +1261,28 @@ impl Animator {
         }
     }
 
+    /// Grip the two upper quadrants without disturbing the locomotion
+    /// solver. The wheel turns about the character's forward axis.
+    pub fn at_wheel(&self, angle: f32) -> Pose {
+        let mut pose = self.pose.clone();
+        let mut body = self.shown();
+        body.turn(rig::UPPER_CHEST, Quat::from_rotation_z(angle * 0.284));
+        let mut w = body.world();
+        for h in 0..2 {
+            let radial = Quat::from_rotation_z(angle) * vec3(0.78 * side(h), 0.62578, 0.);
+            let rim = WHEEL_HUB + radial * WHEEL_RADIUS;
+            let hand = rig::hand(h, Vec3::Z, -radial);
+            let wrist = rim - hand * rig::grip_offset(h);
+            let joint = rig::UPPER_ARM[h];
+            let hinge = vec3(side(h) * 0.29, -1., -0.43).cross(wrist - w.pos[joint]);
+            body.reach(&mut w, joint, wrist, hinge, hand, 1.);
+            let first = rig::BODY + 15 * h;
+            Fingers::BAR.write(side(h), &mut pose.rot[first..first + 15]);
+        }
+        pose.rot[..rig::BODY].copy_from_slice(&body.rot);
+        pose
+    }
+
     /// The body as the last step left it.
     fn shown(&self) -> Body {
         Body { hips: self.pose.hips, rot: std::array::from_fn(|b| self.pose.rot[b]) }
@@ -2431,6 +2456,24 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn both_hands_follow_the_wheel() {
+        let mut a = Animator::new();
+        for n in 0..240 {
+            let angle = 0.202 * (n as f32 * 0.049).sin();
+            a.update(DT, Vec3::ZERO, Quat::IDENTITY, &AnimInput::default());
+            let p = a.at_wheel(angle);
+            let body = Body { hips: p.hips, rot: std::array::from_fn(|b| p.rot[b]) };
+            let w = body.world();
+            for h in 0..2 {
+                let spoke = Quat::from_rotation_z(angle) * vec3(0.78 * side(h), 0.62578, 0.);
+                let rim = WHEEL_HUB + spoke * WHEEL_RADIUS;
+                let dist = rig::grip(&w, h).distance(rim);
+                assert!(dist < 0.028, "hand {h} at {angle} misses {rim} by {dist} from {}", w.pos[rig::UPPER_ARM[h]]);
+            }
+        }
+    }
+
     #[test]
     fn hands_hold_the_ledge() {
         let mut s = Stage::new();

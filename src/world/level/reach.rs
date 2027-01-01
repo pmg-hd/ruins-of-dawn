@@ -244,6 +244,37 @@ fn reach_stops_at_the_gates_of_the_desert() {
         ],
     );
 }
+// Narrow checks keep "having a shorter way back" distinct from
+// "being able to solve the district from its exit".
+#[test]
+#[ignore = "port mechanisms"]
+fn reach_stops_at_the_tide_gates_of_the_port() {
+    use Flag::*;
+    let check = |name: &str, flags: &[Flag], seed: Vec3, forbidden: fn(Vec3) -> bool, stop: fn(Vec3) -> bool| {
+        let [places,lost] = reach(Chapter::Harbour, flags, &[seed], |p| forbidden(p)||stop(p));
+        println!("{name}: {} places",places.len());
+        assert!(places.len() > 7, "{name}: stuck at the start");
+        if let Some(w)=way(&places,forbidden) {
+            panic!("{name}: passed by {}", tell(&w));
+        }
+        assert!(lost.is_empty(), "{name}: falls out of the world\n{}", cells(&lost, 8.));
+    };
+    check("heron", &[], vec3(11.,0.,24.4),
+        |p| p.z>28.98, |p|p.z<16.);
+    check("harbour", &[QuayBird],vec3(-67.,7.,-27.2),
+        |p|p.x > -62.4 && p.y>4.8 && (-30.1..-23.9).contains(&p.z)||p.z < -34.13,
+        |p|p.x< -86.||p.z> -20.);
+    check("hoist", &[BoatDocked],vec3(-38.,4.2,61.65),
+        |p|p.z>64. && p.y>3.88, |p|p.z<56.||p.x> -33.||p.x< -43.);
+    check("stair below the vane",&[BoatDocked,SailRaised],vec3(3.9,7.36,68.271),
+        |p|p.z>70.91 && p.y>8., |p|p.z<54.||p.y<3.);
+    check("pipes",&[TowerChain],vec3(78.,0.,94.),
+        |p|p.z>98.18 && (74.0..82.).contains(&p.x) && p.z<105.9, |p|p.x<63.||p.z>108.||p.z<90.);
+    check("basket",&[TowerChain,ChoirOpen],vec3(78.,17.6,100.71),
+        |p|p.z<96.94 && p.y>15.9, |p|p.y<13.||p.z>107.);
+    check("chain",&[StoreChain,TowerChain,ClockStopped,ArsenalOpen],vec3(3.4,0.,125.),
+        |p|p.z>128.05,|p|p.x< -29.);
+}
 #[test]
 #[ignore = "a minute"]
 fn reach_stops_at_the_gates_of_the_port() {

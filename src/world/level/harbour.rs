@@ -4,7 +4,22 @@ mod bells;
 mod district;
 mod quarters;
 mod marsh;
+mod convoy;
+mod fairway;
+mod signal;
+mod swift;
+mod astrolabe;
+mod casting;
+mod departure;
+mod exchange;
+mod reef;
+mod carver;
+mod organ;
+mod courier;
 mod details;
+mod shoals;
+mod stair;
+mod festival;
 #[cfg(test)]
 mod water_tests;
 pub use bells::{Bells, Control, Rigging, objective};
@@ -97,6 +112,7 @@ pub fn rooms<'a>(room: impl Fn(bool, Vec3, Vec3) -> Room<'a>) -> Vec<Room<'a>> {
         hall(vec3(73., 0., 97.), vec3(83., 23.4, 107.), [warm, dim]),
         hall(vec3(-46.0, -5.0, 42.0), vec3(-26.0, 12., 64.0), [dim, dim]),
         hall(vec3(-13., -5., 82.), vec3(13., 14., 116.), [warm, dim]),
+        room(false, vec3(-120., -5.1, -62.), vec3(-42., 21., 5.)),
         room(false, vec3(-97., -5., 13.), vec3(-46., 13., 53.)),
         room(false, vec3(13., -5., 82.), vec3(99., 17., 122.)),
         room(false, vec3(-117., 4., 81.), vec3(-46., 18., 117.)),
@@ -116,6 +132,7 @@ pub fn build(b: &mut Builder) {
             (vec![Flag::CraneWest, Flag::CraneEast], Flag::FoundryOpen),
             // Earlier expeditions may already be on the far side of these gates.
             (vec![Flag::BoatDocked], Flag::TowEye),
+            (vec![Flag::TowEye], Flag::QuayBird),
             (vec![Flag::TowerChain], Flag::SailRaised),
             (vec![Flag::TowerChain], Flag::VaneFree),
             (vec![Flag::SluiceOpen], Flag::ChoirOpen),
@@ -133,6 +150,7 @@ pub fn build(b: &mut Builder) {
     houses(b);
     street(b);
     bells::board(b);
+    signal::build(b);
     square(b);
     district::shed(b);
     district::roofs(b);
@@ -155,6 +173,8 @@ pub fn build(b: &mut Builder) {
     // Append dry restarts and sentries after the original save manifest.
     quarters::build(b);
     marsh::build(b);
+    shoals::build(b);
+    festival::build(b);
     surroundings(b);
 }
 
@@ -256,7 +276,7 @@ fn street(b: &mut Builder) {
     for (x, z) in [(-4.0, -6.0), (-4.0, 12.6), (13.0, 2.0), (13.0, 9.0), (13.0, 30.0)] {
         lamp_post(b, vec3(x, 0.0, z));
     }
-    for (x, z, c) in [(2.6, -3.4, 0), (2.6, 2.6, 0), (7.4, 12.4, 1), (7.4, 17.4, 1), (2.6, 21.0, 2), (2.6, 28.0, 2)] {
+    for (x, z, c) in [(2.6, -3.4, 0), (2.6, 2.6, 0), (7.4, 12.4, 1), (7.4, 17.4, 1), (2.6, 21.0, 2), (2.6, 30.12, 2)] {
         mooring(b, x, z, c);
     }
     gondola(b, 3.7, -0.6, 0.06, 0);
@@ -265,6 +285,8 @@ fn street(b: &mut Builder) {
     for (z, n) in [(20.0, N), (22.8, S)] {
         b.level.ledges.push(crate::world::Ledge { a: vec3(8.4, 0.0, z), b: vec3(13.6, 0.0, z), normal: n, top: true, slippery: false, col: None });
     }
+    // Close the mitred corner where the canal meets the landing.
+    b.show(Mat::Trim, vec3(7.955, -0.23, 22.779), vec3(8.437, 0.028, 23.419));
     // What the canal has taken.
     for (x, y, z, r, seed) in [(8.9, BED, 21.0, 0.5, 701), (12.9, BED, 21.8, 0.6, 702)] {
         terrain::rock(b, vec3(x, y + 0.1, z), vec3(r * 1.2, r * 0.8, r), seed);
@@ -311,9 +333,7 @@ fn square(b: &mut Builder) {
     b.hull(well - vec3(1.9, 0.2, 1.9), well + vec3(1.9, 0.18, 1.9), Surface::Stone);
     b.hull(well - vec3(1.4, 0.2, 1.4), well + vec3(1.4, 0.36, 1.4), Surface::Stone);
     b.hull(well - vec3(0.95, 0.2, 0.95), well + vec3(0.95, 1.3, 0.95), Surface::Stone);
-    for s in [-1.0, 1.0] {
-        b.buf(Mat::Cloth, well).tube(&[well + vec3(s * 0.95, 1.2, 0.0), well + vec3(s * 0.9, 2.5, 0.0), well + vec3(0.0, 2.95, 0.0)], 0.045, 0.045, 6);
-    }
+    // The crank and its upright cheeks are fitted by festival::square.
     // Stalls of the market: cover for whoever needs it.
     for (k, (x, z)) in [(-15.0, 45.0), (-15.0, 61.6), (12.6, 62.0), (-2.0, 43.4)].into_iter().enumerate() {
         stall(b, vec3(x, 0.0, z), if k < 2 { PI * 0.5 } else { 0.0 }, k);
@@ -553,8 +573,10 @@ fn arsenal(b: &mut Builder) {
             pane(b, vec3(c.x, y, c.y - 2.2 - PROUD * 1.6), S, 1.3, Pane::GothicLit);
         }
         wall_lamp(b, vec3(s * 3.7, 2.8, 126.8), S);
-        lamp_post(b, vec3(s * 12.0, 0.0, 123.0));
-        lamp_post(b, vec3(s * 23.5, 0.0, 124.0));
+        if s<0.{
+            lamp_post(b, vec3(s * 12.0, 0.0, 123.0));
+            lamp_post(b, vec3(s * 23.5, 0.0, 124.0));
+        }
         b.banner(vec3(s * 5.6, 5.9, 126.8), S, 1.5, 3.4);
     }
     b.show_tinted(Mat::Plaster, vec3(-3.5, 5.74, 127.4), vec3(3.5, 12.4, 130.6), tint);
@@ -570,7 +592,7 @@ fn arsenal(b: &mut Builder) {
     // It goes up into the house over it.
     wooden_gate(b, vec3(0.0, 0.0, 129.0), 6.84, 5.9, false, Vec3::Y * 5.85, Flag::ArsenalOpen);
 
-    for (name, x, z, yaw, s) in [("crate", 17.0, 123.4, 0.2, 1.0), ("barrel", -18.4, 123.2, 0.0, 0.6), ("barrel", -19.8, 123.6, 0.7, 0.6)] {
+    for (name, x, z, yaw, s) in [("barrel", -18.4, 123.2, 0.0, 0.6), ("barrel", -19.8, 123.6, 0.7, 0.6)] {
         goods(b, name, vec3(x, 0.0, z), yaw, s);
     }
     b.item(Pickup::Medkit, vec3(-28.6, 0.6, 124.6));
@@ -626,8 +648,7 @@ fn wharf(b: &mut Builder) {
     district::pier(b);
     b.area = Area::Aurora;
     town::ship(b, SHIP, DECK);
-    b.area = Area::Canvas;
-    details::canvas(b);
+    departure::build(b);
     b.area = Area::Wharf;
     // Gangway.
     let (from, to) = (vec3(town::GANGWAY, 0.0, 157.8), vec3(town::GANGWAY, DECK, 163.35));
@@ -706,28 +727,7 @@ fn wharf(b: &mut Builder) {
     b.prop("table", table, PI * 0.5, 0.9);
     b.level.lamps.push(PointLight { pos: table + Vec3::Y * 2.0, color: LAMP * 0.8, radius: 6.0 });
     b.usable(UseKind::Relic, table - Vec3::X, W, false);
-    let helm = vec3(2., DECK, 169.47);
-    let hub = helm + Vec3::Y * 1.18;
-    let g = b.buf(Mat::Wood, helm);
-    g.bevel_box(Frame3::at(helm + vec3(0., 0.56, 0.24)), vec3(0.16, 0.56, 0.14), 0.04);
-    let spoke = |i: i32| {
-        let a = i as f32 * PI / 12.;
-        vec3(a.cos(), a.sin(), 0.)
-    };
-    for i in 0..24 {
-        g.tube(&[hub + spoke(i) * 0.58, hub + spoke(i + 1) * 0.58], 0.064, 0.064, 8);
-        if i % 3 == 0 {
-            g.tube(&[hub, hub + spoke(i) * 0.8], 0.034, 0.046, 8);
-        }
-    }
-    let g = b.buf(Mat::Gold, helm);
-    g.tube(&[hub + S * 0.14, hub + N * 0.2], 0.14, 0.17, 10);
-    for i in (0..24).step_by(3) {
-        g.tube(&[hub + spoke(i) * 0.76, hub + spoke(i) * 0.83], 0.055, 0.054, 7);
-    }
-    b.hull(helm - vec3(0.22, 0., 0.05), helm + vec3(0.22, 1.45, 0.33), Surface::Wood);
-    b.hull(helm - vec3(0.57, -0.67, 0.05), helm + vec3(0.57, 1.67, 0.09), Surface::Wood);
-    b.usable(UseKind::Port(Control::Sail), helm + S * 0.37, S, false);
+    departure::wheel(b);
 }
 
 /// Wooden crane of the shipyard.

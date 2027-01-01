@@ -482,7 +482,14 @@ impl Game {
         self.combat.armed = self.anim.armed;
         self.kaia.look_at(self.player.anim.look_at);
         self.kaia.hang_at(&self.player.anim, rot);
-        self.kaia.update(STEP, pos, rot, &self.anim.pose, &self.anim.face, self.world.wind);
+        // The helm and both hands share one axle. Keep the cutaway in
+        // ship space without moving the controller or a saved landing.
+        if let Some((feet, yaw, angle)) = self.world.helm() {
+            self.kaia.look_at(Some(feet + yaw * vec3(0., 1.78, 12.)));
+            self.kaia.update(STEP, feet, yaw, &self.anim.at_wheel(angle), &self.anim.face, self.world.wind);
+        } else {
+            self.kaia.update(STEP, pos, rot, &self.anim.pose, &self.anim.face, self.world.wind);
+        }
         if let Some(drop) = self.kaia.water(STEP, self.world.wind, self.world.water_contact(pos)) {
             let velocity = self.player.vel.clamp_length_max(5.0) * 0.76 - Vec3::Y * 0.43;
             ev.push(Event::Burst(Burst::Drip, drop, velocity));
@@ -815,6 +822,10 @@ mod tests {
         run(&mut g, 0.5, &idle);
         run(&mut g, 0.05, &Input { interact: Btn { held: true, pressed: true, released: false }, ..Default::default() });
         run(&mut g, 6.5, &idle);
+        assert_eq!(g.ui.screen, Screen::Play, "the ship must finish its turn before the map");
+        assert!(g.world.helm().is_some(), "Kaia should still be steering");
+        run(&mut g, 3.5, &idle);
+        assert!(g.world.helm().is_none());
         assert_eq!(g.ui.screen, Screen::Levels);
         let replay = g.ui.settings().departure(Chapter::Harbour, true).expect("revisit");
         assert!(replay.deeds.contains(&crate::world::level::build::Flag::WharfWon));

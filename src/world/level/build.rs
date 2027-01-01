@@ -610,9 +610,43 @@ pub enum Flag {
     OuterSpout,
     EvenHead,
     ThirdPour,
+    QuayBird,
+    Keel0,
+    Keel1,
+    Keel2,
+    Keel3,
+    Keel4,
+    Keel5,
+    Keel6,
+    Keel7,
+    Keel8,
+    Keel9,
+    Keel10,
+    Keel11,
+    Keel12,
+    Reef0,
+    Reef1,
+    Reef2,
+    Reef3,
+    Reef4,
+    Reef5,
+    Reef6,
+    Reef7,
+    Reef8,
+    LungOne,
+    LungTwo,
+    LungThree,
+    SwiftAwake,
+    SwiftHigh,
+    TideSun0,
+    TideSun1,
+    TideSun2,
+    TideMoon0,
+    TideMoon1,
+    TideMoon2,
 }
 impl Flag {
-    pub const ALL: [Flag; 399] = [
+    pub const ALL: [Flag; 433] = [
         Flag::ClearingWon,
         Flag::WestSeal,
         Flag::EastSeal,
@@ -1012,6 +1046,40 @@ impl Flag {
         Flag::OuterSpout,
         Flag::EvenHead,
         Flag::ThirdPour,
+        Flag::QuayBird,
+        Flag::Keel0,
+        Flag::Keel1,
+        Flag::Keel2,
+        Flag::Keel3,
+        Flag::Keel4,
+        Flag::Keel5,
+        Flag::Keel6,
+        Flag::Keel7,
+        Flag::Keel8,
+        Flag::Keel9,
+        Flag::Keel10,
+        Flag::Keel11,
+        Flag::Keel12,
+        Flag::Reef0,
+        Flag::Reef1,
+        Flag::Reef2,
+        Flag::Reef3,
+        Flag::Reef4,
+        Flag::Reef5,
+        Flag::Reef6,
+        Flag::Reef7,
+        Flag::Reef8,
+        Flag::LungOne,
+        Flag::LungTwo,
+        Flag::LungThree,
+        Flag::SwiftAwake,
+        Flag::SwiftHigh,
+        Flag::TideSun0,
+        Flag::TideSun1,
+        Flag::TideSun2,
+        Flag::TideMoon0,
+        Flag::TideMoon1,
+        Flag::TideMoon2,
     ];
     pub fn of(chapter: Chapter) -> impl Iterator<Item = Flag> {
         Self::ALL.into_iter().filter(move |f| *f == Flag::RelicTaken || f.chapter() == chapter)
@@ -1035,11 +1103,22 @@ impl Flag {
             f if f <= Flag::LampBit5 => Chapter::Lagoon,
             f if f <= Flag::BoilerBit5 => Chapter::Mine,
             f if f <= Flag::MoonBit2 => Chapter::Keep,
-            _ => Chapter::Basalt,
+            f if f <= Flag::ThirdPour => Chapter::Basalt,
+            _ => Chapter::Harbour,
         }
     }
     pub fn done_by(self) -> u32 {
         match self {
+            Flag::Reef0 | Flag::Reef1 | Flag::Reef2 | Flag::Reef3
+                | Flag::Reef4 | Flag::Reef5 | Flag::Reef6 | Flag::Reef7
+                | Flag::Reef8 => u32::MAX,
+            Flag::LungOne | Flag::LungTwo | Flag::LungThree => u32::MAX,
+            Flag::SwiftAwake | Flag::SwiftHigh => u32::MAX,
+            Flag::TideSun0 | Flag::TideSun1 | Flag::TideSun2 | Flag::TideMoon0
+                | Flag::TideMoon1 | Flag::TideMoon2 => u32::MAX,
+            Flag::QuayBird | Flag::Keel0 | Flag::Keel1 | Flag::Keel2 | Flag::Keel3 | Flag::Keel4
+                | Flag::Keel5 | Flag::Keel6 | Flag::Keel7 | Flag::Keel8 | Flag::Keel9 | Flag::Keel10
+                | Flag::Keel11 | Flag::Keel12 => u32::MAX,
             Flag::CoalVeil0 | Flag::CoalVeil1 | Flag::CoalVeil2 | Flag::CoalVeil3
                 | Flag::SpumeVeil0 | Flag::SpumeVeil1 | Flag::SpumeVeil2 | Flag::SpumeVeil3 | Flag::SpumeVeil4
                 | Flag::SaltLevel0 | Flag::SaltLevel1 | Flag::SaltLevel2 | Flag::SaltLevel3 | Flag::SaltLevel4

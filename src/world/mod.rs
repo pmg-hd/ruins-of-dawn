@@ -303,6 +303,9 @@ impl World {
     }
 
     pub fn on_watch(&self)->bool {self.state.bells.on_watch()}
+    pub fn helm(&self) -> Option<(Vec3, Quat, f32)> {
+        self.state.bells.helm()
+    }
     pub fn cutaway(&self)->bool { self.state.bells.showing() || self.state.scales.showing() || self.state.optics.looking() || self.state.rain.looking() || self.state.choir.looking() || self.state.tide.looking() || self.state.traffic.looking() || self.state.castle.looking() || self.state.kiln.looking() }
     pub fn passage(&self)->Option<Mat4> { self.state.bells.voyage().or_else(|| self.state.optics.passage()).or_else(|| self.state.rain.passage()).or_else(|| self.state.traffic.passage()).or_else(|| self.state.kiln.passage()) }
     pub fn direct_view(&self, camera:&mut Camera, reduced_motion:bool) {
