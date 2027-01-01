@@ -31,7 +31,7 @@
         "tags": [
           "Sun"
         ],
-        "brief": "Three rope drums share six turns. Move a turn to the next drum, keeping all three weights level with the brass collars before taking the vine."
+        "brief": "The red rope descends through the press. Move turns between three drums until each weight meets the brass collar. A repeater in the lower room moves with the overhead weights."
       },
       "D": {
         "name": "Eel screen",
@@ -44,7 +44,7 @@
           "Grass",
           "Fauna"
         ],
-        "brief": "Look from the lily bank for the fanned grille. Dive beneath two arches with a breath between them. Rise on the far side to free the screen."
+        "brief": "From the lily bank dive beneath two arches, breathing between them. Free the screen on the far bank. Back in the air pocket, the falling water splits around a third mouth."
       },
       "E": {
         "name": "Split leaf",
@@ -76,7 +76,7 @@
         "tags": [
           "CP"
         ],
-        "brief": "Follow the bronze run to the far basin. Cross the two staggered bamboo stumps and release the drain. Return on the side walk and slide the stopper into the near ring."
+        "brief": "Reach the seed beds by either side of the split fig. Climb past the sentry or lower into the supply culvert. On the far side of the organ, release the drain beyond the staggered culms. Slide the stopper onto its bronze seat."
       },
       "H": {
         "name": "Crown nursery",
@@ -300,7 +300,7 @@
     "memoryTest": "At the nursery, ask which floor holds the fork, which basket goes there and where the fallen seed belongs.",
     "secondaryEncounter": {
       "room": "N",
-      "brief": "A ranged beetle watches the landing above the open fig. Its silhouette breaks the light under the perch. The other two nests guard the mill and measuring vessels."
+      "brief": "A lookout watches the perch above the hollow fig. The west stair guard leaves the low axle unobserved. In the seed house a ranged beetle covers the open aisle. Through the rear beds, the maintenance culvert leads behind it."
     },
     "lanes": {
       "AB": {
@@ -397,9 +397,21 @@
       {
         "segment": "East first",
         "brief": "Dive for the screen and solve the measures. Call the spillway cradle with one feeder. The distributor will come alive on the way back from the cable loft."
+      },
+      {
+        "segment": "Under the shaft",
+        "brief": "Slide under the drive axle, work the winch from the repeater and vault the gap. The outer staircase reaches the same loft through a guarded terrace."
+      },
+      {
+        "segment": "Third mouth",
+        "brief": "After freeing the eel screen, follow the turquoise ribs to the kingfisher basin. A vine and a hook lead to the measuring room from its far bank."
+      },
+      {
+        "segment": "Under the seed beds",
+        "brief": "Follow the plants along the left edge of the cabinet, crouch by the lip and lower into the channel. Slip under the beam and climb out behind the patrol."
       }
     ],
-    "blindTest": "Check that a first visitor can read the counterrotation, count four impacts without audio and locate the breath between arches. Time pauses and failed attempts separately.",
+    "blindTest": "Can a first visitor follow the red line upstairs, identify the two routes back from the eel screen and see where the seed-house lookout loses sight of the path? Record whether they need the inscriptions. Time observation and failed jumps separately from travel.",
     "consequence": "Two intakes and one aligned fork unfold the stair through the fig. The pawl couples the near stopper to the distant drain. The seed starts rain before the player decides whether to leave.",
     "review": {
       "test": "bot_canopy_voyage",
@@ -408,10 +420,22 @@
         "pool",
         "fan",
         "catch",
-        "eel",
         "dart",
         "measures",
-        "turn"
+        "turn",
+        "fallway",
+        "pearl",
+        "hollow",
+        "risebank",
+        "foothold",
+        "kingfisher",
+        "wing",
+        "gutter",
+        "dark",
+        "millrace",
+        "axle",
+        "hatch",
+        "shoot"
       ],
       "turns": [
         "fern",
@@ -450,7 +474,16 @@
         "seed",
         "sprout",
         "rain",
-        "garden"
+        "garden",
+        "belt",
+        "dayguard",
+        "backstairs",
+        "sproutjump",
+        "splitfig",
+        "shell",
+        "lattice",
+        "watch",
+        "eel"
       ],
       "gate_test": "reach_stops_at_the_garden",
       "contracts": [

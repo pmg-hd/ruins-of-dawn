@@ -66,6 +66,43 @@ fn six_turns_reach_the_marks_from_every_distribution() {
     }
 }
 #[test]
+fn a_turn_at_the_lower_winch_moves_the_same_rope_as_the_upper_gauge() {
+    let mut r = Rain::default();
+    let control = Device {
+        prompt: "prompt.rain_wind",
+        needs: Some(Weir),
+        sets: Some(Tension),
+    };
+    let mut flags = BTreeSet::new();
+    let mut ev = Vec::new();
+    assert!(!r.operate(control, tackle::WINCH, &mut flags, &mut ev));
+    assert_eq!(r.loads, [5, 1, 0]);
+    flags.insert(Weir);
+    let other = C - X * 4.15;
+    for (step, (point, expected)) in [
+        (tackle::WINCH, [4, 2, 0]),
+        (tackle::WINCH, [3, 3, 0]),
+        (tackle::WINCH, [2, 4, 0]),
+        (other, [2, 3, 1]),
+        (other, [2, 2, 2]),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        assert_eq!(r.operate(control, point, &mut flags, &mut ev), step == 4);
+        assert_eq!(r.loads, expected);
+        r.tick(0.861, point, &flags, &mut ev);
+        assert_eq!(r.knots, expected.map(f32::from));
+    }
+    assert!(flags.contains(&Tension));
+    assert!(!r.operate(control, tackle::WINCH, &mut flags, &mut ev));
+    assert_eq!(r.loads, BALANCED);
+    let mut saved = Rain::default();
+    saved.restore(&flags);
+    assert_eq!(saved.knots, r.knots);
+}
+
+#[test]
 fn all_sixty_four_channel_positions_drain() {
     assert_eq!(
         closing(Rain::default().turns, |q| q == [0; 3], turn),

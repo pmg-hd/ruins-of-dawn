@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1560 1120" width="1560" height="1120" font-family="Segoe UI, DejaVu Sans, sans-serif">
+<title>The Hanging Rain · routes between landings</title>
+<desc>Three sets of choices between the same checkpoints, including the connections between different floors.</desc>
+<path fill="#0b1923" d="M0 0h1560v1120H0z"/>
+<text x="54" y="52" font-size="16" fill="#72e2c9" font-weight="700" text-anchor="start" letter-spacing="2">RUINS OF DAWN     /     01     /     THE HANGING RAIN</text>
+<text x="51" y="107" font-size="47" fill="#fef3d8" font-weight="600" text-anchor="start" font-family="Georgia, DejaVu Serif, serif">Crossings in the crown</text>
+<text x="1507" y="60" font-size="19" fill="#a7c1ca" font-weight="400" text-anchor="end">Route study   /   elevations in metres</text>
+<text x="1507" y="91" font-size="17" fill="#a7c1ca" font-weight="400" text-anchor="end">Lines show connections between floors</text>
+<rect x="36" y="145" width="1488" height="300" rx="16" fill="#102532" stroke="#254252"/>
+<text x="60" y="180" font-size="16" fill="#72e2c9" font-weight="600" text-anchor="start" letter-spacing="1.5">01   /   MILL   /   WEST FEEDER</text>
+<text x="61" y="222" font-size="28" fill="#fef3d8" font-weight="650" text-anchor="start">Winch and return</text>
+<text x="512" y="220" font-size="19" fill="#a7c1ca" font-weight="400" text-anchor="start">Follow the red rope from the hand drum to the hanging weights.</text>
+<path d="M61 393H1499" fill="none" stroke="#264854" stroke-linejoin="round" stroke-linecap="round" stroke-width="1"/>
+<text x="158" y="309" font-size="23" fill="#fef3d8" font-weight="650" text-anchor="middle">J · Weir</text>
+<text x="158" y="339" font-size="17" fill="#a7c1ca" font-weight="500" text-anchor="middle">15.9 m</text>
+<text x="1402" y="309" font-size="23" fill="#fef3d8" font-weight="650" text-anchor="middle">C · Loft</text>
+<text x="1402" y="339" font-size="17" fill="#a7c1ca" font-weight="500" text-anchor="middle">19 m</text>
+<path d="M259 314q22 0 39 -39H333 M582 275H646 M903 275H971 M1228 275H1262Q1280 314 1301 314" fill="none" stroke="#72e2c9" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6"/>
+<text x="458" y="274" font-size="22" fill="#72e2c9" font-weight="650" text-anchor="middle">Drive axle</text>
+<text x="458" y="299" font-size="17" fill="#fef3d8" font-weight="400" text-anchor="middle">Crouch or slide</text>
+<text x="776" y="274" font-size="22" fill="#72e2c9" font-weight="650" text-anchor="middle">Press drum</text>
+<text x="776" y="299" font-size="17" fill="#fef3d8" font-weight="400" text-anchor="middle">Three turns</text>
+<text x="1100" y="274" font-size="22" fill="#72e2c9" font-weight="650" text-anchor="middle">Vine &amp; jump</text>
+<text x="1100" y="299" font-size="17" fill="#fef3d8" font-weight="400" text-anchor="middle">20.8 → 19.1 m</text>
+<path d="M259 314q22 0 39 39H333 M582 353H646 M903 353H971 M1228 353H1262Q1280 314 1301 314" fill="none" stroke="#f4bf79" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6"/>
+<text x="458" y="352" font-size="22" fill="#f4bf79" font-weight="650" text-anchor="middle">Outer stair</text>
+<text x="458" y="377" font-size="17" fill="#fef3d8" font-weight="400" text-anchor="middle">Patrol landing</text>
+<text x="776" y="352" font-size="22" fill="#f4bf79" font-weight="650" text-anchor="middle">Weights</text>
+<text x="776" y="377" font-size="17" fill="#fef3d8" font-weight="400" text-anchor="middle">Check the collars</text>
+<text x="1100" y="352" font-size="22" fill="#f4bf79" font-weight="650" text-anchor="middle">Back stair</text>
+<text x="1100" y="377" font-size="17" fill="#fef3d8" font-weight="400" text-anchor="middle">Drop to the press</text>
+<circle cx="259" cy="314" r="8" fill="#102532" stroke="#fef3d8" stroke-width="3"/>
+<circle cx="1301" cy="314" r="8" fill="#102532" stroke="#fef3d8" stroke-width="3"/>
+<text x="60" y="425" font-size="18" fill="#a7c1ca" font-weight="400" text-anchor="start">Both paths use the same six turns of rope. The shelf beneath the jump leads back to the higher ledge.</text>
+<rect x="36" y="462" width="1488" height="300" rx="16" fill="#102532" stroke="#254252"/>
+<text x="60" y="497" font-size="16" fill="#72e2c9" font-weight="600" text-anchor="start" letter-spacing="1.5">02   /   KARST   /   EAST FEEDER</text>
+<text x="61" y="539" font-size="28" fill="#fef3d8" font-weight="650" text-anchor="start">The third mouth</text>
+<text x="512" y="537" font-size="19" fill="#a7c1ca" font-weight="400" text-anchor="start">After lifting the screen, the returning swimmer can hear the second waterfall.</text>
+<path d="M61 710H1499" fill="none" stroke="#264854" stroke-linejoin="round" stroke-linecap="round" stroke-width="1"/>
+<text x="158" y="626" font-size="23" fill="#fef3d8" font-weight="650" text-anchor="middle">D · Spring</text>
+<text x="158" y="656" font-size="17" fill="#a7c1ca" font-weight="500" text-anchor="middle">7.55 m</text>
+<text x="1402" y="626" font-size="23" fill="#fef3d8" font-weight="650" text-anchor="middle">M · Reeds</text>
+<text x="1402" y="656" font-size="17" fill="#a7c1ca" font-weight="500" text-anchor="middle">21 m</text>
+<path d="M259 631q22 0 39 -39H333 M582 592H646 M903 592H971 M1228 592H1262Q1280 631 1301 631" fill="none" stroke="#72e2c9" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6"/>
+<text x="458" y="591" font-size="22" fill="#72e2c9" font-weight="650" text-anchor="middle">Twin falls</text>
+<text x="458" y="616" font-size="17" fill="#fef3d8" font-weight="400" text-anchor="middle">Dive under tufa</text>
+<text x="776" y="591" font-size="22" fill="#72e2c9" font-weight="650" text-anchor="middle">Bird basin</text>
+<text x="776" y="616" font-size="17" fill="#fef3d8" font-weight="400" text-anchor="middle">Swim to the vine</text>
+<text x="1100" y="591" font-size="22" fill="#72e2c9" font-weight="650" text-anchor="middle">High bough</text>
+<text x="1100" y="616" font-size="17" fill="#fef3d8" font-weight="400" text-anchor="middle">Swing at 15.8 m</text>
+<path d="M259 631q22 0 39 39H333 M582 670H646 M903 670H971 M1228 670H1262Q1280 631 1301 631" fill="none" stroke="#f4bf79" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6"/>
+<text x="458" y="669" font-size="22" fill="#f4bf79" font-weight="650" text-anchor="middle">Lily bank</text>
+<text x="458" y="694" font-size="17" fill="#fef3d8" font-weight="400" text-anchor="middle">Swim back west</text>
+<text x="776" y="669" font-size="22" fill="#f4bf79" font-weight="650" text-anchor="middle">Causeway</text>
+<text x="776" y="694" font-size="17" fill="#fef3d8" font-weight="400" text-anchor="middle">Read the reeds</text>
+<text x="1100" y="669" font-size="22" fill="#f4bf79" font-weight="650" text-anchor="middle">Dry landing</text>
+<text x="1100" y="694" font-size="17" fill="#fef3d8" font-weight="400" text-anchor="middle">Climb the switchback</text>
+<circle cx="259" cy="631" r="8" fill="#102532" stroke="#fef3d8" stroke-width="3"/>
+<circle cx="1301" cy="631" r="8" fill="#102532" stroke="#fef3d8" stroke-width="3"/>
+<text x="60" y="742" font-size="18" fill="#a7c1ca" font-weight="400" text-anchor="start">Follow the turquoise stones into deep water. If the swing falls short, swim back to the warm-coloured ledge.</text>
+<rect x="36" y="779" width="1488" height="300" rx="16" fill="#102532" stroke="#254252"/>
+<text x="60" y="814" font-size="16" fill="#72e2c9" font-weight="600" text-anchor="start" letter-spacing="1.5">03   /   NURSERY   /   CROWN</text>
+<text x="61" y="856" font-size="28" fill="#fef3d8" font-weight="650" text-anchor="start">Below the seed beds</text>
+<text x="512" y="854" font-size="19" fill="#a7c1ca" font-weight="400" text-anchor="start">The boughs meet above the nursery. From the bridge, two sides of the same cabinet are visible.</text>
+<path d="M61 1027H1499" fill="none" stroke="#264854" stroke-linejoin="round" stroke-linecap="round" stroke-width="1"/>
+<text x="158" y="943" font-size="23" fill="#fef3d8" font-weight="650" text-anchor="middle">O · Drums</text>
+<text x="158" y="973" font-size="17" fill="#a7c1ca" font-weight="500" text-anchor="middle">39 m</text>
+<text x="1402" y="943" font-size="23" fill="#fef3d8" font-weight="650" text-anchor="middle">G · Organ</text>
+<text x="1402" y="973" font-size="17" fill="#a7c1ca" font-weight="500" text-anchor="middle">45 m</text>
+<path d="M259 948q22 0 39 -39H333 M582 909H646 M903 909H971 M1228 909H1262Q1280 948 1301 948" fill="none" stroke="#72e2c9" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6"/>
+<text x="458" y="908" font-size="22" fill="#72e2c9" font-weight="650" text-anchor="middle">Cut branch</text>
+<text x="458" y="933" font-size="17" fill="#fef3d8" font-weight="400" text-anchor="middle">Running jump</text>
+<text x="776" y="908" font-size="22" fill="#72e2c9" font-weight="650" text-anchor="middle">Seed trays</text>
+<text x="776" y="933" font-size="17" fill="#fef3d8" font-weight="400" text-anchor="middle">Crouch at the lip</text>
+<text x="1100" y="908" font-size="22" fill="#72e2c9" font-weight="650" text-anchor="middle">Supply drain</text>
+<text x="1100" y="933" font-size="17" fill="#fef3d8" font-weight="400" text-anchor="middle">Slide at 35.6 m</text>
+<path d="M259 948q22 0 39 39H333 M582 987H646 M903 987H971 M1228 987H1262Q1280 948 1301 948" fill="none" stroke="#f4bf79" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6"/>
+<text x="458" y="986" font-size="22" fill="#f4bf79" font-weight="650" text-anchor="middle">Shaded root</text>
+<text x="458" y="1011" font-size="17" fill="#fef3d8" font-weight="400" text-anchor="middle">Water and first aid</text>
+<text x="776" y="986" font-size="22" fill="#f4bf79" font-weight="650" text-anchor="middle">Firing lane</text>
+<text x="776" y="1011" font-size="17" fill="#fef3d8" font-weight="400" text-anchor="middle">Patrol in the aisle</text>
+<text x="1100" y="986" font-size="22" fill="#f4bf79" font-weight="650" text-anchor="middle">Glasshouse</text>
+<text x="1100" y="1011" font-size="17" fill="#fef3d8" font-weight="400" text-anchor="middle">Vault the sill</text>
+<circle cx="259" cy="948" r="8" fill="#102532" stroke="#fef3d8" stroke-width="3"/>
+<circle cx="1301" cy="948" r="8" fill="#102532" stroke="#fef3d8" stroke-width="3"/>
+<path d="M614 909v78" fill="none" stroke="#a7c1ca" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.5"/>
+<circle cx="614" cy="948" r="8" fill="#102532" stroke="#fef3d8" stroke-width="3"/>
+<text x="60" y="1059" font-size="18" fill="#a7c1ca" font-weight="400" text-anchor="start">The two sides meet at 41 m before the cabinet. The low route comes out behind cover on the upper floor.</text>
+</svg>

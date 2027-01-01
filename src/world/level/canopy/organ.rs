@@ -117,12 +117,10 @@ pub(super) fn build(b: &mut Builder) {
             O + side * 9.78 - Z * 9.97,
             251 + i as i32,
         );
-        balustrade(
-            b,
-            heel + side * 1.25 - Z * 4.54,
-            heel + side * 1.25 - Z * 2.9,
-            254 + i as i32,
-        );
+        // The packing sling returns to the east lip. Give the ladder
+        // a full landing and keep the rail on the blind side of the fig.
+        let rail = heel + side * 1.25 + Z * if k > 0. { 0.067 } else { -3.72 };
+        balustrade(b, rail - Z * 0.82, rail + Z * 0.82, 254 + i as i32);
         for j in 0..2 {
             fig::pendant(b, arch + Z * j as f32 * 4., 2.36 + j as f32 * 1.45, 0.56);
         }

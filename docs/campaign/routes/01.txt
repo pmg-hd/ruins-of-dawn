@@ -113,22 +113,69 @@ check Weir
 shot teeth
 go -52 0
 go -52 18
-go -52 31
+branch 0
+quiet 134
+go -52 31.191
+face 29 -38 31.191
+shot millrace
+go -46.115 31.191 lower @31=axle
+go -41.164 31.271
+branch 12
+go -52 30.464
+go -59.69 30.454
+go -59.69 36.1
+fight 612 @63=dayguard
+go -59.69 39.017
+go -55.116 42.894
 go -52 50
 shot mill
 go -55.43 53.32
 use 50
 absent Tension
-go -55.43 46.68
+go -52.027 44.357
+go -43.613 44.379
+go -41.164 42.227
+jump -41.164 38.346
+go -43.624 36.319
+go -43.624 31.271
+go -41.164 31.271
+branch 012
+shot belt
 use 48
 use 49
 use 49
 shot transfer
+go -43.624 31.271
+go -43.624 33.941
+jump -43.624 36.273
+go -41.164 36.489
+go -41.164 38.418
+shot backstairs
+miss
+go -41.164 40.558
+wait 59
+wait 39 dive
+wait 25
+landed 14.601
+shot floor
+go -41.164 39.577
+jump -41.164 37.819
+wait 104
+landed 20.834
+go -41.164 38.418
+branch 012
+jump -41.164 42.199
+go -41.164 44.311
+go -47.453 46.935
+go -52 49.771
 go -55.43 50
 use 54
 absent Tension
 use 98
 check Tension
+branch 0
+quiet end
+branch 012
 shot knot
 go -52 50
 branch 12
@@ -208,6 +255,36 @@ check ScreenOff
 go 100.43 54
 dive 85.34 54
 wait 106
+branch 0
+go 84 60.221
+face 42 84 66
+shot fallway
+hold 161 84 76 dive @105=pearl
+go 84 80
+wait 122
+shot hollow
+face 48 92 82
+shot risebank
+go 87.494 81.59
+wait 22
+jump 92.178 81.99
+shot foothold
+go 93.279 81.411
+jump 93.279 83.774
+wait 97
+landed 15.82
+go 88 84.211
+face 54 76 84.211
+shot kingfisher
+swing 75.661 84.211 @46=wing
+go 72.479 84.211
+go 72.479 90.322
+go 69 90.322
+jump 67.507 90.322
+wait 98
+landed 21
+go 52 90.322
+branch 2
 go 82.91 46
 hold 168 69 46 dive @85=eel
 go 71 46
@@ -216,6 +293,7 @@ go 62.15 50
 go 52 50
 go 52 70
 go 52 89
+branch 02
 fight 465 @36=dart
 go 52 100
 go 55.65 103.32
@@ -332,7 +410,80 @@ use 101
 check Beat
 shot drum
 go 0 150
+branch 02
+go 6.76 146.826
+go 9.391 146.826
+face 51 16.947 146.826
+shot splitfig
+miss
+go 8.631 146.826
+jump 11.754 146.826
+wait 56
+wait 43 dive
+wait 24
+landed 33.308
+shot sling
+go 11.332 146.826
+jump 9.339 146.826
+wait 99
+landed 39
+go 8 146.826
+go 9.391 146.826
+face 51 16.947 146.826
+branch 02
+jump 14.531 146.826 sprint @38=sproutjump
+go 15.949 145.888
+jump 18.229 145.888
+go 19.877 147.363
+go 20.194 150
+branch 1
+go 6.84 154.093
+go 11.86 154.093
+go 15.142 155.661
+shot spring
+go 16.316 155.439
+go 19.976 155.382
+go 20.138 150
+branch 012
 go 22 150
+face 43 34 149.983
+shot shell
+branch 0
+quiet 135
+go 32.179 150
+go 32.179 141.641 crouch
+face 39 32.179 136.43 crouch
+shot hatch
+go 32.179 140.075 crouch
+wait 12
+wait 51 lower
+hold 138 32.183 137.27
+wait 46
+landed 35.617
+go 32.179 138.426
+face 21 39 138.426
+shot gutter
+go 37.195 138.426 lower @27=dark
+go 38.732 138.426
+jump 38.732 141.226
+go 38.44 142.135
+go 41.128 142.135
+go 41.128 145.471
+shot shoot
+go 46.726 145.675
+quiet end
+branch 12
+go 32.231 150
+go 32.231 154.536
+face 47 36.05 151.663
+shot lattice
+go 35.795 154.535
+fight 637 @48=watch
+go 36.761 150.694
+go 38.264 150.694
+jump 40.737 150.694
+go 46.437 150
+branch 012
 go 52 150
 shot organ
 go 52 159.88

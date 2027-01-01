@@ -52,11 +52,10 @@ pub(super) fn build(b: &mut Builder) {
             let p = vec3(x, 6.21, (lo + hi) * 0.5);
             b.solid_at(Mat::Rock, Frame3::at(p), vec3(2.06, 6.66, (hi - lo) * 0.5));
         }
-        b.solid_at(
-            Mat::StoneDeep,
-            Frame3::at(vault + Y * 4.41),
-            vec3(2.14, 4.48, 3.83),
-        );
+        let deck = Frame3::at(vault + Y * 4.41);
+        let arch = vec3(2.14, 4.48, 3.83);
+        b.show_at(Mat::StoneDeep, deck, arch, Vec3::ONE);
+        b.hull_at(deck, arch - vec3(0.062, 0., 0.069), Surface::Stone);
         let side = if idx == 0 { -1. } else { 1. };
         for k in [-1., 1.] {
             let foot = sill + Z * 3.78 * k;
@@ -106,12 +105,30 @@ pub(super) fn build(b: &mut Builder) {
     }
     for s in [-1., 1.] {
         let lip = vec3(84., 8., 50. + 17.38 * s);
-        b.solid_at(
-            Mat::StoneDeep,
-            Frame3::at(lip - Y * 1.26),
-            vec3(21.16, 8.17, 1.43),
-        );
+        if s < 0. {
+            b.solid_at(
+                Mat::StoneDeep,
+                Frame3::at(lip - Y * 1.26),
+                vec3(21.16, 8.17, 1.43),
+            );
+        } else {
+            // Daylight from the second pool is visible below the fall.
+            for (x, r) in [(71.873, 9.033), (96.136, 9.024)] {
+                let rim = Frame3::at(lip.with_x(x) - Y * 1.26);
+                let half = vec3(r, 8.17, 1.43);
+                b.show_at(Mat::StoneDeep, rim, half, Vec3::ONE);
+                b.hull_at(rim, half - vec3(0.064, 0., 0.064), Surface::Stone);
+            }
+            b.solid_at(
+                Mat::Rock,
+                Frame3::at(lip.with_y(10.224)),
+                vec3(3.185, 4.716, 1.385),
+            );
+        }
         for i in 0..10 {
+            if s > 0. && (4..=5).contains(&i) {
+                continue;
+            }
             let q = lip + X * (i as f32 * 4.71 - 21.) + Z * s * 1.76;
             let r = terrain::hash(i, s as i32, 5);
             let top = q + Y * (9.5 + 6.71 * r);
@@ -153,7 +170,21 @@ pub(super) fn build(b: &mut Builder) {
     }
     // The fall behind the skylight points back to the return opening.
     let crest = vec3(84.1, 17.12, 66.);
-    terrain::waterfall(b, crest, -Z, 3.24, crest.y - TIDE, 2.28);
+    for s in [-1., 1.] {
+        let tip = crest + X * s * 4.482;
+        terrain::waterfall(b, tip, -Z, 1.748, crest.y - TIDE, 2.28);
+        let base = tip - X * s * 1.812;
+        terrain::hanging_vines(b, base, tip, -Z, 3.64, 380 + (s > 0.) as u32);
+        let beam = base - Z * 0.817 - Y * 5.039;
+        fig::pendant(b, beam, 1.643, 0.468);
+        trunk(
+            b,
+            &[base + Z * 1.931, base - Y * 1.647 - Z * 0.459, beam],
+            0.572,
+            0.219,
+            BARK,
+        );
+    }
     let tree = INTAKE + X * 5.45;
     trunk(
         b,

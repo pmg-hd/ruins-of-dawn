@@ -12,10 +12,7 @@ pub(super) fn build(b: &mut Builder) {
         5.31,
         Some(Weir),
     );
-    // Climb around the outside of the mill. A longer, low ledge
-    // under the axle gives the landing a second line of approach.
-    stair(b, C - Z * 20. - Y * 3., C - Z * 15.91, 4.05, Mat::Wood);
-    slab(b, C - Z * 12.45 - Y * 0.069, 2.18, 3.49, 0.91, Mat::Stone);
+    // The outside stair and the mill race meet above the six weights.
     let left = C - X * 7.69 - Z * 12.;
     pier(
         b,
@@ -194,10 +191,7 @@ fn upper(b: &mut Builder) {
     swing(b, throat, -X);
     pier(b, throat + Z * 5., throat + Z * 7.41, 5.14, None);
     stair(b, throat + Z * 7.41, O - Z * 10.58, 5.1, Mat::Wood);
-    let log = O + X * 21. + Y * 2.;
-    stair(b, O + X * 10.47, log, 4.83, Mat::Wood);
-    pier(b, log, log + X * 10., 4.51, Some(Beat));
-    stair(b, log + X * 10., G - X * 12.2, 4.51, Mat::Stone);
+    nursery::build(b);
     let tongue = G - Z * 19. - X * 4. + Y * 2.;
     stair(b, G - Z * 10.39 - X * 4., tongue, 4.72, Mat::Stone);
     pier(b, tongue, tongue - Z * 11.2, 4.26, Some(Pawl));

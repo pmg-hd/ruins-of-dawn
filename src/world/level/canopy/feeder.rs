@@ -23,6 +23,7 @@ pub(crate) struct Rain {
     from: [f32; 6],
     tween: f32,
     view: Camera,
+    passage_focus: Vec3,
     hold: f32,
 }
 
@@ -43,6 +44,7 @@ impl Default for Rain {
             from: [0.; 6],
             tween: 1.,
             view: Camera::default(),
+            passage_focus: Vec3::ZERO,
             hold: 0.,
         }
     }
@@ -102,6 +104,8 @@ impl Rain {
             petals::view(c, t, reduced);
         } else if self.hold > 0. {
             *c = self.view;
+        } else {
+            under_beam(c, self.passage_focus);
         }
     }
     pub(crate) fn passage(&self) -> Option<Mat4> {
@@ -123,6 +127,7 @@ impl Rain {
         self.tween = 0.;
     }
     pub(crate) fn tick(&mut self, dt: f32, p: Vec3, f: &BTreeSet<Flag>, ev: &mut Vec<Event>) {
+        self.passage_focus = p;
         self.update_baskets(dt, p, f, ev);
         self.hold = (self.hold - dt).max(0.);
         self.tween = (self.tween + dt * 1.83).min(1.);
@@ -303,6 +308,30 @@ pub(crate) fn objective(f: &BTreeSet<Flag>) -> &'static str {
     }
 }
 
+// Only while passing along one of the two low races. The camera arm
+// has already tested the walls. Keep its length on the floor plan and
+// its horizontal bearing. Ease both sight lines below the woodwork.
+fn under_beam(c: &mut Camera, p: Vec3) {
+    for beam in [vec3(-48.931, 15.947, 31.167), vec3(34.835, 35.617, 138.619)] {
+        let off = p - beam;
+        if off.z.abs() > 1.467 || off.y.abs() > 0.41 || off.x.abs() > 4.7 {
+            continue;
+        }
+        let gap = c.target - c.eye;
+        let across = (c.eye.z - beam.z).abs().max(off.z.abs());
+        let along = off.x * gap.x.signum();
+        let t = terrain::smooth(1.464, 0.871, across)
+            * terrain::smooth(-3.947, -1.16, along)
+            * terrain::smooth(4.534, 1.827, along)
+            * terrain::smooth(0.782, 0.956, gap.normalize_or_zero().x.abs())
+            * terrain::smooth(1.103, 0.739, c.target.y - beam.y)
+            * terrain::smooth(3.65, 2.587, c.eye.y - beam.y);
+        let y = (c.eye.y - beam.y - 0.838).max(0.);
+        c.eye.y -= t * y;
+        c.target.y += (beam.y + 0.556 - c.target.y) * t;
+    }
+}
+
 fn grip(b: &mut Builder, p: Vec3, dir: Vec3, prompt: &'static str, needs: Option<Flag>, key: Flag) {
     let at = p + dir * 0.83;
     b.usable(
@@ -394,8 +423,12 @@ pub(super) fn controls(b: &mut Builder) {
         );
         grip(
             b,
-            C - X * 4.15 + Z * x,
-            -X,
+            if i == -1 {
+                tackle::WINCH
+            } else {
+                C - X * 4.15 + Z * x
+            },
+            if i == -1 { X } else { -X },
             "prompt.rain_wind",
             Some(Weir),
             Tension,
@@ -417,11 +450,14 @@ pub(super) fn controls(b: &mut Builder) {
             Beat,
         );
     }
-    b.near(M, 8.27, Action::Hint("hint.rain_vessels"));
-    b.near(C, 8.71, Action::Hint("hint.rain_mill"));
-    b.near(E, 7.88, Action::Hint("hint.rain_fork"));
-    b.near(O, 8.32, Action::Hint("hint.rain_drum"));
-    b.near(G, 8.45, Action::Hint("hint.rain_balance"));
+    for (p, n, line) in [
+        (M - X * 4.183 - Z * 3.287, -Z, "hint.rain_vessels"),
+        (E + X * 4.655 + Z * 4.622, -Z, "hint.rain_fork"),
+        (O - X * 4.89 - Z * 4.32, -Z, "hint.rain_drum"),
+        (G - X * 7.628 - Z * 2.471, -X, "hint.rain_balance"),
+    ] {
+        b.inscription(p, n, line);
+    }
     heights::device(
         b,
         H - Z * 4.96,

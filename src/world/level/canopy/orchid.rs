@@ -184,7 +184,70 @@ fn growhouse(b: &mut Builder) {
     }
 }
 
+// Climbers form a lattice at the parapet of the flower shrine. The
+// diamond openings look straight down into the kingfisher basin.
+fn trellis(b: &mut Builder) {
+    let corner = H + X * 10.19 - Z * 10.578;
+    let back = corner + Z * 21.135;
+    for (start, end, cells) in [
+        (corner - X * 12.57, corner, 5),
+        (corner, back, 8),
+        (back, back - X * 8.44, 3),
+    ] {
+        let span = end - start;
+        let foot = start + span * 0.5;
+        let h = 3.69;
+        let upright = Y * h;
+        b.hull_at(
+            Frame3::at(foot + upright * 0.5),
+            span.abs() * 0.5 + vec3(0.122, h * 0.5, 0.122),
+            Surface::Wood,
+        );
+        for y in [0.193, h - 0.136] {
+            let p = start + Y * y;
+            b.buf(Mat::Wood, p).tube(&[p, p + span], 0.133, 0.139, 9);
+        }
+        let step = span / cells as f32;
+        for i in 0..cells {
+            let a = start + step * i as f32;
+            let c = a + step;
+            let mid = a + (step + upright) * 0.5;
+            b.buf(Mat::Wood, a)
+                .tube(&[a - Y * 0.172, a + upright + Y * 0.157], 0.158, 0.118, 8);
+            let g = b.buf(Mat::Trim, mid);
+            g.tint = vec3(0.27, 0.59, 0.42);
+            for s in [-1., 1.] {
+                let center = mid + upright * s * 0.464;
+                g.tube(
+                    &[a + upright * 0.5, center, c + upright * 0.5],
+                    0.065,
+                    0.082,
+                    7,
+                );
+            }
+            g.tint = Vec3::ONE;
+            let knot = a + upright * 0.5;
+            b.buf(Mat::Gold, knot)
+                .tube(&[knot - Y * 0.176, knot + Y * 0.156], 0.173, 0.193, 8);
+            if i % 3 == 0 {
+                let crown = a + upright;
+                tuft(b, crown, 1.87, 3010 + i);
+                orchid(b, crown + Y * 0.361, 1.32, BLUSH, 3129 + i);
+                terrain::hanging_vines(
+                    b,
+                    crown,
+                    crown + step * 0.897,
+                    step.normalize().cross(Y),
+                    1.204,
+                    2328 + i as u32,
+                );
+            }
+        }
+    }
+}
+
 fn shrine(b: &mut Builder) {
+    trellis(b);
     for s in [-1., 1.] {
         let side = X * s;
         let rear = M + side * 7.9 - Z * 7.89;
@@ -255,7 +318,7 @@ fn shrine(b: &mut Builder) {
             0.29,
             BARK,
         );
-        let light = arch + Y * 4.23;
+        let light = arch + Y * 5.391;
         fig::pendant(b, light, 1.26, 0.57);
         balustrade(
             b,

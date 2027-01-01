@@ -4,7 +4,7 @@
 use super::*;
 use terrain::{hash, rock};
 
-fn lilies(b: &mut Builder, p: Vec3, r: f32, seed: i32) {
+pub(super) fn lilies(b: &mut Builder, p: Vec3, r: f32, seed: i32) {
     for i in 0..9 {
         let a = i as f32 * 2.39 + seed as f32;
         let rad = r * hash(i, seed, 1);
@@ -155,6 +155,9 @@ pub(super) fn build(b: &mut Builder) {
     }
     for s in [-1., 1.] {
         for i in 0..10 {
+            if s > 0. && (4..=5).contains(&i) {
+                continue;
+            }
             let foot = vec3(65.33 + i as f32 * 4.13, 2.79, 50. + 15.81 * s);
             let h = hash(i, 234, s as i32);
             let r = hash(i, 1, s as i32);
@@ -169,6 +172,9 @@ pub(super) fn build(b: &mut Builder) {
         }
         let detail = vec3(70., 0.75, 50. + 9.67 * s);
         for j in 0..5 {
+            if s > 0. && j == 2 {
+                continue;
+            }
             let low = detail + X * 7.33 * j as f32;
             tuft(b, low, 2.1, 951 + j);
             rock(b, low, vec3(1.4, 0.65, 1.61), 618 + j);
@@ -183,7 +189,7 @@ pub(super) fn build(b: &mut Builder) {
         let ridge = grotto::INTAKE + X * 2.4 + Y * 7.83;
         trunk(b, &[ridge + Z * 6.6 * s, frame, ridge], 0.57, 0.48, BARK);
     }
-    for (i, p) in [(69., 57.), (84., 60.), (82.7, 40.), (98., 43.)]
+    for (i, p) in [(69., 57.), (78.247, 59.416), (82.7, 40.), (98., 43.)]
         .into_iter()
         .enumerate()
     {

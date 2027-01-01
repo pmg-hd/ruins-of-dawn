@@ -195,7 +195,7 @@ fn cradle(b: &mut Builder) {
         vec3(0.52, 2.12, 1.57),
         vec3(0.81, 0.77, 0.61),
     );
-    b.hull_at(backing, vec3(0.495, 2.12, 1.52), Surface::Wood);
+    b.hull_at(backing, vec3(0.458, 2.12, 1.492), Surface::Wood);
     b.vines(take - X * 0.035 - Y * 2.18, -X, 1.26, 2.18, true);
     for k in [-1., 1.] {
         let p = sun + X * k * 2.61 + Z * 1.93;

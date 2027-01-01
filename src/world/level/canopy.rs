@@ -66,6 +66,7 @@ mod ground;
 mod locks;
 mod measures;
 mod mill;
+mod nursery;
 mod orchid;
 mod organ;
 mod path;
@@ -74,6 +75,8 @@ mod returns;
 mod rig;
 mod springs;
 mod staves;
+mod swallow;
+mod tackle;
 #[cfg(test)]
 mod tests;
 mod weave;
@@ -110,11 +113,13 @@ pub(super) fn build(b: &mut Builder) {
     ground::build(b);
     grotto::build(b);
     springs::build(b);
+    swallow::build(b);
     path::build(b);
     staves::build(b);
     feeder::controls(b);
     forest::build(b);
     mill::build(b);
+    tackle::build(b);
     fig::build(b);
     cloudforest::build(b);
     organ::build(b);
@@ -139,6 +144,7 @@ pub(super) fn build(b: &mut Builder) {
     b.item(Pickup::Secret, forest::MILL_SUN + Y * 0.67);
     b.item(Pickup::Secret, forest::VIOLET_SUN + Y * 0.67);
     b.item(Pickup::Medkit, K - Z * 4. + Y * 0.55);
+    b.item(Pickup::Medkit, vec3(94.304, 8.831, 80.362));
 }
 
 // Weather moves in world space. Crossing a cell boundary wraps just the

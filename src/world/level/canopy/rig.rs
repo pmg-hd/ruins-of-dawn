@@ -3,6 +3,7 @@
 use super::*;
 pub(crate) struct Garden {
     weight: usize,
+    float: usize,
     elbow: usize,
     fork: usize,
     skin: usize,
@@ -70,6 +71,8 @@ pub(super) fn build(b: &mut Builder) -> Garden {
     );
     buf(&mut q, Mat::Wood).tube(&[Y * 0.39, Y * 9.41], 0.063, 0.078, 7);
     let weight = b.model(q);
+    let pointer = tackle::dial(b);
+    let float = b.model(pointer);
     let elbow = b.model(channel(false));
     let fork = b.model(channel(true));
     let mut head = Model::new();
@@ -261,6 +264,7 @@ pub(super) fn build(b: &mut Builder) -> Garden {
     );
     Garden {
         weight,
+        float,
         elbow,
         fork,
         skin,
@@ -283,6 +287,8 @@ impl Garden {
         for i in 0..3 {
             let a = mill(i) + Y * (r.knots[i] * 0.93);
             put(self.weight, a, Quat::IDENTITY);
+            let at = tackle::gauge(i) + Y * (r.knots[i] * 0.518);
+            put(self.float, at, Quat::IDENTITY);
             let q = if i == 2 {
                 Quat::from_rotation_z(PI * 0.5)
             } else {
