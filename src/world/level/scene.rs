@@ -480,6 +480,7 @@ impl World {
     fn paint_lights(&self, f: &mut Frame) {
         let eye = f.camera.eye.lerp(f.player_pos, 0.7);
         let mut all: Vec<PointLight> = self.level.lamps.clone();
+        self.state.kiln.lights(&mut all);
         for (k, fire) in self.level.fires.iter().enumerate() {
             all.push(PointLight { pos: fire.pos + Vec3::Y * 0.4, color: fire.color * fire.light * flicker(f.time, k), radius: 8.0 * fire.size });
         }
@@ -497,6 +498,7 @@ impl World {
         }
         let eye = f.camera.eye;
         if self.level.chapter==Chapter::Necropolis { self.state.scales.wake(f); }
+        if self.level.chapter == Chapter::Basalt { self.state.kiln.smoke(f, self.state.has(super::Flag::SprayShield)); }
         if self.level.chapter==Chapter::Canopy && self.state.has(super::Flag::BronzeSeed) {
             super::canopy::rain(f, &self.state.rain);
         } else if self.level.chapter==Chapter::Pass {

@@ -136,6 +136,7 @@ impl State {
     pub fn platform(&self, m: &Mover) -> Vec3 {
         if let Some(at) = self.choir.position(m) { return at; }
         if let Some(at) = self.rain.position(m) { return at; }
+        if m.requires == Some(Flag::RibSocket) { return self.kiln.platform(m); }
         if m.requires == Some(Flag::FalconPerch) { return self.castle.platform(m); }
         if m.requires == Some(Flag::TrackShoe) {
             return self.optics.car.position();
@@ -180,7 +181,8 @@ impl World {
         }
         if self.level.molds.is_some() {
             if self.state.has(Flag::SaltFlap) { self.state.well_time = (self.state.well_time - dt).max(4.); }
-            self.state.kiln.tick(self.state.time, dt, player, ev);
+            self.state.kiln.tick(self.state.time, dt, player, &self.state.flags, ev);
+            self.objective = super::level::basalt::objective(&self.state.flags, self.state.checkpoint);
         }
         if self.level.loft.is_some() {
             self.state.choir.tick(dt, player, &self.state.flags, ev);
@@ -333,7 +335,6 @@ impl World {
             ph.set_pose(self.cols[rotor.col], rotor.hub, rotor.rotation(s.time, s.has(rotor.drive)));
         }
         if let Some(m) = &self.level.molds {
-            ph.set_enabled(self.cols[m.cart], s.has(Flag::RibCart));
             m.collision(&s.kiln, s.time, &s.flags, |col, p, q| ph.set_pose(self.cols[col], p, q));
         }
         if let Some(m) = &self.level.instruments {
@@ -788,6 +789,7 @@ impl World {
         s.rain.restore(&s.flags);
         s.choir.restore(&s.flags);
         s.tide.restore(&s.flags);
+        if self.level.molds.is_some() { super::level::basalt::restore_casts(&mut s.flags); }
         s.kiln.reset(&s.flags);
         s.bells.reset(&s.flags, &s.taken);
         s.scales.reset(&s.flags);
@@ -830,6 +832,7 @@ impl World {
         }
         if self.level.stock.is_some() { self.objective = super::level::mine::objective(&s.flags); }
         if self.level.drum.is_some() { self.objective = super::level::keep::objective(&s.flags, s.checkpoint); }
+        if self.level.molds.is_some() { self.objective = super::level::basalt::objective(&s.flags, s.checkpoint); }
         if s.revisiting_aethra { self.objective = ""; }
         for (e, f) in self.level.encounters.iter().zip(&mut s.fights) {
             *f = if s.flags.contains(&e.won) { Fight::Won } else { Fight::Idle };

@@ -1,211 +1,568 @@
-# Movement, interaction and combat only. SUNS selects the route.
-wait 180
-# AJ
-go 93.50 -13.25
-go 124.00 -17.50
-go 154.50 -21.75
-go 185.00 -26.00
-go 185.00 -30.25
-use 80
+# Black Glass Island. The three working routes go by different trades.
+wait 237
+shot jetty
+go -30 -123
+shot pipes
+go -30 -113
+go -30 -100
+fight 508 @124=ashguard
+go -30 -88
+go -23.96 -88
+shot breach
+miss
+go -22.073 -88
+wait 127
+landed 7.71
+shot dyke
+go -24.01 -88
+wait 111
+landed 14
+go -24.88 -88
+go -23.96 -88
+branch 012
+jump -18.54 -88
+go -14.48 -88
+jump -9.12 -88
+go -6 -88
+go 0 -81
+shot veil
+go 0 -75
+face 61 0 -65
+go -4.605 -71.92
+use 98 @51=coal
+go 1.535 -71.92
+use 98
+go 4.605 -71.92
+use 98 @51=flame
 check Pumice
-go 185.00 -26.00
-# JB
-go 183.60 1.00
-go 182.20 28.00
-go 180.80 55.00
-go 179.40 82.00
-go 178.00 109.00
-branch 0
-# BK
-go 199.80 86.60
-go 221.60 64.20
-go 243.40 41.80
-go 265.20 19.40
-go 287.00 -3.00
+go 9 -72
+go 9 -62
+shot spill
+go 9 -45
+go 9 -34
+shot gate
+go 9 -17
+go 0 -16
+go 0 -6
+go 0 0
+face 77 0 16
+shot pit
 branch 2
-# Fossil chimney
-go 181.37 96.93
-go 187.06 79.61
-go 192.75 62.30
-go 208.74 45.87
-go 224.73 29.44
-go 240.71 13.02
-go 258.16 2.26
-go 275.61 -8.50
-go 287.00 -3.00
-branch 02
-go 287.00 -7.25
-use 80
-check SaltFlap
-go 287.00 -3.00
-# KC
-go 309.00 11.50
-go 331.00 26.00
-go 353.00 40.50
-go 375.00 55.00
-go 356.00 55.00
-dive 349.00 55.00
-wait 110
-go 343.00 55.00
-go 341.75 55.00
-use 80
-check HeaderTank
-branch 2
-go 343 55
-go 343 58.1
-go 343 55
-branch 02
-go 346.00 55.00
-dive 354.50 55.00
-wait 110
-go 360.00 55.00
-go 375.00 55.00
-# CL
-go 405.40 60.40
-go 435.80 65.80
-go 466.20 71.20
-go 496.60 76.60
-go 527.00 82.00
-go 531.25 82.00
-use 80
+go -6.96 5.15
+go -7.16 12.71
+wait 167
+shot lip
+go -6.96 4.67
+go 0 0
+branch 1
+# Hammer first, then use its return floor.
+go 9 7.27
+go 21 7.27
+go 24.61 7.27
+shot flue
+swing 37.42 7.27
+go 48 7.27
+go 58 7.27
+go 58 0
+go 68 0
+face 58 68 10
+shot early
+go 64.93 3.08
+use 99
+go 68 3.08
+use 99
+go 64.93 3.08
+use 99
+go 71.07 3.08
+use 99
+go 68 3.08
+use 99
+go 71.07 3.08
+use 99
+go 71.07 3.08
+use 99
 check HammerLock
-go 527.00 82.00
-branch 0
-# LD
-go 528.40 111.60
-go 529.80 141.20
-go 531.20 170.80
-go 532.60 200.40
-go 534.00 230.00
-branch 2
-go 517.00 92.00
-go 512.82 120.48
-go 513.94 144.16
-go 515.06 167.84
-go 516.18 191.52
-go 524.00 220.00
-go 534.00 230.00
-branch 02
-go 538.25 230.00
-use 80
+go 68 0
+go 81 0
+shot bellroad
+go 98 0
+go 106 0
+go 123 0
+go 132 0
+fight 661
+go 137 0
+go 137 4.02
+use 111
 check RibCart
-go 534.00 230.00
-# DM
-go 510.40 243.58
-go 486.81 257.16
-swing 475.63 263.59
-go 451.81 277.30
-go 428.00 291.00
+go 137 0
+fight 532
+absent HeaderTank
+absent RibReady
+go 119 0
+go 98 0
+go 78 0
+go 68 0
+go 51 0.47
+shot gutter
+go 30 0.47
+go 12 0.47
+go 6 0
+branch 012
+go 4 -7.1
+go 16 -7.1
+shot inlet
+go 32 -7.1
+go 32 -19
+go 32 -36
+go 32 -46.04
+shot crack
+jump 32 -51.43
+go 32 -64
+branch 02
+go 32 -75
+go 46 -75
+shot saltern
+go 59 -75
+branch 1
+go 32 -86.5
+shot fringe
+go 49 -86.5
+go 59 -86.5
+go 59 -79
+branch 012
+fight 671 @119=skitter
+go 68 -75
+face 59 68 -65
+shot brine
+go 64.93 -71.92
+use 86 @51=eight
+go 68 -71.92
+use 86 @51=five
+go 68 -71.92
+use 86
+go 71.07 -71.92
+use 86 @51=three
+go 71.07 -71.92
+use 86
+go 64.93 -71.92
+use 86
+go 68 -71.92
+use 86
+go 71.07 -71.92
+use 86 @51=hollow
+go 64.93 -71.92
+use 86
+go 68 -71.92
+use 86
+go 68 -71.92
+use 86
+go 71.07 -71.92
+use 86
+go 71.07 -71.92
+use 86
+go 64.93 -71.92
+use 86 @51=halves
+check SaltFlap
+go 68 -75
+go 76 -75
+go 86 -75
+shot teeth
+go 91 -75
+go 99.87 -75
+face 64 99.87 -85
+shot ebb
+dive 99.87 -93 @171=salt
+wait 255
+shot chimney
+go 108 -93
+go 113.54 -93
+face 61 113.54 -75
+shot blue
+dive 113.54 -75 @109=basin
+wait 230
+shot head
+go 123 -75
+go 131 -75
+fight 628
+go 137 -75
+go 142.61 -75
+use 115
+check HeaderTank
+shot tap
+go 137 -75
+branch 12
+go 144.72 -77
+go 144.72 -86
+shot spray
+go 144.72 -90.81
+shot cool
+go 144.72 -84
+go 137 -81
+go 137 -75
+branch 012
+branch 1
+# Return from C, dry dock to dry dock, through the other lanes.
+go 123 -75
+go 112.92 -75
+dive 112.92 -95.27 @198=inside
+wait 248
+shot turnback
+go 100.62 -95.27
+dive 100.62 -75 @155=undercut
+wait 260
+go 90 -75
+go 83 -75
+shot upstream
+go 91 -75
+go 100.68 -75
+dive 100.68 -93.63
+wait 242
+go 113.64 -93.63
+dive 113.64 -75
+wait 249
+go 123 -75
+go 137 -75
+branch 012
+go 137 -60
+go 137 -49
+go 137 -34
+shot elbow
+go 119 -34
+go 102.96 -34
+jump 97.56 -34
+go 83 -34
+go 68 -34
+shot flight
+go 68 -19
+go 68 -7
+go 68 0
+branch 02
+face 58 68 10
+shot hammer
+go 64.93 3.08
+use 99 @51=iron
+go 68 3.08
+use 99 @51=pair
+go 64.93 3.08
+use 99
+go 71.07 3.08
+use 99
+go 68 3.08
+use 99 @51=firststop
+go 71.07 3.08
+use 99
+go 71.07 3.08
+use 99 @51=mill
+check HammerLock
+go 68 0
+go 81 0
+shot incline
+go 98 0
+go 106 0
+go 123 0
+go 132 0
+fight 661 @115=bellguard
+go 137 0
+go 137 4.02
+use 111 @67=dispatch
+check RibCart
+go 137 0
+fight 532
+branch 1
+go 78 0
+go 99 0
+go 118 0
+go 137 0
+branch 012
+check RibReady
+go 137 15
+shot freight
+go 137 34
+go 137 38.58
+swing 137 51.52
+go 137 66
+go 137 72
+shot rack
+go 121 72
+go 106 72
+go 106 66.331
+go 99 66.331
+fight 662 @72=fire
+go 91 66.331
+go 91 72
+face 56 91 85
+shot forks
 branch 2
-go 428.00 286.75
-use 80
-go 428.00 291.00
+go 98.18 72
+use 117 @84=jam
 absent RibSocket
-wait 120
-branch 02
-go 428.00 295.25
-use 80
+go 91 72
+wait 42
+branch 012
+go 86.395 75.08
+use 98 @51=bend
+go 92.535 75.08
+use 98
+go 86.395 75.08
+use 98 @51=links
+go 95.605 75.08
+use 98
+go 95.605 75.08
+use 98
+go 95.605 75.08
+use 98 @51=linked
+go 98.18 72
+use 173
 check RibSocket
-go 428.00 291.00
-# ME
-go 398.75 285.50
-go 369.50 280.00
-go 340.25 274.50
-go 311.00 269.00
-go 311.00 264.75
-use 80
+shot socket
+go 91 72
+branch 2
+go 78.97 72
+go 78.97 63
+shot wheel
+go 78.97 55
+wait 412 @186=ride
+landed 23
+go 78.97 10.41
+shot landed
+go 78.97 17
+wait 425 @205=rise
+landed 38
+go 78.97 66
+go 78.97 72
+branch 012
+go 70 72
+shot forge
+go 55 72
+go 42 72
+go 26 72
+go 15 72
+go 0 72
+face 66 0 81
+shot dies
+face 46 0 84
+branch 2
+go -1.535 75.08
+use 87
+go 1.535 75.08
+use 148 @73=fracture
+absent ThirdPour
+go 4.605 75.08
+use 87
+branch 012
+go -1.535 75.08
+use 87
+go 1.535 75.08
+wait 306 @297=second
+use 148 @73=span2
+check ThirdPour
+go -4.605 75.08
+use 88
 check MiddleSpout
-go 311.00 269.00
-branch 2
-# Pitted glass can be recycled at the booth.
-go 315.25 269.00
-use 80
-go 311.00 269.00
-go 306.75 269.00
-use 80
-go 311.00 269.00
-absent GlassCast
-go 311.00 273.25
-use 80
-go 311.00 269.00
-branch 02
-go 315.25 269.00
-use 80
-go 311.00 269.00
-wait 285
-shot floats
-go 306.75 269.00
-use 80
+go -1.535 75.08
+use 87
+go 1.535 75.08
+wait 472 @463=third
+use 148 @73=span3
+check FirstPour
+go -4.605 75.08
+use 88
+check OuterSpout
+go -1.535 75.08
+use 87
+go 1.535 75.08
+wait 140 @131=one
+use 148 @73=span1
+check SecondPour
 check GlassCast
-go 311.00 269.00
-# EB
-go 292.00 246.14
-go 273.00 223.29
-go 254.00 200.43
-go 235.00 177.57
-go 216.00 154.71
-go 197.00 131.86
-go 178.00 109.00
-# BN
-go 152.60 119.00
-go 127.20 129.00
-go 101.80 139.00
-go 76.40 149.00
-go 51.00 159.00
-go 46.75 159.00
-use 80
+go 0 72
+face 59 0 55
+shot glow
+go 0 53
+shot over
+go 0 36
+go 0 20
+shot weld
+go 0 0
+go -20 0
+go -42 0
+go -55 0
+go -67 0
+face 61 -67 10
+shot veil2
+go -73.14 3.08
+use 101
+go -67 3.08
+use 101 @51=split
+go -60.86 3.08
+use 101
+go -70.07 3.08
+use 101 @51=plume
 check SprayShield
-go 51.00 159.00
-# NF
-go 50.25 189.25
-go 49.50 219.50
-go 48.75 249.75
-go 48.00 280.00
+go -76.1 3
+go -76.1 15
+shot ash
+go -76.1 32
+go -67 32
+go -67 46
+go -67 58
+fight 651 @116=comb
+go -67 72
+shot flutes
 branch 2
-go 18.60 280.00
-go 48.00 280.00
-branch 02
-# FG
-go 66.08 297.93
-go 84.16 315.86
-go 102.24 333.78
-swing 111.40 342.87
-go 129.60 360.91
-go 147.80 378.96
-go 166.00 397.00
+go -57.68 72
+go -57.68 84
+go -57.68 88.48
+wait 127
+landed 29.64
+go -56.32 90.76
+shot sun
+go -57.68 89.55
+go -57.68 85
+wait 158
+landed 36
+go -57.68 72
+go -67 72
+branch 012
+go -87 72
+go -92.47 72
+shot chain
+swing -105.56 72
+go -122 72
+fight 657 @58=condenser
+go -135 72
 branch 2
-go 166.00 401.25
-use 80
-go 166.00 397.00
+go -141.45 72
+use 96
 absent VentOpen
-branch 02
-go 166.00 392.75
-use 80
+go -135 72
+branch 012
+go -128.52 72
+use 96
 check SeaValve
-go 166.00 397.00
-go 166.00 401.25
-use 80
+go -135 72
+face 56 -135 83
+shot pans
+go -138.07 75.08
+use 89 @51=ten
+go -135 75.08
+use 89
+go -135 75.08
+use 89
+go -131.93 75.08
+use 89
+go -131.93 75.08
+use 89
+go -138.07 75.08
+use 89 @51=siphon
+go -135 75.08
+use 89
+go -131.93 75.08
+use 89
+go -131.93 75.08
+use 89
+go -138.07 75.08
+use 89
+go -135 75.08
+use 89
+go -131.93 75.08
+use 89
+go -138.07 75.08
+use 89
+go -135 75.08
+use 89 @51=small
+go -135 75.08
+use 89
+go -131.93 75.08
+use 89
+go -131.93 75.08
+use 89
+go -138.07 75.08
+use 89 @51=even
+check EvenHead
+go -135 72
+go -141.45 72
+use 92
 check VentOpen
-go 166.00 397.00
-# GO
-go 191.75 386.50
-go 217.50 376.00
-go 243.25 365.50
-go 269.00 355.00
-go 269.00 350.75
-use 80
+go -141.45 67
+go -144.02 67
+go -144.02 49
+shot pressure
+go -144.02 33
+go -144.02 12
+go -144.02 6
+go -135 6
+face 66 -135 18
+shot cable
+branch 2
+go -138.07 9.08
+use 94
+go -131.93 9.08
+use 94
+go -138.07 9.08
+use 94
+go -131.93 9.08
+use 94 @51=heavy
+go -131.93 9.08
+use 94
+go -138.07 9.08
+use 94
+absent ArrestCar
+branch 012
+go -138.07 9.08
+use 100
+go -131.93 9.08
+use 100 @51=brake
+go -138.07 9.08
+use 100
+go -135 9.08
+use 100
+go -131.93 9.08
+use 100
+go -135 9.08
+use 100 @51=restack
+go -138.07 9.08
+use 100
+go -131.93 9.08
+use 100 @51=largest
+go -135 9.08
+use 100
+go -138.07 9.08
+use 100
+go -135 9.08
+use 100
+go -131.93 9.08
+use 100
+go -138.07 9.08
+use 100
+go -131.93 9.08
+use 100 @51=tower
 check ArrestCar
-go 269.00 355.00
-# OH
-go 297.25 368.50
-go 325.50 382.00
-go 353.75 395.50
-go 382.00 409.00
-go 382.00 413.25
-use 80
+go -135 6
+go -135 -8
+go -135 -27
+go -135 -40.05
+shot gap
+jump -135 -45.41
+go -135 -60
+go -135 -64.74
+shot jewel
+use 162 @131=iris
 check BlackLens
-go 382.00 409.00
-go 399.00 409.00
-go 428.20 409.00
-shot launch
-use 90
+go -135 -60
+go -125 -60
+shot cradle
+go -118.12 -60
+use 109 @59=crown
+shot flash
+wait 128
+shot cliff
+wait 188
+shot slide
+wait 178
+shot erupt
+wait 137
+shot voyage
+wait 102
+shot haven
+wait 184

@@ -27,6 +27,9 @@ const GLAZE = 14u;
 const ORE = 15u;
 const ASHLAR = 16u;
 const SLATE = 17u;
+const BASALT = 18u;
+const OBSIDIAN = 19u;
+const MAGMA = 20u;
 
 struct MaterialU {
     color: vec4f,
@@ -181,7 +184,7 @@ fn static_vertex(v: StaticIn) -> VsOut {
     o.face_sun = vec3f(0.0);
     // The local coordinates keep the glaze on each rotating ring and
     // moving fish. Enamel has no leaf or wind data.
-    if SHADING == SLATE || SHADING == GLAZE || SHADING == BRONZE || SHADING == TIMBER || SHADING == ORE { o.extra = vec4f(v.fx.w, v.pos); }
+    if SHADING == OBSIDIAN || SHADING == SLATE || SHADING == GLAZE || SHADING == BRONZE || SHADING == TIMBER || SHADING == ORE { o.extra = vec4f(v.fx.w, v.pos); }
     if SHADING == FOLIAGE {
         o.world = sway(o.world, v.color.a, v.fx.z);
         if !CUTOUT { o = blade(v, o); }
@@ -341,6 +344,57 @@ fn surface(in: VsOut) -> Surface {
     let t = textureSample(base_tex, mat_smp, in.uv);
     var s: Surface;
     s.albedo = t.rgb * mat.color.rgb * in.color.rgb;
+    if SHADING == BASALT {
+        // Cooling joints run across the face of the cliff. The thin
+        // pale bands weather fastest above the tide of the intake.
+        let p = in.world;
+        let axis = abs(in.normal);
+        let upright = axis.y < max(axis.x, axis.z);
+        let uv = select(p.xz, vec2f(select(p.x,p.z,axis.x>axis.z), p.y), upright);
+        let ragged = noise(uv*0.123).rg;
+        let vein = noise(uv*vec2f(0.031,0.049)).gb;
+        let band = uv * select(vec2f(0.356,0.437),vec2f(0.489,0.263),upright);
+        let seam = band + vec2f(vein.x*0.23,vein.y*0.34)+(ragged-0.51)*0.062;
+        let joint = abs(fract(seam+vec2f(0.29*floor(seam.y),0.0))-0.5);
+        let lip = max(joint.x,joint.y);
+        let fine = 1.0-smoothstep(0.076,0.51,max(fwidth(band.x),fwidth(band.y)));
+        let cells = noise((floor(seam)+0.426)*0.057).rgb;
+        let crack = smoothstep(0.469,0.496,lip)*fine;
+        let mica = smoothstep(0.806,0.943,ragged.y);
+        let patina = 0.72+vein.y*0.412+ragged.x*0.207+mica*0.157;
+        let ash = mix(vec3f(0.619,0.743,0.973),vec3f(1.18,0.971,0.883),cells.r);
+        let bed = (0.838+0.26*cells.b-0.72*crack+0.197*smoothstep(0.411,0.474,lip)*fine);
+        let salt = smoothstep(0.612,0.804,vein.x+0.193*(ragged.x-0.4));
+        let colour = mix(ash,vec3f(1.37,1.63,1.524),salt*0.347);
+        s.albedo=mat.color.rgb*in.color.rgb*bed*colour*patina*(0.65+0.63*t.r);
+    }
+    if SHADING == OBSIDIAN {
+        let p = in.extra.yzw;
+        let uv = p.xz+p.y*vec2f(0.162,0.818);
+        let cloud = noise(uv*0.079).gb;
+        let grain = noise(uv*0.286);
+        let split = dot(uv,vec2f(1.46,0.753))+cloud.x*3.64+grain.x*0.12;
+        let fine = 1.0-smoothstep(0.084,0.412,fwidth(split));
+        let fault = (1.0-smoothstep(0.0,0.068,abs(fract(split)-0.5)))*fine;
+        let streak = smoothstep(0.5,0.8,cloud.y+0.122*grain.g);
+        let body = mix(vec3f(0.023,0.042,0.077),vec3f(0.069,0.238,0.261),streak);
+        s.albedo = (body+vec3f(0.12,0.319,0.385)*fault)*mix(vec3f(0.34),in.color.rgb,0.712);
+    }
+    if SHADING == MAGMA {
+        let p = in.world.xz;
+        let time = g.eye.w;
+        let pull = vec2f(0.0019,-0.0046)*time;
+        let r = noise(p*0.0094+pull).rg;
+        let shear = noise(p*0.021+r*0.05-pull*0.74).rb;
+        let cell = noise(p*0.049+shear*0.031+pull);
+        let detail = noise(p*0.172+r*0.03-pull).rg;
+        let crust = shear.x*0.416+r.x*0.267+0.169*detail.g+0.193*cell.g;
+        let cuts = abs(cell.r-0.51)*0.73+abs(shear.y-0.48)*0.19;
+        let fissure = 1.0-smoothstep(0.027,0.101,cuts);
+        let rock = mix(vec3f(0.047,0.027,0.052),vec3f(0.21,0.048,0.037),cell.b);
+        let melt = mix(vec3f(1.112,0.097,0.014),vec3f(2.31,1.243,0.21),smoothstep(0.603,0.806,crust+0.127*fissure));
+        s.albedo = mix(rock,melt,max(smoothstep(0.471,0.598,crust),fissure));
+    }
     if SHADING == ASHLAR {
         // Split limestone laid in broken courses. Use metre-space joints
         // so the drip lines carry through the coping and the buttresses.
@@ -525,7 +579,7 @@ fn toon(in: VsOut, n: vec3f, v: vec3f, s: Surface, around: vec3f) -> vec3f {
 // on a tangent basis (pillars, vaults and the radial floors all differ).
 fn relief_normal(in: VsOut, normal: vec3f, source: Surface) -> vec3f {
     let p = in.world;
-    let local = select(p, in.extra.yzw, SHADING == SLATE || SHADING == ORE || SHADING == TIMBER || SHADING == BRONZE || SHADING == GLAZE);
+    let local = select(p, in.extra.yzw, SHADING == OBSIDIAN || SHADING == SLATE || SHADING == ORE || SHADING == TIMBER || SHADING == BRONZE || SHADING == GLAZE);
     let uv = local.xz + local.y * vec2f(0.43, 0.87);
     let grain = noise(uv * 0.38).gb;
 
@@ -546,7 +600,7 @@ fn relief_normal(in: VsOut, normal: vec3f, source: Surface) -> vec3f {
 
 fn relief(in: VsOut, n: vec3f, v: vec3f, source: Surface, around: vec3f) -> vec3f {
     let p = in.world;
-    let local = select(p, in.extra.yzw, SHADING == SLATE || SHADING == ORE || SHADING == TIMBER || SHADING == BRONZE || SHADING == GLAZE);
+    let local = select(p, in.extra.yzw, SHADING == OBSIDIAN || SHADING == SLATE || SHADING == ORE || SHADING == TIMBER || SHADING == BRONZE || SHADING == GLAZE);
     let uv = local.xz + local.y * vec2f(0.43, 0.87);
     let grain = noise(uv * 0.38).gb;
     let wash = noise(uv * 0.045).r;
@@ -557,6 +611,12 @@ fn relief(in: VsOut, n: vec3f, v: vec3f, source: Surface, around: vec3f) -> vec3
     let sun = max(0.0, dot(r, g.sun_dir.xyz));
     let sky = mix(g.fog.rgb * 0.36, g.sky_horizon.rgb, smoothstep(-0.3, 0.4, r.y));
     var s = source;
+    if SHADING == OBSIDIAN {
+        let flash = pow(sun,87.0)*sun_visibility(p,n,0.0);
+        let rainbow = mix(vec3f(0.092,0.42,0.5),vec3f(0.43,0.126,0.31),grain.g);
+        let veil = sky*(0.173+0.57*rim)+rainbow*(0.104+0.197*rim);
+        return toon(in,n,v,s,around)+veil+g.sun_color.rgb*flash;
+    }
     if SHADING == RIME {
         let crust = smoothstep(0.45,0.92,n.y);
         let glint = pow(sun,27.0) * sun_visibility(p,n,0.0);
@@ -584,6 +644,10 @@ fn relief(in: VsOut, n: vec3f, v: vec3f, source: Surface, around: vec3f) -> vec3
         let patina = weather.r+0.236*(run-0.5)+0.141*(grain.x-0.5);
         let slick = smoothstep(0.518,0.703,patina);
         wet = max(wet, slick*(0.353+0.458*max(0.0,n.y)));
+    }
+    if SHADING == BASALT {
+        let frost = noise(uv*vec2f(0.092,0.016)).r;
+        wet = max(wet, 0.413*smoothstep(0.384,0.651,wash+0.13*frost));
     }
     if SHADING == SLATE { wet = max(wet,0.42+0.21*grain.x); }
     let submerged_depth = g.water.w - p.y;
@@ -758,7 +822,7 @@ fn kept_hue(light: vec3f, albedo: vec3f) -> vec3f {
 
 fn shade(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
     var c = s.albedo;
-    if SHADING == UNLIT { return c; }
+    if SHADING == UNLIT || SHADING == MAGMA { return c; }
     var around = vec4f(1.0);
     if SKINNED {
         let light = room_light(in.world, n).light;
@@ -772,7 +836,7 @@ fn shade(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
         if in.extra.x > 0.5 { around = max(around, vec4f(0.62, 0.66, 0.74, 0.0)); }
         around = vec4f(kept_hue(around.rgb, s.albedo), around.w);
     }
-    if SHADING == ASHLAR || SHADING == SLATE || SHADING == MASONRY || SHADING == BRONZE || SHADING == TIMBER || SHADING == RIME || SHADING == GLAZE || SHADING == ORE { c = relief(in, n, v, s, around.rgb); }
+    if SHADING == OBSIDIAN || SHADING == BASALT || SHADING == ASHLAR || SHADING == SLATE || SHADING == MASONRY || SHADING == BRONZE || SHADING == TIMBER || SHADING == RIME || SHADING == GLAZE || SHADING == ORE { c = relief(in, n, v, s, around.rgb); }
     else if SHADING == TOON {
         if SKINNED { c = skin_or_cloth(in, n, v, s); } else { c = toon(in, n, v, s, around.rgb); }
     } else if SHADING == SKIN || SHADING == OUTFIT { c = skin_or_cloth(in, n, v, s); }
@@ -812,7 +876,7 @@ fn shade(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
     // Winding is reversed for mirrored instances, so trust the view direction instead of `front` alone.
     var n = normalize(in.normal);
     if !front && dot(n, v) < 0.0 { n = -n; }
-    if SHADING == ASHLAR || SHADING == SLATE || SHADING == MASONRY || SHADING == BRONZE || SHADING == TIMBER || SHADING == RIME || SHADING == GLAZE || SHADING == ORE { n = relief_normal(in, n, s); }
+    if SHADING == OBSIDIAN || SHADING == BASALT || SHADING == ASHLAR || SHADING == SLATE || SHADING == MASONRY || SHADING == BRONZE || SHADING == TIMBER || SHADING == RIME || SHADING == GLAZE || SHADING == ORE { n = relief_normal(in, n, s); }
     var c = shade(in, n, v, s) + s.emissive + burn;
     c = mix(c, vec3f(1.6, 1.5, 1.45), clamp(in.fx.x, 0.0, 1.0) * 0.8);
     if SIMPLE && !SKINNED {

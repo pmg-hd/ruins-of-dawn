@@ -504,3 +504,26 @@ fn reach_stops_at_the_keep() {
         ("falcon",vec3(-15.33,41.,128.),-V::X,6.48),
     ]);
 }
+
+#[test]
+#[ignore = "look for footholds beyond every unfired die or locked service crossing"]
+fn reach_stops_at_the_island() {
+    use Vec3 as V;
+    closed_crossings(Chapter::Basalt, &[
+        ("bellows",vec3(9.,14.,-54.),V::Z,12.),
+        ("tide",vec3(80.,9.,-75.),V::X,10.4),
+        ("tank",vec3(125.,17.,-34.),-V::X,12.),
+        ("cascade from the mill",vec3(113.,17.,-34.),V::X,12.),
+        ("hammer",vec3(87.,23.,0.),V::X,12.),
+        ("delivery",vec3(137.,38.,20.),V::Z,11.68),
+        ("inspection cable",vec3(78.97,23.,14.),V::Z,10.8),
+        ("shed",vec3(68.,38.,72.),-V::X,12.),
+        ("first pour",vec3(0.,24.,58.172),-V::Z,12.344),
+        ("middle pour",vec3(0.,24.,42.172),-V::Z,12.344),
+        ("last pour from the balcony",vec3(0.,24.,13.828),V::Z,12.344),
+        ("three casts",vec3(-25.,24.,0.),-V::X,13.),
+        ("screen",vec3(-76.1,24.,18.),V::Z,11.5),
+        ("steam",vec3(-144.02,44.,52.),-V::Z,11.71),
+        ("brake",vec3(-135.,52.,-12.),-V::Z,11.56),
+    ]);
+}

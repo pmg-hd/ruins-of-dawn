@@ -1,1 +1,66 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="470" viewBox="0 0 1120 470" font-family="DejaVu Sans,sans-serif"><rect width="100%" height="100%" fill="#102338"/><text x="36" y="40" fill="#ffd483" font-size="22" text-anchor="start" font-weight="700">08   /   E     +     CASTING CONSOLE</text><text x="1080" y="39" fill="#adc7dc" font-size="15" text-anchor="end" font-weight="400">FUNCTIONAL DETAIL   /   NTS</text><polyline points="246,98 246,278" stroke="#7dded8" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="none"/><polyline points="558,98 558,278" stroke="#7dded8" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="none"/><polyline points="870,98 870,278" stroke="#7dded8" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="none"/><polyline points="246,278 558,398" stroke="#7dded8" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="none"/><polyline points="558,278 558,398" stroke="#7dded8" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="none"/><polyline points="870,278 558,398" stroke="#7dded8" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="none"/><rect x="170.0" y="77.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="246" y="104" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Header</text><rect x="482.0" y="77.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="558" y="104" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Pour</text><rect x="794.0" y="77.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="870" y="104" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Rib cart</text><rect x="170.0" y="257.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="246" y="284" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Plate I</text><rect x="482.0" y="257.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="558" y="284" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Plate II</text><rect x="794.0" y="257.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="870" y="284" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Plate III</text><rect x="482.0" y="377.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="558" y="404" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Recycle</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1560 992" width="1560" height="992" font-family="Segoe UI, Arial, sans-serif"><title>Three pours across the crater</title><desc>Facing the moulds    /    count the lit windows before quenching</desc>
+<rect x="0" y="0" width="1560" height="992" rx="0" fill="#0b1824" stroke="none"/>
+<text x="48" y="53" font-size="16" fill="#6acdc8" font-weight="700" text-anchor="start" letter-spacing="2">08    /    BLACK GLASS ISLAND</text>
+<text x="48" y="108" font-size="39" fill="#eee8d9" font-weight="600" text-anchor="start" letter-spacing="0">Three pours across the crater</text>
+<text x="1509" y="99" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="end" letter-spacing="0">Facing the moulds    /    count the lit windows before quenching</text>
+<polyline points="48.00,137.00 1512.00,137.00" fill="none" stroke="#324452" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<rect x="79" y="203" width="418" height="423" rx="26" fill="#142e3e" stroke="#375870"/>
+<text x="288" y="259" font-size="27" fill="#eee8d9" font-weight="600" text-anchor="middle" letter-spacing="0">Middle span</text>
+<path d="M 263.0 352 L 271.0 330 Q 273.0 302 288.0 304 Q 303.0 302 305.0 330 L 313.0 352 Z" fill="#f3b868"/>
+<circle cx="288.0" cy="355" r="6" fill="#f3b868" stroke="#f3b868" stroke-width="2"/>
+<circle cx="209" cy="408" r="21" fill="#6acdc8" stroke="#6acdc8" stroke-width="2"/>
+<circle cx="288" cy="408" r="21" fill="#466271" stroke="#466271" stroke-width="2"/>
+<circle cx="367" cy="408" r="21" fill="#466271" stroke="#466271" stroke-width="2"/>
+<text x="288" y="480" font-size="22" fill="#6acdc8" font-weight="600" text-anchor="middle" letter-spacing="0">1 stroke</text>
+<polyline points="133.00,528.00 443.00,528.00" fill="none" stroke="#345363" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="288" y="579" font-size="20" fill="#bdcbd1" font-weight="400" text-anchor="middle" letter-spacing="0">Left mould</text>
+<rect x="567" y="203" width="418" height="423" rx="26" fill="#142e3e" stroke="#375870"/>
+<text x="776" y="259" font-size="27" fill="#eee8d9" font-weight="600" text-anchor="middle" letter-spacing="0">Near span</text>
+<path d="M 672.0 352 L 680.0 330 Q 682.0 302 697.0 304 Q 712.0 302 714.0 330 L 722.0 352 Z" fill="#f3b868"/>
+<circle cx="697.0" cy="355" r="6" fill="#f3b868" stroke="#f3b868" stroke-width="2"/>
+<path d="M 751.0 352 L 759.0 330 Q 761.0 302 776.0 304 Q 791.0 302 793.0 330 L 801.0 352 Z" fill="#f3b868"/>
+<circle cx="776.0" cy="355" r="6" fill="#f3b868" stroke="#f3b868" stroke-width="2"/>
+<path d="M 830.0 352 L 838.0 330 Q 840.0 302 855.0 304 Q 870.0 302 872.0 330 L 880.0 352 Z" fill="#f3b868"/>
+<circle cx="855.0" cy="355" r="6" fill="#f3b868" stroke="#f3b868" stroke-width="2"/>
+<circle cx="697" cy="408" r="21" fill="#6acdc8" stroke="#6acdc8" stroke-width="2"/>
+<circle cx="776" cy="408" r="21" fill="#6acdc8" stroke="#6acdc8" stroke-width="2"/>
+<circle cx="855" cy="408" r="21" fill="#6acdc8" stroke="#6acdc8" stroke-width="2"/>
+<text x="776" y="480" font-size="22" fill="#6acdc8" font-weight="600" text-anchor="middle" letter-spacing="0">3 strokes</text>
+<polyline points="621.00,528.00 931.00,528.00" fill="none" stroke="#345363" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="776" y="579" font-size="20" fill="#bdcbd1" font-weight="400" text-anchor="middle" letter-spacing="0">Centre mould</text>
+<rect x="1055" y="203" width="418" height="423" rx="26" fill="#142e3e" stroke="#375870"/>
+<text x="1264" y="259" font-size="27" fill="#eee8d9" font-weight="600" text-anchor="middle" letter-spacing="0">Far span</text>
+<path d="M 1199.5 352 L 1207.5 330 Q 1209.5 302 1224.5 304 Q 1239.5 302 1241.5 330 L 1249.5 352 Z" fill="#f3b868"/>
+<circle cx="1224.5" cy="355" r="6" fill="#f3b868" stroke="#f3b868" stroke-width="2"/>
+<path d="M 1278.5 352 L 1286.5 330 Q 1288.5 302 1303.5 304 Q 1318.5 302 1320.5 330 L 1328.5 352 Z" fill="#f3b868"/>
+<circle cx="1303.5" cy="355" r="6" fill="#f3b868" stroke="#f3b868" stroke-width="2"/>
+<circle cx="1185" cy="408" r="21" fill="#6acdc8" stroke="#6acdc8" stroke-width="2"/>
+<circle cx="1264" cy="408" r="21" fill="#6acdc8" stroke="#6acdc8" stroke-width="2"/>
+<circle cx="1343" cy="408" r="21" fill="#466271" stroke="#466271" stroke-width="2"/>
+<text x="1264" y="480" font-size="22" fill="#6acdc8" font-weight="600" text-anchor="middle" letter-spacing="0">2 strokes</text>
+<polyline points="1109.00,528.00 1419.00,528.00" fill="none" stroke="#345363" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="1264" y="579" font-size="20" fill="#bdcbd1" font-weight="400" text-anchor="middle" letter-spacing="0">Right mould</text>
+<polyline points="70.00,693.00 1490.00,693.00" fill="none" stroke="#365362" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<circle cx="109" cy="759" r="25" fill="#0b1824" stroke="#f3b868" stroke-width="2.5"/>
+<text x="109" y="766" font-size="20" fill="#f3b868" font-weight="700" text-anchor="middle" letter-spacing="0">III</text>
+<text x="159" y="766" font-size="25" fill="#eee8d9" font-weight="600" text-anchor="start" letter-spacing="0">Set the spout</text>
+<text x="85" y="828" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">Slide the ladle until it hangs</text>
+<text x="85" y="857" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">above an unfinished mould.</text>
+<circle cx="482" cy="759" r="25" fill="#0b1824" stroke="#f3b868" stroke-width="2.5"/>
+<text x="482" y="766" font-size="20" fill="#f3b868" font-weight="700" text-anchor="middle" letter-spacing="0">I</text>
+<text x="532" y="766" font-size="25" fill="#eee8d9" font-weight="600" text-anchor="start" letter-spacing="0">Pour</text>
+<text x="458" y="828" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">The first chime sounds 2.78</text>
+<text x="458" y="857" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">seconds after you pull the</text>
+<text x="458" y="886" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">handle.</text>
+<circle cx="855" cy="759" r="25" fill="#0b1824" stroke="#f3b868" stroke-width="2.5"/>
+<text x="855" y="766" font-size="20" fill="#f3b868" font-weight="700" text-anchor="middle" letter-spacing="0">II</text>
+<text x="905" y="766" font-size="25" fill="#eee8d9" font-weight="600" text-anchor="start" letter-spacing="0">Cool</text>
+<text x="831" y="828" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">Match the brass bells. A</text>
+<text x="831" y="857" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">fourth chime will never sound.</text>
+<circle cx="1228" cy="759" r="25" fill="#0b1824" stroke="#f3b868" stroke-width="2.5"/>
+<text x="1228" y="766" font-size="20" fill="#f3b868" font-weight="700" text-anchor="middle" letter-spacing="0">IIII</text>
+<text x="1278" y="766" font-size="25" fill="#eee8d9" font-weight="600" text-anchor="start" letter-spacing="0">Recycle</text>
+<text x="1204" y="828" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">A broken plate returns to the</text>
+<text x="1204" y="857" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">furnace. The other castings</text>
+<text x="1204" y="886" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">stay in place.</text>
+</svg>

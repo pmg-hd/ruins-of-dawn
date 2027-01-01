@@ -579,9 +579,9 @@ impl Game {
             kaia.head_fwd = xf.transform_vector3(kaia.head_fwd);
             f.skinned.push(kaia);
             f.player_pos = xf.transform_point3(self.player.pos);
-            // The living crown casts its pollen into the rain above
-            // the ravine. Both effects are drawn in world space.
-            if !matches!(self.world.chapter(),Chapter::Canopy|Chapter::Mine) {
+            // Pollen, exhaust and the eruption are emitted in world space,
+            // so they keep their positions through the final journey.
+            if !matches!(self.world.chapter(), Chapter::Canopy | Chapter::Mine | Chapter::Basalt) {
                 f.particles.clear();
             }
             return f;

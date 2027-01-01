@@ -52,9 +52,10 @@ pub enum Mat {
     Pane,
     Cloth,
     Silver,
+    Magma,
 }
 impl Mat {
-    pub const ALL: [Mat; 32] = [
+    pub const ALL: [Mat; 33] = [
         Mat::Stone,
         Mat::StoneDeep,
         Mat::Paving,
@@ -87,6 +88,7 @@ impl Mat {
         Mat::Pane,
         Mat::Cloth,
         Mat::Silver,
+        Mat::Magma,
     ];
 }
 
@@ -565,9 +567,52 @@ pub enum Flag {
     MoonBit0,
     MoonBit1,
     MoonBit2,
+    CoalVeil0,
+    CoalVeil1,
+    CoalVeil2,
+    CoalVeil3,
+    SpumeVeil0,
+    SpumeVeil1,
+    SpumeVeil2,
+    SpumeVeil3,
+    SpumeVeil4,
+    SaltLevel0,
+    SaltLevel1,
+    SaltLevel2,
+    SaltLevel3,
+    SaltLevel4,
+    SteamLevel0,
+    SteamLevel1,
+    SteamLevel2,
+    SteamLevel3,
+    SteamLevel4,
+    YokeStop0,
+    YokeStop1,
+    YokeStop2,
+    YokeStop3,
+    YokeStop4,
+    YokeStop5,
+    CrookTurn0,
+    CrookTurn1,
+    CrookTurn2,
+    CrookTurn3,
+    CrookTurn4,
+    CrookTurn5,
+    CrookTurn6,
+    CrookTurn7,
+    BrakeRing0,
+    BrakeRing1,
+    BrakeRing2,
+    BrakeRing3,
+    BrakeRing4,
+    FirstPour,
+    SecondPour,
+    OuterSpout,
+    EvenHead,
+    ThirdPour,
 }
 impl Flag {
-    pub const ALL: [Flag; 356] = [
+    pub const ALL: [Flag; 399] = [
         Flag::ClearingWon,
         Flag::WestSeal,
         Flag::EastSeal,
@@ -924,6 +969,49 @@ impl Flag {
         Flag::MoonBit0,
         Flag::MoonBit1,
         Flag::MoonBit2,
+        Flag::CoalVeil0,
+        Flag::CoalVeil1,
+        Flag::CoalVeil2,
+        Flag::CoalVeil3,
+        Flag::SpumeVeil0,
+        Flag::SpumeVeil1,
+        Flag::SpumeVeil2,
+        Flag::SpumeVeil3,
+        Flag::SpumeVeil4,
+        Flag::SaltLevel0,
+        Flag::SaltLevel1,
+        Flag::SaltLevel2,
+        Flag::SaltLevel3,
+        Flag::SaltLevel4,
+        Flag::SteamLevel0,
+        Flag::SteamLevel1,
+        Flag::SteamLevel2,
+        Flag::SteamLevel3,
+        Flag::SteamLevel4,
+        Flag::YokeStop0,
+        Flag::YokeStop1,
+        Flag::YokeStop2,
+        Flag::YokeStop3,
+        Flag::YokeStop4,
+        Flag::YokeStop5,
+        Flag::CrookTurn0,
+        Flag::CrookTurn1,
+        Flag::CrookTurn2,
+        Flag::CrookTurn3,
+        Flag::CrookTurn4,
+        Flag::CrookTurn5,
+        Flag::CrookTurn6,
+        Flag::CrookTurn7,
+        Flag::BrakeRing0,
+        Flag::BrakeRing1,
+        Flag::BrakeRing2,
+        Flag::BrakeRing3,
+        Flag::BrakeRing4,
+        Flag::FirstPour,
+        Flag::SecondPour,
+        Flag::OuterSpout,
+        Flag::EvenHead,
+        Flag::ThirdPour,
     ];
     pub fn of(chapter: Chapter) -> impl Iterator<Item = Flag> {
         Self::ALL.into_iter().filter(move |f| *f == Flag::RelicTaken || f.chapter() == chapter)
@@ -946,11 +1034,20 @@ impl Flag {
             f if f <= Flag::BellRankSixteen => Chapter::Pass,
             f if f <= Flag::LampBit5 => Chapter::Lagoon,
             f if f <= Flag::BoilerBit5 => Chapter::Mine,
-            _ => Chapter::Keep,
+            f if f <= Flag::MoonBit2 => Chapter::Keep,
+            _ => Chapter::Basalt,
         }
     }
     pub fn done_by(self) -> u32 {
         match self {
+            Flag::CoalVeil0 | Flag::CoalVeil1 | Flag::CoalVeil2 | Flag::CoalVeil3
+                | Flag::SpumeVeil0 | Flag::SpumeVeil1 | Flag::SpumeVeil2 | Flag::SpumeVeil3 | Flag::SpumeVeil4
+                | Flag::SaltLevel0 | Flag::SaltLevel1 | Flag::SaltLevel2 | Flag::SaltLevel3 | Flag::SaltLevel4
+                | Flag::SteamLevel0 | Flag::SteamLevel1 | Flag::SteamLevel2 | Flag::SteamLevel3 | Flag::SteamLevel4
+                | Flag::YokeStop0 | Flag::YokeStop1 | Flag::YokeStop2 | Flag::YokeStop3 | Flag::YokeStop4 | Flag::YokeStop5
+                | Flag::CrookTurn0 | Flag::CrookTurn1 | Flag::CrookTurn2 | Flag::CrookTurn3 | Flag::CrookTurn4 | Flag::CrookTurn5 | Flag::CrookTurn6 | Flag::CrookTurn7
+                | Flag::BrakeRing0 | Flag::BrakeRing1 | Flag::BrakeRing2 | Flag::BrakeRing3 | Flag::BrakeRing4
+                | Flag::FirstPour | Flag::SecondPour | Flag::OuterSpout | Flag::EvenHead | Flag::ThirdPour => u32::MAX,
             Flag::PosternBit0 | Flag::PosternBit1 | Flag::PosternBit2 | Flag::PosternBit3 | Flag::PosternBit4
                 | Flag::RookBit0 | Flag::RookBit1 | Flag::RookBit2 | Flag::RookBit3 | Flag::RookBit4 | Flag::RookBit5 | Flag::RookBit6
                 | Flag::AntlerBit0 | Flag::AntlerBit1 | Flag::AntlerBit2 | Flag::AntlerBit3 | Flag::AntlerBit4
