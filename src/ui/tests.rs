@@ -894,9 +894,9 @@ fn outfits_can_be_changed_from_pause_and_title() {
         b.choose(Item::Options);
         b.wait(0.35);
         b.option(Item::Costume);
-        assert_eq!(b.ui.settings().clothes.outfit, Outfit::Expedition);
+        assert_eq!(b.ui.settings().clothes.outfit, Outfit::Field);
         assert!(b.ui.fitting().is_some());
-        for outfit in Outfit::ALL.into_iter().skip(1).chain([Outfit::Expedition]) {
+        for outfit in Outfit::ALL.into_iter().skip(1).chain([Outfit::Field]) {
             b.select(Item::Costume);
             b.step(&nav(1.,0.));
             assert_eq!(b.ui.settings().clothes.outfit,outfit);

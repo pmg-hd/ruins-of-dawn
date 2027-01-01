@@ -1,11 +1,11 @@
 # Kaia · Alternate outfits
 
-These eight original sheets describe seven playable outfits for the adult explorer. The [expedition outfit](../README.md) remains available and unchanged. The sheets are art references, outside the shipped asset bundle.
+These eight original sheets describe seven playable outfits for the adult explorer. The [expedition outfit](../README.md) remains available. The sheets are art references, outside the shipped asset bundle.
 
 | Look | Design to preserve | Check in motion |
 |---|---|---|
 | [Sport](sport.png) | Olive training top, drawstring shorts, ankle socks and running shoes | Start, stride, landing and toe roll |
-| [Field vest](field-vest.png) | Cropped utility vest over white cotton, canvas shorts and belt pocket | Shoulder aim, overhead grip and crouch |
+| [Field vest](field-vest.png) | Cropped utility vest over white cotton. In the game it keeps the belt, olive shorts and boots of the expedition | Shoulder aim, overhead grip and crouch |
 | [Winter](winter.png) · [with beanie](winter-beanie.png) | One insulated coat, trousers and snow boots. The hat version tucks the ponytail away and keeps the fringe. | Hood clearance, elbows, knees, goggles and the back of the neck |
 | [Casual](casual.png) | Olive jacket, white shirt, rolled denim, watch and canvas shoes | Seated pose, hip bend and holster clearance |
 | [Dive](dive.png) | Navy neoprene with blue inserts, front zip, wrist gauge and water shoes | Swim kick, dive, wall exit, reflected silhouette and drying in sunlight |

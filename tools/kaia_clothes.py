@@ -20,8 +20,8 @@ VERTEX = np.dtype([('pos', '<f4', 3), ('nrm', '<i2', 3), ('uv', '<f4', 2),
 
 class DressForm:
     """Read the same tables as src/character/model.rs, up to the morphs."""
-    def __init__(self):
-        file = BytesIO((ROOT / 'kaia.bin').read_bytes())
+    def __init__(self, source=ROOT / 'kaia.bin'):
+        file = BytesIO(source.read_bytes())
 
         def read(code):
             return unpack('<' + code, file.read(calcsize('<' + code)))
@@ -33,6 +33,7 @@ class DressForm:
         assert (magic, v) == (b'KAIA', 4)
         self.joints = {name(): read('h3f')[1:] for _ in range(nj)}
         self.ids = {k: i for i, k in enumerate(self.joints)}
+        self.vertex_table = file.tell()
         self.vertices = np.frombuffer(file.read(VERTEX.itemsize * nv), VERTEX)
         indices = np.frombuffer(file.read(ni * 4), '<u4')
         self.parts = {}
@@ -97,7 +98,7 @@ def alter(form, style):
     leg = s(958, 870, y)
     boots = style in ('winter', 'rain')
     trousers = boots or style in ('casual', 'track')
-    jacket = boots or style in ('track', 'casual', 'field')
+    jacket = boots or style in ('track', 'casual')
     # Remove the moulded backing of the thigh case and smooth the two small
     # pouches in the scan. The real holsters are on their own moving joints.
     top = s(1090, 978, y) * s(735, 801, y)
@@ -167,8 +168,8 @@ def alter(form, style):
     if jacket:
         # Ease at the waist and down the sides, including an actual padded
         # back on the parka. Raise the shoulder yoke with the arm.
-        loose = {'winter': 24, 'rain': 17, 'field': 11, 'casual': 18, 'track': 17}[style]
-        hem = {'winter': 887, 'rain': 952, 'field': 1106, 'casual': 998, 'track': 1104}[style]
+        loose = {'winter': 24, 'rain': 17, 'casual': 18, 'track': 17}[style]
+        hem = {'winter': 887, 'rain': 952, 'casual': 998, 'track': 1104}[style]
         radius = unit(np.stack((x, (y - 1259) * s(1260, 1375, y), z-24), axis=1))
         fold = (np.sin(y * .075 + z * .042 + x * .067) * 2.3
                 + np.sin(y * .116 + x * .022) * 1.4) * s(1306, 1099, y)
@@ -181,7 +182,7 @@ def alter(form, style):
             ease *= (1 - .8 * s(edge + 10, edge - 15, u) * s(1, 52, z))
         ease *= s(hem - 18, hem + 7, y) * s(1415, 1369, y) * (1 - arm)
         q += radius * ease[:, None]
-    if jacket and style != 'field':
+    if jacket:
         length = 400 if style == 'casual' else 509
         upper = s(250, 160, u)
         cy = 1339 + 8 * upper
@@ -265,7 +266,6 @@ class Dye:
         torso = body & (y > 965)
         cold = style == 'winter'
         rain = style == 'rain'
-        field = style == 'field'
         gym = style == 'track'
         town = style == 'casual'
         swim = style == 'dive'
@@ -304,7 +304,7 @@ class Dye:
             paint(suit & front & (u < 6), INK, WAX)
             paint(suit & front & (u < 1.8), '95a8b4', METAL)
         else:
-            lower = 989 if town else (1113 if field else 1109)
+            lower = 989 if town else 1109
             edge = lower + 9 * s(6, 100, u)
             # Sleeveless underlayer. The back and front openings differ.
             tank = torso & (y > edge) & (y < neck) & (u < armhole) & (y < 1398)
@@ -323,7 +323,7 @@ class Dye:
             if not runner:
                 # The open jackets turn out along the collar. Light catch
                 # along the facing and a darker line under the hem.
-                hem = {'winter': 889, 'rain': 949, 'field': 1102, 'casual': 995, 'track': 1105}[style]
+                hem = {'winter': 889, 'rain': 949, 'casual': 995, 'track': 1105}[style]
                 margin = curve(y, (987, 65), (1122, 53), (1260, 67), (1355, 48), (1390, 29))
                 panel = body & (y > hem - (3 if closed else 0)) & (y < 1398)
                 length = 400 if town else 512
@@ -334,16 +334,12 @@ class Dye:
                 else:
                     panel &= ~front | (join > -1)
                     panel &= (u > 34) | (y < 1354) | (z < -11)
-                if field:
-                    sleeve &= False
-                    panel &= (u < armhole+8) & ~arm
                 coat = panel | sleeve
                 fabric = WAX if rain else TWILL
                 shell, dark, tape = {
                     'winter': ('596446', '3a4434', '919269'),
                     'rain': ('c63c28', '2e333f', 'f79443'),
                     'casual': ('687350', '485237', '8b9569'),
-                    'field': ('88885b', '5e6140', 'aaa87c'),
                     'track': ('f6efdf', '253958', '486e95'),
                 }[style]
                 paint(coat, shell, fabric)
@@ -392,7 +388,6 @@ class Dye:
             surface = WAX if rain else TWILL
             base, dark, light = {
                 'sport': ('494a32', '282c23', '9ca06e'),
-                'field': ('9b9665', '726e46', 'bdb586'),
                 'winter': ('62694e', '34382d', '848e64'),
                 'rain': ('363b48', '232936', '686f7a'),
                 'track': ('263c5e', '152439', 'f3e9d9'),
@@ -431,20 +426,20 @@ class Dye:
                 pad = ((abs(y - 563) / 74)**4 + ((u-61) / 40)**4 < 1) & (z > -5)
                 paint(pad, '353941' if rain else '33342d', WAX)
                 seam(bottom & (z < -31), y-568)
-            if field or town:
+            if town:
                 # Pocket stitching. Fold colour on the reverse of denim.
                 a = abs(u - 73)
                 pocket = (y < 988) & (y > 898 + .31 * a) & (a < 43) & (z < -37)
-                paint(pocket, '3e6186' if town else '999467')
+                paint(pocket, '3e6186')
                 seam(pocket, a - 39)
                 seam(pocket, y - 979)
                 seam(pocket, y - 904 - .31*a)
                 seam(bottom & front & (y > 929), y - 1040 + u*.67)
         # Physical keepers on the case have a mating strap on the trousers.
         leg_band = (x < 0) & (abs(y - (797 - z*.103)) < (14 if not swim else 11))
-        paint(leg_band, '302e29' if field or runner else '1e2531', WAX)
+        paint(leg_band, '302e29' if runner else '1e2531', WAX)
         seam(leg_band, y - (797 - z*.103) + 9)
-        if swim or rain or field:
+        if swim or rain:
             paint((x < 0) & (abs(y - (746 - z*.103)) < 10), '272834', WAX)
         # Ankles, contrast foxing, toe guard, heel and dipped instep.
         if closed:
@@ -492,8 +487,11 @@ class Tailor:
     def __init__(self, form, style):
         self.form = form
         self.style = style
-        self.pos = alter(form, style)
-        self.norm = smooth_normals(self.pos, form.tri)
+        if style == 'field':
+            self.pos, self.norm = kaia_vest.under(form)
+        else:
+            self.pos = alter(form, style)
+            self.norm = smooth_normals(self.pos, form.tri)
         self.swatches = []
         self.pieces = []
         self.lo = self.pos[form.tri].min(1)
@@ -719,8 +717,8 @@ def equipment(t):
     cold, rain = style == 'winter', style == 'rain'
     closed = cold or rain
     belt = style not in ('sport', 'track')
-    dark = '49382e' if style in ('field', 'casual') else INK
-    carry = '775135' if style == 'field' else ('464839' if style == 'sport' else NAVY)
+    dark = '49382e' if style == 'casual' else INK
+    carry = '464839' if style == 'sport' else NAVY
     if belt:
         # A supple band on the surface, a rigid buckle carried by the pelvis.
         rings, weights = [], []
@@ -757,10 +755,8 @@ def equipment(t):
         t.case(p+[16, 13, 17], (90, 33, 13), 'hips', carry, angle=.78, bevel=5)
         t.case(p+[20, -2, 21], (20, 22, 8), 'hips', dark, angle=.78)
         t.case(p+[24, 1, 24], (8, 8, 4), 'hips', SAND, METAL, angle=.78)
-    if cold or rain or style == 'field':
-        t.hem({'rain': 958, 'winter': 899, 'field': 1113}[style],
-              '394131' if not rain else '802a26',
-              start=.58 if style == 'field' else 0, end=TAU-.58 if style == 'field' else TAU)
+    if closed:
+        t.hem(958 if rain else 899, '802a26' if rain else '394131')
     if style == 'sport':
         t.hem(1122, '363728', r=3.1)
     if style == 'dive' or closed:
@@ -775,11 +771,11 @@ def equipment(t):
         t.case(p, (84, 102, 38), 'leftUpperLeg', '525c42' if cold else '303441', TWILL, angle=1.4, bevel=7)
         t.case(p+[18, 29, 3], (89, 32, 13), 'leftUpperLeg', '636f4a' if cold else '3d4150', TWILL, angle=1.4)
         t.case(p+[26, 26, 6], (11, 7, 5), 'leftUpperLeg', INK, angle=1.4)
-    if style in ('field', 'casual', 'track') or closed:
+    if style in ('casual', 'track') or closed:
         for side, name in SIDE:
             if not closed:
                 line = []
-                for y in range({'field':1114, 'casual':1001, 'track':1113}[style], 1364, 8):
+                for y in range(1001 if style == 'casual' else 1113, 1364, 8):
                     x = curve(y, (987, 65), (1122, 53), (1260, 67), (1355, 48), (1390, 29))
                     line.append((side*(x+2), y))
                 t.seam(line, 3.5, '343946' if style == 'track' else '434632', TWILL)
@@ -791,13 +787,12 @@ def equipment(t):
                 t.seam(xy, 4., '85221b')
                 p, w = t.cast((xy[-1][0], xy[-1][1], 0), (0, 0, 1))
                 t.case(p+[0, -6, 5], (9, 26, 10), w, SAND, WAX)
-            if cold or style == 'field':
+            if cold:
                 # Breast pockets hug the moving panels rather than remaining
                 # rigid on the spine. The snap rides on the very same fabric.
-                width = 54 if cold else 30
-                centre = 68 if cold else 81
-                for dy, h, lift, colour in [(1218, 57, 5, '4d583f' if cold else '807e53'),
-                                           (1251, 25, 10, '677253' if cold else 'a19c6c')]:
+                width = 54
+                centre = 68
+                for dy, h, lift, colour in [(1218, 57, 5, '4d583f'), (1251, 25, 10, '677253')]:
                     grid, weights = [], []
                     for y in np.linspace(dy, dy+h, 6):
                         row, w = [], []
@@ -811,7 +806,6 @@ def equipment(t):
                     t.grid(np.array(grid), np.array(weights), colour, TWILL, False, np.array([0, 0, 1]))
                 p, w = t.cast((centre*side, 1259, -150), (0, 0, 1))
                 t.case(p+[0, 0, 14], (8, 8, 6), w, SAND, METAL)
-            if cold:
                 p, w = t.cast((side*95, 948, -150), (0, 0, 1))
                 t.case(p+[side*5, 0, 0], (69, 71, 36), w, '505d43', TWILL, angle=.37*side, bevel=7)
                 t.case(p+[side*12, 20, 19], (74, 25, 10), w, '606947', TWILL, angle=.37*side)
@@ -903,9 +897,18 @@ def knit_hat(t):
 
 
 def atlas(texels, hit, style, swatches, path):
-    out = np.zeros((HEIGHT, SIZE, 4), 'u1')
-    area = out[:SIZE]
+    area = np.zeros((SIZE, SIZE, 4), 'u1')
     area[hit] = np.vstack([Dye(a).dye(style, a) for a in np.array_split(texels, 10)])
+    finish(area, hit, swatches, path)
+
+
+def finish(area, hit, swatches, path):
+    """Bleed the edges, add the swatches and save. Any multiple of the layout works."""
+    size = len(area)
+    border, width = BORDER*size//SIZE, WIDTH*size//SIZE
+    out = np.zeros((size+border, size, 4), 'u1')
+    out[:size] = area
+    area = out[:size]
     # Bleed only uncovered texels, so UV cuts and mipmaps keep their colour.
     valid = hit.copy()
     for _ in range(5):
@@ -917,12 +920,12 @@ def atlas(texels, hit, style, swatches, path):
     assert len(swatches) <= SIZE // WIDTH
     for i, (colour, material) in enumerate(swatches):
         # Rolls and piping can run through the shaded edge of their swatch.
-        k = np.linspace(-1., 1., BORDER)[:, None, None]
-        tile = out[SIZE:, WIDTH*i:WIDTH*(i+1)]
+        k = np.linspace(-1., 1., border)[:, None, None]
+        tile = out[size:, width*i:width*(i+1)]
         tile[:, :, :3] = (rgb(colour) * (1.02 - .32*k**4)).clip(0, 255)
         tile[:, :, 3] = material
     # Preserve all response bands rather than quantising alpha with colour.
-    pixels = np.zeros((HEIGHT, SIZE), 'u1')
+    pixels = np.zeros(out.shape[:2], 'u1')
     palette, alpha = [], []
     for mat, count in ((SKIN, 32), (TWILL, 112), (WAX, 96), (METAL, 16)):
         region = out[:, :, 3] == mat
@@ -1059,6 +1062,11 @@ def encode(t, path, hat=False):
 
 def make(style, form, texels, hit, out):
     t = Tailor(form, style)
+    if style == 'field':
+        kaia_vest.sew(t)
+        encode(t, out / 'field.fit')
+        kaia_vest.atlas(form, t.swatches, out / 'field.png')
+        return
     shoes(t)
     wrists(t)
     equipment(t)
@@ -1076,10 +1084,12 @@ def make(style, form, texels, hit, out):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('styles', nargs='*', help=', '.join(STYLES))
+    parser.add_argument('--source', type=Path, default=ROOT / 'kaia.bin', help='fit on another body')
+    parser.add_argument('--out', type=Path, default=ROOT / 'wear')
     args = parser.parse_args()
-    out = ROOT / 'wear'
-    out.mkdir(exist_ok=True)
-    form = DressForm()
+    out = args.out
+    out.mkdir(parents=True, exist_ok=True)
+    form = DressForm(args.source)
     if not args.styles or any(k in args.styles for k in ('winter', 'track', 'casual')):
         hands(form, out)
     texels, hit = unwrap(form)
@@ -1088,6 +1098,8 @@ def main():
             parser.error('unknown pattern ' + style)
         make(style, form, texels, hit, out)
 
+
+import kaia_vest  # noqa: E402  (it builds on the helpers above)
 
 if __name__ == '__main__':
     main()

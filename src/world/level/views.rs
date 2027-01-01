@@ -32,6 +32,7 @@ fn views() {
     let tex = gpu.offscreen();
     let view = tex.create_view(&Default::default());
     g.ui.screen = Screen::Play;
+    g.fit_clothes(&gpu, &mut r);
     // Everything achieved, to see what the places turn into.
     if std::env::var("VIEWS_DONE").is_ok() {
         use crate::world::level::build::Flag;

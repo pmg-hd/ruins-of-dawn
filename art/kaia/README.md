@@ -4,7 +4,7 @@ Kaia is the adult explorer the player controls in *Ruins of Dawn*. Use the two o
 
 [Eight views at 45° intervals](turnaround.png) · [Modelling, expression and rigging sheet](model-sheet.png) · [Source credits](../../assets/kaia/CREDITS.txt)
 
-The [eight alternate outfit sheets](outfits/README.md) cover seven outfits and the optional winter hat. All use the same rig. The original expedition outfit remains the default. See the [wardrobe guide](../../docs/Kaia-wardrobe.md) for the selector, fitting tools and camera checks.
+The [eight alternate outfit sheets](outfits/README.md) cover seven outfits and the optional winter hat. All use the same rig. She starts the game in the field vest. The expedition outfit is the base model for the rest. See the [wardrobe guide](../../docs/Kaia-wardrobe.md) for the selector, fitting tools and camera checks.
 
 ![Kaia from eight angles and with nine expressions, rendered with the game camera in studio lighting](in-engine.jpg)
 
@@ -66,6 +66,10 @@ From the repository root, in a Python 3.12 environment, run the character builde
 ```sh
 python -m pip install numpy==2.5.4 Pillow==13.0.0 scipy==1.18.1 pymeshlab==2025.7.post1 xatlas==0.0.11
 python tools/build_kaia.py --src art/kaia/source
+mkdir -p target
+cp assets/kaia/kaia.bin target/unadjusted.bin
+python tools/kaia_body.py --bust 0.20 --waist 0.08 --source target/unadjusted.bin --out assets/kaia/kaia.bin
+python tools/kaia_clothes.py
 python tools/build_anims.py
 cargo test --locked --lib -- character:: anim:: world::water::
 ```

@@ -118,8 +118,8 @@ fn voyage(chapter:Chapter, sheet:&str) {
         let outfit=crate::character::Outfit::ALL.into_iter().find(|o|o.key()==if hat{"winter"}else{&key}).unwrap();
         s.clothes=crate::character::Clothes{outfit,hat};
         g.ui.adopt(s);
-        g.fit_clothes(&gpu,&mut renderer);
     }
+    g.fit_clothes(&gpu,&mut renderer);
     let before = g.ui.settings().clone();
     let tex = gpu.offscreen();
     let view = tex.create_view(&Default::default());

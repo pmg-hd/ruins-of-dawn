@@ -80,7 +80,7 @@ For a temporary visit use `--playtest home`. See the [house guide](docs/campaign
 
 From the title screen or during a pause, open **Options → Kaia** to try on an outfit.
 Turn the model and try running or taking a guard stance. The winter coat has a separate beanie switch.
-Expedition remains the default. Clothing is cosmetic and follows your choice between levels.
+Kaia starts in the field vest. Saved choices stay as they were. Clothing is cosmetic and follows your choice between levels.
 The [wardrobe guide](docs/Kaia-wardrobe.md) covers the controls, fitting process and checks.
 
 ## Kaia's atlas

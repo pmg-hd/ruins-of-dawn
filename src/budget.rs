@@ -17,6 +17,7 @@ fn cost_of_every_checkpoint() {
     let t = Instant::now();
     let (mut g, mut audio) = (Game::new(&gpu, &mut r, crate::chapter::tested()), Audio::new(None));
     g.ui.screen = Screen::Play;
+    g.fit_clothes(&gpu, &mut r);
     println!("loaded in {:.2} s", t.elapsed().as_secs_f32());
     println!("cp   step  frame record    gpu |  near shadows    far shadows          scene       outlines        scenery    transparent | lights");
     let only: Option<u32> = std::env::var("ONLY").ok().and_then(|v| v.parse().ok());

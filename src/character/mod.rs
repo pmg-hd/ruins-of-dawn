@@ -55,7 +55,7 @@ impl Kaia {
             joints: model.joints.len(),
         });
         let joints = model.joints.into_iter().map(|j| j.name).collect();
-        Self { mesh, wardrobe, clothes: Clothes::default(), joints, skeleton, springs, expression, wet, head, eyes, look_at: None, time: 0.0 }
+        Self { mesh, wardrobe, clothes: Clothes::MODEL, joints, skeleton, springs, expression, wet, head, eyes, look_at: None, time: 0.0 }
     }
 
     /// Keep the current expression, springs, pose, equipment and wetness.
