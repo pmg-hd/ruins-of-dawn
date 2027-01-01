@@ -662,3 +662,66 @@ fn return_to_the_pump_on_foot_requires_ducking_under_the_crossbeam() {
         assert!((p-at).dot(d)>1.6);
     }
 }
+
+#[test]
+fn keep_reloads_the_grille_in_the_submerged_passage() {
+    use Flag::*;
+    let (mut w,mut ph)=world_of(Chapter::Keep);
+    let entry=vec3(-96.28,7.673,65.16);
+    let mut flags=vec![GuardSeat,StagPanel,ChoirStep];
+    for open in [false,true] {
+        if open {flags.push(ShieldCrypt);}
+        w.restore_deeds(5,&flags,&mut ph);
+        assert!((w.swim_surface(entry).unwrap()-13.716).abs()<0.01);
+        for s in -3..=3 {
+            for h in [5.83,7.56,9.37] {
+                let probe=entry.with_y(h)+Vec3::Z*s as f32*1.306;
+                assert_eq!(ph.ray(probe,Vec3::X,4.).is_none(),open,"{probe}");
+            }
+        }
+    }
+}
+
+#[test]
+fn keep_reloads_both_gears_and_the_intermediate_crown() {
+    use Flag::*;
+    use crate::world::UseKind;
+    let (mut w,mut ph)=world_of(Chapter::Keep);
+    // Restore the old latches including both deeds. No detent bits were
+    // present in the first version of the keep.
+    let old=[GuardSeat,StagPanel,ChoirStep,ShieldCrypt,WestHalf,
+        BoarScreen,SpearRack,Belfry,EastHalf,BothWings,LinkWings,
+        DeckNorth,BenchOne,RatchetDoor,BenchTwo];
+    w.restore_deeds(12,&old,&mut ph);
+    assert_eq!(w.objective,"objective.keep_hawk");
+    let mut events=vec![];
+    let mut press=|w:&mut World,ph:&mut Physics,flag:Flag,slots:&[usize]|{
+        for &slot in slots {
+            let u=w.usables.iter().filter(|u| matches!(u.kind,UseKind::Device(d) if d.sets==Some(flag)))
+                .nth(slot).unwrap();
+            assert!(u.enabled);
+            let (id,p)=(u.id,u.pos);
+            events.clear();
+            w.use_item(id,&mut events);
+            assert!(events.iter().any(|e|matches!(e,Event::Progress(_))));
+            for _ in 0..55 { w.update(1./60.,ph,p,0,&mut events); }
+        }
+    };
+    press(&mut w,&mut ph,FalconPerch,&[0,1,0]);
+    assert!(!w.achieved(FalconPerch));
+    let gears=w.deeds();
+    w.restore_deeds(12,&gears,&mut ph);
+    assert_eq!(w.deeds(),gears);
+    press(&mut w,&mut ph,FalconPerch,&[0,1,1,0]);
+    assert!(w.achieved(FalconPerch));
+    press(&mut w,&mut ph,IvoryRook,&[0]);
+    press(&mut w,&mut ph,RookCrown,&[2,0,1,0,1,3,2]);
+    assert!(w.achieved(RookBit6) && !w.achieved(RookCrown));
+    let middle=w.deeds();
+    w.restore_deeds(13,&middle,&mut ph);
+    assert_eq!(w.deeds(),middle);
+    assert_eq!(w.objective,"objective.keep_rook");
+    press(&mut w,&mut ph,RookCrown,&[0,2,3,2,3,2,0]);
+    assert!(w.achieved(RookCrown));
+    assert_eq!(w.objective,"objective.keep_crown");
+}

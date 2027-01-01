@@ -180,6 +180,26 @@ pub fn materials(gpu: &Gpu, r: &mut Renderer, chapter: Chapter) -> BTreeMap<Mat,
             };
             return (m, Material { shading, color: tone.extend(1.), emissive: d.emissive * 0.13, ..d });
         }
+        if chapter == Chapter::Keep {
+            if m == Mat::Pane {
+                return (m, Material { color: vec4(0.42,0.24,0.15,1.), emissive:vec3(0.72,0.32,0.079), ..d });
+            }
+            let (tone, shading) = match m {
+                Mat::Wood => (vec3(0.772,0.526,0.449), Shading::Timber),
+                Mat::Stone => (vec3(0.934,0.846,0.716), Shading::Masonry),
+                Mat::StoneDeep => (vec3(0.476,0.539,0.618), Shading::Ashlar),
+                Mat::Tiles => (vec3(0.236,0.412,0.583), Shading::Slate),
+                Mat::Paving => (vec3(0.773,0.742,0.718), Shading::Ashlar),
+                Mat::PavingDeep => (vec3(0.48,0.471,0.537), Shading::Ashlar),
+                Mat::Rock => (vec3(0.716,0.68,0.716), Shading::Masonry),
+                Mat::Ground => (vec3(0.91,0.891,0.747), Shading::Masonry),
+                Mat::Marble => (vec3(0.984,1.,1.), Shading::Masonry),
+                Mat::Gold => (vec3(1.,0.789,0.376), Shading::Bronze),
+                Mat::Trim => (vec3(0.99,0.949,0.91), Shading::Bronze),
+                _ => return (m,d),
+            };
+            return (m, Material { shading, color: tone.extend(1.), emissive: d.emissive * 0.12, ..d });
+        }
         if chapter == Chapter::Mine {
             if m == Mat::Pane {
                 return (m, Material { color: vec4(0.42,0.24,0.15,1.), emissive:vec3(0.72,0.32,0.079), ..d });

@@ -33,6 +33,7 @@ pub(super) struct State {
     pub rain: super::level::canopy::Rain,
     pub kiln: super::level::basalt::Kiln,
     pub traffic: super::level::mine::Traffic,
+    pub castle: super::level::keep::Clock,
     pub scales: super::level::necropolis::Scales,
     pub bells: super::level::harbour::Bells,
     pub checkpoint: u32,
@@ -135,6 +136,7 @@ impl State {
     pub fn platform(&self, m: &Mover) -> Vec3 {
         if let Some(at) = self.choir.position(m) { return at; }
         if let Some(at) = self.rain.position(m) { return at; }
+        if m.requires == Some(Flag::FalconPerch) { return self.castle.platform(m); }
         if m.requires == Some(Flag::TrackShoe) {
             return self.optics.car.position();
         }
@@ -206,11 +208,11 @@ impl World {
         if let Some(d) = &self.level.drum {
             use super::level::keep;
             let s = &mut self.state;
-            keep::ratchet(&mut s.flags, player, ev);
+            s.castle.tick(dt, player, &mut s.flags, ev);
+            self.objective = keep::objective(&s.flags, s.checkpoint);
             s.bearing = keep::turn(s.bearing, &s.flags, dt);
-            let pose = keep::deck(s.bearing);
-            ph.set_pose(self.cols[d.col], pose.at, pose.rot);
-            ph.set_pose(self.cols[d.seat], keep::seat(&s.flags), Quat::IDENTITY);
+            d.collision(&s.castle,s.bearing, |id,p,q|ph.set_pose(self.cols[id],p,q));
+            self.usables[d.wheel as usize].pos = d.control(s.bearing);
         }
         self.move_platforms(ph);
         self.sync_apparatus(ph);
@@ -546,6 +548,9 @@ impl World {
         }
         for u in &mut self.usables {
             match u.kind {
+                UseKind::Device(d) if self.level.drum.is_some() => {
+                    u.enabled = self.state.castle.ready(d, flags, self.state.bearing);
+                }
                 UseKind::Device(mut d) if self.level.stock.is_some() => {
                     self.state.traffic.adjust(&mut d);
                     u.kind = UseKind::Device(d);
@@ -625,7 +630,7 @@ impl World {
                 }
             }
             UseKind::Device(d) if self.level.drum.is_some() => {
-                if super::level::keep::operate(d, u.pos, &mut self.state.flags, ev) {
+                if self.state.castle.control(d, u.pos, self.state.bearing, &mut self.state.flags, ev) {
                     ev.push(Event::Progress(self.state.checkpoint));
                 }
             }
@@ -765,10 +770,10 @@ impl World {
         }
         if let Some(d) = &self.level.drum {
             use super::level::keep;
+            s.castle.restore(&s.flags);
             s.bearing = keep::bearing(&s.flags);
-            let pose = keep::deck(s.bearing);
-            ph.set_pose(self.cols[d.col], pose.at, pose.rot);
-            ph.set_pose(self.cols[d.seat], keep::seat(&s.flags), Quat::IDENTITY);
+            d.collision(&s.castle,s.bearing, |id,p,q|ph.set_pose(self.cols[id],p,q));
+            self.usables[d.wheel as usize].pos = d.control(s.bearing);
         }
         s.well_time = if self.level.shoal.is_some() {
             if s.has(Flag::AirLock) { 2. } else { 6. }
@@ -824,6 +829,7 @@ impl World {
             }
         }
         if self.level.stock.is_some() { self.objective = super::level::mine::objective(&s.flags); }
+        if self.level.drum.is_some() { self.objective = super::level::keep::objective(&s.flags, s.checkpoint); }
         if s.revisiting_aethra { self.objective = ""; }
         for (e, f) in self.level.encounters.iter().zip(&mut s.fights) {
             *f = if s.flags.contains(&e.won) { Fight::Won } else { Fight::Idle };

@@ -482,3 +482,25 @@ fn reach_stops_at_the_mine() {
         ("steam valve",vec3(141.,38.,79.),V::Z,11.),
     ]);
 }
+
+#[test]
+#[ignore = "try to jump, climb and vault past the closed grilles of the two houses"]
+fn reach_stops_at_the_keep() {
+    use Vec3 as V;
+    closed_crossings(Chapter::Keep, &[
+        ("guard table",vec3(-9.,19.,-60.24),V::Z,4.61),
+        ("stag",vec3(-82.53,24.,0.),-V::X,5.48),
+        ("rose",vec3(-132.7,31.,14.78),V::Z,5.74),
+        ("west recall",vec3(-48.,24.,9.97),V::Z,6.07),
+        ("boar",vec3(83.,24.,0.),V::X,6.08),
+        ("racks",vec3(124.,20.,7.59),V::Z,5.91),
+        ("belfry",vec3(108.96,32.,66.),-V::X,6.48),
+        ("east recall",vec3(48.,24.,9.97),V::Z,6.07),
+        ("high wall from the west",vec3(-3.26,32.6,-40.),V::X,6.48),
+        ("high wall from the east",vec3(3.26,32.6,-40.),-V::X,6.48),
+        ("arms of the lion",vec3(0.,24.,36.84),V::Z,6.3),
+        ("first catch",vec3(0.,24.,64.09),V::Z,6.34),
+        ("second catch",vec3(-6.,24.,78.11),V::Z,6.24),
+        ("falcon",vec3(-15.33,41.,128.),-V::X,6.48),
+    ]);
+}

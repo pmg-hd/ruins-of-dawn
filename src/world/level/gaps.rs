@@ -86,6 +86,9 @@ impl Soup {
         if let Some(instruments) = &l.instruments {
             instruments.pose(&w.state.optics, &w.state.flags, |id,p,q| transformed(&l.models[id],p,q,None));
         }
+        if let Some(d) = &l.drum {
+            d.draw(&w.state.castle, w.state.bearing, &w.state.flags, w.state.time, |id,p,q| transformed(&l.models[id],p,q,None));
+        }
         if let Some(stock) = &l.stock {
             let rail = &w.state.traffic;
             stock.plant.draw(rail, w.state.time, &w.state.flags, |id,p,q| transformed(&l.models[id],p,q,None));
