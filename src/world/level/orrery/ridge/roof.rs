@@ -24,8 +24,15 @@ fn tile(b: &mut Builder, a: Vec3, end: Vec3, width: f32) {
         );
         for k in [-0.76, 0., 0.76] {
             let p = rim + X * half * k;
-            b.buf(Mat::Wood, p)
-                .tube(&[p - Y * 0.25, p + Z * s * 1.56 - Y * 1.38], 0.14, 0.094, 8);
+            strut(
+                b,
+                Mat::Wood,
+                p - Y * 0.25,
+                p + Z * s * 1.56 - Y * 1.38,
+                0.14,
+                0.094,
+                8,
+            );
         }
         b.show_at(
             Mat::Marble,

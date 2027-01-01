@@ -35,23 +35,32 @@ pub(super) fn build(b: &mut Builder) {
         );
     }
     stair(b, vec3(26., 23., -3.97), vec3(26., 20., -14.05), 5.2);
-    landing(b, vec3(32.5, 20., -18.), 9.5, 4., Mat::Paving);
-    plinth(b, vec3(37., 20., -26.), 5., 4., Mat::Paving);
+    plinth(b, vec3(32.4, 20., -18.), 9.5, 4., Mat::Paving);
+    plinth(b, vec3(37., 20., -26.), 4.92, 4., Mat::Paving);
     stair(b, vec3(52., 20., -11.97), vec3(52., 15., -22.03), 5.6);
     // Vaulted front of a working storehouse underneath the two balconies.
     for x in [37., 66.5] {
         let width = if x < 50. { 10. } else { 11. };
         let h = if x < 50. { 20. } else { 20.35 };
         let p = vec3(x, FLOOR, -29.51);
-        architecture::bay(b, p, -Z, width, h - FLOOR - 1.21, 3.86, 0., 1.72);
+        architecture::bay(b, p, -Z, width - 0.4, h - FLOOR - 1.178, 3.86, 0., 1.72);
         b.solid_at(
             Mat::Stone,
-            Frame3::at(vec3(x, FLOOR + 2., -16.12)),
-            vec3(width / 2., 2., 0.43),
+            Frame3::at(vec3(x, FLOOR + 2., -16.28)),
+            vec3(width / 2. - 0.29, 2., 0.43),
         );
         for s in [-1., 1.] {
-            let q = vec3(x + s * (width / 2. - 0.69), FLOOR, -22.);
-            b.column(q - Y * 0.22, h - FLOOR - 0.92, 0.48);
+            // The architrave projects into the aisle beyond the cut stone.
+            let jamb = p + X * s * 2.1;
+            for y in [0.23, 1.56] {
+                b.hull_at(
+                    Frame3::at(jamb + Y * y),
+                    vec3(0.31, 0.15, 0.652),
+                    Surface::Stone,
+                );
+            }
+            let q = vec3(x + s * (width / 2. - 1.073), FLOOR, -22.);
+            b.column(q - Y * 0.22, h - FLOOR - 0.822, 0.48);
             b.buf(Mat::Wood, q)
                 .tube(&[q + Y * 1.97, q + Y * 3.91 - Z * 3.16], 0.21, 0.15, 7);
         }
@@ -60,9 +69,9 @@ pub(super) fn build(b: &mut Builder) {
         architecture::lantern(b, vec3(x, h - 1.21, -23.32), 0.67, false);
         b.banner(vec3(x - 3.48, h - 1.32, -30.09), -Z, 1.35, 2.72);
     }
-    plinth(b, vec3(66.5, 20.35, -22.88), 5.5, 7.12, Mat::Paving);
-    net::climb(b, vec3(42., 20., -26.8), X, 5.);
-    net::climb(b, vec3(67., 20.35, -30.), -Z, 5.35);
+    plinth(b, vec3(66.5, 20.35, -22.88), 5.42, 7.12, Mat::Paving);
+    net::climb(b, vec3(41.99, 20., -26.8), X, 5.);
+    net::climb(b, vec3(67., 20.35, -30.062), -Z, 5.35);
 
     // Two broken joints in the high beam. Below the pulley housing a
     // mechanic has just enough headroom to slide or crawl under the drum.
@@ -91,7 +100,7 @@ pub(super) fn build(b: &mut Builder) {
             );
         }
         let axle = foot - X * 0.2 + Y * 2.36;
-        ring(b, axle + Z * s * 0.24, X, Y, 1.17, 0.131, Mat::Gold);
+        hoop(b, axle + Z * s * 0.24, 1.17, 0.131, Mat::Gold);
         for i in 0..4 {
             let a = i as f32 * PI / 4.;
             let d = X * a.sin() + Y * a.cos();
@@ -113,9 +122,15 @@ pub(super) fn build(b: &mut Builder) {
         );
     }
     let axis = high - X * 0.2 + Y * 2.38;
-    b.buf(Mat::Wood, axis)
-        .tube(&[axis - Z * 1.36, axis + Z * 1.36], 1.18, 1.18, 20);
-    b.hull_at(Frame3::at(axis), vec3(0.87, 1.18, 1.41), Surface::Wood);
+    strut(
+        b,
+        Mat::Wood,
+        axis - Z * 1.36,
+        axis + Z * 1.36,
+        1.18,
+        1.18,
+        20,
+    );
     for x in [46., 57.] {
         let pin = vec3(x, 15., -26.);
         b.column(pin - Y * 0.4, 4.42, 0.63);
@@ -146,11 +161,11 @@ pub(super) fn build(b: &mut Builder) {
                 vec3(0.67, 0.86, 0.91)
             };
             b.show_at(Mat::Cloth, cloth, half, tint);
-            b.hull_at(cloth, half, Surface::Wood);
+            b.hull_at(cloth, half - vec3(0.037, 0.002, 0.047), Surface::Wood);
             b.show_at(
                 Mat::Cloth,
                 Frame3::at(at + Z * s * 0.96 - Y * 0.47),
-                vec3(1.375, 0.24, 0.046),
+                vec3(1.31, 0.24, 0.046),
                 tint,
             );
             let hook = beam + X * x;
@@ -176,8 +191,8 @@ pub(super) fn build(b: &mut Builder) {
     // The short return only drops into place with the outer vanes latched.
     bridge(
         b,
-        vec3(62.5, 20.16, -15.87),
-        vec3(62.5, 20.16, -5.61),
+        vec3(62.74, 20.16, -15.97),
+        vec3(62.74, 20.16, -5.61),
         3.8,
         CloudScreen,
     );
@@ -231,7 +246,7 @@ fn stalls(b: &mut Builder) {
             b,
             foot,
             Z,
-            13.,
+            12.99,
             if i == 0 { 9.4 } else { 7.8 },
             6.,
             1.32,
@@ -248,7 +263,7 @@ fn stalls(b: &mut Builder) {
         b.show_at(
             Mat::Tiles,
             Frame3::at(foot + Y * 7.86),
-            vec3(6.49, 0.21, 0.81),
+            vec3(6.39, 0.21, 0.81),
             Vec3::ONE,
         );
         if i == 0 {

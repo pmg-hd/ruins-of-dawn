@@ -65,8 +65,17 @@ pub(in crate::world::level::orrery) fn build(b: &mut Builder) {
         let front = Frame3::yaw(foot, dir_yaw(d));
         b.buf(Mat::Marble, foot)
             .arch(front, 13.47, 0.84, 1.52, 0., PI);
-        b.buf(Mat::Gold, foot)
-            .arch(front, 13.31, 0.19, 1.68, 0., PI);
+        // A bead proud of each face follows the archivolt. The springers
+        // end before the perpendicular arch meets the corner pier.
+        for s in [-1., 1.] {
+            let line: Vec<_> = (0..=30)
+                .map(|k| {
+                    let a = 0.33 + (PI - 0.66) * k as f32 / 30.;
+                    foot + d * s * 0.792 + (side * a.cos() + Y * a.sin()) * 6.926
+                })
+                .collect();
+            b.buf(Mat::Gold, foot).tube(&line, 0.096, 0.096, 8);
+        }
         for k in 0..8 {
             let t = k as f32;
             let p = foot + Y * (1.09 + t * 0.79) + d * (1.36 - 0.77 * t);
@@ -148,8 +157,15 @@ fn bell(b: &mut Builder, cap: Vec3) {
     );
     for s in [-1., 1.] {
         let brace = rotor - X * 2.91;
-        b.buf(Mat::Wood, brace)
-            .tube(&[brace, brace + Z * s * 4.3 - Y * 6.77], 0.27, 0.32, 7);
+        strut(
+            b,
+            Mat::Wood,
+            brace,
+            brace + Z * s * 4.3 - Y * 6.77,
+            0.27,
+            0.32,
+            7,
+        );
     }
     let other = cap - X * 3.07 + Y * 7.19;
     b.buf(Mat::Trim, cap)
@@ -159,12 +175,12 @@ fn bell(b: &mut Builder, cap: Vec3) {
 fn arcade(b: &mut Builder, plaza: Vec3) {
     for j in [-1i32, 0, 1] {
         let foot = plaza + vec3(14.37, 0., 8.73 * j as f32);
-        architecture::bay(b, foot, -X, 8.74, 9.71, 5.86, 0.79, 5.83);
+        architecture::bay(b, foot, -X, 8.73, 9.71, 5.86, 0.79, 5.83);
         let eave = foot + Y * 9.83;
         b.show_at(
             Mat::Tiles,
             Frame3::at(eave),
-            vec3(1.21, 0.23, 4.37),
+            vec3(1.21, 0.23, 4.28),
             Vec3::ONE,
         );
         terrain::hanging_vines(
@@ -198,7 +214,8 @@ fn arcade(b: &mut Builder, plaza: Vec3) {
             Frame3::at(base + Y * 1.27),
             vec3(0.87, 0.095, 0.89),
         );
-        b.buf(Mat::Gold, q).lathe(
+        let mut braziers = Buf::default();
+        braziers.lathe(
             Frame3::at(base + Y * 1.36),
             &[
                 (0.41, 0.),
@@ -210,8 +227,17 @@ fn arcade(b: &mut Builder, plaza: Vec3) {
             14,
             false,
         );
-        b.buf(Mat::Ember, q)
-            .tube(&[base + Y * 2.01, base + Y * 2.45], 0.32, 0.037, 8);
+        b.mesh_hull(&braziers, Surface::Stone);
+        b.buf(Mat::Gold, q).append(&braziers, Mat4::IDENTITY);
+        strut(
+            b,
+            Mat::Ember,
+            base + Y * 2.01,
+            base + Y * 2.45,
+            0.32,
+            0.037,
+            8,
+        );
     }
     for (x, z) in [(-12., -42.), (11.8, -64.)] {
         let root = vec3(x, 23., z);

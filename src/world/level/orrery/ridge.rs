@@ -82,7 +82,7 @@ pub(super) fn build(b: &mut Builder) {
     corridor(b, L, D, CrescentRail, Mat::Wood);
     // Return by car or on foot along the dogleg around the dome.
     let bend = vec3(0., 28., -72.);
-    landing(b, bend, 7., 6., Mat::Paving);
+    plinth(b, bend, 7., 6., Mat::Paving);
     walk(b, D - X * 12., D - X * 19., 5., Mat::Wood);
     bridge(b, D - X * 19., D - X * 29., 5., MoonAligned);
     walk(b, D - X * 29., bend + X * 7., 5., Mat::Wood);
@@ -124,7 +124,7 @@ pub(super) fn build(b: &mut Builder) {
     // Two stone lobes take the weight of the solar collectors. They leave
     // the launch ledge under the eastern lip clear of the grapple.
     for s in [-1., 1.] {
-        landing(
+        plinth(
             b,
             UPPER + X * 6. * s + Z * 4.95 - Y * 0.134,
             4.8,
@@ -132,7 +132,7 @@ pub(super) fn build(b: &mut Builder) {
             Mat::PavingDeep,
         );
     }
-    landing(b, UPPER + Z * 7. - Y * 0.04, 4.3, 4.6, Mat::Paving);
+    plinth(b, UPPER + Z * 7. - Y * 0.04, 4.3, 4.6, Mat::Paving);
     // The circular receiver sits outboard of the spillway on its own
     // scalloped corbel. An apron keeps both sides accessible.
     landing(
@@ -292,6 +292,45 @@ fn landing(b: &mut Builder, p: Vec3, rx: f32, rz: f32, mat: Mat) {
     plinth(b, p, rx, rz, mat);
     garden::crag(b, p - Y * 1.16, rx.min(rz) * 0.84, p.x);
 }
+// The exposed ribs, pulley and mouths of the intake are within reach of
+// the player. Render the same closed surface that stops the capsule.
+fn strut(b: &mut Builder, mat: Mat, a: Vec3, c: Vec3, r: f32, end: f32, sides: usize) {
+    let mut beam = Buf::default();
+    let axis = c - a;
+    beam.cylinder(
+        Frame3 {
+            at: a,
+            rot: Quat::from_rotation_arc(Y, axis.normalize()),
+        },
+        r,
+        end,
+        axis.length(),
+        sides,
+    );
+    b.mesh_hull(
+        &beam,
+        if mat == Mat::Wood {
+            Surface::Wood
+        } else {
+            Surface::Stone
+        },
+    );
+    b.buf(mat, a).append(&beam, Mat4::IDENTITY);
+}
+
+fn hoop(b: &mut Builder, p: Vec3, r: f32, edge: f32, mat: Mat) {
+    let pts: Vec<_> = (0..=32)
+        .map(|i| {
+            let a = TAU * i as f32 / 32.;
+            p + (X * a.cos() + Y * a.sin()) * r
+        })
+        .collect();
+    let mut rim = Buf::default();
+    rim.tube(&pts, edge, edge, 8);
+    b.mesh_hull(&rim, Surface::Stone);
+    b.buf(mat, p).append(&rim, Mat4::IDENTITY);
+}
+
 fn plinth(b: &mut Builder, p: Vec3, rx: f32, rz: f32, mat: Mat) {
     let h = vec3(rx, 0.65, rz);
     let frame = Frame3::at(p - Y * h.y);
@@ -419,7 +458,11 @@ fn bridge(b: &mut Builder, a: Vec3, c: Vec3, w: f32, key: Flag) {
             vec3(0.085, 0.01, half.z - 0.092),
             0.,
         );
-        buf(&mut m, Mat::Frieze).bevel_box(Frame3 { at: p, rot }, vec3(0.32, 0.36, half.z), 0.02);
+        buf(&mut m, Mat::Frieze).bevel_box(
+            Frame3 { at: p, rot },
+            vec3(0.32, 0.36, half.z - 0.063),
+            0.02,
+        );
     }
     heights::moving(b, m, (a + c) * 0.5 - Y * 7.5, half, rot, Y * 7., key);
     b.leg(Move::Walk, a, c);
@@ -698,7 +741,7 @@ fn cistern(b: &mut Builder) {
         let window = pipe + Z * (6.22 * s) + X * off;
         for k in [0., 1.] {
             let lip = window - Z * (1.75 * s * k);
-            ring(b, lip, X, Y, 1.84, 0.119, Mat::Trim);
+            hoop(b, lip, 1.84, 0.119, Mat::Trim);
             for n in [-1., 1.] {
                 let lamp = lip + X * (n * 1.71);
                 b.buf(Mat::Glow, lamp)
@@ -710,7 +753,7 @@ fn cistern(b: &mut Builder) {
         b.solid_at(
             Mat::Tiles,
             Frame3::at(beam + Y * 2.14),
-            vec3(5.97, 0.23, 2.64),
+            vec3(6.09, 0.23, 2.64),
         );
         for (a, c) in [(85.02, x - 1.91), (x + 1.91, 96.93)] {
             b.solid_at(

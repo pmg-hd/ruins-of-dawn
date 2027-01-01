@@ -27,7 +27,7 @@ pub(super) fn build(b: &mut Builder) {
     // Open stair under the square receiver. This route makes the
     // grapple optional and affords a second approach to the sentries.
     stair(b, vec3(-62.78, 38., 59.), vec3(-70., 34., 59.), 3.4);
-    plinth(b, vec3(-71.4, 34., 60.8), 1.49, 3.58, Mat::Stone);
+    plinth(b, vec3(-71.4, 33.93, 60.29), 1.49, 1.93, Mat::Stone);
     plinth(b, vec3(-61.38, 37.93, 59.), 1.46, 1.88, Mat::Paving);
     garden::arch(b, vec3(-71.4, 34., 63.22), Z, 3.93);
 
@@ -38,7 +38,7 @@ pub(super) fn build(b: &mut Builder) {
             b,
             p,
             X,
-            6.67,
+            6.65,
             12. + 1.93 * j as f32,
             4.33,
             1.03,
@@ -62,7 +62,8 @@ pub(super) fn build(b: &mut Builder) {
         for s in [-1., 1.] {
             let rib = p + Z * s * 2.96;
             b.column(rib + X * 0.43 - Y * 0.36, 8.62, 0.31);
-            b.buf(Mat::PavingDeep, rib).tube(
+            let mut arc = Buf::default();
+            arc.tube(
                 &[
                     rib + X * 0.48 + Y * 6.5,
                     rib + X * 2.5 + Y * 10.81,
@@ -72,6 +73,8 @@ pub(super) fn build(b: &mut Builder) {
                 0.224,
                 9,
             );
+            b.mesh_hull(&arc, Surface::Stone);
+            b.buf(Mat::PavingDeep, rib).append(&arc, Mat4::IDENTITY);
         }
     }
     // The circle of hours is also a fighting floor. A guard walks the
@@ -157,7 +160,7 @@ pub(super) fn build(b: &mut Builder) {
     b.column(vec3(-91.49, 33.9, 72.35), 6.23, 0.75);
     // Broad ledge reached from a second climb at the rear of the chamber.
     plinth(b, CATCH, 5.26, 5.38, Mat::PavingDeep);
-    net::climb(b, vec3(-83., 41., 75.62), -Z, 7.);
+    net::climb(b, vec3(-83., 41., 75.558), -Z, 7.);
     for d in [-X, X] {
         let p = CATCH + d * 4.39 + Z * 4.7;
         b.column(p - Y * 9.8, 15., 0.62);
@@ -172,16 +175,8 @@ pub(super) fn build(b: &mut Builder) {
     }
     let lintel = CATCH + Z * 4.7 + Y * 5.29;
     b.solid_at(Mat::Frieze, Frame3::at(lintel), vec3(5.35, 0.24, 0.55));
-    ring(b, CATCH + Z * 3.92 + Y * 3.1, X, Y, 1.82, 0.215, Mat::Gold);
-    ring(
-        b,
-        CATCH + Z * 3.85 + Y * 3.1,
-        X,
-        Y,
-        1.36,
-        0.154,
-        Mat::Marble,
-    );
+    hoop(b, CATCH + Z * 3.92 + Y * 3.1, 1.82, 0.215, Mat::Gold);
+    hoop(b, CATCH + Z * 3.85 + Y * 3.1, 1.36, 0.154, Mat::Marble);
     route_out(b);
     for (a, c, kind) in [
         (
@@ -216,8 +211,7 @@ fn route_out(b: &mut Builder) {
         if p.x < -90. {
             let foot = p - Y * 12.;
             if p.z > 82. {
-                b.buf(Mat::Wood, p)
-                    .tube(&[p, foot - Z * 2.84], 0.21, 0.42, 9);
+                strut(b, Mat::Wood, p, foot - Z * 2.84, 0.21, 0.42, 9);
             } else {
                 b.solid_at(Mat::Wood, Frame3::at(p - Y * 6.), vec3(0.17, 6., 0.17));
             }
@@ -234,14 +228,14 @@ fn route_out(b: &mut Builder) {
     bridge(
         b,
         vec3(-75.81, 41., 84.),
-        vec3(-65.48, 41., 84.),
+        vec3(-65.95, 41., 84.),
         3.72,
         BeamReady,
     );
-    landing(b, vec3(-64.1, 41., 84.18), 1.94, 2.1, Mat::Tiles);
+    plinth(b, vec3(-64.1, 40.94, 84.18), 1.94, 2.1, Mat::Tiles);
     stair(b, vec3(-64.1, 41., 86.23), vec3(-64.1, 44., 99.5), 3.46);
-    plinth(b, vec3(-64.1, 44., 101.87), 1.86, 2.46, Mat::Paving);
-    garden::arch(b, vec3(-64.1, 41., 86.18), Z, 3.46);
+    plinth(b, vec3(-64.1, 43.92, 101.87), 1.86, 2.46, Mat::Paving);
+    garden::arch(b, vec3(-64.1, 40.92, 86.18), Z, 3.46);
     // A raking stone cornice follows the upper stair above the sweep
     // of the bridge. Three open ribs carry the load down to the drum.
     let a = vec3(-64.1, 41., 86.23);
@@ -277,7 +271,12 @@ fn route_out(b: &mut Builder) {
     for s in [-1., 1.] {
         let p = corner + X * 1.94 * s;
         b.buf(Mat::Stone, p).tube(
-            &[p - Y * 1.16, p - Y * 9., p + Z * 15. + Y * 1.72],
+            &[
+                p - Y * 1.16,
+                p - Y * 7.95,
+                p - Y * 8.69 + Z * 1.13,
+                p + Z * 15. + Y * 1.72,
+            ],
             0.46,
             0.46,
             10,

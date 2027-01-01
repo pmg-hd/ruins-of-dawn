@@ -462,7 +462,7 @@ pub(super) fn build(b: &mut Builder) {
         J - X * 10. - Z * 14.,
         J - X * 13. + Z * 4.,
         A + X * 19. - Z * 4.,
-        K - X * 21. - Z * 12.,
+        K - X * 19. - Z * 8.85,
         K + X * 19. - Z * 11.,
         C + X * 16.5 - Z * 5.,
         L + X * 17. - Z * 6.,

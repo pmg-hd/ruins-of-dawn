@@ -60,7 +60,7 @@ impl Builder {
             let y = 0.947 - 0.087 * i as f32;
             self.show_at(
                 Mat::Marble,
-                frame(0., y, 0.235),
+                frame(0., y, 0.254),
                 vec3(l, 0.013, 0.011),
                 vec3(0.88, 0.83, 0.69),
             );
