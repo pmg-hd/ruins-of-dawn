@@ -12,7 +12,7 @@ mod gears;
 pub mod heights;
 pub(crate) mod canopy;
 mod craft;
-mod pass;
+pub(crate) mod pass;
 pub(crate) mod roots;
 pub(crate) mod mine;
 pub(crate) mod keep;

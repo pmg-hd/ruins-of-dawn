@@ -420,3 +420,23 @@ fn reach_stops_at_the_garden() {
         ("organ", vec3(48.,47.,131.), -V::Z, 11.2),
     ]);
 }
+
+#[test]
+#[ignore = "checks the two circuits and the high stair with the controller"]
+fn reach_stops_at_the_choir(){
+    use Vec3 as V;
+    closed_crossings(Chapter::Pass, &[
+        ("clapper", vec3(0.,14.,-32.), V::Z,12.),
+        ("hearth", vec3(-64.,21.,23.), V::Z,12.),
+        ("loom", vec3(64.,18.,13.), V::Z,10.),
+        ("spring", vec3(-64.,29.,86.), V::Z,11.),
+        ("chimney", vec3(64.,24.,70.), V::Z,10.),
+        ("west balcony", vec3(-35.,21.,58.), -V::X,11.),
+        ("east balcony", vec3(35.,24.,58.), V::X,11.),
+        ("steam", vec3(-30.,32.,117.), -V::X,11.),
+        ("wind", vec3(30.,32.,117.), V::X,11.),
+        ("engine", vec3(-6.4,40.8,142.6), V::Z,11.),
+        ("service stair", vec3(-64.,35.,142.), V::Z,12.),
+        ("chimes", vec3(66.,55.,187.), V::Z,11.),
+    ]);
+}

@@ -11,7 +11,7 @@ On desktop, run `cargo test --locked --lib bot_canopy_voyage -- --ignored --noca
 | [01](01.txt) | `bot_canopy_voyage` | The mill opens first. SUNS=1 reverses the feeders and tests the one-sided distributor. SUNS=2 jumps to the mill sun and rides the crown basket down and back. MISS=1 recovers from the swing and the bamboo net. | 2 |
 | [02](02.txt) | `bot_marenza_voyage` | Towpath, sail, choir, weapon drop, mooring and page aboard the Aurora. | 3 |
 | [03](03.txt) | `bot_noon_voyage` | Crane, jackal court, needle, balance, reservoirs and eclipse. Return from the barque for the shelf and niche. | 2 |
-| [04](04.txt) | `bot_pass_voyage` | The default route restores heat first and uses the sheltered shelf. The return takes the exposed crossing first and detours to the ladder after thaw. | 2 |
+| [04](04.txt) | `bot_pass_voyage` | The hot spring comes first on the sheltered route. SUNS=1 starts at the loom. SUNS=2 returns on the cable with the chime and makes a round trip to the ice shelf. MISS=1 recovers after the broken span and a missed swing. | 2 |
 | [05](05.txt) | `bot_lagoon_voyage` | Restore the reserve and test the check valve. The second route dives under the stall and visits the bell cup. | 2 |
 | [06](06.txt) | `bot_mine_voyage` | The freight ride and the walking trestle share a receiver. Try a failed switch, recall and an overshoot. | 2 |
 | [07](07.txt) | `bot_keep_voyage` | The west and east approaches run in opposite orders. Pass under the tomb, ring the bell and cross the ratchet before moving the bench again. | 2 |
@@ -32,7 +32,7 @@ The Windows controller runs below finished with zero deaths. Times are simulatio
 | 01 | 413.2 | 472.6 | 6.9 |
 | 02 | 725.9 | 925.0 | 4.9 |
 | 03 | 577.7 | 697.9 | 7.3 |
-| 04 | 517.6 | 622.7 | 3.6 |
+| 04 | 436.1 | 569.4 | 7.6 |
 | 06 | 512.6 | 557.8 | 2.5 |
 | 08 | 496.2 | 538.3 | 2.3 |
 | 09 | 410.2 | 485.5 | 8.2 |
@@ -104,6 +104,8 @@ Use world X and Z in metres. One second has 60 ticks. Keep the beginning and end
 For the Marenza crew, set `$env:PORTRAITS` to a new directory and run `cargo test --release --locked marenza_crew -- --ignored`. Repeat with `$env:LOW = '1'` and a different directory. Compare front, rear, windup, strike and recovery in evening light. These are staged poses. The `captain`, `wharf` and `customs` markers capture actual play. Check the view at the shoulder and the muzzle against bright stucco, the hound's chest before the leap and the feet as they touch ground again.
 
 The roof test sweeps release ticks 18 through 125 at −15°, 0° and +15°. It requires at least 24 consecutive ticks of safe high landings at each heading, with a live recovery on every miss. When moving the ring, start with `cargo test --release --locked roof_market_swing_window -- --ignored --nocapture`, then check the swing and the attic route together.
+
+Run `python tools/check_level.py 04 --full` for [The Thawing Choir](../levels/04.md). At `cloister` both branches should be recognisable. Check the four pipe ends at `kindle`, then read the same cloth marks from above and behind the shuttles. In the water, compare the two return dives and verify that each staggered lintel leaves a breath of air in the middle chamber. The empty cable car must return when called from the high side. At `call`, stop touching the controls until the crane banks. Repeat with reduced motion and check the silhouette against the glacier.
 
 Houses of Air took 535.2 s and 603.3 s in the controller runs. Both returned with the compass. The longest continuous dive was 3.6 s. The alternate route also reopens the market line before the lock seals.
 

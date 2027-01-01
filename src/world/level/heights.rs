@@ -6,7 +6,7 @@ use crate::{
     world::{
         SpawnKind, UseKind, Watch,
         physics::Surface,
-        terrain::{self, Island},
+        terrain::Island,
     },
 };
 use std::collections::BTreeSet;
@@ -319,65 +319,6 @@ pub(super) fn deck(b: &mut Builder, a: Vec3, c: Vec3, width: f32, mat: Mat, lock
     }
 }
 
-pub(super) fn road(b: &mut Builder, a: Vec3, c: Vec3, lock: Option<Flag>, bow: f32, green: bool) {
-    let dir = (c - a).with_y(0.).normalize();
-    let side = Y.cross(dir);
-    let mat = if green { Mat::Rock } else { Mat::Marble };
-    let start = a + dir * 15.88;
-    let end = c - dir * 15.88;
-    let mid = (start + end) * 0.5 + Y * bow;
-    let pitch = (end - start).normalize();
-    let swing = matches!(lock, Some(Flag::Perch | Flag::Cloth | Flag::BellStop));
-    let offset = if swing { dir * 5. } else { pitch * 8. };
-    let u = mid - offset;
-    let v = mid + offset;
-    for (from, to) in [(start, u), (v, end)] {
-        let n = (from.distance(to) / 24.).ceil() as usize;
-        for i in 0..n {
-            let at = |j| from.lerp(to, j as f32 / n as f32);
-            let (x, y) = (at(i), at(i + 1));
-            let q = (x + y) * 0.5;
-            let seed = (q.x * 11. + q.z * 23.).abs() as u32;
-            let mix = terrain::hash(seed as i32, 7, 3);
-            let width = 7. + mix * 4.;
-            span(
-                b,
-                x,
-                y,
-                width,
-                if i % 3 == 1 { Mat::Wood } else { mat },
-                if swing && from == start && i == 0 {
-                    lock
-                } else {
-                    None
-                },
-            );
-            let support = q - Y * 0.6;
-            if bow == 0. || q.distance(mid) > 64. {
-                let r = width * 0.35;
-                b.buf(Mat::Rock, q).lathe(
-                    Frame3::at(support),
-                    &[(r * 1.1, -q.y - 32.), (r * 0.8, -8.), (r, -2.), (r, 0.)],
-                    8,
-                    false,
-                );
-            }
-            let out = side * if mix < 0.5 { 1. } else { -1. };
-            let foot = q + out * (width * 0.5 - 0.95);
-            if green && i % 2 == 0 {
-                terrain::tree(b, foot - Y * 0.32, 4. + mix * 4., 3.8, 0.21, seed);
-            } else {
-                b.broken_column(foot - Y * 0.55, 2.4 + mix * 6., 0.65, seed as i32);
-            }
-        }
-    }
-    if swing {
-        crossing(b, mid, dir);
-    } else {
-        span(b, u, v, 6., Mat::Wood, lock);
-    }
-}
-
 // A lower service walk and ramps return a missed swing to either side.
 pub(super) fn crossing(b: &mut Builder, p: Vec3, dir: Vec3) {
     let side = Y.cross(dir);
@@ -430,20 +371,6 @@ pub(super) fn crossing(b: &mut Builder, p: Vec3, dir: Vec3) {
         None,
     );
     b.leg(Move::Swing, p - dir * 5.3, p + dir * 5.3);
-}
-
-// The gate's mechanism sits on the dry bank beyond a short dive.
-pub(super) fn bath(b: &mut Builder, p: Vec3) {
-    inlet(
-        b,
-        p,
-        if b.level.chapter == crate::chapter::Chapter::Pass {
-            -1.
-        } else {
-            1.
-        },
-        false,
-    );
 }
 
 pub(super) fn inlet(b: &mut Builder, p: Vec3, sign: f32, well: bool) {

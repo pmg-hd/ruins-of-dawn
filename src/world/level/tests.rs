@@ -525,7 +525,16 @@ fn feeder_progress_survives_a_reload_without_opening_the_other_wing() {
             }
             world.use_item(taps[1], &mut events);
         } else {
-            world.use_item(control(&world, Some(remaining)), &mut events);
+            // A legacy save can have just one of the two baffles. The
+            // coupled controls must remain usable in either case.
+            let heat = control(&world, Some(LowBaffle));
+            let draft = control(&world, Some(HighBaffle));
+            for id in [heat, draft, heat, draft, draft, heat] {
+                world.use_item(id, &mut events);
+                world.update(1. / 60., &mut ph, pos, 0, &mut events);
+                assert!(!world.achieved(remaining) && !world.achieved(join));
+            }
+            world.use_item(draft, &mut events);
         }
         world.update(1. / 60., &mut ph, pos, 0, &mut events);
         assert!(world.achieved(join));

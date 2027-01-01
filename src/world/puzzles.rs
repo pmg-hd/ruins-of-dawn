@@ -28,6 +28,7 @@ pub(super) struct State {
     pub bearing: f32,
     pub well_time: f32,
     pub optics: super::level::orrery::Optics,
+    pub choir: super::level::pass::Choir,
     pub rain: super::level::canopy::Rain,
     pub kiln: super::level::basalt::Kiln,
     pub traffic: super::level::mine::Traffic,
@@ -131,6 +132,7 @@ impl State {
         self.flags.contains(&f)
     }
     pub fn platform(&self, m: &Mover) -> Vec3 {
+        if let Some(at) = self.choir.position(m) { return at; }
         if let Some(at) = self.rain.position(m) { return at; }
         if m.requires == Some(Flag::TrackShoe) {
             return self.optics.car.position();
@@ -171,6 +173,10 @@ impl World {
         if self.level.molds.is_some() {
             if self.state.has(Flag::SaltFlap) { self.state.well_time = (self.state.well_time - dt).max(4.); }
             self.state.kiln.tick(self.state.time, dt, player, ev);
+        }
+        if self.level.loft.is_some() {
+            self.state.choir.tick(dt, player, &self.state.flags, ev);
+            self.objective = super::level::pass::objective(&self.state.flags);
         }
         if self.level.garden.is_some() {
             self.state.rain.tick(dt, player, &self.state.flags, ev);
@@ -536,6 +542,9 @@ impl World {
                 }
                 UseKind::Device(d) if self.level.molds.is_some() => u.enabled = self.state.kiln.ready(d, flags),
                 UseKind::Device(d) if self.level.chapter == crate::chapter::Chapter::Lagoon => u.enabled = super::level::lagoon::ready(d, flags),
+                UseKind::Device(d) if self.level.loft.is_some() => {
+                    u.enabled = self.state.choir.ready(d, flags);
+                }
                 UseKind::Device(d) if self.level.garden.is_some() => {
                     u.enabled = d.ready(flags) && self.state.rain.passage().is_none();
                 }
@@ -586,6 +595,11 @@ impl World {
             }
             UseKind::Device(d) if self.level.molds.is_some() => {
                 if self.state.kiln.operate(d, u.pos, &mut self.state.flags, ev) {
+                    ev.push(Event::Progress(self.state.checkpoint));
+                }
+            }
+            UseKind::Device(d) if self.level.loft.is_some() => {
+                if self.state.choir.operate(d, u.pos, &mut self.state.flags, ev) {
                     ev.push(Event::Progress(self.state.checkpoint));
                 }
             }
@@ -752,6 +766,7 @@ impl World {
         } else if s.has(Flag::CitySeal) { 6. } else { 0. };
         s.optics.restore(&s.flags);
         s.rain.restore(&s.flags);
+        s.choir.restore(&s.flags);
         s.kiln.reset(&s.flags);
         s.bells.reset(&s.flags, &s.taken);
         s.scales.reset(&s.flags);

@@ -22,6 +22,7 @@ const MIRROR = 9u;
 const MASONRY = 10u;
 const BRONZE = 11u;
 const TIMBER = 12u;
+const RIME = 13u;
 
 struct MaterialU {
     color: vec4f,
@@ -333,6 +334,19 @@ fn surface(in: VsOut) -> Surface {
     let t = textureSample(base_tex, mat_smp, in.uv);
     var s: Surface;
     s.albedo = t.rgb * mat.color.rgb * in.color.rgb;
+    if SHADING == RIME {
+        // Packed layers run through the glacier. Wind deposits a finer,
+        // brighter crust only on upward-facing shelves.
+        let p = in.world;
+        let uv = p.xz + p.y * vec2f(0.53,0.28);
+        let drift = noise(uv * 0.069);
+        let dust = noise(uv * 0.83).g;
+        let seam = sin(p.y * 5.4 + drift.x * 6.0 + 0.8 * sin(p.z * 0.76));
+        let crust = smoothstep(0.37,0.89,normalize(in.normal).y + 0.18*(drift.y-0.5));
+        let layer = smoothstep(0.81,0.97,seam) * (1.0 - smoothstep(0.1,0.68,fwidth(seam)));
+        let ice = mix(vec3f(0.38,0.62,0.88),vec3f(0.68,1.04,1.21),drift.x+layer*0.25);
+        s.albedo *= mix(ice,vec3f(1.19,1.06,1.02),crust) * (0.94 + 0.15 * dust);
+    }
     if SHADING == TIMBER {
         // Follow the local fibres when a plank or an entire basket moves.
         // The two frequencies are filtered separately before differentiating
@@ -462,6 +476,13 @@ fn relief(in: VsOut, n: vec3f, v: vec3f, source: Surface, around: vec3f) -> vec3
     let sun = max(0.0, dot(r, g.sun_dir.xyz));
     let sky = mix(g.fog.rgb * 0.36, g.sky_horizon.rgb, smoothstep(-0.3, 0.4, r.y));
     var s = source;
+    if SHADING == RIME {
+        let crust = smoothstep(0.45,0.92,n.y);
+        let glint = pow(sun,27.0) * sun_visibility(p,n,0.0);
+        let bounce = vec3f(0.06,0.20,0.32) * (0.27 + 0.7*grain.x) * (1.0-crust);
+        let edge = sky * (0.07 + 0.53 * rim * (1.0-0.74*crust));
+        return toon(in,n,v,s,around) + bounce + edge + g.sun_color.rgb * glint * (0.47-0.29*crust);
+    }
     if SHADING == BRONZE {
         let tarnish = smoothstep(0.59, 0.76, wash + 0.28 * (grain.y - 0.5));
         s.albedo = mix(s.albedo, vec3f(0.042, 0.19, 0.16), tarnish * 0.78);
@@ -654,7 +675,7 @@ fn shade(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
         if in.extra.x > 0.5 { around = max(around, vec4f(0.62, 0.66, 0.74, 0.0)); }
         around = vec4f(kept_hue(around.rgb, s.albedo), around.w);
     }
-    if SHADING == MASONRY || SHADING == BRONZE || SHADING == TIMBER { c = relief(in, n, v, s, around.rgb); }
+    if SHADING == MASONRY || SHADING == BRONZE || SHADING == TIMBER || SHADING == RIME { c = relief(in, n, v, s, around.rgb); }
     else if SHADING == TOON {
         if SKINNED { c = skin_or_cloth(in, n, v, s); } else { c = toon(in, n, v, s, around.rgb); }
     } else if SHADING == SKIN || SHADING == OUTFIT { c = skin_or_cloth(in, n, v, s); }
@@ -694,7 +715,7 @@ fn shade(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
     // Winding is reversed for mirrored instances, so trust the view direction instead of `front` alone.
     var n = normalize(in.normal);
     if !front && dot(n, v) < 0.0 { n = -n; }
-    if SHADING == MASONRY || SHADING == BRONZE || SHADING == TIMBER { n = relief_normal(in, n, s); }
+    if SHADING == MASONRY || SHADING == BRONZE || SHADING == TIMBER || SHADING == RIME { n = relief_normal(in, n, s); }
     var c = shade(in, n, v, s) + s.emissive + burn;
     c = mix(c, vec3f(1.6, 1.5, 1.45), clamp(in.fx.x, 0.0, 1.0) * 0.8);
     if SIMPLE && !SKINNED {

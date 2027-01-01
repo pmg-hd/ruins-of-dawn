@@ -316,7 +316,7 @@ impl World {
         if let Some(models) = self.level.shoal {
             super::lagoon::animate(models, t, &self.state.flags, |id, p, q| put(s.models[id], p, q));
         }
-        if self.level.chapter == Chapter::Necropolis {
+        if matches!(self.level.chapter, Chapter::Necropolis | Chapter::Pass) {
             let p = f.camera.eye;
             if let Some(b) = self.level.pools.iter().min_by(|a, b| {
                 let gap = |box_: &super::build::Aabb| p.distance_squared(p.clamp(box_.lo, box_.hi));
@@ -324,6 +324,9 @@ impl World {
             }) {
                 f.waterline = Some((b.hi.y, b.hi.y, vec4(b.lo.x,b.lo.z,b.hi.x,b.hi.z)));
             }
+        }
+        if let Some(loft) = &self.level.loft {
+            loft.draw(&self.state.choir, t, &self.state.flags, |id,p,q| put(s.models[id],p,q));
         }
         if let Some(garden) = &self.level.garden {
             garden.draw(&self.state.rain, t, &self.state.flags, |id,p,q| put(s.models[id],p,q));
@@ -491,7 +494,7 @@ impl World {
         if self.level.chapter==Chapter::Canopy && self.state.has(super::Flag::BronzeSeed) {
             super::canopy::rain(f, &self.state.rain);
         } else if self.level.chapter==Chapter::Pass {
-            super::pass::weather(f,&self.state.flags);
+            super::pass::weather(f,&self.state.flags,&self.state.choir);
         }
         for w in self.level.waterfalls.iter().filter(|w| self.env.indoor < 0.9 && (w.top - eye).length() < 190.0) {
             self.strands(&mut f.draws, w, t);

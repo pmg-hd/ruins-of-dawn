@@ -23,7 +23,7 @@ The chapter cards locate an event in Kaia's life. The player chooses the order i
 | `canopy` · 01 · The Hanging Rain | Restore the rope mill and measuring jars in either order. Route both streams through a coupled fork. | Echo the drum sequence. Balance the two basins, plant the seed and ride the blossom. Two little suns. |
 | `harbour` · 02 · Bells Below the Quay | Weeks later in Marenza, the seal identifies the *Aurora*. Pirates led by the Tide Captain also want the third page. Kaia can glimpse the northern ice from the bell tower. | The captain's defeat yields the blunderbuss. The third page, in her mother's hand on the chart table, sends the *Aurora* north. Three little suns. |
 | `necropolis` · 03 · The Weight of Noon | The restored needle casts a shadow across four grooves. Follow that count from the balance hall through a flooded gallery to a buried barge. | Seat the obsidian oar and launch the solar barque. Two little suns. |
-| `pass` · 04 · The Thawing Choir | Restore the spring and the high vent, then direct steam through the two baffles. | Free the summit engine and take the engraved chime. Two little suns. |
+| `pass` · 04 · The Thawing Choir | Turn the four elbows, repair a linked loom and balance two interdependent bellows above the hot spring. | Ride the cable to the chimes. Sort four bells and call the white crane. Two little suns. |
 | `lagoon` · 05 · Houses of Air | Divert the inlet and seal the reserve before routing air beneath the customs arch. | Recover the mother-of-pearl compass and cross to the lighthouse. Two little suns. |
 | `mine` · 06 · The Last Ore Train | Clear the sump, align two turnouts and ring the assay bell with the test tub. | Release the freight car and close the hoist jaw. Take the copper stamp and punch out. Two little suns. |
 | `keep` · 07 · The Castle That Turns | Call the rotating oak span from either court. Open both shields, ratchet the bench through the gallery and dock the falcon. | Take the ivory rook and swing out through the breach. |
@@ -56,7 +56,7 @@ Run `python validate.py`, `python validate_world.py` and `python validate_layout
 | [01 · The Hanging Rain](levels/01.md) | Canopy / rivers and hanging gardens | 14 | 873 m | 42 m |
 | [02 · Bells Below the Quay](levels/02.md) | Marenza / lagoon and maritime gardens | 15 | 1,857 m | 26 m |
 | [03 · The Weight of Noon](levels/03.md) | Dune necropolis / wind, stone and groundwater | 18 | 1,112 m | 35 m |
-| [04 · The Thawing Choir](levels/04.md) | High pass / alpine thaw | 14 | 1,985 m | 111 m |
+| [04 · The Thawing Choir](levels/04.md) | High pass / alpine thaw | 14 | 856 m | 56 m |
 | [05 · Houses of Air](levels/05.md) | Drowned harbor / tidal limestone | 14 | 1,980 m | 26 m |
 | [06 · The Last Ore Train](levels/06.md) | Copper gorge / broken strata | 14 | 2,092 m | 50 m |
 | [07 · The Castle That Turns](levels/07.md) | Sea cliffs / split limestone keep | 14 | 2,217 m | 57 m |

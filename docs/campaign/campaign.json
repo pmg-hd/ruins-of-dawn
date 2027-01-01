@@ -1564,171 +1564,180 @@
     "id": "04",
     "chapter": "pass",
     "title": "The Thawing Choir",
-    "goal": "Use shelter and steam to climb a pass during repeating gusts.",
+    "goal": "Find the sound of the mountain. Join the steam and draft lines below a giant bronze wheel, restore the sequence of bells and return the engraved chime to the white crane.",
     "rooms": {
       "A": {
-        "name": "Prayer Flags",
-        "x": 245,
-        "y": 487,
-        "z": 3,
+        "name": "Flags of First Snow",
+        "x": 0,
+        "y": 100,
+        "z": 5,
         "tags": [
           "Fauna"
         ],
-        "brief": "A lone flag snaps straight before a gust rolls snow across a sheltered stair. Let the first gust push Kaia against a padded snowbank with a walkable way back."
+        "brief": "Start in the shelter of a red gate. The bell and its two roofs frame the bronze engine in the distant snow. Use the first wind to read the cloth."
       },
       "B": {
-        "name": "Cloister",
-        "x": 230,
-        "y": 335,
-        "z": 23,
+        "name": "Cloister of Two Fires",
+        "x": 0,
+        "y": 0,
+        "z": 14,
         "tags": [
           "CP"
         ],
-        "brief": "An ice-bound tower winch has two shut supply pipes. Follow warm masonry through K or the gutter to L. Retain fixed stairs at the base and permanent returns from the two released wings."
+        "brief": "Trace the copper flue west to the furnace or the silk flags east to the loom. Two return grilles meet above the cloister."
       },
       "C": {
         "name": "Kitchen Spring",
-        "x": 47,
-        "y": 287,
-        "z": 31,
+        "x": -64,
+        "y": -58,
+        "z": 21,
         "tags": [
           "W",
-          "!",
           "Fauna"
         ],
-        "brief": "Walk upstream through a warm pool, dive under a timber screen and surface by a stove. Pull a coal basket across the pressure plate to open the first pipe. Follow it uphill via M to E."
+        "brief": "Swim to the chimney beyond the ice shelves. Breathe between the two lintels, open the hot valve and return to the surface path."
       },
       "D": {
-        "name": "Wind Arcade",
-        "x": 460,
-        "y": 330,
-        "z": 44,
+        "name": "Leeward Arcade",
+        "x": 64,
+        "y": -58,
+        "z": 24,
         "tags": [
           "Hk",
-          "Sun"
+          "!",
+          "Grass"
         ],
-        "brief": "Watch three strips of cloth through the arches. Cross to each windbreak after the cloth falls. Swing under the final arch during the lull and land behind a parapet. Release the frozen vent with the hanging mallet. A snow shelf catches misses."
+        "brief": "Use the red streamers to judge the gusts, then swing below the roof. Dislodge the ice and open the return toward the cloister."
       },
       "E": {
         "name": "Choir Loft",
-        "x": 270,
-        "y": 167,
-        "z": 62,
+        "x": 0,
+        "y": -117,
+        "z": 32,
         "tags": [
           "CP",
           "P"
         ],
-        "brief": "The two vents make distinct low and high whistles. Reach the loft along either branch. Slide two baffles to send steam toward the glazed lift wheel. Ascend through the thawed housing and leave the same access route open."
+        "brief": "Read the cuts on the bellows. Each stroke raises one piston and spends pressure from the other. Centre both in the brass collars to thaw the stair."
       },
       "F": {
         "name": "Summit Engine",
-        "x": 304,
-        "y": 40,
-        "z": 91,
+        "x": 0,
+        "y": -174,
+        "z": 47,
         "tags": [
+          "!",
           "CP",
           "Fauna"
         ],
-        "brief": "The lift from the loft reaches a wind vane above the cloister. Turn it using a long lever from the lee side. Wind now drives the hoist to O. The descending service path to G is optional."
+        "brief": "Climb between the thawed spokes. Release the wind brake from the high gallery and board the cradle on the eastern rim."
       },
       "G": {
-        "name": "Rope Walk",
-        "x": 72,
-        "y": 135,
-        "z": 53,
+        "name": "The Ropemakers’ Eyrie",
+        "x": -55,
+        "y": -174,
+        "z": 42,
         "tags": [
           "Sun"
         ],
-        "brief": "Optional loop. Descend beside the cable drums and wedge a loose rung into the ladder to B. Use the top drum to return to F. A small alcove protects the lever from the gust."
+        "brief": "Take the service suspension west for a second sun. Drop the access ladder to the steam trap to reopen the valley loop."
       },
       "H": {
         "name": "White Gate",
-        "x": 545,
-        "y": 55,
-        "z": 114,
+        "x": 66,
+        "y": -236,
+        "z": 61,
         "tags": [
           "Hk"
         ],
-        "brief": "At the sheltered bell watch the flags fall, then swing from the iron horn to the pass. Take the engraved chime. An underslung net returns misses to the last platform."
+        "brief": "Swing out over the cut. Take the engraved chime and strike the last bell above the icefall."
       },
       "J": {
-        "name": "Snow Fence",
-        "brief": "Climb snow shelves at the sheltered side of a fence. Detach its loose rope and hang it from the bronze wind bell. On the next gust the clapper shakes a new ladder free. Retreat behind logs if early.",
+        "name": "The Loose Clapper",
+        "brief": "Jump along the tops of three split timbers. Catch the loose bell rope in the porch to release the upper grille.",
         "tags": [
           "Fauna"
         ],
-        "x": 139,
-        "y": 453,
-        "z": 11
+        "x": 0,
+        "y": 54,
+        "z": 9
       },
       "K": {
-        "name": "Hay Barn",
-        "brief": "Crawl through dry winter fodder between two low fences or enter on a roof beam. Pull open the coal hatch by weighing its sled. Release the runners to deliver a basket to C. Side steps flank its empty track.",
+        "name": "Cedar Hearth",
+        "brief": "Rebuild the line between the furnace and the cold chimney. Each control turns one elbow. Watch the fire advance to the first broken joint.",
         "tags": [
+          "!",
           "Grass",
-          "CP"
+          "CP",
+          "P"
         ],
-        "x": 75,
-        "y": 364,
-        "z": 25
+        "x": -64,
+        "y": 0,
+        "z": 17
       },
       "L": {
-        "name": "Cloth Mill",
-        "brief": "Use a broken loom to catch the strongest draft. Slide the screen into the track facing downhill. The ribbons go limp and a covered ledge opens toward D. Walk back behind the fabric if the gust catches Kaia.",
+        "name": "Ribbon Mill",
+        "brief": "The six shuttles are joined by short bars. Match each silk diamond to the one on the beam. An end treadle changes only two panels.",
         "tags": [
-          "!"
+          "!",
+          "P"
         ],
-        "x": 394,
-        "y": 449,
-        "z": 32
+        "x": 64,
+        "y": 0,
+        "z": 18
       },
       "M": {
-        "name": "Condenser",
-        "brief": "Climb beside the steaming pipe. Find the cold lower bend by its unmelted snow. Turn the trap handle toward a collection bowl until the pipe above sheds frost. A hanging line returns to the spring deck.",
+        "name": "The Steam Trap",
+        "brief": "Follow the painted steam line. Release its low bend. The ice spires on the outer shelf hide a narrow sun ledge.",
         "tags": [
-          "CP"
+          "Sun",
+          "CP",
+          "!"
         ],
-        "x": 149,
-        "y": 202,
-        "z": 47
+        "x": -64,
+        "y": -117,
+        "z": 29
       },
       "N": {
-        "name": "Flue Tower",
-        "brief": "On the windward side a frozen sleeve prevents rotation. Reach its back on snow shoulders and slide the cap past the jam. Steam escapes through the second choir vent. A lower walkway catches a fall.",
-        "tags": [],
-        "x": 475,
-        "y": 188,
-        "z": 58
-      },
-      "O": {
-        "name": "The Bell Notch",
-        "brief": "Ride the wind-driven cradle to a ridge. Pull the cracked clapper back to reveal the path of the iron horn against open sky. Pin it at rest. Listen through a whole cycle from the stone recess before the last crossing.",
+        "name": "The Flue",
+        "brief": "Cross the outer vents above the shoulder and slip the pin from the draft cap. The second pipe leads to the bronze wheel.",
         "tags": [
           "CP"
         ],
-        "x": 441,
-        "y": 65,
-        "z": 101
+        "x": 64,
+        "y": -117,
+        "z": 31
+      },
+      "O": {
+        "name": "Bell Notch",
+        "brief": "Each fork swaps the two clappers hanging above it. Fit each clapper to the matching bell. Reorder the four before climbing to the last ridge.",
+        "tags": [
+          "CP",
+          "P"
+        ],
+        "x": 66,
+        "y": -174,
+        "z": 55
       }
     },
     "links": [
-      "EF",
-      "FG",
-      "GB",
       "AJ",
       "JB",
       "BK",
       "KC",
-      "BL",
-      "LD",
       "CM",
       "ME",
+      "BL",
+      "LD",
       "DN",
       "NE",
-      "FO",
-      "OH",
       "CB",
-      "DB"
+      "DB",
+      "EF",
+      "FG",
+      "GM",
+      "FO",
+      "OH"
     ],
     "awards": {
       "C": "heat",
@@ -1747,7 +1756,7 @@
     "requires": {
       "E": "trap+flue+heat+vent",
       "EF": "thaw",
-      "GB": "ladder",
+      "GM": "ladder",
       "FO": "wind",
       "JB": "bellrope",
       "KC": "stove",
@@ -1763,32 +1772,32 @@
       "DB": "vent"
     },
     "route": "A → J → B → L → D → N → D → B → K → C → M → E → F → O → H",
-    "solution": "At E frost grows on the blocked outlet. Slide the west baffle to its uphill stop and the east one to its downhill stop. The two polished faces then point inward. Condensation runs down both halves of the wheel before it moves. At F point the vane tail toward the cloister. Gust cycle starts with two seconds of warning, three of pressure and eight calm. Freeze the cycle during loading.",
+    "solution": "Release the clapper. Count the controls from the right while facing their mechanisms. Turn the four hot elbows three, two, three and two times. Surface between the two curtains, open the hot spring and vent the steam trap. At the loom press one, two, three and five. Cross on the lull and swing. Release the lower vent and the upper flue. At the choir alternate hot, cold, hot, cold, cold, hot, cold. Release the cable brake. Swap the right pair of clappers, centre, right, left and centre. Take the chime from the western edge of the last terrace. Strike the great bell.",
     "secrets": [
       {
         "id": "rod.04.sun.1",
-        "room": "D",
-        "route": "From the last windbreak look under the parapet. Drop to the catch shelf and shimmy behind the bell carving. Take the sheltered ladder back."
+        "room": "M",
+        "route": "Step onto the broken bracket west of the steam trap and jump to the ice shelf. Return on the same take-off line."
       },
       {
         "id": "rod.04.sun.2",
         "room": "G",
-        "route": "A knot of red cloth shows through the cable drum. Stop the drum with the service brake and walk through its open spokes. Release from either side."
+        "route": "West of the cable station, follow the sloping bridge down to the ropemakers. The sun sits in the far corner beyond the service lever. Lower the ladder to the steam trap before leaving."
       }
     ],
     "encounter": {
-      "room": "C",
-      "base": "2 roost bats",
-      "alternate": "1 frost prowler circles the far dry stove",
-      "cue": "Steam dislodges them in the dry stove room. Their shadows cross the wall first. Pass underneath the low lintel."
+      "room": "K",
+      "base": "An ibex sentry protects the hot controls with its axe.",
+      "alternate": "Slip through the reeds south of its patrol to reach the west side.",
+      "cue": "A horned mask crosses the firelight before the lamps of the four valves."
     },
-    "test": "Solve the east wing first and reload during a lull. Grant a fresh warning before pressure. Verify G can be skipped and the H net never receives wind force.",
+    "test": "Dive through the offset openings in both directions. Reach the four ice and rope landings before and after taking the chime. Return on the cable and collect both suns without a reload.",
     "final_relic": {
       "proposal": "Engraved chime",
       "room": "H",
       "required": true,
       "flag": "chime",
-      "presentation": "Two channels on the rim repeat the choir pipes. Hang it inside a windproof recess on the far side of the pass."
+      "presentation": "The mouth of the bronze bell opens onto the glacier. Strike it to awaken the articulated white crane from the opening mosaic."
     },
     "destination": {
       "id": "04",
@@ -1815,8 +1824,9 @@
       "B95639"
     ],
     "returns": {
-      "CB": "The kitchen flue opens a sheltered spiral stair straight to the west arcade of B. Watch the same hearth chimney from the return path.",
-      "DB": "The knocked vent clears a downhill snow chute to B. A return rope winch makes the upper crossing optional on the second visit."
+      "CB": "The hot valve raises the west half of the crosswalk. Come down the sheltered gallery to the red gate.",
+      "DB": "The vent opens the eastern crossing back to the cloister. Both wings can be visited without repeating the swing.",
+      "GM": "Dropping the service ladder from the ropemakers’ eyrie opens the back stair to the steam trap and the ice shelf."
     },
     "routeNodes": [
       "A",
@@ -1835,20 +1845,19 @@
       "O",
       "H"
     ],
-    "referencePlanMetres": 1985,
+    "referencePlanMetres": 856,
     "firstClearTargetMinutes": [
-      25,
-      40
+      20,
+      45
     ],
-    "anchor": "F",
+    "anchor": "E",
     "shortGrass": [
-      "A",
-      "J",
       "K",
-      "L"
+      "D"
     ],
     "tallGrass": [
-      "K"
+      "K",
+      "D"
     ],
     "habitats": [
       "A",
@@ -1856,114 +1865,215 @@
       "C",
       "F"
     ],
-    "artDirection": "Three silhouettes divide the pass. A huge bronze wheel caps the ridge, the low round chimney marks the spring and a ragged flag spine marks the arcade. Only the wind side casts thin broken shadows. White lime, wind-dark cedar, rust red cloth and blue snow. At thaw the wheel sheds its scalloped ice.",
-    "landform": "Cut a stepped glacial bowl. Accumulate 1–3 m cornices on sheltered bends and leave the blue rock of the wind face bare. Two 12 m switchback climbs meet the loft at unequal heights. Use protected intermediate porches on the final climb. Never route a mandatory landing over the unsupported lip of a snow cornice.",
-    "planting": "Place worn short turf near the fence posts. A 10 m line of tall straw on the warm wall at K provides cover from the kitchen approach. Leave the flags against uncluttered snow so a grass gust never looks like the wind warning.",
-    "wildlife": "Choughs shelter behind J, two goats appear on an unreachable warm shoulder over A, small trout use the open spring spill at C. The wheel stays free of birds on the hook axis.",
-    "memoryTest": "Ask for the sheltered route back from the vane to the warm wing. A player should point to the chimney before turning toward the pipe.",
+    "artDirection": "Deep red posts, pierced bronze, glazed blue eaves and small orange lamps against blue ice. A crane lies in the paving in the first gate. It appears again by the bell above the summit.",
+    "landform": "A glacial cleft holds a cedar village between three runs of ice. Narrow stone rises turn into timber decks over the drop. The working bell wheel is visible from the first gate.",
+    "planting": "Snow collects on the shoulders of the valley and on the shaded sides of the roof seams. The sheltered heat of the kitchen and the lower wind arcade allows reeds to grow.",
+    "wildlife": "Birds flush from the first stair. The curved horns and feathered masks of the two sentry types echo alpine animals.",
+    "memoryTest": "Show the empty crosswalk. Ask the player to describe which of the two banners indicates the fire, where to surface and how to return to the ice shelf.",
     "secondaryEncounter": {
       "room": "L",
-      "brief": "One frost prowler tracks the long way around the loom. Snow puffs from its paws. Walk behind the cloth screen or climb the dry beam. It never follows into the gust sequence."
+      "brief": "An owl archer covers the shuttles. Its counterpart watches the steam trap. Two more horned guards hold the upper ridge and the sheltered side of the wind arcade. All five fights are optional."
     },
     "lanes": {
-      "EF": {
-        "planM": 131,
-        "deltaZ": 29,
-        "opens": "thaw"
-      },
-      "FG": {
-        "planM": 251,
-        "deltaZ": -38,
-        "opens": "open"
-      },
-      "GB": {
-        "planM": 255,
-        "deltaZ": -30,
-        "opens": "ladder"
-      },
       "AJ": {
-        "planM": 111,
-        "deltaZ": 8,
+        "planM": 46,
+        "deltaZ": 4,
         "opens": "open"
       },
       "JB": {
-        "planM": 149,
-        "deltaZ": 12,
+        "planM": 54,
+        "deltaZ": 5,
         "opens": "bellrope"
       },
       "BK": {
-        "planM": 158,
-        "deltaZ": 2,
+        "planM": 64,
+        "deltaZ": 3,
         "opens": "open"
       },
       "KC": {
-        "planM": 82,
-        "deltaZ": 6,
+        "planM": 58,
+        "deltaZ": 4,
         "opens": "stove"
       },
-      "BL": {
-        "planM": 200,
-        "deltaZ": 9,
-        "opens": "open"
-      },
-      "LD": {
-        "planM": 136,
-        "deltaZ": 12,
-        "opens": "cloth"
-      },
       "CM": {
-        "planM": 133,
-        "deltaZ": 16,
+        "planM": 59,
+        "deltaZ": 8,
         "opens": "heat"
       },
       "ME": {
-        "planM": 126,
-        "deltaZ": 15,
+        "planM": 64,
+        "deltaZ": 3,
         "opens": "trap"
       },
+      "BL": {
+        "planM": 64,
+        "deltaZ": 4,
+        "opens": "open"
+      },
+      "LD": {
+        "planM": 58,
+        "deltaZ": 6,
+        "opens": "cloth"
+      },
       "DN": {
-        "planM": 143,
-        "deltaZ": 14,
+        "planM": 59,
+        "deltaZ": 7,
         "opens": "vent"
       },
       "NE": {
-        "planM": 206,
-        "deltaZ": 4,
+        "planM": 64,
+        "deltaZ": 1,
         "opens": "flue"
       },
-      "FO": {
-        "planM": 139,
-        "deltaZ": 10,
-        "opens": "wind"
-      },
-      "OH": {
-        "planM": 104,
-        "deltaZ": 13,
-        "opens": "bellstop"
-      },
       "CB": {
-        "planM": 189,
-        "deltaZ": -8,
+        "planM": 86,
+        "deltaZ": -7,
         "opens": "heat"
       },
       "DB": {
-        "planM": 230,
-        "deltaZ": -21,
+        "planM": 86,
+        "deltaZ": -10,
         "opens": "vent"
+      },
+      "EF": {
+        "planM": 57,
+        "deltaZ": 15,
+        "opens": "thaw"
+      },
+      "FG": {
+        "planM": 55,
+        "deltaZ": -5,
+        "opens": "open"
+      },
+      "GM": {
+        "planM": 58,
+        "deltaZ": -13,
+        "opens": "ladder"
+      },
+      "FO": {
+        "planM": 66,
+        "deltaZ": 8,
+        "opens": "wind"
+      },
+      "OH": {
+        "planM": 62,
+        "deltaZ": 6,
+        "opens": "bellstop"
       }
     },
     "routeChoices": [
       {
-        "segment": "L → D",
-        "brief": "The approach has two wind readings. Take the higher parapet one shelter at a time or slide down a protected snow bowl, stop at a stone lip and climb into the last blind. The last swing remains common. On the return a hanging snow curtain has melted to reveal the quick descent."
+        "segment": "C or D",
+        "brief": "Either wing can be solved first. The upper bridges meet at the same pressure board, with two half-balconies providing a return to the lower gate."
       },
       {
-        "segment": "B → K",
-        "brief": "Take the exposed tops of the fence to a loft window, or contour below the drifts and enter the barn along the reed wall. One route previews the flue and the other approaches under cover. A shared sled can be operated from either side."
+        "segment": "Across the wind walk",
+        "brief": "Wait for the streamers to settle or turn west to the sheltered stairs below the arcade. Both approaches share the last grapple."
+      },
+      {
+        "segment": "Before striking the bell",
+        "brief": "Go back with the engraved chime, ride the cable west and take the ropemakers’ walk down to the trap. Or stay and wake the crane."
       }
     ],
-    "blindTest": "Have players point to the safe launch moment without spoken help. Test every shelter at a gust boundary and after loading. Stand still for two cycles, then finish.",
-    "consequence": "Show the wheel rim in silhouette, still bound in frost. The first wing thaws only its own pipe, and the other stays white. After thaw the sun shines through moving spokes on the central stair. Let a player return downhill from the steam trap along a quick pipe-side rail."
+    "blindTest": "Pause at the first out-of-range pressure change. Can a new player predict the cost of the next stroke and recover using the middle lever? Time orientation, decisions, transit, dives and recovery separately.",
+    "consequence": "The restored steam and wind lines drive the same wheel. When the two collars are aligned, the high stair opens. The end bell answers the smaller bell at the first gate.",
+    "review": {
+      "test": "bot_pass_voyage",
+      "water": [
+        "spring",
+        "underice",
+        "steam",
+        "arch",
+        "forge"
+      ],
+      "turns": [
+        "arrival",
+        "cedar",
+        "cleft",
+        "clapper",
+        "bridge",
+        "cloister",
+        "junction",
+        "watch",
+        "loom",
+        "silk",
+        "match",
+        "streamers",
+        "horn",
+        "chimneycap",
+        "draft",
+        "lee",
+        "pillars",
+        "summit",
+        "windmill",
+        "high",
+        "balcony",
+        "antlers",
+        "hearth",
+        "kindle",
+        "joint",
+        "chimney",
+        "snowwatch",
+        "kettle",
+        "exhaust",
+        "purge",
+        "choir",
+        "release",
+        "red",
+        "ice",
+        "pressure",
+        "thaw",
+        "engine",
+        "climb",
+        "brake",
+        "clutch",
+        "car",
+        "ride",
+        "treble",
+        "fork",
+        "notch",
+        "white",
+        "chime",
+        "returncar",
+        "eyrie",
+        "service",
+        "crystal",
+        "call",
+        "crack",
+        "wings",
+        "crane",
+        "sunrise"
+      ],
+      "gate_test": "reach_stops_at_the_choir",
+      "contracts": [
+        "level::pass::",
+        "feeder_progress_survives_a_reload"
+      ],
+      "populations": [],
+      "reduced_motion": true
+    },
+    "survey": {
+      "source": "checkpoints",
+      "radius": 7.92,
+      "halfHeight": 1.34,
+      "axes": "x, -z, y",
+      "order": [
+        "A",
+        "J",
+        "B",
+        "K",
+        "C",
+        "M",
+        "L",
+        "D",
+        "N",
+        "E",
+        "F",
+        "G",
+        "O",
+        "H"
+      ]
+    }
   },
   {
     "id": "05",

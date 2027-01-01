@@ -1,268 +1,475 @@
-# Full controller replay. SUNS=2 takes both detours.
-wait 175
-# A
-# AJ
-go 218.50 -33.50
-go 192.00 -25.00
-go 165.50 -16.50
-go 139.00 -8.00
-go 134.75 -8.00
-use 75
+# Full controller replay. The branches visit the two wings in either order.
+wait 292
+shot arrival
+go 0 -89
+shot cedar
+go 0 -80
+go 0 -75.34
+shot cleft
+miss
+go 0 -73.62
+wait 119
+landed 2.16
+shot torn
+go 0 -75.75
+wait 88
+landed 9
+go 0 -76.64
+go 0 -75.34
+branch 012
+jump 0.73 -70.98
+go 0.75 -69.27
+jump 0 -65.23
+go 0 -54
+go -4.7 -54
+use 113
 check BellRope
-go 139.00 -8.00
-# JB
-go 157.20 15.60
-go 175.40 39.20
-go 193.60 62.80
-go 211.80 86.40
-go 230.00 110.00
+shot clapper
+go 0 -54
+go 0 -36
+shot bridge
+go 0 -19
+go 0 -9.4
+shot cloister
+go 0 0
+shot junction
 branch 0
-# BK
-go 199.00 104.20
-go 168.00 98.40
-go 137.00 92.60
-go 106.00 86.80
-go 75.00 81.00
-fight 490
-go 75.00 81.00
-go 70.75 81.00
-use 75
+# The western hearth. Rotate each elbow until its mouth meets the next.
+go -13 0
+go -26 0
+go -54 0
+fight 531 @33=antlers
+go -64 0
+face 46 -64 9
+shot hearth
+go -68.68 4.2
+use 69
+use 69
+use 69 @55=kindle
+go -65.56 4.2
+use 69
+use 69
+go -62.44 4.2
+use 69
+use 69
+use 69 @55=joint
+go -59.32 4.2
+use 69
+use 69 @55=chimney
 check Stove
-go 75.00 81.00
-# KC
-go 65.67 106.67
-go 56.33 132.33
-go 47.00 158.00
-go 28.00 158.00
-dive 21.00 158.00
-wait 110
-go 15.00 158.00
-go 13.75 158.00
-use 75
+go -52.1 2
+go -52.1 8
+go -56 12.19
+go -64 12
+go -64 27
+go -64 48
+go -64 58
+go -74 58
+shot spring
+go -80.4 55
+dive -97 55 @116=underice
+wait 141
+shot steam
+go -97 61
+dive -106.62 61 @124=arch
+wait 106
+go -118 58
+go -123 58
+go -126.27 58
+use 98
 check Heat
-go 18.00 158.00
-dive 26.50 158.00
-wait 110
-go 32.00 158.00
-go 47.00 158.00
-# CM
-go 72.50 179.25
-go 98.00 200.50
-go 123.50 221.75
-go 149.00 243.00
-go 149.00 247.25
-use 75
+shot forge
+go -119 58
+go -113 61
+dive -97 61
+wait 119
+go -97 55
+dive -88.27 55
+wait 128
+go -74 58
+go -64 58
+go -64 83
+go -64 103
+fight 534 @44=snowwatch
+go -64 117
+face 45 -73 124
+shot kettle
+go -68.67 117
+use 106 @62=exhaust
 check Trap
-go 149.00 243.00
-# MC
-go 123.50 221.75
-go 98.00 200.50
-go 72.50 179.25
-go 47.00 158.00
-# CB
-go 77.50 150.00
-go 108.00 142.00
-go 138.50 134.00
-go 169.00 126.00
-go 199.50 118.00
-go 230.00 110.00
-# BL
-go 257.33 91.00
-go 284.67 72.00
-go 312.00 53.00
-go 339.33 34.00
-go 366.67 15.00
-go 394.00 -4.00
-fight 490
-go 394.00 -4.00
-go 398.25 -4.00
-use 75
+shot purge
+go -64 117
+go -64 93
+go -64 70
+go -64 58
+go -42 58
+go -24 58
+go 0 58
+shot balcony
+go 0 36
+go 0 16
+go 0 0
+# The eastern loom. A shuttle moves its neighbours.
+go 16 0
+go 39 0
+go 54 0
+fight 526 @26=watch
+go 64 0
+face 46 64 9
+shot loom
+go 56.2 4.2
+use 69 @55=silk
+go 59.32 4.2
+use 69
+go 62.44 4.2
+use 69
+go 68.68 4.2
+use 69 @55=match
 check Cloth
-go 394.00 -4.00
-# LD
-go 408.88 22.82
-go 412.92 30.11
-go 403.30 35.44
-go 413.99 54.71
-go 423.61 49.38
-go 423.75 49.64
-swing 430.01 60.92
-go 445.00 87.96
-go 460.00 115.00
-go 464.25 115.00
-use 75
+go 76.8 2
+go 76.8 9
+go 74.6 12.06
+go 71 12.28
+go 64 12
+go 64 22.6
+shot streamers
+go 64 23.11
+go 56.76 23.11
+shot shelter
+go 56.76 35
+go 61.38 35
+go 64 35.24
+shot horn
+swing 64 47.47
+fight 510
+go 64 58
+face 44 74 58
+shot chimneycap
+go 69.1 58
+use 108 @64=draft
 check Vent
-go 460.00 115.00
-# DN
-go 463.00 143.40
-go 466.00 171.80
-go 469.00 200.20
-go 472.00 228.60
-go 475.00 257.00
-go 479.25 257.00
-use 75
+shot lee
+go 64 58
+go 64 72
+go 64 92
+go 64 95.28
+shot pillars
+jump 64.74 99.39
+go 64.75 99.46
+landed 31
+jump 63.31 103.52
+landed 31
+go 64 111
+shot summit
+go 64 117
+go 69.1 117
+use 98 @56=windmill
 check Flue
-go 475.00 257.00
-# NE
-go 445.71 260.00
-go 416.43 263.00
-go 387.14 266.00
-go 357.86 269.00
-go 328.57 272.00
-go 299.29 275.00
+shot high
+go 64 117
+go 48 117
+go 28 117
 branch 12
-# BL
-go 257.33 91.00
-go 284.67 72.00
-go 312.00 53.00
-go 339.33 34.00
-go 366.67 15.00
-go 394.00 -4.00
-fight 490
-go 394.00 -4.00
-go 398.25 -4.00
-use 75
+# The eastern loom. A shuttle moves its neighbours.
+go 16 0
+go 39 0
+go 54 0
+fight 526 @26=watch
+go 64 0
+face 46 64 9
+shot loom
+go 56.2 4.2
+use 69 @55=silk
+go 59.32 4.2
+use 69
+go 62.44 4.2
+use 69
+go 68.68 4.2
+use 69 @55=match
 check Cloth
-go 394.00 -4.00
-# LD
-go 408.88 22.82
-go 423.75 49.64
-swing 430.01 60.92
-go 445.00 87.96
-go 460.00 115.00
-go 464.25 115.00
-use 75
+go 76.8 2
+go 76.8 9
+go 74.6 12.06
+go 71 12.28
+go 64 12
+go 64 22.6
+shot streamers
+go 64 35.24
+shot horn
+swing 64 47.47
+fight 510
+go 64 58
+face 44 74 58
+shot chimneycap
+go 69.1 58
+use 108 @64=draft
 check Vent
-go 460.00 115.00
-# DN
-go 463.00 143.40
-go 466.00 171.80
-go 469.00 200.20
-go 472.00 228.60
-go 475.00 257.00
-go 479.25 257.00
-use 75
+shot lee
+go 64 58
+go 64 72
+go 64 92
+go 64 95.28
+shot pillars
+jump 64.74 99.39
+go 64.75 99.46
+landed 31
+jump 63.31 103.52
+landed 31
+go 64 111
+shot summit
+go 64 117
+go 69.1 117
+use 98 @56=windmill
 check Flue
-go 475.00 257.00
-# ND
-go 472.00 228.60
-go 469.00 200.20
-go 466.00 171.80
-go 463.00 143.40
-go 460.00 115.00
-# DB
-go 427.14 114.29
-go 394.29 113.57
-go 361.43 112.86
-go 328.57 112.14
-go 295.71 111.43
-go 262.86 110.71
-go 230.00 110.00
-# BK
-go 199.00 104.20
-go 168.00 98.40
-go 137.00 92.60
-go 106.00 86.80
-go 75.00 81.00
-fight 490
-go 75.00 81.00
-go 70.75 81.00
-use 75
+shot high
+go 64 117
+go 63.38 102.88
+jump 64.72 99.06
+go 64.73 98.09
+jump 64 94.11
+go 64 78
+go 64 58
+go 47 58
+go 26 58
+go 0 58
+shot balcony
+go 0 36
+go 0 16
+go 0 0
+# The western hearth. Rotate each elbow until its mouth meets the next.
+go -13 0
+go -26 0
+go -54 0
+fight 531 @33=antlers
+go -64 0
+face 46 -64 9
+shot hearth
+go -68.68 4.2
+use 69
+use 69
+use 69 @55=kindle
+go -65.56 4.2
+use 69
+use 69
+go -62.44 4.2
+use 69
+use 69
+use 69 @55=joint
+go -59.32 4.2
+use 69
+use 69 @55=chimney
 check Stove
-go 75.00 81.00
-# KC
-go 65.67 106.67
-go 56.33 132.33
-go 47.00 158.00
-go 28.00 158.00
-dive 21.00 158.00
-wait 110
-go 15.00 158.00
-go 13.75 158.00
-use 75
+go -52.1 2
+go -52.1 8
+go -56 12.19
+go -64 12
+go -64 27
+go -64 48
+go -64 58
+go -74 58
+shot spring
+go -80.4 55
+dive -97 55 @116=underice
+wait 141
+shot steam
+go -97 61
+dive -106.62 61 @124=arch
+wait 106
+go -118 58
+go -123 58
+go -126.27 58
+use 98
 check Heat
-go 18.00 158.00
-dive 26.50 158.00
-wait 110
-go 32.00 158.00
-go 47.00 158.00
-# CM
-go 72.50 179.25
-go 98.00 200.50
-go 123.50 221.75
-go 149.00 243.00
-go 137.00 243.00
-go 149.00 243.00
-go 149.00 247.25
-use 75
+shot forge
+go -119 58
+go -113 61
+dive -97 61
+wait 119
+go -97 55
+dive -88.27 55
+wait 128
+go -74 58
+go -64 58
+go -64 83
+go -64 103
+fight 534 @44=snowwatch
+go -64 117
+face 45 -73 124
+shot kettle
+go -68.67 117
+use 106 @62=exhaust
 check Trap
-go 149.00 243.00
-# ME
-go 179.25 251.75
-go 209.50 260.50
-go 239.75 269.25
+shot purge
+go -64 117
+branch 1
+go -65 114.62
+go -73 114.72
+go -75.96 117
+jump -81.16 117
+go -83.5 117
+shot crystal
+go -80.97 117
+jump -75.36 117
+go -73 114.72
+go -65 114.62
+go -64 117
+suns 1
+branch 12
+go -48 117
+go -29 117
 branch 012
-go 270.00 278.00
-go 270.00 273.75
-use 75
-check LowBaffle
-go 270.00 278.00
-go 274.25 274.00
-use 75
-check HighBaffle
-go 270.00 278.00
-# EF
-go 278.50 309.75
-go 287.00 341.50
-go 295.50 373.25
-go 304.00 405.00
-go 304.00 409.25
-use 75
+go 0 117
+face 47 0 128
+shot choir
+go 0 121.2
+use 69 @55=release
+go -3.12 121.2
+use 69 @55=red
+go 3.12 121.2
+use 69 @55=ice
+go -3.12 121.2
+use 69
+go 3.12 121.2
+use 69
+use 69 @55=pressure
+go -3.12 121.2
+use 69
+go 3.12 121.2
+use 99 @79=thaw
+check Thaw
+go 12 119
+go 12 125
+go 10 130
+go 0 131
+go -6.4 131
+face 57 5.9 139
+shot engine
+go -6.4 145
+shot climb
+go -6.4 162
+fight 518
+go 0 174
+face 38 0 183
+shot brake
+go 0 179.1
+use 99 @61=clutch
 check WindDrive
-go 304.00 405.00
-branch 2
-go 275.00 393.12
-go 246.00 381.25
-go 217.00 369.38
-go 188.00 357.50
-go 159.00 345.62
-go 130.00 333.75
-go 101.00 321.88
-go 72.00 310.00
-go 72.00 322.00
-go 72.00 310.00
-go 67.75 310.00
-use 75
-check Ladder
-go 72.00 310.00
-go 101.00 321.88
-go 130.00 333.75
-go 159.00 345.62
-go 188.00 357.50
-go 217.00 369.38
-go 246.00 381.25
-go 275.00 393.12
-go 304.00 405.00
+go 0 174
 branch 012
-# FO
-go 331.40 400.00
-go 358.80 395.00
-go 386.20 390.00
-go 413.60 385.00
-go 441.00 380.00
-go 441.00 384.25
-use 75
+go 12.45 174
+shot car
+go 16.82 174
+wait 578 @213=ride
+go 54 174
+go 66 174
+shot treble
+go 62.88 178.2
+use 69 @55=fork
+go 66 178.2
+use 69
+go 62.88 178.2
+use 69
+go 69.12 178.2
+use 69
+go 66 178.2
+use 98 @78=notch
 check BellStop
-go 441.00 380.00
-# OH
-go 463.67 382.18
-go 486.33 384.36
-swing 499.17 385.59
-go 522.09 387.80
-go 545.00 390.00
-go 545.00 394.25
-use 75
+go 54.67 176
+go 54.67 183
+go 57 186.29
+go 66 186
+go 66 205
+go 66 213.28
+shot white
+miss
+go 66 216.95
+wait 62
+wait 39 dive
+wait 21
+landed 56.63
+shot repair
+go 66 213.71
+wait 53
+landed 61
+go 66 211.4
+go 66 213.28
+branch 012
+swing 66 225.37
+go 66 236
+go 61.5 236
+use 86
 check EngravedChime
-go 545.00 390.00
-go 552.00 390.00
-use 90
+shot chime
+go 66 236
+branch 2
+# The engraved chime stays with Kaia. Leave the great bell alone.
+go 66 224.91
+swing 66 213.15
+go 66 201
+go 66 186
+go 57 186.29
+go 54.67 183
+go 54.67 174
+go 48.2 174
+wait 573 @242=returncar
+go 12.33 174
+go 0 174
+go -24 174
+go -44 174
+go -55 174
+go -59.7 174
+use 88
+check Ladder
+go -61.21 177.7
+suns 1
+shot eyrie
+go -55 174
+go -57 164
+go -64 154
+go -64 142
+go -64 130
+shot service
+go -64 117
+go -65 114.62
+go -73 114.72
+go -75.96 117
+jump -81.16 117
+go -83.5 117
+shot crystal
+go -80.97 117
+jump -75.36 117
+go -73 114.72
+go -65 114.62
+go -64 117
+go -64 130
+go -64 142
+go -64 154
+go -57 164
+go -55 174
+go -32 174
+go -10 174
+go 0 174
+go 12.5 174
+go 16.82 174
+wait 578
+go 54.67 174
+go 54.67 183
+go 57 186.29
+go 66 186
+go 66 205
+go 66 213.28
+swing 66 225.37
+go 66 236
+suns 2
+branch 012
+go 66 241.1
+use 133 @47=call
+wait 146
+shot crack
+wait 117
+shot wings
+wait 173
+shot crane
+wait 162
+shot sunrise
+wait 130

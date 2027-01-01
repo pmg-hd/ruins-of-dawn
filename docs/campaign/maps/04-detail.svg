@@ -1,1 +1,101 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="470" viewBox="0 0 1120 470" font-family="DejaVu Sans,sans-serif"><rect width="100%" height="100%" fill="#102338"/><text x="36" y="40" fill="#ffd483" font-size="22" text-anchor="start" font-weight="700">04   /   E     +     STEAM LOFT</text><text x="1080" y="39" fill="#adc7dc" font-size="15" text-anchor="end" font-weight="400">FUNCTIONAL DETAIL   /   NTS</text><polyline points="246,98 246,338" stroke="#7dded8" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="none"/><polyline points="870,98 870,158" stroke="#7dded8" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="none"/><polyline points="246,338 558,278" stroke="#7dded8" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="none"/><polyline points="870,158 558,278" stroke="#7dded8" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="none"/><polyline points="558,278 558,398" stroke="#7dded8" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="none"/><rect x="170.0" y="77.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="246" y="104" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Kitchen</text><rect x="794.0" y="77.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="870" y="104" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Arcade</text><rect x="170.0" y="317.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="246" y="344" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">West stop</text><rect x="794.0" y="137.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="870" y="164" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">East stop</text><rect x="482.0" y="257.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="558" y="284" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Wheel</text><rect x="482.0" y="377.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="558" y="404" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Lift</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1560 880" width="1560" height="880" font-family="Segoe UI, Arial, sans-serif"><title>Two pressures, one note</title><desc>Choir loft    /    E    /    valve settings</desc>
+<rect x="0" y="0" width="1560" height="880" rx="0" fill="#0b1824" stroke="none"/>
+<text x="48" y="53" font-size="16" fill="#6acdc8" font-weight="700" text-anchor="start" letter-spacing="2">04    /    THE THAWING CHOIR</text>
+<text x="48" y="108" font-size="39" fill="#eee8d9" font-weight="600" text-anchor="start" letter-spacing="0">Two pressures, one note</text>
+<text x="1509" y="99" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="end" letter-spacing="0">Choir loft    /    E    /    valve settings</text>
+<polyline points="48.00,137.00 1512.00,137.00" fill="none" stroke="#324452" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<circle cx="93" cy="212" r="22" fill="#0b1824" stroke="#f3b868" stroke-width="2.5"/>
+<text x="93" y="219" font-size="20" fill="#f3b868" font-weight="700" text-anchor="middle" letter-spacing="0">K</text>
+<text x="135" y="221" font-size="26" fill="#eee8d9" font-weight="600" text-anchor="start" letter-spacing="0">Firebox</text>
+<text x="68" y="278" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">Connect all four elbows. Count the valves</text>
+<text x="68" y="306" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">from the right. Each correct joint lights</text>
+<text x="68" y="334" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">the next bead.</text>
+<circle cx="590" cy="212" r="22" fill="#0b1824" stroke="#f3b868" stroke-width="2.5"/>
+<text x="590" y="219" font-size="20" fill="#f3b868" font-weight="700" text-anchor="middle" letter-spacing="0">L</text>
+<text x="632" y="221" font-size="26" fill="#eee8d9" font-weight="600" text-anchor="start" letter-spacing="0">Silk mill</text>
+<text x="565" y="278" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">Each move flips its panel and the panels</text>
+<text x="565" y="306" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">touching it. Match the six diamonds on the</text>
+<text x="565" y="334" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">beam.</text>
+<circle cx="1087" cy="212" r="22" fill="#0b1824" stroke="#f3b868" stroke-width="2.5"/>
+<text x="1087" y="219" font-size="20" fill="#f3b868" font-weight="700" text-anchor="middle" letter-spacing="0">O</text>
+<text x="1129" y="221" font-size="26" fill="#eee8d9" font-weight="600" text-anchor="start" letter-spacing="0">Chime rack</text>
+<text x="1062" y="278" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">Move the clappers one place at a time.</text>
+<text x="1062" y="306" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">Match the bands on the enamel to the pips</text>
+<text x="1062" y="334" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">on the frame.</text>
+<polyline points="60.00,383.00 1495.00,383.00" fill="none" stroke="#324452" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="147" y="446" font-size="19" fill="#f3b868" font-weight="600" text-anchor="middle" letter-spacing="0">Start</text>
+<rect x="102" y="484" width="36" height="198" rx="5" fill="#243644" stroke="none"/>
+<rect x="102" y="638" width="36" height="44" rx="3" fill="#ef8266" stroke="none"/>
+<polyline points="98.00,528.00 142.00,528.00" fill="none" stroke="#eee8d9" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="120" y="718" font-size="21" fill="#ef8266" font-weight="700" text-anchor="middle" letter-spacing="0">2</text>
+<rect x="156" y="484" width="36" height="198" rx="5" fill="#243644" stroke="none"/>
+<rect x="156" y="616" width="36" height="66" rx="3" fill="#6acdc8" stroke="none"/>
+<polyline points="152.00,506.00 196.00,506.00" fill="none" stroke="#eee8d9" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="174" y="718" font-size="21" fill="#6acdc8" font-weight="700" text-anchor="middle" letter-spacing="0">3</text>
+<text x="325" y="446" font-size="19" fill="#ef8266" font-weight="600" text-anchor="middle" letter-spacing="0">Hot</text>
+<rect x="280" y="484" width="36" height="198" rx="5" fill="#243644" stroke="none"/>
+<rect x="280" y="572" width="36" height="110" rx="3" fill="#ef8266" stroke="none"/>
+<polyline points="276.00,528.00 320.00,528.00" fill="none" stroke="#eee8d9" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="298" y="718" font-size="21" fill="#ef8266" font-weight="700" text-anchor="middle" letter-spacing="0">5</text>
+<rect x="334" y="484" width="36" height="198" rx="5" fill="#243644" stroke="none"/>
+<rect x="334" y="638" width="36" height="44" rx="3" fill="#6acdc8" stroke="none"/>
+<polyline points="330.00,506.00 374.00,506.00" fill="none" stroke="#eee8d9" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="352" y="718" font-size="21" fill="#6acdc8" font-weight="700" text-anchor="middle" letter-spacing="0">2</text>
+<text x="503" y="446" font-size="19" fill="#6acdc8" font-weight="600" text-anchor="middle" letter-spacing="0">Cold</text>
+<rect x="458" y="484" width="36" height="198" rx="5" fill="#243644" stroke="none"/>
+<rect x="458" y="594" width="36" height="88" rx="3" fill="#ef8266" stroke="none"/>
+<polyline points="454.00,528.00 498.00,528.00" fill="none" stroke="#eee8d9" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="476" y="718" font-size="21" fill="#ef8266" font-weight="700" text-anchor="middle" letter-spacing="0">4</text>
+<rect x="512" y="484" width="36" height="198" rx="5" fill="#243644" stroke="none"/>
+<rect x="512" y="594" width="36" height="88" rx="3" fill="#6acdc8" stroke="none"/>
+<polyline points="508.00,506.00 552.00,506.00" fill="none" stroke="#eee8d9" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="530" y="718" font-size="21" fill="#6acdc8" font-weight="700" text-anchor="middle" letter-spacing="0">4</text>
+<text x="681" y="446" font-size="19" fill="#ef8266" font-weight="600" text-anchor="middle" letter-spacing="0">Hot</text>
+<rect x="636" y="484" width="36" height="198" rx="5" fill="#243644" stroke="none"/>
+<rect x="636" y="528" width="36" height="154" rx="3" fill="#ef8266" stroke="none"/>
+<polyline points="632.00,528.00 676.00,528.00" fill="none" stroke="#eee8d9" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="654" y="718" font-size="21" fill="#ef8266" font-weight="700" text-anchor="middle" letter-spacing="0">7</text>
+<rect x="690" y="484" width="36" height="198" rx="5" fill="#243644" stroke="none"/>
+<rect x="690" y="616" width="36" height="66" rx="3" fill="#6acdc8" stroke="none"/>
+<polyline points="686.00,506.00 730.00,506.00" fill="none" stroke="#eee8d9" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="708" y="718" font-size="21" fill="#6acdc8" font-weight="700" text-anchor="middle" letter-spacing="0">3</text>
+<text x="859" y="446" font-size="19" fill="#6acdc8" font-weight="600" text-anchor="middle" letter-spacing="0">Cold</text>
+<rect x="814" y="484" width="36" height="198" rx="5" fill="#243644" stroke="none"/>
+<rect x="814" y="550" width="36" height="132" rx="3" fill="#ef8266" stroke="none"/>
+<polyline points="810.00,528.00 854.00,528.00" fill="none" stroke="#eee8d9" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="832" y="718" font-size="21" fill="#ef8266" font-weight="700" text-anchor="middle" letter-spacing="0">6</text>
+<rect x="868" y="484" width="36" height="198" rx="5" fill="#243644" stroke="none"/>
+<rect x="868" y="572" width="36" height="110" rx="3" fill="#6acdc8" stroke="none"/>
+<polyline points="864.00,506.00 908.00,506.00" fill="none" stroke="#eee8d9" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="886" y="718" font-size="21" fill="#6acdc8" font-weight="700" text-anchor="middle" letter-spacing="0">5</text>
+<text x="1037" y="446" font-size="19" fill="#6acdc8" font-weight="600" text-anchor="middle" letter-spacing="0">Cold</text>
+<rect x="992" y="484" width="36" height="198" rx="5" fill="#243644" stroke="none"/>
+<rect x="992" y="572" width="36" height="110" rx="3" fill="#ef8266" stroke="none"/>
+<polyline points="988.00,528.00 1032.00,528.00" fill="none" stroke="#eee8d9" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="1010" y="718" font-size="21" fill="#ef8266" font-weight="700" text-anchor="middle" letter-spacing="0">5</text>
+<rect x="1046" y="484" width="36" height="198" rx="5" fill="#243644" stroke="none"/>
+<rect x="1046" y="528" width="36" height="154" rx="3" fill="#6acdc8" stroke="none"/>
+<polyline points="1042.00,506.00 1086.00,506.00" fill="none" stroke="#eee8d9" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="1064" y="718" font-size="21" fill="#6acdc8" font-weight="700" text-anchor="middle" letter-spacing="0">7</text>
+<text x="1215" y="446" font-size="19" fill="#ef8266" font-weight="600" text-anchor="middle" letter-spacing="0">Hot</text>
+<rect x="1170" y="484" width="36" height="198" rx="5" fill="#243644" stroke="none"/>
+<rect x="1170" y="506" width="36" height="176" rx="3" fill="#ef8266" stroke="none"/>
+<polyline points="1166.00,528.00 1210.00,528.00" fill="none" stroke="#eee8d9" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="1188" y="718" font-size="21" fill="#ef8266" font-weight="700" text-anchor="middle" letter-spacing="0">8</text>
+<rect x="1224" y="484" width="36" height="198" rx="5" fill="#243644" stroke="none"/>
+<rect x="1224" y="550" width="36" height="132" rx="3" fill="#6acdc8" stroke="none"/>
+<polyline points="1220.00,506.00 1264.00,506.00" fill="none" stroke="#eee8d9" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="1242" y="718" font-size="21" fill="#6acdc8" font-weight="700" text-anchor="middle" letter-spacing="0">6</text>
+<text x="1393" y="446" font-size="19" fill="#6acdc8" font-weight="600" text-anchor="middle" letter-spacing="0">Cold</text>
+<rect x="1348" y="484" width="36" height="198" rx="5" fill="#243644" stroke="none"/>
+<rect x="1348" y="528" width="36" height="154" rx="3" fill="#ef8266" stroke="none"/>
+<polyline points="1344.00,528.00 1388.00,528.00" fill="none" stroke="#eee8d9" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="1366" y="718" font-size="21" fill="#ef8266" font-weight="700" text-anchor="middle" letter-spacing="0">7</text>
+<rect x="1402" y="484" width="36" height="198" rx="5" fill="#243644" stroke="none"/>
+<rect x="1402" y="506" width="36" height="176" rx="3" fill="#6acdc8" stroke="none"/>
+<polyline points="1398.00,506.00 1442.00,506.00" fill="none" stroke="#eee8d9" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="1420" y="718" font-size="21" fill="#6acdc8" font-weight="700" text-anchor="middle" letter-spacing="0">8</text>
+<text x="94" y="794" font-size="21" fill="#ef8266" font-weight="600" text-anchor="start" letter-spacing="0">Hot   +3 / −1</text>
+<text x="335" y="794" font-size="21" fill="#6acdc8" font-weight="600" text-anchor="start" letter-spacing="0">Cold   −1 / +2</text>
+<text x="607" y="794" font-size="20" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">Use the centre valve to restore the initial pressure after a jam.</text>
+</svg>
