@@ -45,6 +45,10 @@ pub enum Item {
     Language,
     ReducedMotion,
     Subtitles,
+    Costume,
+    Beanie,
+    Spin,
+    Stance,
     /// Tabs of the options and controls pages.
     Tabs,
     Browse,
@@ -94,6 +98,10 @@ impl Item {
             Item::Stick => "ui.options.stick",
             Item::Language => "ui.options.language",
             Item::ReducedMotion => "ui.reduced",
+            Item::Costume => "wear.look",
+            Item::Beanie => "wear.hat",
+            Item::Spin => "wear.angle",
+            Item::Stance => "wear.pose",
             Item::Subtitles => "ui.options.subtitles",
         }
     }
@@ -140,15 +148,16 @@ pub enum Section {
     Audio,
     Controls,
     Language,
+    Kaia,
 }
 impl Section {
     /// A phone has no window, and its screen always waits for the refresh: little is left to choose, on a single page.
     pub fn all(phone: bool) -> &'static [Section] {
         use Section::*;
         if phone {
-            &[Graphics, Audio, Controls, Language]
+            &[Graphics, Audio, Controls, Language, Kaia]
         } else {
-            &[Display, Graphics, Audio, Controls, Language]
+            &[Display, Graphics, Audio, Controls, Language, Kaia]
         }
     }
     pub fn label(self) -> &'static str {
@@ -158,6 +167,7 @@ impl Section {
             Section::Audio => "ui.section.audio",
             Section::Controls => "ui.section.controls",
             Section::Language => "ui.section.language",
+            Section::Kaia => "wear.tab",
         }
     }
     fn items(self, ctx: &Context) -> &'static [Item] {
@@ -186,6 +196,7 @@ impl Section {
             ],
             Section::Controls => &[Sensitivity, InvertY, Sprint],
             Section::Language => &[Language, Subtitles, ReducedMotion],
+            Section::Kaia => &[Costume, Spin, Stance, Beanie],
         }
     }
 }
@@ -294,6 +305,14 @@ pub fn rows(screen: Screen, ctx: &Context, w: f32, h: f32) -> Vec<Row> {
             let mut rows = vec![tabs(panel)];
             let top = rows[0].rect.max.y + 14.0;
             let items = ctx.section.items(ctx);
+            if ctx.section == Section::Kaia {
+                let x=panel.min.x+28.;
+                rows.extend(items.iter().enumerate().map(|(i, item)| Row{
+                    item:*item, rect:Rect::new(x, panel.center().y - 66. + i as f32*55., 487., ROW),
+                }));
+                rows.push(Row{item:Back,rect:Rect::centered(vec2(x+243.,panel.max.y-42.),260.,ROW)});
+                return rows;
+            }
             // Above the help and "Back".
             let room = panel.max.y - 108.0 - top;
             let pitch = OPTION_PITCH.min((room / items.len() as f32).floor());

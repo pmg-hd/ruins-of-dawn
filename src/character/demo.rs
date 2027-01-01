@@ -154,6 +154,11 @@ fn renders_portraits() {
     let Ok(gpu) = Gpu::new(None, size) else { return eprintln!("no GPU: skipped") };
     let mut r = Renderer::new(&gpu, Quality::High);
     let mut kaia = Kaia::new(&gpu, &mut r);
+    if let Ok(name)=std::env::var("KAIA_FIT") {
+        let hat=name=="hat";
+        let outfit=super::Outfit::ALL.into_iter().find(|x|x.key()==if hat{"winter"}else{&name}).expect("outfit key");
+        kaia.wear(&gpu,&mut r,super::Clothes{outfit,hat});
+    }
     let floor = ground(&gpu, &mut r, studio);
     let mut gear = std::env::var_os("KAIA_GEAR").map(|_| crate::combat::Combat::new(&gpu, &mut r));
     let rest = Face::default();

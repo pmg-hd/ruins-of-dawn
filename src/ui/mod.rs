@@ -165,6 +165,7 @@ pub struct Ui {
     menu: Menu,
     /// Open tab of the options, an index into `Self::sections`.
     section: usize,
+    fitting: (u8,u8),
     /// The same for the controls.
     tab: usize,
     fps: hud::Fps,
@@ -243,6 +244,7 @@ impl Ui {
             parent: (Screen::Title, 0),
             menu: Menu::default(),
             section: 0,
+            fitting: (0,0),
             tab: 0,
             fps: hud::Fps::default(),
             hud: hud::HudState::default(),
@@ -286,6 +288,13 @@ impl Ui {
     pub fn speech(&self) -> Option<(&str, f32)> {
         self.dialogue.speech()
     }
+    /// Preview controls are local to the options screen. Only the clothing
+    /// choice is part of the settings file.
+    pub(crate) fn fitting(&self)->Option<(u8,u8,f32)> {
+        (self.screen==Screen::Options && self.sections()[self.section]==menu::Section::Kaia)
+            .then_some((self.fitting.0, self.fitting.1, if self.settings.reduced_motion {0.} else {self.time}))
+    }
+
     pub fn settings(&self) -> &Settings {
         &self.settings
     }
@@ -513,7 +522,11 @@ impl Ui {
             phone: self.phone,
             section: self.sections()[self.section],
         };
-        menu::rows(self.screen, &ctx, w, h)
+        let mut rows=menu::rows(self.screen, &ctx, w, h);
+        if self.settings.clothes.outfit != crate::character::Outfit::Winter {
+            rows.retain(|row| row.item!=Item::Beanie);
+        }
+        rows
     }
 
     fn menu_commands(&mut self, i: &Input, view: &View) -> Vec<Command> {

@@ -97,6 +97,9 @@ impl Ui {
                 rows.iter().for_each(|r| self.draw_row(p, r, &rows));
             }
             Screen::Pause => self.draw_pause(p, view, icons, show),
+            Screen::Options if self.fitting().is_some() => {
+                p.with_alpha(show, |p| self.draw_fitting(p,icons));
+            }
             Screen::Options => self.page(p, "ui.menu.options", show, |p, rows| {
                 self.draw_options(p, icons, rows);
             }),
@@ -214,6 +217,32 @@ impl Ui {
             } else { t(row.item.label()) };
             draw_button(p, row, glow, self.time, label);
         }
+    }
+
+    fn draw_fitting(&self,p:&mut Painter,icons:&IconSet) {
+        let bounds=menu::page_panel(p.w,p.h);
+        let rows=self.rows(p.w,p.h);
+        let tabs=rows[0].rect;
+        let card=Rect::new(bounds.min.x,tabs.max.y+18.,544.,bounds.max.y-tabs.max.y-18.);
+        let shade=theme::ABYSS;
+        p.gradient(Rect::new(0.,0.,p.w,tabs.max.y+20.),[shade,shade,shade.with_w(0.),shade.with_w(0.)]);
+        heading(p,vec2(p.w*0.5,bounds.min.y+48.),"wear.title",500.,self.age);
+        let labels:Vec<_>=self.sections().iter().map(|s|s.label()).collect();
+        draw_tabs(p,icons,tabs,&labels,self.section);
+        panel(p,card);
+        let k=self.settings.clothes.outfit;
+        let styles=crate::character::Outfit::ALL;
+        let index=styles.iter().position(|&x|x==k).unwrap_or_default();
+        let c=vec2(card.center().x,card.min.y+40.);
+        let name=t(&format!("wear.{}",k.key())).to_owned();
+        p.text(c,Align::Center,&display(28.).tracking(0.055).color(theme::GOLD_BRIGHT),&name);
+        for i in 0..styles.len() {
+            let at=c+vec2((i as f32-3.5)*17.,27.);
+            if i==index {p.star(at,7.,0.,theme::GOLD);} else {p.diamond(at,2.2,theme::MIST.with_w(0.57));}
+        }
+        rows[1..].iter().for_each(|r| self.draw_row(p,r,&rows));
+        let note=t("wear.note");
+        p.text(vec2(c.x,card.max.y-94.),Align::Center,&sans(17.).color(theme::MIST).fit(p.fonts,note,463.),note);
     }
 
     fn draw_options(&self, p: &mut Painter, icons: &IconSet, rows: &[Row]) {

@@ -3,9 +3,13 @@
 mod demo;
 mod face;
 mod look;
+mod outfit;
+pub use outfit::{Clothes,Outfit};
 pub(crate) mod model;
 pub(crate) mod skeleton;
 mod spring;
+mod studio;
+pub(crate) use studio::Studio;
 mod wet;
 
 use crate::{assets, gpu::Gpu, render::Renderer, types::*};
@@ -19,6 +23,8 @@ const SPRING_STEP: f32 = 1.0 / 60.0;
 
 pub struct Kaia {
     mesh: SkinId,
+    wardrobe: look::Wardrobe,
+    clothes: Clothes,
     joints: Vec<String>,
     skeleton: Skeleton,
     springs: Springs,
@@ -49,7 +55,27 @@ impl Kaia {
             joints: model.joints.len(),
         });
         let joints = model.joints.into_iter().map(|j| j.name).collect();
-        Self { mesh, joints, skeleton, springs, expression, wet, head, eyes, look_at: None, time: 0.0 }
+        Self { mesh, wardrobe, clothes: Clothes::default(), joints, skeleton, springs, expression, wet, head, eyes, look_at: None, time: 0.0 }
+    }
+
+    /// Keep the current expression, springs, pose, equipment and wetness.
+    /// Read from the original bind pose every time so offsets cannot accumulate.
+    pub fn wear(&mut self,gpu:&Gpu,r:&mut Renderer,clothes:Clothes) {
+        if clothes==self.clothes{return;}
+        let Ok(mut m)=Model::parse(assets::load("kaia/kaia.bin")) else {return};
+        if clothes.apply(&mut m).is_none(){
+            log::error!("Invalid fitting for {:?}",clothes);
+            return;
+        }
+        self.wardrobe.change(gpu,r,self.clothes.outfit,clothes.outfit);
+        self.wet.fit(&m);
+        let parts=m.parts.iter().filter(|p|p.count!=0).map(|p|Part{
+            start:p.start,count:p.count,mat:self.wardrobe.material(gpu,r,&p.material)
+        }).collect();
+        r.replace_skin(gpu,self.mesh,&SkinnedMeshData {
+            verts:m.verts, indices:m.indices, parts, morphs:m.morphs, joints:m.joints.len(),
+        });
+        self.clothes=clothes;
     }
 
     /// `pos` = feet. Applies the pose, advances secondary physics and prepares the palette.
