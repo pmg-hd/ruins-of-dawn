@@ -265,10 +265,9 @@ fn scallop(b: &mut Builder) {
         oval(&mut shell, end, s, Quat::IDENTITY, 9);
         ribs.tube(&[at, end], 0.273, 0.157, 9);
         if j % 2 == 0 {
-            // Hang the vine from the finial. Its woody stem used to
-            // pass through a climber standing on the scallop below.
-            let reach = (end.y - lip.y - 0.418).max(0.72);
-            fallvine(b, end - Z * 0.283, reach, -Z, 123 + j);
+            // Brocade ferns crown the finials. Keep the stone course
+            // beneath them clear along its entire walkable length.
+            spray(b, end + Y * 0.166, 0.764 + 0.036 * k, 123 + j);
         }
     }
     cast(b, Mat::Gold, p, &ribs);
