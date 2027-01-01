@@ -198,11 +198,18 @@ pub(super) fn build(b: &mut Builder) {
             } else {
                 p.y
             });
+            if q.z > 89. && q.z < 126. && q.x > -39. && q.x < 15. {
+                q.y = q.y.min(17.86);
+            }
             if q.x > -123. && q.x < -50. && q.z > 33. && q.z < 91. {
                 q.y = q.y.min(1.87);
             }
             if q.z > -38. && q.z < 39. && q.x.abs() < 39. {
                 q.y = q.y.min(11.5);
+            }
+            // Clear the shoulder that carries the new stable yard.
+            if q.x > 43. && q.x < 95. && q.z > 26. && q.z < 50. {
+                q.y = q.y.min(12.61);
             }
             if q.z > 46. && q.z < 89. && (q.x - 90.).abs() < 22. {
                 q.y = q.y.min(21.);

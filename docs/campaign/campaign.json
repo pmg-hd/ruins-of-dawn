@@ -3439,7 +3439,7 @@
           "Sun",
           "Fauna"
         ],
-        "brief": "Follow the coloured light into the chapel. Four linked quarters of a broken rose must close a single gold ring. The choir screen lifts and frees a priest’s crawl space beneath the western stall."
+        "brief": "Two windows share a single broken ring. The first crank stands in the drying room under the glassworks and the second on the timber loft. Take the high swing bars over the workroom or find the ladder behind the chancel. The last two cranks sit in the choir. Closing the ring opens the choir screen and the low return beneath the stall."
       },
       "D": {
         "name": "The moat crypt",
@@ -3482,7 +3482,7 @@
         "tags": [
           "CP"
         ],
-        "brief": "The bronze halves of the lion’s seal admit the bridge. Release the trolley, follow it through the grille and engage the second catch after the wheels have seated."
+        "brief": "The paired seals admit the bridge. The trolley stalls below a worn lip behind the grille. Use its roof to reach the keeper’s rostrum. Pull the far catch and watch the wheels roll under the opening gate."
       },
       "H": {
         "name": "The rookery",
@@ -3525,7 +3525,7 @@
       },
       "M": {
         "name": "The boar mews",
-        "brief": "The mews has a second set of arms. The third drum here turns the first one as well. A winch at the south end of this court receives the high path from the stag.",
+        "brief": "The three arms above the portcullis are driven by weights. One cable ends in the courtyard, the others in a saddle room and a hayloft. A knight and a bowman patrol below the suspended loads. Follow the aisle, or use the elevated beams while the patrol is looking away.",
         "tags": [
           "Grass",
           "CP"
@@ -3544,7 +3544,7 @@
       },
       "O": {
         "name": "The falcon stair",
-        "brief": "Climb the blue stair to a two-speed wind vane. Match the gold beak with the inset falcon and the blue pointer with the crescent. When both stop together the carriage enters service.",
+        "brief": "From the blue landing, cross the well under the gilded falcon and climb the trellis. Alternatively, follow the guard around the stair and jump the broken parapet. The two dials and the return carriage share a spindle.",
         "tags": [
           "CP"
         ],
@@ -3601,7 +3601,7 @@
       "KM": "west/east"
     },
     "route": "A → J → B → K → C → L → D → B → M → E → N → F → B → G → O → H",
-    "solution": "The tower moves until blocked. Match the lower badges to the fixed row, close the four glass arcs, descend the crypt and recover the west half. Restore the other house, raise the three ranks, read the clock from its crown and retrieve the east half. Take the bridge north, release the trolley and align the falcon and the moon. In the rookery light the inner crown before the outer one.",
+    "solution": "Slide the rook into the postern crown. The stag route links the heraldry, the two rose windows and the sunken crypt. In the boar court, seat the three weights, align the spear racks and decipher the bell dial. Return the paired arms to the turning bridge. Ride north, find the lion keeper’s catch and reach the vane. In the rookery, light the inner crown before the outer one.",
     "secrets": [
       {
         "id": "rod.07.sun.1",
@@ -3709,7 +3709,7 @@
     "memoryTest": "On returning to the pier identify the first ward from the colour and animal of its standards. Which face of the pier has no moving bridge?",
     "secondaryEncounter": {
       "room": "E",
-      "brief": "The eastern sentinel watches the arming court. Three archers cover the postern, cemetery and eastern battlements. A final knight defends the trolley."
+      "brief": "The grooms defend the ground floor of the mews. Two bowmen watch opposite ends of the wall walk, a knight patrols the blue stair and the lion keeper guards the trolley. The gallery and the falcon’s jesses provide sightlines past the patrols."
     },
     "lanes": {
       "DB": {
@@ -3800,14 +3800,14 @@
       },
       {
         "segment": "Two heights",
-        "brief": "After the first shield, go directly along the southern curtain to the other house or recall the bridge. There is a different view of the main gate from above."
+        "brief": "After either shield a path over the gatehouse opens. The eastern breach has two free-standing stones above a protected stair. The western side splits at a low shutter. Slide beneath it or overtake the archer through the loft of the signal room."
       },
       {
         "segment": "Two returns",
-        "brief": "Before the coronation, leave the tower on foot and take the windlass back over the outer stair."
+        "brief": "Before the coronation, walk back through the guard tower or board the carriage for a view of both ways up the well."
       }
     ],
-    "blindTest": "Record how the first stop is learned, which combinations are predicted, the source of each wrong stroke and time spent finding the second crown. Include movement time and recoveries separately.",
+    "blindTest": "Record the first sight of the second window, how the player distinguishes an axle from a loose block and which approach they choose at the well. Time observation, combat and recovery separately.",
     "consequence": "Each shield opens one return and the service walk. The second admits the north bearing. The last turn physically changes the skyline over the court crossed at the start.",
     "survey": {
       "source": "checkpoints",
@@ -3858,6 +3858,10 @@
         "stag1",
         "stag2",
         "nave",
+        "glazier",
+        "swings",
+        "chandelier",
+        "highleaf",
         "apse",
         "quatrefoil",
         "rose",
@@ -3875,6 +3879,10 @@
         "turn",
         "east",
         "boar",
+        "hoist",
+        "stable",
+        "draw",
+        "hayloft",
         "boar2",
         "sentinel",
         "armory",
@@ -3887,12 +3895,23 @@
         "hour",
         "gorge",
         "battlement",
+        "watchbay",
+        "timber",
+        "yard",
+        "wallhunt",
         "stairwell",
         "elbow",
         "north",
         "lion",
         "ratchet",
+        "wagon",
+        "rostrum",
+        "lioness",
         "parapet",
+        "takeoff",
+        "merlin",
+        "jess",
+        "trellis",
         "vane",
         "sight",
         "partial",
@@ -3919,9 +3938,19 @@
       "sun_turns": {
         "1": [
           "first",
+          "saddle",
+          "slings",
+          "tack",
           "walk",
+          "rift",
           "crossing",
+          "rime",
+          "duck",
+          "pew",
           "recall",
+          "patrol",
+          "blue",
+          "missing",
           "car",
           "winch"
         ]

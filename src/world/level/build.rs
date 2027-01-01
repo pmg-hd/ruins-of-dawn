@@ -688,9 +688,13 @@ pub enum Flag {
     TideMoon0,
     TideMoon1,
     TideMoon2,
+    // The three independent pawls in the royal mews.
+    MewsHoist,
+    MewsSaddle,
+    MewsLoft,
 }
 impl Flag {
-    pub const ALL: [Flag; 477] = [
+    pub const ALL: [Flag; 480] = [
         Flag::ClearingWon,
         Flag::WestSeal,
         Flag::EastSeal,
@@ -1168,6 +1172,9 @@ impl Flag {
         Flag::TideMoon0,
         Flag::TideMoon1,
         Flag::TideMoon2,
+        Flag::MewsHoist,
+        Flag::MewsSaddle,
+        Flag::MewsLoft,
     ];
     pub fn of(chapter: Chapter) -> impl Iterator<Item = Flag> {
         Self::ALL.into_iter().filter(move |f| *f == Flag::RelicTaken || f.chapter() == chapter)
@@ -1193,6 +1200,7 @@ impl Flag {
             f if f <= Flag::MoonBit2 => Chapter::Keep,
             f if f <= Flag::ThirdPour => Chapter::Basalt,
             f if f <= Flag::GateFruit1 => Chapter::Roots,
+            Flag::MewsHoist | Flag::MewsSaddle | Flag::MewsLoft => Chapter::Keep,
             _ => Chapter::Harbour,
         }
     }
@@ -1246,6 +1254,7 @@ impl Flag {
                 | Flag::SilkOne | Flag::SilkTwo | Flag::SilkThree | Flag::SilkFour | Flag::SilkFive | Flag::SilkSix
                 | Flag::HotOne | Flag::HotTwo | Flag::HotFour | Flag::HotEight | Flag::ColdOne | Flag::ColdTwo | Flag::ColdFour | Flag::ColdEight
                 | Flag::BellRankOne | Flag::BellRankTwo | Flag::BellRankFour | Flag::BellRankEight | Flag::BellRankSixteen => u32::MAX,
+            Flag::MewsHoist | Flag::MewsSaddle | Flag::MewsLoft => u32::MAX,
             Flag::GuardSeat | Flag::StagPanel | Flag::ChoirStep | Flag::ShieldCrypt | Flag::WestHalf | Flag::BoarScreen | Flag::SpearRack | Flag::Belfry | Flag::EastHalf | Flag::BothWings | Flag::LinkWings | Flag::DeckWest | Flag::DeckEast | Flag::DeckNorth | Flag::BenchOne | Flag::RatchetDoor | Flag::BenchTwo | Flag::FalconPerch | Flag::IvoryRook => u32::MAX,
             Flag::JarVent | Flag::BathShutter | Flag::Towline | Flag::Diversion | Flag::FerryRudder | Flag::SchoolBell | Flag::ReserveFeed | Flag::VentClosed | Flag::MarketClosed | Flag::ArchFeed | Flag::AirLock | Flag::TailPin | Flag::PearlWeight | Flag::BeaconLatch | Flag::Compass => u32::MAX,
             Flag::TransitStep | Flag::CloudScreen | Flag::MirrorDrain | Flag::CrescentRail | Flag::MoonAligned | Flag::IrisLeaf | Flag::LowerPrism | Flag::BeamReady | Flag::StarAperture | Flag::HorizonRay | Flag::StarDisk | Flag::TrackShoe | Flag::BirdAligned | Flag::Astrolabe => u32::MAX,
@@ -1518,6 +1527,8 @@ pub struct Level {
     pub movers: Vec<Mover>,
     pub plates: Vec<PlateDef>,
     pub blocks: Vec<BlockDef>,
+    /// Optional pawls, one per independent rail. Stored in block/plate order.
+    pub block_pawls: Vec<Flag>,
     /// Solids that stop pushed blocks.
     pub block_walls: Vec<Aabb>,
     /// Rectangles where the centre of a block may be.

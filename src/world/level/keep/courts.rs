@@ -268,8 +268,19 @@ fn curtain(b: &mut Builder) {
             let d = Z * s;
             let p = a + d * 2.987;
             for j in 0..4 {
-                let a = p - X * k * (11.14 + j as f32 * 12.41);
-                crenels(b, a, d, 11.397);
+                // The cut and the wall walk occupy the middle two bays.
+                if j == 1 || j == 2 {
+                    continue;
+                }
+                // Leave the mouths of the two return stairs open.
+                let trim = if s > 0. && k > 0. {
+                    if j == 0 { 3.35 } else { 2.17 }
+                } else {
+                    0.
+                };
+                let a =
+                    p - X * k * (11.14 + j as f32 * 12.41 - trim * if j == 0 { 0.5 } else { -0.5 });
+                crenels(b, a, d, 11.397 - trim);
                 if j % 2 == 0 {
                     lantern(b, a + d * 0.153 + Y * 1.02, s < 0.);
                 }

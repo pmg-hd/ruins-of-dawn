@@ -56,13 +56,9 @@ fn sill(b: &mut Builder, p: Vec3, closed: bool) {
         let a = p.z + 4.66 * s;
         let c = 62. + s * 14.1;
         let q = vec3(p.x, 13.92, (a + c) * 0.5);
-        solid(
-            b,
-            Mat::StoneDeep,
-            q,
-            vec3(2.33, 9.74, (c - a).abs() * 0.5),
-            IVORY,
-        );
+        let half = vec3(2.33, 9.74, (c - a).abs() * 0.5);
+        painted(b, Mat::StoneDeep, q, half, IVORY, 0.024);
+        b.hull_at(Frame3::at(q), half - Vec3::splat(0.027), Surface::Stone);
         for k in [-1., 1.] {
             let toe = p + Z * s * 4.6 + X * k * 2.39;
             tube(b, toe - Y * 0.49, toe + Y * 5.38, 0.438, Mat::Marble, IVORY);

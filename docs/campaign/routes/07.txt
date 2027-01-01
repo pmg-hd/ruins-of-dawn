@@ -69,17 +69,90 @@ go 41 0
 go 59 0
 go 68 0
 face 47 68 9.72
-go 65.030 3.04
-use 84 @46=boar
-go 68.000 3.04
-use 84
-go 70.970 3.04
-use 84
-go 65.030 3.04
-use 84
-go 68.000 3.04
-use 84 @57=boar2
+shot boar
+go 64 0
+go 64 0.84
+face 39 64 9
+use 20
+hold 223 64 12 @130=hoist
+use 22
+check MewsHoist
+absent BoarScreen
+go 64 0
+go 57.44 0
+go 57.44 10
+quiet 210
+go 57.44 15.7 crouch
+go 57.44 18.96 crouch
+wait 118 crouch
+go 57.44 21.83
+wait 42
+landed 29.34
+go 58.83 22.25
+go 61.52 22.25
+shot saddle
+jump 65.73 22.25
+go 67.05 22.25
+shot slings
+jump 71.43 22.25
+go 74.31 22.25 crouch
+go 74.31 27.57 crouch
+go 72.51 28.47
+go 72.51 30.38
+go 73.03 30.38
+face 44 78 30.38
+shot barn
+use 20
+hold 181 82 30.38
+use 24
+go 76.51 28.54
+go 77.92 28.54
+go 77.92 29.18
+face 42 77.92 36
+use 20
+hold 234 77.92 39 @170=hayloft
+use 25
+check MewsLoft
+go 77.92 31.68
+go 75.22 31.68
+go 75.22 36.39
+go 71.78 36.39
+face 29 68 36.39
+shot stepsdown
+wait 29 lower
+hold 108 67 36.39
+wait 30 dive
+wait 18
+landed 24
+go 66.57 36.39 crouch
+absent BoarScreen
+go 66.27 30.64
+go 66.27 28
+go 64.21 28
+face 43 61 28
+shot tack
+use 20
+hold 298 73 28 @162=draw
+use 27
+check MewsSaddle
 check BoarScreen
+go 68.53 29.34 crouch
+go 66.06 30.34 crouch
+go 65.39 35.84 crouch
+go 60.03 35.84 crouch
+go 59.55 31.49 crouch
+go 58.87 28.13 crouch
+shot feed
+go 58.87 23.91 crouch
+go 59.61 22.63 crouch
+go 59.45 17.16 crouch
+go 57.52 15.34 crouch
+go 57.52 10.12 crouch
+quiet end
+go 57.52 0
+go 68 0
+face 53 68 8
+shot boar2
 go 68 0
 go 85 0
 go 114 0
@@ -153,11 +226,21 @@ go 68 0
 go 68 -18
 go 68 -40
 shot walk
-go 47 -40
+go 48.96 -40.12
+shot rift
+jump 43.4 -40.28
+go 42.03 -40.22
+jump 36.47 -39.91
+go 34.33 -39.9
+jump 28.94 -40
 go 21 -40
 go 0 -40
 shot crossing
-go -28 -40
+go -24 -40
+go -35.86 -40
+shot rime
+go -41.48 -40 lower @15=duck
+fight 512 @118=loophole
 go -49 -40
 go -68 -40
 go -68 -16
@@ -185,24 +268,58 @@ use 84 @57=stag2
 check StagPanel
 go -68 0
 go -84 0
-go -95 0
+go -90.97 0
 shot nave
+go -90.97 -17
+go -98.46 -17
+go -98.46 -12.593
+face 48 -98.46 -6.2
+shot glazier
+use 82 @54=quatrefoil
+use 85
+use 85
+absent ChoirStep
+branch 02
+go -98.46 -16.28
+go -90.97 -16.28
+go -90.97 4.79
+go -94.06 4.79
+go -94.06 -9.71
+go -94.06 -12.1
+face 48 -107 -12.1
+shot swings
+go -95.45 -12.1
+bars -105.42 -12.1 2 @49=chandelier
+wait 34
+landed 31
+go -103.57 -12.17
+branch 1
+go -101.57 -13.36
+go -101.69 -6.34
+shot pew
+go -104.92 -6.34
+wait 49
+landed 31
+go -103.57 -6.34
+branch 012
+go -103.57 -17.26
+go -104.65 -17.26
+face 38 -104.65 -12.21
+shot loftglass
+use 80 @54=highleaf
+absent ChoirStep
+go -103.57 -17.26
+go -103.57 -11.31
+go -106.62 -9.46
+go -106.62 0
 go -110 0
 go -124 0
 shot apse
 face 47 -124 9.72
-go -128.455 3.04
-use 84 @46=quatrefoil
 go -122.515 3.04
 use 84
-go -125.485 3.04
 use 84
 go -119.545 3.04
-use 84
-use 84
-go -122.515 3.04
-use 84
-go -128.455 3.04
 use 84
 use 84 @57=rose
 check ChoirStep
@@ -276,17 +393,81 @@ go 39 0
 go 50 0
 go 68 0
 face 47 68 9.72
-go 65.030 3.04
-use 84 @46=boar
-go 68.000 3.04
-use 84
-go 70.970 3.04
-use 84
-go 65.030 3.04
-use 84
-go 68.000 3.04
-use 84 @57=boar2
+shot boar
+go 64 0
+go 64 0.84
+face 39 64 9
+use 20
+hold 223 64 12 @130=hoist
+use 22
+check MewsHoist
+absent BoarScreen
+go 64 0
+go 75.47 0
+go 75.47 13
+go 73 17.25
+shot stable
+fight 625 @112=horseguard
+go 72.05 24.17
+go 74.22 29.96
+go 74.22 31.45
+fight 577 @114=stall
+go 74.22 34.49
+go 70.84 34.42
+go 70.83 36.04
+go 68.19 36.04
+go 68 31.45
+go 66.27 30.64
+go 66.27 28
+go 64.21 28
+face 43 61 28
+shot tack
+use 20
+hold 298 73 28 @162=draw
+use 27
+check MewsSaddle
+absent BoarScreen
+go 69.36 31.63
+go 69.36 36.39
+go 72.89 36.39
+wait 36
+landed 29.34
+go 73.52 36.39
+go 73.52 32
+go 72.51 28.47
+go 72.51 30.38
+go 73.03 30.38
+face 44 78 30.38
+shot barn
+use 20
+hold 181 82 30.38
+use 24
+go 76.51 28.54
+go 77.92 28.54
+go 77.92 29.18
+face 42 77.92 36
+use 20
+hold 234 77.92 39 @170=hayloft
+use 25
+check MewsLoft
+go 77.92 31.68
+go 75.22 31.68
+go 75.22 36.39
+go 72.32 36.39
+go 69.08 36.39
+wait 51
+wait 42 dive
+wait 39
+landed 24
 check BoarScreen
+go 69.25 29.19
+go 69.25 20.4
+go 71.63 18.75
+go 75.45 13.82
+go 75.45 0
+go 68 0
+face 53 68 8
+shot boar2
 go 68 0
 go 85 0
 go 114 0
@@ -356,10 +537,50 @@ go 48 45
 go 48 24
 go 48 8
 go 48 0
+branch 0
 go 34 0
 go 19 0
 go 4 0
 branch 2
+# Take the covered route around the postern.
+go 68 0
+go 68 -18
+go 68 -40
+go 52.17 -40
+go 52 -35
+shot watchbay
+go 52 -26.12
+go 43.62 -26.1
+shot timber
+go 35.4 -26.12
+go 26 -26.12
+go 26 -35.11
+go 26 -40
+shot reclaim
+go 0 -40
+go -24 -40
+go -30.41 -40
+go -30.41 -49.35
+shot yard
+go -46.21 -49.4
+go -46.21 -43
+fight 512 @118=wallhunt
+go -49 -40
+go -68 -40
+go -68 -16
+go -68 0
+go -48 0
+go -34.26 1.5
+use 235 @133=portcullis
+check DeckWest
+wait 141
+go -19 0
+go -6 0
+go 0 0
+go 6.17 -1.54
+use 264 @194=turnback
+check DeckEast
+wait 120
 go 0 0
 go 0 -15.1
 shot stairwell
@@ -392,18 +613,66 @@ use 177 @119=ratchet
 check BenchOne
 absent RatchetDoor
 go 0 62
-go 0 70.5
+go 0 69.72
 check RatchetDoor
-go 3.95 71.56
-use 125
+go -0.74 69.72
+shot wagon
+jump -2.64 69.72
+wait 28
+landed 25.071
+go -3.10 69.72
+jump -5.86 69.72 @24=rostrum
+wait 44
+landed 26.91
+go -8.03 71.78
+use 125 @90=lioness
 check BenchTwo
-go 0 71
 go -6 75
+go -6 78.4
+wait 56
 go -6 87
 shot parapet
-go -6 101.3
-go 0 101.3
-go 0 117
+go -6 98.89
+shot well
+branch 02
+go 0 98.89
+go 0 100.04
+miss
+go 0 104.23
+wait 88
+landed 26.28
+shot feathers
+go 0 100.39
+wait 87
+landed 32.5
+go 0 98.96
+go 0 100.04
+branch 02
+shot takeoff
+wait 161
+shot merlin
+swing 0 112.99 @46=jess
+wait 23
+landed 32.5
+go 0 117.45 @58=trellis
+wait 41
+landed 41
+go 0 120
+branch 1
+go -10.61 99.48
+shot patrol
+fight 522 @82=falconguard
+go -16.71 99.48
+go -26 99.48
+go -26 105.13
+shot blue
+go -7 105.13
+go -7 107.74
+shot missing
+jump -7 113.17
+go -7 123.97
+go 0 123.97
+branch 012
 go 0 128
 shot vane
 face 47 0 137.72

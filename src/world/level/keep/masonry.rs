@@ -115,7 +115,7 @@ pub(super) fn grille(b: &mut Builder, p: Vec3, d: Vec3, w: f32, flag: Flag, c: V
         solid(b, Mat::Stone, p + Y * 4.62, h + Y * 5.74, IVORY);
         for (i, y) in [0.334, 1.454, 5.43, 8.83].into_iter().enumerate() {
             let band = p + Y * y;
-            if y < 2. {
+            if y < 2. || (flag == BenchTwo && i == 2) {
                 painted(
                     b,
                     Mat::StoneDeep,
@@ -151,7 +151,32 @@ pub(super) fn grille(b: &mut Builder, p: Vec3, d: Vec3, w: f32, flag: Flag, c: V
                 side.abs() * (half + 0.093) + d.abs() * 2.492 + Y * h,
                 IVORY,
             );
-            let cap = q + Y * 5.197;
+            // The lion's dais puts the usual coping within a single
+            // jump. Carry both jambs up to the deep lintel here.
+            let rise = if flag == BenchTwo { 4.857 } else { 0. };
+            if rise > 0. {
+                solid(
+                    b,
+                    Mat::Stone,
+                    q + Y * 7.412,
+                    side.abs() * (half + 0.141) + d.abs() * 2.561 + Y * 2.48,
+                    IVORY,
+                );
+                for j in [-1., 1.] {
+                    let face = q + d * j * 2.578 + Y * 6.828;
+                    let g = b.buf(Mat::Gold, face);
+                    for k in [-1., 1.] {
+                        let start = face + side * k * 0.596;
+                        g.tube(
+                            &[start, start + Y * 0.764, face + Y * 1.406],
+                            0.082,
+                            0.086,
+                            7,
+                        );
+                    }
+                }
+            }
+            let cap = q + Y * (5.197 + rise);
             solid(
                 b,
                 Mat::Stone,
