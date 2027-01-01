@@ -7,6 +7,39 @@ use std::{env, fs, path::PathBuf};
 mod review;
 mod reel;
 
+// A route with alternatives can reuse whole stretches of normal inputs.
+// Keep source line numbers so a failure still points at the command in
+// the checked-in file, even on a second visit to the same landing.
+fn itinerary(route: &str, suns: u32) -> Vec<(usize, &str)> {
+    let mut paths = std::collections::BTreeMap::new();
+    let mut parts = std::collections::BTreeMap::new();
+    let mut here = None;
+    for (line, raw) in route.lines().enumerate() {
+        let mut words = raw.split('#').next().unwrap().split_whitespace();
+        match words.next() {
+            Some("tour") => {
+                let name = words.next().expect("tour name");
+                assert!(paths.insert(name, words.collect::<Vec<_>>()).is_none(), "duplicate tour {name}");
+            }
+            Some("part") => {
+                let name = words.next().expect("part name");
+                assert!(parts.insert(name, Vec::new()).is_none(), "duplicate part {name}");
+                here = Some(name);
+            }
+            _ => if let Some(name) = here { parts.get_mut(name).unwrap().push((line, raw)); },
+        }
+    }
+    if paths.is_empty() { return route.lines().enumerate().collect(); }
+    let name = env::var("TOUR").unwrap_or_else(|_|suns.to_string());
+    let order = paths.get(name.as_str()).unwrap_or_else(||panic!("unknown tour {name}"));
+    let mut commands = vec![];
+    for part in order {
+        let block = parts.get(*part).unwrap_or_else(||panic!("missing part {part}"));
+        commands.extend(block.iter().copied());
+    }
+    commands
+}
+
 #[test]
 #[ignore = "full GPU and combat replay"]
 fn bot_marenza_voyage() { voyage(Chapter::Harbour, "02"); }
@@ -158,7 +191,7 @@ fn voyage(chapter:Chapter, sheet:&str) {
     let suns: u32 = env::var("SUNS").unwrap_or_else(|_| "0".into()).parse().unwrap();
     assert!(suns <= g.world.secrets());
     let mut skip = false;
-    for (line, raw) in route.lines().enumerate() {
+    for (line, raw) in itinerary(&route, suns) {
         let text = raw.split('#').next().unwrap().trim();
         if text.is_empty() {
             continue;

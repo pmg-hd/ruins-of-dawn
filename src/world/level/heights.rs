@@ -6,12 +6,10 @@ use crate::{
     world::{
         UseKind,
         physics::Surface,
-        terrain::Island,
     },
 };
 use std::collections::BTreeSet;
 const Y: Vec3 = Vec3::Y;
-const X: Vec3 = Vec3::X;
 const Z: Vec3 = Vec3::Z;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -173,58 +171,6 @@ pub(super) fn device(
     );
 }
 
-pub(super) fn terrace(b: &mut Builder, p: Vec3, dir: Vec3, seed: u32, cover: bool, green: bool) {
-    let mut g = super::shapes::Buf::default();
-    g.tint = if green {
-        vec3(0.65, 0.79, 0.59)
-    } else {
-        vec3(0.89, 0.93, 1.)
-    };
-    g.lathe(
-        Frame3::at(p),
-        &[
-            (12., -p.y - 30.),
-            (14., -9.),
-            (17., -2.),
-            (16., 0.),
-            (0., 0.),
-        ],
-        24,
-        false,
-    );
-    b.mesh_hull(&g, Surface::Stone);
-    b.buf(
-        if green {
-            Mat::Rock
-        } else {
-            Mat::Marble
-        },
-        p,
-    )
-    // Recess the masonry slightly under the deck and the moored car.
-    .append(&g, Mat4::from_translation(-Y * 0.027));
-    b.checkpoint_after(p, dir_yaw(dir), Aabb::around(p, vec3(9., 1., 9.)), None);
-    if green || cover {
-        let bed = Island {
-            depth: 1.1,
-            bumps: 0.07,
-            grass: 0.63,
-            seed: seed as f32,
-            ..Default::default()
-        };
-        for sign in [-1., 1.] {
-            let mut bed = bed.clone();
-            let bed_height = 0.13;
-            let q = p + vec3(sign * 8., bed_height, -6.);
-            bed.discs.push((q, 4.5));
-            if cover {
-                bed.thickets.push((vec2(q.x, q.z), 2.5));
-            }
-            super::cliffs::finish_island(b, &bed, 2);
-        }
-    }
-}
-
 pub(super) fn span(b: &mut Builder, a: Vec3, c: Vec3, width: f32, mat: Mat, lock: Option<Flag>) {
     deck(b, a, c, width, mat, lock);
     b.leg(Move::Walk, a, c);
@@ -337,84 +283,6 @@ pub(super) fn crossing(b: &mut Builder, p: Vec3, dir: Vec3) {
         None,
     );
     b.leg(Move::Swing, p - dir * 5.3, p + dir * 5.3);
-}
-
-pub(super) fn inlet(b: &mut Builder, p: Vec3, sign: f32, well: bool) {
-    let bank_wall = |b: &mut Builder, mat, lo: Vec3, hi: Vec3| b.solid(mat, lo.min(hi), hi.max(lo));
-    let bank = |x: f32, y, z| vec3(x * sign, y, z);
-    let lo = p + bank(14., -5., -5.);
-    let hi = p + bank(31., -0.36, 5.);
-    bank_wall(b, Mat::Stone, lo - Y, hi.with_y(lo.y));
-    if well {
-        let mut m = Model::new();
-        let mut corners = [
-            vec3(lo.x, hi.y, hi.z),
-            hi,
-            vec3(hi.x, hi.y, lo.z),
-            lo.with_y(hi.y),
-        ];
-        if sign < 0. {
-            corners.reverse();
-        }
-        buf(&mut m, Mat::Water).quad(corners, Y, [[4.64, 0.]; 4], [1.; 4]);
-        let id = b.model(m);
-        b.level.well = Some((b.level.pools.len(), id));
-    } else {
-        b.water_rect(
-            vec2(lo.x.min(hi.x), lo.z),
-            vec2(lo.x.max(hi.x), hi.z),
-            hi.y,
-            4.64,
-        );
-    }
-    b.level.pools.push(Aabb::new(lo - Y * 0.1, hi));
-    bank_wall(
-        b,
-        Mat::Stone,
-        p + bank(21., -2., -5.),
-        p + bank(22., 4., 5.),
-    );
-    for z in [-5.5, 5.5] {
-        let q = p + Z * z;
-        bank_wall(
-            b,
-            Mat::Rock,
-            q + bank(14., -6., -0.5),
-            q + bank(36., 1.9, 0.5),
-        );
-    }
-    span(
-        b,
-        p + X * sign * 16.,
-        if well && sign < 0. {
-            p + bank(20.28, -3.1, 0.)
-        } else {
-            p + bank(19.45, -2.35, 0.)
-        },
-        8.,
-        Mat::Stone,
-        None,
-    );
-    span(
-        b,
-        p + X * sign * 22.6 - Y * 4.5,
-        p + X * sign * 31.,
-        8.,
-        Mat::Stone,
-        None,
-    );
-    bank_wall(
-        b,
-        Mat::Stone,
-        p + bank(31., -6., -5.),
-        p + bank(38., 0., 5.),
-    );
-    bank_wall(
-        b,
-        Mat::Stone,
-        p + bank(14., -6., -5.),
-        p + bank(16., 0., 5.),
-    );
 }
 
 // Visible mechanical parts. Their angles follow the same persistent

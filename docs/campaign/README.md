@@ -10,7 +10,7 @@ This edition replaces the old compact 36 m grid, chapter times and route orders.
 
 The proposal catalog covers eleven pins. The game retains a twelfth pin for the Court and keeps [Kaia's home](Kaia-home.md) outside the selector. Numbers are survey IDs. Keep the save names below. The starter catalogs under locales are reference text. The shipped translations live under assets/i18n, with es.json for Argentina. Only implemented destinations can start a trip.
 
-[Controller reviews](routes/README.md) include [Marenza](routes/02.md) and the [new Necropolis survey](routes/03.md). The existing review keys in campaign.json continue to select their tests. Treat design distances as targets. Record human results under qa separately.
+[Controller reviews](routes/README.md) include [Marenza](routes/02.md) and the [new Necropolis survey](routes/03.md). The existing review keys in campaign.json continue to select their tests. Distances describe the shortest legal sequence of sector centres projected in plan. They exclude detours and most movement within a room. Record human results under qa separately.
 
 ## Reading the story out of order
 
@@ -26,10 +26,10 @@ The chapter cards locate an event in Kaia's life. The player chooses the order i
 | `pass` · 04 · The Thawing Choir | Turn the four elbows, repair a linked loom and balance two interdependent bellows above the hot spring. | Ride the cable to the chimes. Sort four bells and call the white crane. Two little suns. |
 | `lagoon` · 05 · Houses of Air | Exchange the shoals, follow a broken score, recover air at customs and route a pearl through a tilted lock. | Align the lighthouse, leap across the breakwater and call the whale with the keeper’s horn. Two little suns. |
 | `mine` · 06 · The Last Ore Train | Weigh five skips, cut the key, dive through the sump and rebuild the ore train. Read the rear signals in the silver. | Use the freight car or the trestle. Bring the steam needle to three marks and board the moving engine. Two little suns. |
-| `keep` · 07 · The Castle That Turns | Call the rotating oak span from either court. Open both shields, ratchet the bench through the gallery and dock the falcon. | Take the ivory rook and swing out through the breach. |
-| `basalt` · 08 · Black Glass Island | Fill the header tank, fit the rib and quench three plates. | Cross the causeway and take the black glass lens to the launch. Two little suns. |
+| `keep` · 07 · The Castle That Turns | Restore two heraldic houses in either order. Turn the oak bridge, traverse the crypt and dock the falcon. | Seat the ivory rook on two crowns and turn the coronation hall out to sea. Two little suns. |
+| `basalt` · 08 · Black Glass Island | Split the brine, fit the rib and cast three bridges. Divert the sea and move the three brake discs. | Take the black glass lens across the caldera in the cable car. Two little suns. Two little suns. |
 | `orrery` · 09 · The Sky in Pieces | Measure four units of water, lock the crescent and aim the two mirrors. | Read the score, seat the weights and line up the bird. Cross the rising disks and fly the astrolabe home. Two little suns. |
-| `roots` · 10 · The City Under Roots | Any two of the water, wind and garden wards can power the archive. | The third service opens the globe alcove. Take the city seal and confirm departure at the well. Two little suns. |
+| `roots` · 10 · The City Under Roots | Any two of the water, wind and garden wards can power the archive. | The third hand powers the globe. Read the three names, flood the well and return the city seal to the flower for the climb to daylight. Two little suns. |
 
 **Continuity checks**
 
@@ -59,10 +59,10 @@ Run `python validate.py`, `python validate_world.py` and `python validate_layout
 | [04 · The Thawing Choir](levels/04.md) | High pass / alpine thaw | 14 | 856 m | 56 m |
 | [05 · Houses of Air](levels/05.md) | Drowned harbor / tidal limestone | 14 | 973 m | 25 m |
 | [06 · The Last Ore Train](levels/06.md) | Copper gorge / broken strata | 14 | 990 m | 35 m |
-| [07 · The Castle That Turns](levels/07.md) | Sea cliffs / split limestone keep | 14 | 2,217 m | 57 m |
-| [08 · Black Glass Island](levels/08.md) | Ash coast / basalt terraces | 14 | 1,932 m | 101 m |
+| [07 · The Castle That Turns](levels/07.md) | Sea cliffs / split limestone keep | 14 | 1,007 m | 40 m |
+| [08 · Black Glass Island](levels/08.md) | Ash coast / basalt terraces | 14 | 1,073 m | 54 m |
 | [09 · The Sky in Pieces](levels/09.md) | Cloud ridge / mirrored terraces | 14 | 785 m | 54 m |
-| [10 · The City Under Roots](levels/10.md) | Buried canopy / karst megacity | 14 | 1,746 m | 93 m |
+| [10 · The City Under Roots](levels/10.md) | Buried canopy / karst megacity | 14 | 905 m | 75 m |
 
 ## Reading the plates
 

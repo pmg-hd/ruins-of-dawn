@@ -581,7 +581,7 @@ impl Game {
             f.player_pos = xf.transform_point3(self.player.pos);
             // Pollen, exhaust and the eruption are emitted in world space,
             // so they keep their positions through the final journey.
-            if !matches!(self.world.chapter(), Chapter::Canopy | Chapter::Mine | Chapter::Basalt) {
+            if !matches!(self.world.chapter(), Chapter::Canopy | Chapter::Mine | Chapter::Basalt | Chapter::Roots) {
                 f.particles.clear();
             }
             return f;

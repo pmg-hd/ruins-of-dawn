@@ -1,401 +1,666 @@
-# Movement, interaction and combat only. SUNS selects the route.
-wait 180
-branch 0
-# AB
-go 314.40 -27.20
-go 314.80 0.60
-go 315.20 28.40
-go 315.60 56.20
-go 316.00 84.00
-# BL
-go 298.60 104.60
-go 281.20 125.20
-go 263.80 145.80
-go 246.40 166.40
-go 229.00 187.00
-go 229.00 191.25
-use 80
-check Vine
-go 229.00 187.00
-# LE
-go 246.80 203.77
-go 264.61 220.54
-swing 274.00 229.38
-go 285.36 240.08
-swing 294.75 248.93
-go 315.00 268.00
-go 319.25 268.00
-use 80
-check Basket
-go 315.00 268.00
-go 310.75 268.00
-use 80
-check GardenRoot
-go 315.00 268.00
-# EB
-go 315.17 237.33
-go 315.33 206.67
-go 315.50 176.00
-go 315.67 145.33
-go 315.83 114.67
-go 316.00 84.00
-fight 490
-go 316.00 84.00
-# BK
-go 343.67 69.83
-go 371.33 55.67
-go 399.00 41.50
-go 426.67 27.33
-go 454.33 13.17
-go 482.00 -1.00
-go 482.00 -5.25
-use 80
-check Duct
-go 482.00 -1.00
-# KD
-go 500.40 19.80
-go 518.80 40.60
-go 537.20 61.40
-go 555.60 82.20
-go 574.00 103.00
-go 578.25 103.00
-use 80
-check Inlet
-go 574.00 103.00
-go 574.00 107.25
-use 80
-check Outlet
-go 574.00 103.00
-go 574.00 98.75
-use 80
-check Fan
-go 574.00 103.00
-# DN
-go 564.54 125.23
-go 555.08 147.46
-go 545.62 169.69
-go 536.16 191.93
-swing 531.11 203.80
-go 522.55 223.90
-go 514.00 244.00
-go 518.25 244.00
-use 80
-check WindPath
-go 514.00 244.00
-# NF
-go 491.50 264.88
-go 469.00 285.75
-go 446.50 306.62
-go 424.00 327.50
-go 401.50 348.38
-go 379.00 369.25
-go 356.50 390.12
-go 334.00 411.00
-check ArchivePower
-absent AllWards
-go 334.00 415.25
-use 80
-check Brake
-go 334.00 411.00
-# FG
-go 363.11 406.92
-go 392.23 402.83
-go 421.34 398.75
-go 450.45 394.67
-go 479.57 390.58
-swing 492.34 388.79
-go 523.67 384.39
-go 555.00 380.00
-go 555.00 384.25
-use 80
-go 555.00 380.00
-absent LeafStone
-go 555.00 375.75
-use 80
-check Wave
-go 555.00 380.00
-go 555.00 384.25
-use 80
-check LeafStone
-go 555.00 380.00
-go 559.25 386.00
-use 80
-check NamesLift
-go 555.00 380.00
-# GO
-go 584.75 383.00
-go 614.50 386.00
-go 644.25 389.00
-go 674.00 392.00
-go 674.00 396.25
-use 80
-check Sleeve
-go 674.00 392.00
-go 678.25 392.00
-use 80
-check WellCap
-go 674.00 392.00
-# OH
-go 682.50 367.75
-go 691.00 343.50
-go 699.50 319.25
-go 708.00 295.00
-go 708.00 299.25
-use 80
-check CitySeal
-go 708.00 295.00
-branch 12
-# AB
-go 314.40 -27.20
-go 314.80 0.60
-go 315.20 28.40
-go 315.60 56.20
-go 316.00 84.00
-# BJ
-go 289.17 73.17
-go 262.33 62.33
-go 235.50 51.50
-go 208.67 40.67
-go 181.83 29.83
-go 155.00 19.00
-go 155.00 14.75
-use 80
-check CanalPaddle
-go 155.00 19.00
-# JC
-go 135.20 40.40
-go 115.40 61.80
-go 95.60 83.20
-go 75.80 104.60
-go 56.00 126.00
-go 37.00 126.00
-dive 30.00 126.00
-wait 110
-go 24.00 126.00
-go 22.75 126.00
-use 80
-check FlourGate
-go 27.00 126.00
-dive 35.50 126.00
-wait 110
-go 41.00 126.00
-go 56.00 126.00
-go 56.00 121.75
-use 80
-check Mill
-go 56.00 126.00
-# CM
-go 61.57 157.14
-go 67.14 188.29
-go 72.71 219.43
-go 78.29 250.57
-go 83.86 281.71
-go 89.43 312.86
-go 95.00 344.00
-go 90.75 344.00
-use 80
-check WheelPath
-go 95.00 344.00
-# MC
-go 89.43 312.86
-go 83.86 281.71
-go 78.29 250.57
-go 72.71 219.43
-go 67.14 188.29
-go 61.57 157.14
-go 56.00 126.00
-# CB
-go 84.89 121.33
-go 113.78 116.67
-go 142.67 112.00
-go 171.56 107.33
-go 200.44 102.67
-go 229.33 98.00
-go 258.22 93.33
-go 287.11 88.67
-go 316.00 84.00
-fight 490
-go 316.00 84.00
-# BK
-go 343.67 69.83
-go 371.33 55.67
-go 399.00 41.50
-go 426.67 27.33
-go 454.33 13.17
-go 482.00 -1.00
-go 482.00 -5.25
-use 80
-check Duct
-go 482.00 -1.00
-# KD
-go 500.40 19.80
-go 518.80 40.60
-go 537.20 61.40
-go 555.60 82.20
-go 574.00 103.00
-go 578.25 103.00
-use 80
-check Inlet
-go 574.00 103.00
-go 574.00 107.25
-use 80
-check Outlet
-go 574.00 103.00
-go 574.00 98.75
-use 80
-check Fan
-go 574.00 103.00
-# DN
-go 564.54 125.23
-go 555.08 147.46
-go 545.62 169.69
-go 536.16 191.93
-swing 531.11 203.80
-go 522.55 223.90
-go 514.00 244.00
-go 518.25 244.00
-use 80
-check WindPath
-go 514.00 244.00
-# NF
-go 491.50 264.88
-go 469.00 285.75
-go 446.50 306.62
-go 424.00 327.50
-go 401.50 348.38
-go 379.00 369.25
-go 356.50 390.12
-go 334.00 411.00
-check ArchivePower
-absent AllWards
-go 334.00 415.25
-use 80
-check Brake
-go 334.00 411.00
-# FG
-go 363.11 406.92
-go 392.23 402.83
-go 421.34 398.75
-go 450.45 394.67
-go 479.57 390.58
-swing 492.34 388.79
-go 523.67 384.39
-go 555.00 380.00
-go 555.00 384.25
-use 80
-go 555.00 380.00
-absent LeafStone
-go 555.00 375.75
-use 80
-check Wave
-go 555.00 380.00
-go 555.00 384.25
-use 80
-check LeafStone
-go 555.00 380.00
-go 559.25 386.00
-use 80
-check NamesLift
-go 555.00 380.00
-# GB
-go 535.08 355.33
-go 515.17 330.67
-go 495.25 306.00
-go 475.33 281.33
-go 455.42 256.67
-go 435.50 232.00
-go 415.58 207.33
-go 395.67 182.67
-go 375.75 158.00
-go 355.83 133.33
-go 335.92 108.67
-go 316.00 84.00
-# BL
-go 298.60 104.60
-go 281.20 125.20
-go 263.80 145.80
-go 246.40 166.40
-go 229.00 187.00
-go 229.00 191.25
-use 80
-check Vine
-go 229.00 187.00
-# LE
-go 246.80 203.77
-go 264.61 220.54
-swing 274.00 229.38
-go 285.36 240.08
-swing 294.75 248.93
-go 315.00 268.00
-go 319.25 268.00
-use 80
-check Basket
-go 315.00 268.00
-go 310.75 268.00
-use 80
-check GardenRoot
-go 315.00 268.00
-# EF
-go 318.80 296.60
-go 322.60 325.20
-go 326.40 353.80
-go 330.20 382.40
-go 334.00 411.00
-check AllWards
-shot archive
-go 339.00 417.00
-go 338.00 418.00
-go 336.00 420.00
-go 334.00 422.25
-use 80
-check Globe
-go 340.00 422.00
-go 340.00 417.00
-go 334.00 411.00
-# FG
-go 363.11 406.92
-go 392.23 402.83
-go 421.34 398.75
-go 450.45 394.67
-go 479.57 390.58
-swing 492.34 388.79
-go 523.67 384.39
-go 555.00 380.00
-# GO
-go 584.75 383.00
-go 614.50 386.00
-go 644.25 389.00
-go 674.00 392.00
-go 674.00 396.25
-use 80
-check Sleeve
-go 674.00 392.00
-go 678.25 392.00
-use 80
-check WellCap
-go 674.00 392.00
-# OH
-go 682.50 367.75
-go 691.00 343.50
-go 699.50 319.25
-go 708.00 295.00
-go 708.00 299.25
-use 80
-check CitySeal
-go 708.00 295.00
-branch 2
-wait 330
-go 727.00 295.00
-dive 734.00 295.00
-wait 110
-go 740.00 295.00
-go 742.00 295.00
-go 737.00 295.00
-dive 728.50 295.00
-wait 110
-go 723.00 295.00
-go 708.00 295.00
+# Two services in any order. The late visit returns after the well.
+tour 0 intro garden seed_lift second wind wind_archive archive pair press three_names weights well dry flower
+tour 1 intro water mill_lift second garden orchard_archive archive pair press three_names weights well niche flower
+tour 2 intro wind wind_lift second water water_archive archive pair press three_names weights well late garden orchard_archive globe again niche flower
+tour EM intro garden seed_lift second water water_archive archive pair press three_names weights well dry flower
+tour NE intro wind wind_lift second garden orchard_archive archive pair press three_names weights well dry flower
+tour MN intro water mill_lift second wind wind_archive archive pair press three_names weights well dry flower
+tour market intro garden seed_lift second wind wind_archive archive pair press three_names weights well late water water_archive globe again niche flower
+tour tower intro garden seed_lift second water water_archive archive pair press three_names weights well late wind wind_archive globe again niche flower
+tour before intro water mill_lift second garden seed_lift wind wind_archive archive press turn_back globe three_names weights well niche flower
+
+part intro
+# The two intact cups tip into the same well.
+wait 214
+shot stair
+go 0 -73
+fight 512 @48=scout
+go 0 -64
+shot brink
+miss
+go 0 -62
+wait 124
+landed 24.77
+shot drain
+go 0 -64.01
+wait 108
+landed 31
+go 0 -64.82
+go 0 -64
 branch 012
-shot well
-go 701.00 295.00
-use 90
+jump 0 -58.47
+go 0 -54
+go -6.32 -54
+go -6.32 -51
+jump -6.32 -45.71
+go -6.32 -34
+shot palms
+go -6.32 -16
+go 0 0
+face 159 0 35
+shot forum
+
+part garden
+# Climb the shady side on the late return.
+branch 01
+go 14.443 13
+go 14.443 28
+shot shade
+go 14.443 45
+go 14.443 60
+go 10 65
+shot papyrus
+go 0 65
+branch 2
+go -14.531 12
+go -14.531 30
+go -14.531 35
+shot hollow
+jump -14.531 40.45
+go -14.531 55
+go -13.61 64
+fight 532 @48=silk
+go 0 64
+branch 012
+go 0 67
+face 61 0 75
+shot nursery
+go -3.06 70.11
+use 88
+absent Vine
+go 0 70.11
+use 119 @55=cradle
+check Vine
+go 0 77
+go 0 95
+face 61 24 95
+shot bough
+go 9 95
+go 32 95
+go 56 95
+face 59 56 126
+shot spring
+go 56 111
+jump 56 116.45
+go 56 132
+go 49.45 132
+shot seedring
+swing 36.51 132
+go 29.44 132
+shot branch
+swing 16.52 132
+go 16.82 126.17
+go 14.06 126.17
+go 14.06 128.12
+use 110 @98=basket
+check Basket
+go 14.06 126.2
+go 7 126.2
+go 0 132
+face 64 0 145
+shot orchard
+go 0 135.12
+use 96
+absent GardenRoot
+go 6.12 135.12
+use 98
+go 3.06 135.12
+use 96 @53=roll
+go -3.06 135.12
+use 96
+go 3.06 135.12
+use 96 @53=corner
+go -3.06 135.12
+use 96
+go -6.12 135.12
+use 96 @53=stem
+go 0 135.12
+use 96
+go -6.12 135.12
+use 168 @121=greenhand
+check GardenRoot
+go 0 132
+
+part seed_lift
+go -17 130
+go -29 130
+go -29 121
+shot basketlift
+go -29 115
+wait 594 @244=greenride
+landed 20
+go -29 16
+go -13 16
+
+part water
+go 12 -10
+go 24 -10
+shot stream
+go 43 -10
+go 43 -26
+go 43 -43
+face 55 65 -43
+shot cloth
+go 57 -43
+fight 568 @48=dyer
+go 67 -43
+face 65 67 -30
+shot canal
+go 63.94 -39.88
+use 96 @53=first
+go 63.94 -39.88
+use 96
+go 67 -39.88
+use 96 @53=beak
+go 67 -39.88
+use 96
+go 67 -39.88
+use 96 @53=waterway
+go 70.06 -39.88
+use 168 @121=drops
+check CanalPaddle
+go 67 -43
+go 81 -43
+go 97 -43
+go 114 -43
+go 126 -43
+face 72 126 -24
+shot bakery
+go 126 -34
+wait 110
+shot lip
+dive 126 -23.28 @152=oven
+wait 178
+go 126 -14.87
+wait 128
+shot wheel
+go 126 -6
+go 126 1
+go 136.04 1
+use 129 @74=flour
+check FlourGate
+go 126 1
+go 126 7.12
+use 114 @57=tooth
+absent Mill
+use 124 @57=clutch
+check Mill
+go 126 4
+go 136.35 4
+go 136.35 17
+go 136.35 33
+face 45 136.35 52
+shot outer
+go 136.35 54
+go 146.52 54
+go 146.52 25
+face 67 126 25
+shot silo
+go 155.08 25
+go 155.08 40
+jump 155.08 45.73
+go 155.08 67
+go 139 67
+go 130 67
+fight 572 @48=lockguard
+go 126 67
+face 61 126 80
+shot sluice
+go 121.41 70.12
+use 96 @53=sluices
+go 121.41 70.12
+use 96
+go 124.47 70.12
+use 96
+go 124.47 70.12
+use 96 @53=tanks
+go 124.47 70.12
+use 96
+go 127.53 70.12
+use 96
+go 127.53 70.12
+use 96 @53=spray
+go 130.59 70.12
+use 168 @121=bluehand
+check WheelPath
+go 126 67
+
+part mill_lift
+go 141 67
+go 155.08 67
+go 155.08 45.18
+jump 155.08 39.64
+go 155.08 25
+go 146.52 25
+go 146.52 54
+go 136.35 54
+go 136.35 32
+go 136.35 12
+go 136.35 4.39
+go 118 4.39
+shot cage
+go 108 4.39
+wait 572 @235=blueride
+landed 20
+go 13 4.39
+
+part wind
+go -12 -10
+go -22 -10
+shot call
+go -43.7 -10
+go -43.7 -20
+jump -43.7 -25.47
+go -43.7 -43
+face 71 -67 -43
+shot trade
+go -57 -43
+fight 573 @48=keeper
+go -67 -43
+face 64 -67 -28
+shot kites
+go -73.12 -39.89
+use 92
+absent Duct
+go -70.06 -39.89
+use 97 @56=slack
+go -63.94 -39.89
+use 122 @53=sail
+check Duct
+go -67 -43
+go -81 -43
+go -97 -43
+go -115 -43
+go -126 -43
+go -126 -30.18
+shot crosswind
+swing -126 -17.54
+go -126 4
+face 59 -126 16
+shot hollowtower
+go -122.94 7.12
+use 115 @46=intake
+check Inlet
+go -126 4
+go -126 -4
+go -141 -4
+go -157 -4
+go -157 11
+go -143 11
+face 65 -143 20
+shot loft
+go -146.06 14.11
+use 119 @61=outlet
+check Outlet
+go -139.42 13.89
+go -139.42 24.77
+shot axle
+swing -139.42 37.52
+go -143 43
+go -143 45.24
+use 129 @58=fan
+check Fan
+go -143 43
+go -128 43
+go -113.48 43
+go -113.48 68
+face 61 -125 76
+shot reedwalk
+go -117 67
+fight 571 @48=pipeguard
+go -126 67
+face 87 -126 81
+shot organ
+go -121.41 70.12
+use 96 @53=fork
+go -124.47 70.12
+use 96
+go -127.53 70.12
+use 96 @53=pipes
+go -130.59 70.12
+use 96
+go -124.47 70.12
+use 96
+go -127.53 70.12
+use 96 @53=four
+go -121.41 70.12
+use 96
+go -124.47 70.12
+use 96
+go -121.41 70.12
+use 168 @121=windhand
+check WindPath
+go -126 67
+
+part wind_lift
+go -113.48 67
+go -113.48 43
+go -139.42 43
+go -139.42 37.19
+swing -139.42 24.49
+go -139.42 12
+go -157 11
+go -157 -4
+go -126 -4
+go -126 4.39
+go -119 4.39
+shot bellcage
+go -108 4.39
+wait 591 @242=windride
+landed 20
+go -13 4.39
+
+part second
+go 0 6
+fight 577 @48=patrol
+go 0 0
+face 73 0 37
+shot another
+absent ArchivePower
+
+part orchard_archive
+go 10.5 132
+go 10.5 152
+shot leaves
+go 10.5 169
+go 10.5 183
+go 0 186
+
+part water_archive
+go 108 67
+shot freshet
+go 91 67
+go 91 80
+go 91 105
+go 91 111.09
+shot wash
+swing 91 123.74
+go 91 134.97
+shot terrace
+jump 91 140.41
+go 91 146
+go 79 146
+go 79 171
+go 79 196
+shot watergate
+go 62.18 196
+swing 49.51 196
+go 26 196
+go 12 196
+go 0 186
+
+part wind_archive
+go -126 69
+go -112 69
+shot sound
+go -97 69
+go -83 69
+go -83 90
+shot chimney
+jump -83 95.52
+go -83 108.79
+swing -83 121.59
+go -83 126
+shot air
+go -94 126
+go -94 152
+go -75 152
+go -75 169.97
+jump -75 175.45
+go -75 196
+face 62 -55 196
+shot ridge
+go -55.18 196
+swing -42.51 196
+go -18 196
+go -8 196
+go 0 186
+
+part archive
+fight 624 @48=scribe
+go 0 196
+face 65 0 209
+check ArchivePower
+
+part three_names
+go 0 219
+go 0 235
+face 67 0 245
+shot script
+go 3.06 238.12
+use 83
+absent Wave
+go -3.06 238.12
+use 96 @91=watername
+check Wave
+go 0 235
+go 18 235
+go 21.61 235
+face 57 43 235
+shot vault
+swing 34.29 235
+go 43 230
+face 56 43 245
+shot second
+go 46.06 233.12
+use 98 @92=leafname
+check LeafStone
+go 46.06 230
+go 53 233
+go 53 251
+go 53 255
+face 52 53 272
+shot names
+go 53 258.12
+use 121 @96=feathername
+check NamesLift
+go 53 255
+
+part weights
+go 35 255
+shot west
+go 14 255
+go -8 255
+fight 554 @48=watch
+go -18 255
+face 63 -18 268
+shot garden
+go -14.94 258.12
+use 96 @53=stone
+go -21.06 258.12
+use 96
+go -24.12 258.12
+use 96
+go -21.06 258.12
+use 96
+go -14.94 258.12
+use 96
+go -18 258.12
+use 96
+go -14.94 258.12
+use 96 @53=wellone
+go -24.12 258.12
+use 96
+go -21.06 258.12
+use 96
+go -24.12 258.12
+use 96
+go -21.06 258.12
+use 96 @53=welltwo
+go -18 258.12
+use 96
+go -14.94 258.12
+use 96
+go -18 258.12
+use 168 @121=wellthree
+check Sleeve
+go -18 255
+go -26 255
+go -26 267
+go -39 267
+face 59 -39 279
+shot counter
+go -39 268.14
+use 139 @53=lid
+shot headrace
+check WellCap
+go -39 267
+
+part well
+go -60.47 267
+go -60.47 255
+go -64 255
+shot rift
+jump -69.71 255
+go -80 255
+go -90 255
+face 74 -90 276
+shot still
+go -90 257.93
+use 125 @64=seal
+check CitySeal
+wait 99
+shot flood
+wait 111
+shot jaguar
+wait 91
+shot full
+go -90 255
+
+part late
+# Return from the well after raising the water and unlocking the archive.
+go -77 255
+go -69.33 255
+jump -63.37 255
+go -60.47 255
+go -60.47 267
+go -39 267
+go -26 267
+go -26 255
+go 0 255
+go 22 255
+go 37 255
+go 37 248
+shot liftnames
+go 37 242
+wait 1163 @576=above
+landed 20
+go 37 16
+go 13 16
+go 0 0
+shot lastward
+
+part globe
+go 0 196
+face 79 0 209
+check AllWards
+check Brake
+shot third
+go -17 196
+go -17 211
+face 67 -17 223
+shot map
+go -15.47 214.12
+use 96 @53=sky
+go -15.47 214.12
+use 96 @53=empty
+go -15.47 214.12
+use 96
+go -18.53 214.12
+use 168 @121=aligned
+check Globe
+go -17 211
+go -27 211
+go -35.11 211
+shot world
+suns 1
+go -17 211
+go -17 196
+go 3 196
+go 3 205
+go 0 205
+
+part again
+go 0 235
+go 21.61 235
+swing 34.29 235
+go 44 235
+go 53 235
+go 53 255
+go 25 255
+go 0 255
+go -26 255
+go -26 267
+go -39 267
+go -60.47 267
+go -60.47 255
+go -64 255
+jump -69.72 255
+go -90 255
+
+part niche
+go -95 255
+go -95 269.5
+wait 99
+shot float
+face 54 -112 269.5
+shot passage
+wait 121 dive
+shot down
+dive -115 269.5 @149=mosaic
+wait 345
+go -130 269.5
+face 96 -137.4 269.5
+shot fledgling
+go -133.24 269.5
+shot nest
+go -121 269.5
+go -116.36 269.5
+wait 178 dive
+dive -100.53 269.5 @167=home
+wait 342
+go -95.821 269.5
+go -95.821 280
+
+part dry
+go -78 255
+go -78 269
+face 62 -104 269.5
+shot stairs
+go -78 282
+go -90 282
+
+part flower
+go -90 282
+face 58 -90 290
+shot endbud
+use 118 @53=unfurl
+wait 117
+shot bloom
+wait 161
+shot reach
+wait 174
+shot light
+wait 191
+shot surface
+wait 96
+shot sunrise
+wait 131
+
+part pair
+absent AllWards
+
+part press
+shot archive
+go 0 198.75
+use 141 @53=brake
+check Brake
+go 3 198
+go 3 204
+go 0 205
+shot drum
+
+part turn_back
+# Return on the far side of the post, leaving the door behind.
+go 3 204
+go 3 196

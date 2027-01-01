@@ -310,6 +310,9 @@ impl World {
                 put(s.models[cage.model], self.state.traffic.platform(cage,i), Quat::IDENTITY);
             }
         }
+        if let Some(wards) = &self.level.wards {
+            wards.pose(&self.state.city,t,&self.state.flags,|id,p,q| put(s.models[id],p,q));
+        }
         if let Some(molds) = &self.level.molds {
             molds.pose(&self.state.kiln, t, &self.state.flags, |id, p, q| put(s.models[id], p, q));
         }
@@ -319,7 +322,7 @@ impl World {
         if let Some(port) = &self.level.shoal {
             port.draw(&self.state.tide, t, &self.state.flags, |id, p, q| put(s.models[id], p, q));
         }
-        if matches!(self.level.chapter, Chapter::Necropolis | Chapter::Pass | Chapter::Lagoon | Chapter::Mine | Chapter::Keep) {
+        if matches!(self.level.chapter, Chapter::Necropolis | Chapter::Pass | Chapter::Lagoon | Chapter::Mine | Chapter::Keep | Chapter::Roots | Chapter::Basalt) {
             let p = f.camera.eye;
             if let Some((i, b)) = self.level.pools.iter().enumerate().min_by(|(_,a), (_,b)| {
                 let gap = |box_: &super::build::Aabb| p.distance_squared(p.clamp(box_.lo, box_.hi));
@@ -481,6 +484,7 @@ impl World {
         let eye = f.camera.eye.lerp(f.player_pos, 0.7);
         let mut all: Vec<PointLight> = self.level.lamps.clone();
         self.state.kiln.lights(&mut all);
+        if self.level.wards.is_some() { self.state.city.lights(&mut all, &self.state.flags); }
         for (k, fire) in self.level.fires.iter().enumerate() {
             all.push(PointLight { pos: fire.pos + Vec3::Y * 0.4, color: fire.color * fire.light * flicker(f.time, k), radius: 8.0 * fire.size });
         }
@@ -498,6 +502,15 @@ impl World {
         }
         let eye = f.camera.eye;
         if self.level.chapter==Chapter::Necropolis { self.state.scales.wake(f); }
+        if let Some(wards) = &self.level.wards {
+            self.state.city.air(f, &self.state.flags);
+            wards.flow(self.state.well_time, t, |id, xf, w| {
+                if near(w.top, 90.) {
+                    f.draws.push(Draw::new(self.scene.models[id], xf));
+                    spray(&mut f.particles, &w, t, eye);
+                }
+            });
+        }
         if self.level.chapter == Chapter::Basalt { self.state.kiln.smoke(f, self.state.has(super::Flag::SprayShield)); }
         if self.level.chapter==Chapter::Canopy && self.state.has(super::Flag::BronzeSeed) {
             super::canopy::rain(f, &self.state.rain);

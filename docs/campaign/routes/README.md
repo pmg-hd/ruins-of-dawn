@@ -14,10 +14,10 @@ On desktop, run `cargo test --locked --lib bot_canopy_voyage -- --ignored --noca
 | [04](04.txt) | `bot_pass_voyage` | The hot spring comes first on the sheltered route. SUNS=1 starts at the loom. SUNS=2 returns on the cable with the chime and makes a round trip to the ice shelf. MISS=1 recovers after the broken span and a missed swing. | 2 |
 | [05](05.txt) | `bot_lagoon_voyage` | Trade fish, shift two caissons, play the missing note, lower customs and answer the whale. SUNS=1 reverses mistakes on the sign, the shells, the valves and the pearl. SUNS=2 takes the broken roof and the drain, doubles back to the mill and opens the beacon return. MISS=1 recovers at the tow line and the breakwater. | 2 |
 | [06](06.txt) | `bot_mine_voyage` | Weigh the skips, build the key and the rake, read the reflected signal and ride the locomotive into the tunnel. | 2 |
-| [07](07.txt) | `bot_keep_voyage` | The west and east approaches run in opposite orders. Pass under the tomb, ring the bell and cross the ratchet before moving the bench again. | 2 |
-| [08](08.txt) | `bot_basalt_voyage` | Quench after the third bell. The return tests recycling and takes the chimney and brine paths. | 2 |
+| [07](07.txt) | `bot_keep_voyage` | Solve the two houses in either order. Bring the oak bridge to the north stop, release the trolley and seat the rook on two crowns. MISS=1 tests the lower landing. | 2 |
+| [08](08.txt) | `bot_basalt_voyage` | Balance brine and hammer, cast the crossings, restore the shutters and ride out with the lens. SUNS=1 goes to the hammer first. SUNS=2 explores the shelf behind the spray and the cold cleft beside the comb. MISS=1 drops to the dyke. | 2 |
 | [09](09.txt) | `bot_orrery_voyage` | Balance both gauges, seat the moon, latch the mirrors, fit both counterweights, sight the bird and fly away. SUNS=1 and 2 reverse the transfer sequence. MISS=1 drops from the lens bracket, the roof, the moving car and the first disk. Recover on foot and call the car back. | 2 |
-| [10](10.txt) | `bot_roots_voyage` | Two services release the brake. The return restores the third district and explores the globe and the well. | 2 |
+| [10](10.txt) | `bot_roots_voyage` | Two services release the brake. SUNS=1 visits the well niche. SUNS=2 rides back after the flood for the orchard and the globe. MISS=1 recovers on the broken stair. | 2 |
 
 The new gardens and pass use the plan's sector anchors and gated links. The bridges, intakes and hoists use shared moving spans and controls. The necropolis links its chambers with the aqueduct, the lotus garden and the cistern below the pyramid. The design sheets remain the reference for bespoke machinery, wildlife and final art. These scripted runs exercise known solutions. Record timing, route discovery and landmark recall from first-time players separately under [QA](../qa/README.md).
 
@@ -35,9 +35,10 @@ The Windows controller runs below finished with zero deaths. Times are simulatio
 | 04 | 436.1 | 569.4 | 7.6 |
 | 05 | 500.0 | 699.5 | 9.2 |
 | 06 | 492.8 | 659.5 | 11.2 |
-| 08 | 496.2 | 538.3 | 2.3 |
+| 07 | 539.7 | 603.4 | 8.7 |
+| 08 | 687.9 | 796.4 | 7.9 |
 | 09 | 410.2 | 485.5 | 8.2 |
-| 10 | 440.2 | 843.4 | 3.6 |
+| 10 | 608.5 | 1036.3 | 12.9 |
 
 ## Quick checks
 
@@ -123,7 +124,21 @@ The roof test sweeps release ticks 18 through 125 at −15°, 0° and +15°. It 
 
 Run `python tools/check_level.py 04 --full` for [The Thawing Choir](../levels/04.md). At `cloister` both branches should be recognisable. Check the four pipe ends at `kindle`, then read the same cloth marks from above and behind the shuttles. In the water, compare the two return dives and verify that each staggered lintel leaves a breath of air in the middle chamber. The empty cable car must return when called from the high side. At `call`, stop touching the controls until the crane banks. Repeat with reduced motion and check the silhouette against the glacier.
 
-The Castle That Turns took 572.6 s west first and 706.6 s east first. The second run collected both suns, crossed the service bridge and recalled the deck from the stag side. Both unlocked the north ratchet and left with the rook.
+In [the keep](07.txt), try the first blind corner at `jammed`. Trace the two lit crowns on the final board and watch the room turn after the last move. Compare the route under the pivot to the faster return through the crypt. The one-sun branch takes 622.0 seconds.
+
+On [Black Glass Island](08.txt), compare the first flame to the lowered screen, watch the feed change sides and check each new bridge from the previous bed. Try a return from below the cable. The inspection landing beneath the high approach must catch a fall without giving access to the mill side before the crossing opens. The hammer-first run dives for up to 8.5 seconds.
+
+In [the city](10.txt), the service letters refer to the delivery points E (orchard), M (mill) and N (organ). The controller reuses named portions of the route. Run `python tools/check_level.py 10 --full` for every itinerary. Check the hands against the deliveries, watch the three counterweights drop in sequence, and compare the dry route and the dive under the jaguar after the three surges. Returning to the archive must leave the water high and every solved mechanism intact.
+
+| SUNS | TOUR | Service order | What to check |
+|---:|---|---|---|
+| 0 | default | EN | The dry loop, stair recovery and reduced motion |
+| 0 | EM, NE or MN | as named | Return with the first cage and use the second district to reach the brake |
+| 1 | default | ME | The bakery dive and a return through the flooded niche |
+| 2 | default | NM then E | After the seal, recall the long car for the last delivery |
+| 2 | market | EN then M | Enter the bakery after the well rises |
+| 2 | tower | EM then N | Enter the wind tower after the well rises |
+| 2 | before | MEN | Deliver all three before releasing the brake |
 
 ## What to look for
 
