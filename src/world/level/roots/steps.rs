@@ -111,7 +111,10 @@ pub(super) fn arch(b: &mut Builder, p: Vec3, d: Vec3, key: Flag, dye: Vec3) {
     let side = Y.cross(d);
     let mut shutter = Model::new();
     let half = side.abs() * 4.414 + d.abs() * 0.471 + Y * 4.369;
-    box_at(&mut shutter, Mat::Wood, Vec3::ZERO, half, dye);
+    // From the return flight you can land on the raised gate. Leave a
+    // full bearing surface above all four corners of the moving hull.
+    let plank = half + vec3(0.032, 0., 0.032);
+    box_at(&mut shutter, Mat::Wood, Vec3::ZERO, plank, dye);
     for i in -4..=4 {
         let q = side * i as f32 * 0.962;
         box_at(
