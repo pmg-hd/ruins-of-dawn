@@ -34,20 +34,7 @@ pub(super) const PAIRS: [[i8; 5]; 4] = [
     [1, 0, -1, 1, -1],
 ];
 
-pub(super) fn bits(f: &Keys, keys: &[Flag]) -> u8 {
-    keys.iter()
-        .enumerate()
-        .fold(0, |v, (i, k)| v | ((f.contains(k) as u8) << i))
-}
-pub(super) fn save(f: &mut Keys, keys: &[Flag], value: u8) {
-    for (i, k) in keys.iter().enumerate() {
-        if value & (1 << i) == 0 {
-            f.remove(k);
-        } else {
-            f.insert(*k);
-        }
-    }
-}
+pub(super) use super::super::craft::{bits,save};
 
 // Factoradic indices keep the order stable across respawns. Invalid codes
 // fall back to the unloaded rack when reading an old or incomplete save.

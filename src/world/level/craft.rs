@@ -348,3 +348,19 @@ pub(super) fn sling(b: &mut Builder, a: Vec3, c: Vec3, half: f32) {
             .tube(&[a + edge - up * 0.21, c + edge - up * 0.21], 0.18, 0.18, 7);
     }
 }
+
+/// Pack a short dial setting into appended deeds without renumbering old saves.
+pub(super) fn bits(f: &std::collections::BTreeSet<Flag>, keys: &[Flag]) -> u8 {
+    keys.iter()
+        .enumerate()
+        .fold(0, |v, (i, k)| v | ((f.contains(k) as u8) << i))
+}
+pub(super) fn save(f: &mut std::collections::BTreeSet<Flag>, keys: &[Flag], value: u8) {
+    for (i, k) in keys.iter().enumerate() {
+        if value & (1 << i) == 0 {
+            f.remove(k);
+        } else {
+            f.insert(*k);
+        }
+    }
+}

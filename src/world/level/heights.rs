@@ -4,7 +4,7 @@ use super::{build::*, shapes::Frame3};
 use crate::{
     types::*,
     world::{
-        SpawnKind, UseKind, Watch,
+        UseKind,
         physics::Surface,
         terrain::Island,
     },
@@ -173,34 +173,6 @@ pub(super) fn device(
     );
 }
 
-pub(super) fn exit(b: &mut Builder, p: Vec3, award: Flag) {
-    let q = p + X * 8.;
-    for sign in [-1., 1.] {
-        b.column(q + Z * sign * 2., 5., 0.55);
-    }
-    b.solid(
-        Mat::Stone,
-        q - vec3(0.82, -5., 2.8),
-        q + vec3(0.82, 5.6, 2.8),
-    );
-    b.usable(
-        UseKind::Device(Device {
-            prompt: "prompt.exit_trip",
-            needs: Some(award),
-            sets: None,
-        }),
-        q,
-        -X,
-        false,
-    );
-}
-
-pub(super) fn post(b: &mut Builder, p: Vec3, dir: Vec3, kind: SpawnKind, zone: u32) {
-    let a = p + dir * 6.;
-    b.sentry(kind, a, zone, Watch::Round(a, p - dir * 6.));
-    b.trigger(Aabb::around(p, vec3(18., 5., 18.)), Action::Wake(zone));
-}
-
 pub(super) fn terrace(b: &mut Builder, p: Vec3, dir: Vec3, seed: u32, cover: bool, green: bool) {
     let mut g = super::shapes::Buf::default();
     g.tint = if b.level.chapter == crate::chapter::Chapter::Basalt {
@@ -244,11 +216,7 @@ pub(super) fn terrace(b: &mut Builder, p: Vec3, dir: Vec3, seed: u32, cover: boo
         };
         for sign in [-1., 1.] {
             let mut bed = bed.clone();
-            let bed_height = if b.level.chapter == crate::chapter::Chapter::Keep {
-                0.34
-            } else {
-                0.13
-            };
+            let bed_height = 0.13;
             let q = p + vec3(sign * 8., bed_height, -6.);
             bed.discs.push((q, 4.5));
             if cover {
@@ -475,7 +443,6 @@ pub(super) fn bypass(b: &mut Builder, a: Vec3, c: Vec3, width: f32, rise: f32, m
             4.,
             mat,
             match b.level.chapter {
-                crate::chapter::Chapter::Keep if start == from => Some(Flag::BoarScreen),
                 crate::chapter::Chapter::Lagoon if start == from => Some(Flag::BathShutter),
                 _ => None,
             },

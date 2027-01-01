@@ -314,15 +314,12 @@ impl World {
             molds.pose(&self.state.kiln, t, &self.state.flags, |id, p, q| put(s.models[id], p, q));
         }
         if let Some(d) = &self.level.drum {
-            let f = super::keep::deck(self.state.bearing);
-            put(s.models[d.model], f.at, f.rot);
-            put(s.models[d.bench], super::keep::seat(&self.state.flags), Quat::IDENTITY);
-            super::keep::birds(d, t, |id, p, q| put(s.models[id], p, q));
+            d.draw(&self.state.castle, self.state.bearing, &self.state.flags,t, |id,p,q| put(s.models[id],p,q));
         }
         if let Some(port) = &self.level.shoal {
             port.draw(&self.state.tide, t, &self.state.flags, |id, p, q| put(s.models[id], p, q));
         }
-        if matches!(self.level.chapter, Chapter::Necropolis | Chapter::Pass | Chapter::Lagoon | Chapter::Mine) {
+        if matches!(self.level.chapter, Chapter::Necropolis | Chapter::Pass | Chapter::Lagoon | Chapter::Mine | Chapter::Keep) {
             let p = f.camera.eye;
             if let Some((i, b)) = self.level.pools.iter().enumerate().min_by(|(_,a), (_,b)| {
                 let gap = |box_: &super::build::Aabb| p.distance_squared(p.clamp(box_.lo, box_.hi));

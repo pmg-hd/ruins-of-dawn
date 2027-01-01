@@ -9,6 +9,7 @@ mod orrery;
 mod snow;
 mod tide;
 mod mine;
+mod keep;
 
 const IVORY: Paint = Paint::new(0.90, 0.86, 0.77);
 const SAND: Paint = Paint::new(0.80, 0.74, 0.63);
@@ -29,6 +30,7 @@ pub struct Models {
     pub wardens: [Vec<Piece>; 2],
     pub beetles: [Vec<Piece>; 2],
     pub frost: [Vec<Piece>; 2],
+    pub castellans: [Vec<Piece>; 2],
     pub miners: [Vec<Piece>; 2],
     pub shells: [Vec<Piece>; 2],
     pub masks: [Vec<Piece>; 2],
@@ -80,6 +82,7 @@ impl Models {
         let wardens = orrery::wardens(&mut k, &sentinel, &archer);
         let beetles = canopy::beetles(&mut k, &sentinel, &archer);
         let frost = snow::sentries(&mut k, &sentinel, &archer);
+        let castellans = keep::sentries(&mut k, &sentinel, &archer);
         let miners = mine::sentries(&mut k, &sentinel, &archer);
         let shells = tide::sentries(&mut k, &sentinel, &archer);
         let masks = desert::guardians(&mut k, &sentinel, &archer);
@@ -90,7 +93,7 @@ impl Models {
         Self {
             doubt: (0..=MARK_STEPS).map(|k| r.add_mesh(gpu, &doubt(k as f32 / MARK_STEPS as f32, plain))).collect(),
             alarm: r.add_mesh(gpu, &alarm(plain)),
-            sentinel, wardens, beetles, masks, frost, shells, miners, archer, brute, colossus, boulder, bolt,
+            sentinel, wardens, beetles, masks, frost, shells, castellans, miners, archer, brute, colossus, boulder, bolt,
             disc: r.add_mesh(gpu, &disc(PI, marker)),
             sector: r.add_mesh(gpu, &disc(SWEEP_HALF, marker)),
             wave: r.add_mesh(gpu, &wave_ring(wall)),
