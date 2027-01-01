@@ -149,6 +149,7 @@ fn rooms(level: &Level) -> Vec<Room<'_>> {
         Chapter::Roots | Chapter::Basalt | Chapter::Orrery | Chapter::Lagoon | Chapter::Keep | Chapter::Mine | Chapter::Canopy | Chapter::Pass => return level.checkpoints.iter().map(|c| room(false, c.pos - vec3(19.,6.,19.), c.pos + vec3(19.,23.,19.))).collect(),
         Chapter::Necropolis => return super::necropolis::rooms(room),
         Chapter::Court => return super::court::rooms(room),
+        Chapter::Home => return super::home::rooms(room),
         Chapter::Harbour => return super::harbour::rooms(room),
         Chapter::Prologue => {}
     }
@@ -253,7 +254,7 @@ impl World {
                 Chapter::Roots | Chapter::Basalt | Chapter::Orrery | Chapter::Lagoon | Chapter::Keep | Chapter::Mine | Chapter::Canopy | Chapter::Pass | Chapter::Necropolis => true,
                 Chapter::Court => super::court::shades(p.area, eye),
                 Chapter::Harbour => p.area.indoors() == super::harbour::inside(eye),
-                Chapter::Prologue => true,
+                Chapter::Prologue | Chapter::Home => true,
             };
             let near = gap < SHADOW_REACH && shades;
             if !seen(p.area, p.center, p.radius) || !(near || visible(p.center, p.radius)) {
@@ -304,6 +305,9 @@ impl World {
         let (s, t) = (&self.scene, self.state.time);
         if self.level.stock.is_some() { self.state.traffic.exhaust(t, f); }
         let mut put = |mesh: MeshId, at: Vec3, rot: Quat| f.draws.push(Draw::new(mesh, Mat4::from_rotation_translation(rot, at)));
+        if let Some(h) = self.level.house.as_deref() {
+            h.pose(&self.home, t, |id,p,q| if near(p, 54.) { put(s.models[id],p,q); });
+        }
         if let Some((_, model)) = self.level.well {
             put(s.models[model], Vec3::Y * super::roots::water_offset(self.state.well_time), Quat::IDENTITY);
         }
@@ -451,7 +455,7 @@ impl World {
                 _ => {}
             }
         }
-        if matches!(self.level.chapter,Chapter::Roots | Chapter::Basalt | Chapter::Orrery | Chapter::Lagoon | Chapter::Keep | Chapter::Mine | Chapter::Canopy | Chapter::Pass) { return; }
+        if matches!(self.level.chapter,Chapter::Home | Chapter::Roots | Chapter::Basalt | Chapter::Orrery | Chapter::Lagoon | Chapter::Keep | Chapter::Mine | Chapter::Canopy | Chapter::Pass) { return; }
         for c in self.checkpoints.iter().filter(|c| near(c.pos, 70.0)) {
             let lit = if self.level.chapter.open() { self.state.known.contains(&c.id) } else { c.id <= self.state.checkpoint };
             let side = yaw_dir(c.yaw + std::f32::consts::FRAC_PI_2);

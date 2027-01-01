@@ -209,6 +209,7 @@ impl Fonts {
         let pictures = crate::chapter::Chapter::ALL.map(|chapter| {
             use crate::chapter::Chapter;
             let file = match chapter {
+                Chapter::Home => unreachable!("home is outside the atlas"),
                 Chapter::Canopy => "canopy.jpg",
                 Chapter::Pass => "pass.jpg",
                 Chapter::Roots => "roots.jpg",

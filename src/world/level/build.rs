@@ -1533,6 +1533,7 @@ pub struct Level {
     pub molds: Option<super::basalt::Molds>,
     pub wards: Option<super::roots::Wards>,
     pub stock: Option<super::mine::Stock>,
+    pub(crate) house: Option<Box<super::home::House>>,
     pub well: Option<(usize,usize)>,
     pub triggers: Vec<TriggerDef>,
     pub encounters: Vec<Encounter>,
@@ -1589,6 +1590,12 @@ impl Builder {
 
     pub fn finish(mut self) -> Level {
         for ((area, ..), mut model) in std::mem::take(&mut self.cells) {
+            // Static foliage at home (cypresses, irises, lilies and rushes)
+            // uses its own colours. The grass shader reserves UV for blending
+            // blades into the ground and thinning the lawn in the distance.
+            if self.level.chapter == Chapter::Home && let Some(plants) = model.get_mut(&Mat::Grass) {
+                for v in &mut plants.verts { v.uv = [0.; 2]; }
+            }
             // Nothing green grows on the rocks of the desert.
             if matches!(self.level.chapter, Chapter::Court | Chapter::Necropolis) {
                 for v in model.get_mut(&Mat::Rock).into_iter().flat_map(|g| &mut g.verts) {

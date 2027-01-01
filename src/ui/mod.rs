@@ -20,6 +20,7 @@ mod atlas;
 mod expeditions;
 mod dialogue;
 mod font;
+pub(crate) mod home;
 mod hud;
 mod icons;
 mod logo;
@@ -59,6 +60,7 @@ pub enum Screen {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum UiAction {
     NewGame,
+    Home,
     Resume,
     /// Goes on with the saved run, from the title screen.
     Continue,
@@ -129,6 +131,7 @@ struct View {
 
 pub struct Ui {
     atlas: atlas::Atlas,
+    pub(crate) house: home::Overlay,
     returning: bool,
     pub chapter: Chapter,
     /// Seconds since the title card of the chapter came up.
@@ -219,6 +222,7 @@ impl Ui {
             chapter: Chapter::default(),
             card: None,
             atlas: Default::default(),
+            house: Default::default(),
             returning: false,
             screen: Screen::Title,
             bindings: Bindings::default(),
@@ -473,6 +477,9 @@ impl Ui {
         if back_to_title {
             self.logo_age = 0.0;
         }
+        if screen != Screen::Pause {
+            self.house.panel = None;
+        }
         if screen == Screen::Title {
             self.card = None;
         }
@@ -493,9 +500,12 @@ impl Ui {
     }
 
     fn rows(&self, w: f32, h: f32) -> Vec<Row> {
+        if self.screen == Screen::Pause && let Some(panel) = self.house.panel {
+            return self.home_rows(panel,w,h);
+        }
         let ctx = Context {
             can_continue: self.settings.run.is_some() || self.settings.passport.on_map,
-            unlocked: self.settings.passport.unlocked(),
+            unlocked: (self.screen == Screen::Title || self.chapter != Chapter::Home) && self.settings.passport.unlocked(),
             slots: !self.settings.other_slots.is_empty(),
             returning: self.returning,
             can_exit: !cfg!(target_os = "android"),
@@ -532,6 +542,8 @@ impl Ui {
                     Sfx::UiAccept
                 })
             }
+            Command::Adjust(item,step) if self.house.panel.is_some() =>
+                self.home_adjust(item,step,out).then_some(Sfx::UiMove),
             Command::Adjust(item, step) => self.adjust(item, step, out).then_some(Sfx::UiMove),
             Command::Set(item, at) => self.set(item, at, out).then_some(Sfx::UiMove),
             Command::Back => self.go_back(out).then_some(Sfx::UiBack),
@@ -541,6 +553,15 @@ impl Ui {
 
     fn activate(&mut self, item: Item, view: &View, out: &mut Vec<UiAction>) {
         match item {
+            Item::Home => self.start(UiAction::Home, out),
+            Item::Levels if self.house.panel.is_some() && self.settings.passport.unlocked() => {
+                self.house.panel = None;
+                out.push(UiAction::ReturnMap);
+            }
+            Item::Continue if self.house.panel.is_some() => {
+                self.house.panel = None;
+                self.start(UiAction::Continue,out);
+            }
             Item::NewGame => {
                 self.stats = None;
                 self.start(UiAction::NewGame, out);
@@ -605,6 +626,11 @@ impl Ui {
     /// `false` when there is nowhere to go.
     fn go_back(&mut self, out: &mut Vec<UiAction>) -> bool {
         match self.screen {
+            Screen::Pause if self.house.panel.is_some() => {
+                self.house.panel = None;
+                self.screen = Screen::Play;
+                out.push(UiAction::Resume);
+            }
             Screen::Pause if self.returning => {
                 self.returning = false;
                 self.menu.open();
@@ -669,7 +695,9 @@ impl Ui {
             return;
         }
         let layout = view.touch.layout;
-        if self.undrawn.get() > 4 {
+        if self.chapter == Chapter::Home {
+            self.draw_home_play(p,view,icons);
+        } else if self.undrawn.get() > 4 {
             hud::HudState::settled(&view.hud, self.time).draw(p, &view.hud, icons, layout);
         } else if !self.hud.started {
             hud::HudState::starting(&view.hud).draw(p, &view.hud, icons, layout);

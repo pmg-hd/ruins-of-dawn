@@ -233,6 +233,15 @@ impl HudState {
         }
     }
 
+    pub(super) fn draw_at_home(&self,p:&mut Painter,h:&Hud,icons:&IconSet,layout:Layout){
+        // Only contextual controls matter in free play. Keep the pool clear of
+        // expedition life, ammo and oxygen gauges.
+        let left=touch::safe_margin(p.w);
+        self.draw_agility(p,vec2(left+18.,41.),h,icons);
+        self.draw_reticle(p,h);
+        if self.prompt.value==h.prompt { self.draw_prompt(p,icons,layout); }
+    }
+
     fn draw_agility(&self, p: &mut Painter, origin: Vec2, h: &Hud, icons: &IconSet) {
         if let Some(air) = h.air {
             let color = if air < 0.22 { theme::DANGER } else { vec4(0.39, 0.94, 1.0, 1.0) };

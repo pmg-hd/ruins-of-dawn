@@ -65,6 +65,8 @@ struct Kick {
     reach: f32,
 }
 pub const CHAIN_TIME: f32 = 1.65;
+
+fn arc_width(step:usize)->f32{[1.2, 1.2, 2.2, 1.35, 1.1, 1.0][step]}
 const COUNTER: usize = 3;
 const SWEEP: usize = 4;
 const FLYING: usize = 5;
@@ -423,6 +425,17 @@ impl Combat {
         ev.push(Event::Sfx(Sfx::MeleeSwing, p.chest()));
     }
 
+    /// Non-hostile practice props use the same contact frame, reach and arc
+    /// as the live combo. A buffered button or a missed swing has no impact.
+    pub(crate) fn contact(&self, at:Vec3, half:f32) -> Option<Vec3> {
+        let hit = self.crescents.last().filter(|c| c.t == 0.0)?;
+        let delta = at - hit.center;
+        let front = yaw_dir(hit.yaw);
+        let near = delta.y.abs() < 0.846 && flat(delta).length() - half < COMBO[hit.step].reach;
+        (near && angle_diff(hit.yaw,dir_yaw(flat(delta))).abs() < arc_width(hit.step))
+            .then_some(front * (1.28 + COMBO[hit.step].damage * 0.027))
+    }
+
     fn connect(&mut self, step: usize, yaw: f32, p: &Player, e: &Enemies, ph: &Physics, ev: &mut Vec<Event>) {
         let k = &COMBO[step];
         let moving = matches!(step, SWEEP | FLYING);
@@ -431,7 +444,7 @@ impl Combat {
             self.crescents.push(Crescent { center, yaw, step, t: 0.0 });
         }
         let front = yaw_dir(yaw);
-        let width = [1.2, 1.2, 2.2, 1.35, 1.1, 1.0][step];
+        let width = arc_width(step);
         let mut hits = 0;
         for t in e.targets() {
             let d = flat(t.pos - p.pos);

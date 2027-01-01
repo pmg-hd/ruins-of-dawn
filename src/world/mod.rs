@@ -135,6 +135,7 @@ pub struct World {
     pub boss_radius: f32,
     /// Kaia, as of this step.
     pub guest: Presence,
+    pub(crate) home: level::home::Visit,
     level: Level,
     slopes: Vec<ColId>,
     cols: Vec<ColId>,
@@ -198,6 +199,9 @@ impl World {
     /// Moves doors and platforms, detects zones, plates, gems and falls; reacts to `events` and appends its own.
     pub fn update(&mut self, dt: f32, ph: &mut Physics, player: Vec3, enemies_alive: usize, events: &mut Vec<Event>) {
         self.tick(dt, ph, player, enemies_alive, events);
+        if let Some(house) = self.level.house.as_deref() {
+            self.home.tick(dt, house, ph, &self.cols);
+        }
         self.cover.update(dt, &self.guest, &self.level.thickets, events);
         self.fauna.update(dt, &self.guest, self.wind, ph, events);
     }
@@ -302,6 +306,12 @@ impl World {
         (p.y <= b.hi.y + offset).then_some(b.hi.y + offset)
     }
 
+    pub(crate) fn start_visit(&mut self, visit: level::home::Visit, ph:&mut Physics) {
+        if let Some(house) = self.level.house.as_deref() {
+            self.home = visit;
+            house.close(ph, &self.cols);
+        }
+    }
     pub fn on_watch(&self)->bool {self.state.bells.on_watch()}
     pub fn helm(&self) -> Option<(Vec3, Quat, f32)> {
         self.state.bells.helm()

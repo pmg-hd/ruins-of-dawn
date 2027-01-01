@@ -83,6 +83,9 @@ impl Soup {
         };
         // These must use the same poses as World::paint and sync_apparatus.
         // A solved mechanism and the boarding deck can both support a player.
+        if let Some(house) = l.house.as_deref() {
+            house.pose(&w.home, w.state.time, |id,p,q| transformed(&l.models[id],p,q,None));
+        }
         if let Some(instruments) = &l.instruments {
             instruments.pose(&w.state.optics, &w.state.flags, |id,p,q| transformed(&l.models[id],p,q,None));
         }
@@ -322,7 +325,7 @@ impl Walk {
             Chapter::Prologue => (a..b).contains(&from.z),
             Chapter::Court if self.jumps => (-47.0..-22.0).contains(&from.x) || (39.5..51.0).contains(&from.x),
             // Water everywhere, and its bed below.
-            Chapter::Harbour | Chapter::Necropolis => false,
+            Chapter::Home | Chapter::Harbour | Chapter::Necropolis => false,
             Chapter::Court => (-43.4..-26.2).contains(&from.x) || (43.2..47.6).contains(&from.x),
         };
         for _ in 0..300 {
@@ -430,12 +433,14 @@ fn rooms() -> &'static [[f32; 6]] {
         Chapter::Orrery => &[],
         Chapter::Basalt => &[],
         Chapter::Court => &COURT,
+        Chapter::Home => super::home::INTERIORS,
         Chapter::Harbour => &PORT,
         Chapter::Necropolis => &[[24., 0., 24., 48., 12., 48.]],
     }
 }
 /// Where the sky, or the bottom of the abyss, may be seen from inside: centre and half size.
 fn openings() -> Vec<(Vec3, Vec3)> {
+    if tested() == Chapter::Home { return super::home::villa::openings(); }
     if tested() == Chapter::Necropolis {
         return vec![
             (vec3(23.5, 3., 36.), vec3(1., 3., 3.1)),

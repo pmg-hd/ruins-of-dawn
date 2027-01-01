@@ -143,6 +143,7 @@ fn trace(g: &Game, n: u32) {
 
 /// Enter through the same inventory, chapter card and return path as a first trip from the map.
 fn playtest_trip(ui: &mut Ui, chapter: Chapter) -> Trip {
+    if chapter == Chapter::Home { return Trip::Home }
     if chapter == Chapter::Prologue { return Trip::NewGame }
     ui.return_to_map(Default::default(), true);
     let run = ui.settings().departure(chapter, true).expect("the prologue opened the atlas");
@@ -542,7 +543,7 @@ pub fn run(o: Options) -> Result<(), String> {
     // Since when another window has the keyboard.
     let mut unfocused: Option<Instant> = None;
     // Where the player left off, so that going on needs no other wait.
-    let first = o.chapter.or(settings.run.as_ref().map(|r| r.chapter)).unwrap_or_default();
+    let first = o.chapter.or_else(|| settings.recent_home(now()).then_some(Chapter::Home)).or(settings.run.as_ref().map(|r| r.chapter)).unwrap_or_default();
     let Some((mut gpu, mut r, mut g)) = load(&window, &mut events, &mut unfocused, settings, first)? else { return Ok(()) };
     let mut audio = Audio::new(Some(&sdl));
     let mut input = InputState::new(Some(&sdl));
