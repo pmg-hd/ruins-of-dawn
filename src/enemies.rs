@@ -386,6 +386,10 @@ impl Enemies {
         self.guardians.iter().filter(|g| g.awake() && !g.unaware()).count() + self.boss.iter().filter(|b| b.awake()).count()
     }
     #[cfg(test)]
+    pub fn on_watch(&self, zone: u32) -> bool {
+        self.guardians.iter().any(|g| g.zone == zone && g.awake() && g.unaware())
+    }
+    #[cfg(test)]
     pub fn zones_for_test(&self) -> Vec<u32> {
         self.guardians.iter().map(|g| g.zone).collect()
     }

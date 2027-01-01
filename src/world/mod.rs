@@ -46,6 +46,8 @@ pub enum UseKind {
     Lever,
     Chest,
     Shrine,
+    /// Optional, repeatable translation of an inscription in the scene.
+    Inscription(&'static str),
     Port(level::harbour::Control),
     Tomb(level::necropolis::Control),
     Device(level::heights::Device),

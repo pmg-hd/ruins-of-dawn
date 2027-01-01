@@ -59,7 +59,8 @@
 <polygon fill="#142c3b" stroke="#365366" stroke-width="2" points="329.21,292.76 300.52,321.45 259.96,321.45 231.27,292.76 231.27,252.20 259.96,223.51 300.52,223.51 329.21,252.20"/>
 <polygon fill="#142c3b" stroke="#365366" stroke-width="2" points="758.73,292.76 730.04,321.45 689.48,321.45 660.79,292.76 660.79,252.20 689.48,223.51 730.04,223.51 758.73,252.20"/>
 <rect x="841.9200000000001" y="751.56" width="165.2" height="169.33" rx="7" fill="#174e5c" stroke="#6acdc8"/>
-<polyline points="841.92,834.16 908.00,834.16" fill="none" stroke="#6acdc8" stroke-width="10" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="841.92,834.16 862.57,834.16" fill="none" stroke="#6acdc8" stroke-width="10" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="879.09,834.16 908.00,834.16" fill="none" stroke="#6acdc8" stroke-width="10" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
 <polyline points="941.04,834.16 1007.12,834.16" fill="none" stroke="#6acdc8" stroke-width="10" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
 <polyline points="709.76,999.36 495.00,702.00" fill="none" stroke="#85b7d4" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="8 9"/>
 <polyline points="495.00,487.24 495.00,272.48" fill="none" stroke="#85b7d4" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="8 9"/>
@@ -72,6 +73,18 @@
 <polyline points="924.52,999.36 709.76,999.36 495.00,999.36 495.00,702.00 495.00,487.24 280.24,487.24 280.24,272.48 495.00,272.48 573.47,272.48 602.38,276.61 631.29,272.48 709.76,272.48 709.76,487.24 924.52,487.24 1069.07,487.24" fill="none" stroke="#f3b868" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
 <polyline points="280.24,487.24 131.56,487.24" fill="none" stroke="#f3b868" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
 <polyline points="924.52,702.00 924.52,929.15" fill="none" stroke="#6acdc8" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="602.38,702.00 602.38,780.47 639.55,780.47 639.55,809.38 767.58,809.38 767.58,788.73 751.06,788.73 751.06,718.52 709.76,702.00" fill="none" stroke="#f3b868" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="709.76,702.00 709.76,796.99 697.37,842.42 771.71,842.42 771.71,788.73" fill="none" stroke="#85b7d4" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 5"/>
+<polyline points="251.33,487.24 251.33,458.33 201.77,458.33 201.77,417.03 139.82,417.03 119.17,433.55" fill="none" stroke="#85b7d4" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 5"/>
+<polyline points="131.56,487.24 119.17,433.55 119.17,375.73 160.47,375.73 160.47,355.08 230.68,355.08 230.68,272.48 280.24,272.48" fill="none" stroke="#f3b868" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="924.52,768.08 860.71,784.60 860.71,817.64 870.83,834.16 880.16,858.94 880.16,875.46 924.52,891.98" fill="none" stroke="#f1e5ca" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="495.00,982.84 454.77,982.84 454.77,912.63 532.17,912.63 532.17,846.55 495.00,846.55" fill="none" stroke="#85b7d4" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 5"/>
+<text x="154" y="335" font-size="15" fill="#eee8d9" font-weight="600" text-anchor="middle" stroke="#0b1824" stroke-width="4" paint-order="stroke">Dial catch</text>
+<text x="721" y="873" font-size="15" fill="#eee8d9" font-weight="600" text-anchor="middle" stroke="#0b1824" stroke-width="4" paint-order="stroke">Loom</text>
+<text x="398" y="933" font-size="15" fill="#eee8d9" font-weight="600" text-anchor="middle" stroke="#0b1824" stroke-width="4" paint-order="stroke">Bell tower</text>
+<circle cx="639.55" cy="780.47" r="6" fill="#fff2d8" stroke="#0b1824" stroke-width="2"/>
+<circle cx="767.58" cy="788.73" r="6" fill="#fff2d8" stroke="#0b1824" stroke-width="2"/>
+<circle cx="160.47" cy="367.47" r="6" fill="#fff2d8" stroke="#0b1824" stroke-width="2"/>
 <polyline points="709.76,999.36 746.93,999.36 746.93,1067.51 723.39,1067.51" fill="none" stroke="#ef8266" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
 <polyline points="495.00,272.48 507.39,235.31 542.08,235.31 542.08,208.88 521.02,187.82 499.96,208.88" fill="none" stroke="#ef8266" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
 <circle cx="723.389" cy="1067.505" r="7" fill="#ef8266" stroke="#ef8266" stroke-width="1"/>

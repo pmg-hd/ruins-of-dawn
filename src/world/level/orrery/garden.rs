@@ -395,6 +395,12 @@ pub(super) fn build(b: &mut Builder) {
             if [D, G, L, F, M, E, B].contains(&p) {
                 continue;
             }
+            // Keep the underside of the organ planter clear of the new
+            // western stair, including the headroom for an uphill run.
+            if p == N && s < 0. {
+                bed(b, q + X * 0.64, 2.6, seed, false);
+                continue;
+            }
             bed(b, q, if p == J { 4.6 } else { 3.9 }, seed, p == J);
             let pos = q + X * s * 1.2;
             if p != J && p != E && p != N {
@@ -456,8 +462,8 @@ pub(super) fn build(b: &mut Builder) {
         J - X * 10. - Z * 14.,
         J - X * 13. + Z * 4.,
         A + X * 19. - Z * 4.,
-        K - X * 12. - Z * 10.,
-        K + X * 2. - Z * 13.,
+        K - X * 21. - Z * 12.,
+        K + X * 19. - Z * 11.,
         C + X * 16.5 - Z * 5.,
         L + X * 17. - Z * 6.,
         D - X * 8. + Z * 12.,

@@ -699,6 +699,7 @@ impl World {
                 ev.push(Event::Sfx(Sfx::Relic, u.pos));
                 ev.push(Event::Burst(Burst::Magic, u.pos + Vec3::Y * 1.4, Vec3::Y));
             }
+            UseKind::Inscription(text) => ev.push(Event::Hint(text)),
             UseKind::Chest => {}
         }
         self.refresh_usables();

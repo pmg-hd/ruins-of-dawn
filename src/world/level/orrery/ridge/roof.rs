@@ -201,5 +201,4 @@ pub(super) fn counterweights(b: &mut Builder) {
         vec3(5.54, 0.29, 0.33),
         Vec3::ONE,
     );
-    b.near(O, 6.8, Action::Hint("hint.sky_weights"));
 }

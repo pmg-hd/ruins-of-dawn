@@ -99,7 +99,6 @@ fn gate(b: &mut Builder, base: Vec3) {
 }
 
 pub(super) fn build(b: &mut Builder) -> Gauges {
-    b.near(DRAIN, 7., Action::Hint("hint.sky_balance"));
     for (prompt, x) in TAPS {
         device(b, DRAIN + X * x, -Z, prompt, Some(CloudScreen), MirrorDrain);
     }

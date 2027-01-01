@@ -27,6 +27,13 @@ Repeat the affected shot for a lighting change. Recheck both directions, recover
 - Give jumps a readable takeoff and landing, a real cost for missing and a tested recovery. Script a miss with normal inputs, land on the lower structure, climb out from its middle, assert the height, then finish the same run. Check the passenger, the landing and the recall after stepping off a moving car. A clear floor under the jump does not prove the mantle has room. Put local fauna or guards where the habitat or patrol makes sense. Test actual exposure with live enemies and the alternative route. Keep the inspection position safe enough to reason.
 - Pay off the landmark and the puzzle in the last playable action. Show a change at world scale or carry the player through a departure unique to the place. A generic exit prompt alone is unfinished. Verify collection, free return for secrets, deliberate departure, reduced motion and exactly one atlas completion.
 
+## Space as a puzzle
+
+- Block out a route with the controls and objective text removed. The player should still have to read the space. Sketch the long section, two viable approaches with different costs, the view that reveals the connection, a short way home and where a miss lands. Give the returning player a different sightline, a changed floor or a shortcut.
+- Link actions across rooms. Trace a moving rope, an axle, a watercourse or a shaft of light from the cause to the visible effect. Make counterweights and movable cargo change which ledges can be reached. Give each tool a reason in the fiction and a consequence for missing. A chain of independent panels with a grapple between them calls for another floor plan.
+- Alternate exposed and enclosed places. Let the same space support observation from above, a fight with room to flank and a quiet path through cover. Place the watch by something worth guarding and keep switches safe long enough to think. In the replay, run the encounter both ways. Bracket the bypass with `quiet <zone>` and `quiet end` to prove an active watch stayed unaware the entire time.
+- Let objectives name the larger purpose. Outside the prologue, put a useful inference on an optional, repeatable inscription out of the traffic line. Verify the reading position with `prompt prompt.translate` and complete a separate run without it. A player who cannot hear, distinguish colours or use bloom still needs to see the mechanism change.
+
 ## 1. No hand-holding
 
 - Kaia climbs **any** edge within her reach, marked or not. Never build something that looks climbable and is not.

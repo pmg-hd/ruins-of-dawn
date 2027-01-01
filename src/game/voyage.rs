@@ -211,6 +211,7 @@ fn voyage(chapter:Chapter, sheet:&str) {
     let suns: u32 = env::var("SUNS").unwrap_or_else(|_| "0".into()).parse().unwrap();
     assert!(suns <= g.world.secrets());
     let mut skip = false;
+    let mut quiet: Option<(u32, bool)> = None;
     for (line, raw) in itinerary(&route, suns) {
         let text = raw.split('#').next().unwrap().trim();
         if text.is_empty() {
@@ -235,6 +236,22 @@ fn voyage(chapter:Chapter, sheet:&str) {
             continue;
         }
         if skip {
+            continue;
+        }
+        if op == "quiet" {
+            // Assert every frame of the bypass, even if a distant patrol
+            // would have lost Kaia again by the next checkpoint.
+            let zone = words.next().unwrap();
+            if zone == "end" {
+                let (_, awake) = quiet.take().expect("no patrol under observation");
+                assert!(awake, "stealth path missed the patrol at line {}", line+1);
+            } else {
+                assert!(quiet.replace((zone.parse::<u32>().unwrap(), false)).is_none());
+            }
+            continue;
+        }
+        if op == "prompt" {
+            assert_eq!(g.player.prompt, words.next(), "line {}", line+1);
             continue;
         }
         if op == "landed" {
@@ -315,7 +332,7 @@ fn voyage(chapter:Chapter, sheet:&str) {
         let target = if matches!(op, "wait" | "fight" | "use" | "rest") { Vec3::ZERO } else { vec3(num(), 0., num()) };
         let buttons: Vec<_> = words.collect();
         let has = |s: &str| buttons.contains(&s);
-        assert!(timed || matches!(op, "go" | "jump" | "dive" | "swing"), "unknown route command {text}");
+        assert!(timed || matches!(op, "go" | "jump" | "dive" | "swing" | "bars"), "unknown route command {text}");
         let victory = if op == "fight" {
             crate::world::level::build::Flag::ALL.into_iter().find(|f| has(&format!("{f:?}")))
         } else { None };
@@ -324,6 +341,11 @@ fn voyage(chapter:Chapter, sheet:&str) {
             (n.parse::<usize>().expect("marker tick"), label)
         });
         let mut hooked = false;
+        let mut shafts = 0;
+        let mut swinging = 0;
+        let required = if op == "bars" {
+            buttons.first().unwrap().parse::<u32>().unwrap()
+        } else { 0 };
         let mut done = false;
         let mut fired = 0;
         let mut clear_for = 0;
@@ -341,6 +363,15 @@ fn voyage(chapter:Chapter, sheet:&str) {
             let mut wish = if near || timed && !matches!(op, "hold") { Vec3::ZERO } else { dir * (gap * 0.8).min(1.) };
             let mut face = if !timed || matches!(op, "face" | "hold") { dir } else { Vec3::ZERO };
             let mut jump = op == "jump" && n < 32;
+            if op == "bars" {
+                if p.state == MoveState::PoleSwing {
+                    if swinging == 0 { shafts += 1; }
+                    swinging += 1;
+                } else {
+                    swinging = 0;
+                }
+                jump = n < 9 || swinging == 22;
+            }
             let mut grapple = false;
             if swing {
                 if n < 12 {
@@ -442,12 +473,16 @@ fn voyage(chapter:Chapter, sheet:&str) {
                 confirm:btn(chapter == Chapter::Home && has("ok") && n==0,held.confirm),
                 jump: btn(jump || has("jump"), held.jump),
                 grapple: btn(grapple, held.grapple),
-                crouch: btn(op == "dive" || has("dive"), held.crouch),
+                crouch: btn(op == "dive" || has("dive") || has("crouch"), held.crouch),
                 slide: btn(has("lower") && n == 0, held.slide),
                 sprint: btn(has("sprint"), held.sprint),
                 ..Default::default()
             };
             g.update(STEP, &i, &mut audio);
+            if let Some((zone, awake)) = &mut quiet {
+                *awake |= g.enemies.on_watch(*zone);
+                assert_eq!(g.enemies.standing(&[*zone]), 0, "patrol {} spotted Kaia on line {} at {:.2}", zone, line+1, g.player.pos);
+            }
             held = i;
             frame += 1;
             shot(&mut g, frame, None);
@@ -481,12 +516,13 @@ fn voyage(chapter:Chapter, sheet:&str) {
         if op == "fight" {
             println!("fired {fired} left {:?}", g.enemies.targets());
         }
-        if (!timed || victory.is_some() || has("clear") || has("boss")) && !done || op == "swing" && !hooked || g.player.hp <= 0. {
+        if (!timed || victory.is_some() || has("clear") || has("boss")) && !done || op == "swing" && !hooked || shafts != required || g.player.hp <= 0. {
             shot(&mut g, frame, Some("failure"));
             println!("{}", log.lines().rev().take(16).collect::<Vec<_>>().join("\n"));
             panic!("failed at line {}: {text}", line + 1);
         }
     }
+    assert!(quiet.is_none(), "unfinished stealth check");
     review.finish(out.as_deref());
     if let Some(reel) = reel { reel.finish(); }
     println!("finished at {frame} frames, {:.1} s, {:.1} s longest dive, {:?}, {:?}", g.stats.seconds, 32. * (1. - air), g.stats, g.world.deeds());
