@@ -5,6 +5,7 @@ use crate::render::Quality;
 use std::{env, fs, path::PathBuf};
 
 mod review;
+mod reel;
 
 #[test]
 #[ignore = "full GPU and combat replay"]
@@ -47,7 +48,7 @@ fn bot_orrery_voyage() { voyage(Chapter::Orrery, "09"); }
 fn bot_basalt_voyage() { voyage(Chapter::Basalt, "08"); }
 
 fn voyage(chapter:Chapter, sheet:&str) {
-    let size = (960, 540);
+    let size = if env::var_os("VOYAGE_CLIPS").is_some() { (1280,720) } else { (960,540) };
     let gpu = Gpu::new(None, size).expect("offscreen GPU");
     let mut renderer = Renderer::new(&gpu, if env::var_os("LOW").is_some() { Quality::Lowest } else { Quality::High });
     renderer.tuning.water = match env::var("WATER").as_deref() {
@@ -102,13 +103,15 @@ fn voyage(chapter:Chapter, sheet:&str) {
     // Bindings and finger gestures are exercised separately in the phone tests.
     let mut thumbs = crate::ui::thumbs::Thumbs::default();
     let mut review = review::Review::new(&env::var("STRIPS").unwrap_or_default());
+    let mut reel = reel::Reel::open(out.as_deref(), sheet, size);
     let mut shot = |g: &mut Game, tick: u32, name: Option<&str>| {
         let Some(dir) = &out else { return };
         if device == Device::Touch && name.is_none() {
             thumbs.update(STEP, g.situation().as_ref());
         }
         let sample = review.due(tick, name, size);
-        if !sample && name.is_none() {
+        let record = reel.as_mut().is_some_and(|r| r.due(tick, name));
+        if !sample && !record && name.is_none() {
             return;
         }
         let touch = TouchView {
@@ -143,6 +146,7 @@ fn voyage(chapter:Chapter, sheet:&str) {
             println!("meter {label} {:?} median {:.2} ms, {draws} draws, {tris} tris, {} lights", renderer.resolution(), times[3], f.lights.len());
         }
         let pixels = gpu.pixels(&tex).unwrap();
+        if record { reel.as_mut().unwrap().send(&pixels); }
         let picture = image::RgbaImage::from_raw(size.0, size.1, pixels).unwrap();
         if let Some(label) = name {
             picture.save(dir.join(format!("{label}.png"))).unwrap();
@@ -382,6 +386,7 @@ fn voyage(chapter:Chapter, sheet:&str) {
         }
     }
     review.finish(out.as_deref());
+    if let Some(reel) = reel { reel.finish(); }
     println!("finished at {frame} frames, {:.1} s, {:.1} s longest dive, {:?}, {:?}", g.stats.seconds, 32. * (1. - air), g.stats, g.world.deeds());
     assert_eq!(g.ui.screen, Screen::Levels);
     assert_eq!(g.player.secrets, suns);

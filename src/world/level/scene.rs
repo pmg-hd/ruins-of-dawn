@@ -313,16 +313,19 @@ impl World {
             put(s.models[d.bench], super::keep::seat(&self.state.flags), Quat::IDENTITY);
             super::keep::birds(d, t, |id, p, q| put(s.models[id], p, q));
         }
-        if let Some(models) = self.level.shoal {
-            super::lagoon::animate(models, t, &self.state.flags, |id, p, q| put(s.models[id], p, q));
+        if let Some(port) = &self.level.shoal {
+            port.draw(&self.state.tide, t, &self.state.flags, |id, p, q| put(s.models[id], p, q));
         }
-        if matches!(self.level.chapter, Chapter::Necropolis | Chapter::Pass) {
+        if matches!(self.level.chapter, Chapter::Necropolis | Chapter::Pass | Chapter::Lagoon) {
             let p = f.camera.eye;
-            if let Some(b) = self.level.pools.iter().min_by(|a, b| {
+            if let Some((i, b)) = self.level.pools.iter().enumerate().min_by(|(_,a), (_,b)| {
                 let gap = |box_: &super::build::Aabb| p.distance_squared(p.clamp(box_.lo, box_.hi));
                 gap(a).total_cmp(&gap(b))
             }) {
-                f.waterline = Some((b.hi.y, b.hi.y, vec4(b.lo.x,b.lo.z,b.hi.x,b.hi.z)));
+                let change = if self.level.well.is_some_and(|(id,_)| id == i) {
+                    super::roots::water_offset(self.state.well_time)
+                } else { 0. };
+                f.waterline = Some((b.hi.y, b.hi.y + change, vec4(b.lo.x,b.lo.z,b.hi.x,b.hi.z)));
             }
         }
         if let Some(loft) = &self.level.loft {

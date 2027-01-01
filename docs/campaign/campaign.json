@@ -2079,167 +2079,166 @@
     "id": "05",
     "chapter": "lagoon",
     "title": "Houses of Air",
-    "goal": "Explore a city by making its ceilings breathable one block at a time.",
+    "goal": "Follow the tide through a drowned quarter. Repair its air supply, set the salt beacon and call the whale that taught the school its song.",
     "rooms": {
       "A": {
-        "name": "Seawall",
-        "x": 65,
-        "y": 440,
-        "z": 6,
+        "name": "Hull in the rocks",
+        "x": 10,
+        "y": 74,
+        "z": 10,
         "tags": [
           "W",
           "Fauna"
         ],
-        "brief": "Watch bubbles collect under an overturned boat. Dive through its open side and surface inside. A floating reed touches the ceiling only where a pocket holds air."
+        "brief": "Follow the keel below the blue lanterns and surface inside the upturned boat. The keel points to the morning market."
       },
       "B": {
-        "name": "Bath Steps",
-        "x": 126,
-        "y": 286,
+        "name": "Fish market",
+        "x": 10,
+        "y": 0,
         "z": 2,
         "tags": [
           "CP",
           "W",
           "Sun"
         ],
-        "brief": "From a dry step trace the green tile band to a potter’s yard. A second band vanishes below the downward current beside L. Establish the broken dome against open sky."
+        "brief": "Trace the sea green tiles to a fishmonger’s sign on the high bank. Follow the coin trail at the overturned hull to the old till."
       },
       "C": {
-        "name": "Tiled Baths",
-        "x": 332,
-        "y": 331,
-        "z": -3,
+        "name": "The bath house",
+        "x": -112,
+        "y": 0,
+        "z": 5.5,
         "tags": [
           "W",
           "Fauna"
         ],
-        "brief": "Swim from arch to arch with a fixed pocket in the cracked bath dome. Push the shutter from its air side. Bubbles mark a service stair to K. Ascend past a bronze housing."
+        "brief": "Dive under the split dome through two tiled sluices. Release the steam shutter from the dry side. Two climbing routes circle the roof."
       },
       "D": {
-        "name": "Cistern Bridge",
-        "x": 265,
-        "y": 178,
-        "z": 17,
+        "name": "Cistern bridge",
+        "x": -42,
+        "y": -64,
+        "z": 16,
         "tags": [
           "CP",
           "Hk",
           "!"
         ],
-        "brief": "Hook the rib over the dry cistern to reach the opposite winch. Misses land in the bath. Divert the inlet using a sluice board and drop the chain ladder into B. Watch the weeds at E relax."
+        "brief": "Divert the tidal mill through a pair of sluices. Follow the salt channel above the market back to B."
       },
       "E": {
-        "name": "School of Fish",
-        "x": 38,
-        "y": 127,
-        "z": -5,
+        "name": "School of fish",
+        "x": 59,
+        "y": -75,
+        "z": 2,
         "tags": [
           "W",
           "Fauna"
         ],
-        "brief": "Dive past slack weeds to the pocket beneath a canopy. Turn the wheel toward the whale mosaic to trap air. Swim below a short row of desks and surface at the shell arcade. A shell border repeats the way out."
+        "brief": "Count fish on each piece of the whale mural. Strike the shell drums in the order the whale takes them. Walk the roof or take the flooded school lane to M."
       },
       "F": {
-        "name": "Inverted Plaza",
-        "x": 389,
-        "y": 160,
-        "z": -3,
+        "name": "Inverted plaza",
+        "x": -42,
+        "y": -137,
+        "z": 8,
         "tags": [
           "CP",
           "W",
           "P"
         ],
-        "brief": "Surface beneath the bronze roof. Route bubbles toward the customs arch. Open the emergency stair to C from a dry balcony. Inspect the new surface from above before moving toward N."
+        "brief": "Close the leak and leave air for both occupied arches. The water falls under the customs roof and a dry route leads back to D."
       },
       "G": {
-        "name": "Pearl Lock",
-        "x": 550,
-        "y": 238,
-        "z": -9,
+        "name": "Pearl lock",
+        "x": -113,
+        "y": -207,
+        "z": 8,
         "tags": [
           "CP",
           "W",
           "Sun",
           "Fauna"
         ],
-        "brief": "From the dry end of N descend in short legs along the new chain. Release the pearl weight. Follow the rising chain through a chimney with permanent breathing ledges, then leave at the dry opening to O."
+        "brief": "Route the pearl through the diverters. A wrong drop returns to the lip. A split chain marks the side passage to a second shell."
       },
       "H": {
-        "name": "Breakwater",
-        "x": 575,
-        "y": 420,
-        "z": 13,
+        "name": "Whale station",
+        "x": 45,
+        "y": -207,
+        "z": 27,
         "tags": [
           "Hk"
         ],
-        "brief": "Climb out past a waterfall and recover the mother-of-pearl compass. Use a short hook swing over the outflow to the lighthouse door. A side eddy returns to the climb."
+        "brief": "Recover the compass from the keeper’s table and answer the call of the sea. Follow the beam to the open water."
       },
       "J": {
-        "name": "Potter’s Yard",
-        "brief": "Follow the green band around a dry kiln. Climb to see its continuation below clear water. Roll a cracked jar away from an air vent. A buoy surfaces under the first arch. Walk along the raised lip between dives.",
+        "name": "The two shoals",
+        "brief": "Trade places between the shoals. Each can move forward one slot or pass one fish from the other school. A centre handle undoes a move.",
         "tags": [],
-        "x": 235,
-        "y": 424,
-        "z": 1
+        "x": -42,
+        "y": 0,
+        "z": 5.5
       },
       "K": {
-        "name": "Dome Walk",
-        "brief": "Cross stepped glassless skylights above the baths. A snagged rope belongs to a dock winch. Free it from the inside of the third arch and ascend using the newly hung line. The cistern spill is visible beyond it.",
+        "name": "The tow yard",
+        "brief": "Free the old pulley. Swing across the launch ways under the towing ring.",
         "tags": [
           "CP"
         ],
-        "x": 350,
-        "y": 240,
-        "z": 8
+        "x": -112,
+        "y": -64,
+        "z": 16
       },
       "L": {
-        "name": "Ferry Backs",
-        "brief": "Use exposed hull ribs after the current subsides. Follow a trail of reeds around a tilted barge, then slide its loose rudder into the sluice ratchet. A mostly dry walkway reaches the school pool. Step back onto the same barge for air.",
+        "name": "Ferry gates",
+        "brief": "Trace the chain from the landing to a stranded rudder. Look below its blade to see the flooded school.",
         "tags": [
           "Grass"
         ],
-        "x": 43,
-        "y": 226,
-        "z": 0
+        "x": 59,
+        "y": 0,
+        "z": 2
       },
       "M": {
-        "name": "Shell Arcade",
-        "brief": "Surface beyond the desk rows and climb a terrace above a shallow shell market. Two dry cistern heads face one another. Rotate the fuller one to seal the reserve feed. A ceiling float rises at F. Use the arcade floor for the long crossing.",
+        "name": "Shell arcade",
+        "brief": "Drive the old reserve. Look across its covered passage at the great bronze dome. The trapped air stays here even if other valves are shut.",
         "tags": [
           "Fauna",
           "CP",
           "!"
         ],
-        "x": 190,
-        "y": 65,
-        "z": 3
+        "x": 24,
+        "y": -137,
+        "z": 8
       },
       "N": {
-        "name": "Whale Steps",
-        "brief": "Breathe under the customs arch and leave the water on the market roof. A bronze tail protrudes between ribs. Lift its pin to drop a guide chain into the lock. From the last dry stair, observe the shallow rest shelf under the chain.",
+        "name": "Customs",
+        "brief": "Surface below the broken lock, release the tail of the guide chain, then follow it from the lamps toward the pearl.",
         "tags": [],
-        "x": 513,
-        "y": 111,
-        "z": 1
+        "x": -113,
+        "y": -137,
+        "z": 8
       },
       "O": {
-        "name": "Salt Beacon",
-        "brief": "Leave the chimney at the midway landing above sea level. The outer breakwater is cut by surf. Weigh down the lighthouse shutter to project a fixed beam onto an iron eye and raise the last footway. A dry return stair climbs to the chimney.",
+        "name": "Salt beacon",
+        "brief": "Turn the three shutters to cast one beam through their slots. A stair folds back toward F.",
         "tags": [
           "CP"
         ],
-        "x": 458,
-        "y": 338,
-        "z": 5
+        "x": -42,
+        "y": -207,
+        "z": 19
       }
     },
     "links": [
       "AB",
-      "DB",
-      "FC",
       "BJ",
       "JC",
       "CK",
       "KD",
+      "DB",
       "BL",
       "LE",
       "EM",
@@ -2248,8 +2247,8 @@
       "NG",
       "GO",
       "OH",
-      "KB",
-      "MG"
+      "FD",
+      "OF"
     ],
     "awards": {
       "C": "shutter",
@@ -2267,48 +2266,47 @@
     },
     "requires": {
       "DB": "divert",
-      "FC": "arch",
-      "CK": "shutter",
       "BL": "divert",
-      "EM": "trap",
-      "FN": "arch",
-      "GO": "pearl",
       "JC": "tiles",
+      "CK": "shutter",
       "KD": "rope",
       "LE": "sluice",
+      "EM": "trap",
       "MF": "reservoir",
+      "FN": "arch",
+      "FD": "arch",
       "NG": "guide",
-      "OH": "counter",
-      "KB": "rope",
-      "MG": "pearl"
+      "GO": "pearl",
+      "OF": "pearl",
+      "OH": "counter"
     },
     "route": "A → B → J → C → K → D → B → L → E → M → F → N → G → O → H",
-    "solution": "At F three valves lie in series along a dry catwalk. Close the cracked roof vent, leave the market feed open and open the arch feed. A stream of beads in glass tubes shows each branch. The market pocket has a natural air reserve even when the feed closes. The new pocket latches behind a check valve. Never make testing a valve cost breath. Keep the path from E to F in a submerged tube below D.",
+    "solution": "At the fish market trade places between two shoals. Move coral once, blue twice, coral three times, blue three times, coral three times, blue twice and coral once. Raise the shutter and free the line. Push both caissons onto the circles in opposite directions. Return to the ferry and open the sluice. Sound the shells marked three, one, two, one, three. Start the reserve. Close the broken pipe and open the arch while keeping the market line live. Follow the chain, tip the two outer plates and release the pearl. At the lens turn the inner ring three times, the middle twice and the outer three times. Take the compass and sound the horn.",
     "secrets": [
       {
         "id": "rod.05.sun.1",
-        "room": "B",
-        "route": "The overturned market stall has a reflection but no visible door. Dive under its loose wall into a private pocket and climb the till. Return through the same opening."
+        "room": "A",
+        "route": "Leave the keel at the blue lamp and follow the small coins down the side channel to the old till. Swim back under the boat."
       },
       {
         "id": "rod.05.sun.2",
         "room": "G",
-        "route": "A second small chain leads sideways from the midway air ledge. Swim to the bell cup, breathe and retrieve the token from its dry rim. Return to the ledge."
+        "route": "Follow the link that leaves the lock to the east. Surface beside the shell past the last side opening. Dive back to the chain, then turn south."
       }
     ],
     "encounter": {
-      "room": "D",
-      "base": "2 marsh skitters",
-      "alternate": "2 roost bats from the side tunnel",
-      "cue": "They climb from the overflow onto the wide dry winch deck after diversion. Sidestep to the chain ladder."
+      "room": "B",
+      "base": "A crustacean guard sweeps the fish racks with a heavy claw.",
+      "alternate": "Move through the reeds behind the stalls to reach the glazed steps.",
+      "cue": "A serrated claw breaks the silhouette between the ropes and the red roofs."
     },
-    "test": "Close every F valve and reload. Market air persists. Test both directions from every surface with slow touch turns. Check the E tube cannot surface into D geometry.",
+    "test": "Split at the baths and the school. Cross customs in both directions at low tide and climb back to the mill. Catch a missed leap off the breakwater and return to the upper walk by ladder.",
     "final_relic": {
-      "proposal": "Mother-of-pearl compass",
+      "proposal": "Compass",
       "room": "H",
       "required": true,
       "flag": "compass",
-      "presentation": "A whale inlay echoes the school mosaic. Set the compass on the lighthouse keeper's chart at the breakwater."
+      "presentation": "Take the compass, reach the brass horn and sound it across the sea. A whale and calf come up alongside the beacon light."
     },
     "destination": {
       "id": "05",
@@ -2335,8 +2333,9 @@
       "D59B50"
     ],
     "returns": {
-      "KB": "A stair inside a twin dome drops down to the baths, above the current. It stays dry after diversion.",
-      "MG": "The lifted pearl opens an old postal arcade to the school. Follow shallow curbs with dry courts every bend, preserving the local dive limits."
+      "DB": "The mill opens a way down the eastern stairs to the fish market, opposite the return from the ferry.",
+      "FD": "The customs valves release a dry stair to the mill. The route also leads back to the till by the hull.",
+      "OF": "The pearl opens a landing south of the air plaza, letting the player return from the beacon without facing the lock a second time."
     },
     "routeNodes": [
       "A",
@@ -2355,135 +2354,228 @@
       "O",
       "H"
     ],
-    "referencePlanMetres": 1980,
+    "referencePlanMetres": 973,
     "firstClearTargetMinutes": [
-      25,
-      40
+      20,
+      45
     ],
     "anchor": "F",
     "shortGrass": [
-      "A",
       "B",
-      "L"
+      "K",
+      "N"
     ],
     "tallGrass": [
-      "L"
+      "B",
+      "K",
+      "N"
     ],
     "habitats": [
-      "A",
+      "B",
       "C",
       "E",
-      "M",
+      "N",
       "G"
     ],
-    "artDirection": "The cracked turquoise dome punctures the horizon from A. Underwater its jagged sunbeam and shell ribs replace the skyline. A wave frieze marks the bath district and a broad whale silhouette the deeper school. The roof at F should be legible from outside, then again from within. Draw a hard air line on sheltered ceilings.",
-    "landform": "Step three limestone benches down toward the lock. Keep open courtyards between short tunnels. Use 2–5 m changes of seabed elevation to shelter fish. Make the long stretches between sectors walkable roofs, shallow wades or surface swims. Each actual dive starts and ends in the same sector or at its immediate portal. A 150 m map line is never a breath test.",
-    "planting": "Low salt turf on A and B. Place a staggered 7 × 9 m belt of tall reeds behind the overturned hull in L. On submerged terraces use low seagrass with tide motion, never trigger crouch stealth underwater. Retain a clear window around each air lip.",
-    "wildlife": "Four reef fish per shoal at C and E, a ray over the sunken plaza, gulls beyond A and two crabs fleeing the shell stalls at M. Stop fish paths beneath solid roofs and recalculate their surface mask after draining.",
-    "memoryTest": "At the arch pocket, ask for a return to open sky without the last tunnel. The dome breach, tile band and dry balcony above it should be readable with reflections disabled.",
+    "artDirection": "Lime plaster and cobalt shutters, red barrel tiles, polished brass, pale coral and wet blue glaze. Curved roofs turn gradually into overturned hulls and the flukes of a breaching whale.",
+    "landform": "Raised limestone islands break up a continuous sea. Six drowned streets retain their own waterlines. The trading quarter surrounds a mill. The tall beacon stands just beyond the last inhabited quay.",
+    "planting": "Reeds cluster in the cracks in three open courts. Small splashes of flowers on the sills give way to fans of kelp, branching coral and rows of amphorae below the water.",
+    "wildlife": "Market fish become movable counters. The shell song recalls a whale. Crustacean guards and lionfish archers protect the dry piers.",
+    "memoryTest": "From the beacon identify the drain, the return stair, the missing part of the song and the mouth of the reserve. Ask which shells match the school mural.",
     "secondaryEncounter": {
-      "room": "M",
-      "brief": "Two dock rats leave a dry shell bin behind the cistern heads. Bypass via the tiled outer arcade. No water threat. Preserve a dry rest zone around the reserve feed."
+      "room": "K",
+      "brief": "Lionfish archers wait by the tow ring and the reserve. Three more sentries patrol the mill, customs and the salt beacon. None stand between a swimmer and the next breath."
     },
     "lanes": {
       "AB": {
-        "planM": 166,
-        "deltaZ": -4,
+        "planM": 74,
+        "deltaZ": -8,
         "opens": "open"
       },
-      "DB": {
-        "planM": 176,
-        "deltaZ": -15,
-        "opens": "divert"
-      },
-      "FC": {
-        "planM": 180,
-        "deltaZ": 0,
-        "opens": "arch"
-      },
       "BJ": {
-        "planM": 176,
-        "deltaZ": -1,
+        "planM": 52,
+        "deltaZ": 3.5,
         "opens": "open"
       },
       "JC": {
-        "planM": 134,
-        "deltaZ": -4,
+        "planM": 70,
+        "deltaZ": 0.0,
         "opens": "tiles"
       },
       "CK": {
-        "planM": 93,
-        "deltaZ": 11,
+        "planM": 64,
+        "deltaZ": 10.5,
         "opens": "shutter"
       },
       "KD": {
-        "planM": 105,
-        "deltaZ": 9,
+        "planM": 70,
+        "deltaZ": 0,
         "opens": "rope"
       },
+      "DB": {
+        "planM": 82,
+        "deltaZ": -14,
+        "opens": "divert"
+      },
       "BL": {
-        "planM": 102,
-        "deltaZ": -2,
+        "planM": 49,
+        "deltaZ": 0,
         "opens": "divert"
       },
       "LE": {
-        "planM": 99,
-        "deltaZ": -5,
+        "planM": 75,
+        "deltaZ": 0,
         "opens": "sluice"
       },
       "EM": {
-        "planM": 164,
-        "deltaZ": 8,
+        "planM": 71,
+        "deltaZ": 6,
         "opens": "trap"
       },
       "MF": {
-        "planM": 221,
-        "deltaZ": -6,
+        "planM": 66,
+        "deltaZ": 0,
         "opens": "reservoir"
       },
       "FN": {
-        "planM": 133,
-        "deltaZ": 4,
+        "planM": 71,
+        "deltaZ": 0,
         "opens": "arch"
       },
       "NG": {
-        "planM": 132,
-        "deltaZ": -10,
+        "planM": 70,
+        "deltaZ": 0,
         "opens": "guide"
       },
       "GO": {
-        "planM": 136,
-        "deltaZ": 14,
+        "planM": 71,
+        "deltaZ": 11,
         "opens": "pearl"
       },
       "OH": {
-        "planM": 143,
+        "planM": 87,
         "deltaZ": 8,
         "opens": "counter"
       },
-      "KB": {
-        "planM": 229,
-        "deltaZ": -6,
-        "opens": "rope"
+      "FD": {
+        "planM": 73,
+        "deltaZ": 8,
+        "opens": "arch"
       },
-      "MG": {
-        "planM": 399,
-        "deltaZ": -12,
+      "OF": {
+        "planM": 70,
+        "deltaZ": -11,
         "opens": "pearl"
       }
     },
     "routeChoices": [
       {
-        "segment": "E → M",
-        "brief": "From the school roof see twin arches and an oven vent. Surface behind an overturned desk to choose a high dry wall run or a shallow underwater arcade with a pocket halfway. A cracked tile visible from both sides marks the same shell shop. Both routes join under the reserve feed. The dry route must be fully reachable after leaving the desks."
+        "segment": "Bath roofs",
+        "brief": "Take the steps to the tow yard or turn onto the split roof and leap twice across the gap. A lower deck catches a miss."
       },
       {
-        "segment": "C → K",
-        "brief": "One way follows the exposed lower arch rib over water. The other is an easy climb up a collapsed stair outside the dome, where the player sees the current from above. Rejoin behind the hanging rope. A fall from either path lands in a broad surface pool."
+        "segment": "School arcade",
+        "brief": "The bell gives access to both the high gallery and the submerged drain. They meet beside the reserve."
+      },
+      {
+        "segment": "Beacon",
+        "brief": "Cross the breakwater on the beam or turn north for the old dry stairs to the mill. A ladder at each end brings a fallen diver back up to the jump."
       }
     ],
-    "blindTest": "With bubbles and refraction suppressed, locate each next surface by silhouette. A wrong valve cannot take away the current breath reserve. Verify no autosave keeps Kaia underwater.",
-    "consequence": "At first the weeds lie flat under the pressure of the inlet. At D show them standing upright, then let the player return by ladder and enter their alley. The beam on the school roof breaks the same dome silhouette after the air circuit is sealed."
+    "blindTest": "Give no hints on the first crossing. Record mistakes at the fish sign and the pearl, whether the player surfaces at customs and whether a missed leap leads naturally to a ladder. Separate time spent observing from travel and combat.",
+    "consequence": "When the air lines feed the right arches, the tide drops by 2.70 m at customs. The exposed ceiling becomes a breathing place. A second path back through the mill opens above it.",
+    "review": {
+      "test": "bot_lagoon_voyage",
+      "water": [
+        "keel",
+        "hull",
+        "breath",
+        "port",
+        "baths",
+        "glaze",
+        "shell",
+        "whale",
+        "desks",
+        "draining",
+        "customs",
+        "pocket",
+        "chain",
+        "primer"
+      ],
+      "turns": [
+        "arrival",
+        "till",
+        "coin",
+        "crab",
+        "market",
+        "sign",
+        "shoal",
+        "switch",
+        "split",
+        "spearfish",
+        "tow",
+        "mill",
+        "caisson",
+        "current",
+        "ferry",
+        "school",
+        "lesson",
+        "echo",
+        "drain",
+        "lion",
+        "shells",
+        "valves",
+        "leak",
+        "lock",
+        "homeward",
+        "reserve",
+        "stair",
+        "loop",
+        "pearl",
+        "cup",
+        "spill",
+        "ball",
+        "down",
+        "square",
+        "iris",
+        "lens",
+        "breakwater",
+        "compass",
+        "breach",
+        "sky",
+        "dive",
+        "primer"
+      ],
+      "gate_test": "reach_stops_at_the_harbour_locks",
+      "contracts": [
+        "level::lagoon::",
+        "customs_tide_and_school_survive_a_return"
+      ],
+      "populations": [],
+      "reduced_motion": true
+    },
+    "survey": {
+      "source": "checkpoints",
+      "radius": 8.04,
+      "halfHeight": 1.31,
+      "axes": "x, -z, y",
+      "order": [
+        "A",
+        "B",
+        "J",
+        "C",
+        "K",
+        "D",
+        "L",
+        "E",
+        "M",
+        "F",
+        "N",
+        "G",
+        "O",
+        "H"
+      ]
+    }
   },
   {
     "id": "06",

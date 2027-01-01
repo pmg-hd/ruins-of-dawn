@@ -579,3 +579,35 @@ fn the_orrery_wheel_has_a_rim_and_open_spokes() {
     assert_eq!(probe(1.1,0.).unwrap().col, w.cols[rotor.col]);
     assert!(probe(1.1,0.34).is_none());
 }
+
+#[test]
+fn customs_tide_and_school_survive_a_return_to_the_market() {
+    use Flag::*;
+    use crate::world::UseKind;
+    let valve = |w: &World, k| w.usables.iter()
+        .find(|u| matches!(u.kind,UseKind::Device(d) if d.sets==Some(k))).unwrap().id;
+    let (mut w,mut ph)=world_of(Chapter::Lagoon);
+    let pocket=vec3(-78.5,6.,137.);
+    let full=[JarVent,BathShutter,Towline,Diversion,FerryRudder,SchoolBell,ReserveFeed];
+    let mut deeds=full.to_vec();
+    w.restore_deeds(9,&deeds,&mut ph);
+    assert!((w.swim_surface(pocket).unwrap()-7.51).abs()<0.01);
+    let mut events=vec![];
+    for flag in [VentClosed,ArchFeed] {
+        w.use_item(valve(&w,flag),&mut events);
+        w.update(1./60.,&mut ph,vec3(-42.,8.,137.),0,&mut events);
+    }
+    assert!(w.achieved(AirLock));
+    for _ in 0..280 {
+        w.update(1./60.,&mut ph,vec3(-42.,8.,137.),0,&mut events);
+    }
+    assert!(w.swim_surface(pocket).is_none());
+    deeds.extend([VentClosed,ArchFeed,AirLock]);
+    for cp in [1,9,10]{
+        w.restore_deeds(cp,&deeds,&mut ph);
+        assert!(w.achieved(SchoolBell) && !w.achieved(PearlWeight));
+        assert!(w.swim_surface(pocket).is_none());
+        assert!((w.swim_surface(pocket.with_y(2.)).unwrap()-4.81).abs()<0.01);
+        assert!((w.swim_surface(vec3(59.,-4.,31.)).unwrap()-1.51).abs()<0.01);
+    }
+}

@@ -1,1 +1,115 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="470" viewBox="0 0 1120 470" font-family="DejaVu Sans,sans-serif"><rect width="100%" height="100%" fill="#102338"/><text x="36" y="40" fill="#ffd483" font-size="22" text-anchor="start" font-weight="700">05   /   F     +     AIR MANIFOLD</text><text x="1080" y="39" fill="#adc7dc" font-size="15" text-anchor="end" font-weight="400">FUNCTIONAL DETAIL   /   NTS</text><polyline points="246,98 246,218" stroke="#7dded8" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="none"/><polyline points="246,98 558,218" stroke="#7dded8" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="none"/><polyline points="246,98 870,218" stroke="#7dded8" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="none"/><polyline points="558,218 558,338" stroke="#7dded8" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="none"/><polyline points="870,218 870,338" stroke="#7dded8" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="none"/><rect x="170.0" y="77.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="246" y="104" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Source</text><rect x="170.0" y="197.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="246" y="224" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Roof leak</text><rect x="482.0" y="197.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="558" y="224" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Market</text><rect x="794.0" y="197.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="870" y="224" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Arch</text><rect x="482.0" y="317.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="558" y="344" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Reserve</text><rect x="794.0" y="317.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="870" y="344" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Check valve</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1560 892" width="1560" height="892" font-family="Segoe UI, Arial, sans-serif"><title>The fish and the missing tile</title><desc>Market and school    /    J and E</desc>
+<rect x="0" y="0" width="1560" height="892" rx="0" fill="#0b1824" stroke="none"/>
+<text x="48" y="53" font-size="16" fill="#6acdc8" font-weight="700" text-anchor="start" letter-spacing="2">05    /    HOUSES OF AIR</text>
+<text x="48" y="108" font-size="39" fill="#eee8d9" font-weight="600" text-anchor="start" letter-spacing="0">The fish and the missing tile</text>
+<text x="1509" y="99" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="end" letter-spacing="0">Market and school    /    J and E</text>
+<polyline points="48.00,137.00 1512.00,137.00" fill="none" stroke="#324452" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<circle cx="143" cy="243" r="36" fill="#0b1824" stroke="#41616d" stroke-width="2"/>
+<polyline points="129.00,243.00 119.00,235.00 119.00,251.00 129.00,243.00" fill="none" stroke="#ef8266" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<ellipse cx="143" cy="243" rx="18" ry="11" fill="#ef8266"/>
+<circle cx="154" cy="241" r="2.7" fill="#0b1824" stroke="#0b1824" stroke-width="2"/>
+<circle cx="234" cy="243" r="36" fill="#0b1824" stroke="#41616d" stroke-width="2"/>
+<polyline points="220.00,243.00 210.00,235.00 210.00,251.00 220.00,243.00" fill="none" stroke="#ef8266" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<ellipse cx="234" cy="243" rx="18" ry="11" fill="#ef8266"/>
+<circle cx="245" cy="241" r="2.7" fill="#0b1824" stroke="#0b1824" stroke-width="2"/>
+<circle cx="325" cy="243" r="36" fill="#0b1824" stroke="#41616d" stroke-width="2"/>
+<polyline points="311.00,243.00 301.00,235.00 301.00,251.00 311.00,243.00" fill="none" stroke="#ef8266" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<ellipse cx="325" cy="243" rx="18" ry="11" fill="#ef8266"/>
+<circle cx="336" cy="241" r="2.7" fill="#0b1824" stroke="#0b1824" stroke-width="2"/>
+<circle cx="416" cy="243" r="36" fill="#0b1824" stroke="#41616d" stroke-width="2"/>
+<circle cx="507" cy="243" r="36" fill="#0b1824" stroke="#41616d" stroke-width="2"/>
+<polyline points="521.00,243.00 531.00,235.00 531.00,251.00 521.00,243.00" fill="none" stroke="#6acdc8" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<ellipse cx="507" cy="243" rx="18" ry="11" fill="#6acdc8"/>
+<circle cx="496" cy="241" r="2.7" fill="#0b1824" stroke="#0b1824" stroke-width="2"/>
+<circle cx="598" cy="243" r="36" fill="#0b1824" stroke="#41616d" stroke-width="2"/>
+<polyline points="612.00,243.00 622.00,235.00 622.00,251.00 612.00,243.00" fill="none" stroke="#6acdc8" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<ellipse cx="598" cy="243" rx="18" ry="11" fill="#6acdc8"/>
+<circle cx="587" cy="241" r="2.7" fill="#0b1824" stroke="#0b1824" stroke-width="2"/>
+<circle cx="689" cy="243" r="36" fill="#0b1824" stroke="#41616d" stroke-width="2"/>
+<polyline points="703.00,243.00 713.00,235.00 713.00,251.00 703.00,243.00" fill="none" stroke="#6acdc8" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<ellipse cx="689" cy="243" rx="18" ry="11" fill="#6acdc8"/>
+<circle cx="678" cy="241" r="2.7" fill="#0b1824" stroke="#0b1824" stroke-width="2"/>
+<text x="803" y="239" font-size="24" fill="#eee8d9" font-weight="600" text-anchor="start" letter-spacing="0">The two shoals</text>
+<text x="803" y="270" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">Move one into the empty ring.</text>
+<circle cx="143" cy="359" r="36" fill="#0b1824" stroke="#41616d" stroke-width="2"/>
+<polyline points="129.00,359.00 119.00,351.00 119.00,367.00 129.00,359.00" fill="none" stroke="#ef8266" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<ellipse cx="143" cy="359" rx="18" ry="11" fill="#ef8266"/>
+<circle cx="154" cy="357" r="2.7" fill="#0b1824" stroke="#0b1824" stroke-width="2"/>
+<circle cx="234" cy="359" r="36" fill="#0b1824" stroke="#41616d" stroke-width="2"/>
+<polyline points="220.00,359.00 210.00,351.00 210.00,367.00 220.00,359.00" fill="none" stroke="#ef8266" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<ellipse cx="234" cy="359" rx="18" ry="11" fill="#ef8266"/>
+<circle cx="245" cy="357" r="2.7" fill="#0b1824" stroke="#0b1824" stroke-width="2"/>
+<circle cx="325" cy="359" r="36" fill="#0b1824" stroke="#41616d" stroke-width="2"/>
+<polyline points="339.00,359.00 349.00,351.00 349.00,367.00 339.00,359.00" fill="none" stroke="#6acdc8" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<ellipse cx="325" cy="359" rx="18" ry="11" fill="#6acdc8"/>
+<circle cx="314" cy="357" r="2.7" fill="#0b1824" stroke="#0b1824" stroke-width="2"/>
+<circle cx="416" cy="359" r="36" fill="#0b1824" stroke="#41616d" stroke-width="2"/>
+<polyline points="402.00,359.00 392.00,351.00 392.00,367.00 402.00,359.00" fill="none" stroke="#ef8266" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<ellipse cx="416" cy="359" rx="18" ry="11" fill="#ef8266"/>
+<circle cx="427" cy="357" r="2.7" fill="#0b1824" stroke="#0b1824" stroke-width="2"/>
+<circle cx="507" cy="359" r="36" fill="#0b1824" stroke="#41616d" stroke-width="2"/>
+<polyline points="521.00,359.00 531.00,351.00 531.00,367.00 521.00,359.00" fill="none" stroke="#6acdc8" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<ellipse cx="507" cy="359" rx="18" ry="11" fill="#6acdc8"/>
+<circle cx="496" cy="357" r="2.7" fill="#0b1824" stroke="#0b1824" stroke-width="2"/>
+<circle cx="598" cy="359" r="36" fill="#0b1824" stroke="#41616d" stroke-width="2"/>
+<circle cx="689" cy="359" r="36" fill="#0b1824" stroke="#41616d" stroke-width="2"/>
+<polyline points="703.00,359.00 713.00,351.00 713.00,367.00 703.00,359.00" fill="none" stroke="#6acdc8" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<ellipse cx="689" cy="359" rx="18" ry="11" fill="#6acdc8"/>
+<circle cx="678" cy="357" r="2.7" fill="#0b1824" stroke="#0b1824" stroke-width="2"/>
+<text x="803" y="355" font-size="24" fill="#eee8d9" font-weight="600" text-anchor="start" letter-spacing="0">First crossing</text>
+<text x="803" y="386" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">Pass a single oncoming fish or step into the free ring.</text>
+<circle cx="143" cy="475" r="36" fill="#0b1824" stroke="#41616d" stroke-width="2"/>
+<polyline points="157.00,475.00 167.00,467.00 167.00,483.00 157.00,475.00" fill="none" stroke="#6acdc8" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<ellipse cx="143" cy="475" rx="18" ry="11" fill="#6acdc8"/>
+<circle cx="132" cy="473" r="2.7" fill="#0b1824" stroke="#0b1824" stroke-width="2"/>
+<circle cx="234" cy="475" r="36" fill="#0b1824" stroke="#41616d" stroke-width="2"/>
+<polyline points="248.00,475.00 258.00,467.00 258.00,483.00 248.00,475.00" fill="none" stroke="#6acdc8" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<ellipse cx="234" cy="475" rx="18" ry="11" fill="#6acdc8"/>
+<circle cx="223" cy="473" r="2.7" fill="#0b1824" stroke="#0b1824" stroke-width="2"/>
+<circle cx="325" cy="475" r="36" fill="#0b1824" stroke="#41616d" stroke-width="2"/>
+<polyline points="339.00,475.00 349.00,467.00 349.00,483.00 339.00,475.00" fill="none" stroke="#6acdc8" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<ellipse cx="325" cy="475" rx="18" ry="11" fill="#6acdc8"/>
+<circle cx="314" cy="473" r="2.7" fill="#0b1824" stroke="#0b1824" stroke-width="2"/>
+<circle cx="416" cy="475" r="36" fill="#0b1824" stroke="#41616d" stroke-width="2"/>
+<circle cx="507" cy="475" r="36" fill="#0b1824" stroke="#41616d" stroke-width="2"/>
+<polyline points="493.00,475.00 483.00,467.00 483.00,483.00 493.00,475.00" fill="none" stroke="#ef8266" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<ellipse cx="507" cy="475" rx="18" ry="11" fill="#ef8266"/>
+<circle cx="518" cy="473" r="2.7" fill="#0b1824" stroke="#0b1824" stroke-width="2"/>
+<circle cx="598" cy="475" r="36" fill="#0b1824" stroke="#41616d" stroke-width="2"/>
+<polyline points="584.00,475.00 574.00,467.00 574.00,483.00 584.00,475.00" fill="none" stroke="#ef8266" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<ellipse cx="598" cy="475" rx="18" ry="11" fill="#ef8266"/>
+<circle cx="609" cy="473" r="2.7" fill="#0b1824" stroke="#0b1824" stroke-width="2"/>
+<circle cx="689" cy="475" r="36" fill="#0b1824" stroke="#41616d" stroke-width="2"/>
+<polyline points="675.00,475.00 665.00,467.00 665.00,483.00 675.00,475.00" fill="none" stroke="#ef8266" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<ellipse cx="689" cy="475" rx="18" ry="11" fill="#ef8266"/>
+<circle cx="700" cy="473" r="2.7" fill="#0b1824" stroke="#0b1824" stroke-width="2"/>
+<text x="803" y="471" font-size="24" fill="#eee8d9" font-weight="600" text-anchor="start" letter-spacing="0">Reversed banks</text>
+<text x="803" y="502" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">Each school kept the order it had on arrival.</text>
+<polyline points="64.00,553.00 1496.00,553.00" fill="none" stroke="#294756" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<circle cx="154" cy="693" r="54" fill="#0b1824" stroke="#f3b868" stroke-width="3"/>
+<circle cx="154" cy="666.0" r="9" fill="#6acdc8" stroke="#6acdc8" stroke-width="2"/>
+<circle cx="154" cy="693.0" r="9" fill="#6acdc8" stroke="#6acdc8" stroke-width="2"/>
+<circle cx="154" cy="720.0" r="9" fill="#6acdc8" stroke="#6acdc8" stroke-width="2"/>
+<circle cx="286" cy="693" r="54" fill="#0b1824" stroke="#f3b868" stroke-width="3"/>
+<circle cx="286" cy="693.0" r="9" fill="#6acdc8" stroke="#6acdc8" stroke-width="2"/>
+<circle cx="418" cy="693" r="54" fill="#0b1824" stroke="#f3b868" stroke-width="3"/>
+<polyline points="418.00,642.00 407.00,671.00 433.00,691.00 409.00,716.00 418.00,745.00" fill="none" stroke="#ef8266" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="388.32,646.70 381.31,635.75" fill="none" stroke="#eee8d9" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="397.60,641.92 392.78,629.85" fill="none" stroke="#eee8d9" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="407.61,638.99 405.16,626.22" fill="none" stroke="#eee8d9" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="418.00,638.00 418.00,625.00" fill="none" stroke="#eee8d9" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="428.39,638.99 430.84,626.22" fill="none" stroke="#eee8d9" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="438.40,641.92 443.22,629.85" fill="none" stroke="#eee8d9" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="447.68,646.70 454.69,635.75" fill="none" stroke="#eee8d9" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<circle cx="550" cy="693" r="54" fill="#0b1824" stroke="#f3b868" stroke-width="3"/>
+<circle cx="550" cy="693.0" r="9" fill="#6acdc8" stroke="#6acdc8" stroke-width="2"/>
+<circle cx="682" cy="693" r="54" fill="#0b1824" stroke="#f3b868" stroke-width="3"/>
+<circle cx="682" cy="666.0" r="9" fill="#6acdc8" stroke="#6acdc8" stroke-width="2"/>
+<circle cx="682" cy="693.0" r="9" fill="#6acdc8" stroke="#6acdc8" stroke-width="2"/>
+<circle cx="682" cy="720.0" r="9" fill="#6acdc8" stroke="#6acdc8" stroke-width="2"/>
+<text x="867" y="644" font-size="25" fill="#eee8d9" font-weight="600" text-anchor="start" letter-spacing="0">Count from the tail</text>
+<text x="868" y="695" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">The cracked circle corresponds to the seven rays at the</text>
+<text x="868" y="723" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">second underwater arch. Complete the row and play it on</text>
+<text x="868" y="751" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">the shells.</text>
+<text x="92" y="830" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">The middle handle at J undoes the last step. A mistaken shell at E starts the phrase over.</text>
+</svg>

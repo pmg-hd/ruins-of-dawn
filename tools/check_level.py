@@ -88,7 +88,7 @@ def review_build(level, full, run, exe):
 
     spec, chapter = level["review"], level["chapter"]
     route = BOOK / "routes" / (level["id"] + ".txt")
-    switches = "LOW WATER SUNS SHED VISIT_SHED MISS METER PLAY_LANG PAD ROUTE SHOTS STRIPS ONLY ADAPT PORTRAITS REDUCED".split()
+    switches = "LOW WATER SUNS SHED VISIT_SHED MISS METER PLAY_LANG PAD ROUTE SHOTS STRIPS VOYAGE_CLIPS ONLY ADAPT PORTRAITS REDUCED".split()
     env = {k: v for k, v in os.environ.items() if k not in switches}
     env.update(CHAPTER=chapter, ROUTE=str(route))
 
