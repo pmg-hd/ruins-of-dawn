@@ -223,6 +223,28 @@ mod tests {
     }
 
     #[test]
+    fn alternate_outfits_can_keep_the_face_and_the_shared_rig() {
+        let m = kaia();
+        let mut owner = vec![None; m.verts.len()];
+        for p in &m.parts {
+            for &v in &m.indices[p.start as usize..(p.start + p.count) as usize] {
+                let material = p.material.as_str();
+                assert_eq!(*owner[v as usize].get_or_insert(material), material, "shared vertex {v}");
+            }
+        }
+        let clothing = ["outfit", "gear", "hair", "elastic"];
+        for part in clothing {
+            assert!(owner.contains(&Some(part)), "missing part {part}");
+        }
+        for morph in &m.morphs {
+            for &(id, _, _) in &morph.deltas {
+                let part = owner[id as usize].expect("shape must refer to a drawn vertex");
+                assert!(!clothing.contains(&part), "{} depends on {part}", morph.name);
+            }
+        }
+    }
+
+    #[test]
     fn the_reduced_outfit_is_bound_to_the_secondary_joints() {
         let m = kaia();
         // Keep the whole character within the previous 38k triangle budget.
