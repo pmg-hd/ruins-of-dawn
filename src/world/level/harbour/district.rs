@@ -547,7 +547,7 @@ pub fn nave(b: &mut Builder) {
     lift(b, m, vec3(-10.25, -0.25, 111.), half, Y * 2.4, StoreChain, 2.35);
     b.solid(Mat::Trim, vec3(-13.05, 4.38, 108.), vec3(-11.92, 4.7, 114.));
     wooden_gate(b, vec3(-12.5, 4.7, 111.), 6.08, 4.96, true, Y * 5.2, StoreChain);
-    ladder(b, vec3(-7., MUD, 108.), E, -MUD);
+    capped_ladder(b, vec3(-7., MUD, 108.), E, -MUD);
     for x in [-8., 0., 8.] {
         pane(b, vec3(x, 3., 114.93), S, 3.1, Pane::GothicLit);
         light(b, vec3(x, 4.8, 113.), LAMP, 8.);
@@ -643,7 +643,13 @@ pub fn yard(b: &mut Builder) {
     // Wide treads running across X.
     for i in 0..20 {
         let x = -34. + 0.5 * i as f32;
-        b.solid(Mat::Stone, vec3(x, -0.1, 117.), vec3(x + 0.5, 4.7 * (19 - i) as f32 / 20. + 0.039, 122.));
+        // Small radiused nosings leave the corners of the outside stair
+        // wide enough to plant a foot, even on the last row of stones.
+        let y = 4.7 * (19 - i) as f32 / 20. + 0.039;
+        let at = vec3(x + 0.25, (y - 0.1) * 0.5, 119.5);
+        let h = vec3(0.25, (y + 0.1) * 0.5, 2.5);
+        b.buf(Mat::Stone, at).bevel_box(Frame3::at(at), h, 0.005);
+        b.hull_at(Frame3::at(at), h - vec3(0., 0., 0.006), Surface::Stone);
     }
     for x in [-42., -32., -23., -14., -5., 4.] {
         for z in [117.] {

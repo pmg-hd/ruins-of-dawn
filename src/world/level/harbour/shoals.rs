@@ -259,7 +259,7 @@ fn portal(b: &mut Builder, p: Vec3, n: Vec3) {
         sail.surface(10, 5, |u, v| {
             line + t * ((u - 0.5) * 1.021)
                 + n * ((u * 8. + v * 1.5).sin() * 0.076 + (1. - v) * 0.227)
-                - Y * (1. - v) * (3.628 - (u - 0.5).abs() * 0.904)
+                - Y * (1. - v) * (2.157 - (u - 0.5).abs() * 0.904)
         });
         b.buf(Mat::Cloth, line).append(&sail, Mat4::IDENTITY);
     }

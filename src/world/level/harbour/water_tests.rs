@@ -209,3 +209,52 @@ fn both_vaults_are_swimmable_and_the_bell_grille_follows_the_drum() {
         }
     }
 }
+
+// The four air stops are persistent. Older saves may have passed the
+// belfry before it was possible to enter the reed shop at all.
+#[test]
+fn a_restored_air_supply_opens_both_ends_of_the_shop_without_a_legacy_lockout() {
+    use Flag::*;
+    let (mut w, mut ph) = port();
+    for extra in [
+        &[][..],
+        &[LungOne],
+        &[LungOne,LungTwo],
+        &[LungOne,LungTwo,LungThree],
+        &[ChoirOpen],
+        &[SluiceOpen],
+        &[StoreChain],
+    ] {
+        w.renew();
+        let mut flags = vec![BoatDocked,TowerChain];
+        flags.extend_from_slice(extra);
+        w.restore_deeds(5,&flags,&mut ph);
+        for _ in 0..207 {
+            w.update(STEP,&mut ph,vec3(0.,0.,86.),0,&mut Vec::new());
+            ph.step(STEP);
+        }
+        let intake = !extra.is_empty();
+        assert_eq!(w.achieved(LungOne),intake,"{extra:?}");
+        assert_eq!(ph.ray(vec3(53.57,6.33,100.5),Vec3::NEG_Y,1.27).is_some(),intake);
+        assert_eq!(ph.ray(vec3(61.72,1.12,99.05),Vec3::X,2.1).is_none(),intake);
+        assert!(ph.ray(vec3(30.,1.18,100.),Vec3::X,3.74).is_none());
+        assert!(ph.ray(vec3(37.94,1.18,112.),Vec3::NEG_Z,4.3).is_none());
+        assert_eq!(w.achieved(ChoirOpen),extra.iter().any(|flag|matches!(flag, ChoirOpen|SluiceOpen|StoreChain)));
+    }
+}
+#[test]
+fn a_restored_pin_lowers_the_screen_and_keeps_a_floor_passage() {
+    use Flag::*;
+    let (mut w, mut ph) = port();
+    for removed in [false,true] {
+        let mut flags=vec![BoatDocked,TowerChain,StoreChain,CraneEast,CraneWest];
+        if removed {flags.push(PinTaken)}
+        w.renew();
+        w.restore_deeds(12,&flags,&mut ph);
+        ph.step(STEP);
+        let a=vec3(-72.391,6.563,99.19);
+        assert_eq!(ph.ray(a,Vec3::X,3.).is_some(),removed);
+        assert!(ph.ray(a-Vec3::Y*0.68,Vec3::X,3.).is_none());
+        assert!(ph.ray(a.with_z(95.32),Vec3::X,3.).is_none());
+    }
+}

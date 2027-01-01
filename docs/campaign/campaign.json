@@ -519,7 +519,7 @@
           "CP",
           "!"
         ],
-        "brief": "Walk past the dyers. Cross the swinging bars and free the pin at the far bollard. The gondola moves into the salt shed and the short lane opens."
+        "brief": "Releasing the boat with the painted eye lowers the stretcher. Jump over the canal, slide beneath the dye rollers and cross above the watch. Drop through the silk guild’s two galleries. The workshops also open to the quay below, with the defended street between them. Swing from bar to bar and release the gondola."
       },
       "D": {
         "name": "Roof Market",
@@ -626,7 +626,7 @@
           "CP",
           "W"
         ],
-        "brief": "Swim through both tide marks. Follow the cloth on the two organ mouths, then climb to the drum. Return by the cable basket or on foot."
+        "brief": "In the pocket between the vaults, look east for the door above the water. The second dive surfaces on the market side of the same workshop. Climb past the intake and leap between galleries. The first stroke lowers the bridge and opens the service arch behind the gunner. Finish the organ in the square and climb to the belfry drum."
       },
       "N": {
         "name": "Bell Foundry",
@@ -637,7 +637,7 @@
           "Hk",
           "!"
         ],
-        "brief": "Cross the hot moulds, wind the first drum and swing to the second gallery. Once both drums lift the casting, fetch the pin behind it."
+        "brief": "Cross the moulds, wind the first drum and swing to the second gallery. Beyond the casting, removing the pin also drops the heat shield. Duck on the cradle or cross on foot around the screen or under it."
       },
       "O": {
         "name": "Tide Gate",
@@ -703,7 +703,7 @@
       "AB": "heron"
     },
     "route": "A → B → J → C → K → D → L → E → M → F → N → G → O → I → H",
-    "solution": "Read from the boat. Fish, wing, crown. Pull the middle, right and left cords facing the window. A wrong stroke drops the flags. Follow the blowing organ mouth in the order left, right, right, left. The sun gear advances clockwise and backs the moon up one detent.",
+    "solution": "Read from the boat. Fish, wing, crown. Pull the middle, right and left cords facing the window. A wrong stroke drops the flags. Open the air supply upstairs. Work the blowing mouth in the square twice on the right and once on the left. The sun gear advances clockwise and backs the moon up one detent.",
     "secrets": [
       {
         "id": "rod.02.sun.1",
@@ -818,7 +818,7 @@
     "landform": "Districts sit on a continuous quay. The basin floor lies 4.8 m below street level. The organ tower rises over the canal and carries a 57 m cable back to the arcade.",
     "planting": "Planters, orange trees and flowering boxes frame the market. Eelgrass and sponges grow on the drowned stones beside the striped cable. The dry garden behind the well has a tall hedge and open sightlines across the fountain.",
     "wildlife": "Shoals share the channel with the loading piles. Pigeons scatter across the square. The brass heron works the gate, a swift leads the roof route and gulls accompany the Aurora.",
-    "memoryTest": "After the peal find the mural via the stairs. After reading the page return through the clock to the blue shutter. Check the route without a map.",
+    "memoryTest": "After the peal return to the sign by the stairs. From the page find the way back through the clock. Can a player point to the street below the silk racks and the air pocket under the organ?",
     "secondaryEncounter": {
       "room": "C",
       "brief": "A brawler patrols the far bank of the dye canal. A gunner holds the end of the street and a hound guards the turn towards the mooring."
@@ -916,12 +916,24 @@
         "brief": "Jump four gaps between timber docks, or follow the flood line through two drowned arches and a pocket of air. Both routes reach the stairs behind the customs house."
       },
       {
+        "segment": "J → C",
+        "brief": "The stretcher and two rolls of silk conceal a high passage over the gunner. Enter the vat room another way at street level or fight through the broad lane."
+      },
+      {
+        "segment": "E → M",
+        "brief": "Climb out of the air pocket into the reed shop or dive under the second wall to the market and enter from the watch side. Both meet above the pistons."
+      },
+      {
         "segment": "M → F",
         "brief": "Use the organ and drum. Board the cable basket over the glass market or climb down and walk the arcade through the open gate."
       },
       {
         "segment": "N → G",
         "brief": "A missed swing drops into the cooling bed. Climb the cold kiln and canvas scaffold to resume on the far side. Swing back if the first drum is still down."
+      },
+      {
+        "segment": "N → G",
+        "brief": "Pull the pin and ride low under the heat shield, slide beneath it on foot or slip through the moulds at the side."
       }
     ],
     "blindTest": "At least four of five new players should reconstruct the procession and match the icons to their cords after the solve. A lucky solve stays valid. If guessing dominates, move the relief into the natural turnaround view and show one working bird at A. Avoid a longer password.",
@@ -941,17 +953,35 @@
       "turns": [
         "heron",
         "overview",
-        "dyers",
+        "silkcut",
+        "span",
+        "roller",
+        "lintel",
+        "highsilk",
+        "vats",
+        "silkdoor",
         "bars",
         "gondola",
         "ridge",
         "wrong",
         "peal",
+        "breather",
+        "reeds",
+        "chest",
+        "tongue",
+        "exhale",
+        "drawbar",
+        "flue",
+        "bellows",
+        "backwash",
         "belfry",
         "courier",
         "crossing",
         "trough",
         "casting",
+        "cradle",
+        "firescreen",
+        "cooler",
         "anchor",
         "attic",
         "organ",
@@ -982,11 +1012,18 @@
       "sun_turns": {
         "1": [
           "pocketair",
-          "dyers"
+          "dyers",
+          "reedgate",
+          "lowheat"
         ],
         "2": [
           "chapel",
-          "organ"
+          "organ",
+          "dyegate",
+          "dye",
+          "twists",
+          "reedgate",
+          "flank"
         ]
       },
       "reduced_motion": true

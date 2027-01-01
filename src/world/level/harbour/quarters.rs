@@ -9,7 +9,8 @@ const Y: Vec3 = Vec3::Y;
 pub(super) const MOORING: Vec3 = vec3(-113., 4.4, 36.5);
 
 pub(super) fn inside(p: Vec3) -> bool {
-    (-115.5..-96.5).contains(&p.x) && (31.5..52.5).contains(&p.z) && p.y < 10. || (73.5..82.5).contains(&p.x) && (97.5..106.5).contains(&p.z) && p.y < 23.4
+    (31.5..62.5).contains(&p.x) && (90.5..109.5).contains(&p.z) && p.y < 13.56 ||
+    (-83.5..-56.5).contains(&p.x) && (26.5..38.5).contains(&p.z) && p.y < 12.6 || (-115.5..-96.5).contains(&p.x) && (31.5..52.5).contains(&p.z) && p.y < 10. || (73.5..82.5).contains(&p.x) && (97.5..106.5).contains(&p.z) && p.y < 23.4
 }
 
 pub(super) fn build(b: &mut Builder) {
@@ -56,14 +57,13 @@ fn landing(b: &mut Builder, at: Vec3, yaw: f32, half: Vec3) {
 /// C. A dyer's block separates the old ropewalk from the short lane
 /// underneath the cable. The bolt lifts the door on the way home.
 fn ropewalk(b: &mut Builder) {
-    house(b, (-124., -57.), (5., 14.), 13., 1, &[(N, Canal)]);
+    dyeworks::build(b);
     wall(b, Mat::Plaster, PAINT[1], vec3(-57., -3., 5.), vec3(-46., 13., 14.), &[(-55., -49., 0., 6.)]);
     quay(b, vec2(-55., 5.), vec2(-49., 14.));
     house(b, (-124., -116.), (14., 53.), 15., 5, &[(E, Street)]);
     house(b, (-116., -96.), (14., 31.), 12., 6, &[(E, Street)]);
     house(b, (-96., -62.), (52., 61.), 14., 2, &[(S, Street)]);
     house(b, (-46., -44.), (14., 34.), 13., 4, &[(W, Street)]);
-    house(b, (-84., -56.), (26., 39.), 11., 0, &[(S, Canal), (N, Street), (W, Street), (E, Street)]);
     quay(b, vec2(-96., 14.), vec2(-67., 26.));
     quay(b, vec2(-58., 14.), vec2(-46., 26.));
     b.floor(vec3(-96., -3., 25.97), vec3(-46., 0., 52.));
@@ -93,9 +93,6 @@ fn ropewalk(b: &mut Builder) {
     }
     for (x, z, k) in [(-77., 16., 0), (-90., 36., 1), (-68., 41., 2)] {
         stall(b, vec3(x, 0., z), 0., k);
-    }
-    for x in [-82., -70., -60.] {
-        b.banner(vec3(x, 4.5, 26.), S, 1.5, 3.2);
     }
     lamp(b, vec3(-56., 3.5, 34.), E);
     lamp(b, vec3(-84., 3.5, 32.), W);
@@ -186,7 +183,7 @@ fn lock(b: &mut Builder) {
     house(b, (64., 108.), (122., 130.), 12., 1, &[(S, Street)]);
     house(b, (13., 21.), (90., 116.), 13., 2, &[(E, Canal), (S, Canal)]);
     house(b, (13., 30.), (116., 122.), 15., 4, &[(W, Street), (S, Canal)]);
-    house(b, (31., 63.), (90., 110.), 12., 7, &[(W, Canal), (N, Street), (S, Canal), (E, Street)]);
+    windchest::build(b);
     house(b, (85., 98.), (82., 100.), 22.53, 6, &[(W, Street), (N, Street)]);
     // Retain the original north bank of the Grand Canal. There is no
     // way in from the garden or out to the arsenal behind the tower.
@@ -372,6 +369,7 @@ fn foundry(b: &mut Builder) {
         post(b, vec3(-99.35, 4.7, z), 10.37);
     }
     casting::build(b);
+    cradle::build(b);
     for (x, z) in [(-63., 96.), (-72., 103.), (-82., 96.), (-94., 104.)] {
         goods(b, "crate", vec3(x, 4.7, z), 0., 1.6);
         goods(b, "barrel", vec3(x + 1.7, 4.7, z), 0.3, 0.72);

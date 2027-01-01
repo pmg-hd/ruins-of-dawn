@@ -115,6 +115,7 @@ use 70
 go -90.516 -31.18
 use 70 @45=cargo
 check TowEye
+branch 1
 go -90.516 -27
 go -55 -27
 go -47 -27
@@ -129,6 +130,93 @@ go -86.8 20
 fight 460 clear
 go -86.8 42
 go -92 42
+branch 03
+# The release in the basin pays out the stretcher on the arch.
+go -90.516 -27
+go -75.184 -27
+go -75.184 -21.24
+shot silkcut
+go -75.184 -20.86
+miss
+go -75.184 -17.86
+wait 131
+shot brine
+dive -75.184 -8.08
+go -75.184 -6.072
+wait 79
+jump -75.184 -2.71
+wait 77
+landed 7
+shot atticladder
+go -75.184 -3.13
+jump -75.184 -8.73
+go -75.184 -15.67
+jump -75.184 -21.65
+go -75.184 -20.86
+branch 03
+jump -75.184 -15.33
+go -75.184 -8.22
+shot span
+jump -75.184 -2.78
+go -75.184 6.61
+shot press
+go -75.184 12.69 lower @21=roller
+wait 31
+quiet 6
+go -75.184 16.31 crouch
+go -75.184 20.12 crouch
+face 38 -84 20
+shot lintel
+go -75.184 28.76 crouch
+go -80.286 28.76
+shot spools
+face 46 -71 37
+shot highsilk
+go -80.286 33.31
+wait 43
+wait 37 dive
+wait 29
+landed 3.56
+go -80.3 33.49
+face 47 -70 32.8
+shot vats
+go -75.64 33.49
+wait 47
+wait 38 dive
+wait 34
+landed 0
+go -75.23 33.21
+go -79.27 33.21
+go -79.27 39.45 crouch
+go -79.27 43.71 crouch
+shot silkdoor
+go -86.8 43.71 crouch
+go -90.9 43.41 crouch
+quiet end
+go -92 42
+branch 2
+go -90.516 -27
+go -55 -27
+go -47 -27
+go -47 -19
+go -52 -19
+go -52 20
+go -51.7 32.401
+face 40 -63 32.401
+shot dyegate
+go -57.992 32.401
+go -63.67 32.261
+shot dye
+go -69 32.23
+go -73 32.23
+face 40 -71 28.5
+shot twists
+go -76.17 33.24
+go -79.664 33.24
+go -79.664 44.03
+go -86.81 44.06
+go -92 42
+branch 0123
 shot hoist
 jump -93.5 42
 jump -95 42
@@ -256,6 +344,7 @@ dive 26 98
 go 26 100
 wait 90
 shot vaults
+branch 12
 dive 26 108
 go 26 109.5
 wait 80
@@ -265,18 +354,82 @@ go 36 114
 fight 450 clear
 go 52 114
 fight 460 clear
-go 66 114
+go 37.94 114
+face 49 37.94 104
+shot reedgate
+go 37.94 107.77
+go 37.94 100
+branch 03
+# A landing in the breathing pocket. The watch is awake beyond the outer wall.
+face 54 35.64 100
+shot breather
+go 30.53 100
+wait 84
+jump 32.37 100
+wait 43
+landed 0
+quiet 7
+go 34.516 100
+branch 0123
+go 35.646 100
+face 50 35.646 93.46
+shot reeds
+go 35.646 95.08
+jump 35.646 93.54
+wait 74
+landed 5.342
+go 35.646 92.97
+go 45.52 92.97
+face 48 45.52 106
+shot chest
+go 45.52 93.91
+jump 45.52 99.19 @27=tongue
+go 45.52 103.76
+shot draft
+use 194 @112=exhale
+check LungOne
+go 45.52 100.59
+face 57 59.73 100.59
+shot drawbar
+branch 03
+go 59.71 100.59
+go 59.71 105.031
+wait 71
+landed 2.498
+go 55.45 105.031
+wait 71
+landed 0
+go 55.45 99.09
+branch 12
+go 49.11 100.59
+go 49.11 104.73
+go 52.54 104.73
+wait 67
+wait 36 dive
+wait 33
+landed 0
+go 52.54 99.09
+branch 0123
+go 61.47 99.09
+shot flue
+go 64.47 99.09 crouch
+branch 03
+quiet end
+branch 0123
+go 65.44 106.62
+fight 440 clear
+go 65.44 114
+fight 400 clear
 go 73.8 114
+fight 314 clear
 go 73.8 108.91
 go 73.8 110.2
 face 53 73.8 117
 shot bellows
-go 77.5 114
-use 80 @50=backwash
-absent LungOne
 go 70 114
-use 86 @75=exhale
+use 88 @50=backwash
 check LungOne
+absent LungTwo
 go 77.52 114
 use 79
 check LungTwo
@@ -439,7 +592,28 @@ shot casting
 go -109 99
 use 60
 check PinTaken
-go -74 99
+branch 03
+go -105.316 99.217
+wait 27
+shot cradle
+wait 261 crouch @143=firescreen
+wait 27
+landed 4.976
+shot cooler
+face 54 -49 112
+shot pathhome
+branch 1
+go -80 99.08
+go -74 99.08
+go -67 99.08 lower @26=lowheat
+wait 27
+branch 2
+go -78.647 99.14
+go -78.647 95.32
+go -66.72 95.32
+shot flank
+go -66.72 99
+branch 0123
 go -51 99
 go -51 113.7
 go -41 113.7

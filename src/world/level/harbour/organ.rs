@@ -1,4 +1,4 @@
-//! Two mouths of one wind chest. The little striped telltales go past
+//! The works and two mouths of one wind chest. The little striped telltales go past
 //! the lip only on the exhaust side. The bellows latch on successive
 //! strokes and push the regulator round to the next duct. No timing
 //! window and no reliance on sound or on the colour of the lamps.
@@ -13,7 +13,7 @@ type Flags = BTreeSet<Flag>;
 const Y: Vec3 = Vec3::Y;
 const X: [f32; 2] = [70., 77.512];
 const CHEST: Vec3 = vec3(73.756, 0., 117.784);
-const OUTPUT: [usize; 4] = [0, 1, 1, 0];
+const OUTPUT: [usize; 4] = [2, 1, 1, 0];
 const SEALS: [Flag; 3] = [LungOne, LungTwo, LungThree];
 
 fn pressure(flags: &Flags) -> usize {
@@ -25,10 +25,10 @@ fn pressure(flags: &Flags) -> usize {
 }
 #[derive(Clone, Debug, Default)]
 pub(super) struct Breath {
-    draft: [f32; 2],
-    angle: [f32; 2],
+    draft: [f32; 3],
+    angle: [f32; 3],
     stops: [f32; 4],
-    stroke: [f32; 2],
+    stroke: [f32; 3],
     vent: f32,
 }
 impl Breath {
@@ -41,7 +41,7 @@ impl Breath {
         for (i, s) in self.stops.iter_mut().enumerate() {
             *s += ((i < h) as u8 as f32 - *s).clamp(-dt * 2.11, dt * 1.67);
         }
-        for i in 0..2 {
+        for i in 0..3 {
             let goal = if h == 4 {
                 0.
             } else if OUTPUT[h] == i {
@@ -57,13 +57,14 @@ impl Breath {
     }
     pub fn pump(&mut self, f: &mut Flags, i: usize, p: Vec3, ev: &mut Vec<Event>) {
         let h = pressure(f);
-        if h == 4 {
+        if h == 4 || i > 2 || (h > 0 && i == 2) {
             return;
         }
         self.stroke[i] = 1.;
         if OUTPUT[h] != i {
-            // A backwash drops only the last shutter, never the whole run.
-            for flag in SEALS.iter().skip(h.saturating_sub(1)) {
+            // A backwash cannot raise the works bridge under a traveller.
+            // Only the last stroke of the street organ can be vented.
+            for flag in SEALS.iter().skip(h.saturating_sub(1).max(1)) {
                 f.remove(flag);
             }
             self.vent = 1.;
@@ -121,8 +122,7 @@ pub(super) enum Reed {
     Spit(usize),
     Fan(usize),
 }
-fn mouth(b: &mut Builder, i: usize) {
-    let p = vec3(X[i], 0., 116.618);
+pub(super) fn mouth(b: &mut Builder, i: usize, p: Vec3) {
     let lip = p + Y * 3.761;
     let rot = Quat::from_rotation_arc(Y, S);
     let mut g = Buf {
@@ -223,13 +223,73 @@ fn mouth(b: &mut Builder, i: usize) {
             moving(b, at, Motion::Reed(Reed::Spit(k)), m)
         }
     }
-    sconce_side(b, p, if i == 0 { E } else { W });
+    if i < 2 {
+        sconce_side(b, p, if i == 0 { E } else { W });
+    }
 }
 fn sconce_side(b: &mut Builder, p: Vec3, d: Vec3) {
     let a = p + d * 2.247 + N * 0.98;
     carver::block(b, Mat::Stone, a + Y * 5.17, vec3(0.471, 5.434, 0.63), IVORY);
     carver::sconce(b, a + Y * 4.207 + S * 0.57, S, 1.12);
     carver::planter(b, a + S * 1.367, 0.657, if d.x < 0. { 1 } else { 3 })
+}
+
+// Carved shutters frame the streamers from below as well as from the
+// high landing. The same brass curls recur in all three cabinets.
+pub(super) fn casework(b: &mut Builder, p: Vec3) {
+    let face = p + N * 0.329;
+    solid(
+        b,
+        Mat::Wood,
+        face + Y * 2.585,
+        vec3(2.061, 2.616, 0.109),
+        INK,
+    );
+    for k in [-1., 1.] {
+        let board = face + E * k * 1.448 + Y * 2.598;
+        painted(b, Mat::Wood, board, vec3(0.529, 2.517, 0.087), TEAL, 0.034);
+        for j in -2..=2 {
+            let q = board + E * j as f32 * 0.184 + S * 0.061;
+            rod(b, Mat::Trim, q - Y * 2.398, q + Y * 2.399, 0.041, MINT);
+        }
+        for y in [0.275, 1.791, 4.942] {
+            let q = board.with_y(p.y + y) + S * 0.146;
+            painted(b, Mat::Trim, q, vec3(0.571, 0.063, 0.052), BRASS, 0.016);
+        }
+        for j in 0..3 {
+            let q = board + S * 0.179 - Y * (2.105 - j as f32 * 0.439);
+            ring(b.buf(Mat::Gold, q), q, N, 0.181, 0.036, 15);
+        }
+        let center = board + S * 0.162 + Y * 0.284;
+        let mut claw = Buf {
+            tint: BRASS,
+            ..Default::default()
+        };
+        let curve = (0..=24)
+            .map(|j| {
+                let t = j as f32 / 24.;
+                let a = t * PI * 3.26;
+                center
+                    + W * k * a.cos() * (0.437 - t * 0.324)
+                    + Y * (a.sin() * (0.74 - 0.578 * t) - t * 0.257)
+            })
+            .collect::<Vec<_>>();
+        claw.tube(&curve, 0.057, 0.036, 6);
+        b.buf(Mat::Trim, center).append(&claw, Mat4::IDENTITY);
+    }
+    let base = face + Y * 0.373;
+    for i in 0..6 {
+        let h = 0.914 + (2.5 - i as f32).abs() * 0.33;
+        let q = base + E * (i as f32 - 2.5) * 0.279;
+        rod(b, Mat::Trim, q - S * 0.027, q + Y * h, 0.119, MINT);
+        ring(b.buf(Mat::Gold, q), q + Y * h, Y, 0.133, 0.032, 11);
+    }
+    lamp(
+        b,
+        p + S * 1.263 + Y * 2.973,
+        vec3(0.627, 0.354, 0.17),
+        4.711,
+    );
 }
 
 fn chest(b: &mut Builder) {
@@ -339,8 +399,10 @@ fn chest(b: &mut Builder) {
         cast(b, Mat::Trim, p, &duct);
         b.banner(p + Y * 5.178 + S * 0.432, S, 1.193, 3.145)
     }
-    for i in 0..2 {
-        mouth(b, i)
+    for (i, x) in X.into_iter().enumerate() {
+        let p = vec3(x, 0., 116.618);
+        casework(b, p + N * 0.174);
+        mouth(b, i, p)
     }
 }
 
@@ -441,19 +503,34 @@ pub(super) fn build(b: &mut Builder) {
 mod tests {
     use super::*;
     #[test]
-    fn both_mouths_take_turns_and_one_mistake_only_loses_one_stop() {
-        let mut f = Flags::new();
+    fn valve_in_the_works_latches_before_the_two_street_mouths_take_over() {
+        let mut f = Flags::from([TowerChain]);
         let mut b = Breath::default();
         let mut ev = Vec::new();
         b.reset(&f);
         for (n, side) in OUTPUT.into_iter().enumerate() {
-            if n > 0 {
+            if n <= 1 {
+                b.pump(&mut f, 0, CHEST, &mut ev);
+                assert_eq!(pressure(&f), n);
+                if n == 1 {
+                    b.pump(&mut f, 2, CHEST, &mut ev);
+                    assert_eq!(pressure(&f), 1);
+                }
+                b.reset(&f);
+            } else {
                 b.pump(&mut f, 1 - side, CHEST, &mut ev);
                 assert_eq!(pressure(&f), n - 1);
                 b.pump(&mut f, OUTPUT[n - 1], CHEST, &mut ev);
                 b.reset(&f);
             }
-            assert!(b.draft[side] > 0.99 && b.draft[1 - side] < -0.99);
+            for (i, draft) in b.draft.into_iter().enumerate() {
+                assert!(if i == side {
+                    draft > 0.99
+                } else {
+                    draft < -0.99
+                });
+            }
+            assert_eq!(Control::Vent(2).ready(&f), n == 0);
             b.pump(&mut f, side, CHEST, &mut ev);
             assert_eq!(pressure(&f), n + 1);
             b.reset(&f)
