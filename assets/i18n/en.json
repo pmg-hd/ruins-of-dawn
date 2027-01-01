@@ -1,5 +1,9 @@
 {
   "combat.hint_guard": "Face the attacker and press {guard} when the shield lights up. Counter with {melee}.",
+  "prompt.translate": "Read inscription",
+  "tablet.cloud": "In the fog, two lookouts tended the wings of the bird. Each cord pulled the neighbouring shutter along with it.",
+  "tablet.rain": "The water left a line of gold in the tall tower. The current continued beneath the mill.",
+  "tablet.stars": "The score lay under the musician’s feet. The last pipe sounded again in the first.",
   "home.title": "Kaia's house",
   "home.region": "Aethra · Beside the millstream",
   "home.reset": "Back to the map table",

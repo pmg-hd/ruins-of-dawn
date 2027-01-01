@@ -4518,7 +4518,7 @@
           "W",
           "Fauna"
         ],
-        "brief": "Slip past the warden, dive through the submerged arcade and surface by the two gauges. Transfer water until the tall float touches its collar. The gates drop with the pool."
+        "brief": "The open regulator divides the main intake. Slip down either side or look behind the western waterfall for an older service line. Surface by the two gauges. Transfer water until the tall float touches its collar. The gates drop with the pool."
       },
       "D": {
         "name": "Moon Carriage",
@@ -4540,7 +4540,7 @@
           "Hk",
           "P"
         ],
-        "brief": "Redirect the lower beam into the square frame and latch it. Swing to the high balcony, fill the circular receiver, then swing back to the north stair. The second catch raises the wooden floor between the pipe fans."
+        "brief": "Latch the square ray. Cross to the high mirror by grapple or descend to the sundial and scale the western gallery. The round receiver feeds four lamps above the dial. Reach the last lamp to lock the beam and raise both ways to the organ."
       },
       "F": {
         "name": "Star Cage",
@@ -4586,7 +4586,7 @@
       },
       "K": {
         "name": "Cloud Net",
-        "brief": "One shutter is already open. Match the three crowns by moving the handles beneath the shutters. Each one also changes its immediate neighbours.",
+        "brief": "The centre handle is still below its window. Follow the outer cords down to the loom. Swing the two handles in either order. When all three crowns light, both the crossing to the pool and the short way back to the court rise.",
         "tags": [
           "Fauna",
           "CP"
@@ -4784,7 +4784,7 @@
     "memoryTest": "Locate the dome on the way back from the moon. Find both receivers without bloom. Identify the jump recovery by looking below the roof.",
     "secondaryEncounter": {
       "room": "J",
-      "brief": "Two beetles under the bell. Two roost bats at the southern approach to the orrery on the return."
+      "brief": "Beetles shelter below the first bell. Bats roost under the dome. Paired watches guard the loom, the clock and the dial. The upper paths bypass them."
     },
     "lanes": {
       "DB": {
@@ -4871,7 +4871,19 @@
     "routeChoices": [
       {
         "segment": "C → L",
-        "brief": "Fill the small or the large tank first. Both solutions lower both grates. Leave by either stair."
+        "brief": "Two slots beside the regulator and an offset supply pipe lead to the gauges. Both transfer solutions lower both grates."
+      },
+      {
+        "segment": "B → K",
+        "brief": "Cross the loom on the shafts or thread through the stalls. Each wing operates a shutter and its neighbour."
+      },
+      {
+        "segment": "D → B",
+        "brief": "Ride the car, swing across three bell shafts or cross between the stairways behind the great wheel."
+      },
+      {
+        "segment": "E → N",
+        "brief": "Grapple or climb from the dial to the high mirror. Reach the balcony to feed the organ from either side."
       },
       {
         "segment": "M → E",
@@ -4913,6 +4925,11 @@
         "fold",
         "orrery",
         "partial",
+        "spindle",
+        "drum",
+        "hammers",
+        "rose",
+        "spire",
         "wheel",
         "moon",
         "rings",
@@ -4932,6 +4949,9 @@
         "car",
         "raise"
       ],
+      "sun_turns": {
+        "1": ["read", "vines", "flood", "bellside", "gnomon"]
+      },
       "gate_test": "reach_stops_at_the_orrery",
       "contracts": [
         "level::orrery::",

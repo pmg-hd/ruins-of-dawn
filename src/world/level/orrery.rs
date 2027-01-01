@@ -127,7 +127,10 @@ pub(super) fn build(b: &mut Builder) {
     );
     ridge::secrets(b);
     b.item(Pickup::Medkit, M + Z * 6. + Y * 0.55);
+    b.item(Pickup::Medkit, vec3(38.44, 15.5, -37.4));
+    b.item(Pickup::Medkit, vec3(91., 7.62, -32.));
     observatory(b);
+    ridge::clock::build(b);
     garden::build(b);
     architecture::build(b);
 }

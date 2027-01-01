@@ -19,25 +19,13 @@ const ARM: u8 = 3;
 const PITCH: u8 = 2;
 
 pub(crate) fn objective(keys: &Keys) -> &'static str {
-    [
-        (TransitStep, "objective.orrery_fold"),
-        (CloudScreen, "objective.orrery_screen"),
-        (MirrorDrain, "objective.orrery_dive"),
-        (CrescentRail, "objective.orrery_axle"),
-        (MoonAligned, "objective.orrery_moon"),
-        (IrisLeaf, "objective.orrery_iris"),
-        (LowerPrism, "objective.orrery_lower"),
-        (BeamReady, "objective.orrery_upper"),
-        (StarAperture, "objective.orrery_pins"),
-        (HorizonRay, "objective.orrery_ray"),
-        (StarDisk, "objective.orrery_tilt"),
-        (TrackShoe, "objective.orrery_roof"),
-        (BirdAligned, "objective.orrery_bird"),
-        (Astrolabe, "objective.orrery_dawn"),
-    ]
-    .into_iter()
-    .find(|(flag, _)| !keys.contains(flag))
-    .map_or("objective.orrery_leave", |(_, s)| s)
+    if keys.contains(&Astrolabe) {
+        "objective.orrery_leave"
+    } else if keys.contains(&BirdAligned) {
+        "objective.orrery_dawn"
+    } else {
+        "objective.orrery"
+    }
 }
 
 pub(super) fn controls(b: &mut Builder) {
@@ -111,7 +99,11 @@ pub(super) fn controls(b: &mut Builder) {
         for i in 0..n {
             device(
                 b,
-                p + Z * 4.5 + X * ((i - n / 2) as f32 * 3.),
+                if p == K {
+                    ridge::HANDS[i as usize]
+                } else {
+                    p + Z * 4.5 + X * ((i - n / 2) as f32 * 3.)
+                },
                 Z,
                 prompt,
                 Some(need),
@@ -124,23 +116,17 @@ pub(super) fn controls(b: &mut Builder) {
         (UPPER, "prompt.highdisc", LowerPrism, BeamReady),
     ] {
         for (x, s) in [(-2.5, turn), (2.5, "prompt.prismlock")] {
-            device(b, p + X * x + Z * 2.5, Z, s, Some(need), key);
+            let base = if p == UPPER && s == "prompt.prismlock" {
+                ridge::CATCH
+            } else {
+                p + X * x + Z * 2.5
+            };
+            device(b, base, Z, s, Some(need), key);
         }
     }
-    for (p, s) in [
-        (J, "hint.sky_fold"),
-        (K, "hint.sky_screen"),
-        (C - Z * 6., "hint.sky_dive"),
-        (L, "hint.sky_axle"),
-        (D, "hint.sky_moon"),
-        (M, "hint.sky_iris"),
-        (E, "hint.sky_mirror"),
-        (N, "hint.sky_pins"),
-        (F, "hint.sky_ray"),
-        (G, "hint.sky_rail"),
-    ] {
-        b.near(p, 7., Action::Hint(s));
-    }
+    b.inscription(vec3(43.8, 20., 1.94), -X, "tablet.cloud");
+    b.inscription(vec3(100.6, 14., -7.25), Z, "tablet.rain");
+    b.inscription(vec3(-55.83, 44., 97.05), X, "tablet.stars");
 }
 
 #[derive(Default, Clone, Debug)]
@@ -220,6 +206,10 @@ fn outgoing(i: usize, step: u8) -> Vec3 {
 }
 fn reflect(i: usize, n: Vec3) -> Vec3 {
     incident(i) - 2. * n * incident(i).dot(n)
+}
+
+pub(super) fn moon_socket() -> Vec3 {
+    center(1) + outgoing(1, STOPS[1]) * 9.6
 }
 
 fn aligned(i: usize, step: u8) -> bool {
@@ -365,7 +355,14 @@ impl Optics {
                 } else {
                     &mut self.shutters
                 };
-                let handle = index(p, count);
+                let handle = if circle {
+                    index(p, count)
+                } else {
+                    ridge::HANDS
+                        .iter()
+                        .position(|h| h.distance_squared(pos) < 0.01)
+                        .expect("cloud winch")
+                };
                 self.levers[usize::from(circle)] ^= 1 << handle;
                 *bits ^= switch(handle, circle);
                 let correct = *bits == if circle { WING } else { 5 };
@@ -402,7 +399,16 @@ impl Optics {
                 }
                 // The high angle keeps the complete path from source to
                 // receiver visible, even for a failed attempt.
-                self.watch(p + Y * 12. - Z * 9., p - Z * 4., 0.97, 2.2);
+                if i == 1 && !blocked && d.prompt == "prompt.prismlock" {
+                    self.watch(
+                        ridge::CATCH + vec3(2., 7., -8.),
+                        vec3(-70., 41.5, 84.),
+                        1.09,
+                        2.16,
+                    );
+                } else {
+                    self.watch(p + Y * 12. - Z * 9., p - Z * 4., 0.97, 2.2);
+                }
                 d.prompt == "prompt.prismlock" && !blocked
             }
             "prompt.rayleft" | "prompt.rayright" => {
@@ -494,6 +500,13 @@ impl Instruments {
             put(self.mirror, p, q);
             if keys.contains(&[IrisLeaf, LowerPrism][i]) {
                 let out = reflect(i, q * -Z);
+                // The inlaid cord goes live only when the round receiver
+                // actually sees the beam, including during a turn or reload.
+                if i == 1 && out.dot(outgoing(i, STOPS[i])) > 0.999 {
+                    for rose in ridge::ROSES {
+                        put(self.lamp, rose - Z * 0.19, id);
+                    }
+                }
                 for dir in [-incident(i), out] {
                     put(self.beam, p - q * Z * 0.18, Quat::from_rotation_arc(Z, dir));
                 }
@@ -508,7 +521,11 @@ impl Instruments {
                 let pulled = s.levers[usize::from(p == N)] & (1 << i) != 0;
                 put(
                     self.grips[0],
-                    q - Z * 3.58 - Y * 2.51,
+                    if p == K {
+                        ridge::HANDS[i] + Z * 0.92 + Y * 0.84
+                    } else {
+                        q - Z * 3.58 - Y * 2.51
+                    },
                     Quat::from_rotation_x(if pulled { -0.69 } else { 0.48 }),
                 );
                 if bits & (1 << i) != 0 {

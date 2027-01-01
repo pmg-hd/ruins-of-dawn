@@ -168,3 +168,85 @@ fn the_mirror_and_ray_share_the_same_motion_even_if_the_player_clicks_twice() {
     assert_eq!(optic.pose().stops[0], 2.);
     assert_eq!(turn(7., 0, 8., 0.5), 7.5);
 }
+
+#[test]
+fn the_outer_cords_can_be_pulled_in_either_order_then_reloaded() {
+    for order in [[0, 2], [2, 0]] {
+        let mut state = Optics::default();
+        let mut flags = Keys::from([TransitStep]);
+        let mut ev = Vec::new();
+        let winch = Device {
+            prompt: "prompt.netleaf",
+            needs: Some(TransitStep),
+            sets: Some(CloudScreen),
+        };
+        for i in [1, 1, order[0]] {
+            assert!(!state.operate(winch, ridge::HANDS[i], &mut flags, &mut ev));
+        }
+        assert!(!flags.contains(&CloudScreen));
+        assert!(state.operate(winch, ridge::HANDS[order[1]], &mut flags, &mut ev));
+        let mut back = Optics::default();
+        back.restore(&flags);
+        assert_eq!((back.shutters, back.levers), (state.shutters, state.levers));
+        assert!(!back.operate(winch, ridge::HANDS[1], &mut flags, &mut ev));
+        assert_eq!(back.shutters, 5);
+        assert_eq!(objective(&flags), "objective.orrery");
+    }
+}
+
+#[test]
+fn inscriptions_are_optional_and_the_sundial_has_two_independent_exits() {
+    use crate::world::{World, physics::Physics};
+    let mut ph = Physics::new();
+    let mut w = World::from_level(crate::world::level::build(Chapter::Orrery), &mut ph);
+    assert!(
+        !w.level
+            .triggers
+            .iter()
+            .any(|t| matches!(t.act, Action::Hint(_)))
+    );
+    let mut events = Vec::new();
+    let notes: Vec<_> = w
+        .usables
+        .iter()
+        .filter_map(|u| match u.kind {
+            UseKind::Inscription(key) => Some((u.id, key)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(notes.len(), 3);
+    for (id, key) in notes {
+        for _ in 0..2 {
+            events.clear();
+            w.use_item(id, &mut events);
+            assert!(events.iter().any(|e| matches!(e,Event::Hint(k) if *k==key)));
+        }
+    }
+    assert!(w.deeds().is_empty());
+    let mut flags = vec![
+        TransitStep,
+        CloudScreen,
+        MirrorDrain,
+        CrescentRail,
+        MoonAligned,
+        IrisLeaf,
+        LowerPrism,
+    ];
+    let deck = |ph: &Physics, p: Vec3| ph.ray(p + Y, -Y, 1.5).is_some();
+    for open in [false, true] {
+        if open {
+            flags.push(BeamReady);
+        }
+        w.restore_deeds(8, &flags, &mut ph);
+        ph.step(1. / 60.);
+        for at in [vec3(-52., 41., 78.), vec3(-70., 41., 84.)] {
+            assert_eq!(deck(&ph, at), open, "bridge {at}");
+        }
+        let lock = w
+            .usables
+            .iter()
+            .find(|u| u.pos.distance(ridge::CATCH) < 0.1)
+            .unwrap();
+        assert_eq!(lock.enabled, !open);
+    }
+}

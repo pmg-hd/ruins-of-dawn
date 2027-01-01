@@ -2070,7 +2070,7 @@ impl Player {
             let u = c.w.usables[k];
             self.act = Act::Use { id: u.id, kind: u.kind, done: false };
             self.vel = Vec3::ZERO;
-            self.set(MoveState::Interact);
+            self.set(if matches!(u.kind, UseKind::Inscription(_)) { MoveState::Ground } else { MoveState::Interact });
             return true;
         }
         let Some((id, normal)) = self.find_block(c.w) else { return false };
@@ -2170,6 +2170,7 @@ impl Player {
     fn using(&mut self, c: &mut Ctx, id: u32, kind: UseKind, done: bool) {
         let (trigger, total) = match kind {
             UseKind::Port(_) | UseKind::Tomb(_) | UseKind::Device(_) => (0.34, 0.72),
+            UseKind::Inscription(_) => (0.22, 0.54),
             UseKind::Lever => (0.45, 0.95),
             UseKind::Chest => (0.6, 1.2),
             UseKind::Shrine => (0.6, 1.3),
@@ -2245,6 +2246,7 @@ impl Player {
         if self.state == MoveState::Swim || self.grounded && matches!(self.state, MoveState::Ground | MoveState::Land) {
             if let Some(k) = self.find_usable(c.w, c.ph) {
                 return Some(match c.w.usables[k].kind {
+                    UseKind::Inscription(_) => "prompt.translate",
                     UseKind::Lever => "prompt.lever",
                     UseKind::Chest => "prompt.chest",
                     UseKind::Shrine => "prompt.shrine",

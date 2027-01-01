@@ -1,7 +1,12 @@
 //! Three connected courts around a flooded meridian. The lower court
 //! winds between gardens, the north arcade climbs above the dome.
 use super::*;
+pub(super) mod clock;
+mod loom;
+mod scrolls;
+pub(super) use scrolls::{CATCH, ROSES};
 mod roof;
+pub(super) use loom::HANDS;
 mod suns;
 use crate::world::{SpawnKind, Watch};
 
@@ -77,17 +82,11 @@ pub(super) fn build(b: &mut Builder) {
     corridor(b, L, D, CrescentRail, Mat::Wood);
     // Return by car or on foot along the dogleg around the dome.
     let bend = vec3(0., 28., -72.);
-    landing(b, bend, 7., 6., Mat::Paving);
+    plinth(b, bend, 7., 6., Mat::Paving);
     walk(b, D - X * 12., D - X * 19., 5., Mat::Wood);
     bridge(b, D - X * 19., D - X * 29., 5., MoonAligned);
     walk(b, D - X * 29., bend + X * 7., 5., Mat::Wood);
-    let lintel = bend + Z * 25.;
-    walk(b, bend + Z * 6., lintel, 5.8, Mat::Paving);
-    stair(b, lintel, lintel + vec3(0., -2., 6.), 5.8);
-    walk(b, lintel + vec3(0., -2., 6.), B - Z * 12., 5.8, Mat::Paving);
-    for i in 0..4 {
-        garden::arch(b, bend + Z * (8. + i as f32 * 5.), Z, 6.);
-    }
+    // The return from the bend passes through the clock housing.
     // Both car stops have their own landing, clear of the diagonal.
     for (p, dir) in [(D, 1.), (B, -1.)] {
         let f = (B - D).with_y(0.).normalize();
@@ -125,7 +124,7 @@ pub(super) fn build(b: &mut Builder) {
     // Two stone lobes take the weight of the solar collectors. They leave
     // the launch ledge under the eastern lip clear of the grapple.
     for s in [-1., 1.] {
-        landing(
+        plinth(
             b,
             UPPER + X * 6. * s + Z * 4.95 - Y * 0.134,
             4.8,
@@ -133,7 +132,7 @@ pub(super) fn build(b: &mut Builder) {
             Mat::PavingDeep,
         );
     }
-    landing(b, UPPER + Z * 7. - Y * 0.04, 4.3, 4.6, Mat::Paving);
+    plinth(b, UPPER + Z * 7. - Y * 0.04, 4.3, 4.6, Mat::Paving);
     // The circular receiver sits outboard of the spillway on its own
     // scalloped corbel. An apron keeps both sides accessible.
     landing(
@@ -175,7 +174,7 @@ pub(super) fn build(b: &mut Builder) {
     plinth(b, O - Z * 14.09 - Y * 0.054, 2.7, 2.216, Mat::Wood);
     plinth(b, G + Z * 14.09 - Y * 0.054, 2.7, 2.216, Mat::Wood);
     funicular::build(b);
-    b.near(O - Z * 12., 4.1, Action::Hint("hint.sky_car"));
+
     suns::crossing(b);
     // Two short return rides are unlocked late. Suspended platforms
     // cannot be used to reach an unpowered instrument from below.
@@ -210,6 +209,9 @@ pub(super) fn build(b: &mut Builder) {
         );
         b.trigger(Aabb::around(p, vec3(16., 4., 15.)), Action::Wake(190 + i));
     }
+    // Append the watch after the two original encounter IDs.
+    loom::build(b);
+    scrolls::build(b);
 }
 
 fn court(b: &mut Builder, p: Vec3, r: f32) {
@@ -290,6 +292,45 @@ fn landing(b: &mut Builder, p: Vec3, rx: f32, rz: f32, mat: Mat) {
     plinth(b, p, rx, rz, mat);
     garden::crag(b, p - Y * 1.16, rx.min(rz) * 0.84, p.x);
 }
+// The exposed ribs, pulley and mouths of the intake are within reach of
+// the player. Render the same closed surface that stops the capsule.
+fn strut(b: &mut Builder, mat: Mat, a: Vec3, c: Vec3, r: f32, end: f32, sides: usize) {
+    let mut beam = Buf::default();
+    let axis = c - a;
+    beam.cylinder(
+        Frame3 {
+            at: a,
+            rot: Quat::from_rotation_arc(Y, axis.normalize()),
+        },
+        r,
+        end,
+        axis.length(),
+        sides,
+    );
+    b.mesh_hull(
+        &beam,
+        if mat == Mat::Wood {
+            Surface::Wood
+        } else {
+            Surface::Stone
+        },
+    );
+    b.buf(mat, a).append(&beam, Mat4::IDENTITY);
+}
+
+fn hoop(b: &mut Builder, p: Vec3, r: f32, edge: f32, mat: Mat) {
+    let pts: Vec<_> = (0..=32)
+        .map(|i| {
+            let a = TAU * i as f32 / 32.;
+            p + (X * a.cos() + Y * a.sin()) * r
+        })
+        .collect();
+    let mut rim = Buf::default();
+    rim.tube(&pts, edge, edge, 8);
+    b.mesh_hull(&rim, Surface::Stone);
+    b.buf(mat, p).append(&rim, Mat4::IDENTITY);
+}
+
 fn plinth(b: &mut Builder, p: Vec3, rx: f32, rz: f32, mat: Mat) {
     let h = vec3(rx, 0.65, rz);
     let frame = Frame3::at(p - Y * h.y);
@@ -417,7 +458,11 @@ fn bridge(b: &mut Builder, a: Vec3, c: Vec3, w: f32, key: Flag) {
             vec3(0.085, 0.01, half.z - 0.092),
             0.,
         );
-        buf(&mut m, Mat::Frieze).bevel_box(Frame3 { at: p, rot }, vec3(0.32, 0.36, half.z), 0.02);
+        buf(&mut m, Mat::Frieze).bevel_box(
+            Frame3 { at: p, rot },
+            vec3(0.32, 0.36, half.z - 0.063),
+            0.02,
+        );
     }
     heights::moving(b, m, (a + c) * 0.5 - Y * 7.5, half, rot, Y * 7., key);
     b.leg(Move::Walk, a, c);
@@ -676,12 +721,81 @@ fn cistern(b: &mut Builder) {
     // The gallery rests on two buttresses. A bright submerged arch
     // through the central lintel is the shortest way under the gallery.
     let mid = C - Z * 32.;
-    for s in [-1., 1.] {
+    // An older intake survives behind the west curtain. Its two openings
+    // are offset. Look through the broken ribs into the next chamber.
+    for (x, rx, top, bottom) in [
+        (12., 8., 4., -7.),
+        (-17.5, 2.5, 4., -7.),
+        (-7.5, 3.5, 4., -7.),
+        (-13., 2., 4., -3.16),
+    ] {
+        let at = mid + X * x + Y * ((top + bottom) * 0.5);
         b.solid_at(
             Mat::StoneDeep,
-            Frame3::at(mid + X * s * 12. - Y * 1.5),
-            vec3(8., 5.5, 1.85),
+            Frame3::at(at),
+            vec3(rx, (top - bottom) * 0.5, 1.85),
         );
+    }
+    let pipe = mid - X * 13. - Y * 5.1;
+    for (s, off) in [(1., -2.45), (-1., 2.26)] {
+        let window = pipe + Z * (6.22 * s) + X * off;
+        for k in [0., 1.] {
+            let lip = window - Z * (1.75 * s * k);
+            hoop(b, lip, 1.84, 0.119, Mat::Trim);
+            for n in [-1., 1.] {
+                let lamp = lip + X * (n * 1.71);
+                b.buf(Mat::Glow, lamp)
+                    .tube(&[lamp - Y * 0.37, lamp + Y * 0.37], 0.094, 0.123, 8);
+            }
+        }
+        let x = window.x;
+        let beam = pipe + Z * (s * 4.38);
+        b.solid_at(
+            Mat::Tiles,
+            Frame3::at(beam + Y * 2.14),
+            vec3(6.09, 0.23, 2.64),
+        );
+        for (a, c) in [(85.02, x - 1.91), (x + 1.91, 96.93)] {
+            b.solid_at(
+                Mat::PavingDeep,
+                Frame3::at(vec3((a + c) * 0.5, 8.93, window.z)),
+                vec3((c - a) * 0.5, 2.03, 0.42),
+            );
+        }
+        let q = pipe + Z * (s * 2.39);
+        b.buf(Mat::Gold, q).tube(
+            &[
+                window - Y * 1.81,
+                window.lerp(q, 0.62) - Y * 1.81,
+                q - Y * 1.81,
+                pipe - Y * 1.81,
+            ],
+            0.067,
+            0.066,
+            7,
+        );
+        b.solid_at(
+            Mat::PavingDeep,
+            Frame3::at(beam + X * 5.84),
+            vec3(0.22, 2., 2.42),
+        );
+    }
+    // Split the original throat with a bronze spill regulator. The
+    // side slots remain swimmable after the level of the pool falls.
+    let wheel = mid - Y * 4.97;
+    b.solid_at(Mat::StoneDeep, Frame3::at(wheel), vec3(0.68, 2.11, 1.87));
+    for s in [-1., 1.] {
+        let hub = wheel + Z * 2. * s;
+        ring(b, hub, X, Y, 1.26, 0.12, Mat::Gold);
+        for i in 0..6 {
+            let a = PI * i as f32 / 6.;
+            let d = X * a.cos() + Y * a.sin();
+            b.buf(Mat::Trim, hub)
+                .tube(&[hub - d * 1.28, hub + d * 1.28], 0.083, 0.055, 8);
+        }
+        b.buf(Mat::Gold, hub)
+            .tube(&[hub - Z * 0.26, hub + Z * 0.26], 0.46, 0.31, 12);
+        b.hull_at(Frame3::at(hub), vec3(1.24, 1.24, 0.134), Surface::Stone);
     }
     b.solid_at(
         Mat::Marble,

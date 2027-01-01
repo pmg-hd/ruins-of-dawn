@@ -19,19 +19,96 @@ shot orient
 go -13 0
 go 0 0
 shot orrery
+branch 02
+go 26 0
+go 26 -14
+quiet 192
+go 30 -19
+face 32 40 -19
+shot loft
+go 35 -19.7
+use 70
+absent CloudScreen
+shot partial
+go 35 -26
+go 40.12 -26 crouch
+go 41.48 -26
+shot spindle
+jump 45.35 -26
+go 48.96 -26 crouch
+go 54.4 -26 lower @19=drum
+go 57.67 -26 sprint
+jump 61.7 -26
+go 66 -26 crouch
+go 66 -21.7 crouch
+use 110
+check CloudScreen
+go 63.6 -21.7 crouch
+go 63.6 -10.1 crouch
+go 63.6 -5 crouch
+go 62 -3.6 crouch
+go 56 -3.6 crouch
+go 52 0
+quiet end
+face 42 52 9
+shot nets
+branch 1
 go 28 0
 go 28 7
 go 43 7
 go 46 0
 go 52 0
+face 42 52 9
 shot nets
-go 49 3.85
+go 46 0
+go 42.5 0
+go 42.5 1.94
+wait 7
+prompt prompt.translate
+use 41
+shot read
+go 42.5 0
+go 52 0
+go 52 3.85
+use 65
+absent CloudScreen
+use 65
+go 52 -9.3
+shot split_floor
+go 52 -21.6
+fight 515
+go 48 -25
+go 49 -32
+fight 540
+go 49 -36.4
+go 67 -36.4
+go 67 -31.64
+shot vines
+go 67 -28.54
+wait 33
+landed 20.35
+go 66 -21.7
 use 70
 absent CloudScreen
 shot partial
-go 55 3.85
-use 110
+go 66 -26
+go 61.53 -26
+jump 57.55 -26
+go 55 -26
+go 48 -26 crouch
+go 45.33 -26
+jump 41.28 -26
+go 35 -26
+go 35 -19.65
+use 98
 check CloudScreen
+go 26 -18
+go 26 0
+go 28 7
+go 43 7
+go 46 0
+go 52 0
+branch 012
 go 55 0
 go 78 0
 shot sluice
@@ -41,9 +118,29 @@ fight 600
 go 104 0
 face 45 104 -15
 shot water
+branch 0
 go 104 -18
-dive 104 -26 @107=plunge
-dive 104 -37 @48=dive
+dive 106.23 -26 @107=plunge
+dive 106.23 -37 @48=dive
+branch 2
+go 104 -18
+dive 101.7 -26 @107=plunge
+dive 101.7 -37 @48=dive
+branch 1
+go 104 -18
+go 88.55 -20
+face 34 88.55 -32
+shot west_vent
+dive 88.55 -24.4 @76=plunge
+dive 88.55 -27.2 @22=dive
+dive 91 -30.68
+dive 91 -33.47
+shot flood
+dive 93.26 -36.71
+dive 93.26 -41
+wait 125
+go 104 -43
+branch 012
 wait 120
 go 104 -53
 shot gauges
@@ -153,8 +250,32 @@ shot moon
 go 52 -72
 go 28 -72
 go 0 -72
-go 0 -49
+branch 02
+go 0 -66
+shot clock
+go 0 -62.55
+bars 0 -45.35 3 @59=hammers
+landed 28
+go 0 -42.56
 shot return
+go 0 -35
+branch 1
+go -4 -72
+go -4 -68
+go -9.74 -68
+go -9.74 -65
+shot bellside
+go -9.74 -55.26
+fight 475
+go -8.46 -51
+go -0.14 -51
+fight 475
+shot pendulum
+go 9 -51
+go 9 -35
+go 0 -35
+shot return
+branch 012
 go 0 -26
 go 0 -7
 fight 420
@@ -202,28 +323,76 @@ use 75
 check LowerPrism
 shot lower
 go -52 52
+branch 02
 go -64.35 52
 swing -77.2 52
 go -88 52
+branch 1
+go -57 52
+go -57 59
+go -61 59
+shot gallery_in
+go -71.4 59
+go -71.4 66
+fight 493
+go -81 69
+fight 524
+shot gnomon
+go -86.5 69
+go -86.5 65.1
+go -89 65.1
+wait 54
+landed 41
+go -91 65
+go -91 53
+go -88 52
+branch 012
 face 50 -88 62
 shot upper
 go -90.5 53.8
 use 65
 use 65
 use 65
-go -85.5 53.8
+go -90.5 52
+go -91.4 52
+go -91.4 67.26
+shot rose
+jump -91.5 72.2
+go -91.3 73.36
+jump -91.04 78.43
+go -89.76 78.9
+shot spire
+jump -85.63 79
+go -81 80.15
 use 90
 check BeamReady
 shot prisms
-go -88 52
-go -77.65 52
-swing -64.8 52
-go -57 52
+branch 01
+go -80.6 78.
+go -78.5 78.
+go -78.5 84.
+go -64.1 84. @85=approach
+go -64.1 101
+go -57 104
+go -52 104
+go -52 97.4
+face 35 -52 104
+branch 2
+go -81 76.39
+go -81 73
+wait 54
+wait 47 dive
+wait 25
+landed 34
+go -71.4 68
+go -71.4 59
+go -57 59
 go -57 61
 go -52 64
 go -52 83 @150=approach
 shot pipes
 go -52 97.4
+branch 012
 shot score
 go -52 104
 shot pins

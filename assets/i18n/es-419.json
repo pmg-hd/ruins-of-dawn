@@ -1,5 +1,9 @@
 {
   "combat.hint_guard": "Mira al atacante y pulsa {guard} cuando se ilumine el escudo. Contraataca con {melee}.",
+  "prompt.translate": "Descifrar inscripción",
+  "tablet.cloud": "Cuando llegaba la niebla, dos vigías cuidaban las alas del ave. Cada cuerda arrastraba la persiana vecina.",
+  "tablet.rain": "El agua dejaba una marca de oro en la torre alta. El cauce seguía por debajo del molino.",
+  "tablet.stars": "Bajo los pies del músico dormía la partitura. El último tubo volvía a sonar en el primero.",
   "home.title": "Casa de Kaia",
   "home.region": "Aethra · A orillas del arroyo",
   "home.reset": "Volver a la mesa",

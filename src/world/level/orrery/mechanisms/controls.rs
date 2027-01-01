@@ -88,6 +88,9 @@ pub(super) fn device(
                 0.08,
                 8,
             );
+            if sets == CloudScreen && p != ridge::HANDS[1] {
+                return;
+            }
             // Each handle operates the vanes directly in front and at its sides.
             let run = p + dir * 4.17;
             for off in [-0.14, 0.14] {

@@ -254,8 +254,13 @@ pub(super) fn crossing(b: &mut Builder, p: Vec3, dir: Vec3) {
     }
     for s in [-1., 1.] {
         let foot = head + side * s * frame;
-        b.buf(Mat::Wood, foot)
-            .tube(&[foot - Y * 14., foot], 0.3, 0.3, 9);
+        if b.level.chapter == crate::chapter::Chapter::Orrery {
+            // The lower sundial stair runs next to the foot of this bent.
+            super::craft::fixtures::beam(b, foot - Y * 14., foot, 0.3, Vec3::ONE);
+        } else {
+            b.buf(Mat::Wood, foot)
+                .tube(&[foot - Y * 14., foot], 0.3, 0.3, 9);
+        }
         let ramp = p + side * 3.7 + dir * s * 5.;
         span(b, ramp, p + side * 3.7 - Y * 2.5, 2.5, Mat::Wood, None);
     }
@@ -303,7 +308,16 @@ pub struct Rotor {
 
 pub(super) fn wheel(b: &mut Builder, hub: Vec3, axis: Vec3, r: f32, drive: Flag, blades: bool) {
     use super::gears;
-    let m = gears::bake(if blades { gears::FAN } else { gears::MILL }, axis, r);
+    let mut m = gears::bake(if blades { gears::FAN } else { gears::MILL }, axis, r);
+    if b.level.chapter == crate::chapter::Chapter::Orrery && !blades {
+        // The square spindle projects through both cheeks of the mill.
+        // Cap its tenon all the way out to the edge of the turning hull.
+        let rot = Quat::from_rotation_arc(Vec3::Z, axis);
+        for s in [-1., 1.] {
+            let at = axis * (r * 0.287 * s);
+            buf(&mut m, Mat::Trim).bevel_box(Frame3 { at, rot }, vec3(0.194, 0.194, 0.042) * r, r * 0.009);
+        }
+    }
     let col = b.mesh_hull(&gears::proxy(axis, r, blades), Surface::Wood);
     let model = b.model(m);
     b.level.rotors.push(Rotor {
