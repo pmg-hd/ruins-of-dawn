@@ -1,6 +1,6 @@
 # Kaia · Alternate outfits
 
-These six original sheets describe five proposed outfits for the adult explorer. The [expedition outfit](../README.md) remains available and unchanged. The sheets are art references, outside the shipped asset bundle.
+These eight original sheets describe seven proposed outfits for the adult explorer. The [expedition outfit](../README.md) remains available and unchanged. The sheets are art references, outside the shipped asset bundle.
 
 | Look | Design to preserve | First fitting |
 |---|---|---|
@@ -9,10 +9,12 @@ These six original sheets describe five proposed outfits for the adult explorer.
 | [Winter](winter.png) · [with beanie](winter-beanie.png) | One insulated coat, trousers and snow boots. The hat version tucks the ponytail away and keeps the fringe. | Hood clearance, elbows, knees, goggles and the back of the neck |
 | [Casual](casual.png) | Olive jacket, white shirt, rolled denim, watch and canvas shoes | Seated pose, hip bend and holster clearance |
 | [Dive](dive.png) | Navy neoprene with blue inserts, front zip, wrist gauge and water shoes | Swim kick, dive, wall exit, reflected silhouette and drying in sunlight |
+| [Tracksuit](tracksuit.png) | Open ivory and navy hooded jacket, blue training top, striped joggers, waist pouch and trainers | Pull-ups, arm swings, boxing guard and pouch clearance in a deep crouch |
+| [Heavy rain](rain.png) | Red and orange waterproof shell, charcoal trousers, gloves, sealed pouches and boots | Hood under the ponytail, shoulder aim, bent knees, runoff on seams and the wet silhouette against dark foliage |
 
 ## Player choice
 
-An optional chapter suggestion could put winter first at the pass and dive first in the flooded harbour. Keep the player's explicit pick when they change rooms, retry or reload. Offer a separate hat toggle for winter. Secret rewards could add trims, colours or patches. Neither the discovery system nor a chapter default has been chosen. Keep traversal, air supply, warmth, weapons and collision independent of clothing.
+Optional suggestions could include winter at the pass, dive in the flooded harbour, the tracksuit for practice at home and the rain shell in the canopy. Keep the player's explicit pick when they change rooms, retry or reload. Offer a separate hat toggle for winter. Secret rewards could add trims, colours or patches. Neither the discovery system nor a chapter default has been chosen. Keep traversal, air supply, warmth, weapons and collision independent of clothing.
 
 ## What the existing rig supports
 
