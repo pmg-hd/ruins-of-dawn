@@ -380,7 +380,7 @@ fn eyrie(b: &mut Builder) {
         );
         lantern(b, arm - Y * 2.427, 2.467, true);
         market::cloth(b, arm + Z * 1.451, X * s, 2.341, 4.223, i * 3 + 1);
-        let spike = foot + Y * 2.669;
+        let spike = foot + Y * 4.036;
         for j in 0..3 {
             let at = spike + Y * j as f32 * 0.969;
             blade(

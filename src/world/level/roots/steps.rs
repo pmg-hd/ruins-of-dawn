@@ -212,7 +212,7 @@ pub(super) fn arch(b: &mut Builder, p: Vec3, d: Vec3, key: Flag, dye: Vec3) {
             (7.397, 0.383, 1.774),
             (8.063, 0.199, 1.901),
         ] {
-            solid(
+            brace::course(
                 b,
                 Mat::StoneDeep,
                 heel + Y * h,

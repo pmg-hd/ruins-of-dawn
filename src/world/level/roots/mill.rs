@@ -237,6 +237,33 @@ fn runner(b: &mut Builder, p: Vec3, s: f32) {
     cast(b, Mat::Gold, p, &rim)
 }
 
+fn bearing(b: &mut Builder, from: Vec3, to: Vec3, r: f32, mat: Mat, tone: Vec3) {
+    // The round end grain and the collar are collision surfaces too.
+    let axis = to - from;
+    let len = axis.length();
+    let mut g = Buf {
+        tint: tone,
+        ..Default::default()
+    };
+    g.lathe(
+        Frame3 {
+            at: from,
+            rot: Quat::from_rotation_arc(Y, axis / len),
+        },
+        &[
+            (0., 0.),
+            (r - 0.07, 0.),
+            (r, 0.07),
+            (r, len - 0.07),
+            (r - 0.07, len),
+            (0., len),
+        ],
+        20,
+        false,
+    );
+    cast(b, mat, from, &g);
+}
+
 fn flume(b: &mut Builder) {
     let hub = channels::HUB;
     let a = hub + Y * 7.608 + Z * 7.937;
@@ -279,8 +306,8 @@ fn flume(b: &mut Builder) {
     cast(b, Mat::Trim, a, &g);
     cast(b, Mat::Gold, a, &edge);
     let shaft = hub + Z * 3.612;
-    tube(b, hub + Z * 1.156, shaft, 0.976, Mat::Wood, LIME);
-    tube(
+    bearing(b, hub + Z * 1.156, shaft, 0.976, Mat::Wood, LIME);
+    bearing(
         b,
         shaft - Z * 0.313,
         shaft + Z * 0.681,
@@ -377,7 +404,7 @@ fn pulley(b: &mut Builder, p: Vec3) {
     let high = p + Y * 4.217;
     let x = Z;
     let hub = high + X * 0.647;
-    tube(
+    bearing(
         b,
         hub - X * 0.241,
         hub + X * 1.461,
@@ -398,7 +425,7 @@ fn pulley(b: &mut Builder, p: Vec3) {
     let pivot = hub - X * 0.431;
     ring(&mut gold, pivot, X, 1.829, 0.116, 19);
     ring(&mut green, pivot + X * 0.032, X, 2.252, 0.252, 26);
-    tube(
+    bearing(
         b,
         pivot - X * 0.297,
         pivot + X * 0.414,

@@ -250,7 +250,24 @@ fn waterwheel(b: &mut Builder, w: &mut Water) {
         }
     }
     let hub = part(&mut m, Mat::Gold, BRASS);
-    hub.tube(&[-Z * 1.674, Z * 1.721], 1.117, 1.144, 16);
+    // The barrel of the wheel is capped at both bearings. A tube
+    // alone leaves a crawl space inside the rotating axle.
+    hub.lathe(
+        Frame3 {
+            at: Vec3::ZERO,
+            rot: Quat::from_rotation_arc(Y, Z),
+        },
+        &[
+            (0., -1.679),
+            (1.062, -1.679),
+            (1.117, -1.614),
+            (1.144, 1.662),
+            (1.093, 1.721),
+            (0., 1.721),
+        ],
+        16,
+        false,
+    );
     oval(
         hub,
         -Z * 1.431,
