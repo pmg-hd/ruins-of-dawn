@@ -96,8 +96,10 @@ fn portal(b: &mut Builder, at: Vec3, dir: Vec3, seed: i32) {
             }
         }
     }
-    let canopy = p + Y * 8.73 + dir * 0.39;
-    rock(b, canopy, vec3(1.33, 2.64, 3.24), seed + 178);
+    // Leave the top of the arch clear. A jumper can stand on its
+    // gilded edge, even on the inside of the second flooded opening.
+    let canopy = p + Y * 9.47 + dir * 0.39;
+    rock(b, canopy, vec3(1.33, 2.24, 3.24), seed + 178);
     for i in -2..=2 {
         let q = p + Y * (7.06 + hash(seed, i, 7) * 0.31) + Z * i as f32 * 1.24;
         rock(b, q, vec3(0.9, 0.84, 1.25), seed + 316 + i);
