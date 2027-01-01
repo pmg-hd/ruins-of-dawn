@@ -36,7 +36,7 @@ fn mouth(b: &mut Builder) {
     b.solid(
         Mat::StoneDeep,
         vec3(-0.75, 5.87, 125.24),
-        vec3(4.75, 12.47, 128.9),
+        vec3(4.75, 19.07, 128.9),
     );
     for (z, n) in [(122.78, -Z), (128.9, Z)] {
         let lip = vec3(2., 6.15, z) + n * 0.103;
@@ -86,7 +86,7 @@ fn basin(b: &mut Builder) {
     b.solid(
         Mat::Stone,
         vec3(-3., 1.47, 147.63),
-        vec3(10.533, 25.62, 149.12),
+        vec3(10.533, 31.74, 149.12),
     );
     tile(b, (-22.35, -14.5), (142., 147.63), 14.2);
     tile(b, (-14.5, 9.2), (142., 147.63), 9.);
@@ -113,7 +113,7 @@ fn basin(b: &mut Builder) {
         X,
         vec2(1.388, 1.41),
         vec2(1.06, 1.08),
-        10.47,
+        13.592,
         Mat::StoneDeep,
         Vec3::ONE,
     );
@@ -129,7 +129,7 @@ fn basin(b: &mut Builder) {
             if wide { BRASS } else { INLAY },
         );
     }
-    let crown = p + Y * 13.615;
+    let crown = p + Y * 16.738;
     lotus::flower(b, crown, X, 3.17, INLAY);
     ring(b, crown + Y * 0.329, Y, 1.416, 0.117, Mat::Gold);
     lamp(b, crown + Y * 0.68, vec3(2.94, 1.57, 0.52), 7.57);
@@ -211,7 +211,8 @@ fn basin(b: &mut Builder) {
 // Two ibises reach down from the clerestory to the flood marks.
 // The necks and the staggered flight feathers stand proud of the wall.
 fn wall_story(b: &mut Builder) {
-    let center = vec3(-2., 9., 147.46);
+    // Even a climber on the low gilded sill stays below the carved wings.
+    let center = vec3(-2., 10.794, 147.46);
     let stone = vec3(0.89, 0.776, 0.537);
     let at = |x: f32, y: f32, d: f32| center + vec3(x, y, -d);
     for i in [-1., 1.] {
@@ -270,7 +271,7 @@ fn wall_story(b: &mut Builder) {
             rod(b, n(x + 0.307, 4.843, 0.261), toe, 0.073, BRASS);
             rod(b, toe, toe - X * i * 0.489, 0.061, BRASS);
         }
-        let a = n(10.34, -0.27, 0.62);
+        let a = n(10.34, -2.064, 0.62);
         terraces::papyrus(b, a, 11.52, 0.94, JADE);
         lamp(b, n(5.84, 4.41, 2.43), vec3(2.43, 1.419, 0.782), 5.873);
     }
@@ -281,14 +282,15 @@ fn wall_story(b: &mut Builder) {
         lotus::flower(b, at(x, y, 0.948), -Z, 1.13, tone);
         rod(b, at(x, 2.26, 0.37), at(x, y, 0.739), 0.072, tone);
     }
+    let sill = |x: f32, y: f32, d: f32| at(x, y - 1.794, d);
     let half = vec3(9.295, 1.041, 0.624);
-    let p = at(0., 0.963, 0.498);
+    let p = sill(0., 0.963, 0.498);
     b.solid(Mat::StoneDeep, p - half, p + half);
     for i in 0..3 {
         let y = 0.45 + i as f32 * 0.553;
         tint(
             b,
-            at(0., y, 1.16),
+            sill(0., y, 1.16),
             vec3(9.26, 0.067, 0.041),
             if i == 1 { JADE } else { BRASS },
         );
@@ -299,6 +301,30 @@ fn wall_story(b: &mut Builder) {
 }
 
 fn loft(b: &mut Builder) {
+    // The two bridge cables pass through a shared lintel above the
+    // walking line. A leap from the scales can no longer land on the
+    // edge of the outer wall beyond the measuring well.
+    let beam = vec3(-2.387, 29.012, 163.);
+    b.solid_at(Mat::StoneDeep, Frame3::at(beam), vec3(0.709, 3.039, 6.088));
+    for y in [26.328, 31.831] {
+        tint(b, beam.with_y(y), vec3(0.765, 0.177, 6.177), INLAY);
+    }
+    let middle = beam - X * 0.811;
+    disk(b, middle, -X, 1.227);
+    ring(b, middle - X * 0.122, -X, 1.752, 0.091, Mat::Gold);
+    for k in [-1., 1.] {
+        let end = middle + Z * k * 5.617;
+        for j in 0..6 {
+            let mark = end - Z * k * j as f32 * 0.587;
+            rod(
+                b,
+                mark - Y * 1.351,
+                mark + Y * (1.336 - j as f32 * 0.313),
+                0.144,
+                if j < 2 { JADE } else { BRASS },
+            );
+        }
+    }
     // Two broken teeth of the terracotta loom. The lower staircase at
     // the far end is a way down from the far pad, blocked on ascent.
     for (j, (lo, hi, w, h)) in [

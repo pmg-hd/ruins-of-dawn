@@ -15,7 +15,17 @@ pub(super) fn build(b: &mut Builder) {
     stone(b, (30., 31.31), (98.94, 124.27), 16.46, Mat::StoneDeep);
     stone(b, (-41., -37.), (124., 125.07), 17.75, Mat::Stone);
     stone(b, (-25., -0.75), (124., 125.24), 18.48, Mat::Stone);
-    stone(b, (4.75, 30.), (124., 125.24), 18.48, Mat::Stone);
+    // The east jamb has a bevel below the overhanging cornice.
+    b.show(
+        Mat::Stone,
+        vec3(4.75, -11.23, 124.),
+        vec3(30., 18.48, 125.24),
+    );
+    b.hull(
+        vec3(4.75, -11.23, 124.051),
+        vec3(29.958, 18.48, 125.24),
+        Surface::Stone,
+    );
     camp(b, vec3(10., 9., 111.), -X, None);
     sentry(
         b,
@@ -33,12 +43,14 @@ pub(super) fn build(b: &mut Builder) {
     tile(b, (-45., -3.), (149., 179.), 21.);
     stone(b, (-45., -37.), (147.37, 149.), 27.16, Mat::Stone);
     stone(b, (-25., -21.43), (147.63, 149.), 26.93, Mat::Stone);
-    stone(b, (-14.57, -3.), (147.63, 149.), 26.93, Mat::Stone);
+    // The new weight platform is higher than the old boundary.
+    // Project the upper court's cornice past the last climbable stone.
+    stone(b, (-14.57, -3.), (147.63, 149.), 32.21, Mat::Stone);
     nilometer::build(b);
     stone(b, (-46.32, -45.), (148.81, 179.29), 31.23, Mat::Stone);
     stone(b, (-45.16, -2.9), (179., 180.73), 32.64, Mat::Stone);
-    stone(b, (-3., -1.73), (148.87, 157.), 26.16, Mat::Stone);
-    stone(b, (-3., -1.73), (169., 179.05), 26.42, Mat::Stone);
+    stone(b, (-3., -1.73), (148.87, 157.), 32.16, Mat::Stone);
+    stone(b, (-3., -1.73), (169., 179.05), 32.42, Mat::Stone);
     scales_bridge(b, BRIDGE, X, -Z);
     stone(b, (-3.07, 23.16), (155.71, 157.12), 25.26, Mat::StoneDeep);
     stone(b, (-3.18, 23.05), (168.89, 170.21), 25.37, Mat::StoneDeep);

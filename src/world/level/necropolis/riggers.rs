@@ -220,7 +220,10 @@ fn screen(b: &mut Builder, a: Vec3, c: Vec3, n: Vec3, top: f32, thick: f32) {
     let depth = n.abs() * thick;
     let lo = a.min(c) - depth;
     let hi = (a.max(c) + depth).with_y(top);
-    b.solid(Mat::StoneDeep, lo, hi);
+    b.show(Mat::StoneDeep, lo, hi);
+    // Leave the bevel outside the landing area at both mitred corners.
+    let seam = vec3(0.074, 0., 0.074);
+    b.hull(lo + seam, hi - seam, Surface::Stone);
     let mid = (a + c) * 0.5;
     let width = side.abs() * (full * 0.5);
     for (i, y) in [top - 0.96, top - 0.57, top - 0.24].into_iter().enumerate() {
@@ -315,7 +318,7 @@ fn casing(b: &mut Builder) {
     screen(
         b,
         vec3(130.027, 17.677, 138.637),
-        vec3(130.027, 17.677, 144.912),
+        vec3(130.027, 17.677, 145.857),
         X,
         30.412,
         0.512,

@@ -192,7 +192,9 @@ pub(super) fn altar(b: &mut Builder) {
     let center = FACE + Z * 1.34;
     batter(
         b,
-        vec3(103.5, 31.94, 168.12),
+        // Seat the top course behind the dial. Its narrow lip used to
+        // leave a perch inside the rotating sun.
+        vec3(103.5, 31.94, 168.941),
         -Z,
         vec2(6.72, 0.91),
         vec2(6.24, 0.384),

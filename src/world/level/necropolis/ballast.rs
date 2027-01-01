@@ -52,12 +52,31 @@ fn plummet(b: &mut Builder, i: usize) {
         rod(b, upper + edge, lower + edge, 0.091, BRASS);
         stud(b, at.with_y(11.831) + edge, -Z, 0.164);
     }
+    // A bronze cage leaves the stroke of the bob visible from the
+    // plates. Its front bars also guard the ledge above the foot.
+    let recess = at.with_y(11.726);
+    b.hull_at(
+        Frame3::at(recess),
+        vec3(0.816, 3.806, 0.743),
+        Surface::Stone,
+    );
+    for x in [-0.778, -0.316, 0.316, 0.778] {
+        let bar = recess + X * x - Z * 0.737;
+        rod(b, bar.with_y(7.934), bar.with_y(15.521), 0.054, BRASS);
+        if x.abs() > 0.7 {
+            for z in [-0.185, 0.354] {
+                let p = bar.with_z(recess.z + z);
+                rod(b, p.with_y(7.937), p.with_y(15.494), 0.072, BRASS);
+            }
+        }
+    }
+    tint(b, recess.with_y(15.467), vec3(0.886, 0.162, 0.829), LAPIS);
     // The guides and weights sit behind a low, broad stone foot.
     let base = lower + Y * 0.39;
     b.solid(
         Mat::StoneDeep,
         base - vec3(0.79, 0.64, 0.748),
-        base + vec3(0.79, 0.82, 0.73),
+        base + vec3(0.79, 1.527, 0.73),
     );
     rod(b, upper, at, 0.066, BRASS);
     let mut m = Model::new();

@@ -92,11 +92,12 @@ pub(super) fn parapet(b: &mut Builder, start: Vec3, end: Vec3, n: Vec3, span: f3
         let hi = a.max(q) + n.abs() * span;
         let center = ((a + q) * 0.5).with_y(y);
         let half = ((q - a) * 0.5).abs().with_y(0.13) + n.abs() * span;
-        b.solid(
-            Mat::Stone,
-            lo.with_y(-10.91 - i as f32 * 0.013),
-            hi.with_y(y),
-        );
+        let bottom = lo.with_y(-10.91 - i as f32 * 0.013);
+        let top = hi.with_y(y);
+        b.show(Mat::Stone, bottom, top);
+        // Keep the walkable crest inside the bevel on the stairs.
+        let skin = n.abs() * 0.061;
+        b.hull(bottom + skin, top - skin, Surface::Stone);
         let collar = center + n * 0.047;
         stonework(
             b,
@@ -159,10 +160,13 @@ pub(super) fn build(b: &mut Builder) {
     for k in [-1., 1.] {
         let side = X * k;
         let front = gateway + side * 10.32;
-        pylon(b, front, -Z, 14.51 + 2.17 * k, 4.69, 323);
+        // The riggers can now jump back towards the western pylon.
+        // Its capital must clear the high deck, even from the last post.
+        let rise = if k < 0. { 18.911 } else { 16.68 };
+        pylon(b, front, -Z, rise, 4.69, 323);
         art::standard(
             b,
-            front + Y * (13.27 + 2.14 * k) - side * 2.83 - Z * 2.94,
+            front + Y * (rise - 1.267) - side * 2.83 - Z * 2.94,
             -Z,
             9.42,
             0.83,
