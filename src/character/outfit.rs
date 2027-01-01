@@ -7,9 +7,9 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Outfit {
-    #[default]
     Expedition,
     Sport,
+    #[default]
     Field,
     Winter,
     Casual,
@@ -20,9 +20,9 @@ pub enum Outfit {
 
 impl Outfit {
     pub const ALL: [Self; 8] = [
+        Self::Field,
         Self::Expedition,
         Self::Sport,
-        Self::Field,
         Self::Winter,
         Self::Casual,
         Self::Dive,
@@ -60,6 +60,9 @@ pub struct Clothes {
 }
 
 impl Clothes {
+    /// The shipped mesh, before any fitting. Not the same as the outfit she starts with.
+    pub(super) const MODEL: Self = Self { outfit: Outfit::Expedition, hat: false };
+
     pub(super) fn apply(self, model: &mut Model) -> Option<()> {
         if self.outfit == Outfit::Expedition {
             return Some(());
@@ -268,6 +271,17 @@ fn every_fit_keeps_the_explorer() {
             assert!(m.indices.len() < 50_000 * 3);
         }
     }
+}
+
+#[test]
+fn she_starts_in_the_vest_over_the_unfitted_model() {
+    // `Kaia::new` holds the bare model. If it claimed to wear the default, `wear` would skip the vest.
+    assert_eq!(Clothes::default().outfit, Outfit::Field);
+    assert_ne!(Clothes::default(), Clothes::MODEL);
+    let original = Model::parse(assets::load("kaia/kaia.bin")).unwrap();
+    let mut m = original.clone();
+    Clothes::MODEL.apply(&mut m).unwrap();
+    assert_eq!(m.verts.len(), original.verts.len());
 }
 
 #[test]

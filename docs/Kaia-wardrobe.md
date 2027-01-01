@@ -4,9 +4,9 @@ Open **Options → Kaia** from the title screen or the pause menu. Use left and 
 
 | Choice | Fit | What to look for |
 |---|---|---|
-| Expedition | The original model and materials | Baseline for the face, ponytail, compass and weapons |
+| Field vest (default) | Open utility vest over a cotton top, with the shorts, belt and boots of the expedition | Armholes during overhead grips and while aiming, collar under the ponytail |
+| Expedition | The model as shipped, and its materials | Baseline for the face, ponytail, compass and weapons |
 | Trail | Olive training top, drawstring shorts and trainers | Landing, sole roll and the edge of the shorts |
-| Field vest | Open utility vest, light cotton underneath and canvas shorts | Pocket flaps and armholes during overhead grips |
 | Winter | Insulated parka, goggles, knee pads and lined boots | Turn **Beanie** on to tuck away the ponytail. Check the fringe and the bent knee |
 | Off duty | Rolled jacket, denim cuffs and a watch | Wrist bend, toe flexion and the off-hand pistol |
 | Dive | Navy neoprene, side inserts, gauge and water shoes | Swimming, vaulting out and drying |
@@ -22,8 +22,23 @@ The [eight original design sheets](../art/kaia/outfits/README.md) include a seco
 1. Keep `assets/kaia/kaia.bin` and the expedition textures intact. The generator takes its measurements from the shipped bind pose. It does not need the private source sculpt or the original reference sheets.
 2. In `tools/kaia_clothes.py`, add a pattern to `STYLES`. Shape it in `alter`, draw the panels in `Dye` and attach hardware and seams with `Tailor`. Fit in millimetres. Derive weights on a moving fold from the triangle below it. Rigid accessories can use an existing named joint.
 3. Run `python tools/kaia_clothes.py` with NumPy and Pillow. Supply a pattern key to rebuild only one look. Rebuild all of them after changing the source mesh or UV layout.
-4. Add the variant, key and menu order in `src/character/outfit.rs` and its displayed name under `wear.*` in each locale. Existing preferences use stable names. Older saves continue with Expedition.
+4. Add the variant, key and menu order in `src/character/outfit.rs` and its displayed name under `wear.*` in each locale. Existing preferences use stable names. Saves from before the wardrobe start with the field vest.
 5. Inspect every angle in the renderer, then exercise the fitting room and replay the relevant route. Include a full switch back to Expedition in the same session.
+
+The field vest works differently. `tools/kaia_vest.py` lays out the vest and the cotton top as separate grids, pulls them taut over the body, and adds lining, piping, collar and pockets. It then rehearses several arm positions and takes in the skin that would show through. Use it as the starting point for new garments. The whole character must stay under 50,000 triangles.
+
+## Change her figure
+
+`tools/kaia_body.py` adjusts the bust and waist of `kaia.bin` without moving joints, weights or UVs. The shipped model has `--bust 0.20 --waist 0.08` applied to the output of `tools/build_kaia.py`. Amounts add up, so start from the unadjusted model. Without the private sources, take it from history: commit `91e1db291c` is the last one with that body. Fit every outfit again afterwards:
+
+```sh
+mkdir -p target
+git show 91e1db291c:assets/kaia/kaia.bin > target/unadjusted.bin
+python tools/kaia_body.py --bust 0.20 --waist 0.08 --source target/unadjusted.bin --out assets/kaia/kaia.bin
+python tools/kaia_clothes.py
+```
+
+To compare figures first, write them to another folder and pass `--source` and `--out` to `kaia_clothes.py`.
 
 ## What is shared
 
@@ -52,4 +67,4 @@ $env:SHOTS = "target/dive"
 cargo test --release --lib game::voyage::bot_home_voyage -- --ignored --exact
 ```
 
-The capture keys in display order are `expedition`, `sport`, `field`, `winter`, `casual`, `dive`, `track` and `rain`. The additional key `hat` selects the winter coat with its beanie. These variables affect the test harness only.
+The capture keys in display order are `field`, `expedition`, `sport`, `winter`, `casual`, `dive`, `track` and `rain`. The additional key `hat` selects the winter coat with its beanie. These variables affect the test harness only.
