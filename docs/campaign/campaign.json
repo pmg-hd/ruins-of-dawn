@@ -3317,146 +3317,146 @@
     "rooms": {
       "A": {
         "name": "Sundial Stairs",
-        "x": 252,
-        "y": 490,
-        "z": 11,
+        "x": -52,
+        "y": 52,
+        "z": 12,
         "tags": [
           "Fauna"
         ],
-        "brief": "A pinhole casts a star onto moving stair dust. Walk across the stair until a second star appears through a slit. Two footprints worn into the floor mark the point of alignment."
+        "brief": "Start on the inlaid sundial between a glowing lancet and a collapsed wall. The path turns at the oak."
       },
       "B": {
         "name": "Broken Orrery",
-        "x": 232,
-        "y": 316,
-        "z": 38,
+        "x": 0,
+        "y": 0,
+        "z": 26,
         "tags": [
           "CP",
           "!"
         ],
-        "brief": "From the heel marks see the missing horizon on a submerged wall. Follow the wet edge to K. On return the locked crescent lights an iris tower in the west."
+        "brief": "Cross under the brass sphere to the east. On the return, watch for bats and take the newly raised northern span."
       },
       "C": {
         "name": "Mirror Pool",
-        "x": 464,
-        "y": 318,
-        "z": 19,
+        "x": 104,
+        "y": 0,
+        "z": 14,
         "tags": [
           "W",
           "Fauna"
         ],
-        "brief": "Dive beneath the floating optic. Surface at its rim and lift the drain stop. The reflected crescent completes the broken horizon. Climb the exposed stair to the lens workshop."
+        "brief": "Slip past the warden, dive through the submerged arcade and surface by the two gauges. Transfer water until the tall float touches its collar. The gates drop with the pool."
       },
       "D": {
         "name": "Moon Carriage",
-        "x": 425,
-        "y": 480,
-        "z": 51,
+        "x": 52,
+        "y": 72,
+        "z": 28,
         "tags": [
           "Sun"
         ],
-        "brief": "Push the lens to align the projected crescent with its reflection from a pair of heel cups. A notch catches the carriage. Ride the descending side rail to B. Inspect the new beam striking E."
+        "brief": "Slide the upper crescent until it completes the lower half. Use the square catch to seat the carriage, then return to the split dome."
       },
       "E": {
         "name": "Prism Stacks",
-        "x": 65,
-        "y": 186,
-        "z": 62,
+        "x": -52,
+        "y": -52,
+        "z": 38,
         "tags": [
           "CP",
           "Hk",
           "P"
         ],
-        "brief": "Turn the mirrors from separate balconies. Hook across the suspended ring to reach the upper one. A sling catches a miss beside the lower frame. Ceramic dots identify the outgoing beam. Enter N through the opening."
+        "brief": "Redirect the lower beam into the square frame and latch it. Swing to the high balcony, fill the circular receiver, then swing back to the north stair. The second catch raises the wooden floor between the pipe fans."
       },
       "F": {
         "name": "Star Cage",
-        "x": 245,
-        "y": 140,
-        "z": 85,
+        "x": 0,
+        "y": -104,
+        "z": 50,
         "tags": [
           "Sun"
         ],
-        "brief": "Look through the overlapping rings. Turn the outer ray to the horizon then tilt the inner disk so five perforations cast light. Use the static middle ring as reference. Leave by the broken track."
+        "brief": "Turn the amber arm into the horizon sight. Tilt the blue star into its own socket. Approach the displaced roof ridge from the east sill."
       },
       "G": {
         "name": "Observer Rail",
-        "x": 479,
-        "y": 150,
-        "z": 98,
+        "x": 52,
+        "y": -52,
+        "z": 60,
         "tags": [
           "CP"
         ],
-        "brief": "Walk the curved rail until the five light spots form a bird. Pull the eyepiece down at the broken tile to project the pattern on H. Release the stair to C. A false alignment shows a doubled wing."
+        "brief": "Walk the curved rail and compare the five sights. The depths of the wing fragments only agree at one stop. Cross the three rising disks to reach the lens."
       },
       "H": {
         "name": "Dawn Lens",
-        "x": 548,
-        "y": 28,
-        "z": 119,
+        "x": 104,
+        "y": -52,
+        "z": 66,
         "tags": [
           "Hk",
           "Fauna"
         ],
-        "brief": "Cross the projected outline on a solid mosaic floor. Lift the five-point astrolabe. The dome opens overhead. Swing across the narrow service gap to the mountain trail, with a lower maintenance ledge for recovery."
+        "brief": "Take the astrolabe from its open mount. The service gap leads to the folded bird. Boarding it starts the flight back to the atlas."
       },
       "J": {
         "name": "Shepherd’s Fold",
-        "brief": "Cross a meadow ridge to an old transit slab. Stand at the double heel marks until the split lintel looks whole. Slide its lower half to the worn stop. It bridges the last crack and repeats the viewing rule at B.",
+        "brief": "Pass the beetles or use the grass. The windlass beneath the bell raises the broken aqueduct.",
         "tags": [
           "Grass",
           "!"
         ],
-        "x": 120,
-        "y": 414,
-        "z": 22
+        "x": -52,
+        "y": 0,
+        "z": 20
       },
       "K": {
         "name": "Cloud Net",
-        "brief": "Follow the wet line down terraced catch nets. Cut across a shallow runnel to undo a stuck screen. Reflected moonlight reaches the pool. A long step path on the outside lets Kaia climb back without a hook.",
+        "brief": "One shutter is already open. Match the three crowns by moving the handles beneath the shutters. Each one also changes its immediate neighbours.",
         "tags": [
           "Fauna",
           "CP"
         ],
-        "x": 401,
-        "y": 230,
-        "z": 24
+        "x": 52,
+        "y": 0,
+        "z": 20
       },
       "L": {
         "name": "Lens Workshop",
-        "brief": "From the pool ladder take the sloping workshop gallery. A missing wheel fits only the rail with the crescent counterweight. Roll it into its seat from above. A spring returns a bad placement.",
+        "brief": "The mill has two winders. The coarse one advances three teeth, the fine one advances one. Bring the amber stone to the fixed tooth.",
         "tags": [],
-        "x": 597,
-        "y": 398,
-        "z": 36
+        "x": 104,
+        "y": 72,
+        "z": 20
       },
       "M": {
         "name": "Slit Tower",
-        "brief": "Climb through a spiral of shutter rooms. Follow a ring of sunlight to the one leaf that casts a doubled edge. Turn it flush to split the beam into the first mirror at E. Lower an inside stair to the entrance.",
+        "brief": "Inside the lantern tower, each dial carries one ring and its inner neighbour. Align the three stones with the notch.",
         "tags": [
           "CP"
         ],
-        "x": 54,
-        "y": 318,
-        "z": 44
+        "x": 0,
+        "y": -52,
+        "z": 32
       },
       "N": {
         "name": "Lantern Walk",
-        "brief": "Leave the upper mirror by a light tunnel. Swing to the balcony above a fixed aperture. Pull the perforated plate until light falls through all three pilot holes. Park it with a pawl. A fabric canopy catches an early release.",
+        "brief": "Look down to read the stars set into the pavement. Follow the copper pipe from one end to the other. Reproduce the score with five linked shutters.",
         "tags": [],
-        "x": 118,
-        "y": 78,
-        "z": 76
+        "x": -52,
+        "y": -104,
+        "z": 44
       },
       "O": {
         "name": "Broken Track",
-        "brief": "Cross a tilted roof and walk beneath the observation rail. From below the three surviving brackets expose the crack in the third tile. Fit a runner into the guide and climb onto the rail by its outer stair.",
+        "brief": "Evade the winged archer or engage it. Move both stone counterweights into their sockets. Change sides at the elbow to push along the second rail. Release the brake and ride up to the rail.",
         "tags": [
           "CP"
         ],
-        "x": 368,
-        "y": 62,
-        "z": 92
+        "x": 52,
+        "y": -104,
+        "z": 54
       }
     },
     "links": [
@@ -3508,32 +3508,32 @@
       "MF": "stars"
     },
     "route": "A → J → B → K → C → L → D → B → M → E → N → F → O → G → H",
-    "solution": "At D take the second of four notches. At E the lower mirror points at the square receiver above the entry, the upper at the circular receiver across the shaft. At F rotate the outer ray to the right horizon and tilt the inner disk one click toward the floor from neutral. At G use the cracked tile three stops from the near end, counting the near end as one. Verify with silhouettes even when bloom is disabled.",
+    "solution": "Observe the crowns. Put four measures into the five-unit gauge. Balance the eight-tooth wheel. Complete and lock the moon, align the iris, latch the square and round receivers, restore the five lamps and set the two axes. Seat the counterweights, ride the car and sight the assembled bird. Jump across the three disks.",
     "secrets": [
       {
         "id": "rod.09.sun.1",
         "room": "D",
-        "route": "Look through the unused fourth notch. A sun disk is visible in a lens case on the back rail. Walk around the stop even after locking. Climb the rail steps to return."
+        "route": "From the fourth stop, climb the side steps. Jump past the back of the carriage, then turn west and leap to the abandoned lens case. Reverse the two jumps to return."
       },
       {
         "id": "rod.09.sun.2",
         "room": "F",
-        "route": "A sixth dim spot falls on the underside of a ring. Climb the fixed service hoop and follow its inside ledge to a socket. Descend the ladder beside it."
+        "route": "Follow the sixth glint up the north service stair. Cross the narrow beam and walk the outside arc of the broken dial to the sun beside the far pivot."
       }
     ],
     "encounter": {
-      "room": "B",
-      "base": "2 roost bats",
-      "alternate": "1 brass sentinel patrolling the outside of the dial",
-      "cue": "They wake on the return beam, cross the empty side of the court and settle if left alone. Hug the chart wall."
+      "room": "C",
+      "base": "A bronze masked warden at the head of the pool.",
+      "alternate": "A winged archer on the broken track.",
+      "cue": "Patrols cross the approach. No mechanism requires a kill."
     },
-    "test": "Complete all projections with reflections and bloom off. Check that the socket remains reachable after the ring locks. Restore with the camera facing away from the eyepiece and reacquire the bird.",
+    "test": "Restore after each solved apparatus. Test both transfer sequences, wrong mirror latches, a missed roof jump, the two weights and departure with zero, one and two suns.",
     "final_relic": {
       "proposal": "Five-point astrolabe",
       "room": "H",
       "required": true,
       "flag": "dial",
-      "presentation": "The five holes reproduce the projected bird when lifted against the dome. Place it at the mosaic's center."
+      "presentation": "Retrieve the instrument under the dome and carry it aboard the mechanical bird."
     },
     "destination": {
       "id": "09",
@@ -3560,8 +3560,10 @@
       "F0DCC0"
     ],
     "returns": {
-      "JB": "Once the transit bridge has latched, a gliding lens sled replaces the return switchbacks. It runs beside the original path.",
-      "MF": "Open a dust shutter below the star cage to a vertical ladder inside the slit tower. The interrupted beam in the tower is now whole."
+      "JB": "The windlass powers a shuttle beside the stair.",
+      "DB": "An inclined shuttle returns to the sphere above the garden. The stone causeway stays open.",
+      "MF": "After alignment a counterweighted car links the iris tower and the star cage.",
+      "GC": "The reconstructed bird starts the carriage down to the spring."
     },
     "routeNodes": [
       "A",
@@ -3580,17 +3582,18 @@
       "G",
       "H"
     ],
-    "referencePlanMetres": 2198,
+    "referencePlanMetres": 785,
     "firstClearTargetMinutes": [
-      25,
-      40
+      20,
+      45
     ],
     "anchor": "B",
     "shortGrass": [
       "A",
       "J",
       "K",
-      "M"
+      "C",
+      "O"
     ],
     "tallGrass": [
       "J"
@@ -3601,109 +3604,168 @@
       "K",
       "H"
     ],
-    "artDirection": "A split dome frames the brass sphere. From the valley its halves look joined. From the mirror balcony the opening exposes the star plate. The silhouette is recognizable upside down in the crescent pool. Cool ultramarine roofs and warm unpolished brass. Reserve white ceramic for light receivers.",
-    "landform": "Three pasture ridges at 4–8 m relief roll toward a narrow shoulder. Put the pool on a lower valley bench with a return stair cut into the face. Lift the last three terraces above the clouds on ribbed piers. Prevent terrain streaming from changing the fixed star alignment.",
-    "planting": "Low blue-green turf on every exposed stair verge. Tall oat grass around the fold makes two offset blinds 5 × 10 m each. Keep broken sightlines across the meadow but clear all heel marks and projection surfaces.",
-    "wildlife": "Skylarks rise from the grass at A. Three trout hold in the still feeder beside C. Moths orbit the unlit edge of K at dusk. Keep their size and movement distinct from projected stars.",
-    "memoryTest": "From the cracked tile ask which level contains the crescent and how to get there without the mirror swing. Verify a player recognizes the external pool stair on low detail.",
+    "artDirection": "Glazed blue scales, gilt ribs and fitted stone in a hillside observatory. A domestic water mill gives way to astronomical instruments.",
+    "landform": "A spring bench at 14 m, a valley hub at 26 m and high observation decks rising to 66 m.",
+    "planting": "Banks of grass below broken aqueduct masonry. Vines on the fountain house. Sparse trees above the fog.",
+    "wildlife": "Beetles around the fold, returning bats and two avian automata.",
+    "memoryTest": "Locate the dome on the way back from the moon. Find both receivers without bloom. Identify the jump recovery by looking below the roof.",
     "secondaryEncounter": {
       "room": "J",
-      "brief": "Two dune beetles shelter in the dry wall of the sheepfold. Dust at the wall gives warning. A grass cut or a short jump onto the stile bypasses the nest."
+      "brief": "Two beetles under the bell. Two roost bats at the southern approach to the orrery on the return."
     },
     "lanes": {
       "DB": {
-        "planM": 253,
-        "deltaZ": -13,
+        "planM": 89,
+        "deltaZ": -2,
         "opens": "moon"
       },
       "GC": {
-        "planM": 169,
-        "deltaZ": -79,
+        "planM": 74,
+        "deltaZ": -46,
         "opens": "bird"
       },
       "GH": {
-        "planM": 140,
-        "deltaZ": 21,
+        "planM": 52,
+        "deltaZ": 6,
         "opens": "bird"
       },
       "AJ": {
-        "planM": 152,
-        "deltaZ": 11,
+        "planM": 52,
+        "deltaZ": 8,
         "opens": "open"
       },
       "JB": {
-        "planM": 149,
-        "deltaZ": 16,
+        "planM": 52,
+        "deltaZ": 6,
         "opens": "step"
       },
       "BK": {
-        "planM": 190,
-        "deltaZ": -14,
+        "planM": 52,
+        "deltaZ": -6,
         "opens": "open"
       },
       "KC": {
-        "planM": 108,
-        "deltaZ": -5,
+        "planM": 52,
+        "deltaZ": -6,
         "opens": "screen"
       },
       "CL": {
-        "planM": 155,
-        "deltaZ": 17,
+        "planM": 72,
+        "deltaZ": 6,
         "opens": "pool"
       },
       "LD": {
-        "planM": 191,
-        "deltaZ": 15,
+        "planM": 52,
+        "deltaZ": 8,
         "opens": "rail"
       },
       "BM": {
-        "planM": 178,
+        "planM": 52,
         "deltaZ": 6,
         "opens": "moon"
       },
       "ME": {
-        "planM": 132,
-        "deltaZ": 18,
+        "planM": 52,
+        "deltaZ": 6,
         "opens": "iris"
       },
       "EN": {
-        "planM": 120,
-        "deltaZ": 14,
+        "planM": 52,
+        "deltaZ": 6,
         "opens": "beam"
       },
       "NF": {
-        "planM": 141,
-        "deltaZ": 9,
+        "planM": 52,
+        "deltaZ": 6,
         "opens": "aperture"
       },
       "FO": {
-        "planM": 146,
-        "deltaZ": 7,
+        "planM": 52,
+        "deltaZ": 4,
         "opens": "stars"
       },
       "OG": {
-        "planM": 142,
+        "planM": 52,
         "deltaZ": 6,
         "opens": "track"
       },
       "MF": {
-        "planM": 261,
-        "deltaZ": 41,
+        "planM": 52,
+        "deltaZ": 18,
         "opens": "stars"
       }
     },
     "routeChoices": [
       {
         "segment": "C → L",
-        "brief": "Past the pool, choose between a sunlit colonnade seen in reflection and an outer hillside path where cloud gaps reveal its real shape. Reach a wheel-shaped shadow. The wheel itself sits one balcony below and can be pushed up a shallow spiral from either end. The empty axle frames the crescent."
+        "brief": "Fill the small or the large tank first. Both solutions lower both grates. Leave by either stair."
       },
       {
         "segment": "M → E",
-        "brief": "Follow the beam on a dark covered stair with one gap or circle the tower along its grass shoulder and climb the outer fins. In both cases the square receiver is visible before the mirror control. Cloud movement must not alter the mechanical alignment."
+        "brief": "Swing across the broken western bay or take the open southern shoulder. The iris drives both bridges."
       }
     ],
     "blindTest": "Verify that looking away and coming back produces the same alignment. Nobody should need to aim while swinging. The skyline and tile fractures must tell the player where to stand when bloom is disabled.",
-    "consequence": "The old pinholes first show a useless double image. The crescent removes the doubled horizon. The five lights become a single bird only from the rail, which frames the original footprints far below. A service stair now gives access to the reflective pool."
+    "consequence": "The astrolabe and the final crossing lead to the bird whose wings appeared at the rail.",
+    "survey": {
+      "source": "checkpoints",
+      "radius": 12,
+      "axes": "x, -z, y",
+      "order": [
+        "A",
+        "J",
+        "B",
+        "K",
+        "C",
+        "L",
+        "D",
+        "M",
+        "E",
+        "N",
+        "F",
+        "O",
+        "G",
+        "H"
+      ]
+    },
+    "review": {
+      "test": "bot_orrery_voyage",
+      "water": [
+        "water",
+        "dive",
+        "pour",
+        "plug"
+      ],
+      "turns": [
+        "fold",
+        "orrery",
+        "partial",
+        "wheel",
+        "moon",
+        "rings",
+        "reflection",
+        "prisms",
+        "pattern",
+        "roof",
+        "elbow",
+        "bird",
+        "unfold",
+        "flight",
+        "score",
+        "horizon",
+        "tilt",
+        "sky",
+        "approach",
+        "car",
+        "raise"
+      ],
+      "gate_test": "reach_stops_at_the_orrery",
+      "contracts": [
+        "level::orrery::",
+        "render::mirror::"
+      ],
+      "reduced_motion": true
+    }
   },
   {
     "id": "10",

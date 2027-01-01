@@ -28,7 +28,7 @@ The chapter cards locate an event in Kaia's life. The player chooses the order i
 | `mine` · 06 · The Last Ore Train | Clear the sump, align two turnouts and ring the assay bell with the test tub. | Release the freight car and close the hoist jaw. Take the copper stamp and punch out. Two little suns. |
 | `keep` · 07 · The Castle That Turns | Call the rotating oak span from either court. Open both shields, ratchet the bench through the gallery and dock the falcon. | Take the ivory rook and swing out through the breach. |
 | `basalt` · 08 · Black Glass Island | Fill the header tank, fit the rib and quench three plates. | Cross the causeway and take the black glass lens to the launch. Two little suns. |
-| `orrery` · 09 · The Sky in Pieces | Drain the mirror pool, seat the crescent and turn the two mirrors. | Project the five stars from the rail. Carry the astrolabe across the service gap. Two little suns. |
+| `orrery` · 09 · The Sky in Pieces | Measure four units of water, lock the crescent and aim the two mirrors. | Read the score, seat the weights and line up the bird. Cross the rising disks and fly the astrolabe home. Two little suns. |
 | `roots` · 10 · The City Under Roots | Any two of the water, wind and garden wards can power the archive. | The third service opens the globe alcove. Take the city seal and confirm departure at the well. Two little suns. |
 
 **Continuity checks**
@@ -49,7 +49,7 @@ The chapter cards locate an event in Kaia's life. The player chooses the order i
 
 [Acceptance](Acceptance.md) · [Landscape and wildlife](Ecology.md) · [Field guide](Field-guide.md) · [Concept art](Visual-development.md) · [World selector](World-map.md) · [Playtest instructions](qa/README.md)
 
-Run `python validate.py`, `python validate_world.py` and `python validate_layout.py` in this directory. The final command audits reference distances, state and document consistency. For actual field results run `python qa/score.py`. The supplied empty sheet must return UNTESTED. Python 3 standard library only.
+Run `python validate.py`, `python validate_world.py` and `python validate_layout.py` in this directory. The final command audits reference distances, state and document consistency. Chapter 09 uses its playable court centres and a separate controller replay for distance and pacing checks. For actual field results run `python qa/score.py`. The supplied empty sheet must return UNTESTED. Python 3 standard library only.
 
 | Design | Biome | Sectors | XY projection | Z span |
 |---|---|---:|---:|---:|
@@ -61,7 +61,7 @@ Run `python validate.py`, `python validate_world.py` and `python validate_layout
 | [06 · The Last Ore Train](levels/06.md) | Copper gorge / broken strata | 14 | 2,092 m | 50 m |
 | [07 · The Castle That Turns](levels/07.md) | Sea cliffs / split limestone keep | 14 | 2,217 m | 57 m |
 | [08 · Black Glass Island](levels/08.md) | Ash coast / basalt terraces | 14 | 1,932 m | 101 m |
-| [09 · The Sky in Pieces](levels/09.md) | Cloud ridge / mirrored terraces | 14 | 2,198 m | 108 m |
+| [09 · The Sky in Pieces](levels/09.md) | Cloud ridge / mirrored terraces | 14 | 785 m | 54 m |
 | [10 · The City Under Roots](levels/10.md) | Buried canopy / karst megacity | 14 | 1,746 m | 93 m |
 
 ## Reading the plates
@@ -109,5 +109,5 @@ Measure the current controller at 30 and 60 fps, with touch, keyboard and pad. L
 | 06 | Mechanically lock the crane before it can be targeted. A bucket at H rests against a bumper. | Show the pump wheel through the clear side of the rail bed. Leave a permanent ladder at low water. |
 | 07 | Use the banner crossbar above the cases. At H the perch projects outside the battlement. | Keep an air gap behind the tomb. Surface before turning the key. |
 | 08 | Place the D hook on the frame, clear of the hammer. F starts on the last cold rib. | Separate the sea cave and hot runoff with continuous rock. No ambiguous swimmable lava. |
-| 09 | Let E target the overhead attachment from both balconies. Keep the H gap visible as the dome opens. | Back the crescent with a physical floor mosaic for players without real-time reflections. |
+| 09 | Check both balcony swings at E, the roof recovery at F and the landing after the third disk at H. | Test both mirror faces on low detail. Use the shape of each receiver and the locking pins as additional cues. |
 | 10 | Align D with the stopped axle. Turn the second E swing 45° after the rest. At G aim toward the inside wall. | Put the C oven mouth directly above the submerged exit. At H keep the last landing above the high-water mark. |

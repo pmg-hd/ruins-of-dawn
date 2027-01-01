@@ -9,6 +9,8 @@ use super::{
 use crate::{assets, chapter::Chapter, gpu::Gpu, render::Renderer, types::*};
 use std::{collections::BTreeMap, sync::LazyLock};
 
+mod enamel;
+
 static PIECES: LazyLock<BTreeMap<String, Buf>> = LazyLock::new(|| {
     if !assets::exists("kit/kit.bin") {
         return BTreeMap::new();
@@ -80,8 +82,9 @@ fn texture(gpu: &Gpu, r: &mut Renderer, path: &str, repeat: bool) -> Option<TexI
 /// One renderer material per `Mat`.
 pub fn materials(gpu: &Gpu, r: &mut Renderer, chapter: Chapter) -> BTreeMap<Mat, MatId> {
     let port = chapter == Chapter::Harbour;
-    let mut town = |n: &str, rep: bool| if port { texture(gpu, r, &format!("town/{n}"), rep) } else { None };
-    let (plaster, tiles, panes, panes_glow) = (town("plaster.jpg", true), town("tiles.jpg", true), town("panes.png", false), town("panes_glow.png", false));
+    let mut town = |n: &str, rep: bool| if port || chapter == Chapter::Orrery { texture(gpu, r, &format!("town/{n}"), rep) } else { None };
+    let (plaster, tiles, panes, panes_glow) = (town("plaster.jpg", true), if port { town("tiles.jpg",true) } else { None }, town("panes.png", false), town("panes_glow.png", false));
+    let tiles = if chapter == Chapter::Orrery { Some(enamel::glaze(gpu, r)) } else { tiles };
     let mut tex = |n: &str, rep: bool| texture(gpu, r, &format!("kit/{n}"), rep);
     let stone = tex("stone.jpg", true);
     let paving = tex("paving.jpg", true);
@@ -136,11 +139,26 @@ pub fn materials(gpu: &Gpu, r: &mut Renderer, chapter: Chapter) -> BTreeMap<Mat,
             Mat::Tiles => Material { base: tiles, shade: vec3(0.68, 0.54, 0.7), ..base },
             Mat::Pane => Material { base: panes, emissive_tex: panes_glow, emissive: vec3(1.1, 1.1, 1.1), alpha: Alpha::Cutout, shade: vec3(0.68, 0.6, 0.76), ..base },
             Mat::Cloth => Material { double_sided: true, shade: vec3(0.7, 0.62, 0.76), ..base },
+            Mat::Silver => Material { shading: Shading::Mirror, ..base },
             Mat::Water => Material { color: vec4(0.2, 0.62, 0.74, 1.0), shading: Shading::Water, double_sided: true, ..base },
         }
     };
     let list: Vec<(Mat, Material)> = Mat::ALL.into_iter().map(|m| {
         let d = look(m);
+        if chapter == Chapter::Orrery {
+            let (tone, shading) = match m {
+                Mat::Stone => (vec3(0.94, 0.83, 0.68), Shading::Masonry),
+                Mat::Paving => (vec3(0.96, 0.88, 0.76), Shading::Masonry),
+                Mat::PavingDeep => (vec3(0.55, 0.64, 0.7), Shading::Masonry),
+                Mat::StoneDeep => (vec3(0.48, 0.58, 0.64), Shading::Masonry),
+                Mat::Tiles => (vec3(0.93, 0.98, 1.), Shading::Masonry),
+                Mat::Marble | Mat::Rock | Mat::Plaster => (d.color.truncate(), Shading::Masonry),
+                Mat::Gold => (vec3(0.98, 0.78, 0.55), Shading::Bronze),
+                Mat::Trim => (vec3(0.99, 0.83, 0.5), Shading::Bronze),
+                _ => return (m, d),
+            };
+            return (m, Material { shading, color: tone.extend(1.), emissive: d.emissive * 0.15, ..d });
+        }
         // Sandstone instead of the pale stone of the mountains.
         let (color, shade) = match m {
             // Pale stone of the coast in the evening sun.

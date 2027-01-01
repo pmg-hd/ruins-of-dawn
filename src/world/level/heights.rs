@@ -272,7 +272,10 @@ pub(super) fn deck(b: &mut Builder, a: Vec3, c: Vec3, width: f32, mat: Mat, lock
     let p = (a + c) * 0.5 - up * 0.43;
     let half = vec3(width * 0.5, 0.43, a.distance(c) * 0.5);
     // Only collision extends through seams. Coincident textured faces shimmer.
-    let collision = half + Z * 0.055;
+    let collision = if b.level.chapter == crate::chapter::Chapter::Orrery {
+        // These decks have exposed broken ends over the ravine.
+        half + Z * 0.002
+    } else { half + Z * 0.055 };
     if let Some(flag) = lock {
         let mut m = Model::new();
         buf(&mut m, Mat::Wood).bevel_box(
@@ -305,6 +308,13 @@ pub(super) fn deck(b: &mut Builder, a: Vec3, c: Vec3, width: f32, mat: Mat, lock
     } else {
         let frame = Frame3 { at: p, rot };
         b.buf(mat, p).bevel_box(frame, half, 0.019);
+        if b.level.chapter == crate::chapter::Chapter::Orrery {
+            for s in [-1.,1.] {
+                let heel=if dir.x.abs()>0.5 {0.098} else {0.149};
+                let foot = p + dir * s * (half.z - 0.087) - up * heel;
+                b.show_at(Mat::Wood,Frame3{at:foot,rot},vec3(half.x+0.143,0.16,0.169),vec3(0.7,0.59,0.52));
+            }
+        }
         b.hull_at(frame, collision, Surface::Stone);
     }
 }
@@ -373,15 +383,31 @@ pub(super) fn crossing(b: &mut Builder, p: Vec3, dir: Vec3) {
     let side = Y.cross(dir);
     let pivot = p + Y * 7.7;
     let head = pivot + Y * 1.65;
+    let frame = if b.level.chapter == crate::chapter::Chapter::Orrery { 5.79 } else { 5.2 };
+    if b.level.chapter == crate::chapter::Chapter::Orrery {
+        let c = p + side*3.7-Y*3.07;
+        b.show_at(Mat::Wood,Frame3::yaw(c,dir_yaw(dir)),vec3(1.52,0.36,0.45),Vec3::ONE);
+        for side_sign in [-1.,1.] {
+            let post = head + side * side_sign * frame;
+            let base=post.with_y(-15.);
+            b.buf(Mat::PavingDeep,post).column(base,p.y-4.2-base.y,0.719);
+            let root=post-Y*13.47;
+            b.buf(Mat::Gold,post).lathe(Frame3::at(root),&[(0.7,-0.24),(0.72,0.26),(0.42,0.39),(0.4,0.56)],9,false);
+            for s in [-1.,1.] {
+                b.buf(Mat::Wood,root).tube(&[root,p+side*4.91*side_sign+dir*4.87*s-Y*1.43],0.216,0.18,9);
+            }
+            b.buf(Mat::Wood,post).tube(&[post-Y*3.1,post-side*side_sign*3.23],0.2,0.172,9);
+        }
+    }
     for s in [-1., 1.] {
-        let foot = head + side * s * 5.2;
+        let foot = head + side * s * frame;
         b.buf(Mat::Wood, foot)
             .tube(&[foot - Y * 14., foot], 0.3, 0.3, 9);
         let ramp = p + side * 3.7 + dir * s * 5.;
         span(b, ramp, p + side * 3.7 - Y * 2.5, 2.5, Mat::Wood, None);
     }
     b.buf(Mat::Wood, head)
-        .tube(&[head - side * 5.5, head + side * 5.5], 0.27, 0.27, 9);
+        .tube(&[head - side * (frame + 0.3), head + side * (frame + 0.3)], 0.27, 0.27, 9);
     b.level.grapples.push(crate::world::GrapplePoint {
         pos: pivot,
         rope: 5.5,
@@ -580,23 +606,46 @@ pub(super) fn wheel(b: &mut Builder, hub: Vec3, axis: Vec3, r: f32, drive: Flag,
 // Endpoints overlap the banks. A locked carriage rests at its first stop.
 pub(super) fn shuttle(b: &mut Builder, from: Vec3, to: Vec3, drive: Flag, offset: f32) {
     let dir = (to - from).with_y(0.).normalize();
-    let side = Y.cross(dir) * offset;
-    let a = from + dir * 15. + side - Y * 0.28;
-    let c = to - dir * 15. + side - Y * 0.28;
+    let across = Y.cross(dir);
+    let side = across * offset;
+    let orrery = b.level.chapter == crate::chapter::Chapter::Orrery;
+    let drop = if orrery { 0.345 } else { 0.28 };
+    let a = from + dir * 15. + side - Y * drop;
+    let c = to - dir * 15. + side - Y * drop;
     let half = vec3(2.9, 0.28, 2.9);
+    if b.level.chapter == crate::chapter::Chapter::Orrery {
+        // The two cables enter visible sheaves. Cross bracing connects
+        // the outrigger to the masonry just below the boarding ledge.
+        for (p, face) in [(a,dir),(c,-dir)] {
+            let station=p-face*2.71;
+            let head=station+Y*4.;
+            b.show_at(Mat::Wood,Frame3::yaw(head,dir_yaw(dir)),vec3(4.38,0.23,0.32),Vec3::ONE);
+            for k in [-1.,1.] {
+                let end=head+across*k*4.05;
+                let base=station+across*k*4.05-Y*2.76;
+                b.solid_at(Mat::Wood,Frame3::at(base.lerp(end,0.5)),vec3(0.196,3.52,0.196));
+                b.buf(Mat::Wood,base).tube(&[base,station-face*5.41-Y*5.08],0.236,0.321,9);
+                b.buf(Mat::Wood,base).tube(&[end-Y*2.3,end-across*k*2.1],0.143,0.147,9);
+                let axle=head+across*k*2.45;
+                let pulley=Frame3 { at:axle-across*0.23, rot:Quat::from_rotation_arc(Y,across) };
+                b.buf(Mat::Gold,axle).cylinder(pulley,0.61,0.61,0.46,14);
+                b.buf(Mat::Trim,axle).tube(&[axle,p+across*k*2.45+Y*4.],0.083,0.083,7);
+            }
+        }
+    }
     let mut cab = Model::new();
     buf(&mut cab, Mat::Wood).bevel_box(Frame3::at(Vec3::ZERO), half, 0.07);
     for k in [-1., 1.] {
-        let p = side.normalize() * k * 2.45;
+        let p = across * k * 2.45;
         buf(&mut cab, Mat::Wood).tube(&[p, p + Y * 4.], 0.14, 0.12, 8);
         b.buf(Mat::Trim, a)
             .tube(&[a + p + Y * 4., c + p + Y * 4.], 0.078, 0.078, 7);
     }
     let mut body = super::shapes::Buf::default();
-    body.bevel_box(Frame3::at(Vec3::ZERO), half, 0.);
+    body.bevel_box(Frame3::at(Vec3::ZERO), if orrery { half - vec3(0.054,0.,0.054) } else { half }, 0.);
     for sign in [-1., 1.] {
         body.bevel_box(
-            Frame3::at(side.normalize() * sign * 2.45 + Y * 2.),
+            Frame3::at(across * sign * 2.45 + Y * 2.),
             vec3(0.13, 2., 0.13),
             0.,
         );

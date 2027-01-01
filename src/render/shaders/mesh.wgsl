@@ -18,6 +18,9 @@ const FOLIAGE = 5u;
 const WATER = 6u;
 const UNLIT = 7u;
 const OUTFIT = 8u;
+const MIRROR = 9u;
+const MASONRY = 10u;
+const BRONZE = 11u;
 
 struct MaterialU {
     color: vec4f,
@@ -411,6 +414,68 @@ fn toon(in: VsOut, n: vec3f, v: vec3f, s: Surface, around: vec3f) -> vec3f {
     return mix(dark, max(bright, dark), lit) + warm_edge(albedo, lit) * 0.7 * (1.0 - g.player.w);
 }
 
+// Derive a surface gradient from the painted joints, without depending
+// on a tangent basis (pillars, vaults and the radial floors all differ).
+fn relief_normal(in: VsOut, normal: vec3f, source: Surface) -> vec3f {
+    let p = in.world;
+    let uv = p.xz + p.y * vec2f(0.43, 0.87);
+    let grain = noise(uv * 0.38).gb;
+
+    let near = 1.0 - smoothstep(9.0, 31.0, distance(g.eye.xyz, p));
+    var n = normal;
+    if !SIMPLE {
+        let height = luma(source.albedo) * 0.048 + grain.x * 0.004;
+        let dx = dpdx(p);
+        let dy = dpdy(p);
+        let a = cross(dy, n);
+        let b = cross(n, dx);
+        let det = dot(dx, a);
+        let slope = (a * dpdx(height) + b * dpdy(height)) * sign(det) / max(abs(det), 0.0000001);
+        n = normalize(n - slope * (near * 0.72 / max(length(slope), 0.62)));
+    }
+    return n;
+}
+
+fn relief(in: VsOut, n: vec3f, v: vec3f, source: Surface, around: vec3f) -> vec3f {
+    let p = in.world;
+    let uv = p.xz + p.y * vec2f(0.43, 0.87);
+    let grain = noise(uv * 0.38).gb;
+    let wash = noise(uv * 0.045).r;
+    let near = 1.0 - smoothstep(9.0, 31.0, distance(g.eye.xyz, p));
+    let facing = max(0.0, dot(n, v));
+    let rim = pow(1.0 - facing, 3.0);
+    let r = reflect(-v, n);
+    let sun = max(0.0, dot(r, g.sun_dir.xyz));
+    let sky = mix(g.fog.rgb * 0.36, g.sky_horizon.rgb, smoothstep(-0.3, 0.4, r.y));
+    var s = source;
+    if SHADING == BRONZE {
+        let tarnish = smoothstep(0.59, 0.76, wash + 0.28 * (grain.y - 0.5));
+        s.albedo = mix(s.albedo, vec3f(0.042, 0.19, 0.16), tarnish * 0.78);
+        let highlight = pow(sun, 45.0) * sun_visibility(p, n, 0.0);
+        return toon(in, n, v, s, around) + (sky * (0.14 + rim * 0.43) + g.sun_color.rgb * highlight) * (1.0 - tarnish);
+    }
+    let stain = g.water.z + 0.35 + wash * 0.9 + grain.y * 0.16 - p.y;
+    let outside = max(g.water_bounds.xy - p.xz, p.xz - g.water_bounds.zw);
+    let bank = max(outside.x, outside.y);
+    let wet = smoothstep(-0.33, 0.35, stain) * (1.0 - smoothstep(0.0, 3.1, bank));
+    let submerged_depth = g.water.w - p.y;
+    let below = smoothstep(-0.05, 0.28, submerged_depth) * (1.0 - smoothstep(0.0, 0.15, bank));
+    let moss = smoothstep(0.48, 0.73, wash + 0.2 * (grain.x - 0.5)) * wet;
+    s.albedo *= 0.79 + wash * 0.33 + near * (grain.x - 0.5) * 0.17;
+    s.albedo *= mix(vec3f(1.0), vec3f(0.42, 0.61, 0.66), wet);
+    s.albedo = mix(s.albedo, vec3f(0.06, 0.145, 0.095), moss * 0.64);
+    var c = toon(in, n, v, s, around);
+    let shine = (sky * (0.1 + rim * 0.55) + pow(sun, 38.0) * g.sun_color.rgb) * wet * (1.0 - below);
+    c += shine * (0.45 + 0.55 * sun_visibility(p, n, 0.0));
+    if below > 0.0 && !SIMPLE {
+        let a = noise(uv * 0.076 + g.eye.w * vec2f(0.005,0.012)).r;
+        let b = noise(uv.yx * 0.084 - g.eye.w * vec2f(0.01,0.007)).g;
+        let lace = 1.0 - smoothstep(0.0, 0.052, abs(a - b));
+        c += vec3f(0.055, 0.21, 0.2) * lace * below * exp(-submerged_depth * 0.25);
+    }
+    return c;
+}
+
 // Leaves of a tree or bush. The light follows the round crown in three painted tones, whose borders run along the leaves.
 fn crown(in: VsOut, v: vec3f, s: Surface, around: vec3f) -> vec3f {
     let n = normalize(in.normal);
@@ -571,7 +636,8 @@ fn shade(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
         if in.extra.x > 0.5 { around = max(around, vec4f(0.62, 0.66, 0.74, 0.0)); }
         around = vec4f(kept_hue(around.rgb, s.albedo), around.w);
     }
-    if SHADING == TOON {
+    if SHADING == MASONRY || SHADING == BRONZE { c = relief(in, n, v, s, around.rgb); }
+    else if SHADING == TOON {
         if SKINNED { c = skin_or_cloth(in, n, v, s); } else { c = toon(in, n, v, s, around.rgb); }
     } else if SHADING == SKIN || SHADING == OUTFIT { c = skin_or_cloth(in, n, v, s); }
     else if SHADING == FACE { c = face(in, n, v, s); }
@@ -589,6 +655,15 @@ fn shade(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
     let to_eye = g.eye.xyz - in.world;
     let dist = length(to_eye);
     let v = to_eye / dist;
+    if SHADING == MIRROR {
+        // The opaque pass borrows the water snapshot binding. The reflected
+        // scene already has its own fog, lighting and distance attenuation.
+        let p = in.uv * 2.0 - 1.0;
+        let edge = smoothstep(0.76, 1.0, dot(p, p));
+        let image = textureSampleLevel(opaque_scene, smp, clamp(in.uv, vec2f(0.005), vec2f(0.995)), 0.0).rgb;
+        let silver = image * vec3f(0.78, 0.9, 0.98) + vec3f(0.032, 0.063, 0.095);
+        return vec4f(mix(silver, vec3f(0.12, 0.34, 0.43), 0.52 * edge), dist);
+    }
     if SHADING == WATER {
         let w = water(in, v);
         return vec4f(apply_fog(w.color, in.world) * w.alpha, w.alpha);
@@ -601,6 +676,7 @@ fn shade(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
     // Winding is reversed for mirrored instances, so trust the view direction instead of `front` alone.
     var n = normalize(in.normal);
     if !front && dot(n, v) < 0.0 { n = -n; }
+    if SHADING == MASONRY || SHADING == BRONZE { n = relief_normal(in, n, s); }
     var c = shade(in, n, v, s) + s.emissive + burn;
     c = mix(c, vec3f(1.6, 1.5, 1.45), clamp(in.fx.x, 0.0, 1.0) * 0.8);
     if SIMPLE && !SKINNED {

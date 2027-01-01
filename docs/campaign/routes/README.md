@@ -16,7 +16,7 @@ On desktop, run `cargo test --locked --lib bot_canopy_voyage -- --ignored --noca
 | [06](06.txt) | `bot_mine_voyage` | The freight ride and the walking trestle share a receiver. Try a failed switch, recall and an overshoot. | 2 |
 | [07](07.txt) | `bot_keep_voyage` | The west and east approaches run in opposite orders. Pass under the tomb, ring the bell and cross the ratchet before moving the bench again. | 2 |
 | [08](08.txt) | `bot_basalt_voyage` | Quench after the third bell. The return tests recycling and takes the chimney and brine paths. | 2 |
-| [09](09.txt) | `bot_orrery_voyage` | Align the crescent, redirect both mirrors and reconstruct the bird. The return climbs to the two hidden sockets. | 2 |
+| [09](09.txt) | `bot_orrery_voyage` | Balance both gauges, seat the moon, latch the mirrors, fit both counterweights, sight the bird and fly away. SUNS=1 and 2 reverse the transfer sequence. MISS=1 drops from the lens bracket, the roof, the moving car and the first disk. Recover on foot and call the car back. | 2 |
 | [10](10.txt) | `bot_roots_voyage` | Two services release the brake. The return restores the third district and explores the globe and the well. | 2 |
 
 The new gardens and pass use the plan's sector anchors and gated links. The bridges, intakes and hoists use shared moving spans and controls. The older port and necropolis retain their built streets and chambers around the new sectors. The design sheets remain the reference for bespoke machinery, wildlife and final art. These scripted runs exercise known solutions. Record timing, route discovery and landmark recall from first-time players separately under [QA](../qa/README.md).
@@ -35,7 +35,7 @@ The Windows controller runs below finished with zero deaths. Times are simulatio
 | 04 | 517.6 | 622.7 | 3.6 |
 | 06 | 512.6 | 557.8 | 2.5 |
 | 08 | 496.2 | 538.3 | 2.3 |
-| 09 | 563.7 | 608.4 | 2.5 |
+| 09 | 410.2 | 485.5 | 8.2 |
 | 10 | 440.2 | 843.4 | 3.6 |
 
 ## Quick checks
@@ -43,6 +43,8 @@ The Windows controller runs below finished with zero deaths. Times are simulatio
 For a hands-on desktop run, use `cargo run --release -- --playtest harbour`. The game starts with a fresh expedition. Progress, rewards and settings stay in memory until exit, including travel and graphics device recovery. The pause heading identifies the temporary session. Use the normal atlas to keep progress.
 
 Run `python tools/check_level.py` for the abstract room and flag checks. Use `python tools/check_level.py 02 --play` for both a direct departure and a return for all three suns. Use `--full` instead for the intermediate totals, optional populations, missed bridge, camera sequences, walks, jumps, gates, water quality changes and frame costs. The runner compiles the locked release tests once. It writes logs and images to a new folder under `target/marenza`.
+
+For [The Sky in Pieces](09.txt), use `--playtest orrery` or `python tools/check_level.py 09 --full`. Compare Kaia and the far bank inside the moving mirror at `reflection`, the two gauges at `pour`, and the five inlaid symbols at `score`. The return trip also tests the rail car in both directions. At `ledge_net`, `winch_net` and `dial_net`, check for a clear climb back from below. `MISS=1` lets go of the roof to climb out of the repair cradle. Follow the last four jumps, the swing to the berth, and the flight with and without reduced motion. The run times below measure execution with all answers known.
 
 For the [Necropolis](03.txt), use `--playtest necropolis` or `python tools/check_level.py 03 --full`. Open the latest `target/necropolis/<timestamp>/index.html`. Compare the dark tip with the last groove at `shadow`, count the four studs at `heavy`, check the descent at `ladder` and follow a missed swing back up to `bow`. The two-sun branch returns from the bow through G and E before collecting the niche in C.
 

@@ -130,6 +130,9 @@ impl State {
         self.flags.contains(&f)
     }
     pub fn platform(&self, m: &Mover) -> Vec3 {
+        if m.requires == Some(Flag::TrackShoe) {
+            return self.optics.car.position();
+        }
         if self.has(Flag::ClockStopped) || m.requires.is_some_and(|f| !self.has(f)) { m.a } else { mover_pos(m, self.time) }
     }
     pub fn powered(&self, p: Power) -> bool {
@@ -168,7 +171,11 @@ impl World {
             self.state.kiln.tick(self.state.time, dt, player, ev);
         }
         if self.level.instruments.is_some() {
-            self.state.optics.tick(dt);
+            self.state.optics.tick(dt, ev);
+            if self.state.has(Flag::TrackShoe) {
+                self.state.optics.car.step(dt, player, ev);
+            }
+            self.objective = super::level::orrery::objective(&self.state.flags);
             if self.state.has(Flag::MirrorDrain) { self.state.well_time = (self.state.well_time - dt).max(4.); }
         }
         if self.level.shoal.is_some() && self.state.has(Flag::AirLock) {
@@ -374,7 +381,8 @@ impl World {
             }
         }
         let Some((flag, for_good)) = self.level.rules.plates else { return };
-        if held == self.level.plates.len() {
+        let rail_ready = flag != Flag::TrackShoe || self.state.has(Flag::StarDisk);
+        if held == self.level.plates.len() && rail_ready {
             self.state.flags.insert(flag);
         } else if !for_good.is_some_and(|f| self.state.has(f)) {
             self.state.flags.remove(&flag);
@@ -514,6 +522,10 @@ impl World {
                 }
                 UseKind::Device(d) if self.level.molds.is_some() => u.enabled = self.state.kiln.ready(d, flags),
                 UseKind::Device(d) if self.level.chapter == crate::chapter::Chapter::Lagoon => u.enabled = super::level::lagoon::ready(d, flags),
+                UseKind::Device(d) if d.prompt == super::level::orrery::CAR_BRAKE => {
+                    u.pos = self.state.optics.car.switch();
+                    u.enabled = d.ready(flags) && self.state.optics.car.docked();
+                }
                 UseKind::Device(d) => u.enabled = d.ready(flags),
                 UseKind::Tomb(c) => u.enabled = c.ready(flags),
                 UseKind::Port(c) => u.enabled = c.ready(flags),
@@ -617,6 +629,7 @@ impl World {
     }
 
     pub(crate) fn block_latched(&self, id: u32) -> bool {
+        if self.level.instruments.is_some() { return self.state.has(Flag::TrackShoe); }
         self.level.chapter == crate::chapter::Chapter::Necropolis
             && [Flag::DartOne, Flag::DartTwo].get(id as usize).is_some_and(|f| self.state.has(*f))
     }

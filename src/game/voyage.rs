@@ -87,6 +87,12 @@ fn voyage(chapter:Chapter, sheet:&str) {
         Ok("pad") => Device::Gamepad,
         _ => Device::KeyboardMouse,
     };
+    if env::var_os("REDUCED").is_some() {
+        let mut s = g.ui.settings().clone();
+        s.reduced_motion = true;
+        s.session_only = true;
+        g.ui.adopt(s);
+    }
     let mut held = Input::default();
     let mut frame = 0;
     let mut air = 1.0_f32;
@@ -172,6 +178,12 @@ fn voyage(chapter:Chapter, sheet:&str) {
             continue;
         }
         if skip {
+            continue;
+        }
+        if op == "landed" {
+            let height = words.next().unwrap().parse::<f32>().unwrap();
+            assert!(g.player.on_ground() && (g.player.pos.y - height).abs() < 0.14,
+                "expected a landing at {height} on line {}, got {:?} at {:.2}", line + 1, g.player.state, g.player.pos);
             continue;
         }
         if op == "shot" {

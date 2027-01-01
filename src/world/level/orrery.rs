@@ -2,7 +2,7 @@
 //! depend on the apparatus and the viewer, independent of sky animation.
 use super::{
     build::*,
-    heights::{self, Device, crossing, device, lift, span},
+    heights::{self, Device, crossing, lift, span},
     shapes::{Buf, Frame3},
 };
 use crate::{
@@ -18,140 +18,60 @@ use std::{
 const X: Vec3 = Vec3::X;
 const Y: Vec3 = Vec3::Y;
 const Z: Vec3 = Vec3::Z;
-const A: Vec3 = vec3(252., 11., -45.);
-const B: Vec3 = vec3(232., 38., 129.);
-const C: Vec3 = vec3(464., 19., 127.);
-const D: Vec3 = vec3(425., 51., -35.);
-const E: Vec3 = vec3(65., 62., 259.);
-const F: Vec3 = vec3(245., 85., 305.);
-const G: Vec3 = vec3(479., 98., 295.);
-const H: Vec3 = vec3(548., 119., 417.);
-const J: Vec3 = vec3(120., 22., 31.);
-const K: Vec3 = vec3(401., 24., 215.);
-const L: Vec3 = vec3(597., 36., 47.);
-const M: Vec3 = vec3(54., 44., 127.);
-const N: Vec3 = vec3(118., 76., 367.);
-const O: Vec3 = vec3(368., 92., 383.);
+mod architecture;
+mod flight;
+mod funicular;
+pub(crate) use funicular::PROMPT as CAR_BRAKE;
+mod garden;
+mod mechanisms;
+mod net;
+mod ridge;
+mod valley;
+
+// The meridian is the main return stair, visible across the flooded court.
+// Checkpoint indices and the order of the two suns stay compatible with old runs.
+const A: Vec3 = vec3(-52., 12., -52.);
+const J: Vec3 = vec3(-52., 20., 0.);
+const B: Vec3 = vec3(0., 26., 0.);
+const K: Vec3 = vec3(52., 20., 0.);
+const C: Vec3 = vec3(104., 14., 0.);
+const L: Vec3 = vec3(104., 20., -72.);
+const D: Vec3 = vec3(52., 28., -72.);
+const M: Vec3 = vec3(0., 32., 52.);
+const E: Vec3 = vec3(-52., 38., 52.);
+const N: Vec3 = vec3(-52., 44., 104.);
+const F: Vec3 = vec3(0., 50., 104.);
+const O: Vec3 = vec3(52., 54., 104.);
+const G: Vec3 = vec3(52., 60., 52.);
+const H: Vec3 = vec3(104., 66., 52.);
+const DRAIN: Vec3 = vec3(104., 14., -55.);
+const UPPER: Vec3 = vec3(-88., 41., 52.);
+const RADIUS: f32 = 2.48;
+const FOLD: Vec3 = vec3(-52., 20., -5.);
+const ROOST: Vec3 = vec3(0., 26., -6.);
+
+pub(crate) fn nest(bats: bool) -> Vec3 {
+    if bats { ROOST } else { FOLD }
+}
 
 pub(super) fn environment() -> Environment {
     Environment {
         chapter: Chapter::Orrery,
-        sky_top: vec3(0.07, 0.14, 0.40),
-        sky_horizon: vec3(0.92, 0.79, 0.88),
+        sky_top: vec3(0.09, 0.26, 0.58),
+        sky_horizon: vec3(1., 0.84, 0.71),
         ambient: vec3(0.58, 0.62, 0.84),
         sun_dir: vec3(0.6, -0.47, -0.66),
         sun_color: vec3(1., 0.85, 0.62),
-        fog_color: vec3(0.61, 0.66, 0.84),
-        fog_density: 0.0028,
+        fog_color: vec3(0.55, 0.72, 0.83),
+        fog_density: 0.0068,
         ..super::sky::outdoors()
     }
-}
-fn upper() -> Vec3 {
-    E - X * 37. + Y * 3.
 }
 pub(super) fn build(b: &mut Builder) {
     b.area = Area::Highlands;
     b.level.rules.objective = "objective.orrery";
-    for (i, (p, next)) in [
-        (A, J),
-        (J, B),
-        (B, K),
-        (K, C),
-        (C, L),
-        (L, D),
-        (D, B),
-        (M, E),
-        (E, N),
-        (N, F),
-        (F, O),
-        (O, G),
-        (G, H),
-        (H, G),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        heights::terrace(b, p, next - p, 700 + i as u32, p == J, p.y < 65.);
-    }
-    for (a, c, key) in [
-        (D, B, Some(MoonAligned)),
-        (G, C, Some(BirdAligned)),
-        (G, H, Some(BirdAligned)),
-        (A, J, None),
-        (J, B, Some(TransitStep)),
-        (B, K, None),
-        (K, C, Some(CloudScreen)),
-        (C, L, Some(MirrorDrain)),
-        (L, D, Some(CrescentRail)),
-        (B, M, Some(MoonAligned)),
-        (M, E, Some(IrisLeaf)),
-        (E, N, Some(BeamReady)),
-        (N, F, Some(StarAperture)),
-        (F, O, Some(StarDisk)),
-        (O, G, Some(TrackShoe)),
-        (M, F, Some(StarDisk)),
-    ] {
-        gallery(b, a, c, key);
-    }
-    heights::inlet(b, C, -1., true);
-    for (a, c, key, off) in [(D, B, MoonAligned, -9.), (J, B, TransitStep, 9.)] {
-        heights::shuttle(b, a, c, key, off);
-    }
-    // The upper mirror and mountain trail are separate from the light path.
-    for (p, dir) in [(E, -X), (H, X)] {
-        let m = p + dir * 24.;
-        span(b, p + dir * 15.88, m - dir * 5., 6., Mat::Marble, None);
-        crossing(b, m, dir);
-        if p == E {
-            span(b, m + dir * 5., upper(), 5.6, Mat::Stone, None);
-            // Give the landing a shoulder so its sides clear the inclined slab below.
-            span(b, upper(), upper() + dir * 3.1, 6., Mat::Stone, None);
-            heights::deck(
-                b,
-                upper() + dir * 3.1,
-                upper() + dir * 5.,
-                6.,
-                Mat::Stone,
-                None,
-            );
-        } else {
-            span(b, m + dir * 5., m + dir * 17., 6.4, Mat::Rock, None);
-            heights::exit(b, m + dir * 5., Astrolabe);
-        }
-    }
-    for (p, d, prompt, needs, sets) in [
-        (J, Z, "prompt.transit", None, TransitStep),
-        (K, X, "prompt.netleaf", Some(TransitStep), CloudScreen),
-        (
-            C - X * 29.,
-            -X,
-            "prompt.poolplug",
-            Some(CloudScreen),
-            MirrorDrain,
-        ),
-        (L, -X, "prompt.lightwheel", Some(MirrorDrain), CrescentRail),
-        (L, X, "prompt.lightwheel", Some(MirrorDrain), CrescentRail),
-        (D, -X, "prompt.moonpush", Some(CrescentRail), MoonAligned),
-        (D, X, "prompt.moonlock", Some(CrescentRail), MoonAligned),
-        (M, -X, "prompt.irisleaf", Some(MoonAligned), IrisLeaf),
-        (E, Z, "prompt.lowdisc", Some(IrisLeaf), LowerPrism),
-        (
-            upper() + X * 2.,
-            -X,
-            "prompt.highdisc",
-            Some(LowerPrism),
-            BeamReady,
-        ),
-        (N, Z, "prompt.pinholes", Some(BeamReady), StarAperture),
-        (F, -X, "prompt.rayleft", Some(StarAperture), HorizonRay),
-        (F, X, "prompt.rayright", Some(StarAperture), HorizonRay),
-        (F, Z, "prompt.tiltup", Some(HorizonRay), StarDisk),
-        (F, -Z, "prompt.tiltdown", Some(HorizonRay), StarDisk),
-        (O, Z, "prompt.shoe", Some(StarDisk), TrackShoe),
-        (H, Z, "prompt.collect", Some(BirdAligned), Astrolabe),
-    ] {
-        device(b, p + d * 5., d, prompt, needs, sets);
-    }
+    ridge::build(b);
+    mechanisms::controls(b);
     for i in 0..5 {
         let q = stop(i);
         b.usable(
@@ -165,6 +85,16 @@ pub(super) fn build(b: &mut Builder) {
             false,
         );
         let base = q - Z * 0.9;
+        b.hull_at(
+            Frame3::at(base + Y * 0.77),
+            vec3(0.17, 0.8, 0.18),
+            Surface::Wood,
+        );
+        b.hull_at(
+            Frame3::at(base + Y * 1.45 - Z * 0.239),
+            vec3(0.205, 0.214, 0.526),
+            Surface::Wood,
+        );
         b.buf(Mat::Wood, base)
             .tube(&[base, base + Y * 1.45], 0.12, 0.11, 8);
         b.buf(Mat::Trim, base).tube(
@@ -195,129 +125,11 @@ pub(super) fn build(b: &mut Builder) {
         0.016,
         6,
     );
-    for (p, axis) in [(D, -Z), (F, X)] {
-        let origin = p + if p == D { X * 9. } else { Z * 8. };
-        for i in 0..8 {
-            let center = origin + axis * (3.8 + i as f32);
-            let width = if p == D {
-                vec3(1.52, 0., 0.5)
-            } else {
-                vec3(0.5, 0., 1.52)
-            };
-            b.solid(
-                Mat::Marble,
-                center - width - Y,
-                center + width + Y * (i + 1) as f32 * 0.27,
-            );
-        }
-        let top = origin + axis * 10.8;
-        b.item(Pickup::Secret, top + Y * 2.75);
-        if p == F {
-            ring(b, top + Y * 2.15, axis, Y, 2.6, 0.21, Mat::Trim);
-        }
-    }
+    ridge::secrets(b);
     b.item(Pickup::Medkit, M + Z * 6. + Y * 0.55);
     observatory(b);
-}
-fn gallery(b: &mut Builder, a: Vec3, c: Vec3, key: Option<Flag>) {
-    let dir = (c - a).with_y(0.).normalize();
-    let side = Y.cross(dir);
-    let u = a + dir * 15.88;
-    let v = c - dir * 15.88;
-    let mid = (u + v) * 0.5;
-    let swing = a == N || a == M && c == E;
-    let gap = dir * if swing { 5. } else { 7. };
-    if swing {
-        crossing(b, mid, dir);
-    } else {
-        span(b, mid - gap, mid + gap, 7., Mat::Marble, key);
-    }
-    for (s, e) in [(u, mid - gap), (mid + gap, v)] {
-        let count = (s.distance(e) / 14.).ceil() as i32;
-        for i in 0..count {
-            let p = s.lerp(e, i as f32 / count as f32);
-            let q = s.lerp(e, (i + 1) as f32 / count as f32);
-            let center = (p + q) * 0.5;
-            let k = terrain::hash(center.x as i32, center.z as i32, 97);
-            let lock = if swing && s == u && i == 1 { key } else { None };
-            let w = if a == M || a == N { 7.4 } else { 8. + k * 2. };
-            span(
-                b,
-                p,
-                q,
-                w,
-                if center.y < 36. {
-                    Mat::Rock
-                } else {
-                    Mat::Marble
-                },
-                lock,
-            );
-            let patina = vec3(0.44, 0.57, 0.67);
-            let mut stone = Buf::default();
-            stone.tint = patina;
-            let h = center.y;
-            let foot = center - Y * (2.1 + k);
-            if h < 42. {
-                stone.lathe(
-                    Frame3::yaw(foot, k * PI),
-                    &[(13., -h - 19.), (10., -6.), (8., -1.1), (6.3, 0.), (0., 0.)],
-                    9,
-                    false,
-                );
-                b.buf(Mat::Rock, foot).append(&stone, Mat4::IDENTITY);
-            } else {
-                stone.column(foot.with_y(-12.), foot.y + 12., 2.86);
-                b.buf(Mat::Marble, foot).append(&stone, Mat4::IDENTITY);
-                for sign in [-1., 1.] {
-                    let pier = foot + side * sign * 2.35;
-                    b.buf(Mat::Marble, pier).tube(
-                        &[pier.with_y(-15.), pier + Y * 1.48],
-                        0.88,
-                        0.68,
-                        9,
-                    );
-                }
-            }
-            if a == C && c == L || a == M && c == E || a == N || a == G && c == H {
-                let head = center + Y * 5.;
-                for sign in [-1., 1.] {
-                    let base = center + side * sign * 3.45;
-                    b.buf(Mat::Marble, base).column(base - Y * 2., 7., 0.52);
-                }
-                b.buf(Mat::Marble, head).arch(
-                    Frame3::yaw(head, dir_yaw(dir)),
-                    6.4,
-                    0.9,
-                    1.45,
-                    0.,
-                    PI,
-                );
-                if a == M || a == N {
-                    b.buf(Mat::Tiles, head).bevel_box(
-                        Frame3::yaw(head + Y * 4., dir_yaw(dir)),
-                        vec3(4.3, 0.46, (q - p).with_y(0.).length() * 0.5 - 0.022),
-                        0.08,
-                    );
-                }
-            }
-        }
-    }
-    if a == C && c == L || a == M && c == E {
-        // The outer path shares the shutter or pool lock with the inner stair.
-        let bend = side * if a == C { 16. } else { -16. };
-        let p = u.lerp(v, 0.28) + bend + Y * 4.;
-        let q = u.lerp(v, 0.72) + bend + Y * 4.;
-        let start = a + dir * 11.3 + bend * 0.69;
-        let end = c - dir * 11.3 + bend * 0.69;
-        span(b, start, p, 4., Mat::Rock, None);
-        span(b, p, q, 4., Mat::Rock, key);
-        span(b, q, end, 4., Mat::Rock, None);
-        for at in [p, q] {
-            b.buf(Mat::Rock, at)
-                .tube(&[at.with_y(-15.), at - Y * 0.5], 5., 2., 8);
-        }
-    }
+    garden::build(b);
+    architecture::build(b);
 }
 
 // A stop is counted from the near end of the rail. Each image has a
@@ -344,158 +156,9 @@ fn projection() -> [Vec3; 5] {
     let shape = bird();
     std::array::from_fn(|i| eye + (shape[i] - Z * 15. + Y * 1.55) * DEPTH[i])
 }
-#[derive(Default, Clone, Debug)]
-pub struct Optics {
-    notch: usize,
-    lower: u8,
-    upper: u8,
-    viewing: f32,
-    at: Vec3,
-}
+pub(crate) use mechanisms::objective;
+pub use mechanisms::{Instruments, Optics};
 type Keys = BTreeSet<Flag>;
-impl Optics {
-    pub(crate) fn restore(&mut self, keys: &Keys) {
-        *self = Self {
-            notch: usize::from(keys.contains(&MoonAligned)),
-            lower: u8::from(keys.contains(&LowerPrism)),
-            upper: 2 * u8::from(keys.contains(&BeamReady)),
-            ..Self::default()
-        };
-    }
-    pub(crate) fn tick(&mut self, dt: f32) {
-        self.viewing = (self.viewing - dt).max(0.);
-    }
-    pub(crate) fn looking(&self) -> bool {
-        self.viewing > 0.
-    }
-    pub(crate) fn view(&self, camera: &mut Camera) {
-        if self.looking() {
-            camera.eye = viewpoint(self.at);
-            camera.target = camera.eye - Z * 15. + Y * 2.4;
-            camera.fov_y = 0.59;
-        }
-    }
-    pub(crate) fn release(&mut self, input: &Input) {
-        if input.mv.length_squared() > 0.03
-            || input.jump.pressed
-            || input.look.length_squared() > 0.0001
-        {
-            self.viewing = 0.;
-        }
-    }
-    pub(crate) fn operate(
-        &mut self,
-        d: Device,
-        pos: Vec3,
-        keys: &mut Keys,
-        ev: &mut Vec<Event>,
-    ) -> bool {
-        if !d.ready(keys) {
-            return false;
-        }
-        match d.prompt {
-            "prompt.moonpush" => {
-                self.notch = (self.notch + 1) % 4;
-                ev.push(Event::Sfx(Sfx::Lever, pos));
-                return false;
-            }
-            "prompt.moonlock" if self.notch != 1 => {}
-            "prompt.lowdisc" => {
-                self.lower = (self.lower + 1) % 3;
-                if self.lower == 1 {
-                    return d.activate(keys, pos, ev);
-                }
-                return false;
-            }
-            "prompt.highdisc" => {
-                self.upper = (self.upper + 1) % 3;
-                if self.upper != 2 {
-                    ev.push(Event::Sfx(Sfx::Lever, pos));
-                }
-                if self.upper == 2 {
-                    return d.activate(keys, pos, ev);
-                }
-                return false;
-            }
-            "prompt.eyepiece" => {
-                self.at = pos;
-                self.viewing = 3.5;
-                if pos.distance(stop(2)) < 0.1 {
-                    return d.activate(keys, pos, ev);
-                }
-            }
-            "prompt.rayleft" | "prompt.tiltup" => {}
-            "prompt.lightwheel" if pos.x < L.x => {}
-            _ => return d.activate(keys, pos, ev),
-        }
-        ev.push(Event::Sfx(Sfx::BlockPush, pos));
-        false
-    }
-}
-pub struct Instruments {
-    stars: [usize; 5],
-    lens: usize,
-    mirror: usize,
-    pub glass: [usize; 2],
-    disk: usize,
-    shadow: usize,
-    ray: usize,
-}
-impl Instruments {
-    pub(crate) fn mirrors(&self, state: &Optics) -> [(Vec3, Quat); 2] {
-        [
-            (E + Z * 10. + Y * 3., state.lower),
-            (upper() + Z * 5. + Y * 3., state.upper),
-        ]
-        .map(|(p, n)| (p, Quat::from_rotation_y(n as f32 * PI / 3.)))
-    }
-    pub(crate) fn pose(&self, state: &Optics, keys: &Keys, mut put: impl FnMut(usize, Vec3, Quat)) {
-        let lens = D + vec3((state.notch as f32 - 1.) * 3.2, 3.3, -9.);
-        put(self.lens, lens, Quat::IDENTITY);
-        if keys.contains(&MirrorDrain) {
-            put(
-                self.lens,
-                D + vec3(0., 3.3, -9.6),
-                Quat::from_rotation_z(PI),
-            );
-        }
-        for (p, rot) in self.mirrors(state) {
-            put(self.mirror, p, rot);
-        }
-        let center = F + Y * 6.;
-        put(
-            self.disk,
-            center,
-            Quat::from_rotation_x(if keys.contains(&StarDisk) { -0.58 } else { 0. }),
-        );
-        put(
-            self.ray,
-            center,
-            Quat::from_rotation_z(if keys.contains(&HorizonRay) {
-                0.
-            } else {
-                PI * 0.38
-            }),
-        );
-        if keys.contains(&StarDisk) {
-            for (i, p) in projection().into_iter().enumerate() {
-                put(self.stars[i], p, Quat::IDENTITY);
-                if state.looking() && state.at.distance(stop(2)) > 0.1 && i < 2 {
-                    put(self.stars[i], p - Y * 0.63, Quat::IDENTITY);
-                }
-            }
-        }
-        if keys.contains(&BirdAligned) {
-            for p in bird() {
-                put(
-                    self.shadow,
-                    H + Y * 0.04 + X * p.x + Z * (p.y + 3.),
-                    Quat::IDENTITY,
-                );
-            }
-        }
-    }
-}
 
 fn ring(b: &mut Builder, origin: Vec3, u: Vec3, v: Vec3, r: f32, width: f32, mat: Mat) {
     let pts: Vec<_> = (0..=56)
@@ -522,12 +185,12 @@ fn stencil(b: &mut Builder, i: usize) -> usize {
     };
     match i {
         2 => {
-            cut([(-1.01, 0.94), (0., 0.41), (1.01, 0.94), (0., -0.43)], 0.);
-            cut([(-0.3, 0.44), (0., 0.86), (0.39, 0.51), (0., -0.51)], 0.012);
+            cut([(0., 0.41), (1.01, 0.94), (0., -0.43), (-1.01, 0.94)], 0.);
+            cut([(-0.3, 0.44), (0., 0.86), (0.39, 0.51), (0., -0.51)], 0.035);
             for s in [-1., 1.] {
                 cut(
                     [(0., 0.12), (s * 0.21, -0.1), (s * 0.72, -1.17), (0., -0.67)],
-                    0.024,
+                    0.069,
                 );
             }
         }
@@ -535,95 +198,46 @@ fn stencil(b: &mut Builder, i: usize) -> usize {
             cut([(0.41, 0.19), (1.6, 1.48), (3.12, 1.76), (1.46, 0.45)], 0.);
             cut(
                 [(0.88, 0.42), (2.94, 1.58), (2.36, 0.66), (1.52, 0.22)],
-                0.014,
+                0.037,
             );
             cut(
                 [(1.15, 0.36), (1.75, 0.52), (2.15, 0.15), (1.58, 0.08)],
-                0.028,
+                0.076,
             );
         }
         _ => {
             cut([(2.64, 1.24), (3.06, 1.77), (5.54, 2.22), (4.14, 1.37)], 0.);
             cut(
                 [(2.6, 1.24), (3.68, 1.51), (4.68, 1.06), (3.17, 0.92)],
-                0.014,
+                0.037,
             );
             cut(
                 [(2.26, 0.68), (2.97, 1.4), (3.94, 0.67), (2.94, 0.65)],
-                0.028,
+                0.076,
             );
         }
     }
     let g = buf(&mut m, Mat::Marble);
     for (u, v) in [(X, Y), (Y, -X)] {
         let points = [u * 0.21, v * 0.059, -u * 0.21, -v * 0.059]
-            .map(|p| p * scale + Z * if u == X { 0.047 } else { 0.058 });
+            .map(|p| p * scale + Z * if u == X { 0.108 } else { 0.137 });
         g.quad(points, Z, [[0., 0.], [1., 0.], [1., 1.], [0., 1.]], [1.; 4]);
     }
     b.model(m)
 }
 
-fn instruments(b: &mut Builder) {
-    let mut lens = Model::new();
-    buf(&mut lens, Mat::Trim).arch(Frame3::at(Vec3::ZERO), 4., 0.55, 0.29, 0., PI);
-    let mut mirror = Model::new();
-    buf(&mut mirror, Mat::Pane).bevel_box(Frame3::at(Vec3::ZERO), vec3(1.95, 2.38, 0.16), 0.08);
-    for s in [-1., 1.] {
-        buf(&mut mirror, Mat::Wood).tube(
-            &[X * 2. * s - Y * 2.5, X * 2. * s + Y * 2.5],
-            0.16,
-            0.16,
-            8,
-        );
-    }
-    let mut disk = Model::new();
-    let points: Vec<_> = (0..=48)
-        .map(|i| {
-            let a = i as f32 * TAU / 48.;
-            (X * a.sin() + Z * a.cos()) * 4.8
-        })
-        .collect();
-    buf(&mut disk, Mat::Trim).tube(&points, 0.34, 0.34, 10);
-    for i in 0..5 {
-        let a = TAU * i as f32 / 5.;
-        let axis = Z * a.sin() + X * a.cos();
-        buf(&mut disk, Mat::Wood).tube(&[Vec3::ZERO, axis * 4.75], 0.09, 0.18, 8);
-        let points: Vec<_> = (0..=14)
-            .map(|i| {
-                let t = i as f32 * TAU / 14.;
-                axis * 4. + (axis * t.cos() + Y * t.sin()) * 0.51
-            })
-            .collect();
-        buf(&mut disk, Mat::Trim).tube(&points, 0.12, 0.12, 8);
-    }
-    let mut ray = Model::new();
-    buf(&mut ray, Mat::Trim).tube(&[-X * 5., X * 6.6], 0.33, 0.13, 10);
-    let stars = std::array::from_fn(|i| stencil(b, i));
-    let mut shadow = Model::new();
-    buf(&mut shadow, Mat::Pane).cylinder(Frame3::at(Vec3::ZERO), 0.37, 0.37, 0.04, 12);
-    b.level.instruments = Some(Instruments {
-        stars,
-        lens: b.model(lens),
-        mirror: b.model(mirror),
-        glass: [E + Z * 10. + Y * 3., upper() + Z * 5. + Y * 3.]
-            .map(|at| b.hull_at(Frame3::at(at), vec3(2.14, 2.44, 0.16), Surface::Stone)),
-        disk: b.model(disk),
-        shadow: b.model(shadow),
-        ray: b.model(ray),
-    });
-}
-
 fn dome(b: &mut Builder, p: Vec3, scale: f32, split: bool) {
     // Tile gores and bronze ribs share one centre, with an open meridian.
-    let center = p + Y * scale * 0.48;
+    let center = p + Y * if p == B { 10.64 } else { scale * 0.48 };
     let mut roof = Buf::default();
-    roof.tint = vec3(0.17, 0.3, 0.69);
+    roof.tint = vec3(0.61, 0.82, 1.0);
+    roof.uv_scale = 4.2;
     for i in 0..24 {
         if split && matches!(i % 12, 2 | 3 | 4) {
             continue;
         }
         let a = i as f32 * TAU / 24.;
-        let dir = vec3(a.cos(), 0., a.sin());
+        let dir = vec3(a.sin(), 0., a.cos());
         let profile: Vec<_> = (0..=14)
             .map(|j| {
                 let angle = j as f32 * PI / 29.;
@@ -636,8 +250,13 @@ fn dome(b: &mut Builder, p: Vec3, scale: f32, split: bool) {
             .map(|&(r, h)| center + dir * r + Y * h)
             .collect();
         b.buf(Mat::Trim, center).tube(&arch, 0.19, 0.09, 8);
-        if i % 3 == 0 {
+        if i % 3 == 1 && p != B {
             let foot = p + dir * scale;
+            b.hull_at(
+                Frame3::at(foot + Y * 2.41),
+                vec3(scale * 0.052, 3.13, scale * 0.052),
+                Surface::Stone,
+            );
             b.buf(Mat::Marble, foot)
                 .column(foot - Y * 5., 5. + scale * 0.48, scale * 0.058);
         }
@@ -647,15 +266,15 @@ fn dome(b: &mut Builder, p: Vec3, scale: f32, split: bool) {
 }
 
 fn observatory(b: &mut Builder) {
-    instruments(b);
-    dome(b, B, 22., true);
-    dome(b, H, 13., true);
-    let sun = B + Y * 16.;
+    mechanisms::instruments(b);
+    dome(b, B, 14., true);
+    dome(b, H, 11., true);
+    let sun = B + Y * 10.;
     for i in 0..5 {
         let a = i as f32 * PI / 5.;
-        ring(b, sun, X * a.cos() + Z * a.sin(), Y, 7., 0.12, Mat::Trim);
+        ring(b, sun, X * a.cos() + Z * a.sin(), Y, 4.4, 0.12, Mat::Trim);
     }
-    for (r, a) in [(8.5, 0.1_f32), (10., 0.85), (13., -0.59)] {
+    for (r, a) in [(5., 0.1_f32), (6.2, 0.85), (7.9, -0.59)] {
         ring(b, sun, X, Y * a.sin() + Z * a.cos(), r, 0.21, Mat::Trim);
         b.buf(Mat::Trim, sun).lathe(
             Frame3::at(sun + X * r),
@@ -670,81 +289,53 @@ fn observatory(b: &mut Builder) {
             true,
         );
     }
-    for p in [F + Y * 6., G + Y * 8.] {
+    let cap = F + Y * 12.5;
+    for (r, mat, w) in [
+        (7.3, Mat::Gold, 0.19),
+        (7., Mat::Tiles, 0.42),
+        (5.87, Mat::Trim, 0.18),
+    ] {
+        ring(b, cap, X, Z, r, w, mat);
+    }
+    for i in 0..8 {
+        let a = PI * (i as f32 + 1.) / 4.;
+        let q = cap + 7. * (X * a.cos() + Z * a.sin());
+        let apex = cap + Y * 1.54;
+        if i % 2 == 0 {
+            b.column(q - Y * 12.61, 12.59, 0.39);
+        }
+        b.buf(Mat::Wood, q).tube(&[q, apex], 0.28, 0.17, 9);
+    }
+    b.buf(Mat::Gold, cap)
+        .tube(&[cap + Y * 2.54, F + Y * 6.], 0.21, 0.126, 10);
+    for p in [G + Y * 9.84] {
         ring(b, p, X, Y, 6.7, 0.34, Mat::Trim);
         ring(b, p, Y, Z, 6.7, 0.28, Mat::Trim);
         for s in [-1., 1.] {
             let start = p + X * 7. * s;
-            b.buf(Mat::Marble, start).column(start - Y * 10., 10., 0.78);
+            let pier = start + Z * 3.79;
+            b.column(pier - Y * 11., 11., 0.76);
+            b.buf(Mat::Gold, pier)
+                .tube(&[pier - Y * 2.8, pier - Z * 3.66, pier], 0.225, 0.145, 10);
+            b.show_at(
+                Mat::Wood,
+                Frame3::at(start + Z * 1.84),
+                vec3(0.33, 0.17, 2.37),
+                Vec3::ONE,
+            );
         }
     }
-    // The approach to the hanging screen and the slit tower.
-    for i in -3..=3 {
-        let post = K + vec3(i as f32 * 3., 0., 8.);
-        b.buf(Mat::Wood, post)
-            .tube(&[post - Y, post + Y * 8.], 0.24, 0.19, 8);
-        if i < 3 {
-            for j in 0..10 {
-                let start = post + Y * (1. + 0.65 * j as f32);
-                b.buf(Mat::Cloth, start).tube(
-                    &[start, start + X * 1.5 - Y * 0.45, start + X * 3.],
-                    0.07,
-                    0.07,
-                    6,
-                );
-            }
-        }
-    }
-    for i in 0..16 {
-        let a = TAU * i as f32 / 16.;
-        let foot = M + vec3(a.sin(), 0., a.cos()) * 11.;
-        b.buf(Mat::Marble, foot)
-            .column(foot - Y * 4., 20. + i as f32 * 0.61, 1.28);
-    }
-    ring(b, M + Y * 15., X, Z, 11., 1.18, Mat::Tiles);
-    lift(
-        b,
-        M - X * 9. + Y * 7.,
-        vec3(0.42, 3., 2.3),
-        Mat::Wood,
-        Y * 6.,
-        IrisLeaf,
-    );
-    // Square and round ceramic receivers sit clear of the hook lane.
-    let square = E + vec3(-8., 8., 7.);
-    for s in [-1., 1.] {
-        b.show(
-            Mat::Marble,
-            square + X * 2. * s - vec3(0.18, 2., 0.1),
-            square + X * 2. * s + vec3(0.18, 2., 0.1),
-        );
-        b.show(
-            Mat::Marble,
-            square + Y * 2. * s - vec3(2., 0.18, 0.1),
-            square + Y * 2. * s + vec3(2., 0.18, 0.1),
-        );
-    }
-    ring(b, upper() + Y * 7. + Z * 7., X, Y, 2.2, 0.33, Mat::Marble);
-    for i in -1..=1 {
-        ring(
-            b,
-            N + vec3(i as f32 * 2., 5., 8.),
-            X,
-            Y,
-            0.71,
-            0.21,
-            Mat::Marble,
-        );
-    }
-    for (p, flag) in [
-        (L, CrescentRail),
-        (J, TransitStep),
-        (N, StarAperture),
-        (O, TrackShoe),
-    ] {
+    for (p, flag) in [(L, CrescentRail), (J, TransitStep)] {
         let q = p + Z * 9. + Y * 3.;
         // A stationary axle carries the wheel after its shutter drops.
         let back = q - Z * 1.86;
+        if p == L {
+            b.solid_at(
+                Mat::PavingDeep,
+                Frame3::at(q - Z * 0.92 - Y * 2.),
+                vec3(3.19, 1.12, 0.24),
+            );
+        }
         b.solid_at(
             Mat::Wood,
             Frame3::at(back - Y * 1.45),
@@ -780,81 +371,10 @@ fn observatory(b: &mut Builder) {
             flag,
         );
     }
-    for i in 0..4 {
-        let q = D + vec3((i as f32 - 1.) * 3.2, 0., -9.);
-        b.show(
-            Mat::Wood,
-            q - vec3(0.46, 0., 0.53),
-            q + vec3(0.46, 1., 0.53),
-        );
-    }
-    b.show(Mat::Wood, D + vec3(-5., 1., -9.4), D + vec3(8., 1.33, -8.6));
-    // The ridges below the dome give way to bare stone and cloud cover.
-    for i in 0..78 {
-        let a = TAU * terrain::hash(i, 4, 26);
-        let r = terrain::hash(i, 0, 55);
-        let q = vec3(
-            310. + a.cos() * (394. + r * 60.),
-            9. + 100. * terrain::hash(i, 3, 22),
-            185. + a.sin() * (327. + r * 55.),
-        );
-        let mut ridge = Buf::default();
-        ridge.tint = vec3(0.46, 0.57, 0.73);
-        ridge.lathe(
-            Frame3::yaw(q, a),
-            &[
-                (82., -q.y - 25.),
-                (51., -39.),
-                (23., -12.),
-                (11., -2.),
-                (0., 0.),
-            ],
-            8,
-            true,
-        );
-        b.buf(Mat::Rock, q).append(&ridge, Mat4::IDENTITY);
-    }
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn chamber_optics_survive_a_reload_without_the_viewer() {
-        let mut optics = Optics::default();
-        let mut keys = Keys::from([CrescentRail, IrisLeaf, TrackShoe]);
-        let mut ev = vec![];
-        let control = |prompt, sets| Device {
-            prompt,
-            needs: None,
-            sets: Some(sets),
-        };
-        let lock = control("prompt.moonlock", MoonAligned);
-        let push = control("prompt.moonpush", MoonAligned);
-        for step in 0..5 {
-            assert!(!optics.operate(push, D, &mut keys, &mut ev));
-            assert_eq!(optics.notch, (step + 1) % 4);
-            if optics.notch != 1 {
-                assert!(!optics.operate(lock, D, &mut keys, &mut ev));
-            }
-        }
-        assert!(optics.operate(lock, D, &mut keys, &mut ev));
-        assert!(optics.operate(control("prompt.lowdisc", LowerPrism), E, &mut keys, &mut ev));
-        let high = control("prompt.highdisc", BeamReady);
-        assert!(!optics.operate(high, upper(), &mut keys, &mut ev));
-        assert!(optics.operate(high, upper(), &mut keys, &mut ev));
-        let eyepiece = control("prompt.eyepiece", BirdAligned);
-        for stop_id in [0, 1, 3, 4] {
-            assert!(!optics.operate(eyepiece, stop(stop_id), &mut keys, &mut ev));
-        }
-        optics.restore(&keys);
-        assert!(!optics.looking());
-        assert_eq!((optics.notch, optics.lower, optics.upper), (1, 1, 2));
-        assert!(optics.operate(eyepiece, stop(2), &mut keys, &mut ev));
-        assert!(optics.looking());
-        optics.tick(4.);
-        assert!(!optics.looking());
-    }
     #[test]
     fn only_one_station_superimposes_the_five_points() {
         for i in 0..5 {

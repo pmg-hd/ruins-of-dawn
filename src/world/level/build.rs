@@ -51,9 +51,10 @@ pub enum Mat {
     Tiles,
     Pane,
     Cloth,
+    Silver,
 }
 impl Mat {
-    pub const ALL: [Mat; 31] = [
+    pub const ALL: [Mat; 32] = [
         Mat::Stone,
         Mat::StoneDeep,
         Mat::Paving,
@@ -85,6 +86,7 @@ impl Mat {
         Mat::Tiles,
         Mat::Pane,
         Mat::Cloth,
+        Mat::Silver,
     ];
 }
 

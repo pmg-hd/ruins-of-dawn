@@ -1,6 +1,6 @@
 ---
 name: level-design
-description: Rules for building or changing a level of Ruins of Dawn (layout, climbing, shortcuts, falls, bars, holds, pacing, fights, looks) and the checks it has to pass. Read it before touching anything in src/world/level.
+description: Design, redesign or review a Ruins of Dawn level. Covers playable routes, pacing, spatial puzzles, combat, environmental art, moving mechanisms, physical materials, finale and controller replays in Rust and wgpu.
 ---
 
 # Level design
@@ -9,6 +9,8 @@ What the game wants to be: the exploration of the classic Tomb Raiders with the 
 
 ## The short pass for a new sheet
 
+For a redesign, start with the shipped level. Record the first view, the longest uneventful stretch, the waterline, the biggest decision, a failure and the departure. Identify what to keep for players with saved games. The survey anchors in `campaign.json` are design tools. For built chapters use a `survey` with the ordered checkpoint centres, coordinate axes and actual landing radius. Check those against the level in a Rust test. The old paper survey thresholds of 80 m between anchors and 1,500 m in plan must never drive construction or pacing. Change them when the built route benefits. Keep the sheet, maps and playable route consistent.
+
 1. Read the [field guide](../../../docs/campaign/Field-guide.md), sheet, sector and detail SVGs. List each threshold, its permanent fact, the visible response, the way back and the dry restart. Run `python tools/check_level.py` before building. Resolve the graph first.
 2. Fix a world origin, handedness and floor height for each sector. Sketch the return and missed jump below every crossing. Keep the old pickup and encounter indices on a redesign. Record old checkpoint → dry landing before moving a wall.
 3. Build the smallest playable circuit through the last interaction. Pair each closed gate with a reach test from the side that is still open. Add a [route](../../../docs/campaign/routes/README.md) and `review` entry in `campaign.json`. Record actions at 60 Hz, including a wrong answer, falls, a return from the final find and the separate exit. A camera marker belongs at the decision.
@@ -16,6 +18,14 @@ What the game wants to be: the exploration of the classic Tomb Raiders with the 
 5. Run `python tools/check_level.py 02 --full` and the release suite before handoff. Check the strips, gate log and worst frame against the previous run on the same machine. Record the slow place, cost, device and unresolved issues. A scripted finish measures execution. Use fresh players for discovery and pacing.
 
 Repeat the affected shot for a lighting change. Recheck both directions, recovery and the closed side for geometry changes. For saved state changes, round-trip the old slots and reload before and after every permanent action. Keep this checklist short and put chapter-specific exceptions in its sheet.
+
+## What earns the player's time
+
+- Aim for 20–45 minutes of first-time adventure. Keep exploration, observation, experiments and traversal as the main activities. Time the route with solutions known and report it separately from the blind visits in [QA](../../../docs/campaign/qa/README.md). Never pad either run with long lanes, required waiting or repeated trips through solved spaces.
+- Walk the route with the objectives hidden. At every junction name what a player can notice, infer, try and see change. Give each return a new view, opened route or consequence. A long, straight run needs a sequence of decisions. If a district is just an identical pad with a switch, redesign its floor plan and approach.
+- Teach a mechanism through a visible physical rule. Vary the rule later. Give every legal wrong action readable feedback and a way to recover. Test a plausible wrong inference, the real solution, a return and a reload. For finite mechanisms, enumerate reachable configurations and prove there is a path to a solution from each. Keep the logic, collision and animation driven by the same state.
+- Give jumps a readable takeoff and landing, a real cost for missing and a tested recovery. Script a miss with normal inputs, land on the lower structure, climb out from its middle, assert the height, then finish the same run. Check the passenger, the landing and the recall after stepping off a moving car. A clear floor under the jump does not prove the mantle has room. Put local fauna or guards where the habitat or patrol makes sense. Test actual exposure with live enemies and the alternative route. Keep the inspection position safe enough to reason.
+- Pay off the landmark and the puzzle in the last playable action. Show a change at world scale or carry the player through a departure unique to the place. A generic exit prompt alone is unfinished. Verify collection, free return for secrets, deliberate departure, reduced motion and exactly one atlas completion.
 
 ## 1. No hand-holding
 
@@ -76,6 +86,12 @@ Jumps that need the last pixel of an edge are bugs. So are levers and items that
 - The fanfare is for the great guardians and the end of a level only.
 
 ## 6. Looks
+
+- Start with land, shelter and a silhouette. Draw a section through each district. Break up sightlines with real slopes, rooms, roofs, cliff cuts, canals and overlooks. Repeated columns or ramps across empty space are a blockout. Check the skyline from below, all visible undersides, supports, abutments and where the paths meet.
+- Choose a construction technique, era of damage and water source for the site. Express them through recessed openings, projecting sills, bevelled masonry, overlapping tiles, individually supported machinery and localized wear. Check that the depth still reads in silhouette and in shadow. A colour change on a box cannot carry a focal object.
+- Check the chapter branches in `src/world/kit.rs` before choosing surfaces. A named material can have an unbound texture. Inspect close, grazing and backlit views for grout depth, specular response, contact shadows, overly even tiling and texture stretch. Separate stone, glazed tile, bronze, wood and fabric by their response to light. Use real geometry for silhouettes and moving parts. Keep highlights legible without bloom.
+- Tie moisture to the actual volume. Follow dark absorbent edges, tarnish, reflections, runoff and vegetation from the source to the drain. Check the wet and dry states, including dry areas of equal elevation elsewhere. A crossing should offer depth, a readable submerged landmark and a way out after the water changes. For a working mirror, check parallax of the player and scenery at two angles and at the lowest preset.
+- Compare the same **player camera** markers before and after. Include an approach, the first sight of a puzzle, hands at the mechanism, a failure, combat, a wet surface and the departure. Free cameras help diagnose scale. A green test suite alone says nothing about composition. Rebuild any stretch that still reads as engine test geometry.
 
 - One idea per place that can be told in a sentence, and one landmark visible from far away.
 - Everything has a reason: water comes from somewhere, roofs rest on walls, plants grow where there is earth.

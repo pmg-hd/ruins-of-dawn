@@ -135,7 +135,7 @@ fn shelter(p: Vec3) -> bool {
 
 impl Group {
     fn count(self) -> usize { match self {Group::Spider | Group::ShoreSkitter=>1,Group::SumpRats=>3,_=>2} }
-    fn floor(self) -> f32 { match self {Group::Reeds=>31.,Group::SpoilTip=>34.,Group::SumpRats=>6., Group::ShoreSkitter=>9., Group::HammerBeetles=>42., Group::FoldBeetles=>22., Group::DomeBats=>38., Group::Overflow=>17., Group::Cloister=>34.,Group::ShellRats=>3.,_=>0.} }
+    fn floor(self) -> f32 { match self {Group::Reeds=>31.,Group::SpoilTip=>34.,Group::SumpRats=>6., Group::ShoreSkitter=>9., Group::HammerBeetles=>42., Group::FoldBeetles | Group::DomeBats => crate::world::level::orrery::nest(self == Group::DomeBats).y, Group::Overflow=>17., Group::Cloister=>34.,Group::ShellRats=>3.,_=>0.} }
     fn spider(self) -> bool { matches!(self, Group::Spider | Group::Reeds | Group::Cloister | Group::ShoreSkitter | Group::Overflow) }
     fn shelled(self) -> bool { matches!(self,Group::Beetles|Group::SpoilTip|Group::HammerBeetles|Group::FoldBeetles) || self.spider() }
     fn den(self, i: usize) -> Vec3 {
@@ -143,8 +143,8 @@ impl Group {
             Group::Cloister => vec3(157.+i as f32*2.,37.7,78.),
             Group::Overflow => vec3(271.+i as f32*2.,20.9,274.),
             Group::ShellRats => vec3(196.+i as f32*2.,3.19,386.),
-            Group::FoldBeetles => vec3(111.+i as f32*2.,22.23,36.),
-            Group::DomeBats => vec3(237.+i as f32*2.,43.7,121.),
+            Group::FoldBeetles => crate::world::level::orrery::nest(false) + vec3(-2.5+i as f32*2.,0.23,0.),
+            Group::DomeBats => crate::world::level::orrery::nest(true) + vec3(-2.5+i as f32*2.,5.7,0.),
             Group::ShoreSkitter => vec3(295.,13.,3.),
             Group::HammerBeetles => vec3(540.+i as f32*2.,42.23,223.),
             Group::SpoilTip => vec3(181.+2.*i as f32,34.23,-13.),
@@ -156,7 +156,11 @@ impl Group {
         }
     }
     fn arena(self, p: Vec3) -> bool {
-        if matches!(self, Group::Cloister | Group::ShoreSkitter | Group::HammerBeetles | Group::FoldBeetles | Group::DomeBats | Group::Overflow | Group::ShellRats) {
+        if matches!(self, Group::FoldBeetles | Group::DomeBats) {
+            let d = (p-crate::world::level::orrery::nest(self == Group::DomeBats)).abs();
+            return d.x < 7.5 && d.y < 0.45 && d.z < 6.;
+        }
+        if matches!(self, Group::Cloister | Group::ShoreSkitter | Group::HammerBeetles | Group::Overflow | Group::ShellRats) {
             let d = (p-self.den(0)).abs();
             d.x < 4.4 && d.z < 3.6 && (p.y-self.floor()).abs() < 0.3
         } else if self == Group::SpoilTip {

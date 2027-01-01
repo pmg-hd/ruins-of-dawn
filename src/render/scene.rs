@@ -88,11 +88,11 @@ struct Item<'a> {
 impl Scene {
     /// `far_shadows`: whether the far map is drawn as well. `pixel`: metres that a pixel covers one metre away.
     #[allow(clippy::too_many_arguments)]
-    pub fn build(f: &Frame, store: &Store, view_proj: &Mat4, cascades: &[Cascade; CASCADES], far_shadows: bool, s: &Settings, pixel: f32) -> Self {
+    pub fn build(f: &Frame, store: &Store, view_proj: &Mat4, cascades: &[Cascade; CASCADES], far_shadows: bool, s: &Settings, pixel: f32, reflection: Option<Vec3>) -> Self {
         let mut scene = Scene::default();
         let frustum = Frustum::new(view_proj);
         let volumes: Vec<Frustum> = cascades.iter().map(|c| Frustum::new(&c.view_proj)).collect();
-        let eye = f.camera.eye;
+        let eye = reflection.unwrap_or(f.camera.eye);
         let (mut seen, mut casters) = (vec![], [vec![], vec![]]);
         let mut blended: Vec<(f32, Transparent)> = vec![];
         let slack = |distance: f32| s.slack * pixel * distance;
@@ -114,7 +114,7 @@ impl Scene {
                 false => (bounds.center.distance(eye) - bounds.radius).max(0.0),
             };
             let grass = mesh.foliage && bounds.radius < GRASS_RADIUS;
-            if mesh.has_opaque && !grass && draw.dissolve < 0.6 {
+            if reflection.is_none() && mesh.has_opaque && !grass && draw.dissolve < 0.6 {
                 for ((volume, cascade), list) in volumes.iter().zip(cascades).zip(&mut casters).take(if far_shadows { 2 } else { 1 }) {
                     // The filter swallows a shadow of a few texels anyway.
                     if bounds.radius > s.least_caster * cascade.texel && volume.casts_into(&bounds) {
@@ -133,14 +133,14 @@ impl Scene {
                 };
                 seen.push(Item { draw, mesh, level, grow, distance });
             }
-            if mesh.has_blend {
+            if mesh.has_blend && reflection.is_none() {
                 scene.push_blended(&mut blended, draw, id, mesh, store, bounds.center.distance(eye), bounds.radius);
             }
         }
         scene.opaque = scene.push_batches(seen);
         scene.shadows = casters.map(|list| scene.push_batches(list));
-        scene.push_skinned(f, store, &frustum, to_sun(&f.env), &mut blended, &slack, s.shadow_slack * cascades[0].texel);
-        scene.push_particles(f, &frustum, blended);
+        scene.push_skinned(f, store, &frustum, to_sun(&f.env), &mut blended, &slack, s.shadow_slack * cascades[0].texel, eye);
+        if reflection.is_none() { scene.push_particles(f, &frustum, blended); }
         scene
     }
 
@@ -182,7 +182,7 @@ impl Scene {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn push_skinned(&mut self, f: &Frame, store: &Store, frustum: &Frustum, sun: Vec3, blended: &mut Vec<(f32, Transparent)>, slack: &impl Fn(f32) -> f32, texel: f32) {
+    fn push_skinned(&mut self, f: &Frame, store: &Store, frustum: &Frustum, sun: Vec3, blended: &mut Vec<(f32, Transparent)>, slack: &impl Fn(f32) -> f32, texel: f32, eye: Vec3) {
         // The layers of the clothes lie close to each other: beyond this they show through, however few pixels there are.
         let worn = |distance: f32| (0.5 * slack(distance)).min(0.0007 * distance);
         for (source, d) in f.skinned.iter().enumerate() {
@@ -200,10 +200,10 @@ impl Scene {
                 slot: self.skinned.iter().filter(|s| s.mesh == id).count(),
                 visible: frustum.contains(&bounds),
                 // See `near_fade` in `mesh.wgsl`.
-                fades: d.dissolve > 0.0 || bounds.center.distance(f.camera.eye) < bounds.radius + 0.9,
-                level: detail::pick(&mesh.levels, worn(root.transform_point3(mesh.bounds.center).distance(f.camera.eye) - 0.6)),
+                fades: d.dissolve > 0.0 || bounds.center.distance(eye) < bounds.radius + 0.9,
+                level: detail::pick(&mesh.levels, worn(root.transform_point3(mesh.bounds.center).distance(eye) - 0.6)),
                 shadow_level: detail::pick(&mesh.levels, texel),
-                face: face_view(d, mesh.face, f.camera.eye),
+                face: face_view(d, mesh.face, eye),
             };
             if item.visible && mesh.parts().iter().any(|p| store.materials[p.mat.0 as usize].blends()) {
                 let distance = bounds.center.distance(f.camera.eye);

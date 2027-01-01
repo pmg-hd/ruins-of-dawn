@@ -334,3 +334,44 @@ fn reach_stops_at_noon() {
     // inside the west wall and the landing beyond it belong to the barge.
     stage("barge stair",14,&[vec3(68.,3.,82.)], |p| p.z>86. && p.x<84. || p.z>89., |p| p.z<78. || p.x>90.);
 }
+
+
+#[test]
+#[ignore = "runs the real controller around each observatory lock"]
+fn reach_stops_at_the_orrery() {
+    // Seed each bank separately. The player may drop into the ravine
+    // or onto a lowered deck, but must not reach the opposite bank.
+    let mut failures = Vec::new();
+    for (name, center, along, width, rise) in [
+        ("slit tower", vec3(-11.,32.,52.), -Vec3::X,6.,0.),
+        ("lamp gallery",vec3(-41.,44.,104.), Vec3::X,6.,0.),
+        ("star cage",vec3(11.,50.,104.), Vec3::X,5.8,0.),
+        ("fold", vec3(-26.,23.,0.), Vec3::X, 6.4,0.),
+        ("spring", vec3(78.,17.,0.), Vec3::X, 6.4,0.),
+        ("mill", vec3(78.,24.,-72.), -Vec3::X, 4.8,0.),
+        ("carriage", vec3(28.,28.,-72.), -Vec3::X, 5.,0.),
+        ("meridian", vec3(0.,29.,26.), Vec3::Z, 6.4,0.),
+        ("south shoulder", vec3(-26.,35.,32.), -Vec3::X, 3.4,0.),
+        ("prisms", vec3(-52.,41.,78.), Vec3::Z, 6.4,0.),
+        ("rail", vec3(52.,54.,81.), -Vec3::Z,5.32,0.),
+        ("dawn", vec3(74.57,62.,52.), Vec3::X,5.5,0.),
+        ("west grate",vec3(91.,14.,-56.82),-Vec3::Z,4.68,1.),
+        ("east grate",vec3(117.,14.,-56.82),-Vec3::Z,4.68,1.),
+    ] {
+        let side=Vec3::Y.cross(along);
+        let seed=center-along*if rise==0. {5.45}else{1.35};
+        // The pump house dais lies south of the grates too. Climbing
+        // onto its apron is legal. Reaching a stair tread is the bypass.
+        let beyond=|p:Vec3| {
+            if rise==0. { (p-center).dot(along)>4.85 && p.y>=center.y-1.4 }
+            else { (p-center).dot(along)>1.1 && (p-center).dot(side).abs()<width*0.5+0.29 && p.y>center.y+0.46 }
+        };
+        let end=|p:Vec3| beyond(p) || (p-center).dot(side).abs()>width*0.5+3. ||
+            (p-center).dot(along) < -8. || p.y<center.y-9.;
+        let [places,_]=reach(Chapter::Orrery,&[],&[seed],end);
+        println!("{name}: {} places",places.len());
+        assert!(places.len()>15, "{name} is blocked on the near side");
+        if let Some(w)=way(&places,beyond) { failures.push(format!("{name}: {}",tell(&w))); }
+    }
+    assert!(failures.is_empty(),"{}",failures.join("\n"));
+}

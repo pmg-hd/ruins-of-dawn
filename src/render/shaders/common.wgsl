@@ -25,7 +25,8 @@ struct Globals {
     sky_horizon: vec4f,
     fog: vec4f,            // rgb, w = density
     screen: vec4f,         // size, 1 / size
-    water: vec4f,          // x = immersion, y = swimmer speed
+    water: vec4f,          // x = immersion, y = swimmer speed, zw = high and current water levels
+    water_bounds: vec4f,   // XZ limits of the waterline
     wake: vec4f,           // hull centre and forward half-length in XZ
     shadow: vec4f,         // 1 / cascade size, texel sizes in metres, far radius
     shadow_center: vec4f,  // xyz, w = light count

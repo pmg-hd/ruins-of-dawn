@@ -14,7 +14,19 @@ def check(d):
     assert set(d['lanes'])==set(d['links'])
     assert all(x in aw.values() for k in g.values() for y in k.split('/') for x in y.split('+'))
     def dist(a,b):return math.hypot(r[a]['x']-r[b]['x'],r[a]['y']-r[b]['y'])
-    assert min(dist(a,b) for a,b in itertools.combinations(r,2))>=80
+    spacing=min(dist(a,b) for a,b in itertools.combinations(r,2))
+    # The paper surveys have a standard grid and a projected length target.
+    # Shipped plans are checked against the playable checkpoint footprints.
+    survey=d.get('survey')
+    if survey:
+        assert survey['source']=='checkpoints' and survey['axes']=='x, -z, y'
+        assert sorted(survey['order'])==sorted(r)
+        assert survey['radius']>0 and spacing>=2*survey['radius']
+        assert d['review']['gate_test'] and d['review']['test']
+        for (a,b),lane in d['lanes'].items():
+            assert lane['planM']==round(dist(a,b)) and lane['deltaZ']==r[b]['z']-r[a]['z']
+    else:
+        assert spacing>=80
     assert max(v['z'] for v in r.values())-min(v['z'] for v in r.values())>=24
     def grant(k,f):
         if k in aw and ok(g.get(k),f):return f|{aw[k]}
@@ -28,7 +40,8 @@ def check(d):
         assert key in d['links'] and ok(g.get(key),f)
         length+=dist(a,b)
     assert aw['H'] in grant('H',f)
-    assert round(length)==d['referencePlanMetres'] and length>=1500
+    assert round(length)==d['referencePlanMetres']
+    if not survey: assert length>=1500
     # Independent least-cost search including deferred actions.
     counter=itertools.count()
     heap=[(0,next(counter),'A',frozenset())];visited=set()

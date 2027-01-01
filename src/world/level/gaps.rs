@@ -81,6 +81,14 @@ impl Soup {
                 }
             }
         };
+        // These must use the same poses as World::paint and sync_apparatus.
+        // A solved mechanism and the boarding deck can both support a player.
+        if let Some(instruments) = &l.instruments {
+            instruments.pose(&w.state.optics, &w.state.flags, |id,p,q| transformed(&l.models[id],p,q,None));
+            for rotor in &l.rotors {
+                transformed(&l.models[rotor.model], rotor.hub, rotor.rotation(w.state.time, w.state.has(rotor.drive)), None);
+            }
+        }
         for r in &l.rigging {
             if r.collision().is_some() {
                 let (at, rot) = r.pose(&w.state.bells, &w.state.flags, w.state.time);
@@ -97,7 +105,7 @@ impl Soup {
         let mut add = |m: &Model, at, area| transformed(m, at, Quat::IDENTITY, area);
         l.chunks.iter().for_each(|c| add(&c.model, Vec3::ZERO, Some(c.area)));
         l.gates.iter().for_each(|g| add(&l.models[g.model], puzzles::gate_pos(g, 1.0), None));
-        l.movers.iter().for_each(|m| add(&l.models[m.model], m.a, None));
+        l.movers.iter().for_each(|m| add(&l.models[m.model], w.state.platform(m), None));
         l.conduits.iter().for_each(|c| add(&l.models[c.models[0]], Vec3::ZERO, None));
         w.blocks.iter().for_each(|b| add(&props::block(), b.pos, None));
         l.tiles.iter().for_each(|t| add(&l.models[t.model], t.pos, None));

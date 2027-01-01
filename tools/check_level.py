@@ -88,7 +88,7 @@ def review_build(level, full, run, exe):
 
     spec, chapter = level["review"], level["chapter"]
     route = BOOK / "routes" / (level["id"] + ".txt")
-    switches = "LOW WATER SUNS SHED VISIT_SHED MISS METER PLAY_LANG PAD ROUTE SHOTS STRIPS ONLY ADAPT PORTRAITS".split()
+    switches = "LOW WATER SUNS SHED VISIT_SHED MISS METER PLAY_LANG PAD ROUTE SHOTS STRIPS ONLY ADAPT PORTRAITS REDUCED".split()
     env = {k: v for k, v in os.environ.items() if k not in switches}
     env.update(CHAPTER=chapter, ROUTE=str(route))
 
@@ -126,6 +126,8 @@ def review_build(level, full, run, exe):
         for group in spec.get("populations", []):
             play(group, VISIT_SHED="1", SHED=group, SUNS="0", PAD="full")
         play("recovery", MISS="1", SUNS="0")
+        if spec.get("reduced_motion"):
+            play("steady", REDUCED="1", SUNS="0", PAD="full", PLAY_LANG="es-AR")
     print(f'Open {gallery(run, sheet=level["id"])} to compare the shots', flush=True)
     if full:
         test("gaps", "level::gaps", ignored=False)

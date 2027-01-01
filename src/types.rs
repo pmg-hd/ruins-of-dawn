@@ -31,7 +31,7 @@ pub struct SkinVertex {
     pub outline: [f32; 4],
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub enum Shading { #[default] Toon, Skin, Face, Hair, Eye, Foliage, Water, Unlit, Outfit }
+pub enum Shading { #[default] Toon, Skin, Face, Hair, Eye, Foliage, Water, Unlit, Outfit, Mirror, Masonry, Bronze }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Alpha { #[default] Opaque, Cutout, Blend }
 #[derive(Clone, Debug)]
@@ -101,6 +101,10 @@ impl Default for Environment {
 pub struct UiVertex { pub pos: [f32; 2], pub uv: [f32; 2], pub color: [u8; 4] }
 #[derive(Clone, Copy, Debug)] pub struct UiBatch { pub tex: Option<TexId>, pub start: u32, pub count: u32 }
 #[derive(Clone, Debug, Default)] pub struct UiFrame { pub verts: Vec<UiVertex>, pub batches: Vec<UiBatch> }
+/// The active silvered face. Local -Z faces the viewer. Its UV square
+/// runs from (-radius, radius) to (radius, -radius) in local XY.
+#[derive(Clone, Copy, Debug)]
+pub struct Mirror { pub center: Vec3, pub rotation: Quat, pub radius: f32 }
 #[derive(Clone, Debug, Default)]
 pub struct Frame { /// Camera submersion and speed of a nearby swimmer, in metres per second.
     /// XZ centre and half-length vector of a moving hull. Zero in still water.
@@ -109,6 +113,9 @@ pub struct Frame { /// Camera submersion and speed of a nearby swimmer, in metre
     pub swim_speed: f32,
     pub time: f32,
     pub camera: Camera,
+    pub mirror: Option<Mirror>,
+    /// High water mark and current water level for porous stone.
+    pub waterline: Option<(f32, f32, Vec4)>,
     pub env: Environment,
     pub draws: Vec<Draw>,
     pub skinned: Vec<SkinnedDraw>,

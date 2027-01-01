@@ -1,1 +1,78 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="470" viewBox="0 0 1120 470" font-family="DejaVu Sans,sans-serif"><rect width="100%" height="100%" fill="#102338"/><text x="36" y="40" fill="#ffd483" font-size="22" text-anchor="start" font-weight="700">09   /   E     +     PRISM SHAFT</text><text x="1080" y="39" fill="#adc7dc" font-size="15" text-anchor="end" font-weight="400">FUNCTIONAL DETAIL   /   NTS</text><polyline points="246,98 480,98" stroke="#7dded8" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="none"/><polyline points="480,98 480,278" stroke="#7dded8" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="none"/><polyline points="480,278 792,278" stroke="#7dded8" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="none"/><polyline points="792,278 792,398" stroke="#7dded8" stroke-width="4" fill="none" stroke-linejoin="round" stroke-dasharray="none"/><rect x="170.0" y="77.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="246" y="104" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Source</text><rect x="404.0" y="77.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="480" y="104" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Low mirror</text><rect x="404.0" y="257.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="480" y="284" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Square</text><rect x="716.0" y="257.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="792" y="284" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">High mirror</text><rect x="716.0" y="377.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="792" y="404" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Circle</text><rect x="170.0" y="257.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="246" y="284" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Sling</text><rect x="950.0" y="137.0" width="152" height="42" rx="7" fill="#18364c" stroke="#adc7dc" stroke-width="2"/><text x="1026" y="164" fill="#f7f6ed" font-size="16" text-anchor="middle" font-weight="400">Hook</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1560 962" width="1560" height="962" font-family="Segoe UI, Arial, sans-serif"><title>Reading the instruments</title><desc>Designer reference   /   worked examples   /   spoilers</desc>
+<rect x="0" y="0" width="1560" height="962" rx="0" fill="#0b1824" stroke="none"/>
+<text x="48" y="53" font-size="16" fill="#6acdc8" font-weight="700" text-anchor="start" letter-spacing="2">09    /    THE SKY IN PIECES</text>
+<text x="48" y="108" font-size="39" fill="#eee8d9" font-weight="600" text-anchor="start" letter-spacing="0">Reading the instruments</text>
+<text x="1509" y="99" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="end" letter-spacing="0">Designer reference   /   worked examples   /   spoilers</text>
+<polyline points="48.00,137.00 1512.00,137.00" fill="none" stroke="#324452" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<rect x="46" y="166" width="456" height="700" rx="16" fill="#112936" stroke="#2c4957"/>
+<rect x="551" y="166" width="456" height="700" rx="16" fill="#112936" stroke="#2c4957"/>
+<rect x="1056" y="166" width="456" height="700" rx="16" fill="#112936" stroke="#2c4957"/>
+<text x="76" y="211" font-size="16" fill="#6acdc8" font-weight="600" text-anchor="start" letter-spacing="1">01    /    PUMP HOUSE</text>
+<text x="76" y="260" font-size="28" fill="#eee8d9" font-weight="600" text-anchor="start" letter-spacing="0">Four measures</text>
+<text x="581" y="211" font-size="16" fill="#6acdc8" font-weight="600" text-anchor="start" letter-spacing="1">02    /    LANTERN WALK</text>
+<text x="581" y="260" font-size="28" fill="#eee8d9" font-weight="600" text-anchor="start" letter-spacing="0">One returning pipe</text>
+<text x="1086" y="211" font-size="16" fill="#6acdc8" font-weight="600" text-anchor="start" letter-spacing="1">03    /    PRISM STACKS</text>
+<text x="1086" y="260" font-size="28" fill="#eee8d9" font-weight="600" text-anchor="start" letter-spacing="0">Two receivers</text>
+<rect x="129" y="475" width="110" height="37" rx="3" fill="#2c8b9b" stroke="#85b7d4"/>
+<rect x="129" y="434" width="110" height="37" rx="3" fill="#2c8b9b" stroke="#85b7d4"/>
+<rect x="129" y="393" width="110" height="37" rx="3" fill="#2c8b9b" stroke="#85b7d4"/>
+<rect x="129" y="352" width="110" height="37" rx="3" fill="#2c8b9b" stroke="#85b7d4"/>
+<rect x="129" y="311" width="110" height="37" rx="3" fill="#0b1824" stroke="#85b7d4"/>
+<text x="184" y="549" font-size="19" fill="#eee8d9" font-weight="400" text-anchor="middle" letter-spacing="0">4 of 5</text>
+<rect x="314" y="475" width="110" height="37" rx="3" fill="#2c8b9b" stroke="#85b7d4"/>
+<rect x="314" y="434" width="110" height="37" rx="3" fill="#2c8b9b" stroke="#85b7d4"/>
+<rect x="314" y="393" width="110" height="37" rx="3" fill="#2c8b9b" stroke="#85b7d4"/>
+<text x="369" y="549" font-size="19" fill="#eee8d9" font-weight="400" text-anchor="middle" letter-spacing="0">3 of 3</text>
+<polyline points="116.00,351.00 252.00,351.00" fill="none" stroke="#f3b868" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="76" y="603" font-size="20" fill="#f3b868" font-weight="400" text-anchor="start" letter-spacing="0">The collar marks the target.</text>
+<text x="76" y="654" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">Fill the large tank and pour into</text>
+<text x="76" y="684" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">the small one. Empty the small tank</text>
+<text x="76" y="714" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">and transfer the remaining two.</text>
+<text x="76" y="744" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">Fill the large tank again. Only one</text>
+<text x="76" y="774" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">measure fits in the small tank now.</text>
+<polyline points="621.00,424.00 592.00,424.00 592.00,341.00 966.00,341.00 966.00,424.00 937.00,424.00" fill="none" stroke="#f3b868" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="621.00,424.00 937.00,424.00" fill="none" stroke="#f3b868" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<circle cx="621" cy="424" r="28" fill="#f3b868" stroke="#eee8d9" stroke-width="3"/>
+<polyline points="607.00,424.00 635.00,424.00" fill="none" stroke="#0b1824" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="621.00,410.00 621.00,438.00" fill="none" stroke="#0b1824" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="621" y="493" font-size="18" fill="#eee8d9" font-weight="400" text-anchor="middle" letter-spacing="0">1</text>
+<circle cx="700" cy="424" r="28" fill="#0b1824" stroke="#eee8d9" stroke-width="3"/>
+<text x="700" y="493" font-size="18" fill="#eee8d9" font-weight="400" text-anchor="middle" letter-spacing="0">2</text>
+<circle cx="700" cy="527" r="8" fill="#6acdc8" stroke="#6acdc8" stroke-width="2"/>
+<circle cx="779" cy="424" r="28" fill="#f3b868" stroke="#eee8d9" stroke-width="3"/>
+<polyline points="765.00,424.00 793.00,424.00" fill="none" stroke="#0b1824" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="779.00,410.00 779.00,438.00" fill="none" stroke="#0b1824" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="779" y="493" font-size="18" fill="#eee8d9" font-weight="400" text-anchor="middle" letter-spacing="0">3</text>
+<circle cx="779" cy="527" r="8" fill="#6acdc8" stroke="#6acdc8" stroke-width="2"/>
+<circle cx="858" cy="424" r="28" fill="#0b1824" stroke="#eee8d9" stroke-width="3"/>
+<text x="858" y="493" font-size="18" fill="#eee8d9" font-weight="400" text-anchor="middle" letter-spacing="0">4</text>
+<circle cx="858" cy="527" r="8" fill="#6acdc8" stroke="#6acdc8" stroke-width="2"/>
+<circle cx="937" cy="424" r="28" fill="#f3b868" stroke="#eee8d9" stroke-width="3"/>
+<polyline points="923.00,424.00 951.00,424.00" fill="none" stroke="#0b1824" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="937.00,410.00 937.00,438.00" fill="none" stroke="#0b1824" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="937" y="493" font-size="18" fill="#eee8d9" font-weight="400" text-anchor="middle" letter-spacing="0">5</text>
+<text x="581" y="603" font-size="20" fill="#f3b868" font-weight="400" text-anchor="start" letter-spacing="0">Trace both neighbours.</text>
+<text x="581" y="654" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">Read the studs in the pavement.</text>
+<text x="581" y="684" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">Each pull toggles three windows.</text>
+<text x="581" y="714" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">The two outside windows connect</text>
+<text x="581" y="744" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">over the top. From a dark board,</text>
+<text x="581" y="774" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">pull handles 2, 3 and 4 once each.</text>
+<polyline points="1160.14,384.13 1295.00,314.00" fill="none" stroke="#6acdc8" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="1295.00,314.00 1372.01,445.05" fill="none" stroke="#f3b868" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<circle cx="1160.1430462123415" cy="384.1256159695824" r="10" fill="#6acdc8" stroke="#6acdc8" stroke-width="3"/>
+<rect x="1359.0084840285513" y="432.0484390888513" width="26" height="26" rx="0" fill="#0b1824" stroke="#f3b868"/>
+<polyline points="1236.38,297.14 1353.62,330.86" fill="none" stroke="#eee8d9" stroke-width="8" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="1403.86,535.13 1269.00,465.00" fill="none" stroke="#6acdc8" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<polyline points="1269.00,465.00 1207.12,603.83" fill="none" stroke="#f3b868" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<circle cx="1403.8569537876585" cy="535.1256159695824" r="10" fill="#6acdc8" stroke="#6acdc8" stroke-width="3"/>
+<circle cx="1207.1207673158985" cy="603.8342917381251" r="14" fill="#0b1824" stroke="#f3b868" stroke-width="4"/>
+<polyline points="1211.41,485.11 1326.59,444.89" fill="none" stroke="#eee8d9" stroke-width="8" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="1086" y="603" font-size="20" fill="#f3b868" font-weight="400" text-anchor="start" letter-spacing="0">Watch the reflected ray.</text>
+<text x="1086" y="654" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">Each table has one matching socket.</text>
+<text x="1086" y="684" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">Test the lower mirror, turn twice and</text>
+<text x="1086" y="714" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">latch the square socket. Cross over.</text>
+<text x="1086" y="744" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">Turn the upper mirror three times</text>
+<text x="1086" y="774" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">and latch the round socket.</text>
+<text x="46" y="916" font-size="19" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">Every unlatched setting can be tried again. A failed catch leaves the apparatus in place.</text>
+<text x="1510" y="916" font-size="16" fill="#85b7d4" font-weight="600" text-anchor="end" letter-spacing="1">09    •    INSTRUMENTS</text>
+</svg>

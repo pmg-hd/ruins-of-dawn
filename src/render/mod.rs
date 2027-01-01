@@ -12,6 +12,7 @@ mod demo;
 mod balance;
 mod detail;
 pub mod light;
+mod mirror;
 mod movers;
 mod noise;
 mod pipelines;
@@ -300,6 +301,7 @@ fn buffer_group(gpu: &Gpu, layout: &wgpu::BindGroupLayout, buffer: &wgpu::Buffer
 
 /// Target-dependent resources and the bind groups that read them.
 struct Screen {
+    mirror: Option<mirror::Target>,
     targets: Targets,
     globals_group: wgpu::BindGroup,
     water_group: Option<wgpu::BindGroup>,
@@ -479,8 +481,9 @@ impl Renderer {
         let mut globals = view::globals(f, size, &cascades, &settings);
         globals.surround(&self.rooms.boxes, &movers::boxes(f, &self.store, settings.movers));
         let pixel = 2.0 * (f.camera.fov_y * 0.5).tan() / size.1 as f32;
-        let scene = Scene::build(f, &self.store, &Mat4::from_cols_array_2d(&globals.view_proj), &cascades, fresh, &settings, pixel);
+        let mut scene = Scene::build(f, &self.store, &Mat4::from_cols_array_2d(&globals.view_proj), &cascades, fresh, &settings, pixel, None);
         self.prepare_pipelines(gpu, &scene);
+        let reflected = f.mirror.and_then(|m| self.reflection(gpu, f, m, &globals, &cascades, &settings, &mut scene));
         #[cfg(test)]
         {
             self.load = self.count(&scene);
@@ -492,7 +495,8 @@ impl Renderer {
         let mut enc = gpu.device.create_command_encoder(&Default::default());
         self.paint_clouds(gpu, &mut enc, &outside);
         self.shadow_passes(&mut enc, &scene, fresh, timed);
-        self.scene_pass(&mut enc, &scene, timed);
+        if let Some(image) = &reflected { self.mirror_pass(&mut enc, image); }
+        self.scene_pass(&mut enc, &scene, timed, reflected.is_some());
         self.post_passes(&mut enc, &settings);
         self.final_pass(&mut enc, target, &f.ui, timed);
         let stopwatch = self.stopwatch.as_mut().filter(|_| timed);
@@ -559,6 +563,7 @@ impl Renderer {
         // Unused inputs.
         let none = &self.store.white.view;
         let screen = Screen {
+            mirror: None,
             globals_group: self.globals_group(gpu, &self.per_frame.globals, &targets.shadows, &self.clouds, none),
             water_group: targets.opaque.as_ref().map(|v| self.globals_group(gpu, &self.per_frame.globals, &targets.shadows, &self.clouds, v)),
             backdrop_group: self.globals_group(gpu, &self.per_frame.backdrop_globals, &targets.shadows, &self.clouds, none),
@@ -693,7 +698,7 @@ impl Renderer {
         self.stopwatch.as_ref().filter(|_| noted).map(|s| s.stamps(begin, end))
     }
 
-    fn scene_pass(&self, enc: &mut wgpu::CommandEncoder, scene: &Scene, timed: bool) {
+    fn scene_pass(&self, enc: &mut wgpu::CommandEncoder, scene: &Scene, timed: bool, reflected: bool) {
         let Some(screen) = &self.screen else { return };
         let t = &screen.targets;
         let (view, resolve_target) = match &t.msaa {
@@ -727,7 +732,8 @@ impl Renderer {
             timestamp_writes: self.stamps(timed && snapshot.is_none(), None, Some(stopwatch::SCENE)),
             ..Default::default()
         });
-        pass.set_bind_group(0, &screen.globals_group, &[]);
+        let opaque_group = screen.mirror.as_ref().filter(|_| reflected).map_or(&screen.globals_group, |m| &m.read);
+        pass.set_bind_group(0, opaque_group, &[]);
         self.draw_skinned(&mut pass, scene, Pass::Opaque);
         self.draw_batches(&mut pass, &scene.opaque, Pass::Opaque);
         self.draw_skinned(&mut pass, scene, Pass::Outline);

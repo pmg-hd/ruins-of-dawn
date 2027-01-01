@@ -35,6 +35,7 @@ pub struct Globals {
     /// Width, height and their inverses, in render pixels.
     pub screen: [f32; 4],
     pub water: [f32; 4],
+    pub water_bounds: [f32; 4],
     pub wake: [f32; 4],
     /// x = 1 / cascade size, yz = metres per texel of each cascade, w = radius covered by the far cascade.
     pub shadow: [f32; 4],

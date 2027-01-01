@@ -215,6 +215,17 @@ impl World {
         let cone = Cone::new(&f.camera);
         let eye = f.camera.eye;
         let door = Cone::through_the_door(eye);
+        // A second view through the silver sees masonry behind Kaia.
+        // Reuse the same draws, including objects outside the player frustum.
+        f.mirror = self.level.instruments.as_ref().and_then(|i| i.reflection(&self.state.optics, eye));
+        let reflected = f.mirror.map(|m| {
+            let n = m.rotation * -Vec3::Z;
+            let eye = eye - 2. * n * (eye - m.center).dot(n);
+            let v = m.center - eye;
+            let sin = (m.radius * 1.415 / v.length()).min(1.);
+            Cone { eye, dir: v.normalize(), sin, cos: (1. - sin * sin).sqrt() }
+        });
+        let visible = |p, r| cone.sees(p, r) || reflected.as_ref().is_some_and(|c| c.sees(p, r));
         let seen = |a: Area, center: Vec3, radius: f32| {
             let outdoors = matches!(a, Area::Cliffs | Area::Clearing | Area::Vista) && self.level.chapter == Chapter::Prologue;
             a.shows_from(eye) || outdoors && door.as_ref().is_some_and(|d| d.sees(center, radius))
@@ -244,7 +255,7 @@ impl World {
                 Chapter::Prologue => true,
             };
             let near = gap < SHADOW_REACH && shades;
-            if !seen(p.area, p.center, p.radius) || !(near || cone.sees(p.center, p.radius)) {
+            if !seen(p.area, p.center, p.radius) || !(near || visible(p.center, p.radius)) {
                 continue;
             }
             f.draws.push(Draw::new(p.mesh, Mat4::IDENTITY));
@@ -255,7 +266,7 @@ impl World {
         self.paint_lawns(f, &seen, &cone);
         self.paint_thickets(f, &seen, &cone);
         // Room for the largest of them, the great door.
-        let near = |p: Vec3, d: f32| (p - eye).length() < d && cone.sees(p, 6.0);
+        let near = |p: Vec3, d: f32| (p - eye).length() < d && visible(p, 6.0);
         self.paint_machinery(f, &near);
         self.paint_items(f, &near);
         self.paint_lights(f);
@@ -306,6 +317,12 @@ impl World {
             super::lagoon::animate(models, t, &self.state.flags, |id, p, q| put(s.models[id], p, q));
         }
         if let Some(instruments) = &self.level.instruments {
+            if let Some((id,_)) = self.level.well {
+                let top = self.level.pools[id].hi.y;
+                let bounds = self.level.pools[id];
+                f.waterline = Some((top, top + super::roots::water_offset(self.state.well_time), vec4(bounds.lo.x,bounds.lo.z,bounds.hi.x,bounds.hi.z)));
+            }
+            if let Some(m) = f.mirror { put(s.models[instruments.silver], m.center, m.rotation); }
             instruments.pose(&self.state.optics, &self.state.flags, |id, p, q| put(s.models[id], p, q));
         }
         for rotor in &self.level.rotors {

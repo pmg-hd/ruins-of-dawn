@@ -58,6 +58,6 @@ fn cirrus(c: vec3f, d: vec3f, s: f32) -> vec3f {
     c = cumulus(c, d, s);
     // Haze band that joins the sky with the fogged horizon.
     c = mix(c, fog_color(d), exp(-max(d.y, 0.0) * 26.0) * 0.85);
-    if d.y < 0.0 { c = fog_color(d); }
+    c = mix(fog_color(d), c, smoothstep(-0.057, 0.014, d.y));
     return vec4f(c, 2000.0);
 }
