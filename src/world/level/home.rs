@@ -52,6 +52,8 @@ const SHADE: Vec3 = vec3(0.603, 0.596, 0.583);
 
 use crate::{render::light::Room, types::*};
 
+/// Where she stands in front of her clothes.
+pub(crate) const WARDROBE: Vec3 = vec3(-5.75, 0., 5.332);
 pub(crate) const TABLE_LANDING: Vec3 = vec3(0., 0., -5.7);
 
 #[cfg(test)]

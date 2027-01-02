@@ -1,6 +1,6 @@
 # Kaia's house · Casa de Kaia
 
-A visit to the old watermill in Aethra can start from the title screen before the first expedition. Pick **Kaia's house** in the active save. The house has no pin, completion screen or time limit. The [atlas](README.md) still has twelve destinations.
+The old watermill in Aethra is where every journey starts and ends. It opens when the prologue is cleared. Kaia arrives here after each expedition, whether she finished it or left it early, and chooses the next one at the map table. **Kaia's house** then also appears on the title screen. Continue leads here between expeditions. The house has no pin, completion screen or time limit. The [atlas](README.md) still has twelve destinations.
 
 ## An afternoon by the stream
 
@@ -8,7 +8,8 @@ The map table sits between two open arches. Through one lies the pool. Through t
 
 | Place | What to try |
 |---|---|
-| Table | Browse dated stamps and regional suns. Resume a journey directly or open the atlas when available. |
+| Table | Browse dated stamps and regional suns. Resume a journey directly or open the atlas and choose a destination. Closing the atlas leaves Kaia beside the table. |
+| Wardrobe | Opposite the entrance, on the gallery side. Try on an outfit, drag Kaia to turn her and check it running or on guard. The choice applies to all expeditions. |
 | Gallery | Examine a stand, change shelves and turn a collected object in eighths of a turn. Empty cases can still hold suns. The Heart, the seed seal and the chart are represented by drawings and copies. |
 | Library | Read four illustrated entries, switch languages and return to the same page. Feed the fish. A draft gives away the way to the mill. |
 | Courtyard | Strike the bag with a combo or a flying kick. At the range, knock down five bullseyes before the first one springs back. A hit on the wood does not score. |
@@ -17,11 +18,11 @@ The map table sits between two open arches. Through one lies the pool. Through t
 | Stream | Cross by either bridge or the stepping stones. Swim from the cascade under the arches to the sluice. Explore both banks and the picnic blanket. |
 | Windowsill | Inspect the six stands beside the pool entrance. A missing object offers one clue. An object found outdoors appears here immediately. |
 
-Use **Interact** (E, gamepad X or the context button) for the table, exhibits, book, fish, secret panel, bell and ball. Move left or right on a selected row, or tap either side of its value. Use the regular [movement and combat controls](../../README.md#controls) to train. Pause to see the current save's records or return to the bell during a lap. At other times the return command takes Kaia to the map table. Quit to title to end the visit.
+Use **Interact** (E, gamepad X or the context button) for the table, wardrobe, exhibits, book, fish, secret panel, bell and ball. Move left or right on a selected row, or tap either side of its value. Use the regular [movement and combat controls](../../README.md#controls) to train. Pause to see the current save's records or return to the bell during a lap. At other times the return command takes Kaia to the map table. Quit to title to end the visit.
 
 ## Saves
 
-Each slot keeps its own six objects, atlas page, bookmark, best lap in simulation ticks, best simultaneous target count and total contacts with the bag. The house reads earned pieces and sun IDs from the same expedition records as the atlas. A legacy count fills only the missing sockets. A suspended visit reopened within an hour starts at the dry table. Current activity, ball, clock and moving doors start afresh. No visit spends supplies, changes campaign time, awards suns or replaces a checkpoint.
+Each slot keeps its own six objects, atlas page, bookmark, best lap in simulation ticks, best simultaneous target count and total contacts with the bag. The house reads earned pieces and sun IDs from the same expedition records as the atlas. A legacy count fills only the missing sockets. A suspended visit reopened within an hour starts at the dry table. Current activity, ball, clock and moving doors start afresh. The first visit explains the table and the wardrobe, and each new piece in the gallery is announced once. No visit spends supplies, changes campaign time, awards suns or replaces a checkpoint.
 
 ## Reproducing a visit
 

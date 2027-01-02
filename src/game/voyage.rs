@@ -175,6 +175,7 @@ fn voyage(chapter:Chapter, sheet:&str) {
             near: thumbs.near(),
             ..Default::default()
         };
+        g.fit_clothes(&gpu, &mut renderer);
         let f = g.frame(size, &touch, device);
         if let Some(name) = name {
             let cam = &f.camera;

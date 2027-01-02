@@ -1,6 +1,6 @@
 # Kaia's wardrobe
 
-Open **Options → Kaia** from the title screen or the pause menu. Use left and right on the selected row, or tap its arrows. On a gamepad the shoulder buttons switch tabs. The wardrobe lets you inspect eight angles and three poses. Reduced motion holds the selected pose still.
+Use the wardrobe in [Kaia's house](campaign/Kaia-home.md), to the right of the map table as she arrives. The house opens after the prologue. Use left and right on the selected row, or tap its arrows. Drag Kaia with the mouse or a finger to turn her. On a gamepad use the right stick; Page Up, Page Down and the shoulder buttons turn her by an eighth. There are three poses. Reduced motion holds the selected pose still.
 
 | Choice | Fit | What to look for |
 |---|---|---|

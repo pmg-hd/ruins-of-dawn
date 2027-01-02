@@ -150,7 +150,7 @@ Use `--script "0-108:mv=0,1;0-60:sprint;64:slide;79-105:jump;86:melee"` at check
   `passport` stores completion, timing, origin and map state for that save. New Game moves the old slot to `other_slots`.
   The first migration keeps a copy in `settings.pre-atlas.json`. A later chapter in an old save grants atlas access.
   Reaching the last prologue checkpoint alone leaves it locked.
-- `ui/atlas` maps stable destination keys to optional playable chapters. All twelve pins have travel targets. Completed trips open a one-shot results panel before the atlas accepts travel input.
+- `ui/atlas` maps stable destination keys to optional playable chapters. All twelve pins have travel targets. Completed trips open a one-shot results panel that leads to Kaia's house or repeats the expedition. The atlas opens from the map table there, and every flight starts in Aethra.
   Keep availability separate from completion and never infer a discovery percentage from a checkpoint.
   `cargo test --lib atlas_screenshots -- --ignored` writes GPU previews to `target/levels/`.
 - `chapter.rs` lists them. `world/level/mod.rs` builds the level of one, and its `Rules` say which flags open what and where the relic is.

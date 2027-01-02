@@ -53,6 +53,8 @@ pub enum Screen {
     Controls,
     Dead,
     Ending,
+    /// Kaia's clothes, in the house.
+    Wardrobe,
     Credits,
     /// Which chapter to play.
     Levels,
@@ -165,7 +167,10 @@ pub struct Ui {
     menu: Menu,
     /// Open tab of the options, an index into `Self::sections`.
     section: usize,
-    fitting: (u8,u8),
+    /// Turn in radians and pose of the model.
+    fitting: (f32,u8),
+    /// Where the pointer holds the model, and how fast it still spins.
+    twirl: (Option<f32>,f32),
     /// The same for the controls.
     tab: usize,
     fps: hud::Fps,
@@ -244,7 +249,8 @@ impl Ui {
             parent: (Screen::Title, 0),
             menu: Menu::default(),
             section: 0,
-            fitting: (0,0),
+            fitting: (0.,0),
+            twirl: (None,0.),
             tab: 0,
             fps: hud::Fps::default(),
             hud: hud::HudState::default(),
@@ -288,10 +294,10 @@ impl Ui {
     pub fn speech(&self) -> Option<(&str, f32)> {
         self.dialogue.speech()
     }
-    /// Preview controls are local to the options screen. Only the clothing
+    /// Preview controls are local to the wardrobe. Only the clothing
     /// choice is part of the settings file.
-    pub(crate) fn fitting(&self)->Option<(u8,u8,f32)> {
-        (self.screen==Screen::Options && self.sections()[self.section]==menu::Section::Kaia)
+    pub(crate) fn fitting(&self)->Option<(f32,u8,f32)> {
+        (self.screen==Screen::Wardrobe)
             .then_some((self.fitting.0, self.fitting.1, if self.settings.reduced_motion {0.} else {self.time}))
     }
 
@@ -361,6 +367,11 @@ impl Ui {
             _ => true,
         }
     }
+    /// In the house, its atlas included.
+    pub(crate) fn visiting(&self) -> bool {
+        let root = if self.is_page(self.screen) && self.screen != Screen::Levels { self.parent.0 } else { self.screen };
+        self.chapter == Chapter::Home && !matches!(root, Screen::Title | Screen::Ending)
+    }
     /// Shows which chapter begins, over the dark.
     pub fn open_chapter(&mut self) {
         self.card = Some(0.0);
@@ -373,7 +384,7 @@ impl Ui {
     /// The 3D scene behind the current screen should keep moving: title and the pages opened from it.
     pub fn live_backdrop(&self) -> bool {
         match self.screen {
-            Screen::Pause | Screen::Levels | Screen::Ending => false,
+            Screen::Pause | Screen::Wardrobe | Screen::Levels | Screen::Ending => false,
             Screen::Options | Screen::Controls | Screen::Credits => self.parent.0 == Screen::Title,
             _ => true,
         }
@@ -420,6 +431,9 @@ impl Ui {
         if self.screen == Screen::Levels {
             self.atlas_input(i, &view, &mut out, ev);
         } else {
+            if self.screen == Screen::Wardrobe {
+                self.twirl(dt, i, &view);
+            }
             for c in self.menu_commands(i, &view) {
                 let before = (self.screen, self.returning);
                 self.run(c, &view, &mut out, ev);
@@ -529,6 +543,34 @@ impl Ui {
         rows
     }
 
+    /// Drag the model with the mouse or a finger. The right stick turns it too,
+    /// and the tab buttons by an eighth.
+    fn twirl(&mut self, dt: f32, i: &Input, view: &View) {
+        use std::f32::consts::{FRAC_PI_4, TAU};
+        /// Radians per unit of the 720 lines: half a screen is most of a turn.
+        const GRIP: f32 = 0.0105;
+        let scale = paint::layout_scale(view.aspect);
+        let card = menu::wardrobe_card(720.0 * view.aspect / scale, 720.0 / scale);
+        let held = view.touch.pointer.filter(|(_, down)| *down).map(|(p, _)| p / scale);
+        let (last, speed) = self.twirl;
+        let mut turn = i.turn + i.page as f32 * FRAC_PI_4;
+        self.twirl = match (held, last) {
+            (Some(p), Some(x)) => {
+                let step = (p.x - x) * GRIP;
+                turn += step;
+                // Follow the hand, without the noise of a single frame.
+                (Some(p.x), speed + (step / dt.max(1e-3) - speed) * (dt * 18.0).min(1.0))
+            }
+            (Some(p), None) if !self.menu.holding() && !card.contains(p) => (Some(p.x), 0.0),
+            _ => {
+                let speed = if self.settings.reduced_motion || turn != 0.0 || speed.abs() < 0.02 { 0.0 } else { speed };
+                turn += speed * dt;
+                (None, speed * (-4.5 * dt).exp())
+            }
+        };
+        self.fitting.0 = (self.fitting.0 + turn).rem_euclid(TAU);
+    }
+
     fn menu_commands(&mut self, i: &Input, view: &View) -> Vec<Command> {
         let ready = match self.screen {
             Screen::Ending => self.age > screens::ENDING_DELAY,
@@ -540,7 +582,9 @@ impl Ui {
         }
         let scale = paint::layout_scale(view.aspect);
         let rows = self.rows(720.0 * view.aspect / scale, 720.0 / scale);
-        let pointer = view.touch.pointer.map(|(p, down)| (p / scale, down));
+        // While the model is held, the rows do not answer to the same pointer.
+        let held = self.screen == Screen::Wardrobe && self.twirl.0.is_some();
+        let pointer = view.touch.pointer.filter(|_| !held).map(|(p, down)| (p / scale, down));
         self.menu.input(&rows, i, pointer)
     }
 
@@ -579,13 +623,9 @@ impl Ui {
                 self.stats = None;
                 self.start(UiAction::NewGame, out);
             }
-            Item::Continue if self.settings.passport.on_map => self.show_map(),
+            // Between two expeditions she is at home.
+            Item::Continue if self.settings.passport.on_map && self.settings.passport.unlocked() => self.start(UiAction::Home, out),
             Item::Continue => self.start(UiAction::Continue, out),
-            Item::Levels if self.settings.passport.unlocked() => {
-                self.settings.passport.on_map = true;
-                self.show_map();
-                self.save();
-            }
             Item::Slot => {
                 self.settings.next_slot();
                 self.menu.selected = 0;
@@ -631,6 +671,12 @@ impl Ui {
         self.screen = Screen::Play;
         out.push(action);
     }
+    pub(crate) fn open_wardrobe(&mut self) {
+        self.fitting = (0., 0);
+        self.twirl = (None, 0.);
+        self.card = None;
+        self.open_page(Screen::Wardrobe);
+    }
     fn open_page(&mut self, page: Screen) {
         self.parent = (self.screen, self.menu.selected);
         self.screen = page;
@@ -650,6 +696,11 @@ impl Ui {
                 self.menu.selected = 2;
             }
             Screen::Pause => {
+                self.screen = Screen::Play;
+                out.push(UiAction::Resume);
+            }
+            Screen::Wardrobe => {
+                self.save();
                 self.screen = Screen::Play;
                 out.push(UiAction::Resume);
             }

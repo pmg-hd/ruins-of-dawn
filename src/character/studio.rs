@@ -68,7 +68,7 @@ impl Studio {
         }
     }
 
-    pub fn show(&mut self, kaia: &Kaia, (turn, stance, time): (u8, u8, f32), aspect: f32) -> Frame {
+    pub fn show(&mut self, kaia: &Kaia, (turn, stance, time): (f32, u8, f32), aspect: f32) -> Frame {
         self.pose(stance, time);
         let mut f = Frame::default();
         let scale = (aspect * 0.75).min(1.);
@@ -84,7 +84,7 @@ impl Studio {
         f.env.fog_density = 0.;
         f.time = time;
         f.draws.push(Draw::new(self.ground, Mat4::IDENTITY));
-        let rot = Quat::from_rotation_y(turn as f32 * std::f32::consts::FRAC_PI_4);
+        let rot = Quat::from_rotation_y(turn);
         let mut palette = self.rig.palette();
         for bone in &mut palette {
             *bone = Mat4::from_quat(rot) * *bone;

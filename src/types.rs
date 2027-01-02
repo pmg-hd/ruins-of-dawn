@@ -141,7 +141,8 @@ pub struct Input { /// x right, y forward; length 0..1.
     pub guard: Btn, pub slide: Btn, pub sprint: Btn,
     pub heal: Btn, pub walk: Btn, pub crouch: Btn, pub lamp: Btn, /// The first weapon, the second one, and whichever she does not hold.
     pub first: Btn, pub second: Btn, pub swap: Btn, pub pause: Btn, pub confirm: Btn, pub back: Btn, pub nav: Vec2, /// -1 or 1: the previous or next tab of a page.
-    pub page: i32, pub device: Device }
+    pub page: i32, /// Radians this frame that the right stick turns what a menu shows; never the camera.
+    pub turn: f32, pub device: Device }
 impl Input {
     /// The buttons that drive Kaia.
     fn actions(&mut self) -> [&mut Btn; 17] {

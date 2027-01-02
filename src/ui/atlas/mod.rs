@@ -337,9 +337,33 @@ impl Ui {
         let back = i.back.pressed || i.pause.pressed;
         if self.atlas.finish.is_some() && !self.atlas.save_error {
             let click = view.touch.pointer.filter(|(_, down)| *down).map(|(p, _)| p / scale);
-            if back || i.confirm.pressed || click.is_some_and(|p| draw::finish_button(layout.area).contains(p)) {
-                self.atlas.finish = None;
-                self.atlas.drag = None;
+            let buttons = draw::finish_buttons(layout.area);
+            let pressed = click.and_then(|p| buttons.iter().position(|r| r.contains(p)));
+            if i.nav.x.abs() > 0.5 && self.atlas.restart != (i.nav.x > 0.0) {
+                self.atlas.restart = !self.atlas.restart;
+                ev.push(Event::Sfx(Sfx::UiMove, Vec3::ZERO));
+            }
+            let again = match pressed {
+                Some(k) => k == 1,
+                None if back => false,
+                None if i.confirm.pressed => self.atlas.restart,
+                None => return,
+            };
+            ev.push(Event::Sfx(Sfx::UiAccept, Vec3::ZERO));
+            self.atlas.drag = None;
+            self.atlas.restart = again;
+            if again {
+                let chapter = self.settings.passport.origin;
+                self.depart(chapter, true, out);
+                // Without a save the results stay, and so does the choice.
+                if self.atlas.save_error {
+                    return;
+                }
+            }
+            self.atlas.finish = None;
+            self.atlas.restart = false;
+            if !again {
+                self.start(UiAction::Home, out);
             }
             return;
         }
@@ -408,7 +432,10 @@ impl Ui {
         let a = &mut self.atlas;
         match hit {
             // Dismiss without discarding progress. Travel still requires a successful save.
-            Hit::Back if a.save_error => a.save_error = false,
+            Hit::Back if a.save_error => {
+                a.save_error = false;
+                self.after_save(out);
+            }
             Hit::Back if a.failed.is_some() => a.failed = None,
             Hit::Back if a.gallery => a.gallery = false,
             Hit::Back if a.journal => a.journal = false,
@@ -420,11 +447,7 @@ impl Ui {
                 a.mode = Focus::Map;
                 a.list = false;
             }
-            Hit::Back => {
-                self.save();
-                self.screen = Screen::Title;
-                out.push(UiAction::QuitToTitle);
-            }
+            Hit::Back => self.leave_map(out),
             Hit::Toggle => {
                 if layout.compact {
                     a.list = !a.list;
@@ -457,7 +480,12 @@ impl Ui {
                 a.restart = false;
                 self.settings.passport.center();
             }
-            Hit::Retry if a.save_error => a.save_error = self.persistent && !self.settings.save(),
+            Hit::Retry if a.save_error => {
+                a.save_error = self.persistent && !self.settings.save();
+                if !a.save_error {
+                    self.after_save(out);
+                }
+            }
             Hit::Primary | Hit::Restart | Hit::Retry => {
                 let Some(chapter) = PLACES[n].chapter else { return };
                 let resume = self.settings.resumable(chapter);
@@ -465,19 +493,40 @@ impl Ui {
                     return;
                 }
                 let fresh = a.failed.take().unwrap_or(!resume || hit == Hit::Restart);
-                if self.persistent && !self.settings.save() {
-                    a.save_error = true;
-                    return;
-                }
-                self.stats = None;
-                self.hud = Default::default();
-                let action = UiAction::Play { chapter, fresh };
-                if self.settings.passport.origin == chapter && self.chapter == chapter {
-                    a.stamp = Some((self.time, action));
-                } else {
-                    out.push(action);
-                }
+                self.depart(chapter, fresh, out);
             }
+        }
+    }
+
+    fn depart(&mut self, chapter: Chapter, fresh: bool, out: &mut Vec<UiAction>) {
+        if self.persistent && !self.settings.save() {
+            self.atlas.save_error = true;
+            return;
+        }
+        self.stats = None;
+        self.hud = Default::default();
+        let action = UiAction::Play { chapter, fresh };
+        if self.settings.passport.origin == chapter && self.chapter == chapter {
+            self.atlas.stamp = Some((self.time, action));
+        } else {
+            out.push(action);
+        }
+    }
+
+    /// The atlas lies on the table at home. Closing it puts her back beside it.
+    fn leave_map(&mut self, out: &mut Vec<UiAction>) {
+        self.save();
+        if self.chapter == Chapter::Home {
+            self.screen = Screen::Play;
+            out.push(UiAction::Resume);
+        } else {
+            self.start(UiAction::Home, out);
+        }
+    }
+    /// An expedition was left early, but its save needed a second try.
+    fn after_save(&mut self, out: &mut Vec<UiAction>) {
+        if self.chapter != Chapter::Home && self.atlas.finish.is_none() {
+            self.leave_map(out);
         }
     }
 }

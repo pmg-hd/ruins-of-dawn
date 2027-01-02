@@ -333,10 +333,11 @@ impl Ui {
     }
 
     /// One snapshot for the checkpoint, the clear, all rewards and the return scene.
-    pub(crate) fn return_to_map(&mut self, run: Run, cleared: bool) {
+    /// `false` while it is not safely stored.
+    pub(crate) fn return_to_map(&mut self, run: Run, cleared: bool) -> bool {
         let c = run.chapter;
         if !self.settings.passport.unlocked() && !(cleared && c == Chapter::Prologue) {
-            return;
+            return false;
         }
         let book = &mut self.settings.passport;
         let mut record = false;
@@ -365,5 +366,6 @@ impl Ui {
             self.atlas.finish = Some(super::atlas::Finish { stats: result.0, secrets: result.1, gems: result.2, record });
         }
         self.atlas.save_error = self.persistent && !self.settings.save();
+        !self.atlas.save_error
     }
 }

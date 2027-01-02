@@ -100,7 +100,7 @@ impl Ui {
         let n = s.passport.index();
         let d = &PLACES[n];
         if let Some(result) = a.finish.filter(|_| !a.save_error) {
-            finish(p, l.area, d, result, s);
+            finish(p, l.area, d, result, a.restart, s);
             return;
         }
         let sheet = l.sheet(&s.passport);
@@ -172,8 +172,18 @@ impl Ui {
                     p.rect(Rect::new(row.min.x, row.min.y, 3.0, row.size().y), GOLD);
                 }
                 pin(p, vec2(row.min.x + 22.0, y), place, s, 9.0, false);
+                // Suns only count where she has been, so an unknown place keeps its secret.
+                let mut room = row.size().x - 51.0;
+                if let Some((n, all)) = place.chapter.filter(|c| s.passport.cleared(*c)).map(|c| expeditions::suns(s, c)) {
+                    let tone = if n == all { GOLD } else { IVORY };
+                    let count = format!("{n}/{all}");
+                    let end = vec2(row.max.x - 10.0, y);
+                    p.text(end, Align::Right, &sans(16.0).color(tone), &count);
+                    sun(p, end - vec2(36.0, 0.0), 7.0, tone);
+                    room -= 50.0;
+                }
                 let name = place.text("title");
-                let style = sans(18.0).color(color).fit(p.fonts, &name, row.size().x - 51.0);
+                let style = sans(18.0).color(color).fit(p.fonts, &name, room);
                 p.text(vec2(row.min.x + 42.0, y), Align::Left, &style, &name);
                 if i != 0 {
                     p.line(row.min, row.min + Vec2::X * row.size().x, 1.0, MIST.with_w(0.12));
@@ -208,7 +218,7 @@ impl Ui {
                     if a.card || a.mode != Focus::Map || a.list {
                         "ui.back"
                     } else {
-                        "ui.to_title"
+                        "ui.close_map"
                     }
                 }
                 _ => "",
@@ -601,11 +611,13 @@ fn artifact(p: &mut Painter, c: Vec2, ch: Option<Chapter>) {
     }
 }
 
-pub(super) fn finish_button(area: Rect) -> Rect {
-    Rect::centered(area.center() + vec2(0., (area.size().y * 0.5 - 44.).min(247.)), 258., 48.)
+/// Home, and the same expedition again.
+pub(super) fn finish_buttons(area: Rect) -> [Rect; 2] {
+    let c = area.center() + vec2(0., (area.size().y * 0.5 - 44.).min(247.));
+    [-1., 1.].map(|side| Rect::centered(c + Vec2::X * side * 146., 274., 48.))
 }
 
-fn finish(p: &mut Painter, area: Rect, d: &Destination, result: Finish, s: &Settings) {
+fn finish(p: &mut Painter, area: Rect, d: &Destination, result: Finish, repeat: bool, s: &Settings) {
     let Some(ch) = d.chapter else { return };
     let c = area.center();
     let half = (area.size().x * 0.46).min(436.);
@@ -665,5 +677,7 @@ fn finish(p: &mut Painter, area: Rect, d: &Destination, result: Finish, s: &Sett
         label(p, at(x, y), sans(16.).color(TEAL), t(key), half * 0.55);
         label(p, at(x, y + 0.135), display(26.).color(INK), value, half * 0.56);
     }
-    button(p, finish_button(area), t("ui.menu.continue"), true);
+    let [home, again] = finish_buttons(area);
+    button(p, home, t("ui.go_home"), !repeat);
+    button(p, again, t("ui.repeat"), repeat);
 }

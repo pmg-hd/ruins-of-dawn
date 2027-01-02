@@ -342,6 +342,69 @@ fn herbs(b: &mut Builder, p: Vec3, i: u32) {
     }
 }
 
+/// A dress or coat on its hanger: closed shoulders, soft folds and a hem.
+fn garment(b: &mut Builder, hook: Vec3, turn: f32, len: f32, tone: Vec3, folds: f32) {
+    let rot = Quat::from_rotation_y(turn);
+    let g = b.buf(Mat::Cloth, hook);
+    g.tint = tone;
+    g.surface(28, 14, |u, v| {
+        let a = u * TAU;
+        let down = 1. - v;
+        let shoulder = (down / 0.16).min(1.);
+        let width = 0.045 + 0.215 * (shoulder * (2. - shoulder)).sqrt() + 0.035 * down;
+        let depth = 0.03 + 0.035 * shoulder + 0.02 * down;
+        let wave = 1. + 0.16 * down * (folds * a + 2. * down).sin();
+        hook + rot * vec3(a.sin() * width, -0.085 - len * down, a.cos() * depth * wave)
+    });
+    g.tint = Vec3::ONE;
+    let arm = rot * X * 0.21;
+    for s in [-1., 1.] {
+        rod(b, Mat::Wood, hook - Y * 0.045, hook - Y * 0.125 + arm * s, 0.014, NUT);
+    }
+    rod(b, Mat::Gold, hook - Y * 0.055, hook + Y * 0.03, 0.008, BRASS);
+}
+
+fn wardrobe(b: &mut Builder, at: Vec3) {
+    // It stands against the west wall and opens towards the table.
+    let p = |x: f32, y: f32, z: f32| at + vec3(0.1 + x, y, z);
+    trim(b, Mat::Wood, p(-0.385, 1.36, 0.), vec3(0.03, 1.24, 1.33), SEA);
+    for z in [-1.33, 0.36, 1.33] {
+        trim(b, Mat::Wood, p(0., 1.36, z), vec3(0.4, 1.24, 0.05), BARK);
+    }
+    trim(b, Mat::Wood, p(0., 0.12, 0.), vec3(0.44, 0.12, 1.41), PINE);
+    trim(b, Mat::Wood, p(0., 2.66, 0.), vec3(0.46, 0.085, 1.45), NUT);
+    trim(b, Mat::Wood, p(0., 2.77, 0.), vec3(0.41, 0.05, 1.38), PINE);
+    trim(b, Mat::Gold, p(0.455, 2.6, 0.), vec3(0.014, 0.018, 1.4), BRASS);
+    star(b, p(0.475, 2.68, -0.48), X, 0.15, 0.03, Mat::Gold, BRASS);
+    // Two drawers below the open half.
+    trim(b, Mat::Wood, p(0., 0.64, -0.485), vec3(0.38, 0.025, 0.82), NUT);
+    for z in [-0.905, -0.065] {
+        trim(b, Mat::Wood, p(0.02, 0.43, z), vec3(0.37, 0.175, 0.395), NUT);
+        trim(b, Mat::Wood, p(0.395, 0.43, z), vec3(0.014, 0.13, 0.34), SEA);
+        stud(b, p(0.41, 0.43, z), X, 0.035);
+    }
+    rod(b, Mat::Gold, p(0., 2.36, -1.3), p(0., 2.36, 0.33), 0.02, BRASS);
+    for (k, (tone, len)) in [
+        (SEA, 1.05), (CREAM, 0.78), (RED, 1.24), (BLUE, 0.86), (SAFFRON, 1.1), (CLAY, 0.8),
+    ].into_iter().enumerate() {
+        let z = -1.1 + 0.25 * k as f32;
+        garment(b, p(0., 2.33, z), -0.5 + 0.09 * (k % 3) as f32, len, tone, 5. + (k % 3) as f32);
+    }
+    // A mirror fills the other door.
+    trim(b, Mat::Wood, p(0.385, 1.42, 0.845), vec3(0.025, 1.14, 0.43), NUT);
+    trim(b, Mat::Gold, p(0.405, 1.45, 0.845), vec3(0.016, 0.98, 0.315), BRASS);
+    // Painted glass: a real reflection would show the sky in the middle of the room.
+    trim(b, Mat::Cloth, p(0.418, 1.45, 0.845), vec3(0.01, 0.95, 0.285), vec3(0.37, 0.47, 0.5));
+    for (y, w) in [(1.78, 0.05), (1.62, 0.018)] {
+        angled(b, Mat::Cloth, p(0.425, y, 0.845), vec3(0.006, w, 0.33), Quat::from_rotation_x(0.6), vec3(0.6, 0.71, 0.72), 0.);
+    }
+    stud(b, p(0.415, 1.35, 0.465), X, 0.04);
+    b.hull(p(-0.42, 0., -1.41), p(0.44, 2.8, 1.41), Surface::Wood);
+    lamp(b, p(1.25, 2.3, -0.3), vec3(1.15, 0.82, 0.5), 3.4);
+    hoop(b, p(-0.36, 4.1, 0.), X, 0.62, 0.03, Mat::Gold, BRASS);
+    star(b, p(-0.37, 4.1, 0.), X, 0.56, 0.05, Mat::Gold, BRASS);
+}
+
 pub(super) fn build(b: &mut Builder, h: &mut House) {
     marquetry(b);
     desk(b);
@@ -353,11 +416,17 @@ pub(super) fn build(b: &mut Builder, h: &mut House) {
         }
         for d in [-1., 1.] {
             let q = vec3(d * 6.563, 0., s * 7.553);
-            // Leave the windowsill accessible for all six close-ups.
-            if d < 0. || s < 0. {
-                herbs(b, q, if s == d { 46 } else { 18 });
+            // Leave the windowsill and the wardrobe accessible.
+            if s < 0. {
+                herbs(b, q, if d < 0. { 46 } else { 18 });
             }
             let at = vec3(d * 7.383, 0., s * 5.332);
+            hanging_lamp(b, vec3(d * 5.43, 4.024, s * 6.989), 3.35, 0.413);
+            if d < 0. && s > 0. {
+                // Her clothes take the place of one chest, in sight when she comes home.
+                wardrobe(b, at);
+                continue;
+            }
             block(b, Mat::Wood, at + Y * 0.48, vec3(0.354, 0.493, 1.854), PINE);
             block(b, Mat::Wood, at + Y * 0.979, vec3(0.409, 0.083, 1.922), NUT);
             for j in -1..=1 {
@@ -385,7 +454,6 @@ pub(super) fn build(b: &mut Builder, h: &mut House) {
                     10,
                 );
             }
-            hanging_lamp(b, vec3(d * 5.43, 4.024, s * 6.989), 3.35, 0.413);
             let c = vec3(7.668 * d, 3.809, 5.288 * s);
             let n = -X * d;
             let g = b.buf(Mat::Cloth, c);

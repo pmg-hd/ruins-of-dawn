@@ -325,6 +325,8 @@ pub struct InputState {
     pointer_shown: bool,
     axes: [f32; 6],
     look_edge: f32,
+    /// The left stick is still pushed from playing and does not choose in the new menu.
+    nav_held: bool,
     nav: Repeater,
     pad_crouch: bool,
     thumbs: Thumbs,
@@ -364,6 +366,7 @@ impl Default for InputState {
             pointer_shown: false,
             axes: [0.0; 6],
             look_edge: 0.0,
+            nav_held: false,
             nav: Repeater::default(),
             pad_crouch: false,
             thumbs: Thumbs::default(),
@@ -648,9 +651,11 @@ impl InputState {
                 on(Action::NavUp) - on(Action::NavDown),
             );
             let dir = nav_direction(keys + self.pad_stick(Axis::LeftX, Axis::LeftY, 1.0));
-            i.nav = self.nav.step(dir, dt);
+            self.nav_held &= dir != Vec2::ZERO;
+            i.nav = self.nav.step(if self.nav_held { Vec2::ZERO } else { dir }, dt);
             i.confirm = at(Action::Confirm);
             i.back = at(Action::Back);
+            i.turn = self.pad_stick(Axis::RightX, Axis::RightY, 1.9).x * PAD_LOOK_SPEED.x * dt;
             i.page = at(Action::NextTab).pressed as i32 - at(Action::PrevTab).pressed as i32;
         }
         self.mouse = Vec2::ZERO;
@@ -666,6 +671,7 @@ impl InputState {
     fn change_mode(&mut self, gameplay: bool) {
         self.gameplay = gameplay;
         self.pad_crouch = false;
+        self.nav_held = true;
         // Directions may stay held: nobody wants to press W again after closing a menu.
         self.stale = Action::ALL.map(|a| !a.is_direction());
         self.hits.clear();
@@ -1050,6 +1056,21 @@ pub mod tests {
         feed(&mut s, [finger(1, vec2(100.0, 500.0), true)]);
         assert_eq!(s.poll(DT, true).device, Device::Touch);
         assert!(!s.wants_mouse_capture());
+    }
+
+    #[test]
+    fn a_stick_still_pushed_from_playing_does_not_choose_in_a_menu() {
+        let mut s = InputState::new(None);
+        feed(&mut s, [axis(Axis::LeftX, 1.0)]);
+        assert!(s.poll(DT, true).mv.x > 0.9);
+        for _ in 0..120 {
+            assert_eq!(s.poll(DT, false).nav, Vec2::ZERO);
+        }
+        feed(&mut s, [axis(Axis::LeftX, 0.0)]);
+        s.poll(DT, false);
+        feed(&mut s, [axis(Axis::LeftX, 1.0), axis(Axis::RightX, 1.0)]);
+        let i = s.poll(DT, false);
+        assert!(i.nav == Vec2::X && i.turn > 0.0 && i.look == Vec2::ZERO);
     }
 
     #[test]

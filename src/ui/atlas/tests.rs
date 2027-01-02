@@ -123,6 +123,7 @@ fn pause_confirmation_can_be_cancelled_and_map_settings_keep_focus() {
 #[test]
 fn journal_and_failure_recovery_are_independent_of_landing() {
     let mut u = ready();
+    u.chapter = Chapter::Home;
     u.settings.passport.focus = "02".into();
     let book = u.settings.passport.clone();
     u.failed_flight(true);
@@ -225,10 +226,61 @@ fn finish_summary_is_for_a_clear_only_and_consumes_the_confirmation() {
     u.return_to_map(run.clone(), true);
     let first = u.atlas.finish.unwrap();
     assert!(!first.record && first.stats.seconds == 83.);
-    assert!(u.update(STEP, &press(), &mut vec![]).is_empty());
+    assert_eq!(u.update(STEP, &press(), &mut vec![]), [UiAction::Home]);
     assert!(u.atlas.finish.is_none());
     u.land(run.clone(), true);
     run.stats.seconds = 72.;
     u.return_to_map(run, true);
     assert!(u.atlas.finish.unwrap().record);
+}
+
+#[test]
+fn results_lead_home_or_back_to_the_start() {
+    let clear = |u: &mut Ui| {
+        let mut run = Run { chapter: Chapter::Court, ..Default::default() };
+        u.chapter = Chapter::Court;
+        u.land(run.clone(), true);
+        run.stats.seconds = 61.;
+        assert!(u.return_to_map(run, true));
+        assert!(u.atlas.finish.is_some());
+    };
+    let side = Input { nav: Vec2::X, ..Default::default() };
+    let cancel = Input { back: press().confirm, ..Default::default() };
+    let mut u = ready();
+    for i in [press(), cancel.clone()] {
+        clear(&mut u);
+        assert_eq!(u.update(STEP, &i, &mut vec![]), [UiAction::Home]);
+        assert!(u.settings.passport.on_map && u.settings.passport.cleared(Chapter::Court));
+    }
+    let again = UiAction::Play { chapter: Chapter::Court, fresh: true };
+    clear(&mut u);
+    let up = Input { nav: Vec2::Y, ..Default::default() };
+    assert!(u.update(STEP, &up, &mut vec![]).is_empty() && !u.atlas.restart);
+    assert!(u.update(STEP, &side, &mut vec![]).is_empty());
+    assert!(u.update(STEP, &press(), &mut vec![]).is_empty(), "the stamp comes first");
+    assert_eq!(u.update(STEP, &press(), &mut vec![]), [again]);
+    for (k, want) in [(0, UiAction::Home), (1, again)] {
+        clear(&mut u);
+        let l = Layout::new(1280., 720., false, &u.settings, &u.atlas);
+        let mut out = pointer(&mut u, draw::finish_buttons(l.area)[k].center(), true);
+        u.seen.get_mut().touch.pointer = None;
+        out.extend(u.update(STEP, &press(), &mut vec![]));
+        assert_eq!(out, [want]);
+    }
+    // The choice outlives a failed save.
+    clear(&mut u);
+    u.atlas.restart = true;
+    u.atlas.save_error = true;
+    assert!(u.update(STEP, &press(), &mut vec![]).is_empty());
+    assert!(u.atlas.finish.is_some() && u.atlas.restart && !u.atlas.save_error);
+    // A save that needed a second try still ends at home.
+    u.chapter = Chapter::Court;
+    u.return_to_map(Run { chapter: Chapter::Court, ..Default::default() }, false);
+    u.atlas.save_error = true;
+    assert_eq!(u.update(STEP, &press(), &mut vec![]), [UiAction::Home]);
+    // At home the atlas closes beside the table.
+    u.chapter = Chapter::Home;
+    u.show_map();
+    assert_eq!(u.update(STEP, &cancel, &mut vec![]), [UiAction::Resume]);
+    assert_eq!(u.screen, Screen::Play);
 }
