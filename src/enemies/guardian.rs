@@ -6,6 +6,7 @@ use super::{
     forge::hash,
     hazards::{Bolt, Hazards},
     hound::TUMBLE,
+    pack::{self, Limbs},
     raiders::{flesh, person},
     rig::{Joint, Rig, Stepper, heap, smooth},
     senses::{self, CURIOUS, HIDDEN, Senses, TOUCH},
@@ -75,6 +76,10 @@ pub const fn timing_of(kind: SpawnKind, a: Attack) -> Timing {
         (SpawnKind::Captain, Attack::Backswing) => Timing { windup: 0.46, active: 0.18, recover: 0.8, damage: 0.13 },
         // His best blow, and the time to answer it.
         (SpawnKind::Captain, Attack::Lunge) => Timing { windup: 0.66, active: 0.26, recover: 2.0, damage: 0.2 },
+        (SpawnKind::Cub, Attack::Lunge) => Timing { windup: 0.55, active: 0.42, recover: 0.9, damage: 0.08 },
+        (SpawnKind::Warrior, Attack::Swipe) => Timing { windup: 0.68, active: 0.22, recover: 1.0, damage: 0.13 },
+        (SpawnKind::Warrior, Attack::Backswing) => Timing { windup: 0.52, active: 0.22, recover: 1.15, damage: 0.13 },
+        (SpawnKind::Warrior, Attack::Bash) => Timing { windup: 0.58, active: 0.2, recover: 0.8, damage: 0.1 },
         (SpawnKind::Captain, Attack::Bolt) => Timing { windup: 1.05, active: 0.12, recover: 0.55, damage: 0.17 },
         _ => timing(a),
     }
@@ -100,6 +105,8 @@ const fn stats(kind: SpawnKind) -> Stats {
         SpawnKind::Gunner => Stats { hp: 80.0, poise: 30.0, shield: 0.0, radius: 0.42, center: 1.2, speed: 3.4, stiff: 17.0 },
         SpawnKind::Captain => Stats { hp: 2200.0, poise: 300.0, shield: 0.0, radius: 0.45, center: 1.25, speed: 4.3, stiff: 17.0 },
         SpawnKind::Hound => Stats { hp: 50.0, poise: 24.0, shield: 0.0, radius: 0.42, center: 0.6, speed: 7.4, stiff: 17.0 },
+        SpawnKind::Cub => Stats { hp: 40.0, poise: 16.0, shield: 0.0, radius: 0.36, center: 0.5, speed: 6.6, stiff: 30.0 },
+        SpawnKind::Warrior => Stats { hp: 105.0, poise: 42.0, shield: 66.0, radius: 0.44, center: 1.2, speed: 3.9, stiff: 26.0 },
         _ => Stats { hp: 110.0, poise: 45.0, shield: 0.0, radius: 0.55, center: 1.25, speed: 4.1, stiff: 17.0 },
     }
 }
@@ -177,6 +184,10 @@ pub struct Guardian {
     arrival: f32,
     /// Place behind something where a gunner reloads.
     refuge: Option<Vec3>,
+    /// Direction, as seen from her, that the group left to it.
+    pub(super) side_of_her: Option<f32>,
+    /// Body of a cub.
+    limbs: Option<Box<Limbs>>,
 }
 
 /// How long it takes to fade in at a door.
@@ -188,6 +199,7 @@ impl Guardian {
         let count = match kind {
             SpawnKind::Archer => bodies::archer::COUNT,
             SpawnKind::Brute => bodies::brute::COUNT,
+            SpawnKind::Warrior => pack::warrior::COUNT,
             k if flesh(k) => 0,
             _ => bodies::sentinel::COUNT,
         };
@@ -198,7 +210,15 @@ impl Guardian {
             alarm: 0.0, stop: 0, pause: 0.0, waded: 0.0, vel: Vec3::ZERO, poise: s.poise, guard: 0.0, cooldown: 0.0,
             clock: id as f32 * 1.7, side: 1.0, strafe: 1.0, rolls: id, hit_done: false,
             stepper: Stepper::new([home; 2], 0.32, 0.3, 0.42), paces: 0.0, breath: 0.0, tactics: Tactics::default(), arrival: 0.0, refuge: None,
+            side_of_her: None, limbs: (kind == SpawnKind::Cub).then(|| Box::new(Limbs::new(home, yaw))),
         };
+        // A cub sleeps in one piece.
+        if let Some(l) = &g.limbs {
+            g.rig = Rig::new(&l.pose(), home);
+        }
+        if kind == SpawnKind::Warrior {
+            g.stepper = Stepper::new(pack::stance(home, yaw), 0.26, 0.13, 0.20);
+        }
         g.stepper.feet = g.ideal_feet();
         g.strafe = if g.roll() > 0.5 { 1.0 } else { -1.0 };
         g
@@ -292,6 +312,8 @@ impl Guardian {
         let head = match self.kind {
             SpawnKind::Archer => bodies::archer::HEAD,
             SpawnKind::Brute => bodies::brute::HEAD,
+            SpawnKind::Cub => super::cat::piece::HEAD,
+            SpawnKind::Warrior => return self.rig.joint(pack::warrior::HEAD).pos + Vec3::Y * 0.3,
             _ => bodies::sentinel::HEAD,
         };
         self.rig.joint(head).pos
@@ -319,6 +341,8 @@ impl Guardian {
     pub fn dissolve(&self) -> f32 {
         match self.mode {
             Mode::Dying if person(self.kind) => smooth((self.t - KNOCKED_OUT + 1.2) / 1.2),
+            // What moved the clay of the warriors leaves it at once.
+            Mode::Dying if self.kind == SpawnKind::Warrior => smooth((self.t - 0.2) / 0.9),
             Mode::Dying => smooth((self.t - 0.75) / (DYING - 0.8)),
             Mode::Flee => smooth((self.t - FLEE + 0.7) / 0.7),
             _ => smooth(self.arrival / ARRIVAL),
@@ -402,6 +426,9 @@ impl Guardian {
         if flesh(self.kind) {
             return if self.kind == SpawnKind::Hound { self.crown() } else { self.place(vec3(-0.4, 1.95, -0.45)) };
         }
+        if self.kind == SpawnKind::Warrior {
+            return self.rig.joint(pack::warrior::CLUB).point(Vec3::Y * 0.72);
+        }
         self.rig.joint(bodies::sentinel::BLADE).point(Vec3::Y * 1.05)
     }
 
@@ -451,7 +478,7 @@ impl Guardian {
             Mode::Windup => self.windup(f, tokens),
             Mode::Strike => self.strike(f, tokens, hz),
             Mode::Recover => {
-                if self.kind == SpawnKind::Hound && self.t < 0.7 {
+                if matches!(self.kind, SpawnKind::Hound | SpawnKind::Cub) && self.t < 0.7 {
                     // Jumps back out of reach.
                     self.walk(f, yaw_dir(self.yaw) * -3.4);
                 } else {
@@ -681,6 +708,7 @@ impl Guardian {
             SpawnKind::Gunner => self.gunner(f, dir, dist, tangent),
             SpawnKind::Hound => dir * (dist - 5.5).clamp(-3.0, speed) + tangent * 3.0,
             SpawnKind::Brute => dir * if dist > 2.6 { speed } else { 0.0 },
+            SpawnKind::Cub | SpawnKind::Warrior => self.take_place(self.senses.place, speed),
             _ => dir * (dist - 4.8).clamp(-2.0, speed) + tangent * 1.3,
         };
         self.walk(f, want + crowd);
@@ -705,7 +733,9 @@ impl Guardian {
                 let bash = self.shield > 0.0 && dist < 3.0 && self.roll() < 0.4;
                 self.begin(if bash { Attack::Bash } else { Attack::Slam }, f, hz);
             }
-            SpawnKind::Sentinel | SpawnKind::Thug | SpawnKind::Hound if level && dist < 13.0 && tokens.take(self.id) => self.go(Mode::Engage),
+            // Shield to shield there is no room for the club.
+            SpawnKind::Warrior if level && self.shield > 0.0 && dist < 2.2 && tokens.take(self.id) => self.begin(Attack::Bash, f, hz),
+            SpawnKind::Sentinel | SpawnKind::Thug | SpawnKind::Hound | SpawnKind::Cub | SpawnKind::Warrior if level && dist < 13.0 && tokens.take(self.id) => self.go(Mode::Engage),
             _ => {}
         }
     }
@@ -757,6 +787,7 @@ impl Guardian {
         self.walk(f, (dir + weave) * self.speed() * 1.15 * to.length().min(1.0) + crowd * 0.4);
         let (reach, attack) = match self.kind {
             SpawnKind::Hound => (4.4, Attack::Lunge),
+            SpawnKind::Cub => (4.2, Attack::Lunge),
             SpawnKind::Thug => (2.0, Attack::Swipe),
             _ => (2.3, Attack::Swipe),
         };
@@ -776,7 +807,7 @@ impl Guardian {
         self.attack = attack;
         self.hit_done = false;
         self.go(Mode::Windup);
-        if self.kind == SpawnKind::Hound {
+        if matches!(self.kind, SpawnKind::Hound | SpawnKind::Cub) {
             f.sfx(Sfx::Growl, self.center());
         }
         if attack == Attack::Slam {
@@ -809,7 +840,7 @@ impl Guardian {
             _ => {}
         }
         let was = left + f.dt;
-        let glints = matches!(self.kind, SpawnKind::Sentinel | SpawnKind::Thug | SpawnKind::Captain) && self.attack != Attack::Bolt;
+        let glints = matches!(self.kind, SpawnKind::Sentinel | SpawnKind::Thug | SpawnKind::Captain | SpawnKind::Warrior) && self.attack != Attack::Bolt;
         if glints && left <= 0.24 && was > 0.24 {
             f.burst(Burst::Sparkle, self.blade_tip(), Vec3::ZERO);
         }
@@ -926,8 +957,10 @@ impl Guardian {
         if surprised && amount * strength < self.hp {
             self.alert(f);
         }
-        if self.blocks(dir) {
-            return self.hit_shield(f, tokens, hz, amount, at, dir);
+        // A slide goes in under the round shield of a warrior.
+        let tripped = self.kind == SpawnKind::Warrior && by_hand && f.crouching;
+        if self.blocks(dir) && !tripped {
+            return self.hit_shield(f, tokens, hz, if self.kind == SpawnKind::Warrior && !by_hand { amount * 0.22 } else { amount }, at, dir);
         }
         if ambushed {
             f.burst(Burst::Sparkle, at, Vec3::Y);
@@ -953,7 +986,11 @@ impl Guardian {
             self.die(f, tokens, hz, dir);
             return dealt;
         }
-        if self.guard <= 0.0 {
+        if tripped || self.kind == SpawnKind::Cub && by_hand && self.mode == Mode::Strike {
+            // Off its feet, or kicked out of the air.
+            self.stagger(f, tokens, hz, dir);
+            self.vel = flat(dir) * if self.kind == SpawnKind::Cub { 9.0 } else { 3.0 };
+        } else if self.guard <= 0.0 {
             self.poise -= dealt * if amount >= 30.0 { 1.6 } else { 1.0 };
             if self.poise <= 0.0 {
                 self.stagger(f, tokens, hz, dir);
@@ -974,13 +1011,43 @@ impl Guardian {
         self.shield -= amount;
         f.burst(Burst::Sparkle, at, -dir);
         f.sfx(Sfx::EnemyHit, at);
-        f.hint("combat.hint_shield");
+        let warrior = self.kind == SpawnKind::Warrior;
+        f.hint(if warrior { "combat.hint_round_shield" } else { "combat.hint_shield" });
         if self.shield <= 0.0 {
-            self.rig.release(bodies::brute::SHIELD, dir * 4.0 + Vec3::Y * 3.0);
+            self.rig.release(if warrior { pack::warrior::SHIELD } else { bodies::brute::SHIELD }, dir * 4.0 + Vec3::Y * 3.0);
             f.burst(Burst::Explosion, at, -dir);
             self.stagger(f, tokens, hz, dir);
         }
         0.0
+    }
+    /// Off its balance: now is the time.
+    pub fn reeling(&self) -> bool {
+        self.mode == Mode::Stagger
+    }
+    /// A cub in the air: 0..1.
+    pub(super) fn leaping(&self) -> Option<f32> {
+        (self.kind == SpawnKind::Cub && self.mode == Mode::Strike).then(|| self.act().1)
+    }
+    /// The hook tears the shield off its arm.
+    pub(super) fn disarm(&mut self, f: &mut Field, tokens: &mut Tokens, hz: &mut Hazards) {
+        let to = flat(f.player - self.pos).normalize_or(yaw_dir(self.yaw));
+        let at = self.rig.joint(pack::warrior::SHIELD).pos;
+        self.shield = 0.0;
+        self.rig.release(pack::warrior::SHIELD, to * 7.0 + Vec3::Y * 3.5);
+        f.burst(Burst::Sparkle, at, to);
+        f.sfx(Sfx::EnemyHit, at);
+        self.stagger(f, tokens, hz, to);
+        self.vel = to * 2.6;
+    }
+    /// What the hook can pull at.
+    pub(super) fn buckle(&self) -> Option<Vec3> {
+        (self.kind == SpawnKind::Warrior && self.hunting() && self.shield > 0.0 && self.mode != Mode::Stagger).then(|| self.rig.joint(pack::warrior::SHIELD).pos)
+    }
+    /// Whoever called it is no more: it goes back to being stone.
+    pub(super) fn crumble(&mut self, f: &mut Field, tokens: &mut Tokens, hz: &mut Hazards) {
+        if self.awake() {
+            self.die(f, tokens, hz, Vec3::ZERO);
+        }
     }
     fn stagger(&mut self, f: &mut Field, tokens: &mut Tokens, hz: &mut Hazards, dir: Vec3) {
         self.recoil(tokens, hz, dir);
@@ -1066,6 +1133,9 @@ impl Guardian {
     // ---------- Animation ----------
 
     fn ideal_feet(&self) -> [Vec3; 2] {
+        if self.kind == SpawnKind::Warrior {
+            return pack::stance(self.pos, self.yaw);
+        }
         [0.46, -0.46].map(|x| self.pos + Quat::from_rotation_y(self.yaw) * vec3(x, 0.0, 0.05))
     }
 
@@ -1075,6 +1145,13 @@ impl Guardian {
             if let Some(k) = self.stepper.update(f.dt, self.ideal_feet()) {
                 f.sfx(Sfx::EnemyStep, self.stepper.feet[k]);
                 f.burst(Burst::Dust, self.stepper.feet[k], Vec3::Y * 0.3);
+            }
+        }
+        if self.kind == SpawnKind::Warrior && self.awake() {
+            let pace = flat(self.vel).length();
+            (self.stepper.time, self.stepper.stride) = (0.26 - 0.025 * pace.min(4.0), 0.14 + 0.05 * pace);
+            if let Some(k) = self.stepper.update(f.dt, self.ideal_feet()) {
+                f.sfx(Sfx::StepStone, self.stepper.feet[k]);
             }
         }
         if flesh(self.kind) {
@@ -1091,11 +1168,19 @@ impl Guardian {
         if gone {
             return;
         }
+        let calm = matches!(self.mode, Mode::Patrol | Mode::Search);
+        let look = if calm { self.pos + yaw_dir(self.gaze()) * 6.0 + Vec3::Y * 0.8 } else { f.player + Vec3::Y * 1.2 };
+        if let Some(mut l) = self.limbs.take() {
+            l.step(f.dt, self, self.act().1, self.clock, look);
+            self.limbs = Some(l);
+        }
         let pose = self.pose(f.player);
         let base = stats(self.kind).stiff;
         // Assembling starts lazy and snaps into place, one piece after another.
-        let (mode, t) = (self.mode, self.t);
+        let (mode, t, kind) = (self.mode, self.t, self.kind);
         let stiff = |k: usize| match mode {
+            // It wakes up in one piece.
+            Mode::Assemble if kind == SpawnKind::Cub => base,
             Mode::Assemble => base * smooth((t - k as f32 * 0.05) / 0.7) * 0.8,
             Mode::Strike => base * 2.6,
             Mode::Windup => base * 1.3,
@@ -1115,7 +1200,8 @@ impl Guardian {
         self.yaw + (self.clock * 0.7).sin() * 0.7
     }
 
-    fn pose(&self, player: Vec3) -> Vec<Joint> {
+    /// What its body is at, and how far it has come, 0..1.
+    fn act(&self) -> (Act, f32) {
         let time = self.timing();
         let (act, span) = match self.mode {
             Mode::Windup => (Act::Windup, time.windup),
@@ -1124,18 +1210,27 @@ impl Guardian {
             Mode::Stagger => (Act::Reel, 1.0),
             _ => (Act::Idle, 1.0),
         };
+        (act, (self.t / span).min(1.0))
+    }
+
+    fn pose(&self, player: Vec3) -> Vec<Joint> {
+        if let Some(l) = &self.limbs {
+            return l.pose();
+        }
+        let (act, k) = self.act();
         let rot = Quat::from_rotation_y(self.yaw);
         let v = rot.inverse() * self.vel;
         let calm = matches!(self.mode, Mode::Patrol | Mode::Search);
         let ahead = self.pos + yaw_dir(self.gaze()) * 6.0 + Vec3::Y * 1.3;
         let look = if self.attack == Attack::Bolt && act != Act::Idle { self.aim } else if calm { ahead } else { player + Vec3::Y * 1.3 };
         let s = Stance {
-            root: Joint::new(self.pos, rot), clock: self.clock, vel: vec2(v.x, v.z), act, attack: self.attack, k: (self.t / span).min(1.0), look,
+            root: Joint::new(self.pos, rot), clock: self.clock, vel: vec2(v.x, v.z), act, attack: self.attack, k, look,
             feet: self.stepper.feet, sway: self.stepper.sway(), shield: self.shield > 0.0,
         };
         match self.kind {
             SpawnKind::Archer => bodies::archer(&s),
             SpawnKind::Brute => bodies::brute(&s),
+            SpawnKind::Warrior => pack::warrior(&s),
             _ => bodies::sentinel(&s),
         }
     }

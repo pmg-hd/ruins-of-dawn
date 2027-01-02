@@ -6,12 +6,14 @@ use super::{
 };
 use crate::{game::STEP, world::physics::Surface};
 
+mod buried;
+
 fn spawn(kind: SpawnKind, x: f32, z: f32, zone: u32) -> Spawn {
     Spawn { kind, pos: vec3(x, 0.0, z), yaw: std::f32::consts::PI, zone }
 }
 
 /// Flat floor of 60 x 60 m, a set of spawns and a player that only stands where it is told.
-struct Bench {
+pub(super) struct Bench {
     e: Enemies,
     ph: Physics,
     player: Vec3,

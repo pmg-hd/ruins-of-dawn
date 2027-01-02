@@ -87,6 +87,33 @@ impl Rig {
         }
     }
 
+    /// Lets drums of that half height and radius fall, roll and come to rest on a face or on their side.
+    pub fn tumble(&mut self, dt: f32, floor: f32, half: f32, radius: f32) {
+        for p in &mut self.pieces {
+            p.vel.y -= 14.0 * dt;
+            p.joint.pos += p.vel * dt;
+            p.joint.rot = (Quat::from_scaled_axis(p.spin * dt) * p.joint.rot).normalize();
+            let up = p.joint.rot * Vec3::Y;
+            let under = floor + up.y.abs() * half + up.with_y(0.0).length() * radius;
+            if p.joint.pos.y > under {
+                continue;
+            }
+            p.joint.pos.y = under;
+            if p.vel.y < -1.5 {
+                p.vel = vec3(p.vel.x * 0.7, -p.vel.y * 0.25, p.vel.z * 0.7);
+                p.spin *= 0.6;
+                continue;
+            }
+            // Its weight pulls it down to whichever is closer, and the floor slows it.
+            let flat = Vec3::Y * up.y.signum();
+            let rest = if up.y.abs() > 0.55 { flat } else { up.with_y(0.0).normalize_or(Vec3::X) };
+            let calm = (-6.0 * dt).exp();
+            p.vel = vec3(p.vel.x * calm, 0.0, p.vel.z * calm);
+            p.spin *= calm;
+            p.joint.rot = (Quat::IDENTITY.slerp(Quat::from_rotation_arc(up, rest), 1.0 - calm) * p.joint.rot).normalize();
+        }
+    }
+
     /// Turns piece `k` into debris.
     pub fn release(&mut self, k: usize, vel: Vec3) {
         if let Some(p) = self.pieces.get_mut(k).filter(|p| !p.loose) {

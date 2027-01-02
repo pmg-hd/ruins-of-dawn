@@ -13,6 +13,8 @@ mod keep;
 mod basalt;
 mod roots;
 mod simurgh;
+pub mod jaguar;
+mod warrior;
 
 const IVORY: Paint = Paint::new(0.90, 0.86, 0.77);
 const SAND: Paint = Paint::new(0.80, 0.74, 0.63);

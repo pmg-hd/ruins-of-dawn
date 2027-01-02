@@ -1624,6 +1624,8 @@ pub struct Level {
     pub shafts: Vec<(Vec3, Vec3, f32)>,
     pub route: Vec<Leg>,
     pub boss: (Vec3, f32),
+    /// Feet of up to six pillars of the boss arena that it can break. They are drawn and made solid without anything else in the level.
+    pub pillars: Vec<Vec3>,
     pub figures: Vec<super::necropolis::Figure>,
     pub rigging: Vec<super::harbour::Rigging>,
     pub pools: Vec<Aabb>,

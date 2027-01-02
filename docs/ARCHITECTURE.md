@@ -146,6 +146,9 @@ Use `--script "0-108:mv=0,1;0-60:sprint;64:slide;79-105:jump;86:melee"` at check
 | combat | `src/combat.rs`, `src/enemies.rs` | `Combat`, `Enemies`: guardians and Colossus |
 | captain | `src/enemies/captain.rs` | how he hides, loads, shoots, charges and jumps aside; the same plans in the same order, so that he can be learned |
 | Simurgh | `src/enemies/simurgh.rs`, `src/enemies/models/simurgh.rs` | boss of chapter 09: three phases, what opens each of them, its model and its flight |
+| Jaguar of the Well | `src/enemies/jaguar.rs`, `src/enemies/cat.rs`, `src/enemies/models/jaguar.rs`, `src/enemies/pillar.rs` | boss of chapter 10, the carriage of every cat, its model, its breakable pillars |
+| company | `src/enemies/pack.rs`, `src/enemies/models/warrior.rs` | stone cubs and masked warriors, and how a group spreads around her |
+| sculptor | `src/enemies/sculpt.rs` | `Clay` (round shapes that melt into each other) and `Statue` (its skin, inlays, beads, petals) for bodies with muscles |
 | falls | `src/enemies/ragdoll.rs` | bodies of people who are beaten, and the weapons they drop |
 | weapons | `Arsenal` in `src/types.rs` | the twin pistols never run out; the blunderbuss is won from the captain, kept in `settings.json`, and its loads in each run |
 | interface | `src/ui/`, `src/input.rs`, `assets/ui/`, `assets/i18n/` | `Ui`, `InputState`: HUD, menus, options, touch, gamepad. `Game::situation` tells the touch buttons what helps right now: `ui/touch.rs` decides which ones there are, `ui/thumbs.rs` what a finger on them means |
@@ -167,6 +170,19 @@ Use `--script "0-108:mv=0,1;0-60:sprint;64:slide;79-105:jump;86:melee"` at check
   player wants it.
 - Command line: `--fullscreen`, `--windowed`, `--size 1600x900` (a window of that size), `--quality low|medium|high|ultra`, `--lang en|es-AR|es-419`. They count as the
   player's latest choice.
+
+## The Jaguar of the Well and its company
+- A level needs four things: `level.boss` (centre and radius of a flat round floor, 16 to 18 m), `level.pillars` (feet of up to six pillars, at
+  least 3 m from the edge), a spawn of `SpawnKind::Jaguar` and an encounter with its zone. The level builds nothing for the pillars:
+  `enemies/pillar.rs` draws them, the world makes them solid and `World::set_rubble` opens the shafts as they fall; the low foot stays. Their
+  pieces only look solid, so they crumble after a few seconds. A new attempt finds them whole.
+- `SpawnKind::Cub` and `SpawnKind::Warrior` are ordinary spawns for groups of three to six. `pack::surround` gives each of them another side of
+  her; the attack tokens still let two strike at once. The mask of a warrior changes with the number of its spawn.
+- What opens what: two parries on the same paw, or the gem on its chest, bring the jaguar to its knees; a pillar in the way of the charge stuns it;
+  the hook pulls it down by its collar while it braces itself; her lamp in its eyes makes it rear up and bare its heart.
+- `cat.rs` poses idol, cubs and the living one alike from a `Carriage`; the paws stay where they are planted.
+- `game/ring.rs` is its arena for tests and `game/hunter.rs` a bot that wins with the buttons of a player.
+  `STUDIO=folder cargo test --lib enemies::studio -- --ignored` writes portraits and every act, `RING=folder cargo test --lib ring::film -- --ignored` a fight.
 
 ## Animals, grass and guards on watch
 - `world/fauna/` moves birds, butterflies and small animals: only for the eye, nothing in the game depends on them.

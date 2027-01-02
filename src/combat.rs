@@ -490,7 +490,7 @@ impl Combat {
             a.distance(p.pos) < YANK_RANGE && view.dot((*a - cam.eye).normalize_or(view)) > 0.35
         });
         let anchor = boss.or(self.hook);
-        self.prompt = anchor.filter(|_| self.yank.is_none()).map(|_| if boss.is_some() { "combat.prompt_yank" } else { "prompt.hook" });
+        self.prompt = anchor.filter(|_| self.yank.is_none()).map(|_| if boss.is_some() { e.yank_prompt() } else { "prompt.hook" });
         let Some(mut y) = self.yank else {
             if let Some(at) = anchor.filter(|_| i.grapple.pressed && p.rope.is_none()) {
                 self.yank = Some(Yank { t: 0.0, at, done: false });

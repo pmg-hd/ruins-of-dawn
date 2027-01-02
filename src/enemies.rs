@@ -1,17 +1,22 @@
 //! Stone temple guardians, the Colossus, and the people and dogs of the harbour: encounters, attack tokens, damage routing, drops and drawing.
 mod bodies;
 mod captain;
+pub mod cat;
 pub mod colossus;
 pub mod forge;
 pub mod guardian;
 pub mod hazards;
 mod hound;
+pub mod jaguar;
 mod nest;
 pub(crate) use nest::Pocket;
 pub mod models;
+mod pack;
+pub mod pillar;
 pub mod ragdoll;
 pub mod raiders;
 pub mod rig;
+pub mod sculpt;
 pub mod senses;
 pub mod simurgh;
 pub mod steer;
@@ -25,7 +30,8 @@ use crate::{
 use colossus::Colossus;
 use guardian::Guardian;
 use hazards::Hazards;
-use models::Models;
+use jaguar::Jaguar;
+use models::{Models, jaguar::Beasts};
 use raiders::Crew;
 use senses::Noise;
 use simurgh::Simurgh;
@@ -143,12 +149,19 @@ pub struct Enemies {
     pub extra: Vec<Target>,
     models: Models,
     crew: Crew,
-    guardians: Vec<Guardian>,
+    pub(crate) guardians: Vec<Guardian>,
     pub(crate) boss: Option<Colossus>,
     pub(crate) bird: Option<Simurgh>,
+    pub(crate) jaguar: Option<Jaguar>,
+    /// Bodies of the buried city.
+    beasts: Beasts,
+    /// Feet of the pillars that the jaguar can bring down, see `Level::pillars`.
+    pub pillars: Vec<Vec3>,
+    /// Her bracer threw its claws aside since the last step.
+    turned_aside: bool,
     /// Her flashlight, if it is on.
     pub torch: Option<Torch>,
-    hazards: Hazards,
+    pub(crate) hazards: Hazards,
     tokens: Tokens,
     drops: Vec<Loot>,
     encounters: Vec<Encounter>,
@@ -180,6 +193,8 @@ impl Enemies {
         if spawns.iter().any(|s| s.kind == SpawnKind::Captain) {
             self.nest.load(gpu, r, false);
         }
+        let any = |k: SpawnKind| spawns.iter().any(|s| s.kind == k);
+        self.beasts.load(gpu, r, any(SpawnKind::Jaguar), any(SpawnKind::Cub), any(SpawnKind::Warrior));
     }
 
     pub(crate) fn load_mixed_nest(&mut self, gpu: &Gpu, r: &mut Renderer) { self.nest.load_mixed_nest(gpu, r); }
@@ -203,6 +218,7 @@ impl Enemies {
     pub(crate) fn prepare(&mut self, w: &World) {
         if self.spawns.len() != w.spawns.len() {
             self.watches = w.watches.clone();
+            self.pillars = w.pillars.clone();
             self.populate(&w.spawns);
         }
     }
@@ -241,6 +257,7 @@ impl Enemies {
                 self.guardians.iter_mut().filter(|g| g.zone == zone).for_each(|g| g.wake(&mut f));
                 self.boss.iter_mut().filter(|b| b.zone == zone).for_each(|b| b.wake(&mut f));
                 self.bird.iter_mut().filter(|b| b.zone == zone).for_each(|b| b.wake(&mut f));
+                self.jaguar.iter_mut().filter(|b| b.zone == zone).for_each(|b| b.wake(&mut f));
             }
         }
         for h in inbox.hits {
@@ -250,12 +267,18 @@ impl Enemies {
                 b.damage(&mut f, &mut self.hazards, h.id - b.id, h.amount, h.at, h.dir);
             } else if let Some(b) = self.bird.as_mut().filter(|b| (b.id..b.id + ID_STEP).contains(&h.id)) {
                 b.damage(&mut f, &mut self.hazards, h.id - b.id, h.amount, h.at, h.dir);
+            } else if let Some(b) = self.jaguar.as_mut().filter(|b| (b.id..b.id + ID_STEP).contains(&h.id)) {
+                b.damage(&mut f, &mut self.hazards, h.id - b.id, h.amount, h.at, h.dir);
             }
+        }
+        if std::mem::take(&mut self.turned_aside) && let Some(b) = &mut self.jaguar {
+            b.parried(&mut f, &mut self.hazards);
         }
         // Without him nobody wants to fight on.
         if self.guardians.iter().any(|g| g.kind == SpawnKind::Captain && g.fell_now()) {
             self.guardians.iter_mut().filter(|g| g.awake()).for_each(|g| g.lose_heart(&mut self.tokens, &mut self.hazards));
         }
+        pack::surround(&mut self.guardians, player);
         let crowd = crowding(&self.guardians);
         for (g, push) in self.guardians.iter_mut().zip(crowd) {
             g.update(&mut f, push, &mut self.tokens, &mut self.hazards);
@@ -268,6 +291,22 @@ impl Enemies {
         }
         if let Some(b) = &mut self.bird {
             b.update(&mut f, &mut self.hazards, self.torch.as_ref());
+        }
+        if let Some(b) = &mut self.jaguar {
+            let litter = |g: &&mut Guardian| g.kind == SpawnKind::Cub && g.zone == b.zone && g.awake();
+            b.litter = self.guardians.iter_mut().filter(litter).count();
+            if matches!(b.mode, jaguar::Mode::Dying) {
+                self.guardians.iter_mut().filter(litter).for_each(|g| g.crumble(&mut f, &mut self.tokens, &mut self.hazards));
+            }
+            b.update(&mut f, &mut self.hazards, self.torch.as_ref());
+            for n in 0..b.calls {
+                // Their ids come after those of the level.
+                let id = (self.spawns.len() as u32 + 1 + n) * ID_STEP;
+                let (pos, yaw) = b.den(f.ph, n);
+                let mut cub = Guardian::new(id, SpawnKind::Cub, b.zone, pos, yaw);
+                cub.wake(&mut f);
+                self.guardians.push(cub);
+            }
         }
         self.hazards.update(&mut f);
         self.drops.retain_mut(|d| d.advance(&mut f));
@@ -290,6 +329,7 @@ impl Enemies {
         self.guardians.clear();
         self.boss = None;
         self.bird = None;
+        self.jaguar = None;
         for (k, s) in self.spawns.iter().enumerate() {
             let cleared = self.encounters.iter().any(|e| e.zone == s.zone && e.cleared.is_some());
             let id = (k as u32 + 1) * ID_STEP;
@@ -297,6 +337,7 @@ impl Enemies {
                 _ if cleared || self.defeated & 1u32.checked_shl(k as u32).unwrap_or(0) != 0 => {}
                 SpawnKind::Colossus => self.boss = Some(Colossus::new(id, s.zone, s.pos, s.yaw)),
                 SpawnKind::Simurgh => self.bird = Some(Simurgh::new(id, s.zone, s.pos, s.yaw)),
+                SpawnKind::Jaguar => self.jaguar = Some(Jaguar::new(id, s.zone, s.pos, s.yaw, &self.pillars)),
                 kind => {
                     let watch = self.watches.iter().find(|(i, _)| *i == k).map(|(_, w)| *w);
                     let mut g = Guardian::new(id, kind, s.zone, s.pos, s.yaw);
@@ -332,7 +373,8 @@ impl Enemies {
     fn close_encounters(&mut self) {
         for e in self.encounters.iter_mut().filter(|e| e.active && e.cleared.is_none()) {
             let standing = self.guardians.iter().any(|g| g.zone == e.zone && g.awake());
-            let boss = self.boss.as_ref().is_some_and(|b| b.zone == e.zone && b.awake()) || self.bird.as_ref().is_some_and(|b| b.zone == e.zone && b.awake());
+            let boss = self.boss.as_ref().is_some_and(|b| b.zone == e.zone && b.awake()) || self.bird.as_ref().is_some_and(|b| b.zone == e.zone && b.awake())
+                || self.jaguar.as_ref().is_some_and(|b| b.zone == e.zone && b.awake());
             if !standing && !boss {
                 e.active = false;
                 e.cleared = Some(self.checkpoint);
@@ -346,7 +388,7 @@ impl Enemies {
             let Event::EnemyDied(id) = e else { continue };
             let Some(g) = self.guardians.iter().find(|g| g.id == *id && matches!(g.mode, guardian::Mode::Dying | guardian::Mode::Flee) && g.t < dt * 1.5) else { continue };
             let last = !self.guardians.iter().any(|o| o.zone == g.zone && o.awake());
-            if g.kind == SpawnKind::Hound && !last {
+            if matches!(g.kind, SpawnKind::Hound | SpawnKind::Cub) && !last {
                 continue;
             }
             if g.kind == SpawnKind::Captain && !self.loads {
@@ -368,9 +410,10 @@ impl Enemies {
     /// an archer or the Colossus would teach the wrong response.
     pub fn closing_in(&self, player: Vec3, ph: &Physics) -> bool {
         self.guardians.iter().any(|g| g.hunting() && g.exposed()
-            && matches!(g.kind, SpawnKind::Sentinel | SpawnKind::Thug | SpawnKind::Hound | SpawnKind::Captain)
+            && matches!(g.kind, SpawnKind::Sentinel | SpawnKind::Thug | SpawnKind::Hound | SpawnKind::Captain | SpawnKind::Cub | SpawnKind::Warrior)
             && g.pos.distance_squared(player) < 5.5 * 5.5 && (g.pos.y - player.y).abs() < 1.5
             && g.clear_swing(ph, player))
+            || self.jaguar.as_ref().is_some_and(|b| b.mode == jaguar::Mode::Stalk)
     }
 
     /// Crown and time to contact for the first visible, blockable blow.
@@ -378,7 +421,7 @@ impl Enemies {
         self.guardians.iter().filter_map(|g| {
             let left = g.incoming(self.player)?;
             g.clear_swing(ph, self.player).then(|| (g.crown(), left))
-        }).min_by(|a, b| a.1.total_cmp(&b.1))
+        }).chain(self.jaguar.iter().filter_map(|b| b.incoming(self.player))).min_by(|a, b| a.1.total_cmp(&b.1))
     }
 
     /// Only the attacker whose weapon met her bracer loses its attack token.
@@ -386,6 +429,7 @@ impl Enemies {
         if let Some(g) = self.guardians.iter_mut().find(|g| g.id == id && g.awake()) {
             g.recoil(&mut self.tokens, &mut self.hazards, dir);
         }
+        self.turned_aside |= self.jaguar.as_ref().is_some_and(|b| b.id == id);
     }
 
     pub fn targets(&self) -> Vec<Target> {
@@ -397,6 +441,9 @@ impl Enemies {
         if let Some(b) = &self.bird {
             b.targets(&mut v);
         }
+        if let Some(b) = &self.jaguar {
+            b.targets(&mut v);
+        }
         v.extend(&self.extra);
         v
     }
@@ -406,7 +453,7 @@ impl Enemies {
     }
     /// Bosses on their feet or wings.
     fn giants(&self) -> usize {
-        self.boss.iter().filter(|b| b.awake()).count() + self.bird.iter().filter(|b| b.awake()).count()
+        self.boss.iter().filter(|b| b.awake()).count() + self.bird.iter().filter(|b| b.awake()).count() + self.jaguar.iter().filter(|b| b.awake()).count()
     }
     /// The air that the boss sets in motion where she stands, metres per second.
     pub fn gale(&self, ph: &Physics) -> Vec3 {
@@ -414,7 +461,11 @@ impl Enemies {
     }
     /// How dark the boss makes the place, 0..1.
     pub fn gloom(&self) -> f32 {
-        self.bird.as_ref().map_or(0.0, Simurgh::gloom)
+        self.bird.as_ref().map_or(0.0, Simurgh::gloom).max(self.jaguar.as_ref().map_or(0.0, Jaguar::gloom))
+    }
+    /// The pillars that the boss has brought down, one bit each.
+    pub fn rubble(&self) -> u32 {
+        self.jaguar.as_ref().map_or(0, Jaguar::rubble)
     }
     #[cfg(test)]
     pub fn on_watch(&self, zone: u32) -> bool {
@@ -435,18 +486,21 @@ impl Enemies {
     pub fn in_combat(&self) -> bool {
         let close = |g: &Guardian| g.hunting() && g.pos.distance(self.player) < 34.0;
         self.guardians.iter().any(close) || self.boss.as_ref().is_some_and(Colossus::fighting) || self.bird.as_ref().is_some_and(Simurgh::fighting)
+            || self.jaguar.as_ref().is_some_and(Jaguar::fighting)
     }
     /// (name as i18n key, health 0..1, phase)
     pub fn boss(&self) -> Option<(&'static str, f32, u8)> {
         let captain = self.guardians.iter().find(|g| g.kind == SpawnKind::Captain && g.hunting());
         let colossus = self.boss.as_ref().filter(|b| b.fighting()).map(|b| ("enemy.colossus", b.health(), b.phase));
         let simurgh = self.bird.as_ref().filter(|b| b.fighting()).map(|b| ("enemy.simurgh", b.health(), b.phase));
-        colossus.or(simurgh).or_else(|| captain.map(|g| ("enemy.captain", g.health(), 1 + u8::from(g.desperate()))))
+        let jaguar = self.jaguar.as_ref().filter(|b| b.fighting()).map(|b| ("enemy.jaguar", b.health(), b.phase));
+        colossus.or(simurgh).or(jaguar).or_else(|| captain.map(|g| ("enemy.captain", g.health(), 1 + u8::from(g.desperate()))))
     }
     /// Whether hitting that target deals extra damage or is the only thing that works right now.
     pub fn is_weak_point(&self, id: u32) -> bool {
         let part = |b: u32| id > b && id < b + ID_STEP;
         self.boss.as_ref().is_some_and(|b| part(b.id)) || self.bird.as_ref().is_some_and(|b| part(b.id))
+            || self.jaguar.as_ref().is_some_and(|b| (b.id + jaguar::part::GEM..=b.id + jaguar::part::HEART).contains(&id))
     }
     /// An attack swept past the player during the last step, whether it hit or not. Feeds the perfect dodge.
     pub fn near_miss(&self) -> bool {
@@ -455,22 +509,45 @@ impl Enemies {
     /// Loose chest plates that the grapple can hook.
     pub fn grapple_anchor(&self) -> Option<Vec3> {
         self.boss.as_ref().and_then(Colossus::anchor).or_else(|| self.bird.as_ref().and_then(Simurgh::anchor))
+            .or_else(|| self.jaguar.as_ref().and_then(Jaguar::anchor)).or_else(|| self.buckler().and_then(Guardian::buckle))
+    }
+    /// The warrior whose shield the hook would take: the closest one that turns it towards her.
+    fn buckler(&self) -> Option<&Guardian> {
+        let near = |g: &&Guardian| g.buckle().is_some() && (2.0..11.0).contains(&g.pos.distance(self.player));
+        self.guardians.iter().filter(near).min_by(|a, b| a.pos.distance_squared(self.player).total_cmp(&b.pos.distance_squared(self.player)))
+    }
+    /// What the button does there, as an i18n key.
+    pub fn yank_prompt(&self) -> &'static str {
+        if self.jaguar.as_ref().and_then(Jaguar::anchor).is_some() {
+            "combat.prompt_collar"
+        } else if self.boss.is_some() || self.bird.is_some() {
+            "combat.prompt_yank"
+        } else {
+            "combat.prompt_buckler"
+        }
     }
     /// Pulls the plates open; does nothing if they are not loose any more.
     pub fn yank(&mut self, ph: &Physics, ev: &mut Vec<Event>) {
         let (player, player_vel) = (self.player, Vec3::ZERO);
+        let giant = self.boss.as_ref().and_then(Colossus::anchor).is_some() || self.bird.as_ref().and_then(Simurgh::anchor).is_some()
+            || self.jaguar.as_ref().and_then(Jaguar::anchor).is_some();
+        let buckler = if giant { None } else { self.buckler().map(|g| g.id) };
         let mut f = Field {
             dt: 0.0, player, player_vel, crouching: false, cover: 0.0, noises: &[], ph, arena: None, ev, near_miss: &mut self.near_miss,
             hints: &mut self.hints,
         };
         self.boss.iter_mut().for_each(|b| b.yank(&mut f));
         self.bird.iter_mut().for_each(|b| b.yank(&mut f));
+        self.jaguar.iter_mut().for_each(|b| b.yank(&mut f, &mut self.hazards));
+        if let Some(g) = self.guardians.iter_mut().find(|g| Some(g.id) == buckler) {
+            g.disarm(&mut f, &mut self.tokens, &mut self.hazards);
+        }
     }
     /// How far a body of that radius standing at `p` has to move to leave the bodies of the others.
     pub fn push_out(&self, p: Vec3, radius: f32) -> Vec3 {
         let boss = self.boss.iter().flat_map(Colossus::columns);
         let bodies = self.guardians.iter().filter(|g| g.exposed() || g.awake()).map(|g| (g.pos, g.radius() * 0.75));
-        boss.chain(self.bird.iter().flat_map(Simurgh::columns)).chain(bodies).fold(Vec3::ZERO, |push, (c, r)| {
+        boss.chain(self.bird.iter().flat_map(Simurgh::columns)).chain(self.jaguar.iter().flat_map(Jaguar::columns)).chain(bodies).fold(Vec3::ZERO, |push, (c, r)| {
             let d = steer::flat(p - c);
             let depth = r + radius - d.length();
             let level = p.y < c.y + r.max(1.2) && p.y > c.y - 3.0;
@@ -596,3 +673,5 @@ mod view;
 mod tests;
 #[cfg(test)]
 mod gallery;
+#[cfg(test)]
+mod studio;

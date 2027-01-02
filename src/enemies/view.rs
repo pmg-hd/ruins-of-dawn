@@ -2,8 +2,11 @@
 use super::{
     Enemies, raiders::flesh, Loot, bodies, colossus::{self, Colossus, piece},
     guardian::{Guardian, Mode},
-    hazards::{Bolt, Hazards, Shape, Wave},
+    hazards::{Bolt, Hazards, Marker, Shape, Wave},
     models::{CRIMSON, Models, Piece, TURQUOISE},
+    jaguar::{self, Jaguar},
+    models::jaguar::{Beasts, MINT, Parts, extra},
+    pack,
     rig::Rig,
     simurgh::{self, Simurgh},
 };
@@ -37,7 +40,7 @@ impl Enemies {
     pub fn draw(&self, f: &mut Frame) {
         self.nest.draw(f);
         for g in self.guardians.iter().filter(|g| g.mode != Mode::Gone && !g.offstage()) {
-            if flesh(g.kind) { self.draw_raider(g, f) } else { draw_guardian(&self.models, g, self.time, f) }
+            if flesh(g.kind) { self.draw_raider(g, f) } else if pack::pack(g.kind) { draw_pack(&self.models, &self.beasts, g, self.time, f) } else { draw_guardian(&self.models, g, self.time, f) }
             draw_mark(&self.models, g, f);
         }
         if let Some(b) = self.boss.as_ref().filter(|b| b.mode != colossus::Mode::Gone) {
@@ -45,6 +48,12 @@ impl Enemies {
         }
         if let Some(b) = self.bird.as_ref().filter(|b| b.mode != simurgh::Mode::Gone) {
             draw_simurgh(&self.models, b, self.time, f);
+        }
+        if !self.pillars.is_empty() {
+            self.beasts.pillars.draw(&self.pillars, self.jaguar.as_ref().map(|b| &b.pillars[..]), f);
+        }
+        if let Some(b) = self.jaguar.as_ref().filter(|b| b.mode != jaguar::Mode::Gone) {
+            draw_jaguar(&self.models, &self.beasts, b, self.time, f);
         }
         draw_hazards(&self.models, &self.hazards, self.time, f);
         for d in &self.drops {
@@ -146,6 +155,227 @@ fn draw_guardian(m: &Models, g: &Guardian, time: f32, f: &mut Frame) {
     } else if g.kind == SpawnKind::Brute {
         let back = core.point(vec3(0.0, 0.14, -0.62));
         glow(f, back, 0.8, color, 0.5 + 0.2 * (time * 4.0).sin());
+    }
+}
+
+/// Bodies of which a kind may leave some piece out.
+fn draw_parts(f: &mut Frame, rig: &Rig, parts: &Parts, tint: Vec3, mood: impl Fn(usize) -> usize, flash: f32, dissolve: f32) {
+    for (k, p) in parts.iter().enumerate().filter_map(|(k, p)| p.as_ref().map(|p| (k, p))) {
+        f.draws.push(Draw { flash, dissolve, tint: tint.extend(1.0), ..Draw::new(p[mood(k)], rig.joint(k).mat()) });
+    }
+}
+
+/// Cubs and warriors of the buried city.
+fn draw_pack(m: &Models, b: &Beasts, g: &Guardian, time: f32, f: &mut Frame) {
+    let cub = g.kind == SpawnKind::Cub;
+    let parts = if cub { &b.cub } else { &b.warriors[(g.id / super::ID_STEP) as usize % 2] };
+    let charge = g.charge();
+    let (tone, _) = mood(charge > 0.0 || g.mode == Mode::Engage);
+    let color = if tone == 1 { CRIMSON } else { MINT };
+    let dissolve = g.dissolve();
+    draw_parts(f, &g.rig, parts, Vec3::ONE, |_| tone, g.flash * 0.2, dissolve);
+    if let Some((dir, k)) = g.cutting() {
+        draw_cut(m, g.pos + Vec3::Y * 1.15, g.yaw, dir, 1.85, k, f);
+    }
+    let core = g.rig.joint(0);
+    match g.mode {
+        Mode::Dormant => return glow(f, g.pos + Vec3::Y * 0.4, 0.45, MINT, 0.14 + 0.07 * (time * 1.4 + g.id as f32).sin()),
+        Mode::Dying => return glow(f, core.pos, 1.0, MINT, 0.5 * (1.0 - dissolve)),
+        _ => {}
+    }
+    if cub {
+        let head = g.rig.joint(crate::enemies::cat::piece::HEAD);
+        for s in [-1.0, 1.0] {
+            glow(f, head.point(vec3(0.20 * s, 0.158, 0.69) * 0.43), 0.085 + 0.10 * charge, color, 0.6);
+        }
+        if charge > 0.0 {
+            f.lights.push(PointLight { pos: head.pos + yaw_dir(g.yaw) * 0.4, color: color * 0.5 * charge, radius: 2.5 });
+        }
+        if let Some(k) = g.leaping() {
+            streaks(f, &[g.rig.joint(pack_paw(0)).pos, g.rig.joint(pack_paw(1)).pos], g.velocity(), 0.35 * (1.0 - k));
+        }
+        return;
+    }
+    let chest = core.point(vec3(0.0, 0.02, 0.19));
+    glow(f, chest, 0.24 + 0.18 * charge, color, 0.30 + 0.3 * charge);
+    f.lights.push(PointLight { pos: chest + yaw_dir(g.yaw) * 0.5, color: color * (0.16 + 0.4 * charge), radius: 2.6 + charge });
+    if g.attack != bodies::Attack::Bash && charge > 0.5 {
+        let k = (charge - 0.5) * 2.0;
+        sprite(f, Sprite::Star, g.blade_tip(), 0.16 + 0.3 * k, time * 5.0, CRIMSON.lerp(Vec3::ONE, 0.5).extend(k));
+    }
+}
+fn pack_paw(k: usize) -> usize {
+    crate::enemies::cat::piece::PAW + k
+}
+/// Lines of air behind what flies.
+fn streaks(f: &mut Frame, from: &[Vec3], vel: Vec3, alpha: f32) {
+    for p in from {
+        beam(f, *p, *p - vel * 0.12, 0.10, CRIMSON.lerp(Vec3::ONE, 0.55).extend(alpha));
+    }
+}
+
+fn draw_jaguar(m: &Models, beasts: &Beasts, b: &Jaguar, time: f32, f: &mut Frame) {
+    use crate::enemies::cat::piece::*;
+    use jaguar::Mode as Act;
+    let charge = b.charge();
+    let (rage, open) = (charge > 0.0, b.heart_open() || b.kneels());
+    let asleep = b.mode == Act::Dormant;
+    let tone = |k: usize| usize::from(!asleep && (rage || b.heart_open() && k == extra::HEART || b.kneels() && k == extra::GEM));
+    // The dark drinks the colours of the stone, never the light of its eyes.
+    let dim = Vec3::splat(1.0 - 0.90 * b.veil);
+    if b.mode == Act::Dying && b.t > jaguar::BLAST + 2.2 {
+        // The pieces sink into light.
+        let k = ((b.t - jaguar::BLAST - 2.2) / 2.5).min(1.0);
+        if k < 1.0 {
+            draw_parts(f, &b.rig, &beasts.idol, Vec3::ONE, |_| 0, 0.0, k);
+        }
+    } else {
+        let near: &[usize] = match b.struck {
+            jaguar::part::HEAD => &[HEAD, JAW],
+            jaguar::part::GEM | jaguar::part::HEART => &[extra::GEM, extra::HEART, extra::COLLAR],
+            jaguar::part::FLANK => &[HIPS, THIGH, THIGH + 1, LOINS],
+            _ => &[CHEST, UPPER, UPPER + 1],
+        };
+        draw_parts(f, &b.rig, &beasts.idol, dim, tone, 0.0, 0.0);
+        let from = f.draws.len() - beasts.idol.iter().flatten().count();
+        for (d, k) in f.draws[from..].iter_mut().zip((0..beasts.idol.len()).filter(|k| beasts.idol[*k].is_some())) {
+            // In the dark even a little white would look like grey paint.
+            d.flash = b.flash * (1.0 - 1.2 * b.gloom()).max(0.0) * if near.contains(&k) { 0.16 } else { 0.02 };
+        }
+    }
+    if let Some((spirit, living)) = b.spirit.as_ref().zip(beasts.living.as_ref()) {
+        living.draw(&spirit.pose, spirit.presence, f);
+        let at = spirit.pos + Vec3::Y * 0.5;
+        f.lights.push(PointLight { pos: at + Vec3::Y * 0.5, color: vec3(1.1, 0.75, 0.35) * 0.9 * spirit.presence, radius: 5.0 });
+        glow(f, at + Vec3::Y * 0.3, 0.8, vec3(1.0, 0.75, 0.35), 0.16 * spirit.presence);
+        return;
+    }
+    draw_jets(&beasts.spouts, b, time, f);
+    if asleep {
+        return glow(f, b.rig.joint(extra::GEM).pos, 0.5, MINT, 0.16 + 0.08 * (time * 1.3).sin());
+    }
+    let color = if rage { CRIMSON } else { MINT };
+    let head = b.rig.joint(HEAD);
+    let bright = b.veil.max(b.dazzled);
+    for s in [-1.0, 1.0] {
+        let eye = head.point(vec3(0.215 * s, 0.158, 0.72) * crate::enemies::cat::IDOL.head);
+        glow(f, eye, 0.17 + 0.16 * charge + 0.16 * bright + 0.9 * b.dazzled, color.lerp(Vec3::ONE, b.dazzled), 0.55 + 0.35 * bright);
+    }
+    let gem = b.rig.joint(extra::GEM).point(Vec3::Z * 0.12);
+    let shown = 1.0 - b.veil;
+    glow(f, gem, 0.55 + 0.45 * charge, color, (0.26 + 0.3 * charge) * shown);
+    f.lights.push(PointLight { pos: gem + yaw_dir(b.yaw) * 0.5, color: color * (0.3 + 0.5 * charge) * shown, radius: 5.0 });
+    if open {
+        let at = if b.heart_open() { b.rig.joint(extra::HEART).pos } else { head.point(vec3(0.0, 0.28, 0.35)) };
+        let k = simurgh::pulse(time);
+        glow(f, at, 0.95 + 0.25 * k, CRIMSON, 0.34);
+        sprite(f, Sprite::Ring, at, 0.8 + 0.35 * k, 0.0, CRIMSON.lerp(Vec3::ONE, 0.4).extend(0.9 - 0.5 * k));
+    }
+    if let Some(a) = b.anchor() {
+        let k = (time * 1.6).fract();
+        sprite(f, Sprite::Ring, a, 0.6, 0.0, vec4(0.6, 1.0, 1.0, 1.0));
+        sprite(f, Sprite::Ring, a, 0.6 + 2.0 * (1.0 - k), 0.0, vec4(0.4, 1.0, 1.0, k));
+        sprite(f, Sprite::Star, a, 0.9, time, vec4(0.6, 1.0, 1.0, 0.9));
+    }
+    // The paw that is about to strike.
+    if b.mode == Act::Claws && charge > 0.45 && b.clawing().is_none() {
+        let k = (charge - 0.45) / 0.55;
+        sprite(f, Sprite::Star, b.claw_tip(b.striking()), 0.35 + 0.55 * k, time * 5.0, CRIMSON.lerp(Vec3::ONE, 0.5).extend(k));
+    }
+    if let Some((paw, k)) = b.clawing() {
+        // Four claws, four lines.
+        let dir = if paw == 0 { 1.0 } else { -1.0 };
+        for n in 0..3 {
+            draw_cut(m, b.pos + yaw_dir(b.yaw) * 1.1 + Vec3::Y * (0.75 + 0.32 * n as f32), b.yaw, dir, 2.75, k, f);
+        }
+    }
+    if let Some((k, side)) = b.sweeping() {
+        draw_cut(m, b.pos - yaw_dir(b.yaw) * 1.4 + Vec3::Y * 0.75, b.yaw + std::f32::consts::PI, side, jaguar::TAIL_REACH, k, f);
+    }
+    if let Some(t) = jaguar::tail_mark(b) {
+        draw_marker(m, &t, time, f);
+    }
+    if b.airborne_now() || b.mode == Act::Charge {
+        let paws = [b.rig.joint(PAW).pos, b.rig.joint(PAW + 1).pos, b.rig.joint(FOOT).pos, b.rig.joint(FOOT + 1).pos];
+        streaks(f, &paws, yaw_dir(b.yaw) * 14.0, 0.5);
+    }
+    if let Some((from, dir, long)) = b.lane() {
+        strip(f, from, dir, long, 1.15, (b.t / 0.5).min(1.0), b.t, CRIMSON);
+    }
+    if b.mode == Act::Dying {
+        let k = (b.t / jaguar::BLAST).min(1.0);
+        let chest = b.rig.joint(LOINS).pos;
+        glow(f, chest + Vec3::Y * (0.3 + 0.9 * k), 1.0 + 1.1 * k, vec3(1.0, 0.85, 0.5), 0.7 * k);
+        f.lights.push(PointLight { pos: chest, color: vec3(1.6, 1.2, 0.6) * k, radius: 12.0 });
+        for n in 0..9u32 {
+            let h = |j: u32| super::forge::hash(n * 11 + j);
+            if k > 0.25 + 0.6 * h(1) {
+                let dir = (yaw_dir(h(2) * std::f32::consts::TAU) + Vec3::Y * (0.25 + h(3))).normalize();
+                beam(f, chest + dir * 0.4, chest + dir * (2.0 + 2.5 * k), 0.10 + 0.14 * k, vec4(1.0, 0.86, 0.5, 0.55));
+            }
+        }
+    }
+}
+
+/// Warning on the floor for what comes in a line.
+fn strip(f: &mut Frame, from: Vec3, dir: Vec3, long: f32, half: f32, appear: f32, t: f32, color: Vec3) {
+    let side = Vec3::Y.cross(dir) * half;
+    let up = Vec3::Y * 0.10;
+    for s in [-1.0, 1.0] {
+        beam(f, from + side * s + up, from + side * s + dir * long + up, 0.11, color.lerp(Vec3::ONE, 0.25).extend(0.75 * appear));
+    }
+    // Chevrons that run where it will go.
+    let count = (long / 1.5) as i32;
+    for k in 0..count {
+        let u = (k as f32 + (t * 2.2).fract()) * 1.5;
+        if u > long {
+            continue;
+        }
+        let fade = appear * (u / 1.5).min(1.0) * ((long - u) / 1.5).clamp(0.0, 1.0);
+        let tip = from + dir * u + up;
+        for s in [-1.0, 1.0] {
+            beam(f, tip, tip + side * s * 0.72 - dir * 0.62, 0.13, color.lerp(Vec3::ONE, 0.15).extend(0.62 * fade));
+        }
+    }
+}
+
+/// Water on its way: cracks that shine, then a wall of spray.
+fn draw_jets(spouts: &[MeshId], b: &Jaguar, time: f32, f: &mut Frame) {
+    const WATER: Vec3 = Vec3::new(0.35, 0.85, 1.0);
+    for j in &b.jets {
+        if j.t < jaguar::JET_WARNING {
+            let k = j.t / jaguar::JET_WARNING;
+            strip(f, j.at, j.dir, j.long, jaguar::JET_WIDE, (k * 5.0).min(1.0), j.t, WATER.lerp(CRIMSON, 0.55 * k));
+            for n in 0..(j.long * 1.6) as u32 {
+                let h = |i: u32| super::forge::hash(n * 17 + i + (time * 3.0) as u32 * 31);
+                if h(0) < k {
+                    let at = j.at + j.dir * (n as f32 / 1.6) + Vec3::Y.cross(j.dir) * (h(1) - 0.5) * 1.2 + Vec3::Y * 0.2 * (0.3 + h(2));
+                    f.particles.push(Particle { pos: at, size: 0.05 + 0.05 * k, rot: 0.0, color: vec4(0.8, 0.95, 1.0, 0.8 * k), sprite: Sprite::Spark, additive: true, stretch: Vec3::Y * 0.28 * k });
+                }
+            }
+        }
+        let Some((tail, head)) = j.front() else { continue };
+        let mut u = (tail / 0.72).ceil() * 0.72;
+        let mut n = (tail / 0.72).ceil() as u32;
+        while u < head {
+            let h = |i: u32| super::forge::hash(n * 23 + i);
+            // Each spring rises fast and falls back.
+            let age = ((j.t - jaguar::JET_WARNING - u / jaguar::JET_SPEED) / jaguar::JET_STAY).clamp(0.0, 1.0);
+            let high = (age * std::f32::consts::PI).sin().max(0.0).powf(0.6);
+            let side = Vec3::Y.cross(j.dir);
+            let at = j.at + j.dir * u + side * (h(2) - 0.5) * 0.7;
+            let size = vec3(0.95 + 0.35 * h(3), (0.92 + 0.45 * h(1)) * high, 0.95 + 0.35 * h(4)) * vec3(1.0 - 0.3 * age, 1.0, 1.0 - 0.3 * age);
+            if let Some(m) = spouts.get(n as usize % spouts.len().max(1)).filter(|_| high > 0.05) {
+                let lean = Quat::from_rotation_arc(Vec3::Y, (Vec3::Y + side * (h(5) - 0.5) * 0.5 + j.dir * (h(6) - 0.2) * 0.3).normalize());
+                f.draws.push(Draw::new(*m, Mat4::from_scale_rotation_translation(size, lean * Quat::from_rotation_y(h(7) * 6.3 + time * 2.0), at)));
+            }
+            // Spray that hangs over it.
+            let top = at + Vec3::Y * 1.9 * size.y;
+            f.particles.push(Particle { pos: top, size: 0.5 + 0.4 * h(8), rot: h(9) * 6.0 + time, color: vec4(0.95, 0.99, 1.0, 0.34 * (1.0 - age)), sprite: Sprite::Smoke, additive: false, stretch: Vec3::ZERO });
+            f.particles.push(Particle { pos: top + side * (h(10) - 0.5) * 1.2, size: 0.05, rot: 0.0, color: vec4(0.9, 1.0, 1.0, 0.9 * (1.0 - age)), sprite: Sprite::Spark, additive: true, stretch: Vec3::Y * (0.35 - 0.7 * age) });
+            u += 0.72;
+            n += 1;
+        }
     }
 }
 
@@ -316,19 +546,7 @@ fn draw_simurgh(m: &Models, b: &Simurgh, time: f32, f: &mut Frame) {
 }
 
 fn draw_hazards(m: &Models, h: &Hazards, time: f32, f: &mut Frame) {
-    for k in &h.markers {
-        let mesh = if k.shape == Shape::Circle { m.disc } else { m.sector };
-        let lift = Vec3::Y * 0.07;
-        let spin = if k.shape == Shape::Circle { time * 0.3 } else { k.yaw };
-        let put = |r: f32, y: f32| Mat4::from_scale_rotation_translation(vec3(r, 1.0, r), Quat::from_rotation_y(spin), k.center + lift + Vec3::Y * y);
-        let grow = (k.t / k.time).min(1.0);
-        let appear = (k.t * 6.0).min(1.0);
-        let mut rim = Draw::new(mesh, put(k.radius, 0.0));
-        rim.tint.w = 0.75 * appear;
-        let mut fill = Draw::new(mesh, put(k.radius * grow, 0.02));
-        fill.tint.w = 0.55 + 0.45 * grow * grow;
-        f.draws.extend([rim, fill]);
-    }
+    h.markers.iter().for_each(|k| draw_marker(m, k, time, f));
     for w in &h.waves {
         draw_wave(m, w, f);
     }
@@ -339,6 +557,20 @@ fn draw_hazards(m: &Models, h: &Hazards, time: f32, f: &mut Frame) {
         f.draws.push(Draw::new(m.boulder, Mat4::from_scale_rotation_translation(Vec3::splat(b.radius), b.rot, b.pos)));
         glow(f, b.pos, b.radius * 2.4, CRIMSON, 0.3);
     }
+}
+
+fn draw_marker(m: &Models, k: &Marker, time: f32, f: &mut Frame) {
+    let mesh = if k.shape == Shape::Circle { m.disc } else { m.sector };
+    let lift = Vec3::Y * 0.07;
+    let spin = if k.shape == Shape::Circle { time * 0.3 } else { k.yaw };
+    let put = |r: f32, y: f32| Mat4::from_scale_rotation_translation(vec3(r, 1.0, r), Quat::from_rotation_y(spin), k.center + lift + Vec3::Y * y);
+    let grow = (k.t / k.time).min(1.0);
+    let appear = (k.t * 6.0).min(1.0);
+    let mut rim = Draw::new(mesh, put(k.radius, 0.0));
+    rim.tint.w = 0.75 * appear;
+    let mut fill = Draw::new(mesh, put(k.radius * grow, 0.02));
+    fill.tint.w = 0.55 + 0.45 * grow * grow;
+    f.draws.extend([rim, fill]);
 }
 
 fn draw_wave(m: &Models, w: &Wave, f: &mut Frame) {

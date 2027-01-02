@@ -489,7 +489,12 @@ fn voyage(chapter:Chapter, sheet:&str) {
                     let out = (p.pos - centre).with_y(0.);
                     wish = (Vec3::Y.cross(out.normalize_or(Vec3::X)) - out.normalize_or_zero() * (out.length() - 7.5) * 0.4).normalize_or_zero();
                 }
-                if let Some(t) = nearest {
+                if let Some(o) = super::hunter::hunt(&g, n, super::hunter::Skill::ALL) {
+                    // The company of the buried city has its own answers.
+                    (wish, sight, jump) = (o.wish, o.sight, o.jump);
+                    (fire, guard, strike, lamp, grapple) = (o.fire, o.guard, o.melee, o.lamp, o.grapple);
+                    fired += 1;
+                } else if let Some(t) = nearest {
                     face = (t.pos - p.pos).with_y(0.).normalize_or_zero();
                     fire = !guard;
                     strike = (has("boss") || has("horde")) && fire && (g.combat.can_burst(p.state) || g.combat.counter > 0.);

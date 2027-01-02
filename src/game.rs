@@ -11,6 +11,10 @@ mod torch;
 #[cfg(test)]
 mod stairs;
 #[cfg(test)]
+mod hunter;
+#[cfg(test)]
+mod ring;
+#[cfg(test)]
 mod voyage;
 
 pub const STEP: f32 = 1.0 / 60.0;
@@ -107,8 +111,13 @@ fn pairs<T>(old: &[T], new: &[T], same: impl Fn(&T, &T) -> bool, mut f: impl FnM
 
 impl Game {
     pub fn new(gpu: &Gpu, r: &mut Renderer, chapter: Chapter) -> Self {
+        Self::with_level(gpu, r, crate::world::level::build(chapter))
+    }
+    /// The same with a level that somebody else built.
+    pub(crate) fn with_level(gpu: &Gpu, r: &mut Renderer, level: crate::world::level::build::Level) -> Self {
+        let chapter = level.chapter;
         let mut ph = Physics::new();
-        let world = World::new(gpu, r, &mut ph, chapter);
+        let world = World::with_level(gpu, r, &mut ph, level);
         ph.step(STEP);
         let c = world.checkpoints[0];
         let mut ui = Ui::new(gpu, r);
@@ -556,6 +565,7 @@ impl Game {
             }
         }
         self.enemies.update(STEP, self.player.pos, &self.world, &self.ph, ev);
+        self.world.set_rubble(self.enemies.rubble(), &mut self.ph);
         // Block only direct weapon strikes. Spikes, gunfire and shockwaves still hurt.
         let hits: Vec<_> = ev.iter().filter_map(|e| match *e {
             Event::HurtPlayer { amount, from, melee } => Some((amount, from, melee)),

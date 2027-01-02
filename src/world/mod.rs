@@ -87,6 +87,12 @@ pub enum SpawnKind {
     Captain,
     /// Guard dog.
     Hound,
+    /// Stone cub of the jaguar: comes in groups and leaps at her flanks.
+    Cub,
+    /// Painted guardian of the buried city, with club, round shield and the mask of a jaguar or an eagle.
+    Warrior,
+    /// The Jaguar of the Well. Its arena is `Level::boss`, the pillars that it can bring down `Level::pillars`.
+    Jaguar,
 }
 #[derive(Clone, Copy, Debug)]
 pub struct Spawn {
@@ -144,6 +150,9 @@ pub struct World {
     pub objective: &'static str,
     pub boss_center: Vec3,
     pub boss_radius: f32,
+    /// Feet of the pillars that the boss can bring down. Their stone stands as long as `set_rubble` does not say otherwise.
+    pub pillars: Vec<Vec3>,
+    pillar_cols: Vec<ColId>,
     /// Kaia, as of this step.
     pub guest: Presence,
     pub(crate) home: level::home::Visit,
@@ -163,8 +172,11 @@ fn closest(places: impl Iterator<Item = Vec3>, to: Vec3) -> Option<Vec3> {
 
 impl World {
     pub fn new(gpu: &Gpu, r: &mut Renderer, ph: &mut Physics, chapter: Chapter) -> Self {
+        Self::with_level(gpu, r, ph, level::build(chapter))
+    }
+    pub fn with_level(gpu: &Gpu, r: &mut Renderer, ph: &mut Physics, level: Level) -> Self {
         // Uploading takes the lawns out of the level, and the animals choose their homes among the flowers.
-        let mut w = Self::from_level(level::build(chapter), ph);
+        let mut w = Self::from_level(level, ph);
         w.scene = level::scene::Scene::upload(gpu, r, &mut w.level);
         w.fauna.upload(gpu, r);
         w
@@ -196,6 +208,11 @@ impl World {
             camera_hints: level.camera_hints.clone(),
             boss_center: level.boss.0,
             boss_radius: level.boss.1,
+            pillar_cols: level.pillars.iter().map(|at| {
+                crate::enemies::pillar::foot(*at, ph);
+                crate::enemies::pillar::solid(*at, ph)
+            }).collect(),
+            pillars: level.pillars.clone(),
             state: puzzles::State::new(&level),
             water: water::Water::new(&level),
             fauna: fauna::Fauna::new(&level, ph),
@@ -221,6 +238,12 @@ impl World {
     pub fn hear(&mut self, events: &[Event]) {
         self.cover.hear(events, self.guest.pos);
         self.fauna.hear(events);
+    }
+    /// Keeps the stone of the pillars in step with the fight: one bit for each that fell. Every step, so that a new attempt finds them whole.
+    pub fn set_rubble(&self, fallen: u32, ph: &mut Physics) {
+        for (k, col) in self.pillar_cols.iter().enumerate() {
+            ph.set_enabled(*col, fallen >> k & 1 == 0);
+        }
     }
     pub fn use_item(&mut self, id: u32, events: &mut Vec<Event>) {
         self.activate(id, events);
