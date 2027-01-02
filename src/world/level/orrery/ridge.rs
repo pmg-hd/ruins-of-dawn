@@ -333,6 +333,14 @@ fn hoop(b: &mut Builder, p: Vec3, r: f32, edge: f32, mat: Mat) {
     let mut rim = Buf::default();
     rim.tube(&pts, edge, edge, 8);
     b.mesh_hull(&rim, Surface::Stone);
+    // The surface alone is hollow: whoever drops onto a thick rim at the wrong angle would stand inside it.
+    if edge > 0.2 {
+        for i in 0..16 {
+            let a = TAU * i as f32 / 16.;
+            let at = p + (X * a.cos() + Y * a.sin()) * r;
+            b.hull_at(Frame3 { at, rot: Quat::from_rotation_z(a) }, vec3(edge * 0.68, r * 0.2, edge * 0.68), Surface::Stone);
+        }
+    }
     b.buf(mat, p).append(&rim, Mat4::IDENTITY);
 }
 

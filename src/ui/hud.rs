@@ -430,7 +430,7 @@ impl HudState {
             p.with_alpha((ttl * 4.0).min(1.0), |p| {
                 let c = left + vec2(54.0, 0.0);
                 p.glow(c, vec2(126.0, 54.0), theme::ABYSS.with_w(0.76));
-                let pop = 1.0 + 0.24 * ramp(ttl, 1.45, 0.20);
+                let pop = 1.0 + 0.24 * ramp(ttl, crate::combat::CHAIN_TIME - 0.20, 0.20);
                 let count = format!("{}×", h.chain);
                 let style = display(34.0 * pop).color(theme::GOLD_BRIGHT).shadow(0.96);
                 let at = left + vec2(8.0 + p.fonts.width(&style, &count), 2.0);
@@ -439,6 +439,16 @@ impl HudState {
                 let start = left + vec2(0.0, 23.0);
                 p.capsule(start, start + vec2(109.0, 0.0), 3.5, theme::NIGHT);
                 p.capsule(start, start + vec2(109.0 * ttl / crate::combat::CHAIN_TIME, 0.0), 3.5, theme::GOLD);
+                // What the count has earned her: a fist and a boot that fill with light.
+                let ready = h.earned >= 1.0;
+                let glow = if ready { 0.75 + 0.25 * (self.time * 7.0).sin() } else { 0.0 };
+                for (k, action) in [Action::Melee, Action::Kick].into_iter().enumerate() {
+                    let c = vec2(at.x + p.fonts.width(&sans(17.0), t("ui.hud.combo")) + 23.0 + 31.0 * k as f32, left.y + 1.0);
+                    if ready { p.glow(c, Vec2::splat(28.0), theme::GOLD.with_w(0.6 * glow)) }
+                    let part = ((h.earned * 2.0) - k as f32).clamp(0.0, 1.0);
+                    let color = if ready { theme::GOLD_BRIGHT } else { theme::MIST.lerp(theme::GOLD, part) };
+                    p.with_alpha(0.35 + 0.65 * part, |p| icons::pictogram(p, c, 13.5, action, color));
+                }
             });
         }
         if h.counter > 0.0 {

@@ -152,9 +152,9 @@ fn hint_controls(key: &str) -> &'static [Icon] {
         _ if key.starts_with("hint.touch.") => &[],
         "dive" => &[Do(Crouch), Do(Jump)],
         "shimmy" => &[Move],
-        "ledge" | "ledge_jump" | "platforms" | "pole" | "vines" | "wave" => &[Do(Jump)],
-        "push" | "reset" | "slippery" => &[Do(Interact)],
-        "shoot" | "boss" | "wrist" | "heart" | "cores" => &[Do(Aim), Do(Fire)],
+        "ledge" | "ledge_jump" | "pole" | "vines" => &[Do(Jump)],
+        "push" | "slippery" => &[Do(Interact)],
+        "shoot" => &[Do(Aim), Do(Fire)],
         "focus" => &[Do(Aim), Do(Melee)],
         "heat" => &[Do(Melee)],
         "tear" => &[Do(Grapple)],
@@ -369,7 +369,7 @@ mod tests {
             [Icon::Do(Action::Dodge)]
         );
         assert_eq!(hint_controls("combat.hint_heat"), [Icon::Do(Action::Melee)]);
-        assert!(hint_controls("hint.block_climb").is_empty());
+        assert!(hint_controls("hint.nothing").is_empty());
     }
 
     /// With only the useful buttons on screen, a hint must not show a control that is not there.
@@ -390,5 +390,57 @@ mod tests {
         }
         assert!(hint_controls("hint.touch.slippery").is_empty());
         assert!(hint_controls("hint.touch.focus").is_empty());
+    }
+
+    /// Everything that may pop up without being asked for. It names a button and what it does, once, when she can use it for the first time.
+    /// What to do with a place, a riddle or an enemy is for the player to find out: see the thirteenth pillar in docs/campaign/Pillars.md.
+    /// Before adding a line here, let the world say it: with light, a sound, a movement.
+    const TAUGHT: [&str; 21] = [
+        // The prologue.
+        "hint.move",
+        "hint.jump",
+        "hint.ledge",
+        "hint.ledge_jump",
+        "hint.shimmy",
+        "hint.slippery",
+        "hint.vines",
+        "hint.grapple",
+        "hint.pole",
+        "hint.push",
+        "hint.shoot",
+        "hint.dodge",
+        // New abilities, wherever they come up first.
+        "hint.dive",
+        "stealth.crouch",
+        "combat.hint_guard",
+        "combat.hint_cover",
+        "combat.hint_heat",
+        "combat.hint_dodge",
+        "combat.hint_focus",
+        "combat.hint_blunderbuss",
+        // The one exception: what hangs loose on a giant can be torn off.
+        "combat.hint_tear",
+    ];
+
+    #[test]
+    fn nothing_tells_her_what_to_do_unless_she_asks() {
+        use crate::{chapter::Chapter, world::{UseKind, level::{self, build::Action}}};
+        let mut asked = vec![];
+        for chapter in Chapter::ALL {
+            let level = level::build(chapter);
+            asked.extend(level.usables.iter().filter_map(|u| match u.kind { UseKind::Inscription(k) => Some(k), _ => None }));
+            for t in &level.triggers {
+                if let Action::Hint(k) = t.act {
+                    assert!(TAUGHT.contains(&k), "{chapter:?}: {k} comes up by itself");
+                }
+            }
+        }
+        // Every text of this kind is one of those, its version for other controls, or something she reads.
+        let other = |k: &str| k == "hint.pad.dive" || TOUCH_HINTS.iter().any(|(own, touch)| *touch == k && TAUGHT.contains(own));
+        let odd: Vec<_> = i18n::keys()
+            .filter(|k| ["hint.", "combat.hint", "stealth."].iter().any(|p| k.starts_with(p)))
+            .filter(|k| !TAUGHT.contains(k) && !other(k) && !asked.contains(k))
+            .collect();
+        assert!(odd.is_empty(), "nobody asked for {odd:?}");
     }
 }

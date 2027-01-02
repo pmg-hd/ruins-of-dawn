@@ -17,7 +17,11 @@ use crate::{
 };
 use std::f32::consts::{FRAC_PI_2, TAU};
 
+mod blows;
+mod moves;
 pub mod rip;
+pub use blows::{CHAIN_TIME, EARNED, Peril};
+pub use moves::{MIRROR, Move};
 use rip::Rip;
 
 pub const SHOT_DAMAGE: f32 = 10.0;
@@ -60,48 +64,10 @@ const LEAD_FAR: (f32, f32) = (20.0, 3.0);
 /// Powder.
 const FLASH: Vec3 = Vec3::new(1.0, 0.70, 0.32);
 
-struct Kick {
-    contact: f32,
-    /// Earliest moment the next kick can start.
-    chain: f32,
-    end: f32,
-    damage: f32,
-    reach: f32,
-}
-pub const CHAIN_TIME: f32 = 1.65;
-
-fn arc_width(step:usize)->f32{[1.2, 1.2, 2.2, 1.35, 1.1, 1.0][step]}
-const COUNTER: usize = 3;
-const SWEEP: usize = 4;
-const FLYING: usize = 5;
-// The first four are stationary strikes. The last two have continuous contact.
-const COMBO: [Kick; 6] = [
-    Kick { contact: 0.17, chain: 0.32, end: 0.44, damage: 18.0, reach: 1.7 },
-    Kick { contact: 0.23, chain: 0.40, end: 0.50, damage: 20.0, reach: 1.8 },
-    Kick { contact: 0.38, chain: 0.54, end: 0.54, damage: 44.0, reach: 2.1 },
-    Kick { contact: 0.15, chain: 0.34, end: 0.49, damage: 48.0, reach: 2.0 },
-    Kick { contact: 0.08, chain: 0.24, end: 0.39, damage: 22.0, reach: 1.2 },
-    Kick { contact: 0.10, chain: 0.43, end: 0.34, damage: 36.0, reach: 1.45 },
-];
-
-/// How far from the surface of an enemy she still steps in to connect.
-const STEP_IN: f32 = 3.4;
-/// Within this the step of a kick is sure to connect; the second value applies while `near` is already on, so that it does not flicker.
-const KICKABLE: [f32; 2] = [2.4, 2.7];
-
 /// How far the hook flies at something that can be torn off, and how close to the middle of the view that has to be.
 const RIP_RANGE: f32 = 26.0;
 const FOE_VIEW: f32 = 0.35;
 
-#[derive(Clone, Copy, Debug)]
-struct Melee {
-    step: usize,
-    t: f32,
-    landed: bool,
-    queued: bool,
-    /// Where the kick goes.
-    yaw: f32,
-}
 #[derive(Clone, Copy, Debug)]
 struct Tracer {
     /// A ball of the blunderbuss.
@@ -115,7 +81,7 @@ struct Tracer {
 struct Crescent {
     center: Vec3,
     yaw: f32,
-    step: usize,
+    mv: Move,
     t: f32,
 }
 
@@ -144,7 +110,7 @@ pub struct Combat {
     pub prompt: Option<&'static str>,
     /// The pistols are in her hands, not in the holsters. The animation decides: see `Animator::armed`.
     pub armed: bool,
-    /// A kick would land now. On touch screens it decides what a tap on the attack button does.
+    /// A punch would land now. On touch screens it decides what a tap on the attack button does.
     pub near: bool,
 
     /// What can be shot besides enemies, and the place the hook could pull at now. `Game` fills them in.
@@ -152,6 +118,9 @@ pub struct Combat {
     /// Middle and radius of what can be broken, while there is nobody to fight: the crosshair helps a little.
     pub loose: Vec<(Vec3, f32)>,
     pub hook: Option<Vec3>,
+    /// What hangs or stands in the yard of her house to be hit, and what she must not leap into.
+    pub props: Vec<Target>,
+    pub perils: Vec<Peril>,
     /// The hook has just pulled there.
     pub tugged: Option<Vec3>,
 
@@ -173,9 +142,11 @@ pub struct Combat {
     since_aim: f32,
     /// Target locked before the aim button was released.
     last_locked: Option<u32>,
-    melee: Option<Melee>,
-    buffer: f32,
-    swept: Vec<u32>,
+    flow: blows::Flow,
+    /// Opponent whose blow she has raised her guard to, from whatever side, and how long that holds.
+    met: Option<u32>,
+    met_t: f32,
+    met_yaw: f32,
     pub counter: f32,
     /// Opponent whose weapon was just turned aside.
     parried: Option<u32>,
@@ -207,7 +178,8 @@ impl Combat {
         self.perfect_dodge(p, e, ev);
         self.start_burst(i, p, ev);
         self.choose(i, p, ev);
-        self.kick(dt, i, p, cam, e, ph, ev);
+        self.meet(i, p, e, ph);
+        self.strike(dt, i, p, cam, e, ph, ev);
         self.tear_off(dt, i, p, cam, e, ph, ev);
         self.take_aim(dt, i, p, cam, e, ph);
         self.shoot(i, p, e, ph, ev);
@@ -218,9 +190,10 @@ impl Combat {
         self.time += dt;
         self.counter = (self.counter - dt).max(0.0);
         if self.counter == 0.0 { self.parried = None }
-        self.buffer = (self.buffer - dt).max(0.0);
+        self.met_t -= dt;
+        if self.met_t <= 0.0 { self.met = None }
         self.chain_time = (self.chain_time - dt).max(0.0);
-        if self.chain_time == 0.0 { self.chain = 0; }
+        if self.chain_time == 0.0 { self.lose_count() }
         self.fired = false;
         self.next_shot -= dt;
         self.since_shot += dt;
@@ -241,13 +214,15 @@ impl Combat {
         self.rope_t = if p.rope.is_some() { self.rope_t + dt } else { 0.0 };
     }
     fn lower(&mut self) {
-        (self.aim, self.locked, self.melee, self.rip, self.prompt) = (None, None, None, None, None);
+        (self.aim, self.locked, self.rip, self.prompt) = (None, None, None, None);
+        self.flow.now = None;
         (self.hold, self.near) = (0.0, false);
     }
 
     /// Stone bodies are solid: slides the player out of them without crossing walls.
     fn keep_apart(&self, p: &mut Player, e: &Enemies, ph: &Physics) {
         let on_foot = matches!(p.state, MoveState::Ground | MoveState::Land | MoveState::Melee | MoveState::Haul | MoveState::Guard | MoveState::Cover | MoveState::AirKick | MoveState::Slide | MoveState::Dodge | MoveState::Hurt | MoveState::Fall | MoveState::Jump);
+        if self.leaping() { return }
         let push = e.push_out(p.pos, 0.3).clamp_length_max(0.14);
         if on_foot && push.length() > 1e-3 {
             p.pos = ph.move_capsule(p.pos, 0.3, if p.crouching { crate::player::CROUCH_HEIGHT } else { crate::player::HEIGHT }, push, p.on_ground()).pos;
@@ -295,7 +270,7 @@ impl Combat {
         self.counter == 0.0 && self.focus >= 1.0 && self.burst <= 0.0 && can_shoot(s)
     }
     fn start_burst(&mut self, i: &Input, p: &Player, ev: &mut Vec<Event>) {
-        if !(self.can_burst(p.state) && i.aim.held && i.melee.pressed) {
+        if !(self.can_burst(p.state) && i.aim.held && (i.melee.pressed || i.kick.pressed)) {
             return;
         }
         self.burst = BURST_TIME;
@@ -311,12 +286,9 @@ impl Combat {
 
     pub fn reset_actions(&mut self) {
         self.lower();
-        self.chain = 0;
-        self.chain_time = 0.0;
+        self.quiet_blows();
         self.counter = 0.0;
         self.parried = None;
-        self.buffer = 0.0;
-        self.swept.clear();
         self.crescents.clear();
         self.tracers.clear();
         self.flash = [0.0; 2];
@@ -330,10 +302,15 @@ impl Combat {
         // The off hand covers the opening of a counter against a second
         // frontal blade. Shots, attacks from behind and the recovery are open.
         let covered = p.state == MoveState::Melee && p.on_ground() && (from - p.pos).dot(yaw_dir(p.yaw)) > 0.0
-            && self.melee.is_some_and(|m| m.step == COUNTER && m.t <= COMBO[COUNTER].contact);
-        if let Some(id) = melee && let Some(perfect) = (if covered { Some(false) } else { p.intercept(from) }) {
+            && self.flow.now.is_some_and(|m| m.mv == Move::Counter && m.t <= Move::Counter.blow().contact());
+        let met = melee.is_some_and(|id| self.meets(p, id));
+        let faced = if met { p.pos + yaw_dir(p.yaw) } else { from };
+        if let Some(id) = melee && let Some(perfect) = (if covered { Some(false) } else { p.intercept(faced) }) {
             let dir = flat(from - p.pos).normalize_or(yaw_dir(p.yaw));
             let at = p.chest() + dir * 0.42 + Vec3::Y * 0.12;
+            // She knows how to do it.
+            self.hinted |= 16;
+            ev.push(Event::Unhint("combat.hint_guard"));
             ev.extend([
                 Event::Burst(Burst::Sparkle, at, -dir),
                 Event::Sfx(Sfx::EnemyHit, at),
@@ -349,134 +326,14 @@ impl Combat {
             return;
         }
         p.hurt(amount, from, ev);
-        self.chain = 0;
-        self.chain_time = 0.0;
+        self.quiet_blows();
         self.counter = 0.0;
         self.parried = None;
-        self.buffer = 0.0;
     }
 
-    /// One buffered press per link. Direction is sampled again at each step, so
-    /// a second opponent can be picked mid-combo without moving the camera.
-    #[allow(clippy::too_many_arguments)]
-    fn kick(&mut self, dt: f32, i: &Input, p: &mut Player, cam: &Camera, e: &Enemies, ph: &Physics, ev: &mut Vec<Event>) {
-        use MoveState::*;
-        let wish = kick_wish(i, p, cam);
-        let on_foot = matches!(p.state, Ground | Land | Melee | Guard | Slide | Cover);
-        self.near = on_foot && kick_target(p, wish, e, ph, KICKABLE[self.near as usize], None).is_some();
+    fn teach(&mut self, on_foot: bool, p: &Player, e: &Enemies, ph: &Physics, ev: &mut Vec<Event>) {
         if self.hinted & 16 == 0 && on_foot && e.closing_in(p.pos, ph) { self.hint_once(16, "combat.hint_guard", ev); }
         if p.prompt == Some("prompt.cover") { self.hint_once(32, "combat.hint_cover", ev) }
-        let pressed = i.melee.pressed && self.burst <= 0.0;
-        if pressed { self.buffer = 0.17 }
-        if p.state != Melee { self.melee = None }
-        if let Some(mut m) = self.melee {
-            m.t += dt;
-            m.queued |= pressed;
-            self.buffer = 0.0;
-            let k = &COMBO[m.step];
-            p.yaw = turn_towards(p.yaw, m.yaw, 16.0 * dt);
-            if m.t >= k.contact && !m.landed {
-                m.landed = true;
-                self.connect(m.step, m.yaw, p, e, ph, ev);
-            }
-            self.melee = Some(m);
-            if m.queued && m.t >= k.chain && p.on_ground() {
-                self.start_kick(if m.step >= 2 { 0 } else { m.step + 1 }, wish, p, e, ph, ev);
-            } else if m.t >= k.end {
-                self.melee = None;
-                p.state = if p.on_ground() { Ground } else { Fall };
-            }
-            return;
-        }
-
-        if !matches!(p.state, Slide | AirKick) { self.swept.clear(); }
-        if matches!(p.state, Slide | AirKick) {
-            let step = if p.state == Slide { SWEEP } else { FLYING };
-            let k = &COMBO[step];
-            // A moving heel may cross several enemies, but never damages one twice.
-            if (k.contact..k.end).contains(&p.t) {
-                if p.t - dt < k.contact { ev.push(Event::Sfx(Sfx::MeleeSwing, p.chest())); }
-                self.connect(step, p.yaw, p, e, ph, ev);
-            }
-            if pressed { self.buffer = if step == SWEEP { 0.34 } else { 0.40 }; }
-        }
-        if self.buffer <= 0.0 || i.guard.pressed || i.jump.pressed || i.slide.pressed || i.dodge.pressed { return }
-        if p.can_air_kick() {
-            let dir = kick_target(p, wish, e, ph, STEP_IN, None).map_or(wish, |t| flat(t.pos - p.pos).normalize_or(wish));
-            self.swept.clear();
-            self.buffer = 0.0;
-            p.air_kick(dir);
-        } else if p.can_strike() || (p.state == Slide && p.t >= 0.24 && p.on_ground()) {
-            if p.crouching && !ph.capsule_free(p.pos, crate::player::RADIUS * 0.9, crate::player::HEIGHT) { return }
-            p.crouching = false;
-            let step = if self.counter > 0.0 { COUNTER } else { 0 };
-            // A neutral counter returns to the attacker even after recoil.
-            // Giving a direction lets the player choose a different threat.
-            if i.mv.length() > 0.3 { self.parried = None; }
-            self.counter = 0.0;
-            self.start_kick(step, wish, p, e, ph, ev);
-            self.parried = None;
-        }
-    }
-
-    fn start_kick(&mut self, step: usize, wish: Vec3, p: &mut Player, e: &Enemies, ph: &Physics, ev: &mut Vec<Event>) {
-        // Steps in just enough to connect. The player brakes at 14 m/s2, hence the root.
-        let (dir, gap) = kick_target(p, wish, e, ph, STEP_IN, self.parried).map_or((wish, 0.35), |t| {
-            let d = flat(t.pos - p.pos);
-            (d.normalize_or(wish), (d.length() - t.radius - 0.75).clamp(0.0, 2.2))
-        });
-        self.buffer = 0.0;
-        self.swept.clear();
-        p.state = MoveState::Melee;
-        p.anim.combo = step as u8;
-        p.vel = dir * (28.0 * gap).sqrt();
-        self.melee = Some(Melee { step, t: 0.0, landed: false, queued: false, yaw: dir_yaw(dir) });
-        ev.push(Event::Sfx(Sfx::MeleeSwing, p.chest()));
-    }
-
-    /// Non-hostile practice props use the same contact frame, reach and arc
-    /// as the live combo. A buffered button or a missed swing has no impact.
-    pub(crate) fn contact(&self, at:Vec3, half:f32) -> Option<Vec3> {
-        let hit = self.crescents.last().filter(|c| c.t == 0.0)?;
-        let delta = at - hit.center;
-        let front = yaw_dir(hit.yaw);
-        let near = delta.y.abs() < 0.846 && flat(delta).length() - half < COMBO[hit.step].reach;
-        (near && angle_diff(hit.yaw,dir_yaw(flat(delta))).abs() < arc_width(hit.step))
-            .then_some(front * (1.28 + COMBO[hit.step].damage * 0.027))
-    }
-
-    fn connect(&mut self, step: usize, yaw: f32, p: &Player, e: &Enemies, ph: &Physics, ev: &mut Vec<Event>) {
-        let k = &COMBO[step];
-        let moving = matches!(step, SWEEP | FLYING);
-        let center = p.pos + Vec3::Y * [0.95, 1.15, 0.9, 1.26, 0.24, 0.79][step];
-        if !moving || (p.t - k.contact) < crate::game::STEP {
-            self.crescents.push(Crescent { center, yaw, step, t: 0.0 });
-        }
-        let front = yaw_dir(yaw);
-        let width = arc_width(step);
-        let mut hits = 0;
-        for t in e.targets() {
-            let d = flat(t.pos - p.pos);
-            let vertical = if moving { (center.y - t.pos.y).abs() < 0.78 + t.radius } else { level_with(p, &t) };
-            if !vertical || d.length() - t.radius >= k.reach || angle_diff(yaw, dir_yaw(d)).abs() >= width
-                || (moving && self.swept.contains(&t.id)) || !visible(ph, center, t.pos) { continue }
-            if moving { self.swept.push(t.id) }
-            hits += 1;
-            let dir = d.normalize_or(front);
-            let at = t.pos - dir * t.radius * 0.8;
-            ev.push(Event::HitEnemy { id: t.id, amount: k.damage, at, dir });
-            ev.push(Event::Burst(Burst::Slash, at, front));
-        }
-        if hits > 0 {
-            self.chain = self.chain.saturating_add(hits);
-            self.chain_time = CHAIN_TIME;
-            let heavy = matches!(step, 2 | COUNTER | FLYING);
-            ev.extend([
-                Event::Sfx(Sfx::MeleeHit, center + front), Event::SlowMo(if heavy { 0.12 } else { 0.05 }),
-                Event::Shake(if heavy { 0.29 } else { 0.12 }), Event::Rumble(0.4, 0.1),
-            ]);
-            self.gain_focus(0.07, ev);
-        }
     }
 
     // ---------- Aim ----------
@@ -490,6 +347,11 @@ impl Combat {
     fn take_aim(&mut self, dt: f32, i: &Input, p: &Player, cam: &Camera, e: &Enemies, ph: &Physics) {
         if let Some(r) = self.rip.filter(Rip::busy) {
             self.aim = r.aim();
+            return;
+        }
+        if p.state == MoveState::Melee && self.point_blank() {
+            let at = self.focus_of_blow().and_then(|id| e.targets().into_iter().find(|t| t.id == id));
+            self.aim = at.map(|t| t.pos);
             return;
         }
         if !can_shoot(p.state) {
@@ -611,7 +473,8 @@ impl Combat {
             return;
         }
         if wish == Weapon::Blunderbuss && p.arms.loads == 0 {
-            return self.hint_once(8, "combat.hint_empty", ev);
+            ev.push(Event::Sfx(Sfx::Tick, p.chest()));
+            return;
         }
         p.arms.weapon = wish;
         self.next_shot = self.next_shot.max(0.3);
@@ -673,9 +536,6 @@ impl Combat {
             self.gain_focus(0.05, ev);
         }
         ev.extend([Event::Sfx(Sfx::Blunderbuss, from), Event::Burst(Burst::Dust, from + dir * 0.4, dir), Event::Shake(0.16), Event::Rumble(0.7, 0.16)]);
-        if p.arms.loads == 0 {
-            self.hint_once(8, "combat.hint_empty", ev);
-        }
     }
 
     // ---------- Shots ----------
@@ -698,6 +558,11 @@ impl Combat {
             // Nothing left in it: back to the pistols, which never fail her.
             return self.take_out(Weapon::Pistols, p, ev);
         }
+        self.fire_pistol(aim, 1.0, p, e, ph, ev);
+    }
+
+    /// One shot of one hand; the hands alternate.
+    fn fire_pistol(&mut self, aim: Vec3, force: f32, p: &Player, e: &Enemies, ph: &Physics, ev: &mut Vec<Event>) {
         let burst = self.burst > 0.0;
         self.next_shot = if burst { BURST_CADENCE } else { CADENCE };
         self.since_shot = 0.0;
@@ -716,7 +581,7 @@ impl Combat {
         let shot = trace(from, dir, &self.in_sight(e), ph);
         self.tracers.push(Tracer { lead: false, hand: self.hand, end: shot.end, t: 0.0 });
         if let Some(id) = shot.target {
-            let amount = SHOT_DAMAGE * if burst { BURST_DAMAGE } else { 1.0 };
+            let amount = force * SHOT_DAMAGE * if burst { BURST_DAMAGE } else { 1.0 };
             ev.push(Event::HitEnemy { id, amount, at: shot.end, dir });
             ev.push(Event::Sfx(Sfx::ShotHit, shot.end));
             self.gain_focus(0.012, ev);
@@ -736,24 +601,6 @@ impl Combat {
     }
 }
 
-/// Where she would kick: the way the player pushes, or else the way she faces.
-fn kick_wish(i: &Input, p: &Player, cam: &Camera) -> Vec3 {
-    let fwd = flat(cam.target - cam.eye).normalize_or(yaw_dir(p.yaw));
-    let stick = fwd * i.mv.y + fwd.cross(Vec3::Y) * i.mv.x;
-    if stick.length() > 0.3 { stick.normalize() } else { yaw_dir(p.yaw) }
-}
-/// Favour the direction of the stick, then the shortest step into reach.
-fn kick_target(p: &Player, wish: Vec3, e: &Enemies, ph: &Physics, reach: f32, preferred: Option<u32>) -> Option<Target> {
-    let away = |t: &Target| flat(t.pos - p.pos);
-    let cost = |t: &Target| {
-        if preferred == Some(t.id) { return -1.0 }
-        let d = away(t);
-        d.length() - t.radius + 1.65 * (1.0 - wish.dot(d.normalize_or_zero()))
-    };
-    e.targets().into_iter().filter(|t| level_with(p, t) && away(t).length() - t.radius < reach)
-        .filter(|t| angle_diff(dir_yaw(wish), dir_yaw(away(t))).abs() < 1.7 && visible(ph, p.chest(), t.pos))
-        .min_by(|a, b| cost(a).total_cmp(&cost(b)))
-}
 /// Neither too high nor too low for a kick.
 fn level_with(p: &Player, t: &Target) -> bool {
     (t.pos.y - p.chest().y).abs() < 1.1 + t.radius
@@ -939,9 +786,8 @@ impl Combat {
 
     fn draw_crescent(&self, c: &Crescent, f: &mut Frame) {
         let k = c.t / 0.22;
-        // Rising, roundhouse, heel, counter, low sweep and flying kick.
-        let (tilt, spin, size) = [(-62.0f32, 0.3f32, 1.08), (30.0, 1.0, 1.25), (-20.0, -1.0, 1.5),
-            (27.0, -1.0, 1.26), (4.0, 1.0, 1.18), (-35.0, 1.0, 1.18)][c.step];
+        let (tilt, spin, size) = c.mv.blow().trail;
+        if size <= 0.0 { return }
         let sweep = spin * (k * 1.6 - 0.7);
         let rot = Quat::from_rotation_y(c.yaw + sweep) * Quat::from_rotation_z(tilt.to_radians());
         let flip = if spin < 0.0 { -1.0 } else { 1.0 };
@@ -1126,6 +972,8 @@ fn hook(f: &mut Forge) {
 }
 
 #[cfg(test)]
+mod trials;
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::{
@@ -1135,15 +983,15 @@ mod tests {
     use std::f32::consts::PI;
 
     /// Player at the origin looking to +Z on a flat floor, with sleeping or awake guardians in front.
-    struct Range {
-        c: Combat,
-        p: Player,
-        e: Enemies,
-        ph: Physics,
-        cam: Camera,
+    pub struct Range {
+        pub c: Combat,
+        pub p: Player,
+        pub e: Enemies,
+        pub ph: Physics,
+        pub cam: Camera,
     }
     impl Range {
-        fn new(spawns: &[(SpawnKind, f32, f32)]) -> Self {
+        pub fn new(spawns: &[(SpawnKind, f32, f32)]) -> Self {
             let mut ph = Physics::new();
             ph.add_box(vec3(0.0, -1.0, 0.0), vec3(40.0, 1.0, 40.0), Quat::IDENTITY, Surface::Stone);
             ph.step(STEP);
@@ -1170,13 +1018,13 @@ mod tests {
             self.c.update(STEP, i, &mut self.p, &self.cam, &mut self.e, &self.ph, &mut ev);
             ev
         }
-        fn play(&mut self, i: &Input) -> Vec<Event> {
+        pub fn play(&mut self, i: &Input) -> Vec<Event> {
             let mut ev = self.step(i);
             self.p.update(STEP, i, 0.0, self.c.aim, &mut crate::world::World::default(), &mut self.ph, &mut ev);
             ev
         }
 
-        fn spar(&mut self, i: &Input) -> Vec<Event> {
+        pub fn spar(&mut self, i: &Input) -> Vec<Event> {
             let mut ev = self.play(i);
             self.e.simulate(STEP, self.p.pos, None, &self.ph, &mut ev);
             for event in ev.clone() {
@@ -1191,10 +1039,10 @@ mod tests {
             (0..frames).flat_map(|_| self.step(i)).collect()
         }
     }
-    const HELD: Btn = Btn { held: true, pressed: false, released: false };
-    const TAP: Btn = Btn { held: true, pressed: true, released: false };
+    pub const HELD: Btn = Btn { held: true, pressed: false, released: false };
+    pub const TAP: Btn = Btn { held: true, pressed: true, released: false };
 
-    fn hits(ev: &[Event]) -> Vec<(u32, f32)> {
+    pub fn hits(ev: &[Event]) -> Vec<(u32, f32)> {
         ev.iter().filter_map(|e| if let Event::HitEnemy { id, amount, .. } = e { Some((*id, *amount)) } else { None }).collect()
     }
 
@@ -1339,9 +1187,9 @@ mod tests {
         }
     }
 
-    /// The attack button of touch screens promises a kick exactly when `near` is on.
+    /// The attack button of touch screens promises a blow exactly when `near` is on.
     #[test]
-    fn a_kick_lands_whenever_one_is_offered() {
+    fn a_blow_lands_whenever_one_is_offered() {
         let mut offered = 0;
         for (kind, z) in [(SpawnKind::Sentinel, 9.0), (SpawnKind::Brute, 9.0), (SpawnKind::Archer, 9.0), (SpawnKind::Colossus, 12.0)] {
             for (gap, around) in [(0.8, 0.0), (1.6, 0.0), (2.3, 0.0), (2.6, 0.0), (3.2, 0.0), (1.5, 1.4), (1.5, 3.0), (2.3, -1.2)] {
@@ -1354,8 +1202,9 @@ mod tests {
                 assert!(!near || (gap < 2.7 && around < 1.7), "{kind:?} {gap} {around}");
                 offered += near as u32;
                 let mut ev = r.step(&Input { melee: TAP, ..Default::default() });
-                for _ in 0..20 {
-                    // What `Player` does with the speed of a kick.
+                // A cartwheel to the side comes before the blow.
+                for _ in 0..50 {
+                    // What `Player` does with the speed of a blow.
                     r.p.pos += r.p.vel * STEP;
                     r.p.vel -= r.p.vel.clamp_length_max(14.0 * STEP);
                     ev.extend(r.step(&Input::default()));
@@ -1382,16 +1231,16 @@ mod tests {
         let mut ev = vec![];
         let mut steps = vec![];
         for n in 0..100 {
-            ev.extend(r.step(&Input { melee: if n % 12 == 0 && n < 60 { TAP } else { Btn::default() }, ..Default::default() }));
+            ev.extend(r.step(&Input { kick: if n % 12 == 0 && n < 60 { TAP } else { Btn::default() }, ..Default::default() }));
             if r.p.state == MoveState::Melee {
                 steps.push(r.p.anim.combo);
             }
         }
         steps.dedup();
-        assert_eq!(steps[..3], [0, 1, 2]);
+        assert_eq!(steps[..3], [Move::Rise, Move::Round, Move::Heel].map(|m| m as u8));
         let damage: Vec<f32> = hits(&ev).iter().map(|h| h.1).collect();
         assert!(damage.len() >= 3 && damage[0] < damage[1] && damage[1] < damage[2], "{damage:?}");
-        assert!(ev.iter().any(|e| matches!(e, Event::SlowMo(_))));
+        assert!(ev.iter().any(|e| matches!(e, Event::HitStop(_))));
     }
 
     #[test]
@@ -1413,7 +1262,7 @@ mod tests {
             if r.p.state == MoveState::Melee { swings.push(r.p.anim.combo) }
         }
         swings.dedup();
-        assert_eq!(swings, vec![COUNTER as u8, 0]);
+        assert_eq!(swings, [Move::Counter as u8, Move::Cross as u8]);
         assert!(r.c.counter == 0.0 && r.c.chain >= 1 && r.p.hp == 1.0);
     }
 
@@ -1428,14 +1277,14 @@ mod tests {
             let mut ev = r.play(&Input { guard: TAP, ..Default::default() });
             r.c.receive(&mut r.p, &mut r.e, 0.25, left.pos, Some(left.id), &mut ev);
             r.play(&Input { melee: TAP, mv: if redirect { vec2(-0.75, 0.75) } else { Vec2::ZERO }, ..Default::default() });
-            let strike = r.c.melee.unwrap();
-            assert_eq!(strike.step, COUNTER);
+            let strike = r.c.flow.now.unwrap();
+            assert_eq!(strike.mv, Move::Counter);
             assert_eq!(strike.yaw > 0.0, redirect);
             r.c.receive(&mut r.p, &mut r.e, 0.25, right.pos, Some(right.id), &mut ev);
             assert_eq!(r.p.hp, 1.0);
             for _ in 0..13 { ev.extend(r.play(&Input::default())); }
             let target = if redirect { right } else { left };
-            assert!(hits(&ev).contains(&(target.id, COMBO[COUNTER].damage)));
+            assert!(hits(&ev).contains(&(target.id, Move::Counter.blow().damage)));
             r.c.receive(&mut r.p, &mut r.e, 0.25, right.pos, Some(right.id), &mut ev);
             assert!(r.p.hp < 1.0 && r.c.chain == 0);
         }
@@ -1468,16 +1317,16 @@ mod tests {
         r.p.pos.z = z - 3.5;
         let mut ev = r.play(&Input { slide: TAP, ..Default::default() });
         for n in 0..34 {
-            ev.extend(r.play(&Input { melee: if n == 6 { TAP } else { Btn::default() }, ..Default::default() }));
+            ev.extend(r.play(&Input { kick: if n == 6 { TAP } else { Btn::default() }, ..Default::default() }));
         }
         let landed = hits(&ev);
-        let swept: Vec<_> = landed.iter().filter(|h| h.1 == COMBO[SWEEP].damage).collect();
+        let swept: Vec<_> = landed.iter().filter(|h| h.1 == Move::Slide.blow().damage).collect();
         assert_eq!(swept.len(), 2, "{landed:?}");
         assert_ne!(swept[0].0, swept[1].0);
-        assert!(landed.iter().any(|h| h.1 == COMBO[0].damage), "{landed:?}");
+        assert!(landed.iter().any(|h| h.1 == Move::Rise.blow().damage), "{landed:?}");
         assert_eq!(r.c.chain as usize, landed.len());
         assert!(!r.p.crouching);
-        r.run(105, &Input::default());
+        r.run(125, &Input::default());
         assert_eq!(r.c.chain, 0);
     }
 
@@ -1490,13 +1339,13 @@ mod tests {
         let mut launches = 0;
         for n in 0..80 {
             let air = r.p.state == MoveState::AirKick;
-            ev.extend(r.play(&Input { jump: HELD, melee: if n % 5 == 0 { TAP } else { Btn::default() }, ..Default::default() }));
+            ev.extend(r.play(&Input { jump: HELD, kick: if n % 5 == 0 { TAP } else { Btn::default() }, ..Default::default() }));
             if !air && r.p.state == MoveState::AirKick { launches += 1 }
         }
         let landed = hits(&ev);
         assert_eq!(launches, 1);
         assert!(r.p.on_ground());
-        assert_eq!(landed.iter().filter(|h| h.1 == COMBO[FLYING].damage).count(), 1, "{landed:?}");
+        assert_eq!(landed.iter().filter(|h| h.1 == Move::Flying.blow().damage).count(), 1, "{landed:?}");
     }
 
     #[test]
@@ -1511,6 +1360,20 @@ mod tests {
             }
             assert_eq!(hints, usize::from(melee), "{kind:?}");
         }
+    }
+
+    #[test]
+    fn whoever_has_turned_a_blow_aside_is_not_told_how() {
+        let mut r = Range::new(&[(SpawnKind::Sentinel, 0.0, 4.8)]);
+        let mut log = vec![];
+        for _ in 0..600 {
+            let guard = r.e.incoming(&r.ph).is_some_and(|(_, left)| left < 0.1);
+            log.extend(r.spar(&Input { guard: if guard { TAP } else { Btn::default() }, ..Default::default() }));
+            if log.iter().any(|e| matches!(e, Event::Unhint("combat.hint_guard"))) { break }
+        }
+        assert!(log.iter().any(|e| matches!(e, Event::Unhint("combat.hint_guard"))));
+        assert_eq!(r.p.hp, 1.0);
+        for _ in 0..600 { assert!(!r.spar(&Input::default()).iter().any(|e| matches!(e, Event::Hint("combat.hint_guard")))) }
     }
 
     #[test]

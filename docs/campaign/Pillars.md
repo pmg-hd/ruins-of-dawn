@@ -18,7 +18,7 @@ On 2 January 2027 Pablo finished The Hanging Rain in **12:08**, without having p
 
 Before handing over any level, go through these seven and say for each what in the level answers it.
 
-## The twelve pillars
+## The thirteen pillars
 
 ### 1. Different kinds of play, not a string of puzzles
 
@@ -39,6 +39,7 @@ The prologue promises it with its guardian. Every level keeps the promise.
 - **The relic comes after the boss, never before.** What she came for is taken from, behind or because of the beaten guardian. Lifting it is the quiet moment that ends the level, and the departure follows.
 - It belongs to the place and was announced: a shadow, a roar, a claw mark, an empty nest.
 - It has three phases, each of which asks for another skill of hers. At least one weak moment is opened with the rope, the lamp or the arena itself, never only with bullets.
+- **The reward comes after the boss.** The bird, the cat or the giant holds it, or holds shut what leads to it: nobody sees the relic within reach before the fight, and nobody leaves without it. Let its end *show* the way to it. In the observatory the chains lower the relic into the nest once the bird is free.
 - Every attack shows for at least half a second before it lands and has an answer. A checkpoint stands at the door and the fight starts again in seconds.
 - Its end changes the place: the weather breaks, the way out opens, the sun comes up. Animals are set free, not slaughtered.
 
@@ -93,7 +94,7 @@ A third of the mechanisms and half of the secrets answer to something else. `Lev
 - Kaia does not comment on a solution, and no hint appears because time has passed. Outside the prologue a control is explained once, the first time the game ever needs it.
 - A puzzle asks for one real inference. If trying the handles at random solves it within a minute, it is not a puzzle yet.
 
-Nothing tells the answer before she is near it. A mark is seen from the place where it is answered, and it is never lost for lack of ammunition.
+No text tells the answer, near or far. What can be hit or pulled stirs with a tick and a glint when she is close, and gold leaf catches any light that brushes past it. A mark is seen from the place where it is answered, and it is never lost for lack of ammunition.
 
 ### 7. Parkour like the classics
 
@@ -126,6 +127,23 @@ The controller replay knows all answers, aims perfectly and never looks around. 
 
 The replay can only reject a level. That a level is long enough is shown by people.
 
+### 13. Nobody tells the player what to do
+
+Finding out is the game. A line that gives it away is the yellow paint of other games.
+
+**The rule.** A text may come up by itself only if it teaches *a button and what it does*, once, when she can use it for the first time. That is mostly the prologue, and elsewhere the first guard, the first cover, the first dive.
+
+| Stays | Goes |
+|---|---|
+| the controls, once | what to do with a place: light this, shoot that, out of reach but not out of range |
+| what the player asks for with the interact button: inscriptions, notes, signs | what to do with an enemy: the lens opens, he hides in the dark, get behind a pillar |
+| lines of the story that solve nothing | lines she says that name the next step |
+| an objective that names the goal | an objective that names the method |
+
+- Where a mechanic cannot be read without its text, **the world says it**: an animation, a sound, a light, a glint in the lamp, a mark that rattles near her, an enemy that flinches. The Simurgh cries and turns its head away from her lamp long before the lamp matters. Delaying or rewording a popup does not count.
+- The one exception: after a while, a light tip that loose plates of a giant can be torn off.
+- `nothing_tells_her_what_to_do_unless_she_asks` in `src/ui/dialogue.rs` holds the list of texts that may come up by themselves. A new one needs a good reason and a line there.
+
 ## Plants
 
 - No clump is used as decoration on a bare floor. A plant grows out of earth, a crack, a pot or water, and the ground around it shows it.
@@ -144,6 +162,17 @@ Today eight of the ten numbered chapters (01, 03 to 08 and 10) are guarded by th
 - **They are alive.** They have something to do when nobody is there, they turn their heads, call, limp, hesitate, and animals behave like their kind. A hit shows where it landed.
 - **They differ.** A rebuilt level brings at least one local kind and one local habit of a known one, and three different roles in its big fight, such as one who holds, one who flushes her out and one who shoots from above. Do not put the same pair of guards in two neighbouring scenes.
 - A stretch of three minutes without any threat is a decision, like the quiet stretch of pillar 1. A single guard every few rooms is neither.
+
+### Crowds for her fists
+
+Punches, kicks and leaps only pay when several are around her. A big fight is made for them as well as for the pistols.
+
+- Six to ten on their feet at once, mostly sentinels or thugs, in an open round of 14 m or more without low ceilings. One or two archers or a brute ask for another plan, not more.
+- Something to use: an edge without a rail on part of the rim, a wall to send somebody against, a step to come down from. Never an edge behind every landing.
+- At most two attack at once, and the warning over the head comes first. Do not add attackers to make it harder: mix in a shield.
+- Nobody is told the chains. A place may ask for one: a row of shields for the palms, a bridge for the side kick.
+
+The rose of chapter 09 is the first. To be filled when their turn comes: the clock court and the root hall of the Court, the tree of the wadi, the wharf of Marenza, the guard room of the temple, the great court of the castle and the terraces of chapter 10.
 
 ## Two families of pictures
 

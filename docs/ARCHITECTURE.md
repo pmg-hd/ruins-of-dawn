@@ -165,9 +165,55 @@ The latch belongs to the player. A respawn clears it. The HUD reads the same sta
   0.82 s counter window. The first instant of the return strike still covers the front. Holding guard blocks later
   blows for 24% each. Release guard for recovery. Only direct strikes carry a melee attacker ID.
 - Stamina refills over three seconds after a 0.70 s delay. Exhaustion clears at 40%.
-- `Combat` queues one press per swing and checks the line of sight at impact. Slide and air kick track each
-  opponent hit during the move. An airborne kick keeps vertical velocity and respects gravity and fall damage.
-  Hit count expires after 1.65 s without a hit or when Kaia takes damage.
+- Slide and air kick track each opponent hit during the move. An airborne kick keeps vertical velocity and respects gravity and
+  fall damage.
+
+### Fists and feet
+`combat/moves.rs` is the table: what each blow is, when it lands and what it does (`Blow`), and which one follows which (`TREE`).
+`combat/blows.rs` decides when she throws it, at whom and how she gets there. The clips are drawn in `brawl()` of `tools/build_anims.py`; their
+moments of contact have to match `Blow::beats`. `AnimInput::combo` is the number of the `Move`, with `MIRROR` for the other side.
+
+| Chain | Ending | What it is for |
+|---|---|---|
+| P P P P | Uppercut | Throws one into the air |
+| P P P K, K P P K | Side kick | Sends it into the others, against a wall or off a ledge |
+| P P K | Sweep | Takes the feet from everybody around her |
+| P K P | Both palms | Through a shield |
+| P K K | Axe kick | Nails one to the floor |
+| K K K | Heel spin | Wide, turns them round |
+| K K P | Back fist | Wide and dazing, the quick one |
+| K P K | Flash kick | Launches, and takes her out of the crowd |
+| A pause, then P or K | Hammer, axe kick | Heavy; the hammer shakes all who stand near |
+| Shot inside a chain | Point blank | Two shots, or the blunderbuss, and the chain goes on |
+| P + K after ten hits | Tempest | Three turns through the whole crowd |
+
+Out of a dodge come the elbow and the sweep, out of a slide the uppercut, in the air the kick and the dive, and the first blow at
+somebody far away is a leap, a slide under a shield, a cartwheel to the side or a roll to whoever is behind her. Somebody on the floor
+gets the hammer or the axe kick at once; those on their feet are chosen first.
+
+- **Whom.** `choose_target` asks the stick first and the distance second. Without a push the whole circle is open as soon as a chain runs.
+  The reach grows from 5.4 to 7.2 m with the hit counter. A leap follows its target until the blow lands.
+- **Never over an edge.** `way_ahead` walks the way in steps of 0.22 m: floor within a step, room for her body, and none of `Combat::perils`
+  (spikes and deep water, from `World::perils`). Too short a way gives an ordinary step, cut off in front of the edge. `Player::melee` stops
+  the swing of any blow at an edge as well.
+- **Links.** A press counts up to 0.22 s early. A blow can be dropped for a dodge, a guard, a jump or a slide from 0.12 s on. The counter ends 2 s after the last
+  hit, or with a wound. It makes her up to a fifth faster (`AnimInput::pace`).
+- **From any side.** `Enemies::threat` names the blow that lands next. A guard raised against it turns her there, and the answer depends on
+  where it came from.
+- **Weight.** `Event::HitStop` holds the picture for two to five frames, the last one of a fight falls in slow motion, and the camera steps
+  back while several are around her (`Player::crowd`).
+- **Clear view.** Whoever stands between the lens and Kaia is drawn see-through (`veil` in `enemies/view.rs`) and keeps its shadow. The sign of
+  an attack from outside the picture stands beside her, on the side it comes from.
+
+`Event::Struck` goes before the `Event::HitEnemy` of a fist or a foot and carries the `Strike`. `enemies/reel.rs` turns it into what the body does.
+Bodies in flight knock others over (`ram`), a wall hurts them, and whoever falls deeper than 7 m is gone. Brutes, the captain and the bosses
+take the damage and keep their footing. Against everybody else a fist or a foot counts 1.25 times (`FISTS` in `enemies/guardian.rs`): lead is the safe way
+through a crowd and blows are the quick one. Everybody but the brutes takes a place in the ring
+around her (`pack::surround`). At most two attack at once, three when six or more are after her, and no two blows land within 0.3 s
+(`Tokens::beat`), so that each can be answered.
+
+`game::ring::eight_are_beaten_with_fists_and_feet` plays a whole fight, `RING=folder RING_CAST=crowd RING_EVERY=0.1 cargo test --lib game::ring::film -- --ignored`
+films it (`RING_CAST=rose` the one in chapter 09, `RING_SIDE=1` from beside her), and `KAIA_SHOTS=Jab_side2` of the portraits shows the five moments of each blow.
 
 ### Tearing off with the hook
 One language for every body that wears something the hook can take: the chest plates of the Colossus (2), breastplate and shoulder guards of the
@@ -205,7 +251,7 @@ camera of the frame with its roll (`Frame::roll`). Marks of the HUD use the latt
 a twentieth of it, and it fades in front of walls. `Settings::camera_motion` is Off, Subtle or Full; reduced motion, menus and cutaways
 turn it off.
 
-Use `--script "0-108:mv=0,1;0-60:sprint;64:slide;79-105:jump;86:melee"` at checkpoint 0 to check the movement sequence.
+Use `--script "0-108:mv=0,1;0-60:sprint;64:slide;79-105:jump;86:kick"` at checkpoint 0 to check the movement sequence.
 
 ## Modules
 | Module | Files | Delivers |
@@ -215,7 +261,7 @@ Use `--script "0-108:mv=0,1;0-60:sprint;64:slide;79-105:jump;86:melee"` at check
 | animation | `src/anim.rs`, `tools/build_anims.py`, `assets/anims/` | `Animator`: `AnimInput` -> `Pose` + `Face` |
 | world | `src/world/`, `assets/kit/` | `World`: geometry, collision, ledges, puzzles, checkpoints |
 | player | `src/player.rs`, `src/player/agility.rs`, `src/player/cover.rs`, `src/player/footing.rs`, `src/camera.rs`, `src/camera/handheld.rs` | Locomotion, stamina, guard, slide, air movement and camera |
-| combat | `src/combat.rs`, `src/enemies.rs` | `Combat`, `Enemies`: guardians and Colossus |
+| combat | `src/combat.rs`, `src/combat/`, `src/enemies.rs` | `Combat`, `Enemies`: guardians and Colossus |
 | captain | `src/enemies/captain.rs` | how he hides, loads, shoots, charges and jumps aside; the same plans in the same order, so that he can be learned |
 | Simurgh | `src/enemies/simurgh.rs`, `src/enemies/models/simurgh.rs` | boss of chapter 09: three phases, what opens each of them, its model and its flight |
 | Jaguar of the Well | `src/enemies/jaguar.rs`, `src/enemies/cat.rs`, `src/enemies/models/jaguar.rs`, `src/enemies/pillar.rs` | boss of chapter 10, the carriage of every cat, its model, its breakable pillars |
