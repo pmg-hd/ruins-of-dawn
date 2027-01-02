@@ -316,3 +316,17 @@ fn probe() {
         } }
     }
 }
+// TEMP
+#[test]
+#[ignore]
+fn wolves() {
+    for inst in pitched().filter(|i| std::env::var("ONLY").is_ok_and(|o| o.split(',').any(|o| o == format!("{i:?}")))) {
+        let typical = inst.reference().iter().map(|&k| loudness(play(inst, k, 0.8, 0.7, 5))).sum::<f32>() / inst.reference().len() as f32;
+        let row: Vec<String> = keys(inst, 1).into_iter().map(|k| { let x = play(inst, k, 0.8, 0.7, 5); let o = off_pitch(&x[RATE as usize / 5..RATE as usize * 9 / 10], hz(k as f32) * if inst == TubularBell { 2.0 } else { 1.0 }); format!("{k}:{:+.0}/{:+.0}", loudness(x) - typical, o) }).collect();
+        println!("{inst:?} {}", row.join(" "));
+    }
+    for inst in Inst::ALL {
+        let k = inst.reference()[0];
+        println!("DYN {inst:?} {}", [0.2, 0.35, 0.5, 0.7, 0.95].map(|v| format!("{:.1}", loudness(play(inst, k, 0.8, v, 5)))).join(" "));
+    }
+}

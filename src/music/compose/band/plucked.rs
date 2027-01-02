@@ -151,7 +151,8 @@ impl Note {
             }
             let stop = (self.held - late, self.stop());
             let string = ring(self.secs - late, &partials, &bend, stop);
-            place(&mut out, late, &string);
+            // Fingertip and plectrum let go within a millisecond.
+            place(&mut out, late, &tone::shape(string, |t| rise(t, 0.0009)));
         }
         out
     }
@@ -190,7 +191,7 @@ impl Note {
     /// Pairs of nylon strings without frets, struck with a long quill. Accents slide up into the note, long notes sing.
     pub fn oud(&mut self) -> Vec<f32> {
         let (f0, v) = (self.hz, self.vel);
-        let gap = 0.005 + 0.004 * self.luck.unit();
+        let gap = 0.002 + 0.0025 * self.luck.unit();
         let strings = Strings {
             course: vec![(0.9, 0.0, 0.34), (-1.7 + self.luck.either(), gap, 0.28)],
             place: 0.13 + 0.03 * self.luck.either(),
@@ -212,9 +213,10 @@ impl Note {
     /// Three steel strings on a neck as long as an arm. The upper partials open after the stroke and shimmer against each other.
     pub fn saz(&mut self) -> Vec<f32> {
         let (f0, v) = (self.hz, self.vel);
-        let gap = 0.003 + 0.003 * self.luck.unit();
+        let gap = 0.0015 + 0.002 * self.luck.unit();
+        let even = (f0 / 390.0).powf(0.3) * (v / 0.7).powf(-0.25);
         let strings = Strings {
-            course: vec![(0.4, 0.0, 0.26), (-2.1, gap, 0.22), (2.3 + 0.6 * self.luck.either(), 2.0 * gap, 0.20)],
+            course: vec![(0.4, 0.0, 0.26 * even), (-2.1, gap, 0.22 * even), (2.3 + 0.6 * self.luck.either(), 2.0 * gap, 0.20 * even)],
             place: 0.09 + 0.02 * self.luck.either(),
             stiff: 0.000_09,
             slope: 0.62,
@@ -233,7 +235,7 @@ impl Note {
     /// Courses of gut close to the bridge, plucked with the flesh of the finger. The basses have a second string an octave above.
     pub fn lute(&mut self) -> Vec<f32> {
         let (f0, v) = (self.hz, self.vel);
-        let gap = 0.004 + 0.003 * self.luck.unit();
+        let gap = 0.002 + 0.002 * self.luck.unit();
         let bass = (1.0 - (self.key as f32 - 50.0) / 8.0).clamp(0.0, 1.0);
         let twin = (-1.4 + 0.6 * self.luck.either(), gap, 0.28 * (1.0 - 0.6 * bass));
         let strings = Strings {

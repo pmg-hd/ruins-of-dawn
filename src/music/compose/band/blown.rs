@@ -215,7 +215,7 @@ impl Note {
         let (held, slow) = (self.held, 0.10 + 0.05 * self.luck.unit());
         let hand = move |t: f32| 430.0 + 1_150.0 * open * rise(t, slow) * (1.0 - 0.6 * rise(t - 0.6 * held, 0.5 * held + 0.05));
         let (f0, seed) = (self.hz, self.luck.next());
-        let even = 0.20 / (0.5 + 1.2 * v) * (f0 / 260.0).powf(0.6);
+        let even = 0.20 / ((0.5 + 1.2 * v) * (1.0 + 0.6 * open)) * (f0 / 260.0).powf(0.6);
         let level = |t, n: f32, hz: f32| {
             let p = p.at(t, e.sway(t));
             let lips = 1.0 / (1.0 + (hz / (500.0 + 2_700.0 * p * (0.3 + v))).powi(2));
@@ -230,12 +230,12 @@ impl Note {
     /// Trombones, bass trombone and tuba. What they lack in speed they have in weight; loud notes tear at the edge.
     pub fn low_brass(&mut self) -> Vec<f32> {
         let v = self.vel;
-        let apart = if self.player == 0 { 0.0 } else { 5.0 * self.luck.either() };
-        let e = Expression { drift: 3.0, sigh: -15.0, ..self.expression(-28.0 * (0.5 + v), 0.06, 4.6, if self.held > 1.0 { 4.0 } else { 0.0 }, 0.6) };
+        let apart = if self.player == 0 { 0.0 } else { 4.0 * self.luck.either() };
+        let e = Expression { drift: 2.5, sigh: -15.0, ..self.expression(-28.0 * (0.5 + v), 0.06, 4.6, if self.held > 1.0 { 4.0 } else { 0.0 }, 0.6) };
         let p = self.pressure(0.055 - 0.025 * v, 0.20, 0.25, 0.04);
         self.hz *= cents(apart);
         let soft = 190.0 + 0.9 * self.hz;
-        let even = 0.20 * (self.hz / 98.0).powf(0.35);
+        let even = 0.17 * (self.hz / 98.0).powf(0.35) * v.powf(-0.45);
         let tone = self.blow(ALL, &e, &p, |n, hz, p| {
             let edge = soft + 1_900.0 * (p * v).powi(2);
             let bell = 0.55 + 0.6 * resonance(hz, 240.0, 1.2) + 0.5 * resonance(hz, 560.0, 1.5) + 0.35 * resonance(hz, 1_300.0, 1.5);

@@ -42,6 +42,7 @@ impl Note {
     pub fn santur(&mut self) -> Vec<f32> {
         let (f0, v) = (self.hz, self.vel);
         let secs = 5.5 * (294.0 / f0).powf(0.55);
+        let even = 0.12 * (f0 / 440.0).powf(0.25);
         let mut partials = vec![];
         for tune in [0.3, 2.6, -2.4, -0.9 + self.luck.either()] {
             for n in (1..=40).map(|n| n as f32) {
@@ -50,7 +51,7 @@ impl Note {
                     break;
                 }
                 let comb = (n * PI * 0.118).sin();
-                let level = 0.12 * (comb + 0.05 * comb.signum()) * n.powf(0.5 * (v - 0.6) - 0.75) * SANTUR.gain(f) * (-(f - f0) / (1_600.0 + 5_000.0 * v.powf(1.4))).exp();
+                let level = even * (comb + 0.05 * comb.signum()) * n.powf(0.5 * (v - 0.6) - 0.75) * SANTUR.gain(f) * (-(f - f0) / (1_600.0 + 5_000.0 * v.powf(1.4))).exp();
                 let secs = secs / (1.0 + (f / 2_900.0).powf(1.3));
                 let uneven = 1.0 + 0.3 * self.luck.either();
                 partials.extend([partial(f, 0.65 * level * uneven, 0.35 * secs), partial(f, 0.35 * level * uneven, secs)]);
@@ -208,7 +209,7 @@ impl Note {
         let phase = self.luck.unit();
         // The amplifier throbs a little under long notes.
         let throb = |t: f32| if held > 0.9 { 1.0 - 0.10 * rise(t, 0.6) * (1.0 + (TAU * (4.6 * t + phase)).sin()) } else { 1.0 };
-        let mut out = tone::shape(tone::low(&coil, 0.6, |_| 3_200.0 + 3_500.0 * v), |t| throb(t) * 0.55 / (0.35 + swing));
+        let mut out = tone::shape(tone::low(&coil, 0.6, |_| 3_200.0 + 3_500.0 * v), |t| throb(t) * 0.55 * (f / 262.0).powf(0.16) / (0.35 + swing));
         place(&mut out, 0.0, &tone::click(self.secs, &mut self.luck, 330.0, 0.8, 0.03, 0.03 + 0.03 * v));
         place(&mut out, held, &tone::click(stop, &mut self.luck, 210.0, 0.8, 0.04, 0.02));
         out

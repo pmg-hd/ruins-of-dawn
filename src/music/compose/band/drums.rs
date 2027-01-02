@@ -240,7 +240,7 @@ impl Note {
                     [partial(hz, l, s * secs), partial(hz + 1.4, 0.5 * l, s * secs)]
                 })
                 .collect();
-            ring(note.secs, &modes, |_| 0.0, (9.0, 1.0))
+            tone::shape(ring(note.secs, &modes, |_| 0.0, (9.0, 1.0)), |t| rise(t, 0.0006))
         };
         const ANVIL: [(f32, f32, f32); 9] = [
             (417.0, 0.10, 0.30),

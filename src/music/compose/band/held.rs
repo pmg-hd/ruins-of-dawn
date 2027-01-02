@@ -83,7 +83,7 @@ impl Note {
         let reed = |note: &mut Self, tune: f32, level: f32| {
             note.hz = written * tone::cents(tune);
             let e = Expression { drift: 1.5, sigh: -12.0, ..note.expression(-14.0 * v, 0.05, 1.0, 0.0, 9.0) };
-            note.blow(ALL, &e, &p, |n, hz, p| level * n.powf(-0.40) * SQUEEZE.gain(hz) * (-hz / (1_100.0 + 2_500.0 * p.max(0.0) * (0.35 + v))).exp())
+            note.blow(ALL, &e, &p, |n, hz, p| level * n.powf(-0.40) * SQUEEZE.gain(hz) * (-hz / (650.0 + 3_500.0 * p.max(0.0) * (0.08 + v))).exp())
         };
         let reeds = [reed(self, apart, 0.13), reed(self, -apart, 0.09)];
         self.hz = written;
