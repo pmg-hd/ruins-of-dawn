@@ -18,7 +18,9 @@ fn face(b: &mut Builder, lip: Vec3, out: Vec3, wide: f32, drop: f32, exit: bool,
         // Down to the ground as it lies, or some way into the water.
         let low = super::valley::stand((lip + out * 0.55).xz()).y;
         let h = (lip.y - low - 0.1).clamp(1.2, drop) * 0.5;
-        b.vines(lip - Y * h + out * 0.01, out, (wide - 0.5).min(1.9), h, true);
+        // A lowered bridge roofs the middle. The wide ones reach past its sides.
+        let half = if wide > 3.3 { wide - 0.25 } else { (wide - 0.5).min(1.9) };
+        b.vines(lip - Y * h + out * 0.01, out, half, h, true);
     }
     let seed = (lip.x * 3. + lip.z) as i32;
     for s in [-1., 1.] {
@@ -111,7 +113,7 @@ fn west(b: &mut Builder) {
     bank(b, vec3(-58., 13., 0.), X, 2.8, 9.6, true);
     // Old overflow sluice. A raft surfaces between the two banks.
     stair(b, J + Z * 12.14, J + Z * 20. + Y * 3., 4.69, Mat::StoneDeep);
-    face(b, J + Z * 20.55 + Y * 2.99, Z, 2.7, 6.8, true, 0.72);
+    face(b, J + Z * 20.55 + Y * 2.99, Z, 4., 6.8, true, 0.72);
     pier(b, J + Z * 20. + Y * 3., J + Z * 30. + Y * 3., 5.31, Some(Weir));
     bank(b, J + Z * 29.9 + Y * 2.99, -Z, 5.2, 6.8, false);
     // The cliff above the mill, up on one side and down on the other.
@@ -136,9 +138,11 @@ fn west(b: &mut Builder) {
     face(b, C + Z * 14.55 + Y * 2.99, Z, 2.6, 7.2, true, 0.72);
     pier(b, C + Z * 14. + Y * 3., C + Z * 23. + Y * 3., 5.07, Some(Tension));
     swing(b, C + Z * 28. + Y * 3., -X, false);
+    // Once the bridge is down it roofs the climb below it. This one stays open.
+    bank(b, vec3(-103.5, 18.97, 113.2), Z, 1.7, 5., true);
     bank(b, C + Z * 33. + Y * 3., -Z, 2.6, 7.2, false);
     let head = L + X * 22.;
-    face(b, head + X * 0.1 - Y * 0.01, X, 2.5, 6.6, true, 4.6);
+    face(b, head + X * 0.1 - Y * 0.01, X, 3.9, 6.6, true, 4.6);
     pier(b, head, head + X * 10., 4.87, Some(Cable));
     bank(b, head + X * 9.9 - Y * 0.01, -X, 2.5, 6.6, false);
     sill(b);
@@ -171,7 +175,7 @@ fn sill(b: &mut Builder) {
 
 fn east(b: &mut Builder) {
     // Short reed causeway between the fen and the drowned quarry.
-    bank(b, K + Z * 20.1 - Y * 0.05, Z, 2.9, 6.6, true);
+    bank(b, K + Z * 20.1 - Y * 0.05, Z, 4.2, 6.6, true);
     pier(b, K + Z * 19.98 - Y * 0.043, K + Z * 30.02 - Y * 0.043, 5.52, Some(Sluice));
     bank(b, K + Z * 29.9 - Y * 0.05, -Z, 2.9, 6.6, false);
     bank(b, K + Z * 38.5, Z, 2.8, 6.8, true);
@@ -187,7 +191,7 @@ fn east(b: &mut Builder) {
     }
     let tail = M - X * 21. + Y * 3.;
     stair(b, M - X * 10., tail, 6.02, Mat::StoneDeep);
-    face(b, tail - X * 0.55 - Y * 0.01, -X, 2.8, 6.8, true, 0.72);
+    face(b, tail - X * 0.55 - Y * 0.01, -X, 4.1, 6.8, true, 0.72);
     pier(b, tail, tail - X * 10., 5.4, Some(Reed));
     bank(b, tail - X * 9.9 - Y * 0.01, X, 2.8, 6.8, false);
     // Roots out of the dale, back to the first clearing.
@@ -281,7 +285,7 @@ fn upper(b: &mut Builder) {
         5.21,
         Some(Perch),
     );
-    face(b, N + Z * 17.6 + Y * 3.99, Z, 2.8, 8., true, 0.72);
+    face(b, N + Z * 17.6 + Y * 3.99, Z, 4.1, 8., true, 0.72);
     swing(b, N + Z * 30.93 + Y * 4., X, false);
     bank(b, N + Z * 35.9 + Y * 4., -Z, 2.8, 8., false);
     // The fern hollow: two bars, the head of a stump, and the wet roots of
@@ -303,7 +307,7 @@ fn upper(b: &mut Builder) {
     bank(b, G + Z * 10.42 - Y * 0.01, Z, 7.4, 6., false);
     let tongue = G - Z * 19. - X * 4. + Y * 2.;
     stair(b, G - Z * 10.39 - X * 4., tongue, 4.72, Mat::Stone);
-    face(b, tongue - Z * 0.55 - Y * 0.01, -Z, 2.3, 7.4, true, 0.72);
+    face(b, tongue - Z * 0.55 - Y * 0.01, -Z, 3.6, 7.4, true, 0.72);
     pier(b, tongue, tongue - Z * 11.2, 4.26, Some(Pawl));
     bank(b, tongue - Z * 11.1 - Y * 0.01, Z, 2.3, 7.4, false);
     pier(b, vec3(92., 48.96, 172.), vec3(92., 48.96, 160.77), 4.3, None);

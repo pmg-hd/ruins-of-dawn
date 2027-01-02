@@ -253,6 +253,13 @@ fn faults_and_landings() {
             println!("vines {} half {:.2}: ground {:.2} at the foot {foot:.2}, {:.2} on top", v.center, v.half_h, ground(foot), ground(top));
         }
     }
+    for v in w.walls.iter().filter(|v| v.top_exit) {
+        let n = (v.half_h * 2. / 0.3) as i32;
+        let shut: Vec<_> = (0..n).map(|k| v.center + v.normal * 0.5 + Y * (k as f32 * 0.3 - v.half_h + 0.1)).filter(|p| { let n = (v.half_w / 0.3) as i32; (-n..=n).all(|u| !ph.capsule_free(*p + Y.cross(v.normal) * (u as f32 * 0.3), 0.3, 1.5)) }).map(|p| p.y).collect();
+        if let (Some(a), Some(b)) = (shut.first(), shut.last()) {
+            println!("vines {:.2} facing {:.1}, half {:.2}: blocked between {a:.1} and {b:.1}", v.center, v.normal, v.half_h);
+        }
+    }
     for s in &w.spawns {
         let y = ground(s.pos);
         if (y - s.pos.y).abs() > 0.3 || !free(s.pos.with_y(y), 0.5) {

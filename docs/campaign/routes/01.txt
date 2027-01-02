@@ -204,14 +204,13 @@ go -96 122.29
 shot claw
 miss
 go -96 125.2
-wait 64
-wait 38 dive
-wait 20
-landed 17.63
+wait 100
 shot tumble
-go -96 122.14
-wait 43
-landed 22
+go -103.5 115
+jump -103.5 111.6
+landed 19
+go -103.5 109
+go -96 109
 go -96 120
 go -96 122.29
 branch 012
