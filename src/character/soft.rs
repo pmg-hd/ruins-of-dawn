@@ -8,6 +8,8 @@ use crate::{render::MAX_JOINTS, types::*};
 
 const BUST: [&str; 2] = ["leftBust", "rightBust"];
 const GLUTE: [&str; 2] = ["leftGlute", "rightGlute"];
+/// Left is +X.
+const SIDES: [f32; 2] = [1.0, -1.0];
 
 /// Units as in `Chain`.
 struct Spring {
@@ -21,10 +23,12 @@ const BUST_SPRING: Spring = Spring { stiffness: 300.0, damping: 10.0, limit: 0.1
 const GLUTE_SPRING: Spring = Spring { stiffness: 420.0, damping: 12.0, limit: 0.11, give: 0.09 };
 
 /// Left hip joint to the middle of the cheek, in model space; the right one is its mirror image.
-const PIVOT: Vec3 = vec3(0.066, 0.925, -0.015);
-const APEX: Vec3 = vec3(0.070, 0.915, -0.115);
+const PIVOT: Vec3 = vec3(0.060, 0.932, -0.020);
+const APEX: Vec3 = vec3(0.062, 0.922, -0.122);
 /// Half the size of what moves, sideways, up and back.
 const REACH: Vec3 = vec3(0.085, 0.090, 0.095);
+/// Half the width of the strip in the middle that both sides share.
+const SEAM: f32 = 0.018;
 
 pub(super) fn is_soft(joint: &str) -> bool {
     BUST.contains(&joint) || GLUTE.contains(&joint)
@@ -56,23 +60,35 @@ pub(super) fn soften(m: &mut Model, outfit: Outfit) {
     if m.joint(GLUTE[0]).is_some() || m.joints.len() + GLUTE.len() > MAX_JOINTS {
         return;
     }
-    for (name, side) in GLUTE.into_iter().zip([1.0, -1.0]) {
+    let first = m.joints.len();
+    for (name, side) in GLUTE.into_iter().zip(SIDES) {
         let mirror = vec3(side, 1.0, 1.0);
-        let joint = m.joints.len();
-        m.joints.push(Joint { name: name.into(), parent: Some(hips), pos: PIVOT * mirror });
-        let mut chain = Chain { joints: vec![joint], tip: APEX * mirror, stiffness: 0.0, damping: 0.0, gravity: 0.8, radius: 0.01, air: 0.0, limit: 0.0, carry: 0.0, sewn: false };
+        let mut chain = Chain { joints: vec![m.joints.len()], tip: APEX * mirror, stiffness: 0.0, damping: 0.0, gravity: 0.8, radius: 0.01, air: 0.0, limit: 0.0, carry: 0.0, sewn: false };
         tune(&mut chain, &GLUTE_SPRING, glute);
         m.chains.push(chain);
-        bind(m, hips, joint, APEX * mirror);
+        m.joints.push(Joint { name: name.into(), parent: Some(hips), pos: PIVOT * mirror });
     }
+    bind(m, hips, first);
 }
+
 fn tune(c: &mut Chain, s: &Spring, freedom: f32) {
     (c.stiffness, c.damping, c.limit, c.carry) = (s.stiffness, s.damping, s.limit * freedom, 1.0 - s.give * freedom);
 }
 
-/// Hands the surface around `apex` over to `joint`. It only takes what hangs from the hips: the fold at the top of the leg still
-/// follows the leg, and at rest nothing moves.
-fn bind(m: &mut Model, hips: usize, joint: usize, apex: Vec3) {
+fn smooth(x: f32) -> f32 {
+    let x = x.clamp(0.0, 1.0);
+    x * x * (3.0 - 2.0 * x)
+}
+
+/// How much of the surface at `p` moves with the glute on that `side`.
+fn share(p: Vec3, side: f32) -> f32 {
+    let near = 1.0 - ((p - APEX * vec3(side, 1.0, 1.0)) / REACH).length_squared();
+    smooth(1.6 * near) * smooth(0.5 + 0.5 * side * p.x / SEAM)
+}
+
+/// Hands the surface around both glutes over to the joints `first` and `first + 1`. They only take what hangs from the hips: the fold
+/// at the top of the leg still follows the leg, and at rest nothing moves.
+fn bind(m: &mut Model, hips: usize, first: usize) {
     let mut seen = vec![false; m.verts.len()];
     for p in m.parts.iter().filter(|p| matches!(p.material.as_str(), "outfit" | "garment" | "skin")) {
         for &i in &m.indices[p.start as usize..(p.start + p.count) as usize] {
@@ -81,20 +97,19 @@ fn bind(m: &mut Model, hips: usize, joint: usize, apex: Vec3) {
                 continue;
             }
             let v = &mut m.verts[i];
-            let near = (1.0 - ((Vec3::from(v.pos) - apex) / REACH).length_squared()).max(0.0);
-            let share = (1.6 * near).min(1.0);
-            let share = share * share * (3.0 - 2.0 * share);
-            let held = |slot: usize| v.joints[slot] as usize == hips && v.weights[slot] > 0.0;
-            let Some(from) = (0..4).find(|&k| held(k)).filter(|_| share > 0.01) else { continue };
-            // With all four places taken, the weakest one goes back to the hips.
-            let to = (0..4).filter(|&k| k != from).min_by(|&a, &b| v.weights[a].total_cmp(&v.weights[b])).unwrap();
-            if v.weights[to] > 0.05 {
-                continue;
+            let Some(from) = (0..4).find(|&k| v.joints[k] as usize == hips && v.weights[k] > 0.0) else { continue };
+            let had = v.weights[from];
+            for (k, side) in SIDES.into_iter().enumerate() {
+                let part = had * share(v.pos.into(), side);
+                // With all four places taken, the weakest one goes back to the hips.
+                let to = (0..4).filter(|&k| k != from).min_by(|&a, &b| v.weights[a].total_cmp(&v.weights[b])).unwrap();
+                if part < 0.01 || v.weights[to] > 0.05 {
+                    continue;
+                }
+                v.weights[from] += v.weights[to] - part;
+                v.weights[to] = part;
+                v.joints[to] = (first + k) as u16;
             }
-            v.weights[from] += v.weights[to];
-            v.weights[to] = v.weights[from] * share;
-            v.weights[from] -= v.weights[to];
-            v.joints[to] = joint as u16;
         }
     }
 }
@@ -130,6 +145,18 @@ mod tests {
             // Dressing her again must not add more of them.
             soften(&mut soft, outfit);
             assert_eq!(soft.joints.len(), hard.joints.len() + 2);
+        }
+    }
+
+    #[test]
+    fn both_sides_share_the_middle() {
+        for (y, z) in [(0.90, -0.10), (0.95, -0.11)] {
+            let at = |x: f32, side| share(vec3(x, y, z), side);
+            assert!((at(0.0, 1.0) - at(0.0, -1.0)).abs() < 1e-6 && at(0.0, 1.0) < 0.5);
+            for x in [0.0, 0.01, 0.03, 0.06, 0.1] {
+                assert!((at(x, 1.0) - at(-x, -1.0)).abs() < 1e-6);
+                assert!(at(x, 1.0) + at(x, -1.0) <= 1.0);
+            }
         }
     }
 
