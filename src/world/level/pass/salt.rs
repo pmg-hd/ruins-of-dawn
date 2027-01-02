@@ -237,8 +237,8 @@ fn pans(b: &mut Builder) {
             );
         }
         if i == 0 {
-            b.leg(Move::Jump, p - X * 6.013, p - X * 2.18);
-            b.leg(Move::Jump, p + Z * 2.923, p + Z * 6.83);
+            b.leg(Move::Jump, p - X * 5.847, p - X * 2.338);
+            b.leg(Move::Jump, p + Z * 3.067, p + Z * 6.512);
         }
     }
     let pivot = vec3(-89.601, DECK + 7.7, CUT);
@@ -273,8 +273,11 @@ fn landing(b: &mut Builder) {
     // The longer arm faces the ice shelf where the secret is kept.
     let ledge = vec3(-81.427, 30.073, 107.259);
     // The narrow deck is carried on two joists, socketed in the bank.
-    slab(b, ledge, 1.874, 3.628, 0.348, Mat::Wood);
-    b.leg(Move::Jump, ledge + Z * 3.409, vec3(-82.441, 29.51, 114.55));
+    // Recess the plank behind the proud cap of the rescue ladder.
+    slab(b, ledge + Z * 0.225, 1.874, 3.853, 0.348, Mat::Wood);
+    // The salvage net carries back to the salt pans, below the ridge.
+    rescue::catch(b, vec3(-81.747, ledge.y, 111.391), Z, 6.438, 3.158, 2.233);
+    b.leg(Move::Jump, ledge + Z * 3.95, vec3(-82.317, 29.51, 114.55));
     stair(
         b,
         vec3(-72.191, DECK, 103.645),
@@ -283,8 +286,8 @@ fn landing(b: &mut Builder) {
         Mat::Wood,
     );
     for (i, (x, z, h)) in [
-        (-82.846, 110.163, 29.96),
-        (-80.294, 110.718, 30.03),
+        (-82.846, 110.653, 29.96),
+        (-80.294, 111.208, 30.03),
         (-73.938, 104.116, 30.175),
         (-70.442, 103.116, 30.21),
     ]
