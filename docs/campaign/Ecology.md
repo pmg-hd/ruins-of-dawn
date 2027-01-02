@@ -1,5 +1,7 @@
 # Landscape, cover and living scenery
 
+The [pillars](Pillars.md) come first: ground with relief instead of flat rectangles, no islands outside The Sky in Pieces, water and plants that belong to the place.
+
 ## Terrain that changes a decision
 
 Use a rough collision surface in the first playable build. Set Kaia’s standing capsule height as Hc. Mark the actual walkable slope, slide threshold, step height and grip boundaries in the debug build. For every designed climb verify a stable level area at least 2 × 2 m before each takeoff. Include an alternate way up any deliberate slide. Round the collision crest so a normal sprint cannot catch a hidden lip. Retain visual grit under shoes as a surface detail. Mesh relief that changes the silhouette also needs collision.
@@ -28,7 +30,7 @@ Use pooled render instances, deterministic habitat seeds and lightweight splines
 
 ## Encounter staging
 
-Each chapter specifies two separated encounter pockets and any canonical scripted threats. Vary the primary, retain the secondary for an avoidable tension beat and keep one quiet sector between threats wherever feasible. Where two pockets share a connector, give the intervening path a calm lookout and end pursuit at the first pocket. A mandatory boss never replaces a discovery test. Preserve the existing captain and guard dogs. Only use the live game's canonical combat values for shipped actors.
+Each chapter specifies two separated encounter pockets and any canonical scripted threats, in addition to the big fight, the cover fight and the boss of the [pillars](Pillars.md). Vary the primary, retain the secondary for an avoidable tension beat and keep one quiet sector between threats wherever feasible. Where two pockets share a connector, give the intervening path a calm lookout and end pursuit at the first pocket. A mandatory boss never replaces a discovery test. Preserve the existing captain and guard dogs. Only use the live game's canonical combat values for shipped actors.
 
 - **Desert scorpion** · A raised tail and scrape precede a straight 1.3 m sting. Start at two ordinary hits to defeat, 1 second tell and 1.8 seconds of recovery. No lingering poison in the first version. A burial runner provides safe elevation.
 - **Pirate lookout** · Survey open quay and towpath. Telegraph suspicion with a turn and a call before using the existing attack. Keep a retreat behind the wall and a water option. Ignore Kaia when outside the authored patrol volume and out of sight under existing rules.

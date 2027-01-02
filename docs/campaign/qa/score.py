@@ -26,7 +26,7 @@ def score(path):
         med=statistics.median(times)
         rate=statistics.median(combat)
         verdict='REVIEW'
-        if n>=5 and 25<=med<=40 and q>=20 and min(times)>=15 and passed/n>=.8 and rate<.05 and len(times)==n:
+        if n>=5 and 25<=med<=60 and q>=25 and min(times)>=20 and passed/n>=.8 and rate<.05 and len(times)==n:
             verdict='PACING SCREEN PASSED / manual gates pending'
         print(key,verdict,'n',n,'clears',len(times),'Q1',round(q,2),'median',round(med,2),'min',round(min(times),2),'joint success',passed,'combat %',round(100*rate,1))
 if __name__=='__main__':score(Path(sys.argv[1]) if len(sys.argv)>1 else Path(__file__).with_name('Playtest.csv'))

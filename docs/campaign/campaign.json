@@ -275,7 +275,7 @@
     ],
     "referencePlanMetres": 873,
     "firstClearTargetMinutes": [
-      20,
+      25,
       45
     ],
     "anchor": "B",
@@ -830,7 +830,7 @@
     "referencePlanMetres": 749,
     "firstClearTargetMinutes": [
       25,
-      40
+      45
     ],
     "anchor": "E",
     "shortGrass": [
@@ -1685,7 +1685,7 @@
     ],
     "referencePlanMetres": 1112,
     "firstClearTargetMinutes": [
-      20,
+      25,
       45
     ],
     "anchor": "D",
@@ -2267,7 +2267,7 @@
     ],
     "referencePlanMetres": 856,
     "firstClearTargetMinutes": [
-      20,
+      25,
       45
     ],
     "anchor": "E",
@@ -2818,7 +2818,7 @@
     ],
     "referencePlanMetres": 973,
     "firstClearTargetMinutes": [
-      20,
+      25,
       45
     ],
     "anchor": "F",
@@ -3360,7 +3360,7 @@
     ],
     "referencePlanMetres": 990,
     "firstClearTargetMinutes": [
-      20,
+      25,
       45
     ],
     "anchor": "B",
@@ -3907,7 +3907,7 @@
     ],
     "referencePlanMetres": 1007,
     "firstClearTargetMinutes": [
-      20,
+      25,
       45
     ],
     "anchor": "B",
@@ -4458,7 +4458,7 @@
     ],
     "referencePlanMetres": 1073,
     "firstClearTargetMinutes": [
-      20,
+      25,
       45
     ],
     "anchor": "B",
@@ -5642,7 +5642,7 @@
     "referencePlanMetres": 905,
     "firstClearTargetMinutes": [
       25,
-      40
+      45
     ],
     "anchor": "B",
     "shortGrass": [
