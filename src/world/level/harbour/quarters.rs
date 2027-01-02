@@ -387,7 +387,9 @@ fn foundry(b: &mut Builder) {
         8,
         Watch::Post(vec3(-66., 4.7, 97.), vec3(-70., 4.7, 102.)),
     );
-    patrol(b, 8, vec3(-68., 4.7, 99.), vec3(-78., 4.7, 99.), SpawnKind::Thug);
+    // Cover the gap between the casting furnace and the fire screen.
+    // The middle of the shed closes to a crouch when the pin comes out.
+    patrol(b, 8, vec3(-68., 4.7, 95.32), vec3(-78., 4.7, 95.32), SpawnKind::Thug);
     patrol(b, 8, vec3(-65., 4.7, 103.), vec3(-55., 4.7, 103.), SpawnKind::Hound);
     b.trigger(Aabb::new(vec3(-100., 4., 82.), vec3(-45., 10., 116.)), Action::Wake(8));
     b.near(vec3(-43., 4.7, 113.7), 3., Action::Say("say.harbour_cast"));

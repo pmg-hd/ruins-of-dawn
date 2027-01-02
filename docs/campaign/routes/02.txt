@@ -554,7 +554,9 @@ go -86.49 93.411
 face 58 -86.49 110
 shot hook
 branch 3
-# Drop to the cooling bed and climb back to the far awning.
+# Before dropping to the cooling bed, clear the gunner from above.
+# The guard on the near side can have shielded him from the entrance.
+fight 360 clear
 go -86.49 101.45
 wait 30
 landed 4.7

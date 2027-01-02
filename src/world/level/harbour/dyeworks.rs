@@ -94,13 +94,13 @@ fn stretcher(b: &mut Builder) {
         TowEye,
         3.74,
     );
-    let end = vec3(CENTER, 7., 0.56);
-    slab(b, end, 2.057, 4.44, 0.601, Mat::Wood);
-    for (from, to) in [(-20., -16.52), (-7.40, -3.88)] {
+    let end = vec3(CENTER, 7., 0.488);
+    slab(b, end, 2.057, 4.512, 0.601, Mat::Wood);
+    for (from, to) in [(-20., -16.52), (-7.40, -4.024)] {
         b.leg(
             Move::Jump,
-            vec3(CENTER, 7., from - 0.033),
-            vec3(CENTER, 7., to + 0.033),
+            vec3(CENTER, 7., from - 0.058),
+            vec3(CENTER, 7., to + 0.058),
         );
     }
     for z in [-15.927, -8.167] {
@@ -154,12 +154,23 @@ fn stretcher(b: &mut Builder) {
             HONEY,
         );
     }
-    ladder(b, vec3(CENTER, -4.8, -3.88), S, 11.8);
+    let foot = vec3(CENTER, -4.8, -4.024);
+    ladder(b, foot, S, 11.8);
+    // The ladder is flush against the face of the dock. Cap both rails
+    // with a last, broad tread so its entire lip supports a dismount.
+    painted(
+        b,
+        Mat::Wood,
+        foot + Y * 11.739 + S * 0.065,
+        vec3(0.547, 0.069, 0.112),
+        HONEY,
+        0.013,
+    );
     // Hardware behind the last rung, outside the four jumping lanes.
     solid(
         b,
         Mat::Wood,
-        vec3(CENTER, 0.997, -3.633),
+        vec3(CENTER, 0.997, -3.777),
         vec3(0.806, 5.539, 0.189),
         INK,
     );
