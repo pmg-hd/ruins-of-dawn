@@ -51,6 +51,8 @@ Besides walking, jumping and using things, a route can fight, aim and wait for t
 | `mark n Flag` | looks at the mark that sets the flag and answers it with a shot, the hook or the lamp, in at most n ticks |
 | `wait n lull` | waits until a gust has just passed |
 | `wait n lamp` | switches her lamp and waits |
+| `put x y z degrees` | sets her down at a place, to try a stretch while building. No finished route has it |
+| `swing` with `late` | lets go of the rope further along its way |
 | `fight n Flag` | fights until the flag is set. `boss` and `horde` choose the tactics, `parry` turns blows aside and `circle` keeps moving around the place where the fight began |
 | `fight n rout` | fights until nobody is after her and nobody else is in sight, for at most n ticks |
 

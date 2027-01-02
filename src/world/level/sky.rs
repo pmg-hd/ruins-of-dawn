@@ -120,6 +120,7 @@ pub fn wind(chapter: Chapter, p: Vec3, time: f32, breeze: Vec3, flags: &BTreeSet
     match chapter {
         Chapter::Pass => super::pass::wind(p, time),
         Chapter::Orrery => breeze + super::orrery::gale(p, time, flags),
+        Chapter::Roots => breeze + super::roots::gust(p, time, flags),
         _ => breeze,
     }
 }
@@ -128,6 +129,7 @@ pub fn gale(chapter: Chapter, p: Vec3, time: f32, wind: Vec3, flags: &BTreeSet<F
     match chapter {
         Chapter::Pass => wind,
         Chapter::Orrery => super::orrery::gale(p, time, flags),
+        Chapter::Roots => super::roots::gale(p, time, flags),
         _ => Vec3::ZERO,
     }
 }

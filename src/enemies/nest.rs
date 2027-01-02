@@ -14,6 +14,7 @@ pub(crate) enum Group {
     Bats,
     Beetles,
     Spider,
+    /// Only in saves from before the city was rebuilt.
     Reeds,
     SpoilTip,
     SumpRats,
@@ -41,7 +42,6 @@ impl Pocket {
     pub fn fold() -> Self { Self { group: Group::FoldBeetles, ..Self::default() } }
     pub fn coast() -> Self { Self { group: Group::ShoreSkitter, ..Self::default() } }
     pub fn mine() -> Self { Self { group:Group::SpoilTip, ..Self::default() } }
-    pub fn nursery() -> Self { Self {group:Group::Reeds,..Self::default()} }
     pub fn dunes(slot: usize) -> Self {
         let mut rng = crate::world::terrain::Rng::new(0x9aa2 ^ (slot as u32 + 1).wrapping_mul(0x753dd));
         let group = if rng.unit() < 0.75 { Group::Beetles } else { Group::Spider };
@@ -143,8 +143,8 @@ fn shelter(p: Vec3) -> bool {
 impl Group {
     fn hp(self) -> f32 { match self { Group::Rats | Group::SumpRats | Group::ShellRats => 30., Group::Bats | Group::DomeBats => 20., _ if self.spider() => 80., _ => 60. } }
     fn count(self) -> usize { match self {Group::Spider | Group::ShoreSkitter=>1,Group::SumpRats=>3,_=>2} }
-    fn floor(self) -> f32 { match self {Group::Reeds=>32.,Group::SpoilTip=>34.,Group::SumpRats=>6., Group::ShoreSkitter=>9., Group::HammerBeetles=>38., Group::FoldBeetles | Group::DomeBats => crate::world::level::orrery::nest(self == Group::DomeBats).y, Group::Overflow=>17., Group::Cloister=>24.,Group::ShellRats=>3.,_=>0.} }
-    fn spider(self) -> bool { matches!(self, Group::Spider | Group::Reeds | Group::Cloister | Group::ShoreSkitter | Group::Overflow) }
+    fn floor(self) -> f32 { match self {Group::SpoilTip=>34.,Group::SumpRats=>6., Group::ShoreSkitter=>9., Group::HammerBeetles=>38., Group::FoldBeetles | Group::DomeBats => crate::world::level::orrery::nest(self == Group::DomeBats).y, Group::Overflow=>17., Group::Cloister=>24.,Group::ShellRats=>3.,_=>0.} }
+    fn spider(self) -> bool { matches!(self, Group::Spider | Group::Cloister | Group::ShoreSkitter | Group::Overflow) }
     fn shelled(self) -> bool { matches!(self,Group::Beetles|Group::SpoilTip|Group::HammerBeetles|Group::FoldBeetles) || self.spider() }
     fn den(self, i: usize) -> Vec3 {
         match self {
@@ -159,7 +159,6 @@ impl Group {
             Group::SumpRats => vec3(63.+2.*i as f32,6.19,269.),
             Group::Beetles => vec3(3.5 + 4. * i as f32, 0.23, 33.3),
             Group::Spider => vec3(6., 5.6, 34.),
-            Group::Reeds => vec3(-13. + i as f32*4., 36.5, 66.),
             _ => home(i, self == Group::Bats),
         }
     }
@@ -175,8 +174,6 @@ impl Group {
             (177.0..185.0).contains(&p.x) && (-17.0..-10.0).contains(&p.z) && (p.y-self.floor()).abs()<0.3
         } else if self == Group::SumpRats {
             (60.0..71.0).contains(&p.x) && (265.0..271.0).contains(&p.z) && (p.y-self.floor()).abs()<0.3
-        } else if self == Group::Reeds {
-            (-16.9..-6.5).contains(&p.x) && (61.0..70.0).contains(&p.z) && (p.y-self.floor()).abs()<0.3
         } else if self.shelled() {
             (1.0..10.0).contains(&p.x) && (32.0..40.8).contains(&p.z) && p.y.abs() < 0.2
         } else { shelter(p) }

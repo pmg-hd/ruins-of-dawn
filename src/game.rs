@@ -134,7 +134,7 @@ impl Game {
         let mut enemies = Enemies::new(gpu, r);
         enemies.enlist(gpu, r, &world.spawns);
         if matches!(world.chapter(), Chapter::Mine | Chapter::Orrery | Chapter::Lagoon) { enemies.load_mixed_nest(gpu, r); }
-        if matches!(world.chapter(), Chapter::Necropolis | Chapter::Roots | Chapter::Basalt | Chapter::Keep) { enemies.load_dunes(gpu, r); }
+        if matches!(world.chapter(), Chapter::Necropolis | Chapter::Basalt | Chapter::Keep) { enemies.load_dunes(gpu, r); }
         enemies.prepare(&world);
         Self { trip: None, studio: None, enemies, combat: Combat::new(gpu, r), kaia: Kaia::new(gpu, r), ui, anim: Animator::new(),
             player: Player::new(c.pos, c.yaw), cam: CameraRig::new(c.yaw), world, ph, checkpoint: 0, particles: Default::default(),
@@ -228,9 +228,6 @@ impl Game {
         }
         if run.chapter == Chapter::Mine {
             self.enemies.restore_pocket(Some(run.pocket.unwrap_or_else(crate::enemies::Pocket::mine)));
-        }
-        if run.chapter == Chapter::Roots {
-            self.enemies.restore_pocket(Some(run.pocket.unwrap_or_else(crate::enemies::Pocket::nursery)));
         }
         if run.chapter == Chapter::Necropolis {
             self.enemies.restore_pocket(run.pocket.or_else(|| Some(crate::enemies::Pocket::dunes(self.ui.settings().passport.slot))));
@@ -741,6 +738,10 @@ impl Game {
         let (camera, roll) = self.cam.picture();
         let mut f = Frame { time: self.time, camera, env: self.world.env, player_pos: self.player.pos, ..Default::default() };
         self.world.direct_view(&mut f.camera, self.ui.settings().reduced_motion);
+        if self.world.chapter() == Chapter::Roots && f.camera.eye.distance(camera.eye) > 3.0 {
+            // A view from elsewhere has the light of that place, even while she stands in a cave.
+            f.env = self.world.light_at(f.camera.eye);
+        }
         // Nobody holds the camera of a cutaway.
         f.roll = roll * (1.0 - f.camera.eye.distance(camera.eye) * 2.0).max(0.0);
         if self.player.state == MoveState::Swim {

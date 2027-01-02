@@ -73,6 +73,12 @@ fn views() {
         use crate::world::level::build::Flag;
         g.world.state.flags.extend(Flag::ALL.into_iter().filter(|f| f.outlives_a_fall() || *f == Flag::RelicTaken));
     }
+    // `VIEWS_FLAGS` names single deeds that are done, and the city stands as they left it.
+    if let Ok(list) = std::env::var("VIEWS_FLAGS") {
+        use crate::world::level::build::Flag;
+        g.world.state.flags.extend(Flag::ALL.into_iter().filter(|f| list.split(',').any(|n| n.trim() == format!("{f:?}"))));
+        g.world.state.city.reset(&g.world.state.flags);
+    }
     if std::env::var_os("VIEWS_NEST").is_some() {
         use crate::{chapter::Chapter::*, enemies::Pocket};
         let pocket = match crate::chapter::tested() {
@@ -81,7 +87,6 @@ fn views() {
             Orrery => Some(Pocket::fold()),
             Basalt => Some(Pocket::coast()),
             Mine => Some(Pocket::mine()),
-            Roots => Some(Pocket::nursery()),
             Necropolis => Some(Pocket::dunes(0)),
             _ => None,
         };

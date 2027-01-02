@@ -224,7 +224,8 @@ fn rooms(level: &Level) -> Vec<Room<'_>> {
     };
     match level.chapter {
         Chapter::Orrery => return super::orrery::rooms(room),
-        Chapter::Roots | Chapter::Basalt | Chapter::Lagoon | Chapter::Keep | Chapter::Mine | Chapter::Pass => return level.checkpoints.iter().map(|c| room(false, c.pos - vec3(19.,6.,19.), c.pos + vec3(19.,23.,19.))).collect(),
+        Chapter::Roots => return super::roots::rooms(room),
+        Chapter::Basalt | Chapter::Lagoon | Chapter::Keep | Chapter::Mine | Chapter::Pass => return level.checkpoints.iter().map(|c| room(false, c.pos - vec3(19.,6.,19.), c.pos + vec3(19.,23.,19.))).collect(),
         Chapter::Canopy => return super::canopy::rooms(room),
         Chapter::Necropolis => return super::necropolis::rooms(room),
         Chapter::Court => return super::court::rooms(room),
@@ -307,7 +308,11 @@ impl World {
         });
         let visible = |p, r| cone.sees(p, r) || reflected.as_ref().is_some_and(|c| c.sees(p, r));
         let shut = (self.level.chapter == Chapter::Orrery).then(|| super::orrery::enclosure(eye, &self.state.flags)).flatten();
+        let sunk = self.level.chapter == Chapter::Roots;
         let seen = |a: Area, center: Vec3, radius: f32| {
+            if sunk && super::roots::hides(a, eye, center, radius, &self.state.flags) {
+                return false;
+            }
             if shut.is_some_and(|r| (center.clamp(r.lo, r.hi) - center).length() > radius) {
                 return false;
             }
@@ -431,10 +436,7 @@ impl World {
                 let gap = |box_: &super::build::Aabb| p.distance_squared(p.clamp(box_.lo, box_.hi));
                 gap(a).total_cmp(&gap(b))
             }) {
-                let change = if self.level.well.is_some_and(|(id,_)| id == i) {
-                    super::roots::water_offset(self.state.well_time)
-                } else { 0. };
-                f.waterline = Some((b.hi.y, b.hi.y + change, vec4(b.lo.x,b.lo.z,b.hi.x,b.hi.z)));
+                f.waterline = Some((b.hi.y, b.hi.y + self.risen(i), vec4(b.lo.x,b.lo.z,b.hi.x,b.hi.z)));
             }
         }
         if let Some(loft) = &self.level.loft {
@@ -619,7 +621,7 @@ impl World {
         if self.level.chapter==Chapter::Necropolis { self.state.scales.wake(f); }
         if let Some(wards) = &self.level.wards {
             self.state.city.air(f, &self.state.flags);
-            wards.flow(self.state.well_time, t, |id, xf, w| {
+            wards.flow(&self.state.city, t, &self.state.flags, |id, xf, w| {
                 if near(w.top, 90.) {
                     f.draws.push(Draw::new(self.scene.models[id], xf));
                     spray(&mut f.particles, &w, t, eye);

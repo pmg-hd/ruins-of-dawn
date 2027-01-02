@@ -349,6 +349,13 @@ fn voyage(chapter:Chapter, sheet:&str) {
             assert!(g.world.deeds().iter().any(|f| format!("{f:?}") == name), "missing {name}");
             continue;
         }
+        if op == "put" {
+            let v: Vec<f32> = words.map(|w| w.parse().unwrap()).collect();
+            let yaw = v.get(3).copied().unwrap_or(0.).to_radians();
+            g.player.respawn(vec3(v[0], v[1], v[2]), yaw);
+            (g.cam.yaw, held) = (yaw, Input::default());
+            continue;
+        }
         if op == "suns" {
             assert_eq!(g.player.secrets, words.next().unwrap().parse::<u32>().unwrap());
             continue;
@@ -392,7 +399,7 @@ fn voyage(chapter:Chapter, sheet:&str) {
             let rel = (target - p.pos).with_y(0.);
             let dir = rel.normalize_or_zero();
             let gap = rel.length();
-            if has("lull") && crate::world::level::orrery::lull(g.world.clock()) {
+            if has("lull") && g.world.lull(g.player.pos) {
                 done = true;
                 break;
             }
@@ -430,7 +437,7 @@ fn voyage(chapter:Chapter, sheet:&str) {
                     if p.vel.dot(dir) < 0. {
                         wish = -dir;
                     }
-                    jump = gap < 5.45 && p.vel.y > 0.2 && p.vel.dot(dir) > 3.;
+                    jump = gap < if has("late") { 3.6 } else { 5.45 } && p.vel.y > 0.2 && p.vel.dot(dir) > 3.;
                 }
             }
             let mut fire = false;
@@ -704,7 +711,7 @@ fn voyage(chapter:Chapter, sheet:&str) {
         if (!timed || victory.is_some() || has("clear") || buttons.iter().any(|s| s.starts_with("zone=")) || has("boss") || has("lull")) && !done || op == "swing" && !hooked || shafts != required || g.player.hp <= 0. {
             shot(&mut g, frame, Some("failure"));
             println!("{}", log.lines().rev().take(16).collect::<Vec<_>>().join("\n"));
-            panic!("failed at line {}: {text}", line + 1);
+            if env::var_os("SOFT").is_none() { panic!("failed at line {}: {text}", line + 1); }
         }
     }
     assert!(quiet.is_none(), "unfinished stealth check");

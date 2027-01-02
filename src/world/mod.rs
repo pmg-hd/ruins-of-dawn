@@ -306,6 +306,7 @@ impl World {
     }
     /// Breaks the pots and crates that something has hit in this step. Returns what was in them.
     pub fn smash(&mut self, rush: breakables::Rush, strike: impl Fn(Vec3, f32) -> Option<Vec3>, ph: &mut Physics, events: &mut Vec<Event>) -> Vec<(Pickup, Vec3)> {
+        self.beat_marks(rush, &strike, events);
         self.wreck.smash(&self.level, &self.cols, &self.dangle, rush, strike, ph, events)
     }
     /// What can be shot to pieces around a place, with its radius.
@@ -423,12 +424,18 @@ impl World {
         spikes.chain(pools).filter(near).map(|(lo, hi)| crate::combat::Peril { lo: lo - grow, hi: hi + grow }).collect()
     }
 
+    /// How far the water of a pool stands above the height it was built at, by its number in `Level::pools`.
+    fn risen(&self, pool: usize) -> f32 {
+        if self.level.well.is_some_and(|(id, _)| id == pool) {
+            level::roots::water_offset(self.state.well_time)
+        } else {
+            self.level.wards.as_ref().map_or(0.0, |w| w.swell(&self.state.city, pool))
+        }
+    }
     /// Only surveyed deep water affects locomotion. Shallow canals remain walkable.
     pub fn swim_surface(&self, p: Vec3) -> Option<f32> {
         self.level.pools.iter().enumerate().filter(|(_,b)| b.has(p)).find_map(|(k,b)| {
-            let offset = if self.level.well.is_some_and(|(id,_)| id == k) {
-                level::roots::water_offset(self.state.well_time)
-            } else { 0. };
+            let offset = self.risen(k);
             (p.y <= b.hi.y + offset).then_some(b.hi.y + offset)
         })
     }

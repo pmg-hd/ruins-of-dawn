@@ -139,10 +139,13 @@ pub enum Area {
     Highlands,
     /// What furnishes a room of Kaia's house; the number is its place in `home::ROOMS`.
     Room(u8),
+    /// A place in the city under roots that land and walls hide from elsewhere, in the open and below a roof. `roots::hides` knows when.
+    Ward(u8),
+    Hall(u8),
 }
 impl Area {
     pub fn indoors(self) -> bool {
-        matches!(self, Area::Nave | Area::Puzzle | Area::Guard | Area::Abyss | Area::Shaft | Area::Relic | Area::TileHall | Area::ClockHall | Area::RootHall | Area::Cistern | Area::Store | Area::Tower | Area::Vault)
+        matches!(self, Area::Nave | Area::Puzzle | Area::Guard | Area::Abyss | Area::Shaft | Area::Relic | Area::TileHall | Area::ClockHall | Area::RootHall | Area::Cistern | Area::Store | Area::Tower | Area::Vault | Area::Hall(_))
     }
     /// Whether the area can be seen from a camera at `eye`; walls hide it everywhere else. The doorways of the temple are in line, so
     /// with the gates open some rooms are seen from far away. What the great door frames of the outdoors is added when painting.
@@ -150,7 +153,7 @@ impl Area {
         let z = eye.z;
         let (from, to) = match self {
             // Hollow only where the nave can be seen through the door.
-            Area::Highlands | Area::Necropolis | Area::Vault => return true,
+            Area::Highlands | Area::Necropolis | Area::Vault | Area::Ward(_) | Area::Hall(_) => return true,
             Area::Room(k) => return super::home::sees(k as usize, eye),
             Area::Shell => return !(203.4..372.0).contains(&z),
             Area::Vista => return !(216.0..372.0).contains(&z),
@@ -728,9 +731,28 @@ pub enum Flag {
     ScreeWon,
     FernWon,
     MantisFallen,
+    CityGate,
+    CordWest,
+    CordEast,
+    StreetSealed,
+    StreetWon,
+    CourtSealed,
+    CourtWon,
+    CityClayOne,
+    CityClayTwo,
+    CityClayThree,
+    JaguarSealed,
+    JaguarFallen,
+    CourtRing,
+    PlazaWon,
+    ForumWon,
+    YardWon,
+    BastionWon,
+    MeadowWon,
+    HallWon,
 }
 impl Flag {
-    pub const ALL: [Flag; 502] = [
+    pub const ALL: [Flag; 521] = [
         Flag::ClearingWon,
         Flag::WestSeal,
         Flag::EastSeal,
@@ -1233,6 +1255,25 @@ impl Flag {
         Flag::ScreeWon,
         Flag::FernWon,
         Flag::MantisFallen,
+        Flag::CityGate,
+        Flag::CordWest,
+        Flag::CordEast,
+        Flag::StreetSealed,
+        Flag::StreetWon,
+        Flag::CourtSealed,
+        Flag::CourtWon,
+        Flag::CityClayOne,
+        Flag::CityClayTwo,
+        Flag::CityClayThree,
+        Flag::JaguarSealed,
+        Flag::JaguarFallen,
+        Flag::CourtRing,
+        Flag::PlazaWon,
+        Flag::ForumWon,
+        Flag::YardWon,
+        Flag::BastionWon,
+        Flag::MeadowWon,
+        Flag::HallWon,
     ];
     pub fn of(chapter: Chapter) -> impl Iterator<Item = Flag> {
         Self::ALL.into_iter().filter(move |f| *f == Flag::RelicTaken || f.chapter() == chapter)
@@ -1261,6 +1302,7 @@ impl Flag {
             Flag::MewsHoist | Flag::MewsSaddle | Flag::MewsLoft => Chapter::Keep,
             Flag::SnowShoe | Flag::SnowCable => Chapter::Pass,
             Flag::BrineRam | Flag::SteamRam => Chapter::Basalt,
+            f if f >= Flag::CityGate => Chapter::Roots,
             f if f >= Flag::RainLamp => Chapter::Canopy,
             f if f >= Flag::PilgrimGate => Chapter::Orrery,
             _ => Chapter::Harbour,
@@ -1320,6 +1362,7 @@ impl Flag {
             Flag::SnowShoe | Flag::SnowCable => u32::MAX,
             Flag::BrineRam | Flag::SteamRam => u32::MAX,
             Flag::PilgrimGate | Flag::DarkSun | Flag::DarkMoon | Flag::DarkStar | Flag::ObscuraOpen | Flag::RoseWon | Flag::VaneCord | Flag::VaneHook | Flag::GaleVane | Flag::SimurghFallen | Flag::SunCradle | Flag::GrottoLamp => u32::MAX,
+            Flag::CityGate | Flag::CordWest | Flag::CordEast | Flag::StreetSealed | Flag::StreetWon | Flag::CourtSealed | Flag::CourtWon | Flag::CityClayOne | Flag::CityClayTwo | Flag::CityClayThree | Flag::JaguarSealed | Flag::JaguarFallen | Flag::CourtRing | Flag::PlazaWon | Flag::ForumWon | Flag::YardWon | Flag::BastionWon | Flag::MeadowWon | Flag::HallWon => u32::MAX,
             Flag::GuardSeat | Flag::StagPanel | Flag::ChoirStep | Flag::ShieldCrypt | Flag::WestHalf | Flag::BoarScreen | Flag::SpearRack | Flag::Belfry | Flag::EastHalf | Flag::BothWings | Flag::LinkWings | Flag::DeckWest | Flag::DeckEast | Flag::DeckNorth | Flag::BenchOne | Flag::RatchetDoor | Flag::BenchTwo | Flag::FalconPerch | Flag::IvoryRook => u32::MAX,
             Flag::JarVent | Flag::BathShutter | Flag::Towline | Flag::Diversion | Flag::FerryRudder | Flag::SchoolBell | Flag::ReserveFeed | Flag::VentClosed | Flag::MarketClosed | Flag::ArchFeed | Flag::AirLock | Flag::TailPin | Flag::PearlWeight | Flag::BeaconLatch | Flag::Compass => u32::MAX,
             Flag::TransitStep | Flag::CloudScreen | Flag::MirrorDrain | Flag::CrescentRail | Flag::MoonAligned | Flag::IrisLeaf | Flag::LowerPrism | Flag::BeamReady | Flag::StarAperture | Flag::HorizonRay | Flag::StarDisk | Flag::TrackShoe | Flag::BirdAligned | Flag::Astrolabe => u32::MAX,
@@ -1373,7 +1416,7 @@ impl Flag {
     ///
     /// Nothing that was achieved in the court is ever lost: its parts have no order.
     pub fn outlives_a_fall(self) -> bool {
-        matches!(self, Flag::WestSeal | Flag::EastSeal | Flag::DoorOpen) || self > Flag::RelicTaken && !matches!(self, Flag::ClockRuns | Flag::RootsSealed | Flag::TreeSealed)
+        matches!(self, Flag::WestSeal | Flag::EastSeal | Flag::DoorOpen) || self > Flag::RelicTaken && !matches!(self, Flag::ClockRuns | Flag::RootsSealed | Flag::TreeSealed | Flag::StreetSealed | Flag::CourtSealed | Flag::JaguarSealed)
     }
 }
 
@@ -1642,6 +1685,8 @@ pub struct Level {
     pub well: Option<(usize,usize)>,
     pub triggers: Vec<TriggerDef>,
     pub encounters: Vec<Encounter>,
+    /// Fights that only begin once something is done, by their number.
+    pub fight_locks: BTreeMap<usize, Flag>,
     pub conduits: Vec<Conduit>,
     /// Foliage mesh in local space and the twig it grows from in the Court.
     pub tree_crowns: Vec<(usize, Vec3)>,
@@ -1691,6 +1736,12 @@ pub struct Builder {
 }
 
 impl Builder {
+    /// Triangles so far, in place and in models: to look up where the cost is.
+    #[cfg(test)]
+    pub fn weight(&self) -> [usize; 2] {
+        let of = |m: &Model| m.values().map(|g| g.idx.len() / 3).sum::<usize>();
+        [self.cells.values().map(of).sum(), self.level.models.iter().map(of).sum()]
+    }
     /// Buffer of the chunk that contains `at`.
     pub fn buf(&mut self, mat: Mat, at: Vec3) -> &mut Buf {
         // What is only seen from afar comes in larger pieces.

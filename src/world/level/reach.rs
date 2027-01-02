@@ -592,20 +592,5 @@ fn reach_stops_at_the_island() {
 #[test]
 #[ignore = "try to cross each ward, the archive and the well gates from the closed side"]
 fn reach_stops_at_the_city() {
-    use Vec3 as V;
-    closed_crossings(Chapter::Roots, &[
-        ("dyers",vec3(84.,11.,-43.),V::X,8.),
-        ("mill",vec3(136.35,5.,20.),V::Z,9.),
-        ("spillway",vec3(108.,26.,67.),-V::X,8.),
-        ("kites",vec3(-84.,27.,-43.),-V::X,8.),
-        ("windward door",vec3(-134.,39.,-4.),-V::X,7.),
-        ("rotor",vec3(-132.,45.,43.),V::X,8.),
-        ("organ",vec3(-103.,54.,69.),V::X,8.),
-        ("nursery",vec3(0.,32.,80.),V::Z,10.),
-        ("upper garden",vec3(10.5,44.,154.),V::Z,8.),
-        ("archive",vec3(0.,48.,208.),V::Z,8.),
-        ("armillary",vec3(-26.5,48.,211.),-V::X,8.),
-        ("names",vec3(28.,66.,255.),-V::X,8.),
-        ("surface well",vec3(-45.,78.,267.),-V::X,8.),
-    ]);
+    closed_crossings(Chapter::Roots, &super::roots::locks());
 }

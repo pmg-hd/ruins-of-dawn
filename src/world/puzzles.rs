@@ -187,8 +187,11 @@ impl World {
             self.usables[stock.brake as usize].pos = p + super::level::mine::brake_pos();
         }
         if self.level.wards.is_some() {
-            self.state.city.tick(self.state.time, dt, player, &self.state.flags, ev);
+            self.state.city.tick(self.state.time, dt, player, &mut self.state.flags, ev);
             self.objective = super::level::roots::objective(&self.state.flags, self.state.checkpoint);
+        }
+        if let Some(wards) = &self.level.wards {
+            wards.bars(&self.state.city, |i, bar| self.poles[i] = bar);
         }
         if self.level.molds.is_some() {
             if self.state.has(Flag::SaltFlap) { self.state.well_time = (self.state.well_time - dt).max(4.); }
@@ -270,16 +273,24 @@ impl World {
         self.talk(dt, ev);
         self.refresh_usables();
         self.keep(before, ev);
-        let mut goal = sky::environment(self.level.chapter, player);
-        if self.level.house.is_some() {
-            goal = self.home.daylight(goal)
-        }
-        self.env = sky::blend(&self.env, &goal, 1.0 - (-dt * 2.2).exp());
+        self.env = sky::blend(&self.env, &self.light_at(player), 1.0 - (-dt * 2.2).exp());
         let local = sky::local(self.level.chapter, player, &self.state.flags);
         self.weather.tick(dt, self.level.chapter, player, self.state.time, self.env.indoor, local, ph);
         self.wind = sky::wind(self.level.chapter, player, self.state.time, self.weather.air.wind, &self.state.flags);
         self.gale = sky::gale(self.level.chapter, player, self.state.time, self.wind, &self.state.flags);
         self.feel(dt, player, ph);
+    }
+
+    /// Light and air at a place, as the deeds and the hour have made it.
+    pub(crate) fn light_at(&self, p: Vec3) -> Environment {
+        let mut env = sky::environment(self.level.chapter, p);
+        if self.level.house.is_some() {
+            env = self.home.daylight(env)
+        }
+        if self.level.wards.is_some() {
+            self.state.city.sky(&mut env, p, &self.state.flags);
+        }
+        env
     }
 
     fn lasting(&self) -> usize {
@@ -481,8 +492,9 @@ impl World {
         const WARM_UP: f32 = 1.5;
         /// The last one of a wave this big does not make the next wait.
         const BIG: usize = 4;
-        for (e, f) in self.level.encounters.iter().zip(&mut self.state.fights) {
+        for (k, (e, f)) in self.level.encounters.iter().zip(&mut self.state.fights).enumerate() {
             match f {
+                Fight::Idle if self.level.fight_locks.get(&k).is_some_and(|l| !self.state.flags.contains(l)) => {}
                 Fight::Idle if e.zone.has(player) => {
                     ev.push(Event::Trigger(e.waves[0]));
                     self.state.flags.extend(e.seals);

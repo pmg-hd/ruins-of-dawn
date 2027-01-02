@@ -109,6 +109,8 @@ struct Mantle {
     from: Vec3,
     to: Vec3,
     normal: Vec3,
+    /// How far the edge is above the floor behind it.
+    over: f32,
     t: f32,
     dur: f32,
 }
@@ -240,6 +242,8 @@ pub struct Player {
     /// Seconds in the current state.
     pub t: f32,
     act: Act,
+    /// Height of the water around her a moment ago.
+    tide: f32,
     last: MoveState,
     combo: u8,
     grounded: bool,
@@ -355,6 +359,7 @@ impl Player {
             air: 1.0,
             t: 0.0,
             act: Act::Free,
+            tide: 0.0,
             last: MoveState::Ground,
             combo: 0,
             grounded: true,
@@ -857,6 +862,9 @@ impl Player {
     /// Hold slide to dive, release to float. Gamepads and glass also keep a button of their own for it. Jump accelerates ascent and
     /// reaches for the bank using exactly the usual free-climbing rules.
     fn swim(&mut self, c: &mut Ctx, surface: f32) {
+        // Water that rises takes her along.
+        let risen = surface - std::mem::replace(&mut self.tide, surface);
+        let rise = if self.state == MoveState::Swim { (risen / c.dt).clamp(0.0, 3.0) } else { 0.0 };
         if self.state != MoveState::Swim {
             self.set(MoveState::Swim);
             self.vel = self.vel.clamp_length_max(3.0);
@@ -904,7 +912,7 @@ impl Player {
         } else if dive {
             -2.85
         } else {
-            ((depth - 1.24) * 6.0).clamp(-2.0, 2.2)
+            ((depth - 1.24) * 6.0).clamp(-2.0, 2.2) + rise
         };
         // At a slant she swims up less steeply, not faster.
         let goal = (c.wish * 3.55 + Vec3::Y * up).clamp_length_max(if c.i.jump.held { 4.0 } else { f32::MAX });
@@ -1468,7 +1476,16 @@ impl Player {
     fn hang(&mut self, c: &mut Ctx, h: Hold) {
         // What she holds may be on the move.
         let h = match h {
-            Hold::Rim { at, normal, col } => Hold::Rim { at: at + c.ph.motion(col, at), normal, col },
+            Hold::Rim { at, normal, col } => {
+                let d = c.ph.motion(col, at);
+                let h = Hold::Rim { at: at + d, normal, col };
+                // It draws back into the wall: nothing is left to hold.
+                if d.dot(normal) < 0.0 && self.spot(c.w, h).is_some_and(|s| !Self::fits(c.ph, s)) {
+                    self.act = Act::Hang(h);
+                    return self.fall(None);
+                }
+                h
+            }
             _ => h,
         };
         self.act = Act::Hang(h);
@@ -1728,15 +1745,21 @@ impl Player {
             }
             Hold::Rim { at, .. } => at.y,
         };
-        let top = (s.feet - s.normal * (WALL_GAP + RADIUS + 0.08)).with_y(edge);
-        let floor = c.ph.ray(top + Vec3::Y * 0.6, Vec3::NEG_Y, 1.0).filter(|g| g.normal.y > 0.6)?;
-        let to = top.with_y(floor.point.y);
-        c.ph.capsule_free(to, RADIUS * 0.9, CROUCH_HEIGHT).then(|| Mantle {
-            from,
-            to,
-            normal: s.normal,
-            t: 0.0,
-            dur: 0.42 + 0.2 * (to.y - from.y).clamp(0.0, 2.2),
+        // The floor may lie a little lower behind a parapet, which she climbs over.
+        [0.08, 0.4].into_iter().find_map(|deep| {
+            let top = (s.feet - s.normal * (WALL_GAP + RADIUS + deep)).with_y(edge);
+            let floor = c.ph.ray(top + Vec3::Y * 0.6, Vec3::NEG_Y, 1.15).filter(|g| g.normal.y > 0.6)?;
+            let to = top.with_y(floor.point.y);
+            let over = (edge - to.y).max(0.0);
+            (over > 0.2 || deep < 0.1).then_some(())?;
+            c.ph.capsule_free(to, RADIUS * 0.9, CROUCH_HEIGHT).then(|| Mantle {
+                from,
+                to,
+                normal: s.normal,
+                over,
+                t: 0.0,
+                dur: 0.42 + 0.2 * (to.y - from.y).clamp(0.0, 2.2),
+            })
         })
     }
     fn mantle(&mut self, c: &mut Ctx, mut m: Mantle) {
@@ -1744,7 +1767,7 @@ impl Player {
         let k = m.t / m.dur;
         let (up, forward) = (smooth(k / 0.68), smooth((k - 0.42) / 0.58));
         let before = self.pos;
-        self.pos = m.from.lerp(m.to, forward).with_y(m.from.y.lerp(m.to.y, up));
+        self.pos = m.from.lerp(m.to, forward).with_y(m.from.y.lerp(m.to.y + m.over, up) - m.over * smooth((k - 0.78) / 0.22));
         self.vel = (self.pos - before) / c.dt;
         self.yaw = turn(self.yaw, dir_yaw(-m.normal), 14.0 * c.dt);
         self.act = Act::Mantle(m);
@@ -3184,6 +3207,17 @@ mod tests {
                 assert!(!r.seen.contains(&LedgeClimb), "{h} should be cleared by the jump")
             }
             assert!(!r.seen.contains(&LedgeHang) || h > 1.9, "{h}: {:?}", r.seen);
+        }
+    }
+    #[test]
+    fn she_climbs_over_a_parapet_to_the_floor_behind_it() {
+        for (low, over) in [(0.3, true), (0.5, true), (0.9, false)] {
+            let mut r = Rig::new(vec3(0.0, 0.0, 0.0));
+            r.solid(vec3(-4.0, 0.0, 2.0), vec3(4.0, 2.1, 2.3));
+            r.solid(vec3(-4.0, 0.0, 2.3), vec3(4.0, 2.1 - low, 9.0));
+            r.ledge(vec3(-4.0, 2.1, 2.0), vec3(4.0, 2.1, 2.0), -Vec3::Z);
+            r.run(12, FWD).press(jump).run(110, FWD);
+            assert_eq!(r.p.on_ground() && (r.p.pos.y - 2.1 + low).abs() < 0.01 && r.p.pos.z > 2.5, over, "{low}: {:?} {}", r.seen, r.p.pos);
         }
     }
     #[test]
