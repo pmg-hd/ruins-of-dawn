@@ -644,7 +644,7 @@ def hands(form, out):
     for name in ('bare', 'glove'):
         rgba = np.zeros((1024, 1024, 4), 'u1')
         rgba[seen, :3] = colour
-        rgba[seen, 3] = SKIN
+        rgba[seen, 3] = kaia_choker.response(x, y, z).round()
         if name == 'glove':
             hands = np.zeros_like(seen)
             hands[seen] = abs(x) > 480

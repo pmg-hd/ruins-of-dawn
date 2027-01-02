@@ -49,11 +49,13 @@ pub struct Material {
     /// Thickness in metres at 1 m distance; 0 = no outline.
     pub outline: f32,
     pub outline_color: Vec3,
+    /// Seen from close by, it shows through the hair in front of it.
+    pub through_hair: bool,
 }
 impl Default for Material {
     fn default() -> Self {
         Self { base: None, emissive_tex: None, color: Vec4::ONE, shade: vec3(0.62, 0.66, 0.85), emissive: Vec3::ZERO,
-            shading: Shading::Toon, alpha: Alpha::Opaque, double_sided: false, outline: 0.0, outline_color: vec3(0.12, 0.1, 0.2) }
+            shading: Shading::Toon, alpha: Alpha::Opaque, double_sided: false, outline: 0.0, outline_color: vec3(0.12, 0.1, 0.2), through_hair: false }
     }
 }
 #[derive(Clone, Debug)] pub struct Part { pub start: u32, pub count: u32, pub mat: MatId }

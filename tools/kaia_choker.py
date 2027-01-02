@@ -80,10 +80,15 @@ def four(w):
 
 
 def under(x, y, z):
-    """Shade that always lies under her chin: down to the middle of the throat, and along the jaw up to the ears."""
+    """Shade that always lies under her chin: down to the middle of the throat, and along the jaw. It ends below the ears."""
     turn = np.degrees(abs(np.arctan2(x, z-AXIS)))
     edge = np.interp(turn, [0, 25, 50, 75, 100, 125], [1405, 1407, 1415, 1429, 1446, 1466])
-    return s(edge-1.2, edge+1.2, y)*s(132, 112, turn)
+    return s(edge-1.2, edge+1.2, y)*s(132, 112, turn)*s(1480, 1466, y)
+
+
+def response(x, y, z):
+    """Alpha of her neck. Slightly less than that of skin where the shade is painted, so that the sun adds none of its own."""
+    return SKIN-10*under(x, y, z)
 
 
 def colour(x, y, z):
@@ -276,18 +281,25 @@ def paint(f, source, out, p):
     at = np.meshgrid(v.clip(0, p.shape[0]-1), u.clip(0, p.shape[1]-1), indexing='ij')
     place = [map_coordinates(p[:, :, c], at, order=1) for c in range(3)]
     image[y:y+high, x:x+wide, :3] = colour(*place).round().clip(0, 255)
-    image[y:y+high, x:x+wide, 3] = SKIN
+    image[y:y+high, x:x+wide, 3] = response(*place).round()
     # The same shade on the neck of the head, up to the jaw.
     from kaia_face import bake
     n = len(image)
     place = bake(f.v['uv'], f.v['pos']*1000., f.parts['skin'], n, n)
-    here = ~np.isnan(place[..., 0])
+    seen = ~np.isnan(place[..., 0])
+    here = seen.copy()
     here[y:y+high, x:x+wide] = False
     here &= np.where(here, np.nan_to_num(place[..., 1]), 0) > TOP-8
     here &= abs(np.nan_to_num(place[..., 0])) < 70
     px, py, pz = np.moveaxis(np.nan_to_num(place), -1, 0)
-    share = gaussian_filter(under(px, py, pz)*here*s(1480, 1466, py), .6)
+    share = under(px, py, pz)*here
+    # It goes on over the seams, for the smaller copies of the map.
+    from scipy.ndimage import distance_transform_edt
+    far, (row, col) = distance_transform_edt(~here, return_indices=True)
+    share = np.where((far < 6) & (here | ~seen), share[row, col], 0)
+    share[y:y+high, x:x+wide] = 0
     image[..., :3] = np.round(image[..., :3]*(1-share[..., None]*(.04, .105, .11)))
+    image[..., 3] = np.round(image[..., 3]-10*share)
     Image.fromarray(image).save(out/'skin.png', compress_level=9)
 
 

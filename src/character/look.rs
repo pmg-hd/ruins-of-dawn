@@ -33,7 +33,7 @@ fn look(part: &str) -> Look {
         "eye_light" => ("eye_light", Material { emissive: Vec3::splat(0.4), ..line }),
         "eyeline" => ("eyeline", line),
         "lash" => ("lash", line),
-        "brow" => ("brow", line),
+        "brow" => ("brow", Material { through_hair: true, ..line }),
         "hair" => ("hair", Material { double_sided: true, outline: LINE, ..hair }),
         "elastic" => return Look {
             texture: None, map: None,

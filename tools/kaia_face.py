@@ -4,12 +4,14 @@
 
 `--source` is a folder with the model and textures as they were before this
 step. Her jaw gets finer and her chin longer, the eyes sit a little deeper, and
-eyes, lashes, brows, nose and mouth are painted again. Joints, weights, UVs and
-the hair stay as they are, and every expression moves along with the new shape.
+eyes, lashes, brows, nose and mouth are painted again. Her hair gets a new edge
+around the ears and at the nape. Joints, weights, UVs and the locks stay as they
+are, and every expression moves along with the new shape.
 Work in millimetres, on her front: x to her left, y up.
 """
 from pathlib import Path
 import argparse
+import shutil
 
 import numba as nb
 import numpy as np
@@ -140,7 +142,7 @@ class Head:
         # Closed lips leave no gap.
         lips = np.unique(self.parts['face'])
         lips = lips[abs(v['uv'][lips, 1]-.7569) < .0007]
-        new[lips, 1] += .55*s(13.5, 11, abs(new[lips, 0]))*(new[lips, 2] > 70)
+        new[lips, 1] += .55*s(16, 14.9, abs(new[lips, 0]))*(new[lips, 2] > 70)
         # The face and the neck meet under the jaw: turn their normals together.
         tri = np.vstack([self.parts['face'], self.parts['skin']])
         used, inverse = np.unique(tri, return_inverse=True)
@@ -196,6 +198,8 @@ class Head:
         ids = on('face', 'mouth')
         ids = ids[(p[ids, 2] > 38) & (p[ids, 1] < 1500) & (abs(p[ids, 0]) < 70)]
         x, y = p[ids, 0], p[ids, 1]
+        tongue = on('mouth')
+        tongue = tongue[(self.v['uv'][tongue, 0] > .5) & (self.v['uv'][tongue, 1] < .496)]
         still = np.array([(0, 1486), (9, 1488), (20, 1486), (32, 1480), (42, 1466), (46, 1454)], float)
         chin = np.array([(0, 1430), (0, 1440), (12, 1433), (24, 1440), (-12, 1433), (-24, 1440)], float)
         share = s(40, 66, p[ids, 2])*s(1492, 1482, y)*s(66, 44, abs(x))
@@ -223,6 +227,12 @@ class Head:
             at = np.vstack([was[rim][one], still, still*(-1, 1), chin])
             by = np.vstack([(goal-was[rim])[one], 0*still, 0*still, shift])
             move[ids, :2] += RBFInterpolator(at, by, kernel='thin_plate_spline', smoothing=.4)(was[ids])*share[:, None]
+            # Her tongue lies low, with the dark of the mouth above it and on both sides.
+            shown = (p+move)[tongue]
+            least, most = shown[:, 1].min(), shown[:, 1].max()
+            floor, tip = line+MM*low-3, line+MM*(low+.55*(high-low))
+            move[tongue, 0] -= .26*shown[:, 0]
+            move[tongue, 1] = floor+(shown[:, 1]-least)*(tip-floor)/(most-least)-p[tongue, 1]
             self.give(name, move)
         skin = p[self.parts['face']]
         skin = skin[(skin[..., 2] > 20).all(1) & (skin[..., 1] > 1520).all(1)]
@@ -466,8 +476,8 @@ def lashes(head, out):
 
     # These stand out from the lid. Seen from the side they must end before the inner corner.
     lash = Sheet(colour='20140f')
-    lash.fill(np.vstack([smooth([(33, 1541.2), (39, 1543.6), (46, 1544.4), (53, 1543.6), (59.5, 1541.4), (65, 1539.0), (72.0, 1538.1)]),
-                         smooth(EDGE[:8]), [(33, 1540.2)]]))
+    lash.fill(np.vstack([smooth([(22.2, 1533.9), (25.6, 1538.2), (29.5, 1541.2), (34, 1543.1), (39, 1544.2), (46, 1544.6), (53, 1543.6), (59.5, 1541.4), (65, 1539.0), (72.0, 1538.1)]),
+                         smooth(EDGE)]))
     # Two short ones stand out from the top of the wing.
     for root, tip in (((60.6, 1541.0), (63.9, 1543.8)), ((51.5, 1544.6), (53.6, 1547.9))):
         lash.line([root, tip], [2.6, .2], raw=True)
@@ -563,8 +573,8 @@ def face(head, source, out):
     c = blend(c, 'fbb49a', .10*np.exp(-(x/9)**2-((y-1491)/8)**2)*front)
     # Two dashes on both sides of the seam between the lips, faint where they meet.
     seam = y-curve(x, (0, 1466.2), (8, 1466.6), (12.6, 1467.0), (14.4, 1467.2))
-    thick = curve(x, (0, .5), (3, .9), (11, 1.1), (13.6, 1.), (15, .5))
-    line = np.where(v < .7564, s(thick+.5, thick-.1, abs(seam)), s(.75, .25, abs(seam)))*s(15.0, 14.4, x)*(front > 0)
+    thick = curve(x, (0, .5), (3, .9), (9, 1.05), (12.6, .6), (14.8, .15))
+    line = np.where(v < .7564, s(thick+.5, thick-.1, abs(seam)), s(.75, .25, abs(seam)))*s(14.7, 14.2, x)*(front > 0)
     c = c+(ramp(x, (4, '9c6c59'), (13, '7f5644'))-c)*(line*(.3+.62*s(1.8, 3.6, x)))[..., None]
     d = Sheet(u=(-30, 80), y=(1440, 1570), colour='c98a78')
     # A little warmth over the inner end of the lid.
@@ -608,31 +618,39 @@ def face(head, source, out):
 
 
 def hairline(head, out):
-    """Combs the cap of her hair again: close around the ears, and down to the nape."""
+    """Combs the cap of her hair again, close around the ears and down to the nape, and the wisps below it."""
     from types import SimpleNamespace
     import kaia_hair as hair
     form = head.form
     skull = hair.Skull(form.joints['head'], head.v['pos'].astype('f8'), np.vstack([head.parts['skin'], head.parts['face']]))
     new = hair.Builder('hair', SimpleNamespace(names=None))
     hair.cap(new, skull)
-    pos, nrm, uv, *_, outline, width = new.rows[0]
-    ids = np.unique(head.parts['hair'])
-    ids = ids[(head.v['uv'][ids, 1] > .5) & (head.v['joints'][ids, 0] == form.ids['head'])]
-    assert len(ids) == len(pos) and abs(head.v['uv'][ids]-uv).max() < 1e-3, 'the cap has another layout'
-    head.v['pos'][ids] = pos
-    head.v['nrm'][ids], head.v['outline'][ids] = (np.round(unit(a)*32767) for a in (nrm, outline))
-    head.v['width'][ids] = np.round(np.clip(width, 0, 1)*65535)
+    hair.loose_strands(new, skull, SimpleNamespace(weights=lambda path, side: (np.zeros((len(path), 1), int), np.ones((len(path), 1)))))
+    every = np.unique(head.parts['hair'])
+    still = every[head.v['joints'][every, 0] == form.ids['head']]
+    cap = still[head.v['uv'][still, 1] > .5]
+    # The loose strands come last: a wisp at the nape and a fine one beside the side lock, twice.
+    left = every[-sum(len(row[2]) for row in new.rows[1:]):]
+    for row, part in zip(new.rows, (cap, *np.split(left, np.cumsum([len(row[2]) for row in new.rows[1:-1]])))):
+        pos, nrm, uv, *_, outline, width = row
+        assert len(part) == len(pos) and abs(head.v['uv'][part]-uv).max() < 1e-3, 'her hair has another layout'
+        if not np.isin(part, still).all():
+            continue        # it swings with the side lock and stays as it is
+        head.v['pos'][part] = pos
+        head.v['nrm'][part], head.v['outline'][part] = (np.round(unit(a)*32767) for a in (nrm, outline))
+        head.v['width'][part] = np.round(np.clip(width, 0, 1)*65535)
     save(out/'hair.png', hair.paint_hair()*255)
 
 
 def mouth(source, out):
-    """Warm and flat inside, dark only under the upper lip. Her teeth do not show."""
-    c = np.asarray(Image.open(source/'mouth.png').convert('RGB'), float)
-    light = c@(.3, .59, .11)
-    new = ramp(light, (76, '7a453c'), (88, '9a5648'), (100, 'c97462'), (112, 'ea8f7b'), (150, 'f5a08a'))
-    teeth = np.zeros(light.shape, bool)
-    teeth[:len(c)//2, :len(c)//2] = True
-    save(out/'mouth.png', np.where(teeth[..., None], rgb('7a453c'), new))
+    """Warm and flat: a pale tongue in a dark mouth. Her teeth do not show."""
+    n = len(np.asarray(Image.open(source/'mouth.png')))
+    u, v = np.meshgrid(*[(np.arange(n)+.5)/n]*2)
+    # The lower half of the map is the wall, from the back of the mouth to the lips.
+    new = ramp(v, (.62, '7a453c'), (.84, '8f5045'), (.98, 'b0685a'))
+    tongue = (u > .5) & (v < .5)
+    new = np.where(tongue[..., None], ramp(u, (.53, 'c4705f'), (.60, 'ea8f7b'), (.72, 'f29b86')), new)
+    save(out/'mouth.png', np.where(((u < .5) & (v < .5))[..., None], rgb('7a453c'), new))
 
 
 def shade(head, source, out):
@@ -644,15 +662,19 @@ def shade(head, source, out):
     place, used = head.bake('face', n, n)
     locks = SimpleNamespace(pos=head.v['pos'].astype('f8'), tri=head.parts['hair'])
     b = fringe_shadow(np.where(used[..., None], place/1000, 0), locks)
-    # Only right beside the locks and above the lids. Sideways it runs together, without bright stripes between the tips.
+    # Only right beside the locks. It runs together sideways, without bright stripes between the tips, and fades out above the brows.
     height = np.where(used, place[..., 1], 1600.)
-    b = np.where(used, np.maximum(b, s(1564, 1552, height)), 1.)
-    b = gaussian_filter(np.where(b > .2, 1., b), (2.6, 6.))*255
+    b = np.where(used & (b <= .2), np.maximum(b, np.clip((1582-height)/30, 0, 1)), 1.)
+    b = gaussian_filter(b, (2.6, 6.))*255
     save(out/'face_map.png', np.dstack([was[..., :2], np.where(used, b, was[..., 2])]))
 
 
 def build(source, out):
     out.mkdir(parents=True, exist_ok=True)
+    # The choker step starts from these as they were.
+    for name in ('skin.png', 'outfit.png'):
+        if source.resolve() != out.resolve():
+            shutil.copyfile(source/name, out/name)
     head = Head(source)
     far = head.reshape()
     hairline(head, out)

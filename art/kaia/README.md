@@ -20,7 +20,7 @@ The [nine alternate outfit sheets](outfits/README.md) cover eight outfits and th
 
 The two head sheets set the proportions: a fine jaw with a short, pointed chin, almond eyes with a wing at the outer corner, a faint crease above the lid, long thin brows and a nose that is little more than a short line from the front. The eyes keep a thick, tapered upper line and only a hint of the lower one. Closed lids meet on a single arc: almost flat for a blink, raised for a wink and a laugh.
 
-Her irises have two flat tones, dark under the lid and pale below, and one light on the same side of both eyes. The closed mouth is a thin line in two strokes over a soft lower lip. Two shades never move with the sun: the one of the fringe on her forehead and the one under her chin. The brows show through the locks in front of them, so that every expression reads from a distance. Her hair runs close around the ears and ends at the nape in short, uneven tips.
+Her irises have two flat tones, dark under the lid and pale below, and one light on the same side of both eyes. The closed mouth is a thin line in two strokes over a soft lower lip. An open mouth is dark, with a pale tongue low in it. The shade under her chin is painted and does not move with the sun; that of the fringe fades out above the brows. The brows show through the locks in front of them, so that every expression reads from a distance. Her hair runs close around the ears and ends at the nape in short tips, with one loose wisp on each side.
 
 ## Acting and secondary motion
 

@@ -318,8 +318,8 @@ fn skinned_vertex(v: SkinnedIn, b: Blend) -> VsOut {
     }
     o.face_sun = skin.face_sun.xyz;
     o.clip = g.view_proj * vec4f(o.world, 1.0);
-    // In front of the fringe, but behind everything else.
-    if VEILED { o.clip.z *= 1.0 + 0.055 / o.clip.w; }
+    // In front of the fringe, but behind everything else: the cuff of the beanie lies 4 cm before her brows, a hand hardly more.
+    if VEILED { o.clip.z *= 1.0 + 0.040 / o.clip.w; }
     return o;
 }
 
@@ -585,7 +585,8 @@ fn surface(in: VsOut) -> Surface {
         s.albedo *= 0.87 + rings.x * 0.28 + fibre;
     }
     s.alpha = t.a * mat.color.a * in.color.a;
-    if VEILED { s.alpha *= 0.65; }
+    // A brow that turns away from the camera would lie across the locks at the side.
+    if VEILED { s.alpha *= 0.65 * smoothstep(0.18, 0.50, dot(normalize(in.normal), normalize(g.eye.xyz - in.world))); }
     // Without a glow the second texture holds shading data.
     if !SIMPLE || SKINNED || max(mat.emissive.r, max(mat.emissive.g, mat.emissive.b)) > 0.0 {
         s.map = textureSample(emissive_tex, mat_smp, in.uv).rgb;
@@ -881,8 +882,11 @@ fn skin_or_cloth(in: VsOut, n: vec3f, v: vec3f, source: Surface) -> vec3f {
     }
     let ndl = dot(n, g.sun_dir.xyz) + fibre.y;
     // The lift skips noisy self-shadowing but keeps the shadows of the world.
-    let shadow = sun_visibility(in.world, n, 0.10);
-    let lit = smoothstep(0.0, 0.10, ndl) * shadow;
+    // Where the shade under her chin is painted the sun adds none of its own, until it stands behind her.
+    var painted = 0.0;
+    if SHADING == OUTFIT { painted = smoothstep(0.945, 0.955, s.alpha) * smoothstep(0.985, 0.970, s.alpha) * smoothstep(0.85, 0.55, in.face_sun.y); }
+    let shadow = sun_visibility(in.world, n, 0.10 + 0.28 * painted);
+    let lit = max(smoothstep(0.0, 0.10, ndl), painted) * shadow;
     let ambient = character_ambient(n);
     let sun = character_sun() * 1.04;
     var metal = 0.0;
@@ -933,7 +937,8 @@ fn skin_or_cloth(in: VsOut, n: vec3f, v: vec3f, source: Surface) -> vec3f {
 fn face(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
     let shadow = sun_visibility(in.world, n, 0.38);
     let turned = mix(s.map.g, s.map.r, in.face_sun.x);
-    let fringe = smoothstep(-0.03, 0.03, s.map.b - in.face_sun.z);
+    // The shadow of the fringe is sharp beside the locks and soft above the brows.
+    let fringe = smoothstep(-0.03, 0.36, s.map.b - in.face_sun.z);
     let form = smoothstep(-0.018, 0.018, turned - in.face_sun.y) * fringe;
     // Alpha: how deep the shade of the face gets. Its front stays fair until the sun is behind her.
     let depth = mix(s.alpha, 1.0, smoothstep(0.55, 0.85, in.face_sun.y));

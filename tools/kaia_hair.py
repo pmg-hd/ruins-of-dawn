@@ -314,8 +314,8 @@ def clump_edges():
 TIE = (180, 55)   # one high tie in line with the nape
 
 # From the centre of the forehead to the temple, close around the top and the back of the ear and down to the nape.
-CAP_BORDER = ((0, 44), (16, 43), (31, 36), (43, 25), (51, 13), (57, 2), (64, -6), (73, -9), (84, -6),
-              (97, -6), (108, -16), (112, -28), (113, -39), (119, -49), (131, -57), (154, -63), (180, -65))
+CAP_BORDER = ((0, 44), (16, 43), (31, 36), (43, 25), (51, 13), (57, 1), (64, -9), (73, -13), (84, -11),
+              (95, -11), (104, -19), (108, -29), (110, -39), (117, -50), (131, -57), (154, -63), (180, -65))
 
 def hairline():
     half = [direction(*p) for p in CAP_BORDER]
@@ -329,11 +329,11 @@ def cap(out, skull):
     u = np.r_[np.concatenate([np.linspace(a, b, 3, endpoint=False) for a, b in zip(edges, edges[1:])]), 1]
     v = np.linspace(0, 1, 11)
     start = unit(np.stack([np.interp(u, length, fine[:, k]) for k in range(3)], 1))
-    # The ends of the strands stand out as small teeth on the neck.
-    tooth = np.array([.05, -.045, -.01]*CLUMPS+[.05])
-    start[:, 1] += tooth*smooth(-.45, -.75, start[:, 1])
-    start = unit(start)
     tie = direction(*TIE)
+    # On the neck every clump ends in a small point.
+    nape = smooth(-.42, -.68, start[:, 1])
+    tooth = np.ravel([((-.03, -.045)[i % 2], .012, .004) for i in range(CLUMPS)]+[(-.03,)*3])[:len(u)]
+    start = unit(start + (start*(start @ tie)[:, None] - tie)*(tooth*nape)[:, None])
     end = unit(tie + unit(start - tie * (start @ tie)[:, None]) * .125)
     angle = np.arccos(np.clip((start * end).sum(1), -1, 1))[None, :, None]
     k = v[:, None, None]
@@ -344,6 +344,8 @@ def cap(out, skull):
     rise = smooth(0, .19, v)[:, None]
     lift = -.003 + .018 * rise + .011 * smooth(.70, 1, v)[:, None]
     lift = lift + .003 * ridge[None] * rise * smooth(.95, .63, v)[:, None]
+    # These points lie on the skin. Elsewhere the edge goes under it.
+    lift = lift + .0045 * nape[None] * (1 - rise)
     rows, cols = lift.shape
     sphere = dirs.reshape(-1, 3)
     pos = skull.centre + sphere * (skull.radius(sphere) + lift.ravel())[:, None]
@@ -358,7 +360,7 @@ def cap(out, skull):
     x0, y0, x1, y1 = CAP_CELL
     uv = np.stack(np.broadcast_arrays(lerp(x0, x1, u)[None], lerp(y0, y1, v)[:, None]), -1).reshape(-1, 2)
     rigid = np.zeros((len(pos), 1), int), np.ones((len(pos), 1))
-    out.add(pos, nrm, uv, *rigid, tri, sphere, .72 * smooth(0, .2, np.repeat(v, cols)))
+    out.add(pos, nrm, uv, *rigid, tri, sphere, np.maximum(.72 * smooth(0, .2, np.repeat(v, cols)), .4 * np.tile(nape, rows)))
 
 # ---------------------------------------------------------------- shape: fringe and side locks
 
@@ -510,18 +512,18 @@ def elastic(out, skull):
 # ---------------------------------------------------------------- shape: loose strands
 
 def loose_strands(out, skull, bones):
-    """Smooth short locks behind the ears and a fine strand along each side lock."""
+    """A wisp at the nape below each ear and a fine strand along each side lock."""
     c = skull.centre
     for sign, side in ((1, 'sideL'), (-1, 'sideR')):
         f = np.array((sign, 1, 1))
         for half, sides, points in (
-            (0.0052, 7, [skull.at(sign * 134, -16, .004), skull.at(sign * 133, -32, .009), c + f * (.066, -.088, -.060), c + f * (.058, -.118, -.050), c + f * (.061, -.143, -.040)]),
+            (0.0025, 7, [skull.at(sign * 130, -46, -.001), skull.at(sign * 130, -55, .004), c + f * (.058, -.107, -.058), c + f * (.056, -.121, -.058), c + f * (.060, -.134, -.065)]),
             (0.0024, 3, [skull.at(sign * 58, 34, .018), skull.at(sign * 66, 10, .028), c + f * (.116, -.050, .052), c + f * (.112, -.100, .072), c + f * (.121, -.135, .080)]),
         ):
             path = curve(points, 14)
             t = np.linspace(0, 1, len(path))
             away = unit((path - c) * (1, 0.3, 1))
-            width = half * profile(t, (0, 0.8), (0.35, 1), (0.7, 0.6), (1, 0.0))
+            width = half * profile(t, (0, 0.25 if sides == 7 else 0.8), (0.35, 1), (0.7, 0.6), (1, 0.0))
             rigid = np.zeros((len(path), 1), int), np.ones((len(path), 1))
             sweep(out, path, away, width, width * 0.6, short_cell(1), rigid if sides == 7 else bones.weights(path, side), sides, (away, 0.5), 0.4)
 
