@@ -36,7 +36,7 @@ pub fn suite() -> Suite {
 fn explore() -> Piece {
     let (high, low) = (Scale::new("A4", "dorian"), Scale::new("A3", "dorian"));
     let mut s = Piece::new(Music::Explore, 152.0, 9, "Am");
-    s.db = -0.4;
+    s.db = -0.6;
     s.entries = vec![0, 8, 24];
     let bed = s.layer(parts::calm(Layer::new("bed", -8.0).rest().rate(Low).cell(2).wide(0.8).hall(0.5)).fade(Peril, 1.5, 0.2));
     let bells = s.layer(parts::calm(Layer::new("bells", -11.0).rest().rate(Low).cell(4).pan(0.35).hall(0.8)));
@@ -57,12 +57,12 @@ fn explore() -> Piece {
     let walk = "0 . . 0 . 2 0 . .";
     let step = "X..o.tx.t | X..o.tx.o";
     // The mountain does not move: A and E belong to every chord outside the ridge.
-    let ground = "E3+A3:18";
+    let (ground, neighbour) = ("E3+A3:18", "G3+D4:18");
     let trot = "A3:1 E4:1 A4:1 E4:1 D4:1 E4:1 A3:1 B3:1 D4:1 | A3:1 E4:1 A4:1 E4:1 B4:1 A4:1 E4:1 D4:1 B3:1";
     let ride = "A2:1.5 r:.5 A2:1 A2:1.5 r:.5 A2:1 A2:1 A2:1 A2:1 | A2:1.5 r:.5 A2:1 A2:1.5 r:1.5 A2:1.5 r:.5 A2:1";
 
     s.section("valley", "Am7 | % | G6/A | % | Am7 | % | Em7/A | %");
-    s.on(bed).line(Strings, 0.34, 0, ground).line(Strings, 0.34, 4, ground);
+    s.on(bed).line(Strings, 0.34, 0, &again(&format!("{ground} | {neighbour}"), 2));
     s.on(bells).line(TubularBell, 0.45, 0, "E4:9 | r:9 | A4:9 | r:6 B4:3 | E4:9 | r:9 | A4:9 | r:3 D4:6");
     s.on(far).line(Horn, 0.60, 1, "r:3 A3:2 B3:1 E4:3 | E4:3 r:6").line(Horn, 0.52, 5, "r:3 A3:2 B3:1 E4:3 | D4:2 B3:1 B3:6");
     s.on(frost).line(Flageolet, 0.45, 0, &again("r:4 E6:1 A5:4 | r:7 G5:2 | r:9 | r:3 D6:1 B5:5", 2));
@@ -97,7 +97,7 @@ fn explore() -> Piece {
     s.on(run).line(Spiccato, 0.42, 0, &again(trot, 4));
 
     s.section("wind", "Am7 | % | G6/A | % | Am7 | % | Em7/A | %");
-    s.on(bed).line(Strings, 0.34, 0, ground).line(Strings, 0.34, 4, ground);
+    s.on(bed).line(Strings, 0.34, 0, &again(&format!("{ground} | {neighbour}"), 2));
     s.on(bells).line(TubularBell, 0.45, 0, "E4:9 | r:9 | A4:9 | r:6 B4:3 | E4:9 | r:9 | A4:9 | r:3 D4:6");
     s.on(frost).line(Flageolet, 0.45, 0, &again("r:4 E6:1 A5:4 | r:7 G5:2 | r:9 | r:3 D6:1 B5:5", 2));
     s.on(twang).hairpin(1.1, 1.5).line(JawHarp, 0.64, 0, &again("A2:2 A2:1 A2:1 A2:1 A2:1 A2:3 | A2:1 A2:1 A2:1 A2:2 A2:1 A2:3", 4));
@@ -108,7 +108,7 @@ fn explore() -> Piece {
         | G5:2 A5:1 D6:6 | C6:2 Bb5:1 G5:3 E5:3 | A5:2 C6:1 D6:3 F6:3 | E6:2 D6:1 C6:3 G5:3
         | F#5:2 A5:1 D6:6 | B5:2 A5:1 G5:3 B5:3 | A5:2 F#5:1 D5:3 F#5:3 | E5:6 r:3";
     s.section("ridge", "Cm9 | Bbmaj7/D | Ebmaj7#11 | F | Gm9 | C | Bbmaj7 | C | D | G/B | D/A | Em7");
-    s.on(bed).line(Strings, 0.34, 0, "G3+D4:18").line(Strings, 0.34, 4, "G3+D4:18").line(Strings, 0.34, 8, "G3+D4:18");
+    s.on(bed).line(Strings, 0.34, 0, neighbour).line(Strings, 0.34, 4, neighbour).line(Strings, 0.34, 8, neighbour);
     s.on(strings).hairpin(0.8, 1.1).line(Strings, 0.76, 0, ledges);
     s.on(horn).octave(-1).line(Horn, 0.60, 0, ledges);
     s.on(inner).hairpin(0.8, 1.1).line(
@@ -168,11 +168,11 @@ fn temple() -> Piece {
     let voice = Scale::new("A3", "dorian");
     let sun = Scale::new("A3", "mixolydian");
     let chant = "1:3 2:3 5:3 | 5:6 r:3 | 7:3 6:3 4:3 | 5:6 r:3 | 8:3 7:3 5:3 | 6:6 5:3 | 4:3 2:3 3:3 | 1:6 r:3";
-    // One plate under a bow, as long as the ice lasts.
-    let ground = "A3+E4:18";
+    // One plate under a bow, as long as the ice lasts; it turns over when the sun reaches it.
+    let (ground, turned) = ("A3+E4:18", "E4+A4:18");
     let mut s = Piece::new(Music::Temple, 126.0, 9, "Am");
-    s.db = -3.6;
-    let bed = s.layer(parts::calm(Layer::new("bed", -7.0).rest().rate(Low).cell(2).wide(0.7).hall(0.6)).fade(Peril, 1.5, 0.2));
+    s.db = -2.4;
+    let bed = s.layer(parts::calm(Layer::new("bed", -10.0).rest().rate(Low).cell(2).wide(0.7).hall(0.6)).fade(Peril, 1.5, 0.2));
     let bowls = s.layer(parts::calm(Layer::new("bowls", -7.0).rest().rate(Low).cell(4).pan(-0.3).hall(0.8)));
     let choir = s.layer(parts::calm(Layer::new("chant", -1.0).rate(Low).cell(4).wide(0.3).hall(0.65)).fade(Peril, 0.8, 0.4).pass(0, 2).melody());
     let peal = s.layer(parts::calm(Layer::new("peal", -1.0).rate(Low).cell(4).pan(0.15).hall(0.7)).fade(Peril, 0.8, 0.4).pass(1, 2).melody());
@@ -200,7 +200,7 @@ fn temple() -> Piece {
     s.on(skins).drum(BigFrame, 0.44, 1.0, "X.....o.. | X..o....t");
 
     s.section("drops", "Fmaj7 | % | Em11 | % | Fmaj7 | % | G69 | Em11");
-    s.on(bed).line(BowedMetal, 0.50, 0, &again(ground, 4)).line(Strings, 0.30, 0, &again("E3:18", 4));
+    s.on(bed).line(BowedMetal, 0.50, 0, &again(ground, 2)).line(Strings, 0.30, 0, &again("E3:18", 2));
     s.on(drops).line(Flageolet, 0.48, 0, &format!("{dripping} | E6:4 C6:5 | r:5 A5:1 E6:3 | r:2 D6:7 | r:6 B5:3"));
     s.on(drops).line(Celesta, 0.34, 0, &again("r:2 A5:3 E6:4 | r:9 | r:6 G5:3 | r:4 B5:5", 2));
     s.on(bowls).line(Bell, 0.46, 0, "A3:9 | r:9 | r:3 E4:6 | r:9 | A3:9 | r:9 | r:9 | r:3 B3:6");
@@ -209,7 +209,7 @@ fn temple() -> Piece {
     s.on(skins).drum(BigFrame, 0.44, 1.0, "X.....o.. | ..o.....t");
 
     s.section("thaw", "A | Dadd9/A | G69 | Dadd9/F# | A | Dadd9 | G69 G69 Dadd9/F# | A");
-    s.on(bed).line(BowedMetal, 0.50, 0, &again(ground, 4)).line(Strings, 0.30, 0, &again("E3:18", 4));
+    s.on(bed).line(BowedMetal, 0.50, 0, &again(turned, 4)).line(Strings, 0.30, 0, &again("E3:18", 4));
     let light = "1:3 2:3 5:3 | 5:6 r:3 | 7:3 6:3 4:3 | 6:6 r:3 | 8:3 9:3 10:3 | 8:6 6:3 | 7:3 9:3 6:3 | 8:6 r:3";
     s.on(choir).line(Choir, 0.72, 0, &sun.sing(light));
     s.on(peal).line(TubularBell, 0.64, 0, &sun.sing(light)).octave(1).line(Flageolet, 0.64, 0, &sun.sing(light));
@@ -251,7 +251,7 @@ fn combat() -> Piece {
     let verse = "Am | G69 | Am | Em11 | Am/C | G69 | Dadd9 | Am";
     let reply = "C6 | G69/B | Am | Em11 | C6 | G69/B | Dadd9 | Em11";
     let drive = "0! 0 2! 0 3! 0 2! 0 0";
-    // Until the ledges everything runs on A and E, as in the valley.
+    // The call runs on A and E, as in the valley; the answer begins to climb.
     let (spin, ground) = ("A3:1 A3:1 E4:1 A3:1 A4:1 A3:1 E4:1 A3:1 B3:1 | A3:1 A3:1 E4:1 A3:1 B4:1 A3:1 A4:1 E4:1 B3:1", "A3+E4:18");
     let mut s = Piece::new(Music::Combat, 304.0, 9, "Am");
     s.db = 0.0;
@@ -264,7 +264,7 @@ fn combat() -> Piece {
     let air = s.layer(Layer::new("air", -9.0).rate(High).pan(0.15).hall(0.25).fade(Danger, 0.05, 0.40));
     let fiddles = s.layer(Layer::new("fiddles", -1.5).rate(Low).cell(4).pan(-0.15).wide(0.3).hall(0.35).fade(Danger, -0.2, 0.35).fade(Wounded, 1.2, 0.5).melody());
     let horns = s.layer(Layer::new("horns", -2.0).rate(Low).cell(4).pan(0.25).hall(0.4).fade(Danger, 0.35, 0.65).fade(Wounded, 1.1, 0.5));
-    let chords = s.layer(Layer::new("chords", -8.0).rate(Low).cell(2).wide(0.8).hall(0.4).fade(Danger, -0.4, 0.3));
+    let chords = s.layer(Layer::new("chords", -10.0).rate(Low).cell(2).wide(0.8).hall(0.4).fade(Danger, -0.4, 0.3));
     let choir = s.layer(Layer::new("choir", -5.0).rate(Low).cell(4).wide(0.8).hall(0.5).fade(Danger, 0.30, 0.60));
     let bells = s.layer(Layer::new("bells", -7.0).cell(4).pan(0.35).hall(0.5).fade(Danger, 0.70, 0.95));
 
@@ -283,9 +283,13 @@ fn combat() -> Piece {
         ("answer", reply, answer, "r:9 | 2:2 4:2 7:5 | r:9 | 2:2 3:2 5:5 | r:9 | 2:2 4:2 7:5 | r:9 | 5:2 6:2 9:5"),
     ] {
         s.section(name, harmony);
+        if name == "call" {
+            s.on(ostinato).line(Spiccato, 0.62, 0, &again(spin, 4));
+        } else {
+            s.on(ostinato).arp(Spiccato, 0.62, "D3", 1.0, drive);
+        }
         s.on(fiddles).line(Fiddle, 0.74, 0, &high.sing(song));
         s.on(horns).line(Horn, 0.84, 0, &low.sing(back));
-        s.on(ostinato).line(Spiccato, 0.62, 0, &again(spin, 4));
         s.on(bass).arp(Bass, 0.68, "E1", 1.0, "0! . 0 . 0 . 0! . 0");
         s.on(frame).drum(BigFrame, 0.88, 1.0, "X...x.X.. | X..xx.X.x").drum(Taiko, 0.60, 1.0, "X.....X.. | X.....X..");
         s.on(mids).drum(MidDrum, 0.56, 1.0, "..x...x.x | ..x.x.xxx");
