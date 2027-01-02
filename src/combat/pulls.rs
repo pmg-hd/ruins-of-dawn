@@ -25,6 +25,8 @@ fn facing(cast: &[(SpawnKind, f32, f32)]) -> Range {
     for (g, (_, x, z)) in r.e.guardians.iter_mut().zip(cast) {
         g.stand(vec3(*x, 0.0, *z), her);
     }
+    // Nor a shot in the air.
+    r.e.hazards = Default::default();
     r.e.simulate(STEP, her, None, &r.ph, &mut vec![]);
     r.play(&NOTHING);
     r
@@ -59,7 +61,7 @@ fn the_light_ones_land_a_step_in_front_of_her() {
             let time = landed.expect("he never lands") as f32 * STEP;
             let g = &r.e.guardians[0];
             assert!(time <= 0.56, "{kind:?} from {z} m takes {time}");
-            assert!((1.2..2.1).contains(&gap(&r, 0)), "{kind:?} lands {} m away", gap(&r, 0));
+            assert!((1.2..2.1).contains(&gap(&r, 0)), "{kind:?} from {z} lands {} m away, she is {:?} {}, {:?}", gap(&r, 0), r.p.state, r.p.hp, ev.iter().filter(|e| matches!(e, Event::HurtPlayer { .. })).collect::<Vec<_>>());
             assert!(g.reeling() && g.pos.y.abs() < 0.05, "{kind:?} {:?} {}", g.mode, g.pos);
             assert!((1.0..10.0).contains(&(hp - g.hp)), "{kind:?} loses {}", hp - g.hp);
             // Open for longer than after a punch.
@@ -225,6 +227,7 @@ fn nobody_comes_over_an_edge_through_a_wall_or_from_another_floor() {
 /// Two platforms, a wall, an edge behind her: whatever she does, whoever hangs on the rope ends up on a floor.
 #[test]
 fn whoever_was_pulled_stands_on_a_floor_afterwards() {
+    let mut pulled = 0;
     for seed in 0..40u32 {
         let dice = |n: u32| ((seed * 977 + n * 131).wrapping_mul(2_654_435_761) >> 16 & 255) as f32 / 255.0;
         let mut r = facing(&[(LIGHT[seed as usize % 8], 0.0, 6.0)]);
@@ -240,10 +243,12 @@ fn whoever_was_pulled_stands_on_a_floor_afterwards() {
             bit
         });
         if !ran { continue }
+        pulled += 1;
         for _ in 0..80 { r.spar(&NOTHING); }
         let g = &r.e.guardians[0];
         assert!(g.awake() && (-0.5..0.1).contains(&g.pos.y), "{seed}: {:?} {:?} at {}", g.kind, g.mode, g.pos);
     }
+    assert!(pulled > 12, "only {pulled} of 40 had a free way");
 }
 
 #[test]
