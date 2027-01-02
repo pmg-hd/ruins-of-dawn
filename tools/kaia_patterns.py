@@ -3,6 +3,8 @@
 A look describes its cuts with `Legs` and `Top`, drapes them with kaia_sew.py and
 finishes them with kaia_finish.py. kaia_parka.py is the most complete example.
 """
+from types import SimpleNamespace
+
 import numpy as np
 from scipy.ndimage import gaussian_filter, maximum_filter, minimum_filter
 from scipy.spatial import cKDTree
@@ -128,6 +130,7 @@ class Legs:
     wide = ((690, 130), (780, 136), (880, 142))
     slim = ((214, 45), (262, 53), (300, 55), (420, 60), (571, 65), (700, 72), (880, 78))
 
+    dent = None                        # dents deeper than this are filled
     most = None                        # upper limit, where the scan still wears boots
 
     def bag(self, y):
@@ -410,7 +413,7 @@ def fall_legs(m, cut, steps=240):
             start[ring] = centre + unit((start[ring]-centre)*(1, 0, 1))*(cut.ankle[0], 0, cut.ankle[1]) + start[ring]*(0, 1, 0)
     p = w.drape(t, start, w.skin(t.p, load, m.pose), m.body(3.), slack, steps=steps, inv=inv, gravity=cut.gravity,
                 bend=.05, squash=.9, friction=.75, verbose='trousers')
-    return t, load, p, low
+    return t, load, relieve(t, p, cut.dent) if cut.dent else p, low
 
 
 def fall_top(m, cut, beneath_=(), steps=300):
@@ -487,9 +490,10 @@ def relieve(sheet, p, limit=5.):
 class Strands:
     """Joints and springs of a loose hem, and the weights that hang the cloth from them.
     `angles` on each side, `bends` from top to bottom where each strand has a joint or ends."""
-    def __init__(self, form, p, angles, bends, swing, free, bone='hips'):
+    def __init__(self, form, p, angles, bends, swing, free, bone='hips', after=None, sewn=True):
+        """`after`: other strands of the same look, whose joints come first. `sewn`: each holds on to the one before."""
         self.bends, self.free = bends, free
-        self.ids = len(form.ids)
+        self.ids = len(form.ids) + (len(after.joints) if after else 0)
         hips = form.ids[bone]
         angles = np.concatenate([angles, -np.asarray(angles)[::-1]])
         self.angles = angles % TAU
@@ -504,10 +508,10 @@ class Strands:
                 points.append(np.array([np.sin(a)*r, y, 8+np.cos(a)*r])/1000)
             own = self.ids+len(self.joints)
             self.joints += [(hips, points[0]), (own, points[1])]
-            self.chains.append(([own, own+1], int(i > 0), points[2], list(swing.values())))
+            self.chains.append(([own, own+1], int(sewn and i > 0), points[2], list(swing.values())))
 
     def hang(self, p, load):
-        out = np.hstack([load, np.zeros((len(load), len(self.joints)))])
+        out = np.hstack([load, np.zeros((len(load), self.ids+len(self.joints)-load.shape[1]))])
         y = p[:, 1]
         free = s(*self.free, y) * (abs(p[:, 0]) < 260)
         a = np.arctan2(p[:, 0], p[:, 2]-8) % TAU
@@ -522,6 +526,10 @@ class Strands:
             np.add.at(out, (rows, self.ids+2*j), free*share*(1-low))
             np.add.at(out, (rows, self.ids+2*j+1), free*share*low)
         return out
+
+
+def together(*strands):
+    return SimpleNamespace(joints=sum((e.joints for e in strands), []), chains=sum((e.chains for e in strands), []))
 
 
 def stretched(m):
@@ -563,6 +571,7 @@ class Fitted:
         self.w = load.reshape(*r.shape, -1)
         self.w = gaussian_filter(self.w, (.8, .8, 0), mode=('nearest', 'wrap', 'nearest'))
         self.w /= self.w.sum(-1, keepdims=True)
+        self.rules, self.low = cuts, low
         self.cut(cuts)
 
     @staticmethod

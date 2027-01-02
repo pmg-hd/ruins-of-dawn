@@ -57,7 +57,7 @@ class DressForm:
 # Use millimetres in the pattern. The character file stores metres.
 STYLES = ('sport', 'field', 'winter', 'casual', 'dive', 'track', 'rain')
 # Looks with patterns of their own, see docs/Kaia-wardrobe.md.
-SEWN = {'winter': 'kaia_parka', 'rain': 'kaia_storm', 'casual': 'kaia_denim'}
+SEWN = {'winter': 'kaia_parka', 'rain': 'kaia_storm', 'casual': 'kaia_denim', 'track': 'kaia_track'}
 SIDE = ((-1, 'right'), (1, 'left'))
 TAU = 2 * np.pi
 
@@ -295,7 +295,7 @@ class Dye:
             side = 81 - s(1019, 1164, y) * 26 + s(1163, 1297, y) * 34
             back = (z < 10) & (y > 1017 + .38 * u) & (y < 1219 - .36 * u)
             opening = (z > 29) & (u < 27 * s(1265, 1324, y) * s(1388, 1328, y)) & (y > 1265)
-            suit = body & (y > line) & (u < armhole) & (y < 1399) & ~back & ~opening
+            suit = body & (y > line) & (u < armhole) & (y < 1399) & ~back & ~opening & (style not in SEWN)
             paint(suit, '192841', WAX)
             paint(suit & (u > side), '315788', WAX)
             paint(suit & (u > side) & (y < line + 16), '83bed1', WAX)
@@ -506,7 +506,7 @@ class Tailor:
         w[self.form.ids[name]] = 1.
         return w
 
-    def cast(self, origin, direction, trunk=True):
+    def cast(self, origin, direction, trunk=True, side=0):
         """Fit a trim to the garment. Interpolate its weights on the triangle
         too, so lapels, straps and zip bend with the shirt in any pose."""
         origin = np.asarray(origin)
@@ -515,6 +515,9 @@ class Tailor:
         keep = (self.lo[:, 1] <= origin[1]) & (self.hi[:, 1] >= origin[1])
         if trunk:
             keep &= self.trunk
+        if side:
+            # Only the leg on that side.
+            keep &= np.where(side > 0, self.lo[:, 0], -self.hi[:, 0]) > -4
         if direction[0] == 0:
             keep &= (self.lo[:, 0] <= origin[0]) & (self.hi[:, 0] >= origin[0])
         tri = self.form.tri[keep]

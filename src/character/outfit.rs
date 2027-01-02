@@ -46,7 +46,7 @@ impl Outfit {
 
     /// Cut and sewn on its own, with a sheet for the cloth and one for its relief.
     pub(super) fn garment(self) -> bool {
-        matches!(self, Self::Winter | Self::Rain | Self::Casual)
+        matches!(self, Self::Winter | Self::Rain | Self::Casual | Self::Track)
     }
 
     pub(super) fn skin(self) -> &'static str {
