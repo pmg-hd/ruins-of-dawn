@@ -53,7 +53,7 @@ impl Outfit {
     }
 
     pub(super) fn gear(self) -> &'static str {
-        if self == Self::Reef { "wear/reef_gear" } else { "gear" }
+        if matches!(self, Self::Dive | Self::Reef) { "wear/reef_gear" } else { "gear" }
     }
 
     pub(super) fn skin(self) -> &'static str {

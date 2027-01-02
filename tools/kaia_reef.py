@@ -6,10 +6,10 @@ from scipy.spatial import cKDTree
 import kaia_patterns as pat
 import kaia_sew as w
 from kaia_clothes import BORDER, FAIR, HEIGHT, METAL, SIDE, SIZE, SKIN, TAU, WIDTH, curve, s, unit
-from kaia_finish import NYLON, WAX, Finish, FittedCloth, Garment, band, conceal, noise, shoulder, waist
-from kaia_tide import NIGHT, THREAD, boots, cuffs, emblem, evenly, flow, mix, panels, spot, tiles
+from kaia_finish import NYLON, WAX, Finish, FittedCloth, Garment, band, conceal, noise, shoulder, waist, wrap
+from kaia_tide import NIGHT, PALE, THREAD, boots, cuffs, emblem, evenly, flow, leg_straps, mix, panels, spot, tiles, weight_belt
 
-NAVY, BLUE, PALE = '234882', '318bc8', 'c5f3ff'
+NAVY, BLUE = '234882', '318bc8'
 WAIST = 996., 1160.
 TOP = 1017.                     # upper edge of the briefs
 
@@ -281,50 +281,13 @@ def elastic(x, y, a, b):
     return colour, alpha, kind, .55*height+.08*rib+.6*s(4, 6, edge)
 
 
-def wrap(f, surface, tile, start, span, repeat, lift):
-    """Fit each row to its own circumference and weights, including the turned edges.
-
-    The first and last columns of the surface are the same seam. A straight
-    extrusion of the bottom edge cuts through the flare of the ribs or hips.
-    """
-    p, n, load = surface.p, surface.n, surface.w
-    cut = np.array([0., 0., .08, .5, .92, 1., 1.])
-    levels = start+span*cut[:, None]
-    r = np.array([np.interp(y, column, np.arange(len(p))) for y, column in zip(
-        np.broadcast_to(levels, (len(cut), p.shape[1])).T, p[..., 1].T)]).T
-    c = np.broadcast_to(np.arange(p.shape[1]), r.shape)
-    normal = unit(w.read(n, r, c)*(1, .25, 1))
-    at = w.read(p, r, c)+normal*np.array(lift)[:, None, None]
-    weights = w.read(load, r, c)
-    for i in range(0, p.shape[1]-1, repeat):
-        sl = slice(i, i+repeat+1)
-        f.grid(tile, at[:, sl], normal[:, sl], weights[:, sl], .35, r=cut*4)
-    return at, normal, weights
-
-
 def harness(f):
     """The belt and its six keepers share the same surface, even in a high step."""
     hip = f.pants.surf('leftHip', 'rightHip', flip=('rightHip',))
     wrap(f, hip, 'band', TOP, -36, 6, (-3., 1., 2.1, 2.4, 2.1, .8, -.5))
-    p, n, load = wrap(f, hip, 'strap', TOP-6, -24, 6, (1., 4.5, 5.5, 5.8, 5.5, 4.5, 1.))
-    for c in (3, 7, 13, -4, -8, -14):
-        path = p[1:-1, c].copy()
-        path[[0, -1], 1] += [5., -5.]
-        norm = n[1:-1, c]
-        path += norm*np.array([-3., 1.2, 1.5, 1.2, -2.])[:, None]
-        f.strip('keeper', path, norm, load[1:-1, c], 13., 4, lift=(-2, .8, 1.2, 1.2, .8, -2))
-    # Brushed steel, a recessed push plate and two webbing slots.
-    t, at, wt = f.t, p[3, 0], load[3, 0]
-    t.case(at+(0, 0, 1), (57, 31, 8), wt, '141d31', bevel=4)
-    t.case(at+(0, 0, 5), (38, 32, 7), wt, '91a4b5', METAL, bevel=4)
-    t.case(at+(0, 0, 8), (24, 20, 3), wt, '334055', bevel=3)
-    for side, _ in SIDE:
-        t.case(at+(side*24, 0, 4), (4, 24, 3), wt, '97aabe', METAL, bevel=1.5)
-    for h in (-4., 0., 4.):
-        t.case(at+(0, h, 10), (14, 1.6, 1.5), wt, '94bece', METAL, bevel=.5)
+    weight_belt(f, hip, TOP-6)
     # Cut the leg straps on the same clean thigh that is actually drawn.
-    for y, span in ((774, 25), (730, 20)):
-        wrap(f, f.pants.surf('rightLeg'), 'strap', y+span/2, -span, 7, (-4., .2, 1., 1.3, 1., .2, -4.))
+    leg_straps(f, f.pants.surf('rightLeg'), ((774, 25), (730, 20)))
 
 
 # ---------- Sewing ----------

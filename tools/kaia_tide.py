@@ -1,17 +1,18 @@
 """The dive look: a short wetsuit in one piece, zipped at the front. Also the neoprene every dive look shares."""
 import numpy as np
 from scipy.interpolate import PchipInterpolator
+from scipy.ndimage import gaussian_filter
 
 import kaia_clothes as k
 import kaia_patterns as pat
 import kaia_sew as w
 from kaia_clothes import SIDE, TAU, curve, s, unit
-from kaia_finish import (METAL, NYLON, WAX, Finish, Garment, Surf, band, belt, buckle, case_straps, collar, conceal, loop_smooth,
-                         neckline, noise, put, webbing)
+from kaia_finish import (METAL, NYLON, WAX, Finish, Garment, Surf, band, clear_nape, collar, conceal, loop_smooth,
+                         neckline, noise, put, webbing, wrap)
 from kaia_patterns import BACK, FRONT, UNDER
 
 ROYAL, SKY, COAL, NIGHT = '2a4590', '3b92d2', '353943', '1a2140'
-THREAD, STEEL = 'a9cdec', '9aa3ae'
+THREAD, PALE = 'a9cdec', 'c5f3ff'
 AROUND = FRONT+UNDER+BACK
 WRIST = 1339., 16.
 
@@ -33,8 +34,8 @@ def rubber(colour, *extra):
     return colour, np.full(colour.shape[:2], WAX, 'u1'), np.full(colour.shape[:2], NYLON, 'u1'), *extra
 
 
-def evenly(d, x, y, z):
-    """The same lines as `d`, in millimetres along the cloth, however steep it is there."""
+def evenly(d, x, y, z, soft=0.):
+    """The same lines as `d`, in millimetres along the cloth, however steep it is there. `soft`: texels over which that changes."""
     p = np.stack([x, y, z], -1)
     total = 0.
     for axis in (0, 1):
@@ -44,6 +45,8 @@ def evenly(d, x, y, z):
         step = np.pad(step, pad, mode='edge')
         # Where two rules meet, the one nearby counts.
         total = total + np.minimum(*((step[:-1], step[1:]) if axis == 0 else (step[:, :-1], step[:, 1:])))**2
+    if soft:
+        total = gaussian_filter(total, soft)
     return d/np.sqrt(total).clip(.35, 2.5)
 
 
@@ -187,6 +190,32 @@ def puller(t, at, out, load, length=26.):
     t.case(at+out*7.5-(0, 6, 0), (4, 9, 3.5), load, 'b4bac3', METAL, bevel=1.5)
 
 
+def weight_belt(f, hip, top):
+    """A diver's belt from height `top` down, with its keepers and a quick-release buckle. All of it lies on `hip`, even in a high step."""
+    p, n, load = wrap(f, hip, 'strap', top, -24, 6, (1., 4.5, 5.5, 5.8, 5.5, 4.5, 1.))
+    for c in (3, 7, 13, -4, -8, -14):
+        path = p[1:-1, c].copy()
+        path[[0, -1], 1] += [5., -5.]
+        norm = n[1:-1, c]
+        path += norm*np.array([-3., 1.2, 1.5, 1.2, -2.])[:, None]
+        f.strip('keeper', path, norm, load[1:-1, c], 13., 4, lift=(-2, .8, 1.2, 1.2, .8, -2))
+    # Brushed steel, a recessed push plate and two webbing slots.
+    t, at, wt = f.t, p[3, 0], load[3, 0]
+    t.case(at+(0, 0, 1), (57, 31, 8), wt, '141d31', bevel=4)
+    t.case(at+(0, 0, 5), (38, 32, 7), wt, '91a4b5', METAL, bevel=4)
+    t.case(at+(0, 0, 8), (24, 20, 3), wt, '334055', bevel=3)
+    for side, _ in SIDE:
+        t.case(at+(side*24, 0, 4), (4, 24, 3), wt, '97aabe', METAL, bevel=1.5)
+    for h in (-4., 0., 4.):
+        t.case(at+(0, h, 10), (14, 1.6, 1.5), wt, '94bece', METAL, bevel=.5)
+
+
+def leg_straps(f, leg, heights):
+    """Straps of the case, cut on the same thigh that is drawn: (upper edge less half, width)."""
+    for y, span in heights:
+        wrap(f, leg, 'strap', y+span/2, -span, 7, (-4., .2, 1., 1.3, 1., .2, -4.))
+
+
 # ---------- The suit ----------
 class Short(pat.Legs):
     hem, rows = 718., 15
@@ -224,43 +253,107 @@ class Shell(pat.Top):
         return 1 - .015*s(1240, 1160, y) + up*(.05*waist + .012*s(1160, 1240, y))
 
 
-LEAD = flow((690, 47), (760, 46), (850, 46), (930, 52), (1000, 63), (1060, 76), (1120, 82), (1170, 76), (1215, 56), (1260, 30))
-TAIL = flow((690, -22), (760, -28), (850, -38), (930, -42), (1000, -26), (1060, -6), (1120, -2), (1180, -16), (1260, -44))
-RAGLAN = flow((1200, 150), (1246, 131), (1285, 113), (1330, 92), (1365, 76), (1400, 60), (1420, 54))
+# Where the panels meet, by height: the seam at the front, from the hem up her side and over the raglan to the collar
+# (how far ahead and, above the bust, how far out), the one behind and the raglan at the back.
+LEAD = flow((690, 47), (760, 46), (850, 46), (930, 52), (1000, 63), (1060, 75), (1120, 80), (1165, 76), (1205, 71), (1230, 75),
+            (1255, 85), (1283, 88), (1300, 84), (1323, 72), (1343, 62), (1372, 32), (1400, -14))
+ASIDE = flow((1165, 92), (1205, 103), (1230, 118), (1255, 125), (1283, 118), (1300, 111), (1323, 101), (1343, 91), (1372, 75), (1400, 58))
+TAIL = flow((690, -22), (760, -28), (850, -38), (930, -42), (1000, -28), (1060, -8), (1120, -4), (1180, -18), (1230, -40), (1290, -74))
+RAGLAN = flow((1100, 236), (1200, 152), (1246, 131), (1285, 113), (1330, 92), (1365, 76), (1400, 60), (1420, 54))
+SPINE = flow((960, 84), (1040, 84), (1100, 92), (1150, 140), (1400, 160))      # half the width of the dark back: as far as the other panels above the waist
+
+
+def most(a, b, round_=9.):
+    """The larger of two distances. Seams that meet run into each other in a curve, as one cuts foam rubber."""
+    return round_*np.logaddexp(a/round_, b/round_) - round_*.35
+
+
+def least(a, b, round_=9.):
+    return -most(-a, -b, round_)
 
 
 def cut(x, y, z):
-    """The panels of the suit: sky blue at the sides and arms, charcoal at the back and the waist."""
+    """The panels of the suit: sky blue from the sleeves down her sides, charcoal where the back bends.
+
+    One line runs along the raglan, under the arm and down the side, and another one behind."""
     u = abs(x)
-    outside = u > np.where(y < 900, pat.leg_axis(y)[0], 30)
-    lead, tail = (np.where(outside, d, -99.) for d in ((LEAD(y)-z)*.9, (z-TAIL(y))*.9))
-    low = np.where(z > TAIL(y), 1024+.30*(z-TAIL(1024.)), 997+.24*u)
-    high = 1106-.5*(z+6)
-    thigh = np.minimum.reduce([lead, tail, low-y])
-    chest = np.minimum.reduce([lead, tail, y-high])
-    waist = np.minimum.reduce([lead, y-low, high-y])
-    back = np.where(z < 20, np.minimum.reduce([-(z-TAIL(y))*.9, 1296-.9*u-y, y-low]), -99.)
-    coal = np.maximum(waist, back)*.95
-    arm = np.where(y > 1180, (u-RAGLAN(y))*.8, -99.)
-    coal, chest = np.minimum(coal, -arm), np.minimum(chest, -arm)
-    return thigh, chest, coal, arm
+    arm = (u-RAGLAN(y))*.8
+    # Her side faces sideways and her shoulder upwards: a slanted rule crosses both.
+    lean = s(1165, 1225, y)
+    ahead = (LEAD(y)-z)*(.9-.25*lean) + (u-ASIDE(y))*.7*lean
+    outside = 60*s(-16, 4, u-np.where(y < 900, pat.leg_axis(y)[0], 30))-60
+    sky = least(ahead, most((z-TAIL(y))*.9, arm, 12.), 4.) + outside*(y < 1200)
+    # A wedge comes around from the small of her back to the front panel.
+    low, high = curve(z, (-70, 1002), (-20, 1010), (30, 1030), (80, 1052)), curve(z, (-70, 1130), (-20, 1113), (30, 1090), (80, 1070))
+    wedge = least(least(y-low, high-y, 5.), (LEAD(y)-z)*.9, 5.)
+    back = SPINE(y)-u-160*s(2, 34, z)
+    yoke = y-964-.0135*np.minimum(u, 74)**2+90*s(-30, 0, z)*s(70, 84, u)
+    coal = least(most(back, wedge, 7.), most(yoke, wedge, 5.), 7.)
+    coal = least(coal, -arm, 5.)
+    return least(sky, -coal-.5, 1.5), coal
+
+
+def flatlock(d, along):
+    """Two needles and the thread that crosses the seam between them: (where it shows, height)."""
+    needles = np.exp(-((abs(d)-2.7)/.55)**2)*s(-.35, .3, np.cos(along*(TAU/3.6)))
+    way = abs((along/2.4) % 2-1)*2-1                       # back and forth
+    cross = np.exp(-((d-2.5*way)/.42)**2)*s(3., 2.6, abs(d))
+    thread = np.maximum(needles, .8*cross)
+    return thread, .8*thread - .35*np.exp(-(abs(d)/3.4)**4)
 
 
 def suit_cloth(x, y, z):
-    thigh, chest, coal, arm = cut(x, y, z)
-    u, front = abs(x), z > 30
-    free = np.maximum.reduce([thigh, chest, coal, arm])
-    plain = lambda d, where: np.where(where & (free < 1), d, 99.)
-    cup = plain(y-1168-.0030*(u-54)**2, front & (y > 1120) & (y < 1210))
-    groin = plain((y-899-1.02*(u-10))*.7, front & (y < 1012) & (y > 886))
-    colour, alpha, kind, height = panels(x, y, z, ((thigh, SKY), (chest, SKY), (coal, COAL), (arm, SKY)), (cup, groin))
-    mix(colour, 'dcecf8', .9*np.maximum(emblem(x, y, 62, 1292), 0)*front)
-    # Foam creases where she bends.
-    height += .6*s(1122, 1080, y)*s(1034, 1052, y)*s(52, 84, u)*np.sin(y*.27+np.sin(u*.05+z*.03)*1.4)
-    return colour, alpha, kind, height
+    """Laminated foam rubber: smooth jersey outside, an embossed and ribbed back, and seams sewn flat."""
+    sky, coal = cut(x, y, z)
+    u, front = abs(x), s(0, 25, z)
+    colour = np.tile(k.rgb(ROYAL).astype('f8'), (*x.shape, 1))
+    blue, dark = (evenly(d, x, y, z, 14.) for d in (sky, coal))
+    mix(colour, SKY, s(-.5, .5, blue))
+    mix(colour, COAL, s(-.5, .5, dark))
+    near = np.minimum(abs(blue), abs(dark))
+    d = np.where(abs(blue) < abs(dark), blue, dark)
+    along = y+.75*(u+z)
+    # Foam is pressed flat under the thread and swells beside it.
+    thread, height = flatlock(d, along)
+    height += 1.7*(1-np.exp(-np.maximum(near-3.2, 0)/8))
+    mix(colour, NIGHT, .5*s(4.2, 2.8, near)+.4*s(.9, .3, near))
+    mix(colour, THREAD, .78*thread)
+    # Reflective piping beside the long seams at the front.
+    pipe = s(1.5, .8, abs(blue+8.2))*s(6, 14, -dark)*front
+    mix(colour, PALE, .85*pipe)
+    height += .5*pipe
+    # The back: a ribbed zone that stretches over the small of her back, and a fine honeycomb around it.
+    inner = s(7, 15, dark)
+    bend = s(1030, 1046, y)*s(1126, 1106, y)*s(-2, -24, z)*s(78, 62, u)*inner
+    rib = np.cos((y-.0016*u*u)*(TAU/8.))
+    height += bend*(.85*rib+.2)
+    colour *= (1+.10*bend*rib)[..., None]
+    v, h = np.where(abs(x) > 40, z*.8+u*.6, x), y
+    cells = np.hypot((v+2.7*(np.floor(h/4.7) % 2)) % 5.4-2.7, h % 4.7-2.35)
+    grip = inner*(1-s(0, .2, bend))*s(2.3, 1.7, cells)
+    height += .45*grip
+    colour *= (1+.09*grip)[..., None]
+    # Soft folds where foam rubber gives: at the waist, in the crease of the hip and below the arm.
+    waist = s(1042, 1066, y)*s(1128, 1102, y)*s(46, 74, u)*s(-20, 5, z)
+    height += .8*waist*np.sin(.24*(y+.16*z)+.9*np.sin(z*.045+1.))
+    way = (y-878)-.95*(u-16)
+    crease = s(885, 905, y)*s(985, 945, y)*s(16, 40, u)*s(118, 92, u)*front
+    height += .75*crease*np.sin(way*.21+.5*np.sin(u*.06))*s(46, 10, abs(way))
+    pit = s(1160, 1196, y)*s(1250, 1222, y)*s(88, 112, u)
+    height += .6*pit*np.sin((y-.5*z)*.26)
+    # Light catches the chest. It is darker under it, along the inside of the legs and at the sides of the belt.
+    shade = .10*s(1168, 1146, y)*s(1100, 1130, y)*front*s(98, 70, u) + .10*s(20, 8, u)*s(850, 800, y)
+    shade += .14*s(7.5, 3., near)
+    height += .3*noise(x*.6+z*.4, y*.5, 2.)
+    colour *= ((1-shade)*(1+.03*noise(x, y+z, 2.)))[..., None]
+    mix(colour, 'dcecf8', .95*emblem(x, y, 62, 1292)*front)
+    # The same print on her left thigh, twice as large.
+    print_ = emblem((8-z)/2.1, (y-812)/2.1, 0, 0)*(x > 0)*s(6, 9, blue)*(y < 880)
+    mix(colour, PALE, .9*print_)
+    return rubber(colour, height)
 
 
-def charts(f, suit, plan):
+def charts(f, suit):
     boxes = {}
     for i, name in enumerate(('right', 'left')):
         boxes[name+'Body'] = (8+920*i, 8, 910, 730)
@@ -269,12 +362,14 @@ def charts(f, suit, plan):
         boxes[name+'Front'] = (8+330*i, 1334, 320, 320)
         boxes[name+'Back'] = (668+330*i, 1334, 320, 320)
     for name, g in suit.low.charts.items():
-        put(f, name, suit, boxes[name], spot(plan[g], suit_cloth))
+        # Drawn on the suit as she wears it: on the flat pattern, each stretched cell would bend the seams.
+        put(f, name, suit, boxes[name], spot(suit.p[g], suit_cloth))
 
 
 def dress(f, m, suit):
     t = f.t
     tiles(f, 1668)
+    f.tile('keeper', (580, 1866, 112, 48), (34, 13), band(ROYAL, thread=PALE, kind=NYLON, alpha=WAX, inset=3.))
     for side, name in SIDE:
         leg, arm = suit.surf(name+'Leg'), suit.surf(name+'Sleeve')
         for u, row, far in ((leg, 0, 1), (arm, len(arm.p)-1, len(arm.p)-2)):
@@ -292,7 +387,7 @@ def dress(f, m, suit):
         p, n, load = half.at(at, 0.)
         f.binding('teeth', p, n, load, half.at(at, 1.)[0]-p, 12., 7, 2.6, 1.8)
     half = halves['left']
-    low = np.interp(1066, edge[:len(body.p), 1], np.arange(len(body.p)))
+    low = np.interp(1052, edge[:len(body.p), 1], np.arange(len(body.p)))
     at = np.linspace(low, first+.15, 33)
     p, n, load = half.at(at, 0.)
     n = unit(n*(0, 1, 1))
@@ -300,9 +395,9 @@ def dress(f, m, suit):
     t.case(p[0]+n[0]*1.5, (15, 7, 4), load[0], '23262f', WAX, bevel=2)
     puller(t, p[-1], n[-1], load[-1])
     path, load = neckline(suit, int(np.flatnonzero(abs(front.p[:, 0, 0]) > 1)[0])+3)
-    collar(f, 'cuff', path, load, 17., lean=.42)
-    buckle(t, *belt(f, suit, 9., 33, 'strap', 'leftBody', 'rightBody', AROUND), metal='8fa0ad', dark='262a33')
-    case_straps(f, suit.surf('rightLeg'), Short(), heights=((797, 27), (744, 20)))
+    collar(f, 'cuff', path, load, 21., lean=(.42, .16))
+    weight_belt(f, suit.surf('leftBody', 'rightBody', flip=('rightBody',)), 1011.)
+    leg_straps(f, suit.surf('rightLeg'), ((790, 25), (746, 20)))
     boots(f)
     cuffs(f)
 
@@ -310,12 +405,23 @@ def dress(f, m, suit):
 def sew(t):
     m = pat.Mannequin(t.form, t.pos, bare=True)
     a, wa, pa, low = pat.fall_suit(m, Short(), Shell())
-    p = w.unskin(pa, wa, m.pose)
+    # Foam rubber has a few soft folds, no crumples: not in the sleeve, under the arm or between the legs.
+    x, y, z = a.p.T
+    u = abs(x)
+    sleeve = s(128, 165, u)*s(246, 226, u)*s(1180, 1225, y)
+    pit = s(84, 104, u)*s(1160, 1195, y)*s(1330, 1290, y)*s(190, 165, u)
+    inside = s(pat.leg_axis(y)[0]+16, pat.leg_axis(y)[0]-8, u)*s(722, 742, y)*s(878, 852, y)
+    pa += (w.average(a, pa, 40, .6)-pa)*(.9*np.maximum.reduce([sleeve, pit, inside]))[:, None]
+    body = m.body(3.4)
+    for _ in range(3):
+        out, need = body.contact(pa)
+        pa += out*(need*np.minimum(1, sleeve+pit+inside))[:, None]
+    p = clear_nape(w.unskin(pa, wa, m.pose))
     suit = Garment(a, pat.seat(pat.level(a, p), 7., 16., 6.), wa, low)
     f = Finish(t, suit, suit)
     f.strands = pat.together()
     conceal(t, m, [(suit, 14.)], 190., seen=lambda x, y, z: (z > 20) & (y > 1250) & (abs(x) < 62))
     pat.hide_hips(t, 738, 1226)
-    charts(f, suit, a.p[:low])
+    charts(f, suit)
     dress(f, m, suit)
     return f

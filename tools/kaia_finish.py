@@ -532,6 +532,27 @@ def belt(f, garment, at, span=37, tile='strap', left='leftBody', right='rightBod
     return p[0]+(0, 0, 7), load[0]
 
 
+def wrap(f, surface, tile, start, span, repeat, lift):
+    """Fit each row to its own circumference and weights, including the turned edges.
+
+    The first and last columns of the surface are the same seam. A straight
+    extrusion of the bottom edge cuts through the flare of the ribs or hips.
+    """
+    p, n, load = surface.p, surface.n, surface.w
+    cut = np.array([0., 0., .08, .5, .92, 1., 1.])
+    levels = start+span*cut[:, None]
+    r = np.array([np.interp(y, column, np.arange(len(p))) for y, column in zip(
+        np.broadcast_to(levels, (len(cut), p.shape[1])).T, p[..., 1].T)]).T
+    c = np.broadcast_to(np.arange(p.shape[1]), r.shape)
+    normal = unit(w.read(n, r, c)*(1, .25, 1))
+    at = w.read(p, r, c)+normal*np.array(lift)[:, None, None]
+    weights = w.read(load, r, c)
+    for i in range(0, p.shape[1]-1, repeat):
+        sl = slice(i, i+repeat+1)
+        f.grid(tile, at[:, sl], normal[:, sl], weights[:, sl], .35, r=cut*4)
+    return at, normal, weights
+
+
 def buckle(t, p, load, metal='8f9088', dark='2b2d2b'):
     t.case(p, (54, 43, 8), load, metal, METAL, bevel=5)
     t.case(p+(0, 0, 4), (41, 30, 7), load, dark, bevel=4)
@@ -626,18 +647,34 @@ def turn_up(f, tube, at, width, tile, lift=2.5, repeat=9, axis=None, columns=28)
 
 
 def neckline(garment, first):
-    """The edge a collar is sewn to, from her right front over the nape to the left: points and weights.
-    `first` is the row of the front panels where it starts."""
+    """The line a collar is sewn to, from her right front around the nape to the left: points and weights.
+    `first` is the row of the front panels where it starts.
+
+    The panels end at the shoulder seam, beside her neck. Behind it the collar lies on the yoke in an arc."""
     halves = []
     for name in ('right', 'left'):
         a, b = garment.surf(name+'Front'), garment.surf(name+'Back')
-        halves.append([np.vstack([u[first:, 0], v[-1, 1:]]) for u, v in ((a.p, b.p), (a.w, b.w))])
+        side, nape = a.p[-1, 0], .3*b.p[-2, -1]+.7*b.p[-3, -1]
+        turn = np.radians([18, 36, 54, 72, 90])[:, None]
+        arc = np.hstack([side[0]*np.cos(turn), side[1]+(nape[1]-side[1])*np.sin(turn)**2, side[2]+(nape[2]-side[2])*np.sin(turn)])
+        # Rounder than an ellipse, as her neck is.
+        arc[:, [0, 2]] += (arc[:, [0, 2]]-(0, -8))*.09*np.sin(2*turn)
+        load = np.linspace(0, 1, 6)[1:, None]
+        halves.append([np.vstack([a.p[first:, 0], arc]), np.vstack([a.w[first:, 0], (1-load)*a.w[-1, 0]+load*b.w[-3, -1]])])
     (p, load), (q, more) = halves
     return np.vstack([p, q[-2::-1]]), np.vstack([load, more[-2::-1]])
 
 
+def clear_nape(p, room=6.):
+    """Takes the edge of a yoke around her neck instead of through it: to call before the normals are worked out."""
+    x, y, z = p.T
+    out = unit((p-(0, 0, -8.))*(1, 0, 1))
+    return p + out*(room*s(-6, -24, z)*s(1380, 1392, y)*s(74, 52, abs(x)))[:, None]
+
+
 def collar(f, tile, path, load, rise, fall=0., points=12., count=33, lean=.12, repeat=8, over=None):
-    """Stands along `path`. With `fall` it folds and lies on the garment `over`, longer at its `points`."""
+    """Stands along `path`, leaning in by `lean`: a number, or one in front and one at the nape.
+    With `fall` it folds and lies on the garment `over`, longer at its `points`."""
     d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))])
     at = np.linspace(0, d[-1], count)
     read = lambda v: np.stack([np.interp(at, d, v[:, i]) for i in range(v.shape[1])], 1)
@@ -647,7 +684,9 @@ def collar(f, tile, path, load, rise, fall=0., points=12., count=33, lean=.12, r
     out = unit((p-(0, 0, -14.))*(1, 0, 1))
     up = np.array([0, 1., 0])
     end = abs(np.linspace(-1, 1, count))[:, None]**6
-    rows = [p-up*4+out*1.5, p+up*rise*.5-out*rise*lean*.5, p+up*rise-out*rise*lean]
+    back = s(20, -35, p[:, 2])[:, None]
+    lean = lean if np.isscalar(lean) else lean[0]+(lean[1]-lean[0])*back
+    rows = [p-up*(4+5*back)+out*(1.5+3.5*back), p+up*rise*.5-out*rise*lean*.5, p+up*rise-out*rise*lean]
     face = [out, out, out]
     if fall:
         top = rows[-1]
