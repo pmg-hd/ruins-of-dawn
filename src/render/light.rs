@@ -224,6 +224,20 @@ pub fn solve_all(rooms: &[Room]) -> Vec<Vec<Cell>> {
         let (before, after) = solved.split_at_mut(pair[1]);
         join([&rooms[pair[0]], &rooms[pair[1]]], [&mut before[pair[0]], &mut after[0]]);
     }
+    // The even light around a house fades into that of the open ground beside it.
+    for (k, room) in rooms.iter().enumerate() {
+        let Some(out) = room.outdoors else { continue };
+        for (m, yard) in rooms.iter().enumerate().filter(|(_, r)| r.open && r.wings.is_some()) {
+            let theirs = solved[m].clone();
+            for (i, c) in solved[k].iter_mut().enumerate() {
+                let p = room.center(i);
+                let near = (1.0 - (yard.seam() - p.z) / SEAM).clamp(0.0, 1.0);
+                if let Some(j) = yard.index(p).filter(|_| out(p)) {
+                    *c = c.mix(theirs[j], near * near * (3.0 - 2.0 * near));
+                }
+            }
+        }
+    }
     solved
 }
 

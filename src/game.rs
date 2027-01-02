@@ -473,7 +473,7 @@ impl Game {
         const FAR: f32 = 40.0;
         Facts {
             // Her gramophone knows only one song.
-            title: self.ui.screen == Screen::Title || self.world.home.record && p.pos.distance(crate::world::level::home::RECORDS) < 17.0,
+            title: self.ui.screen == Screen::Title || self.world.home.record && p.pos.distance(crate::world::level::home::RECORDS) < 10.0,
             ending: self.ui.screen == Screen::Ending,
             menu: !matches!(self.ui.screen, Screen::Play | Screen::Title | Screen::Ending),
             state: p.state,

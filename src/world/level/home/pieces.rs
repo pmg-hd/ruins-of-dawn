@@ -24,6 +24,7 @@ pub(super) fn unpack(data: &[u8]) -> Option<BTreeMap<String, Model>> {
             "Gold" => Mat::Gold,
             "Cloth" => Mat::Cloth,
             "Trim" => Mat::Trim,
+            "Ember" => Mat::Ember,
             _ => return None,
         };
         let mut g = Buf::default();

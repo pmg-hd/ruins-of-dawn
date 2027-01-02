@@ -132,7 +132,8 @@ impl Wall<'_> {
                 let (l, r) = (edge(k, lo.0, hi.0), edge(k + 1, lo.1, hi.1));
                 let vert = |g: &mut Buf, w: f32, y: f32| {
                     let p = self.p(w, y, half * side);
-                    let shade = 1. - 0.14 * (1. - y / 1.1).clamp(0., 1.).powi(2);
+                    // Darker at the foot, except outside above the ground floor, where the wall goes on below.
+                    let shade = if side > 0. && self.base > 0. && self.half == THICK { 1. } else { 1. - 0.14 * (1. - y / 1.1).clamp(0., 1.).powi(2) };
                     // Outside the plaster has come off in places. Indoors only the half of the picture without bricks is used.
                     let weathered = tint == WALL || tint == annexe::PINK;
                     let uv = if weathered { box_uv(p, n, 9.) } else { [0.46 + 0.5 * (w - self.from) / (self.to - self.from), -y / 21.] };
@@ -183,7 +184,9 @@ impl Wall<'_> {
     /// Moulding around an opening, on one side of the wall.
     pub(super) fn casing(&self, b: &mut Builder, h: &Hole, side: f32, mat: Mat, tone: Vec3, wide: f32, deep: f32) {
         // Across the moulding: away from the opening, and out of the wall.
-        let across = [(-0.012, -0.05), (-0.012, deep * 0.62), (wide * 0.16, deep), (wide * 0.72, deep), (wide * 0.86, deep * 0.7), (wide, deep * 0.6), (wide, -0.02)];
+        // Those on the two sides of a partition meet inside it; a thick wall keeps its plaster in between.
+        let back = if self.half < 0.15 { -self.half } else { -0.05 };
+        let across = [(-0.012, back), (-0.012, deep * 0.62), (wide * 0.16, deep), (wide * 0.72, deep), (wide * 0.86, deep * 0.7), (wide, deep * 0.6), (wide, -0.02)];
         let path = h.path();
         let n = path.len();
         let mut g = Buf { tint: tone, ..Default::default() };
@@ -290,8 +293,8 @@ impl Wall<'_> {
         let mut at = self.from;
         let mut out = vec![];
         for (a, c) in cut {
-            out.push((at, a));
-            at = c;
+            out.push((at, a.min(self.to)));
+            at = at.max(c);
         }
         out.push((at, self.to));
         out.into_iter().filter(|(a, c)| c - a > 0.12).collect()
@@ -315,7 +318,7 @@ impl Wall<'_> {
 
     /// Framed panels up to `high` metres, with skirting below and a rail on top.
     pub(super) fn panelling(&self, b: &mut Builder, side: f32, high: f32, frame: Vec3, field: Vec3) {
-        let parts = self.free(high * 0.5, 0.14);
+        let parts = self.free(high * 0.5, 0.125);
         // The field ends a little before its frame.
         let inner: Vec<_> = parts.iter().map(|(a, c)| (a + 0.006, c - 0.006)).collect();
         self.strip(b, side, &inner, Mat::Wood, field, (high * 0.5 + 0.002, high * 0.5 - 0.022, 0.03));
@@ -337,8 +340,6 @@ impl Wall<'_> {
     pub(super) fn tiling(&self, b: &mut Builder, side: f32, (from, to): (f32, f32), (low, high): (f32, f32), size: f32, tones: [Vec3; 2], line: Option<Vec3>) {
         let d = side * (self.half + 0.018);
         let n = self.n * side;
-        // Around openings the tiles leave room for the casing.
-        let hit = |w: f32, y: f32| self.holes.iter().any(|h| (w - h.at).abs() < h.r + 0.13 && y > h.sill - 0.16 && y < h.spring + h.rise + 0.16);
         let mut g = Buf::default();
         let mut face = |w: [f32; 2], y: [f32; 2], out: f32, c: Vec3| {
             let q = [(w[0], y[0]), (w[1], y[0]), (w[1], y[1]), (w[0], y[1])].map(|(w, y)| self.p(w, y, d + side * out));
@@ -354,14 +355,29 @@ impl Wall<'_> {
             let shift = if j % 2 == 0 { 0. } else { 0.5 };
             for i in 0..=cols as i32 {
                 let (a, c) = (((i as f32 - shift) * wide + from).max(from), ((i as f32 + 1. - shift) * wide + from).min(to));
-                if c - a < 0.02 || hit(a + 0.01, y + tall * 0.5) || hit(c - 0.01, y + tall * 0.5) {
+                if c - a < 0.02 {
                     continue;
                 }
                 let tone = match line {
                     Some(l) if last => l,
                     _ => tones[(terrain::hash(i, j, (from * 7.) as i32) * 2.) as usize % 2],
                 };
-                face([a + 0.003, c - 0.003], [y + 0.003, y + tall - 0.003], 0.0, tone * (0.95 + 0.06 * terrain::hash(i, j, 3)));
+                // Cut to fit the casing of every opening and the board under a window.
+                let mut parts = vec![(a, c, y, y + tall)];
+                for h in self.holes {
+                    let (l, r, lo, hi) = (h.at - h.r - 0.13, h.at + h.r + 0.13, h.sill - 0.055, h.spring + h.rise + 0.16);
+                    let cut = |(a, c, y, t): (f32, f32, f32, f32)| {
+                        if c <= l || a >= r || t <= lo || y >= hi {
+                            return vec![(a, c, y, t)];
+                        }
+                        let (m, n) = (a.max(l), c.min(r));
+                        vec![(a, c.min(l), y, t), (a.max(r), c, y, t), (m, n, y, t.min(lo)), (m, n, y.max(hi), t)]
+                    };
+                    parts = parts.into_iter().flat_map(cut).filter(|(a, c, y, t)| c - a > 0.02 && t - y > 0.02).collect();
+                }
+                for (a, c, y, t) in parts {
+                    face([a + 0.003, c - 0.003], [y + 0.003, t - 0.003], 0.0, tone * (0.95 + 0.06 * terrain::hash(i, j, 3)));
+                }
             }
         }
         b.buf(Mat::Marble, self.p((from + to) * 0.5, low, 0.)).append(&g, Mat4::IDENTITY);
@@ -376,6 +392,10 @@ impl Wall<'_> {
                 painted(b, Mat::Marble, self.p((at + e) * 0.5, (low + high) * 0.5, side * (self.half + 0.004)), self.half((e - at) * 0.5, (high - low) * 0.5, 0.008), LIME * 0.86, 0.);
             }
             at = at.max(c);
+        }
+        for h in self.holes.iter().filter(|h| h.sill - 0.05 > low && h.at > from && h.at < to) {
+            let tall = h.sill - 0.05 - low;
+            painted(b, Mat::Marble, self.p(h.at, low + tall * 0.5, side * (self.half + 0.004)), self.half(h.r + 0.05, tall * 0.5, 0.008), LIME * 0.86, 0.);
         }
     }
 

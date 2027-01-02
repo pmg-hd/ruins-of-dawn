@@ -234,7 +234,7 @@ impl Habitat {
             stones: stones(level, &route, ph),
             glades: glades(level, &route, &lawns, ph, dice),
             shores: shores(level, &route, &lawns),
-            shades: apart(trees(level).map(|(foot, _)| foot).filter(|p| route.near(*p, 14.0)), 5.0, |p| *p),
+            shades: apart(trees(level).map(|(foot, _)| foot).filter(|p| route.near(*p, 14.0) && (level.chapter != Chapter::Home || route.outdoors(*p))), 5.0, |p| *p),
             halls: lamps.iter().map(|p| hall(*p, ph)).collect(),
             lamps,
             sky,
@@ -400,7 +400,9 @@ fn shores(level: &Level, route: &Route, lawns: &Lawns) -> Vec<Shore> {
 
 fn lamps(level: &Level, route: &Route) -> Vec<Vec3> {
     let all = level.lamps.iter().map(|l| l.pos).chain(level.fires.iter().map(|f| f.pos + Vec3::Y * 0.6));
-    apart(all.filter(|p| route.light(*p).indoor > 0.7 && route.near(*p, 9.0)), 9.5, |p| *p)
+    // In Kaia's house they live in the cistern, not in her rooms.
+    let wild = |p: &Vec3| level.chapter != Chapter::Home || p.y < -1.0;
+    apart(all.filter(|p| wild(p) && route.light(*p).indoor > 0.7 && route.near(*p, 9.0)), 9.5, |p| *p)
 }
 
 /// Middle of a swarm that strays 1.5 m up and down.

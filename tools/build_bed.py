@@ -529,9 +529,8 @@ def lamp(p, at):
 
         return f
 
-    warm = lambda q, n: mix(CREAM, SUN, 0.28 * smooth(0.34, 0.2, q[:, 1] - at[1]))
-    p.sheet("Cloth", warm, shade(1), pleats * 2, 2, wrap=True, flip=True)
-    p.sheet("Cloth", (1, 0.90, 0.66), shade(-1), pleats, 1, wrap=True)
+    p.sheet("Ember", (1, 0.88, 0.68), shade(1), pleats * 2, 2, wrap=True, flip=True)
+    p.sheet("Ember", (1, 0.93, 0.78), shade(-1), pleats, 1, wrap=True)
     for h, r in ((0.195, 0.117), (0.345, 0.067)):
         a = np.linspace(0, TAU, 25)[:-1]
         p.tube("Gold", BRASS, at + np.stack([r * np.cos(a), 0 * a + h, r * np.sin(a)], -1), 0.004, 5, closed=True)

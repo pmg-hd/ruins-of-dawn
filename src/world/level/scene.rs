@@ -398,7 +398,8 @@ impl World {
         }
         let mut put = |mesh: MeshId, at: Vec3, rot: Quat| f.draws.push(Draw::new(mesh, Mat4::from_rotation_translation(rot, at)));
         if let Some(h) = self.level.house.as_deref() {
-            h.pose(&self.home, t, |id,p,q| if near(p, 54.) { put(s.models[id],p,q); });
+            let eye = f.camera.eye;
+            h.pose(&self.home, t, |id,p,q| if near(p, 54.) && super::home::shows(p, eye) { put(s.models[id],p,q); });
         }
         if let Some((_, model)) = self.level.well {
             put(s.models[model], Vec3::Y * super::roots::water_offset(self.state.well_time), Quat::IDENTITY);

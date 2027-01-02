@@ -356,9 +356,17 @@ impl Buf {
     pub fn tube(&mut self, pts: &[Vec3], r0: f32, r1: f32, sides: usize) {
         let base = self.verts.len() as u32;
         let n = pts.len();
+        // A ring ends as it began, and its sides do not swap over on the way.
+        let closed = n > 2 && pts[0].distance(pts[n - 1]) < 1e-3;
+        let mut last = Vec3::ZERO;
         for (k, p) in pts.iter().enumerate() {
-            let t = (pts[(k + 1).min(n - 1)] - pts[k.saturating_sub(1)]).normalize_or(Vec3::Y);
-            let x = t.any_orthonormal_vector();
+            let along = if closed && (k == 0 || k == n - 1) { pts[1] - pts[n - 2] } else { pts[(k + 1).min(n - 1)] - pts[k.saturating_sub(1)] };
+            let t = along.normalize_or(Vec3::Y);
+            let mut x = t.any_orthonormal_vector();
+            if x.dot(last) < 0.0 {
+                x = -x;
+            }
+            last = x;
             let y = t.cross(x);
             let r = r0 + (r1 - r0) * k as f32 / (n - 1) as f32;
             for s in 0..=sides {

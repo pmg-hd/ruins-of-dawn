@@ -47,15 +47,16 @@ pub(super) const LOBBY_DOOR: Hole = Hole::door(8.47, 0.74, 2.15, 0.5);
 pub(super) const TERRACE_DOOR: Hole = Hole::door(12.35, 0.86, 2.3, 0.72);
 pub(super) const GARDEN_DOOR: Hole = Hole::door(17.9, 0.8, 2.2, 0.66);
 pub(super) const LIBRARY_DOOR: Hole = Hole::door(18.72, 0.72, 2.05, 0.4);
-pub(super) const NORTH_LIGHT: Hole = Hole::window(15.35, 0.5, 1., 2.35, 0.42);
-pub(super) const HERBS: Hole = Hole::window(20.55, 0.82, 1.22, 2.35, 0.6);
-pub(super) const SINK: Hole = Hole::window(11.9, 1., 1.22, 2.35, 0.7);
+pub(super) const NORTH_LIGHT: Hole = Hole::window(15.35, 0.5, 1.25, 2.35, 0.42);
+pub(super) const HERBS: Hole = Hole::window(20.55, 0.82, 1.4, 2.35, 0.6);
+pub(super) const SINK: Hole = Hole::window(11.9, 1., 1.4, 2.35, 0.7);
 pub(super) const LOBBY_LIGHT: Hole = Hole::window(9.6, 0.52, 1.05, 2.1, 0.42);
 pub(super) const BALCONY_DOOR: Hole = Hole::door(20.6, 0.82, 2.15, 0.5);
 pub(super) const BATH_NORTH: Hole = Hole::window(12.25, 0.42, 1.25, 2., 0.36);
 pub(super) const BATH_WEST: Hole = Hole::window(12.5, 0.86, 1.02, 1.95, 0.6);
 pub(super) const BATH_SMALL: Hole = Hole::window(8.9, 0.4, 1.3, 2., 0.34);
-pub(super) const SEAT: Hole = Hole::window(12.75, 1.08, 0.56, 1.85, 0.72);
+/// Between her chest of drawers and the chimney of the kitchen.
+pub(super) const SEAT: Hole = Hole::window(12.34, 0.91, 0.56, 1.85, 0.72);
 pub(super) const LANDING: Hole = Hole::window(7.98, 0.4, 0.95, 1.95, 0.34);
 pub(super) const BED_DOOR: Hole = Hole::door(21.05, 0.66, 2.1, 0.34);
 pub(super) const BATH_DOOR: Hole = Hole::door(9.72, 0.62, 2.1, 0.34);
@@ -72,10 +73,10 @@ pub(super) const EAST: Wall = wall(X, E, DEEP, 0., &[(0., UP)], &[SINK], [PINK, 
 pub(super) const WEST: Wall = wall(NEG_X, W, DEEP, 0., &[(0., UP)], &[LOBBY_DOOR, TERRACE_DOOR], [PINK, CHALK]);
 /// Shared with the library, whose low roof leans against it.
 pub(super) const SOUTH: Wall = wall(NEG_Z, S, LONG, 0., &[(0., UP)], &[LIBRARY_DOOR], [WALL, CHALK]);
-pub(super) const NORTH_UP: Wall = wall(Z, N, LONG, UP, &[(0., EAVE - UP)], &[BATH_NORTH, BALCONY_DOOR], [PINK, DAWN]);
+pub(super) const NORTH_UP: Wall = wall(Z, N, LONG, UP, &[(0., EAVE - UP + 0.14)], &[BATH_NORTH, BALCONY_DOOR], [PINK, DAWN]);
 pub(super) const EAST_UP: Wall = wall(X, E, DEEP, UP, GABLE, &[LANDING, SEAT], [PINK, DAWN]);
 pub(super) const WEST_UP: Wall = wall(NEG_X, W, DEEP, UP, GABLE, &[BATH_SMALL, BATH_WEST], [PINK, CHALK]);
-pub(super) const SOUTH_UP: Wall = wall(NEG_Z, S, LONG, UP, &[(0., EAVE - UP)], &[], [PINK, CHALK]);
+pub(super) const SOUTH_UP: Wall = wall(NEG_Z, S, LONG, UP, &[(0., EAVE - UP + 0.14)], &[], [PINK, CHALK]);
 const NEG_X: Vec3 = Vec3::NEG_X;
 const NEG_Z: Vec3 = Vec3::NEG_Z;
 /// Her bedroom is behind it.
@@ -86,7 +87,7 @@ pub(super) const LANDING_WALL: Wall = Wall {
 const BATH_TOP: &[(f32, f32)] = &[(ALONG + THIN, EAVE - UP + PITCH * (ALONG + THIN - S) + 0.05), (RIDGE, EAVE - UP + PITCH * 4.3 + 0.05), (N - THICK, EAVE - UP + 0.17)];
 pub(super) const BATH_WALL: Wall = Wall { half: THIN, ..wall(X, ACROSS, [ALONG + THIN, N - THICK], UP, BATH_TOP, &[BATH_DOOR], [DAWN, CHALK]) };
 /// Closes the bathroom towards the stairwell.
-const NOOK_WALL: Wall = Wall { half: THIN, ..wall(X, 14.6, [S + THICK, ALONG + THIN], UP, &[(7.275, EAVE - UP + 0.17), (ALONG + THIN, EAVE - UP + 0.85)], &[], [CHALK, CHALK]) };
+pub(super) const NOOK_WALL: Wall = Wall { half: THIN, ..wall(X, 14.6, [S + THICK, ALONG + THIN], UP, &[(7.275, EAVE - UP + 0.17), (ALONG + THIN, EAVE - UP + 0.85)], &[], [CHALK, CHALK]) };
 pub(super) const LOBBY_NORTH: Wall = Wall { half: 0.2, ..wall(Z, LOBBY[1], [8.275, W - THICK], 0., &[(0., 3.62)], &[LOBBY_LIGHT], [WALL, CHALK]) };
 
 /// East wall of the hall: the arch of the library and, at its northern end, the door to the lobby.
@@ -112,8 +113,12 @@ fn storey(b: &mut Builder, lo: Vec2, hi: Vec2, y: f32, deep: f32, tone: Vec3) {
 
 fn floors(b: &mut Builder) {
     let [w, e, s, n] = IN;
-    storey(b, vec2(8.275, s), vec2(W + THICK, LOBBY[1] - 0.2), 0., 0.3, BARK);
-    storey(b, vec2(w, s), vec2(e, n), 0., 0.3, BARK);
+    // They run on below the walls, so that no lawn shows in a doorway.
+    storey(b, vec2(8., S), vec2(w, LOBBY[1] - 0.2), 0., 0.3, BARK);
+    storey(b, vec2(w, S), vec2(e, N + THICK), 0., 0.3, BARK);
+    storey(b, vec2(W - THICK, LOBBY[1] - 0.2), vec2(w, N + THICK), 0., 0.3, BARK);
+    painted(b, Mat::Wood, vec3(LIBRARY_DOOR.at, 0.006, 7.1375), vec3(LIBRARY_DOOR.r, 0.012, 0.145), NUT, 0.005);
+    painted(b, Mat::Marble, NORTH.p(GARDEN_DOOR.at, 0., 0.), NORTH.half(GARDEN_DOOR.r, 0.014, THICK + 0.02), QUARRY, 0.006);
     // Upstairs, around the stairwell.
     storey(b, vec2(w, RAIL + 0.04), vec2(e, n), UP, 0.16, OAK);
     storey(b, vec2(w, s), vec2(14.69, RAIL + 0.04), UP, 0.16, OAK);
@@ -263,7 +268,7 @@ fn roof(b: &mut Builder) {
         m.tube(&line, 0.075, 0.075, 9);
         m.tint = Vec3::ONE;
         if s > 0. {
-            for x in [W - THICK - 0.1, E + THICK + 0.1] {
+            for x in [W - THICK - 0.16, E + THICK + 0.16] {
                 let z = N + THICK - 0.06;
                 let m = b.buf(Mat::Gold, g);
                 m.tint = COPPER * 0.8;
@@ -354,8 +359,14 @@ fn facade(b: &mut Builder) {
         let side = [(w.from, w.to)];
         let doors = w.free(0.2, 0.2);
         let parts = if std::ptr::eq(w.holes, WEST.holes) { vec![(LOBBY[1] + 0.2, TERRACE_DOOR.at - TERRACE_DOOR.r - 0.2), doors[doors.len() - 1]] } else { doors };
-        // Round the corners none of them ends in the plane of the next wall.
-        let over = |e: f32| if w.n.z == 0. { e } else if e == w.from { e - 0.055 } else if e == w.to { e + 0.055 } else { e };
+        // Round the corners none of them ends in the plane of the next wall. That in the west vanishes in the roof of the lobby.
+        let over = |e: f32| match (w.n.z == 0., e == w.from, e == w.to) {
+            (true, true, _) => if w.n.x > 0. { S - THICK + 0.01 } else { 9. },
+            (true, _, true) => z1 - 0.01,
+            (false, true, _) => e - 0.055,
+            (false, _, true) => e + 0.055,
+            _ => e,
+        };
         let parts: Vec<_> = parts.into_iter().map(|(a, c)| (over(a), over(c))).collect();
         let side = side.map(|(a, c)| (over(a), over(c)));
         w.strip(b, 1., &parts, Mat::Stone, QUARRY, (0.24, 0.3, 0.07));
@@ -364,11 +375,16 @@ fn facade(b: &mut Builder) {
         w.strip(b, 1., &side, Mat::Marble, LIME, (UP - 0.16, 0.05, 0.085));
         w.strip(b, 1., &side, Mat::Marble, CLAY, (UP - 0.27, 0.06, 0.05));
     }
-    NORTH_UP.strip(b, 1., &[(x0, x1)], Mat::Marble, LIME, (EAVE - UP - 0.34, 0.05, 0.07));
-    for (x, dx) in [(x0, -1.), (x1, 1.)] {
-        quoins(b, x, z1, dx, 1., 6.1);
+    // The part of the south wall that the library leaves free.
+    wall(Z, S, [20.28, x1], 0., &[(0., UP)], &[], [PINK, PINK]).coat(b);
+    for (mat, tone, place) in [(Mat::Stone, QUARRY, (0.24, 0.3, 0.07)), (Mat::Marble, LIME, (0.56, 0.035, 0.1)), (Mat::Marble, LIME, (UP - 0.16, 0.05, 0.085)), (Mat::Marble, CLAY, (UP - 0.27, 0.06, 0.05))] {
+        SOUTH.strip(b, 1., &[(20.28, x1 + 0.055)], mat, tone, place);
     }
-    quoins(b, x1, S - THICK, 1., -1., 6.1);
+    NORTH_UP.strip(b, 1., &NORTH_UP.free(2.5, 0.02), Mat::Marble, LIME, (EAVE - UP - 0.34, 0.05, 0.07));
+    for (x, dx) in [(x0, -1.), (x1, 1.)] {
+        quoins(b, x, z1, dx, 1., 6.6);
+    }
+    quoins(b, x1, S - THICK, 1., -1., 6.6);
     stack(b, vec3(13.55, 0., N + THICK), Z, 5.1, 10.25);
     stack(b, vec3(E + THICK, 0., 14.35), X, 5.1, 10.1);
 }
@@ -391,8 +407,8 @@ fn windows(b: &mut Builder) {
         w.casing(b, &h, 1., Mat::Wood, front, 0.13, 0.05);
         w.casing(b, &h, -1., Mat::Wood, back, 0.13, 0.05);
     }
-    // Shutters fold back on the facade.
-    for (w, h) in [(NORTH, NORTH_LIGHT), (NORTH, HERBS), (EAST, SINK), (EAST_UP, SEAT), (WEST_UP, BATH_WEST), (NORTH_UP, BATH_NORTH)] {
+    // Shutters fold back on the facade, where no chimney, door or corner is in their way.
+    for (w, h) in [(WEST_UP, BATH_WEST)] {
         let half = h.r * 0.5 - 0.01;
         for s in [-1., 1.] {
             let c = w.p(h.at + s * (h.r + 0.24 + half), (h.sill + h.spring) * 0.5 + 0.08, THICK + 0.045);
@@ -417,14 +433,12 @@ fn windows(b: &mut Builder) {
     }
 }
 
-/// Leaves of the doors, all of them open and out of the way.
+/// Leaves of the doors, all of them open and out of the way. The lobby has none: it is open to the hall and to the parlour.
 fn leaves(b: &mut Builder) {
     b.area = Area::Room(5);
     leaf(b, vec3(BED_DOOR.at + BED_DOOR.r - 0.03, UP, ALONG + THIN + 0.02), -FRAC_PI_2 + 0.1, 1.24, 2.38, LINEN, false);
     b.area = Area::Room(6);
     leaf(b, vec3(ACROSS - THIN - 0.02, UP, BATH_DOOR.at - BATH_DOOR.r + 0.03), PI + 0.06, 1.16, 2.38, LINEN, false);
-    b.area = Area::Room(3);
-    leaf(b, vec3(8. + THICK + 0.02, 0., HALL_DOOR.at - HALL_DOOR.r + 0.02), 0.05, 1.4, 2.5, NUT, false);
     b.area = Area::Highlands;
     for (w, h, lean) in [(NORTH_UP, BALCONY_DOOR, 0.16), (WEST, TERRACE_DOOR, 0.16)] {
         for s in [-1., 1.] {
@@ -465,16 +479,16 @@ fn balcony(b: &mut Builder) {
     for (p, e) in [(vec3(c.x, UP - 0.14, z1), vec3(h.x + 0.06, 0.1, 0.04)), (vec3(x0, UP - 0.14, c.z), vec3(0.04, 0.1, h.z + 0.02)), (vec3(x1, UP - 0.14, c.z), vec3(0.04, 0.1, h.z + 0.02))] {
         trim(b, Mat::Wood, p, e, SEA);
     }
-    for k in 0..4 {
-        let x = x0 + 0.2 + (x1 - x0 - 0.4) * k as f32 / 3.;
+    // They miss the keystone of the window below and the stones of the corner.
+    for x in [17.4, 18.95, 20.55, 21.95] {
         painted(b, Mat::Wood, vec3(x, UP - 0.28, c.z), vec3(0.07, 0.07, h.z - 0.02), BARK, 0.012);
         // Curved brackets on stone corbels.
-        let arc: Vec<Vec3> = (0..=8).map(|i| FRAC_PI_2 * i as f32 / 8.).map(|a| vec3(x, UP - 1.16 + 0.84 * a.sin(), z0 + 0.06 + 1.1 * (1. - a.cos()))).collect();
+        let arc: Vec<Vec3> = (0..=8).map(|i| FRAC_PI_2 * i as f32 / 8.).map(|a| vec3(x, UP - 0.96 + 0.64 * a.sin(), z0 + 0.06 + 1.1 * (1. - a.cos()))).collect();
         let g = b.buf(Mat::Wood, arc[0]);
         g.tint = BARK;
         g.tube(&arc, 0.055, 0.055, 7);
         g.tint = Vec3::ONE;
-        trim(b, Mat::Marble, vec3(x, UP - 1.2, z0 + 0.07), vec3(0.09, 0.1, 0.09), LIME);
+        trim(b, Mat::Marble, vec3(x, UP - 1., z0 + 0.07), vec3(0.09, 0.1, 0.09), LIME);
     }
     let y = UP - 0.02;
     let (a, c2, d, e) = (vec3(x0 + 0.06, y, z0 + 0.06), vec3(x0 + 0.06, y, z1 - 0.06), vec3(x1 - 0.06, y, z1 - 0.06), vec3(x1 - 0.06, y, z0 + 0.06));
@@ -496,6 +510,10 @@ fn balcony(b: &mut Builder) {
     let mut s = spot(b, vec3(19.25, y + 0.437, 16.65), 0.3);
     mug(&mut s, vec3(0.08, 0., 0.05), 0.4, SAFFRON);
     plant(b, vec3(21.95, y, 16.9), 1.15, 1, CLAY, 41);
+    // The sill of its door, as deep as the wall.
+    let h = BALCONY_DOOR;
+    painted(b, Mat::Wood, NORTH_UP.p(h.at, -0.024, 0.), NORTH_UP.half(h.r + 0.02, 0.03, THICK + 0.012), OAK, 0.008);
+    b.hull(vec3(h.at - h.r, UP - 0.16, N - THICK), vec3(h.at + h.r, UP, N + THICK), Surface::Wood);
 }
 
 fn armchair_wicker(b: &mut Builder, at: Vec3, yaw: f32) {
@@ -524,7 +542,7 @@ fn armchair_wicker(b: &mut Builder, at: Vec3, yaw: f32) {
 fn lobby(b: &mut Builder) {
     LOBBY_NORTH.raise(b);
     LIBRARY_NORTH.raise(b);
-    let (x0, x1) = (8.33, W - THICK);
+    let (x0, x1) = (8.27, W - THICK);
     let (a, e) = (vec3((x0 + x1) * 0.5, 4.72, S + THICK), vec3((x0 + x1) * 0.5, 3.5, 10.42));
     let run = a.distance(e) * 0.5;
     let pitch = ((a.y - e.y) / (e.z - a.z)).atan();
@@ -549,14 +567,15 @@ fn terrace(b: &mut Builder) {
         let p = w.p(h.at, 0.008, THICK + 0.3);
         painted(b, Mat::Marble, p, w.half(h.r + 0.25, 0.014, 0.3), QUARRY, 0.012);
         for s in [-1., 1.] {
-            lantern(b, w.p(h.at + s * (h.r + 0.46), 2.2, THICK), w.n);
+            // Above the open leaves of the terrace door; that to the garden has none.
+            lantern(b, w.p(h.at + s * (h.r + 0.46), if w.n.x < 0. { 2.85 } else { 2.2 }, THICK), w.n);
         }
     }
     for (x, z, k) in [(10.05, 13.9, 0), (10.1, 10.75, 1), (16.55, 16.35, 1), (19.3, 16.3, 0), (23.1, 16.2, 1)] {
         plant(b, vec3(x, 0., z), 2.1, k, [CLAY, TEAL][(x * 2.) as usize % 2], (x * 17.) as i32);
     }
     // Vines climb beside the terrace door.
-    terrain::hanging_vines(b, vec3(W - THICK - 0.1, 4.1, 13.6), vec3(W - THICK - 0.1, 4.1, 15.2), -X, 1.9, 977);
+    terrain::hanging_vines(b, vec3(W - THICK - 0.1, 4.1, 14.), vec3(W - THICK - 0.1, 4.1, 15.2), -X, 1.9, 977);
 }
 
 pub(super) fn build(b: &mut Builder) {

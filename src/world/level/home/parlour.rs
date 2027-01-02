@@ -5,13 +5,13 @@ use annexe::*;
 use furniture::*;
 
 /// The lamp beside the sofa, the hearth and the gramophone, each where she stands to use it.
-pub(crate) const LAMP: Vec3 = vec3(15.1, 0., 10.1);
+pub(crate) const LAMP: Vec3 = vec3(15.42, 0., 10.72);
 pub(crate) const HEARTH: Vec3 = vec3(13.55, 0., 14.1);
 pub(crate) const RECORDS: Vec3 = vec3(15.45, 0., 14.3);
 const FIRE: f32 = 13.55;
 
 fn lobby(b: &mut Builder) {
-    masonry::star_tiles(b, vec2(8.02, 7.3), vec2(W - 0.255, LOBBY[1] - 0.2), 0., 0.42, [CREAM, LINEN], SEA, TEAL);
+    masonry::star_tiles(b, vec2(8., 7.3), vec2(W - 0.255, LOBBY[1] - 0.2), 0., 0.42, [CREAM, LINEN], SEA, TEAL);
     for (w, side, high) in [(LIBRARY_NORTH, 1., 1.15), (LOBBY_NORTH, -1., 0.92)] {
         w.panelling(b, side, high, TEAL, TEAL * 1.15);
     }
@@ -23,18 +23,25 @@ fn lobby(b: &mut Builder) {
         let x = -0.78 + 0.312 * k as f32;
         s.line(Mat::Gold, &[vec3(x, 1.74, 0.03), vec3(x, 1.71, 0.085), vec3(x, 1.74, 0.11), vec3(x, 1.775, 0.11)], 0.008, 0.008, BRASS, 6);
     }
-    for (x, len, c, w) in [(-0.78, 1.02, CLAY, 0.2), (-0.16, 0.86, COVE, 0.21), (0.47, 0.7, SAFFRON, 0.17)] {
-        s.with_surface(Mat::Cloth, c, 22, 12, move |u, v| {
-            let (a, down) = (u * TAU, 1. - v);
-            let wide = 0.05 + (w - 0.05) * (down * 5.).min(1.).sqrt();
-            let fold = 1. + 0.2 * down * (a * 5. + 2. * down).sin();
-            vec3(x + a.sin() * wide, 1.72 - 0.02 - len * down, 0.12 + a.cos() * 0.065 * fold)
-        });
+    for (x, len, c, w) in [(-0.78, 1.02, CLAY, 0.18), (-0.156, 0.86, COVE, 0.17), (0.468, 0.72, SAFFRON, 0.15)] {
+        coat(&mut s, x, len, c, w);
     }
     // A scarf, a straw hat, a coil of rope and her satchel.
-    for z in [0.1, 0.13] {
-        s.soft(vec3(0.14, 1.36, z), vec3(0.055, 0.36, 0.012), Quat::from_rotation_z(0.03), MADDER_SCARF, 12.);
+    for (x, z, len) in [(0.118, 0.1, 0.72), (0.178, 0.135, 0.58)] {
+        let fall = move |t: f32| vec3(x + 0.012 * (t * 7. + x * 30.).sin(), 1.765 - len * t, z + 0.014 * (t * 9.).sin() + 0.03 * t);
+        s.with_surface(Mat::Cloth, MADDER_SCARF, 12, 16, move |u, v| {
+            let a = u * TAU;
+            fall(1. - v) + vec3(a.sin() * 0.042, 0., a.cos() * (0.014 + 0.006 * (a * 3.).sin()))
+        });
+        for (y, c) in [(0.86, CREAM), (0.92, CREAM)] {
+            s.bx(Mat::Cloth, fall(y), vec3(0.0435, 0.008, 0.0185), c, 0.006);
+        }
+        for k in 0..7 {
+            let p = fall(1.) + X * (0.0115 * (k as f32 - 3.));
+            s.line(Mat::Cloth, &[p, p + vec3(0.003 * (k as f32 * 2.1).sin(), -0.055, 0.004)], 0.004, 0.0025, MADDER_SCARF * 0.92, 4);
+        }
     }
+    s.line(Mat::Cloth, &[vec3(0.118, 1.76, 0.1), vec3(0.145, 1.785, 0.115), vec3(0.178, 1.76, 0.135)], 0.026, 0.026, MADDER_SCARF, 8);
     s.lathe(Mat::Cloth, vec3(-0.6, 2., 0.15), &[(0.2, 0.), (0.205, 0.01), (0.1, 0.02), (0.095, 0.1), (0.05, 0.125), (0., 0.125)], 22, vec3(0.9, 0.75, 0.47));
     s.lathe(Mat::Cloth, vec3(-0.6, 2.02, 0.15), &[(0.101, 0.), (0.099, 0.028)], 22, RED);
     for k in 0..5 {
@@ -73,6 +80,41 @@ fn lobby(b: &mut Builder) {
 }
 const MADDER_SCARF: Vec3 = vec3(0.80, 0.25, 0.22);
 
+/// A coat by its loop on a hook of the rail: shoulders, sleeves, a collar, and folds that open towards the hem.
+fn coat(s: &mut Spot, x: f32, len: f32, c: Vec3, w: f32) {
+    let top = 1.7;
+    // Half its width and how far it hangs from the wall, over the way down in metres.
+    let wide = move |d: f32| {
+        let t = (d / 0.12).min(1.);
+        let (k, waist) = (d / len, 0.45);
+        let body = if k < waist { 1. - 0.2 * ((k - 0.12 / len).max(0.) / (waist - 0.12 / len)) } else { 0.8 + 0.4 * (k - waist) / (1. - waist) };
+        0.05 + (w * body - 0.05) * (t * (2. - t)).sqrt()
+    };
+    let out = move |d: f32| 0.12 + 0.07 * d / len;
+    s.with_surface(Mat::Cloth, c, 36, 16, move |u, v| {
+        let (a, d) = (u * TAU, (1. - v) * len);
+        let fold = 1. + 0.35 * (d / len).powi(2) * (a * 6. + x * 9.).sin();
+        vec3(x + a.sin() * wide(d) * (0.5 + 0.5 * fold), top - d, out(d) + a.cos() * (0.055 + 0.045 * d / len) * fold)
+    });
+    for e in [-1., 1.] {
+        let arm = [vec3(x + e * (w - 0.035), top - 0.11, 0.13), vec3(x + e * (w + 0.008), top - 0.3, 0.155), vec3(x + e * (w + 0.012), top - 0.48, 0.18), vec3(x + e * w, top - 0.64, 0.195)];
+        s.line(Mat::Cloth, &arm, 0.052, 0.04, c * 0.96, 11);
+        // The round of the shoulder closes the sleeve.
+        s.soft(arm[0] + vec3(-e * 0.012, -0.004, 0.), vec3(0.066, 0.052, 0.054), Quat::from_rotation_z(-e * 0.5), c * 0.96, 2.);
+        s.line(Mat::Cloth, &[arm[3] + Y * 0.035, arm[3] - Y * 0.006], 0.044, 0.044, c * 0.82, 11);
+        // Flap of a pocket.
+        let d = len * 0.62;
+        s.tilt(Mat::Cloth, vec3(x + e * w * 0.5, top - d, out(d) + 0.088), vec3(0.042, 0.02, 0.006), Quat::from_rotation_y(e * 0.3), c * 0.86, 0.006);
+    }
+    s.soft(vec3(x, top - 0.035, 0.14), vec3(0.085, 0.045, 0.06), Quat::from_rotation_x(0.25), c * 0.84, 2.6);
+    // Overlap with its buttons.
+    let front = move |d: f32| vec3(x + 0.012, top - d, out(d) + 0.058 + 0.05 * d / len);
+    s.line(Mat::Cloth, &(0..=6).map(|k| front(0.09 + (len - 0.1) * k as f32 / 6.)).collect::<Vec<_>>(), 0.012, 0.014, c * 0.84, 7);
+    for k in 0..4 {
+        s.turned(Mat::Wood, front(0.17 + (len - 0.34) * k as f32 / 3.) + Z * 0.011, Quat::from_rotation_x(FRAC_PI_2), &[(0., 0.), (0.012, 0.), (0.011, 0.005), (0., 0.005)], 10, BARK);
+    }
+}
+
 /// One boot of a pair, toe forward.
 fn boot(s: &mut Spot, c: Vec3) {
     s.soft(vec3(0., 0.045, 0.05), vec3(0.046, 0.042, 0.125), Quat::IDENTITY, c, 3.2);
@@ -85,12 +127,12 @@ fn fireplace(b: &mut Builder, h: &mut House) {
     let mut s = spot(b, vec3(FIRE, 0., n), PI);
     // The breast: two piers, a lintel over the fire, and the flue that leans back above the shelf.
     for x in [-1., 1.] {
-        s.bx(Mat::Plaster, vec3(x * 0.66, 0.62, 0.19), vec3(0.2, 0.62, 0.2), LINEN, 0.01);
+        s.bx(Mat::Ware, vec3(x * 0.66, 0.62, 0.19), vec3(0.2, 0.62, 0.2), LINEN, 0.01);
         s.bx(Mat::Marble, vec3(x * 0.66, 0.6, 0.395), vec3(0.13, 0.5, 0.03), LIME, 0.016);
         s.bx(Mat::Marble, vec3(x * 0.66, 0.07, 0.4), vec3(0.17, 0.09, 0.05), LIME, 0.016);
         s.hull(vec3(x * 0.66, 0.62, 0.2), vec3(0.2, 0.62, 0.22));
     }
-    s.bx(Mat::Plaster, vec3(0., 1.12, 0.19), vec3(0.86, 0.2, 0.2), LINEN, 0.01);
+    s.bx(Mat::Ware, vec3(0., 1.12, 0.19), vec3(0.86, 0.2, 0.2), LINEN, 0.01);
     s.bx(Mat::Marble, vec3(0., 1.1, 0.4), vec3(0.79, 0.11, 0.035), LIME, 0.016);
     s.bx(Mat::StoneDeep, vec3(0., 0.5, 0.03), vec3(0.48, 0.5, 0.03), INK * 1.3, 0.);
     s.bx(Mat::Marble, vec3(0., 0.02, 0.44), vec3(0.98, 0.032, 0.46), LIME * 0.94, 0.016);
@@ -98,28 +140,25 @@ fn fireplace(b: &mut Builder, h: &mut House) {
     s.bx(Mat::Wood, vec3(0., 1.29, 0.22), vec3(0.93, 0.03, 0.24), WALNUT * 0.85, 0.014);
     s.hull(vec3(0., 1.2, 0.2), vec3(0.9, 0.18, 0.22));
     s.hull(vec3(0., 0.5, 0.06), vec3(0.5, 0.5, 0.08));
-    let flue = |y: f32| 0.72 - 0.2 * ((y - 1.38) / 2.7).clamp(0., 1.).powf(0.6);
-    for k in 0..9 {
-        let y = 1.38 + 0.3 * k as f32;
-        let (w, h) = (flue(y + 0.15), 0.152);
-        s.bx(Mat::Plaster, vec3(0., y + 0.15, 0.17), vec3(w, h, 0.17), LINEN, 0.004);
+    let (w0, w1, y0, y1, d) = (0.7, 0.53, 1.38, 4.09, 0.34);
+    s.patch(Mat::Ware, [vec3(-w0, y0, d), vec3(w0, y0, d), vec3(w1, y1, d), vec3(-w1, y1, d)], Z, LINEN);
+    for x in [-1., 1.] {
+        s.patch(Mat::Ware, [vec3(x * w0, y0, 0.), vec3(x * w0, y0, d), vec3(x * w1, y1, d), vec3(x * w1, y1, 0.)], vec3(x * 0.998, 0.063, 0.), LINEN);
     }
     s.hull(vec3(0., 2.75, 0.16), vec3(0.64, 1.35, 0.17));
     // Painted tiles around the fire.
-    for k in 0..15 {
+    const SIDE: usize = 6;
+    for k in 0..SIDE * 2 + 5 {
+        // Up one side, across, and down the other.
         let (i, j) = match k {
-            0..5 => (0, k),
-            5..10 => (1, k - 5),
-            _ => (2, k - 10),
+            0..SIDE => (0, k),
+            _ if k < SIDE + 5 => (k - SIDE + 1, SIDE - 1),
+            _ => (SIDE, SIDE * 2 + 4 - k),
         };
-        let c = match i {
-            0 => vec3(-0.43, 0.13 + 0.16 * j as f32, 0.376),
-            1 => vec3(0.43, 0.13 + 0.16 * j as f32, 0.376),
-            _ => vec3(-0.32 + 0.16 * j as f32, 0.87, 0.376),
-        };
-        s.bx(Mat::Marble, c, vec3(0.076, 0.076, 0.02), if k % 2 == 0 { TEAL } else { CREAM }, 0.006);
-        s.disc(Mat::Marble, c + Z * 0.0215, Z, 0.042, if k % 2 == 0 { CREAM } else { SAFFRON });
-        s.disc(Mat::Marble, c + Z * 0.023, Z, 0.018, if k % 2 == 0 { RED } else { TEAL });
+        let (c, dark) = (vec3(-0.43 + 0.1433 * i as f32, 0.14 + 0.1433 * j as f32, 0.376), (i + j) % 2 == 0);
+        s.bx(Mat::Marble, c, vec3(0.0685, 0.0685, 0.02), if dark { TEAL } else { CREAM }, 0.006);
+        s.disc(Mat::Marble, c + Z * 0.0215, Z, 0.042, if dark { CREAM } else { SAFFRON });
+        s.disc(Mat::Marble, c + Z * 0.023, Z, 0.018, if dark { RED } else { TEAL });
     }
     // Logs on iron dogs.
     for x in [-0.22, 0.22] {
@@ -166,7 +205,7 @@ fn fireplace(b: &mut Builder, h: &mut House) {
     s.hull(vec3(1.16, 0.14, 0.24), vec3(0.16, 0.14, 0.16));
     picture(b, vec3(FIRE, 2.35, n - 0.345), -Z, vec2(0.4, 0.3), 1, BRASS * 0.8);
     for s in [-1., 1.] {
-        sconce(b, vec3(FIRE + s * 1.02, 1.95, n), -Z);
+        sconce(b, vec3(FIRE + s * 0.86, 1.95, n), -Z);
     }
     h.hearth = Some(b.level.fires.len());
     for (x, size) in [(-0.14, 0.34), (0.13, 0.38)] {
@@ -328,9 +367,6 @@ pub(super) fn build(b: &mut Builder, h: &mut House) {
     picture(b, vec3(IN[0], 2.35, 14.1), X, vec2(0.24, 0.34), 3, OAK);
     plant(b, vec3(11.85, 0., 9.55), 1.5, 0, CLAY, 12);
     plant(b, vec3(16.3, 0., 14.92), 1.75, 0, TEAL, 23);
-    plant(b, vec3(14.7, 1.9, n - 0.12), 0.7, 2, CREAM, 31);
-    let mut s = spot(b, vec3(14.72, 1.88, n - 0.12), PI);
-    shelf(&mut s, Vec3::ZERO, vec2(0.16, 0.11), OAK);
-    curtains(b, vec3(IN[0] + 0.12, 3.32, TERRACE_DOOR.at), X, 1.1, 3.28, 0.34, Dye::Plain(ROSE), 0.5);
-    curtains(b, vec3(NORTH_LIGHT.at, 3.0, n - 0.1), -Z, 0.68, 2.15, 0.34, Dye::Plain(ROSE), 0.3);
+    curtains(b, vec3(IN[0] + 0.17, 3.32, TERRACE_DOOR.at), X, 1.1, 3.28, 0.34, Dye::Plain(ROSE), 0.08);
+    curtains(b, vec3(NORTH_LIGHT.at, 3.0, n - 0.17), -Z, 0.68, 1.70, 0.34, Dye::Plain(ROSE), 0.08);
 }

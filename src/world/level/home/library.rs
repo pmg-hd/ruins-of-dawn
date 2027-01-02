@@ -178,9 +178,10 @@ fn tank(b: &mut Builder, h: &mut House) {
         }
         lamp(
             b,
-            o + X * (1.561 * s) + Y * 2.165 - Z * 0.473,
+            o + X * (1.561 * s) + Y * 2.165 - Z * 1.09,
             vec3(0.341, 2.719, 3.716),
-            3.846,
+            // No further than the wall behind it: her parlour lies there.
+            2.65,
         );
     }
     let hash = |i, j| terrain::hash(451, i, j);

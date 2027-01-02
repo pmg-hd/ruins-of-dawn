@@ -6,19 +6,31 @@ use furniture::*;
 
 /// Where she stands at the sink.
 pub(crate) const SINK_SIDE: Vec3 = vec3(20.95, 0., 11.9);
-/// Middle of the range along the east wall.
-pub(super) const RANGE_Z: f32 = 14.1;
+/// Middle of the range along the east wall, next to the counter in the north.
+const RANGE_Z: f32 = 14.27;
+/// Beaten copper, without the verdigris of old bronze.
+const SHEET: Vec3 = vec3(COPPER.x, COPPER.y * 0.86, COPPER.z * 0.57);
 const TOP: f32 = 0.92;
 const FRONT: Vec3 = SAGE;
 const TABLE: Vec3 = vec3(19.0, 0., 11.65);
 
-/// Cupboards from `-w` to `w` with a stone top: `plan` says what each part of them is, as many as wanted.
-fn counter(b: &mut Builder, at: Vec3, yaw: f32, w: f32, plan: &[u8]) {
+/// Cupboards from `-w` to `w` with a stone top: `plan` says what each part of them is, as many as wanted. The stone and the cupboard
+/// below it leave the middle free for a trough that is `2 * gap` wide.
+fn counter(b: &mut Builder, at: Vec3, yaw: f32, w: f32, plan: &[u8], gap: f32) {
     let mut s = spot(b, at, yaw);
     let d = 0.29;
     s.bx(Mat::Wood, vec3(0., 0.05, -0.03), vec3(w - 0.004, 0.05, d - 0.04), INK * 1.4, 0.);
-    s.bx(Mat::Wood, vec3(0., 0.48, -0.01), vec3(w, 0.39, d - 0.02), FRONT * 0.86, 0.004);
-    s.bx(Mat::Marble, vec3(0., TOP - 0.022, 0.008), vec3(w + 0.004, 0.024, d + 0.018), LIME, 0.012);
+    if gap == 0. {
+        s.bx(Mat::Wood, vec3(0., 0.48, -0.01), vec3(w, 0.39, d - 0.02), FRONT * 0.86, 0.004);
+        s.bx(Mat::Marble, vec3(0., TOP - 0.022, 0.008), vec3(w + 0.004, 0.024, d + 0.018), LIME, 0.012);
+    } else {
+        for x in [-1., 1.] {
+            s.bx(Mat::Wood, vec3(x * (gap + w) * 0.5, 0.48, -0.01), vec3((w - gap) * 0.5, 0.39, d - 0.02), FRONT * 0.86, 0.004);
+            s.bx(Mat::Marble, vec3(x * (gap + w + 0.004) * 0.5, TOP - 0.022, 0.008), vec3((w + 0.004 - gap) * 0.5, 0.024, d + 0.018), LIME, 0.012);
+        }
+        s.bx(Mat::Wood, vec3(0., 0.41, -0.01), vec3(gap, 0.32, d - 0.02), FRONT * 0.86, 0.);
+        s.bx(Mat::Marble, vec3(0., TOP - 0.022, -0.21), vec3(gap, 0.024, 0.09), LIME, 0.);
+    }
     let each = 2. * w / plan.len() as f32;
     for (k, kind) in plan.iter().enumerate() {
         let x = each * (k as f32 + 0.5) - w;
@@ -129,16 +141,16 @@ fn stove(b: &mut Builder) {
             }
         }
     }
-    s.with_surface(Mat::Gold, COPPER, 32, 8, |u, v| {
+    s.with_surface(Mat::Ware, SHEET, 32, 8, |u, v| {
         let a = u * TAU;
         let t = (1. - v).powf(1.9);
         let k = (a.sin().abs().powf(6.) + a.cos().abs().powf(6.)).powf(1. / 6.);
-        vec3(a.sin() / k * (0.17 + 0.31 * t), 1.95 + 0.62 * v, a.cos() / k * (0.13 + 0.17 * t) - 0.02)
+        vec3(a.sin() / k * (0.17 + 0.31 * t), 1.95 + 0.62 * v, a.cos() / k * (0.13 + 0.17 * t) - 0.19 + 0.17 * t)
     });
-    s.bx(Mat::Gold, vec3(0., 1.93, -0.02), vec3(0.49, 0.035, 0.31), COPPER * 0.9, 0.01);
-    s.bx(Mat::Gold, vec3(0., 3.33, -0.12), vec3(0.165, 0.78, 0.14), COPPER, 0.02);
-    for y in [2.62, 3.3, 4.02] {
-        s.bx(Mat::Gold, vec3(0., y, -0.12), vec3(0.178, 0.018, 0.153), BRASS, 0.006);
+    s.bx(Mat::Ware, vec3(0., 1.93, -0.02), vec3(0.49, 0.035, 0.31), SHEET * 0.9, 0.01);
+    s.bx(Mat::Ware, vec3(0., 3.33, -0.2), vec3(0.165, 0.78, 0.125), SHEET, 0.02);
+    for y in [2.585, 3.3, 4.02] {
+        s.bx(Mat::Gold, vec3(0., y, -0.19), vec3(0.178, 0.018, 0.138), BRASS, 0.006);
     }
     for k in 0..9 {
         s.turned(Mat::Gold, vec3(-0.44 + 0.11 * k as f32, 1.93, 0.292), Quat::from_rotation_x(FRAC_PI_2), &[(0.01, 0.), (0., 0.008)], 7, BRASS);
@@ -177,8 +189,8 @@ fn sink(b: &mut Builder, h: &mut House) {
             s.rod(Mat::Wood, vec3(-0.92 + 0.055 * k as f32, 0.03, z), vec3(-0.92 + 0.055 * k as f32, 0.12, z), 0.005, OAK);
         }
     }
-    for (x, k) in [(0.74, 2), (0.94, 1)] {
-        plant(s.b, s.f.p(vec3(x, 0., -0.15)), 0.5, k, [CLAY, TEAL][k % 2], 60 + k as i32);
+    for (x, k, size) in [(0.74, 2, 0.5), (0.94, 1, 0.3)] {
+        plant(s.b, s.f.p(vec3(x, 0., -0.15)), size, k, [CLAY, TEAL][k % 2], 60 + k as i32);
     }
 }
 
@@ -271,9 +283,10 @@ pub(super) fn build(b: &mut Builder, h: &mut House) {
     EAST.cornice(b, -1., CEIL, LINEN, CLAY);
     SOUTH.strip(b, -1., &SOUTH.free(0.1, 0.14).split_off(1), Mat::Wood, LINEN, (0.1, 0.1, 0.035));
     let x = IN[1] - 0.3;
-    counter(b, vec3(x, 0., 9.72), -FRAC_PI_2, 0.75, &[1, 0]);
-    counter(b, vec3(x, 0., 11.9), -FRAC_PI_2, 1.43, &[1, 2, 2, 1]);
-    counter(b, vec3((19.35 + IN[1]) * 0.5, 0., n - 0.3), PI, (IN[1] - 19.35) * 0.5, &[1, 0, 1, 1]);
+    counter(b, vec3(x, 0., 9.72), -FRAC_PI_2, 0.75, &[1, 0], 0.);
+    counter(b, vec3(x, 0., 11.9), -FRAC_PI_2, 1.43, &[1, 2, 2, 1], 0.38);
+    counter(b, vec3(x, 0., 13.5845), -FRAC_PI_2, 0.246, &[1], 0.);
+    counter(b, vec3((19.35 + IN[1]) * 0.5, 0., n - 0.3), PI, (IN[1] - 19.35) * 0.5, &[1, 0, 1, 1], 0.);
     stove(b);
     sink(b, h);
     dresser(b);
@@ -307,7 +320,7 @@ pub(super) fn build(b: &mut Builder, h: &mut House) {
     }
     // A board, a basket of eggs and a block of knives on the north counter.
     let mut s = spot(b, vec3(20., TOP, n - 0.3), PI);
-    s.tilt(Mat::Wood, vec3(0.42, 0.17, -0.24), vec3(0.14, 0.17, 0.012), Quat::from_rotation_x(-0.16), NUT, 0.012);
+    s.tilt(Mat::Wood, vec3(0.5, 0.17, -0.24), vec3(0.14, 0.17, 0.012), Quat::from_rotation_x(-0.16), NUT, 0.012);
     basket(&mut s, vec3(-0.15, 0., -0.05), 0.13, 0.09, vec3(0.82, 0.64, 0.4));
     for k in 0..7 {
         let d = yaw_dir(k as f32 * 2.4) * (0.022 * k as f32).sqrt() * 0.25;
@@ -319,7 +332,7 @@ pub(super) fn build(b: &mut Builder, h: &mut House) {
         s.line(Mat::Wood, &[vec3(-1.5, 0.1, -0.08) + d * 0.5, vec3(-1.5, 0.33, -0.08) + d * 1.6], 0.006, 0.014, [OAK, NUT][k % 2], 6);
     }
     for (x, k) in [(-0.4, 0), (-0.58, 1), (-0.74, 2)] {
-        plant(s.b, s.f.p(vec3(x, 0.265, -0.33)), 0.42, k % 2, [CLAY, CREAM, SEA][k], 70 + k as i32);
+        plant(s.b, s.f.p(vec3(x, HERBS.sill + 0.015 - TOP, -0.33)), 0.42, k % 2, [CLAY, CREAM, SEA][k], 70 + k as i32);
     }
     // Herbs and garlic dry on the beam.
     let mut s = spot(b, vec3(16.58, 3.72, 12.), FRAC_PI_2);
@@ -349,7 +362,7 @@ pub(super) fn build(b: &mut Builder, h: &mut House) {
         s.lathe(Mat::Cloth, vec3(-0.16 + 0.08 * i as f32, 0.19, -0.09 + 0.09 * j as f32), &[(0., 0.), (0.028, 0.008), (0.04, 0.036), (0.028, 0.066), (0.006, 0.068), (0., 0.062)], 10, [RED, SAFFRON, CLAY][(i * 2 + j) % 3]);
     }
     s.hull(Y * 0.14, vec3(0.22, 0.14, 0.15));
-    curtains(b, vec3(GARDEN_DOOR.at, 3.2, n - 0.1), -Z, 0.98, 3.16, 0.3, Dye::Stripes(CREAM, SAFFRON, 9), 0.45);
-    curtains(b, vec3(IN[1] - 0.1, 3.08, SINK.at), -X, 1.1, 1.72, 0.28, Dye::Stripes(CREAM, CLAY, 9), 0.3);
+    curtains(b, vec3(GARDEN_DOOR.at, 3.2, n - 0.17), -Z, 0.98, 3.16, 0.3, Dye::Stripes(CREAM, SAFFRON, 9), 0.08);
+    curtains(b, vec3(IN[1] - 0.17, 3.08, SINK.at), -X, 1.1, 1.62, 0.28, Dye::Stripes(CREAM, CLAY, 9), 0.08);
     picture(b, vec3(20.2, 2.6, IN[2]), Z, vec2(0.13, 0.17), 2, OAK);
 }

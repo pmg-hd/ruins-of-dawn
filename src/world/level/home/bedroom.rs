@@ -9,6 +9,8 @@ use furniture::*;
 pub(crate) const BED: (Vec3, f32) = (vec3(17.44, UP, 12.85), FRAC_PI_2);
 /// Where she stands in front of her clothes.
 pub(crate) const WARDROBE: Vec3 = vec3(18.9, UP, 10.78);
+/// Flue of the kitchen range, below its chimney.
+const FLUE: f32 = 14.33;
 /// Beside the lamp on the chest of drawers.
 pub(crate) const LAMP: Vec3 = vec3(20.9, UP, 10.9);
 
@@ -48,13 +50,6 @@ fn wardrobe(b: &mut Builder, foot: Vec3) {
     for (y, w, h, c) in [(2.59, 1.38, 0.05, cream), (2.67, 1.43, 0.035, cream * 1.03), (2.73, 1.48, 0.028, edge)] {
         s.bx(Mat::Wood, vec3(0., y, 0.005), vec3(w, h, 0.42 + (w - 1.38) * 0.7), c, 0.016);
     }
-    // A carved crest over the middle.
-    let crown: Vec<Vec3> = (0..=14).map(|k| k as f32 / 7. - 1.).map(|t| vec3(t * 0.62, 2.77 + 0.16 * (1. - t * t), 0.36)).collect();
-    s.line(Mat::Wood, &crown, 0.035, 0.035, cream, 9);
-    for k in 0..5 {
-        let a = PI * (0.18 + 0.16 * k as f32);
-        s.line(Mat::Gold, &[vec3(0., 2.78, 0.4), vec3(a.cos() * 0.17, 2.78 + a.sin() * 0.14, 0.41)], 0.014, 0.006, BRASS, 6);
-    }
     // Two drawers below the open half.
     s.bx(Mat::Wood, vec3(-0.485, 0.66, 0.), vec3(0.82, 0.02, 0.38), OAK, 0.006);
     for x in [-0.905, -0.065] {
@@ -82,18 +77,20 @@ fn wardrobe(b: &mut Builder, foot: Vec3) {
     s.bx(Mat::Wood, vec3(0.845, 1.42, 0.385), vec3(0.43, 1.14, 0.025), cream, 0.012);
     s.bx(Mat::Gold, vec3(0.845, 1.45, 0.405), vec3(0.315, 0.98, 0.016), BRASS, 0.012);
     // Painted glass: a real reflection would show the sky in the middle of the room.
-    s.bx(Mat::Cloth, vec3(0.845, 1.45, 0.418), vec3(0.285, 0.95, 0.01), vec3(0.56, 0.68, 0.70), 0.);
+    s.bx(Mat::Trim, vec3(0.845, 1.45, 0.418), vec3(0.285, 0.95, 0.01), GLASS, 0.);
     glint(&mut s, vec3(0.845, 1.45, 0.43), vec2(0.285, 0.95));
     s.turned(Mat::Gold, vec3(0.465, 1.35, 0.415), Quat::from_rotation_x(FRAC_PI_2), &[(0.01, 0.), (0.022, 0.02), (0.016, 0.034), (0., 0.038)], 10, BRASS);
     s.hull(Y * 1.38, vec3(1.41, 1.38, 0.44));
 }
 
+const GLASS: Vec3 = vec3(0.56, 0.68, 0.70);
+
 /// Two strokes of light across painted glass of half size `h`.
-pub(super) fn glint(s: &mut Spot, c: Vec3, h: Vec2) {
+fn glint(s: &mut Spot, c: Vec3, h: Vec2) {
     for (o, w) in [(0.16, 0.05), (0.02, 0.018)] {
         let y = o * h.y * 1.4;
         let rise = h.x * 1.1;
-        s.patch(Mat::Cloth, [c + vec3(-h.x, y - rise * 0.5 - w, 0.), c + vec3(h.x, y + rise * 0.5 - w, 0.), c + vec3(h.x, y + rise * 0.5 + w, 0.), c + vec3(-h.x, y - rise * 0.5 + w, 0.)], Z, vec3(0.6, 0.71, 0.72));
+        s.patch(Mat::Trim, [c + vec3(-h.x, y - rise * 0.5 - w, 0.), c + vec3(h.x, y + rise * 0.5 - w, 0.), c + vec3(h.x, y + rise * 0.5 + w, 0.), c + vec3(-h.x, y - rise * 0.5 + w, 0.)], Z, GLASS * 1.05);
     }
 }
 
@@ -144,11 +141,19 @@ fn vanity(b: &mut Builder) {
 pub(super) fn oval_mirror(s: &mut Spot, c: Vec3, r: Vec2, rim: Vec3) {
     let ring: Vec<Vec3> = (0..=32).map(|k| k as f32 * TAU / 32.).map(|a| c + vec3(r.x * a.sin(), r.y * a.cos(), 0.)).collect();
     s.line(Mat::Gold, &ring, 0.019, 0.019, rim, 9);
-    s.with_surface(Mat::Cloth, vec3(0.56, 0.68, 0.70), 32, 2, |u, v| {
-        let a = -u * TAU;
-        c + vec3(r.x * a.sin() * (1. - v), r.y * a.cos() * (1. - v), 0.006)
+    // In rows from edge to edge: all of it faces forward, and the frame hides the flat ends.
+    s.with_surface(Mat::Trim, GLASS, 1, 24, |u, v| {
+        let y = 1.94 * v - 0.97;
+        c + vec3(r.x * (2. * u - 1.) * (1. - y * y).sqrt(), r.y * y, 0.006)
     });
-    glint(s, c + Z * 0.012, r * vec2(0.62, 0.6));
+    // Two strokes of light, which end below the frame.
+    for (o, w) in [(0.22, 0.05), (0.08, 0.018)] {
+        let q = |o: f32, k: f32| {
+            let v = (vec2(-0.6, 0.8) * o + vec2(0.8, 0.6) * (k * 0.95 * (1. - o * o).sqrt())) * r;
+            c + vec3(v.x, v.y, 0.012)
+        };
+        s.patch(Mat::Trim, [q(o - w, -1.), q(o - w, 1.), q(o + w, 1.), q(o + w, -1.)], Z, GLASS * 1.05);
+    }
     s.turned(Mat::Wood, c - Z * 0.004, Quat::from_rotation_x(-FRAC_PI_2), &[(r.x * 0.98, 0.), (0., 0.012)], 20, WALNUT);
 }
 
@@ -156,29 +161,29 @@ pub(super) fn oval_mirror(s: &mut Spot, c: Vec3, r: Vec2, rim: Vec3) {
 fn window_seat(b: &mut Builder) {
     let foot = at(IN[1] - 0.24, 0., SEAT.at);
     let mut s = spot(b, foot, -FRAC_PI_2);
-    s.bx(Mat::Wood, Y * 0.23, vec3(1.2, 0.2, 0.24), LINEN, 0.012);
-    s.bx(Mat::Wood, Y * 0.03, vec3(1.18, 0.03, 0.22), SAGE * 0.8, 0.006);
-    s.bx(Mat::Wood, Y * 0.445, vec3(1.25, 0.018, 0.27), OAK, 0.012);
-    for x in [-0.8, 0., 0.8] {
-        s.bx(Mat::Wood, vec3(x, 0.235, 0.245), vec3(0.36, 0.14, 0.01), LINEN * 1.04, 0.008);
-        s.bx(Mat::Wood, vec3(x, 0.235, 0.254), vec3(0.3, 0.085, 0.008), SAGE, 0.006);
+    s.bx(Mat::Wood, Y * 0.23, vec3(1., 0.2, 0.24), LINEN, 0.012);
+    s.bx(Mat::Wood, Y * 0.03, vec3(0.98, 0.03, 0.22), SAGE * 0.8, 0.006);
+    s.bx(Mat::Wood, Y * 0.445, vec3(1.05, 0.018, 0.27), OAK, 0.012);
+    for x in [-0.66, 0., 0.66] {
+        s.bx(Mat::Wood, vec3(x, 0.235, 0.245), vec3(0.3, 0.14, 0.01), LINEN * 1.04, 0.008);
+        s.bx(Mat::Wood, vec3(x, 0.235, 0.254), vec3(0.24, 0.085, 0.008), SAGE, 0.006);
         s.turned(Mat::Gold, vec3(x, 0.235, 0.26), Quat::from_rotation_x(FRAC_PI_2), &[(0.006, 0.), (0.016, 0.016), (0.012, 0.028), (0., 0.03)], 9, BRASS);
     }
-    s.soft(Y * 0.5, vec3(1.2, 0.055, 0.245), Quat::IDENTITY, SAGE, 9.);
-    for (x, c, t) in [(-0.98, CLAY, 0.5), (-0.72, LINEN, 0.3), (0.98, SAFFRON, -0.5)] {
+    s.soft(Y * 0.5, vec3(1., 0.055, 0.245), Quat::IDENTITY, SAGE, 9.);
+    for (x, c, t) in [(-0.68, CLAY, 0.5), (-0.44, LINEN, 0.3), (0.68, SAFFRON, -0.5)] {
         s.soft(vec3(x, 0.71, -0.08), vec3(0.19, 0.18, 0.07), Quat::from_rotation_y(t) * Quat::from_rotation_x(-0.3) * Quat::from_rotation_z(t * 0.3), c, 3.);
     }
-    open_book(&mut s, vec3(0.3, 0.553, 0.03), 0.35);
-    mug(&mut s, vec3(0.62, 0.553, -0.1), 0.3, TEAL);
+    open_book(&mut s, vec3(0.24, 0.553, 0.05), 0.35);
+    mug(&mut s, vec3(0.44, 0.553, -0.12), 0.3, TEAL);
     // A blanket left the way she got up.
     s.with_surface(Mat::Cloth, ROSE, 16, 14, |u, v| {
-        let (x, t) = (-0.45 + 0.42 * (u - 0.5) * 2., 1. - v);
+        let (x, t) = (-0.36 + 0.36 * (u - 0.5) * 2., 1. - v);
         let edge = (t * 1.75).min(1.);
         let over = (t - 0.57).max(0.) / 0.43;
         vec3(x + 0.03 * (v * 8.).sin(), 0.562 + 0.012 * (u * 19. + v * 5.).sin() * (1. - over) - 0.36 * over, -0.18 + 0.455 * edge + 0.012 * (u * 23.).sin())
     });
-    s.hull(Y * 0.27, vec3(1.22, 0.27, 0.25));
-    curtains(b, at(IN[1] - 0.1, 2.82, SEAT.at), -X, 1.2, 2.3, 0.26, Dye::Plain(CREAM), 0.45);
+    s.hull(Y * 0.27, vec3(1.02, 0.27, 0.25));
+    curtains(b, at(IN[1] - 0.17, 2.82, SEAT.at), -X, 1., 2.22, 0.26, Dye::Plain(CREAM), 0.08);
 }
 
 pub(super) fn build(b: &mut Builder, h: &mut House) {
@@ -190,8 +195,8 @@ pub(super) fn build(b: &mut Builder, h: &mut House) {
         let inside = |lo: f32, hi: f32| masonry::Wall { from: wall.from.max(lo), to: wall.to.min(hi), ..wall };
         let part = if wall.n.x == 0. { inside(w, e) } else { inside(ALONG + 0.09, n) };
         part.panelling(b, side, 0.95, LINEN, LINEN * 0.96);
-        part.strip(b, side, &[(part.from, part.to)], Mat::Wood, LINEN, (2.66, 0.045, 0.056));
-        part.strip(b, side, &[(part.from, part.to)], Mat::Wood, ROSE, (2.59, 0.022, 0.03));
+        part.strip(b, side, &part.free(2.5, 0.14), Mat::Wood, LINEN, (2.66, 0.045, 0.056));
+        part.strip(b, side, &part.free(2.5, 0.14), Mat::Wood, ROSE, (2.59, 0.022, 0.03));
     }
     bed::place(b, h, BED.0, BED.1);
     wardrobe(b, at(18.75, 0., ALONG + masonry::THIN + 0.45));
@@ -200,17 +205,17 @@ pub(super) fn build(b: &mut Builder, h: &mut House) {
     round_rug(b, at(20.15, 0., 12.5), 0.95, &[ROSE, LINEN, CLAY, LINEN, SAGE, LINEN]);
     rug(b, at(18.5, 0., 10.72), 0., vec2(1.2, 0.5), [SAGE, TEAL, SAFFRON, LINEN]);
     // Chest of drawers between the door and the window.
-    let c = at(e - 0.25, 0., 10.3);
-    drawers(b, c, -FRAC_PI_2, vec3(0.56, 0.47, 0.23), 3, 2, LINEN, LINEN * 1.04);
+    let c = at(e - 0.25, 0., 10.65);
+    drawers(b, c, -FRAC_PI_2, vec3(0.44, 0.47, 0.23), 3, 2, LINEN, LINEN * 1.04);
     let mut s = spot(b, c + Y * 0.94, -FRAC_PI_2);
-    s.lathe(Mat::Marble, vec3(0.34, 0., -0.02), &[(0., 0.), (0.06, 0.), (0.09, 0.06), (0.085, 0.13), (0.035, 0.22), (0.014, 0.25)], 16, CLAY);
-    pile(&mut s, vec3(-0.06, 0., 0.02), 3, 17);
-    s.bx(Mat::Wood, vec3(-0.36, 0.05, 0.), vec3(0.11, 0.05, 0.08), WALNUT, 0.012);
-    s.bx(Mat::Gold, vec3(-0.36, 0.062, 0.081), vec3(0.014, 0.016, 0.004), BRASS, 0.002);
-    let lamp_at = s.p(vec3(0.34, 0.26, -0.02));
+    s.lathe(Mat::Marble, vec3(0.26, 0., -0.02), &[(0., 0.), (0.06, 0.), (0.09, 0.06), (0.085, 0.13), (0.035, 0.22), (0.014, 0.25)], 16, CLAY);
+    pile(&mut s, vec3(-0.03, 0., 0.04), 3, 17);
+    s.bx(Mat::Wood, vec3(-0.3, 0.05, 0.), vec3(0.11, 0.05, 0.08), WALNUT, 0.012);
+    s.bx(Mat::Gold, vec3(-0.3, 0.062, 0.081), vec3(0.014, 0.016, 0.004), BRASS, 0.002);
+    let lamp_at = s.p(vec3(0.26, 0.26, -0.02));
     switched(b, h, lamp_at, [0.17, 0.095, 0.24], 1, vec3(-0.5, 0.1, -0.4));
-    picture(b, at(e, 1.72, 10.02), -X, vec2(0.2, 0.26), 4, OAK);
-    picture(b, at(e, 1.62, 10.66), -X, vec2(0.15, 0.15), 1, BRASS * 0.8);
+    picture(b, at(e, 1.8, 10.43), -X, vec2(0.2, 0.26), 4, OAK);
+    picture(b, at(e, 1.88, 10.88), -X, vec2(0.15, 0.15), 1, BRASS * 0.8);
     // Above the head of the bed: a woven hanging, and photographs.
     b.scroll(at(w + 0.05, 2.5, BED.0.z), X, 1.15, 0.72, Dye::Sun(CREAM, CLAY));
     picture(b, at(w, 1.98, 14.52), X, vec2(0.2, 0.28), 2, OAK);
@@ -222,14 +227,14 @@ pub(super) fn build(b: &mut Builder, h: &mut House) {
     plant(s.b, s.f.p(vec3(0.18, 0., 0.)), 0.6, 2, CREAM, 52);
     picture(b, at(16.68, 1.95, ALONG + masonry::THIN), Z, vec2(0.26, 0.34), 5, OAK);
     // The flue of the kitchen range warms the corner by the window.
-    let c = at(e - 0.14, 1.52, kitchen::RANGE_Z);
-    painted(b, Mat::Plaster, c, vec3(0.16, 1.52, 0.38), DAWN, 0.012);
-    b.hull_at(Frame3::at(c), vec3(0.15, 1.52, 0.38), Surface::Stone);
-    picture(b, at(e - 0.3, 1.6, kitchen::RANGE_Z), -X, vec2(0.22, 0.28), 3, BRASS * 0.8);
-    plant(b, at(e - 0.36, 0., 14.92), 1.55, 1, CLAY, 46);
-    curtains(b, at(BALCONY_DOOR.at, 2.92, n - 0.1), -Z, 1.02, 2.88, 0.32, Dye::Plain(CREAM), 0.55);
+    let c = at(e - 0.14, 1.815, FLUE);
+    painted(b, Mat::Plaster, c, vec3(0.16, 1.815, 0.28), DAWN, 0.012);
+    b.hull_at(Frame3::at(c), vec3(0.15, 1.815, 0.28), Surface::Stone);
+    picture(b, at(e - 0.3, 1.6, FLUE), -X, vec2(0.2, 0.26), 3, BRASS * 0.8);
+    plant(b, at(e - 0.4, 0., 14.93), 1.55, 1, CLAY, 46);
+    curtains(b, at(BALCONY_DOOR.at, 2.92, n - 0.17), -Z, 1.02, 2.88, 0.32, Dye::Plain(CREAM), 0.08);
     // Her travelling chest at the foot of the window seat, a guitar case of sorts for maps beside it.
-    let mut s = spot(b, at(19.35, 0., n - 0.3), PI);
+    let mut s = spot(b, at(19.05, 0., n - 0.3), PI);
     s.bx(Mat::Wood, Y * 0.2, vec3(0.4, 0.17, 0.22), BARK, 0.016);
     s.turned(Mat::Wood, vec3(-0.394, 0.36, 0.), Quat::from_rotation_z(-FRAC_PI_2), &[(0., 0.), (0.222, 0.), (0.222, 0.788), (0., 0.788)], 20, NUT);
     for x in [-0.28, 0.28] {
@@ -249,7 +254,12 @@ pub(super) fn build(b: &mut Builder, h: &mut House) {
     // The landing has a rug of its own, a plant in the light of its window, and pictures over the stair.
     b.area = Area::Highlands;
     masonry::parquet(b, vec2(STAIR[1], IN[2]), vec2(e, ALONG - 0.05), UP, vec3(0.90, 0.66, 0.45));
-    plant(b, at(21.85, 0., 7.5), 1.2, 1, TEAL, 64);
+    plant(b, at(21.85, 0., 7.5), 0.8, 1, TEAL, 64);
+    for (w, side, from, to) in [(LANDING_WALL, 1., STAIR[1], e), (EAST_UP, -1., IN[2], ALONG - masonry::THIN), (SOUTH_UP, -1., STAIR[1], e)] {
+        masonry::Wall { from, to, ..w }.skirting(b, side, LINEN);
+    }
+    // Along the stair a moulding marks the upper floor.
+    SOUTH_UP.strip(b, -1., &[(14.69, STAIR[1])], Mat::Wood, LINEN, (0., 0.07, 0.04));
     for (k, x) in [14.9f32, 16.3, 17.7, 19.1].into_iter().enumerate() {
         picture(b, vec3(x, climb(x) + 1.95, IN[2]), Z, [vec2(0.2, 0.26), vec2(0.28, 0.2)][k % 2], k + 1, [OAK, BRASS * 0.8][k % 2]);
     }

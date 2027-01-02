@@ -87,12 +87,12 @@ const fn chamber(lo: Vec3, hi: Vec3, far: f32, sees: &'static [usize]) -> Chambe
 }
 const CHAMBERS: [Chamber; 7] = [
     chamber(vec3(-7.7, -0.5, -9.7), vec3(7.7, 11.5, 9.7), 34., &[0, 1, 2, 3, 4]),
-    chamber(vec3(-21.7, -0.5, -6.7), vec3(-8.3, 7.8, 6.7), 15., &[0, 1, 2]),
+    chamber(vec3(-21.7, -0.5, -6.7), vec3(-8.3, 7.8, 6.7), 15., &[0, 1, 2, 3, 4]),
     chamber(vec3(8.3, -0.5, -6.7), vec3(19.7, 7.8, 6.7), 15., &[0, 1, 2, 4]),
-    chamber(vec3(8.3, -0.5, 7.3), vec3(10.9, 4.6, 9.65), 7., &[0, 3, 4]),
-    chamber(vec3(11.5, -0.5, 7.3), vec3(22.1, 4.3, 15.3), 17., &[0, 2, 3, 4]),
-    chamber(vec3(16., 4.3, 8.9), vec3(22.1, 9.3, 15.3), 17., &[5, 6]),
-    chamber(vec3(11.5, 4.3, 7.3), vec3(15.85, 9.3, 15.3), 10., &[5, 6]),
+    chamber(vec3(8.3, -0.5, 7.3), vec3(10.9, 4.6, 9.65), 24., &[0, 1, 3, 4]),
+    chamber(vec3(11.5, -0.5, 7.3), vec3(22.1, 4.3, 15.3), 34., &[0, 1, 2, 3, 4]),
+    chamber(vec3(16., 4.3, 8.9), vec3(22.1, 9.3, 15.3), 28., &[5, 6]),
+    chamber(vec3(11.5, 4.3, 7.3), vec3(15.85, 9.3, 15.3), 28., &[5, 6]),
 ];
 /// Above the stair and on the landing.
 const WELL: [Vec3; 2] = [vec3(14.7, 3.4, 7.2), vec3(22.1, 9., 8.7)];
@@ -107,12 +107,18 @@ pub(super) fn sees(k: usize, eye: Vec3) -> bool {
         return true;
     }
     if within(eye, WELL[0], WELL[1]) {
-        return k == 4 || k == 5;
+        // Down the stair she looks through the lobby into the hall.
+        return matches!(k, 0 | 3 | 4 | 5);
     }
     match CHAMBERS.iter().find(|c| within(eye, c.lo, c.hi)) {
         Some(from) => from.sees.contains(&k),
         None => (eye.clamp(c.lo, c.hi) - eye).length() < c.far,
     }
+}
+/// Whether something loose at `p` can be seen: whatever stands in one of her new rooms is drawn with their furniture.
+pub(super) fn shows(p: Vec3, eye: Vec3) -> bool {
+    let mut around = (4..CHAMBERS.len()).filter(|k| within(p, CHAMBERS[*k].lo, CHAMBERS[*k].hi)).peekable();
+    around.peek().is_none() || around.any(|k| sees(k, eye))
 }
 /// Furniture throws shadows that matter only for somebody in the same room.
 pub(super) fn shades(a: Area, eye: Vec3) -> bool {
@@ -265,4 +271,17 @@ pub(super) fn build(b: &mut Builder) {
     b.checkpoint(TABLE_LANDING, 0.);
     b.start_route(TABLE_LANDING);
     b.go(Move::Walk, vec3(0., 0., -2.4));
+}
+
+#[test]
+fn no_room_looks_bare_from_the_next_one() {
+    // Hall, lobby and parlour lie below her on the stair; the gallery looks through the hall at her front rooms.
+    let stair = vec3(17.3, 3.5, 8.);
+    assert!([0, 3, 4, 5].iter().all(|k| sees(*k, stair)), "down the stair");
+    assert!([3, 4].iter().all(|k| sees(*k, vec3(-12., 1.7, 0.))), "from the gallery");
+    // From the terrace and the far side of the pool.
+    assert!((3..=6).all(|k| sees(k, vec3(3., 2.4, 20.))), "from the pool");
+    // Loose things are drawn with the room that they lie in, and all others always.
+    let (fox, upstairs, hall) = (vec3(17.4, 5.2, 11.6), vec3(19., 6., 12.), vec3(0., 1.7, 0.));
+    assert!(shows(fox, upstairs) && !shows(fox, hall) && shows(vec3(0., 1., 30.), hall));
 }

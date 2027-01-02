@@ -440,7 +440,7 @@ pub(super) fn pendant(b: &mut Builder, at: Vec3, drop: f32, r: f32, tone: Vec3) 
 pub(super) fn plant(b: &mut Builder, at: Vec3, size: f32, kind: usize, pot: Vec3, seed: i32) {
     let mut s = spot(b, at, terrain::hash(seed, 1, 1) * TAU);
     let (r, h) = (0.17 * size, 0.27 * size);
-    s.lathe(Mat::Plaster, Vec3::ZERO, &[(0., 0.), (r * 0.7, 0.), (r * 0.96, h * 0.75), (r * 1.1, h * 0.77), (r * 1.1, h), (r * 0.95, h), (r * 0.9, h * 0.86), (0., h * 0.86)], 18, pot);
+    s.lathe(Mat::Ware, Vec3::ZERO, &[(0., 0.), (r * 0.7, 0.), (r * 0.96, h * 0.75), (r * 1.1, h * 0.77), (r * 1.1, h), (r * 0.95, h), (r * 0.9, h * 0.86), (0., h * 0.86)], 18, pot);
     let n = [11, 15, 16][kind % 3];
     for k in 0..n {
         let h2 = |i: i32| terrain::hash(seed, k, 20 + i);
@@ -556,7 +556,7 @@ pub(super) fn curtains(b: &mut Builder, top: Vec3, n: Vec3, w: f32, h: f32, gath
         g.tint = BRASS;
         g.lathe(Frame3 { at: p, rot: Quat::from_rotation_arc(Y, d) }, &[(0.014, 0.), (0.03, 0.02), (0.033, 0.045), (0., 0.075)], 10, true);
         g.tint = Vec3::ONE;
-        rod(b, Mat::Gold, p - d * 0.06, p - d * 0.06 - n * 0.11, 0.01, BRASS);
+        rod(b, Mat::Gold, p - d * 0.06, p - d * 0.06 - n * 0.18, 0.01, BRASS);
     }
     let wide = w * gather;
     for s in [-1., 1.] {

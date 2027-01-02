@@ -580,11 +580,23 @@ pub(super) fn build(b: &mut Builder) {
         let z = Z * s;
         for x in [-7.872, 7.872] {
             let at = X * x + z * 9.878;
-            block(b, Mat::Wood, at + Y * 4.419, vec3(0.468, 4.47, 0.514), PINE);
+            // In the lobby its inner side ends in the wall, up to the roof over that.
+            let lobby = x > 0. && s > 0.;
+            if lobby {
+                block(b, Mat::Wood, vec3(7.83, 1.9345, at.z), vec3(0.426, 1.9855, 0.514), PINE);
+                block(b, Mat::Wood, vec3(7.872, 6.4045, at.z), vec3(0.468, 2.4845, 0.514), PINE);
+            } else {
+                block(b, Mat::Wood, at + Y * 4.419, vec3(0.468, 4.47, 0.514), PINE);
+            }
             for (m, c, h, w) in [
                 (Mat::Marble, LIME, 0.469, 0.527),
                 (Mat::Wood, SEA, 7.869, 0.552),
             ] {
+                if lobby && h < 1. {
+                    block(b, m, vec3(7.8035, h, at.z), vec3(0.4585, 0.487, w + 0.041), c);
+                    trim(b, Mat::Trim, vec3(7.769, h + 0.456, at.z), vec3(0.499, 0.1, w + 0.116), BRASS);
+                    continue;
+                }
                 block(b, m, at + Y * h, vec3(w, 0.487, w + 0.041), c);
                 trim(
                     b,

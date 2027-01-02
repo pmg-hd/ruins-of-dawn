@@ -500,8 +500,8 @@ impl World {
             let k = (ear - top).dot(foot - top) / (foot - top).length_squared().max(1e-3);
             top.lerp(foot, k.clamp(0.0, 1.0))
         });
-        // A tap that runs in her house counts as well.
-        let taps = self.level.house.iter().flat_map(|h| h.running(&self.home));
+        // A tap that runs in her house counts as well, on her floor and no further than the rooms beside it.
+        let taps = self.level.house.iter().flat_map(|h| h.running(&self.home)).filter(|t| (t.y > 4.4) == (ear.y > 4.4)).map(|t| ear + (t - ear) * 4.0);
         closest(falls.chain(taps), ear)
     }
 
