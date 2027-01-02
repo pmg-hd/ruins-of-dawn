@@ -187,8 +187,11 @@ impl World {
             self.usables[stock.brake as usize].pos = p + super::level::mine::brake_pos();
         }
         if self.level.wards.is_some() {
-            self.state.city.tick(self.state.time, dt, player, &self.state.flags, ev);
+            self.state.city.tick(self.state.time, dt, player, &mut self.state.flags, ev);
             self.objective = super::level::roots::objective(&self.state.flags, self.state.checkpoint);
+        }
+        if let Some(wards) = &self.level.wards {
+            wards.bars(&self.state.city, |i, bar| self.poles[i] = bar);
         }
         if self.level.molds.is_some() {
             if self.state.has(Flag::SaltFlap) { self.state.well_time = (self.state.well_time - dt).max(4.); }

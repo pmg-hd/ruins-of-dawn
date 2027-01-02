@@ -107,6 +107,8 @@ struct Mantle {
     from: Vec3,
     to: Vec3,
     normal: Vec3,
+    /// How far the edge is above the floor behind it.
+    over: f32,
     t: f32,
     dur: f32,
 }
@@ -384,6 +386,12 @@ impl Player {
     }
     pub fn rot(&self) -> Quat {
         self.tilt * Quat::from_rotation_y(self.yaw)
+    }
+    /// How she runs into pots and crates now: a tumble takes care of clay, a slide or a kick of planks too.
+    pub fn rush(&self) -> crate::world::breakables::Rush {
+        let hard = matches!(self.state, MoveState::Slide | MoveState::AirKick);
+        let way = if hard || self.state == MoveState::Dodge { self.vel.with_y(0.0).normalize_or_zero() } else { Vec3::ZERO };
+        crate::world::breakables::Rush { feet: self.pos, way, hard }
     }
     pub fn chest(&self) -> Vec3 {
         self.pos + self.tilt * (Vec3::Y * 1.15)
@@ -1406,7 +1414,16 @@ impl Player {
     fn hang(&mut self, c: &mut Ctx, h: Hold) {
         // What she holds may be on the move.
         let h = match h {
-            Hold::Rim { at, normal, col } => Hold::Rim { at: at + c.ph.motion(col, at), normal, col },
+            Hold::Rim { at, normal, col } => {
+                let d = c.ph.motion(col, at);
+                let h = Hold::Rim { at: at + d, normal, col };
+                // It draws back into the wall: nothing is left to hold.
+                if d.dot(normal) < 0.0 && self.spot(c.w, h).is_some_and(|s| !Self::fits(c.ph, s)) {
+                    self.act = Act::Hang(h);
+                    return self.fall(None);
+                }
+                h
+            }
             _ => h,
         };
         self.act = Act::Hang(h);
@@ -1665,15 +1682,21 @@ impl Player {
             }
             Hold::Rim { at, .. } => at.y,
         };
-        let top = (s.feet - s.normal * (WALL_GAP + RADIUS + 0.08)).with_y(edge);
-        let floor = c.ph.ray(top + Vec3::Y * 0.6, Vec3::NEG_Y, 1.0).filter(|g| g.normal.y > 0.6)?;
-        let to = top.with_y(floor.point.y);
-        c.ph.capsule_free(to, RADIUS * 0.9, CROUCH_HEIGHT).then(|| Mantle {
-            from,
-            to,
-            normal: s.normal,
-            t: 0.0,
-            dur: 0.42 + 0.2 * (to.y - from.y).clamp(0.0, 2.2),
+        // The floor may lie a little lower behind a parapet, which she climbs over.
+        [0.08, 0.4].into_iter().find_map(|deep| {
+            let top = (s.feet - s.normal * (WALL_GAP + RADIUS + deep)).with_y(edge);
+            let floor = c.ph.ray(top + Vec3::Y * 0.6, Vec3::NEG_Y, 1.15).filter(|g| g.normal.y > 0.6)?;
+            let to = top.with_y(floor.point.y);
+            let over = (edge - to.y).max(0.0);
+            (over > 0.2 || deep < 0.1).then_some(())?;
+            c.ph.capsule_free(to, RADIUS * 0.9, CROUCH_HEIGHT).then(|| Mantle {
+                from,
+                to,
+                normal: s.normal,
+                over,
+                t: 0.0,
+                dur: 0.42 + 0.2 * (to.y - from.y).clamp(0.0, 2.2),
+            })
         })
     }
     fn mantle(&mut self, c: &mut Ctx, mut m: Mantle) {
@@ -1681,7 +1704,7 @@ impl Player {
         let k = m.t / m.dur;
         let (up, forward) = (smooth(k / 0.68), smooth((k - 0.42) / 0.58));
         let before = self.pos;
-        self.pos = m.from.lerp(m.to, forward).with_y(m.from.y.lerp(m.to.y, up));
+        self.pos = m.from.lerp(m.to, forward).with_y(m.from.y.lerp(m.to.y + m.over, up) - m.over * smooth((k - 0.78) / 0.22));
         self.vel = (self.pos - before) / c.dt;
         self.yaw = turn(self.yaw, dir_yaw(-m.normal), 14.0 * c.dt);
         self.act = Act::Mantle(m);

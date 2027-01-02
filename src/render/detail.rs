@@ -26,13 +26,21 @@ pub struct Care {
     look: [f32; 8],
     /// Whether the seams between the pieces of a texture may go.
     seams: bool,
+    /// Whether small things that touch nothing may go altogether.
+    crumbs: bool,
 }
 /// Rock and walls: their textures repeat, and nobody can tell which part of one shows.
-pub const SCENERY: Care = Care { look: [0.7, 0.7, 0.7, 1.5, 1.5, 5.0, 5.0, 5.0], seams: true };
+pub const SCENERY: Care = Care { look: [0.7, 0.7, 0.7, 1.5, 1.5, 5.0, 5.0, 5.0], seams: true, crumbs: true };
 /// The middle of a crown, below the leaves.
-const CORE: Care = Care { look: [0.4, 0.4, 0.4, 1.0, 1.0, 0.8, 0.8, 0.8], seams: true };
+const CORE: Care = Care { look: [0.4, 0.4, 0.4, 1.0, 1.0, 0.8, 0.8, 0.8], seams: true, crumbs: true };
+/// Pots are painted with triangles: the pattern goes last.
+const PAINTED: Care = Care { look: [0.5, 0.5, 0.5, 0.4, 0.4, 9.0, 9.0, 9.0], seams: false, crumbs: false };
+/// Farther away its colours are enough.
+const FADED: Care = Care { look: [0.4, 0.4, 0.4, 0.0, 0.0, 3.0, 3.0, 3.0], seams: true, crumbs: true };
+/// Awnings and washing. Their texture coordinates say how they hang, in steps that mean nothing here.
+const CLOTH: Care = Care { look: [0.25, 0.25, 0.25, 0.0, 0.0, 4.0, 4.0, 4.0], seams: true, crumbs: false };
 /// Clothes are painted to the pixel.
-pub const CHARACTER: Care = Care { look: [0.9, 0.9, 0.9, 90.0, 90.0, 0.0, 0.0, 0.0], seams: false };
+pub const CHARACTER: Care = Care { look: [0.9, 0.9, 0.9, 90.0, 90.0, 0.0, 0.0, 0.0], seams: false, crumbs: false };
 /// A version that saves less than this share is not worth another draw call.
 const WORTH: f32 = 0.82;
 
@@ -63,6 +71,9 @@ pub fn levels(indices: &mut Vec<u32>, parts: &[Part], corners: &[Corner], materi
                     match shading(p) {
                         Shading::Foliage => Cow::Owned(thin_crowns(whole, corners, error, *size)),
                         Shading::Water => Cow::Borrowed(whole),
+                        // Each side of a cloth only shows from its own side, so that it does no harm when they run into each other.
+                        Shading::Cloth => Cow::Owned(simplify(whole, corners, error, *size, &CLOTH)),
+                        Shading::Ware => Cow::Owned(simplify(whole, corners, error, *size, if error < *size * 0.03 { &PAINTED } else { &FADED })),
                         _ => Cow::Owned(simplify(whole, corners, error, *size, care)),
                     }
                 };
@@ -125,6 +136,6 @@ fn simplify(indices: &[u32], corners: &[Corner], error: f32, size: f32, care: &C
     // The library measures everything but the limit in sizes of the mesh.
     let weights = care.look.map(|w| w * error / size);
     let free = vec![SimplifyVertex::None; corners.len()];
-    let options = Options::ErrorAbsolute | Options::Sparse | if care.seams { Options::Permissive | Options::Prune } else { Options::None };
+    let options = Options::ErrorAbsolute | Options::Sparse | if care.seams { Options::Permissive } else { Options::None } | if care.crumbs { Options::Prune } else { Options::None };
     meshopt::simplify_with_attributes_and_locks_decoder(indices, corners, &look, &weights, 32, &free, 0, error, options, None)
 }

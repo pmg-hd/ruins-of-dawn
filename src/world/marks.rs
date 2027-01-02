@@ -47,6 +47,14 @@ impl World {
     pub(crate) fn clock(&self) -> f32 {
         self.state.time
     }
+    /// The gust at a place has just passed: time to run.
+    #[cfg(test)]
+    pub(crate) fn lull(&self, p: Vec3) -> bool {
+        match self.level.chapter {
+            crate::chapter::Chapter::Roots => super::level::roots::lull(p, self.clock(), &self.state.flags),
+            _ => super::level::orrery::lull(self.clock()),
+        }
+    }
     #[cfg(test)]
     pub(crate) fn marks(&self) -> &[Mark] {
         &self.level.marks

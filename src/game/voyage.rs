@@ -376,7 +376,7 @@ fn voyage(chapter:Chapter, sheet:&str) {
             let rel = (target - p.pos).with_y(0.);
             let dir = rel.normalize_or_zero();
             let gap = rel.length();
-            if has("lull") && crate::world::level::orrery::lull(g.world.clock()) {
+            if has("lull") && g.world.lull(g.player.pos) {
                 done = true;
                 break;
             }

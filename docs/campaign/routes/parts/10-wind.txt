@@ -1,0 +1,140 @@
+# The wind quarter of the City Under Roots. Warp: 5:
+go -56.5 -23
+fight 1200
+go -66.4 -18.6
+go -68.45 -17.6
+face 40 -68.45 -24
+bars -68.45 -34.6 3
+go -69.1 -34.5
+jump -72.5 -34.5 west
+go -72.6 -36
+fight 1200
+go -72 -32.6
+wait 900 lull
+go -72 -23.6
+go -72 -16.4
+wait 900 lull
+go -72 -7.4
+go -72 -1.2
+mark 500 Inlet
+check Inlet
+wait 200
+go -73 1
+go -73 9.4
+go -76.4 11.6
+wait 900 lull
+go -76.4 14
+go -78.3 14
+wait 138
+go -81.4 14
+landed 29
+go -86 13
+fight 1100
+go -84.2 9
+go -83.6 5.8
+bars -83.6 -9.2 3
+landed 29
+go -84.6 -13.6
+fight 2400
+go -84 -20
+mark 500 Outlet
+wait 260
+check Duct
+go -84.3 -31
+go -84.3 -44.6
+go -90 -41
+wait 60
+landed 34
+# The third terrace: over the stumps in the chasm between two gusts, and the watch in front of the tower.
+go -95.8 -34
+go -96.4 -31.8
+wait 1500 lull
+jump -96.4 -27.2
+jump -97.2 -23.7
+jump -96.2 -20.3
+wait 1500 lull
+jump -96.9 -16.8
+jump -96.6 -12.4
+landed 34
+fight 2400
+# Three drums. The shelves of a side come out when the wind has left it.
+go -99.00 -3.10
+wait 1500 lull
+hold 40 -99 5 jump
+hold 12 -99 5
+hold 40 -99 5 jump
+hold 12 -99 5
+hold 40 -99 5 jump
+hold 12 -99 5
+hold 40 -99 5 jump
+hold 70 -99 5
+landed 42
+go -99.00 -1.75
+wait 1500 lull
+hold 40 -99 5 jump
+hold 12 -99 5
+hold 40 -99 5 jump
+hold 12 -99 5
+hold 40 -99 5 jump
+hold 12 -99 5
+hold 40 -99 5 jump
+hold 70 -99 5
+landed 50
+go -99.00 -0.45
+wait 1500 lull
+hold 40 -99 5 jump
+hold 12 -99 5
+hold 40 -99 5 jump
+hold 12 -99 5
+hold 40 -99 5 jump
+hold 12 -99 5
+hold 40 -99 5 jump
+hold 70 -99 5
+landed 58
+# The brake of the wheel, and the three shutters after the banners that move.
+go -101.77 7.75
+face 10 -99.00 5.00
+use 90
+check Fan
+wait 60
+go -103.00 5.00
+go -101.83 2.17
+go -99.00 1.40
+use 90
+use 90
+go -96.71 1.72
+go -95.62 3.77
+use 90
+go -95.37 6.69
+go -97.65 8.34
+use 90
+use 90
+check WindPath
+# Down the rope into the ball court.
+go -97.3 8.2
+wait 420
+face 10 -61.8 75.8
+hold 40 -61.8 75.8 jump
+wait 620
+wait 3 crouch
+wait 60
+landed 14
+fight 7000 CourtWon
+wait 200
+check CourtWon
+go -53.36 65.16
+go -52.10 61.22
+mark 300 CourtRing
+check CourtRing
+wait 60
+go -52.64 63.94
+go -72.08 76.75
+go -76.53 77.88
+go -77.70 78.18
+wait 20
+go -72.08 76.75
+go -59.98 75.62
+go -51.40 68.78
+go -47.53 67.79
+go -42.68 66.56
+go -42 62

@@ -572,18 +572,9 @@ fn reach_stops_at_the_island() {
 fn reach_stops_at_the_city() {
     use Vec3 as V;
     closed_crossings(Chapter::Roots, &[
-        ("dyers",vec3(84.,11.,-43.),V::X,8.),
-        ("mill",vec3(136.35,5.,20.),V::Z,9.),
-        ("spillway",vec3(108.,26.,67.),-V::X,8.),
-        ("kites",vec3(-84.,27.,-43.),-V::X,8.),
-        ("windward door",vec3(-134.,39.,-4.),-V::X,7.),
-        ("rotor",vec3(-132.,45.,43.),V::X,8.),
-        ("organ",vec3(-103.,54.,69.),V::X,8.),
-        ("nursery",vec3(0.,32.,80.),V::Z,10.),
-        ("upper garden",vec3(10.5,44.,154.),V::Z,8.),
-        ("archive",vec3(0.,48.,208.),V::Z,8.),
-        ("armillary",vec3(-26.5,48.,211.),-V::X,8.),
-        ("names",vec3(28.,66.,255.),-V::X,8.),
-        ("surface well",vec3(-45.,78.,267.),-V::X,8.),
+        ("gate of the bastion", vec3(-84.3,29.,-31.6), -V::Z, 1.7),
+        ("third terrace, south of the gap", vec3(-87.2,29.,6.4), -V::X, 2.),
+        ("third terrace, north of the gap", vec3(-87.2,29.,-9.), -V::X, 2.),
+        ("gate of the ball court", vec3(-44.3,14.,67.), vec3(-0.9689,0.,0.2474), 3.4),
     ]);
 }
