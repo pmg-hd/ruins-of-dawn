@@ -53,6 +53,12 @@ impl Game {
         if let Some(c) = Comfort::near(p) {
             return Some(Activity::Comfort(c));
         }
+        if let Some((at, yaw)) = self.world.bed() {
+            let q = Quat::from_rotation_y(-yaw) * (p - at);
+            if q.y.abs() < 0.46 && (0.9..1.75).contains(&q.x.abs()) && (-0.65..1.05).contains(&q.z) && self.player.bed_in_reach(at, yaw, &self.ph) {
+                return Some(Activity::Bed);
+            }
+        }
         // Everything else waits on the ground.
         if p.y.abs() > 0.46 {
             return None;
@@ -70,12 +76,6 @@ impl Game {
         let bed = |k: &usize| p.distance(estate::LOUNGERS[*k].0);
         if let Some(k) = (0..estate::LOUNGERS.len()).min_by(|a, b| bed(a).total_cmp(&bed(b))).filter(|k| bed(k) < 1.95) {
             return Some(Activity::Lounge(k));
-        }
-        if let Some((at, yaw)) = self.world.bed() {
-            let q = Quat::from_rotation_y(-yaw) * (p - at);
-            if (0.9..1.75).contains(&q.x.abs()) && (-0.65..1.05).contains(&q.z) && self.player.bed_in_reach(at, yaw, &self.ph) {
-                return Some(Activity::Bed);
-            }
         }
         if (3.788..7.821).contains(&p.x) && (7.014..9.219).contains(&p.z) {
             let k = (0..estate::NESTS.len()).min_by(|a, b| {
