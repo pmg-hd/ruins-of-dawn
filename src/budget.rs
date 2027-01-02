@@ -14,6 +14,7 @@ fn cost_of_every_checkpoint() {
     r.measure = true;
     // `INK=1` adds the contours of the world, which small phones have to ask for; `INK=0` takes them away.
     r.tuning.ink = std::env::var("INK").ok().map(|v| if v == "0" { Ink::Off } else { Ink::Full });
+    r.tuning.geometry = crate::render::geometry_wanted();
     // Lets the resolution follow the load, which here is far too high for any.
     r.adaptive = std::env::var("ADAPT").is_ok();
     let t = Instant::now();

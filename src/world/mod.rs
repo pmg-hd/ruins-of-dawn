@@ -186,6 +186,11 @@ impl World {
         w
     }
 
+    /// Brings the scenery to the detail the renderer asks for. Takes as long as loading the meshes, and nothing if they have it already.
+    pub fn refit(&mut self, gpu: &Gpu, r: &mut Renderer) {
+        self.scene.refit(gpu, r, self.level.chapter);
+    }
+
     /// World without graphics, enough for the simulation and the tests.
     pub fn from_level(level: Level, ph: &mut Physics) -> Self {
         let cols: Vec<ColId> = level

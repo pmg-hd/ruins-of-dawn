@@ -61,6 +61,20 @@ pub struct Tuning {
     pub shafts: Option<bool>,
     /// Drawn contours of the world.
     pub ink: Option<Ink>,
+    /// How round columns, arches and pots are. The world makes its meshes for it, see `world::level::round`.
+    pub geometry: Option<Quality>,
+}
+
+/// Detail of the meshes that a test was asked for with `GEOMETRY=low|medium|high|ultra`.
+#[cfg(test)]
+pub(crate) fn geometry_wanted() -> Option<Quality> {
+    match std::env::var("GEOMETRY").as_deref() {
+        Ok("low") => Some(Quality::Low),
+        Ok("medium") => Some(Quality::Medium),
+        Ok("high") => Some(Quality::High),
+        Ok("ultra") => Some(Quality::Ultra),
+        _ => None,
+    }
 }
 
 /// What each quality level changes.
@@ -357,6 +371,23 @@ impl Renderer {
     /// Materials must be added before the meshes that use them.
     pub fn add_mesh(&mut self, gpu: &Gpu, m: &MeshData) -> MeshId { self.store.add_mesh(gpu, m) }
     pub fn add_skinned(&mut self, gpu: &Gpu, m: &SkinnedMeshData) -> SkinId { self.store.add_skinned(gpu, m) }
+    /// The detail that meshes of the scenery should have.
+    pub fn geometry(&self) -> Quality { self.tuning.geometry.unwrap_or(self.quality) }
+    /// Another version of the same thing: it keeps its handle and how it was marked.
+    pub fn replace_mesh(&mut self, gpu: &Gpu, id: MeshId, m: &MeshData) {
+        self.add_mesh(gpu, m);
+        let (Some(mut new), Some(slot)) = (self.store.meshes.pop(), self.store.meshes.get_mut(id.0 as usize)) else { return };
+        (new.sparse, new.coarse, new.furniture) = (slot.sparse, slot.coarse, slot.furniture);
+        *slot = new;
+        // The far shadows were drawn with the old one.
+        self.far_shadows = None;
+    }
+    /// How many meshes there are, and the triangles of all of them from nearby.
+    #[cfg(test)]
+    pub(crate) fn mesh_resources(&self) -> (usize, u32) {
+        let triangles = |m: &store::Mesh| m.levels[0].parts.iter().map(|p| p.count / 3).sum::<u32>();
+        (self.store.meshes.len(), self.store.meshes.iter().map(triangles).sum())
+    }
     #[cfg(test)]
     pub(crate) fn skin_resources(&self) -> (usize,usize,usize) {
         (self.store.skinned.len(),self.store.textures.len(),self.store.materials.len())

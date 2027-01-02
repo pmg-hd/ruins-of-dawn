@@ -104,6 +104,24 @@ to wind. Away from water the engine skips the contact probes while wet clothing 
 places splashes at the feet. The lips follow the position of the subtitle cursor while Kaia speaks. Direct spray on her face
 narrows the eyelids independently of that motion. The upper hem, shorts, gloves, boots and hair release drops after immersion.
 
+## Round things
+Levels are built with few sides, and colliders, ledges, the light of the rooms and the gap tests all look at exactly those triangles (`Buf`). Only the
+renderer makes them rounder: `Scene::upload` and `Scene::refit` pass every mesh through `world/level/round`, which recognises rings, strips,
+voussoirs, flutes and boulders in the finished triangles and samples them again on the curve through their corners. A caller declares nothing, and may
+bend or tint a shape after making it.
+- **How round** is the option "Geometry detail" (`Tuning::geometry`, otherwise the preset). Low, and with it the phone presets, draws the meshes as
+  they were built. The numbers are in `round::Detail::of`. A change while playing makes the meshes again half a second after the last click.
+- **Picture and collider** stay together: within 3 cm of each other where she can stand, 5 cm at the worst corner (`OUT`, `RIM`), up to 12 cm inside on other walls (`BACK`).
+  Something too large for that goes a part of the way or stays as it is, so give a drum she walks on enough sides: its sagitta
+  `r * (1 - cos(pi / sides))` should not exceed 5 cm. Things without a collider may go further (`FREE`).
+- **Twisted tubes:** `Buf::tube` starts every ring anew, so a sharp bend wrings it like a cloth, and its `mesh_hull` has the same waist. The picture is
+  untwisted, except where she can stand on it.
+- **What keeps its corners:** lathes with up to six sides, tubes with four, rings of eight sides wider than 6 m, gears, and the materials of leaves, cloth
+  flags and water. A lathe with seven sides or more is meant to be round.
+- The detail levels of `render/detail.rs` work on the finer meshes, so it costs little beyond about 35 m.
+- `nothing_leaves_its_collider` measures a whole level (`CHAPTER=x`), `what_every_chapter_gains` prints triangles and time. `GEOMETRY=low|medium|high|ultra`
+  sets the detail for `views` and `cost_of_every_checkpoint`; the latter also takes `HIGH=1`.
+
 ## Rules
 - Contracts live in `src/types.rs`. The simulation builds a `Frame`; the renderer only reads it. Systems talk through `Vec<Event>`.
 - Fixed 60 Hz simulation step. No `rand` and no wall clock inside it, so scripted tests are reproducible.

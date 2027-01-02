@@ -39,6 +39,7 @@ pub mod necropolis;
 #[cfg(test)]
 mod gaps;
 mod land;
+pub mod round;
 mod seals;
 mod temple;
 mod town;

@@ -135,6 +135,10 @@ impl Video {
     pub fn grass(&self) -> Quality {
         self.tuning.grass.unwrap_or(self.quality)
     }
+    /// Low is the least there is.
+    pub fn geometry(&self) -> Quality {
+        self.tuning.geometry.unwrap_or(self.quality).max(Quality::Low)
+    }
     pub fn antialiasing(&self) -> bool {
         self.tuning
             .antialiasing
@@ -172,6 +176,9 @@ impl Video {
     }
     pub fn set_ink(&mut self, ink: Ink) {
         self.tuning.ink = (ink != Ink::of(self.quality)).then_some(ink);
+    }
+    pub fn set_geometry(&mut self, q: Quality) {
+        self.tuning.geometry = (q != self.quality.max(Quality::Low)).then_some(q);
     }
     pub fn toggle_antialiasing(&mut self) {
         let on = !self.antialiasing();
@@ -374,6 +381,7 @@ impl Settings {
             "water": named(v.tuning.water),
             "light_shafts": v.tuning.shafts,
             "outlines": v.tuning.ink.and_then(|i| name_of(&INKS, i)),
+            "geometry": named(v.tuning.geometry),
             "music": round(self.music),
             "sfx": round(self.sfx),
             "voice": round(self.voice),
@@ -431,6 +439,7 @@ impl Settings {
             grass: s.named("grass", &QUALITIES).or(v.tuning.grass),
             shafts: s.get("light_shafts").or(v.tuning.shafts),
             ink: s.named("outlines", &INKS).or(v.tuning.ink),
+            geometry: s.named("geometry", &QUALITIES).or(v.tuning.geometry),
         };
         v.occlusion = s.get("occlusion").or(v.occlusion);
         self.window = s.get("window").or(self.window);
@@ -850,6 +859,7 @@ mod tests {
                     water: Some(Quality::High),
                     shafts: Some(true),
                     ink: Some(Ink::Soft),
+                    geometry: Some(Quality::Ultra),
                 },
                 occlusion: Some(true),
             },
@@ -1002,6 +1012,11 @@ mod tests {
             });
             v.set_grass(v.shadows());
             v.set_water(v.shadows());
+            let geometry = v.geometry();
+            v.set_geometry(if geometry == Quality::High { Quality::Ultra } else { Quality::High });
+            assert!(v.geometry() != geometry && v.tuning.geometry.is_some());
+            v.set_geometry(geometry);
+            assert_eq!(v.tuning.geometry, None);
             assert_ne!(v.water(), q);
             v.set_water(q);
             assert_eq!(v.tuning.water, None);

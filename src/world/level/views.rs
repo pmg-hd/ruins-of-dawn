@@ -54,6 +54,8 @@ fn views() {
     });
     // `VIEWS_MSAA=off` smooths edges afterwards.
     r.tuning.antialiasing = std::env::var("VIEWS_MSAA").ok().map(|v| v != "off");
+    // `GEOMETRY=low` shows how round things are without the finer meshes.
+    r.tuning.geometry = crate::render::geometry_wanted();
     let mut g = Game::new(&gpu, &mut r, crate::chapter::tested());
     let mut audio = Audio::new(None);
     let tex = gpu.offscreen();

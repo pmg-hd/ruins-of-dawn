@@ -561,6 +561,8 @@ pub fn run(o: Options) -> Result<(), String> {
     let started = Instant::now();
     let (mut last, mut n, mut active) = (Instant::now(), 0u32, true);
     let (mut returned, mut times_away) = (None, 0);
+    // When the player last changed something about the picture.
+    let mut chosen: Option<Instant> = None;
     // What the game itself takes for a frame, smoothed.
     let mut busy = Duration::ZERO;
     let mut pace = Pace { next: Instant::now() };
@@ -657,6 +659,7 @@ pub fn run(o: Options) -> Result<(), String> {
                     if !ANDROID { window.set_fullscreen(v.fullscreen) }
                     gpu.set_vsync(v.vsync);
                     (r.quality, r.tuning, r.occlusion) = (v.quality, v.tuning, v.occlusion);
+                    chosen = Some(Instant::now());
                 }
             }
         }
@@ -664,6 +667,12 @@ pub fn run(o: Options) -> Result<(), String> {
         audio.gamepad(special && input.wired_dualsense(), input.plays_with_pad());
         input.feel(g.feel().filter(|_| special), audio.on_gamepad());
         g.fit_clothes(&gpu,&mut r);
+        // Other meshes take a moment to make: whoever leafs through the choices waits only once.
+        if chosen.is_some_and(|t| t.elapsed() > Duration::from_millis(450)) {
+            chosen = None;
+            g.world.refit(&gpu, &mut r);
+            last = Instant::now();
+        }
         if !ANDROID && language != i18n::current() {
             let _ = window.sdl.set_title(t("game.title"));
         }

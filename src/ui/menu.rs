@@ -35,6 +35,7 @@ pub enum Item {
     Water,
     Shafts,
     Ink,
+    Geometry,
     Music,
     Effects,
     Voice,
@@ -95,6 +96,7 @@ impl Item {
             Item::Water => "ui.options.water",
             Item::Shafts => "ui.options.shafts",
             Item::Ink => "ui.options.ink",
+            Item::Geometry => "ui.options.geometry",
             Item::Music => "ui.options.music",
             Item::Effects => "ui.options.effects",
             Item::Voice => "ui.options.voice",
@@ -133,6 +135,7 @@ impl Item {
             Item::Water => "ui.help.water",
             Item::Shafts => "ui.help.shafts",
             Item::Ink => "ui.help.ink",
+            Item::Geometry => "ui.help.geometry",
             Item::Voice => "ui.help.voice",
             Item::DualSense => "ui.help.dualsense",
             Item::TouchButtons => "ui.help.touch_buttons",
@@ -188,9 +191,10 @@ impl Section {
         use Item::*;
         match self {
             Section::Display => &[Fullscreen, VSync, FrameLimit, ShowFps, Scale, Antialiasing],
-            Section::Graphics if ctx.phone => &[Quality, Scale, FrameLimit, ShowFps, Water, Ink],
+            Section::Graphics if ctx.phone => &[Quality, Scale, FrameLimit, ShowFps, Water, Geometry, Ink],
             Section::Graphics => &[
                 Quality,
+                Geometry,
                 Shadows,
                 Occlusion,
                 Grass,

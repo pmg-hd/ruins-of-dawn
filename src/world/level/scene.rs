@@ -1,7 +1,9 @@
 //! Uploads the level to the renderer and draws it every frame with coarse culling.
 use super::{
     build::{Aabb, Area, Chunk, Level, Mat, Model},
-    props, sky,
+    props,
+    round::{self, Detail, Solids},
+    sky,
 };
 use crate::{
     chapter::Chapter,
@@ -53,17 +55,37 @@ pub struct Scene {
     pub(in crate::world) wares: Vec<MeshId>,
     pub(in crate::world) trinkets: Vec<MeshId>,
     props: Props,
+    mats: BTreeMap<Mat, MatId>,
+    /// How round the meshes are.
+    detail: Option<Detail>,
 }
 
-fn mesh_data(m: &Model, mats: &BTreeMap<Mat, MatId>) -> MeshData {
+fn mesh_data(m: &Model, mats: &BTreeMap<Mat, MatId>, detail: Option<&Detail>, solids: Option<&Solids>) -> MeshData {
     let mut d = MeshData::default();
     for (mat, b) in m.iter().filter(|(_, b)| !b.is_empty()) {
+        let b = round::refine(*mat, b, detail, solids);
         let base = d.verts.len() as u32;
         d.parts.push(Part { start: d.indices.len() as u32, count: b.idx.len() as u32, mat: mats[mat] });
         d.verts.extend_from_slice(&b.verts);
         d.indices.extend(b.idx.iter().map(|i| i + base));
     }
     d
+}
+
+/// The static pieces one after the other. Making them rounder is work for several cores, a few pieces at a time to spare the memory.
+fn each_chunk(chunks: &[&Chunk], mats: &BTreeMap<Mat, MatId>, detail: Option<&Detail>, solids: Option<&Solids>, mut done: impl FnMut(usize, MeshData)) {
+    let cores = if detail.is_some() { std::thread::available_parallelism().map_or(1, |n| n.get().min(8)) } else { 1 };
+    for (k, batch) in chunks.chunks(cores).enumerate() {
+        let made: Vec<MeshData> = if cores == 1 {
+            batch.iter().map(|c| mesh_data(&c.model, mats, detail, solids)).collect()
+        } else {
+            std::thread::scope(|s| {
+                let work: Vec<_> = batch.iter().map(|c| s.spawn(|| mesh_data(&c.model, mats, detail, solids))).collect();
+                work.into_iter().map(|w| w.join().expect("a mesh")).collect()
+            })
+        };
+        made.into_iter().enumerate().for_each(|(i, m)| done(k * cores + i, m));
+    }
 }
 
 impl Scene {
@@ -77,17 +99,21 @@ impl Scene {
             (kit::materials(gpu, r, chapter), light.join().expect("light in every room"))
         });
         r.set_rooms(Rooms::upload(gpu, &rooms, &solved));
-        let mut add = |m: &Model| r.add_mesh(gpu, &mesh_data(m, &mats));
+        let detail = Detail::of(r.geometry());
+        let solids = detail.map(|_| Solids::of(&level.colliders));
         let mut pieces = vec![];
-        for c in std::mem::take(&mut level.chunks) {
-            let mut b = Aabb::EMPTY;
-            c.model.values().flat_map(|g| &g.verts).for_each(|v| b.grow(v.pos.into()));
-            if b.lo.x > b.hi.x {
-                continue;
-            }
+        let chunks = std::mem::take(&mut level.chunks);
+        let filled: Vec<&Chunk> = chunks.iter().filter(|c| extent(c).is_some()).collect();
+        each_chunk(&filled, &mats, detail.as_ref(), solids.as_ref(), |k, mesh| {
+            let c = filled[k];
+            let b = extent(c).unwrap_or(Aabb::EMPTY);
             let (center, radius) = ((b.lo + b.hi) * 0.5, (b.hi - b.lo).length() * 0.5);
-            pieces.push(Piece { mesh: add(&c.model), area: c.area, center, radius });
-        }
+            pieces.push(Piece { mesh: r.add_mesh(gpu, &mesh), area: c.area, center, radius });
+        });
+        drop(filled);
+        drop(chunks);
+        // What moves about is made around its own origin, where the colliders say nothing.
+        let mut add = |m: &Model| r.add_mesh(gpu, &mesh_data(m, &mats, detail.as_ref(), None));
         let plants: Vec<[MeshId; 2]> = plant_models().iter().map(|[near, far]| [add(near), add(far)]).collect();
         let reeds: Vec<[MeshId; 2]> = reed_models().iter().map(|[near, far]| [add(near), add(far)]).collect();
         let coarse: Vec<MeshId> = coarse_lawns().iter().map(&mut add).collect();
@@ -118,8 +144,55 @@ impl Scene {
         plants.iter().zip(coarse).for_each(|([_, far], coarse)| r.set_coarse(*far, coarse, 30.0));
         // Gates and platforms.
         r.mark_furniture(models.iter().chain(&wares).chain(&trinkets).copied());
-        Self { pieces, lawns: std::mem::take(&mut level.lawns), plants, reeds, models, wares, trinkets, props }
+        Self { pieces, lawns: std::mem::take(&mut level.lawns), plants, reeds, models, wares, trinkets, props, mats, detail }
     }
+
+    /// Makes the meshes again after the player has chosen another detail. The level is built anew for it: nobody keeps its triangles, and
+    /// it comes out the same every time.
+    pub fn refit(&mut self, gpu: &Gpu, r: &mut Renderer, chapter: Chapter) {
+        let detail = Detail::of(r.geometry());
+        if self.mats.is_empty() || detail == self.detail {
+            return;
+        }
+        self.detail = detail;
+        let mats = &self.mats;
+        let level = super::build(chapter);
+        let solids = detail.map(|_| Solids::of(&level.colliders));
+        let filled: Vec<&Chunk> = level.chunks.iter().filter(|c| extent(c).is_some()).take(self.pieces.len()).collect();
+        each_chunk(&filled, mats, detail.as_ref(), solids.as_ref(), |k, mesh| r.replace_mesh(gpu, self.pieces[k].mesh, &mesh));
+        let mut renew = |id: MeshId, m: &Model| r.replace_mesh(gpu, id, &mesh_data(m, mats, detail.as_ref(), None));
+        for (ids, models) in [(&self.models, &level.models), (&self.wares, &level.wares.models), (&self.trinkets, &level.trinkets.models)] {
+            ids.iter().zip(models).for_each(|(id, m)| renew(*id, m));
+        }
+        let p = &self.props;
+        for (id, m) in [
+            (p.gem, props::gem()),
+            (p.medkit, props::medkit()),
+            (p.secret, props::secret()),
+            (p.block, props::block()),
+            (p.plate[0], props::plate(false)),
+            (p.plate[1], props::plate(true)),
+            (p.lever_base, props::lever_base()),
+            (p.lever_arm[0], props::lever_arm(false)),
+            (p.lever_arm[1], props::lever_arm(true)),
+            (p.shrine, props::shrine()),
+            (p.rune, props::rune()),
+            (p.heart, props::heart()),
+            (p.seed, props::seed()),
+            (p.page, props::page()),
+            (p.waystone[0], props::waystone(false)),
+            (p.waystone[1], props::waystone(true)),
+        ] {
+            renew(id, &m);
+        }
+    }
+}
+
+/// Box around a chunk, unless it is empty.
+fn extent(c: &Chunk) -> Option<Aabb> {
+    let mut b = Aabb::EMPTY;
+    c.model.values().flat_map(|g| &g.verts).for_each(|v| b.grow(v.pos.into()));
+    (b.lo.x <= b.hi.x).then_some(b)
 }
 
 /// Parts of the level with their own ambient light, in the order of the journey.

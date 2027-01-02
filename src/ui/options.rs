@@ -22,7 +22,7 @@ impl Ui {
         let s = &self.settings;
         out.extend(match item {
             Fullscreen | VSync | FrameLimit | Quality | Scale | Shadows | Antialiasing
-            | Occlusion | Grass | Water | Shafts | Ink => Some(UiAction::Video(s.video)),
+            | Occlusion | Grass | Water | Shafts | Ink | Geometry => Some(UiAction::Video(s.video)),
             Language => Some(UiAction::Language(s.lang)),
             Music | Effects | Voice => Some(self.volume()),
             Sensitivity => Some(UiAction::Sensitivity(s.sensitivity)),
@@ -104,6 +104,8 @@ impl Ui {
             Item::Water => v.set_water(next(&QUALITIES, v.water(), step)),
             Item::Shafts => v.toggle_shafts(),
             Item::Ink => v.set_ink(next(&[Ink::Off, Ink::Soft, Ink::Full], v.ink(), step)),
+            // Nothing is coarser than what the levels are built with.
+            Item::Geometry => v.set_geometry(next(&QUALITIES[1..], v.geometry(), step)),
             Item::InvertY => s.invert_y = !s.invert_y,
             Item::DualSense => s.dualsense = !s.dualsense,
             Item::Sprint => s.sprint = next(&[SprintMode::Hold, SprintMode::Toggle, SprintMode::Off], s.sprint, step),
@@ -279,6 +281,7 @@ impl Ui {
                 Ink::Soft => "ui.ink.soft",
                 Ink::Full => "ui.ink.full",
             },
+            Item::Geometry => quality(v.geometry()),
             Item::InvertY => switch(s.invert_y),
             Item::DualSense => switch(s.dualsense),
             Item::Sprint => match s.sprint {
