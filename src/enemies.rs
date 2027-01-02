@@ -809,12 +809,9 @@ fn pass_the_alarm(all: &mut [Guardian], her: Vec3, dt: f32) {
     }
 }
 
-/// Explains how to hide, and what to do with it, next to the first guardian on watch.
+/// Explains how to hide next to the first guardian on watch. What to do with it is up to her.
 fn teach(all: &[Guardian], bare: bool, f: &mut Field) {
-    let near = |d: f32| all.iter().any(|g| g.on_rounds() && g.pos.distance(f.player) < d);
-    if near(9.0) && f.cover > senses::HIDDEN {
-        f.hint("stealth.melee");
-    } else if near(18.0) && !bare {
+    if !bare && all.iter().any(|g| g.on_rounds() && g.pos.distance(f.player) < 18.0) {
         f.hint("stealth.crouch");
     }
 }

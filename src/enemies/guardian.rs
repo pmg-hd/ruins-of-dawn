@@ -1101,8 +1101,6 @@ impl Guardian {
         self.shield -= amount;
         f.burst(Burst::Sparkle, at, -dir);
         f.sfx(Sfx::EnemyHit, at);
-        let warrior = self.kind == SpawnKind::Warrior;
-        f.hint(if warrior { "combat.hint_round_shield" } else { "combat.hint_shield" });
         if self.shield <= 0.0 {
             // Shot to pieces or torn off, it ends up on the floor.
             self.drop_shield(f, at + dir * 4.0, 0.5);

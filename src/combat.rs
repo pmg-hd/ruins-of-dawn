@@ -308,6 +308,9 @@ impl Combat {
         if let Some(id) = melee && let Some(perfect) = (if covered { Some(false) } else { p.intercept(faced) }) {
             let dir = flat(from - p.pos).normalize_or(yaw_dir(p.yaw));
             let at = p.chest() + dir * 0.42 + Vec3::Y * 0.12;
+            // She knows how to do it.
+            self.hinted |= 16;
+            ev.push(Event::Unhint("combat.hint_guard"));
             ev.extend([
                 Event::Burst(Burst::Sparkle, at, -dir),
                 Event::Sfx(Sfx::EnemyHit, at),
@@ -470,7 +473,8 @@ impl Combat {
             return;
         }
         if wish == Weapon::Blunderbuss && p.arms.loads == 0 {
-            return self.hint_once(8, "combat.hint_empty", ev);
+            ev.push(Event::Sfx(Sfx::Tick, p.chest()));
+            return;
         }
         p.arms.weapon = wish;
         self.next_shot = self.next_shot.max(0.3);
@@ -532,9 +536,6 @@ impl Combat {
             self.gain_focus(0.05, ev);
         }
         ev.extend([Event::Sfx(Sfx::Blunderbuss, from), Event::Burst(Burst::Dust, from + dir * 0.4, dir), Event::Shake(0.16), Event::Rumble(0.7, 0.16)]);
-        if p.arms.loads == 0 {
-            self.hint_once(8, "combat.hint_empty", ev);
-        }
     }
 
     // ---------- Shots ----------
@@ -1359,6 +1360,20 @@ mod tests {
             }
             assert_eq!(hints, usize::from(melee), "{kind:?}");
         }
+    }
+
+    #[test]
+    fn whoever_has_turned_a_blow_aside_is_not_told_how() {
+        let mut r = Range::new(&[(SpawnKind::Sentinel, 0.0, 4.8)]);
+        let mut log = vec![];
+        for _ in 0..600 {
+            let guard = r.e.incoming(&r.ph).is_some_and(|(_, left)| left < 0.1);
+            log.extend(r.spar(&Input { guard: if guard { TAP } else { Btn::default() }, ..Default::default() }));
+            if log.iter().any(|e| matches!(e, Event::Unhint("combat.hint_guard"))) { break }
+        }
+        assert!(log.iter().any(|e| matches!(e, Event::Unhint("combat.hint_guard"))));
+        assert_eq!(r.p.hp, 1.0);
+        for _ in 0..600 { assert!(!r.spar(&Input::default()).iter().any(|e| matches!(e, Event::Hint("combat.hint_guard")))) }
     }
 
     #[test]
