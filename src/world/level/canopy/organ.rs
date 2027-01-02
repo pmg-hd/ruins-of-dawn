@@ -170,7 +170,18 @@ pub(super) fn build(b: &mut Builder) {
             0.71,
             BARK,
         );
-        brace(b, shoulder - Y * 10., G - Z * k * 5.31 - Y * 0.66, 1.07);
+        // Steep fork under each bank of pipes. A crossing brace here
+        // made a walkable ramp that pinched against the underside.
+        trunk(
+            b,
+            &[
+                shoulder - Y * 11.31,
+                G - X * 2.938 + Z * k * 3.872 - Y * 0.66,
+            ],
+            1.07,
+            0.642,
+            BARK,
+        );
         brace(b, anchor, G - X * 1.77 + Z * k * 8.36 - Y * 0.79, 0.91);
         bed(b, shoulder + X * 1.76, 1.24, CORAL, 315 + i as i32);
         for j in 0..3 {

@@ -274,7 +274,8 @@ fn headrace(b: &mut Builder) {
         let v = q.with_y(HIGH);
         tube(b, v - Y * 0.222, v + Y * 0.112, 0.305, Mat::Trim, MALACHITE);
         let near = start + X * 1.156 + Z * k * 1.924;
-        let p = near.with_y(1.022);
+        // Splay the roots around the lower flight, clear of her head.
+        let p = near.with_y(1.022) + Z * k * 2.64;
         trunk(
             b,
             &[p - Y * 1.437, p + X * 1.614 + Y * 5.29, near + X * 0.11],
@@ -375,7 +376,7 @@ fn headrace(b: &mut Builder) {
     );
     b.vines(wall + X * 0.086, X, 1.864, 2.59, true);
     let lip = vec3(60.742, 21.092, 90.322);
-    slab(b, lip, 4.778, 2.484, 0.998, Mat::Wood);
+    slab(b, lip + X * 0.09, 4.868, 2.484, 0.998, Mat::Wood);
     slab(
         b,
         vec3(54.379, 20.934, 90.322),
