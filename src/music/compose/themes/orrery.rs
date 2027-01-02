@@ -41,8 +41,8 @@ fn again(line: &str, times: usize) -> String {
 const SKY: &str = "Emaj7 | B/E | B/D# | C#m7 | F#/A# | Emaj7/G# | Amaj7 | Emaj7";
 
 /// Thin air: the same few chords outside and under the dome.
-fn haze(s: &mut Piece) {
-    s.pad(Pad, 0.42, 3, "B3");
+fn haze(s: &mut Piece, lowest: &str) {
+    s.pad(Pad, 0.42, 3, lowest);
 }
 fn strum(s: &mut Piece) {
     s.arp(Saz, 0.44, "B2", 0.5, "0 . 1 2 . 1 | 3 . 2 1 . 2 1 .");
@@ -73,9 +73,9 @@ fn explore() -> Piece {
 
     // A wheel of E, B and F sharp, which belong to every chord up here.
     let wheel = "E4:.5 r:.5 B3:.5 F#4:.5 r:.5 B3:.5 E4:.5 r:.5 F#4:.5 r:.5 B3:.5 r:.5 F#4:.5 B3:.5";
-    let company = |s: &mut Piece| {
+    let company = |s: &mut Piece, lowest: &str| {
         let bars = s.sections.last().map_or(0, |l| l.2) as usize;
-        haze(s.on(bed));
+        haze(s.on(bed), lowest);
         strum(s.on(lute));
         s.on(bass).arp(Pizzicato, 0.46, "G#2", 1.0, "0 . . 2 . 0 .");
         s.on(skins).drum(FrameDrum, 0.50, 0.5, "x..t..|x.t.x.t.");
@@ -84,13 +84,13 @@ fn explore() -> Piece {
     };
 
     s.section("clouds", "Emaj7 | % | F#/E | Emaj7");
-    haze(s.on(bed));
+    haze(s.on(bed), "B3");
     s.on(orbit).line(Flageolet, 0.52, 0, "r:3 B5:4 | r:5 E6:2 | r:3 C#6:4 | r:5 B5:2");
     s.on(bass).arp(Pizzicato, 0.42, "E2", 1.0, "0 . . . . . .");
 
     // The tune of the port with time to spare.
     s.section("air", SKY);
-    company(&mut s);
+    company(&mut s, "B3");
     s.on(santur).line(Santur, 0.62, 0, &high.sing(air));
     s.on(saz).line(
         Saz,
@@ -103,7 +103,7 @@ fn explore() -> Piece {
 
     // The same bars in quavers. Every other time the lute sits it out, and only the company is left.
     s.section("double", SKY);
-    company(&mut s);
+    company(&mut s, "B3");
     s.on(double).line(
         Saz,
         0.62,
@@ -117,7 +117,7 @@ fn explore() -> Piece {
 
     // Mirror Pool: every step of the tune goes the other way.
     s.section("mirror", "C#m7 | Amaj7 | F#m | C#m7 | B | C#m7 | F#m | G#sus4");
-    haze(s.on(bed));
+    haze(s.on(bed), "B3");
     s.on(glass).line(
         Glass,
         0.60,
@@ -129,14 +129,14 @@ fn explore() -> Piece {
 
     // Seven planets, no tune. The horn holds the Dawn motif, one bar for every note.
     s.section("planets", "Emaj7 | F#/A# | C#m7 | Emaj7/G# | Emaj7 | F#/A# | B/D# | B/E");
-    company(&mut s);
+    company(&mut s, "B3");
     s.on(horn).hairpin(0.8, 1.2).line(Horn, 0.48, 0, "E4:7 | F#4:7 | G#4:7 | B4:7 | G#4:7 | F#4:7 | F#4:5 D#4:2 | B3:7");
     let planets = "B5:3 E6:4 | C#6:3 F#6:4 | B5:3 E6:4 | B5:3 D#6:4";
     s.on(orbit).line(Flageolet, 0.48, 0, &again(planets, 2));
 
     // A hole in the clouds, and the port in the sun far below.
     s.section("port", "Cmaj7 | D | Bm7 | Em7 | Cmaj7 | Em7 | Cmaj7 | D");
-    company(&mut s);
+    company(&mut s, "G3");
     s.on(strings).hairpin(0.85, 1.05).line(
         Strings,
         0.70,
@@ -146,7 +146,7 @@ fn explore() -> Piece {
     s.on(orbit).line(Flageolet, 0.44, 2, "r:7 | r:4 B5:1 D6:2").line(Flageolet, 0.44, 6, "r:7 | r:4 A5:1 D6:2");
 
     s.section("dusk", "Emaj7 | % | F#/E | Emaj7");
-    haze(s.on(bed));
+    haze(s.on(bed), "B3");
     s.on(orbit).line(Flageolet, 0.52, 0, "r:3 B5:4 | r:5 E6:2 | r:3 C#6:4 | r:5 B5:2");
     s.on(bass).arp(Pizzicato, 0.42, "E2", 1.0, "0 . . . . . .");
     moods(&mut s, 0.3);
@@ -197,13 +197,13 @@ fn temple() -> Piece {
     let wheels = "G#5:1.5 C#6:1.5 G#5:1.5 E5:1.5 B5:1 | G#5:.5 C#6:1.5 G#5:1.5 E5:1.5 B5:2";
 
     s.section("works", "C#m7 | % | % | %");
-    haze(s.on(bed));
+    haze(s.on(bed), "B3");
     s.on(gears).line(Flageolet, 0.46, 0, &again(wheels, 2));
     s.on(bass).arp(Bass, 0.42, "G#1", 1.0, "0 . . . . . .");
     s.on(ticks).drum(Rim, 0.40, 0.5, tick);
 
     s.section("hours", "C#m7 | Emaj7 | B/D# | Amaj7 | B/D# | C#m7 | Amaj7 | C#m7");
-    haze(s.on(bed));
+    haze(s.on(bed), "B3");
     s.on(glass).line(
         Glass,
         0.60,
@@ -228,7 +228,7 @@ fn temple() -> Piece {
 
     // The dark hall: the works stand still.
     s.section("shade", "C#m7 | % | Dmaj7/C# | % | C#m7 | % | Dmaj7/C# | %");
-    haze(s.on(bed));
+    haze(s.on(bed), "B3");
     s.on(santur).line(Santur, 0.40, 0, &again("r:7 | r:2 G#5:1 E5:4 | r:7 | r:2 A5:1 F#5:4", 2));
     s.on(bass).arp(Bass, 0.42, "G#1", 1.0, "0 . . . . . .");
     s.on(ticks).drum(Rim, 0.36, 0.5, "t.............");
@@ -236,7 +236,7 @@ fn temple() -> Piece {
 
     // The dome lights up in A, with the tune in major.
     s.section("stars", "Amaj7 | Emaj7 | Emaj7 | Amaj7 | B/D# | Amaj7 | Amaj7 | C#m7");
-    haze(s.on(bed));
+    haze(s.on(bed), "B3");
     s.on(santur).line(
         Santur,
         0.58,
@@ -251,7 +251,7 @@ fn temple() -> Piece {
     s.on(tread).drum(Taiko, 0.38, 0.5, step);
 
     s.section("still", "C#m7 | % | % | %");
-    haze(s.on(bed));
+    haze(s.on(bed), "B3");
     s.on(gears).line(Flageolet, 0.46, 0, &again(wheels, 2));
     s.on(bass).arp(Bass, 0.42, "G#1", 1.0, "0 . . . . . .");
     moods(&mut s, 0.45);
