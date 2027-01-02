@@ -1,6 +1,7 @@
 //! Level: geometry, collision, ledges, interactive objects and environment.
 pub mod breakables;
 mod dangle;
+pub mod exposure;
 mod fauna;
 pub mod kit;
 pub mod level;
@@ -146,6 +147,9 @@ pub struct World {
     /// Wind strong enough to push her, metres per second. Only some places have it.
     pub gale: Vec3,
     pub weather: weather::Weather,
+    /// What the weather does to her where she stands.
+    pub exposure: exposure::Exposure,
+    sunlit: exposure::Sunlit,
     /// Her flashlight while it is on.
     pub torch: Option<Torch>,
     /// i18n key.

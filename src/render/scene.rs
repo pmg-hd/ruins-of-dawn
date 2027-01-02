@@ -313,6 +313,20 @@ impl Scene {
                 add(p, 0.012 + 0.016 * h(7), Vec3::ZERO, 0.0, (Vec3::ONE * light.min(1.1)).extend(0.85 * smoothstep(12.0, 8.0, near)), Sprite::Soft, false);
             }
         }
+        // Sand and ash run with the wind, low over the ground and in streaks where it is strong.
+        let haze = air.haze * dry * (1.0 - f.env.indoor);
+        for i in 0..(most as f32 * 0.5 * haze) as i32 {
+            let h = |k: i32| hash(i, k, 623);
+            let size = vec3(22.0, 9.0, 22.0);
+            let pace = 1.5 + 2.2 * air.haze;
+            let way = vec3(drift.x * pace, -0.25 * f.time + 0.2 * (f.time * (0.6 + h(4)) + h(5) * 6.0).sin(), drift.y * pace);
+            let p = wrap(vec3(h(1), h(2), h(3)) * size + way, size);
+            let near = p.distance(eye);
+            if open(p) && near > 0.8 {
+                let tint = air.dust * (0.75 + 0.4 * h(6)) * light.min(1.05);
+                add(p, 0.007 + 0.009 * h(7), air.wind * pace * 0.022, 0.0, tint.extend(0.5 * smoothstep(10.5, 7.0, near)), Sprite::Soft, false);
+            }
+        }
         // Leaves and petals ride on the gusts.
         let blown = smoothstep(1.1, 3.4, air.wind.length()) * dry * (1.0 - f.env.indoor);
         for i in 0..(air.litter.w * (most as f32).sqrt() * 1.1 * blown) as i32 {

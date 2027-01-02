@@ -1,6 +1,6 @@
 //! Light, fog and wind for each part of the level.
 use super::build::Flag;
-use crate::{chapter::Chapter, types::*};
+use crate::{chapter::Chapter, types::*, world::weather::Sky};
 use std::collections::BTreeSet;
 
 pub(super) fn outdoors() -> Environment {
@@ -100,6 +100,18 @@ pub fn blend(a: &Environment, b: &Environment, k: f32) -> Environment {
         fog_density: s(a.fog_density, b.fog_density),
         indoor: s(a.indoor, b.indoor),
         chapter: b.chapter,
+    }
+}
+
+/// What the sky does at a place, if the level does not leave it to the forecast, and how much of it.
+pub fn local(chapter: Chapter, p: Vec3, flags: &BTreeSet<Flag>) -> Option<(Sky, f32)> {
+    match chapter {
+        Chapter::Orrery => super::orrery::weather(p, flags),
+        // The rain that the gardens held back comes down at last.
+        Chapter::Canopy if flags.contains(&Flag::BronzeSeed) => Some((Sky { cloud: 0.5, rain: 0.8, storm: 0.3, ..Default::default() }, 0.8)),
+        // The choir has called the spring: the last flakes fall in the sun.
+        Chapter::Pass if flags.contains(&Flag::Thaw) => Some((Sky { cloud: 0.1, snow: 0.1, ..Default::default() }, 0.85)),
+        _ => None,
     }
 }
 
