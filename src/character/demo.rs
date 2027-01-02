@@ -37,6 +37,9 @@ const SHOTS: &[(&str, Vec3, Vec3, f32, Motion)] = &[
     ("wade", vec3(0.0, 1.15, 4.1), vec3(0.0, 0.9, 0.0), 1.85, Motion::Play(MoveState::Ground)),
     ("wet", vec3(0.0, 1.15, 4.1), vec3(0.0, 0.9, 0.0), 1.85, Motion::Play(MoveState::Ground)),
     ("wet_back", vec3(0.0, 1.18, -4.1), vec3(0.0, 0.9, 0.0), 1.85, Motion::Play(MoveState::Ground)),
+    ("wet_tail", vec3(-0.9, 1.5, -1.9), vec3(0.0, 1.38, -0.1), 1.85, Motion::Play(MoveState::Ground)),
+    ("wet_run", vec3(-3.0, 1.4, -2.9), vec3(0.0, 0.89, 0.0), 1.4, Motion::Run),
+    ("dry_tail", vec3(-0.9, 1.5, -1.9), vec3(0.0, 1.38, -0.1), 1.85, Motion::Play(MoveState::Ground)),
     ("idle_back", vec3(0.0, 1.18, -4.1), vec3(0.0, 0.9, 0.0), 1.85, Motion::Play(MoveState::Ground)),
     ("hang", vec3(2.4, 1.23, -3.9), vec3(0.0, 1.0, 0.0), 2.0, Motion::Play(MoveState::LedgeHang)),
     ("hang_front", vec3(1.1, 1.39, 2.45), vec3(0.0, 1.36, 0.0), 1.0, Motion::Play(MoveState::LedgeHang)),
@@ -231,7 +234,7 @@ fn renders_portraits() {
             kaia.hang_at(&input, rot);
             kaia.look_at(input.look_at);
             kaia.update(1.0 / 60.0, pos, rot, &anim.pose, &anim.face, vec3(1.2, 0.0, 0.4));
-            if matches!(name, "wet" | "wet_back" | "wade") {
+            if name.starts_with("wet") || name == "wade" {
                 let surface = if name == "wade" { 0.89 } else { 1.8 };
                 // Photograph her shortly after she steps out of the water.
                 let water = (n + 20 < steps).then_some(|p: Vec3| if p.y <= surface { 1.0 } else { 0.0 });

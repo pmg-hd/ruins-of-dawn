@@ -1,6 +1,7 @@
 //! World transforms of the rig. Rest rotations are the identity, so a normalised pose applies as is.
 use super::model::Model;
 use crate::types::*;
+use glam::Mat3;
 
 pub struct Skeleton {
     parent: Vec<Option<usize>>,
@@ -11,6 +12,8 @@ pub struct Skeleton {
     pub local: Vec<Quat>,
     pos: Vec<Vec3>,
     rot: Vec<Quat>,
+    /// What hangs from a joint draws in towards this direction at rest, by this share.
+    thin: Vec<(Vec3, f32)>,
 }
 
 impl Skeleton {
@@ -23,6 +26,7 @@ impl Skeleton {
             local: vec![Quat::IDENTITY; n],
             pos: model.joints.iter().map(|j| j.pos).collect(),
             rot: vec![Quat::IDENTITY; n],
+            thin: vec![(Vec3::Y, 0.0); n],
         }
     }
 
@@ -73,6 +77,11 @@ impl Skeleton {
         self.rot[i] = rot;
     }
 
+    /// Wet locks cling together: `share` of the distance from the line along `dir` through joint `i` goes, in what is drawn.
+    pub fn draw_in(&mut self, i: usize, dir: Vec3, share: f32) {
+        self.thin[i] = (dir, share);
+    }
+
     /// Current position of a point that at rest is at `rest` and moves with joint `i`.
     pub fn point(&self, i: usize, rest: Vec3) -> Vec3 {
         self.pos[i] + self.rot[i] * (rest - self.rest[i])
@@ -96,7 +105,14 @@ impl Skeleton {
 
     /// Skinning matrices: world transform times inverse bind.
     pub fn palette(&self) -> Vec<Mat4> {
-        (0..self.rest.len()).map(|i| Mat4::from_rotation_translation(self.rot[i], self.point(i, Vec3::ZERO))).collect()
+        let plain = |i: usize| Mat4::from_rotation_translation(self.rot[i], self.point(i, Vec3::ZERO));
+        let drawn_in = |i: usize| {
+            let (dir, share) = self.thin[i];
+            let along = Mat3::from_cols(dir * dir.x, dir * dir.y, dir * dir.z);
+            let m = Mat3::from_quat(self.rot[i]) * (Mat3::IDENTITY * (1.0 - share) + along * share);
+            Mat4::from_mat3_translation(m, self.pos[i] - m * self.rest[i])
+        };
+        (0..self.rest.len()).map(|i| if self.thin[i].1 > 0.0 { drawn_in(i) } else { plain(i) }).collect()
     }
 }
 

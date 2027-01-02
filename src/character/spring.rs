@@ -13,6 +13,12 @@ const MAX_DRAUGHT: f32 = 1.7;
 /// Longest root jump in one step that still counts as movement.
 const TELEPORT: f32 = 1.5;
 const MAX_SPEED: f32 = 12.0;
+/// Water that soaked hair carries, as a share of its own weight. The spring that holds the curl and the air then have more to move.
+const SOAKED: f32 = 1.5;
+/// How much of its width a soaked tail loses, as its locks cling together.
+const CLING: f32 = 0.34;
+/// Joints from the tie down over which that sets in.
+const CLING_IN: f32 = 3.0;
 /// Largest change of speed in one step that swings gear and soft parts, m/s.
 const MAX_JOLT: f32 = 6.0;
 /// Share of a push that does not turn into speed: a passing elbow moves a tail aside instead of launching it.
@@ -229,15 +235,19 @@ impl Springs {
             seat: self.seat,
         };
         for sheet in &mut self.sheets {
+            let wet = if sheet.hair { hair } else { [0.0; 4] };
             for strand in &mut sheet.strands {
-                strand.ride(last.is_some(), s, root, h);
+                strand.ride(last.is_some(), s, root, h, wet);
             }
             let middle = sheet.middle();
             for strand in &mut sheet.strands {
                 let around = Around { obstacles: &obstacles, middle: &middle, closing: false };
-                strand.advance(h, s, wind, self.beat + sheet.phase, around, if sheet.hair { hair } else { [0.0; 4] });
+                strand.advance(h, s, wind, self.beat + sheet.phase, around, wet);
             }
             sheet.sew(s, &obstacles);
+            if sheet.hair && sheet.is_bundle() {
+                sheet.cling(s, wet);
+            }
             obstacles.cloth.push(sheet.studs.iter().map(|p| (s.point(p.joint, p.at), s.rot(p.joint) * p.out)).collect());
         }
         if let Some(choker) = &mut self.choker {
@@ -298,6 +308,15 @@ impl Sheet {
         }
         let rows = self.strands.iter().map(|strand| strand.nodes.len()).min().unwrap_or(0);
         (0..rows).map(|i| self.strands.iter().map(|strand| strand.nodes[i].pos).sum::<Vec3>() / self.strands.len() as f32).collect()
+    }
+
+    /// The locks of a wet tail draw in around its strands.
+    fn cling(&self, s: &mut Skeleton, wet: [f32; 4]) {
+        for strand in &self.strands {
+            for (i, n) in strand.nodes.iter().enumerate() {
+                s.draw_in(n.joint, n.dir, CLING * strand.water(i, s, wet) * (i as f32 / CLING_IN).min(1.0));
+            }
+        }
     }
 
     /// Pulls the strips back together.
@@ -390,13 +409,19 @@ impl Strand {
         }
     }
 
+    /// How wet node `i` is, 0..1, from the amounts at the crown, at the sides and on the upper and lower tail.
+    fn water(&self, i: usize, s: &Skeleton, wet: [f32; 4]) -> f32 {
+        let [top, tip] = if s.rest(self.nodes[0].joint).z < -0.1 { [wet[2], wet[3]] } else { [wet[0], wet[1]] };
+        top + (tip - top) * ((i + 1) as f32 / self.nodes.len() as f32)
+    }
+
     /// Soft parts and gear on a single joint. They bend gently towards their limit instead of stopping dead.
     fn is_short(&self) -> bool {
         self.nodes.len() == 1
     }
 
     /// Moves the strand along with her body, or puts it in its rest shape when there is no `past` to continue.
-    fn ride(&mut self, past: bool, s: &Skeleton, root: (Vec3, Quat), h: f32) {
+    fn ride(&mut self, past: bool, s: &Skeleton, root: (Vec3, Quat), h: f32, wet: [f32; 4]) {
         let n = &self.nodes[0];
         let to = if self.is_short() { (s.point(self.anchor, s.rest(n.joint) + n.dir * n.len), s.rot(self.anchor)) } else { root };
         let from = std::mem::replace(&mut self.last, to);
@@ -409,14 +434,14 @@ impl Strand {
         } else if self.is_short() {
             self.ride_along(from, to, h);
         } else {
-            self.trail_behind(from, to, h);
+            self.trail_behind(from, to, h, mass(self.water(self.nodes.len() / 2, s, wet)));
         }
     }
 
-    /// Long strands follow a share of the way she travels, so moving air is what they feel of a steady run.
-    fn trail_behind(&mut self, from: (Vec3, Quat), to: (Vec3, Quat), h: f32) {
+    /// Long strands follow a share of the way she travels, so moving air is what they feel of a steady run. Heavy ones feel less of it.
+    fn trail_behind(&mut self, from: (Vec3, Quat), to: (Vec3, Quat), h: f32, mass: f32) {
         let travel = to.0.distance(from.0);
-        let share = self.carry.max(1.0 - MAX_DRAUGHT * h / travel.max(1e-6));
+        let share = (1.0 - (1.0 - self.carry) / mass).max(1.0 - MAX_DRAUGHT * h / travel.max(1e-6));
         let (shift, turn) = ((to.0 - from.0) * share, Quat::IDENTITY.slerp(to.1 * from.1.inverse(), self.carry));
         for n in &mut self.nodes {
             for p in [&mut n.pos, &mut n.prev] {
@@ -441,19 +466,18 @@ impl Strand {
         let keep_speed = (-self.damping * h).exp();
         let body = s.rot(self.anchor);
         let count = self.nodes.len() as f32;
-        let [top, tip] = if s.rest(self.nodes[0].joint).z < -0.1 { [wet[2], wet[3]] } else { [wet[0], wet[1]] };
         // Gear and soft parts swing with her, not with the wind.
         let ripples = if self.is_short() { 0.0 } else { RIPPLE * (self.damping + self.air) };
         for i in 0..self.nodes.len() {
+            let water = self.water(i, s, wet);
             let n = &mut self.nodes[i];
             let (base, frame) = s.follow(n.joint);
             let depth = (i + 1) as f32 / count;
-            let water = top + (tip - top) * depth;
-            // Damp locks cling together. Increased mass reduces the effect
-            // of drag and leaves less of the dry curl supported at rest.
+            // Water makes the hair heavier: the curl holds up less of it, and both spring and air take longer to set it in motion.
+            let mass = mass(water);
             let speed = ((n.pos - n.prev) / h).clamp_length_max(MAX_SPEED) * keep_speed * (1.0 - 4.0 * h * water).max(0.0);
-            let pull = (base + frame * n.dir * n.len - n.pos) * self.stiffness;
-            let weight = (Vec3::NEG_Y - body * n.sag * (1.0 - 0.24 * water)) * self.gravity;
+            let pull = (base + frame * n.dir * n.len - n.pos) * (self.stiffness / mass);
+            let weight = (Vec3::NEG_Y - body * n.sag / mass) * self.gravity;
             // The loose end is lighter, so the air holds it back more.
             let flow = wind - speed;
             let along = (n.pos - base).normalize_or(Vec3::NEG_Y);
@@ -462,7 +486,7 @@ impl Strand {
             let ripple = (across * sin + across.cross(along) * (0.6 * cos)) * (ripples * depth);
             n.was = along;
             n.prev = n.pos;
-            let air = (flow * ((0.5 + depth) * self.air) + ripple) * (1.0 - 0.58 * water);
+            let air = (flow * ((0.5 + depth) * self.air) + ripple) / mass;
             n.pos += (speed + (pull + weight + air) * h) * h;
             let tug = self.constrain_node(i, s, around);
             if i > 0 {
@@ -554,6 +578,11 @@ impl Obstacles {
         }
         to
     }
+}
+
+/// Of hair from dry, 0, to soaked, 1, relative to dry hair.
+fn mass(water: f32) -> f32 {
+    1.0 + SOAKED * water
 }
 
 /// Plane that best fits the part of a sheet around `p`, if any of its points is within `reach`.
@@ -791,7 +820,54 @@ mod tests {
             offsets.iter().sum::<f32>() / offsets.len() as f32
         };
         let (dry, wet) = (drift(0.0), drift(1.0));
-        assert!(dry > 0.01 && wet < dry * 0.9, "dry {dry} m, wet {wet} m");
+        assert!(dry > 0.01 && wet < dry * 0.7, "dry {dry} m, wet {wet} m");
+    }
+
+    #[test]
+    fn water_weighs_the_ponytail_down() {
+        let mut r = Rig::new();
+        let mut pos = Vec3::ZERO;
+        let hair: Vec<_> = (0..r.springs.sheets.len()).filter(|&k| r.springs.sheets[k].is_bundle() && r.springs.sheets[k].hair).collect();
+        assert_eq!(hair.len(), 1);
+        // Mean place of the ends relative to her, as they sway, and how wide the lowest joint draws the locks around it.
+        let mut hang = |speed: f32, wind: Vec3, wet: f32| {
+            let mut ends = Vec3::ZERO;
+            for n in 0..480 {
+                pos.z += speed * H;
+                r.s.pose(pos, Quat::IDENTITY, &Pose::default());
+                r.springs.step(H, &mut r.s, (pos, Quat::IDENTITY), wind, [wet; 4]);
+                assert!(r.depth() < 0.01, "{} m into her body", r.depth());
+                if n >= 180 {
+                    ends += r.springs.sheets[hair[0]].strands.iter().map(|s| s.nodes.last().unwrap().pos - pos).sum::<Vec3>() / 900.0;
+                }
+            }
+            let n = r.springs.sheets[hair[0]].strands[0].nodes.last().unwrap();
+            (ends, r.s.palette()[n.joint].transform_vector3(n.dir.any_orthonormal_vector()).length())
+        };
+        let still = [0.0, 1.0, 0.0].map(|wet| hang(0.0, Vec3::ZERO, wet));
+        assert!((0.015..0.05).contains(&(still[0].0.y - still[1].0.y)), "{still:?}");
+        assert!((still[0].1 - 1.0).abs() < 1e-3 && (0.5..0.8).contains(&still[1].1), "{still:?}");
+        assert!((still[2].0 - still[0].0).length() < 0.005 && (still[2].1 - 1.0).abs() < 1e-3, "not the same once it is dry: {still:?}");
+        let breeze = [0.0, 1.0].map(|wet| hang(0.0, vec3(1.2, 0.0, 0.4), wet).0);
+        assert!((0.04..0.10).contains(&(breeze[0].y - breeze[1].y)), "in a breeze: {breeze:?}");
+        let run = [0.0, 1.0].map(|wet| hang(6.0, vec3(1.2, 0.0, 0.4), wet).0);
+        assert!(run[1].z > run[0].z + 0.04 && run[1].y < run[0].y - 0.05, "on a run: {run:?}");
+    }
+
+    #[test]
+    fn wet_hair_leaves_the_coat_alone() {
+        let hems = |wet: f32| {
+            let mut r = Rig::wearing(crate::character::Clothes::from_key("winter").unwrap());
+            for n in 0..120 {
+                let pos = Vec3::Z * 6.0 * (n as f32 * H);
+                r.s.pose(pos, Quat::IDENTITY, &Pose::default());
+                r.springs.step(H, &mut r.s, (pos, Quat::IDENTITY), Vec3::ZERO, [wet; 4]);
+            }
+            let cloth: Vec<_> = r.springs.sheets.iter().filter(|s| !s.hair).flat_map(|s| &s.strands).flat_map(|s| &s.nodes).map(|n| n.pos).collect();
+            assert!(cloth.len() > 10);
+            cloth
+        };
+        assert_eq!(hems(0.0), hems(1.0));
     }
 
     #[test]

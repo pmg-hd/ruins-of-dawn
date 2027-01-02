@@ -62,7 +62,8 @@ The setting follows the preset unless overridden. High falls back to Medium with
 
 ## Secondary motion
 The ponytail has three connected chains of ten spring bones under a fixed tie. The fringe and the two side locks use shorter chains.
-Body capsules, the ground and the wall at a ledge constrain motion. The fitted top follows the torso and two highly damped bust joints.
+Body capsules, the ground and the wall at a ledge constrain motion. Water adds to the mass of the hair (`SOAKED`), so the curl
+carries less of it, and draws the locks of the tail together (`Skeleton::draw_in`). The fitted top follows the torso and two highly damped bust joints.
 They react to acceleration, settle after landing and ignore wind.
 
 `world/water.rs` indexes the rendered pools, sluices and canals before upload. The animated surface samples their depth and the

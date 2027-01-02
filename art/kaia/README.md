@@ -42,7 +42,7 @@ The tied crest follows the skull. Three linked ten-joint chains drive sixteen ov
 
 The halter and shorts follow the body with no loose panels. Their pattern, seams and pockets come from the sculpt. GarmentCode can simulate sewing from flat patterns. These fitted pieces already have their shape and move with the body, so they use the existing skeleton.
 
-The engine samples the animated surface against actual water depth, active canals and the spray of waterfalls. Moisture travels with the surface, wicks a short distance at the hems and dries faster in wind. Cotton darkens, leather takes a narrower highlight and skin sheds its film sooner. All pieces stay opaque. Water can reach the ends of the ponytail independently of the crown. Wet locks darken and respond less to wind. Drops fall from saturated tips, hems, cuffs and boots for a short time after leaving the water.
+The engine samples the animated surface against actual water depth, active canals and the spray of waterfalls. Moisture travels with the surface, wicks a short distance at the hems and dries faster in wind. Cotton darkens, leather takes a narrower highlight and skin sheds its film sooner. All pieces stay opaque. Water can reach the ends of the ponytail independently of the crown. Wet locks darken and cling together: the ponytail grows a third narrower, hangs lower, by about 6 cm in a light breeze, and swings slowly, in wind and on a run. It gets its volume back as it dries. Drops fall from saturated tips, hems, cuffs and boots for a short time after leaving the water.
 
 ![Dry, partially wet and soaked materials in studio lighting, followed by three shots in the prologue](materials.jpg)
 
