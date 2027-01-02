@@ -408,12 +408,12 @@ fn it_says_that_it_is_ready_whatever_has_done_the_last_bit() {
     for blow in [false, true] {
         let mut r = facing(&[(SpawnKind::Brute, 0.0, 12.0)]);
         r.spar(&NOTHING);
-        r.c.grab.note(Move::Jab);
         r.c.grab.glance_off();
         let mut clicks = 0;
-        for n in 0..(5.0 / STEP) as usize {
+        for _ in 0..(5.0 / STEP) as usize {
             r.p.hp = 1.0;
-            if blow && n % 40 == 39 { r.c.grab.note(Move::ALL[n / 40 % 12]) }
+            // The last third of a second of it is worth less than a new blow.
+            if blow && r.c.hook_recharge().is_some_and(|k| k > 0.95) { r.c.grab.note(Move::Palms) }
             clicks += r.spar(&NOTHING).iter().filter(|e| matches!(e, Event::Sfx(Sfx::Tick, _))).count();
         }
         assert_eq!(clicks, 1, "{blow}");
