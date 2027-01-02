@@ -338,7 +338,7 @@ fn a_crowd_forgives_some_mistakes() {
 /// On a gamepad the fist and the hand that uses things share a button. Next to a wall that would give cover the one on the rope goes first.
 #[test]
 fn the_shared_button_strikes_while_somebody_is_on_the_rope() {
-    let mut ring = Ring::new(crowd(1), (64, 64), Quality::Lowest);
+    let mut ring = Ring::new(arena(&[(SpawnKind::Gunner, Vec3::ZERO)], 0), (64, 64), Quality::Lowest);
     let mut thrown = false;
     for n in 0..(40.0 / STEP) as usize {
         let mut o = hunter::brawl(&ring.g, n, false, true).unwrap_or_default();
