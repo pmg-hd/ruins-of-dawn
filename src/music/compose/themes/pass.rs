@@ -36,7 +36,7 @@ pub fn suite() -> Suite {
 fn explore() -> Piece {
     let (high, low) = (Scale::new("A4", "dorian"), Scale::new("A3", "dorian"));
     let mut s = Piece::new(Music::Explore, 152.0, 9, "Am");
-    s.db = 1.0;
+    s.db = -0.4;
     s.entries = vec![0, 8, 24];
     let bed = s.layer(parts::calm(Layer::new("bed", -8.0).rest().rate(Low).cell(2).wide(0.8).hall(0.5)).fade(Peril, 1.5, 0.2));
     let bells = s.layer(parts::calm(Layer::new("bells", -11.0).rest().rate(Low).cell(4).pan(0.35).hall(0.8)));
@@ -63,11 +63,10 @@ fn explore() -> Piece {
 
     s.section("valley", "Am7 | % | G6/A | % | Am7 | % | Em7/A | %");
     s.on(bed).line(Strings, 0.34, 0, ground).line(Strings, 0.34, 4, ground);
-    s.on(bells).line(TubularBell, 0.45, 0, "E4:9 | r:9 | r:9 | r:6 B4:3 | E4:9 | r:9 | r:9 | r:9");
+    s.on(bells).line(TubularBell, 0.45, 0, "E4:9 | r:9 | A4:9 | r:6 B4:3 | E4:9 | r:9 | A4:9 | r:3 D4:6");
     s.on(far).line(Horn, 0.60, 1, "r:3 A3:2 B3:1 E4:3 | E4:3 r:6").line(Horn, 0.52, 5, "r:3 A3:2 B3:1 E4:3 | D4:2 B3:1 B3:6");
     s.on(frost).line(Flageolet, 0.45, 0, &again("r:4 E6:1 A5:4 | r:7 G5:2 | r:9 | r:3 D6:1 B5:5", 2));
     s.on(twang).line(JawHarp, 0.50, 0, &again(ride, 4));
-    s.on(bass).arp(Bass, 0.42, "E2", 1.0, "0 . . . . . 0 . .");
     s.on(skins).drum(BigFrame, 0.50, 1.0, "X.....o.t | X..o.....").drum(FrameDrum, 0.30, 1.0, ".....t... | ........t");
     s.on(harness).drum(Shaker, 0.30, 1.0, "o.ox.oo.o");
     s.on(run).line(Spiccato, 0.42, 0, &again(trot, 4));
@@ -99,7 +98,7 @@ fn explore() -> Piece {
 
     s.section("wind", "Am7 | % | G6/A | % | Am7 | % | Em7/A | %");
     s.on(bed).line(Strings, 0.34, 0, ground).line(Strings, 0.34, 4, ground);
-    s.on(bells).line(TubularBell, 0.45, 0, "E4:9 | r:9 | r:9 | r:6 B4:3 | E4:9 | r:9 | r:9 | r:9");
+    s.on(bells).line(TubularBell, 0.45, 0, "E4:9 | r:9 | A4:9 | r:6 B4:3 | E4:9 | r:9 | A4:9 | r:3 D4:6");
     s.on(frost).line(Flageolet, 0.45, 0, &again("r:4 E6:1 A5:4 | r:7 G5:2 | r:9 | r:3 D6:1 B5:5", 2));
     s.on(twang).hairpin(1.1, 1.5).line(JawHarp, 0.64, 0, &again("A2:2 A2:1 A2:1 A2:1 A2:1 A2:3 | A2:1 A2:1 A2:1 A2:2 A2:1 A2:3", 4));
     s.on(skins).drum(BigFrame, 0.50, 1.0, "X.....o.t | X..o.....").drum(FrameDrum, 0.30, 1.0, ".....t... | ........t");
@@ -109,6 +108,7 @@ fn explore() -> Piece {
         | G5:2 A5:1 D6:6 | C6:2 Bb5:1 G5:3 E5:3 | A5:2 C6:1 D6:3 F6:3 | E6:2 D6:1 C6:3 G5:3
         | F#5:2 A5:1 D6:6 | B5:2 A5:1 G5:3 B5:3 | A5:2 F#5:1 D5:3 F#5:3 | E5:6 r:3";
     s.section("ridge", "Cm9 | Bbmaj7/D | Ebmaj7#11 | F | Gm9 | C | Bbmaj7 | C | D | G/B | D/A | Em7");
+    s.on(bed).line(Strings, 0.34, 0, "G3+D4:18").line(Strings, 0.34, 4, "G3+D4:18").line(Strings, 0.34, 8, "G3+D4:18");
     s.on(strings).hairpin(0.8, 1.1).line(Strings, 0.76, 0, ledges);
     s.on(horn).octave(-1).line(Horn, 0.60, 0, ledges);
     s.on(inner).hairpin(0.8, 1.1).line(
@@ -118,7 +118,7 @@ fn explore() -> Piece {
         "G3:6 Bb3:3 | Bb3:6 F3:3 | G3:6 Bb3:3 | C4:6 A3:3 | Bb3:6 D4:3 | E4:6 C4:3 | D4:6 Bb3:3 | C4:6 E4:3 | D4:6 F#4:3 | G4:6 D4:3 | F#4:6 D4:3 | B3:9",
     );
     s.on(far).line(Horn, 0.50, 1, "r:6 C4:2 D4:1 | G4:9").line(Horn, 0.50, 5, "r:6 G3:2 A3:1 | D4:9").line(Horn, 0.50, 9, "r:6 F#3:2 A3:1 | D4:9");
-    s.on(bells).line(TubularBell, 0.45, 0, "G4:9 | r:9 | r:9 | r:9 | D5:9 | r:9 | r:9 | r:9 | F#4:9 | r:9 | r:9 | r:9");
+    s.on(bells).line(TubularBell, 0.45, 0, "G4:9 | r:9 | Bb4:9 | r:9 | D5:9 | r:9 | Bb4:9 | r:9 | F#4:9 | r:9 | A4:9 | r:9");
     s.on(bass).arp(Bass, 0.52, "E2", 1.0, "0 . . 0 . 0 2 . 0");
     s.on(skins).drum(BigFrame, 0.62, 1.0, "X..x.tx.t | X..x.tx.x").drum(FrameDrum, 0.38, 1.0, "..tx.tx.t | ..tx.tx.x");
     s.on(harness).drum(Shaker, 0.36, 1.0, "x.ox.oxoo");
@@ -171,12 +171,12 @@ fn temple() -> Piece {
     // One plate under a bow, as long as the ice lasts.
     let ground = "A3+E4:18";
     let mut s = Piece::new(Music::Temple, 126.0, 9, "Am");
-    s.db = -2.0;
+    s.db = -3.6;
     let bed = s.layer(parts::calm(Layer::new("bed", -7.0).rest().rate(Low).cell(2).wide(0.7).hall(0.6)).fade(Peril, 1.5, 0.2));
     let bowls = s.layer(parts::calm(Layer::new("bowls", -7.0).rest().rate(Low).cell(4).pan(-0.3).hall(0.8)));
     let choir = s.layer(parts::calm(Layer::new("chant", -1.0).rate(Low).cell(4).wide(0.3).hall(0.65)).fade(Peril, 0.8, 0.4).pass(0, 2).melody());
-    let peal = s.layer(parts::calm(Layer::new("peal", -1.0).cell(4).pan(0.15).hall(0.7)).fade(Peril, 0.8, 0.4).pass(1, 2).melody());
-    let drops = s.layer(parts::calm(Layer::new("drops", -8.0).cell(4).pan(0.35).hall(0.7)).fade(Motion, 0.05, 0.40));
+    let peal = s.layer(parts::calm(Layer::new("peal", -1.0).rate(Low).cell(4).pan(0.15).hall(0.7)).fade(Peril, 0.8, 0.4).pass(1, 2).melody());
+    let drops = s.layer(parts::calm(Layer::new("drops", -5.0).cell(4).pan(0.35).hall(0.7)).fade(Motion, 0.05, 0.40));
     let high = s.layer(parts::calm(Layer::new("descant", -7.0).rate(Low).cell(4).wide(0.7).hall(0.7)).fade(Motion, 0.20, 0.60));
     let pulse = s.layer(parts::calm(Layer::new("pulse", -7.0).rate(Low).pan(-0.15).hall(0.4)).fade(Motion, 0.30, 0.65));
     let skins = s.layer(parts::calm(Layer::new("skins", -8.0).cell(2).hall(0.5)).fade(Motion, 0.45, 0.80).fade(Peril, 0.7, 0.3));
@@ -254,10 +254,10 @@ fn combat() -> Piece {
     // Until the ledges everything runs on A and E, as in the valley.
     let (spin, ground) = ("A3:1 A3:1 E4:1 A3:1 A4:1 A3:1 E4:1 A3:1 B3:1 | A3:1 A3:1 E4:1 A3:1 B4:1 A3:1 A4:1 E4:1 B3:1", "A3+E4:18");
     let mut s = Piece::new(Music::Combat, 304.0, 9, "Am");
-    s.db = 0.5;
+    s.db = 0.0;
     s.loops = vec![(4, 44)];
-    let ostinato = s.layer(Layer::new("ostinato", -4.0).cell(2).pan(0.2).hall(0.25));
-    let bass = s.layer(Layer::new("bass", -6.5).rate(Low).hall(0.1));
+    let ostinato = s.layer(Layer::new("ostinato", -4.0).rate(Low).cell(2).pan(0.2).hall(0.25));
+    let bass = s.layer(Layer::new("bass", -8.0).rate(Low).hall(0.1));
     let frame = s.layer(Layer::new("frame", -3.0).cell(2).hall(0.2).fade(Danger, -0.4, 0.30));
     let mids = s.layer(Layer::new("mids", -5.0).cell(2).pan(-0.1).hall(0.22).fade(Danger, 0.10, 0.40).fade(Wounded, 1.3, 0.6));
     let highs = s.layer(Layer::new("highs", -10.0).rate(High).pan(0.3).hall(0.15).fade(Danger, 0.30, 0.60).fade(Wounded, 1.2, 0.5));
@@ -321,7 +321,7 @@ fn combat() -> Piece {
         "G3:9 | D4:4 F4:5 | Bb3:9 | C4:4 F4:5 | D4:9 | E4:4 G4:5 | F4:4 C4:5 | G4:4 E4:5
         | F#4:9 | G4:4 D4:5 | A3:2 B3:2 E4:5 | G4:4 E4:5 | F#4:9 | G4:4 B4:5 | A4:4 E4:5 | B4:4 G#4:5",
     );
-    s.on(choir).pad(Choir, 0.50, 3, "G3");
+    s.on(choir).line(Choir, 0.56, 8, "F#4+D5:9 | G4+D5:9 | A4+E5:9 | G4+E5:9 | F#4+D5:9 | G4+D5:9 | A4+E5:9 | G#4+E5:9");
     s.on(ostinato).arp(Spiccato, 0.62, "D3", 1.0, drive);
     s.on(bass).arp(Bass, 0.70, "E1", 1.0, "0! . 0 . 0 . 0! . 0");
     s.on(frame).drum(BigFrame, 0.92, 1.0, "X.x.x.X.. | X..xx.X.x").drum(Taiko, 0.66, 1.0, "X.....X.. | X...x.X..");
