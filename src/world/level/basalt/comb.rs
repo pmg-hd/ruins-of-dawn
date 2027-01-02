@@ -273,6 +273,16 @@ fn governor(b: &mut Builder) {
         let q = cap + Y * 2.267;
         let drain = cap - Z * 14.769;
         let start = if s < 0. { drain - Y * 8.271 } else { a };
+        if s > 0. {
+            // The rising elbow turns immediately above the walkway.
+            // Seat the bend in a bolted stone collar on the intake.
+            solid(b, Mat::StoneDeep, drain + Y * 0.422, vec3(0.854, 1.197, 0.86), SHALE);
+            solid(b, Mat::Trim, drain + Y * 1.617, vec3(0.873, 0.119, 0.887), OXIDE);
+            for side in [-1., 1.] {
+                let bolt = drain + X * (side * 0.584) + Y * 1.239;
+                rod(b, Mat::Gold, bolt - Z * 0.939, bolt + Z * 0.931, 0.098, BRASS);
+            }
+        }
         pipe(
             b,
             &[
@@ -334,7 +344,9 @@ fn governor(b: &mut Builder) {
         GREEN,
     );
     bed(b, G + vec3(8.271, 0., -11.367), 1.324, 251);
-    teeth(b, G + vec3(-23.664, 3.572, -12.724), 8, 3.139, 41);
+    // The sea intake cuts a clear channel under the piston. Keep the
+    // fan of basalt below the quay and south of its moving span.
+    teeth(b, G + vec3(-23.664, -8.571, -22.731), 8, 3.139, 41);
     teeth(b, G + vec3(14.023, 4.13, -22.976), 8, 4.747, 71);
     let header = G + vec3(0., 13.231, 18.477);
     pipe(

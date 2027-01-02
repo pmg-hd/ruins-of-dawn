@@ -370,7 +370,7 @@ impl World {
         }
         for rotor in &self.level.rotors {
             if near(rotor.hub, 210.) {
-                put(s.models[rotor.model], rotor.hub, rotor.rotation(t,self.state.has(rotor.drive)));
+                put(s.models[rotor.model], rotor.hub, rotor.rotation(t,&self.state));
             }
         }
         for (g, open) in self.level.gates.iter().zip(&self.state.gates) {
@@ -469,6 +469,13 @@ impl World {
             let offset = if self.level.chapter == Chapter::Harbour && c.id == 9 { 11.0 } else { 2.7 };
             put(s.props.waystone[lit as usize], c.pos + side * offset + yaw_dir(c.yaw) * 1.6, Quat::from_rotation_y(c.yaw));
         }
+        if self.state.has(super::Flag::RelicTaken) {
+            for &(id, tip) in &self.level.tree_crowns {
+                if let Some(pose) = self.state.bloom.crown(tip) {
+                    f.draws.push(Draw::new(s.models[id], pose));
+                }
+            }
+        }
     }
 
     fn levers(&self) -> impl Iterator<Item = (&crate::world::Usable, f32)> {
@@ -500,6 +507,7 @@ impl World {
         let eye = f.camera.eye.lerp(f.player_pos, 0.7);
         let mut all: Vec<PointLight> = self.level.lamps.clone();
         self.state.kiln.lights(&mut all);
+        self.state.bloom.lights(&mut all);
         if self.level.wards.is_some() { self.state.city.lights(&mut all, &self.state.flags); }
         for (k, fire) in self.level.fires.iter().enumerate() {
             all.push(PointLight { pos: fire.pos + Vec3::Y * 0.4, color: fire.color * fire.light * flicker(f.time, k), radius: 8.0 * fire.size });
@@ -517,6 +525,7 @@ impl World {
             flame(&mut f.particles, fire.pos, fire.size, fire.color, t + k as f32 * 3.1);
         }
         let eye = f.camera.eye;
+        self.state.bloom.air(f);
         if self.level.chapter==Chapter::Necropolis { self.state.scales.wake(f); }
         if let Some(wards) = &self.level.wards {
             self.state.city.air(f, &self.state.flags);

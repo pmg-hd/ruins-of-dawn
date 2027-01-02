@@ -862,7 +862,11 @@ pub fn palm(b: &mut Builder, at: Vec3, h: f32, seed: u32) {
     let bend = vec3(lean.x, 0.0, lean.z).normalize_or(Vec3::X) * h * rng.range(0.1, 0.24);
     let trunk = |t: f32| at + Vec3::Y * h * t + bend * t.max(0.0).powf(1.8);
     let r = 0.13 + h * 0.012;
-    let wood = b.buf(Mat::Wood, at);
+    // Kaia reaches the palm crowns from the Court's upper walk.
+    // Follow the lean of the trunk, including a cut end below the fronds.
+    let reachable = b.level.chapter == crate::chapter::Chapter::Court;
+    let mut mesh = Buf::default();
+    let wood = if reachable { &mut mesh } else { b.buf(Mat::Wood, at) };
     wood.tint = vec3(0.98, 0.82, 0.66);
     let pts: Vec<(Vec3, f32)> = (0..=18)
         .map(|k| {
@@ -870,9 +874,19 @@ pub fn palm(b: &mut Builder, at: Vec3, h: f32, seed: u32) {
             (trunk(t * 1.03 - 0.03), r * (1.5 - 0.62 * t) * if k % 2 == 0 { 1.14 } else { 0.94 })
         })
         .collect();
-    limb(wood, &pts, 9);
+    const SIDES: usize = 9;
+    limb(wood, &pts, SIDES);
     wood.tint = Vec3::ONE;
     let top = trunk(1.0);
+    if reachable {
+        let rim = (mesh.verts.len() - (SIDES + 1)) as u32;
+        let tip = mesh.vert(top + Vec3::Y * 0.035, Vec3::Y, [0.5; 2], Vec3::ONE, 0.);
+        for i in 0..SIDES as u32 {
+            mesh.tri(rim + i, rim + i + 1, tip);
+        }
+        b.mesh_hull(&mesh, Surface::Wood);
+        b.buf(Mat::Wood, at).append(&mesh, Mat4::IDENTITY);
+    }
     let g = b.buf(Mat::Grass, at);
     let fronds = 13;
     for k in 0..fronds {
@@ -896,7 +910,9 @@ pub fn palm(b: &mut Builder, at: Vec3, h: f32, seed: u32) {
             }
         }
     }
-    b.hull(at - vec3(r, 0.5, r), at + vec3(r, h, r), Surface::Wood);
+    if !reachable {
+        b.hull(at - vec3(r, 0.5, r), at + vec3(r, h, r), Surface::Wood);
+    }
 }
 
 // ---------- Vines ----------

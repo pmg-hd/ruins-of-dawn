@@ -63,6 +63,7 @@ const CAMPS: [(Vec3, Vec3, Option<Flag>); 14] = [
 mod air;
 mod apparatus;
 mod bell;
+mod blowhole;
 mod comb;
 mod controls;
 mod cycles;
@@ -83,6 +84,7 @@ mod rim;
 mod roads;
 mod shelf;
 mod shore;
+mod siphons;
 mod skyline;
 mod thicket;
 mod tidecut;
@@ -130,6 +132,8 @@ pub(super) fn build(b: &mut Builder) {
     roads::low(b);
     intakes::build(b);
     roads::high(b);
+    siphons::build(b);
+    blowhole::build(b);
     landscape::build(b);
     industrial::build(b);
     docks::build(b);

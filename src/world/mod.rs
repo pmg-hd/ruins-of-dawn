@@ -329,7 +329,7 @@ impl World {
     pub fn helm(&self) -> Option<(Vec3, Quat, f32)> {
         self.state.bells.helm()
     }
-    pub fn cutaway(&self)->bool { self.state.bells.showing() || self.state.scales.showing() || self.state.optics.looking() || self.state.rain.looking() || self.state.choir.looking() || self.state.tide.looking() || self.state.traffic.looking() || self.state.castle.looking() || self.state.kiln.looking() || self.state.city.looking() }
+    pub fn cutaway(&self)->bool { self.state.bloom.active() || self.state.bells.showing() || self.state.scales.showing() || self.state.optics.looking() || self.state.rain.looking() || self.state.choir.looking() || self.state.tide.looking() || self.state.traffic.looking() || self.state.castle.looking() || self.state.kiln.looking() || self.state.city.looking() }
     pub fn passage(&self)->Option<Mat4> { self.state.bells.voyage().or_else(|| self.state.optics.passage()).or_else(|| self.state.rain.passage()).or_else(|| self.state.traffic.passage()).or_else(|| self.state.kiln.passage()).or_else(|| self.state.city.passage()) }
     pub fn direct_view(&self, camera:&mut Camera, reduced_motion:bool) {
         self.state.bells.view(camera,reduced_motion);
@@ -342,8 +342,10 @@ impl World {
         self.state.castle.view(camera, reduced_motion);
         self.state.kiln.view(camera, reduced_motion);
         self.state.city.view(camera, reduced_motion);
+        self.state.bloom.view(camera, reduced_motion);
     }
     pub fn steering(&mut self, i:&Input) -> bool {
+        if self.state.bloom.steer(i) { return true; }
         self.state.bells.steer(i);
         self.state.optics.release(i);
         self.state.city.steer(i) || self.state.kiln.steer(i) || self.state.castle.steer(i) || self.state.traffic.steer(i) || self.state.tide.steer(i) || self.state.choir.steer(i) || self.state.rain.steer(i) || self.state.bells.sailing() || self.state.optics.passage().is_some() || self.state.scales.steer(i)

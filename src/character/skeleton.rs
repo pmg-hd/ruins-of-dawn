@@ -26,10 +26,20 @@ impl Skeleton {
         }
     }
 
+    fn joint(&self, i: usize) -> (Option<usize>, Vec3) {
+        (self.parent[i], self.rest[i])
+    }
+
+    /// Whether `model` hangs from these same joints.
+    pub fn fits(&self, model: &Model) -> bool {
+        model.joints.len() == self.rest.len() && model.joints.iter().enumerate().all(|(i, j)| (j.parent, j.pos) == self.joint(i))
+    }
+
     /// Takes over the joints of a garment. Those she has keep their place, new ones hang from them.
     pub fn refit(&mut self, model: &Model) {
         let old = std::mem::replace(self, Self::new(model));
-        let kept = old.pos.len().min(self.pos.len());
+        // Strands of two garments share nothing but their number.
+        let kept = (0..old.pos.len().min(self.pos.len())).take_while(|&i| old.joint(i) == self.joint(i)).count();
         self.local[..kept].copy_from_slice(&old.local[..kept]);
         self.pos[..kept].copy_from_slice(&old.pos[..kept]);
         self.rot[..kept].copy_from_slice(&old.rot[..kept]);
@@ -87,5 +97,27 @@ impl Skeleton {
     /// Skinning matrices: world transform times inverse bind.
     pub fn palette(&self) -> Vec<Mat4> {
         (0..self.rest.len()).map(|i| Mat4::from_rotation_translation(self.rot[i], self.point(i, Vec3::ZERO))).collect()
+    }
+}
+
+#[test]
+fn every_garment_brings_its_own_strands() {
+    use super::outfit::{Clothes, Outfit};
+    let bare = Model::parse(crate::assets::load("kaia/kaia.bin")).unwrap();
+    let dressed = Outfit::ALL.map(|outfit| {
+        let mut m = bare.clone();
+        Clothes { outfit, hat: false }.apply(&mut m).unwrap();
+        m
+    });
+    for (a, from) in dressed.iter().enumerate() {
+        for (b, to) in dressed.iter().enumerate() {
+            let strands = from.joints.len().max(to.joints.len()) > bare.joints.len();
+            let mut s = Skeleton::new(from);
+            assert_eq!(s.fits(to), a == b || !strands, "{:?} to {:?}", Outfit::ALL[a], Outfit::ALL[b]);
+            s.refit(to);
+            assert!(s.fits(to));
+            // At rest every strand starts where its own garment has it.
+            assert!(to.joints.iter().enumerate().all(|(i, j)| s.pos[i].distance(j.pos) < 1e-4));
+        }
     }
 }

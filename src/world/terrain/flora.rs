@@ -244,10 +244,20 @@ fn canopy(g: &mut Buf, crown: &Crown, which: usize, rng: &mut Rng) {
     }
 }
 
-/// Round mass of leaves by itself, for a crown that is put together elsewhere.
+/// The tree at the end of the wadi. Three smaller sprays grow out around the main branch. Their overlap is shaded as a single bough.
 pub fn crown(g: &mut Buf, at: Vec3, r: f32, hue: f32, seed: u32) {
-    let c = Crown { masses: &[(at, r)], floor: f32::MIN, mid: at, reach: r * 1.4, hue, share: 0.8, kind: species(hue, seed), squat: SQUAT };
-    canopy(g, &c, 0, &mut Rng::new(seed));
+    let mut rng = Rng::new(seed);
+    let start = rng.unit() * TAU;
+    let mut masses = [(at, r * 0.79); 4];
+    for (i, p) in masses[1..].iter_mut().enumerate() {
+        let (s, c) = (start + i as f32 * 2.09 + rng.range(-0.35, 0.35)).sin_cos();
+        let lift = if i == 1 { rng.range(0.24, 0.42) } else { rng.range(-0.28, 0.07) };
+        *p = (at + vec3(c * 0.67, lift, s * 0.67) * r, r * rng.range(0.43, 0.62));
+    }
+    let c = Crown { masses: &masses, floor: f32::MIN, mid: at, reach: r * 1.38, hue, share: 0.6, kind: species(hue, seed), squat: SQUAT };
+    for k in 0..masses.len() {
+        canopy(g, &c, k, &mut rng);
+    }
 }
 
 /// Closed low ball. `at` gives position, normal and colour for a direction.

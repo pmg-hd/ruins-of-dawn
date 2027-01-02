@@ -421,7 +421,7 @@ pub(super) fn build(b: &mut Builder) {
     front(b, vec3(-19.633, 74., 241.069), Z, 3, 1, WATER);
     front(b, vec3(-128.572, 80., 276.668), -Z, 3, 1, LIGHT);
     for (j, (p, color)) in [
-        (A - X * 9.23 + Z * 6.195, WATER),
+        (A - X * 11.578 + Z * 4.814, WATER),
         (B + X * 10.393 - Z * 16.712, HEAT),
         (J + X * 11.827 - Z * 8.281, WATER),
         (K + X * 7.125 - Z * 7.724, HEAT),

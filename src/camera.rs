@@ -345,6 +345,11 @@ impl CameraRig {
                 f.dist = 4.5;
                 f.fov = BASE_FOV + 0.08;
             }
+            Cover => {
+                f.dist = 3.5;
+                f.fov = BASE_FOV + 0.05;
+                f.height = if p.crouching { 1.22 } else { PIVOT };
+            }
             Slide => {
                 f.height = 0.82;
                 f.dist = 4.65;
@@ -378,7 +383,11 @@ impl CameraRig {
             }
         }
         if p.anim.aim.is_some() {
-            (f.dist, f.fov, f.shoulder, f.height, f.yaw, f.pitch) = (2.1, 0.74, SHOULDER, 1.5, None, None)
+            (f.dist, f.fov, f.shoulder, f.height, f.yaw, f.pitch) = (2.1, 0.74, SHOULDER, 1.5, None, None);
+            // Out of a corner the view comes from the open side.
+            if let Some(open) = p.cover_side() && open.dot(yaw_dir(self.yaw).cross(Vec3::Y)) < -0.3 {
+                f.shoulder = -SHOULDER
+            }
         } else if relaxed
             && (speed > 1.5 || !self.chosen && self.room.at < 0.6)
             && let Some((turn, need)) = self.better_view()

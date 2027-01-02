@@ -2,7 +2,7 @@
 //!
 //! The screen has its own beat. A step runs as soon as its time begins, and each frame shows the moment it stands for between the last
 //! two steps (`Motion`): movement stays even at every frame rate and in slow motion.
-use crate::{anim::Animator, audio::{Audio, Surroundings}, camera::CameraRig, chapter::Chapter, character::Kaia, combat::Combat, enemies::Enemies, gpu::Gpu, input::TouchView, mood::{Facts, NEAR, Reader},
+use crate::{anim::Animator, audio::{Audio, Surroundings}, camera::CameraRig, chapter::Chapter, character::Kaia, combat::Combat, dualsense::Feel, enemies::Enemies, gpu::Gpu, input::TouchView, mood::{Facts, NEAR, Reader},
     player::Player, render::Renderer, types::*, ui::{Hud, Run, Screen, TouchLayout, Ui, UiAction, Video, touch::{Layout, Situation}}, voice::{Line, Voice}, world::{World, physics::Physics}};
 use std::collections::HashMap;
 
@@ -450,8 +450,6 @@ impl Game {
     pub fn situation(&self) -> Option<Situation> {
         if self.ui.screen != Screen::Play { return None }
         const FAR: f32 = 40.0;
-        /// Enemies this close are a fight, or soon will be: the pistols lock on from here.
-        const THREAT: f32 = 36.0;
         let (p, c) = (&self.player, &self.combat);
         // While she stands only the rustling tells where the grass is, and she walks this far between two rustles.
         const PATCH: f32 = 1.8;
@@ -464,7 +462,7 @@ impl Game {
             grapple: p.grapple_at.is_some() && p.can_throw(),
             burst: c.can_burst(p.state),
             hide,
-            fight: self.at_range() || self.near_bag() || self.enemies.in_combat() || self.enemies.targets().iter().any(|t| t.pos.distance(p.chest()) < THREAT),
+            fight: self.threatened(),
             near: self.near_bag() || c.near || p.can_air_kick() || c.counter > 0.0
                 || matches!(p.state, MoveState::Melee | MoveState::Slide | MoveState::AirKick),
             hard_landing: p.falls_hard(floor),
@@ -473,6 +471,17 @@ impl Game {
             medkits: p.medkits,
             arms: p.arms,
         })
+    }
+
+    /// For the triggers and the light of a DualSense, while she is in play.
+    pub fn feel(&self) -> Option<Feel> {
+        (self.ui.screen == Screen::Play && self.player.hp > 0.0).then(|| self.combat.feel(&self.player))
+    }
+    fn threatened(&self) -> bool {
+        /// Enemies this close are a fight, or soon will be: the pistols lock on from here.
+        const THREAT: f32 = 36.0;
+        let near = || self.enemies.targets().iter().any(|t| t.pos.distance(self.player.chest()) < THREAT);
+        self.at_range() || self.near_bag() || self.enemies.in_combat() || near()
     }
 
     /// One fixed simulation step.
@@ -499,9 +508,10 @@ impl Game {
         let view = (self.cam.cam.target - self.cam.cam.eye).normalize_or(Vec3::Z);
         let free = calm && self.player.grapple_at.is_none() && self.player.on_ground();
         self.combat.hook = if free { self.world.hook_mark(self.player.chest(), self.cam.cam.eye, view, &self.ph) } else { None };
+        self.player.wary = self.threatened();
         self.combat.update(STEP, i, &mut self.player, &self.cam.cam, &mut self.enemies, &self.ph, ev);
         self.world.strike_marks(ev);
-        if let Some(at) = self.combat.pulled.take() { self.world.pull_mark(at, ev) }
+        if let Some(at) = self.combat.tugged.take() { self.world.pull_mark(at, ev) }
         self.player.update(STEP, i, self.cam.yaw, self.combat.aim, &mut self.world, &mut self.ph, ev);
         if self.world.chapter() == Chapter::Home { self.visit_step(i,ev); }
         if let Some(old) = self.enemies.pocket() {

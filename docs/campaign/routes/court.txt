@@ -1,0 +1,519 @@
+# The Buried Court. The porch, vines, west ledges, bars and high seal.
+# Runs 1 through 3 go under the gallery. The other runs climb the tower first.
+wait 200
+shot porch
+go 0 1.27
+go 0 4.3
+wait 30
+shot yard
+fight 406
+go -9.83 4.17
+go -15.868 4
+face 38 -21 4
+shot vines
+hold 174 -18.32 4 jump @47=roost
+wait 47
+landed 5.4
+go -18.42 4
+go -18.5 2.417
+face 38 -18.5 0.3
+use 135
+check ClockOpen
+go -18.74 6.493
+face 39 -21.78 6.493
+hold 58 -21.78 6.493 jump
+wait 18
+shot grip
+hold 224 -19.36 10.649 west
+hold 59 -19.36 13.573 west jump @21=firsthop
+use 39
+hold 212 -19.36 16.677 west
+hold 72 -21.79 21.21 west jump @23=rise
+hold 225 -19.36 23.01 west
+wait 18
+wait 32 crouch
+wait 43
+landed 6
+go -18.61 25
+go -16.837 25
+face 41 -9.1 25
+shot arcade
+bars -5.74 25 2 @41=trapeze
+go -0.814 25
+swing 11.365 25 @36=wing
+landed 6.4
+go 16.996 25
+go 18.672 23.637
+face 38 21 23.637
+hold 53 21.5 23.637 jump
+hold 129 19.36 25.437 east
+hold 52 23.21 25.264 east jump
+hold 162 19.36 27.637 east
+hold 58 24.453 27.43 east jump
+hold 88 21.655 27.43
+landed 11.9
+go 21.831 27.446
+face 49 23.65 27.446
+use 133
+check HighSun
+shot high
+branch 12345
+# The flag tops rise above the parapet. Return underneath.
+go 22.794 22.462
+face 33 22.794 18.1
+hold 134 22.794 19.1 jump
+wait 24
+landed 14.573
+shot pennant
+go 22.794 17.681
+jump 22.794 14.015 @23=silk
+go 22.794 11.075
+jump 22.794 7.414 @18=flags
+go 22.794 6.416
+suns 1
+face 38 22.794 27.45
+go 22.794 9.372
+wait 56
+landed 11.9
+go 22.894 16.129
+go 20.759 16.244
+go 20.759 23.628
+go 22.856 27.45
+branch 012345
+go 20.91 30.37
+go 18.569 31.59
+go 18.52 32.76
+go 18.4 34.631
+go 18.4 36.037
+go 18.4 37.811
+go 17.61 38.404
+go 15.61 38.438
+wait 43
+landed 0
+
+# Line the load up with the west plate, then step around it for the second push.
+go 6 31
+go 1.35 23.004
+go -2 20.621
+go -6.112 18.8
+hold 41 -8 18.8
+wait 5
+shot block
+use 31
+hold 567 -13.389 18.8 @144=haul
+use 39
+go -11.373 20.813
+go -14.405 20.809
+go -14.4 20.12
+hold 41 -14.4 18.4
+wait 8
+use 31
+hold 511 -14.4 13.419 @183=weight
+use 46
+check TilesOpen
+
+# Use a fresh tile coming back from the detached pillar.
+go -11 16.507
+go -16.6 14.997
+go -18.114 13
+go -26.39 13
+shot broken
+go -32.5 13
+go -32.5 10.8
+go -34.7 10.8
+branch 2345
+jump -34.7 6.514 @32=plinth
+go -34.7 7.497
+jump -36.965 10.922
+branch 01
+go -36.9 10.8
+branch 012345
+go -37.463 13.337
+jump -41.3 13 @31=lasttile
+go -43.56 13
+go -46.438 13
+face 28 -48 13
+use 147
+check TilesSun
+shot west
+# The gallery allows a return while the floor below is still broken.
+branch 2345
+go -46.88 16.68
+face 34 -46.88 20.3
+hold 134 -46.88 20.3 jump
+wait 26
+landed 2.614
+go -46.88 19.05
+face 38 -30.271 19.13
+shot archive
+go -42.464 19.05
+jump -38.81 19.121
+go -35.179 19.121
+jump -31.546 19.314 @24=ledgers
+go -30.212 20.314
+shot register
+suns 2
+go -28.786 19.34
+jump -25.4 18.75
+landed 0
+go -24.138 15.9
+go -24.1 13
+branch 01
+wait 271
+go -41.322 13
+jump -36.909 13
+go -36.9 10.8
+go -32.5 10.8
+go -32.5 13
+go -26.37 13
+branch 012345
+go -18.18 13
+fight 645
+go -16.6 14.9
+go -11 15.4
+go 0 16
+
+# East wing. The release and the closing gate share one clock.
+go 17 17.6
+go 18.417 14.676
+go 18.6 13
+go 27 13
+shot gnomon
+branch 345
+go 25.33 6.304
+hold 132 25.33 4 jump
+landed 2.7
+go 23.434 4.16
+shot noon
+suns 3
+go 25.327 4.239
+go 25.327 7.153
+wait 49
+go 27 13
+branch 012345
+go 27 18.826
+face 29 27 20.4
+use 46
+go 31.721 13.93 sprint
+go 43.437 13 sprint @72=teeth
+jump 47.4 13 @28=clockpit
+go 52.7 13 sprint
+go 56.83 13
+fight 1462 ClockWon @113=clockguard
+go 60.601 13
+face 46 62 13
+use 144
+check ClockSun
+check RootsOpen
+shot east
+wait 235
+go 52.436 13
+go 47.471 13
+jump 43.372 13
+go 27.073 13 sprint
+go 18.6 13
+fight 582
+go 17 17.6
+
+# The three seals open the roots. Carry the seed out to the dry canal.
+go 8.8 19.6
+go 8.6 24
+go 2 24
+go 0.6 34
+go 0 39
+shot gate
+go 0 49
+shot pendant
+go 0 57.1
+fight 1823 RootsWon @121=watch
+go 0 66
+# The seed is high above the exit. Start on the opposite wall
+# and return to the entrance on the suspended cradles.
+face 48 0 78.4
+go -2.372 69.319
+go -5.426 69.312
+face 44 -10.42 69.312
+hold 162 -8.04 69.312 jump
+wait 42
+landed 4.84
+go -8.12 69.305
+face 39 -8.126 55.54
+shot cradles
+go -8.126 67.359
+jump -8.126 63.948
+go -8.126 59.853
+jump -8.126 56.297 @21=bridge
+go -8.126 55.54
+face 46 6 55.54
+shot sling
+go -5.8 55.54
+swing 6.274 55.54 @35=orchid
+landed 4.84
+go 6.827 55.54
+hold 151 9.025 55.54 jump
+wait 26
+landed 7.29
+go 8.478 56.133
+face 39 8.478 76.42
+shot spindle
+go 8.478 60.151
+bars 8.478 74.645 3 @50=hilts
+go 8.478 76.325
+face 44 0 76.325
+shot offering
+go 5.88 76.325
+jump 2.37 76.325
+go 0 76.417
+landed 7.74
+face 35 0 79.2
+use 163
+check SeedTaken
+shot seed
+wait 138
+go -2.37 77.037
+go -4.974 77.037
+wait 42
+landed 4.713
+go -5.419 79.206
+go -5.419 80.496
+wait 38
+landed 2.379
+go -5.419 81.236
+go -5.419 82.612
+wait 37
+landed 0
+go 0 82.85
+go 0 88.009
+shot wadi
+
+# High first. The recess and upper end of the broken hold are both on the left.
+branch 045
+go 0 100.937
+go -7.964 106.984
+fight 457
+go -7.951 107.036
+face 34 -11 107.036
+hold 208 -10.53 107.036 jump
+wait 29
+landed 5.4
+branch 45
+go -13.714 106.846
+go -13.693 105.631
+shot coin
+suns 4
+go -13.814 106.847
+go -10.218 107.064
+branch 045
+go -10.052 109.86
+face 40 -15 109.86
+hold 58 -14 109.86 jump
+hold 229 -10.36 114.439 west
+hold 61 -12.941 119.174 west jump @22=hop
+use 39
+hold 172 -10.151 120.244 west
+wait 19
+wait 29 crouch
+wait 52
+landed 6.2
+go -9.016 127
+
+# Deep first. Stay low, then cross between the screens and the wheel.
+branch 123
+quiet 25
+go 0 94.318 crouch
+go 2.941 96.132 crouch
+go 5.513 99 crouch
+go 12 99
+branch 045
+go -6.839 127
+face 32 7 127
+shot arch
+jump -3.44 127
+go -0.824 127
+swing 11.323 127 @41=canal
+landed 6.2
+go 14.021 127
+face 36 17 127
+use 148
+check HighFlow
+shot eastgate
+go 11.4 129.9
+go 10.611 131.81
+go 9 132.061
+go 6.8 132.072
+wait 45
+fight 604
+go 7.6 128.6
+go 7.6 122.4
+go 5.4 104
+branch 045
+go 8.46 99
+go 12 99
+go 22.397 99
+face 43 37.87 99
+branch 123
+quiet end
+quiet 26
+go 17.55 99
+go 22.397 99 crouch
+face 43 37.87 99 crouch
+branch 012345
+shot reservoir
+
+# In the recovery take swim back and look for the short ladder.
+miss
+go 24.642 95.442
+go 26.611 95.432
+go 28.6 95.4
+wait 73
+go 25.42 94.27
+go 23.861 95.393
+hold 137 21.77 95.388 jump
+landed 0
+go 21.522 99
+fight 431
+go 22.437 99
+face 43 37.87 99
+branch 045
+jump 25.984 99
+jump 29.378 96.615
+jump 33.195 95 @24=columns
+branch 5
+jump 31.382 91.196 @20=delta
+fight 455
+face 45 35.471 91.3
+shot pearl
+go 33.248 91.26
+wait 49
+dive 32.977 91.269
+wait 90 dive
+shot coffer
+dive 34.677 91.28
+suns 5
+wait 31
+dive 32.782 91.29
+dive 32.532 93.28
+dive 30.129 94.983
+wait 127
+dive 30.748 97.827
+dive 30.427 100.276
+branch 04
+jump 37.035 94.6
+fight 474 @54=landingguard
+go 38.641 96.1
+hold 164 38.641 99.58 jump
+wait 35
+landed 3.75
+
+# Drop from the lip, dive at the enamel marks and surface in the shaft.
+branch 123
+go 22.416 97.327 crouch
+hold 82 24.091 97.325 crouch
+wait 14
+dive 24.068 97.325
+dive 26.326 96.836
+dive 28.131 98.914
+dive 30.427 100.276
+branch 1235
+face 41 39.514 100.276 dive
+shot mark
+dive 35.74 100.216 @66=below
+dive 40.841 100.213 @46=tunnel
+dive 40.841 106.162 @49=well
+wait 143
+face 42 40.841 99
+shot hatch
+hold 233 40.843 102.289 jump
+wait 45
+landed 3.75
+go 40.843 102.29 crouch
+go 37.065 102.29 crouch
+go 37.028 105.606 crouch
+branch 04
+go 37.028 105.606
+branch 012345
+face 36 20 105.605
+shot bars
+bars 22.45 105.6 3 @47=pendulum
+branch 123
+quiet end
+branch 012345
+go 21.601 105.607
+face 42 18 105.6
+use 171
+check DeepFlow
+
+# The transom is an upper exit back to the broken aqueduct.
+shot loft
+branch 045
+go 22.994 104.42
+go 24.57 104.417
+go 24.42 101.614
+go 23.611 101.439
+go 21.611 101.41
+go 19.607 99
+go 12 99
+go 8.46 99
+go 5.6 104
+go 7.6 122.4
+branch 123
+go 21.56 102.791
+jump 21.56 99.381 @31=front
+go 11.612 99.071
+face 43 11.612 116
+shot shelter
+go 11.612 109.069
+jump 11.612 112.893 @28=fall
+go 11.608 115.395
+face 39 -5 115.395
+shot crossing
+go -7.105 115.395
+go -7.105 116.512
+jump -7.105 120.122
+go -7.105 123.298
+jump -7.105 126.132
+go -6.839 127
+face 32 7 127
+shot arch
+jump -3.44 127
+go -0.824 127
+swing 11.323 127 @41=canal
+landed 6.2
+go 14.021 127
+face 36 17 127
+use 148
+check HighFlow
+shot eastgate
+go 11.4 129.9
+go 10.611 131.81
+go 9 132.061
+go 6.8 132.072
+wait 45
+fight 604
+go 7.6 128.6
+branch 012345
+
+# Both seals pour into the wadi. Return the seed.
+check Flow
+go 1.118 129.03
+go 0 140
+shot outlet
+go 0 149.381
+go 0 158
+shot grove
+go 0 166.278
+fight 2458 TreeWon @111=guard
+go 0 176
+go 0 186.871
+face 42 0 201
+shot planting
+use 127 @91=sap
+miss
+# Exercise the same skip as a returning player.
+use 16
+regular
+wait 197 @73=roots
+shot leaves
+wait 153
+shot crown
+wait 118

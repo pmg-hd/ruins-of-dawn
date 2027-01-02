@@ -239,6 +239,9 @@ fn reach_stops_at_the_gates_of_the_desert() {
         Chapter::Court,
         &[
             ("court", &all[..0], vec3(0.0, 0.0, 5.0), north(46.5)),
+            // A ledge cut into the seal and the top of the pennant
+            // gallery are both within reach on the east terrace.
+            ("terrace", &all[..0], vec3(22.8, 14.573, 6.4), north(46.5)),
             ("roots", &all[..7], vec3(0.0, 0.0, 66.0), north(86.0)),
             ("gorge", &all, vec3(0.0, 0.0, 90.0), north(153.0)),
         ],
@@ -556,6 +559,9 @@ fn reach_stops_at_the_island() {
         ("last pour from the balcony",vec3(0.,24.,13.828),V::Z,12.344),
         ("three casts",vec3(-25.,24.,0.),-V::X,13.),
         ("screen",vec3(-76.1,24.,18.),V::Z,11.5),
+        ("sea drive",vec3(-149.,44.,67.361),-V::X,11.83),
+        ("cold siphon",vec3(-181.264,50.214,77.555),V::Z,12.221),
+        ("hot siphon",vec3(-165.751,44.,89.793),-V::Z,12.217),
         ("steam",vec3(-144.02,44.,52.),-V::Z,11.71),
         ("brake",vec3(-135.,52.,-12.),-V::Z,11.56),
     ]);

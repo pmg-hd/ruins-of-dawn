@@ -695,6 +695,8 @@ pub enum Flag {
     // Append the two pass latches so earlier saves keep their ordinals.
     SnowShoe,
     SnowCable,
+    BrineRam,
+    SteamRam,
     // The storm wing, the pilgrims' entrance and the last guest of the observatory.
     PilgrimGate,
     DarkSun,
@@ -710,7 +712,7 @@ pub enum Flag {
     GrottoLamp,
 }
 impl Flag {
-    pub const ALL: [Flag; 494] = [
+    pub const ALL: [Flag; 496] = [
         Flag::ClearingWon,
         Flag::WestSeal,
         Flag::EastSeal,
@@ -1193,6 +1195,8 @@ impl Flag {
         Flag::MewsLoft,
         Flag::SnowShoe,
         Flag::SnowCable,
+        Flag::BrineRam,
+        Flag::SteamRam,
         Flag::PilgrimGate,
         Flag::DarkSun,
         Flag::DarkMoon,
@@ -1232,6 +1236,7 @@ impl Flag {
             f if f <= Flag::GateFruit1 => Chapter::Roots,
             Flag::MewsHoist | Flag::MewsSaddle | Flag::MewsLoft => Chapter::Keep,
             Flag::SnowShoe | Flag::SnowCable => Chapter::Pass,
+            Flag::BrineRam | Flag::SteamRam => Chapter::Basalt,
             f if f >= Flag::PilgrimGate => Chapter::Orrery,
             _ => Chapter::Harbour,
         }
@@ -1288,6 +1293,7 @@ impl Flag {
                 | Flag::BellRankOne | Flag::BellRankTwo | Flag::BellRankFour | Flag::BellRankEight | Flag::BellRankSixteen => u32::MAX,
             Flag::MewsHoist | Flag::MewsSaddle | Flag::MewsLoft => u32::MAX,
             Flag::SnowShoe | Flag::SnowCable => u32::MAX,
+            Flag::BrineRam | Flag::SteamRam => u32::MAX,
             Flag::PilgrimGate | Flag::DarkSun | Flag::DarkMoon | Flag::DarkStar | Flag::ObscuraOpen | Flag::RoseWon | Flag::VaneCord | Flag::VaneHook | Flag::GaleVane | Flag::SimurghFallen | Flag::SunCradle | Flag::GrottoLamp => u32::MAX,
             Flag::GuardSeat | Flag::StagPanel | Flag::ChoirStep | Flag::ShieldCrypt | Flag::WestHalf | Flag::BoarScreen | Flag::SpearRack | Flag::Belfry | Flag::EastHalf | Flag::BothWings | Flag::LinkWings | Flag::DeckWest | Flag::DeckEast | Flag::DeckNorth | Flag::BenchOne | Flag::RatchetDoor | Flag::BenchTwo | Flag::FalconPerch | Flag::IvoryRook => u32::MAX,
             Flag::JarVent | Flag::BathShutter | Flag::Towline | Flag::Diversion | Flag::FerryRudder | Flag::SchoolBell | Flag::ReserveFeed | Flag::VentClosed | Flag::MarketClosed | Flag::ArchFeed | Flag::AirLock | Flag::TailPin | Flag::PearlWeight | Flag::BeaconLatch | Flag::Compass => u32::MAX,
@@ -1585,6 +1591,8 @@ pub struct Level {
     pub triggers: Vec<TriggerDef>,
     pub encounters: Vec<Encounter>,
     pub conduits: Vec<Conduit>,
+    /// Foliage mesh in local space and the twig it grows from in the Court.
+    pub tree_crowns: Vec<(usize, Vec3)>,
     pub fires: Vec<Fire>,
     /// Steady lights: crystals, murals, shafts.
     pub lamps: Vec<PointLight>,

@@ -33,7 +33,7 @@ Options and checkpoints last until you quit. Your regular saves stay untouched. 
 | Sprint | Shift | Click left stick |
 | Slide tackle, lower over an edge, let go | C | Click right stick |
 | Dodge | Ctrl | B |
-| Interact, push, recover grip | E | X |
+| Interact, push, recover grip, take or leave cover | E | X |
 | Grapple | R or middle mouse | Y |
 | Aim / fire | Right / left mouse | LT / RT |
 | Combo, flying kick, counter | F or mouse X1 | RB |
@@ -63,6 +63,13 @@ lamp reflections, and High uses the scene for reflections and refraction on supp
 Tap in the air for one flying kick per jump. Slide on the ground, then jump or strike to follow through.
 Hold guard to block a frontal weapon strike or press just before impact to parry. A successful parry staggers the attacker.
 Tap melee when the counter prompt appears. Dodge gunfire, hazards and shockwaves.
+
+**Cover.** With enemies near, a wall, a crate or a corner offers cover. Press E there, or slide into it. Move along it, aim or fire to
+lean out, and push away from it to leave. Shots from the other side do not reach Kaia while she is down. Blows do. On touch the
+offer appears as a button and only where it is of use.
+
+**DualSense.** On a computer its triggers push back according to the weapon and its light shows Kaia's health. On a USB cable its
+speaker and its fine vibration join in. Turn it off under Options → Controls → DualSense effects.
 
 **Stamina.** Choose Hold (default), Toggle or Off under Options → Controls → Sprint. Sprinting, sliding and
 blocking share the gold bar. Lower your guard and ease off the sprint to recover. After exhaustion, wait for the

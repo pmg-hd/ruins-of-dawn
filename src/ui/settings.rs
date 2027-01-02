@@ -227,6 +227,8 @@ pub struct Settings {
     pub sensitivity: f32,
     pub invert_y: bool,
     pub sprint: SprintMode,
+    /// Triggers, light, sound and fine vibration of a DualSense.
+    pub dualsense: bool,
     pub touch: TouchLayout,
     pub touch_size: f32,
     pub touch_opacity: f32,
@@ -262,6 +264,7 @@ impl Default for Settings {
             sensitivity: 1.0,
             invert_y: false,
             sprint: SprintMode::Hold,
+            dualsense: true,
             touch: TouchLayout::default(),
             touch_size: 1.0,
             touch_opacity: 1.0,
@@ -353,6 +356,7 @@ impl Settings {
             "sensitivity": round(self.sensitivity),
             "invert_y": self.invert_y,
             "sprint": name_of(&SPRINT_MODES, self.sprint),
+            "dualsense": self.dualsense,
             "touch": name_of(&LAYOUTS, self.touch),
             "touch_size": round(self.touch_size),
             "touch_opacity": round(self.touch_opacity),
@@ -413,6 +417,7 @@ impl Settings {
         put(&mut self.sensitivity, s.number("sensitivity", SENSITIVITY));
         put(&mut self.invert_y, s.get("invert_y"));
         put(&mut self.sprint, s.named("sprint", &SPRINT_MODES));
+        put(&mut self.dualsense, s.get("dualsense"));
         put(&mut self.touch, s.named("touch", &LAYOUTS));
         put(&mut self.touch_size, s.number("touch_size", TOUCH_SIZE));
         put(
@@ -827,6 +832,7 @@ mod tests {
             subtitles: TextSize::Huge,
             sensitivity: 1.7,
             sprint: SprintMode::Toggle,
+            dualsense: false,
             invert_y: true,
             touch: TouchLayout::Full,
             touch_size: 1.2,

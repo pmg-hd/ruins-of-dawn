@@ -1,11 +1,12 @@
 """Finishing of sewn clothes: charts of cloth, pockets, straps, cuffs, fur and small hardware."""
 import numpy as np
+from scipy.ndimage import gaussian_filter, maximum_filter, minimum_filter
 
 import kaia_clothes as k
 import kaia_sew as w
 from kaia_clothes import SIDE, TAU, curve, s, smooth_normals, unit
 
-TWILL, WAX, METAL = k.TWILL, k.WAX, k.METAL
+TWILL, WAX, METAL, SKIN = k.TWILL, k.WAX, k.METAL, k.SKIN
 CLOTH, NYLON, WOOL, HIDE = 64, 120, 190, 250      # threads the shader weaves, see `fibres` in mesh.wgsl
 BOLT = 2048
 THREAD = 'a3a179'
@@ -157,9 +158,15 @@ class Finish:
             self.grid(name, part, face, np.broadcast_to(load[sel], (*part.shape[:2], load.shape[1])), width,
                       r=np.array((0., .07, .5, .96, 1., 1., 1.))*4, c=np.linspace(0, 4*(stop-start)/repeat, stop-start+1))
 
-    def bind(self, name, cloth, line, closed, step=11., smooth=6, **style):
-        """Binds one edge of a `FittedCloth`, as `Fitted.cut` left it."""
+    def bind(self, name, cloth, line, closed, step=11., smooth=6, below=None, **style):
+        """Binds one edge of a `FittedCloth`, as `Fitted.cut` left it, or its part `below` a height."""
         fit = cloth.fit
+        if below is not None:
+            keep = np.flatnonzero(fit.at(line)[0][:, 1] < below)
+            if len(keep) < len(line):
+                if len(keep) < 4:
+                    return
+                line, closed = line[keep[0]:keep[-1]+1], False
         p = fit.at(line)[0]
         d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])
         count = max(4, int(round(d[-1]/step)))
@@ -239,12 +246,13 @@ def noise(x, y, seed=0):
     return (np.sin(x*.031+seed)*np.sin(y*.043+seed*2.1) + .6*np.sin(x*.083-y*.061+seed*.7) + .4*np.sin(x*.017+y*.134+seed*1.3))/2
 
 
-def paint_cloth(base, seams, kind=CLOTH, areas=(), alpha=TWILL, seed=0., thread=THREAD):
-    """Dye with seams. Each seam: (distance function, position along, options), all in rows and columns."""
+def paint_cloth(base, seams, kind=CLOTH, areas=(), alpha=TWILL, seed=0., thread=THREAD, relief=None):
+    """Dye with seams. Each seam: (distance function, position along, options), all in rows and columns.
+    `relief` adds its own height, in millimetres."""
     def paint(r, c, mm):
         x, y = c*mm[0].mean(), r*mm[1].mean()
         colour = np.tile(k.rgb(base).astype('f8'), (*r.shape, 1))
-        height = np.zeros(r.shape)
+        height = np.zeros(r.shape) if relief is None else relief(r, c, mm)
         material, threads = np.full(r.shape, alpha, 'u1'), np.full(r.shape, kind, 'u1')
         for where, code, kind_, alpha_ in areas:
             f = where(r, c, mm)
@@ -529,11 +537,266 @@ def buckle(t, p, load, metal='8f9088', dark='2b2d2b'):
     t.case(p+(0, 0, 8), (17, 34, 5), load, '9c9d94', METAL, bevel=3)
 
 
+def drawcord(f, garment, at, strands, colour):
+    """A bow in front of the waistband. Its ends hang from `strands`."""
+    t = f.t
+    for side, name in SIDE:
+        p, n, load = garment.surf(name+'Hip').at(at, .75)
+        snap(t, p+n*3.4, n, load)
+        knot = np.array([[0, 0, 4], [-4, -3, 8], [-7, -6, 9], [4, -4, 10], [13, -9, 9], [15, -17, 7], [6, -14, 9], [-5, -7, 10],
+                         [-3, -18, 9], [0, -34, 7], [1, -54, 6], [2, -64+7*side, 6]])
+        path = p + knot*(side, 1, 1)
+        fine = np.linspace(0, len(path)-1, 34)
+        path = np.stack([np.interp(fine, np.arange(len(path)), path[:, i]) for i in range(3)], 1)
+        for _ in range(2):
+            path[1:-1] = (path[:-2]+2*path[1:-1]+path[2:])/4
+        loads = strands.hang(path, np.tile(load, (len(path), 1)))
+        t.cord(path, 2.1, loads, colour, TWILL, n=5, width=.3)
+        t.case(path[-1]-(0, 4, 0), (5.5, 13, 5.5), loads[-1], 'c9ced4', METAL, bevel=1.5)
+
+
+def pouch(t, colour, flap, clasp='d8bc7a'):
+    """On her left hip. The right one is kept clear for the pistol."""
+    p = np.array([139, 994, 52])
+    t.case(p, (92, 72, 50), 'hips', colour, angle=.78, bevel=10)
+    t.case(p+[16, 13, 17], (90, 33, 13), 'hips', colour, angle=.78, bevel=5)
+    t.case(p+[20, -2, 21], (20, 22, 8), 'hips', flap, angle=.78)
+    t.case(p+[24, 1, 24], (8, 8, 4), 'hips', clasp, METAL, angle=.78)
+
+
+def socks(t, colour):
+    for side, name in SIDE:
+        t.turned((47*side, 0, -34), [(151, 24, 30), (155, 30, 36), (173, 30, 36), (176, 26, 31)], name+'LowerLeg', colour, n=16)
+
+
+def hug(path, n, lift):
+    """Evens out a ring around her, without cutting into what sticks out."""
+    soft = loop_smooth(path, 3)
+    return soft + n*(np.maximum(0, ((path-soft)*n).sum(1))+lift)[:, None]
+
+
+def leg_ring(f, tile, side, y, span, lift=2.6, drop=0., repeat=9, width=.5):
+    """A strap around her bare thigh."""
+    from kaia_patterns import leg_axis
+    cx, cz = leg_axis(y)
+    path, loads = [], []
+    for a in np.linspace(0, TAU, 37):
+        d = np.array((np.sin(a), 1e-6, np.cos(a)))
+        p, load = f.t.cast((side*cx, y+drop*np.cos(a), cz), d, trunk=False, side=side)
+        path.append(p)
+        loads.append(load)
+    path, loads = np.array(path), np.array(loads)
+    n = unit((path-(side*cx, y, cz))*(1, 0, 1))
+    path = hug(path, n, 0)
+    f.strip(tile, path+n*lift, n, loads, span, repeat, lift=(-5, 1.4, 1.9, 1.9, 1.4, -5), width=width)
+
+
 def case_straps(f, leg, cut, heights=((797, 27), (744, 20)), tile='strap', crotch=880.):
     """Straps that hold the case on her thigh."""
     for y, span in heights:
         p, n, load = leg.at((y-cut.hem)/(crotch-cut.hem)*(cut.rows-1), np.arange(leg.p.shape[1]*1.))
         f.strip(tile, loop_smooth(p, 1)+n*2.2, n, load, span, 12)
+
+
+def turn_up(f, tube, at, width, tile, lift=2.5, repeat=9, axis=None, columns=28):
+    """The end of a sleeve or leg, folded back on the outside. `at` is the row where it starts, `width` in mm."""
+    cols = np.linspace(0, tube.p.shape[1]-1, columns)
+    p, n, load = tube.at(np.full(columns, at), cols)
+    q = tube.at(np.full(columns, at+(2.5 if at < len(tube.p)/2 else -2.5)), cols)[0]
+    up = unit((q-p)[:-1].mean(0)) if axis is None else np.asarray(axis, 'f8')
+    mid = p[:-1].mean(0)
+    flat = p - mid
+    flat -= np.outer(flat @ up, up)
+    size = np.linalg.norm(flat, axis=1, keepdims=True)
+    # Two layers of cloth are stiff: a rounder tube than the one below.
+    far = loop_smooth(size*.5 + size.max()*.5, 3)
+    out = unit(flat)
+    wave = np.sin(np.linspace(0, TAU*3, columns))[:, None]*.9
+    ring = lambda h, d: mid + out*(far+d) + up*h
+    rows = [ring(3, -5.), ring(-1.5, -2.5), ring(-2., lift), ring(width*.3, lift+1.6+wave), ring(width*.75, lift+2.6-wave),
+            ring(width, lift+2.), ring(width+.8, lift-.4), ring(width-3, lift-5)]
+    face = [-out, -out-up, out-up, out, out, out+up*.6, up, up-out*.2]
+    v = np.array((0, .03, .07, .3, .75, .94, .99, 1.))*4
+    for start in range(0, columns-1, repeat):
+        sel = slice(start, min(columns-1, start+repeat)+1)
+        part = np.array([r[sel] for r in rows])
+        f.grid(tile, part, np.array([np.broadcast_to(e, p.shape)[sel] for e in face]), np.broadcast_to(load[sel], (*part.shape[:2], load.shape[1])), .5,
+               r=4-v, c=np.linspace(0, 4*(part.shape[1]-1)/repeat, part.shape[1]))
+
+
+def neckline(garment, first):
+    """The edge a collar is sewn to, from her right front over the nape to the left: points and weights.
+    `first` is the row of the front panels where it starts."""
+    halves = []
+    for name in ('right', 'left'):
+        a, b = garment.surf(name+'Front'), garment.surf(name+'Back')
+        halves.append([np.vstack([u[first:, 0], v[-1, 1:]]) for u, v in ((a.p, b.p), (a.w, b.w))])
+    (p, load), (q, more) = halves
+    return np.vstack([p, q[-2::-1]]), np.vstack([load, more[-2::-1]])
+
+
+def collar(f, tile, path, load, rise, fall=0., points=12., count=33, lean=.12, repeat=8, over=None):
+    """Stands along `path`. With `fall` it folds and lies on the garment `over`, longer at its `points`."""
+    d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))])
+    at = np.linspace(0, d[-1], count)
+    read = lambda v: np.stack([np.interp(at, d, v[:, i]) for i in range(v.shape[1])], 1)
+    p, load = read(path), read(load)
+    for _ in range(3):
+        p[1:-1] = (p[:-2]+2*p[1:-1]+p[2:])/4
+    out = unit((p-(0, 0, -14.))*(1, 0, 1))
+    up = np.array([0, 1., 0])
+    end = abs(np.linspace(-1, 1, count))[:, None]**6
+    rows = [p-up*4+out*1.5, p+up*rise*.5-out*rise*lean*.5, p+up*rise-out*rise*lean]
+    face = [out, out, out]
+    if fall:
+        top = rows[-1]
+        drop = fall + points*end
+        rows += [top+up*2.5+out*3, top+out*6-up*1]
+        laid = [top+out*(6+drop*.7*e)-up*drop*.72*e for e in (.5, 1.)]
+        body = w.Body(over.q, over.fine_n, 3.)
+        for q in laid:
+            for _ in range(20):
+                i = body.tree.query(q)[1]
+                q += body.n[i]*(np.maximum(0, 3.5-((q-body.p[i])*body.n[i]).sum(1))*.6)[:, None]
+            q[1:-1] = (q[:-2]+2*q[1:-1]+q[2:])/4
+        rows += [*laid, laid[1]-up*2.5-out, laid[0]-up*2.]
+        face = [-out, -out, -out+up*.5, up, out+up*.6, out+up*.3, out, -up, -out]
+        v = np.array((0, .1, .2, .25, .3, .62, .97, 1., 1.))*4
+    else:
+        rows += [top_ for top_ in (rows[-1]+up*2-out*1.6, rows[-1]-out*3.2, rows[1]-out*3, rows[0]-out*3)]
+        face += [up, -out, -out, -out]
+        v = np.array((0, .5, .95, 1., .95, .5, 0))*4
+    for start in range(0, count-1, repeat):
+        sel = slice(start, min(count-1, start+repeat)+1)
+        part = np.array([r[sel] for r in rows])
+        f.grid(tile, part, np.array([np.broadcast_to(e, p.shape)[sel] for e in face]),
+               np.broadcast_to(load[sel], (*part.shape[:2], load.shape[1])), .5, r=v, c=np.linspace(0, 4*(part.shape[1]-1)/repeat, part.shape[1]))
+    return np.array(rows), out
+
+
+def laces(t, colour, count=4):
+    """Crossed over the vamp, which they follow when the toes bend."""
+    for side, _ in SIDE:
+        for i in range(count):
+            for sign in (1, -1):
+                points, weights = [], []
+                for q in (-1, 0, 1):
+                    p, load = t.cast((side*46 + sign*16*q, 65 + i*15 + q*5, -112), (0, 0, 1), trunk=False)
+                    points.append(p+[0, 0, 2.5 + .5*sign])
+                    weights.append(load)
+                t.cord(points, 2., np.array(weights), colour, TWILL, n=4, width=.25)
+
+
+def waist(t, m, low, high, legs):
+    """Her bare waist between two garments. The scan has the folds of its old belt there.
+
+    Trousers hide her from `low` down to `legs`."""
+    from kaia_patterns import rays
+    h = t.pos[t.form.tri, 1]
+    t.covered |= (h.min(1) > legs) & (h.max(1) < low+10) & (t.form.arm[t.form.tri].max(1) < .3)
+    ys, angles = np.sort(np.concatenate([np.linspace(low, high, 17), np.arange(1045, 1068, 3.7)])), np.linspace(0, TAU, 49)
+    d = np.column_stack([np.sin(angles[:-1]), np.zeros(48)+1e-5, np.cos(angles[:-1])])
+    tri = m.tri[m.form.arm[m.tri].max(1) < .3]
+    wide = np.linspace(low-36, high+24, 30)
+    r = np.array([rays(m.p, tri, np.tile((0., y, 11.), (48, 1)), d, first=False, far=230.) for y in wide])
+    # She leans a little. Even sides show better, but never outside the garments.
+    r = np.minimum(r, (r+r[:, (-np.arange(48)) % 48])/2)
+    around = lambda f: f(np.hstack([r]*3))[:, 48:96]
+    r = around(lambda g: maximum_filter(minimum_filter(g, (7, 7), mode='nearest'), (7, 7), mode='nearest'))
+    r = around(lambda g: gaussian_filter(g, (2.6, 1.6), mode='nearest'))
+    r = np.array([np.interp(ys, wide, c) for c in r.T]).T
+    # Finer around the navel.
+    a = np.sort(np.concatenate([np.arange(-20, 21)*TAU/48, *(np.array((.018, .036, .056, .08))*e for e in (-1, 1)), np.arange(21, 28)*TAU/48]))
+    r = np.array([np.interp(a % TAU, angles, np.append(c, c[0])) for c in r])
+    a = (a+np.pi) % TAU - np.pi
+    x = np.sin(a)*r
+    y = ys[:, None]
+    front = s(1.2, .8, abs(a))
+    # The midline, the navel, and the furrow of the back.
+    r = r - front*(1.5*s(13, 0, abs(x))*s(1030, 1050, y) + 6.*np.exp(-(x/4.)**2-((y-1056)/7.5)**2))
+    r = r - 3.*s(20, 0, abs(x))*s(2.2, 2.6, abs(a))
+    # Under both hems it makes room.
+    r = r - 8*s(high-38, high-20, y) - 6*s(low+26, low+10, y)
+    p = np.stack([np.sin(a)*r, np.broadcast_to(y, r.shape), 11+np.cos(a)*r], -1)
+    load = w.borrow(p.reshape(-1, 3), m.p, m.form.weights).reshape(*r.shape, -1)
+    load = gaussian_filter(load, (1., 1.5, 0), mode=('nearest', 'wrap', 'nearest'))
+    load = np.where(load < .004, 0, load)
+    load /= load.sum(-1, keepdims=True)
+    t.grid(p, load, 'ffceb4', SKIN, outward=p*(1, 0, 1), width=.5)
+
+
+def shoulder(f, m, top, cloth, trim, neck, arm, ease=3.6):
+    """Both straps of a sleeveless top, over the ridge that a tube around her body cannot reach.
+
+    They go on from the edges that the rules `neck` and `arm` cut into `top`."""
+    from kaia_patterns import rays
+    along = np.linspace(-.07, 1.07, 17)
+    tri = m.tri[m.form.arm[m.tri].mean(1) < .75]
+    rows, half = top.fit.p[:, :, 1].mean(1), top.fit.p.shape[1]//2
+
+    def tube(x, y, front):
+        i = int(np.searchsorted(rows, y))
+        q = top.fit.p[i-1]+(top.fit.p[i]-top.fit.p[i-1])*(y-rows[i-1])/(rows[i]-rows[i-1])
+        q = q[abs((top.fit.angles+np.pi) % TAU-np.pi) < np.pi/2] if front else q[half//2:half*3//2+1]
+        i = np.argsort(q[:, 0])
+        return np.interp(x, q[i, 0], q[i, 2])
+    for side, _ in SIDE:
+        d = np.column_stack([0*along+1e-5, np.sin(np.pi*along), np.cos(np.pi*along)])
+        reach = lambda x: gaussian_filter(np.array([rays(m.p, tri, np.column_stack([v, 0*v+1344, 0*v-14]), d, far=95.) for v in x]), (1., 1.), mode='nearest')
+        a, b = np.full(17, 55.), np.full(17, 85.)
+        u = np.linspace(30, 130, 401)
+        for _ in range(3):
+            high = reach(side*np.array([a, b]))
+            for edge, rule, r, first in ((a, neck, high[0], True), (b, arm, high[1], False)):
+                y, z = np.minimum(1344+d[:, 1]*r, 1374), -14+d[:, 2]*r
+                inside = np.array([top.fit.rules[rule](u, h, e, 0.)*np.ones(401) > 0 for h, e in zip(y, z)])
+                edge[:] = u[inside.argmax(1)] if first else u[400-inside[:, ::-1].argmax(1)]
+                edge[1:-1] = gaussian_filter(edge, 1.2, mode='nearest')[1:-1]
+        x = side*(a+1+(b-a-2)*np.linspace(0, 1, 7)[:, None])
+        r = reach(x) + ease
+        p = np.stack([x, 1344+d[:, 1]*r, -14+d[:, 2]*r], -1)
+        # Both ends lie on the cloth they are sewn to.
+        for front, order in ((True, range(8)), (False, range(16, 8, -1))):
+            for j in order:
+                y = p[:, j, 1].mean()
+                if y < 1355:
+                    last, gap = j, tube(p[:, j, 0], y, front) + (.8 if front else -.8) - p[:, j, 2]
+                p[:, j, 2] += gap*s(6, 0, abs(j-last))
+        n = np.cross(np.gradient(p, axis=0), np.gradient(p, axis=1))
+        n = unit(n*np.sign((n*d).sum(-1, keepdims=True)))
+        load = gaussian_filter(w.borrow(p.reshape(-1, 3), m.p, m.form.weights).reshape(*r.shape, -1), (1., 1., 0), mode='nearest')
+        load[load < .004] = 0
+        load /= load.sum(-1, keepdims=True)
+        for i in (0, 8):
+            f.grid(cloth, p[:, i:i+9], n[:, i:i+9], load[:, i:i+9], .4)
+        for e, i in ((0, 1), (-1, -2)):
+            f.strip(trim, p[e]+unit(p[i]-p[e])*2.5+n[e]*.4, n[e], load[e], 9., 9, lift=(-2.4, .9, 1.3, 1.3, .9, -2.4))
+
+
+def shoe_top(f, tile, low=97., high=121.):
+    """The padded edge of a low shoe."""
+    for side, _ in SIDE:
+        rows, loads = [], []
+        for y in (low, (low+high)/2, high):
+            hits = [f.t.cast((47*side, y, -34), (np.sin(a), 1e-5, np.cos(a)), trunk=False, side=side) for a in np.linspace(0, TAU, 33)]
+            rows.append(loop_smooth(np.array([p for p, _ in hits]), 2))
+            loads.append([load for _, load in hits])
+        (a, b, c), (la, lb, lc) = rows, np.array(loads)
+        out = unit((b-(47*side, 0, -34))*(1, 0, 1))
+        p = np.array([a-out*.6, a+out*2.2+(0, 2, 0), b+out*3.2, c+out*2.4-(0, 2, 0), c+out*.4+(0, 1, 0), c-out*6-(0, 2, 0)])
+        load = np.array([la, la, lb, lc, lc, lc])
+        for i in range(0, 32, 8):
+            part = p[:, i:i+9]
+            f.grid(tile, part, np.broadcast_to(out[i:i+9], part.shape), load[:, i:i+9], .45)
+
+
+def watch(t, strap, face):
+    """On her left wrist, where it covers the seam between arm and hand."""
+    bone = 'leftLowerArm'
+    t.turned((0, 1339, 13), [(500, 15, 23), (502, 20, 28), (532, 20, 28), (534, 15, 23)], bone, strap, WAX, axis=0)
+    t.turned((517, 1359, 13), [(-4, 17, 17), (4, 18, 18), (7, 17, 17), (8, 0, 0)], bone, '919699', METAL, n=16)
+    t.turned((517, 1367, 13), [(-1, 14, 14), (0, 14, 14), (1, 0, 0)], bone, face, METAL, n=16)
+    t.cord([(511, 1368.6, 17), (517, 1368.6, 13), (517, 1368.6, 4)], 1., bone, k.INK, n=4)
 
 
 class FittedCloth:
@@ -558,25 +821,53 @@ class FittedCloth:
         return read
 
 
-def conceal(t, m, layers, shoes=236.):
+def conceal(t, m, layers, shoes=236., bare=False, seen=None, midriff=None, cut=None):
     """Leaves out what nobody sees: her body under the clothes and clothes under others.
 
     `layers` from the innermost to the outermost, each with how far from an edge one can look under it.
-    Nothing below `shoes` is left out."""
+    A third value hides what hangs just below a hem as well. `seen(x, y, z)` marks skin that always stays.
+    `cut`: the `Fitted` whose whole inside goes, folds of the old clothes included.
+    `midriff`: heights between which `waist` takes the place of her scanned body.
+    Nothing below `shoes` is left out. `bare`: her wrists show, without the flare of the gloves."""
     import kaia_patterns as pat
     form = t.form
     t.pos = np.where((t.pos[:, 1] < 245)[:, None] & (form.pos[:, 1:2]*1000 < 245), t.pos, m.p)
+    if bare:
+        x, y, z = t.pos.T
+        u = abs(x)
+        size = np.hypot((y-1339.5)/curve(u, (484, 18), (512, 14)), (z-13)/curve(u, (484, 25), (512, 22)))
+        f = 1 + (1/np.maximum(size, 1)-1)*s(484, 500, u)*(form.arm > .5)
+        # Room for the choker.
+        g = 1 - .05*s(1362, 1376, y)*s(1416, 1404, y)*s(75, 60, u)
+        t.pos = np.column_stack([x*g, 1339.5+(y-1339.5)*f, 13+(z-13)*f - (z+14)*(1-g)])
     t.norm = smooth_normals(t.pos, form.tri)
-    shells = [(g.shell(), margin) for g, margin in layers]
+    t.lo, t.hi = t.pos[form.tri].min(1), t.pos[form.tri].max(1)
+    shells = [(g.shell(), margin) for g, *margin in layers]
     under = np.zeros(len(t.pos), bool)
     for (p, n, rim), margin in shells:
-        under |= pat.beneath(t.pos, p, n, rim, margin)
+        under |= pat.beneath(t.pos, p, n, rim, *margin)
     under &= form.pos[:, 1]*1000 > shoes
+    if cut is not None:
+        x, y, z = t.pos.T
+        inside = np.min([rule(x, y, z, np.arctan2(x, z)) for rule in cut.rules], axis=0)
+        under |= (y > cut.low+15) & (y < 1330) & (inside > 14) & (form.arm < np.where(y < 1228, .7, .3))
+    if seen is not None:
+        under &= ~seen(*t.pos.T)
     t.covered = under[form.tri].all(1)
+    if cut is not None:
+        # Folds of the armpit that hang below the armhole.
+        x, y, _ = np.moveaxis(t.pos[form.tri], -1, 0)
+        t.covered |= (inside[form.tri] > 2).all(1) & (abs(x).min(1) > 82) & (y.min(1) > 1175) & (y.max(1) < 1264)
+        # What is left behind the edge goes deeper, so that it stays there when she bends her arm.
+        x, y, _ = t.pos.T
+        t.pos = t.pos - t.norm*(6*s(0, 9, inside)*s(60, 80, abs(x))*s(1175, 1190, y)*s(1320, 1290, y))[:, None]
+    if midriff:
+        y = t.pos[form.tri, 1]
+        t.covered |= (y > midriff[0]+4).all(1) & (y < midriff[1]-2).all(1) & (form.arm[form.tri].max(1) < .3)
     gone = np.ones(len(t.pos), bool)
     gone[form.tri[~t.covered]] = False
     t.pos[gone] = form.pos[gone]*1000
-    for i, (g, _) in enumerate(layers):
+    for i, (g, *_) in enumerate(layers):
         g.gone = np.zeros(len(g.p), bool)
         for (p, n, rim), margin in shells[i+1:]:
-            g.gone |= pat.beneath(g.p, p, n, rim, margin, 40., 6.)
+            g.gone |= pat.beneath(g.p, p, n, rim, *margin, deep=40., skin=6.)

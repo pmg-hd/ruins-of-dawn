@@ -652,7 +652,7 @@ pub fn run(o: Options) -> Result<(), String> {
             match q {
                 Request::Exit => break 'main,
                 Request::Travel(to) => next = Some(to),
-                Request::Rumble(s, t) => input.rumble(s, t),
+                Request::Rumble(s, t) => if !audio.rumble(s, t) { input.rumble(s, t) },
                 Request::Video(v) => {
                     if !ANDROID { window.set_fullscreen(v.fullscreen) }
                     gpu.set_vsync(v.vsync);
@@ -660,11 +660,15 @@ pub fn run(o: Options) -> Result<(), String> {
                 }
             }
         }
+        let special = !ANDROID && g.ui.settings().dualsense;
+        audio.gamepad(special && input.wired_dualsense(), input.plays_with_pad());
+        input.feel(g.feel().filter(|_| special), audio.on_gamepad());
         g.fit_clothes(&gpu,&mut r);
         if !ANDROID && language != i18n::current() {
             let _ = window.sdl.set_title(t("game.title"));
         }
         if let Some(to) = next {
+            input.feel(None, audio.on_gamepad());
             // The old level goes first: a phone has no room for two.
             let (settings, trip) = (g.ui.settings().clone(), g.trip.take());
             let flight = if matches!(trip, Some(Trip::Expedition { .. })) {
@@ -714,6 +718,7 @@ pub fn run(o: Options) -> Result<(), String> {
         if o.frames.is_some_and(|f| n >= f) { break }
     }
     log(&format!("frames: {n}"));
+    input.let_go();
     if !ANDROID { g.ui.set_window(Some(window.placement())) }
     gpu.drop_surface();
     if ANDROID {

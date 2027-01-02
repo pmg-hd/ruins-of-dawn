@@ -63,6 +63,11 @@ fn bridge(b: &mut Builder) {
     let z = (RIM + OTHER) * 0.5;
     let h = (OTHER - RIM) * 0.5;
     let mut m = Model::new();
+    // The scuffed boards have open seams. A single timber sole rides
+    // under all eight, including the narrow strip outside the brass rails.
+    let sole = buf(&mut m, Mat::Wood);
+    sole.tint = vec3(0.283, 0.147, 0.081);
+    sole.bevel_box(Frame3::at(-Y * 0.168), vec3(1.929, 0.067, h - 0.019), 0.013);
     for j in 0..8 {
         let t = (j as f32 - 3.5) * h * 0.25;
         let g = buf(&mut m, Mat::Wood);
@@ -101,7 +106,7 @@ fn bridge(b: &mut Builder) {
         MarketClosed,
     );
     street::ladder(b, vec3(POST, LOFT, OTHER - 0.066), -Z, 4.433, 1.391);
-    b.leg(Move::Jump, a + Z * 0.161, a.with_z(RIM - 0.174));
+    b.leg(Move::Jump, a + Z * 0.079, a.with_z(RIM - 0.083));
 }
 
 fn gallery(b: &mut Builder) {

@@ -1,0 +1,62 @@
+{
+  "id": "court",
+  "chapter": "court",
+  "secrets": [
+    "Drying terrace over the east walk",
+    "Hanging shelves in the west vault",
+    "Ledge in the east wing",
+    "Roof of the west tower",
+    "Sunken niche in the cistern"
+  ],
+  "review": {
+    "test": "bot_court_voyage",
+    "water": [
+      "columns",
+      "pendulum",
+      "canal",
+      "clockpit",
+      "clockguard",
+      "weight",
+      "landingguard",
+      "roots",
+      "crown",
+      "bridge",
+      "orchid",
+      "hilts"
+    ],
+    "turns": [
+      "plinth",
+      "teeth",
+      "east",
+      "hop",
+      "rise",
+      "wing",
+      "silk",
+      "ledgers",
+      "coffer",
+      "below"
+    ],
+    "sun_turns": {
+      "1": [
+        "below",
+        "tunnel",
+        "well",
+        "front",
+        "fall"
+      ]
+    },
+    "gate_test": "reach_stops_at_the_gates_of_the_desert",
+    "mechanics": [
+      "bot_solves_the_court",
+      "bot_court_waterworks"
+    ],
+    "contracts": [
+      "every_pit_has_a_way_out",
+      "the_root_watch_covers_the_galleries",
+      "only_the_high_seal_lowers_the_return_stair",
+      "clockwork::tests::",
+      "court::bloom::tests::"
+    ],
+    "reduced_motion": true
+  }
+}

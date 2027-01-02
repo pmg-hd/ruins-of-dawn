@@ -2,26 +2,27 @@
 
 A route is a reproducible test through the real movement, combat and interaction systems. Keep it next to the level sheet. Name shots after places or actions so that they still work when the approach takes a few extra seconds. [Marenza](02.txt) is the first example. The [runner](../../../src/game/voyage.rs) is compiled for tests only.
 
-## Edition 2 controller runs
+## Expedition controller runs
 
 On desktop, run `cargo test --locked --lib bot_canopy_voyage -- --ignored --nocapture` with the test names below. The default run skips the suns. Set `SUNS` to the value in the last column to collect every sun before leaving. Each test checks the total, the clear stamp and the return to the atlas.
 
 | Sheet | Test | Route coverage | All suns |
 |---|---|---|---|
-| [01](01.txt) | `bot_canopy_voyage` | The mill opens first. SUNS=1 reverses the feeders and tests the one-sided distributor. SUNS=2 jumps to the mill sun and rides the crown basket down and back. MISS=1 recovers from the swing and the bamboo net. | 2 |
-| [02](02.txt) | `bot_marenza_voyage` | Heron gates, cargo lock, sail, swift, chimes, pipes, cable basket, casting bell, tide dial, captain, page and departure. | 3 |
-| [03](03.txt) | `bot_noon_voyage` | Crane, jackal court, needle, balance, reservoirs and eclipse. Return from the barque for the shelf and niche. | 2 |
-| [04](04.txt) | `bot_pass_voyage` | The hot spring comes first on the sheltered route. SUNS=1 starts at the loom. SUNS=2 returns on the cable with the chime and makes a round trip to the ice shelf. MISS=1 recovers after the broken span and a missed swing. | 2 |
-| [05](05.txt) | `bot_lagoon_voyage` | Trade fish, shift two caissons, play the missing note, lower customs and answer the whale. SUNS=1 reverses mistakes on the sign, the shells, the valves and the pearl. SUNS=2 takes the broken roof and the drain, doubles back to the mill and opens the beacon return. MISS=1 recovers at the tow line and the breakwater. | 2 |
-| [06](06.txt) | `bot_mine_voyage` | Weigh the skips, build the key and the rake, read the reflected signal and ride the locomotive into the tunnel. | 2 |
-| [07](07.txt) | `bot_keep_voyage` | Solve the two houses in either order. Bring the oak bridge to the north stop, release the trolley and seat the rook on two crowns. MISS=1 tests the lower landing. | 2 |
-| [08](08.txt) | `bot_basalt_voyage` | Balance brine and hammer, cast the crossings, restore the shutters and ride out with the lens. SUNS=1 goes to the hammer first. SUNS=2 explores the shelf behind the spray and the cold cleft beside the comb. MISS=1 drops to the dyke. | 2 |
+| [01](01.txt) | `bot_canopy_voyage` | Work the press, swim into the kingfisher basin and climb back above the mill. SUNS=1 reverses the feeders. SUNS=2 takes the crown basket both ways. MISS=1 recovers at the rope and bamboo net. | 2 |
+| [02](02.txt) | `bot_marenza_voyage` | Test the heron gates and cargo lock, take the ropewalk, approach customs unseen and lower the foundry shield. Follow the bell, tide dial and captain to the ship. | 3 |
+| [03](03.txt) | `bot_noon_voyage` | Reach the nilometer, move the shrine weights and cross the rigging. Try the heavy lid, surface at the statue and return from the barque to the niche. | 2 |
+| [04](04.txt) | `bot_pass_voyage` | Approach the salt pans from the hoist, cross the ravine by the winch and choose the guarded flank or the ridge. MISS=1 swims out at the drainage stair. SUNS=2 takes the cable back to the ice shelf. | 2 |
+| [05](05.txt) | `bot_lagoon_voyage` | Slip past the porters, cross the sail loft and link the submerged duct to the air valves. SUNS=1 tries wrong answers. SUNS=2 takes the broken roof and doubles back to the mill. | 2 |
+| [06](06.txt) | `bot_mine_voyage` | Pull the counterweight clear of the washery, reach the signal box and brake from the ravine, then take the train out. The return tour visits the signal box first. | 2 |
+| [07](07.txt) | `bot_keep_voyage` | Send a tower to a blind corner, cross the torn curtain wall and approach the postern under cover. Try both house orders and the broken bay in both directions. MISS=1 drops to the yard. | 2 |
+| [08](08.txt) | `bot_basalt_voyage` | Dive below the pier, turn the brine and hammer feeds, open the shutters and take the lens out. SUNS=1 reverses the trade order. SUNS=2 returns by the cold cleft. MISS=1 tests the lower dyke. | 2 |
 | [09](09.txt) | `bot_orrery_voyage` | Direct crosses the loom unseen, swings on the clock shafts and traverses the high dial. SUNS=1 takes the guard aisles, west intake and gallery climbs. SUNS=2 escapes the dial via the lower chamber. Both reverse the transfer sequence. SUNS=3 adds the grotto behind the cistern and SUNS=4 the cage on the storm path. Every run goes through the tunnel, the peak, its three waves and the Simurgh. MISS=1 drops from the lens bracket, the roof, the moving car and the first disk. Recover on foot and call the car back. | 4 |
-| [10](10.txt) | `bot_roots_voyage` | Two services release the brake. SUNS=1 visits the well niche. SUNS=2 rides back after the flood for the orchard and the globe. MISS=1 recovers on the broken stair. | 2 |
+| [10](10.txt) | `bot_roots_voyage` | Choose two services for the brake. Cross the forecourt in sight of the archer or take the low channel. Test all three service pairs, the orchard return and the late visit to the globe. | 2 |
+| [Court](court.txt) | `bot_court_voyage` | Climb to the drying terrace and cross the archive above the tiles. Take the seed across the root hall. SUNS=1 to 3 enter the deep flow first and pass two patrols undetected. The five-sun replay dives beneath the shell and follows the service duct. | 5 |
 
-The new gardens and pass use the plan's sector anchors and gated links. The bridges, intakes and hoists use shared moving spans and controls. The necropolis links its chambers with the aqueduct, the lotus garden and the cistern below the pyramid. The design sheets remain the reference for bespoke machinery, wildlife and final art. These scripted runs exercise known solutions. Record timing, route discovery and landmark recall from first-time players separately under [QA](../qa/README.md).
+The campaign graph checks the large connections between sectors. The controller runs exercise known solutions in the built levels. Record timing, route discovery and landmark recall from first-time players separately under [QA](../qa/README.md).
 
-In the mine, `SUNS=0` rides the freight car through to its buffer. `SUNS=1` takes the signal branch first, tries both forks at the halt, recalls both failed tubs, brakes by hand and tests the pair of inspection lifts in both directions (742.8 s with one sun). It returns via the high service stair. `SUNS=2` tries a wrong signal, ducks under the low beam on the walking trestle and jumps to the crystal shrine. Both detours visit the hopper, surface under the drained hood and test a bad weighing. The recovery run drops into the skip pit and climbs out before the crossing. All three routes try the loose cable, trip the jaw, align the gauge and leave on the steam engine.
+In the mine, `SUNS=0` rides the freight car through to its buffer. `SUNS=1` takes the signal branch first, tries both forks at the halt, recalls both failed tubs, brakes by hand and tests the pair of inspection lifts in both directions (785.4 s with one sun). It returns via the high service stair. `SUNS=2` tries a wrong signal, ducks under the low beam on the walking trestle and jumps to the crystal shrine. Both detours visit the hopper, surface under the drained hood and test a bad weighing. The recovery run drops into the skip pit and climbs out before the crossing. All three routes try the loose cable, trip the jaw, align the gauge and leave on the steam engine.
 
 ### Desktop replay results
 
@@ -29,16 +30,17 @@ The Windows controller runs below finished with zero deaths. Times are simulatio
 
 | Sheet | No suns | All suns | Longest dive across both runs |
 |---|---:|---:|---:|
-| 01 | 413.2 | 472.6 | 6.9 |
-| 02 | 642.1 | 853.3 | 4.9 |
-| 03 | 577.7 | 697.9 | 7.3 |
-| 04 | 436.1 | 569.4 | 7.6 |
-| 05 | 500.0 | 699.5 | 9.2 |
-| 06 | 492.8 | 659.5 | 11.2 |
-| 07 | 539.7 | 603.4 | 8.7 |
-| 08 | 687.9 | 796.4 | 7.9 |
+| 01 | 468.1 | 532.0 | 6.9 |
+| 02 | 676.0 | 888.8 | 4.9 |
+| 03 | 637.1 | 771.3 | 7.3 |
+| 04 | 542.1 | 657.3 | 7.6 |
+| 05 | 560.6 | 750.3 | 9.2 |
+| 06 | 567.9 | 717.8 | 11.2 |
+| 07 | 661.2 | 819.6 | 8.7 |
+| 08 | 730.3 | 817.3 | 10.5 |
 | 09 | 708.8 | 842.6 | 8.3 |
 | 10 | 608.5 | 1036.3 | 12.9 |
+| Court | 455.2 | 514.8 | 10.0 |
 
 ## Steps of a route
 
@@ -58,6 +60,8 @@ Besides walking, jumping and using things, a route can fight, aim and wait for t
 For a hands-on desktop run, use `cargo run --release -- --playtest harbour`. The game starts with a fresh expedition. Progress, rewards and settings stay in memory until exit, including travel and graphics device recovery. The pause heading identifies the temporary session. Use the normal atlas to keep progress.
 
 Run `python tools/check_level.py` for the abstract room and flag checks. Use `python tools/check_level.py 02 --play` for both a direct departure and a return for all three suns. Use `--full` instead for the intermediate totals, optional populations, missed bridge, camera sequences, walks, jumps, gates, water quality changes and frame costs. The runner compiles the locked release tests once. It writes logs and images to a new folder under `target/marenza`.
+
+Use `python tools/check_level.py court --full` for the [desert expedition](court.md). Watch the roof, the submerged turn and the two transfers above the canal. In the last room, compare the full scene with the skip on `MISS=1` and the fixed camera on `REDUCED=1`. The [house](home.txt) can be reviewed separately with `python tools/check_level.py home --full`. Its album fixtures do not affect campaign progress.
 
 For [The Sky in Pieces](09.txt), use `--playtest orrery` or `python tools/check_level.py 09 --full`. Compare Kaia and the far bank inside the moving mirror at `reflection`, the two gauges at `pour`, and the five inlaid symbols at `score`. The return trip also tests the rail car in both directions. At `ledge_net`, `winch_net` and `dial_net`, check for a clear climb back from below. `MISS=1` lets go of the roof to climb out of the repair cradle. Follow the last four jumps, the swing to the berth, and the flight with and without reduced motion. The run times below measure execution with all answers known.
 
@@ -139,7 +143,7 @@ The roof test sweeps release ticks 18 through 125 at −15°, 0° and +15°. It 
 
 Run `python tools/check_level.py 04 --full` for [The Thawing Choir](../levels/04.md). At `cloister` both branches should be recognisable. Check the four pipe ends at `kindle`, then read the same cloth marks from above and behind the shuttles. In the water, compare the two return dives and verify that each staggered lintel leaves a breath of air in the middle chamber. The empty cable car must return when called from the high side. At `call`, stop touching the controls until the crane banks. Repeat with reduced motion and check the silhouette against the glacier.
 
-In [the keep](07.txt), try the first blind corner at `jammed`. Trace the two lit crowns on the final board and watch the room turn after the last move. Compare the route under the pivot to the faster return through the crypt. The one-sun branch takes 622.0 seconds.
+In [the keep](07.txt), try the first blind corner at `jammed`. Trace the two lit crowns on the final board and watch the room turn after the last move. Compare the route under the pivot to the faster return through the crypt. The one-sun branch takes 763.4 seconds.
 
 On [Black Glass Island](08.txt), compare the first flame to the lowered screen, watch the feed change sides and check each new bridge from the previous bed. Try a return from below the cable. The inspection landing beneath the high approach must catch a fall without giving access to the mill side before the crossing opens. The hammer-first run dives for up to 8.5 seconds.
 

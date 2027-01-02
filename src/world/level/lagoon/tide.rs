@@ -307,7 +307,9 @@ impl Tide {
                         2.34,
                     );
                 } else {
-                    self.focus(F + vec3(0., 4.81, 9.14), F + vec3(0., 5.82, -2.6), 2.31);
+                    // Look up from the pool. At the height of the bell the
+                    // light on its lower rim hides the raised floats.
+                    self.focus(F + vec3(0., 4.74, 8.27), F + vec3(0., 3.32, -2.14), 2.31);
                 }
                 if f.contains(&VentClosed) && !f.contains(&MarketClosed) && f.contains(&ArchFeed) {
                     f.insert(AirLock);

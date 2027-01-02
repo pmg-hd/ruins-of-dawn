@@ -9,12 +9,12 @@ These eight original sheets describe seven playable outfits for the adult explor
 | [Winter](winter.png) · [with beanie](winter-beanie.png) | One insulated coat, trousers and snow boots. The hat version tucks the ponytail away and keeps the fringe. | Hood clearance, elbows, knees, goggles and the back of the neck |
 | [Casual](casual.png) | Olive jacket, white shirt, rolled denim, watch and canvas shoes | Seated pose, hip bend and holster clearance |
 | [Dive](dive.png) | Navy neoprene with blue inserts, front zip, wrist gauge and water shoes | Swim kick, dive, wall exit, reflected silhouette and drying in sunlight |
-| [Tracksuit](tracksuit.png) | Open ivory and navy hooded jacket, blue training top, striped joggers, waist pouch and trainers | Pull-ups, arm swings, boxing guard and pouch clearance in a deep crouch |
+| [Tracksuit](tracksuit.png) | Open ivory and navy hooded jacket, blue training top, striped joggers and trainers. In the game it has a ribbed stand collar and no hood or waist pouch | Pull-ups, arm swings, boxing guard and a deep crouch |
 | [Heavy rain](rain.png) | Red and orange waterproof shell, charcoal trousers, gloves, sealed pouches and boots | Hood under the ponytail, shoulder aim, bent knees, runoff on seams and the wet silhouette against dark foliage |
 
 ## Trying them in the game
 
-Open **Options → Kaia** from the title screen or during play. All seven alternatives are available from the start. Winter has a separate beanie switch. The player keeps their choice across chapters and saves. Playtest launches keep it for the current session. Clothing leaves air supply, traversal, stealth, weapons and collision unchanged.
+Use the wardrobe in Kaia's house, which opens after the prologue. All seven alternatives are available there from the first visit. Winter has a separate beanie switch. The player keeps their choice across chapters and saves. Playtest launches keep it for the current session. Clothing leaves air supply, traversal, stealth, weapons and collision unchanged.
 
 ## Fitting and preservation
 

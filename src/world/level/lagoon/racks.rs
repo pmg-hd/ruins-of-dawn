@@ -56,6 +56,45 @@ fn load(b: &mut Builder, p: Vec3, d: Vec3, h: f32, n: usize) {
     ring(b.buf(Mat::Marble, mid), mid + d * 0.029, d, 0.18, 0.033, 12);
 }
 
+// A missed step drops onto the harbour crew's staging. The only
+// ladder faces the departure quay. The low landing is a caulker's
+// float on two tarred pontoons, the upper ones hang from the piles.
+fn staging(b: &mut Builder, lip: Vec3, d: Vec3, span: f32, bed: f32, float: bool) {
+    let half = if float { 2.43 } else { 2.195 };
+    let a = lip.with_y(bed);
+    let c = a + d * span;
+    let side = Y.cross(d);
+    super::super::craft::sling(b, a - d * 0.14, c + d * 0.159, half);
+    street::ladder(b, lip, d, lip.y - bed, 1.13);
+    for k in [-1., 1.] {
+        let edge = side * (half - 0.151) * k;
+        if float {
+            let keel = (a + c) * 0.5 + d * 1.203 * k - Y * 0.666;
+            let left = keel - side * (half + 0.342);
+            let right = keel + side * (half + 0.342);
+            rod(b, Mat::Wood, left, right, 0.558, OIL);
+            for s in [-1., 1.] {
+                let p = keel + side * (half + 0.113) * s;
+                ring(b.buf(Mat::Trim, p), p, side, 0.576, 0.071, 14);
+            }
+        }
+        // Short oak cheeks keep the centre of the ladder clear and
+        // hold the hauling rings well out of the arc of a jump.
+        let sill = edge + Y * 0.152;
+        beam(b, a + sill, c + sill, 0.168, if float { LIME } else { OIL });
+        for (foot, bank) in [(a, -d), (c, d)] {
+            let p = foot + edge + Y * 0.265;
+            let eye = p.with_y(lip.y - 0.617) + bank * 0.341;
+            ring(b.buf(Mat::Gold, eye), eye, side, 0.202, 0.052, 11);
+            tube(b, p, eye, 0.073, Mat::Wood, OCHRE);
+            for j in 0..3 {
+                let q = p + Y * (j as f32 * 0.071);
+                rod(b, Mat::Cloth, q, q + Y * 0.065, 0.107, CANVAS);
+            }
+        }
+    }
+}
+
 // Stay in sight of the fish sign across the channel, but break the
 // sentry's line of sight as soon as the submerged hull opens up.
 fn porters(b: &mut Builder) {
@@ -66,17 +105,19 @@ fn porters(b: &mut Builder) {
     let first = vec3(-4.568, 2.061, -9.848);
     let far = vec3(-13.519, 2.103, -9.824);
     let lip = vec3(-15.507, 5.554, -9.823);
-    slab(b, first, 2.616, 2.286, 0.717, Mat::Wood);
-    slab(b, far, 2.902, 2.313, 0.804, Mat::Wood);
+    slab(b, first, 2.733, 2.286, 0.717, Mat::Wood);
+    slab(b, far, 3.015, 2.313, 0.804, Mat::Wood);
     slab(
         b,
-        vec3(-20.45, 5.554, -9.461),
-        4.854,
+        vec3(-20.716, 5.554, -9.461),
+        5.12,
         2.69,
         0.886,
         Mat::Wood,
     );
     street::ladder(b, lip, X, 3.452, 1.35);
+    staging(b, vec3(-7.316, first.y, -10.019), -X, 3.203, -3.265, true);
+    staging(b, vec3(-25.858, lip.y, -9.258), -X, 3.331, -0.661, false);
     for p in [
         first,
         far,
@@ -102,12 +143,12 @@ fn porters(b: &mut Builder) {
     b.item(Pickup::Medkit, vec3(-21.733, 6.093, -8.851));
     b.leg(
         Move::Jump,
-        vec3(-7.011, first.y, -10.662),
-        vec3(-10.871, far.y, -10.662),
+        vec3(-7.127, first.y, -10.662),
+        vec3(-10.676, far.y, -10.662),
     );
     b.leg(
         Move::Jump,
-        vec3(-25.119, lip.y, -8.479),
+        vec3(-25.658, lip.y, -8.479),
         vec3(-29.134, 5.5, -8.479),
     );
 }
@@ -120,12 +161,12 @@ pub(super) const BLEACH: Vec3 = vec3(29., 8., 16.);
 fn terrace(b: &mut Builder) {
     let deck = BLEACH + Y * 0.144;
     let rinse = vec3(30.012, 3.497, 22.081);
-    slab(b, deck, 3.819, 4.847, 0.432, Mat::Paving);
+    slab(b, deck + Z * 0.303, 3.819, 5.15, 0.432, Mat::Paving);
     slab(b, rinse, 4.286, 2.849, 17.861, Mat::StoneDeep);
-    let lip = vec3(30.173, deck.y, 20.913);
+    let lip = vec3(30.173, deck.y, 21.519);
     street::ladder(b, lip, Z, deck.y - rinse.y, 1.314);
     street::ladder(b, vec3(27.988, 9.077, 24.594), -Z, 9.077 - rinse.y, 1.145);
-    b.leg(Move::Jump, vec3(30.173, 9.077, 24.967), lip - Z * 0.221);
+    b.leg(Move::Jump, vec3(30.173, 9.077, 24.936), lip - Z * 0.167);
     b.leg(Move::Walk, rinse - X * 3.1, rinse + X * 3.38);
 
     // Copper gutter and the raised ends of the flagstones. Leave
@@ -189,10 +230,11 @@ fn terrace(b: &mut Builder) {
 fn loft(b: &mut Builder) {
     terrace(b);
     let start = vec3(21.129, 9.063, 64.);
-    slab(b, start, 2.169, 2.783, 0.916, Mat::Wood);
+    slab(b, start, 2.239, 2.783, 0.863, Mat::Wood);
     let outer = vec3(31.878, 9.026, 60.67);
     slab(b, outer, 5.251, 6.19, 18.171, Mat::Stone);
-    b.leg(Move::Jump, start + X * 2.041, vec3(26.829, 9.026, 64.));
+    b.leg(Move::Jump, start + X * 2.066, vec3(26.748, 9.026, 64.));
+    staging(b, start + X * 2.258, X, 3.272, 2.944, false);
     for z in [61.729, 66.443] {
         pile(b, vec3(22.261, 9.063, z), 4.229);
         pile(b, vec3(27.329, 9.026, z), 3.211);

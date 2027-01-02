@@ -1,11 +1,64 @@
 # Black Glass Island. The three working routes go by different trades.
 wait 237
 shot jetty
+miss
+# Dive all the way through, reverse at the surface and climb the original quay.
+go -30 -128.736
+go -32.663 -128.736
+jump -37.568 -128.736 sprint @23=rope
+go -39.296 -126.316
+face 38 -39.296 -119
+shot mooring
+go -39.296 -122.826
+dive -40.018 -113.417 @68=mouth
+dive -48.053 -113.37 @69=prisms
+dive -47.614 -104.316 @79=fan
+go -47.614 -102.226
+wait 134
+shot airpocket
+dive -48.461 -113.593
+dive -40.118 -113.582 @52=bluepath
+dive -39.296 -121.794
+go -39.296 -123.178
+wait 119
+jump -39.296 -126.957
+wait 103
+landed 6
+go -37.568 -128.736
+jump -32.663 -128.736 sprint
+go -30 -131.776
+go -30 -138
+branch 2
+go -30 -128.736
+go -32.663 -128.736
+jump -37.568 -128.736 sprint @23=rope
+go -39.296 -126.316
+face 38 -39.296 -119
+shot mooring
+go -39.296 -122.826
+dive -40.018 -113.417 @68=mouth
+dive -48.053 -113.37 @69=prisms
+dive -47.614 -104.316 @79=fan
+go -47.614 -102.226
+wait 134
+face 42 -47.614 -96
+shot well
+jump -47.614 -97.018
+wait 153
+landed 11.324
+go -47.614 -91.852
+face 47 -30 -91.852
+shot flank
+go -39.425 -91.852
+fight 518 @124=ashguard
+go -30 -91.852
+branch 01
 go -30 -123
 shot pipes
 go -30 -113
 go -30 -100
 fight 508 @124=ashguard
+branch 012
 go -30 -88
 go -23.96 -88
 shot breach
@@ -123,14 +176,25 @@ go 32 -75
 go 46 -75
 shot saltern
 go 59 -75
+fight 671 @119=skitter
 branch 1
 go 32 -86.5
 shot fringe
 go 49 -86.5
-go 59 -86.5
-go 59 -79
+quiet 222
+go 57.339 -86.5 crouch
+go 63.611 -85.246 crouch
+shot rushes
+go 67.393 -86.925 crouch
+go 77.168 -87.215 crouch
+go 78.734 -86.277 crouch
+go 78.734 -79.82 crouch
+shot racks
+go 78.734 -75.528 crouch
+go 74.954 -74.29 crouch
+go 68 -74.29 crouch
+quiet end
 branch 012
-fight 671 @119=skitter
 go 68 -75
 face 59 68 -65
 shot brine
@@ -440,6 +504,65 @@ branch 012
 go -128.52 72
 use 96
 check SeaValve
+branch 0
+go -135 72
+go -136.611 67.361
+go -145.912 67.361
+shot inletdrive
+go -164.748 67.361
+go -168.148 62.518
+go -172.342 62.518
+hold 48 -172.342 66.1
+wait 6
+shot cold
+use 28
+hold 552 -172.342 75.388 @271=haul
+check BrineRam
+absent EvenHead
+use 38
+go -172.342 67.361
+go -181.264 67.361
+face 41 -181.264 73
+shot cooler
+jump -181.264 70.734
+wait 137
+landed 50.214
+go -181.264 75.418
+shot bridges
+go -181.264 92.451
+go -187.113 94.11
+go -187.113 98.072
+hold 52 -182 98.072
+wait 8
+shot crosscut
+use 28
+hold 622 -172.235 98.072 @271=carriage
+use 38
+absent SteamRam
+go -176.831 96.097
+go -174.531 95.513
+hold 46 -174.531 100
+wait 7
+shot hot
+use 28
+hold 493 -174.531 106.781 @213=feed
+use 38
+wait 104
+check SteamRam
+check EvenHead
+go -170.623 103.47
+go -170.623 105.831
+go -165.751 105.831
+face 47 -165.751 87
+shot hotreturn
+go -165.751 92.762
+go -165.751 72.735
+go -165.751 67.361
+go -145.673 67.361
+go -135 72
+face 64 -135 83
+shot settled
+branch 12
 go -135 72
 face 56 -135 83
 shot pans
@@ -480,6 +603,7 @@ use 89
 go -138.07 75.08
 use 89 @51=even
 check EvenHead
+branch 012
 go -135 72
 go -141.45 72
 use 92

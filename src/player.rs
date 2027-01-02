@@ -10,6 +10,7 @@ use crate::{
     },
 };
 mod agility;
+mod cover;
 pub use agility::{Agility, PARRY, RECOVER_AT};
 use glam::FloatExt as _;
 use std::f32::consts::{PI, TAU};
@@ -265,6 +266,9 @@ pub struct Player {
     /// The current jump goes to full height even if the button is let go.
     committed: bool,
     animated_steps: bool,
+    /// Danger is near: walls are for hiding. The game tells.
+    pub wary: bool,
+    cover: Option<cover::Cover>,
 }
 
 // ---------- Small maths ----------
@@ -357,6 +361,8 @@ impl Player {
             interact_buf: 0.0,
             committed: false,
             animated_steps: false,
+            wary: false,
+            cover: None,
         }
     }
     pub fn rot(&self) -> Quat {
@@ -383,6 +389,10 @@ impl Player {
         let c = &mut Ctx { dt, i, wish: cam * mv.y + right_of(cam) * mv.x, cam, aim, w, ph, ev };
         let before = self.body();
         self.timers(c);
+        // Kicks, blows and falls end it without asking.
+        if self.cover.is_some() && self.state != MoveState::Cover {
+            self.leave_cover(c)
+        }
         self.agility.begin(c, self.grounded);
         if self.alive() {
             self.anytime(c)
@@ -515,7 +525,7 @@ impl Player {
             return;
         }
         // A light hit does not throw her off a ledge: falling to death from a scratch is not fun.
-        let holding = !matches!(self.act, Act::Free | Act::Push { .. });
+        let holding = !matches!(self.act, Act::Free | Act::Push { .. }) || self.state == MoveState::Cover;
         if holding && amount < 0.3 {
             return;
         }
@@ -556,6 +566,7 @@ impl Player {
             MoveState::Dodge => self.dodge(c),
             MoveState::Slide => self.slide(c),
             MoveState::Guard => self.defend(c),
+            MoveState::Cover => self.covered(c),
             MoveState::AirKick => {
                 self.fly(c);
                 if self.state == MoveState::AirKick && self.t >= 0.43 {
@@ -603,6 +614,9 @@ impl Player {
         if (c.i.interact.pressed || self.interact_buf > 0.0 && self.find_usable(c.w, c.ph).is_some()) && self.interact(c) {
             self.interact_buf = 0.0;
             return;
+        }
+        if self.wary && self.interact_buf > 0.0 && c.aim.is_none() && let Some(k) = self.find_cover(c.ph, c.wish) {
+            return self.take_cover(c, k);
         }
         if c.i.crouch.held {
             self.crouching = true
@@ -2186,9 +2200,10 @@ impl Player {
             let first = c.ev.len();
             c.w.use_item(id, c.ev);
             self.act = Act::Use { id, kind, done: true };
-            // The world decides what the relic does; this only guarantees that the game can end.
+            // The ship and the flowering tree send their own completion
+            // event at the end of the sequence, including on a skip.
             if kind == UseKind::Relic
-                && c.w.chapter() != crate::chapter::Chapter::Harbour
+                && !matches!(c.w.chapter(), crate::chapter::Chapter::Harbour | crate::chapter::Chapter::Court)
                 && !c.ev[first..].iter().any(|e| matches!(e, Event::RelicTaken))
             {
                 c.ev.push(Event::RelicTaken)
@@ -2259,10 +2274,16 @@ impl Player {
             if self.find_block(c.w).is_some() {
                 return Some("prompt.push");
             }
+            if self.wary && self.grounded && c.aim.is_none() && self.find_cover(c.ph, c.wish).is_some() {
+                return Some("prompt.cover");
+            }
             // Keep the ring visible on the run-up. At rest the edge gets priority.
             if self.grounded && (self.grapple_at.is_none() || self.vel.length() < 1.) && self.descent(c).is_some() {
                 return Some("prompt.lower");
             }
+        }
+        if self.state == MoveState::Cover && c.aim.is_none() {
+            return Some("prompt.leave_cover");
         }
         self.grapple_at.map(|_| "prompt.grapple")
     }
@@ -2496,6 +2517,121 @@ mod tests {
     fn sprint(i: &mut Input) -> &mut Btn { &mut i.sprint }
     fn slide(i: &mut Input) -> &mut Btn { &mut i.slide }
     fn guard(i: &mut Input) -> &mut Btn { &mut i.guard }
+
+    // ---------- Cover ----------
+    /// A parapet of that height across her way, two metres ahead.
+    fn behind(height: f32, half: f32) -> Rig {
+        let mut r = Rig::new(vec3(0.0, 0.0, 0.0));
+        r.solid(vec3(-half, 0.0, 2.0), vec3(half, height, 2.6));
+        r.p.wary = true;
+        r
+    }
+    fn hidden(height: f32, half: f32) -> Rig {
+        let mut r = behind(height, half);
+        r.run(18, FORWARD);
+        r.press(interact).run(30, (0.0, 0.0));
+        assert!(r.p.state == Cover && r.p.tucked(), "{:?} at {:?}", r.p.state, r.p.pos);
+        r
+    }
+
+    #[test]
+    fn a_wall_is_offered_as_cover_only_when_it_is_of_use() {
+        let offered = |height, half, wary, x: f32| {
+            let mut r = behind(height, half);
+            (r.p.wary, r.p.pos) = (wary, vec3(x, 0.0, 1.2));
+            r.run(5, (0.0, 0.0));
+            r.p.prompt == Some("prompt.cover")
+        };
+        assert!(offered(1.0, 2.0, true, 0.0));
+        assert!(!offered(1.0, 2.0, false, 0.0), "in peace a wall is a wall");
+        assert!(!offered(0.5, 2.0, true, 0.0), "a kerb hides nobody");
+        assert!(!offered(1.0, 0.1, true, 0.0), "nor does a post");
+        assert!(offered(3.0, 2.0, true, 1.2) && offered(3.0, 2.0, true, -1.2), "the end of a tall wall");
+        assert!(!offered(3.0, 8.0, true, 0.0), "nothing to do in the middle of one");
+    }
+
+    #[test]
+    fn low_cover_hides_her_and_she_shoots_over_it() {
+        let mut r = hidden(1.0, 2.0);
+        assert!(r.p.crouching && (r.p.pos.z - 1.61).abs() < 0.05, "{:?}", r.p.pos);
+        assert_eq!(r.p.prompt, Some("prompt.leave_cover"));
+        assert!(r.p.shielded(vec3(0.5, 1.4, 12.0)) && !r.p.shielded(vec3(0.0, 1.4, -8.0)), "only from beyond the wall");
+        assert!(!r.p.clear_to_fire());
+        r.aim = Some(vec3(0.0, 1.3, 12.0));
+        r.run(12, (0.0, 0.0));
+        assert!(r.p.clear_to_fire() && !r.p.crouching && !r.p.shielded(vec3(0.0, 1.4, 12.0)));
+        r.aim = None;
+        r.run(20, (0.0, 0.0));
+        assert!(r.p.state == Cover && r.p.crouching && r.p.tucked());
+    }
+
+    #[test]
+    fn around_a_corner_she_steps_out_and_back() {
+        for side in [1.0, -1.0] {
+            let mut r = behind(3.0, 2.0);
+            r.p.pos = vec3(1.3 * side, 0.0, 1.4);
+            r.press(interact).run(30, (0.0, 0.0));
+            assert!(r.p.state == Cover && !r.p.crouching);
+            let home = r.p.pos;
+            r.aim = Some(vec3(0.0, 1.3, 14.0));
+            r.run(30, (0.0, 0.0));
+            assert!(r.p.clear_to_fire() && r.p.pos.x * side > 2.2, "{:?}", r.p.pos);
+            let from = r.p.chest() + Vec3::Y * 0.2;
+            assert!(r.ph.ray(from, vec3(0.0, 1.3, 14.0) - from, 8.0).is_none(), "the wall is not in the way");
+            r.aim = None;
+            r.run(40, (0.0, 0.0));
+            assert!(r.p.tucked() && r.p.pos.distance(home) < 0.12, "{:?} {home}", r.p.pos);
+        }
+    }
+
+    #[test]
+    fn she_moves_along_it_and_stops_at_the_end() {
+        let mut r = hidden(1.0, 2.0);
+        // Facing +Z her right is -X.
+        r.run(20, (1.0, 0.0));
+        assert!(r.p.state == Cover && r.p.pos.x < -0.4, "{:?}", r.p.pos);
+        r.run(60, (0.7, 0.0));
+        assert!(r.p.state == Cover && (-2.0..-1.5).contains(&r.p.pos.x), "{:?}", r.p.pos);
+        r.run(40, (1.0, 0.0));
+        assert_eq!(r.p.state, Ground, "going on leaves it");
+    }
+
+    #[test]
+    fn leaving_cover_is_easy() {
+        let mut r = hidden(1.0, 2.0);
+        r.run(15, (0.0, -1.0));
+        assert!(r.p.state == Ground && !r.p.crouching);
+        for b in [interact, jump, dodge, slide, guard] {
+            let mut r = hidden(1.0, 2.0);
+            r.press(b).run(6, (0.0, 0.0));
+            assert!(r.p.state != Cover, "{:?}", r.p.state);
+            r.run(90, (0.0, 0.0));
+            assert!(!r.p.crouching && !r.p.tucked());
+        }
+    }
+
+    #[test]
+    fn a_slide_ends_in_cover_under_fire() {
+        for wary in [true, false] {
+            let mut r = behind(1.0, 2.0);
+            (r.p.pos.z, r.p.wary) = (-1.6, wary);
+            r.run(10, FORWARD);
+            r.press(slide).run(50, FORWARD);
+            assert_eq!(r.p.state == Cover, wary, "{:?} {:?}", r.p.state, r.p.pos);
+        }
+    }
+
+    #[test]
+    fn a_shot_does_not_throw_her_out_but_a_heavy_blow_does() {
+        let mut r = hidden(1.0, 2.0);
+        r.p.hurt(0.12, vec3(0.0, 1.0, -5.0), &mut r.ev);
+        r.run(2, (0.0, 0.0));
+        assert!(r.p.state == Cover && r.p.hp < 1.0);
+        r.p.invulnerable = 0.0;
+        r.p.hurt(0.4, vec3(0.0, 1.0, -5.0), &mut r.ev);
+        r.run(90, (0.0, 0.0));
+        assert!(r.p.state == Ground && !r.p.crouching);
+    }
 
     #[test]
     fn sprint_has_a_budget_a_rest_and_a_second_wind() {

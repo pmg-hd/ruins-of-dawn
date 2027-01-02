@@ -103,6 +103,8 @@ Two separate engines were considered. Culling, skinning, rooms and water are the
 
 ## Each chapter
 
+So far the engine knows a clear sky and passing showers that can grow into a storm. Steady rain, snow and ash are added with the first chapter that needs them.
+
 The ground and the weather are decided. Bosses and proposals are the starting point for its turn and may change when it is built.
 
 | | Ground | Weather | Way in | Boss (proposed unless built) |
@@ -121,7 +123,7 @@ The ground and the weather are decided. Bosses and proposals are the starting po
 
 ### What each one needs
 
-**Court.** It has no sheet yet: write it. Add a fourth district, the cistern below the sand, for water and lamp.
+**Court.** Its rebuild already has the cistern, the service duct and the two crossings, see [its guide](routes/court.md). What is left is the boss, work for her lamp in the duct and the archive, and a design sheet like the others.
 
 **01.** One long climb through the fig with vines and rope while the water rises under her. More animals. Two spots of its route fail the reach tests today and have to be fixed in the same turn.
 

@@ -98,6 +98,10 @@ The latch belongs to the player. A respawn clears it. The HUD reads the same sta
   reach of traversal jumps. Standing still or pressing into a wall costs nothing.
 - A slide uses 18% stamina and the crouched capsule for up to 0.52 s. It can lead into a jump at 0.15 s, guard at
   0.23 s or a strike at 0.24 s if there is headroom. It does not grant dodge immunity.
+- Cover (`player/cover.rs`) is felt out with rays and needs no marks in a level. Anything upright from 0.86 m hides her. Up to 1.27 m she
+  shoots over it, and a taller wall is offered only within 1.6 m of its end. `Player::wary` comes from `Game::threatened`, so that
+  nothing is offered in peace. Hits without a melee attacker ID from beyond the wall are dropped while she is tucked in, and a
+  trigger pulled there fires as soon as she has leaned out.
 - A frontal melee hit in the first 0.20 s of guard staggers its owner, adds 18% stamina and 25% focus and opens a
   0.82 s counter window. The first instant of the return strike still covers the front. Holding guard blocks later
   blows for 24% each. Release guard for recovery. Only direct strikes carry a melee attacker ID.
@@ -115,13 +119,14 @@ Use `--script "0-108:mv=0,1;0-60:sprint;64:slide;79-105:jump;86:melee"` at check
 | character | `src/character/`, `tools/build_kaia.py`, `tools/kaia_hair.py`, `tools/kaia_outfit.py`, `assets/kaia/` | Kaia's model, expressions, hair, secondary motion and wetness |
 | animation | `src/anim.rs`, `tools/build_anims.py`, `assets/anims/` | `Animator`: `AnimInput` -> `Pose` + `Face` |
 | world | `src/world/`, `assets/kit/` | `World`: geometry, collision, ledges, puzzles, checkpoints |
-| player | `src/player.rs`, `src/player/agility.rs`, `src/camera.rs` | Locomotion, stamina, guard, slide, air movement and camera |
+| player | `src/player.rs`, `src/player/agility.rs`, `src/player/cover.rs`, `src/camera.rs` | Locomotion, stamina, guard, slide, air movement and camera |
 | combat | `src/combat.rs`, `src/enemies.rs` | `Combat`, `Enemies`: guardians and Colossus |
 | captain | `src/enemies/captain.rs` | how he hides, loads, shoots, charges and jumps aside; the same plans in the same order, so that he can be learned |
 | Simurgh | `src/enemies/simurgh.rs`, `src/enemies/models/simurgh.rs` | boss of chapter 09: three phases, what opens each of them, its model and its flight |
 | falls | `src/enemies/ragdoll.rs` | bodies of people who are beaten, and the weapons they drop |
 | weapons | `Arsenal` in `src/types.rs` | the twin pistols never run out; the blunderbuss is won from the captain, kept in `settings.json`, and its loads in each run |
 | interface | `src/ui/`, `src/input.rs`, `assets/ui/`, `assets/i18n/` | `Ui`, `InputState`: HUD, menus, options, touch, gamepad. `Game::situation` tells the touch buttons what helps right now: `ui/touch.rs` decides which ones there are, `ui/thumbs.rs` what a finger on them means |
+| DualSense | `src/dualsense.rs`, `src/audio/pad.rs` | triggers and light as bytes through SDL; on a cable it is also an audio device of four channels: two for the speaker, two for the motors |
 | audio | `src/audio/` | `Audio`: mixes recorded effects, ambience, voice and the score |
 | music | `src/music/`, `src/mood.rs`, `assets/music/` | `Score`, `Player`: adaptive score; `mood::Reader` tells it what happens |
 | game | `src/game.rs`, `src/app.rs` | ties everything together |

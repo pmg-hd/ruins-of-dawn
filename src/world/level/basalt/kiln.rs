@@ -194,6 +194,10 @@ impl Kiln {
                 );
                 return d.activate(f, at, ev);
             }
+            SeaValve => {
+                self.inspect(vec3(-143., 49., 70.341), vec3(-164., 44., 67.361), 1.528);
+                true
+            }
             RibCart => {
                 self.inspect(D + vec3(-10.56, 5.372, -5.28), D + vec3(4., 6., 9.), 2.48);
                 true

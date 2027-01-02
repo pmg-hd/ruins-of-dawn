@@ -119,7 +119,7 @@ impl Soup {
             garden.draw(&w.state.rain, w.state.time, &w.state.flags, |id,p,q| transformed(&l.models[id],p,q,None));
         }
         for rotor in &l.rotors {
-            transformed(&l.models[rotor.model], rotor.hub, rotor.rotation(w.state.time, w.state.has(rotor.drive)), None);
+            transformed(&l.models[rotor.model], rotor.hub, rotor.rotation(w.state.time, &w.state), None);
         }
         for r in &l.rigging {
             if r.collision().is_some() {
@@ -414,7 +414,7 @@ const ROOMS: [[f32; 6]; 16] = [
     [-9.0, 44.6, 431.0, 9.0, 53.0, 449.0],
 ];
 const COURT: [[f32; 6]; 6] = [
-    [18.8, -2.6, 89.0, 44.0, 13.0, 109.0],
+    [18.8, -6.3, 89.0, 44.0, 13.0, 109.0],
     [-50.0, -13.0, 3.0, -22.0, 9.5, 23.0],
     [22.0, 0.0, 3.0, 31.0, 9.0, 23.0],
     [31.0, -13.0, 9.0, 50.0, 9.0, 17.0],
@@ -467,6 +467,9 @@ fn openings() -> Vec<(Vec3, Vec3)> {
             (vec3(0.0, 3.7, 45.0), vec3(3.1, 3.8, 1.2)),
             (vec3(0.0, 2.8, 84.5), vec3(2.3, 2.9, 0.8)),
             (vec3(18.0, 2.2, 99.0), vec3(1.2, 2.3, 1.9)),
+            // Open transom above the cistern door, exactly between the
+            // new loft floor and the underside of the stone lintel.
+            (vec3(18.575, 5.843, 99.0), vec3(0.175, 1.373, 1.8)),
             (vec3(-35.0, -14.0, 13.0), vec3(15.0, 1.5, 10.0)),
             (vec3(45.4, -14.0, 13.0), vec3(1.8, 1.5, 4.0)),
         ];
