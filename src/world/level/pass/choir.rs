@@ -342,7 +342,6 @@ impl Choir {
                     Some(Heat) => Some((C + vec3(-6., 5., 10.), C + vec3(0., 7., 34.))),
                     Some(Trap) => Some((M + vec3(-15.2, 6.7, -14.), M + vec3(2.64, 4.32, 0.))),
                     Some(Flue) => Some((N + vec3(12.41, 7.04, -15.1), N + vec3(-4.4, 5.87, 0.))),
-                    Some(Vent) => Some((D + vec3(14.18, 7.4, -14.22), D + vec3(-4., 2.41, 0.))),
                     Some(WindDrive) => {
                         Some((F + vec3(-8.86, 4.93, -3.18), F + vec3(6.97, 4.17, 5.9)))
                     }
@@ -412,6 +411,11 @@ pub(super) fn controls(b: &mut Builder) {
     ] {
         for i in 0..n {
             let p = base + Z * 4.2 + X * ((i as f32 - (n - 1) as f32 * 0.5) * 3.12);
+            let p = if key == Stove && (i == 1 || i == 2) {
+                kiln::valve(i)
+            } else {
+                p
+            };
             let (s, key) = if key == LowBaffle && i == 1 {
                 ("prompt.pass_bleed", key)
             } else if key == LowBaffle && i == 2 {
@@ -447,7 +451,6 @@ pub(super) fn controls(b: &mut Builder) {
             Some(Heat),
         ),
         (M - X * 4.67, -X, "prompt.trap", Some(Heat), Some(Trap)),
-        (D + X * 5.1, X, "prompt.vent", Some(Cloth), Some(Vent)),
         (N + X * 5.1, X, "prompt.flue", Some(Vent), Some(Flue)),
         (
             F + Z * 5.1,

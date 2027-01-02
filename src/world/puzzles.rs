@@ -437,6 +437,7 @@ impl World {
         let rail_ready = match flag {
             Flag::TrackShoe => self.state.has(Flag::StarDisk),
             Flag::BoarScreen => self.state.has(Flag::GuardSeat),
+            Flag::Vent => self.state.has(Flag::Cloth),
             Flag::Diversion => self.state.has(Flag::Towline),
             // Standing on the drain makes it dip, but only the stopper
             // can hold it shut after the player walks away.

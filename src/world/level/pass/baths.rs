@@ -18,9 +18,31 @@ pub(super) fn build(b: &mut Builder) {
         stair(b, bank, to, 8.32, Mat::StoneDeep);
         for k in [-1., 1.] {
             let mouth = bank + Z * k * 9.48 - d * 1.47;
-            slab(b, mouth + Y * 3.42, 1.5, 5.34, 12.1, Mat::Rock);
+            // On the hoist side the frozen abutment continues above the
+            // ice dam. A low cornice here would work as a ski jump over
+            // the entire span even before the grille has thawed.
+            let head = if x == -118. && k > 0. { 9.26 } else { 3.42 };
+            slab(b, mouth + Y * head, 1.5, 5.34, 8.68 + head, Mat::Rock);
+            if head > 4. {
+                let cap = mouth + Y * head;
+                let mut ice = Buf::default();
+                for i in 0..7 {
+                    let p = cap + Z * (i as f32 - 3.) * 1.48;
+                    let h = terrain::hash(i, 84, 17);
+                    ice.tint = vec3(0.79 + h * 0.15, 0.94, 1.);
+                    ice.lathe(
+                        Frame3::at(p),
+                        &[(1.48, -1.46 - h * 3.41), (1.724, -0.36), (1.468, 0.74),
+                            (0.78, 1.4 + 1.85 * h), (0., 2.81 + h * 2.01)],
+                        8,
+                        false,
+                    );
+                }
+                b.mesh_hull(&ice, Surface::Stone);
+                b.buf(Mat::Marble, cap).append(&ice, Mat4::IDENTITY);
+            }
             for j in 0..4 {
-                let q = mouth + Z * (j as f32 - 1.5) * 1.48;
+                let q = mouth + Z * (j as f32 - 1.5) * 1.48 + Y * (head - 3.42);
                 icicle(
                     b,
                     q + Y * 3.54 + d * 1.61,

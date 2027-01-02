@@ -1,4 +1,9 @@
-# Full controller replay. The branches visit the two wings in either order.
+# Test both wing orders, the drowned pan, a quiet ridge and the cable return.
+tour 0 porch fire drying loft pans flank trap balcony loom shelter hoist cap choir call
+tour 1 porch loom hoist windward fire service loft pans ridge trap behind choir call
+tour 2 porch loom hoist windward fire service loft baths trap highway choir eyrie call
+
+part porch
 wait 292
 shot arrival
 go 0 -89
@@ -33,8 +38,9 @@ go 0 -9.4
 shot cloister
 go 0 0
 shot junction
-branch 0
-# The western hearth. Rotate each elbow until its mouth meets the next.
+
+part fire
+# The shafts from the upper elbows run through the drying house.
 go -13 0
 go -26 0
 go -54 0
@@ -46,13 +52,57 @@ go -68.68 4.2
 use 69
 use 69
 use 69 @55=kindle
-go -65.56 4.2
+
+part drying
+go -68.68 -1.61
+go -71.776 -1.683
+face 24 -72.59 -1.683
+prompt prompt.translate
+use 36
+shot firemark
+go -71.776 -10.42
+face 31 -71.776 -27.31
+shot dryhouse
+go -71.776 -15.242
+go -71.776 -21.836 crouch @42=underaxle
+jump -71.776 -25.828
+wait 116
+landed 23.68
+go -71.776 -24.133
+face 42 -71.776 -17
+shot crossbeam
+jump -71.776 -19.535 sprint @37=fan
+go -71.776 -16
+
+part service
+go -68.68 -2.119
+go -56.71 -2.119
+go -56.71 -10.341
+face 27 -56.71 -17
+shot maintenance
+jump -56.71 -14.48
+wait 97
+landed 23.68
+go -56.71 -16
+
+part loft
+go -65.56 -16
+go -65.56 -13.871
+face 39 -64 7
+shot upper
 use 69
 use 69
-go -62.44 4.2
+go -62.44 -13.871
 use 69
 use 69
 use 69 @55=joint
+go -62.44 -15.702
+go -56.71 -15.702
+go -56.71 -12.34
+wait 65 lower
+hold 82 -56.71 -8 dive
+wait 43
+go -59.32 -1
 go -59.32 4.2
 use 69
 use 69 @55=chimney
@@ -79,6 +129,90 @@ go -126.27 58
 use 98
 check Heat
 shot forge
+
+part pans
+go -124.636 58
+go -124.636 63.164
+branch 0
+go -126.397 63.164
+face 35 -127.306 63.164
+prompt prompt.translate
+use 36
+shot haulmark
+go -124.636 63.164
+branch 012
+face 45 -124.636 86
+shot salt
+go -124.636 85.423
+go -124.636 89.721
+go -120 89.721
+face 46 -118 89.721
+shot rungs
+jump -116.793 89.721
+wait 152
+landed 30.197
+go -108.611 89.721
+face 41 -100 89.72
+shot pans
+miss
+go -110.084 89.721
+go -110.084 94.523
+hold 83 -102 94.523 sprint
+wait 53 dive
+go -102 94.523
+wait 85
+shot steep
+go -96.654 94.174
+go -93 89.726
+go -87.495 89.726
+go -85 89.726
+wait 79
+jump -82.542 89.726
+go -80.842 89.726
+go -80.842 94.765
+jump -80.842 97.802
+wait 128
+landed 30.197
+shot backdrain
+go -81.427 98.739
+regular
+jump -104.121 89.72 sprint @45=cover
+go -102.263 89.72
+go -102.263 92.462
+jump -102.263 96.871 sprint @39=brine
+go -102.263 98.739
+go -94.991 98.739
+face 36 -84 98.739
+shot throw
+swing -83.569 98.739 @39=winch
+go -81.427 98.739
+branch 012
+
+part flank
+go -72.191 98.739
+go -72.191 105.13
+go -72.191 114.831
+go -64 114.831
+fight 464 @62=flank
+go -64 117
+
+part ridge
+quiet 155
+go -81.427 109.883
+face 55 -82.944 117
+shot ridge
+go -81.427 110.343
+jump -82.317 114.815 sprint
+go -83.5 117
+suns 1
+shot crystal
+go -80.97 117
+jump -75.36 117
+go -73 114.72 crouch
+go -68.67 114.72 crouch
+go -68.67 117 crouch
+
+part baths
 go -119 58
 go -113 61
 dive -97 61
@@ -92,6 +226,8 @@ go -64 83
 go -64 103
 fight 534 @44=snowwatch
 go -64 117
+
+part trap
 face 45 -73 124
 shot kettle
 go -68.67 117
@@ -99,6 +235,8 @@ use 106 @62=exhaust
 check Trap
 shot purge
 go -64 117
+
+part balcony
 go -64 93
 go -64 70
 go -64 58
@@ -109,6 +247,16 @@ shot balcony
 go 0 36
 go 0 16
 go 0 0
+
+part behind
+go -53.796 117 crouch
+quiet end
+
+part highway
+go -48 117
+go -29 117
+
+part loom
 # The eastern loom. A shuttle moves its neighbours.
 go 16 0
 go 39 0
@@ -133,11 +281,15 @@ go 71 12.28
 go 64 12
 go 64 22.6
 shot streamers
+
+part shelter
 go 64 23.11
 go 56.76 23.11
 shot shelter
 go 56.76 35
 go 61.38 35
+
+part hoist
 go 64 35.24
 shot horn
 swing 64 47.47
@@ -145,10 +297,60 @@ fight 510
 go 64 58
 face 44 74 58
 shot chimneycap
-go 69.1 58
-use 108 @64=draft
+go 66 54.183
+branch 0
+go 67.309 52.681
+face 31 68.191 52.681
+prompt prompt.translate
+use 36
+shot twin
+go 66.705 54.181
+branch 012
+go 68.84 54.265
+go 74.577 54.273
+go 78 54.281
+go 80.84 52.518
+go 83.364 52.518
+hold 42 83.364 56.043
+wait 12
+shot shoe
+use 28
+hold 361 83.364 64.416 @201=haul
+check SnowShoe
+absent Vent
+use 30
+go 83.364 58
+face 38 103 58
+shot counterbridge
+go 104 58
+go 105.743 60
+go 105.743 64.121
+jump 105.743 66.768
+wait 127
+landed 30.63
+go 105.743 68
+go 117.541 68
+go 117.541 70.64
+hold 52 121 70.64
+wait 7
+shot cable
+use 28
+hold 595 105.57 70.64 @313=draw
+check SnowCable
+use 37
+wait 97 @64=draft
 check Vent
 shot lee
+go 106.43 68.375
+go 114.269 68.375
+go 114.269 51.141
+go 114.269 49.6
+go 104.8 49.6
+go 104.8 58
+go 88 58
+go 80.15 58
+go 78 54.281
+go 66 54.183
 go 64 58
 go 64 72
 go 64 92
@@ -167,62 +369,12 @@ use 98 @56=windmill
 check Flue
 shot high
 go 64 117
+
+part cap
 go 48 117
 go 28 117
-branch 12
-# The eastern loom. A shuttle moves its neighbours.
-go 16 0
-go 39 0
-go 54 0
-fight 526 @26=watch
-go 64 0
-face 46 64 9
-shot loom
-go 56.2 4.2
-use 69 @55=silk
-go 59.32 4.2
-use 69
-go 62.44 4.2
-use 69
-go 68.68 4.2
-use 69 @55=match
-check Cloth
-go 76.8 2
-go 76.8 9
-go 74.6 12.06
-go 71 12.28
-go 64 12
-go 64 22.6
-shot streamers
-go 64 35.24
-shot horn
-swing 64 47.47
-fight 510
-go 64 58
-face 44 74 58
-shot chimneycap
-go 69.1 58
-use 108 @64=draft
-check Vent
-shot lee
-go 64 58
-go 64 72
-go 64 92
-go 64 95.28
-shot pillars
-jump 64.74 99.39
-go 64.75 99.46
-landed 31
-jump 63.31 103.52
-landed 31
-go 64 111
-shot summit
-go 64 117
-go 69.1 117
-use 98 @56=windmill
-check Flue
-shot high
-go 64 117
+
+part windward
 go 63.38 102.88
 jump 64.72 99.06
 go 64.73 98.09
@@ -236,88 +388,8 @@ shot balcony
 go 0 36
 go 0 16
 go 0 0
-# The western hearth. Rotate each elbow until its mouth meets the next.
-go -13 0
-go -26 0
-go -54 0
-fight 531 @33=antlers
-go -64 0
-face 46 -64 9
-shot hearth
-go -68.68 4.2
-use 69
-use 69
-use 69 @55=kindle
-go -65.56 4.2
-use 69
-use 69
-go -62.44 4.2
-use 69
-use 69
-use 69 @55=joint
-go -59.32 4.2
-use 69
-use 69 @55=chimney
-check Stove
-go -52.1 2
-go -52.1 8
-go -56 12.19
-go -64 12
-go -64 27
-go -64 48
-go -64 58
-go -74 58
-shot spring
-go -80.4 55
-dive -97 55 @116=underice
-wait 141
-shot steam
-go -97 61
-dive -106.62 61 @124=arch
-wait 106
-go -118 58
-go -123 58
-go -126.27 58
-use 98
-check Heat
-shot forge
-go -119 58
-go -113 61
-dive -97 61
-wait 119
-go -97 55
-dive -88.27 55
-wait 128
-go -74 58
-go -64 58
-go -64 83
-go -64 103
-fight 534 @44=snowwatch
-go -64 117
-face 45 -73 124
-shot kettle
-go -68.67 117
-use 106 @62=exhaust
-check Trap
-shot purge
-go -64 117
-branch 1
-go -65 114.62
-go -73 114.72
-go -75.96 117
-jump -81.16 117
-go -83.5 117
-shot crystal
-go -80.97 117
-jump -75.36 117
-go -73 114.72
-go -65 114.62
-go -64 117
-suns 1
-branch 12
-go -48 117
-go -29 117
-branch 012
+
+part choir
 go 0 117
 face 47 0 128
 shot choir
@@ -401,7 +473,8 @@ use 86
 check EngravedChime
 shot chime
 go 66 236
-branch 2
+
+part eyrie
 # The engraved chime stays with Kaia. Leave the great bell alone.
 go 66 224.91
 swing 66 213.15
@@ -461,7 +534,8 @@ go 66 213.28
 swing 66 225.37
 go 66 236
 suns 2
-branch 012
+
+part call
 go 66 241.1
 use 133 @47=call
 wait 146

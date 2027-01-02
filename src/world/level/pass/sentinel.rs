@@ -10,7 +10,19 @@ pub(super) fn build(b: &mut Builder) {
     ] {
         let home = at + Z * 1.21 + X * 3.77;
         let end = at + Z * 1.21 - X * 4.89;
-        b.sentry(kind, home, zone, Watch::Round(home, end));
+        if zone == 155 {
+            // Guard the narrow bridge, listening for anyone descending
+            // the salt loft behind the windbreak.
+            let p = at - X * 0.389 - Z * 9.686;
+            b.sentry(
+                kind,
+                p,
+                zone,
+                Watch::Post(p - Z * 8.41 - X * 2.714, p - Z * 11.497 + X * 3.039),
+            );
+        } else {
+            b.sentry(kind, home, zone, Watch::Round(home, end));
+        }
         b.trigger(Aabb::around(at, vec3(16.7, 4., 16.7)), Action::Wake(zone));
     }
 }

@@ -7,9 +7,9 @@
 <circle cx="93" cy="212" r="22" fill="#0b1824" stroke="#f3b868" stroke-width="2.5"/>
 <text x="93" y="219" font-size="20" fill="#f3b868" font-weight="700" text-anchor="middle" letter-spacing="0">K</text>
 <text x="135" y="221" font-size="26" fill="#eee8d9" font-weight="600" text-anchor="start" letter-spacing="0">Firebox</text>
-<text x="68" y="278" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">Connect all four elbows. Count the valves</text>
-<text x="68" y="306" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">from the right. Each correct joint lights</text>
-<text x="68" y="334" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">the next bead.</text>
+<text x="68" y="278" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">Connect the low pair at the furnace.</text>
+<text x="68" y="306" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">Follow the shafts upstairs for the other</text>
+<text x="68" y="334" font-size="18" fill="#bdcbd1" font-weight="400" text-anchor="start" letter-spacing="0">two. Watch the beads for heat.</text>
 <circle cx="590" cy="212" r="22" fill="#0b1824" stroke="#f3b868" stroke-width="2.5"/>
 <text x="590" y="219" font-size="20" fill="#f3b868" font-weight="700" text-anchor="middle" letter-spacing="0">L</text>
 <text x="632" y="221" font-size="26" fill="#eee8d9" font-weight="600" text-anchor="start" letter-spacing="0">Silk mill</text>

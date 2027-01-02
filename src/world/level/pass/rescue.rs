@@ -4,7 +4,7 @@ use super::super::craft::sling;
 use super::*;
 use craftwork::{beam, gold};
 
-fn ladder(b: &mut Builder, lip: Vec3, d: Vec3, h: f32) {
+pub(super) fn ladder(b: &mut Builder, lip: Vec3, d: Vec3, h: f32) {
     let side = Y.cross(d);
     let middle = lip - Y * (h * 0.5);
     let wall = Frame3::yaw(middle - d * 0.29 - Y * 0.14, dir_yaw(d));

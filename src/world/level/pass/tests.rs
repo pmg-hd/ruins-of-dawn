@@ -19,7 +19,11 @@ fn both_sides_survive_each_detent_and_there_is_one_ribbon_solution() {
         (K, Stove, &[0, 0, 0, 1, 1, 2, 2, 2, 3, 3][..]),
     ] {
         for (j, i) in taps.iter().enumerate() {
-            let at = at + Z * 4.2 + X * ((*i as f32 - if key == Cloth { 2.5 } else { 1.5 }) * 3.12);
+            let at = if key == Stove && matches!(*i, 1 | 2) {
+                kiln::valve(*i as usize)
+            } else {
+                at + Z * 4.2 + X * ((*i as f32 - if key == Cloth { 2.5 } else { 1.5 }) * 3.12)
+            };
             let d = Device {
                 prompt: "",
                 needs: None,
