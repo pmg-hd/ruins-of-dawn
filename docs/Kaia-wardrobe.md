@@ -9,13 +9,14 @@ Use the wardrobe in [Kaia's house](campaign/Kaia-home.md), to the right of the m
 | Trail | Racer top with mesh sides, loose drawstring shorts and trainers | Landing, sole roll, the straps with the arms up and the edge of the shorts |
 | Winter | Field parka with a fur-trimmed hood, belt, goggles, knee pads and lined boots | Turn **Beanie** on to tuck away the ponytail. Check the hem over a raised thigh, the armpits with the arms up, and the wet sleeves |
 | Off duty | Open overshirt with turned cuffs over a tee, jeans and a watch | Wrist bend, toe flexion and the off-hand pistol |
-| Dive | Short neoprene suit with a front zip and side panels, gauge and water shoes | Swimming, vaulting out and drying |
+| Dive | One-piece neoprene shorty with a front zip and glued panels, high boots, gloves and a dive computer | Swimming, vaulting out and drying, the seams over a raised thigh |
+| Reef | The same neoprene as a two-piece: zipped racer top and full briefs | The edge at the legs while sliding and hanging, the armholes while aiming |
 | Training | Zipped jacket with ribbed edges over a short top, and joggers | Boxing, sprinting and sliding |
 | Storm | Two-tone shell, waterproof zips and cargo trousers | Shoulder seams while aiming, wet highlights and silhouettes in foliage |
 
 The choice belongs to player preferences. It stays through travel, retries and loading another save. Playtest sessions keep preferences in memory only. All outfits are available immediately. Clothing has no effect on health, air, detection, weapon access, movement or collision.
 
-The [eight original design sheets](../art/kaia/outfits/README.md) include a second view of Winter with its beanie. They pair each outfit with the poses most likely to reveal fitting problems.
+The [nine design sheets](../art/kaia/outfits/README.md) include a second view of Winter with its beanie. They pair each outfit with the poses most likely to reveal fitting problems.
 
 ## Fit a new outfit
 
@@ -32,18 +33,20 @@ All the others go one step further: their clothes are separate garments, sewn an
 - `tools/kaia_sew.py` is the workshop. It joins grids of cloth along their seams, lets them fall over her body in a relaxed pose and bakes the fine result into two sheets: `<outfit>_cloth.png` for the colour and `<outfit>_relief_map.png` for folds, seams and stitches. The blue channel of the relief names the thread: twill, nylon, wool or hide.
 - `tools/kaia_patterns.py` holds the patterns every look can cut its own clothes from: loose trousers, coats and tight garments read off her body, plus the strands that swing a hem.
 - `tools/kaia_finish.py` holds the finishing: woven and sewn tiles, pockets, zips, cuffs, belts, hoods and bindings. It also leaves out the body and the cloth that nobody can see.
-- Each look keeps only its own cut, colours and parts: `tools/kaia_parka.py` is the winter coat, `tools/kaia_storm.py` the storm shell, `tools/kaia_denim.py` the jeans and overshirt, `tools/kaia_track.py` the training jacket, `tools/kaia_trail.py` the racer top and shorts, and `tools/kaia_tide.py` the wetsuit. `SEWN` in `tools/kaia_clothes.py` lists them.
+- Each look keeps only its own cut, colours and parts: `tools/kaia_parka.py` is the winter coat, `tools/kaia_storm.py` the storm shell, `tools/kaia_denim.py` the jeans and overshirt, `tools/kaia_track.py` the training jacket, `tools/kaia_trail.py` the racer top and shorts, `tools/kaia_tide.py` the wetsuit with the neoprene, boots and cuffs that both dive looks share, and `tools/kaia_reef.py` the two-piece. `SEWN` in `tools/kaia_clothes.py` lists them.
 - In `mesh.wgsl`, `cloth_normal` applies the relief and `fibres` adds the weave, sheen and fuzz of each thread. Outfits without a relief map take the thread from the alpha of their atlas.
 - Loose hems hang from strands of their own, ten to twelve of them, and so do drawstrings. They follow the same spring simulation as the hair, with wind and contact against the thighs.
 
 ## Change her figure
 
-`tools/kaia_body.py` adjusts the bust and waist of `kaia.bin` without moving joints, weights or UVs. The shipped model has `--bust 0.20 --waist 0.08` applied to the output of `tools/build_kaia.py`. Amounts add up, so start from the unadjusted model. Without the private sources, take it from history: commit `91e1db291c` is the last one with that body. Fit every outfit again afterwards:
+`tools/kaia_body.py` adjusts the bust and waist of `kaia.bin` without moving joints, weights or UVs. The shipped model has `--bust 0.20 --waist 0.08` applied to the output of `tools/build_kaia.py`. Amounts add up, so start from the unadjusted model. Without the private sources, take it from history: commit `91e1db291c` is the last one with that body. `tools/kaia_face.py` then gives her the face, starting from a folder with that model and the textures from before this step, which are in commit `c0b6b4a`. Fit every outfit again afterwards:
 
 ```sh
-mkdir -p target
+mkdir -p target/before
+git archive c0b6b4a assets/kaia | tar x --strip-components=2 -C target/before
 git show 91e1db291c:assets/kaia/kaia.bin > target/unadjusted.bin
-python tools/kaia_body.py --bust 0.20 --waist 0.08 --source target/unadjusted.bin --out assets/kaia/kaia.bin
+python tools/kaia_body.py --bust 0.20 --waist 0.08 --source target/unadjusted.bin --out target/before/kaia.bin
+python tools/kaia_face.py --source target/before --out assets/kaia
 python tools/kaia_clothes.py
 ```
 
@@ -80,4 +83,4 @@ To look at one outfit from close up, set `KAIA_OUTFIT` to its key (`hat` for the
 
 To look at new clothes without building the game again, write them with `--out <dir>/kaia/wear` and set `ASSETS_FROM=<dir>` for the test.
 
-The capture keys in display order are `field`, `expedition`, `sport`, `winter`, `casual`, `dive`, `track` and `rain`. The additional key `hat` selects the winter coat with its beanie. These variables affect the test harness only.
+The capture keys in display order are `field`, `expedition`, `sport`, `winter`, `casual`, `dive`, `reef`, `track` and `rain`. The additional key `hat` selects the winter coat with its beanie. These variables affect the test harness only.

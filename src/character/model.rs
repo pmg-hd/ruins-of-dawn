@@ -237,7 +237,9 @@ mod tests {
             assert!(owner.contains(&Some(part)), "missing part {part}");
         }
         for morph in &m.morphs {
-            for &(id, _, _) in &morph.deltas {
+            for &(id, by, _) in &morph.deltas {
+                // Written this way, it also refuses what is not a number.
+                assert!(by.iter().all(|d| d.abs() < 0.05), "{} sends vertex {id} away", morph.name);
                 let part = owner[id as usize].expect("shape must refer to a drawn vertex");
                 assert!(!clothing.contains(&part), "{} depends on {part}", morph.name);
             }

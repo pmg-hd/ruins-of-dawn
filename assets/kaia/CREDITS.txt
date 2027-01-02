@@ -8,11 +8,11 @@ The Meshy contribution is separate from the public-domain VRoid sources below.
 
 Two VRoid Studio samples by pixiv Inc., CC0 1.0
   Vita             head, hands, humanoid skeleton and source facial morphs
-  Sendagaya Shino  line art of the lashes and eyelids
+  Sendagaya Shino  first line art of the lashes and eyelids, since drawn again for this game
 Downloaded from https://github.com/madjin/vrm-samples (vroid/beta), commit e16eb187100149a315ad92c3c9968f1d5baa6c7d.
 Licence https://creativecommons.org/publicdomain/zero/1.0/ (see also the VRoid help page linked in that repository's README).
 
-The ponytail, elastic, irises, retouched face, glove paint, leather fittings, compass, secondary rig
+The ponytail, elastic, irises, redrawn face, lashes and brows, glove paint, leather fittings, compass, secondary rig
 and material responses were made for this game. See art/kaia/README.md for the build process.
 
 The optional clothing in wear/ was tailored for this game from the project owner's costume designs.

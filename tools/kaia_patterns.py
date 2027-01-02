@@ -42,6 +42,12 @@ def rays(p, tri, origin, direction, first=False, far=320.):
     return out
 
 
+def outline(y):
+    """How far her bare thighs reach to the side."""
+    return curve(y, (692, 119), (704, 123), (728, 129.5), (752, 135.5), (764, 137.8), (788, 139.5), (830, 140), (870, 139.5), (900, 137.5),
+                 (925, 134.5), (950, 130.5), (980, 124), (1004, 115))
+
+
 def leg_axis(y):
     """Centre of the left leg at each height."""
     return (curve(y, (140, 46), (320, 51), (571, 57), (760, 75), (900, 84), (1000, 84)),
@@ -50,11 +56,13 @@ def leg_axis(y):
 
 class Mannequin:
     """Her body without pouches, straps and the moulded halter."""
-    def __init__(self, form, feet=None):
-        """`feet`: the whole body with other shoes, in place of the boots."""
+    def __init__(self, form, feet=None, bare=False):
+        """`feet`: the whole body with other shoes, in place of the boots. `bare`: round thighs, without the hem of her shorts."""
         import kaia_vest
-        self.form, self.tri = form, form.tri
+        self.form, self.tri, self.bare = form, form.tri, bare
         p = kaia_vest.relax(form)
+        if bare:
+            p, even = self.thighs(p, form)
         x, y, z = p.T.copy()
         ids = np.unique(np.round(form.pos*1000, 3), axis=0, return_inverse=True)[1].ravel()
         # Trim whatever stands out from the legs and hips.
@@ -74,6 +82,10 @@ class Mannequin:
                 g = maximum_filter(minimum_filter(g, (9, 9), mode='nearest'), (9, 9), mode='nearest')
                 g = np.minimum(np.hstack([grid[part]]*3), gaussian_filter(g, (1.2, 1.)) + 1)
                 low[part] = gaussian_filter(g, (.8, .6))[:, 36:72]
+            if bare:
+                # Measured already, and nothing stands out any more.
+                i = np.searchsorted(ys, 692)
+                low[i:i+17] = even[:17, (sign*np.arange(36)) % 36]
             self.legs = getattr(self, 'legs', {})
             self.legs[sign] = (ys, low)
             for hip in (False, True):
@@ -88,10 +100,14 @@ class Mannequin:
                 fi, fa = i-i0, a-a0
                 lim = sum(low[i0+m, (a0+n) % 36]*(fi if m else 1-fi)*(fa if n else 1-fa) for m in (0, 1) for n in (0, 1))
                 f = np.minimum(1, lim/np.maximum(r, 1))
+                if bare:
+                    f = 1+(f-1)*s(704, 692, y[sel])
                 p[sel, 0], p[sel, 2] = cx+dx*f, cz+dz*f
         # Hips and waist without belt, band or cases.
         x, y = p[:, 0], p[:, 1]
         wide = curve(y, (690, 112), (780, 125), (860, 132), (925, 133), (985, 125), (1040, 110), (1085, 99), (1130, 99))
+        if bare:
+            wide = np.where((y > 692) & (y < 1126), 300, wide)
         trunk = form.arm < .3
         over = np.maximum(0, abs(x)-wide) * s(1130, 1100, y) * s(690, 720, y) * trunk
         p[:, 0] -= np.sign(x)*over*.97
@@ -118,8 +134,82 @@ class Mannequin:
         if feet is not None:
             self.m = np.where((shin > .5)[:, None], unit(d), self.m)
 
+    @staticmethod
+    def thighs(p, form):
+        """Both legs up to the hips as one even shape, the same on either side."""
+        ys, angles = np.arange(692, 905, 12.), np.arange(36)*TAU/36
+        cx, cz = leg_axis(ys)
+        both = []
+        for sign in (-1, 1):
+            d = np.column_stack([sign*np.sin(angles), np.zeros(36)+1e-5, np.cos(angles)])
+            both.append([rays(p, form.tri, np.tile((sign*x, y, z), (36, 1)), d, first=True, far=200.) for x, y, z in zip(cx, ys, cz)])
+        r = np.minimum(*np.array(both))
+        r = gaussian_filter(r, (.8, 1.), mode=('nearest', 'wrap'))
+        # Under the hem of the shorts the line goes on as it was.
+        skin = np.searchsorted(ys, 772)
+        end = np.minimum(r[np.searchsorted(ys, 868)], r[skin]*1.04)
+        t = s(772, 890, ys)[:, None]
+        r = np.where(ys[:, None] > 772, r[skin]+(end-r[skin])*t, r)
+        side = np.sin(angles)
+        r = np.where(side > .1, np.minimum(r, (outline(ys)-cx)[:, None]/np.maximum(side, .1)), r)
+        r = gaussian_filter(r, (1., 1.2), mode=('nearest', 'wrap'))
+        even = r
+        q = p.copy()
+        x, y, z = p.T
+        sign = np.where(x < 0, -1, 1)
+        sel = (form.arm < .3) & (y > 692) & (y < 886)
+        ax, az = leg_axis(y[sel])
+        dx, dz = abs(x[sel])-ax, z[sel]-az
+        size = np.hypot(dx, dz)
+        a = (np.arctan2(dx, dz) % TAU)/(TAU/36)
+        lim = w.read(np.column_stack([r, r[:, :1]]), (y[sel]-ys[0])/12, a)
+        f = 1+(np.minimum(1, lim/np.maximum(size, 1))-1)*s(692, 716, y[sel])
+        q[sel, 0], q[sel, 2] = sign[sel]*(ax+dx*f), az+dz*f
+        # The hips from one axis, without pockets and buckle.
+        ys = np.arange(884, 1133, 8.)
+        d = np.column_stack([np.sin(angles), np.zeros(36)+1e-5, np.cos(angles)])
+        r = np.array([rays(p, form.tri, np.tile((0., h, 2.), (36, 1)), d, far=230.) for h in ys])
+        r = np.minimum(r, r[:, (-np.arange(36)) % 36])
+        g = np.hstack([r]*3)
+        level = lambda n: maximum_filter(minimum_filter(g, (n, n), mode='nearest'), (n, n), mode='nearest')
+        front = s(86, 64, abs((np.arange(108) % 36*10+180) % 360-180))*s(924, 948, ys)[:, None]
+        g = level(5)*(1-front) + np.minimum(level(9), g)*front
+        g += (level(7)-g)*s(1000, 1020, ys)[:, None]
+        r = gaussian_filter(g, (1.4, 1.2), mode='nearest')[:, 36:72]
+        x, z = np.sin(angles)*r, np.cos(angles)*r
+        x *= 1+((outline(ys)/x.max(1)-1)*s(1004, 990, ys))[:, None]
+        r, a = np.hypot(x, z), np.arctan2(x, z) % TAU
+        r = np.array([np.interp(angles, b, c, period=TAU) for b, c in zip(a, r)])
+        x, y, z = p.T
+        sel = (form.arm < .3) & (y >= 886) & (y < 1126)
+        dx, dz = x[sel], z[sel]-2
+        size = np.hypot(dx, dz)
+        lim = w.read(np.column_stack([r, r[:, :1]]), (y[sel]-ys[0])/8, (np.arctan2(dx, dz) % TAU)/(TAU/36))
+        f = lim/np.maximum(size, 1)
+        f = 1+(np.where(f < 1, f, 1+(f-1)*s(24, 14, lim-size))-1)*s(1126, 1105, y[sel])
+        q[sel, 0], q[sel, 2] = dx*f, 2+dz*f
+        return q, even
+
+    def even(self):
+        """Her legs and hips as a fine sheet, its weights and the size of the light mesh. Only for `bare`."""
+        sheet = trousers(self, Bare())
+        low = len(sheet.p)
+        sheet = sheet.finer()
+        sheet.p = w.average(sheet, sheet.p, 6, .5)
+        # No step where legs and hips meet. The fold behind them stays.
+        y, z = sheet.p[:, 1:].T
+        at = s(44, 14, abs(y-884))*s(-52, -20, z)
+        sheet.p += (w.average(sheet, sheet.p, 30, .6)-sheet.p)*at[:, None]*(1, .3, 1)
+        return sheet, weights_of(self, sheet, sheet.p, 'trousers'), low
+
     def body(self, room):
-        return w.Body(self.q, self.m, room)
+        if not self.bare:
+            return w.Body(self.q, self.m, room)
+        sheet, load, _ = self.even()
+        q, y = w.skin(sheet.p, load, self.pose), sheet.p[:, 1]
+        own = (self.form.arm > .3) | (self.p[:, 1] < 700) | (self.p[:, 1] > 1100)
+        keep = (y > 696) & (y < 1104)
+        return w.Body(np.vstack([self.q[own], q[keep]]), np.vstack([self.m[own], smooth_normals(q, sheet.tri())[keep]]), room)
 
 
 class Legs:
@@ -132,6 +222,8 @@ class Legs:
 
     dent = None                        # dents deeper than this are filled
     most = None                        # upper limit, where the scan still wears boots
+    around, outer = ROUND, OUTER       # columns of a leg, and how many of them reach the waist
+    hips = True                        # False: something else goes on from the crotch
 
     def bag(self, y):
         return 11 + 4*s(470, 300, y) - 8*s(262, 218, y) + 4*s(90, 0, abs(y-571)) - 5*s(700, 860, y)
@@ -146,9 +238,21 @@ class Legs:
         return 1 + up*(.13*s(460, 300, y) + .09*s(120, 20, abs(y-571)) + .05*s(760, 860, y) + .02)
 
 
+class Bare(Legs):
+    """No trousers at all: the line of her own legs."""
+    hem, rows = 692., 17
+    waist, band, room, ankle = 1108., 20, 0., None
+    wide = ((690, 160), (880, 160))
+    slim = ((690, 20), (880, 20))
+
+    def bag(self, y):
+        return 0.
+
+
 def trousers(m, cut):
     """Two legs joined along the crotch. Front and back meet at the middle of the waist."""
     sheet = w.Sheet()
+    ROUND, OUTER = cut.around, cut.outer
     rows = np.linspace(cut.hem, CROTCH, cut.rows)
     top = np.linspace(893, cut.waist, cut.band)
     ids = {}
@@ -172,7 +276,7 @@ def trousers(m, cut):
             x = np.minimum(x, curve(y, *cut.wide)-cx)
             grid[i] = np.column_stack([sign*(cx+x), np.full(ROUND, y), cz + np.cos(turn)*r])
         ids[name] = sheet.add(name+'Leg', grid, loop=True, flip=sign < 0)
-    for sign, name in SIDE:
+    for sign, name in SIDE if cut.hips else ():
         panel = np.empty((len(top)+1, OUTER, 3))
         weld = np.full(panel.shape[:2], -1)
         weld[0] = ids[name][-1, :OUTER]
@@ -205,6 +309,7 @@ class Top:
     above = 15., 4.                    # room over the chest, and how much of it goes towards the collar
     sleeves = True
     end, arm_rows = 513., 31
+    reach = property(lambda self: self.end)   # a short sleeve is set in like the long one that ends there
     open = False                       # an open front follows `opening` all the way down
     bridge = 7.
 
@@ -240,9 +345,12 @@ class Top:
         return 1 + along*(.08 + .09*s(80, 0, abs(x-327)))
 
 
-def top(m, cut):
-    """Half a garment, mirrored: a tube up to the arms, two panels over the shoulder and sleeves."""
-    sheet = w.Sheet()
+def top(m, cut, sheet=None):
+    """Half a garment, mirrored: a tube up to the arms, two panels over the shoulder and sleeves.
+
+    `sheet`: legs without hips, which this goes on from in one piece."""
+    legs = {n: sheet.charts[n+'Leg'][-1, :FRONT+UNDER+BACK] for _, n in SIDE} if sheet else None
+    sheet = sheet or w.Sheet()
     opening, sleeve, LOW = cut.opening, cut.shoulder, cut.rows
     columns = FRONT+UNDER+BACK
     probe = lambda o, d: np.asarray(o, 'f8') + np.asarray(d, 'f8')*rays(m.p, m.tri[m.form.arm[m.tri].mean(1) < .6], np.array([o], 'f8'), np.array([d], 'f8'))[0]
@@ -260,7 +368,7 @@ def top(m, cut):
         support = (full[:, [0, 2]] @ np.array([np.sin(directions), np.cos(directions)])).max(0)
         reach = lambda g: (support / np.maximum(.05, np.cos(g-directions)) + 1e4*(np.cos(g-directions) < .3)).min()
         hull = np.array([reach(g) for g in a])
-        r = r + cut.hull*(hull-r)
+        r = r + (cut.hull(y) if callable(cut.hull) else cut.hull)*(hull-r)
         line = (0, y, 12.) + d*(r+cut.ease(y))[:, None]
         line[:, 1] = y
         step = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))])
@@ -278,6 +386,8 @@ def top(m, cut):
             weld[:, -1] = half['low'][:, -1]
             if not cut.open:
                 weld[:, 0] = half['low'][:, 0]
+        if legs:
+            weld[0] = legs[name]
         low = sheet.add(name+'Body', lower*flip, weld, flip=sign < 0)
         panels = {}
         for rear, n in ((False, FRONT), (True, BACK)):
@@ -347,6 +457,7 @@ def arm(cut, ring, sign):
         x = 132 + (end-132)*t
         cy, cz = curve(x, (132, 1341), (330, 1339), (541, 1339)), curve(x, (121, -6), (330, -3), (541, 15))
         r = cut.girth(x)
+        t *= (end-132)/(cut.reach-132)
         g = angle + (even-angle)*s(0, .5, t)
         loft = np.column_stack([np.full(n, x), cy+np.sin(g)*r, cz+np.cos(g)*r])
         lead = start + (np.maximum(x-start[:, 0], 0)*s(0, .22, t))[:, None]*(1, 0, 0)
@@ -356,7 +467,7 @@ def arm(cut, ring, sign):
 
 
 def weights_of(m, sheet, p, kind):
-    """Skinning of a garment: her own, without the parts that should not pull it."""
+    """Skinning of a garment: her own, without the parts that should not pull it. A 'suit' is both others."""
     form, ids = m.form, m.form.ids
     near = m.p
     use = np.ones(len(near), bool)
@@ -368,7 +479,7 @@ def weights_of(m, sheet, p, kind):
         moved = v[:, ids[a]]*amount
         v[:, ids[b]] += moved
         v[:, ids[a]] -= moved
-    if kind == 'coat':
+    if kind != 'trousers':
         for side in ('left', 'right'):
             hand_over(side+'Bust', 'upperChest', .75)
     for name in ids:
@@ -378,7 +489,7 @@ def weights_of(m, sheet, p, kind):
             hand_over(name, name[:5 if name[0] == 'r' else 4]+'LowerArm')
         elif 'Holster' in name:
             hand_over(name, 'hips')
-    if kind == 'trousers':
+    if kind != 'coat':
         # Each leg follows its own bones, right up to the crotch.
         apart = s(890, 840, p[:, 1])
         for side, name in SIDE:
@@ -475,6 +586,25 @@ def fall_top(m, cut, beneath_=(), steps=300):
     p = w.drape(c, tight, begin, both, ease, steps=steps, inv=inv, gravity=cut.gravity, bend=.07, pressure=cut.pressure,
                 squash=.9, friction=.75, hold=hold, verbose='top')
     return c, load, relieve(c, p), low
+
+
+def fall_suit(m, legs, cut, steps=160):
+    """One piece from the thighs to the neck. It is elastic and hardly falls: it creases where she bends."""
+    sheet = top(m, cut, trousers(m, legs))
+    low = len(sheet.p)
+    c = sheet.finer()
+    c.p = w.average(c, c.p, 5, .5)
+    load = weights_of(m, c, c.p, 'suit')
+    begin = w.skin(c.p, load, m.pose)
+    inv = np.ones(len(begin))
+    for _, n in SIDE:
+        inv[c.charts[n+'Leg'][0]] = inv[c.charts[n+'Sleeve'][-1]] = 0
+        rim = np.concatenate([c.charts[n+'Front'][:, 0], c.charts[n+'Back'][-1]])
+        inv[rim[(c.p[rim, 1] > cut.rim[0]) & (abs(c.p[rim, 0]) < cut.rim[1])]] = 0
+    middle = lambda e: c.p[e].mean(1)
+    p = w.drape(c, begin, begin, m.body(cut.room), lambda e: cut.stretch(middle(e), steep(c.p, e)), steps=steps, inv=inv,
+                gravity=cut.gravity, bend=.25, squash=.95, friction=.6, verbose='suit')
+    return c, load, relieve(c, p, 3.), low
 
 
 def relieve(sheet, p, limit=5.):

@@ -12,6 +12,8 @@ pub struct Expression {
     pub weights: Vec<f32>,
     /// Yaw and pitch of the eyes, relative to the head.
     pub eyes: Vec2,
+    /// How far the lids of her left and right eye are closed.
+    shut: [f32; 2],
     names: Vec<String>,
     since_blink: f32,
     squint: f32,
@@ -30,6 +32,7 @@ impl Expression {
         self.squint = 0.0;
         self.until_glance = 0.0;
         self.eyes = Vec2::ZERO;
+        self.shut = [0.0; 2];
         self.seed = 0;
     }
 
@@ -48,6 +51,7 @@ impl Expression {
         let joy = face.joy.clamp(0.0, 1.0);
         let close = face.blink.max(self.squint);
         let blink = close.max(self.own_blink(dt, close.max(joy))).clamp(0.0, 1.0) * (1.0 - wink.abs());
+        self.shut = [wink, -wink].map(|w| joy + (1.0 - joy) * (blink + w.max(0.0)));
         let open = (1.0 - joy) * (1.0 - blink - wink.abs()) / (face.angry + face.sorrow + face.surprised).max(1.0);
         let brows = 1.0 / (face.angry + face.sorrow + face.surprised + joy + face.fun + face.thoughtful).max(1.0);
         let vowels = face.mouth_a + face.mouth_i + face.mouth_u + face.mouth_e + face.mouth_o;
@@ -88,6 +92,11 @@ impl Expression {
             |d| vec2(d.x.atan2(d.z), d.y.atan2(vec2(d.x, d.z).length())),
         );
         self.eyes += (goal.clamp(-EYE_RANGE, EYE_RANGE) - self.eyes) * (1.0 - (-dt * 22.0).exp());
+    }
+
+    /// Yaw and pitch of her left and right eye. Behind a closed lid an eye looks ahead, or it would bulge through.
+    pub fn gaze(&self) -> [Vec2; 2] {
+        self.shut.map(|shut| self.eyes * (1.0 - ((shut - 0.4) / 0.5).clamp(0.0, 1.0)))
     }
 
     fn own_blink(&mut self, dt: f32, animated: f32) -> f32 {
@@ -180,6 +189,23 @@ mod tests {
                 let x = m.verts[vertex as usize].pos[0];
                 assert!(x * wink >= -0.005 || Vec3::from(delta).length() < 0.0001, "{closed} also moves x={x}");
             }
+        }
+    }
+
+    #[test]
+    fn closed_eyes_look_ahead() {
+        let mut e = expression();
+        let aside = Some(vec3(1.0, -1.0, 1.0));
+        for (face, closed) in [
+            (Face::default(), [false, false]),
+            (Face { joy: 1.0, ..Default::default() }, [true, true]),
+            (Face { blink: 1.0, ..Default::default() }, [true, true]),
+            (Face { wink: 1.0, ..Default::default() }, [true, false]),
+            (Face { wink: -1.0, ..Default::default() }, [false, true]),
+        ] {
+            (0..60).for_each(|_| e.update(0.016, &face, aside));
+            assert!(e.eyes.length() > 0.2, "she keeps the target in mind");
+            assert_eq!(e.gaze().map(|g| g == Vec2::ZERO), closed);
         }
     }
 

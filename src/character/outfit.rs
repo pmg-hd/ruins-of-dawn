@@ -15,18 +15,20 @@ pub enum Outfit {
     Winter,
     Casual,
     Dive,
+    Reef,
     Track,
     Rain,
 }
 
 impl Outfit {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Field,
         Self::Expedition,
         Self::Sport,
         Self::Winter,
         Self::Casual,
         Self::Dive,
+        Self::Reef,
         Self::Track,
         Self::Rain,
     ];
@@ -39,6 +41,7 @@ impl Outfit {
             Self::Winter => "winter",
             Self::Casual => "casual",
             Self::Dive => "dive",
+            Self::Reef => "reef",
             Self::Track => "track",
             Self::Rain => "rain",
         }
@@ -53,6 +56,7 @@ impl Outfit {
         match self {
             Self::Casual | Self::Track => "wear/bare",
             Self::Winter => "wear/glove",
+            Self::Dive | Self::Reef => "wear/diver",
             _ => "skin",
         }
     }
