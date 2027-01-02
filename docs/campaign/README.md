@@ -40,7 +40,9 @@ The chapter cards locate an event in Kaia's life. The player chooses the order i
 
 ## Start here
 
-1. Read the [pillars](Pillars.md), the acceptance contract and terrain notes. Start with the short desert build and Marenza. Preserve and extend their existing playable structures. The 10 chapters cover 145 sectors. The rebuilt chapters below measure the path between surveyed checkpoints. The prologue and Court remain outside this redesign.
+For the next pass after the weather and rendering changes, see [Pendientes por nivel](Pendientes.md) (Spanish). It links the playable routes, timing evidence and open questions for each expedition.
+
+1. Read the [pillars](Pillars.md), the acceptance contract and terrain notes. Preserve the prologue. The ten numbered expeditions cover 145 sectors. The [Buried Court](routes/court.md) has its own itinerary outside that survey.
 2. Match the campaign JSON to the actual loader and movement values. Work in a staging copy. Place the landmarks, terrain and branch returns at scale, then walk the routes before authoring detail. Reconnect legacy puzzles according to the revised schedule. The sector dimensions are adjustable after testing. Keep the route choices and distant consequences.
 3. Capture a run, reverse the branches, test every sun after clearing, and invite blind play. Record real results. A working gate graph does not prove that a level takes half an hour.
 4. The source ZIP also includes a standalone Atlas.html. This directory contains individual Markdown briefs, editable SVGs, full-size visual references, campaign and locale files, tests and blank QA sheets. On desktop open the HTML offline. Use the raw files for implementation.
