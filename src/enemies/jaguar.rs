@@ -346,6 +346,9 @@ impl Jaguar {
         add(part::BODY, self.rig.joint(CHEST).pos, 0.95);
         add(part::FLANK, self.rig.joint(HIPS).pos, 0.85);
     }
+    pub fn velocity(&self) -> Vec3 {
+        self.vel
+    }
     /// Its body for whoever walks into it.
     pub fn columns(&self) -> impl Iterator<Item = (Vec3, f32)> + '_ {
         let solid = !matches!(self.mode, Mode::Gone) && !(self.mode == Mode::Dying && self.t > BLAST) && !(self.mode == Mode::Pounce && self.airborne());

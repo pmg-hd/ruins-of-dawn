@@ -337,6 +337,10 @@ impl Guardian {
     pub fn velocity(&self) -> Vec3 {
         self.vel
     }
+    /// Only its parts give a little.
+    pub fn jolt(&mut self, vel: Vec3) {
+        self.rig.kick(vel.clamp_length_max(1.5));
+    }
     /// What it looks at while it does not know where she is.
     pub fn outlook(&self) -> Vec3 {
         self.pos + yaw_dir(self.gaze()) * 6.0 + Vec3::Y * if self.kind == SpawnKind::Hound { 0.8 } else { 1.5 }

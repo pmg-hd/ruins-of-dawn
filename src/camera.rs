@@ -391,7 +391,20 @@ impl CameraRig {
                 let (_, yaw, over) = p.lounging().unwrap_or_default();
                 f.height = PIVOT + (0.86 - PIVOT) * over;
                 f.dist = 3.3;
-                if self.still > URGENT {
+                if let Some(bed) = p.resting() {
+                    // Close to her face: from the foot of the bed while she lies on her back, from the pillows when she looks that way,
+                    // and from the other side while she sleeps facing it.
+                    f.height = PIVOT + (0.98 - PIVOT) * over;
+                    f.dist = 2.5 - 0.25 * bed.asleep;
+                    // What she could do next stands on the right of her.
+                    f.shoulder = 0.30 * over * (1.0 - bed.asleep);
+                    f.fov = BASE_FOV - 0.06 * over;
+                    let round = if bed.asleep > 0.0 { -1.05 } else if bed.front { 2.0 } else { 0.85 };
+                    if self.still > URGENT {
+                        f.yaw = Some((yaw + PI + round * bed.side * over, 1.1));
+                        f.pitch = Some((-0.42, 0.8));
+                    }
+                } else if self.still > URGENT {
                     // From the side she came from, a little ahead of her.
                     f.yaw = Some((yaw + PI + 0.62 * p.anim.shimmy, 0.9));
                     f.pitch = Some((-0.27, 0.6));

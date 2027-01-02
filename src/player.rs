@@ -14,6 +14,7 @@ pub mod comfort;
 mod cover;
 mod footing;
 mod seat;
+pub use seat::{Resting, bed};
 pub use agility::{Agility, PARRY, RECOVER_AT};
 use glam::FloatExt as _;
 use std::f32::consts::{PI, TAU};
@@ -286,6 +287,8 @@ pub struct Player {
     left_cover: f32,
     cover: Option<cover::Cover>,
     seat: Option<seat::Seat>,
+    /// Rolls the dice for what she does on her bed.
+    dice: u32,
     footing: footing::Footing,
 }
 
@@ -389,6 +392,7 @@ impl Player {
             left_cover: 0.0,
             cover: None,
             seat: None,
+            dice: 0x2545_f491,
             footing: Default::default(),
         }
     }

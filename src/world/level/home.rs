@@ -21,6 +21,7 @@ pub(crate) use gallery::plinth;
 mod library;
 pub(crate) use library::{BOOK, WINDOW};
 mod arbour;
+mod bed;
 mod curios;
 mod gym;
 mod pieces;
@@ -59,6 +60,8 @@ use crate::{render::light::Room, types::*};
 
 /// Where she stands in front of her clothes.
 pub(crate) const WARDROBE: Vec3 = vec3(-5.75, 0., 5.332);
+/// Where her bed stands, and where its foot points.
+const BED: (Vec3, f32) = (vec3(-4.95, 0., 8.36), PI);
 pub(crate) const TABLE_LANDING: Vec3 = vec3(0., 0., -5.7);
 
 #[cfg(test)]
@@ -104,6 +107,7 @@ pub(super) fn build(b: &mut Builder) {
     villa::build(b);
     hall::build(b, &mut home);
     curios::build(b, &mut home);
+    bed::place(b, &mut home, BED.0, BED.1);
     gallery::build(b, &mut home);
     library::build(b, &mut home);
     waters::build(b, &mut home);
