@@ -326,7 +326,9 @@ pub enum Event { Sfx(Sfx, Vec3), Shake(f32), Rumble(f32, f32), Burst(Burst, Vec3
     Pickup(Pickup), SlowMo(f32), /// The picture all but stands still for a few frames, in real seconds: the weight of a blow.
     HitStop(f32), RelicTaken,
     /// A guardian has struck without hitting her: from where, which way (zero is all around) and how far. Whatever gives way breaks.
-    Swing { from: Vec3, way: Vec3, reach: f32 } }
+    Swing { from: Vec3, way: Vec3, reach: f32 },
+    /// Something loose knocks against something, as loud and as high as it is fast and small. Nobody takes notice of it.
+    Clatter { sound: Sfx, at: Vec3, gain: f32, pitch: f32 } }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)] pub enum Burst { Dust, Splash, Drip, Muzzle, Impact, Slash, Magic, Explosion, Leaves, Heal, Sparkle, /// Stuffing of a dummy.
     Straw, /// Of one of the `PAINTS`.
     Paint(u8), /// Left in the air by the swallow.

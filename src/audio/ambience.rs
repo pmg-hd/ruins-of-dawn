@@ -154,7 +154,7 @@ impl Ambience {
         let (cue, wait, distance) =
             if indoors { (Cue::Drip, (1.4, 6.0), (6.0, 40.0)) } else { (Cue::Bird, (1.8, 7.5), (14.0, 55.0)) };
         let at = shots.ears.pos + around * self.rng.range(distance.0, distance.1);
-        shots.play(bank, cue, at);
+        shots.play(bank, cue, at, 1.0, 1.0);
         self.next_cue = self.rng.range(wait.0, wait.1);
     }
 }

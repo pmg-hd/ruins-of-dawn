@@ -1640,6 +1640,9 @@ pub struct Level {
     pub rotors: Vec<super::heights::Rotor>,
     pub(crate) wares: super::wares::Wares,
     pub breakables: Vec<crate::world::breakables::Breakable>,
+    /// What moves when it is pushed, and what holds it, see `loose.rs`.
+    pub loose: Vec<crate::world::loose::Loose>,
+    pub ties: Vec<crate::world::loose::Tie>,
     pub(crate) trinkets: super::trinkets::Trinkets,
 }
 

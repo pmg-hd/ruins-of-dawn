@@ -15,6 +15,8 @@ mod hunter;
 #[cfg(test)]
 mod ring;
 #[cfg(test)]
+mod loose;
+#[cfg(test)]
 mod voyage;
 
 pub const STEP: f32 = 1.0 / 60.0;
@@ -538,6 +540,7 @@ impl Game {
         self.world.torch = torch::aim(self.world.torch, &self.player, &self.cam.cam, STEP);
         self.enemies.torch = self.world.torch;
         self.world.weather.gloom = self.enemies.gloom();
+        self.world.crowd = self.enemies.walkers();
         self.world.update(STEP, &mut self.ph, self.player.pos, self.enemies.standing(&self.world.fight_zones()), ev);
         self.ph.step(STEP);
         // A boss may beat its wings at her.
@@ -554,6 +557,9 @@ impl Game {
         self.combat.marks = if calm { self.world.shot_marks() } else { vec![] };
         self.combat.loose = if calm { self.world.breakables_near(self.player.pos, 18.0) } else { vec![] };
         let view = (self.cam.cam.target - self.cam.cam.eye).normalize_or(Vec3::Z);
+        let aiming = calm && (i.aim.held || i.fire.held || self.combat.aim.is_some());
+        let skip = (self.player.chest() - self.cam.cam.eye).dot(view).max(0.0) + 0.6;
+        self.combat.sight = if aiming { self.world.loose_sight(self.cam.cam.eye, view, skip) } else { None };
         let free = calm && self.player.grapple_at.is_none() && self.player.on_ground();
         self.combat.hook = if free { self.world.hook_mark(self.player.chest(), self.cam.cam.eye, view, &self.ph) } else { None };
         self.player.wary = self.threatened();
@@ -601,6 +607,13 @@ impl Game {
         }
         for (kind, at) in self.world.smash(self.player.rush(), |at, half| self.combat.contact(at, half), &mut self.ph, ev) {
             self.enemies.leave(kind, at);
+        }
+        let shots = [std::mem::take(&mut self.combat.flights), self.enemies.flights()].concat();
+        for (kind, at) in self.world.stir(self.player.rush(), |at, half| self.combat.contact(at, half), &shots, ev) {
+            self.enemies.leave(kind, at);
+        }
+        for (id, vel) in self.world.bumps() {
+            self.enemies.flinch(*id, *vel);
         }
         self.world.hear(ev);
         self.notice_grass(ev);
@@ -655,6 +668,7 @@ impl Game {
                 audio.play(s, p);
                 if let Some(l) = self.voice.react(s, p, self.player.pos) { audio.say(Line { gain: l.gain * self.voice_gain, ..l }, self.player.chest()) }
             }
+            Event::Clatter { sound, at, gain, pitch } => audio.knock(sound, at, gain, pitch),
             Event::Shake(a) => self.cam.shake(a),
             Event::Rumble(s, t) => req.push(Request::Rumble(s, t)),
             Event::EnemyDied(id) => {
