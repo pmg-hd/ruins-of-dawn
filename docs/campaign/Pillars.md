@@ -67,7 +67,7 @@ The sky is part of the brief. `weather::climate` holds the forecast of a chapter
 - It is an advantage, never a key. Every level can be finished, with all its suns, in every outfit, and the replay proves it with the worst one.
 - The effect is small enough to ignore and clear enough to feel. It shows on her and in the place, not only in a number.
 - Each level has at least two stretches where the choice is felt and one place to recover from the weather: a fire, shade, a roof.
-- The effects do not exist yet. Until they do, a sheet notes which stretches they are meant for. The values are settled when they are built.
+- Built in `player/comfort.rs`: see [how it works](../ARCHITECTURE.md#weather-and-clothes). A level adds roofs, shade, pools and braziers (`b.level.fires`) and the rest follows. A sheet names the stretches they are meant for.
 
 ### 5. Water to explore
 
@@ -158,7 +158,7 @@ Two separate engines were considered. Culling, skinning, rooms and water are the
 
 ## Each chapter
 
-So far the engine knows a clear sky and passing showers that can grow into a storm. Steady rain, snow and ash are added with the first chapter that needs them.
+`weather::climate` has a sky for every chapter: showers, steady rain, drizzle, snow, squalls, overcast, gales and clear days with sand or ash in the wind (`haze`). `weather::warmth` says how hot or cold it is there and how much of that is the sun.
 
 The ground and the weather are decided. Bosses and proposals are the starting point for its turn and may change when it is built.
 
