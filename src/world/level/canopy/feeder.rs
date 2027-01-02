@@ -312,7 +312,7 @@ pub(crate) fn objective(f: &BTreeSet<Flag>) -> &'static str {
 // has already tested the walls. Keep its length on the floor plan and
 // its horizontal bearing. Ease both sight lines below the woodwork.
 fn under_beam(c: &mut Camera, p: Vec3) {
-    for beam in [vec3(-48.931, 15.947, 31.167), vec3(34.835, 35.617, 138.619)] {
+    for beam in [vec3(-92.931, 15.947, 81.167), vec3(34.835, 35.617, 278.619)] {
         let off = p - beam;
         if off.z.abs() > 1.467 || off.y.abs() > 0.41 || off.x.abs() > 4.7 {
             continue;
@@ -452,7 +452,6 @@ pub(super) fn controls(b: &mut Builder) {
     }
     for (p, n, line) in [
         (M - X * 4.183 - Z * 3.287, -Z, "hint.rain_vessels"),
-        (E + X * 4.655 + Z * 4.622, -Z, "hint.rain_fork"),
         (O - X * 4.89 - Z * 4.32, -Z, "hint.rain_drum"),
         (G - X * 7.628 - Z * 2.471, -X, "hint.rain_balance"),
     ] {
@@ -463,7 +462,7 @@ pub(super) fn controls(b: &mut Builder) {
         H - Z * 4.96,
         -Z,
         "prompt.collect",
-        Some(Pawl),
+        Some(MantisFallen),
         BronzeSeed,
     );
     b.usable(

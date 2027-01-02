@@ -14,22 +14,22 @@ struct Line {
 const LINES: [Line; 3] = [
     Line {
         key: Trunk,
-        from: vec3(-35., 19., 48.),
-        to: vec3(36.6, 8., 12.),
+        from: vec3(-79., 19., 98.),
+        to: vec3(-24., 10.4, 13.),
         entry: X,
-        secs: 9.4,
+        secs: 11.2,
     },
     Line {
         key: ForkSet,
-        from: vec3(18., 24., 87.),
+        from: vec3(18., 24., 187.),
         to: vec3(18., 16., 11.),
         entry: Vec3::NEG_Z,
-        secs: 9.1,
+        secs: 14.,
     },
     Line {
         key: BronzeSeed,
-        from: vec3(38.75, 49., 105.),
-        to: vec3(15.1, 24., 105.),
+        from: vec3(82.75, 49., 155.),
+        to: vec3(15.1, 24., 205.),
         entry: Vec3::NEG_X,
         secs: 6.4,
     },
@@ -178,13 +178,13 @@ pub(super) fn build(b: &mut Builder) {
         }
     }
     // Real docks extend the land only as far as the stationary deck.
-    slab(b, vec3(43., 7.86, 11.94), 2.8, 2.73, 1.54, Mat::Rock);
-    slab(b, vec3(-39.78, 18.84, 47.98), 2.42, 2.26, 1.42, Mat::Wood);
+    slab(b, vec3(-16.4, 10.26, 12.9), 2.2, 2.2, 1.54, Mat::Rock);
+    slab(b, vec3(-84.2, 18.84, 97.98), 2.9, 2.26, 1.42, Mat::Wood);
     // The return channel is reached from the lip, above the east race.
     pier(
         b,
         E + X * 18. - Y * 0.154,
-        vec3(18., 23.846, 94.),
+        vec3(18., 23.846, 194.),
         3.28,
         None,
     );

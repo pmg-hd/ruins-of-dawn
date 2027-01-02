@@ -28,7 +28,8 @@ pub fn clear(ph: &Physics, p: Vec3, dir: Vec3, radius: f32) -> bool {
     }
     // Without any ground under the body itself there is no floor to respect.
     let Some(here) = ground(ph, p, 4.0) else { return true };
-    let step = |q: Vec3| ground(ph, vec3(q.x, here, q.z), STEP_HEIGHT).is_some_and(|y| (y - here).abs() <= STEP_HEIGHT);
+    let step = |q: Vec3| ground(ph, vec3(q.x, here, q.z), STEP_HEIGHT)
+        .is_some_and(|y| (y - here).abs() <= STEP_HEIGHT && (!ph.drowned(q.with_y(y)) || ph.drowned(p.with_y(here))));
     step(p + dir * reach) && step(p + dir * reach * 0.5)
 }
 

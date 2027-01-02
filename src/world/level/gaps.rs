@@ -244,7 +244,10 @@ static PLACE: LazyLock<Place> = LazyLock::new(|| {
     Place { w, ph, soup }
 });
 
-const STEP: f32 = 0.35;
+/// A whole valley takes longer strides than the rooms do.
+fn stride() -> f32 {
+    if tested() == Chapter::Canopy { 0.7 } else { 0.35 }
+}
 /// Places outdoors where the walk does not go: before the temple of the prologue.
 fn outdoors(p: Vec3) -> bool {
     tested() == Chapter::Prologue && p.z <= 204.0
@@ -281,7 +284,7 @@ impl Walk {
     fn stand(&mut self, p: Vec3) -> bool {
         let Some(h) = PLACE.ph.ray(p + Vec3::Y * 0.4, Vec3::NEG_Y, 0.9) else { return false };
         let y = if (h.point.y - p.y).abs() < 0.36 { h.point.y } else { p.y };
-        if !outdoors(p) && self.seen.insert((vec3(p.x, y, p.z) / vec3(STEP, 0.4, STEP)).round().as_ivec3().to_array()) {
+        if !outdoors(p) && self.seen.insert((vec3(p.x, y, p.z) / vec3(stride(), 0.4, stride())).round().as_ivec3().to_array()) {
             self.open.push(p.with_y(y));
         }
         true
@@ -298,7 +301,7 @@ impl Walk {
         let mut edge = false;
         for k in 0..8 {
             let d = yaw_dir(k as f32 * PI / 4.0);
-            let long = if k % 2 == 1 { STEP * 1.414 } else { STEP };
+            let long = if k % 2 == 1 { stride() * 1.414 } else { stride() };
             let m = PLACE.ph.move_capsule(p, RADIUS, HEIGHT, d * long, true);
             let went = m.pos - p;
             edge |= !m.grounded || went.dot(d) < long * 0.6;

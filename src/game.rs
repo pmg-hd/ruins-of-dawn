@@ -15,6 +15,8 @@ mod hunter;
 #[cfg(test)]
 mod ring;
 #[cfg(test)]
+mod loose;
+#[cfg(test)]
 mod voyage;
 
 pub const STEP: f32 = 1.0 / 60.0;
@@ -111,6 +113,11 @@ fn pairs<T>(old: &[T], new: &[T], same: impl Fn(&T, &T) -> bool, mut f: impl FnM
 }
 
 impl Game {
+    /// The guardian on the bar. The one in the fig moves like the Colossus and has a name of its own.
+    fn giant(&self) -> Option<(&'static str, f32, u8)> {
+        let canopy = self.world.chapter() == Chapter::Canopy;
+        self.enemies.boss().map(|b| if canopy && b.0 == "enemy.colossus" { ("enemy.mantis", b.1, b.2) } else { b })
+    }
     pub fn new(gpu: &Gpu, r: &mut Renderer, chapter: Chapter) -> Self {
         Self::with_level(gpu, r, crate::world::level::build(chapter))
     }
@@ -273,6 +280,11 @@ impl Game {
                 if run.chapter != self.world.chapter() || !self.ui.settings().passport.unlocked() { return }
                 self.new_game();
                 self.resume(&run);
+                // Whoever has slept in her own bed packs one thing more.
+                if self.ui.spend_rest() && self.player.medkits < 5 {
+                    self.player.medkits += 1;
+                    self.ui.say("say.bed_packed");
+                }
                 self.ui.land(self.progress(None), fresh);
                 if fresh && (run.anew || !self.ui.settings().passport.cleared(run.chapter)) { self.ui.open_chapter() }
             }
@@ -538,6 +550,7 @@ impl Game {
         self.world.torch = torch::aim(self.world.torch, &self.player, &self.cam.cam, STEP);
         self.enemies.torch = self.world.torch;
         self.world.weather.gloom = self.enemies.gloom();
+        self.world.crowd = self.enemies.walkers();
         self.world.update(STEP, &mut self.ph, self.player.pos, self.enemies.standing(&self.world.fight_zones()), ev);
         self.ph.step(STEP);
         // A boss may beat its wings at her.
@@ -554,6 +567,9 @@ impl Game {
         self.combat.marks = if calm { self.world.shot_marks() } else { vec![] };
         self.combat.loose = if calm { self.world.breakables_near(self.player.pos, 18.0) } else { vec![] };
         let view = (self.cam.cam.target - self.cam.cam.eye).normalize_or(Vec3::Z);
+        let aiming = calm && (i.aim.held || i.fire.held || self.combat.aim.is_some());
+        let skip = (self.player.chest() - self.cam.cam.eye).dot(view).max(0.0) + 0.6;
+        self.combat.sight = if aiming { self.world.loose_sight(self.cam.cam.eye, view, skip) } else { None };
         let free = calm && self.player.grapple_at.is_none() && self.player.on_ground();
         self.combat.hook = if free { self.world.hook_mark(self.player.chest(), self.cam.cam.eye, view, &self.ph) } else { None };
         self.player.wary = self.threatened();
@@ -602,6 +618,13 @@ impl Game {
         for (kind, at) in self.world.smash(self.player.rush(), |at, half| self.combat.contact(at, half), &mut self.ph, ev) {
             self.enemies.leave(kind, at);
         }
+        let shots = [std::mem::take(&mut self.combat.flights), self.enemies.flights()].concat();
+        for (kind, at) in self.world.stir(self.player.rush(), |at, half| self.combat.contact(at, half), &shots, ev) {
+            self.enemies.leave(kind, at);
+        }
+        for (id, vel) in self.world.bumps() {
+            self.enemies.flinch(*id, *vel);
+        }
         self.world.hear(ev);
         self.notice_grass(ev);
         let (pos, rot) = (self.player.shown(), self.player.rot());
@@ -620,7 +643,7 @@ impl Game {
             self.kaia.look_at(Some(feet + yaw * vec3(0., 1.78, 12.)));
             self.kaia.update(STEP, feet, yaw, &self.anim.at_wheel(angle), &self.anim.face, self.world.wind);
         } else {
-            self.kaia.rest_on(self.player.lounging().map(|(at, yaw, _)| (at, Quat::from_rotation_y(yaw))));
+            self.kaia.rest_on(self.player.couch());
             self.kaia.update(STEP, pos, rot, &self.anim.pose, &self.anim.face, self.world.wind);
         }
         if let Some(drop) = self.kaia.water(STEP, self.world.wind, self.world.water_contact(pos)) {
@@ -655,6 +678,7 @@ impl Game {
                 audio.play(s, p);
                 if let Some(l) = self.voice.react(s, p, self.player.pos) { audio.say(Line { gain: l.gain * self.voice_gain, ..l }, self.player.chest()) }
             }
+            Event::Clatter { sound, at, gain, pitch } => audio.knock(sound, at, gain, pitch),
             Event::Shake(a) => self.cam.shake(a),
             Event::Rumble(s, t) => req.push(Request::Rumble(s, t)),
             Event::EnemyDied(id) => {
@@ -795,7 +819,7 @@ impl Game {
             let (at, _, lift) = self.seen_player();
             f.player_pos = at + Vec3::Y * lift;
         }
-        (f.hurt, f.fade, f.slowmo) = (self.hurt, self.fade.max(self.ui.curtain()), if self.slowmo > 0.0 { 1.0 } else { 0.0 });
+        (f.hurt, f.fade, f.slowmo) = (self.hurt, self.fade.max(self.ui.curtain()).max(self.ui.house.night), if self.slowmo > 0.0 { 1.0 } else { 0.0 });
         let aspect = size.0 as f32 / size.1.max(1) as f32;
         // Marks lie on what the picture shows, not where the steady camera would have it.
         let (camera, roll) = self.cam.picture();
@@ -817,7 +841,7 @@ impl Game {
         } else { None };
         let hud = Hud { cutaway: self.world.cutaway(), can_release: self.player.can_release(), depth: self.player.depth(&self.world), air: (self.world.chapter() != Chapter::Home && self.player.state == MoveState::Swim).then_some(self.player.air), stamina, strain: self.player.comfort.chill - self.player.comfort.swelter, damp: self.player.comfort.load(), slide_recharge: a.slide_recharge(), incoming, chain: self.combat.chain, chain_time: self.combat.chain_time, counter: self.combat.counter, earned: self.combat.earned(),
             hp: self.player.hp, medkits: self.player.medkits, arms: self.player.arms, gems: self.player.gems, secrets: self.player.secrets, secrets_total: self.world.secrets(), focus: self.combat.focus,
-            heat: self.combat.gauge(&self.player), prompt: self.combat.prompt.or(self.player.prompt), objective: self.world.objective, boss: self.enemies.boss(), armour: self.enemies.armour(), lock, cover: self.world.cover(),
+            heat: self.combat.gauge(&self.player), prompt: self.combat.prompt.or(self.player.prompt), objective: self.world.objective, boss: self.giant(), armour: self.enemies.armour(), lock, cover: self.world.cover(),
             fight: self.enemies.in_combat(), reticle: self.combat.aim.is_some() && self.player.state != MoveState::Melee };
         self.ui.grapple_mark = match self.world.chapter() {
             Chapter::Basalt | Chapter::Orrery | Chapter::Lagoon | Chapter::Keep => None,

@@ -322,9 +322,15 @@ fn voyage(chapter:Chapter, sheet:&str) {
                 "shelf"=>usize::from(v.shelf>=1.),
                 "found"=>s.curios.count_ones() as usize,
                 "stage"=>v.gate,
+                // Nobody should ever have to wait for the swallow.
+                "led"=>usize::from(v.guide.late.1<0.5),
                 "record"=>usize::from(s.flight_ticks.is_some()),
                 "painted"=>usize::from(s.paint_ticks.is_some()),
                 "splashes"=>v.drill.hits as usize,
+                // In bed: lying on her back or front, the naps of this visit, and what the next expedition gets out of them.
+                "abed"=>g.player.resting().map_or(0, |r| if r.front { 2 } else { 1 }),
+                "naps"=>v.hour as usize,
+                "rested"=>usize::from(s.rested),
                 "lounge"=>usize::from(g.player.state==MoveState::Lounge),
                 "volley"=>usize::from(v.ball.tapped),
                 "ground"=>usize::from(g.player.on_ground() && g.player.pos.y> -0.18),
@@ -366,6 +372,7 @@ fn voyage(chapter:Chapter, sheet:&str) {
             let (n, label) = m.split_once('=').expect("@tick=marker");
             (n.parse::<usize>().expect("marker tick"), label)
         });
+        let here = g.player.pos;
         let mut hooked = false;
         let mut shafts = 0;
         let mut swinging = 0;
@@ -437,6 +444,7 @@ fn voyage(chapter:Chapter, sheet:&str) {
                 fire = m.how == How::Shot && off < 0.05;
                 grapple = m.how == How::Hook && g.combat.hook.is_some_and(|h| h.distance(m.pos) < 0.2) && n % 20 == 0;
             }
+            let mut leave = op == "go" && p.state == MoveState::Cover && n % 30 == 9;
             let mut guard = false;
             let mut strike = false;
             if op == "fight" {
@@ -466,6 +474,17 @@ fn voyage(chapter:Chapter, sheet:&str) {
                         d.length() < 26. && g.ph.ray(eye, sight, sight.length() - 0.2).is_none()
                     })
                     .min_by(|a, b| a.pos.distance_squared(p.pos).total_cmp(&b.pos.distance_squared(p.pos)));
+                // `zone=251,252`: until nobody of these is left. She looks for whoever keeps out of sight.
+                if let Some(list) = buttons.iter().find_map(|s| s.strip_prefix("zone=")) {
+                    let ours = |g: &&crate::enemies::guardian::Guardian| !matches!(g.mode, crate::enemies::guardian::Mode::Dying | crate::enemies::guardian::Mode::Gone | crate::enemies::guardian::Mode::Flee) && list.split(',').any(|z| z.parse() == Ok(g.zone));
+                    let left = g.enemies.guardians.iter().filter(ours).min_by(|a, b| a.pos.distance_squared(p.pos).total_cmp(&b.pos.distance_squared(p.pos)));
+                    let Some(_) = left else {
+                        done = true;
+                        break;
+                    };
+                    guard = g.enemies.incoming(&g.ph).is_some_and(|(_, left)| left < crate::player::PARRY * 0.8);
+                    strike = g.combat.can_burst(p.state) || g.combat.counter > 0.;
+                }
                 // A guard can stagger Kaia just as she starts a climb. Wait for a
                 // short clear opening instead of relying on one exact combat tick.
                 if has("clear") {
@@ -507,9 +526,27 @@ fn voyage(chapter:Chapter, sheet:&str) {
                 if has("horde") {
                     // Against many: keep moving around the middle of the place, parry what comes and spend the focus as soon as it is full.
                     guard = g.enemies.incoming(&g.ph).is_some_and(|(_, left)| left < crate::player::PARRY * 0.8);
-                    let centre = crate::world::level::orrery::rose();
+                    let (centre, ring) = if chapter == Chapter::Orrery { (crate::world::level::orrery::rose(), 7.5) } else if g.enemies.boss().is_some() { (g.world.boss_center, 9.) } else { (here, 4.) };
                     let out = (p.pos - centre).with_y(0.);
-                    wish = (Vec3::Y.cross(out.normalize_or(Vec3::X)) - out.normalize_or_zero() * (out.length() - 7.5) * 0.4).normalize_or_zero();
+                    wish = (Vec3::Y.cross(out.normalize_or(Vec3::X)) - out.normalize_or_zero() * (out.length() - ring) * 0.4).normalize_or_zero();
+                    // A giant on its knees: the rope opens the loose plate.
+                    if chapter == Chapter::Canopy && g.enemies.grapple_anchor().is_some() {
+                        (wish, grapple) = (Vec3::ZERO, n % 20 == 0);
+                    }
+                }
+                // Nobody in sight: she looks for the next one that is after her.
+                if nearest.is_none() && (has("horde") || buttons.iter().any(|s| s.starts_with("zone="))) && g.enemies.boss().is_none() {
+                    let list = buttons.iter().find_map(|s| s.strip_prefix("zone="));
+                    use crate::enemies::guardian::Mode as Is;
+                    let wanted = |k: &&crate::enemies::guardian::Guardian| list.map_or(k.awake(), |l| !matches!(k.mode, Is::Dying | Is::Gone | Is::Flee) && l.split(',').any(|z| z.parse() == Ok(k.zone)));
+                    let rest = g.enemies.guardians.iter().filter(wanted).min_by(|a, b| a.pos.distance_squared(p.pos).total_cmp(&b.pos.distance_squared(p.pos)));
+                    if let Some(k) = rest {
+                        wish = (k.pos - p.pos).with_y(0.).normalize_or_zero();
+                        face = wish;
+                        leave = p.state == MoveState::Cover && n % 20 == 0;
+                        // Around what stands in the way.
+                        if p.vel.length() < 0.6 { jump = n % 90 == 0; wish = (wish + Vec3::Y.cross(wish) * (if n / 120 % 2 == 0 { 1.4 } else { -1.4 })).normalize_or_zero(); }
+                    }
                 }
                 if let Some(o) = super::hunter::hunt(&g, n, super::hunter::Skill::ALL) {
                     // The company of the buried city has its own answers.
@@ -521,6 +558,48 @@ fn voyage(chapter:Chapter, sheet:&str) {
                     fire = !guard;
                     strike = (has("boss") || has("horde")) && fire && (g.combat.can_burst(p.state) || g.combat.counter > 0.);
                     fired += 1;
+                }
+            }
+            let (mut hurry, mut roll) = (false, false);
+            if let Some(b) = g.enemies.boss.as_ref().filter(|b| op == "fight" && has("horde") && b.fighting()) {
+                // What its moves teach: stay at arm's length and a half, run while the arm is up, jump the sweep.
+                use crate::enemies::colossus::{DOUBLE_WINDUP, Mode, SLAM_WINDUP, SWEEP_WINDUP};
+                let off = (p.pos - b.pos).with_y(0.);
+                let out = off.normalize_or(Vec3::X);
+                let home = (p.pos - g.world.boss_center).with_y(0.);
+                let windup = matches!(b.mode, Mode::Slam(_) | Mode::Double | Mode::Boulders | Mode::Sweep(_));
+                let ring = home.normalize_or(out);
+                wish = (Vec3::Y.cross(ring) * if windup { 1.5 } else { 0.9 } - ring * (home.length() - 7.5) * 0.5 + out * if off.length() < 5. { 1.2 } else { 0. }).normalize_or_zero();
+                hurry = windup;
+                roll = match b.mode {
+                    Mode::Slam(_) => (SLAM_WINDUP - 0.2..SLAM_WINDUP).contains(&b.t),
+                    Mode::Double => (DOUBLE_WINDUP - 0.2..DOUBLE_WINDUP).contains(&b.t),
+                    _ => false,
+                };
+                jump = matches!(b.mode, Mode::Sweep(_)) && (SWEEP_WINDUP - 0.12..SWEEP_WINDUP + 0.2).contains(&b.t);
+                guard = false;
+                fire = !windup && g.combat.heat < 0.85;
+                let weak = g.enemies.targets().into_iter().filter(|t| t.boss).min_by(|a, b| a.radius.total_cmp(&b.radius));
+                sight = Some(weak.map_or(b.pos + Vec3::Y * 2.5, |t| t.pos));
+                if g.enemies.grapple_anchor().is_some() {
+                    (wish, grapple, fire, hurry) = (Vec3::ZERO, n % 20 == 0, false, false);
+                }
+            }
+            if op == "fight" && has("horde") && chapter == Chapter::Canopy {
+                // Shots find nobody through a wall at that distance: she closes in, but not into arm's reach.
+                if g.enemies.boss().is_none() && let Some(at) = sight.or_else(|| fire.then_some(p.pos + face * 15.)) {
+                    let far = (at - p.pos).with_y(0.);
+                    let near = g.enemies.guardians.iter().filter(|k| k.awake()).map(|k| k.pos.distance(p.pos)).fold(f32::MAX, f32::min);
+                    if near > 9. { wish = (wish + far.normalize_or_zero() * 1.3).normalize_or_zero(); }
+                }
+                // Hurt and without supplies: the nearest box that is still there.
+                if p.hp < 0.55 && p.medkits == 0 {
+                    let boxes = g.world.medkits().into_iter().filter(|i| i.distance(p.pos) < 30.);
+                    if let Some(i) = boxes.min_by(|a, b| a.distance_squared(p.pos).total_cmp(&b.distance_squared(p.pos))) {
+                        wish = (i - p.pos).with_y(0.).normalize_or_zero();
+                        if p.vel.length() < 0.6 { jump = n % 60 == 0; wish = (wish + Vec3::Y.cross(wish) * (if n / 90 % 2 == 0 { 1.4 } else { -1.4 })).normalize_or_zero(); }
+                        leave |= p.state == MoveState::Cover && n % 20 == 0;
+                    }
                 }
             }
             let cam = yaw_dir(g.cam.yaw);
@@ -565,7 +644,7 @@ fn voyage(chapter:Chapter, sheet:&str) {
                 lamp: btn(lamp || op == "wait" && n == 0 && has("lamp"), held.lamp),
                 aim: btn(fire || bull.is_some(), held.aim),
                 heal: btn(p.hp < 0.58 && p.medkits > 0 && frame % 65 == 0, held.heal),
-                interact: btn(op == "use" && n == 0, held.interact),
+                interact: btn(op == "use" && n == 0 || leave, held.interact),
                 nav: if chapter == Chapter::Home && n==0 {
                     vec2((has("right") as i8 - has("left") as i8) as f32,(has("up") as i8 -has("down") as i8)as f32)
                 }else{Vec2::ZERO},
@@ -574,9 +653,10 @@ fn voyage(chapter:Chapter, sheet:&str) {
                 jump: btn(jump || has("jump"), held.jump),
                 grapple: btn(grapple, held.grapple),
                 // `dive` keeps her low: under water with the slide key, on dry land by crouching.
-                crouch: btn(has("crouch") || low && !wet, held.crouch),
+                crouch: btn(has("crouch") || low && !wet || op == "fight" && g.player.state == MoveState::LedgeHang && n % 30 == 9, held.crouch),
                 slide: btn(low && wet || has("lower") && n == 0, held.slide),
-                sprint: btn(has("sprint"), held.sprint),
+                sprint: btn(has("sprint") || hurry, held.sprint),
+                dodge: btn(roll, held.dodge),
                 ..Default::default()
             };
             g.update(STEP, &i, &mut audio);
@@ -615,9 +695,9 @@ fn voyage(chapter:Chapter, sheet:&str) {
         );
         assert!(marker.is_none(), "late marker in {text}");
         if op == "fight" {
-            println!("fired {fired} left {:?}", g.enemies.targets());
+            println!("fired {fired} boss {:?} left {:?}", g.enemies.boss(), g.enemies.targets());
         }
-        if (!timed || victory.is_some() || has("clear") || has("boss") || has("lull")) && !done || op == "swing" && !hooked || shafts != required || g.player.hp <= 0. {
+        if (!timed || victory.is_some() || has("clear") || buttons.iter().any(|s| s.starts_with("zone=")) || has("boss") || has("lull")) && !done || op == "swing" && !hooked || shafts != required || g.player.hp <= 0. {
             shot(&mut g, frame, Some("failure"));
             println!("{}", log.lines().rev().take(16).collect::<Vec<_>>().join("\n"));
             panic!("failed at line {}: {text}", line + 1);

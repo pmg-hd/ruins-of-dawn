@@ -224,7 +224,8 @@ fn rooms(level: &Level) -> Vec<Room<'_>> {
     };
     match level.chapter {
         Chapter::Orrery => return super::orrery::rooms(room),
-        Chapter::Roots | Chapter::Basalt | Chapter::Lagoon | Chapter::Keep | Chapter::Mine | Chapter::Canopy | Chapter::Pass => return level.checkpoints.iter().map(|c| room(false, c.pos - vec3(19.,6.,19.), c.pos + vec3(19.,23.,19.))).collect(),
+        Chapter::Roots | Chapter::Basalt | Chapter::Lagoon | Chapter::Keep | Chapter::Mine | Chapter::Pass => return level.checkpoints.iter().map(|c| room(false, c.pos - vec3(19.,6.,19.), c.pos + vec3(19.,23.,19.))).collect(),
+        Chapter::Canopy => return super::canopy::rooms(room),
         Chapter::Necropolis => return super::necropolis::rooms(room),
         Chapter::Court => return super::court::rooms(room),
         Chapter::Home => return super::home::rooms(room),
@@ -365,6 +366,7 @@ impl World {
         self.paint_lights(f);
         self.paint_air(f, &near);
         self.wreck.draw(f, &self.level, &self.scene, &self.dangle, &near);
+        self.tumble.draw(f, &self.level, &self.scene, &near);
         self.dangle.draw(f, &self.level, &self.scene, &near);
     }
 

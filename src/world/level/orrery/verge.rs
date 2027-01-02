@@ -11,12 +11,16 @@ pub(super) struct Taken {
     meshes: Vec<Aabb>,
     spots: Vec<Vec3>,
     ways: Vec<(Vec3, Vec3)>,
+    /// Jars, tools and the like.
+    wares: Vec<Vec3>,
+    /// Middle of the pool below a waterfall, and how far it reaches.
+    pools: Vec<(Vec3, f32)>,
 }
 
 impl Taken {
     pub(super) fn of(b: &Builder, p: Vec3) -> Self {
         let l = &b.level;
-        let mut t = Self { boxes: vec![], meshes: vec![], spots: vec![], ways: vec![] };
+        let mut t = Self { boxes: vec![], meshes: vec![], spots: vec![], ways: vec![], wares: vec![], pools: vec![] };
         for c in &l.colliders {
             match &c.shape {
                 Shape::Box { center, half, rot } => {
@@ -39,6 +43,8 @@ impl Taken {
         t.spots.extend(l.spawns.iter().map(|s| s.pos));
         t.spots.extend(l.items.iter().map(|i| i.pos));
         t.spots.extend(l.checkpoints.iter().map(|c| c.pos));
+        t.pools.extend(l.waterfalls.iter().map(|w| (w.top + w.out * w.reach * 1.5 - Y * w.drop, w.width * 0.5 + 1.9)).filter(|w| w.0.distance(p) < 20.));
+        t.wares.extend(l.breakables.iter().map(|w| w.pos).chain(l.loose.iter().map(|w| w.pos)).filter(|w| w.distance(p) < 20.));
         t.spots.retain(|s| s.distance(p) < 20.);
         t.ways = l.route.iter().map(|r| (r.from, r.to)).filter(|(a, c)| (*a + (*c - *a) * ((p - *a).dot(*c - *a) / (*c - *a).length_squared().max(0.01)).clamp(0., 1.)).distance(p) < 20.).collect();
         t
@@ -54,6 +60,13 @@ impl Taken {
             (*a + d * k).distance(q) > way
         });
         aside && self.spots.iter().all(|s| (*s - q).with_y((s.y - q.y) * 0.4).length() > way + 0.4) && !self.hit(q + Y * 0.9, gap) && !self.hit(q + Y * 1.9, gap * 0.6)
+    }
+    /// Room for something small that stands on the floor at `q`, clear of walls and basins.
+    pub(super) fn bare(&self, q: Vec3) -> bool {
+        !self.hit(q + Y * 0.42, 0.34) && self.pools.iter().all(|(c, r)| (*c - q).with_y((c.y - q.y) * 0.4).length() > *r)
+    }
+    fn hides(&self, q: Vec3, gap: f32) -> bool {
+        self.wares.iter().any(|w| (*w - q).with_y((w.y - q.y) * 0.4).length() < gap)
     }
     /// Nothing leads on from the rim here.
     fn brink(&self, q: Vec3, out: Vec3) -> bool {
@@ -88,7 +101,7 @@ pub(super) fn build(b: &mut Builder) {
                     terrain::curtain(b, rim - half + out * 0.1 - Y * 0.03, rim + half + out * 0.1 - Y * 0.03, out, 1.4 + 2.6 * run * (0.6 + 0.4 * h(1)), run > 0.72, 2000 + seed);
                 }
                 let at = rim - out * (0.55 + 0.5 * h(2)) + along * (h(3) - 0.5) * 0.9;
-                if !taken.free(at, 0.45, 2.1) {
+                if !taken.free(at, 0.45, 2.1) || taken.hides(at, 0.8) {
                     continue;
                 }
                 // Drifts of one kind, with gaps between them.
@@ -107,7 +120,7 @@ pub(super) fn build(b: &mut Builder) {
             }
             // Cypresses in tubs stand in the corners.
             let corner = p + yaw_dir(a + PI / 8.) * (APOTHEM - 0.45);
-            if terrain::hash(n, side, 874) > 0.42 && taken.free(corner, 1.7, 2.5) && taken.brink(corner, yaw_dir(a + PI / 8.)) {
+            if terrain::hash(n, side, 874) > 0.42 && taken.free(corner, 1.7, 2.5) && !taken.hides(corner, 1.) && taken.brink(corner, yaw_dir(a + PI / 8.)) {
                 tub(b, corner, 4.4 + 2.2 * terrain::hash(n, side, 875), (n * 8 + side) as u32);
             }
         }

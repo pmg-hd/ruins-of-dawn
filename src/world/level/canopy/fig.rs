@@ -23,7 +23,7 @@ fn cluster(b: &mut Builder, at: Vec3, scale: f32, seed: i32) {
 
 pub(super) fn build(b: &mut Builder) {
     // The eastern spring emerges from the fork of the broken tree.
-    let spring = A + X * 21.63 + Z * 4.66 + Y * 10.35;
+    let spring = GLADE + X * 21.63 + Z * 4.66 + Y * 10.35;
     let snag = spring + X * 0.51;
     trunk(
         b,
@@ -39,9 +39,9 @@ pub(super) fn build(b: &mut Builder) {
     );
     terrain::far_tree(b, snag + Y * 7.2, 24., 16., 0.16, 0.47, 159);
     for (j, p) in [
-        A + X * 6.91 - Z * 1.42,
-        A + X * 1.2 + Z * 9.87,
-        A + X * 0.68 + Z * 15.15,
+        GLADE + X * 6.91 - Z * 1.42,
+        GLADE + X * 1.2 + Z * 9.87,
+        GLADE + X * 0.68 + Z * 15.15,
     ]
     .into_iter()
     .enumerate()
@@ -71,7 +71,7 @@ pub(super) fn build(b: &mut Builder) {
         381,
     );
     for (j, (p, h, r)) in [
-        (A - X * 7.71 + Z * 1.4, 12.81, 7.64),
+        (GLADE - X * 7.71 + Z * 1.4, 12.81, 7.64),
         (vec3(-14.87, 7.2, -29.), 16., 6.11),
         (vec3(-5.19, 8.33, -24.22), 13., 7.35),
         (vec3(-13.3, 8.83, -14.96), 19., 11.43),

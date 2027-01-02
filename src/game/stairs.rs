@@ -229,7 +229,7 @@ const PLACES: [(&str, Chapter, Vec3, Vec3); 9] = [
     ("necropolis saddle", Chapter::Necropolis, vec3(0.0, 8.0, -66.6), vec3(0.0, 14.0, -82.4)),
     ("necropolis road", Chapter::Necropolis, vec3(19.0, 0.0, 42.8), vec3(19.0, 8.0, 55.2)),
     ("home pool", Chapter::Home, vec3(0.0, -0.8, 16.4), vec3(0.0, 0.0, 12.6)),
-    ("canopy", Chapter::Canopy, vec3(-52.0, 13.0, 11.2), vec3(-52.0, 15.95, 19.8)),
+    ("canopy", Chapter::Canopy, vec3(-96.0, 13.0, 11.2), vec3(-96.0, 15.95, 19.8)),
 ];
 
 #[test]

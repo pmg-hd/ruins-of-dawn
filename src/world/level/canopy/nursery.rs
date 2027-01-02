@@ -9,9 +9,9 @@ const PETAL: Vec3 = vec3(1., 0.374, 0.436);
 const JADE: Vec3 = vec3(0.218, 0.571, 0.435);
 const SHADE: Vec3 = vec3(0.137, 0.319, 0.321);
 const CHALK: Vec3 = vec3(0.971, 0.902, 0.635);
-const GAP: Vec3 = vec3(10.47, 39., 146.826);
-const LEFT: Vec3 = vec3(21., 41., 150.);
-const RIGHT: Vec3 = vec3(31., 41., 150.);
+const GAP: Vec3 = vec3(10.47, 39., 286.826);
+const LEFT: Vec3 = vec3(21., 41., 290.);
+const RIGHT: Vec3 = vec3(31., 41., 290.);
 
 // A bulb made of overlapping rose sepals in a copper cage.
 // The ribs close round the stem and spring apart around the lamp.
@@ -124,19 +124,19 @@ fn fig(b: &mut Builder) {
     terrain::tree(b, crown - Y * 4.917, 14.6, 11.961, 0.18, 4207);
     // The sheltered side winds down past fresh water and a healing kit.
     // The brighter side is a running leap to a cut branch.
-    let near = vec3(11.692, 38.913, 154.381);
+    let near = vec3(11.692, 38.913, 294.381);
     slab(b, near, 1.32, 2.159, 1.112, Mat::Wood);
-    let river = vec3(15.021, 38.837, 155.096);
+    let river = vec3(15.021, 38.837, 295.096);
     slab(b, river, 2.019, 1.937, 1.224, Mat::StoneDeep);
-    let lip = vec3(18.985, 41., 154.194);
+    let lip = vec3(18.985, 41., 294.194);
     stair(
         b,
-        vec3(17.04, 38.837, 155.06),
-        vec3(19.132, 41., 155.06),
+        vec3(17.04, 38.837, 295.06),
+        vec3(19.132, 41., 295.06),
         3.131,
         Mat::Wood,
     );
-    let stool = vec3(20.064, 41., 153.469);
+    let stool = vec3(20.064, 41., 293.469);
     slab(b, stool - X * 0.093, 1.014, 3.301, 4.538, Mat::Wood);
     b.item(Pickup::Medkit, river + Y * 0.714 + Z * 1.094);
     weave::bed(b, lip - Z * 1.167 - Y * 0.097, 0.67, PETAL, 4279);
@@ -149,9 +149,9 @@ fn fig(b: &mut Builder) {
         1.297,
         Mat::Wood,
     );
-    let head = vec3(18.963, 41., 147.028);
+    let head = vec3(18.963, 41., 287.028);
     slab(b, head + Z * 0.073, 2.037, 3.046, 1.919, Mat::Wood);
-    let face = vec3(16.982, 40., 145.887);
+    let face = vec3(16.982, 40., 285.887);
     b.vines(face - X * 0.162, -X, 1.231, 1., true);
     // A miss drops onto the packing sling underneath. Both sides of
     // the sling hold a ladder. Neither ladder can cross the central gap.
@@ -174,10 +174,10 @@ fn fig(b: &mut Builder) {
     pier(b, LEFT, RIGHT, 4.51, Some(Beat));
 }
 fn gallery(b: &mut Builder) {
-    let wall = vec3(33.94, 43.468, 149.305);
+    let wall = vec3(33.94, 43.468, 289.305);
     slab(
         b,
-        vec3(32.346, 41., 146.884),
+        vec3(32.346, 41., 286.884),
         1.346,
         6.711,
         0.687,
@@ -185,7 +185,7 @@ fn gallery(b: &mut Builder) {
     );
     slab(
         b,
-        vec3(32.289, 41., 155.037),
+        vec3(32.289, 41., 295.037),
         1.292,
         1.473,
         1.122,
@@ -193,7 +193,7 @@ fn gallery(b: &mut Builder) {
     );
     slab(
         b,
-        vec3(36.784, 41., 150.343),
+        vec3(36.784, 41., 290.343),
         3.281,
         6.236,
         0.793,
@@ -227,17 +227,17 @@ fn gallery(b: &mut Builder) {
         }
     }
     // Ground approach around the deep end of the cabinet.
-    let screen = vec3(39.512, 43.017, 150.694);
+    let screen = vec3(39.512, 43.017, 290.694);
     solid(b, Mat::Stone, screen, vec3(0.572, 2.017, 5.552), JADE);
     b.vines(screen - X * 0.641, -X, 1.646, 1.978, true);
-    for z in [145.64, 148.483, 152.963, 155.853] {
+    for z in [285.64, 288.483, 292.963, 295.853] {
         let p = screen.with_z(z) - X * 0.592;
         tube(b, p - Y * 2.351, p + Y * 2.416, 0.212, Mat::Wood, BARK);
         tube(b, p + Y * 2.247, p + Y * 2.477, 0.25, Mat::Trim, BRONZE);
     }
     // Seed trays along the lip hide a crouched player. Stand up
     // early and the archer can still spot movement between the shoots.
-    let tray = vec3(33.718, 41.389, 142.607);
+    let tray = vec3(33.718, 41.389, 282.607);
     solid(b, Mat::Wood, tray, vec3(0.502, 0.947, 2.567), BARK);
     for i in 0..5 {
         let p = tray + Y * 0.966 + Z * ((i - 2) as f32 * 0.931);
@@ -246,7 +246,7 @@ fn gallery(b: &mut Builder) {
             orchid(b, p, 0.819, PETAL, 2531 + i);
         }
     }
-    let endwall = vec3(36.977, 43.233, 144.392);
+    let endwall = vec3(36.977, 43.233, 284.392);
     solid(b, Mat::StoneDeep, endwall, vec3(2.857, 3.171, 0.382), JADE);
     for j in -2..=2 {
         let p = endwall + X * j as f32 * 1.097;
@@ -257,7 +257,7 @@ fn gallery(b: &mut Builder) {
     }
     // The outside of this wall leads under the vaulted growth beds.
     // The high exit opens behind the archer facing the other way.
-    let watch = vec3(36.395, 41., 146.648);
+    let watch = vec3(36.395, 41., 286.648);
     b.sentry(
         SpawnKind::Archer,
         watch,
@@ -265,20 +265,20 @@ fn gallery(b: &mut Builder) {
         Watch::Round(watch, watch + Z * 6.663),
     );
     b.trigger(
-        Aabb::around(vec3(36.752, 41.599, 148.372), vec3(9.362, 8.54, 11.381)),
+        Aabb::around(vec3(36.752, 41.599, 288.372), vec3(9.362, 8.54, 11.381)),
         Action::Wake(135),
     );
     b.leg(Move::Walk, RIGHT + X * 0.281, RIGHT + X * 1.248);
     b.leg(Move::Walk, watch, watch + Z * 8.61);
     b.leg(
         Move::Walk,
-        vec3(32.111, 41., 155.107),
-        vec3(36.711, 41., 155.107),
+        vec3(32.111, 41., 295.107),
+        vec3(36.711, 41., 295.107),
     );
-    let foot = vec3(32.192, 35.617, 139.387);
-    let pit = vec3(34.449, 35.617, 138.772);
+    let foot = vec3(32.192, 35.617, 279.387);
+    let pit = vec3(34.449, 35.617, 278.772);
     slab(b, pit, 6.727, 2.658, 1.341, Mat::StoneDeep);
-    let door = foot.with_z(140.148);
+    let door = foot.with_z(280.148);
     let rise = 41. - foot.y;
     solid(
         b,
@@ -294,7 +294,7 @@ fn gallery(b: &mut Builder) {
         rise * 0.5,
         true,
     );
-    let dry = vec3(38.732, 35.617, 139.423);
+    let dry = vec3(38.732, 35.617, 279.423);
     let height = G.y - dry.y;
     let toe = dry + Y * (height * 0.5);
     solid(
@@ -305,11 +305,11 @@ fn gallery(b: &mut Builder) {
         SHADE,
     );
     b.vines(toe - Z * 0.089, -Z, 1.373, height * 0.5, true);
-    let cap = vec3(38.19, 45.092, 141.445);
+    let cap = vec3(38.19, 45.092, 281.445);
     slab(b, cap, 1.778, 1.989, 0.687, Mat::Wood);
     // The stone drainage tunnel is crossed in shadow. A slotted grille
     // makes the patrol visible above without exposing the traveller.
-    let tunnel = vec3(34.628, 35.617, 138.619);
+    let tunnel = vec3(34.628, 35.617, 278.619);
     for s in [-1., 1.] {
         let p = tunnel + Z * 2.364 * s;
         if s < 0. {
@@ -365,7 +365,7 @@ fn gallery(b: &mut Builder) {
     }
     b.leg(Move::Walk, foot, foot - Z * 0.81);
     b.item(Pickup::Medkit, pit - X * 5.242 + Y * 0.62);
-    let lamprey = vec3(29.071, 41.137, 137.683);
+    let lamprey = vec3(29.071, 41.137, 277.683);
     terrain::waterfall(b, lamprey, X, 0.736, lamprey.y - 35.52, 0.537);
     terrain::rock(
         b,
@@ -378,7 +378,7 @@ fn gallery(b: &mut Builder) {
 }
 
 fn beds(b: &mut Builder) {
-    let ridge = vec3(34.478, 55.473, 149.77);
+    let ridge = vec3(34.478, 55.473, 289.77);
     // A bentwood roof like the inside of a seed hull. An open spine
     // throws narrow bars of sunlight across the beds and the walkway.
     for sign in [-1., 1.] {
@@ -447,7 +447,7 @@ fn beds(b: &mut Builder) {
             orchid(b, bed + Y * 0.253, 2.814, PETAL, i + 4339);
         }
     }
-    for (i, z) in [141.023, 149.821, 157.826].into_iter().enumerate() {
+    for (i, z) in [281.023, 289.821, 297.826].into_iter().enumerate() {
         let q = ridge.with_z(z);
         girder(
             b,
@@ -462,13 +462,13 @@ fn beds(b: &mut Builder) {
         rod(b, Mat::Wood, q, at, 0.089, BARK);
         bulb(b, at, 1.272, 4254 + i as i32);
     }
-    let altar = vec3(35.263, 41., 156.451);
+    let altar = vec3(35.263, 41., 296.451);
     for x in [-1.779, 0., 1.867] {
         let p = altar + X * x;
         weave::bed(b, p, 0.751, PETAL, 4413 + x as i32);
     }
     // An opening at each end frames the drum and the organ.
-    for q in [vec3(34.742, 52.574, 147.818), vec3(34.742, 52.574, 153.627)] {
+    for q in [vec3(34.742, 52.574, 287.818), vec3(34.742, 52.574, 293.627)] {
         let p = q - X * 1.49 - Y * 3.135;
         rod(b, Mat::Wood, q, q + Y * 3.753, 0.137, BARK);
         rod(b, Mat::Trim, p, q, 0.119, BRONZE);

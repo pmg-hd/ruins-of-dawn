@@ -8,7 +8,7 @@ On desktop, run `cargo test --locked --lib bot_canopy_voyage -- --ignored --noca
 
 | Sheet | Test | Route coverage | All suns |
 |---|---|---|---|
-| [01](01.txt) | `bot_canopy_voyage` | Work the press, swim into the kingfisher basin and climb back above the mill. SUNS=1 reverses the feeders. SUNS=2 takes the crown basket both ways. MISS=1 recovers at the rope and bamboo net. | 2 |
+| [01](01.txt) | `bot_canopy_voyage` | Leave the cave, climb down the gorge, work the press, swim the long lake and the kingfisher basin, and bring down the mantis. SUNS=1 starts in the east and takes the sun above the mill. SUNS=2 takes both suns and the crown basket both ways. MISS=1 recovers at the rope and bamboo net. `part` names a stretch and `tour` lists the stretches of each run. | 2 |
 | [02](02.txt) | `bot_marenza_voyage` | Test the heron gates and cargo lock, take the ropewalk, approach customs unseen and lower the foundry shield. Follow the bell, tide dial and captain to the ship. | 3 |
 | [03](03.txt) | `bot_noon_voyage` | Reach the nilometer, move the shrine weights and cross the rigging. Try the heavy lid, surface at the statue and return from the barque to the niche. | 2 |
 | [04](04.txt) | `bot_pass_voyage` | Approach the salt pans from the hoist, cross the ravine by the winch and choose the guarded flank or the ridge. MISS=1 swims out at the drainage stair. SUNS=2 takes the cable back to the ice shelf. | 2 |
@@ -26,11 +26,11 @@ In the mine, `SUNS=0` rides the freight car through to its buffer. `SUNS=1` take
 
 ### Desktop replay results
 
-The Windows controller runs below finished with zero deaths. Times are simulation seconds from the game clock. The two test routes can take different branches. Neither run measures blind exploration or establishes a shortest path. Row 09 was measured on Linux after its rebuild. The other rows are older than some of the routes.
+The Windows controller runs below finished with zero deaths. Times are simulation seconds from the game clock. The two test routes can take different branches. Neither run measures blind exploration or establishes a shortest path. Rows 01 and 09 were measured on Linux after their rebuild. The other rows are older than some of the routes.
 
 | Sheet | No suns | All suns | Longest dive across both runs |
 |---|---:|---:|---:|
-| 01 | 468.1 | 532.0 | 6.9 |
+| 01 | 1174.0 | 1160.7 | 8.4 |
 | 02 | 676.0 | 888.8 | 4.9 |
 | 03 | 637.1 | 771.3 | 7.3 |
 | 04 | 542.1 | 657.3 | 7.6 |

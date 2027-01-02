@@ -305,6 +305,11 @@ pub fn wanted(s: &Situation, crouched: bool, moving: bool) -> [Option<Want>; SLO
     out[PAUSE] = Some(press(Action::Pause, None));
     // While she slips any tap on the right side holds on: nothing may distract from it.
     if matches!(s.state, LedgeSlip | Dead | Victory | Lounge) {
+        // In bed she can also turn over or go to sleep.
+        if s.state == Lounge && let Some(turn @ ("home.ontofront" | "home.ontoback")) = s.prompt {
+            out[CONTEXT] = Some(press(Action::Interact, Some(turn)));
+            out[DODGE] = Some(press(Action::Crouch, Some("home.sleep")));
+        }
         return out;
     }
     if s.state == Swim {
@@ -550,7 +555,9 @@ fn face(p: &mut Painter, slot: usize, b: &TouchButton, c: Vec2, s: &Shown, down:
         let (max, at) = (182.0, c + vec2(-22.0, -b.radius - 26.0));
         return hud::pill(p, None, t(label), (at, Align::Right), (max, 44.0));
     }
-    p.with_alpha(1.0 - ramp(s.age, NAMED - 0.4, 0.4), |p| {
+    // Nobody would guess what this one does in bed.
+    let known = if label == "home.sleep" { 0.0 } else { ramp(s.age, NAMED - 0.4, 0.4) };
+    p.with_alpha(1.0 - known, |p| {
         let (text, at) = (t(label), c - vec2(0.0, b.radius + 18.0));
         let style = sans(18.0).shadow(0.9);
         let style = style.fit(p.fonts, text, b.radius * 2.0 + 24.0);

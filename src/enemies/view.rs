@@ -551,7 +551,8 @@ fn draw_colossus(m: &Models, b: &Colossus, time: f32, f: &mut Frame) {
     };
     let tone = |k: usize| usize::from(weak(k) || (rage && k < CORE && k != HEART));
     let dissolve = b.dissolve();
-    draw_pieces(f, &b.rig, &m.colossus, tone, b.flash * 0.22, dissolve);
+    let pieces = if f.env.chapter == crate::chapter::Chapter::Canopy { &m.mantis } else { &m.colossus };
+    draw_pieces(f, &b.rig, pieces, tone, b.flash * 0.22, dissolve);
     for (k, p) in m.gashes.iter().enumerate().filter(|(k, _)| b.rig.is_gone(PLATE + k)) {
         f.draws.push(Draw { flash: b.flash * 0.22, dissolve, ..Draw::new(p[1], b.rig.joint(SPINE).mat()) });
         if dissolve == 0.0 && b.mode != colossus::Mode::Dying {

@@ -8,10 +8,10 @@
       "A": {
         "name": "Fern steps",
         "x": 0,
-        "y": 52,
-        "z": 7,
+        "y": 178,
+        "z": 9,
         "tags": [],
-        "brief": "Descend into a fern hollow. The open upper crown stays in view as the trail curls left along the stream."
+        "brief": "Wake behind a waterfall, in a cave whose mouth has fallen in. Mushrooms light the walls and a root grille shrinks from the lamp. Outside, a gully climbs through giant ferns to the first view of the fig."
       },
       "B": {
         "name": "Heart of the fig",
@@ -21,12 +21,12 @@
         "tags": [
           "CP"
         ],
-        "brief": "Inspect the broken leaf stair. Follow the orange wheelhouse west or the lower reed bank east. Look for this hollow again from the hanging basket."
+        "brief": "Inspect the broken leaf stair in the first clearing. Follow the orange wheelhouse west over the gorge or the reed fen east. Look for this hollow again from the hanging basket."
       },
       "C": {
         "name": "The six turns",
-        "x": -52,
-        "y": -50,
+        "x": -96,
+        "y": -100,
         "z": 19,
         "tags": [
           "Sun"
@@ -35,8 +35,8 @@
       },
       "D": {
         "name": "Eel screen",
-        "x": 52,
-        "y": -50,
+        "x": 96,
+        "y": -100,
         "z": 8,
         "tags": [
           "W",
@@ -49,71 +49,71 @@
       "E": {
         "name": "Split leaf",
         "x": 0,
-        "y": -100,
+        "y": -200,
         "z": 24,
         "tags": [
           "CP",
           "P"
         ],
-        "brief": "Test an outer gear and watch the centre counterrotate. Feed both branches into one downward spout. The tuned fork calls a basket even on a dry side."
+        "brief": "Hold the clearing among fallen stones, then test an outer gear and watch the centre counterrotate. Feed both branches into one downward spout. The tuned fork calls a basket even on a dry side."
       },
       "F": {
         "name": "Orchid house",
         "x": 0,
-        "y": -100,
+        "y": -200,
         "z": 33,
         "tags": [
           "Hk",
           "Sun"
         ],
-        "brief": "Follow the ribs over the distributor. Check the shaded side of the greenhouse for an inspection stair before the next swing."
+        "brief": "Follow the ribs over the distributor. Swing on to the high wood, where two keepers hold the way to the hook gate."
       },
       "G": {
         "name": "Reed organ",
         "x": 52,
-        "y": -150,
+        "y": -290,
         "z": 45,
         "tags": [
           "CP"
         ],
-        "brief": "Reach the seed beds by either side of the split fig. Climb past the sentry or lower into the supply culvert. On the far side of the organ, release the drain beyond the staggered culms. Slide the stopper onto its bronze seat."
+        "brief": "Reach the seed beds by either side of the split fig. Climb past the sentry or lower into the supply culvert. Beyond the staggered culms release the drain and slide the stopper onto its seat. The ridge behind the organ leads to the crown."
       },
       "H": {
         "name": "Crown nursery",
-        "x": 52,
-        "y": -100,
+        "x": 96,
+        "y": -150,
         "z": 49,
         "tags": [],
-        "brief": "Collect the bronze seed. The narrow basket returns to the lower distributor. Plant the seed at the heart of the flower for the rise above the forest."
+        "brief": "Face the mantis in its nest of ribs and roots. The crown gate opens after the fight and the bronze seed lies behind it. Plant it at the heart of the flower for the rise above the forest."
       },
       "J": {
         "name": "Spill mill",
-        "brief": "Read the turning vanes through the roots. Pass the antlered beetle in the grass and release the western headrace.",
+        "brief": "Cross the gorge by the rope or climb down through it. Read the turning vanes through the roots and release the western headrace.",
         "tags": [
           "!"
         ],
-        "x": -52,
+        "x": -96,
         "y": 0,
         "z": 13
       },
       "K": {
         "name": "Sedge gate",
-        "brief": "Push through two stands of reeds to a horizontal paddle wheel. Release its bucket to cross the marsh.",
+        "brief": "Three fallen trunks cross the fen for whoever wants to stay dry. Push through two stands of reeds to a horizontal paddle wheel and release its bucket.",
         "tags": [
           "Grass",
           "Fauna",
           "CP"
         ],
-        "x": 52,
+        "x": 96,
         "y": 0,
         "z": 8
       },
       "L": {
         "name": "Cable loft",
-        "brief": "Swing over the west race and engage the cable. Cross to the distributor or take the lower basket east from the mill.",
+        "brief": "Swing over the west race, pass the cord gate and engage the cable. A long lake behind the fig lies between the loft and the distributor.",
         "tags": [],
-        "x": -52,
-        "y": -100,
+        "x": -96,
+        "y": -200,
         "z": 26
       },
       "M": {
@@ -123,16 +123,16 @@
           "Fauna",
           "CP"
         ],
-        "x": 52,
-        "y": -100,
+        "x": 96,
+        "y": -150,
         "z": 21
       },
       "N": {
         "name": "Hornbill perch",
-        "brief": "Climb the unfolding stair through the fig. Find cover from the ranged beetle and release the perch for the high crossing.",
+        "brief": "Climb the roots inside the fig and the long bough behind it. Find cover from the ranged beetle and release the perch for the high crossing.",
         "tags": [],
         "x": 0,
-        "y": -50,
+        "y": -100,
         "z": 26
       },
       "O": {
@@ -142,7 +142,7 @@
           "CP"
         ],
         "x": 0,
-        "y": -150,
+        "y": -290,
         "z": 39
       }
     },
@@ -213,10 +213,10 @@
       }
     ],
     "encounter": {
-      "room": "D",
-      "base": "A stag beetle on the near bank",
-      "alternate": "Skirt the fight through reeds before taking the water.",
-      "cue": "Watch the antlers cross the path on the approach to the lily bank."
+      "room": "C",
+      "base": "Two stone guards and a stalker in the mill clearing",
+      "alternate": "Go round by the gorge floor and come up behind them, or keep to the reeds.",
+      "cue": "They walk their round in plain view from the lip of the gorge."
     },
     "test": "Try the two feeder orders. Return on the empty basket with the fork set, check that the fig is shut and finish the other branch. Reload after a calibration and try the final approach in reduced motion.",
     "final_relic": {
@@ -273,7 +273,7 @@
       "G",
       "H"
     ],
-    "referencePlanMetres": 873,
+    "referencePlanMetres": 1737,
     "firstClearTargetMinutes": [
       25,
       45
@@ -294,57 +294,57 @@
       "M"
     ],
     "artDirection": "Use the split fig as a compass. Root buttresses carry the orange mill, dark reeds frame the grotto and a glazed orchid house sits directly above the distributor. In the last downpour interleaved coral petals rise high enough to look back into the organ.",
-    "landform": "Three limestone shelves enclose a 40 by 32 metre flooded grotto. The lower distributor and the orchid house share a projection. The upper garden is 28 metres above the measuring vessels.",
+    "landform": "One continuous valley. A gorge cuts the west, a fen and a flooded quarry fill the east and a lake lies behind the fig. The upper wood follows the ridge to the crown. The distributor and the orchid house share a projection.",
     "planting": "Cut reeds frame the bucket and the near diving bank. Orchids clasp the timber braces, lily pads mark the breaths and hanging vines leave the gears clear.",
     "wildlife": "Beetles patrol the dry edges of the waterworks. Birds cross the canopy and the terraces remain clear over the staggered jumps.",
     "memoryTest": "At the nursery, ask which floor holds the fork, which basket goes there and where the fallen seed belongs.",
     "secondaryEncounter": {
       "room": "N",
-      "brief": "A lookout watches the perch above the hollow fig. The west stair guard leaves the low axle unobserved. In the seed house a ranged beetle covers the open aisle. Through the rear beds, the maintenance culvert leads behind it."
+      "brief": "Ruined walls and rocks give cover on the scree above the mill and in the fern clearing, where the fight comes in waves that run in from hiding. In the seed house a ranged beetle covers the open aisle. Through the rear beds, the maintenance culvert leads behind it."
     },
     "lanes": {
       "AB": {
-        "planM": 52,
-        "deltaZ": 3,
+        "planM": 178,
+        "deltaZ": 1,
         "opens": "open"
       },
       "GH": {
-        "planM": 50,
+        "planM": 147,
         "deltaZ": 4,
         "opens": "pawl"
       },
       "EH": {
-        "planM": 52,
+        "planM": 108,
         "deltaZ": 25,
         "opens": "seed"
       },
       "BJ": {
-        "planM": 52,
+        "planM": 96,
         "deltaZ": 3,
         "opens": "open"
       },
       "JC": {
-        "planM": 50,
+        "planM": 100,
         "deltaZ": 6,
         "opens": "weir"
       },
       "BK": {
-        "planM": 52,
+        "planM": 96,
         "deltaZ": -2,
         "opens": "open"
       },
       "KD": {
-        "planM": 50,
+        "planM": 100,
         "deltaZ": 0,
         "opens": "sluice"
       },
       "CL": {
-        "planM": 50,
+        "planM": 100,
         "deltaZ": 7,
         "opens": "tension"
       },
       "LE": {
-        "planM": 52,
+        "planM": 96,
         "deltaZ": -2,
         "opens": "cable"
       },
@@ -354,22 +354,22 @@
         "opens": "screen"
       },
       "ME": {
-        "planM": 52,
+        "planM": 108,
         "deltaZ": 3,
         "opens": "reed"
       },
       "BN": {
-        "planM": 50,
+        "planM": 100,
         "deltaZ": 16,
         "opens": "fork+reed+cable"
       },
       "NF": {
-        "planM": 50,
+        "planM": 100,
         "deltaZ": 7,
         "opens": "perch"
       },
       "FO": {
-        "planM": 50,
+        "planM": 90,
         "deltaZ": 6,
         "opens": "open"
       },
@@ -379,12 +379,12 @@
         "opens": "beat"
       },
       "EB": {
-        "planM": 100,
+        "planM": 200,
         "deltaZ": -14,
         "opens": "fork"
       },
       "CK": {
-        "planM": 115,
+        "planM": 216,
         "deltaZ": -11,
         "opens": "weir"
       }
@@ -420,7 +420,6 @@
         "pool",
         "fan",
         "catch",
-        "dart",
         "measures",
         "turn",
         "fallway",
@@ -435,13 +434,18 @@
         "millrace",
         "axle",
         "hatch",
-        "shoot"
+        "shoot",
+        "pool_fall",
+        "brook",
+        "river",
+        "lake",
+        "sill",
+        "spring"
       ],
       "turns": [
         "fern",
         "fig",
         "arch",
-        "beetle",
         "mill",
         "transfer",
         "knot",
@@ -449,12 +453,8 @@
         "drum_sun",
         "claw",
         "crane",
-        "basket",
-        "ride",
         "splitter",
         "fork",
-        "rise",
-        "unfurl",
         "spill",
         "leaves",
         "perch",
@@ -483,7 +483,30 @@
         "shell",
         "lattice",
         "watch",
-        "eel"
+        "camp",
+        "mouth",
+        "banktop",
+        "overlook",
+        "teeth",
+        "cliff",
+        "mill_foot",
+        "floor",
+        "tumble",
+        "scree",
+        "cordgate",
+        "shelter",
+        "ford_hooks",
+        "ferns",
+        "roots",
+        "hollow_bars",
+        "blooms",
+        "highwood",
+        "hookgate",
+        "sling",
+        "net",
+        "ridgeway",
+        "nest",
+        "fallen"
       ],
       "gate_test": "reach_stops_at_the_garden",
       "contracts": [
@@ -494,25 +517,433 @@
     },
     "survey": {
       "source": "checkpoints",
-      "radius": 8.01,
-      "halfHeight": 1.41,
       "axes": "x, -z, y",
-      "order": [
-        "A",
-        "B",
-        "J",
-        "C",
-        "L",
-        "K",
-        "D",
-        "M",
-        "E",
-        "N",
-        "F",
-        "O",
-        "G",
-        "H"
-      ]
+      "landingAxes": "x, y, z",
+      "landings": [
+        {
+          "room": "A",
+          "feet": [
+            0,
+            9,
+            -178
+          ]
+        },
+        {
+          "room": "B",
+          "feet": [
+            0,
+            10,
+            0
+          ],
+          "lo": [
+            -8.01,
+            8.59,
+            -8.01
+          ],
+          "hi": [
+            8.01,
+            11.41,
+            8.01
+          ]
+        },
+        {
+          "room": "J",
+          "feet": [
+            -96,
+            13,
+            0
+          ],
+          "lo": [
+            -104.01,
+            11.59,
+            -8.01
+          ],
+          "hi": [
+            -87.99,
+            14.41,
+            8.01
+          ]
+        },
+        {
+          "room": "C",
+          "feet": [
+            -96,
+            19,
+            100
+          ],
+          "lo": [
+            -104.01,
+            17.59,
+            91.99
+          ],
+          "hi": [
+            -87.99,
+            20.41,
+            108.01
+          ]
+        },
+        {
+          "room": "L",
+          "feet": [
+            -96,
+            26,
+            200
+          ],
+          "lo": [
+            -104.01,
+            24.59,
+            191.99
+          ],
+          "hi": [
+            -87.99,
+            27.41,
+            208.01
+          ]
+        },
+        {
+          "room": "K",
+          "feet": [
+            96,
+            8,
+            0
+          ],
+          "lo": [
+            87.99,
+            6.59,
+            -8.01
+          ],
+          "hi": [
+            104.01,
+            9.41,
+            8.01
+          ]
+        },
+        {
+          "room": "D",
+          "feet": [
+            96,
+            8,
+            100
+          ],
+          "lo": [
+            87.99,
+            6.59,
+            91.99
+          ],
+          "hi": [
+            104.01,
+            9.41,
+            108.01
+          ]
+        },
+        {
+          "room": "M",
+          "feet": [
+            96,
+            21,
+            150
+          ],
+          "lo": [
+            87.99,
+            19.59,
+            141.99
+          ],
+          "hi": [
+            104.01,
+            22.41,
+            158.01
+          ]
+        },
+        {
+          "room": "E",
+          "feet": [
+            0,
+            24,
+            200
+          ],
+          "lo": [
+            -8.01,
+            22.59,
+            191.99
+          ],
+          "hi": [
+            8.01,
+            25.41,
+            208.01
+          ]
+        },
+        {
+          "room": "N",
+          "feet": [
+            0,
+            26,
+            100
+          ],
+          "lo": [
+            -8.01,
+            24.59,
+            91.99
+          ],
+          "hi": [
+            8.01,
+            27.41,
+            108.01
+          ]
+        },
+        {
+          "room": "F",
+          "feet": [
+            0,
+            33,
+            200
+          ],
+          "lo": [
+            -8.01,
+            31.59,
+            191.99
+          ],
+          "hi": [
+            8.01,
+            34.41,
+            208.01
+          ]
+        },
+        {
+          "room": "O",
+          "feet": [
+            0,
+            39,
+            290
+          ],
+          "lo": [
+            -8.01,
+            37.59,
+            281.99
+          ],
+          "hi": [
+            8.01,
+            40.41,
+            298.01
+          ]
+        },
+        {
+          "room": "G",
+          "feet": [
+            52,
+            45,
+            290
+          ],
+          "lo": [
+            43.99,
+            43.59,
+            281.99
+          ],
+          "hi": [
+            60.01,
+            46.41,
+            298.01
+          ]
+        },
+        {
+          "room": "H",
+          "feet": [
+            96,
+            49,
+            150
+          ],
+          "lo": [
+            87.99,
+            47.59,
+            141.99
+          ],
+          "hi": [
+            104.01,
+            50.41,
+            158.01
+          ]
+        },
+        {
+          "room": "A",
+          "feet": [
+            0.0,
+            6.9644,
+            -55.0
+          ],
+          "lo": [
+            -4.6,
+            5.1644,
+            -59.6
+          ],
+          "hi": [
+            4.6,
+            8.7644,
+            -50.4
+          ]
+        },
+        {
+          "room": "J",
+          "feet": [
+            -96.0,
+            28.9997,
+            55.0
+          ],
+          "lo": [
+            -100.6,
+            27.1997,
+            50.4
+          ],
+          "hi": [
+            -91.4,
+            30.7997,
+            59.6
+          ]
+        },
+        {
+          "room": "C",
+          "feet": [
+            -96.0,
+            22.1663,
+            138.5
+          ],
+          "lo": [
+            -100.6,
+            20.3663,
+            133.9
+          ],
+          "hi": [
+            -91.4,
+            23.9663,
+            143.1
+          ]
+        },
+        {
+          "room": "K",
+          "feet": [
+            97.0,
+            8.0641,
+            64.5
+          ],
+          "lo": [
+            92.4,
+            6.2641,
+            59.9
+          ],
+          "hi": [
+            101.6,
+            9.8641,
+            69.1
+          ]
+        },
+        {
+          "room": "M",
+          "feet": [
+            61.0,
+            23.9178,
+            152.5
+          ],
+          "lo": [
+            56.4,
+            22.1178,
+            147.9
+          ],
+          "hi": [
+            65.6,
+            25.7178,
+            157.1
+          ]
+        },
+        {
+          "room": "B",
+          "feet": [
+            0.0,
+            21.3234,
+            38.0
+          ],
+          "lo": [
+            -4.6,
+            19.5234,
+            33.4
+          ],
+          "hi": [
+            4.6,
+            23.1234,
+            42.6
+          ]
+        },
+        {
+          "room": "N",
+          "feet": [
+            0.0,
+            29.9989,
+            141.0
+          ],
+          "lo": [
+            -4.6,
+            28.1989,
+            136.4
+          ],
+          "hi": [
+            4.6,
+            31.7989,
+            145.6
+          ]
+        },
+        {
+          "room": "F",
+          "feet": [
+            -4.0,
+            35.117,
+            238.5
+          ],
+          "lo": [
+            -8.6,
+            33.3171,
+            233.9
+          ],
+          "hi": [
+            0.6,
+            36.917,
+            243.1
+          ]
+        },
+        {
+          "room": "G",
+          "feet": [
+            49.0,
+            47.0,
+            256.0
+          ],
+          "lo": [
+            44.4,
+            45.2,
+            251.4
+          ],
+          "hi": [
+            53.6,
+            48.8,
+            260.6
+          ]
+        },
+        {
+          "room": "H",
+          "feet": [
+            80.0,
+            47.0571,
+            223.0
+          ],
+          "lo": [
+            75.4,
+            45.2571,
+            218.4
+          ],
+          "hi": [
+            84.6,
+            48.8571,
+            227.6
+          ]
+        }
+      ],
+      "halfHeight": 1.41
     }
   },
   {

@@ -30,7 +30,11 @@ use crate::{
     gpu::Gpu,
     render::Renderer,
     types::*,
-    world::{Spawn, SpawnKind, Watch, World, physics::Physics},
+    world::{
+        Spawn, SpawnKind, Watch, World,
+        loose::{Flight, Walker},
+        physics::Physics,
+    },
 };
 use colossus::Colossus;
 use guardian::Guardian;
@@ -214,7 +218,7 @@ pub struct Enemies {
     drops: Vec<Loot>,
     encounters: Vec<Encounter>,
     spawns: Vec<Spawn>,
-    pub(crate) defeated: u32,
+    pub(crate) defeated: u64,
     nest: nest::Nest,
     /// Duties by index in `spawns`.
     watches: Vec<(usize, Watch)>,
@@ -271,7 +275,7 @@ impl Enemies {
     pub(crate) fn remember(&mut self, id: u32) -> Option<SpawnKind> {
         let index = (id / ID_STEP).checked_sub(1)?;
         let spawn = self.spawns.get(index as usize)?;
-        self.defeated |= 1u32.checked_shl(index)?;
+        self.defeated |= 1u64.checked_shl(index)?;
         Some(spawn.kind)
     }
 
@@ -421,7 +425,7 @@ impl Enemies {
             let cleared = self.encounters.iter().any(|e| e.zone == s.zone && e.cleared.is_some());
             let id = (k as u32 + 1) * ID_STEP;
             match s.kind {
-                _ if cleared || self.defeated & 1u32.checked_shl(k as u32).unwrap_or(0) != 0 => {}
+                _ if cleared || self.defeated & 1u64.checked_shl(k as u32).unwrap_or(0) != 0 => {}
                 SpawnKind::Colossus => self.boss = Some(Colossus::new(id, s.zone, s.pos, s.yaw)),
                 SpawnKind::Simurgh => self.bird = Some(Simurgh::new(id, s.zone, s.pos, s.yaw)),
                 SpawnKind::Jaguar => self.jaguar = Some(Jaguar::new(id, s.zone, s.pos, s.yaw, &self.pillars)),
@@ -728,6 +732,29 @@ impl Enemies {
             let level = p.y < c.y + r.max(1.2) && p.y > c.y - 3.0;
             if depth > 0.0 && level { push + d.normalize_or(Vec3::Z) * depth } else { push }
         })
+    }
+
+    /// Everybody who walks, for the loose things in their way.
+    pub fn walkers(&self) -> Vec<Walker> {
+        let around = |g: &&Guardian| g.awake() && !g.offstage();
+        let people = self.guardians.iter().filter(around).map(|g| Walker {
+            id: Some(g.id), feet: g.pos, vel: g.velocity(), radius: g.radius() * 0.75, height: g.radius().max(0.5) * 3.4, heavy: g.kind == SpawnKind::Brute,
+        });
+        let boss = self.boss.iter().flat_map(|b| b.columns().map(|c| (c, b.velocity())));
+        let jaguar = self.jaguar.iter().flat_map(|b| b.columns().map(|c| (c, b.velocity())));
+        let columns = boss.chain(jaguar).map(|((feet, radius), vel)| Walker { id: None, feet, vel, radius, height: radius * 2.2, heavy: true });
+        let stones = self.hazards.boulders.iter().map(|b| Walker { id: None, feet: b.pos - Vec3::Y * b.radius, vel: b.vel, radius: b.radius, height: b.radius * 2.0, heavy: true });
+        people.chain(columns).chain(stones).collect()
+    }
+    /// Their bullets and darts in this step.
+    pub fn flights(&self) -> Vec<Flight> {
+        self.hazards.bolts.iter().map(|b| Flight { from: b.pos - b.vel * crate::game::STEP, to: b.pos, push: 2.6 }).collect()
+    }
+    /// Something loose flew into one of them: a jolt to be seen, and nothing else.
+    pub fn flinch(&mut self, id: u32, vel: Vec3) {
+        if let Some(g) = self.guardians.iter_mut().find(|g| g.id == id) {
+            g.jolt(vel * 0.35);
+        }
     }
 
     /// Back to a checkpoint of a level without an order. `won`: zones whose fight is over; `again`: those that start over. Whoever else fell

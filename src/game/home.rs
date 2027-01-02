@@ -15,6 +15,7 @@ enum Activity {
     Lap,
     Cancel,
     Lounge(usize),
+    Bed,
     Paint,
     Truce,
 }
@@ -31,6 +32,7 @@ impl Activity {
             Self::Lap => "home.start",
             Self::Cancel | Self::Truce => "home.stop",
             Self::Lounge(_) => "home.lounge",
+            Self::Bed => "home.bed",
             Self::Paint => "home.paint",
         }
     }
@@ -55,6 +57,12 @@ impl Game {
         let bed = |k: &usize| p.distance(estate::LOUNGERS[*k].0);
         if let Some(k) = (0..estate::LOUNGERS.len()).min_by(|a, b| bed(a).total_cmp(&bed(b))).filter(|k| bed(k) < 1.95) {
             return Some(Activity::Lounge(k));
+        }
+        if let Some((at, yaw)) = self.world.bed() {
+            let q = Quat::from_rotation_y(-yaw) * (p - at);
+            if (0.9..1.75).contains(&q.x.abs()) && (-0.65..1.05).contains(&q.z) && self.player.bed_in_reach(at, yaw, &self.ph) {
+                return Some(Activity::Bed);
+            }
         }
         if (3.788..7.821).contains(&p.x) && (7.014..9.219).contains(&p.z) {
             let k = (0..estate::NESTS.len()).min_by(|a, b| {
@@ -192,18 +200,37 @@ impl Game {
         }
     }
 
-    /// Settled on a lounger, something crosses her mind now and then.
+    /// Settled on a lounger or on her bed, something crosses her mind now and then.
     fn daydream(&mut self, ev: &mut Vec<Event>) {
         let v = &mut self.world.home;
+        let rest = self.player.resting();
+        v.rest = rest;
+        // Dark enough to close one's eyes as well, but her breathing still shows.
+        self.ui.house.night = rest.map_or(0., |r| r.asleep * r.asleep * (3. - 2. * r.asleep) * 0.88);
+        self.ui.house.abed = rest.is_some_and(|r| r.ready);
+        if let Some(r) = rest {
+            if r.rested {
+                v.hour += 1;
+                v.muse = 6.;
+                self.ui.slept();
+            }
+            if r.asleep > 0. {
+                v.muse = v.muse.max(5.5)
+            }
+        }
         if !self.player.at_ease() {
             v.muse = v.muse.max(2.4);
             return;
         }
-        self.player.prompt = Some("home.getup");
+        self.player.prompt = Some(match rest {
+            Some(r) if r.front => "home.ontoback",
+            Some(_) => "home.ontofront",
+            None => "home.getup",
+        });
         v.muse -= STEP;
         if v.muse <= 0. {
-            v.muse = 14.;
-            ev.push(Event::Say(self.ui.next_thought()));
+            v.muse = if rest.is_some() { 17. } else { 14. };
+            ev.push(Event::Say(if rest.is_some() { self.ui.next_bedtime_thought() } else { self.ui.next_thought() }));
         }
     }
 
@@ -218,14 +245,14 @@ impl Game {
                 self.ui.note_at_home("home.stopped");
                 return;
             }
-            let gate = estate::GATES[v.gate];
             let elapsed = ticks.saturating_add(1);
             v.lap = Some(elapsed);
-            if self.player.on_ground() && (p - gate.at).abs().cmple(gate.zone).all() {
-                v.gate += 1;
+            let before = v.gate;
+            v.gate = v.guide.passed(before, p);
+            if v.gate > before {
                 ev.extend([
                     Event::Sfx(Sfx::Bell, p),
-                    Event::Burst(Burst::Sparkle, gate.at + Vec3::Y, Vec3::Y),
+                    Event::Burst(Burst::Sparkle, estate::GATES[v.gate - 1].at + Vec3::Y, Vec3::Y),
                 ]);
                 if v.gate == estate::STAGES {
                     v.lap = None;
@@ -303,6 +330,12 @@ impl Game {
                         let (at, yaw) = estate::LOUNGERS[k];
                         self.world.home.muse = 2.4;
                         self.player.recline(at, yaw, &self.ph);
+                    }
+                    Activity::Bed => {
+                        if let Some((at, yaw)) = self.world.bed() {
+                            self.world.home.muse = 3.5;
+                            self.player.go_to_bed(at, yaw, &self.ph);
+                        }
                     }
                     Activity::Paint => {
                         self.world.home.drill.start();
@@ -464,6 +497,92 @@ pub(super) mod tests {
         assert_eq!(before.passport, now.passport);
         assert_eq!(before.other_slots, now.other_slots);
         assert_eq!(before.blunderbuss, now.blunderbuss);
+    }
+
+    #[test]
+    fn a_nap_in_her_own_bed_helps_the_next_expedition() {
+        use crate::player::bed;
+        let Ok(gpu) = Gpu::new(None, (96, 54)) else {
+            return eprintln!("no GPU: skipped");
+        };
+        let mut renderer = Renderer::new(&gpu, Quality::Low);
+        let mut g = Game::new(&gpu, &mut renderer, Chapter::Home);
+        let mut audio = Audio::new(None);
+        g.ui.adopt(sample("mixed"));
+        g.arrive(Trip::Home);
+        let (at, yaw) = g.world.bed().expect("a bed");
+        let turn = Quat::from_rotation_y(yaw);
+        let press = |f: fn(&mut Input) -> &mut Btn| {
+            let mut i = Input::default();
+            *f(&mut i) = Btn { pressed: true, held: true, released: false };
+            i
+        };
+        // Twice, for now and then an update has no step in it.
+        let tap = |g: &mut Game, f: fn(&mut Input) -> &mut Btn| {
+            for _ in 0..2 {
+                g.update(STEP + 1e-6, &press(f), &mut Audio::new(None));
+            }
+        };
+        // Until the card of the house is gone.
+        for _ in 0..360 {
+            g.update(STEP + 1e-6, &Input::default(), &mut audio);
+        }
+        for side in [1.0f32, -1.0] {
+            let spot = at + turn * vec3(1.25 * side, 0., 0.5);
+            g.player.respawn(spot, 0.);
+            let mut wait = |g: &mut Game, seconds: f32, seen: &mut Vec<u8>| {
+                for _ in 0..(seconds / STEP) as u32 {
+                    g.update(STEP + 1e-6, &Input::default(), &mut audio);
+                    if let Some(r) = g.player.resting() && seen.last() != Some(&r.clip) {
+                        seen.push(r.clip)
+                    }
+                }
+            };
+            let mut seen = vec![];
+            wait(&mut g, 0.5, &mut seen);
+            assert_eq!(g.player.prompt, Some("home.bed"), "{side}");
+            tap(&mut g, |i| &mut i.interact);
+            wait(&mut g, 8.5, &mut seen);
+            let r = g.player.resting().unwrap_or_else(|| panic!("side {side}: {:?} at {} from {spot}, {:?}", g.player.state, g.player.pos, g.player.prompt));
+            assert_eq!((r.side, r.front), (side, false));
+            assert_eq!(g.player.prompt, Some("home.ontofront"));
+            // For a while she finds something else to do each time.
+            wait(&mut g, 60., &mut seen);
+            let pastimes: Vec<u8> = seen.iter().copied().filter(|c| (bed::CEILING..=bed::HAIR).contains(c)).collect();
+            assert!(pastimes.len() >= 4 && pastimes.windows(4).all(|w| (1..4).all(|k| !w[..k].contains(&w[k]))), "{pastimes:?}");
+            tap(&mut g, |i| &mut i.interact);
+            wait(&mut g, 40., &mut seen);
+            assert!(g.player.resting().is_some_and(|r| r.front));
+            assert!(seen.iter().any(|c| (bed::KICK..=bed::CHEEK).contains(c)), "{seen:?}");
+            assert_eq!(g.player.prompt, Some("home.ontoback"));
+            // Asleep: she turns over, curls up, it gets dark, and she wakes by herself.
+            g.player.hp = 0.4;
+            let hour = g.world.home.hour;
+            tap(&mut g, |i| &mut i.crouch);
+            seen.clear();
+            let mut night = 0f32;
+            for _ in 0..46 {
+                wait(&mut g, 0.5, &mut seen);
+                night = night.max(g.ui.house.night);
+            }
+            assert!(seen.windows(4).any(|w| w == [bed::ROUND, bed::BACK, bed::CURL, bed::SLEEP]) || seen.windows(3).any(|w| w == [bed::ROUND, bed::CURL, bed::SLEEP]), "{seen:?}");
+            assert!(seen.contains(&bed::WAKE) && night > 0.8 && g.ui.house.night < 0.01, "{seen:?} {night}");
+            assert_eq!((g.player.hp, g.world.home.hour), (1.0, hour + 1));
+            assert!(g.ui.settings().home.rested);
+            // Any step gets her up, on the side she came from.
+            let mut walk = Input::default();
+            walk.mv = Vec2::Y;
+            for _ in 0..20 {
+                g.update(STEP + 1e-6, &walk, &mut Audio::new(None));
+            }
+            wait(&mut g, 4., &mut seen);
+            assert_eq!(g.player.state, MoveState::Ground);
+            assert!(((turn.inverse() * (g.player.pos - at)).x - side * 1.2).abs() < 0.35);
+        }
+        let mut save = Settings { session_only: true, ..Default::default() };
+        save.home = serde_json::from_str(&serde_json::to_string(&g.ui.settings().home).unwrap()).unwrap();
+        assert!(save.home.rested);
+        assert!(g.ui.spend_rest() && !g.ui.spend_rest());
     }
 
     #[test]

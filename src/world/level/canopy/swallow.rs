@@ -12,11 +12,11 @@ const LIMESTONE: Vec3 = vec3(0.714, 0.841, 0.693);
 const OCHRE: Vec3 = vec3(0.962, 0.493, 0.144);
 const COBALT: Vec3 = vec3(0.136, 0.362, 0.664);
 const INK: Vec3 = vec3(0.116, 0.172, 0.219);
-const POOL: Vec3 = vec3(84., WATER, 84.211);
+const POOL: Vec3 = vec3(128., WATER, 134.211);
 fn basin(b: &mut Builder) {
     // The narrow underwater throat and the larger pool share a waterline
     // with the spring. No seam in the collision bed or the air meter.
-    for (l, r, a, c) in [(80.9, 87.12, 66., 72.), (69., 99., 72., 94.4)] {
+    for (l, r, a, c) in [(124.9, 131.12, 116., 122.), (113., 143., 122., 144.4)] {
         b.level
             .pools
             .push(Aabb::new(vec3(l, FLOOR - 0.176, a), vec3(r, WATER, c)));
@@ -24,23 +24,23 @@ fn basin(b: &mut Builder) {
     }
     slab(
         b,
-        vec3(84., FLOOR, 80.318),
+        vec3(128., FLOOR, 130.318),
         15.23,
         14.009,
         2.228,
         Mat::Ground,
     );
     // The flood line continues under the ledge where the ropes vanish.
-    for (x, r) in [(74.924, 5.991), (93.071, 5.962)] {
+    for (x, r) in [(118.924, 5.991), (137.071, 5.962)] {
         solid(
             b,
             Mat::Rock,
-            vec3(x, 9.694, 70.438),
+            vec3(x, 9.694, 120.438),
             vec3(r, 10.15, 1.568),
             LIMESTONE,
         );
     }
-    let lintel = vec3(84., 12.871, 70.564);
+    let lintel = vec3(128., 12.871, 120.564);
     solid(
         b,
         Mat::StoneDeep,
@@ -48,7 +48,7 @@ fn basin(b: &mut Builder) {
         vec3(3.109, 7.423, 1.643),
         LIMESTONE,
     );
-    let center = vec3(84., 2.732, 66.827);
+    let center = vec3(128., 2.732, 116.827);
     let mut bars = Model::new();
     for i in -6..=6 {
         let p = X * i as f32 * 0.473;
@@ -75,11 +75,11 @@ fn basin(b: &mut Builder) {
     );
     // Calcite ribs grow out of the two walls. A warm-coloured seam and
     // paired turquoise beads can be followed back even on the low preset.
-    for (i, z) in [64.039, 68.183, 70.377, 72.924, 75.477]
+    for (i, z) in [114.039, 118.183, 120.377, 122.924, 125.477]
         .into_iter()
         .enumerate()
     {
-        let p = vec3(84., FLOOR, z);
+        let p = vec3(128., FLOOR, z);
         for sign in [-1., 1.] {
             let side = X * sign;
             let foot = p + side * (if i == 0 || i > 2 { 3.746 } else { 2.88 });
@@ -108,7 +108,7 @@ fn basin(b: &mut Builder) {
     }
     // A brass lip glints in front of the flooded opening even with
     // the low-water preset or the waterfall outside the camera frustum.
-    let crown = vec3(84., 5.237, 65.649);
+    let crown = vec3(128., 5.237, 115.649);
     for s in [-1., 1.] {
         let a = crown + X * s * 3.144;
         tube(
@@ -127,8 +127,8 @@ fn basin(b: &mut Builder) {
             .tube(&[top + v, top - Y * 0.447, top - v], 0.091, 0.077, 7);
     }
     // Layered basalt and a living deposit of tufa enclose the water.
-    for (x, s) in [(67.703, 1.), (100.297, -1.)] {
-        let p = vec3(x, 5.782, 83.21);
+    for (x, s) in [(111.703, 1.), (144.297, -1.)] {
+        let p = vec3(x, 5.782, 133.21);
         // Cap the rough rock behind the high landing. Break the rim
         // at the vine, where the two elevations genuinely meet.
         let wall = |b: &mut Builder, a: f32, c: f32, top: f32| {
@@ -141,12 +141,12 @@ fn basin(b: &mut Builder) {
                 LIMESTONE,
             );
         };
-        if x < 85. {
-            wall(b, 71.768, 87.897, 26.335);
-            wall(b, 87.897, 92.756, 15.713);
-            wall(b, 92.756, 94.652, 26.442);
+        if x < 129. {
+            wall(b, 121.768, 137.897, 26.335);
+            wall(b, 137.897, 142.756, 15.713);
+            wall(b, 142.756, 144.652, 26.442);
         } else {
-            wall(b, 71.768, 94.652, 24.983);
+            wall(b, 121.768, 144.652, 24.983);
         }
         for j in 0..5 {
             let h = terrain::hash(j, 34, x as i32);
@@ -165,7 +165,7 @@ fn basin(b: &mut Builder) {
                 tuft(b, shelf - X * s * 0.46 + Y * 4.58, 4.39, 2772 + j);
             }
             terrain::rock(b, c, vec3(3.331, 7.819 + h * 4.238, 3.712), j + 854);
-            if x > 85. || j < 2 {
+            if x > 129. || j < 2 {
                 terrain::rock(
                     b,
                     c + Y * 5.332 - X * s * 1.728,
@@ -174,7 +174,7 @@ fn basin(b: &mut Builder) {
                 );
             }
             tuft(b, c + Y * 6.911 + X * s * 1.217, 2.463, j + 871);
-            if j % 2 == 0 && (x > 85. || j == 0) {
+            if j % 2 == 0 && (x > 129. || j == 0) {
                 terrain::tree(
                     b,
                     c + Y * 8.4 - X * s * 1.97,
@@ -186,7 +186,7 @@ fn basin(b: &mut Builder) {
             }
         }
     }
-    let crag = vec3(83.99, 6.007, 95.741);
+    let crag = vec3(127.99, 6.007, 145.741);
     solid(
         b,
         Mat::Rock,
@@ -212,7 +212,7 @@ fn basin(b: &mut Builder) {
             );
         }
     }
-    let spout = vec3(84., 20.311, 93.163);
+    let spout = vec3(128., 20.311, 143.163);
     terrain::waterfall(b, spout, -Z, 2.47, spout.y - WATER, 1.2);
     for s in [-1., 1.] {
         let heel = spout + X * 3.142 * s;
@@ -236,17 +236,17 @@ fn basin(b: &mut Builder) {
 
 fn headrace(b: &mut Builder) {
     let z = POOL.z;
-    let low = vec3(93.936, BASE, z - 1.884);
+    let low = vec3(137.936, BASE, z - 1.884);
     slab(b, low, 2.933, 4.24, 7.931, Mat::Rock);
     // A swimmer can launch at either edge of this shallow ramp.
     stair(
         b,
-        vec3(86.278, 5.278, z - 2.221),
-        vec3(91.027, BASE, z - 2.221),
+        vec3(130.278, 5.278, z - 2.221),
+        vec3(135.027, BASE, z - 2.221),
         3.894,
         Mat::StoneDeep,
     );
-    let edge = vec3(93.279, BASE, 82.037);
+    let edge = vec3(137.279, BASE, 132.037);
     let mid = edge + Y * ((HIGH - BASE) * 0.5);
     solid(
         b,
@@ -258,8 +258,8 @@ fn headrace(b: &mut Builder) {
     b.vines(mid - Z * 0.103, -Z, 1.462, (HIGH - BASE) * 0.5, true);
     // The perch faces back over open water. A narrow gap beside
     // the east jamb is left for the climb-out onto the back of the bough.
-    let start = vec3(87., HIGH, z);
-    let end = vec3(77., HIGH, z);
+    let start = vec3(131., HIGH, z);
+    let end = vec3(121., HIGH, z);
     slab(b, start + X * 4.503, 4.503, 2.225, 0.768, Mat::Wood);
     for k in [-1., 1.] {
         let q = edge + X * k * 1.752;
@@ -332,7 +332,7 @@ fn headrace(b: &mut Builder) {
             2.936,
             1671 + (k > 0.) as u32,
         );
-        let foot = vec3(90.963, 7.417, 81.99 + k * 3.362);
+        let foot = vec3(134.963, 7.417, 131.99 + k * 3.362);
         tube(
             b,
             foot.with_y(0.58),
@@ -353,19 +353,19 @@ fn headrace(b: &mut Builder) {
         ring(b.buf(Mat::Gold, cap), cap + Y * 0.078, Y, 0.374, 0.054, 14);
         orchid(b, cap + Y * 0.263, 0.802, OCHRE, 1941 + k as i32);
     }
-    let rim = vec3(72.77, HIGH, z);
+    let rim = vec3(116.77, HIGH, z);
     slab(b, rim, 4.23, 3.161, 15.784, Mat::Rock);
     // A square above the old race ties the cliff to the archer's bank.
     slab(
         b,
-        vec3(71.49, HIGH, 89.974),
+        vec3(115.49, HIGH, 139.974),
         2.949,
         2.602,
         8.491,
         Mat::Stone,
     );
-    let exit = vec3(68.541, HIGH, 90.322);
-    let high = vec3(68.541, M.y, 90.322);
+    let exit = vec3(112.541, HIGH, 140.322);
+    let high = vec3(112.541, M.y, 140.322);
     let wall = exit.lerp(high, 0.5);
     solid(
         b,
@@ -375,11 +375,11 @@ fn headrace(b: &mut Builder) {
         LIMESTONE,
     );
     b.vines(wall + X * 0.086, X, 1.864, 2.59, true);
-    let lip = vec3(60.742, 21.092, 90.322);
+    let lip = vec3(104.742, 21.092, 140.322);
     slab(b, lip + X * 0.09, 4.868, 2.484, 0.998, Mat::Wood);
     slab(
         b,
-        vec3(54.379, 20.934, 90.322),
+        vec3(98.379, 20.934, 140.322),
         1.591,
         2.241,
         1.437,
@@ -411,7 +411,7 @@ fn headrace(b: &mut Builder) {
     }
     // A crossing here is always voluntary. The dry handle opens this
     // water route and the original causeway together.
-    let hook = vec3(82., HIGH + 7.7, z);
+    let hook = vec3(126., HIGH + 7.7, z);
     b.grapple_facing(hook, 5.5, hook + Y * 1.53, -X);
     b.leg(Move::Swing, start + X * 0.37, end - X * 0.37);
     b.leg(Move::Walk, end - X * 0.297, rim);
@@ -455,13 +455,13 @@ fn headrace(b: &mut Builder) {
     }
     bird(b, bow + Y * 1.764);
     // A few lilies hide the low deep-water landing, never the swing.
-    springs::lilies(b, vec3(76.787, WATER, 78.641), 3.455, 1903);
-    springs::lilies(b, vec3(91.726, WATER, 89.439), 2.74, 1905);
+    springs::lilies(b, vec3(120.787, WATER, 128.641), 3.455, 1903);
+    springs::lilies(b, vec3(135.726, WATER, 139.439), 2.74, 1905);
     for (i, p) in [
-        vec3(74.893, HIGH, 86.012),
-        vec3(91.413, HIGH, 82.421),
-        vec3(95.513, BASE, 79.437),
-        vec3(72.827, HIGH, 91.629),
+        vec3(118.893, HIGH, 136.012),
+        vec3(135.413, HIGH, 132.421),
+        vec3(139.513, BASE, 129.437),
+        vec3(116.827, HIGH, 141.629),
     ]
     .into_iter()
     .enumerate()

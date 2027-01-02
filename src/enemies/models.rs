@@ -4,6 +4,7 @@ use crate::{gpu::Gpu, render::Renderer, types::*};
 use std::f32::consts::{PI, TAU};
 
 mod canopy;
+mod mantis;
 mod desert;
 mod orrery;
 mod snow;
@@ -45,6 +46,7 @@ pub struct Models {
     pub brute: Vec<Piece>,
     pub colossus: Vec<Piece>,
     pub simurgh: Vec<Piece>,
+    pub mantis: Vec<Piece>,
     /// What is left where each chest plate of the colossus was: left, right.
     pub gashes: Vec<Piece>,
     /// The same for the armour of the Simurgh, in the order of `simurgh::piece::ARMOUR`.
@@ -94,6 +96,7 @@ impl Models {
         })[1];
         let (sentinel, archer, brute, colossus) = (sentinel(&mut k), archer(&mut k), brute(&mut k), colossus(&mut k));
         let simurgh = simurgh::simurgh(&mut k);
+        let mantis = mantis::mantis(&mut k);
         let (gashes, raw) = (k.mirrored(gash).to_vec(), simurgh::raw(&mut k));
         let strap = k.piece(strap);
         let wardens = orrery::wardens(&mut k, &sentinel, &archer);
@@ -112,7 +115,7 @@ impl Models {
         Self {
             doubt: (0..=MARK_STEPS).map(|k| r.add_mesh(gpu, &doubt(k as f32 / MARK_STEPS as f32, plain))).collect(),
             alarm: r.add_mesh(gpu, &alarm(plain)),
-            sentinel, wardens, beetles, masks, frost, shells, castellans, glassmakers, river_masks, miners, archer, brute, colossus, simurgh, gashes, raw, strap, boulder, bolt,
+            sentinel, wardens, beetles, masks, frost, shells, castellans, glassmakers, river_masks, miners, archer, brute, colossus, simurgh, mantis, gashes, raw, strap, boulder, bolt,
             disc: r.add_mesh(gpu, &disc(PI, marker)),
             sector: r.add_mesh(gpu, &disc(SWEEP_HALF, marker)),
             wave: r.add_mesh(gpu, &wave_ring(wall)),

@@ -731,10 +731,10 @@ fn swim_back(b: &mut Bot, from: Vec3) -> bool {
             if !b.play(&leg) { return false; }
         }
         Chapter::Canopy => {
-            b.walk(85.3, 82.);
-            b.walk(87.494, 81.59);
+            b.walk(129.3, 132.);
+            b.walk(131.494, 131.59);
             b.wait(22);
-            let dir = flat(vec3(92.178, 8.24, 81.99) - b.p.pos).normalize();
+            let dir = flat(vec3(136.178, 8.24, 131.99) - b.p.pos).normalize();
             b.step(dir, Vec2::Y, |i| i.jump = press(true));
             b.until(160, |_| dir, Vec2::Y, |b| b.grounded() && b.p.pos.y > 8.);
         }
