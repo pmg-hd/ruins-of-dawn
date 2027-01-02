@@ -180,7 +180,7 @@ The ground and the weather are decided. Bosses and proposals are the starting po
 
 **Court.** Its rebuild already has the cistern, the service duct and the two crossings, see [its guide](routes/court.md). What is left is the boss, work for her lamp in the duct and the archive, and a design sheet like the others.
 
-**01.** One long climb through the fig with vines and rope while the water rises under her. More animals. Two spots of its route fail the reach tests today and have to be fixed in the same turn.
+**01.** One long climb through the fig with vines and rope while the water rises under her. More animals. The two spots that once failed the reach tests now pass on Windows and Linux. Keep that test green while rebuilding.
 
 **02.** A chase over the roofs. Cellars that flood with the tide.
 

@@ -592,7 +592,8 @@ impl Player {
             return;
         }
         if self.alive()
-            && self.vel.y <= 3.0
+            // A jump leaves the water. Swimming up fast does not: she would fall and swim by turns.
+            && (self.state == MoveState::Swim || self.vel.y <= 3.0)
             && let Some(surface) = c.w.swim_surface(self.pos)
             && self.pos.y < surface - 0.96
         {
@@ -873,13 +874,16 @@ impl Player {
             }
         }
         let up = if c.i.jump.held {
-            3.5
+            // With nowhere to leap to she comes to rest at the surface instead of bobbing through it.
+            if c.wish.length() > 0.3 { 3.1 } else { ((depth - 1.24) * 6.0).clamp(-2.0, 3.1) }
         } else if dive {
             -2.85
         } else {
             ((depth - 1.24) * 6.0).clamp(-2.0, 2.2)
         };
-        self.vel = toward(self.vel, c.wish * 3.55 + Vec3::Y * up, 18.0 * c.dt);
+        // At a slant she swims up less steeply, not faster.
+        let goal = (c.wish * 3.55 + Vec3::Y * up).clamp_length_max(if c.i.jump.held { 4.0 } else { f32::MAX });
+        self.vel = toward(self.vel, goal, 18.0 * c.dt);
         if c.wish.length() > 0.1 {
             self.face(c.dt, dir_yaw(c.wish), 5.5);
         }
@@ -4162,5 +4166,45 @@ mod tests {
             }
             Err("took too long".into())
         }
+    }
+
+    /// Under 11 m of water, holding jump.
+    fn ascent(mv: (f32, f32), steps: usize) -> (Rig, f32) {
+        use crate::world::level::build::{Aabb, Level};
+        let mut r = Rig::void(vec3(0.0, 0.5, 0.0));
+        let pools = vec![Aabb::new(vec3(-40.0, -4.0, -40.0), vec3(40.0, 12.0, 40.0))];
+        r.w = World::from_level(Level { pools, ..Default::default() }, &mut r.ph);
+        r.press(jump);
+        let (mut a, mut last, mut turned) = (crate::anim::Animator::new(), None::<Vec<Quat>>, 0.0f32);
+        for n in 0..steps {
+            r.run(1, mv);
+            a.update(DT, r.p.pos, r.p.rot(), &r.p.anim);
+            let now = a.pose.rot.to_vec();
+            if let Some(last) = last.filter(|_| n > 20) {
+                turned = now.iter().zip(&last).map(|(a, b)| a.angle_between(*b)).fold(turned, f32::max);
+            }
+            last = Some(now);
+        }
+        (r, turned / DT)
+    }
+    #[test]
+    fn swimming_up_is_one_smooth_stroke() {
+        for mv in [(0.0, 0.0), FORWARD] {
+            let (r, fastest) = ascent(mv, 180);
+            assert_eq!(r.seen, [Swim], "{mv:?}");
+            // She rises as fast as ever: 3.1 m/s, or 2.6 at a slant.
+            let rise = (r.p.pos.y - 0.5) / 3.0;
+            assert!(if mv == FORWARD { (2.5..2.75).contains(&rise) } else { (2.95..3.15).contains(&rise) }, "{rise}");
+            assert!(fastest < 14.0, "a bone turns at {fastest} rad/s");
+        }
+    }
+    #[test]
+    fn holding_jump_floats_at_the_surface_until_she_leaps_somewhere() {
+        let (mut r, fastest) = ascent((0.0, 0.0), 480);
+        assert_eq!(r.seen, [Swim]);
+        assert!((r.p.pos.y - 10.76).abs() < 0.05 && r.p.vel.y.abs() < 0.1, "{:?}", r.p.pos);
+        assert!(fastest < 14.0, "a bone turns at {fastest} rad/s");
+        r.run(2, FORWARD);
+        assert_eq!(r.p.state, Jump);
     }
 }

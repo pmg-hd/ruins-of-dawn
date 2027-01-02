@@ -172,10 +172,24 @@ pub struct Animator {
     wall: [Vec3; 2],
     look: [Spring; 2],
     fingers: [Fingers; 2],
+    water: Water,
     mood: face::Mood,
     begun: bool,
     /// Fastest turn of a bone that the last pose asked for, as a fraction of what is allowed.
     wanted: f32,
+}
+
+/// Her swimming stroke. It keeps its own clock, so breaking the surface does not start it over.
+#[derive(Default)]
+struct Water {
+    /// How much of the pose is swimming: it fades in and out at the surface.
+    wet: f32,
+    /// Progress of the stroke, in radians.
+    phase: f32,
+    /// From treading water (0) to a full crawl (1).
+    crawl: f32,
+    /// How much she is swimming up.
+    rise: f32,
 }
 
 #[cfg(test)]
@@ -340,6 +354,46 @@ struct Foot {
 /// Finds the ground near a point: its height and its normal.
 pub type Ground<'a> = &'a dyn Fn(Vec3) -> Option<(f32, Vec3)>;
 
+impl Water {
+    /// Rotate about the hips. In a crawl the body rolls into the reaching shoulder while the other arm pulls below it,
+    /// with two kicks per stroke. Straight up, both arms reach overhead and pull down together.
+    fn pose(&self, body: &mut Body, vy: f32) {
+        let (k, phase) = (self.crawl, self.phase);
+        let lift = self.rise * (1.0 - k);
+        let pitch = (0.26 + k * 1.06 - vy * 0.105).clamp(0.0, 1.63);
+        body.hips = Vec3::Y * (phase.cos() * 0.034 + k * 0.11);
+        let q = &mut body.rot;
+        q[0] = Quat::from_rotation_x(pitch) * Quat::from_rotation_y(phase.cos() * k * 0.24);
+        for joint in &mut q[rig::SPINE..=rig::UPPER_CHEST] {
+            *joint = Quat::from_rotation_x(-0.048);
+        }
+        q[rig::NECK] = Quat::from_rotation_x(-pitch * 0.37 - lift * 0.14);
+        q[rig::HEAD] = Quat::from_rotation_x(-pitch * 0.30 - lift * 0.16);
+        // From overhead down to the hips, and back up close to the chest with the elbows folded.
+        let sweep = 1.45 - 1.05 * phase.cos();
+        let fold = (-phase.sin()).max(0.0);
+        for h in 0..2 {
+            let (s, arm, thigh) = (side(h), rig::UPPER_ARM[h], rig::UPPER_LEG[h]);
+            let (pull, reach) = (s * phase.sin(), s * phase.cos());
+            let scull = vec3(s * 0.72, -0.52 + pull * 0.10, 0.3 + reach * 0.35);
+            let stroke = vec3(s * (0.24 + 0.52 * pull.abs()), reach, pull * 0.85);
+            let haul = vec3(s * sweep.sin() * (0.85 - 0.35 * fold) + s * 0.12, sweep.cos(), sweep.sin() * (0.45 + 0.3 * fold));
+            let upper = scull.lerp(stroke, k).lerp(haul, lift).normalize_or(Vec3::X * s);
+            let bend = vec3(-s * 0.44, -0.25, 0.68) * (1.0 - reach.max(0.) * k);
+            let forearm = (upper + bend.lerp(vec3(-s * 0.35, 0.2 + 1.1 * fold, 0.3), lift)).normalize_or(upper);
+            q[rig::SHOULDER[h]] = Quat::IDENTITY;
+            q[arm] = Quat::from_rotation_arc(Vec3::X * s, upper);
+            q[arm + 1] = q[arm].inverse() * Quat::from_rotation_arc(upper, forearm) * q[arm];
+            q[arm + 2] = Quat::IDENTITY;
+            let kick = s * (phase * 2.0).sin();
+            q[thigh] = Quat::from_rotation_x(-0.14 * (1.0 - lift) + kick * 0.22) * Quat::from_rotation_z(s * 0.10 * (1.0 - 0.6 * lift));
+            q[thigh + 1] = Quat::from_rotation_x(0.26 + kick * 0.19);
+            q[thigh + 2] = Quat::from_rotation_x(0.41);
+            q[thigh + 3] = Quat::IDENTITY;
+        }
+    }
+}
+
 /// She stands on something, so nothing of her may be below it.
 fn grounded(s: MoveState) -> bool {
     use MoveState::*;
@@ -415,45 +469,33 @@ impl Animator {
         if matches!(i.state, MoveState::Ground | MoveState::Victory) && i.look_at.is_none() && i.aim.is_none() {
             body.rot[rig::HEAD] *= self.face.tilt();
         }
-        if i.state == MoveState::Swim {
-            Self::swim(&mut body, i);
-        }
+        self.swim(&mut body, dt, i);
         self.write(&body, dt, i);
     }
 
-    /// Rotate about the hips. The body rolls into the reaching shoulder
-    /// while the other arm pulls below it, with two kicks per stroke.
-    fn swim(body: &mut Body, i: &AnimInput) {
-        let k = smooth(0.12, 3.2, i.speed);
-        let phase = i.t * 5.6;
-        let pitch = (0.26 + k * 1.06 - i.vy * 0.105).clamp(0.0, 1.63);
-        body.hips = Vec3::Y * (phase.cos() * 0.034 + k * 0.11);
-        let q = &mut body.rot;
-        q[0] = Quat::from_rotation_x(pitch) * Quat::from_rotation_y(phase.cos() * k * 0.24);
-        for joint in &mut q[rig::SPINE..=rig::UPPER_CHEST] {
-            *joint = Quat::from_rotation_x(-0.048);
+    /// Blends the stroke over the pose. Its rhythm does not follow the speed: swimming up is a long, slow pull.
+    fn swim(&mut self, body: &mut Body, dt: f32, i: &AnimInput) {
+        let swimming = i.state == MoveState::Swim;
+        // Hands that reach for a hold must not wait for the stroke to end.
+        let fade = if swimming { 0.06 } else if i.hands.is_some() { 0.02 } else { 0.08 };
+        let w = &mut self.water;
+        if w.wet < 0.01 {
+            if !swimming {
+                w.wet = 0.0;
+                return;
+            }
+            (w.phase, w.crawl, w.rise) = (0.0, smooth(0.12, 3.2, i.speed), 0.0);
         }
-        q[rig::NECK] = Quat::from_rotation_x(-pitch * 0.37);
-        q[rig::HEAD] = Quat::from_rotation_x(-pitch * 0.30);
-        for h in 0..2 {
-            let (s, arm, thigh) = (side(h), rig::UPPER_ARM[h], rig::UPPER_LEG[h]);
-            let (pull, reach) = (s * phase.sin(), s * phase.cos());
-            let scull = vec3(s * 0.72, -0.52 + pull * 0.10, 0.3 + reach * 0.35);
-            let stroke = vec3(s * (0.24 + 0.52 * pull.abs()), reach, pull * 0.85);
-            let upper = scull.lerp(stroke, k).normalize();
-            let forearm = (upper + vec3(-s * 0.44, -0.25, 0.68) * (1.0 - reach.max(0.) * k)).normalize();
-            q[rig::SHOULDER[h]] = Quat::IDENTITY;
-            q[arm] = Quat::from_rotation_arc(Vec3::X * s, upper);
-            q[arm + 1] = q[arm].inverse() * Quat::from_rotation_arc(upper, forearm) * q[arm];
-            q[arm + 2] = Quat::IDENTITY;
-            let kick = s * (phase * 2.0).sin();
-            q[thigh] = Quat::from_rotation_x(-0.14 + kick * 0.22) * Quat::from_rotation_z(s * 0.10);
-            q[thigh + 1] = Quat::from_rotation_x(0.26 + kick * 0.19);
-            q[thigh + 2] = Quat::from_rotation_x(0.41);
-            q[thigh + 3] = Quat::IDENTITY;
+        ease(&mut w.wet, if swimming { 1.0 } else { 0.0 }, fade, dt);
+        if swimming {
+            ease(&mut w.crawl, smooth(0.12, 3.2, i.speed), 0.06, dt);
+            ease(&mut w.rise, smooth(0.6, 2.2, i.vy), 0.12, dt);
         }
+        w.phase = (w.phase + dt * (5.6 - 1.8 * w.rise)).rem_euclid(2.0 * PI);
+        let mut stroke = body.clone();
+        w.pose(&mut stroke, i.vy.clamp(-4.0, 4.0));
+        *body = body.blend(&stroke, w.wet);
     }
-
     pub fn set_expression(&mut self, f: Face, seconds: f32) {
         self.mood.hold(f, seconds)
     }
