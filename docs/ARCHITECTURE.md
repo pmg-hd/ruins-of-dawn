@@ -88,6 +88,14 @@ To judge them: `VIEWS_INK=off,soft,full` writes one picture per strength from `l
 - `world/level/cloth.rs` cuts awnings, bunting, washing, scrolls, paper strips and flags into the static geometry (`Mat::Sail`). Texture coordinates and alpha say how
   each vertex hangs (`Hold`), and `shaders/cloth.wgsl` bends it with the wind of `Frame::air`. Rooms and `b.shelter` keep the wind out. `Mat::Sail` is never solid.
 - `world/level/trinkets.rs` places chimes, bead curtains and loose sheets, `world/dangle.rs` swings them as pendulums and lets Kaia push them. Only what is near moves.
+- `world/level/loose.rs` and `world/loose.rs` hold what moves: buckets, stools, chairs, small boxes, balls, fruit, sacks, planks, oars, armour, bones, cogs, signs, bells and dummies of straw.
+  `b.loose(ware, foot, yaw, scale)` puts one down, `b.lay(..)` on its side, `b.lean(ware, foot, normal, scale)` against a wall, `b.swing(ware, anchor, long, yaw, scale)` on a rope or chain,
+  `b.dummy(anchor, long, yaw)` hangs a figure with nine joints on two ropes below a bar, and `b.dummy_at_rest(pos, yaw)` sits one against a wall. Jars, urns, baskets and barrels can be loose as well: then they roll before they break, and they are no cover.
+  They have a rapier world of their own that reads the collision of the level (`Physics::around`) and that nobody reads back. So they never block, lift or trap anyone, stop no bullet, press no
+  plate and do not exist for the camera, the controller, `reach` and `gaps`. Never let a route, a puzzle or a fight need one. Whoever walks pushes them (`World::crowd` lists the guardians),
+  `World::stir` adds shots, blows and blasts of the step, `World::bumps` says which guardian one flew into. They sleep until something touches them; `Settings::loose` limits how many are
+  awake at once. They stand in their places again after every fall, pay what was inside once and do not enter the save file.
+  `LOOSE="all;run;kick;punch;shoot;blast" LOOSE_OUT=dir` with the ignored test `game::loose::film` shows their shapes and how they move; `the_levels_place_them_well` finds any that stand in a wall, in water or on nothing.
 - Look at them over time with the views test: `VIEWS_FILM=0,10,30,90` takes the same view at those steps, and `VIEWS_SMASH=x,y,z` hits whatever stands there first.
 
 ## Presets for desktop and handheld

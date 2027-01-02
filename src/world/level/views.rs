@@ -20,6 +20,10 @@ fn smash(g: &mut Game, eye: Vec3, at: Vec3) {
     for (kind, p) in g.world.smash(crate::world::breakables::Rush { feet: eye, ..Default::default() }, |_, _| None, &mut g.ph, &mut ev) {
         g.enemies.leave(kind, p);
     }
+    // A loose thing gets the bullet itself.
+    let way = (at - eye).normalize_or(Vec3::Z);
+    let shot = crate::world::loose::Flight { from: eye, to: at + way * 0.4, push: 3.6 };
+    g.world.stir(crate::world::breakables::Rush { feet: eye, ..Default::default() }, |_, _| None, &[shot], &mut ev);
     for e in &ev {
         if let Event::Burst(b, p, d) = e {
             g.particles.burst(*b, *p, *d);

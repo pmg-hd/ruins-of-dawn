@@ -21,6 +21,7 @@ pub(crate) mod lagoon;
 pub(crate) mod orrery;
 pub(crate) mod basalt;
 mod cloth;
+pub(crate) mod loose;
 pub(crate) mod trinkets;
 pub(crate) mod wares;
 mod abyss;

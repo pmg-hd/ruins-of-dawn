@@ -48,6 +48,16 @@ fn sign(b: &mut Builder, wall: Vec3, out: Vec3, w: f32, h: f32, dye: Dye) {
     b.scroll(top, Vec3::Y.cross(out), w, h, dye);
 }
 
+/// Painted board on two chains below an iron bracket. It swings when somebody shoots at it.
+fn board(b: &mut Builder, wall: Vec3, out: Vec3, kind: u8) {
+    let g = b.buf(Mat::Cloth, wall);
+    g.tint = IRON;
+    g.tube(&[wall - out * 0.05, wall + out * 0.98], 0.022, 0.018, 6);
+    g.tube(&[wall - Vec3::Y * 0.42, wall + out * 0.34 - Vec3::Y * 0.2, wall + out * 0.66], 0.014, 0.014, 6);
+    g.tint = Vec3::ONE;
+    b.swing(Ware::Sign(kind), wall + out * 0.56, 0.16, dir_yaw(Vec3::Y.cross(out)), 1.0);
+}
+
 /// The two quays where she arrives.
 fn canal(b: &mut Builder) {
     // From house to house over the water.
@@ -72,6 +82,20 @@ fn canal(b: &mut Builder) {
         g.tint = Vec3::ONE;
         b.hang(Ware::Lantern(k), vec3(x, y + 0.36, z), 0.28, 1.0);
     }
+    // Left where somebody worked or played last.
+    b.lean(Ware::Plank(2), vec3(-4.95, 0.0, -0.48), E, 1.0);
+    b.lean(Ware::Plank(2), vec3(-4.95, 0.0, -0.12), E, 0.96);
+    b.loose(Ware::Bucket(0), vec3(-4.2, 0.0, 0.2), 0.7, 1.0);
+    b.loose(Ware::Stool(0), vec3(-4.3, 0.0, 6.2), 0.4, 1.0);
+    b.loose(Ware::Melon(0), vec3(-4.4, 0.0, 5.55), 0.4, 1.0);
+    b.loose(Ware::Ball(0), vec3(-4.45, 0.0, 10.9), 0.9, 1.0);
+    b.loose(Ware::Chair(1), vec3(13.35, 0.0, 4.6), -PI * 0.5, 1.0);
+    b.loose(Ware::Box(0), vec3(13.4, 0.0, 5.5), PI * 0.5, 1.0);
+    b.loose(Ware::Calabash, vec3(13.4, 0.32, 5.5), 0.3, 1.0);
+    b.loose(Ware::Bucket(1), vec3(13.45, 0.0, 17.6), 0.3, 1.0);
+    b.lean(Ware::Plank(0), vec3(13.95, 0.0, 24.9), W, 1.0);
+    b.lean(Ware::Plank(1), vec3(13.95, 0.0, 25.25), W, 1.0);
+    board(b, vec3(13.95, 3.5, -4.2), W, 0);
     b.litter(vec3(-2.6, 0.02, -7.0), 1.6, 2, 3, 41);
     b.litter(vec3(11.2, 0.02, 15.6), 1.8, 2, 4, 42);
 }
@@ -104,6 +128,28 @@ fn market(b: &mut Builder) {
         b.hang(if k % 2 == 0 { Ware::Lantern(k) } else { Ware::Gourd }, f.p(vec3(1.5, 2.98, 0.0)) - Vec3::Y * 0.4, 0.3, 0.86);
         b.litter(f.p(vec3(0.2, 0.02, 1.9)), 1.3, 2, 2, 50 + k as i32);
     }
+    // Boxes and fruit that fell off the tables, and where the dealers sat.
+    for (at, yaw, k) in [(vec3(-15.0, 0.0, 45.0), PI * 0.5, 0), (vec3(-15.0, 0.0, 61.6), PI * 0.5, 1), (vec3(12.6, 0.0, 62.0), 0.0, 2), (vec3(-2.0, 0.0, 43.4), 0.0, 3u8)] {
+        let f = Frame3::yaw(at, yaw);
+        b.loose(Ware::Box(k), f.p(vec3(-2.3, 0.0, 0.5)), yaw + 0.3, 1.0);
+        b.loose(Ware::Melon(k), f.p(vec3(2.25, 0.0, -0.1)), 0.7 * k as f32, 1.0);
+        b.loose(Ware::Melon(k), f.p(vec3(2.3, 0.0, 0.85)), 1.9 * k as f32, 0.9);
+        b.loose(Ware::Stool(k), f.p(vec3(0.5 - 0.3 * k as f32, 0.0, -1.15)), yaw + k as f32, 1.0);
+    }
+    // Two sat and ate at a box.
+    b.loose(Ware::Chair(0), vec3(13.9, 0.0, 34.8), PI * 0.5, 1.0);
+    b.loose(Ware::Chair(2), vec3(15.3, 0.0, 34.85), -PI * 0.46, 1.0);
+    b.loose(Ware::Box(1), vec3(14.6, 0.0, 34.8), 0.1, 1.0);
+    b.loose(Ware::Pan, vec3(14.6, 0.382, 34.8), 0.3, 1.0);
+    b.loose(Ware::Ball(1), vec3(1.5, 0.0, 52.9), 0.3, 1.0);
+    for (x, z, k) in [(-25.3, 46.4, 0), (-25.25, 47.1, 1), (-24.7, 46.8, 2)] {
+        b.loose(Ware::Sack(k), vec3(x, 0.0, z), k as f32 * 1.3, 1.0);
+    }
+    b.lean(Ware::Plank(0), vec3(-25.95, 0.0, 48.2), E, 1.0);
+    b.lean(Ware::Plank(1), vec3(-25.95, 0.0, 48.55), E, 1.0);
+    b.loose(Ware::Bucket(1), vec3(-25.3, 0.0, 49.3), 0.0, 1.0);
+    board(b, vec3(25.95, 3.5, 45.6), W, 1);
+    board(b, vec3(4.6, 3.5, 34.05), N, 2);
     // Along the walls.
     heap(b, vec3(-25.2, 0.0, 42.4), 0.0, &[(Ware::Amphora(0), 0.0, 0.0), (Ware::Amphora(1), 0.1, 1.0), (Ware::Jar(0), 0.85, 0.5)]);
     heap(b, vec3(8.8, 0.0, 34.75), 0.0, &[(Ware::Jar(3), 0.0, 0.0)]);
@@ -135,6 +181,20 @@ fn wharf(b: &mut Builder) {
     ] {
         b.breakable(w, vec3(x, 0.0, z), yaw, 1.0);
     }
+    drill(b);
+    for (w, x, z, yaw) in [
+        (Ware::Bucket(0), 22.9, 136.0, 0.4),
+        (Ware::Sack(0), -19.9, 141.3, 0.2),
+        (Ware::Sack(1), -19.8, 142.0, 1.4),
+        (Ware::Sack(2), -19.4, 141.6, 2.2),
+        (Ware::Box(2), -10.6, 139.3, 0.7),
+        (Ware::Stool(0), 14.3, 138.2, 0.0),
+    ] {
+        b.loose(w, vec3(x, 0.0, z), yaw, 1.0);
+    }
+    for (x, z, n, w) in [(-24.0, 138.6, E, Ware::Plank(2)), (-24.0, 139.1, E, Ware::Plank(2)), (24.0, 137.2, W, Ware::Plank(0)), (24.0, 137.6, W, Ware::Plank(1))] {
+        b.lean(w, vec3(x, 0.0, z), n, 1.0);
+    }
     for s in [-1.0, 1.0] {
         b.flag_pole(vec3(s * 20.6, 0.0, 131.6), 7.4, vec2(1.9, 1.05), if s < 0.0 { Dye::Sun(INDIGO, SAFFRON) } else { Dye::Sun(MADDER, UNDYED) });
     }
@@ -142,4 +202,25 @@ fn wharf(b: &mut Builder) {
     b.bunting(vec3(23.9, 7.2, 134.4), vec3(7.9, 8.6, 130.1), 1.0, 7);
     b.litter(vec3(-4.0, 0.02, 135.4), 2.4, 2, 3, 47);
     b.litter(vec3(7.0, 0.02, 137.8), 2.4, 3, 2, 48);
+}
+
+/// Where the guards train: one dummy on a gallows, one that has had enough, and what they practise with.
+fn drill(b: &mut Builder) {
+    let foot = vec3(-17.0, 0.0, 131.0);
+    let arm = foot + Vec3::Y * 2.75;
+    let g = b.buf(Mat::Wood, foot);
+    g.tint = vec3(0.86, 0.70, 0.56);
+    g.tube(&[foot - Vec3::Y * 0.1, arm + Vec3::Y * 0.16], 0.075, 0.065, 10);
+    g.tube(&[arm - N * 0.14, arm + N * 1.24], 0.055, 0.05, 9);
+    g.tube(&[foot + Vec3::Y * 2.1, arm + N * 0.62], 0.04, 0.04, 8);
+    let bar = arm + N * 1.05 - Vec3::Y * 0.075;
+    g.tube(&[bar - E * 0.34, bar + E * 0.34], 0.032, 0.032, 8);
+    g.tint = Vec3::ONE;
+    b.hull(foot - vec3(0.06, 0.0, 0.06), foot + vec3(0.06, 2.9, 0.06), Surface::Wood);
+    b.dummy(bar, 0.98, 0.0);
+    b.dummy_at_rest(vec3(-14.6, 0.0, 130.17), 0.0);
+    b.lean(Ware::Shield(0), vec3(-18.4, 0.0, 130.02), N, 1.0);
+    b.lean(Ware::Shield(1), vec3(-19.2, 0.0, 130.02), N, 1.0);
+    b.loose(Ware::Helmet(0), vec3(-18.7, 0.0, 130.9), 0.5, 1.0);
+    b.loose(Ware::Bucket(1), vec3(-15.5, 0.0, 130.4), 0.5, 1.0);
 }

@@ -270,7 +270,10 @@ impl World {
         self.talk(dt, ev);
         self.refresh_usables();
         self.keep(before, ev);
-        let goal = sky::environment(self.level.chapter, player);
+        let mut goal = sky::environment(self.level.chapter, player);
+        if self.level.house.is_some() {
+            goal = self.home.daylight(goal)
+        }
         self.env = sky::blend(&self.env, &goal, 1.0 - (-dt * 2.2).exp());
         let local = sky::local(self.level.chapter, player, &self.state.flags);
         self.weather.tick(dt, self.level.chapter, player, self.state.time, self.env.indoor, local, ph);
