@@ -839,6 +839,38 @@ def watch(t, strap, face):
     t.cord([(511, 1368.6, 17), (517, 1368.6, 13), (517, 1368.6, 4)], 1., bone, k.INK, n=4)
 
 
+def softly(a, b, round_=7.):
+    """The smaller of both, without a corner where they meet."""
+    return -round_*np.logaddexp(-a/round_, -b/round_)+round_*.15
+
+
+def whole(fit, lines):
+    """Join the pieces of each opening. Start each closed loop at its highest point."""
+    around = fit.p.shape[1]-1
+    lines, out = [(v.copy(), c) for v, c in lines], []
+    while lines:
+        line, closed = lines.pop()
+        found = True
+        while found and not closed:
+            found = False
+            for i, (other, shut) in enumerate(lines):
+                a, b, c, d = (fit.at(v[None])[0][0] for v in (line[0], line[-1], other[0], other[-1]))
+                if shut or min(np.linalg.norm(b-c), np.linalg.norm(a-d)) > 9:
+                    continue
+                first, last = (line, other) if np.linalg.norm(b-c) < np.linalg.norm(a-d) else (other, line)
+                last[:, 1] += around*np.round((first[-1, 1]-last[0, 1])/around)
+                line = np.vstack([first, last])
+                del lines[i]
+                found = True
+                break
+        if closed:
+            i = int(fit.at(line)[0][:-1, 1].argmax())
+            lap = line[-1]-line[0]
+            line = np.vstack([line[i:-1], line[:i+1]+lap])
+        out.append((line, closed))
+    return out
+
+
 class FittedCloth:
     """A `Fitted` tube on its way into the mesh."""
     def __init__(self, fit):

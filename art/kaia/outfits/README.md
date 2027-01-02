@@ -4,7 +4,7 @@ These nine sheets describe eight playable outfits for the adult explorer. The [e
 
 | Look | Design to preserve | Check in motion |
 |---|---|---|
-| [Sport](sport.png) | Olive training top, drawstring shorts, ankle socks and running shoes | Start, stride, landing and toe roll |
+| [Sport](sport.png) | Olive training top with mesh sides, piping and a wide elastic band, drawstring shorts with notched hems, ankle socks and running shoes | Start, stride, landing and toe roll |
 | [Field vest](field-vest.png) | Cropped utility vest over white cotton. In the game it keeps the belt, olive shorts and boots of the expedition | Shoulder aim, overhead grip and crouch |
 | [Winter](winter.png) · [with beanie](winter-beanie.png) | One insulated coat, trousers and snow boots. The hat version tucks the ponytail away and keeps the fringe. | Hood clearance, elbows, knees, goggles and the back of the neck |
 | [Casual](casual.png) | Olive jacket, white shirt, rolled denim, watch and canvas shoes | Seated pose, hip bend and holster clearance |
