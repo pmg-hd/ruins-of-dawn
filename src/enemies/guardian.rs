@@ -335,6 +335,10 @@ impl Guardian {
     pub fn velocity(&self) -> Vec3 {
         self.vel
     }
+    /// Only its parts give a little.
+    pub fn jolt(&mut self, vel: Vec3) {
+        self.rig.kick(vel.clamp_length_max(1.5));
+    }
     /// What it looks at while it does not know where she is.
     pub fn outlook(&self) -> Vec3 {
         self.pos + yaw_dir(self.gaze()) * 6.0 + Vec3::Y * if self.kind == SpawnKind::Hound { 0.8 } else { 1.5 }
@@ -1101,8 +1105,6 @@ impl Guardian {
         self.shield -= amount;
         f.burst(Burst::Sparkle, at, -dir);
         f.sfx(Sfx::EnemyHit, at);
-        let warrior = self.kind == SpawnKind::Warrior;
-        f.hint(if warrior { "combat.hint_round_shield" } else { "combat.hint_shield" });
         if self.shield <= 0.0 {
             // Shot to pieces or torn off, it ends up on the floor.
             self.drop_shield(f, at + dir * 4.0, 0.5);

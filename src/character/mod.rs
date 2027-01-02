@@ -146,8 +146,8 @@ impl Kaia {
     }
 
     /// The lounger she lies on holds her hair, too: where it stands.
-    pub fn rest_on(&mut self, seat: Option<(Vec3, Quat)>) {
-        self.springs.seat = seat;
+    pub fn rest_on(&mut self, seat: Option<(Vec3, Quat, bool)>) {
+        self.springs.seat = seat.map(|(at, rot, bed)| spring::Couch { at, rot, bed });
     }
 
     /// Teleport or checkpoint: resets physics without whiplash.

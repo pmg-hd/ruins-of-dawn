@@ -154,7 +154,7 @@ impl Wreck {
             };
             let Some(push) = shot.or_else(swung).or_else(blow).or_else(pushed).or_else(stood_on) else { continue };
             ph.set_enabled(cols[b.col], false);
-            if !std::mem::replace(&mut self.looted[k], true) && let Some(kind) = inside(b) {
+            if !std::mem::replace(&mut self.looted[k], true) && let Some(kind) = inside(b.ware, b.pos) {
                 loot.push((kind, c));
             }
             if b.hangs() {
@@ -163,18 +163,24 @@ impl Wreck {
                 ev.push(Event::Sfx(Sfx::Rustle, c));
             } else {
                 self.state[k] = State::Broken;
-                self.burst(level, b, Mat4::from_rotation_translation(b.rot, b.pos), c, push, rush.feet, ev);
+                self.burst(level, b.ware, b.scale, Mat4::from_rotation_translation(b.rot, b.pos), c, push, rush.feet, ev);
             }
         }
         loot
     }
 
-    fn burst(&mut self, level: &Level, b: &Breakable, whole: Mat4, c: Vec3, push: Vec3, her: Vec3, ev: &mut Vec<Event>) {
-        let make = &level.wares.makes[&b.ware];
+    /// Turns something whole, at that pose, into flying pieces.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn burst(&mut self, level: &Level, ware: Ware, scale: f32, whole: Mat4, c: Vec3, push: Vec3, her: Vec3, ev: &mut Vec<Event>) {
+        let make = &level.wares.makes[&ware];
         let clay = make.stuff == Stuff::Clay;
-        ev.push(Event::Sfx(if clay { Sfx::Shatter } else { Sfx::Splinter }, c));
+        ev.push(Event::Sfx(match make.stuff {
+            Stuff::Clay => Sfx::Shatter,
+            Stuff::Pulp => Sfx::Splat,
+            _ => Sfx::Splinter,
+        }, c));
         ev.push(Event::Burst(if clay { Burst::Shards } else { Burst::Chips }, c, push.normalize_or(Vec3::Y)));
-        if matches!(b.ware, Ware::Plant(_)) {
+        if matches!(ware, Ware::Plant(_)) {
             ev.push(Event::Burst(Burst::Leaves, c + Vec3::Y * 0.3, Vec3::Y));
         }
         if c.distance(her) > FAR {
@@ -184,12 +190,12 @@ impl Wreck {
         let seed = |s: i32, k: usize| hash((c.x * 53.0) as i32 + k as i32 * 7, (c.z * 53.0) as i32, s);
         for (k, p) in make.pieces.iter().enumerate() {
             let h = |s: i32| seed(s, k) - 0.5;
-            let pos = whole.transform_point3(p.at * b.scale);
+            let pos = whole.transform_point3(p.at * scale);
             let out = (pos - c).normalize_or(Vec3::Y);
             // Light pieces fly, planks fall over.
             let eager = match make.stuff {
                 Stuff::Clay => 1.0,
-                Stuff::Wood => 0.72,
+                Stuff::Wood | Stuff::Pulp => 0.72,
                 Stuff::Wicker | Stuff::Paper => 0.66,
             };
             let vel = (out * (2.0 + 1.3 * h(1)) + push * (0.55 + 0.5 * h(2)) + vec3(h(3), 1.3 + 1.6 * (h(4) + 0.5), h(5)) * 1.1) * eager;
@@ -199,9 +205,9 @@ impl Wreck {
                 vel,
                 rot,
                 spin: (out.cross(Vec3::Y) * -3.0 + vec3(h(6), h(7), h(8)) * 15.0) * eager,
-                scale: b.scale,
+                scale,
                 flat: p.flat,
-                low: p.low.map(|x| x * b.scale),
+                low: p.low.map(|x| x * scale),
                 round: p.round,
                 t: 0.0,
                 stay: 6.0 + 3.0 * (h(9) + 0.5),
@@ -223,7 +229,7 @@ impl Wreck {
             self.state[k] = State::Falling(at, vel, rot);
             if floor.is_some() {
                 self.state[k] = State::Broken;
-                self.burst(level, b, Mat4::from_rotation_translation(rot, at), (high + low) * 0.5, vel * 0.25, her, ev);
+                self.burst(level, b.ware, b.scale, Mat4::from_rotation_translation(rot, at), (high + low) * 0.5, vel * 0.25, her, ev);
             } else if at.y < b.pos.y - 60.0 {
                 self.state[k] = State::Broken;
             }
@@ -270,14 +276,16 @@ fn strong(level: &Level, w: Ware) -> bool {
 }
 
 /// What it holds, by where it stands: always the same, and never anything that is needed.
-fn inside(b: &Breakable) -> Option<Pickup> {
-    let h = hash((b.pos.x * 31.0).round() as i32, (b.pos.y * 31.0).round() as i32, (b.pos.z * 31.0).round() as i32);
+pub(super) fn inside(ware: Ware, pos: Vec3) -> Option<Pickup> {
+    let h = hash((pos.x * 31.0).round() as i32, (pos.y * 31.0).round() as i32, (pos.z * 31.0).round() as i32);
     // Gem, medkit and loads, in this order.
-    let odds: [f32; 3] = match b.ware {
+    let odds: [f32; 3] = match ware {
         Ware::Jar(_) => [0.26, 0.05, 0.05],
         Ware::Amphora(_) | Ware::Crate(_) | Ware::Barrel(_) => [0.28, 0.12, 0.12],
         Ware::Plant(_) | Ware::Urn(_) | Ware::Gourd | Ware::Lantern(_) => [0.14, 0.0, 0.0],
         Ware::Basket(_) | Ware::Tiles => [0.0, 0.06, 0.0],
+        Ware::Box(_) | Ware::Calabash => [0.2, 0.04, 0.04],
+        _ => [0.0; 3],
     };
     let mut floor = 0.0;
     for (p, kind) in odds.into_iter().zip([Pickup::Gem, Pickup::Medkit, Pickup::Loads]) {

@@ -13,7 +13,7 @@ use crate::{
     player::Player,
     render::Renderer,
     types::*,
-    world::physics::Physics,
+    world::{loose::Flight, physics::Physics},
 };
 use std::f32::consts::{FRAC_PI_2, TAU};
 
@@ -117,6 +117,10 @@ pub struct Combat {
     pub marks: Vec<Target>,
     /// Middle and radius of what can be broken, while there is nobody to fight: the crosshair helps a little.
     pub loose: Vec<(Vec3, f32)>,
+    /// Where the view meets something loose, in the same peace.
+    pub sight: Option<Vec3>,
+    /// Her bullets of this step, for what they pass through.
+    pub flights: Vec<Flight>,
     pub hook: Option<Vec3>,
     /// What hangs or stands in the yard of her house to be hit, and what she must not leap into.
     pub props: Vec<Target>,
@@ -168,6 +172,7 @@ impl Combat {
     }
 
     pub fn update(&mut self, dt: f32, i: &Input, p: &mut Player, cam: &Camera, e: &mut Enemies, ph: &Physics, ev: &mut Vec<Event>) {
+        self.flights.clear();
         self.tick(dt, p);
         if matches!(p.state, MoveState::Dead | MoveState::Victory) || p.hp <= 0.0 {
             self.lower();
@@ -308,6 +313,9 @@ impl Combat {
         if let Some(id) = melee && let Some(perfect) = (if covered { Some(false) } else { p.intercept(faced) }) {
             let dir = flat(from - p.pos).normalize_or(yaw_dir(p.yaw));
             let at = p.chest() + dir * 0.42 + Vec3::Y * 0.12;
+            // She knows how to do it.
+            self.hinted |= 16;
+            ev.push(Event::Unhint("combat.hint_guard"));
             ev.extend([
                 Event::Burst(Burst::Sparkle, at, -dir),
                 Event::Sfx(Sfx::EnemyHit, at),
@@ -451,6 +459,9 @@ impl Combat {
         let skip = (view.chest - view.eye).dot(view.dir).max(0.0) + 0.6;
         let from = view.eye + view.dir * skip;
         let reach = ph.ray(from, view.dir, RANGE).map_or(RANGE, |h| h.t.max(1.5));
+        if let Some(p) = self.sight.filter(|p| (p - from).dot(view.dir) < reach) {
+            return p;
+        }
         from + view.dir * reach
     }
 
@@ -470,7 +481,8 @@ impl Combat {
             return;
         }
         if wish == Weapon::Blunderbuss && p.arms.loads == 0 {
-            return self.hint_once(8, "combat.hint_empty", ev);
+            ev.push(Event::Sfx(Sfx::Tick, p.chest()));
+            return;
         }
         p.arms.weapon = wish;
         self.next_shot = self.next_shot.max(0.3);
@@ -514,6 +526,7 @@ impl Combat {
             let way = (dir + right * (a.cos() * r) + up * (a.sin() * r * 0.6)).normalize();
             let shot = trace(from, way, &targets, ph);
             self.tracers.push(Tracer { lead: true, hand: 1, end: shot.end, t: 0.0 });
+            self.flights.push(Flight { from, to: shot.end, push: 3.0 });
             if let Some(id) = shot.target {
                 let far = ((shot.end.distance(from) - LEAD_NEAR.0) / (LEAD_FAR.0 - LEAD_NEAR.0)).clamp(0.0, 1.0);
                 let amount = LEAD_NEAR.1 + (LEAD_FAR.1 - LEAD_NEAR.1) * far;
@@ -532,9 +545,6 @@ impl Combat {
             self.gain_focus(0.05, ev);
         }
         ev.extend([Event::Sfx(Sfx::Blunderbuss, from), Event::Burst(Burst::Dust, from + dir * 0.4, dir), Event::Shake(0.16), Event::Rumble(0.7, 0.16)]);
-        if p.arms.loads == 0 {
-            self.hint_once(8, "combat.hint_empty", ev);
-        }
     }
 
     // ---------- Shots ----------
@@ -579,6 +589,7 @@ impl Combat {
         self.early[self.hand] = (!self.armed).then_some((from, dir));
         let shot = trace(from, dir, &self.in_sight(e), ph);
         self.tracers.push(Tracer { lead: false, hand: self.hand, end: shot.end, t: 0.0 });
+        self.flights.push(Flight { from, to: shot.end, push: 3.6 });
         if let Some(id) = shot.target {
             let amount = force * SHOT_DAMAGE * if burst { BURST_DAMAGE } else { 1.0 };
             ev.push(Event::HitEnemy { id, amount, at: shot.end, dir });
@@ -1359,6 +1370,20 @@ mod tests {
             }
             assert_eq!(hints, usize::from(melee), "{kind:?}");
         }
+    }
+
+    #[test]
+    fn whoever_has_turned_a_blow_aside_is_not_told_how() {
+        let mut r = Range::new(&[(SpawnKind::Sentinel, 0.0, 4.8)]);
+        let mut log = vec![];
+        for _ in 0..600 {
+            let guard = r.e.incoming(&r.ph).is_some_and(|(_, left)| left < 0.1);
+            log.extend(r.spar(&Input { guard: if guard { TAP } else { Btn::default() }, ..Default::default() }));
+            if log.iter().any(|e| matches!(e, Event::Unhint("combat.hint_guard"))) { break }
+        }
+        assert!(log.iter().any(|e| matches!(e, Event::Unhint("combat.hint_guard"))));
+        assert_eq!(r.p.hp, 1.0);
+        for _ in 0..600 { assert!(!r.spar(&Input::default()).iter().any(|e| matches!(e, Event::Hint("combat.hint_guard")))) }
     }
 
     #[test]

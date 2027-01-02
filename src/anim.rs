@@ -5,8 +5,8 @@
 //!
 //! Hand convention, for whoever attaches weapons: fingers point along the hand's local ±X (+X left, -X right), the palm faces local -Y
 //! and the thumb side is +Z. While aiming, a barrel lies along the fingers with its top towards the thumb.
-use crate::{combat::Move, types::*};
-use clip::{C, clips};
+use crate::{combat::Move, player::bed, types::*};
+use clip::{BED, C, clips};
 use glam::Vec3Swizzles;
 use rig::Body;
 use std::f32::consts::PI;
@@ -716,6 +716,7 @@ impl Animator {
             MoveState::Guard => Play(C::Guard),
             MoveState::Cover if i.aim.is_some() => Strafe,
             MoveState::Cover => Locomotion,
+            MoveState::Lounge if i.combo >= bed::IN => Play(BED[(i.combo - bed::IN) as usize % BED.len()]),
             MoveState::Lounge => Play([C::Recline, C::Lounge, C::LoungeFeet, C::LoungeSky, C::LoungeStretch, C::Rise][i.combo as usize % 6]),
             MoveState::AirKick => Play(if Move::of(i.combo) == Move::Dive { C::Dive } else { C::AirKick }),
             MoveState::Slide => Play(C::Slide),
@@ -1903,6 +1904,8 @@ fn transition(from: Motion, to: Motion) -> f32 {
     use Motion::*;
     match (from, to) {
         (_, Play(C::Recline)) => 0.13,
+        (_, Play(C::BedIn)) => 0.13,
+        (_, Play(c)) if BED.contains(&c) => 0.28,
         (_, Play(C::Lounge | C::LoungeFeet | C::LoungeSky | C::LoungeStretch | C::Rise)) => 0.28,
         (_, Play(C::Guard)) => 0.048,
         (_, Play(C::Counter | C::AirKick)) => 0.037,
@@ -1959,7 +1962,16 @@ mod clip {
         BackFist "back_fist", Elbow "elbow", Knee "knee", FlashKick "flash_kick", Hammer "hammer", LeapPunch "leap_punch", LeapKick "leap_kick",
         MuleKick "mule_kick", Dive "dive", Crash "crash", PointBlank "point_blank", Tempest "tempest",
         Recline "recline", Lounge "lounge", LoungeFeet "lounge_feet", LoungeSky "lounge_sky", LoungeStretch "lounge_stretch", Rise "rise",
-        HaulThrow "haul_throw", Haul1 "haul_1", Haul2 "haul_2", HaulRelease "haul_release");
+        HaulThrow "haul_throw", Haul1 "haul_1", Haul2 "haul_2", HaulRelease "haul_release",
+        BedIn "bed_in", BedBack "bed_back", BedCeiling "bed_ceiling", BedStretch "bed_stretch", BedCuddle "bed_cuddle", BedKnee "bed_knee", BedHair "bed_hair",
+        BedOver "bed_over", BedFront "bed_front", BedKick "bed_kick", BedBook "bed_book", BedCheek "bed_cheek", BedRound "bed_round", BedCurl "bed_curl",
+        BedSleep "bed_sleep", BedWake "bed_wake", BedOut "bed_out", BedOff "bed_off");
+
+/// On the bed, in the order of `player::bed`.
+pub const BED: [C; 18] = [
+    C::BedIn, C::BedBack, C::BedCeiling, C::BedStretch, C::BedCuddle, C::BedKnee, C::BedHair, C::BedOver, C::BedFront, C::BedKick, C::BedBook, C::BedCheek,
+    C::BedRound, C::BedCurl, C::BedSleep, C::BedWake, C::BedOut, C::BedOff,
+];
 
     #[derive(serde::Deserialize)]
     struct Header {
@@ -2310,7 +2322,7 @@ impl Face {
 /// Expressions, blinking and the talking mouth.
 mod face {
     use super::{ease, smooth};
-    use crate::types::*;
+    use crate::{player::bed, types::*};
 
     #[derive(Default)]
     pub struct Mood {
@@ -2437,6 +2449,31 @@ mod face {
             MoveState::LedgeSlip if t < 0.7 => Face { surprised: 0.9, mouth_a: 0.55, ..Default::default() },
             MoveState::LedgeSlip => strain(1.0),
             MoveState::PoleSwing | MoveState::GrappleSwing => Face { fun: 0.6, mouth_a: 0.18, ..Default::default() },
+            MoveState::Lounge if i.combo >= bed::IN => {
+                let rest = Face { fun: 0.42, blink: 0.12, ..Default::default() };
+                let yawn = |a: f32, b: f32, c: f32, d: f32| smooth(a, b, t) * smooth(d, c, t);
+                match i.combo {
+                    bed::STRETCH => {
+                        let y = yawn(1.2, 1.9, 2.6, 3.4);
+                        Face { fun: 0.5 * (1.0 - y), blink: 0.12 + 0.75 * y, mouth_a: 0.62 * y, ..rest }
+                    }
+                    bed::CUDDLE => Face { fun: 0.7, joy: yawn(2.3, 2.9, 6.2, 7.0), ..rest },
+                    bed::KNEE => Face { fun: 0.6, blink: 0.35 * yawn(1.0, 2.0, 7.0, 8.0), ..rest },
+                    bed::KICK => Face { fun: 0.8, joy: yawn(0.4, 0.9, 2.4, 3.0), ..rest },
+                    bed::READ => {
+                        let laugh = yawn(5.85, 6.1, 6.7, 7.3);
+                        Face { fun: 0.35 + 0.5 * laugh, joy: 0.9 * laugh, mouth_a: 0.25 * laugh, blink: 0.3, ..rest }
+                    }
+                    bed::CHEEK => Face { fun: 0.45, blink: 0.12 + 0.88 * yawn(1.2, 2.2, 5.8, 6.8), ..rest },
+                    bed::CURL => Face { fun: 0.3, blink: 0.12 + 0.88 * smooth(1.6, 3.0, t), ..rest },
+                    bed::SLEEP => Face { fun: 0.25, blink: 1.0, ..Default::default() },
+                    bed::WAKE => {
+                        let y = yawn(2.6, 3.3, 4.3, 5.0);
+                        Face { fun: 0.5 * (1.0 - y), blink: (smooth(1.9, 0.7, t) + 0.1).max(0.85 * y), mouth_a: 0.72 * y, ..Default::default() }
+                    }
+                    _ => rest,
+                }
+            }
             MoveState::Lounge => {
                 // Eyes half shut in the sun. A yawn at the end of the stretch.
                 let yawn = if i.combo == 4 { smooth(3.7, 4.3, t) * smooth(5.9, 5.2, t) } else { 0.0 };
@@ -2625,6 +2662,79 @@ mod tests {
             let w = self.world();
             let foot = rig::UPPER_LEG[h] + 2;
             self.pos + self.rot() * (w.pos[foot] + w.rot[foot] * PIVOT) - Vec3::Y * 0.076
+        }
+    }
+
+    /// Like `ankle_angles` in build_anims.py, in degrees: how far the toes are pointed, turned out and the sole tipped.
+    fn ankle(rel: Quat, side: f32) -> [f32; 3] {
+        let ahead = rel * Vec3::Z;
+        let (pointed, out) = ((-ahead.y).clamp(-1.0, 1.0).asin(), ahead.x.atan2(ahead.z));
+        let rest = (Quat::from_rotation_y(out) * Quat::from_rotation_x(pointed)).inverse() * rel;
+        [pointed, out * side, wrap(2.0 * rest.z.atan2(rest.w)) * side].map(f32::to_degrees)
+    }
+    /// Lowest and highest angle that an ankle can take: with her weight on it, and lying down.
+    const ANKLE: [(f32, f32); 3] = [(-46.5, 50.5), (-32.5, 32.5), (-28.5, 28.5)];
+    const LYING: [(f32, f32); 3] = [(-17.5, 48.5), (-20.5, 20.5), (-18.5, 18.5)];
+
+    #[test]
+    fn no_clip_bends_a_foot_further_than_an_ankle_goes() {
+        let lying = [C::Recline, C::Lounge, C::LoungeFeet, C::LoungeSky, C::LoungeStretch, C::Rise];
+        let mut wrong = vec![];
+        for &(c, _) in clip::ALL {
+            let limits = if lying.contains(&c) || BED.contains(&c) { LYING } else { ANKLE };
+            for n in 0..(clips().info(c).seconds * 30.0) as usize {
+                let b = clips().at(c, n as f32 / 30.0);
+                for (leg, side) in rig::UPPER_LEG.into_iter().zip([1.0, -1.0]) {
+                    let a = ankle(b.rot[leg + 2], side);
+                    let toes = ankle(b.rot[leg + 3], side);
+                    if (0..3).any(|k| a[k] < limits[k].0 || a[k] > limits[k].1) || toes[1].abs() > 12.0 || toes[2].abs() > 12.0 || !(-66.0..32.0).contains(&toes[0]) {
+                        wrong.push(format!("{c:?} at {:.2}: ankle {a:.0?}, toes {toes:.0?}", n as f32 / 30.0));
+                    }
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    }
+
+    /// Everything she does lying down, from both sides, with all that the animator adds: seams between clips, breathing, glances.
+    #[test]
+    fn feet_stay_whole_while_she_lies_down() {
+        use bed::*;
+        let lounger: Vec<(u8, f32)> = vec![(0, 3.5), (1, 3.0), (2, 11.0), (1, 2.0), (3, 8.9), (1, 2.0), (4, 6.4), (1, 1.0), (2, 4.0), (5, 2.5)];
+        let all = |list: &[u8]| list.iter().map(|k| (*k, seconds(*k))).collect::<Vec<_>>();
+        let nights = all(&[IN, BACK, CEILING, BACK, STRETCH, BACK, CUDDLE, BACK, KNEE, BACK, HAIR, BACK, OVER, FRONT, KICK, FRONT, READ, FRONT, CHEEK, FRONT, ROUND, BACK, CURL, SLEEP, SLEEP, WAKE, BACK, OUT]);
+        let fronts = all(&[IN, BACK, OVER, FRONT, OFF]);
+        // She may be asked to turn over in the middle of anything.
+        let hasty: Vec<(u8, f32)> = vec![(IN, 4.5), (KNEE, 2.9), (OVER, 2.9), (KICK, 1.4), (ROUND, 2.6), (CUDDLE, 3.4), (OVER, 2.9), (READ, 5.0), (OFF, 3.2)];
+        for (course, side) in [&lounger, &nights, &fronts, &hasty].into_iter().flat_map(|c| [(c, 1.0), (c, -1.0)]) {
+            let mut s = Stage::new();
+            s.enter(MoveState::Lounge);
+            s.i.shimmy = side;
+            let mut turned = 0.0f32;
+            for (k, &(clip, seconds)) in course.iter().enumerate() {
+                s.i.combo = clip;
+                for _ in 0..(seconds / DT).round() as usize {
+                    let before = s.a.pose.clone();
+                    s.a.update(DT, Vec3::ZERO, Quat::IDENTITY, &s.i);
+                    s.i.t += DT;
+                    for (leg, side) in rig::UPPER_LEG.into_iter().zip([1.0, -1.0]) {
+                        let a = ankle(s.a.pose.rot[leg + 2], side);
+                        let wrong = (0..3).any(|k| a[k] < LYING[k].0 - 4.0 || a[k] > LYING[k].1 + 4.0);
+                        // The first moments still belong to the way she came.
+                        assert!(k == 0 && s.i.t < 0.6 || !wrong, "{clip} at {:.2}: {a:.0?}", s.i.t);
+                        turned = turned.max(before.rot[leg + 2].angle_between(s.a.pose.rot[leg + 2]).to_degrees());
+                    }
+                }
+            }
+            assert!(turned < 7.0, "a foot jerks by {turned} degrees in one step");
+        }
+    }
+
+    #[test]
+    fn the_bed_knows_its_clips() {
+        for (k, c) in BED.into_iter().enumerate() {
+            let (told, real) = (bed::SECONDS[k], clips().info(c).seconds);
+            assert!((told - real).abs() < 0.04, "{c:?} takes {real} seconds, not {told}");
         }
     }
 

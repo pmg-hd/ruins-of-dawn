@@ -30,7 +30,11 @@ use crate::{
     gpu::Gpu,
     render::Renderer,
     types::*,
-    world::{Spawn, SpawnKind, Watch, World, physics::Physics},
+    world::{
+        Spawn, SpawnKind, Watch, World,
+        loose::{Flight, Walker},
+        physics::Physics,
+    },
 };
 use colossus::Colossus;
 use guardian::Guardian;
@@ -730,6 +734,29 @@ impl Enemies {
         })
     }
 
+    /// Everybody who walks, for the loose things in their way.
+    pub fn walkers(&self) -> Vec<Walker> {
+        let around = |g: &&Guardian| g.awake() && !g.offstage();
+        let people = self.guardians.iter().filter(around).map(|g| Walker {
+            id: Some(g.id), feet: g.pos, vel: g.velocity(), radius: g.radius() * 0.75, height: g.radius().max(0.5) * 3.4, heavy: g.kind == SpawnKind::Brute,
+        });
+        let boss = self.boss.iter().flat_map(|b| b.columns().map(|c| (c, b.velocity())));
+        let jaguar = self.jaguar.iter().flat_map(|b| b.columns().map(|c| (c, b.velocity())));
+        let columns = boss.chain(jaguar).map(|((feet, radius), vel)| Walker { id: None, feet, vel, radius, height: radius * 2.2, heavy: true });
+        let stones = self.hazards.boulders.iter().map(|b| Walker { id: None, feet: b.pos - Vec3::Y * b.radius, vel: b.vel, radius: b.radius, height: b.radius * 2.0, heavy: true });
+        people.chain(columns).chain(stones).collect()
+    }
+    /// Their bullets and darts in this step.
+    pub fn flights(&self) -> Vec<Flight> {
+        self.hazards.bolts.iter().map(|b| Flight { from: b.pos - b.vel * crate::game::STEP, to: b.pos, push: 2.6 }).collect()
+    }
+    /// Something loose flew into one of them: a jolt to be seen, and nothing else.
+    pub fn flinch(&mut self, id: u32, vel: Vec3) {
+        if let Some(g) = self.guardians.iter_mut().find(|g| g.id == id) {
+            g.jolt(vel * 0.35);
+        }
+    }
+
     /// Back to a checkpoint of a level without an order. `won`: zones whose fight is over; `again`: those that start over. Whoever else fell
     /// stays down.
     pub fn reset_open(&mut self, checkpoint: u32, won: &[u32], again: &[u32]) {
@@ -809,12 +836,9 @@ fn pass_the_alarm(all: &mut [Guardian], her: Vec3, dt: f32) {
     }
 }
 
-/// Explains how to hide, and what to do with it, next to the first guardian on watch.
+/// Explains how to hide next to the first guardian on watch. What to do with it is up to her.
 fn teach(all: &[Guardian], bare: bool, f: &mut Field) {
-    let near = |d: f32| all.iter().any(|g| g.on_rounds() && g.pos.distance(f.player) < d);
-    if near(9.0) && f.cover > senses::HIDDEN {
-        f.hint("stealth.melee");
-    } else if near(18.0) && !bare {
+    if !bare && all.iter().any(|g| g.on_rounds() && g.pos.distance(f.player) < 18.0) {
         f.hint("stealth.crouch");
     }
 }

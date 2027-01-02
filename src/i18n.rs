@@ -51,6 +51,8 @@ fn lookup<'a>(tables: &'a Catalogs, l: Lang, key: &'a str) -> &'a str {
     if l == Lang::Es && let Some(s) = tables[Lang::Es419 as usize].get(key) { return s }
     tables[Lang::En as usize].get(key).map_or(key, String::as_str)
 }
+#[cfg(test)]
+pub fn keys() -> impl Iterator<Item = &'static str> { TABLES[0].keys().map(String::as_str) }
 pub fn t(key: &str) -> &str { t_in(current(), key) }
 /// Text in a given language, whatever the current one is.
 pub fn t_in(l: Lang, key: &str) -> &str { lookup(&TABLES, l, key) }

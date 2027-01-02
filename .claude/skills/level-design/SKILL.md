@@ -59,6 +59,8 @@ Repeat the affected shot for a lighting change. Recheck both directions, recover
 - Tell with the place itself: light at the end, a gap in a wall, water that has stopped flowing, a mural. Objectives say *what*, never *where to climb*.
 - No glow, arrow, marker or line of Kaia's points at the next step. A prompt appears at the object she can use and nowhere else.
 - Only the prologue teaches. It is forgiving: short jumps, low bars, wide floors.
+- **No popups with answers.** A text comes up by itself only to name a button the first time she can use it. Never what to do with a place, a riddle or an enemy, and neither does a line she says. Inscriptions are fine because the player asks for them. Objectives name the goal, never the method.
+- If a mechanic cannot be read without words, change the mechanic's picture: let it rattle, glint, flinch, creak or light up. `Mark`s already stir when she is near, and hidden pictures sparkle in passing light. The texts that are allowed are listed in a test in `src/ui/dialogue.rs`.
 
 ## 2. Shortcuts are a matter of design
 
@@ -152,6 +154,7 @@ Treat any load-bearing ornament within reach as a potential route. Try the outer
 
 - Its code is an enemy with phases like `enemies/simurgh.rs`. Build the arena around its attacks: cover for each, room to see them coming, a rail or a wall where a push would be unfair.
 - Write its replay with `fight n Flag`. The run with perfect aim should take between one and two minutes.
+- The boss first, then the relic. Its end opens the way to it, and both are seen: a gate that lights up, a relic that comes down on its chains.
 - Put the checkpoint at the door, test dying in each phase and coming back, and keep the exit shut by the same flag that ends the fight.
 - Lock the relic with that flag too. She takes it after the fight, and a save from before the change must still be able to finish.
 

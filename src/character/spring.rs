@@ -62,7 +62,7 @@ pub struct Springs {
     root: Option<(Vec3, Quat)>,
     pub wall: Option<Wall>,
     /// The lounger below her.
-    pub seat: Option<(Vec3, Quat)>,
+    pub seat: Option<Couch>,
     /// Phase of the ripples.
     beat: f32,
     pub(super) choker: Option<Choker>,
@@ -138,6 +138,17 @@ struct Stud {
     out: Vec3,
 }
 
+/// What she lies on: where it stands, and whether it is her bed or a lounger.
+#[derive(Clone, Copy)]
+pub struct Couch {
+    pub at: Vec3,
+    pub rot: Quat,
+    pub bed: bool,
+}
+
+/// Steepest climb of a strand out of a pillow, as a share of its length.
+const PILLOW_RISE: f32 = 0.45;
+
 /// What strands stay out of, in world space.
 struct Obstacles {
     capsules: Vec<(Vec3, Vec3)>,
@@ -145,18 +156,58 @@ struct Obstacles {
     cloth: Vec<Vec<(Vec3, Vec3)>>,
     floor: f32,
     wall: Option<Wall>,
-    seat: Option<(Vec3, Quat)>,
+    seat: Option<Couch>,
 }
 
 impl Obstacles {
     /// Height of whatever a point of a strand would lie on. What hangs beside a lounger or behind it stays there.
     fn support(&self, p: Vec3) -> f32 {
-        let Some((at, rot)) = self.seat else { return self.floor };
+        let Some(Couch { at, rot, bed }) = self.seat else { return self.floor };
         let q = rot.inverse() * (p - at);
+        if bed {
+            // Like `bedding` in build_bed.py: the mattress, a pillow on each side, and the quilt at the foot.
+            let pillow = 1.0 - ((q.x.abs() - 0.36) / 0.33).powi(4) - ((q.z + 0.775) / 0.195).powi(4);
+            let quilt = if (0.72..0.97).contains(&q.z) { 0.06 } else { 0.0 };
+            let top = 0.53 + 0.10 * pillow.max(0.0).sqrt() + quilt;
+            let over = q.x.abs() < 0.82 && q.z.abs() < 1.0 && q.y > 0.35;
+            return if over { self.floor.max(at.y + top) } else { self.floor };
+        }
         // Like `lounger` in build_home.py: the back leans by 38 degrees.
         let top = 0.445 + (-0.16 - q.z).max(0.0) * 0.781;
         let over = q.x.abs() < 0.33 && (-1.14..1.34).contains(&q.z) && q.y > top - 0.22;
         if over { self.floor.max(at.y + top) } else { self.floor }
+    }
+    fn in_bed(&self) -> bool {
+        self.seat.is_some_and(|c| c.bed)
+    }
+    /// The cushions that lean on the headboard: a plane, and how far it is from the origin.
+    fn headboard(&self, p: Vec3) -> Option<(Vec3, f32)> {
+        let Couch { at, rot, .. } = self.seat.filter(|c| c.bed)?;
+        let q = rot.inverse() * (p - at);
+        if q.x.abs() > 0.95 || !(0.4..1.0).contains(&q.y) || !(-1.2..-0.6).contains(&q.z) {
+            return None;
+        }
+        let normal = rot * vec3(0.0, 0.25, 0.97);
+        Some((normal, normal.dot(at + rot * vec3(0.0, 0.53, -0.90))))
+    }
+    /// How steeply hair may climb where it lies on the pillow: whichever way she turns her head, it never stands on end.
+    fn climb(&self, p: Vec3) -> f32 {
+        let Some(Couch { at, rot, .. }) = self.seat.filter(|c| c.bed) else { return 1.0 };
+        let q = rot.inverse() * (p - at);
+        let lies = ((-0.55 - q.z) / 0.1).clamp(0.0, 1.0) * ((1.1 - q.y) / 0.15).clamp(0.0, 1.0);
+        1.0 - 0.75 * lies
+    }
+    /// Lying on her back she has laid her hair over the pillow beside her, on the side to which the `middle` of the bundle
+    /// already falls. In shares of its weight.
+    fn comb(&self, p: Vec3, middle: &[Vec3]) -> Vec3 {
+        let Some(Couch { at, rot, .. }) = self.seat.filter(|c| c.bed) else { return Vec3::ZERO };
+        let q = rot.inverse() * (p - at);
+        let near = ((-0.62 - q.z) / 0.1).clamp(0.0, 1.0) * ((1.2 - q.y) / 0.15).clamp(0.0, 1.0) * ((0.74 - q.x.abs()) / 0.1).clamp(0.0, 1.0);
+        let falls = middle.last().map_or(0.0, |end| (rot.inverse() * (*end - middle[0])).x);
+        let side = if falls.abs() > 0.05 { falls } else { q.x };
+        // On her front it falls away from the near edge, or nobody sees her face.
+        let up = ((q.z + 0.36) / 0.08).clamp(0.0, 1.0) * ((0.25 - q.z) / 0.1).clamp(0.0, 1.0) * ((1.35 - q.y) / 0.1).clamp(0.0, 1.0) * ((0.65 - q.x.abs()) / 0.1).clamp(0.0, 1.0);
+        rot * (vec3(1.5 * side.signum(), -1.0, 0.35) * near - Vec3::X * (0.7 * q.x.signum() * up))
     }
 }
 
@@ -479,9 +530,11 @@ impl Strand {
 
     /// Integrates one step and leaves the strand in a valid shape.
     fn advance(&mut self, h: f32, s: &mut Skeleton, wind: Vec3, beat: f32, around: Around, wet: [f32; 4]) {
-        let keep_speed = (-self.damping * h).exp();
         let body = s.rot(self.anchor);
         let count = self.nodes.len() as f32;
+        // Hair that lies on a pillow has nothing to hold up, and the linen slows it down.
+        let (loose, slow) = if around.obstacles.in_bed() && !self.is_short() { (0.4, 3.0) } else { (1.0, 1.0) };
+        let (stiffness, keep_speed) = (self.stiffness * loose, (-self.damping * slow * h).exp());
         // Gear and soft parts swing with her, not with the wind.
         let ripples = if self.is_short() { 0.0 } else { RIPPLE * (self.damping + self.air) };
         for i in 0..self.nodes.len() {
@@ -492,8 +545,8 @@ impl Strand {
             // Water makes the hair heavier: the curl holds up less of it, and both spring and air take longer to set it in motion.
             let mass = mass(water);
             let speed = ((n.pos - n.prev) / h).clamp_length_max(MAX_SPEED) * keep_speed * (1.0 - 4.0 * h * water).max(0.0);
-            let pull = (base + frame * n.dir * n.len - n.pos) * (self.stiffness / mass);
-            let weight = (Vec3::NEG_Y - body * n.sag / mass) * self.gravity;
+            let pull = (base + frame * n.dir * n.len - n.pos) * (stiffness / mass);
+            let weight = (Vec3::NEG_Y - body * n.sag / mass + around.obstacles.comb(n.pos, around.middle)) * self.gravity;
             // The loose end is lighter, so the air holds it back more.
             let flow = wind - speed;
             let along = (n.pos - base).normalize_or(Vec3::NEG_Y);
@@ -536,9 +589,21 @@ impl Strand {
             n.prev += (to - free) * SOFT_CONTACT;
         }
         // The floor has the last word. Locks and hems are thicker than the strands that carry them.
-        let ground = around.obstacles.support(base + to) + self.radius * 2.0 - base.y;
+        let in_bed = around.obstacles.in_bed();
+        let ground = around.obstacles.support(base + to) + self.radius * if in_bed { 1.0 } else { 2.0 } - base.y;
         if to.y < ground && !self.soft {
-            to = lay_on(to, Vec3::Y, ground, rest, n.len);
+            // A pillow gives way under her head, so what is caught in there comes up gently instead of standing on end.
+            to = lay_on(to, Vec3::Y, ground.min(if in_bed { n.len * PILLOW_RISE } else { n.len }), rest, n.len);
+        }
+        let climb = if self.soft || short { 1.0 } else { around.obstacles.climb(base) };
+        if to.y > n.len * climb {
+            to = lay_on(to, Vec3::NEG_Y, -n.len * climb, rest, n.len);
+        }
+        if let Some((normal, height)) = around.obstacles.headboard(base + to).filter(|_| !self.soft && !short) {
+            let height = height + self.radius - normal.dot(base);
+            if normal.dot(to) < height {
+                to = lay_on(to, normal, height.min(n.len * 0.8), rest, n.len);
+            }
         }
         if let Some(wall) = around.obstacles.wall.filter(|_| !self.soft) {
             // Out of the stone the short way: up onto the top or back out of the face.
@@ -689,6 +754,53 @@ mod tests {
             }
             deepest
         }
+    }
+
+    /// Her hair in bed, clip by clip, from the middle of the bed.
+    fn in_bed(side: f32, clips: &[u8], mut look: impl FnMut(u8, f32, &Rig)) {
+        use crate::{anim::Animator, player::bed};
+        let mut r = Rig::new();
+        r.springs.seat = Some(Couch { at: Vec3::ZERO, rot: Quat::IDENTITY, bed: true });
+        let (pos, rot) = (bed::BESIDE * vec3(side, 1.0, 1.0), Quat::from_rotation_y(std::f32::consts::FRAC_PI_2 * side));
+        let mut a = Animator::new();
+        let mut i = AnimInput { state: MoveState::Lounge, shimmy: side, ..Default::default() };
+        for &clip in clips {
+            i.combo = clip;
+            let n = (bed::seconds(clip) / H) as u32;
+            for k in 0..n {
+                a.update(H, pos, rot, &i);
+                i.t += H;
+                r.step(pos, rot, &a.pose, Vec3::ZERO);
+                look(clip, k as f32 * H, &r);
+            }
+        }
+    }
+
+    #[test]
+    fn her_hair_lies_beside_her_in_bed() {
+        use crate::player::bed::*;
+        let mut wrong = vec![];
+        for side in [1.0, -1.0] {
+            in_bed(side, &[IN, BACK, CEILING, STRETCH, CUDDLE, KNEE, HAIR, BACK, OVER, FRONT, ROUND, CURL, SLEEP, WAKE], |clip, t, r| {
+                let tail = &r.springs.sheets.last().unwrap().strands;
+                for s in tail {
+                    let (root, end) = (s.nodes[0].pos, s.nodes.last().unwrap().pos);
+                    let high = s.nodes.iter().fold(0.0, |h: f32, n| h.max(n.pos.y));
+                    let lies = match clip {
+                        // Whatever she does on her back, it never flies up.
+                        CEILING | STRETCH | CUDDLE | KNEE => high < 0.98,
+                        BACK | HAIR if t > 2.0 => high < 0.94 && (end.x - root.x).abs() > 0.1,
+                        SLEEP => high < 1.0,
+                        _ => true,
+                    };
+                    let through = clip != IN && s.nodes.iter().any(|n| n.pos.x.abs() < 0.8 && (n.pos.y < 0.47 || n.pos.z < -1.06));
+                    if !lies || through {
+                        wrong.push(format!("{clip} at {t:.2}, side {side}: {}", s.nodes.iter().step_by(2).map(|n| format!("{:.2}", n.pos)).collect::<String>()));
+                    }
+                }
+            });
+        }
+        assert!(wrong.is_empty(), "{} strands, such as\n{}", wrong.len(), wrong.iter().step_by(wrong.len() / 24 + 1).cloned().collect::<Vec<_>>().join("\n"));
     }
 
     #[test]
@@ -930,7 +1042,7 @@ mod tests {
     #[test]
     fn a_lounger_does_not_push_them_out_of_shape() {
         // On her back, with the glutes on the seat.
-        let lie = |seat: Option<(Vec3, Quat)>| {
+        let lie = |seat: Option<Couch>| {
             let mut r = Rig::new();
             r.springs.seat = seat;
             let back = Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2);
@@ -940,7 +1052,7 @@ mod tests {
             }
             r.strands().filter(|s| s.soft).map(|s| r.s.rot(s.nodes[0].joint).angle_between(r.s.rot(s.anchor)).to_degrees()).collect::<Vec<_>>()
         };
-        let bent = lie(Some((Vec3::ZERO, Quat::IDENTITY)));
+        let bent = lie(Some(Couch { at: Vec3::ZERO, rot: Quat::IDENTITY, bed: false }));
         assert_eq!(bent, lie(None));
         assert!(bent.len() == 4 && bent.iter().all(|a| *a < 4.0), "they settle by {bent:?} degrees");
     }

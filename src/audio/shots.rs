@@ -123,9 +123,11 @@ impl Shots {
         }
     }
 
-    pub fn play(&mut self, bank: &Bank, cue: Cue, at: Vec3) {
+    /// `gain` and `rate` change how loud and how fast it is, 1 as recorded.
+    pub fn play(&mut self, bank: &Bank, cue: Cue, at: Vec3, gain: f32, rate: f32) {
         let Some(variants) = bank.cue(cue) else { return };
-        let mix = cue.mix();
+        let mut mix = cue.mix();
+        mix.gain *= gain;
         let heard = hear(&mix, at, &self.ears);
         let audible = heard.gain[0].max(heard.gain[1]) > 0.002;
         if !audible || self.shots.iter().any(|s| s.on && s.source.is(cue) && s.age < ECHO) {
@@ -139,7 +141,7 @@ impl Shots {
         }
         self.last_variant = variant;
         let semitones = self.rng.signed() * mix.wander / 100.0 + self.gem_run(cue);
-        self.start(Source::Cue(cue, variant), mix, (semitones / 12.0).exp2(), at);
+        self.start(Source::Cue(cue, variant), mix, (semitones / 12.0).exp2() * rate, at);
         let near = (heard.gain[0] + heard.gain[1]) / (2.0 * mix.gain);
         if mix.duck * near > self.duck {
             self.duck = mix.duck * near;
