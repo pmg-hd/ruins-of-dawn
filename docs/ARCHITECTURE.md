@@ -231,12 +231,15 @@ follow-up), `enemies/drag.rs` theirs (on whom the hook holds, the free way, the 
 - **Order.** A ring that she could swing from, a plate or a shield that comes off (`tear_off`), a `Mark`, and only then an enemy. Outside a fight
   an enemy is never offered.
 - **Whom.** `Guardian::grip` says `Holds`, `Slips` or nothing. The stick chooses first, then the middle of the view, and archers and gunners are
-  preferred by 3 m. Whoever is offered already keeps 0.9 m of advantage, so the ring does not jump between two of them. From 2.8 to 11 m, seen from her chest, and at most 1.5 m below or 3 m above her.
+  preferred by 3 m. Whoever is offered already keeps 0.9 m of advantage (0.25 m while she pushes the stick), so the ring does not jump between
+  two of them. From 2.8 to 11 m, seen from her chest with nobody squarely in front of them (the rope goes through no body), and at most 1.5 m
+  below or 3 m above her.
 - **Who stands firm.** Brutes, the captain, whoever carries a shield, ducks behind cover or is in the middle of a heavy blow, and whoever has been
   pulled within the last 12 s (`HEELS`). The hook glances off and half of the recharge is gone. They are only taken if nobody else is there,
   and there is no prompt at them.
 - **Never unfair.** `Way::free` sweeps his body along the whole way before the prompt appears and once more when the hook bites: nothing in it,
-  neither walls nor brutes nor the body of a boss, and a floor below all of it. If the rope goes slack halfway he drops at once, short of the place that was meant for him.
+  neither walls nor brutes nor the body of a boss, and a floor below all of it. If the rope goes slack halfway he drops at once, short of the
+  place that was meant for him.
 - **Time.** Flight of the hook 0.07 s and 5 ms for each metre, 0.07 s taut, 0.17 s in the air and 16 ms for each metre: 0.37 s from 3 m, 0.53 s from
   11 m. He lands 1.5 m from her and stumbles for 1.12 s, half a second longer than after a punch. The bite takes 8 health and never the last one.
   Whoever stands in his way is knocked over by `reel::ram`. His turn to attack and whatever he was aiming are gone (`Guardian::recoil`).
@@ -246,8 +249,8 @@ follow-up), `enemies/drag.rs` theirs (on whom the hook holds, the free way, the 
   The time of the counter stands still while the hook flies and is only renewed when it bites.
 - **Recharge.** 7 s (`RECHARGE`), which only run while nobody is on the rope. A blow that is none of the last four kinds takes 0.45 s off it.
 - **Shown.** `Hud::hook` fills the picture of the hook like a clock, with a glint and a click when it is ready, `Hud::prey` puts a small ring on the
-  one it would take, and on a touch screen the context button does both. There the one in reach goes before the focus burst and the tall grass, which have time
-  until the hook recharges, and after the finisher.
+  one it would take, and on a touch screen the context button does both. There the one in reach goes before the focus burst and the tall grass,
+  which have time until the hook recharges, and after the finisher.
 
 `game::ring::the_hook_makes_the_fight_richer_and_not_shorter` plays the same fights with and without it. Over 32 of them (`BOUTS=16`) against ten
 at a time: 35.0 s and 86 hits without, 32.3 s and 82 hits with four or five pulls. Among fists and blades it changes nothing (28.6 and 28.7 s), three who

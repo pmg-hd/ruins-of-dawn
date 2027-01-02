@@ -176,7 +176,17 @@ impl Enemies {
     /// Everybody in reach of the hook who can be seen from her chest. Bosses are none of them.
     pub fn catches(&self, her: Vec3, chest: Vec3, ph: &Physics) -> Vec<Catch> {
         let men = self.guardians.iter().filter_map(|g| Some(Catch { id: g.id, at: g.center(), grip: g.grip(her)?, shooter: wits::shooter(g.kind) }).filter(|_| LEVEL.contains(&(g.pos.y - her.y))));
-        men.filter(|c| REACH.contains(&flat(c.at - her).length()) && visible(ph, chest, c.at)).collect()
+        men.filter(|c| REACH.contains(&flat(c.at - her).length()) && visible(ph, chest, c.at) && !self.shadowed(c, chest)).collect()
+    }
+    /// Somebody stands so squarely in front of him that the rope would have to go through that one.
+    fn shadowed(&self, c: &Catch, chest: Vec3) -> bool {
+        let way = c.at - chest;
+        self.guardians.iter().filter(|o| o.id != c.id && o.awake() && o.exposed() && !o.down() && !o.dragged()).any(|o| {
+            let line = flat(way);
+            let u = flat(o.pos - chest).dot(line) / line.length_squared().max(1e-3);
+            let height = chest.y + way.y * u - o.pos.y;
+            (0.0..1.0).contains(&u) && off(flat(o.pos), flat(chest), line) < o.radius() * 0.6 && (0.0..o.stature() * 1.8).contains(&height)
+        })
     }
     /// What the hook does to him now that it gets there.
     pub fn grip(&self, id: u32, her: Vec3) -> Option<Grip> {

@@ -161,6 +161,7 @@ impl Recharge {
             if now >= 1.0 && self.level < 1.0 && self.shown > 0.1 {
                 (self.glint, self.stay) = (Self::GLINT, Self::LINGER);
             }
+            if now < 1.0 { self.glint = 0.0 }
             self.level = now;
         }
         approach(&mut self.shown, f32::from(self.stay > 0.0), 9.0, dt);
@@ -1056,6 +1057,9 @@ mod tests {
         assert!(run(&mut r, Some(0.4), true, 1.0) == 0 && r.shown > 0.9);
         assert!(run(&mut r, None, true, 1.0) > 20 && r.shown > 0.9);
         assert!(run(&mut r, None, true, 3.0) == 0 && r.shown < 0.01);
+        // Thrown again at once: no glint on an empty one.
+        run(&mut r, Some(0.9), true, 1.0);
+        assert!(run(&mut r, Some(1.0), true, 0.1) > 0 && run(&mut r, Some(0.0), true, 1.0) == 0);
         // Somebody steps behind a pillar and out again.
         run(&mut r, Some(1.0), true, 1.0);
         for k in 0..40 {

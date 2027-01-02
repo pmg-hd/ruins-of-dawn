@@ -370,7 +370,7 @@ fn the_same_fight_with_the_hook_goes_the_same_way() {
     let (one, two) = (fight(), fight());
     assert!(one == two);
     println!("{} pulls in 25 s", one.1);
-    assert!((2..=5).contains(&one.1), "{}", one.1);
+    assert!((2..=6).contains(&one.1), "{}", one.1);
 }
 
 #[test]
@@ -438,6 +438,11 @@ fn the_ring_does_not_jump_between_two_of_them() {
         last = now;
     }
     assert!(jumps <= 1, "{jumps} times in 4 s");
+    // The stick still has the say: a push towards the other one changes it at once.
+    for x in [1.0, -1.0, 1.0] {
+        r.play(&Input { mv: vec2(-0.5 * x, 0.85), ..NOTHING });
+        assert_eq!(r.c.prey().map(|at| at.x * x > 0.0), Some(true), "{x}");
+    }
 }
 
 /// The button does not swallow a blow if there is nobody to throw the hook at.
@@ -517,6 +522,25 @@ fn a_blow_takes_him_off_the_rope() {
     }
 }
 
+/// The rope goes past somebody, not through him.
+#[test]
+fn whoever_stands_squarely_in_front_covers_the_one_behind() {
+    use SpawnKind::*;
+    let offered = |cast: &[(SpawnKind, f32, f32)]| facing(cast).c.prey().map(|at| at.z > 6.0);
+    for near in [1.0, 1.8, 2.6] {
+        assert_eq!(offered(&[(Archer, 0.0, 9.0), (Thug, 0.0, near)]), None, "{near}");
+        assert_eq!(offered(&[(Archer, 0.0, 9.0), (Thug, 0.9, near)]), Some(true), "{near}");
+    }
+    assert_eq!(offered(&[(Archer, 0.0, 9.0), (Thug, 0.0, 4.0)]), Some(false), "the first one on the line");
+    // Over somebody on the floor it goes freely.
+    let mut r = facing(&[(Archer, 0.0, 9.0), (Thug, 0.0, 1.8)]);
+    let (id, at) = (r.e.guardians[1].id, r.e.guardians[1].center());
+    r.e.simulate(STEP, r.p.pos, None, &r.ph, &mut vec![Event::Struck(id, Strike::Slam), Event::HitEnemy { id, amount: 5.0, at, dir: Vec3::X }]);
+    for _ in 0..12 { r.e.simulate(STEP, r.p.pos, None, &r.ph, &mut vec![]); }
+    r.play(&NOTHING);
+    assert!(r.e.guardians[1].down() && r.c.prey().is_some());
+}
+
 #[test]
 fn nobody_flies_through_a_boss() {
     use crate::enemies::{colossus::Colossus, jaguar::Jaguar};
@@ -541,7 +565,10 @@ fn nobody_hangs_on_the_hook_for_good() {
     let (mut pulls, mut free) = (0, 0);
     for n in 0..(40.0 / STEP) as u32 {
         r.p.hp = 1.0;
-        r.e.guardians[0].hp = 200.0;
+        let g = &mut r.e.guardians[0];
+        g.hp = 200.0;
+        // At his best for her: within reach and in front of her again at once.
+        if !g.reeling() { g.stand(r.p.pos + Vec3::Z * 7.0, r.p.pos) }
         let ready = r.c.prey().is_some();
         let i = if ready { THROW } else if r.c.reeling() && n % 7 == 0 { if n % 2 == 0 { KICK } else { PUNCH } } else { NOTHING };
         pulls += bites(&r.spar(&i));

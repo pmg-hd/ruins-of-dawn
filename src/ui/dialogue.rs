@@ -179,7 +179,7 @@ impl Hints {
         // Switch lessons as soon as the guardians close the distance. Keep
         // regular story and traversal hints in their original order.
         if matches!(key, "combat.hint_guard" | "hint.touch.guard")
-            && let Some(current @ ("hint.shoot" | "hint.touch.shoot")) = self.line {
+            && let Some(current @ ("hint.shoot" | "hint.touch.shoot" | "combat.hint_pull" | "hint.touch.pull")) = self.line {
             self.age = self.age.max(Self::lifetime(current) - HINT_FADE);
             self.queue.push_front(key);
         } else {
@@ -352,7 +352,7 @@ mod tests {
 
     #[test]
     fn guard_replaces_the_shooting_lesson_in_reach() {
-        for (aim, guard) in [("hint.shoot", "combat.hint_guard"), ("hint.touch.shoot", "hint.touch.guard")] {
+        for (aim, guard) in [("hint.shoot", "combat.hint_guard"), ("hint.touch.shoot", "hint.touch.guard"), ("combat.hint_pull", "combat.hint_guard"), ("hint.touch.pull", "hint.touch.guard")] {
             let mut h = Hints::default();
             h.show(aim);
             h.update(0.01);

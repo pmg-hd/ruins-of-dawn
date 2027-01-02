@@ -35,8 +35,9 @@ const EARLY: f32 = 0.22;
 const CONE: [f32; 2] = [1.15, 0.72];
 /// Metres by which those who shoot from afar are preferred.
 const SHOOTERS: f32 = 3.0;
-/// Metres by which whoever is offered already goes before the others, so that the ring does not jump to and fro between two of them.
-const STAY: f32 = 0.9;
+/// Metres by which whoever is offered already goes before the others, so that the ring does not jump to and fro between two of them: hardly
+/// any with a push of the stick, which says whom she means.
+const STAY: [f32; 2] = [0.25, 0.9];
 /// Ways that are looked at in one step.
 const TRIES: usize = 3;
 
@@ -281,7 +282,7 @@ fn choose(i: &Input, p: &Player, cam: &Camera, e: &Enemies, ph: &Physics, last: 
     let front = if pushed { stick } else { flat(cam.target - cam.eye).normalize_or(stick) };
     let cost = |c: &Catch| {
         let d = flat(c.at - p.pos);
-        d.length() * 0.6 + 6.0 * (1.0 - front.dot(d.normalize_or(front))) - if c.shooter { SHOOTERS } else { 0.0 } - if last == Some(c.id) { STAY } else { 0.0 }
+        d.length() * 0.6 + 6.0 * (1.0 - front.dot(d.normalize_or(front))) - if c.shooter { SHOOTERS } else { 0.0 } - if last == Some(c.id) { STAY[usize::from(!pushed)] } else { 0.0 }
     };
     let mut all = e.catches(p.pos, p.chest(), ph);
     all.retain(|c| front.angle_between(flat(c.at - p.pos).normalize_or(front)) < CONE[usize::from(!pushed)]);
