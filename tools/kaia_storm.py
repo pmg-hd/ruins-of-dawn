@@ -1,0 +1,213 @@
+"""The storm look: a waterproof shell with taped seams, reinforced trousers and rubber boots."""
+import numpy as np
+
+import kaia_clothes as k
+import kaia_patterns as pat
+import kaia_sew as w
+from kaia_clothes import SIDE, TAU, curve, s
+from kaia_finish import (CLOTH, METAL, NYLON, TWILL, WAX, Finish, Garment, Surf, band, belt, bordered, buckle, case_straps, col,
+                         conceal, guard, hood, neck, paint_cloth, put, ribbed, ring_strap, rolled, row, snap,
+                         turned_cuffs, webbing, wristband)
+from kaia_patterns import BACK, FRONT, PIT, UNDER
+
+RED, FLAME, NIGHT, TAPE = 'c23a28', 'dd6229', '2f3542', 'f5a14c'
+TROUSER, PATCH = '383e4c', '292e3a'
+SWAY = .25, .62, 1.0, 1.60, 2.25, 2.85
+BENDS = 1018., 962., 904.
+SWING = dict(stiffness=80., damping=9., gravity=9.8, radius=.050, air=.75, limit=.75, carry=.90)
+
+
+class Shell(pat.Top):
+    hem, rows, belt = 900., 27, 1040.
+    pressure, gravity = 4.5, 4.
+
+    def ease(self, y):
+        return curve(y, (900, 33), (960, 23), (1020, 11), (1075, 20), (1150, 21), (1250, 17))
+
+    def slack(self, y, up):
+        # Stiff cloth: fewer and larger folds above the belt.
+        return 1 + up*(.09*s(1160, 1060, y)*s(1018, 1033, y)+.02) - (1-up)*.10*s(22, 8, abs(y-self.belt))
+
+    def sleeve_slack(self, x, along):
+        return 1 + along*(.06 + .11*s(90, 0, abs(x-335)))
+
+
+def tiles(f):
+    nylon = dict(kind=NYLON, alpha=TWILL)
+    f.tile('flap', (168, 1772, 190, 96), (98, 46), bordered(RED, thread='8c2a1e', seed=2, **nylon))
+    f.tile('tab', (168, 1880, 110, 42), (56, 22), bordered(NIGHT, thread='566074', seed=3, double=False, **nylon))
+    f.tile('cargo', (368, 1772, 160, 150), (96, 90), bordered(PATCH, thread='5a6272', pleat=True, seed=4, **nylon))
+    f.tile('cargoflap', (538, 1772, 170, 76), (100, 42), bordered(TROUSER, thread='5a6272', seed=5, **nylon))
+    f.tile('strap', (538, 1860, 170, 62), (110, 38), webbing('23272f'))
+    f.tile('placket', (718, 1772, 230, 52), (150, 34), band(RED, thread='8c2a1e', **nylon))
+    f.tile('lining', (268, 1936, 90, 60), (60, 40), band('5d1b18', sewn=False, **nylon))
+    f.tile('hem', (958, 1772, 230, 40), (150, 22), band(NIGHT, thread='566074', inset=3., **nylon))
+    f.tile('guard', (718, 1836, 160, 200), (92, 118), guard('2b303b'))
+    f.tile('rib', (8, 1936, 150, 60), (110, 42), ribbed('2c313d'))
+
+    def zip_(x, y, a, b):
+        d = abs(y-b/2)
+        colour = np.tile(k.rgb('1f232b').astype('f8'), (*x.shape, 1))
+        teeth = s(3.2, 2.4, d)*s(-.3, .3, np.cos(x*TAU/3.4 + np.pi*(y > b/2)))
+        colour += (k.rgb('c9a24e')-colour)*teeth[..., None]
+        edge = s(1.6, .6, abs(d-b*.38))
+        colour += (k.rgb(TAPE)-colour)*(.8*edge)[..., None]
+        material = np.where(teeth > .5, WAX, TWILL).astype('u1')
+        return colour, material, np.full(x.shape, NYLON, 'u1'), .9*teeth + .5*edge + s(0, 1.5, b/2-d)
+    f.tile('zip', (958, 1826, 300, 44), (110, 18), zip_)
+
+    def badge(x, y, a, b):
+        d = np.hypot(x-a/2, y-b/2)
+        colour = np.tile(k.rgb(NIGHT).astype('f8'), (*x.shape, 1))
+        ring = s(1.2, .6, abs(d-a*.43))
+        g = np.arctan2(y-b/2, x-a/2)
+        star = s(.6, -.6, d-a*(.10+.24*abs(np.cos(g*2))**6))
+        colour += (k.rgb('e8c98a')-colour)*np.maximum(ring, star)[..., None]
+        return colour, np.full(x.shape, TWILL, 'u1'), np.full(x.shape, CLOTH, 'u1'), .8*np.maximum(ring, star) + 1.*s(0, 2, a/2-d)
+    f.tile('badge', (168, 1936, 90, 90), (42, 42), badge)
+
+
+def elbow(r, c):
+    return (abs((r-15.)/5.)**3.4 + abs((c-13.)/5.4)**3.4)**(1/3.4)
+
+
+def charts(f):
+    coat, pants = f.coat, f.pants
+    half = FRONT+UNDER
+    boxes = {}
+    for i, name in enumerate(('right', 'left')):
+        boxes[name+'Leg'] = (8+620*i, 8, 606, 985)
+        boxes[name+'Body'] = (1252, 8+535*i, 720, 525)
+        boxes[name+'Sleeve'] = (8+556*i, 1006, 546, 590)
+        boxes[name+'Front'] = (1252+300*i, 1080, 290, 262)
+        boxes[name+'Back'] = (1252+300*i, 1354, 290, 262)
+        boxes[name+'Hip'] = (8+410*i, 1610, 400, 120)
+    # Seams are welded and taped: no stitches, a flat ridge instead.
+    taped = dict(stitch=(), groove=.8, pucker=.5)
+    # The lower part is a lighter red. The line climbs towards the side.
+    drop = lambda c: (11.6 + 5.*s(0, FRONT, c) - 2.5*s(half, half+BACK, c))
+    across = lambda fn, mm=12.: (lambda r, c, _: fn(r, c)*mm, lambda r, c, m: c*m[0].mean(), taped)
+    edge = lambda fn: (lambda r, c, mm: s(-.05, .05, fn(r, c)))
+    stripe = lambda fn, half_: (lambda r, c, mm: s(half_+.06, half_-.06, abs(fn(r, c))))
+    chest = lambda r, c: r-5.4-1.2*c/FRONT
+    yoke = lambda r, c: r-5.2+.8*s(0, BACK, c)
+    cap = lambda r, c: 6.2-r + 1.2*np.cos((c-16)*TAU/32)
+    seams = {
+        'Body': [across(lambda r, c: r-drop(c)), col(half+.5, **taped), col(FRONT+.5, **taped)],
+        'Front': [across(chest)],
+        'Back': [across(yoke)],
+        'Sleeve': [row(0., **taped), across(cap, 11.), (lambda r, c, mm: (elbow(r, c)-1)*26, lambda r, c, mm: r*mm[1].mean()+c*mm[0].mean(), dict(groove=.7, stitch=(4.,))),
+                   col(4., **taped)],
+        'Leg': [col(9.2, **taped), col(22.5, **taped), row(21.3, **taped), row(13.5, stitch=(3.5, 8.)), row(31., **taped)],
+        'Hip': [],
+    }
+    areas = {
+        'Body': [(edge(lambda r, c: drop(c)-r), FLAME, None, None), (stripe(lambda r, c: r-drop(c)-.55, .28), TAPE, None, None)],
+        'Front': [(edge(chest), NIGHT, None, None), (stripe(lambda r, c: chest(r, c)+.45, .27), TAPE, None, None)],
+        'Back': [(edge(yoke), NIGHT, None, None), (stripe(lambda r, c: yoke(r, c)+.45, .27), TAPE, None, None)],
+        'Sleeve': [(edge(cap), NIGHT, None, None), (stripe(lambda r, c: cap(r, c)+.45, .25), TAPE, None, None),
+                   (lambda r, c, mm: s(1.02, .98, elbow(r, c)), NIGHT, None, None),
+                   (stripe(lambda r, c: r-23.2, .33), TAPE, None, None)],
+        # Hard wearing cloth round the shins and inside the legs.
+        'Leg': [(edge(lambda r, c: 13.5-r), PATCH, None, None), (lambda r, c, mm: s(20.4, 20.8, c)*s(27.2, 26.8, c), PATCH, None, None),
+                (stripe(lambda r, c: r-14.2, .2), TAPE, None, None)],
+    }
+    thin = {'Leg': ((7, 20), (33, 46)), 'Sleeve': ((3, 11),)}
+    for garment, base in ((pants, TROUSER), (coat, RED)):
+        for name in garment.low.charts:
+            kind = name.replace('left', '').replace('right', '')
+            put(f, name, garment, boxes[name], paint_cloth(base, seams[kind], kind=NYLON, areas=areas.get(kind, ()), seed=len(name)*3,
+                                                           thread='7c8496' if base == TROUSER else '8c2a1e'), thin.get(kind, ()))
+
+
+def dress(f):
+    t, coat, pants = f.t, f.coat, f.pants
+    tiles(f)
+    charts(f)
+    low = Shell.rows
+    halves = {}
+    for side, name in SIDE:
+        b, g = coat.surf(name+'Body'), coat.surf(name+'Front')
+        cut = lambda u, e: Surf(u.p[:, :e], u.n[:, :e], u.w[:, :e])
+        halves[name] = cut(b, FRONT).above(g)
+    n_ = 5
+    join = lambda a, b: np.concatenate([b[:, n_:0:-1], a[:, :n_+1]], 1)
+    l, r = halves['left'], halves['right']
+    front = Surf(join(l.p, r.p), join(l.n, r.n), join(l.w, r.w))
+    # A wide zip up to the chin, and a flap that covers its lower part.
+    at = np.linspace(.15, low-1+6.2, 31)
+    p, n, load = front.at(at, np.full(31, float(n_)))
+    for _ in range(6):
+        n[1:-1] = k.unit(n[:-2]+n[2:]+n[1:-1])
+    f.strip('zip', p, n, load, 21, 6, lift=(-1, 1.8, 2.2, 2.2, 1.8, -1))
+    pull, d, load_ = front.at(low-1+5.2, float(n_))
+    t.case(pull+d*6, (8, 20, 5), load_, 'e9b45c', METAL, bevel=2)
+    t.case(pull+d*6+(0, -17, 1), (7, 17, 4), load_, NIGHT, WAX, bevel=2)
+    for side, name in SIDE:
+        u = halves[name]
+        # Welded pockets on the skirt behind a zip, and a small one on the chest.
+        f.patch('flap', u, (9.3, 2.4), (4.2, 11.6), 2.2, 3.4, (7, 7))
+        line, out, load = u.at(np.linspace(8.6, 3.1, 9), np.linspace(5.4, 6.3, 9))
+        f.strip('zip', line+out*5.2, out, load, 13, 9, lift=(-2, .8, 1.2, 1.2, .8, -2))
+        arm = coat.surf(name+'Sleeve')
+        wristband(f, arm, side, 29.6)
+        ring_strap(f, arm, 26.4, 17, 'hem')
+        f.patch('tab', rolled(arm, 0), (25.2, 27.5), (17., 22.4), 4.2, .9, (5, 6))
+        hem = coat.surf(name+'Body')
+        cols = np.linspace(0, FRONT+UNDER+BACK-1, 29)
+        p, n, load = hem.at(np.zeros(29), cols)
+        f.binding('hem', p, n, load, hem.at(np.ones(29), cols)[0]-p, 17, 12, 1.8, 3.)
+        # A drawcord with its stopper at each side of the hem.
+        p, n, load = hem.at(.7, 17.)
+        t.case(p+n*6, (9, 13, 9), load, 'e9b45c', WAX, bevel=3)
+        t.cord([p+n*6+(0, -4, 0), p+n*8+(0, -20, 0), p+n*6+(0, -34, 2)], 1.6, load, '20242c', TWILL, n=5, width=.25)
+        f.patch('guard', rolled(pants.surf(name+'Leg'), 10), (29.2, 20.8), (8.7, 16.3), 3.4, 4.2, (9, 9), round_=1.3)
+    line, out, load = halves['left'].at(np.linspace(low-1+2.6, low-1+1.4, 7), np.linspace(5.6, 10.4, 7))
+    f.strip('zip', line+out*3.6, out, load, 12, 6, lift=(-2, .8, 1.2, 1.2, .8, -2))
+    buckle(t, *belt(f, coat, (Shell.belt-Shell.hem)/(PIT-Shell.hem)*(low-1)), metal='6d7480')
+    case_straps(f, pants.surf('rightLeg'), pat.Legs())
+    leg = pants.surf('leftLeg')
+    f.patch('cargo', leg, (40.6, 33.8), (5.6, 12.4), 2.5, 7., (7, 7))
+    f.patch('cargoflap', leg, (41.2, 37.9), (5.3, 12.7), 7.6, 1.4, (5, 9), arch=-.4)
+    p, n, load = leg.at(38.3, 9.)
+    snap(t, p+n*9.6, n, load)
+    f.patch('badge', coat.surf('leftSleeve'), (8.3, 11.6), (16.6, 20.6), 2.6, .8, (7, 7), round_=1.9)
+    path, out, load = hood(f, (963, 1634, 1070, 130), RED, over=coat, kind=NYLON, thread='8c2a1e')
+    t.cord(path, 6.5, load, NIGHT, WAX, n=7, width=.45)
+    neck(f)
+    for side, _ in SIDE:
+        # Cords of the hood, with a knot and a metal end.
+        u = halves['left' if side > 0 else 'right']
+        at = np.linspace(low-1+5.6, low-1+.6, 9)
+        p, n, load = u.at(at, 2.7+.25*np.sin(np.linspace(0, 3, 9)))
+        t.cord(p+n*3.4, 2.2, load, 'e9dcc0', TWILL, n=5, width=.3)
+        t.case(p[-1]+n[-1]*3.6+(0, -7, 0), (7, 16, 7), load[-1], 'c9a24e', METAL, bevel=2)
+    boots(f)
+
+
+def boots(f):
+    """Rubber to the calf, with a folded rim and a strap."""
+    t = f.t
+    for side, name in SIDE:
+        bone = name+'LowerLeg'
+        t.turned((50*side, 0, -36), [(176, 38, 49), (184, 46, 60), (192, 47, 62), (228, 50, 66), (236, 50, 66), (239, 47, 62), (234, 43, 56)],
+                 bone, NIGHT, WAX, n=28)
+        t.turned((50*side, 0, -36), [(225, 50, 66), (227, 52.5, 68.5), (234, 52.5, 68.5), (236, 50, 66)], bone, 'e08a3c', WAX, n=28)
+        t.case((50*side+side*49, 207, -36), (8, 20, 22), bone, '6d7480', METAL, bevel=3)
+
+
+def sew(t):
+    m = pat.Mannequin(t.form)
+    a, wa, pa, low_a = pat.fall_legs(m, pat.Legs())
+    b, wb, pb, low_b = pat.fall_top(m, Shell(), [(a, pa, 4.)])
+    b_ = turned_cuffs(b, w.unskin(pb, wb, m.pose))
+    a_ = w.unskin(pa, wa, m.pose)
+    # Slimmer where the coat hangs over them, but not between the legs.
+    n = k.smooth_normals(a_, a.tri())
+    a_ -= n*(34*s(806, 882, a_[:, 1])*s(-.7, 0, np.sign(a_[:, 0])*n[:, 0]))[:, None]
+    strands = pat.Strands(t.form, b_, SWAY, BENDS, SWING, (1018, 984))
+    f = Finish(t, Garment(b, b_, strands.hang(b_, wb), low_b), Garment(a, a_, wa, low_a))
+    f.strands = strands
+    conceal(t, m, [(f.pants, 30.), (f.coat, 13.)])
+    dress(f)
+    return f

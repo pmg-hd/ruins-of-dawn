@@ -1,0 +1,582 @@
+"""Finishing of sewn clothes: charts of cloth, pockets, straps, cuffs, fur and small hardware."""
+import numpy as np
+
+import kaia_clothes as k
+import kaia_sew as w
+from kaia_clothes import SIDE, TAU, curve, s, smooth_normals, unit
+
+TWILL, WAX, METAL = k.TWILL, k.WAX, k.METAL
+CLOTH, NYLON, WOOL, HIDE = 64, 120, 190, 250      # threads the shader weaves, see `fibres` in mesh.wgsl
+BOLT = 2048
+THREAD = 'a3a179'
+
+
+class Garment:
+    def __init__(self, sheet, p, weights, low):
+        """`sheet` and `p` are fine. The first `low` points make the light mesh."""
+        self.fine, self.q = sheet, p
+        self.low = w.Sheet()
+        self.low.p = p[:low]
+        self.low.flipped = sheet.flipped
+        self.low.charts = {n: g[::2, ::2] for n, g in sheet.charts.items()}
+        self.fine_n = smooth_normals(p, sheet.tri())
+        # Half a cell of smoothing: the relief keeps what the light mesh cannot follow.
+        soft = w.average(sheet, p, 2, .5)
+        edge = self.rim(sheet)
+        soft[edge] = p[edge]
+        self.p = soft[:low]
+        self.n = smooth_normals(self.p, self.low.tri())
+        self.w = weights[:low]
+        flat = w.average(sheet, p, 24, .6)
+        self.hollow = ((flat-p)*self.fine_n).sum(1)
+
+    def shell(self):
+        return self.q, self.fine_n, self.q[self.rim(self.fine)]
+
+    @staticmethod
+    def rim(sheet):
+        q = sheet.quads()
+        e = np.sort(np.vstack([q[:, [i, (i+1) % 4]] for i in range(4)]), 1)
+        e, n = np.unique(e, axis=0, return_counts=True)
+        out = np.zeros(len(sheet.p), bool)
+        out[e[n == 1]] = True
+        return out
+
+    def surf(self, *names, flip=()):
+        """Charts side by side, as one surface to lay things on."""
+        ids = [self.low.charts[n][:, ::-1] if n in flip else self.low.charts[n] for n in names]
+        g = np.hstack([ids[0], *[i[:, 1:] for i in ids[1:]]])
+        return Surf(self.p[g], self.n[g], self.w[g])
+
+
+class Surf:
+    def __init__(self, p, n, load):
+        self.p, self.n, self.w = p, n, load
+
+    def at(self, r, c):
+        r, c = np.broadcast_arrays(np.asarray(r, 'f8'), np.asarray(c, 'f8'))
+        load = w.read(self.w, r, c)
+        return w.read(self.p, r, c, 1), unit(w.read(self.n, r, c, 1)), load/load.sum(-1, keepdims=True)
+
+    def above(self, other):
+        return Surf(np.vstack([self.p, other.p[1:]]), np.vstack([self.n, other.n[1:]]), np.vstack([self.w, other.w[1:]]))
+
+
+class Finish:
+    """Everything sewn on the two garments. Cloth pieces carry relief, hardware uses swatches."""
+    def __init__(self, t, coat_, pants):
+        self.t, self.coat, self.pants = t, coat_, pants
+        self.canvas = w.Canvas(BOLT)
+        self.cloth = []
+
+    def piece(self, p, n, uv, load, tri, width=.55):
+        self.cloth.append((p.reshape(-1, 3), n.reshape(-1, 3), uv.reshape(-1, 2), load.reshape(-1, load.shape[-1]),
+                           np.broadcast_to(width, p.shape[:-1]).ravel(), tri))
+
+    def grid(self, name, p, n, load, width=.55, loop=False, r=None, c=None):
+        """A grid in the whole of chart `name`. Faces look along `n`."""
+        rows, cols = p.shape[:2]
+        i = np.arange(rows*cols).reshape(rows, cols)
+        q = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4)
+        tri = np.vstack([q[:, [0, 1, 2]], q[:, [0, 2, 3]]])
+        flat, face = p.reshape(-1, 3), n.reshape(-1, 3)
+        a, b, c_ = flat[tri].transpose(1, 0, 2)
+        if (np.cross(b-a, c_-a)*face[tri].sum(1)).sum() < 0:
+            tri = tri[:, ::-1]
+        m = smooth_normals(flat, tri).reshape(p.shape)
+        _, _, _, _, rr, cc = self.canvas.charts[name]
+        r = np.linspace(0, rr, rows) if r is None else r
+        c = np.linspace(0, cc, cols) if c is None else c
+        uv = self.canvas.uv(name, *np.meshgrid(r, c, indexing='ij'))
+        self.piece(p, m, uv, load, tri, width)
+        return m
+
+    def tile(self, name, box, mm, paint):
+        """A flat cut of cloth, `mm` wide and high, used by any number of pieces."""
+        h, v = np.linspace(0, mm[0], 5), np.linspace(0, mm[1], 5)
+        low = np.stack([*np.meshgrid(h, -v), np.zeros((5, 5))], -1)
+        self.canvas.place(name, box, (5, 5), lambda r, c, _: paint(c/4*mm[0], r/4*mm[1], *mm), low,
+                          np.broadcast_to((0., 0, 1), low.shape))
+
+    def patch(self, name, surf, rows, cols, lift, puff=1.2, steps=(7, 7), width=.5, arch=0., round_=.35):
+        """A piece with turned edges, sewn on `surf`. Rows run from top to bottom."""
+        a = lambda n: np.concatenate([[0, .0], np.linspace(.07, .93, n-2), [1., 1.]])
+        u, v = a(steps[0]), a(steps[1])
+        uu, vv = np.meshgrid(u, v, indexing='ij')
+        corner = np.maximum(0, abs(2*uu-1)-.72)*np.maximum(0, abs(2*vv-1)-.72)*round_
+        uu, vv = uu+np.sign(.5-uu)*corner, vv+np.sign(.5-vv)*corner
+        rr, cc = rows[0]+(rows[1]-rows[0])*uu, cols[0]+(cols[1]-cols[0])*vv
+        if arch:
+            rr = rr + arch*np.outer(u, 1-abs(2*v-1)**1.5)
+        p, n, load = surf.at(rr, cc)
+        height = np.outer(np.sin(np.pi*u), np.sin(np.pi*v))**.5*puff + lift
+        height[[0, -1]] = height[:, [0, -1]] = -1.
+        k_ = lambda e: np.concatenate([[0, .02], np.linspace(.07, .93, e-2), [.98, 1.]])
+        self.grid(name, p+n*height[..., None], n, load, width,
+                  r=k_(steps[0])*4, c=k_(steps[1])*4)
+
+    def strip(self, name, p, n, load, span, repeat, width=.5, lift=(-1, 2.2, 2.6, 2.6, 2.2, -1), cut=(0, .0, .2, .8, 1., 1.), along=None):
+        """A band of `span` mm across along a path. Its tile repeats every `repeat` cells."""
+        t = unit(np.gradient(p, axis=0))
+        side = unit(np.cross(n, t))
+        rows = np.array([p + side*(span*(c-.5)) + n*h for c, h in zip(cut, lift)])
+        m = len(p)
+        start = 0
+        while start < m-1:
+            stop = min(m-1, start+repeat)
+            sel = slice(start, stop+1)
+            part = rows[:, sel]
+            self.grid(name, part, np.broadcast_to(n[sel], part.shape), np.broadcast_to(load[sel], (*part.shape[:2], load.shape[1])),
+                      width, r=np.array(cut)*4, c=np.linspace(0, 4*(stop-start)/repeat, stop-start+1))
+            start = stop
+
+    def fitted(self, name, box, cloth, paint):
+        """The whole of a `FittedCloth` in one chart."""
+        fit = cloth.fit
+        self.canvas.place(name, box, fit.p.shape[:2], paint, fit.p, fit.n)
+        tri = fit.faces
+        if getattr(cloth, 'gone', None) is not None:
+            tri = tri[~cloth.gone[tri].all(1)]
+        a, b, c = cloth.p[tri].transpose(1, 0, 2)
+        if (np.cross(b-a, c-a)*cloth.n[tri[:, 0]]).sum() < 0:
+            tri = tri[:, ::-1]
+        self.piece(cloth.p, cloth.n, self.canvas.uv(name, *fit.rc.T), cloth.w, tri)
+
+    def binding(self, name, p, n, load, into, span=10., repeat=10, lift=1.5, under=2.2, width=.5):
+        """Folded over an edge. `into` points from the edge into the cloth."""
+        into = unit(into - n*(into*n).sum(-1, keepdims=True))
+        cut = (1., .93, .5, .04, 0., .04, .4)
+        out = (-.7, lift*.8, lift+.3, lift, -.2, -under, -under)
+        rows = np.array([p + into*(span*c - (1.2 if 0 <= c < .1 else 0)) + n*h for c, h in zip(cut, out)])
+        m = len(p)
+        for start in range(0, m-1, repeat):
+            stop = min(m-1, start+repeat)
+            sel = slice(start, stop+1)
+            part = rows[:, sel]
+            face = np.stack([n[sel]]*3 + [n[sel]-into[sel], -into[sel], -n[sel]-into[sel], -n[sel]])
+            self.grid(name, part, face, np.broadcast_to(load[sel], (*part.shape[:2], load.shape[1])), width,
+                      r=np.array((0., .07, .5, .96, 1., 1., 1.))*4, c=np.linspace(0, 4*(stop-start)/repeat, stop-start+1))
+
+    def bind(self, name, cloth, line, closed, step=11., smooth=6, **style):
+        """Binds one edge of a `FittedCloth`, as `Fitted.cut` left it."""
+        fit = cloth.fit
+        p = fit.at(line)[0]
+        d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])
+        count = max(4, int(round(d[-1]/step)))
+        fine = np.linspace(0, d[-1], count*4+1)
+        rc = np.column_stack([np.interp(fine, d, line[:, i]) for i in (0, 1)])
+        for _ in range(smooth):
+            ends = rc[[0, -1]].copy()
+            if closed:
+                lap = rc[-1]-rc[0]
+                q = np.vstack([rc[-2]-lap, rc, rc[1]+lap])
+            else:
+                q = np.vstack([rc[0], rc, rc[-1]])
+            rc = (q[:-2]+2*q[1:-1]+q[2:])/4
+            if not closed:
+                rc[[0, -1]] = ends
+        p, n, load = fit.at(rc)
+        t = np.gradient(p, axis=0)
+        if closed:
+            t[0] = t[-1] = p[1]-p[-2]
+            p[-1], n[-1] = p[0], n[0]
+        into = np.cross(n, t)
+        # The cloth lies on one side all along.
+        keep = slice(None, None, 4)
+        self.binding(name, p[keep], n[keep], load[keep], into[keep]*self.side(cloth, p, unit(into)), **style)
+
+    @staticmethod
+    def side(cloth, p, into):
+        from scipy.spatial import cKDTree
+        centre = cloth.p[cloth.fit.faces].mean(1)
+        tree = cKDTree(centre)
+        return 1 if tree.query(p+into*6)[0].mean() < tree.query(p-into*6)[0].mean() else -1
+
+    def fur(self, path, out, load, length, thick, clumps, seed=1, rings=((-1.6, .7), (-.7, .9), (.1, 1.), (.8, 1.), (1.7, .8))):
+        """Overlapping tufts along a path, each a bent leaf with three sides."""
+        rng = np.random.default_rng(seed)
+        t = unit(np.gradient(path, axis=0))
+        at = np.linspace(0, len(path)-1, clumps)
+        centre, dirs, along, loads = (np.stack([np.interp(at, np.arange(len(path)), e[:, c]) for c in range(e.shape[1])], 1)
+                                      for e in (path, out, t, load))
+        dirs, along = unit(dirs), unit(along)
+        up = unit(np.cross(along, dirs))
+        for angle, size in rings:
+            g = angle + rng.uniform(-.22, .22, clumps)
+            d = unit(dirs*np.cos(g)[:, None] + up*np.sin(g)[:, None])
+            root = centre + along*rng.uniform(-.5, .5, clumps)[:, None]*thick*.5 + d*thick*.15
+            far = length*size*rng.uniform(.8, 1.18, clumps)[:, None]
+            bend = along*rng.uniform(-.45, .45, clumps)[:, None] + np.array([0, -1., 0])*np.cos(g-.3)[:, None].clip(0, 1)
+            half = thick*.62*rng.uniform(.9, 1.2, clumps)[:, None]
+            middle = root + d*far*.5
+            tip = root + d*far*.93 + bend*far*.5
+            rows = [np.stack([root-along*half, root+d*half*.35, root+along*half], 1),
+                    np.stack([middle-along*half*1.02+bend*far*.16, middle+d*half*.2+bend*far*.16, middle+along*half*1.02+bend*far*.16], 1),
+                    np.stack([tip-along*.4, tip, tip+along*.4], 1)]
+            p = np.stack(rows, 1)                                   # clumps, rows, across
+            lift = np.cross(along, d)
+            bulge = np.zeros(p.shape)
+            bulge[:, :, 1] = lift[:, None]*half[:, None]*np.array([.5, .55, 0])[None, :, None]
+            for sign in (1, -1):
+                q = p + bulge*sign
+                i = np.arange(9).reshape(3, 3)[:, ::1 if sign > 0 else 2]    # the underside is plain
+                c = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4)
+                tri = np.vstack([c[:, [0, 1, 2]], c[:, [0, 2, 3]]])[:, ::int(sign)]
+                every = (tri[None] + 9*np.arange(clumps)[:, None, None]).reshape(-1, 3)
+                flat = q.reshape(-1, 3)
+                # Lit like one soft body, with a hint of each tuft.
+                round_ = unit((d*.75)[:, None, None] + lift[:, None, None]*sign*.45 + np.zeros(q.shape))
+                a, b, c_ = flat[every].transpose(1, 0, 2)
+                if (np.cross(b-a, c_-a)*round_.reshape(-1, 3)[every].sum(1)).sum() < 0:
+                    every = every[:, ::-1]
+                u, v = np.meshgrid([0, 2, 4], [0, 2, 4])
+                uv = np.broadcast_to(self.canvas.uv('fur', v, u), (clumps, 3, 3, 2))
+                who = np.broadcast_to(loads[:, None, None], (clumps, 3, 3, loads.shape[1]))
+                self.piece(q, round_, uv, who, every, np.array([.3, .25, 0.])[None, :, None] if sign > 0 else 0.)
+
+
+def noise(x, y, seed=0):
+    return (np.sin(x*.031+seed)*np.sin(y*.043+seed*2.1) + .6*np.sin(x*.083-y*.061+seed*.7) + .4*np.sin(x*.017+y*.134+seed*1.3))/2
+
+
+def paint_cloth(base, seams, kind=CLOTH, areas=(), alpha=TWILL, seed=0., thread=THREAD):
+    """Dye with seams. Each seam: (distance function, position along, options), all in rows and columns."""
+    def paint(r, c, mm):
+        x, y = c*mm[0].mean(), r*mm[1].mean()
+        colour = np.tile(k.rgb(base).astype('f8'), (*r.shape, 1))
+        height = np.zeros(r.shape)
+        material, threads = np.full(r.shape, alpha, 'u1'), np.full(r.shape, kind, 'u1')
+        for where, code, kind_, alpha_ in areas:
+            f = where(r, c, mm)
+            colour += (k.rgb(code)-colour)*f[..., None]
+            if kind_ is not None:
+                threads[f > .5], material[f > .5] = kind_, alpha_
+        colour *= (1 + .02*noise(x, y, seed))[..., None]
+        for i, (d, along, o) in enumerate(seams):
+            dist = d(r, c, mm)
+            path = along(r, c, mm)
+            o = {'stitch': (5.5,), 'groove': 1., 'pucker': .8, **o}
+            inside = o.pop('inside', None)
+            f = 1. if inside is None else inside(r, c, mm)
+            height = height + f*w.line(dist, path, o['groove'], o['stitch'], .55, o['pucker'], seed+i*2.3)
+            colour *= (1 - f*(.34*s(1.6, .4, abs(dist))*min(1, o['groove']) + .10*s(9, 0, abs(dist))))[..., None]
+            shown = f*w.stitches(dist, path, o['stitch'])
+            colour += (k.rgb(thread)-colour)*(.45*shown)[..., None]
+        return colour, material, threads, height
+    return paint
+
+
+def row(at, **o):
+    return (lambda r, c, mm: (r-at)*mm[1], lambda r, c, mm: c*mm[0].mean(), o)
+
+
+def col(at, **o):
+    return (lambda r, c, mm: (c-at)*mm[0], lambda r, c, mm: r*mm[1].mean(), o)
+
+
+def put(f, name, garment, box, paint, thin=()):
+    """Cuts a chart. Every second row in the ranges `thin` is left out of the mesh."""
+    low, fine = garment.low.charts[name], garment.fine.charts[name]
+    f.canvas.place(name, box, low.shape, paint, garment.p[low], garment.n[low], garment.q[fine], garment.fine_n[fine],
+                   garment.hollow[fine])
+    # Straight stretches need fewer rows: the relief still has every fold.
+    keep = np.ones(len(low), bool)
+    for a, b in thin:
+        keep[a:b:2] = False
+    at = np.flatnonzero(keep)
+    low = low[at]
+    rows, cols = low.shape
+    uv = f.canvas.uv(name, *np.meshgrid(at, np.arange(cols), indexing='ij'))
+    i = np.arange(rows*cols).reshape(rows, cols)
+    q = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4)
+    if name in garment.low.flipped:
+        q = q[:, ::-1]
+    if getattr(garment, 'gone', None) is not None:
+        q = q[~garment.gone[low].ravel()[q].all(1)]
+    f.piece(garment.p[low], garment.n[low], uv, garment.w[low], np.vstack([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]))
+
+
+def rolled(u, start):
+    """A closed tube cut open somewhere else. Column 0 becomes column `start`."""
+    turn_ = lambda v: np.concatenate([v[:, -1-start:-1], v[:, :-1-start], v[:, -1-start:-start]], 1)
+    return Surf(*(turn_(v) for v in (u.p, u.n, u.w)))
+
+
+def loop_smooth(v, times):
+    v = v.copy()
+    for _ in range(times):
+        q = v[:-1]
+        q = (np.roll(q, 1, 0)+np.roll(q, -1, 0)+2*q)/4
+        v = np.vstack([q, q[:1]])
+    return v
+
+
+def snap(t, p, n, load):
+    a = unit(np.cross(n, (0, 1, 0.1)))
+    b = np.cross(n, a)
+    ring = np.arange(8)*(TAU/8)
+    disc = np.array([[p + n*h + (a*np.cos(g)+b*np.sin(g))*r0 for g in ring] for h, r0 in ((-1.5, 4.6), (1, 4.6), (2, 3.2), (1.6, .01))])
+    t.grid(disc, load, 'a79f7c', METAL, outward=np.broadcast_to(n, disc.shape)+(disc-p)*.1, width=.25)
+
+
+def smooth_normals_like(p, side):
+    rows, cols = p.shape[:2]
+    i = np.arange(rows*cols).reshape(rows, cols)
+    q = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4)
+    n = smooth_normals(p.reshape(-1, 3), np.vstack([q[:, [0, 1, 2]], q[:, [0, 2, 3]]])).reshape(p.shape)
+    return n if (n*side).sum() > 0 else -n
+
+
+def turned_cuffs(sheet, p):
+    """The last part of the sleeve is pressed and hemmed: round, without folds."""
+    p = p.copy()
+    for side, name in SIDE:
+        g = sheet.charts[name+'Sleeve']
+        first, last = 46, len(g)-1
+        start = p[g[first]]
+        mid, far = start[:-1].mean(0), np.array([side*513., 1339, 13])
+        d = start-mid
+        angle = np.arctan2(d[:, 1], d[:, 2])
+        size = np.hypot(d[:, 1], d[:, 2])
+        x0 = np.linalg.norm(far-mid)
+        for r in range(first+1, last+1):
+            e = (r-first)/(last-first)
+            full = curve(e*x0, (0, size.mean()), (x0*.3, 47), (x0*.55, 43), (x0*.8, 41), (x0, 39))
+            q = size + (full-size)*s(0, .35, e)
+            c = mid + (far-mid)*e
+            ring = c + np.column_stack([d[:, 0]*(1-e)**2, np.sin(angle)*q, np.cos(angle)*q])
+            p[g[r]] = ring*s(0, .3, e) + p[g[r]]*(1-s(0, .3, e)) if e < .3 else ring
+    return p
+
+
+# ---------- Cuts of cloth for `Finish.tile`: position in mm and the size of the piece ----------
+def bordered(base, inset=3.5, thread=THREAD, kind=CLOTH, alpha=TWILL, seed=0, pleat=False, double=True, shown=.45):
+    """Turned edges with one or two rows of stitches."""
+    def paint(x, y, a, b):
+        edge = np.minimum(np.minimum(x, a-x), np.minimum(y, b-y))
+        along = np.where(np.minimum(x, a-x) < np.minimum(y, b-y), y, x)
+        colour = np.tile(k.rgb(base).astype('f8'), (*x.shape, 1))*(1+.035*noise(x, y, seed))[..., None]
+        height = 1.1*s(0, 2.4, edge) + .8*np.exp(-abs(edge-inset)/5)*np.sin(along*.5+seed+np.sin(along*.13))
+        show = 0
+        for at in (inset, inset+4.) if double else (inset,):
+            dash = s(-.2, .3, np.cos(along*(TAU/4.6)))
+            height += np.exp(-((edge-at)/.8)**2)*(.8*dash-.55)
+            show = np.maximum(show, s(1.1, .5, abs(edge-at))*dash)
+        if pleat:
+            d = abs(abs(x-a/2)-a*.14)
+            height += 1.3*s(a*.14+1, a*.14-1, abs(x-a/2)) - .9*np.exp(-(d/1.3)**2)
+            colour *= (1-.3*s(2., .3, d))[..., None]
+        colour *= (1-.28*s(2.5, 0, edge))[..., None]
+        colour += (k.rgb(thread)-colour)*(shown*show)[..., None]
+        return colour, np.full(x.shape, alpha, 'u1'), np.full(x.shape, kind, 'u1'), height
+    return paint
+
+
+def band(base, sewn=True, thread=THREAD, kind=CLOTH, alpha=TWILL, inset=4.):
+    """A strip of cloth turned in at both sides."""
+    def paint(x, y, a, b):
+        edge = np.minimum(y, b-y)
+        colour = np.tile(k.rgb(base).astype('f8'), (*x.shape, 1))*(1-.25*s(2.5, 0, edge))[..., None]
+        dash = s(-.2, .3, np.cos(x*(TAU/4.6)))*sewn
+        show = s(1.1, .5, abs(edge-inset))*dash
+        colour += (k.rgb(thread)-colour)*(.45*show)[..., None]
+        height = 1.*s(0, 2.4, edge) + np.exp(-((edge-inset)/.8)**2)*(.8*dash-.55*sewn) + .7*np.sin(x*.5+np.sin(x*.13))*np.exp(-abs(edge-inset)/5)
+        return colour, np.full(x.shape, alpha, 'u1'), np.full(x.shape, kind, 'u1'), height
+    return paint
+
+
+def webbing(base='2f322f'):
+    def paint(x, y, a, b):
+        colour = np.tile(k.rgb(base).astype('f8'), (*x.shape, 1))
+        edge = np.minimum(y, b-y)
+        ribs = np.sin(y*TAU/3.1)
+        colour *= (1+.10*ribs-.25*s(2, 0, edge))[..., None]
+        return colour, np.full(x.shape, WAX, 'u1'), np.full(x.shape, NYLON, 'u1'), .22*ribs + .8*s(0, 1.5, edge)
+    return paint
+
+
+def leather(base='4a3326', thread='9a8058'):
+    def paint(x, y, a, b):
+        edge = np.minimum(y, b-y)
+        colour = np.tile(k.rgb(base).astype('f8'), (*x.shape, 1))*(1+.06*noise(x*1.7, y*2.3, 4)-.3*s(2.2, 0, edge))[..., None]
+        dash = s(-.2, .3, np.cos(x*(TAU/5.2)))
+        colour += (k.rgb(thread)-colour)*(.5*s(1.1, .5, abs(edge-4))*dash)[..., None]
+        height = 1.1*s(0, 2.2, edge) + np.exp(-((edge-4)/.8)**2)*(.7*dash-.6) + .18*noise(x*4, y*5, 2)
+        return colour, np.full(x.shape, WAX, 'u1'), np.full(x.shape, HIDE, 'u1'), height
+    return paint
+
+
+def guard(base='43433d'):
+    """Ribbed pad for the knees."""
+    def paint(x, y, a, b):
+        edge = np.minimum(np.minimum(x, a-x), np.minimum(y, b-y))
+        colour = np.tile(k.rgb(base).astype('f8'), (*x.shape, 1))
+        ribs = s(.2, .8, np.sin((y-b/2)*TAU/17)*.5+.5)*s(12, 15, edge)
+        colour *= (1-.35*s(3, 0, abs(edge-12)) + .10*ribs)[..., None]
+        return colour, np.full(x.shape, WAX, 'u1'), np.full(x.shape, HIDE, 'u1'), 1.5*s(0, 4, edge) + 1.6*ribs - 1.2*np.exp(-((edge-12)/1.6)**2)
+    return paint
+
+
+def ribbed(base, pitch=5.2, stripe=None):
+    """Knitted cuffs and waistbands. `stripe`: colour, and from where to where across the band in parts of it."""
+    def paint(x, y, a, b):
+        wave = np.sin(x*TAU/pitch)
+        colour = np.tile(k.rgb(base).astype('f8'), (*x.shape, 1))
+        if stripe:
+            for code, lo, hi in stripe:
+                colour += (k.rgb(code)-colour)*(s(lo-.01, lo+.01, y/b)*s(hi+.01, hi-.01, y/b))[..., None]
+        colour *= (1+.16*wave)[..., None]
+        return colour, np.full(x.shape, TWILL, 'u1'), np.full(x.shape, WOOL, 'u1'), 1.1*wave
+    return paint
+
+
+# ---------- Parts that several looks share ----------
+def hood(f, box, base, size=1., over=None, **style):
+    """Lies open on the shoulders. Returns the path of its edge, the way out from it and the weights there."""
+    t = f.t
+    bone = t.weight('upperChest')
+    n = 47
+    a = np.linspace(.27, TAU-.27, n)
+    back = s(.25, -.9, np.cos(a))
+    path = np.column_stack([112*np.sin(a), 1389 - 52*np.cos(a) - 26*s(-.5, -1, np.cos(a)) + 4*np.sin(a*3) + 11*np.exp(-((np.cos(a)-.45)/.3)**2),
+                            -6 + np.where(np.cos(a) > 0, 103, 128)*np.cos(a)])
+    profile = [(.60, 12, .62), (.74, 4, .76), (.92, -6, .92), (1.02, -24, 1.02), (1.03, -45, 1.05), (.96, -68, 1.06),
+               (.84, -88, 1.0), (.66, -103, .84), (.45, -112, .6)]
+    rows = []
+    for i, (dx, dy, dz) in enumerate(profile):
+        row_ = path*(dx, 1, dz)
+        dy *= size
+        fold = np.sin(a*9+i*.9)*2.2 + np.sin(a*5.3-i*1.3)*2.6
+        row_[:, 1] += dy*(.16+.95*back) + fold*.5
+        row_[:, 2] -= back*(4+6*np.sin(i*.9)) + fold*back
+        rows.append(row_)
+    p = np.array(rows)
+    if over is not None:
+        # It lies on the shoulders, not in them.
+        body = w.Body(over.q, over.fine_n, 5.)
+        for _ in range(12):
+            flat = p.reshape(-1, 3)
+            d, i = body.tree.query(flat)
+            gap = ((flat-body.p[i])*body.n[i]).sum(1)
+            push = np.where((gap < 5) & (d < 60), 5-gap, 0)
+            p = (flat + body.n[i]*(push*.6)[:, None]).reshape(p.shape)
+            p[:, 1:-1] += ((p[:, :-2]+p[:, 2:])/2 - p[:, 1:-1])*.25
+        path = path + (p[0]-rows[0])
+    centre = np.array([0, 1345, -8.])
+    normal = unit(p-centre)
+    load = np.broadcast_to(bone, (*p.shape[:2], len(bone)))
+    seams = [col(23., stitch=(4., 8.)), col(14., stitch=(3.5,)), col(32., stitch=(3.5,)), row(6.6, stitch=(3.5, 8.), groove=.7)]
+    f.canvas.place('hood', box, p.shape[:2], paint_cloth(base, seams, **{'seed': 9, **style}), p, smooth_normals_like(p, normal))
+    f.grid('hood', p, normal, load, .5)
+    out = unit((path-(0, 1392, -6))*(1, .0, 1)) + (0, .55, 0)
+    return path[3:-3], out[3:-3], np.tile(bone, (n, 1))[3:-3]
+
+
+def neck(f, tile='rib'):
+    """A ribbed roll neck between the hood and her throat."""
+    bone = f.t.weight('upperChest')*.5 + f.t.weight('neck')*.5
+    a = np.linspace(0, TAU, 25)
+    rows = [(1338, 62, 62), (1362, 60, 62), (1384, 57, 60), (1397, 52, 55), (1400, 47, 50), (1392, 43, 45)]
+    p = np.array([np.column_stack([rx*np.sin(a), np.full(25, y)-6*np.cos(a), -12+rz*np.cos(a)]) for y, rx, rz in rows])
+    out = p-np.array([0, 1360, -12.])
+    out[-1] = (0, 1, 0)
+    for i in range(0, 24, 8):
+        cut = p[:, i:i+9]
+        f.grid(tile, cut, out[:, i:i+9], np.broadcast_to(bone, (*cut.shape[:2], len(bone))), .4)
+
+
+def wristband(f, arm, side, at, tile='rib'):
+    """Ribbing that leaves the sleeve and closes on the wrist."""
+    cols = np.linspace(0, arm.p.shape[1]-1, 25)
+    end, out, load = arm.at(np.full(25, at), cols)
+    axis = np.array([side, 0, 0.])
+    centre = end[:-1].mean(0)
+    ring = [end-out*3-axis*9, end-out*1.5-axis*2, centre+(end-centre)*.90+axis*9, centre+(end-centre)*.84+axis*30, centre+(end-centre)*.66+axis*31]
+    f.grid(tile, np.array(ring), np.broadcast_to(out, (5, *out.shape)), np.broadcast_to(load, (5, *load.shape)), .5)
+
+
+def ring_strap(f, arm, at, span, tile='strap', lift=1.5):
+    """A round strap over the folds of a sleeve."""
+    p, n, load = arm.at(np.full(25, at), np.linspace(0, arm.p.shape[1]-1, 25))
+    mid = p[:-1].mean(0)
+    far = np.linalg.norm((p-mid)[:, 1:], axis=1)
+    taut = mid + unit((p-mid)*(0, 1, 1))*np.maximum(far, far.mean()+3)[:, None]
+    f.strip(tile, loop_smooth(taut, 2)+n*lift, unit(loop_smooth(n, 4)), load, span, 12)
+
+
+def belt(f, garment, at, span=37, tile='strap', left='leftBody', right='rightBody', columns=35):
+    """Around both halves at row `at`. Returns where the buckle goes."""
+    l, r = garment.surf(left), garment.surf(right)
+    cols = np.linspace(0, columns-1, 29)
+    a, b = l.at(np.full(29, at), cols), r.at(np.full(29, at), cols)
+    p, n, load = (np.vstack([x, y[-2::-1]]) for x, y in zip(a, b))
+    n = loop_smooth(n, 6)
+    # Taut over every fold it holds down.
+    fold = np.vstack([u.at(np.full(99, at+d), np.linspace(0, columns-1, 99))[0] for u in (l, r) for d in (-1., 0, 1.)])
+    about = lambda q: (np.arctan2(q[:, 0], q[:, 2]-10), np.hypot(q[:, 0], q[:, 2]-10))
+    (g, _), (around, far) = about(p), about(fold)
+    level = loop_smooth(p[:, 1:2], 4)[:, 0]
+    reach = np.array([far[abs((around-e+np.pi) % TAU-np.pi) < .13].max() for e in g])[:, None]
+    reach = loop_smooth(np.maximum(loop_smooth(reach, 2), reach), 1)
+    p = np.column_stack([np.sin(g)*reach[:, 0], level, 10+np.cos(g)*reach[:, 0]])
+    f.strip(tile, p+n*.5, unit(n*(1, .25, 1)), load, span, 8, lift=(-1.5, 2.6, 3.2, 3.2, 2.6, -1.5))
+    return p[0]+(0, 0, 7), load[0]
+
+
+def buckle(t, p, load, metal='8f9088', dark='2b2d2b'):
+    t.case(p, (54, 43, 8), load, metal, METAL, bevel=5)
+    t.case(p+(0, 0, 4), (41, 30, 7), load, dark, bevel=4)
+    t.case(p+(0, 0, 8), (17, 34, 5), load, '9c9d94', METAL, bevel=3)
+
+
+def case_straps(f, leg, cut, heights=((797, 27), (744, 20)), tile='strap', crotch=880.):
+    """Straps that hold the case on her thigh."""
+    for y, span in heights:
+        p, n, load = leg.at((y-cut.hem)/(crotch-cut.hem)*(cut.rows-1), np.arange(leg.p.shape[1]*1.))
+        f.strip(tile, loop_smooth(p, 1)+n*2.2, n, load, span, 12)
+
+
+class FittedCloth:
+    """A `Fitted` tube on its way into the mesh."""
+    def __init__(self, fit):
+        self.fit = fit
+        self.p, self.n, self.w = fit.at(fit.rc)
+
+    def shell(self):
+        edge = [self.fit.at(line)[0] for lines in self.fit.edges for line, _ in lines]
+        import kaia_patterns
+        rim = np.vstack([*edge, self.p[kaia_patterns.rim_of(self.fit.faces)]]) if not edge else np.vstack(edge)
+        return self.p, self.n, rim
+
+    def where(self, paint):
+        """For designs that depend on the place on her body: `paint(x, y, z)` instead of rows and columns."""
+        def read(r, c, mm):
+            key = (r.shape, float(r.flat[0]), float(c.flat[0]), float(r.flat[-1]))
+            if getattr(self, 'key', None) != key:
+                self.key, self.place = key, w.read(self.fit.p, r, c)
+            return paint(*np.moveaxis(self.place, -1, 0))
+        return read
+
+
+def conceal(t, m, layers, shoes=236.):
+    """Leaves out what nobody sees: her body under the clothes and clothes under others.
+
+    `layers` from the innermost to the outermost, each with how far from an edge one can look under it.
+    Nothing below `shoes` is left out."""
+    import kaia_patterns as pat
+    form = t.form
+    t.pos = np.where((t.pos[:, 1] < 245)[:, None] & (form.pos[:, 1:2]*1000 < 245), t.pos, m.p)
+    t.norm = smooth_normals(t.pos, form.tri)
+    shells = [(g.shell(), margin) for g, margin in layers]
+    under = np.zeros(len(t.pos), bool)
+    for (p, n, rim), margin in shells:
+        under |= pat.beneath(t.pos, p, n, rim, margin)
+    under &= form.pos[:, 1]*1000 > shoes
+    t.covered = under[form.tri].all(1)
+    gone = np.ones(len(t.pos), bool)
+    gone[form.tri[~t.covered]] = False
+    t.pos[gone] = form.pos[gone]*1000
+    for i, (g, _) in enumerate(layers):
+        g.gone = np.zeros(len(g.p), bool)
+        for (p, n, rim), margin in shells[i+1:]:
+            g.gone |= pat.beneath(g.p, p, n, rim, margin, 40., 6.)

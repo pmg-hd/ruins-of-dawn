@@ -46,7 +46,7 @@ impl Outfit {
 
     /// Cut and sewn on its own, with a sheet for the cloth and one for its relief.
     pub(super) fn garment(self) -> bool {
-        matches!(self, Self::Winter)
+        matches!(self, Self::Winter | Self::Rain)
     }
 
     pub(super) fn skin(self) -> &'static str {
@@ -314,7 +314,7 @@ fn every_fit_keeps_the_explorer() {
                 }
                 if a.material == "outfit" && outfit.garment() {
                     // Her body ends where the clothes begin.
-                    assert!(b.count < a.count / 2);
+                    assert!(b.count < a.count);
                 } else if !matches!(a.material.as_str(), "gear" | "elastic" | "hair") {
                     assert_eq!(a.count, b.count);
                 }

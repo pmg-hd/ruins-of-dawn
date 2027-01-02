@@ -56,6 +56,8 @@ class DressForm:
 
 # Use millimetres in the pattern. The character file stores metres.
 STYLES = ('sport', 'field', 'winter', 'casual', 'dive', 'track', 'rain')
+# Looks with patterns of their own, see docs/Kaia-wardrobe.md.
+SEWN = {'winter': 'kaia_parka', 'rain': 'kaia_storm'}
 SIDE = ((-1, 'right'), (1, 'left'))
 TAU = 2 * np.pi
 
@@ -955,7 +957,7 @@ def hidden(t, hat):
         elif key == 'gear':
             joint = v['joints'][tri[:, 0], 0]
             mask = joint == f.ids['rightUpperArm']
-            if t.style in ('casual', 'track', 'winter'):
+            if t.style in ('casual', 'track', 'winter', 'rain'):
                 mask |= np.isin(joint, [f.ids['leftLowerArm'], f.ids['rightLowerArm']])
             if t.style in ('winter', 'rain'):
                 # The ski goggles and zipped collar cover the pendant.
@@ -1038,11 +1040,11 @@ def make(style, form, texels, hit, out):
         encode(t, out / 'field.fit')
         kaia_vest.atlas(form, t.swatches, out / 'field.png')
         return
-    if style == 'winter':
-        import kaia_parka
-        look = kaia_parka.sew(t)
-        encode(t, out / 'winter.fit', garment=look)
-        look.canvas.save(out / 'winter_cloth.png', out / 'winter_relief_map.png')
+    if style in SEWN:
+        from importlib import import_module
+        look = import_module(SEWN[style]).sew(t)
+        encode(t, out / (style + '.fit'), garment=look)
+        look.canvas.save(out / (style + '_cloth.png'), out / (style + '_relief_map.png'))
     else:
         shoes(t)
         wrists(t)
