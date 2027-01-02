@@ -275,7 +275,7 @@ class Canvas:
         self.used = np.zeros((size, size), bool)
         self.charts = {}
 
-    def place(self, name, box, shape, paint, low, low_n, fine=None, fine_n=None, hollow=None, margin=3):
+    def place(self, name, box, shape, paint, low, low_n, fine=None, fine_n=None, hollow=None, margin=3, dust=1.):
         """`paint(r, c, mm)` gives colour, material alpha, kind and height in mm at rows and columns."""
         x0, y0, w, h = box
         rows, cols = shape
@@ -299,7 +299,7 @@ class Canvas:
         if hollow is not None:
             # Dust and worn edges: dark in the folds, light on the ridges.
             k = read(hollow, ri*(len(hollow)-1)/(rows-1), ci*(hollow.shape[1]-1)/(cols-1), 1)
-            colour = colour*(1 - .24*s(-.3, 4.5, k) + .10*s(.3, -3.5, k))[..., None]
+            colour = colour*(1 + dust*(.10*s(.3, -3.5, k) - .24*s(-.3, 4.5, k)))[..., None]
         sel = np.s_[y0-m:y0+h+m, x0-m:x0+w+m]
         assert not self.used[sel].any() and y0 >= m and x0 >= m and y0+h+m <= self.size and x0+w+m <= self.size, name
         self.used[sel] = True

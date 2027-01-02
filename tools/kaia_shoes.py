@@ -42,7 +42,7 @@ def joints(t, name, p):
 class Runner:
     """A running shoe: knitted mesh with welded overlays on a thick foam sole."""
     knit, cover, accent, foam, rubber, lace = '69734c', '353b2a', 'c3cc8a', 'eee8da', '2c2f26', 'e9e4d6'
-    lining = '2b2f24'
+    lining, bold = '2b2f24', 1.    # and how broad its mark is
     rows = 11
 
     def base(self, z):
@@ -103,7 +103,7 @@ class Runner:
         """A wave that rises from the heel to the laces, with a thinner one under it."""
         rise = 44+30*s(-52, 26, z)+3.5*np.sin(z*.06)
         for off, half in ((0., 2.9*s(-50, -8, z)+.7), (-8.5, 1.9*s(-46, -6, z)*s(44, 10, z)+.2)):
-            on = s(-.3, .5, np.minimum.reduce([half-abs(y-rise-off), z+46, 32-z, abs(u)-15]))*(tongue < 0)
+            on = s(-.3, .5, np.minimum.reduce([self.bold*half-abs(y-rise-self.bold*off), z+46, 32-z, abs(u)-15]))*(tongue < 0)
             mix(colour, self.accent, on)
             height += .7*on
 
@@ -129,6 +129,25 @@ class Runner:
         height += grip*(1.5*lug*s(1.25, 1.1, r)+1.2*s(1.1, 1.25, r)*np.sign(np.sin(a*TAU/16)*np.sin(r*TAU*2.6)))
         colour *= (1-.16*s(.06, 0, r))[..., None]
         return colour, np.full(r.shape, WAX, 'u1'), np.full(r.shape, HIDE, 'u1'), height
+
+
+class Trainer(Runner):
+    """A heavier trainer of ivory leather, with grey overlays, a broad wave and a tab at the heel."""
+    knit, cover, accent, foam, rubber, lace = 'f1ebdd', 'c9ced2', '2f4a78', 'f4efe3', '2a3f63', 'f6f2e8'
+    lining, bold = '2a3f63', 1.5
+
+    def base(self, z):
+        return super().base(z)+2.
+
+    def flare(self, z):
+        return super().flare(z)+1.2
+
+    def mark(self, colour, height, u, y, z, tongue):
+        """The same wave, broader, and a tab at the heel."""
+        super().mark(colour, height, u, y, z, tongue)
+        tab = s(-.4, .5, np.minimum(13-abs(u), y-60))*(z < -60)
+        mix(colour, self.accent, tab)
+        height += .8*tab
 
 
 class Canvas(Runner):
@@ -364,19 +383,48 @@ def leg_rows(f, side, heights, lift=0., n=32):
     return rows, load
 
 
+def barefoot(t, high=318.):
+    """Takes off the boots of the scan, and the legs up to `high`: to call after `conceal`."""
+    t.covered |= (t.pos[t.form.tri, 1].max(1) < high) & (t.form.arm[t.form.tri].max(1) < .3)
+
+
+def cuffs(f, tile, leg, side, name, heights, lift=(-2., 2.6, 4.2, 4.2, 2.6, -.5), n=32):
+    """Ribbing from the hem of a trouser leg down to the last of `heights`, close around the ankle."""
+    t = f.t
+    hem, _, load = leg.at(np.zeros(leg.p.shape[1]-1), np.arange(leg.p.shape[1]-1))
+    ring, _ = leg_rows(f, side, heights, n=n)
+    flat = unit((ring-ring.mean(1, keepdims=True))*(1, 0, 1))
+    p = ring+flat*np.array(lift)[:, None, None]
+    # It starts on the hem itself: the nearest point all around.
+    centre = hem.mean(0)
+    angle = np.unwrap(np.arctan2(hem[:, 0]-centre[0], hem[:, 2]-centre[2]))
+    order = np.argsort(angle % TAU)
+    read = lambda v: np.stack([np.interp(np.arctan2(flat[0, :, 0], flat[0, :, 2]) % TAU, (angle % TAU)[order], v[order, i], period=TAU)
+                               for i in range(v.shape[1])], 1)
+    edge, own = read(hem), read(load)
+    p = np.concatenate([[edge+(0, 9., 0)-flat[0]*4, edge-flat[0]*1.2-(0, 1., 0)], p])
+    flat = np.concatenate([flat[:1], flat[:1], flat])
+    way = s(edge[:, 1].mean(), heights[0]-8, p[..., 1])[..., None]
+    weights = own*(1-way)+joints(t, name, p)*way
+    r = np.concatenate([[0, .25], np.linspace(.6, 3.9, len(heights)-1), [4.]])
+    for c in range(0, n, 8):
+        sel = slice(c, c+9)
+        f.grid(tile, p[:, sel], flat[:, sel], weights[:, sel], .45, r=r)
+
+
 def shins(f, low, high=318.):
     """Her legs from `high`, which the clothes hide, down to `low`, in place of the boots of the scan: to call after `conceal`."""
     t = f.t
-    y = t.pos[t.form.tri, 1]
     found = []
     for side, name in SIDE:
-        ys = np.concatenate([np.arange(low, 262, 14.), np.linspace(262, high, max(4, int((high-262)/15)+1))])
-        p, load = leg_rows(f, side, ys, lambda y: -18.*s(high-58, high-30, y)*(high > 400))
+        # Closer together at the knee, where they bend.
+        ys = np.concatenate([np.arange(low, 262, 18.), np.arange(262, min(high, 500), 26.), np.arange(500, min(high, 640), 15.), np.arange(640, high, 27.), [high]])
+        p, load = leg_rows(f, side, ys, lambda y: -18.*s(high-58, high-30, y)*(high > 400), n=24)
         below = s(300, 170, p[..., 1])[..., None]
         load = load*(1-below)+joints(t, name, p)*below
         load = np.where(load < .004, 0, load)
         found.append((side, p[:, :-1], (load/load.sum(-1, keepdims=True))[:, :-1]))
-    t.covered |= (y.max(1) < high) & (t.form.arm[t.form.tri].max(1) < .3)
+    barefoot(t, high)
     for side, p, load in found:
         t.grid(p, load, k.FAIR, SKIN, outward=p-p.mean(1, keepdims=True), width=.5)
 

@@ -247,9 +247,9 @@ def noise(x, y, seed=0):
     return (np.sin(x*.031+seed)*np.sin(y*.043+seed*2.1) + .6*np.sin(x*.083-y*.061+seed*.7) + .4*np.sin(x*.017+y*.134+seed*1.3))/2
 
 
-def paint_cloth(base, seams, kind=CLOTH, areas=(), alpha=TWILL, seed=0., thread=THREAD, relief=None):
+def paint_cloth(base, seams, kind=CLOTH, areas=(), alpha=TWILL, seed=0., thread=THREAD, relief=None, shade=0.):
     """Dye with seams. Each seam: (distance function, position along, options), all in rows and columns.
-    `relief` adds its own height, in millimetres."""
+    `relief` adds its own height, in millimetres, and `shade` darkens the bottom of it."""
     def paint(r, c, mm):
         x, y = c*mm[0].mean(), r*mm[1].mean()
         colour = np.tile(k.rgb(base).astype('f8'), (*r.shape, 1))
@@ -260,7 +260,7 @@ def paint_cloth(base, seams, kind=CLOTH, areas=(), alpha=TWILL, seed=0., thread=
             colour += (k.rgb(code)-colour)*f[..., None]
             if kind_ is not None:
                 threads[f > .5], material[f > .5] = kind_, alpha_
-        colour *= (1 + .02*noise(x, y, seed))[..., None]
+        colour *= (1 + .02*noise(x, y, seed) - shade*s(.15, -1.3, height))[..., None]
         for i, (d, along, o) in enumerate(seams):
             dist = d(r, c, mm)
             path = along(r, c, mm)
@@ -275,6 +275,51 @@ def paint_cloth(base, seams, kind=CLOTH, areas=(), alpha=TWILL, seed=0., thread=
     return paint
 
 
+def creases(strokes, around=None):
+    """Relief of soft folds: (row, column, length, angle, width, height, bend) in cells, millimetres and degrees from the horizontal.
+    `around`: how many columns close the piece."""
+    def relief(r, c, mm):
+        out = np.zeros(r.shape)
+        for row_, col_, size, angle, wide, high, bend in strokes:
+            dc = c-col_
+            if around:
+                dc = (dc+around/2) % around-around/2
+            x, y = dc*mm[0], (r-row_)*mm[1]
+            a = np.radians(angle)
+            u, v = (x*np.cos(a)+y*np.sin(a))/size, -x*np.sin(a)+y*np.cos(a)
+            near = abs(u) < 1
+            v = v[near]-bend*u[near]**2
+            # A ridge that fades towards both ends, with a hollow on its lower side.
+            fade = (1-u[near]**2)**2
+            wide_ = wide*(.55+.45*fade)
+            out[near] += high*fade*(np.exp(-(v/wide_)**2)-.55*np.exp(-((v+1.7*wide_)/wide_)**2))
+        return out
+    return relief
+
+
+def stacked(around, size=15., deep=3.4, rows=7, seed=8):
+    """Strokes for `creases`: folds that pile up over a cuff at row 0, short arcs that answer each other around the leg.
+    `size`: millimetres from one row to the next."""
+    rng = np.random.default_rng(seed)
+    out = []
+    for i in range(rows):
+        fade = (1-i/(rows+1))**.8
+        for j in range(4):
+            out.append((i*size/15+rng.uniform(-.25, .25), (j+.5*(i % 2))*around/4+rng.uniform(-1.2, 1.2), rng.uniform(38, 58)*(.6+.4*fade),
+                        rng.uniform(-13, 13), rng.uniform(5.5, 8.5), deep*fade, rng.uniform(4, 11)))
+    return out
+
+
+def bends(knee, crotch, around, deep=1.):
+    """Strokes for `creases`: short arcs behind her knee, at row `knee`, and what pulls from the crotch up to the hip."""
+    k_ = around/28
+    hollow = ((-3.2, 15., 46, 9, -7), (-1.9, 17.5, 52, -7, -6), (-.5, 14.5, 55, 4, 5), (.9, 17., 46, -10, 7), (-4.6, 17., 38, -14, -6),
+              (-1.3, 24.5, 34, 24, 4), (.3, 7.5, 32, -24, 4))
+    front = ((-1.8, 2.2, 56, 30, 7., 2.6, 5), (-4., 2.8, 64, 42, 8., 2.3, 6), (-.4, 3.8, 44, 15, 6., 2., 3))
+    return ([(knee+r, c*k_, size, tilt, 7., 2.9*deep, bend) for r, c, size, tilt, bend in hollow] +
+            [(crotch+r, c*k_, size, tilt, wide, high*deep, bend) for r, c, size, tilt, wide, high, bend in front])
+
+
 def row(at, **o):
     return (lambda r, c, mm: (r-at)*mm[1], lambda r, c, mm: c*mm[0].mean(), o)
 
@@ -283,11 +328,12 @@ def col(at, **o):
     return (lambda r, c, mm: (c-at)*mm[0], lambda r, c, mm: r*mm[1].mean(), o)
 
 
-def put(f, name, garment, box, paint, thin=()):
-    """Cuts a chart. Every second row in the ranges `thin` is left out of the mesh."""
+def put(f, name, garment, box, paint, thin=(), dust=1.):
+    """Cuts a chart. Every second row in the ranges `thin` is left out of the mesh.
+    `dust`: how dark the folds are. Little of it on light cloth, where it reads as dirt."""
     low, fine = garment.low.charts[name], garment.fine.charts[name]
     f.canvas.place(name, box, low.shape, paint, garment.p[low], garment.n[low], garment.q[fine], garment.fine_n[fine],
-                   garment.hollow[fine])
+                   garment.hollow[fine], dust=dust)
     # Straight stretches need fewer rows: the relief still has every fold.
     keep = np.ones(len(low), bool)
     for a, b in thin:
@@ -394,6 +440,16 @@ def band(base, sewn=True, thread=THREAD, kind=CLOTH, alpha=TWILL, inset=4.):
     return paint
 
 
+def zipper(tape, thread, metal='d8dce0'):
+    """One side of an open zip: the tape and its teeth along the edge."""
+    def paint(x, y, a, b):
+        colour, alpha, kind, height = band(tape, thread=thread, kind=NYLON, inset=5.)(x, y, a, b)
+        teeth = s(b-4.2, b-3.4, y)*s(-.3, .3, np.cos(x*TAU/3.4))
+        colour += (k.rgb(metal)-colour)*teeth[..., None]
+        return colour, np.where(teeth > .5, WAX, alpha).astype('u1'), kind, height+.9*teeth
+    return paint
+
+
 def webbing(base='2f322f'):
     def paint(x, y, a, b):
         colour = np.tile(k.rgb(base).astype('f8'), (*x.shape, 1))
@@ -440,12 +496,14 @@ def ribbed(base, pitch=5.2, stripe=None):
 
 
 # ---------- Parts that several looks share ----------
-def hood(f, box, base, size=1., over=None, **style):
-    """Lies open on the shoulders. Returns the path of its edge, the way out from it and the weights there."""
+def hood(f, box, base, size=1., over=None, start=.27, lining=None, **style):
+    """Lies open on the shoulders. Returns the path of its edge, the way out from it and the weights there.
+    On an open jacket it has a `lining` of its own colour, which goes down to the `neckline`, and starts
+    at the angle `start` from the middle of her chest."""
     t = f.t
     bone = t.weight('upperChest')
     n = 47
-    a = np.linspace(.27, TAU-.27, n)
+    a = np.linspace(start, TAU-start, n)
     back = s(.25, -.9, np.cos(a))
     path = np.column_stack([112*np.sin(a), 1389 - 52*np.cos(a) - 26*s(-.5, -1, np.cos(a)) + 4*np.sin(a*3) + 11*np.exp(-((np.cos(a)-.45)/.3)**2),
                             -6 + np.where(np.cos(a) > 0, 103, 128)*np.cos(a)])
@@ -454,6 +512,9 @@ def hood(f, box, base, size=1., over=None, **style):
     rows = []
     for i, (dx, dy, dz) in enumerate(profile):
         row_ = path*(dx, 1, dz)
+        if lining and i > 3:
+            # In front it is no more than a narrow band beside the opening.
+            row_ += path*(1.05-dx, 0, 1.05-dz)*s(-.1, .75, np.cos(a))[:, None]
         dy *= size
         fold = np.sin(a*9+i*.9)*2.2 + np.sin(a*5.3-i*1.3)*2.6
         row_[:, 1] += dy*(.16+.95*back) + fold*.5
@@ -463,22 +524,42 @@ def hood(f, box, base, size=1., over=None, **style):
     if over is not None:
         # It lies on the shoulders, not in them.
         body = w.Body(over.q, over.fine_n, 5.)
+        room = 9 if lining else 5          # the ends of a zip go under an open hood
         for _ in range(12):
             flat = p.reshape(-1, 3)
             d, i = body.tree.query(flat)
             gap = ((flat-body.p[i])*body.n[i]).sum(1)
-            push = np.where((gap < 5) & (d < 60), 5-gap, 0)
+            push = np.where((gap < room) & (d < 60), room-gap, 0)
             p = (flat + body.n[i]*(push*.6)[:, None]).reshape(p.shape)
             p[:, 1:-1] += ((p[:, :-2]+p[:, 2:])/2 - p[:, 1:-1])*.25
         path = path + (p[0]-rows[0])
     centre = np.array([0, 1345, -8.])
     normal = unit(p-centre)
     load = np.broadcast_to(bone, (*p.shape[:2], len(bone)))
+    if lining:
+        low, own = neckline(over, 9)
+        d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(low, axis=0), axis=1))])
+        at = np.linspace(d[-1], 0, n)
+        low, own = (np.stack([np.interp(at, d, v[:, j]) for j in range(v.shape[1])], 1) for v in (low, own))
+        # The strands of the hem come after the bones.
+        load = np.pad(load, ((0, 0), (0, 0), (0, own.shape[1]-len(bone))))
+        # It rolls over the edge of the yoke and lies on it: the jacket never shows through.
+        out = unit((low-(0, 0, -8.))*(1, 0, 1))
+        for i, e in enumerate((0, .45)):
+            p[i] = low*(1-e)+p[2]*e-out*4*(1-e)+(0, 4+5*e, 0)
+            load[i] = own*(1-e)+load[2]*e
+        for _ in range(20):
+            flat = p[1:3].reshape(-1, 3)
+            j = body.tree.query(flat)[1]
+            gap = ((flat-body.p[j])*body.n[j]).sum(1)
+            p[1:3] += (body.n[j]*np.maximum(0, 9-gap)[:, None]*.5).reshape(2, n, 3)
+        style['areas'] = [(lambda r, c, mm: s(1.9, 1.75, r), lining, CLOTH, TWILL)]
     seams = [col(23., stitch=(4., 8.)), col(14., stitch=(3.5,)), col(32., stitch=(3.5,)), row(6.6, stitch=(3.5, 8.), groove=.7)]
     f.canvas.place('hood', box, p.shape[:2], paint_cloth(base, seams, **{'seed': 9, **style}), p, smooth_normals_like(p, normal))
     f.grid('hood', p, normal, load, .5)
     out = unit((path-(0, 1392, -6))*(1, .0, 1)) + (0, .55, 0)
-    return path[3:-3], out[3:-3], np.tile(bone, (n, 1))[3:-3]
+    whole_ = slice(None) if lining else slice(3, -3)
+    return path[whole_], out[whole_], np.tile(bone, (n, 1))[whole_]
 
 
 def neck(f, tile='rib'):
@@ -494,14 +575,24 @@ def neck(f, tile='rib'):
         f.grid(tile, cut, out[:, i:i+9], np.broadcast_to(bone, (*cut.shape[:2], len(bone))), .4)
 
 
-def wristband(f, arm, side, at, tile='rib'):
-    """Ribbing that leaves the sleeve and closes on the wrist."""
+def wristband(f, arm, side, at, tile='rib', forearm=None):
+    """Ribbing that leaves the sleeve and closes on the wrist, or on the forearm at the distance `forearm` from her middle."""
     cols = np.linspace(0, arm.p.shape[1]-1, 25)
     end, out, load = arm.at(np.full(25, at), cols)
     axis = np.array([side, 0, 0.])
     centre = end[:-1].mean(0)
-    ring = [end-out*3-axis*9, end-out*1.5-axis*2, centre+(end-centre)*.90+axis*9, centre+(end-centre)*.84+axis*30, centre+(end-centre)*.66+axis*31]
-    f.grid(tile, np.array(ring), np.broadcast_to(out, (5, *out.shape)), np.broadcast_to(load, (5, *load.shape)), .5)
+    if forearm is None:
+        ring = [end-out*3-axis*9, end-out*1.5-axis*2, centre+(end-centre)*.90+axis*9, centre+(end-centre)*.84+axis*30, centre+(end-centre)*.66+axis*31]
+    else:
+        t = f.t
+        skin = t.pos[(abs(t.pos[:, 0]*side-forearm) < 12) & (t.form.arm > .8)]
+        middle = np.array([side*forearm, *(skin[:, 1:].min(0)+skin[:, 1:].max(0))/2])
+        d = unit((end-centre)*(0, 1, 1))
+        grip = middle+d*((skin-middle) @ d.T).max(0)[:, None]
+        far = forearm-abs(centre[0])
+        ring = [end-out*3-axis*9, end-out*1.2-axis*1, end*.45+(grip+d*6-axis*far)*.55+axis*far*.22, grip+d*4.5-axis*far*.35, grip+d*3.5-axis*2, grip+d*2.5, grip-d*3.]
+    n = len(ring)
+    f.grid(tile, np.array(ring), np.broadcast_to(out, (n, *out.shape)), np.broadcast_to(load, (n, *load.shape)), .5)
 
 
 def ring_strap(f, arm, at, span, tile='strap', lift=1.5):

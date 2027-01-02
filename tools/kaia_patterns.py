@@ -645,6 +645,13 @@ def fall_suit(m, legs, cut, steps=160):
     return c, load, relieve(c, p, 3.), low
 
 
+def ironed(sheet, p, times=22):
+    """Presses the jacket beside her chest and under her arms, where the drape crumples and every dent would show. `p` in the bind pose."""
+    x, y, z = sheet.p.T
+    soft = s(1150, 1180, y)*s(1310, 1280, y)*s(215, 185, abs(x))*np.maximum(s(0, 30, z), s(70, 100, abs(x)))
+    return p + (w.average(sheet, p, times, .5)-p)*soft[:, None]
+
+
 def relieve(sheet, p, limit=5.):
     """Fills sharp dents, where the cloth buckled into a hole instead of a fold."""
     for _ in range(4):

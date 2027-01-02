@@ -10,7 +10,7 @@ These nine sheets describe eight playable outfits for the adult explorer. The [e
 | [Casual](casual.png) | Olive jacket, white shirt, rolled denim, watch and canvas shoes | Seated pose, hip bend and holster clearance |
 | [Dive](dive.png) | One-piece royal blue neoprene with sky blue raglan sleeves and sides, charcoal at the waist and back, standing collar, front zip, high boots, gloves and a dive computer. In the game it has a slim belt and a marine case for each sidearm | Swim kick, dive, wall exit, reflected silhouette and drying in sunlight |
 | [Reef](reef.png) | Two-piece of the same neoprene: zipped racer top with a wide underband, and full briefs with a belt. It shares boots, gloves and computer with Dive | Stride, slide and hang: no gap at the legs, armholes smooth with the arms up |
-| [Tracksuit](tracksuit.png) | Open ivory and navy hooded jacket, blue training top, striped joggers and trainers. In the game it has a ribbed stand collar and no hood or waist pouch | Pull-ups, arm swings, boxing guard and a deep crouch |
+| [Tracksuit](tracksuit.png) | Open ivory and navy hooded jacket, blue training top, striped joggers gathered at ribbed cuffs, white socks and trainers. In the game it has no waist pouch | Pull-ups, arm swings, boxing guard and a deep crouch |
 | [Heavy rain](rain.png) | Red and orange waterproof shell, charcoal trousers, gloves, sealed pouches and boots | Hood under the ponytail, shoulder aim, bent knees, runoff on seams and the wet silhouette against dark foliage |
 
 ## Trying them in the game
