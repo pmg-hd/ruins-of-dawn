@@ -86,7 +86,15 @@ cargo test --locked --lib -- character:: anim:: world::water::
 
 [The outfit builder](../../tools/kaia_outfit.py) welds texture seams before a topology-preserving reduction. It checks the openings and connectivity before unwrapping, then transfers colour from the original 8K atlas. The animated head, hands and eyes replace the corresponding regions of the static sculpt. [The face step](../../tools/kaia_face.py) brings the head to the two head sheets: it reshapes the jaw, eyes, nose and ears, sets the closed lids, the mouths and the brows of every expression, paints the features again and combs the hairline around her ears and her nape. [The hair builder](../../tools/kaia_hair.py) generates the strands and binds them to their own chains. The clips, including the toe contact during the spinning kick, are authored in [build_anims.py](../../tools/build_anims.py).
 
-The [launcher portrait](../icon_kaia.png) is a transparent 1536 × 1536 render of the smiling rig. Run `python tools/build_icon.py target/icons.png` to rebuild the Windows and Android icons and preview the crops. The smallest sizes and the Android monochrome icon retain the star.
+The [launcher portrait](../icon_kaia.png) is a transparent 1536 × 1536 render of the smiling rig in the field vest, her first outfit. Render it again after a change to her face, then rebuild the Windows and Android icons and preview the crops in `target/icons.png`:
+
+```powershell
+$env:KAIA_ICON = 'art/icon_kaia.png'
+cargo test --locked --lib photo_icon -- --ignored
+python tools/build_icon.py target/icons.png
+```
+
+The smallest sizes and the Android monochrome icon retain the star.
 
 ### Reviewing the result
 

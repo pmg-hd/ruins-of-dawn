@@ -18,7 +18,7 @@ struct Look {
 
 fn look(part: &str) -> Look {
     let m = Material::default();
-    let hair = Material { shading: Shading::Hair, color: vec4(1.06, 1.045, 1.0, 1.0), shade: vec3(0.95, 0.83, 0.71), outline_color: vec3(0.42, 0.24, 0.1), ..m.clone() };
+    let hair = Material { shading: Shading::Hair, color: vec4(1.06, 1.025, 0.95, 1.0), shade: vec3(0.95, 0.83, 0.71), outline_color: vec3(0.42, 0.24, 0.1), ..m.clone() };
     let eye = Material { shading: Shading::Eye, shade: vec3(0.8, 0.82, 0.92), ..m.clone() };
     let line = Material { shading: Shading::Eye, alpha: Alpha::Blend, double_sided: true, ..m.clone() };
     let cloth = Material { shading: Shading::Outfit, shade: vec3(0.89, 0.71, 0.67), outline: LINE, outline_color: UMBER, ..m.clone() };

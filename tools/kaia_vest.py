@@ -118,6 +118,8 @@ def dye(attrs, source):
     out[:, :3] += (tone - out[:, :3]) * clean[:, None]
     out[cloth & (y > 1090), 3] = SKIN
     low = np.where(z > 0, neckline(x), 1352 + .012*x**2)
+    # In the opening of the vest the paint ends under the piping of the sewn front.
+    low = np.where((z > 0) & (abs(x) < 58), np.minimum(low, 1331 + .45*np.maximum(abs(x)-36, 0)), low)
     cover = (torso * s(TOP_HEM-.8, TOP_HEM+.8, y) * s(.8, -.8, y-low) * s(.8, -.8, abs(x)-armhole(y)))
     rib = .985 + .015*np.sin(x*1.9)
     colour = k.rgb(COTTON) * rib[:, None]
@@ -566,7 +568,10 @@ def sew(t):
     drape = np.array([base + away*(a*reach)[:, None] + up*h for a, h in rows])
     t.grid(drape, np.broadcast_to(wt, (len(rows), *wt.shape)), FACING, TWILL, False,
            np.broadcast_to(up, drape.shape), width=.5)
-    t.grid(drape[::-1] - up*1., np.broadcast_to(wt, (len(rows), *wt.shape)), LINING, TWILL, False,
+    # The lining lies under the cloth on both sides of the fold.
+    a, h = np.gradient(np.array(rows, float), axis=0).T[..., None, None]
+    under = unit(h*away - a*up)
+    t.grid(drape + under*1.6, np.broadcast_to(wt, (len(rows), *wt.shape)), LINING, TWILL, False,
            np.broadcast_to(-up, drape.shape), width=0)
     for e in (0, -1):
         t.cord(drape[2:, e], 1.5, wt[e], PIPING, TWILL, n=5)

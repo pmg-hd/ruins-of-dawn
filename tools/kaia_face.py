@@ -24,7 +24,7 @@ HEAD = 'face', 'mouth', 'eye_white', 'iris', 'eyeline', 'eye_light', 'lash', 'br
 # Half the width of her face from the front at each height: as shipped, and as drawn.
 WIDE = (1437, 9), (1444, 27), (1450, 38), (1458, 50), (1466, 58.5), (1475, 66), (1487, 72.5), (1500, 78), (1512, 82), (1528, 86), (1546, 89)
 SLIM = (1430, 6), (1439, 24), (1448, 38.5), (1457, 48.2), (1466, 54.3), (1475, 59.4), (1487, 64.5), (1500, 69.4), (1512, 73.1), (1530, 79), (1548, 84)
-IRIS = 39.2         # the middle of an iris, from the middle of the face
+IRIS = 40.0         # the middle of an iris, from the middle of the face
 LIGHT = 6.3, 7.0    # the light in it, from there: to her right and up
 # The line from her forehead to the tip of her nose, and how much further forward it lies than in the model.
 BRIDGE = (1498.7, 0), (1502.5, 2.8), (1506.2, 4.7), (1509.9, 5.8), (1513.7, 6.2), (1521.1, 4.9), (1528.6, 4.1), (1537.9, 5.2), (1547.3, 5.2), (1556.6, 5.4), (1565.9, 4.1), (1592, 0)
@@ -35,10 +35,11 @@ MM = 1.867          # of hers for one on the head sheets
 # Mouths on the sheets, in their millimetres from the closed line: half the width, the corners, and the middle of both lips.
 MOUTHS = {
     'mouth_joy': (10., 2., 1.3, -8.6), 'mouth_surprised': (8.3, -2.6, 2.2, -10.4), 'mouth_o': (6.6, -2.2, 1.5, -7.4),
-    'mouth_a': (8.2, .2, 1.5, -9.), 'mouth_angry': (7.4, -.7, .1, .1), 'mouth_sorrow': (7.3, -1., .2, .2), 'mouth_fun': (10., 1.9, -.4, -.4)}
+    'mouth_a': (8.0, -1.9, 1.7, -9.), 'mouth_angry': (7.4, -.7, .1, .1), 'mouth_sorrow': (7.3, -1., .2, .2), 'mouth_fun': (10., 1.9, -.4, -.4)}
 # How far each brow moves at its inner and its outer end.
 BROWS = {
-    'brow_angry': (-4.5, -.7), 'brow_sorrow': (2.2, -3.8), 'brow_surprised': (3.5, 3.4), 'brow_joy': (1.4, .7), 'brow_fun': (1.5, 1.3)}
+    'brow_angry': (-5.1, .5), 'brow_sorrow': (2.9, -4.4), 'brow_surprised': (3.5, 3.4), 'brow_joy': (1.4, .7), 'brow_fun': (1.5, 1.3)}
+FLAT = {'brow_angry': 1.9, 'brow_sorrow': 1.0}      # and how much its arch sinks
 MORPH = np.dtype([('id', '<u4'), ('pos', '<f4', 3), ('nrm', '<f4', 3)])
 LAYER = 24      # pixels per millimetre of the sheets the features are drawn on
 
@@ -139,6 +140,10 @@ class Head:
         new[ids] = refine(shape(old[ids])+calm(old[ids]), lid[ids])
         brow = np.unique(self.parts['brow'])
         new[brow] += (0, 3.2, 1.2)
+        # A strip of white shows between each iris and her nose.
+        for part in ('iris', 'eye_light'):
+            eye = np.unique(self.parts[part])
+            new[eye, 0] += .8*np.sign(new[eye, 0])
         # Closed lips leave no gap.
         lips = np.unique(self.parts['face'])
         lips = lips[abs(v['uv'][lips, 1]-.7569) < .0007]
@@ -215,10 +220,10 @@ class Head:
                 continue
             move = self.take(name)
             was = p[:, :2]+move[:, :2]
-            t = was[rim, 0]/abs(was[rim, 0]).max()
-            side = abs(t)
-            arch = np.where(upper, (1-side**2)**.8, (1-side**2.4)**.75)
-            goal = np.column_stack([t*half*MM, line+MM*(corner+(np.where(upper, high, low)-corner)*arch)])
+            # Round at the corners, where most of the points are.
+            t = p[rim, 0]/abs(p[rim, 0]).max()*np.pi/2
+            arch = np.where(upper, np.cos(t)**.9, np.cos(t)**.8)
+            goal = np.column_stack([np.sin(t)*half*MM, line+MM*(corner+(np.where(upper, high, low)-corner)*arch)])
             # The jaw opens with the lower lip.
             shift = np.zeros_like(chin)
             shift[:, 1] = -MM*.27*(-low-1)*np.array([1, 1, 1, .8, 1, .8])
@@ -231,8 +236,11 @@ class Head:
             shown = (p+move)[tongue]
             least, most = shown[:, 1].min(), shown[:, 1].max()
             floor, tip = line+MM*low-3, line+MM*(low+.55*(high-low))
-            move[tongue, 0] -= .26*shown[:, 0]
-            move[tongue, 1] = floor+(shown[:, 1]-least)*(tip-floor)/(most-least)-p[tongue, 1]
+            # A round mound: it falls to the sides, and its middle comes to the lip.
+            fall = np.minimum(abs(p[tongue, 0])/14.5, 1)**2
+            move[tongue, 0] -= .12*shown[:, 0]
+            move[tongue, 1] = floor+(shown[:, 1]-least)*(tip-floor)/(most-least)*(1-.85*fall)-p[tongue, 1]
+            move[tongue, 2] += 5*(1-fall)
             self.give(name, move)
         skin = p[self.parts['face']]
         skin = skin[(skin[..., 2] > 20).all(1) & (skin[..., 1] > 1520).all(1)]
@@ -247,7 +255,7 @@ class Head:
             else:
                 inner, outer = np.where(x < 0, -.9, 1.6), np.where(x < 0, .2, 1.3)
             move = np.zeros_like(p)
-            dy = MM*(inner+(outer-inner)*out)
+            dy = MM*(inner+(outer-inner)*out-FLAT.get(name, 0)*4*np.clip(out*(1-out), 0, 1))
             move[brow, 1] = dy
             move[brow, 2] = top(skin, x, y+dy)-ground
             if not ends:
@@ -492,8 +500,10 @@ def brows(head, out):
     top = smooth([(18.0, 1559.4), (23, 1562.3), (31, 1565.2), (41, 1566.9), (53, 1566.0), (67, 1562.4)])
     low = smooth([(67, 1562.0), (53, 1563.9), (41, 1564.3), (31, 1561.1), (23, 1557.9), (16.9, 1555.7)])
     b.fill(np.vstack([top, low]))
-    # A lighter middle on the inner half, inside a dark contour.
-    b.fill(np.vstack([top[2:44]+(0, -.9), (low+(0, .8))[-44:-2]]), '97714a', 1., .25)
+    # A lighter middle that runs out towards the temple, inside a dark contour.
+    a, c = top[2:58]+(0, -.9), low[::-1][2:58]+(0, .8)
+    thin = np.linspace(0, 1, len(a))[:, None]**2
+    b.fill(np.vstack([a+(c-a)*.5*thin, (c+(a-c)*.5*thin)[::-1]]), '8d6843', 1., .3)
     place, used = head.bake('brow', 1024, 256)
     col, ink = b.at(np.where(used[..., None], place, 0))
     save(out/'brow.png', col, ink*used)
@@ -517,8 +527,11 @@ def eyes(head, out):
     c = lower+(upper-lower)*s(step-1.1, step+1.1, y)[..., None]
     for turn, wide in ((-.62, .20), (.18, .26), (.86, .15)):
         c = blend(c, '96ab50', .30*s(wide, wide*.35, abs(np.arctan2(x/a, -y/b)-turn))*s(.3, .5, r)*s(.95, .75, r))
-    pupil = np.hypot(x/3.1, (y-1.3)/5.2)
+    # The pupil is slender above and below.
+    pupil = (abs(x/3.05)**1.85+abs((y-1.3)/5.4)**1.85)**(1/1.85)
     c = c+(ramp(y, (-4, '34371f'), (4, '1b2013'))-c)*s(1.12, .9, pupil)[..., None]
+    # A dull second light across from the clear one.
+    c = blend(c, '9db587', .34*s(1.25, .5, np.hypot((x-5.6)/1.7, (y-8.4)/2.1)))
     c = c+(ramp(y, (-15, '4a4422'), (-8, '2a2e18'))-c)*s(.865, .925, r)[..., None]
     save(out/'iris.png', c, s(1.012, .985, r))
 
@@ -535,7 +548,7 @@ def eyes(head, out):
     c = np.broadcast_to(rgb('fbf5f2'), (*u.shape, 3)).astype(float)
     c = blend(c, 'd3c9cc', s(4.6, 3.8, lid-h))
     # It melts into the skin at the nose.
-    c = blend(c, 'f3d6c2', s(24.6, 21.4, u)*.8)
+    c = blend(c, 'fbdccb', s(29.4, 25.4, u)*.85)
     save(out/'eye_white.png', c)
 
 
@@ -569,8 +582,8 @@ def face(head, source, out):
     front = s(30, 60, place[..., 2])
     x, y = abs(place[..., 0]), place[..., 1]
     blush = np.hypot((x-52)/16, (y-1500+.12*(x-52))/10)
-    c = blend(c, 'fba78f', .16*np.exp(-blush**2*1.1)*front)
-    c = blend(c, 'fbb49a', .10*np.exp(-(x/9)**2-((y-1491)/8)**2)*front)
+    c = blend(c, 'fba78f', .125*np.exp(-blush**2*1.1)*front)
+    c = blend(c, 'fbb49a', .08*np.exp(-(x/9)**2-((y-1491)/8)**2)*front)
     # Two dashes on both sides of the seam between the lips, faint where they meet.
     seam = y-curve(x, (0, 1466.2), (8, 1466.6), (12.6, 1467.0), (14.4, 1467.2))
     thick = curve(x, (0, .5), (3, .9), (9, 1.05), (12.6, .6), (14.8, .15))
@@ -578,7 +591,9 @@ def face(head, source, out):
     c = c+(ramp(x, (4, '9c6c59'), (13, '7f5644'))-c)*(line*(.3+.62*s(1.8, 3.6, x)))[..., None]
     d = Sheet(u=(-30, 80), y=(1440, 1570), colour='c98a78')
     # A little warmth over the inner end of the lid.
-    d.fill([(20, 1543), (25, 1547.5), (34, 1549.5), (34, 1546), (28, 1542), (22, 1537)], 'eba48f', .30, 1.4)
+    d.fill([(20, 1543), (25, 1547.5), (34, 1549.5), (34, 1546), (28, 1542), (22, 1537)], 'eba48f', .22, 1.4)
+    # The white of the eye runs out into the skin at the nose.
+    d.fill([(28, 1534), (25.2, 1531.5), (23.6, 1526), (24.4, 1520), (28, 1515.5)], 'fdeadf', .55, .7)
     # The lower lip, and the short shade under it.
     d.fill(smooth([(-9.5, 1465.9), (0, 1466.4), (9.5, 1465.9), (5.4, 1460.9), (0, 1459.4), (-5.4, 1460.9)], closed=True), 'f4b0a0', .62, .7)
     d.line([(-5.6, 1456.9), (-2.5, 1456.1), (2.5, 1456.1), (5.6, 1456.9)], [.5, 2.1, 2.1, .5], 'd09c88', .75, .25)
@@ -612,7 +627,7 @@ def face(head, source, out):
     col = np.stack([map_coordinates(d.rgb[..., i], xy, order=1, mode='nearest') for i in range(3)], -1)
     c += (col-c)*ink[..., None]
     # Alpha says how deep her face gets in the shade. Its front stays fair, below the jaw and behind the ears it is as dark as her neck.
-    fair = s(-.80, -.50, turn[..., 1])*s(-6, 14, place[..., 2])
+    fair = s(-.80, -.50, turn[..., 1])*np.maximum(s(-6, 14, place[..., 2]), .55*(ear & (u > .27)))
     fair = gaussian_filter(np.where(used, fair, 0.), 2.)/np.maximum(gaussian_filter(used.astype(float), 2.), 1e-3)
     save(out/'face.png', c, 1-.65*fair)
 

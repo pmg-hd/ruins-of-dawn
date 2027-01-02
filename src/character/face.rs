@@ -6,6 +6,8 @@ const PATIENCE: f32 = 6.0;
 const BLINK: f32 = 0.18;
 /// Largest eye rotation: yaw, pitch.
 const EYE_RANGE: Vec2 = vec2(0.2, 0.13);
+/// Her irises stand close to the nose. Looking across it an eye turns less, so that its pupil stays in sight.
+const ACROSS: f32 = 0.45;
 
 #[derive(Default)]
 pub struct Expression {
@@ -96,7 +98,10 @@ impl Expression {
 
     /// Yaw and pitch of her left and right eye. Behind a closed lid an eye looks ahead, or it would bulge through.
     pub fn gaze(&self) -> [Vec2; 2] {
-        self.shut.map(|shut| self.eyes * (1.0 - ((shut - 0.4) / 0.5).clamp(0.0, 1.0)))
+        [(self.shut[0], 1.0), (self.shut[1], -1.0)].map(|(shut, side)| {
+            let yaw = self.eyes.x * if self.eyes.x * side < 0.0 { ACROSS } else { 1.0 };
+            vec2(yaw, self.eyes.y) * (1.0 - ((shut - 0.4) / 0.5).clamp(0.0, 1.0))
+        })
     }
 
     fn own_blink(&mut self, dt: f32, animated: f32) -> f32 {
@@ -216,5 +221,8 @@ mod tests {
             e.update(0.016, &Face::default(), Some(vec3(-1.0, 1.0, -1.0)));
         }
         assert!(e.eyes.x < -0.15 && e.eyes.x >= -EYE_RANGE.x && e.eyes.y <= EYE_RANGE.y);
+        // The eye that looks across her nose turns less.
+        let [left, right] = e.gaze();
+        assert!(right == e.eyes && left.y == right.y && left.x < 0.0 && left.x > 0.5 * right.x);
     }
 }

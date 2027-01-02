@@ -278,3 +278,58 @@ fn clothes_put_on_later_are_drawn_whole() {
         assert!(r.can_draw(kaia.draw(0.0).mesh), "part of {name} is not drawn");
     }
 }
+
+/// The launcher portrait on a transparent background: `KAIA_ICON=art/icon_kaia.png cargo test --lib photo_icon -- --ignored`.
+#[test]
+#[ignore = "writes the picture for the icons"]
+fn photo_icon() {
+    let out = std::env::var("KAIA_ICON").expect("KAIA_ICON: file to write");
+    const SIDE: u32 = 1536;
+    let gpu = Gpu::new(None, (2 * SIDE, 2 * SIDE)).expect("GPU");
+    let mut r = Renderer::new(&gpu, Quality::High);
+    let mut kaia = Kaia::new(&gpu, &mut r);
+    kaia.wear(&gpu, &mut r, super::Clothes::default());
+    // Half turned to the viewer, with the head a little to one side and a breeze in her hair.
+    let yaw = 30f32.to_radians();
+    let eye = yaw_dir(yaw) * 4.0 + Vec3::Y * 1.6;
+    let target = Vec3::Y * 1.5 + yaw_dir(yaw + std::f32::consts::FRAC_PI_2) * 0.03;
+    let mut p = pose(Motion::Stand);
+    p.rot[bone("head")] = Quat::from_euler(glam::EulerRot::YXZ, 0.5, 0.02, 0.07);
+    kaia.look_at(Some(eye));
+    for _ in 0..90 { kaia.update(1.0 / 60.0, Vec3::ZERO, Quat::IDENTITY, &p, &Face { fun: 1.0, ..Default::default() }, vec3(1.3, 0.0, 0.2)); }
+    // Her on two plain walls, and the walls alone: what shows through her is transparent.
+    let walls = [0.0, 0.25].map(|x| {
+        let mat = r.add_material(&gpu, &Material { color: vec4(x, x, x, 1.0), shading: Shading::Unlit, double_sided: true, ..Default::default() });
+        let corner = |x, y| Vertex { pos: [x, y, -9.0], normal: [0.0, 0.0, 1.0], uv: [0.0; 2], color: [255, 255, 255, 0] };
+        let verts = vec![corner(-20.0, -20.0), corner(20.0, -20.0), corner(20.0, 20.0), corner(-20.0, 20.0)];
+        r.add_mesh(&gpu, &MeshData { verts, indices: vec![0, 1, 2, 0, 2, 3], parts: vec![Part { start: 0, count: 6, mat }] })
+    });
+    let mut shoot = |wall, her: bool| {
+        let mut frame = Frame::default();
+        frame.camera = Camera { eye, target, fov_y: 0.175, ..Default::default() };
+        frame.env.sun_dir = -(yaw_dir(yaw - 0.9) * 0.8 + Vec3::Y * 0.6);
+        frame.env.fog_density = 0.0;
+        frame.draws.push(Draw::new(wall, Mat4::from_rotation_y(yaw)));
+        if her { frame.skinned.push(kaia.draw(0.0)); }
+        let tex = gpu.offscreen();
+        r.render(&gpu, &tex.create_view(&Default::default()), &frame);
+        gpu.pixels(&tex).unwrap()
+    };
+    let [dark, light, no_dark, no_light] = [(0, true), (1, true), (0, false), (1, false)].map(|(w, her)| shoot(walls[w], her));
+    let mut big = image::RgbaImage::new(2 * SIDE, 2 * SIDE);
+    for (i, px) in big.pixels_mut().enumerate() {
+        let at = |v: &[u8]| [0, 1, 2].map(|c| v[4 * i + c] as f32);
+        let (d, l, nd, nl) = (at(&dark), at(&light), at(&no_dark), at(&no_light));
+        let through = (0..3).map(|c| (l[c] - d[c]) / (nl[c] - nd[c])).sum::<f32>() / 3.0;
+        // Her glow and her shadow on the wall stay behind.
+        *px = if through < 0.1 { image::Rgba([d[0] as u8, d[1] as u8, d[2] as u8, 255]) } else { image::Rgba([0; 4]) };
+    }
+    // Twice the size, so that the average of four gives a smooth edge.
+    let small = image::RgbaImage::from_fn(SIDE, SIDE, |x, y| {
+        let px = [(0, 0), (1, 0), (0, 1), (1, 1)].map(|(i, j)| big.get_pixel(2 * x + i, 2 * y + j).0);
+        let solid = px.iter().filter(|p| p[3] > 0).count() as u32;
+        let mean = |c: usize| (px.iter().map(|p| p[c] as u32).sum::<u32>() / solid.max(1)) as u8;
+        image::Rgba([mean(0), mean(1), mean(2), (solid * 255 / 4) as u8])
+    });
+    small.save(out).unwrap();
+}

@@ -6,7 +6,7 @@ from math import cos, pi, sin
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter
 from scipy import ndimage
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -37,8 +37,16 @@ def flat(color, mask):
 
 
 def drawn(cut, ink, halo):
-    """Contour of a cartoon around the figure: ink, and a pale one outside of it."""
-    solid = cut.getchannel("A")
+    """Contour of a cartoon around the figure: ink, and a pale one outside of it. It skips single hairs and fills the gaps between locks."""
+    away = ndimage.distance_transform_edt
+    hair, gap = N // 200, N // 26
+    solid = np.asarray(cut.getchannel("A")) > 127
+    solid = np.pad(away(away(solid) <= hair) <= hair, 2 * gap)
+    solid = (away(away(~solid) <= gap) > gap)[2 * gap:-2 * gap, 2 * gap:-2 * gap]
+    # No scraps of sky between her locks.
+    sky, _ = ndimage.label(~solid)
+    solid |= np.bincount(sky.ravel())[sky] < N * N // 40
+    solid = Image.fromarray(solid.astype("uint8") * 255)
     im = flat(CREAM, grown(solid, ink + halo)) if halo else Image.new("RGBA", cut.size)
     im.alpha_composite(flat(INK, grown(solid, ink)))
     im.alpha_composite(cut)
@@ -46,8 +54,13 @@ def drawn(cut, ink, halo):
 
 
 def figure(box, size):
+    """Kaia in a square of the portrait, a little richer than in the game, whose light is soft for a picture this small."""
     x0, y0, side = box
-    return Image.open(ROOT / "art/icon_kaia.png").convert("RGBA").crop((x0, y0, x0 + side, y0 + side)).resize((size, size), Image.LANCZOS)
+    im = Image.open(ROOT / "art/icon_kaia.png").convert("RGBA").crop((x0, y0, x0 + side, y0 + side)).resize((size, size), Image.LANCZOS)
+    rich = im.convert("RGB").point([round(255 * (v / 255) ** 1.05) for v in range(256)] * 3)
+    rich = ImageEnhance.Color(rich).enhance(.95)
+    rich.putalpha(im.getchannel("A"))
+    return rich
 
 
 def tile(box, ink):
@@ -104,7 +117,7 @@ def diamond(ink):
 
 
 def main():
-    wide, close = (240, 180, 1060), (300, 280, 860)
+    wide, close = (212, 62, 1170), (325, 255, 880)
     pictures = {256: tile(wide, 15), 128: tile(wide, 18), 64: tile(close, 24), 48: tile(close, 28), 32: diamond(56), 24: diamond(62), 16: diamond(66)}
     icons = []
     for n, im in pictures.items():
@@ -113,8 +126,7 @@ def main():
     icons[0].save(ROOT / "windows/icon.ico", sizes=[i.size for i in icons], append_images=icons[1:])
 
     # Launchers cut any shape out of the middle 72 of 108 dp and may slide the picture a little: she goes on below it.
-    side = 1220
-    art = drawn(figure((160, 95, side), N), 13, 9).resize((400, 400), Image.LANCZOS)
+    art = drawn(figure((95, -30, 1290), N), 13, 9).resize((400, 400), Image.LANCZOS)
     canvas = Image.new("RGBA", (432, 432))
     canvas.paste(art, (16, 32))
     canvas.save(RES, optimize=True)
