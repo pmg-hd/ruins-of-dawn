@@ -7,11 +7,6 @@ use crate::types::*;
 use glam::Mat3;
 use std::f32::consts::TAU;
 
-fn mode() -> &'static str { static V: std::sync::OnceLock<String> = std::sync::OnceLock::new(); V.get_or_init(|| std::env::var("MODE").unwrap_or_default()) }
-fn knob(k: &'static str, d: f32) -> f32 {
-    static V: std::sync::OnceLock<std::collections::HashMap<String, f32>> = std::sync::OnceLock::new();
-    *V.get_or_init(|| std::env::vars().filter_map(|(k, v)| Some((k, v.parse().ok()?))).collect()).get(k).unwrap_or(&d)
-}
 /// Joints of the strap; the first one is at her throat.
 const LINKS: usize = 16;
 pub(super) const PREFIX: &str = "choker_";
@@ -49,12 +44,14 @@ const PASSES: usize = 5;
 const MAX_JOLT: f32 = 3.5;
 const MAX_SPIN: f32 = 14.0;
 const TELEPORT: f32 = 1.5;
-/// Nothing around her neck gets faster than this, m/s, nor leaves her faster than that when it was pushed out of her.
+/// Nothing around her neck gets faster than this, m/s. The strap leaves her no faster than that when it was pushed out of her.
 const FAST: f32 = 3.0;
 const LEAVE: f32 = 0.12;
-/// What the compass lies on rises and sinks no faster than this, m/s. The edge of a collar that creeps over a cell of the
-/// map changes its height at once, and would kick away whatever rests there.
-const SHIFT: f32 = 0.06;
+/// Under the compass the clothes fall off this steeply beyond an edge. A collar that ended at once would jump from cell to
+/// cell of the map as it creeps along, and kick away whatever rests there.
+const FALL: f32 = 3.0;
+/// One pass pushes a tip of the compass out by this much at most, so that it slides out of a corner instead of hopping in it.
+const EASE: f32 = 0.001;
 /// Leather grips the skin; polished silver slides.
 const GRIP: f32 = 0.6;
 const SLIDE: f32 = 0.012;
@@ -113,38 +110,6 @@ impl Relief {
         }
     }
 
-    /// Lets the surface fall off beyond its edge from `a` to `b` instead of ending there.
-    fn skirt(&mut self, a: Vec3, b: Vec3) {
-        let (reach, fall) = (knob("REACH", 1.0), knob("FALL", 3.0) * self.step.x);
-        let place = |p: Vec3| (p.truncate() - self.from) / self.step;
-        let (from, along) = (place(a), place(b) - place(a));
-        let (lo, hi) = (from.min(from + along) - reach, from.max(from + along) + reach);
-        for j in (lo.y.ceil().max(0.0) as usize)..=(hi.y.floor().min(self.size[1] as f32 - 1.0).max(-1.0) as i32).max(0) as usize {
-            for i in (lo.x.ceil().max(0.0) as usize)..=(hi.x.floor().min(self.size[0] as f32 - 1.0).max(-1.0) as i32).max(0) as usize {
-                let c = vec2(i as f32, j as f32) - from;
-                let u = (c.dot(along) / along.length_squared().max(1e-9)).clamp(0.0, 1.0);
-                let d = c.distance(along * u);
-                if d < reach {
-                    let cell = &mut self.cells[j * self.size[0] + i];
-                    *cell = cell.max(a.z + (b.z - a.z) * u - d * fall);
-                }
-            }
-        }
-    }
-    fn spread(&mut self) {
-        let [n, m] = self.size;
-        let fall = knob("FALL", 3.0) * self.step.x;
-        for k in (0..n * m).chain((0..n * m).rev()) {
-            let (x, y) = ((k % n) as i32, (k / n) as i32);
-            for (dx, dy, l) in [(-1, 0, 1.0), (1, 0, 1.0), (0, -1, 1.0), (0, 1, 1.0), (-1, -1, 1.4142f32), (1, -1, 1.4142), (-1, 1, 1.4142), (1, 1, 1.4142)] {
-                let (a, b) = (x + dx, y + dy);
-                if (0..n as i32).contains(&a) && (0..m as i32).contains(&b) && self.cells[k].is_finite() {
-                    self.cells[k] = self.cells[k].max(self.cells[b as usize * n + a as usize] - fall * l);
-                }
-            }
-        }
-    }
-
     /// Skin that a collar hides is not in the model. Around a neck it goes on from one side to the other.
     fn close(&mut self) {
         let n = self.size[0];
@@ -190,6 +155,44 @@ impl Relief {
             }
         }
         (share > 0.2).then(|| sum / share)
+    }
+
+    /// Lets the surface fall off beyond its edge from `a` to `b`, within one cell of it.
+    fn skirt(&mut self, a: Vec3, b: Vec3) {
+        let place = |p: Vec3| (p.truncate() - self.from) / self.step;
+        let (from, along) = (place(a), place(b) - place(a));
+        let last = vec2(self.size[0] as f32, self.size[1] as f32) - 1.0;
+        let lo = (from.min(from + along) - 1.0).ceil().max(Vec2::ZERO).as_ivec2();
+        let hi = (from.max(from + along) + 1.0).floor().min(last).as_ivec2();
+        for y in lo.y..=hi.y {
+            for x in lo.x..=hi.x {
+                let c = vec2(x as f32, y as f32) - from;
+                let u = (c.dot(along) / along.length_squared().max(1e-9)).clamp(0.0, 1.0);
+                let d = c.distance(along * u);
+                if d < 1.0 {
+                    let cell = &mut self.cells[y as usize * self.size[0] + x as usize];
+                    *cell = cell.max(a.z + (b.z - a.z) * u - d * FALL * self.step.x);
+                }
+            }
+        }
+    }
+
+    /// Nothing falls off more steeply than `FALL`, also where one layer ends on top of another.
+    fn spread(&mut self) {
+        let [n, rows] = self.size;
+        for i in (0..n * rows).chain((0..n * rows).rev()) {
+            let mut h = self.cells[i];
+            if !h.is_finite() {
+                continue;
+            }
+            for y in (i / n).saturating_sub(1)..=(i / n + 1).min(rows - 1) {
+                for x in (i % n).saturating_sub(1)..=(i % n + 1).min(n - 1) {
+                    let away = if y != i / n && x != i % n { std::f32::consts::SQRT_2 } else { 1.0 };
+                    h = h.max(self.cells[y * n + x] - FALL * self.step.x * away);
+                }
+            }
+            self.cells[i] = h;
+        }
     }
 
     /// Blending alone would lower the ridges, and the compass would sink into them.
@@ -254,6 +257,7 @@ fn top(mut list: Vec<[u32; 3]>, at: &impl Fn(&[u32; 3]) -> [Vec3; 3], map: impl 
 struct Patch {
     points: Vec<([u16; 4], [f32; 4], Vec3)>,
     triangles: Vec<[u16; 3]>,
+    /// Sides that belong to one triangle only.
     edges: Vec<[u16; 2]>,
 }
 
@@ -268,17 +272,18 @@ impl Patch {
                 patch.points.len() as u16 - 1
             })));
         }
-        let mut sides = std::collections::HashMap::new();
+        let mut sides = std::collections::BTreeMap::new();
         for t in &patch.triangles {
-            (0..3).map(|k| [t[k], t[(k + 1) % 3]]).for_each(|[a, b]| *sides.entry([a.min(b), a.max(b)]).or_insert(0) += 1);
+            for [a, b] in [[t[0], t[1]], [t[1], t[2]], [t[2], t[0]]] {
+                *sides.entry([a.min(b), a.max(b)]).or_insert(0) += 1;
+            }
         }
-        patch.edges = sides.into_iter().filter(|(_, n)| *n == 1).map(|(e, _)| e).collect();
-        patch.edges.sort();
+        patch.edges = sides.into_iter().filter(|(_, n)| *n == 1).map(|(side, _)| side).collect();
         patch
     }
 
-    /// Where the points are now, seen from the frame of the choker, and as `map` measures them. Heights change by `shift` at most.
-    fn lay(&self, s: &Skeleton, frame: &Frame, relief: &mut Relief, shift: f32, map: impl Fn(Vec3) -> Vec3) {
+    /// Where the points are now, seen from the frame of the choker, and as `map` measures them.
+    fn lay(&self, s: &Skeleton, frame: &Frame, relief: &mut Relief, map: impl Fn(Vec3) -> Vec3) {
         let at: Vec<_> = self.points.iter().map(|(joints, weights, rest)| {
             // Blend offsets from the neck. Weight quantisation on world coordinates
             // can otherwise move the collar by millimetres after a long cut.
@@ -286,19 +291,13 @@ impl Patch {
                 .map(|(&j, &w)| (s.point(j as usize, *rest) - frame.at) * w).sum();
             map(frame.origin + frame.turn.inverse() * offset)
         }).collect();
-        let old = relief.cells.clone();
         relief.cells.fill(f32::NEG_INFINITY);
         self.triangles.iter().for_each(|t| relief.fill(t.map(|i| at[i as usize])));
         if relief.wraps {
             relief.close();
-        } else if mode() == "skirt" {
+        } else {
             self.edges.iter().for_each(|e| relief.skirt(at[e[0] as usize], at[e[1] as usize]));
             relief.spread();
-        }
-        for (h, old) in relief.cells.iter_mut().zip(old).filter(|(h, old)| h.is_finite() && old.is_finite()) {
-            *h = h.clamp(old - shift, old + shift);
-        }
-        if !relief.wraps {
             relief.sharpen();
         }
     }
@@ -411,7 +410,6 @@ pub(super) struct Choker {
     chin: Vec3,
     last: Option<(Frame, Vec3, Vec3)>,
     beat: bool,
-    marks: Vec<Vec3>,
 }
 
 fn smoothstep(a: f32, b: f32, x: f32) -> f32 {
@@ -485,7 +483,7 @@ impl Choker {
             length: 0.0,
             chin: CHIN.0,
             last: None,
-            beat: false, marks: vec![],
+            beat: false,
             rest,
         };
         // Closed in the hole of the buckle that fits what she wears there.
@@ -519,16 +517,10 @@ impl Choker {
         // Alternate the two maps during motion. After a cut, settle on the new pose on both.
         self.beat = !self.beat;
         if self.beat || last.is_none() {
-            self.under.lay(s, &frame, &mut self.collar, f32::INFINITY, Relief::around);
+            self.under.lay(s, &frame, &mut self.collar, Relief::around);
         }
         if !self.beat || last.is_none() {
-            // Every second step.
-            let marks = [vec3(-0.05, 1.30, 0.08), vec3(0.05, 1.30, 0.08), vec3(-0.05, 1.41, 0.04), vec3(0.05, 1.41, 0.04)];
-            let now: Vec<Vec3> = [self.chest, self.neck].iter().flat_map(|&j| marks.map(|m| frame.local(s.point(j, m)))).collect();
-            let moved = now.iter().zip(&self.marks).map(|(a, b)| a.distance(*b)).fold(0.0, f32::max);
-            self.marks = now;
-            let shift = match (last.is_some(), mode()) { (false, _) | (_, "skirt" | "none") => f32::INFINITY, (_, "grow") => SHIFT * 2.0 * h + 2.0 * moved, _ => SHIFT * 2.0 * h };
-            self.front.lay(s, &frame, &mut self.chest_map, shift, |p| p);
+            self.front.lay(s, &frame, &mut self.chest_map, |p| p);
         }
         self.chin = frame.local(s.point(self.head, CHIN.0));
         let down = frame.turn.inverse() * (Vec3::NEG_Y * GRAVITY);
@@ -637,8 +629,8 @@ impl Choker {
                 c.kick(arm, plane.n * (-away / c.lightness(arm, plane.n)));
                 // Whatever it touches stops it from rattling, above all a ledge that carries it.
                 let carried = smoothstep(0.86, 0.93, -plane.n.dot(down) / GRAVITY);
-                c.speed *= (-90.0 * carried * dt).exp();
-                c.spin *= (-(9.0 + 200.0 * carried) * dt).exp();
+                c.speed *= (-22.5 * carried * dt).exp();
+                c.spin *= (-(9.0 + 50.0 * carried) * dt).exp();
             }
         }
     }
@@ -737,7 +729,7 @@ impl Choker {
         for (tip, plane) in TIPS.into_iter().zip(rest) {
             let Some(plane) = plane else { continue };
             let arm = self.compass.arm(tip);
-            let deep = plane.depth(self.compass.pos + arm);
+            let deep = plane.depth(self.compass.pos + arm).min(EASE);
             if deep <= 0.0 {
                 continue;
             }
@@ -772,6 +764,7 @@ impl Choker {
 mod tests {
     use super::super::outfit::{Clothes, Outfit};
     use super::*;
+    use crate::anim::Animator;
     use crate::character::spring::Springs;
 
     const H: f32 = 1.0 / 60.0;
@@ -983,6 +976,87 @@ mod tests {
         }
     }
 
+    /// Her clothes move under the compass when she turns her head. It has to follow them at once.
+    #[test]
+    fn stays_on_her_clothes_while_she_looks_about() {
+        std::thread::scope(|scope| {
+            for outfit in Outfit::ALL {
+                scope.spawn(move || {
+                    let model = dressed(outfit, false);
+                    let mut worst = 0.0f32;
+                    for k in 0..12 {
+                        let (mut w, mut a) = (Worn::new(&model), Animator::new());
+                        let mut map = Relief::new([33, 37], vec2(-0.064, 1.275), vec2(0.064, 1.419), false);
+                        for n in 0..360 {
+                            let t = n as f32 * H;
+                            // She glances from one thing to the next, or shakes her head.
+                            let pose = if k % 2 == 0 {
+                                let at = (n / (30 + k * 2)) as f32;
+                                let look = vec3((at * 2.4 + k as f32).sin() * 2.0, 1.4 + (at * 1.7).sin() * 0.7, 1.5);
+                                a.update(H, Vec3::ZERO, Quat::IDENTITY, &AnimInput { t, look_at: Some(look), ..Default::default() });
+                                a.pose.clone()
+                            } else {
+                                let t = t * (3.0 + k as f32 * 0.2);
+                                bend(&[("neck", vec3(t.sin() * 0.25, (t * 0.6).sin() * 0.4, 0.0))])
+                            };
+                            w.step(Vec3::ZERO, Quat::IDENTITY, &pose);
+                            if n < 60 {
+                                continue;
+                            }
+                            // The clothes as they are now, which the choker itself looks at every second step only.
+                            let (c, frame) = (w.choker(), w.choker().last.unwrap().0);
+                            let at: Vec<Vec3> = c.front.points.iter().map(|(joints, weights, rest)| {
+                                frame.local(joints.iter().zip(weights).map(|(&j, &x)| w.s.point(j as usize, *rest) * x).sum())
+                            }).collect();
+                            map.cells.fill(f32::NEG_INFINITY);
+                            c.front.triangles.iter().for_each(|t| map.fill(t.map(|i| at[i as usize])));
+                            for tip in TIPS {
+                                let p = c.compass.pos + c.compass.arm(tip);
+                                worst = worst.max(map.at(p.truncate()).map_or(0.0, |h| h + THICK - p.z));
+                            }
+                        }
+                    }
+                    println!("{outfit:?}: up to {:.1} mm deep", worst * 1e3);
+                    assert!(worst < 0.004, "{outfit:?}: {worst} m deep in her clothes");
+                });
+            }
+        });
+    }
+
+    /// Breathing and shifting her weight never shake it, also after a run.
+    #[test]
+    fn hangs_calmly_while_she_stands_about() {
+        std::thread::scope(|scope| {
+            for outfit in Outfit::ALL {
+                scope.spawn(move || {
+                    let model = dressed(outfit, false);
+                    let (mut shake, mut count) = (0.0, 0.0);
+                    for k in 0..8 {
+                        let (mut w, mut a, mut pos) = (Worn::new(&model), Animator::new(), Vec3::ZERO);
+                        let (len, mut turns) = (90 + k * 23, [Quat::IDENTITY; 3]);
+                        for n in 0..len + 1020 {
+                            let speed = if n < len { 3.0 + (k % 5) as f32 * 0.8 } else { 0.0 };
+                            pos.z += speed * H;
+                            a.update(H, pos, Quat::IDENTITY, &AnimInput { t: n as f32 * H, speed, ..Default::default() });
+                            w.step(pos, Quat::IDENTITY, &a.pose);
+                            turns = [turns[1], turns[2], w.choker().compass.turn];
+                            if n >= len + 180 {
+                                let by = |a: Quat, b: Quat| (b * a.inverse()).to_scaled_axis();
+                                shake += (by(turns[1], turns[2]) - by(turns[0], turns[1])).length_squared();
+                                count += 1.0;
+                            }
+                        }
+                    }
+                    let shake = (shake / count as f32).sqrt().to_degrees();
+                    println!("{outfit:?}: shakes by {shake:.3} degrees");
+                    // The thick collar of the diving suit moves most as she breathes.
+                    let most = if outfit == Outfit::Dive { 0.6 } else { 0.4 };
+                    assert!(shake < most, "{outfit:?}: it shakes by {shake} degrees between steps");
+                });
+            }
+        });
+    }
+
     #[test]
     fn a_rounded_surface_knows_its_slope() {
         let mut r = Relief::new([9, 9], Vec2::ZERO, Vec2::ONE, false);
@@ -996,7 +1070,7 @@ mod tests {
             let (Vec3 { x, y, z }, e) = (r.round(p).unwrap(), 1e-3);
             let side = |d: Vec2| (r.round(p + d).unwrap().z - r.round(p - d).unwrap().z) / (2.0 * e);
             assert!((x - side(Vec2::X * e)).abs() < 0.02 && (y - side(Vec2::Y * e)).abs() < 0.02, "at {p}: {x} {y}");
-            assert!((z - r.at(p).unwrap()).abs() < 0.04, "{z} at {p}, {:?} before", r.at(p));
+            assert!((z - r.at(p).unwrap()).abs() < 0.015, "{z} at {p}, {:?} before", r.at(p));
         }
     }
 
@@ -1036,6 +1110,7 @@ mod tests {
         }
     }
 
+
     /// Shake (rms change of the turn and of the move between steps, deg and mm per step), peak spin in rad/s and sway in mm.
     #[derive(Default)]
     struct Shake { last: Option<(Vec3, Quat)>, before: Option<(Vec3, Vec3)>, sum: (f32, f32), n: f32, peak: f32, at: Vec3, square: f32, jump: f32, strap: f32 }
@@ -1065,7 +1140,6 @@ mod tests {
 
     #[test]
     fn zz_measure() {
-        use crate::anim::Animator;
         std::thread::scope(|scope| for outfit in Outfit::ALL { scope.spawn(move || {
             let model = dressed(outfit, false);
             let mut out = format!("{outfit:?}\n");
@@ -1154,83 +1228,5 @@ mod tests {
             peaks.sort_by(f32::total_cmp);
             println!("{outfit:?}: idle shake {:.3}, median peak {:.2}, worst {:.1}, fast moments in {events} of 16{log}; run sway {run:.1}", rms.sqrt().to_degrees(), peaks[8], peaks[15]);
         }); });
-    }
-
-    /// Depth below the clothes as they are, when she looks about, and how calm it is after swimming.
-    #[test]
-    fn zz_depth() {
-        use crate::anim::Animator;
-        std::thread::scope(|scope| for outfit in [Outfit::Dive, Outfit::Winter, Outfit::Rain, Outfit::Field, Outfit::Expedition, Outfit::Casual] { scope.spawn(move || {
-            let model = dressed(outfit, false);
-            let mut out = format!("{outfit:?}:");
-            for case in ["look", "nod", "run"] {
-                let mut all = vec![];
-                for k in 0..6 {
-                    let (mut w, mut a) = (Worn::new(&model), Animator::new());
-                    let mut fresh = Relief::new([33, 37], vec2(-0.064, 1.275), vec2(0.064, 1.419), false);
-                    let mut pos = Vec3::ZERO;
-                    for n in 0..600 {
-                        let t = n as f32 * H;
-                        let mut i = AnimInput { t, ..Default::default() };
-                        let mut pose = Pose::default();
-                        match case {
-                            "look" => { let q = (n / (30 + k * 5)) as f32; i.look_at = Some(pos + vec3((q * 2.4 + k as f32).sin() * 2.0, 1.4 + (q * 1.7).sin() * 0.7, 1.5)); a.update(H, pos, Quat::IDENTITY, &i); pose = a.pose.clone() }
-                            "run" => { i.speed = 5.5; pos.z += 5.5 * H; a.update(H, pos, Quat::IDENTITY, &i); pose = a.pose.clone() }
-                            _ => { let f = 3.0 + k as f32 * 0.5; let b = bend(&[("neck", vec3((t * f).sin() * 0.25, (t * f * 0.6).sin() * 0.4, 0.0))]); pose.rot = b.rot }
-                        }
-                        w.step(pos, Quat::IDENTITY, &pose);
-                        if n < 60 { continue }
-                        let c = w.choker();
-                        fresh.cells.fill(f32::NEG_INFINITY);
-                        let frame = c.last.unwrap().0;
-                        let at: Vec<Vec3> = c.front.points.iter().map(|(j, we, rest)| frame.local(j.iter().zip(we).filter(|(_, w)| **w > 0.0).map(|(&j, &x)| w.s.point(j as usize, *rest) * x).sum())).collect();
-                        c.front.triangles.iter().for_each(|t| fresh.fill(t.map(|i| at[i as usize])));
-                        all.push(TIPS.iter().filter_map(|t| { let p = c.compass.pos + c.compass.arm(*t); Some(fresh.at(p.truncate())? + THICK - p.z) }).fold(0.0, f32::max) * 1e3);
-                    }
-                }
-                all.sort_by(f32::total_cmp);
-                out += &format!(" {case} {:.1}/{:.1}/{:.1}", all[all.len() / 2], all[all.len() * 95 / 100], all[all.len() - 1]);
-            }
-            let (mut hot, mut shake) = (0, 0.0);
-            for k in 0..8 {
-                let (mut w, mut a, mut pos, mut s) = (Worn::new(&model), Animator::new(), Vec3::ZERO, Shake::default());
-                for n in 0..180 + 420 {
-                    let v = if n < 180 { 1.2 + k as f32 * 0.18 } else { 0.0 };
-                    pos.z += v * H;
-                    a.update(H, pos, Quat::IDENTITY, &AnimInput { t: (if n < 180 { n } else { n - 180 }) as f32 * H, speed: v, local_vel: vec2(0.0, v), state: if n < 180 { MoveState::Swim } else { MoveState::Ground }, ..Default::default() });
-                    w.step(pos, Quat::IDENTITY, &a.pose);
-                    if n >= 420 { s.add(w.choker()) }
-                }
-                hot += (s.peak > 0.5) as i32; shake += (s.sum.0 / s.n).sqrt().to_degrees() / 8.0;
-            }
-            println!("{out} | after swim {hot}/8 {shake:.3}");
-        }); });
-    }
-
-    #[test]
-    fn zz_bad() {
-        let g = |k: &str, d: f32| std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d);
-        let (seed, k) = (g("SEED", 1.0), g("POSE", 12.0));
-        let r = |n: f32| { let x = ((seed * 7.13 + k * 12.9898 + n * 78.233).sin() * 43758.547).fract(); x * 2.0 - x.signum() };
-        let over = bend(&[("neck", vec3(r(1.0) * 0.25, r(2.0) * 0.4, r(3.0) * 0.1)), ("head", vec3(r(4.0) * 0.25, r(5.0) * 0.5, 0.0)), ("spine", vec3(r(6.0) * 0.35, r(7.0) * 0.2, r(8.0) * 0.2)), ("chest", vec3(r(9.0) * 0.2, 0.0, r(10.0) * 0.1))]);
-        let mut w = Worn::new(&dressed(Outfit::Winter, false));
-        println!("edges {} triangles {}", w.choker().front.edges.len(), w.choker().front.triangles.len());
-        for n in 0..614 {
-            let t = (n as f32 / 40.0).min(1.0);
-            let pose = Pose { rot: std::array::from_fn(|i| Quat::IDENTITY.slerp(over.rot[i], t)), ..over };
-            w.step(Vec3::ZERO, Quat::IDENTITY, &pose);
-            if n < 600 { continue }
-            let c = w.choker();
-            let e = c.compass.turn.to_euler(glam::EulerRot::YXZ);
-            let touch: Vec<String> = TIPS.iter().enumerate().filter_map(|(i, t)| {
-                let p = c.compass.pos + c.compass.arm(*t);
-                let Some(q) = c.below(p) else { return Some(format!("{i}:NONE{:.0}", (c.chest_map.at(p.truncate()).unwrap_or(-1.0) - p.z) * 1e3)) };
-                let d = q.depth(p);
-                (d > -0.002).then(|| format!("{i}:{:.1}({:.2} {:.2} {:.2})", d * 1e3, q.n.x, q.n.y, q.n.z))
-            }).collect();
-            let face = (c.beads[0].normal.with_y(0.0).normalize_or(Vec3::Z) + Vec3::Y * 0.35).normalize();
-            println!("{n} pos {:.1} {:.1} {:.1} ypr {:.0} {:.0} {:.0} spin {:.1} twist {:.0} chain {:.2} chin {:.1} eye {:.1} {:.1} {:.1} | {}", c.compass.pos.x*1e3, c.compass.pos.y*1e3, c.compass.pos.z*1e3, e.0.to_degrees(), e.1.to_degrees(), e.2.to_degrees(), c.compass.spin.length(), (c.compass.turn * Vec3::Z).dot(face).acos().to_degrees(),
-                c.eye().distance(c.compass.pos + c.compass.arm(Vec3::Y * HUB)) / c.chain, c.compass.pos.distance(c.chin) * 1e3, c.eye().x*1e3, c.eye().y*1e3, c.eye().z*1e3, touch.join(" "));
-        }
     }
 }

@@ -720,6 +720,7 @@ impl Choker {
 mod tests {
     use super::super::outfit::{Clothes, Outfit};
     use super::*;
+    use crate::anim::Animator;
     use crate::character::spring::Springs;
 
     const H: f32 = 1.0 / 60.0;
@@ -983,4 +984,84 @@ mod tests {
             println!("{outfit:?}: {:.0} us a step, {:.0} without", with.as_micros() as f32 / 600.0, t.elapsed().as_micros() as f32 / 600.0);
         }
     }
+
+    /// Her clothes move under the compass when she turns her head. It has to follow them at once.
+    #[test]
+    fn stays_on_her_clothes_while_she_looks_about() {
+        std::thread::scope(|scope| {
+            for outfit in Outfit::ALL {
+                scope.spawn(move || {
+                    let model = dressed(outfit, false);
+                    let mut worst = 0.0f32;
+                    for k in 0..12 {
+                        let (mut w, mut a) = (Worn::new(&model), Animator::new());
+                        let mut map = Relief::new([33, 37], vec2(-0.064, 1.275), vec2(0.064, 1.419), false);
+                        for n in 0..360 {
+                            let t = n as f32 * H;
+                            // She glances from one thing to the next, or shakes her head.
+                            let pose = if k % 2 == 0 {
+                                let at = (n / (30 + k * 2)) as f32;
+                                let look = vec3((at * 2.4 + k as f32).sin() * 2.0, 1.4 + (at * 1.7).sin() * 0.7, 1.5);
+                                a.update(H, Vec3::ZERO, Quat::IDENTITY, &AnimInput { t, look_at: Some(look), ..Default::default() });
+                                a.pose.clone()
+                            } else {
+                                let t = t * (3.0 + k as f32 * 0.2);
+                                bend(&[("neck", vec3(t.sin() * 0.25, (t * 0.6).sin() * 0.4, 0.0))])
+                            };
+                            w.step(Vec3::ZERO, Quat::IDENTITY, &pose);
+                            if n < 60 {
+                                continue;
+                            }
+                            // The clothes as they are now, which the choker itself looks at every second step only.
+                            let (c, frame) = (w.choker(), w.choker().last.unwrap().0);
+                            let at: Vec<Vec3> = c.front.points.iter().map(|(joints, weights, rest)| {
+                                frame.local(joints.iter().zip(weights).map(|(&j, &x)| w.s.point(j as usize, *rest) * x).sum())
+                            }).collect();
+                            map.cells.fill(f32::NEG_INFINITY);
+                            c.front.triangles.iter().for_each(|t| map.fill(t.map(|i| at[i as usize])));
+                            for tip in TIPS {
+                                let p = c.compass.pos + c.compass.arm(tip);
+                                worst = worst.max(map.at(p.truncate()).map_or(0.0, |h| h + THICK - p.z));
+                            }
+                        }
+                    }
+                    println!("{outfit:?}: up to {:.1} mm deep", worst * 1e3);
+                    assert!(worst < 0.004, "{outfit:?}: {worst} m deep in her clothes");
+                });
+            }
+        });
+    }
+
+    /// Breathing and shifting her weight never shake it, also after a run.
+    #[test]
+    fn hangs_calmly_while_she_stands_about() {
+        std::thread::scope(|scope| {
+            for outfit in Outfit::ALL {
+                scope.spawn(move || {
+                    let model = dressed(outfit, false);
+                    let (mut shake, mut count) = (0.0, 0.0);
+                    for k in 0..8 {
+                        let (mut w, mut a, mut pos) = (Worn::new(&model), Animator::new(), Vec3::ZERO);
+                        let (len, mut turns) = (90 + k * 23, [Quat::IDENTITY; 3]);
+                        for n in 0..len + 1020 {
+                            let speed = if n < len { 3.0 + (k % 5) as f32 * 0.8 } else { 0.0 };
+                            pos.z += speed * H;
+                            a.update(H, pos, Quat::IDENTITY, &AnimInput { t: n as f32 * H, speed, ..Default::default() });
+                            w.step(pos, Quat::IDENTITY, &a.pose);
+                            turns = [turns[1], turns[2], w.choker().compass.turn];
+                            if n >= len + 180 {
+                                let by = |a: Quat, b: Quat| (b * a.inverse()).to_scaled_axis();
+                                shake += (by(turns[1], turns[2]) - by(turns[0], turns[1])).length_squared();
+                                count += 1.0;
+                            }
+                        }
+                    }
+                    let shake = (shake / count as f32).sqrt().to_degrees();
+                    println!("{outfit:?}: shakes by {shake:.3} degrees");
+                    assert!(shake < 0.5, "{outfit:?}: it shakes by {shake} degrees between steps");
+                });
+            }
+        });
+    }
+
 }
