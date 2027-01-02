@@ -20,12 +20,12 @@ The [eight original design sheets](../art/kaia/outfits/README.md) include a seco
 ## Fit a new outfit
 
 1. Keep `assets/kaia/kaia.bin` and the expedition textures intact. The generator takes its measurements from the shipped bind pose. It does not need the private source sculpt or the original reference sheets.
-2. In `tools/kaia_clothes.py`, add a pattern to `STYLES`. Shape it in `alter`, draw the panels in `Dye` and attach hardware and seams with `Tailor`. Fit in millimetres. Derive weights on a moving fold from the triangle below it. Rigid accessories can use an existing named joint.
+2. Write a module next to `tools/kaia_trail.py` with a `sew` function: cut the garments, let them fall, then add seams, edges and hardware. Work in millimetres. Name the look in `STYLES` and the module in `SEWN` in `tools/kaia_clothes.py`. Rigid accessories can use an existing named joint.
 3. Run `python tools/kaia_clothes.py` with NumPy, Pillow, SciPy and Numba. Supply a pattern key to rebuild only one look. Rebuild all of them after changing the source mesh or UV layout.
-4. Add the variant, key and menu order in `src/character/outfit.rs` and its displayed name under `wear.*` in each locale. Existing preferences use stable names. Saves from before the wardrobe start with the field vest.
+4. Add the variant, key, hands (`Outfit::skin`) and menu order in `src/character/outfit.rs` and its displayed name under `wear.*` in each locale. Existing preferences use stable names. Saves from before the wardrobe start with the field vest.
 5. Inspect every angle in the renderer, then exercise the fitting room and replay the relevant route. Include a full switch back to Expedition in the same session.
 
-The field vest works differently. `tools/kaia_vest.py` lays out the vest and the cotton top as separate grids, pulls them taut over the body, and adds lining, piping, collar and pockets. It then rehearses several arm positions and takes in the skin that would show through. Use it as the starting point for new garments. The whole character must stay under 50,000 triangles.
+The field vest works differently. `tools/kaia_vest.py` lays out the vest and the cotton top as separate grids, pulls them taut over the body, and adds lining, piping, collar and pockets. It then rehearses several arm positions and takes in the skin that would show through. The whole character must stay under 50,000 triangles.
 
 All the others go one step further: their clothes are separate garments, sewn and draped by a small cloth simulation.
 
@@ -35,8 +35,6 @@ All the others go one step further: their clothes are separate garments, sewn an
 - Each look keeps only its own cut, colours and parts: `tools/kaia_parka.py` is the winter coat, `tools/kaia_storm.py` the storm shell, `tools/kaia_denim.py` the jeans and overshirt, `tools/kaia_track.py` the training jacket, `tools/kaia_trail.py` the racer top and shorts, and `tools/kaia_tide.py` the wetsuit. `SEWN` in `tools/kaia_clothes.py` lists them.
 - In `mesh.wgsl`, `cloth_normal` applies the relief and `fibres` adds the weave, sheen and fuzz of each thread. Outfits without a relief map take the thread from the alpha of their atlas.
 - Loose hems hang from strands of their own, ten to twelve of them, and so do drawstrings. They follow the same spring simulation as the hair, with wind and contact against the thighs.
-
-To use it for another outfit, write its patterns next to the parka, name them in `SEWN` in `kaia_clothes.py` and add the outfit to `Outfit::garment`.
 
 ## Change her figure
 

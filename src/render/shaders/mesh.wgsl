@@ -913,8 +913,8 @@ fn skin_or_cloth(in: VsOut, n: vec3f, v: vec3f, source: Surface) -> vec3f {
         let gloss = pow(max(0.0, dot(reflection, g.sun_dir.xyz)), 26.0 + leather * 42.0) * shadow;
         let fresnel = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 4.0);
         c *= 1.0 - damp * (0.46 * cotton + 0.31 * leather + 0.044 * flesh);
-        let sky = ambient * vec3f(0.71, 0.84, 1.0) * (0.055 + 0.24 * fresnel);
-        c += film * (sky + sun * gloss * 0.47) * (0.18 * cotton + 0.58 * leather + 0.14 * flesh + 0.31 * metal);
+        let sky = ambient * vec3f(0.71, 0.84, 1.0) * (0.055 - 0.04 * leather + 0.24 * fresnel);
+        c += film * (sky + sun * gloss * (0.47 + 0.35 * leather)) * (0.18 * cotton + 0.58 * leather + 0.14 * flesh + 0.31 * metal);
     }
     return c + rim(n, v, shadow) * (0.35 + s.albedo);
 }

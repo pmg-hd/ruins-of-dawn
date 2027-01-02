@@ -10,7 +10,6 @@ from kaia_finish import (METAL, NYLON, WAX, Finish, FittedCloth, Garment, band, 
 from kaia_patterns import OUTER
 
 DEEP, OCEAN, FOAM, STEEL = '1b2a45', '2f5b8f', '83bed1', '9db4c4'
-PULL = dict(stiffness=14., damping=3., gravity=9.8, radius=.008, air=.6, limit=.9, carry=.95)
 
 
 class Shorty(pat.Legs):
@@ -110,13 +109,13 @@ def dress(f, m, suit):
     charts(f, suit)
     for n in (0, 1):
         for line, closed in suit.fit.edges[n]:
-            f.bind('bind', suit, line, closed, below=1347, smooth=6 if n else 5, span=9., repeat=9, lift=1.1, under=1.5)
+            f.bind('bind', suit, line, closed, below=1347, span=9., under=1.5, **(dict(step=6., repeat=12, lift=1.3) if n else dict(smooth=10, repeat=9, lift=1.5)))
     shoulder(f, m, suit, 'yoke', 'bind', 0, 1)
     for side, name in SIDE:
         leg = pants.surf(name+'Leg')
-        cols = np.linspace(0, leg.p.shape[1]-1, 37)
-        p, n, load = leg.at(np.zeros(37), cols)
-        f.binding('hem', p, n, load, leg.at(np.ones(37), cols)[0]-p, 16., 9, 1.1, 1.5)
+        cols = np.linspace(0, leg.p.shape[1]-1, 57)
+        p, n, load = leg.at(np.zeros(57), cols)
+        f.binding('hem', p, n, load, leg.at(np.ones(57), cols)[0]-p, 16., 14, 2.2, 1.5)
     fit = suit.fit
     ys = np.linspace(1012, 1291, 37)
     rows = np.interp(ys, fit.p[:, 0, 1], np.arange(len(fit.p)))
@@ -130,8 +129,8 @@ def dress(f, m, suit):
     pouch(t, '24344f', k.INK, STEEL)
     leg_ring(f, 'strap', -1, 770, 25)
     leg_ring(f, 'strap', -1, 728, 20)
-    k.wrists(t)
-    k.shoes(t)
+    k.gauge(t)
+    k.water_shoes(t)
 
 
 def sew(t):

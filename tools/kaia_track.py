@@ -12,7 +12,7 @@ from kaia_patterns import FRONT, OUTER, UNDER
 
 NAVY, DEEP, CREAM, SKY = '2a3f63', '1c2c49', 'f1ebdd', '7fa3c4'
 HEM = 29.
-WAIST = 994., 1138.
+WAIST = 1006., 1138.
 SWAY = .66, 1.10, 1.65, 2.25, 2.85
 BENDS = 1196., 1154., 1110.
 SWING = dict(stiffness=75., damping=8., gravity=9.8, radius=.022, air=.9, limit=.45, carry=.90)
@@ -161,7 +161,7 @@ def dress(f, top, cords):
         if top.fit.at(line)[0][:, 2].mean() > 20:
             f.bind('trim', top, line, closed, span=9., repeat=10, lift=1.1, under=1.4)
     for line, closed in top.fit.edges[1]:
-        f.bind('waist', top, line, closed, span=20., repeat=9, lift=1.2, under=1.6)
+        f.bind('waist', top, line, closed, span=20., step=6., repeat=12, lift=2., under=1.6)
     path, load = neckline(coat, 9)
     collar(f, 'collar', path, load, 30., lean=.10)
     for side, name in SIDE:
@@ -200,8 +200,10 @@ def sew(t):
     f.strands = pat.together(hem, cords)
     conceal(t, m, [(top, 14.), (f.pants, 14.), (f.coat, 24.)], 126., True,
             lambda x, y, z: (y > 1296) & (abs(x) < 60) & (z > -5), WAIST)
-    waist(t, m, *WAIST)
+    waist(t, m, *WAIST, 262.)
     y = t.pos[t.form.tri, 1]
     t.covered |= (y.max(1) > 130) & (y.max(1) < 212) & (y.min(1) > 104)
+    x = abs(t.pos[t.form.tri, 0])
+    t.covered |= (x.min(1) > 66) & (x.max(1) < 470) & (y.min(1) > 1200)
     dress(f, top, cords)
     return f

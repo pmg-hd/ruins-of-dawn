@@ -11,7 +11,7 @@ from kaia_patterns import OUTER
 
 OLIVE, SHADE, LINE, CREAM = '66703f', '343a28', 'b7c07a', 'ebe4d8'
 SHORTS, PANEL = '4a4f36', '2f3426'
-WAIST = 994., 1148.
+WAIST = 1006., 1148.
 CORD = dict(stiffness=14., damping=3., gravity=9.8, radius=.008, air=.7, limit=.9, carry=.95)
 
 
@@ -49,7 +49,7 @@ def curve_mix(a, b, t):
 
 
 def tiles(f):
-    f.tile('band', (1252, 1300, 230, 60), (140, 36), ribbed(SHADE, pitch=4., stripe=[(LINE, .44, .56)]))
+    f.tile('band', (1252, 1300, 230, 60), (140, 36), ribbed(SHADE, pitch=4., stripe=[(LINE, .04, .2)]))
     f.tile('bind', (1492, 1300, 200, 34), (120, 14), band(SHADE, thread='6c7453', inset=3.))
     f.tile('waist', (1702, 1300, 230, 64), (140, 38), ribbed(PANEL, pitch=4.))
     f.tile('hem', (1252, 1370, 230, 36), (150, 18), band(PANEL, thread=LINE, kind=NYLON, inset=3.5))
@@ -93,9 +93,9 @@ def dress(f, m, top, cords):
     t, pants = f.t, f.pants
     tiles(f)
     charts(f, top)
-    for n, style in ((0, dict(span=10., lift=1.2)), (2, dict(span=10., lift=1.2)), (1, dict(span=25., lift=1.3))):
+    for n, style in ((0, dict(span=11., lift=1.8, smooth=14)), (2, dict(span=10., lift=1.3, step=6., repeat=12)), (1, dict(span=17., lift=2.2, step=6., repeat=12))):
         for line, closed in top.fit.edges[n]:
-            f.bind('band' if n == 1 else 'bind', top, line, closed, repeat=9, under=1.5, below=None if n == 1 else 1347, smooth=6, **style)
+            f.bind('band' if n == 1 else 'bind', top, line, closed, under=1.5, below=None if n == 1 else 1347, **style)
     shoulder(f, m, top, 'yoke', 'bind', 0, 2)
     for side, name in SIDE:
         leg, hip = pants.surf(name+'Leg'), pants.surf(name+'Hip')
@@ -124,8 +124,6 @@ def sew(t):
     f = Finish(t, pants, pants)
     f.strands = cords
     conceal(t, m, [(top, 12.), (pants, 12.)], 150., False, lambda x, y, z: y > 1338, WAIST, top.fit)
-    waist(t, m, *WAIST)
-    y = t.pos[t.form.tri, 1]
-    t.covered |= (y.min(1) > 872) & (y.max(1) < 1010) & (t.form.arm[t.form.tri].max(1) < .3)
+    waist(t, m, *WAIST, 830.)
     dress(f, m, top, cords)
     return f

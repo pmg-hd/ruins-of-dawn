@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image
 
 import kaia_clothes as k
-from kaia_clothes import SAND, SKIN, TWILL, WAX, METAL, curve, s, smooth_normals, unit
+from kaia_clothes import SAND, SKIN, TWILL, METAL, curve, s, smooth_normals, unit
 
 SHELL, FACING, LINING, PIPING = '7d8459', '697049', '4b5138', '555c3e'
 THREAD, COTTON, TRIM = 'b3b083', 'f3eee2', 'dcd4c4'

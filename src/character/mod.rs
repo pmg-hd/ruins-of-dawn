@@ -71,7 +71,7 @@ impl Kaia {
         }
         self.wardrobe.change(gpu,r,self.clothes.outfit,clothes.outfit);
         self.wet.fit(&m);
-        if m.joints.len()!=self.joints.len() || m.joints.iter().zip(&self.joints).any(|(a,b)|a.name!=*b) {
+        if !self.skeleton.fits(&m) {
             // A coat brings its own strands. Hair settles along with them.
             self.skeleton.refit(&m);
             self.springs=Springs::new(&m);

@@ -687,9 +687,13 @@ def laces(t, colour, count=4):
                 t.cord(points, 2., np.array(weights), colour, TWILL, n=4, width=.25)
 
 
-def waist(t, m, low, high):
-    """Her bare waist between two garments. The scan has the folds of its old belt there."""
+def waist(t, m, low, high, legs):
+    """Her bare waist between two garments. The scan has the folds of its old belt there.
+
+    Trousers hide her from `low` down to `legs`."""
     from kaia_patterns import rays
+    h = t.pos[t.form.tri, 1]
+    t.covered |= (h.min(1) > legs) & (h.max(1) < low+10) & (t.form.arm[t.form.tri].max(1) < .3)
     ys, angles = np.sort(np.concatenate([np.linspace(low, high, 17), np.arange(1045, 1068, 3.7)])), np.linspace(0, TAU, 49)
     d = np.column_stack([np.sin(angles[:-1]), np.zeros(48)+1e-5, np.cos(angles[:-1])])
     tri = m.tri[m.form.arm[m.tri].max(1) < .3]
@@ -854,6 +858,9 @@ def conceal(t, m, layers, shoes=236., bare=False, seen=None, midriff=None, cut=N
         # Folds of the armpit that hang below the armhole.
         x, y, _ = np.moveaxis(t.pos[form.tri], -1, 0)
         t.covered |= (inside[form.tri] > 2).all(1) & (abs(x).min(1) > 82) & (y.min(1) > 1175) & (y.max(1) < 1264)
+        # What is left behind the edge goes deeper, so that it stays there when she bends her arm.
+        x, y, _ = t.pos.T
+        t.pos = t.pos - t.norm*(6*s(0, 9, inside)*s(60, 80, abs(x))*s(1175, 1190, y)*s(1320, 1290, y))[:, None]
     if midriff:
         y = t.pos[form.tri, 1]
         t.covered |= (y > midriff[0]+4).all(1) & (y < midriff[1]-2).all(1) & (form.arm[form.tri].max(1) < .3)
