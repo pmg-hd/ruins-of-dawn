@@ -449,6 +449,8 @@ TAIL_LOCKS = (
     (2, 1.18, .0115, .89, -1.5), (189, 1.19, .010, .74, -.9), (245, 1.16, .007, .82, -1.2),
 )
 
+LEAN = np.radians(13)
+
 def ponytail(out, skull, bones):
     axis = curve(skull.at(*TIE, .021) + np.array(TAIL_AXIS), 180)
     s = np.linspace(0, 1, len(axis))
@@ -461,6 +463,7 @@ def ponytail(out, skull, bones):
     for i, tangent in enumerate(ahead):
         last = side[i] = unit(last - (tangent @ last) * tangent)
     back = np.cross(side, ahead)
+    curl = np.gradient(ahead, axis=0) / np.linalg.norm(np.gradient(axis, axis=0), axis=1)[:, None]
     def around(angle):
         a = np.radians(angle)
         return side * np.cos(a)[:, None] + back * np.sin(a)[:, None]
@@ -474,6 +477,9 @@ def ponytail(out, skull, bones):
         phase = s / end
         way = around(angle + 21 * s + 12 * np.sin(6 * s + k))
         lift = share * radius * (1 + .60 * smooth(.61, 1, phase))
+        # On the inside of the arch a lock further out than the curve is tight would fold over itself.
+        room = .5 / np.maximum((way * curl).sum(1), 1e-3)
+        lift = np.convolve(np.pad(np.minimum(lift, room), 8, 'edge'), np.ones(17) / 17, 'valid')
         across = np.cross(way, ahead)
         wave = .032 * bend * np.sin(2 * np.pi * (1.1 * phase + .08)) * smooth(.18, .8, phase)
         line = axis + way * lift[:, None] + across * wave[:, None]
@@ -495,7 +501,9 @@ def ponytail(out, skull, bones):
         first, second = (bones.weights(path, f'pony{q % 3}', along=along) for q in (low, low + 1))
         skin = mix(first, second, smooth(.12, .88, angle / 120 - low))
         ink = profile(t, (0, .4), (.2, .85), (.7, .77), (1, .22))
-        sweep(out, path, away, width, thick, long_cell(k), skin, 7 if share < .9 else 6, (away, .4), ink)
+        # Like tiles, each lock leans over the next one: level with each other they would cut through in jagged lines.
+        over = away * np.cos(LEAN) + np.cross(away, unit(np.gradient(path, axis=0))) * np.sin(LEAN)
+        sweep(out, path, over, width, thick, long_cell(k), skin, 7 if share < .9 else 6, (away, .4), ink)
 
 def elastic(out, skull):
     """A soft black double band over the roots, fixed to the skull."""
@@ -555,85 +563,160 @@ def pixel_grid(w, h):
     """Pixel centres in 0..1."""
     return np.meshgrid((np.arange(w) + 0.5) / w, (np.arange(h) + 0.5) / h)
 
-ROOT, GOLD, LIGHT, TIP = '#f6cf8c', '#ffe4aa', '#fff0c8', '#fffae8'
-SHADE, LINE = '#f2c988', '#c99a58'
+ROOT, GOLD, TIP = '#fad69c', '#ffe3b0', '#fcd8a0'
 
-def strokes(u, v, rng, count, width, soft, span=(0.25, 0.9)):
-    """Coverage of tapered strands that run along v. Each starts and ends somewhere, with a crisp border of `soft`."""
-    out = np.zeros_like(u)
-    for _ in range(count):
-        x, w = rng.random(), width * rng.uniform(0.5, 1.3)
-        size = rng.uniform(*span)
-        a = rng.uniform(-0.25, 1.05 - size * 0.6)
-        t = (v - a) / size
-        body = np.clip(1 - np.abs(2 * t - 1) ** 2.2, 0, 1)
-        path = x + 0.02 * np.sin(v * rng.uniform(2, 5) + rng.uniform(0, 6))
-        out = np.maximum(out, smooth(soft, -soft, np.abs(u - path) - w * body) * (body > 0))
-    return out
-
-def paint_lock(w, h, seed, long, depth=1.0):
-    """One lock: v from the root to the tip. `depth` scales the dark borders."""
+def paint_lock(w, h, seed, long):
+    """The plain colour of one lock, v from the root to the tip. The shader adds shade, strokes and light, see `tone_lock`."""
     rng = np.random.default_rng(seed)
     u, v = pixel_grid(w, h)
-    soft = 1.1 / w
-    c = ramp(v, (0, ROOT), (0.08, GOLD), (0.40, GOLD), (0.66, LIGHT), (0.92, TIP)) if long else \
-        ramp(v, (0, ROOT), (0.25, GOLD), (0.65, LIGHT), (1, TIP))
-    # Few broad strands on the long locks: fine parallel lines turn to noise in the distance.
-    broad, shades, lines, glints = (3, 2, 2, 2) if long else (5, 4, 4, 4)
-    wide = 1.5 if long else 1.0
-    c = lerp(c, rgb(LIGHT), (0.60 * strokes(u, v, rng, broad, 0.075 * wide, soft * 2, (0.5, 1.1)))[..., None])
-    c = lerp(c, rgb(SHADE), (0.50 * strokes(u, v, rng, shades, 0.040 * wide, soft * wide, (0.45, 1.0)))[..., None])
-    c = lerp(c, rgb(LINE), (0.55 * strokes(u, v, rng, lines, 0.0095, soft, (0.30, 0.6)))[..., None])
-    c = lerp(c, rgb('#fff8e2'), (0.75 * strokes(u, v, rng, glints, 0.0110 * wide, soft, (0.25, 0.6)))[..., None])
-    # Dark borders separate a lock from the ones below it.
-    edge = np.minimum(u, 1 - u) + 0.02 * np.sin(v * 23 + seed) * np.sin(v * 7)
-    c = lerp(c, rgb(SHADE), (0.60 * depth * smooth(0.13, 0.07, edge) * lerp(1, 0.55, v))[..., None])
-    c = lerp(c, rgb(LINE), (0.45 * depth * smooth(0.05, 0.025, edge) * lerp(1, 0.6, v))[..., None])
-    root = smooth(0.08, 0.0, v)
-    return lerp(c, c * rgb('#eecb98'), (0.55 * root)[..., None])
+    c = ramp(v, (0, ROOT), (.12, GOLD), (.62, GOLD), (1, TIP))
+    for _ in range(3 if long else 2):
+        x, half, a, size = rng.uniform(.2, .8), rng.uniform(.05, .11), rng.uniform(-.1, .5), rng.uniform(.5, .9)
+        body = np.clip(1 - np.abs(2 * (v - a) / size - 1) ** 2, 0, 1)
+        c = lerp(c, rgb('#ffecc4'), (.55 * smooth(half * body, half * body * .6, np.abs(u - x)) * (body > 0))[..., None])
+    return c
 
 def paint_cap(w, h):
-    """Strands from the border (v = 0) to the tie (v = 1), one painted lock per clump."""
+    """Strands from the border (v = 0) to the tie (v = 1)."""
     u, v = pixel_grid(w, h)
-    edges = clump_edges()
-    out = np.zeros((h, w, 3))
-    for k, (a, b) in enumerate(zip(edges, edges[1:])):
-        x0, x1 = (int(round(q * w)) for q in (a, b))
-        out[:, x0:x1] = paint_lock(x1 - x0, h, 100 + k, False, 0.65)
-    tone = ramp(v, (0, '#f3cc88'), (0.05, '#fee0a2'), (0.45, '#ffecbc'), (0.8, '#fde0a4'), (1, '#efc582'))
-    base = ramp(v, (0, ROOT), (0.25, GOLD), (0.65, LIGHT), (1, TIP))
-    out = out / base * tone
-    # The temples lie in the shade of the locks before them.
-    fine, length = hairline()
-    height, ahead = (np.interp(u, length, fine[:, k]) for k in (1, 2))
-    temple = smooth(0.50, 0.15, height) * smooth(-0.25, 0.15, ahead) * smooth(0.75, 0.35, v)
-    out = lerp(out, out * rgb('#ead0a6'), temple[..., None])
-    # Behind the ears and on the nape the roots are dark. They run into the light hair in streaks.
-    nape = smooth(0.10, -0.25, height) * smooth(0.10, -0.15, ahead)
-    rng = np.random.default_rng(9)
-    reach = np.interp(u, np.linspace(0, 1, 260), rng.uniform(0.10, 0.52, 260))
-    dark = nape * smooth(reach, reach * 0.35, v)
-    return lerp(out, out * rgb('#d3a06c'), (0.9 * dark)[..., None]).clip(0, 1)
+    return ramp(v, (0, ROOT), (.10, GOLD), (.8, GOLD), (1, ROOT))
 
-def ring_lock(w, h, seed, strands):
-    """How far the ring of light reaches down each strand of a lock, 0..1: pointed, at irregular heights."""
+# The map tells the shader how to draw the hair.
+# Red: where its light glints; .5 = nowhere, above it in the upper row and below it in the lower one.
+# Green: when a spot falls into the shade, from 0 = first to 1 = last. The shade grows out of wedges along the strands.
+# Blue: distance to the nearest stroke of the pen.
+PEN = .012      # of the width of the sheet, where blue reaches 1
+
+def strands(u, v, rng, count, half, span, flip=.3):
+    """0 in the middle of tapered wedges along the lock, 1 outside of them."""
+    out = np.ones_like(u)
+    for _ in range(count):
+        x, w, size = rng.random(), half * rng.uniform(.6, 1.4), rng.uniform(*span)
+        a = rng.uniform(-.1, 1.05 - size)
+        t = (v - a) / size
+        if rng.random() < flip: t = 1 - t
+        body = smooth(0, .12, t) * np.clip(1 - t, 0, 1) ** .8
+        path = x + .03 * np.sin(v * rng.uniform(2, 4) + rng.uniform(0, 6))
+        out = np.minimum(out, np.where(body > .02, np.clip(np.abs(u - path) / np.maximum(w * body, 1e-4), 0, 1) ** 1.7, 1))
+    return out
+
+def pen(u, v, wide, rows):
+    """Distance to the strokes `rows` = (from u, to u, from v, to v, bend), which run out to points. `wide` = share of the sheet."""
+    out = np.ones_like(u)
+    for a, b, top, end, bend in rows:
+        t = (v - top) / (end - top)
+        path = a + (b - a) * t + bend * np.sin(np.pi * np.clip(t, 0, 1))
+        taper = 1 - np.clip(np.minimum(t / .25, (1 - t) / .45), 0, 1)
+        out = np.minimum(out, np.clip(np.abs(u - path) * wide / PEN + .35 * taper + 9 * np.maximum(taper - .9, 0), 0, 1))
+    return out
+
+def tone_lock(w, h, seed, long, sheet):
     rng = np.random.default_rng(seed)
-    u = (np.arange(w) + 0.5) / w
-    edges = np.concatenate([[0], np.cumsum(rng.uniform(0.5, 1.5, strands))])
+    u, v = pixel_grid(w, h)
+    wide = w / sheet
+    # The mesh begins a little inside of what is painted.
+    wide -= 2 * PAD
+    u = (u * w / sheet - PAD) / wide
+    # One side of a lock turns away from the light: a broad wedge there, a narrow one on the other side.
+    wave = .5 + .5 * np.sin(v * rng.uniform(5, 8) + rng.uniform(0, 6))
+    far, near = np.clip((1 - u) / (.10 + .24 * wave), 0, 1) ** 1.6, np.clip(u / (.07 + .10 * (1 - wave)), 0, 1)
+    if not long:
+        # The fringe and the locks beside the face stay light: their wedges are narrow and run out on the way to the tip.
+        out = smooth(rng.uniform(.45, .6), rng.uniform(.75, .95), v)
+        far, near = np.clip(1.9 * far + out, 0, 1), np.clip(near + .55 + out, 0, 1)
+    green = np.minimum(far, near) * (strands(u, v, rng, 3, .12, (.45, .95)) if long else 1)
+    # It rises out of the shade in an arc.
+    arc = (.13 if long else .075) * (1 - .8 * (2 * u - 1) ** 2)
+    green *= smooth(arc * .5, arc * 1.5, v)
+    x = rng.uniform(.22, .78, 3)
+    rows = [(x[0], .5 + (x[0] - .5) * .5, rng.uniform(.02, .15), rng.uniform(.5, .75), rng.uniform(-.1, .1)),
+            (x[1], .5 + (x[1] - .5) * .6, rng.uniform(.3, .5), rng.uniform(.8, .97), rng.uniform(-.1, .1)),
+            (x[2], .5 + (x[2] - .5) * .7, rng.uniform(.05, .6), 0, rng.uniform(-.06, .06))]
+    rows[2] = (*rows[2][:3], rows[2][2] + rng.uniform(.2, .35), rows[2][4])
+    # The contour of the lock, open at the root.
+    contour = np.minimum(np.abs(u), np.abs(1 - u)) * wide / PEN + smooth(.16, .04, v) + .5 * smooth(.9, 1, v)
+    blue = np.minimum(pen(u, v, wide, rows[:3 if long else 2]), contour)
+    return np.stack([glints(w, h, rng, 8 if long else 7), green, blue], -1)
+
+def glints(w, h, rng, count):
+    """Strands of random width, each with a pointed gleam in the upper row, in the lower one or in none."""
+    u = (np.arange(w) + .5) / w
+    edges = np.concatenate([[0], np.cumsum(rng.uniform(.5, 1.5, count))])
     k = np.searchsorted(edges / edges[-1], u) - 1
     inside = (u * edges[-1] - edges[k]) / np.diff(edges)[k]
-    reach = rng.uniform(0.35, 1.0, strands)[k] * (1 - np.abs(2 * inside - 1) ** 1.6)
-    return np.broadcast_to(reach[None, :, None], (h, w, 3))
+    # Neighbours go together, which makes a few broad gleams out of many strands.
+    size = np.repeat(rng.choice((-1, -.6, 0, .6, 1), count, p=(.20, .14, .30, .12, .24)), 2)[:count] * rng.uniform(.65, 1, count)
+    reach = size[k] * (1 - np.abs(2 * inside - 1) ** 1.6)
+    return np.broadcast_to(.5 + .5 * reach, (h, w))
 
-def ring_cap(w, h):
-    x = np.round(clump_edges() * w).astype(int)
-    return np.concatenate([ring_lock(b - a, h, 200 + k, 3) for k, (a, b) in enumerate(zip(x, x[1:]))], 1)
+def tone_cap(w, h):
+    """One wedge and one stroke per clump. They start at the tie and at the border and run out on the way."""
+    u, v = pixel_grid(w, h)
+    rng = np.random.default_rng(7)
+    edges = clump_edges()
+    green, rows = np.ones_like(u), []
+    for k, (a, b) in enumerate(zip(edges, edges[1:])):
+        size = b - a
+        for top in (False, True):
+            t = (1 - v if top else v) / (rng.uniform(.25, .55) if top else rng.uniform(.35, .75))
+            body = np.clip(1 - t, 0, 1) ** .9
+            x, half = (b if k % 2 else a), size * rng.uniform(.30, .55)
+            away = np.abs(u - x) if 0 < x < 1 else np.minimum(u, 1 - u)
+            green = np.minimum(green, np.clip(away / np.maximum(half * body, 1e-5), 0, 1))
+        top = k % 3 != 1
+        long = rng.uniform(.45, .85)
+        x = rng.uniform(.25, .75) * size + a
+        rows.append((a, a, 1.02 - long, 1.10, 0) if top else (a, a, -.12, long, 0))
+        if k % 2: rows.append((x, x, -.1, rng.uniform(.2, .5), 0))
+    fine, length = hairline()
+    height, ahead = (np.interp(u, length, fine[:, k]) for k in (1, 2))
+    # The temples lie in the shade of the locks before them. Behind the ears and on the nape it is dark.
+    temple = smooth(.50, .15, height) * smooth(-.25, .15, ahead) * smooth(.75, .35, v)
+    green = green * (1 - .5 * temple)
+    nape = smooth(.10, -.25, height) * smooth(.10, -.15, ahead)
+    # Its streaks run up into the light hair, long ones in the first step of the shade and short ones in the second.
+    def streaks(count, short, long):
+        ends = np.where(np.arange(count) % 2, rng.uniform(*long, count), rng.uniform(*short, count))
+        return np.interp(u, np.linspace(0, 1, count), ends)
+    first, second = streaks(64, (.16, .34), (.45, .95)), streaks(90, (.05, .12), (.15, .34))
+    green = np.minimum(green, lerp(1, .18, nape * smooth(1.04, .94, v / first)))
+    green = green * (1 - nape * smooth(1.1, .8, v / second))
+    return np.stack([np.concatenate([glints(j - i, h, rng, 5) for i, j in zip(*(lambda q: (q, q[1:]))(np.round(edges * w).astype(int)))], 1), green, pen(u, v, 1., rows)], -1)
 
-def paint_hair_map(size=512):
-    return atlas(size, np.zeros(3), lambda i: lambda w, h: ring_lock(w, h, 60 + i, 5), lambda i: lambda w, h: ring_lock(w, h, 80 + i, 5), ring_cap)
+def paint_hair_map(size=1024):
+    return atlas(size, np.array((.5, 1, 1)), lambda i: lambda w, h: tone_lock(w, h, 60 + i, True, size), lambda i: lambda w, h: tone_lock(w, h, 80 + i, False, size), tone_cap)
 
-def paint_hair(size=2048):
+def paint_hair(size=1024):
     return atlas(size, rgb(GOLD), lambda i: lambda w, h: paint_lock(w, h, 10 + i, True), lambda i: lambda w, h: paint_lock(w, h, 40 + i, False), paint_cap)
+
+def openness(pos, nrm, solid, cell=.004, reach=.085):
+    """How much of its surroundings each point sees, 0..1: little inside the tail, under the tie and behind the ears.
+
+    `solid` = triangles (n, 3, 3) in metres. Rays walk through them as a grid of small cubes."""
+    steps = np.ceil(np.linalg.norm(solid - np.roll(solid, 1, 1), axis=-1).max(1) / cell * 1.5).astype(int) + 1
+    points = []
+    for n in np.unique(steps):
+        i, j = np.meshgrid(np.arange(n + 1), np.arange(n + 1))
+        i, j = i[i + j <= n] / n, j[i + j <= n] / n
+        t = solid[steps == n]
+        points.append((t[:, None, 0] * (1 - i - j)[:, None] + t[:, None, 1] * i[:, None] + t[:, None, 2] * j[:, None]).reshape(-1, 3))
+    points = np.concatenate(points)
+    low = np.minimum(points.min(0), pos.min(0)) - reach - 4 * cell
+    full = np.zeros(np.ceil((np.maximum(points.max(0), pos.max(0)) + reach + 4 * cell - low) / cell).astype(int) + 1, bool)
+    full[tuple(((points - low) / cell).astype(int).T)] = True
+    k = np.arange(160) + .5
+    y, a = 1 - 2 * k / len(k), np.pi * (1 + 5 ** .5) * k
+    ways = np.stack([np.cos(a) * np.sqrt(1 - y * y), y, np.sin(a) * np.sqrt(1 - y * y)], 1)
+    start, far = pos + nrm * 2.2 * cell, np.arange(0, reach, cell * 1.2)
+    seen, total = np.zeros(len(pos)), np.zeros(len(pos))
+    for way in ways:
+        share = np.maximum(nrm @ way, 0)
+        at = ((start[:, None] + way * far[:, None] - low) / cell).astype(int)
+        hit = full[at[..., 0], at[..., 1], at[..., 2]]
+        first = np.where(hit.any(1), far[hit.argmax(1)] / reach, 1)
+        seen += share * first ** .7
+        total += share
+    return seen / total
 
 def atlas(size, ground, long, short, cap):
     """Sheet with the long locks, the short locks (upper half) and the cap (lower half)."""

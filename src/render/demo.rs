@@ -83,7 +83,10 @@ impl Demo {
         let person = |shading, color: Vec3, shade| Material { color: color.extend(1.0), shade, shading, outline: 0.0022, outline_color: vec3(0.35, 0.18, 0.2), ..Default::default() };
         let warm_shade = vec3(0.93, 0.72, 0.74);
         let skin = r.add_material(gpu, &person(Shading::Face, vec3(1.0, 0.89, 0.83), warm_shade));
-        let hair = r.add_material(gpu, &person(Shading::Hair, vec3(0.86, 0.9, 0.97), vec3(0.66, 0.68, 0.88)));
+        // Plain hair: no gleams, no wedges of shade and no strokes, see `tone_lock` in tools/kaia_hair.py.
+        let plain = r.add_texture(gpu, &TextureData { w: 1, h: 1, rgba: vec![128, 255, 255, 255], srgb: false, repeat: false });
+        let hair = Material { emissive_tex: Some(plain), ..person(Shading::Hair, vec3(0.86, 0.9, 0.97), vec3(0.66, 0.68, 0.88)) };
+        let hair = r.add_material(gpu, &hair);
         let cloth = r.add_material(gpu, &person(Shading::Skin, vec3(0.22, 0.42, 0.78), vec3(0.6, 0.6, 0.82)));
 
         // Shore: land slopes into the lake.

@@ -61,7 +61,7 @@ struct VsOut {
     @location(0) world: vec3f,
     @location(1) @interpolate(perspective, centroid) normal: vec3f,
     @location(2) uv: vec2f,
-    @location(3) @interpolate(perspective, centroid) color: vec4f,   // tint; a = opacity
+    @location(3) @interpolate(perspective, centroid) color: vec4f,   // tint; a = opacity, for hair how open it lies
     @location(4) fx: vec4f,      // flash, dissolve, phase, 1 = skinned
     @location(5) extra: vec4f,   // characters: position from the centre of the head, wetness. Others: movable, crown of leaves, unused, wind.
     @location(6) @interpolate(flat) face_sun: vec3f,
@@ -315,6 +315,8 @@ fn skinned_vertex(v: SkinnedIn, b: Blend) -> VsOut {
         let sides = mix(w.y, w.x, smoothstep(1.43, 1.65, v.pos.y));
         let tail = mix(w.w, w.z, smoothstep(1.13, 1.52, v.pos.y));
         o.extra.w = mix(sides, tail, smoothstep(-0.10, -0.16, v.pos.z) * smoothstep(1.74, 1.62, v.pos.y));
+        // Short normals lie in the shelter of other locks, see `openness` in tools/kaia_hair.py.
+        o.color.a = clamp(2.0 * length(v.normal) - 1.0, 0.0, 1.0);
     }
     o.face_sun = skin.face_sun.xyz;
     o.clip = g.view_proj * vec4f(o.world, 1.0);
@@ -342,7 +344,8 @@ fn extrude(v: VsOut, n: vec3f, thickness: f32) -> VsOut {
     o.world += n * max(line_width(dist) * thickness, least);
     o.clip = g.view_proj * vec4f(o.world, 1.0);
     // Pushing the hull back hides the lines that would cross flat surfaces.
-    o.clip.z *= 0.9985;
+    // Locks cut through each other: there it always goes back by some millimetres, or it would show as specks.
+    o.clip.z *= select(0.9985, 0.9990 - 0.0050 / max(dist, 0.3), SHADING == HAIR);
     return o;
 }
 
@@ -352,7 +355,8 @@ struct Surface {
     alpha: f32,
     emissive: vec3f,
     map: vec3f,        // painted shading data, see character::look
-    weave: f32,        // millimetres of cloth that a pixel covers
+    weave: f32,        // millimetres of cloth that a pixel covers; for hair, how much of the width of the sheet
+    edge: f32,         // hair: change of the painted shade from one pixel to the next
 }
 
 fn surface(in: VsOut) -> Surface {
@@ -949,31 +953,56 @@ fn face(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
     return mix(dark, max(bright, dark), lit) + rim(n, v, shadow) * 0.2;
 }
 
+// Drawn like the sheets: flat colour, two steps of shade that grow out of wedges along the strands, a few strokes of the pen and short
+// gleams. tools/kaia_hair.py paints where they go, `tone_lock`; how much of each shows follows the light and the camera.
+const HAIR_SHADE = vec3f(0.76, 0.60, 0.48);
+const HAIR_DEEP = vec3f(0.48, 0.32, 0.20);
+
 fn hair(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
     let shadow = sun_visibility(in.world, n, 0.30);
-    let lit = smoothstep(-0.05, 0.05, dot(n, g.sun_dir.xyz)) * shadow;
-    // Angel ring: a band of light at a fixed height as seen by the camera, so it slides over the crown as either moves. The head is
-    // taken as a sphere, which keeps the ring in one piece over all locks; the map gives every strand its own length.
+    let strand = s.map.g;
+    let ndl = dot(n, g.sun_dir.xyz);
+    let lit = smoothstep(-0.05, 0.05, ndl + 0.5 * (strand - 0.5)) * shadow;
+    // Shelter: 1 deep between the locks, where little light gets in.
+    let shelter = 1.0 - s.alpha;
+    let soft = max(s.edge * 0.8, 0.015);
+    let fair = smoothstep(-soft, soft, strand - 0.26 - 0.80 * shelter);
+    let mild = smoothstep(-soft, soft, strand - max(0.05, 0.95 * shelter - 0.40));
+    var tone = mix(HAIR_DEEP, mix(HAIR_SHADE, vec3f(1.0), fair), mild);
+    // The pen keeps its width on the screen. Strokes that would crowd together in the distance are left out.
+    let texel = max(s.weave, 1e-6);
+    let dist = distance(in.world, g.eye.xyz);
+    let nib = 0.28 * line_width(dist) / (0.966 * g.misc.x * g.screen.w * dist);
+    let ink = smoothstep(nib + 0.5, nib - 0.5, s.map.b * 0.012 / texel) * smoothstep(12.0, 32.0, 0.06 / texel);
+    tone *= mix(vec3f(1.0), vec3f(0.52, 0.34, 0.23), 0.85 * ink);
+
+    // Gleams sit at a fixed height as seen by the camera, so they slide over the crown as either moves. The head is taken as a sphere,
+    // which keeps them in one row over all locks.
     let r = length(in.extra.xyz);
     let head = smoothstep(0.170, 0.145, r);
     let round = mix(n, normalize(mix(n, in.extra.xyz / r, 0.72)), head);
     let up = dot(round, vec3f(g.view[0].y, g.view[1].y, g.view[2].y));
-    // On the tails, which fall steeply, it sits a little lower and fades out below the shoulders.
-    let low = mix(0.30, 0.50, head) - 0.20 * s.map.r;
-    let high = mix(0.52, 0.60, head) + 0.07 * s.map.r;
-    let ring = smoothstep(low, low + 0.03, up) * smoothstep(high, high - 0.02, up) * smoothstep(0.0, 0.45, dot(round, v));
-    let crown = max(head, 0.8 * smoothstep(-0.35, -0.10, in.extra.y));
+    // On the tails, which fall steeply, they sit a little lower and fade out below the shoulders.
+    let middle = mix(0.41, 0.50, head);
+    let crown = max(head, 0.8 * smoothstep(-0.35, -0.10, in.extra.y)) * smoothstep(0.0, 0.45, dot(round, v));
+    let gleam = s.map.r * 2.0 - 1.0;
+    let size = 0.13 * abs(gleam);
+    let spark = smoothstep(0.0, 0.05, size - abs(up - middle - 0.07 * sign(gleam))) * crown * fair;
+    let glow = smoothstep(0.16, 0.02, abs(up - middle)) * crown * fair;
+
     // A little below white, which leaves headroom for the shine.
-    let bright = s.albedo * character_sun() * 0.90;
+    let bright = s.albedo * character_sun() * 0.95;
     let ambient = character_ambient(n);
-    let c = two_tone(s.albedo, mat.shade.rgb, ambient, bright, lit);
+    let dark = s.albedo * mat.shade.rgb * ambient;
+    let c = mix(dark, max(bright, dark), lit) * tone;
     // Cream in the light around her, so that it stands out in the shade as well.
     let cream = mix(ambient * vec3f(1.0, 0.92, 0.76), character_sun() * vec3f(1.0, 0.97, 0.86), lit);
-    // Water deepens the colour and concentrates the highlights on the locks.
+    // Water deepens the colour and joins the gleams on the locks.
     let wet = in.extra.w;
     let lock = c * (1.0 - vec3f(0.22, 0.26, 0.30) * wet);
-    let shine = mix(ring * crown * 0.75, ring * ring * (0.16 + 0.73 * crown), wet);
-    return mix(lock, max(lock, cream), shine) + rim(n, v, shadow) * (0.3 + s.albedo);
+    let streak = smoothstep(0.03, -0.01, abs(up - middle - 0.03 * gleam) - 0.03 - 0.12 * abs(gleam)) * crown;
+    let shine = mix(0.24 * glow + 0.55 * spark, 0.70 * streak, wet);
+    return mix(lock, max(lock, cream), shine * (1.0 - 0.8 * ink)) + rim(n, v, shadow) * (0.3 + s.albedo) * mix(0.5, 1.0, fair);
 }
 
 // Eyes gather light: they are always a little brighter than the face around them.
@@ -1091,6 +1120,10 @@ fn rained(c: vec3f, p: vec3f, n: vec3f, v: vec3f, open: f32) -> vec3f {
         s.weave = 1000.0 * length(fwidth(in.extra.xyz));
         // A fold that stands out on one side is a hollow on the other.
         n = select(1.0, -1.0, inside) * cloth_normal(in, normalize(in.normal), s.map);
+    }
+    if SHADING == HAIR {
+        s.weave = length(vec2f(dpdx(in.uv.x), dpdy(in.uv.x)));
+        s.edge = fwidth(s.map.g);
     }
     var c = shade(in, n, v, s) + s.emissive + burn;
     c = mix(c, vec3f(1.6, 1.5, 1.45), clamp(in.fx.x, 0.0, 1.0) * 0.8);

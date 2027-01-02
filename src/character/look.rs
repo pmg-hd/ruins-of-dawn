@@ -11,14 +11,14 @@ const UMBER: Vec3 = vec3(0.19, 0.11, 0.10);
 
 struct Look {
     texture: Option<&'static str>,
-    /// Shading data instead of colours: the shadow shape of the face, the ring of light on the hair.
+    /// Shading data instead of colours: the shadow shape of the face; the shade, strokes and gleams of the hair.
     map: Option<&'static str>,
     material: Material,
 }
 
 fn look(part: &str) -> Look {
     let m = Material::default();
-    let hair = Material { shading: Shading::Hair, color: vec4(1.06, 1.025, 0.95, 1.0), shade: vec3(0.95, 0.83, 0.71), outline_color: vec3(0.42, 0.24, 0.1), ..m.clone() };
+    let hair = Material { shading: Shading::Hair, shade: vec3(0.95, 0.83, 0.71), outline_color: vec3(0.30, 0.16, 0.075), ..m.clone() };
     let eye = Material { shading: Shading::Eye, shade: vec3(0.8, 0.82, 0.92), ..m.clone() };
     let line = Material { shading: Shading::Eye, alpha: Alpha::Blend, double_sided: true, ..m.clone() };
     let cloth = Material { shading: Shading::Outfit, shade: vec3(0.89, 0.71, 0.67), outline: LINE, outline_color: UMBER, ..m.clone() };
@@ -34,7 +34,7 @@ fn look(part: &str) -> Look {
         "eyeline" => ("eyeline", line),
         "lash" => ("lash", line),
         "brow" => ("brow", Material { through_hair: true, ..line }),
-        "hair" => ("hair", Material { double_sided: true, outline: LINE, ..hair }),
+        "hair" => ("hair", Material { double_sided: true, outline: 1.2 * LINE, ..hair }),
         "elastic" => return Look {
             texture: None, map: None,
             material: Material { shading: Shading::Skin, color: vec4(0.040, 0.028, 0.028, 1.0), double_sided: true, ..cloth },

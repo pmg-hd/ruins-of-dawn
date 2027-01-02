@@ -633,28 +633,45 @@ def face(head, source, out):
 
 
 def hairline(head, out):
-    """Combs the cap of her hair again, close around the ears and down to the nape, and the wisps below it."""
+    """Combs the cap of her hair again, close around the ears and down to the nape, the wisps below it and the tail."""
     from types import SimpleNamespace
     import kaia_hair as hair
     form = head.form
     skull = hair.Skull(form.joints['head'], head.v['pos'].astype('f8'), np.vstack([head.parts['skin'], head.parts['face']]))
     new = hair.Builder('hair', SimpleNamespace(names=None))
     hair.cap(new, skull)
-    hair.loose_strands(new, skull, SimpleNamespace(weights=lambda path, side: (np.zeros((len(path), 1), int), np.ones((len(path), 1)))))
+    # They keep their joints.
+    loose = SimpleNamespace(chain=lambda *_, **__: None, weights=lambda path, *_, **__: (np.zeros((len(path), 1), int), np.ones((len(path), 1))))
+    hair.ponytail(new, skull, loose)
+    tail = len(new.rows)
+    hair.loose_strands(new, skull, loose)
     every = np.unique(head.parts['hair'])
     still = every[head.v['joints'][every, 0] == form.ids['head']]
     cap = still[head.v['uv'][still, 1] > .5]
-    # The loose strands come last: a wisp at the nape and a fine one beside the side lock, twice.
+    # After the side locks follow the tail and the loose strands: a wisp at the nape and a fine one beside the side lock, twice.
     left = every[-sum(len(row[2]) for row in new.rows[1:]):]
-    for row, part in zip(new.rows, (cap, *np.split(left, np.cumsum([len(row[2]) for row in new.rows[1:-1]])))):
+    for k, (row, part) in enumerate(zip(new.rows, (cap, *np.split(left, np.cumsum([len(row[2]) for row in new.rows[1:-1]]))))):
         pos, nrm, uv, *_, outline, width = row
         assert len(part) == len(pos) and abs(head.v['uv'][part]-uv).max() < 1e-3, 'her hair has another layout'
-        if not np.isin(part, still).all():
+        if k >= tail and not np.isin(part, still).all():
             continue        # it swings with the side lock and stays as it is
         head.v['pos'][part] = pos
         head.v['nrm'][part], head.v['outline'][part] = (np.round(unit(a)*32767) for a in (nrm, outline))
         head.v['width'][part] = np.round(np.clip(width, 0, 1)*65535)
     save(out/'hair.png', hair.paint_hair()*255)
+    save(out/'hair_map.png', hair.paint_hair_map()*255)
+    # The normals of her hair are shorter where it is dark between the locks: half as long where nothing gets in.
+    pos, nrm = head.v['pos'].astype('f8'), unit(head.v['nrm'][every]/32767.)
+    solid = np.vstack([head.parts[name] for name in ('hair', 'elastic', 'skin', 'face')])
+    solid = pos[solid[(pos[solid, 1] > 1.2).any(1) | (abs(pos[solid, 0]) < .3).all(1)]]
+    light = np.clip((hair.openness(pos[every], nrm, solid)-.15)/.6, 0, 1)
+    # It changes slowly along a lock, or the triangles would show.
+    tri = np.searchsorted(every, head.parts['hair'])
+    a, b = np.unique(np.sort(np.vstack([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]]), 1), axis=0).T
+    count = np.maximum(np.bincount(np.append(a, b), minlength=len(every)), 1)
+    for _ in range(8):
+        light = .4*light+.6*np.bincount(np.append(a, b), np.append(light[b], light[a]), len(every))/count
+    head.v['nrm'][every] = np.round(nrm*(.5+.5*light)[:, None]*32767)
 
 
 def mouth(source, out):

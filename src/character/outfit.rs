@@ -184,7 +184,8 @@ impl Pattern<'_> {
             let v = m.verts.get_mut(i)?;
             v.pos = (Vec3::from(v.pos) + self.vec(100_000.)?).to_array();
             let n = self.vec(32767.)?;
-            if n.length_squared() > 0.5 {
+            // Zero = unchanged. The normals of the hair measure a half where it lies sheltered.
+            if n.length_squared() > 0.1 {
                 v.normal = n.to_array();
                 v.outline[..3].copy_from_slice(&v.normal);
             }

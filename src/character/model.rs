@@ -217,9 +217,22 @@ mod tests {
         assert_eq!(m.parts.iter().map(|p| p.count as usize).sum::<usize>(), m.indices.len());
         for v in &m.verts {
             assert!((v.weights.iter().sum::<f32>() - 1.0).abs() < 1e-3);
-            assert!((Vec3::from(v.normal).length() - 1.0).abs() < 1e-2);
             assert!(v.pos.iter().all(|x| x.abs() < 2.5));
         }
+        // The length of the normals of the hair tells the shader how sheltered a lock lies, from a half to one.
+        let (mut low, mut high) = (1.0f32, 0.0f32);
+        for p in &m.parts {
+            for &i in &m.indices[p.start as usize..(p.start + p.count) as usize] {
+                let length = Vec3::from(m.verts[i as usize].normal).length();
+                if p.material == "hair" {
+                    assert!((0.49..1.01).contains(&length), "a normal of the hair measures {length}");
+                    (low, high) = (low.min(length), high.max(length));
+                } else {
+                    assert!((length - 1.0).abs() < 1e-2, "a normal of {} measures {length}", p.material);
+                }
+            }
+        }
+        assert!(low < 0.6 && high > 0.95, "the hair lost its shelter: {low}..{high}");
     }
 
     #[test]
