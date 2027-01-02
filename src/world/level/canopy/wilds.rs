@@ -30,8 +30,81 @@ pub(super) fn people(b: &mut Builder) {
     nest(b);
     dress(b);
     reeds(b);
+    for (c, half, seed) in [(F, 10.45, 31), (O, 10.45, 57), (H, 10.45, 83)] {
+        reclaim(b, c, half, seed);
+    }
     // Under the eaves of the high wood, before its two keepers.
     b.item(Pickup::Medkit, on(-10.5, 241.5) + Y * 0.55);
+}
+
+/// The wood takes a floor back from its edges: soil and moss in the corners
+/// and along the rim, ferns on them, roots across the boards. Only for the eye.
+fn reclaim(b: &mut Builder, c: Vec3, half: f32, seed: i32) {
+    let busy: Vec<Vec3> = b.level.usables.iter().map(|u| u.pos).filter(|p| p.distance(c) < 18.).collect();
+    for k in 0..26 {
+        let h = |s| terrain::hash(k, s, seed);
+        let corner = k < 4;
+        let (q, r) = if corner {
+            (vec3(if k % 2 == 0 { 1. } else { -1. }, 0., if k < 2 { 1. } else { -1. }) * half * 0.93, 3.1 + h(1))
+        } else {
+            let s = (h(2) * 2. - 1.) * half * 0.9;
+            let rim = half * (0.99 - 0.06 * h(3));
+            ([vec3(rim, 0., s), vec3(-rim, 0., s), vec3(s, 0., rim), vec3(s, 0., -rim)][k as usize % 4], 0.8 + 1.1 * h(1))
+        };
+        if busy.iter().any(|p| (*p - c - q).with_y(0.).length() < r + 0.7) {
+            continue;
+        }
+        let soil = b.buf(Mat::Ground, c + q);
+        let keep = |p: Vec3| p.clamp(vec3(-half, p.y, -half), vec3(half, p.y, half));
+        let ids: Vec<Vec<u32>> = [(0., 0.085), (0.5, 0.075), (0.82, 0.05), (1., -0.012)].iter().enumerate().map(|(j, (f, y))| {
+            (0..14).map(|i| {
+                let a = i as f32 * TAU / 14.;
+                let wide = r * f * (0.78 + 0.44 * terrain::hash(i, k * 9 + 5, seed));
+                let p = c + keep(q + vec3(a.cos(), 0., a.sin()) * wide) + Y * *y;
+                let dye = vec3(0.3, 0.4, 0.19).lerp(vec3(0.42, 0.56, 0.24), 1. - j as f32 / 3. + 0.2 * h(i + 20));
+                soil.vert(p, Y, [p.x / 9., p.z / 9.], dye, 0.)
+            }).collect()
+        }).collect();
+        for w in ids.windows(2) {
+            for i in 0..14 {
+                let n = (i + 1) % 14;
+                soil.tri(w[0][i], w[1][n], w[1][i]);
+                soil.tri(w[0][i], w[0][n], w[1][n]);
+            }
+        }
+        for i in 0..if corner { 7 } else { 2 } {
+            let a = h(i + 40) * TAU;
+            let p = c + keep(q + vec3(a.cos(), 0., a.sin()) * r * (0.15 + 0.6 * h(i + 50))) + Y * 0.04;
+            let (big, s) = (0.45 + 0.5 * h(i + 60), (seed * 100 + k * 8 + i) as u32);
+            match i % 3 {
+                0 | 1 if corner || h(8) < 0.6 => terrain::fern(b, p, big, s),
+                _ => terrain::broad_herb(b, p, big * 0.9, s),
+            }
+        }
+    }
+    // Roots come in over the rim and lose themselves between the boards.
+    for k in 0..7 {
+        let h = |s| terrain::hash(k, s, seed + 7);
+        let out = [X, Z, -X, -Z][k as usize % 4];
+        let side = Y.cross(out);
+        let from = c + out * (half + 0.1) + side * (h(1) * 2. - 1.) * half * 0.85;
+        let long = 2.5 + 3.5 * h(2);
+        let line: Vec<_> = (0..=7).map(|i| {
+            let f = i as f32 / 7.;
+            from - out * long * f + side * ((f * 5. + h(3) * 6.).sin() * 0.5) + Y * (0.05 - 0.09 * f * f - if i == 0 { 0.5 } else { 0. })
+        }).collect();
+        let g = b.buf(Mat::Wood, from);
+        g.tint = BARK;
+        g.tube(&line, 0.17, 0.05, 8);
+        g.tint = Vec3::ONE;
+    }
+    for k in 0..8 {
+        let h = |s| terrain::hash(k, s, seed + 9);
+        let out = [X, Z, -X, -Z][k as usize % 4];
+        let side = Y.cross(out);
+        let mid = c + out * (half + 0.08) + side * (h(1) * 2. - 1.) * half * 0.75 - Y * 0.1;
+        terrain::curtain(b, mid - side * 1.7, mid + side * 1.7, out, 1.4 + 1.6 * h(2), k % 3 == 0, (seed * 50 + k) as u32);
+    }
 }
 
 fn cave(b: &mut Builder) {
@@ -362,5 +435,5 @@ fn nest(b: &mut Builder) {
     for s in [-1., 1.] {
         b.item(Pickup::Medkit, on(c.x + 13.4 * s, c.z + 5.) + Y * 0.55);
     }
-    bank(b, vec3(92., 48.95, 170.6), -Z, 2.4, 8., false);
+    bank(b, vec3(92., 48.91, 170.6), -Z, 2.4, 8., false);
 }

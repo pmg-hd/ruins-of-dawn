@@ -48,7 +48,7 @@ Los tipos no cuentan la fauna chica. Los acertijos están contados a mano sobre 
 
 - **Qué cambió.** Un valle continuo con cauce, juncal, cantera inundada y lago en lugar de las islas. Kaia despierta en una cueva detrás de una cascada. Los mismos acertijos quedaron a unos cien metros unos de otros, con trepada, nado, gancho, barras y peleas en el medio. Tres portones sin cartel que se abren con la luz, un tiro y la soga. Dos peleas con cobertura y una mantis en la copa, con la semilla después.
 - **Medido.** El recorrido automático pasó de 7:48 a 19:34 y los enemigos de 4 a 45.
-- **Falta.** Una primera visita de Pablo que diga cuánto dura a ciegas, si las peleas divierten y si alguno de los portones sin cartel deja trabado. Medir cuadros por segundo en un teléfono. Las tarimas de la casa de orquídeas y de los tambores siguen siendo rectas.
+- **Falta.** Una primera visita de Pablo que diga cuánto dura a ciegas, si las peleas divierten y si alguno de los portones sin cartel deja trabado. Medir cuadros por segundo en un teléfono. La planta de la casa de orquídeas, los tambores y el vivero sigue siendo cuadrada, ahora con los bordes tomados por el monte.
 
 ### 2. El castillo giratorio (07) · rehacer el lugar
 

@@ -28,16 +28,21 @@ fn face(b: &mut Builder, lip: Vec3, out: Vec3, wide: f32, drop: f32, exit: bool,
         // Smooth shoulders. They belong to the hillside and give no hold.
         let rise = if exit { -1.1 } else { 0.4 };
         for (at, size, k) in [(q + Y * rise, vec3(1.5, 1.5, 1.5), 0), (q - Y * (drop * 0.6) + out * 0.3, vec3(1.9, drop * 0.34, 1.9), 5)] {
+            // No stone stands in the way of the ledges that lead down a cliff.
+            if !exit && k > 0 && drop > 12. {
+                continue;
+            }
             let g = terrain::boulder(at, size, seed + k + s as i32);
             b.buf(Mat::Rock, at).append(&g, Mat4::IDENTITY);
             if exit {
                 let col = b.mesh_hull(&g, Surface::Stone);
                 b.level.slopes.push(col);
-            } else if k == 0 {
+            } else if k == 0 || drop < 12. {
                 // Beside a closed crossing the stone goes straight up, so that
                 // its round shoulder is no stair to the far bank.
                 let mut g = Buf::default();
-                g.lathe(Frame3::at(at), &[(1.25, -1.9), (1.2, 0.5), (0.8, 1.35), (0., 1.45)], 10, false);
+                let (r, h) = if k == 0 { (1.25, 1.45) } else { (1.6, drop * 0.31) };
+                g.lathe(Frame3::at(at), &[(r, -h * 1.3), (r * 0.96, h * 0.4), (r * 0.7, h * 0.93), (0., h)], 10, false);
                 let col = b.mesh_hull(&g, Surface::Stone);
                 b.level.slopes.push(col);
             }
@@ -117,13 +122,18 @@ fn west(b: &mut Builder) {
     pier(b, J + Z * 20. + Y * 3., J + Z * 30. + Y * 3., 5.31, Some(Weir));
     bank(b, J + Z * 29.9 + Y * 2.99, -Z, 5.2, 6.8, false);
     // The cliff above the mill, up on one side and down on the other.
-    bank(b, vec3(-99., 22.4, 46.6), -Z, 2., 6.3, true);
+    bank(b, vec3(-99., 22.43, 46.6), -Z, 1.93, 6.3, true);
     slab(b, vec3(-95.6, 22.4, 47.9), 5.4, 1.46, 1.3, Mat::Rock);
     bank(b, vec3(-93.2, 29., 49.3), -Z, 2., 6.5, true);
     bank(b, vec3(-101.6, 29., 67.6), Z, 2.6, 13., false);
     bank(b, vec3(-95.6, 29., 67.5), Z, 3.4, 13., false);
     for (x, y, z, w) in [(-101.8, 25.7, 68.7, 1.9), (-98.3, 22.4, 69., 1.8), (-94.7, 19.1, 69.3, 2.)] {
         slab(b, vec3(x, y, z), w, 1.5, 1.5, Mat::Rock);
+        // Broken out of the cliff, not put there: the block bulges below its lip.
+        for s in [-1., 0., 1.] {
+            let q = vec3(x + s * w * 0.72, y - 1.12 - 0.2 * s, z + 0.35 - 0.3 * s.abs());
+            b.buf(Mat::Rock, q).append(&terrain::boulder(q, vec3(w * 0.62, 1.06, 1.55), (x * 7. + s * 3.) as i32), Mat4::IDENTITY);
+        }
         let edge = vec3(x, y - 0.1, z + 1.54);
         terrain::curtain(b, edge - X * w * 0.9, edge + X * w * 0.9, Z, 1.9, x < -100., (x + 300.) as u32);
         terrain::fern(b, vec3(x - w * 0.7, y, z - 0.9), 0.7, (x + 400.) as u32);
@@ -135,7 +145,7 @@ fn west(b: &mut Builder) {
     pier(b, left - Y * 0.043, left + Z * 6. - Y * 0.043, 3.39, None);
     // Tension the cable, then leap from the final tread for the hook.
     stair(b, C + Z * 10., C + Z * 14. + Y * 3., 4.94, Mat::Wood);
-    face(b, C + Z * 14.55 + Y * 2.99, Z, 2.6, 7.2, true, 0.72);
+    face(b, C + Z * 14.55 + Y * 2.97, Z, 2.7, 7.2, true, 0.72);
     pier(b, C + Z * 14. + Y * 3., C + Z * 23. + Y * 3., 5.07, Some(Tension));
     swing(b, C + Z * 28. + Y * 3., -X, false);
     // Once the bridge is down it roofs the climb below it. This one stays open.
