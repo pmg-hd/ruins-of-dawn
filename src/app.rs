@@ -678,6 +678,7 @@ pub fn run(o: Options) -> Result<(), String> {
         }
         if let Some(to) = next {
             input.feel(None, audio.on_gamepad());
+            audio.score(crate::mood::on_the_way(to), &[]);
             // The old level goes first: a phone has no room for two.
             let (settings, trip) = (g.ui.settings().clone(), g.trip.take());
             let flight = if matches!(trip, Some(Trip::Expedition { .. })) {
