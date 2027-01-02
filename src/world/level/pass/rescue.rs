@@ -27,7 +27,7 @@ pub(super) fn ladder(b: &mut Builder, lip: Vec3, d: Vec3, h: f32) {
         beam(b, q - Y * h, q - Y * 0.11, 0.087, RED);
     }
 }
-fn catch(b: &mut Builder, lip: Vec3, d: Vec3, h: f32, run: f32, half: f32) {
+pub(super) fn catch(b: &mut Builder, lip: Vec3, d: Vec3, h: f32, run: f32, half: f32) {
     let floor = lip - Y * h;
     sling(b, floor - d * 0.09, floor + d * run, half);
     ladder(b, lip, d, h);

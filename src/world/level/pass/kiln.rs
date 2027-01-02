@@ -154,7 +154,7 @@ fn drive(b: &mut Builder) {
     slab(b, lip, 2.36, 1.193, 0.687, Mat::Wood);
     let front = vec3(-64.435, LOFT, -16.003);
     slab(b, front, 10.497, 4.321, 0.884, Mat::Wood);
-    b.leg(Move::Jump, lip + Z * 1.043, front - X * 7.33 - Z * 4.09);
+    b.leg(Move::Jump, lip + Z * 1.082, front - X * 7.33 - Z * 4.202);
     // The second entrance goes around the flywheel on the east side.
     let high = vec3(-56.71, LOFT, -17.269);
     rescue::ladder(b, high + Z * 5.684, Z, LOFT - FLOOR);
