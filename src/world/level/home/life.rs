@@ -15,6 +15,10 @@ pub(crate) struct House {
     pub(super) plumage: swallow::Plumage,
     /// The middle of her bed, and where its foot points.
     pub bed: Option<(Vec3, f32)>,
+    /// Places in `Level::lamps` that a switch turns off, with its bit in `Visit::dark`.
+    pub(super) lamps: Vec<(usize, u8)>,
+    /// Place of the first of two flames in `Level::fires`.
+    pub(super) hearth: Option<usize>,
 }
 
 pub(super) enum Motion {
@@ -34,6 +38,12 @@ pub(super) enum Motion {
     Sun(usize, u8),
     Orrery(f32),
     Bedside(bed::Thing),
+    /// A shade while its lamp is on, and while it is off.
+    Lit(u8),
+    Dark(u8),
+    /// Water from a tap.
+    Tap(u8),
+    Record,
 }
 
 #[derive(Default)]
@@ -63,6 +73,11 @@ pub(crate) struct Visit {
     pub keepers: bed::Keepers,
     /// How often she has slept since she came home: the sun has moved on by then.
     pub hour: u32,
+    /// Lamps that are off and taps that run, as bits; whether the fire in the parlour is out and a record plays.
+    pub dark: u8,
+    pub taps: u8,
+    pub cold: bool,
+    pub record: bool,
 }
 pub(crate) const PANEL: Vec3 = vec3(19.616, 1.72, -2.5);
 pub(crate) const BAG: Vec3 = vec3(6.7, 3.773, -16.);
@@ -132,6 +147,30 @@ impl House {
             swallow::carefree(vec3(-30., 13.4 + 0.9 * j, 14.), 2.1 * j, t, &self.plumage, &mut show);
         }
         v.drill.draw(&self.kit, &mut show);
+    }
+    /// Whether the lamp or the fire with this number is out.
+    pub(crate) fn lamp_out(&self, v: &Visit, k: usize) -> bool {
+        v.dark != 0 && self.lamps.iter().any(|(i, group)| *i == k && v.dark & (1 << group) != 0)
+    }
+    pub(crate) fn fire_out(&self, v: &Visit, k: usize) -> bool {
+        v.cold && self.hearth.is_some_and(|h| (h..h + 2).contains(&k))
+    }
+    /// While the fire in the parlour burns, its chimney smokes.
+    pub(crate) fn smoke(&self, v: &Visit, t: f32, out: &mut Vec<Particle>) {
+        if v.cold || self.hearth.is_none() {
+            return;
+        }
+        for k in 0..11 {
+            let u = (t * 0.085 + k as f32 / 11.).fract();
+            let sway = vec3((t * 0.31 + k as f32 * 2.3).sin(), 0., (t * 0.27 + k as f32 * 1.7).cos()) * (0.1 + 0.5 * u);
+            let pos = annexe::POTS + vec3(-2.3 * u * u, 3.9 * u, -1.1 * u * u) + sway;
+            let fade = (u * 9.).min(1.) * (1. - u).powf(1.4);
+            out.push(Particle { pos, size: 0.34 + 1.5 * u, rot: k as f32 + t * 0.1, color: vec4(0.86, 0.83, 0.82, 0.2 * fade), sprite: Sprite::Soft, additive: false, stretch: Vec3::ZERO });
+        }
+    }
+    /// Places where water runs from a tap.
+    pub(crate) fn running(&self, v: &Visit) -> impl Iterator<Item = Vec3> {
+        self.pieces.iter().filter(|(_, _, m)| matches!(m, Motion::Tap(k) if v.taps & (1 << k) != 0)).map(|(_, at, _)| *at)
     }
     fn rigs(&self, v: &Visit, ph: &mut Physics, cols: &[ColId]) {
         if let Some(i) = self.bag {
@@ -234,6 +273,10 @@ impl House {
                     let turn = Quat::from_rotation_y(yaw);
                     (at + turn * p, turn * r)
                 }
+                Lit(k) if v.dark & (1 << k) == 0 => (at, q),
+                Dark(k) if v.dark & (1 << k) != 0 => (at, q),
+                Tap(k) if v.taps & (1 << k) != 0 => (at, Quat::from_rotation_y(t * 9.)),
+                Record => (at, if v.record { Quat::from_rotation_y(t * -4.7) } else { q }),
                 _ => continue,
             };
             show(id, p, r);

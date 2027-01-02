@@ -11,10 +11,17 @@ tour bed nap
 
 part wardrobe
 wait 346
-go -4.6 -2.9
-go -4.6 3.6
-go -5.75 5.332
-face 40 -7.3 5.332
+go 3.6 -2.9
+go 4.4 3.6
+go 6.6 8.3
+go 9.6 8.4
+shot lobby
+go 12.5 8.0
+go 20.5 7.9
+go 21.05 8.1
+go 21.05 9.9
+go 18.9 10.78
+face 40 18.9 8.9
 shot wardrobe
 use 51
 shot clothes
@@ -23,8 +30,19 @@ wait 32
 shot outfit
 wait 1 back
 wait 16
-go -4.6 3.6
-go -4.6 -2.9
+go 20.9 10.9
+use 8
+home dark 2
+shot dusk
+use 8
+home dark 0
+go 21.05 9.9
+go 21.05 7.95
+go 12.5 7.9
+go 9.6 8.4
+go 6.6 8.3
+go 4.4 3.6
+go 3.6 -2.9
 go 0 -3.6
 
 part atrium
@@ -373,12 +391,21 @@ shot lagoon
 home ground
 
 part windowsill
-go 20.291 13.588
-go 17.945 10.628
-go 11.366 10.371
-go 8.918 12.617
-go 0.243 12.641
-go 0 8.243
+go 17.9 17
+go 17.9 14.4
+shot kitchen
+go 20.95 11.9
+use 20
+home taps 1
+shot tap
+use 20
+home taps 0
+go 17.2 9.3
+go 15.1 9.5
+shot parlour
+go 12.5 8.3
+go 9.6 8.4
+go 6.6 8.3
 go 4.336 7.677
 face 43 5.406 9.31
 shot room
@@ -625,10 +652,16 @@ home ground 1
 
 part nap
 wait 346
-go -4.6 -2.9
-go -4.6 3.6
-go -3.55 7.2
-go -3.75 8.1
+go 3.6 -2.9
+go 4.4 3.6
+go 6.6 8.3
+go 9.6 8.4
+go 12.5 8.0
+go 20.5 7.9
+go 21.05 8.1
+go 21.05 9.9
+go 19.4 11.5
+go 17.55 11.65
 shot bed
 use 90 @60=a_walk
 wait 40 @20=b_sit

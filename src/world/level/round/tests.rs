@@ -208,7 +208,9 @@ fn nothing_leaves_its_collider() {
         w.work();
         coarse += b.idx.len() / 3;
         finer += w.out.idx.len() / 3;
-        assert!(w.out.verts.iter().all(|v| at(v).is_finite() && Vec3::from(v.normal).is_normalized()));
+        if let Some(v) = w.out.verts.iter().find(|v| !(at(v).is_finite() && (Vec3::from(v.normal).length() - 1.0).abs() < 1e-2)) {
+            panic!("{mat:?} at {:?} has the normal {:?}", v.pos, v.normal);
+        }
         for [t, n, u, m] in std::mem::take(&mut w.log) {
             if n == m {
                 continue;

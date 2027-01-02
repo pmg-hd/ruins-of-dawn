@@ -81,12 +81,17 @@ pub struct Room<'a> {
     pub beams: Vec<Beam>,
     /// Beyond this many metres to a side the two rooms before this one in the list take over, first the one at +X and then the one at -X.
     pub wings: Option<f32>,
+    /// Depth where it takes over, if that is not where its box begins. So one box can serve several stretches with other neighbours.
+    pub start: Option<f32>,
+    /// Places inside the box that lie under the open sky around a house: even light.
+    pub outdoors: Option<fn(Vec3) -> bool>,
 }
 
 impl Room<'_> {
     /// Takes the box that surfaces with their own light may touch and adds the margin that rooms share.
     pub fn between(lo: Vec3, hi: Vec3) -> Self { Self { lo: lo - Vec3::Z * SEAM, hi: hi + Vec3::Z * SEAM, ..Default::default() } }
 
+    fn seam(&self) -> f32 { self.start.unwrap_or(self.lo.z + SEAM) }
     fn cell(&self) -> Vec3 { (self.hi - self.lo) / size() }
     fn center(&self, i: usize) -> Vec3 {
         let at = place(i).map(|k| k as f32 + 0.5);
@@ -175,7 +180,7 @@ impl Rooms {
             boxes: (0..rooms.len())
                 .map(|k| {
                     let (r, from) = (&rooms[k], &rooms[beside(rooms, k).unwrap_or(k)]);
-                    [r.lo.extend(from.lo.z + SEAM).into(), r.cell().recip().extend(r.wings.unwrap_or(0.0)).into()]
+                    [r.lo.extend(from.seam()).into(), r.cell().recip().extend(r.wings.unwrap_or(0.0)).into()]
                 })
                 .collect(),
         }
@@ -215,7 +220,7 @@ pub fn solve_all(rooms: &[Room]) -> Vec<Vec<Cell>> {
 
 /// Neighbours agree where one takes over from the other.
 fn join(rooms: [&Room; 2], solved: [&mut Vec<Cell>; 2]) {
-    let seam = rooms[1].lo.z + SEAM;
+    let seam = rooms[1].seam();
     let old = [solved[1].clone(), solved[0].clone()];
     for ((room, other), (cells, theirs)) in [(rooms[0], rooms[1]), (rooms[1], rooms[0])].into_iter().zip(solved.into_iter().zip(old)) {
         for (i, c) in cells.iter_mut().enumerate() {
@@ -263,7 +268,7 @@ fn solve(room: &Room) -> Vec<Cell> {
     // Whatever lies beyond the box reads its rim.
     for (i, c) in cells.iter_mut().enumerate() {
         let [x, y, _] = place(i);
-        if x == 0 || y == 0 || x + 1 == CELLS[0] || y + 1 == CELLS[1] {
+        if x == 0 || y == 0 || x + 1 == CELLS[0] || y + 1 == CELLS[1] || room.outdoors.is_some_and(|f| f(room.center(i))) {
             *c = Cell::OUTSIDE;
         }
     }

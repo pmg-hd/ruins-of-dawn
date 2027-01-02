@@ -342,70 +342,112 @@ fn herbs(b: &mut Builder, p: Vec3, i: u32) {
     }
 }
 
-/// A dress or coat on its hanger: closed shoulders, soft folds and a hem.
-fn garment(b: &mut Builder, hook: Vec3, turn: f32, len: f32, tone: Vec3, folds: f32) {
-    let rot = Quat::from_rotation_y(turn);
-    let g = b.buf(Mat::Cloth, hook);
-    g.tint = tone;
-    g.surface(28, 14, |u, v| {
-        let a = u * TAU;
-        let down = 1. - v;
-        let shoulder = (down / 0.16).min(1.);
-        let width = 0.045 + 0.215 * (shoulder * (2. - shoulder)).sqrt() + 0.035 * down;
-        let depth = 0.03 + 0.035 * shoulder + 0.02 * down;
-        let wave = 1. + 0.16 * down * (folds * a + 2. * down).sin();
-        hook + rot * vec3(a.sin() * width, -0.085 - len * down, a.cos() * depth * wave)
-    });
-    g.tint = Vec3::ONE;
-    let arm = rot * X * 0.21;
-    for s in [-1., 1.] {
-        rod(b, Mat::Wood, hook - Y * 0.045, hook - Y * 0.125 + arm * s, 0.014, NUT);
+/// Great globe in a turned stand, between shelves for rolled maps.
+fn globe(b: &mut Builder, at: Vec3) {
+    use furniture::*;
+    let mut s = spot(b, at + X * 0.62, FRAC_PI_2);
+    for k in 0..3 {
+        let d = yaw_dir(k as f32 * TAU / 3. + 0.4);
+        s.line(Mat::Wood, &[d * 0.5, d * 0.44 + Y * 0.16, d * 0.2 + Y * 0.34, d * 0.46 + Y * 0.78], 0.035, 0.03, WALNUT, 9);
+        s.lathe(Mat::Gold, d * 0.5, &[(0., -0.0), (0.04, 0.), (0.045, 0.03), (0.02, 0.06)], 9, BRASS);
     }
-    rod(b, Mat::Gold, hook - Y * 0.055, hook + Y * 0.03, 0.008, BRASS);
+    s.lathe(Mat::Wood, Y * 0.3, &[(0., 0.), (0.07, 0.02), (0.1, 0.08), (0.05, 0.14), (0., 0.16)], 14, WALNUT);
+    s.lathe(Mat::Wood, Y * 0.78, &[(0.5, 0.), (0.6, 0.), (0.61, 0.03), (0.6, 0.055), (0.5, 0.055), (0.5, 0.)], 32, NUT);
+    s.lathe(Mat::Gold, Y * 0.836, &[(0.585, 0.), (0.52, 0.)], 32, BRASS);
+    let axis = Quat::from_rotation_z(0.41);
+    let c = Y * 0.86;
+    let ball: Vec<(f32, f32)> = (0..=16).map(|k| PI * (k as f32 / 16. - 0.5)).map(|a| (a.cos().max(0.) * 0.46, a.sin() * 0.46)).collect();
+    s.turned(Mat::Cloth, c, axis, &ball, 36, COVE * 1.5);
+    // Land, drawn from noise, a little above the sea.
+    for i in 0..36 {
+        for j in 2..16 {
+            let corner = |i: usize, j: usize| {
+                let (a, e) = (i as f32 * TAU / 36., PI * (j as f32 / 18. - 0.5));
+                vec3(a.sin() * e.cos(), e.sin(), a.cos() * e.cos())
+            };
+            let q = [corner(i, j), corner(i + 1, j), corner(i + 1, j + 1), corner(i, j + 1)];
+            let mid = (q[0] + q[2]) * 0.5;
+            let land = terrain::noise(mid * 2.1 + Vec3::splat(4.7)) + 0.4 * terrain::noise(mid * 5.3);
+            if land > 0.1 {
+                let tone = if land > 0.42 { CLAY } else { vec3(0.86, 0.76, 0.5) };
+                s.patch(Mat::Cloth, q.map(|p| c + axis * p * 0.4655), axis * mid.normalize(), tone);
+            }
+        }
+    }
+    let ring: Vec<Vec3> = (0..=40).map(|k| k as f32 * TAU / 40.).map(|a| c + vec3(a.sin() * 0.505, a.cos() * 0.505, 0.)).collect();
+    s.line(Mat::Gold, &ring, 0.014, 0.014, BRASS, 8);
+    for d in [-1., 1.] {
+        s.lathe(Mat::Gold, c + axis * Y * (d * 0.49) - Y * 0.02, &[(0., 0.), (0.03, 0.01), (0.03, 0.03), (0., 0.04)], 10, BRASS);
+    }
+    s.hull(Y * 0.65, vec3(0.44, 0.65, 0.44));
+    for x in [-1., 1.] {
+        // Pigeonholes full of charts.
+        let mut s = spot(b, at + vec3(0.1, 0., x * 1.28), FRAC_PI_2);
+        for w in [-0.5, -0.17, 0.17, 0.5] {
+            s.bx(Mat::Wood, vec3(w, 0.75, 0.), vec3(0.018, 0.75, 0.3), WALNUT, 0.006);
+        }
+        s.bx(Mat::Wood, vec3(0., 0.75, -0.29), vec3(0.5, 0.75, 0.01), BARK, 0.);
+        for k in 0..=5 {
+            s.bx(Mat::Wood, Y * (0.06 + 0.285 * k as f32), vec3(if k == 5 { 0.55 } else { 0.5 }, 0.016, if k == 5 { 0.33 } else { 0.3 }), if k == 5 { NUT } else { WALNUT }, 0.006);
+        }
+        for i in 0..3 {
+            for j in 0..5 {
+                let n = (terrain::hash(i, j, (x * 3.) as i32 + 7) * 4.9) as i32;
+                for k in 0..n {
+                    let (dx, dy) = [(-0.075, 0.), (0.06, 0.), (-0.01, 0.1), (0.09, 0.11)][k as usize];
+                    let p = vec3(-0.335 + 0.335 * i as f32 + dx, 0.12 + 0.285 * j as f32 + dy, 0.);
+                    let out = 0.26 + 0.07 * terrain::hash(i + k, j, 31);
+                    let tone = [CREAM, LINEN, vec3(0.93, 0.82, 0.62)][(i + j + k) as usize % 3];
+                    s.rod(Mat::Cloth, p.with_z(-0.25), p.with_z(out), 0.042, tone);
+                    s.disc(Mat::Cloth, p.with_z(out + 0.001), Z, 0.042, tone * 0.86);
+                    s.disc(Mat::Cloth, p.with_z(out + 0.0025), Z, 0.016, BARK);
+                    s.turned(Mat::Cloth, p.with_z(out - 0.07), Quat::from_rotation_x(FRAC_PI_2), &[(0.0435, 0.), (0.0435, 0.014)], 10, WAX);
+                }
+            }
+        }
+        s.hull(Y * 0.75, vec3(0.5, 0.75, 0.31));
+        if x < 0. {
+            pile(&mut s, vec3(-0.25, 1.505, 0.), 5, 3);
+            s.lathe(Mat::Marble, vec3(0.2, 1.505, 0.), &[(0., 0.), (0.07, 0.), (0.13, 0.12), (0.06, 0.27), (0.08, 0.33), (0.065, 0.33)], 18, SEA);
+        } else {
+            plant(s.b, s.f.p(vec3(0., 1.505, 0.)), 0.95, 2, CLAY, 19);
+        }
+    }
+    picture(b, vec3(-7.72, 2.65, at.z), X, vec2(0.95, 0.62), 1, BRASS * 0.8);
+    lamp(b, at + vec3(1.35, 2.3, 0.), vec3(1.15, 0.82, 0.5), 3.4);
 }
 
-fn wardrobe(b: &mut Builder, at: Vec3) {
-    // It stands against the west wall and opens towards the table.
-    let p = |x: f32, y: f32, z: f32| at + vec3(0.1 + x, y, z);
-    trim(b, Mat::Wood, p(-0.385, 1.36, 0.), vec3(0.03, 1.24, 1.33), SEA);
-    for z in [-1.33, 0.36, 1.33] {
-        trim(b, Mat::Wood, p(0., 1.36, z), vec3(0.4, 1.24, 0.05), BARK);
+/// Panels, cornices and curtains along the walls.
+fn walls(b: &mut Builder) {
+    use crate::world::level::cloth::Dye;
+    use furniture::*;
+    use masonry::*;
+    let door = |at: f32, r: f32| Hole::door(at, r + 0.3, 3., 0.5);
+    let light = |at| Hole::window(at, 1.25, 1.125, 4.019, 1.25);
+    let (ns, ew, east) = ([door(0., 2.95), light(-5.91), light(5.91)], [door(0., 2.4)], [door(0., 2.4), annexe::HALL_DOOR]);
+    let wall = |n: Vec3, plane: f32, end: f32, holes| Wall { n, plane, from: -end, to: end, base: 0., top: &[], half: THICK, holes, tint: [WALL; 2] };
+    for w in [wall(Z, 10., 7.4, &ns[..]), wall(-Z, -10., 7.4, &ns[..]), wall(X, 8., 9.36, &east[..]), wall(-X, -8., 9.36, &ew[..])] {
+        w.panelling(b, -1., 1.02, PINE * 1.5, SEA * 0.82);
     }
-    trim(b, Mat::Wood, p(0., 0.12, 0.), vec3(0.44, 0.12, 1.41), PINE);
-    trim(b, Mat::Wood, p(0., 2.66, 0.), vec3(0.46, 0.085, 1.45), NUT);
-    trim(b, Mat::Wood, p(0., 2.77, 0.), vec3(0.41, 0.05, 1.38), PINE);
-    trim(b, Mat::Gold, p(0.455, 2.6, 0.), vec3(0.014, 0.018, 1.4), BRASS);
-    star(b, p(0.475, 2.68, -0.48), X, 0.15, 0.03, Mat::Gold, BRASS);
-    // Two drawers below the open half.
-    trim(b, Mat::Wood, p(0., 0.64, -0.485), vec3(0.38, 0.025, 0.82), NUT);
-    for z in [-0.905, -0.065] {
-        trim(b, Mat::Wood, p(0.02, 0.43, z), vec3(0.37, 0.175, 0.395), NUT);
-        trim(b, Mat::Wood, p(0.395, 0.43, z), vec3(0.014, 0.13, 0.34), SEA);
-        stud(b, p(0.41, 0.43, z), X, 0.035);
+    // Above the panels a pale coat of plaster up to the roof; the wall towards the lobby has its own.
+    let round = |at: f32, r: f32, sill: f32, spring: f32| Hole { at, r, sill, spring, rise: r };
+    let ends = [round(0., 2.86, 0., 3.372), round(-5.91, 1.24, 1.125, 4.019), round(5.91, 1.24, 1.125, 4.019)];
+    let west = [round(0., 2.28, 0., 3.077)];
+    let (gable, flat) = ([(-7.4, 8.86), (0., 11.5), (7.4, 8.86)], [(0., 7.9)]);
+    for (w, top) in [(wall(Z, 10., 7.4, &ends[..]), &gable[..]), (wall(-Z, -10., 7.4, &ends[..]), &gable[..]), (wall(-X, -8., 9.36, &west[..]), &flat[..])] {
+        Wall { top, tint: [WALL, annexe::HALL], ..w }.coat(b);
     }
-    rod(b, Mat::Gold, p(0., 2.36, -1.3), p(0., 2.36, 0.33), 0.02, BRASS);
-    for (k, (tone, len)) in [
-        (SEA, 1.05), (CREAM, 0.78), (RED, 1.24), (BLUE, 0.86), (SAFFRON, 1.1), (CLAY, 0.8),
-    ].into_iter().enumerate() {
-        let z = -1.1 + 0.25 * k as f32;
-        garment(b, p(0., 2.33, z), -0.5 + 0.09 * (k % 3) as f32, len, tone, 5. + (k % 3) as f32);
+    for z in [-10., 10.] {
+        for x in [-5.91, 5.91] {
+            curtains(b, vec3(x, 5.72, z - 0.42 * f32::signum(z)), -Z * f32::signum(z), 1.45, 4.3, 0.3, Dye::Bands(CLAY, SAFFRON), 0.5);
+        }
     }
-    // A mirror fills the other door.
-    trim(b, Mat::Wood, p(0.385, 1.42, 0.845), vec3(0.025, 1.14, 0.43), NUT);
-    trim(b, Mat::Gold, p(0.405, 1.45, 0.845), vec3(0.016, 0.98, 0.315), BRASS);
-    // Painted glass: a real reflection would show the sky in the middle of the room.
-    trim(b, Mat::Cloth, p(0.418, 1.45, 0.845), vec3(0.01, 0.95, 0.285), vec3(0.37, 0.47, 0.5));
-    for (y, w) in [(1.78, 0.05), (1.62, 0.018)] {
-        angled(b, Mat::Cloth, p(0.425, y, 0.845), vec3(0.006, w, 0.33), Quat::from_rotation_x(0.6), vec3(0.6, 0.71, 0.72), 0.);
-    }
-    stud(b, p(0.415, 1.35, 0.465), X, 0.04);
-    b.hull(p(-0.42, 0., -1.41), p(0.44, 2.8, 1.41), Surface::Wood);
-    lamp(b, p(1.25, 2.3, -0.3), vec3(1.15, 0.82, 0.5), 3.4);
-    hoop(b, p(-0.36, 4.1, 0.), X, 0.62, 0.03, Mat::Gold, BRASS);
-    star(b, p(-0.37, 4.1, 0.), X, 0.56, 0.05, Mat::Gold, BRASS);
+    rug(b, vec3(0., 0.0, -6.9), 0., vec2(1.5, 1.0), [RED, COVE, SAFFRON, LINEN]);
+    rug(b, vec3(0., 0.0, 6.9), 0., vec2(1.5, 1.0), [RED, COVE, SAFFRON, LINEN]);
 }
 
 pub(super) fn build(b: &mut Builder, h: &mut House) {
+    walls(b);
     marquetry(b);
     desk(b);
     pendulum(b, h);
@@ -416,15 +458,14 @@ pub(super) fn build(b: &mut Builder, h: &mut House) {
         }
         for d in [-1., 1.] {
             let q = vec3(d * 6.563, 0., s * 7.553);
-            // Leave the windowsill and the wardrobe accessible.
+            // Leave the windowsill and the globe accessible.
             if s < 0. {
                 herbs(b, q, if d < 0. { 46 } else { 18 });
             }
             let at = vec3(d * 7.383, 0., s * 5.332);
             hanging_lamp(b, vec3(d * 5.43, 4.024, s * 6.989), 3.35, 0.413);
             if d < 0. && s > 0. {
-                // Her clothes take the place of one chest, in sight when she comes home.
-                wardrobe(b, at);
+                globe(b, at);
                 continue;
             }
             block(b, Mat::Wood, at + Y * 0.48, vec3(0.354, 0.493, 1.854), PINE);
