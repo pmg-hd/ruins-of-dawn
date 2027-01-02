@@ -2,6 +2,20 @@ use super::*;
 use feeder::{BALANCED, NOTES, index, turn, wind};
 use std::collections::VecDeque;
 
+#[test]
+fn a_saved_pickup_still_names_the_same_sun_or_supply() {
+    let level = crate::world::level::build(Chapter::Canopy);
+    let original = [
+        (Pickup::Secret, forest::MILL_SUN + Y * 0.67),
+        (Pickup::Secret, forest::VIOLET_SUN + Y * 0.67),
+        (Pickup::Medkit, K - Z * 4. + Y * 0.55),
+    ];
+    for (id, expected) in original.into_iter().enumerate() {
+        let item = &level.items[id];
+        assert_eq!((item.kind, item.pos), expected, "Run::taken[{id}]");
+    }
+}
+
 /// All dials and transfer handles are reversible, or have a way to
 /// recover. A player should never have to reload to reset a feeder.
 fn closing<const N: usize>(

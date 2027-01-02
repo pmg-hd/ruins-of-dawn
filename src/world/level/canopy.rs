@@ -110,6 +110,11 @@ pub(super) fn build(b: &mut Builder) {
     for (p, d, key) in STOPS {
         b.checkpoint_after(p, dir_yaw(d), Aabb::around(p, vec3(8.01, 1.41, 8.01)), key);
     }
+    // These three slots are part of saved runs and the gallery. The
+    // supplies on the new side routes must come after them.
+    b.item(Pickup::Secret, forest::MILL_SUN + Y * 0.67);
+    b.item(Pickup::Secret, forest::VIOLET_SUN + Y * 0.67);
+    b.item(Pickup::Medkit, K - Z * 4. + Y * 0.55);
     ground::build(b);
     grotto::build(b);
     springs::build(b);
@@ -141,9 +146,6 @@ pub(super) fn build(b: &mut Builder) {
         );
         b.trigger(Aabb::around(at, vec3(15., 4., 15.)), Action::Wake(zone));
     }
-    b.item(Pickup::Secret, forest::MILL_SUN + Y * 0.67);
-    b.item(Pickup::Secret, forest::VIOLET_SUN + Y * 0.67);
-    b.item(Pickup::Medkit, K - Z * 4. + Y * 0.55);
     b.item(Pickup::Medkit, vec3(94.304, 8.831, 80.362));
 }
 
