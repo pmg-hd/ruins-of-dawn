@@ -456,7 +456,7 @@ impl Animator {
         let hard = match i.state {
             MoveState::Ground => smooth(2.0, 6.0, i.speed) * 0.7,
             MoveState::LedgeClimb | MoveState::LedgeSlip | MoveState::Melee | MoveState::Dodge | MoveState::AirKick | MoveState::Slide | MoveState::Push | MoveState::WallClimb => 0.9,
-            MoveState::Dead => 0.0,
+            MoveState::Dead | MoveState::Lounge => 0.0,
             _ => 0.45,
         };
         let half_life = if hard > self.effort { 1.6 } else { 3.0 };
@@ -583,6 +583,7 @@ impl Animator {
             MoveState::Guard => Play(C::Guard),
             MoveState::Cover if i.aim.is_some() => Strafe,
             MoveState::Cover => Locomotion,
+            MoveState::Lounge => Play([C::Recline, C::Lounge, C::LoungeFeet, C::LoungeSky, C::LoungeStretch, C::Rise][i.combo as usize % 6]),
             MoveState::AirKick => Play(C::AirKick),
             MoveState::Slide => Play(C::Slide),
             MoveState::Hurt => Play(C::Hurt),
@@ -641,6 +642,7 @@ impl Animator {
             }
             Motion::Play(C::Land) => lib.at(C::Idle, 0.0).blend(&lib.at(C::Land, self.clock * rate(C::Land)), (self.impact / 8.0).clamp(0.12, 1.0)),
             Motion::Play(C::Climb) => self.climb(i),
+            Motion::Play(c) if i.state == MoveState::Lounge && i.shimmy < 0.0 => lib.at(c, self.clock).mirrored(),
             Motion::Play(c) => lib.at(c, self.clock * rate(c)),
             Motion::Travel(c) => {
                 let v = self.velocity();
@@ -1306,7 +1308,7 @@ impl Animator {
     /// Turns neck and head towards `look_at` (or the aim point) within comfortable limits.
     fn look(&mut self, body: &mut Body, dt: f32, pos: Vec3, rot: Quat, i: &AnimInput) {
         let busy = matches!(i.state, MoveState::Dead | MoveState::Dodge | MoveState::Hurt | MoveState::LedgeClimb | MoveState::LedgeSlip | MoveState::Melee
-            | MoveState::Guard | MoveState::Slide | MoveState::AirKick);
+            | MoveState::Guard | MoveState::Slide | MoveState::AirKick | MoveState::Lounge);
         let w = body.world();
         let (chest, _) = yaw_pitch(w.rot[rig::UPPER_CHEST] * Vec3::Z);
         let (yaw, pitch) = yaw_pitch(w.rot[rig::HEAD] * Vec3::Z);
@@ -1469,6 +1471,8 @@ fn fidget(c: C) -> bool {
 fn transition(from: Motion, to: Motion) -> f32 {
     use Motion::*;
     match (from, to) {
+        (_, Play(C::Recline)) => 0.13,
+        (_, Play(C::Lounge | C::LoungeFeet | C::LoungeSky | C::LoungeStretch | C::Rise)) => 0.28,
         (_, Play(C::Guard)) => 0.048,
         (_, Play(C::Counter | C::AirKick)) => 0.037,
         (Locomotion | Strafe, Play(C::Slide)) => 0.045,
@@ -1513,7 +1517,8 @@ mod clip {
         Roll "roll", CartwheelL "cartwheel_l", CartwheelR "cartwheel_r", Backflip "backflip",
         Hang "hang", ShimmyL "shimmy_l", ShimmyR "shimmy_r", Slip "slip", Climb "climb", Wall "wall", Pole "pole", Rope "rope",
         Push "push", Pull "pull", Lever "lever", Kick1 "kick_1", Kick2 "kick_2", Kick3 "kick_3", Hurt "hurt", Death "death", Victory "victory",
-        Guard "guard", Counter "counter", AirKick "air_kick", Slide "slide");
+        Guard "guard", Counter "counter", AirKick "air_kick", Slide "slide",
+        Recline "recline", Lounge "lounge", LoungeFeet "lounge_feet", LoungeSky "lounge_sky", LoungeStretch "lounge_stretch", Rise "rise");
 
     #[derive(serde::Deserialize)]
     struct Header {
@@ -1658,6 +1663,18 @@ mod rig {
         }
         pub fn turn(&mut self, bone: usize, q: Quat) {
             self.rot[bone] = q * self.rot[bone]
+        }
+        /// The same with left and right swapped.
+        pub fn mirrored(mut self) -> Self {
+            for k in 0..4 {
+                self.rot.swap(SHOULDER[0] + k, SHOULDER[1] + k);
+                self.rot.swap(UPPER_LEG[0] + k, UPPER_LEG[1] + k);
+            }
+            for q in &mut self.rot {
+                *q = Quat::from_xyzw(q.x, -q.y, -q.z, q.w)
+            }
+            self.hips.x = -self.hips.x;
+            self
         }
         pub fn world(&self) -> World {
             let off = &clips().offset;
@@ -1979,6 +1996,13 @@ mod face {
             MoveState::LedgeSlip if t < 0.7 => Face { surprised: 0.9, mouth_a: 0.55, ..Default::default() },
             MoveState::LedgeSlip => strain(1.0),
             MoveState::PoleSwing | MoveState::GrappleSwing => Face { fun: 0.6, mouth_a: 0.18, ..Default::default() },
+            MoveState::Lounge => {
+                // Eyes half shut in the sun. A yawn at the end of the stretch.
+                let yawn = if i.combo == 4 { smooth(3.7, 4.3, t) * smooth(5.9, 5.2, t) } else { 0.0 };
+                let glad = if i.combo == 2 { 0.75 } else { 0.5 };
+                let sun = if i.combo == 3 { 0.1 } else { 0.28 };
+                Face { fun: glad * (1.0 - yawn), blink: sun + 0.65 * yawn, mouth_a: 0.75 * yawn, ..Default::default() }
+            }
             MoveState::Cover => Face { angry: 0.42, blink: 0.06, ..Default::default() },
             MoveState::Guard => Face { angry: 0.54, blink: 0.11, ..Default::default() },
             MoveState::Slide => Face { angry: 0.36, fun: 0.1, ..Default::default() },
@@ -1998,7 +2022,8 @@ mod face {
 mod tests {
     use super::*;
     const DT: f32 = 1.0 / 60.0;
-    const EVERY: [MoveState; 23] = [
+    const EVERY: [MoveState; 24] = [
+        MoveState::Lounge,
         MoveState::Guard,
         MoveState::Cover,
         MoveState::Slide,

@@ -522,13 +522,19 @@ impl Ui {
         matches!(s, Screen::Options | Screen::Controls | Screen::Credits | Screen::Levels)
     }
 
+    // The first prologue has no way home yet. On a later visit to
+    // Aethra the stamp belongs to this save just like any other trip.
+    fn can_return_home(&self) -> bool {
+        self.screen == Screen::Pause && self.chapter != Chapter::Home && self.settings.passport.unlocked()
+    }
+
     fn rows(&self, w: f32, h: f32) -> Vec<Row> {
         if self.screen == Screen::Pause && let Some(panel) = self.house.panel {
             return self.home_rows(panel,w,h);
         }
         let ctx = Context {
             can_continue: self.settings.run.is_some() || self.settings.passport.on_map,
-            unlocked: (self.screen == Screen::Title || self.chapter != Chapter::Home) && self.settings.passport.unlocked(),
+            can_return_home: self.can_return_home(),
             slots: !self.settings.other_slots.is_empty(),
             returning: self.returning,
             can_exit: !cfg!(target_os = "android"),
@@ -610,7 +616,7 @@ impl Ui {
 
     fn activate(&mut self, item: Item, view: &View, out: &mut Vec<UiAction>) {
         match item {
-            Item::Home => self.start(UiAction::Home, out),
+            Item::Home if self.screen == Screen::Ending => self.start(UiAction::Home, out),
             Item::Levels if self.house.panel.is_some() && self.settings.passport.unlocked() => {
                 self.house.panel = None;
                 out.push(UiAction::ReturnMap);
@@ -631,11 +637,11 @@ impl Ui {
                 self.menu.selected = 0;
                 self.save();
             }
-            Item::ReturnMap if self.settings.passport.unlocked() => {
+            Item::ReturnMap if self.can_return_home() => {
                 self.returning = true;
                 self.menu.open();
             }
-            Item::SaveReturn if self.returning => {
+            Item::SaveReturn if self.returning && self.can_return_home() => {
                 self.returning = false;
                 out.push(UiAction::ReturnMap);
             }

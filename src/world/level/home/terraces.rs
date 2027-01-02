@@ -303,74 +303,27 @@ fn sunshade(b: &mut Builder, p: Vec3, tone: Vec3) {
     );
 }
 
-fn lounge(b: &mut Builder, p: Vec3, angle: f32, tone: Vec3) {
+/// Loungers: where they stand, where the feet point, and the cover.
+pub(crate) const SEATS: [(Vec3, f32); 4] = [
+    (vec3(-17.91, 0., 20.546), 1.413),
+    (vec3(-17.331, 0., 22.593), 1.831),
+    (vec3(46.211, -0.054, 15.745), -2.127),
+    (vec3(11., 0., 20.4), -1.72),
+];
+const COVERS: [&str; 4] = ["lounger_blue", "lounger_sea", "lounger_blue", "lounger_wine"];
+
+fn lounge(b: &mut Builder, k: usize) {
+    let (p, angle) = SEATS[k];
+    pieces::place(b, COVERS[k], p, angle);
     let turn = Quat::from_rotation_y(angle);
-    let at = |x: f32, y: f32, z: f32| p + turn * vec3(x, y, z);
-    let mut rail = |c: Vec3, w: Vec3, r: f32, mat: Mat, color: Vec3| {
-        let q = turn * Quat::from_rotation_x(r);
-        angled(b, mat, c, w, q, color, 0.024f32.min(w.min_element() * 0.3));
-        b.hull_at(
-            Frame3 { at: c, rot: q },
-            w - Vec3::splat(0.012),
-            Surface::Wood,
-        );
+    let mut stop = |c: Vec3, half: Vec3, lean: f32| {
+        let f = Frame3 { at: p + turn * c, rot: turn * Quat::from_rotation_x(lean) };
+        b.hull_at(f, half, Surface::Wood)
     };
-    for x in [-0.474, 0.474] {
-        for s in [-1., 1.] {
-            rail(
-                at(x, 0.129, s * 0.705),
-                vec3(0.061, 0.312, 0.081),
-                s * 0.212,
-                Mat::Wood,
-                BARK,
-            )
-        }
-        rail(
-            at(x, 0.282, 0.034),
-            vec3(0.082, 0.067, 1.183),
-            0.,
-            Mat::Wood,
-            NUT,
-        );
-        rail(
-            at(x, 0.739, -0.823),
-            vec3(0.077, 0.056, 0.682),
-            0.674,
-            Mat::Wood,
-            NUT,
-        );
-    }
-    rail(
-        at(0., 0.309, 0.347),
-        vec3(0.451, 0.068, 0.871),
-        0.,
-        Mat::Cloth,
-        tone,
-    );
-    rail(
-        at(0., 0.717, -0.842),
-        vec3(0.457, 0.069, 0.657),
-        0.674,
-        Mat::Cloth,
-        tone,
-    );
-    rail(
-        at(0., 1.086, -1.112),
-        vec3(0.404, 0.116, 0.18),
-        0.674,
-        Mat::Cloth,
-        CREAM,
-    );
-    for k in 0..4 {
-        angled(
-            b,
-            Mat::Cloth,
-            at(0., 0.393, 0.578 + 0.169 * k as f32),
-            vec3(0.438, 0.013, 0.053),
-            turn,
-            CANVAS,
-            0.006,
-        )
+    stop(vec3(0., 0.215, 0.11), vec3(0.36, 0.215, 1.22), 0.);
+    stop(vec3(0., 0.76, -0.66), vec3(0.34, 0.06, 0.58), 0.663);
+    for s in [-1., 1.] {
+        stop(vec3(0.385 * s, 0.53, 0.01), vec3(0.045, 0.11, 0.43), 0.);
     }
 }
 
@@ -410,7 +363,6 @@ fn picnic(b: &mut Builder) {
     }
     basket(b, p + vec3(0.786, 0.108, 0.442));
     sunshade(b, p + vec3(1.672, 0., -0.671), WINE);
-    lounge(b, p + vec3(-0.472, 0., 2.517), -2.127, BLUE);
     for j in 0..3 {
         let a = 0.781 + j as f32 * 0.326;
         let q = p + X * (0.58 - a) + Y * 0.117 + Z * 1.241;
@@ -495,10 +447,9 @@ pub(super) fn arrange(b: &mut Builder) {
     picnic(b);
     let deck = vec3(-18.453, 0., 21.778);
     sunshade(b, deck, SEA);
-    lounge(b, deck + vec3(0.543, 0., -1.232), 1.413, BLUE);
-    lounge(b, deck + vec3(1.122, 0., 0.815), 1.831, SEA);
-    let calm = vec3(13.487, 0., 26.917);
-    lounge(b, calm, -1.836, WINE);
+    for k in 0..SEATS.len() {
+        lounge(b, k);
+    }
     for z in [18.8, 23.35] {
         let p = vec3(13.514, 0., z);
         for j in 0..4 {

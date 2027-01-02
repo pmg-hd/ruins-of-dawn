@@ -187,6 +187,9 @@ impl Hints {
     pub fn clear(&mut self) {
         *self = Self::default();
     }
+    pub fn showing(&self) -> bool {
+        self.line.is_some()
+    }
     /// The hint on screen is about this control.
     pub fn names(&self, a: Action) -> bool {
         let inline = |k: &str| {

@@ -149,7 +149,9 @@ fn home_bookmarks_labels_and_table_work_with_fingers_and_keys() {
     b.touch.active = true;
     assert!(!b.items().contains(&Item::Home), "the house opens after the prologue");
     b.ui.settings.passport.entries.entry(Chapter::Prologue).or_default().stamp = Some(String::new());
-    assert_eq!(b.click(Item::Home), [UiAction::Home]);
+    assert!(!b.items().contains(&Item::Home), "the house belongs to the selected save");
+    b.ui.settings.passport.on_map = true;
+    assert_eq!(b.click(Item::Continue), [UiAction::Home]);
     b.ui.settings.passport = Default::default();
     b.ui.chapter = Chapter::Home;
     b.ui.visit_panel(Panel::Table);
@@ -211,6 +213,55 @@ fn continue_appears_with_a_checkpoint() {
         b.choose(Item::Continue)
             .contains(&UiAction::Continue)
     );
+}
+
+#[test]
+fn the_house_is_part_of_a_save_and_not_a_title_shortcut() {
+    let mut b = Bench::new(Screen::Pause);
+    b.wait(0.1);
+    b.ui.chapter = Chapter::Prologue;
+    assert!(!b.items().contains(&Item::ReturnMap));
+    b.ui.settings.passport.entries.entry(Chapter::Prologue).or_default().stamp = Some(String::new());
+    for c in Chapter::ALL {
+        b.ui.chapter = c;
+        assert!(b.items().contains(&Item::ReturnMap), "{c:?}");
+        let before = b.ui.settings.clone();
+        assert!(b.choose(Item::ReturnMap).is_empty());
+        assert_eq!(b.items(), [Item::Back, Item::SaveReturn]);
+        assert!(b.step(&back()).is_empty());
+        assert_eq!(b.ui.settings, before);
+        assert_eq!(b.ui.screen, Screen::Pause);
+        assert!(!b.ui.returning);
+    }
+    b.touch.active = true;
+    b.ui.chapter = Chapter::Court;
+    assert!(b.click(Item::ReturnMap).is_empty());
+    assert_eq!(b.click(Item::SaveReturn), [UiAction::ReturnMap]);
+    b.ui.chapter = Chapter::Home;
+    assert!(!b.items().contains(&Item::ReturnMap));
+    b.ui.screen = Screen::Title;
+    assert!(!b.items().contains(&Item::Home));
+    b.ui.settings.new_slot();
+    b.ui.chapter = Chapter::Prologue;
+    b.ui.screen = Screen::Pause;
+    assert!(!b.items().contains(&Item::ReturnMap));
+}
+
+#[test]
+fn reduced_motion_holds_the_entire_desk_still() {
+    let _lang = in_language(Lang::Es);
+    let mut b = Bench::new(Screen::Title);
+    b.ui.return_to_map(Run::default(), true);
+    let frame = |b: &mut Bench, t| {
+        b.ui.time = t;
+        let f = b.draw();
+        assert_eq!(f.batches.len(), 1);
+        f.verts.into_iter().map(|v| (v.pos, v.uv, v.color)).collect::<Vec<_>>()
+    };
+    assert!(frame(&mut b, 0.25) != frame(&mut b, 2.75));
+    b.ui.settings.reduced_motion = true;
+    let still = frame(&mut b, 0.25);
+    assert!(still == frame(&mut b, 2.75), "motion remained in the illustrated atlas");
 }
 
 #[test]
@@ -548,9 +599,12 @@ fn a_late_screenshot_shows_current_values() {
 
 /// Bounding box of everything that is text or an icon outline, in virtual pixels.
 fn text_bounds(ui: &Ui, f: &UiFrame) -> (Vec2, Vec2) {
+    // The leather rails use the full-bleed grain tile, down to the last pixel.
     let plain = |uv: Vec2| {
         uv == ui.fonts.white
-            || (uv.cmpge(ui.fonts.soft.uv_min).all() && uv.cmple(ui.fonts.soft.uv_max).all())
+            || [ui.fonts.soft, ui.fonts.grain]
+                .iter()
+                .any(|s| uv.cmpge(s.uv_min).all() && uv.cmple(s.uv_max).all())
     };
     let points = f
         .verts
@@ -558,6 +612,19 @@ fn text_bounds(ui: &Ui, f: &UiFrame) -> (Vec2, Vec2) {
         .filter(|v| v.color[3] > 0 && !plain(v.uv.into()))
         .map(|v| Vec2::from(v.pos));
     points.fold((Vec2::MAX, Vec2::MIN), |(a, b), p| (a.min(p), b.max(p)))
+}
+
+#[test]
+fn text_bounds_ignore_full_bleed_grain_but_catch_a_clipped_label() {
+    let ui = Ui::default();
+    let mut frame = UiFrame::default();
+    let mut p = Painter::new(&mut frame, &ui.fonts, ui.tex, 16.0 / 9.0, 720);
+    p.sprite(paint::Rect::new(0., 0., p.w, p.h), ui.fonts.grain, Vec4::ONE);
+    p.text(vec2(0., 40.), text::Align::Center, &text::sans(20.), "Atlas");
+    p.finish();
+    let (min, max) = text_bounds(&ui, &frame);
+    assert!(min.x < 0. && max.x > 0. && max.x < 100.);
+    assert!(min.y > 0. && max.y < 80.);
 }
 
 #[test]
@@ -670,7 +737,7 @@ fn credits_stay_inside_their_card() {
 
 const ALL_ROWS: Context = Context {
     can_continue: true,
-    unlocked: true,
+    can_return_home: true,
     slots: true,
     returning: false,
     can_exit: true,

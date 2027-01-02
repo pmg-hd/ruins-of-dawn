@@ -39,18 +39,18 @@ impl Destination {
 }
 
 const PLACES: [Destination; 12] = [
-    Destination::new("00", 0.23, 0.55, Some(Chapter::Prologue)),
-    Destination::new("court", 0.55, 0.67, Some(Chapter::Court)),
-    Destination::new("02", 0.55, 0.38, Some(Chapter::Harbour)),
-    Destination::new("01", 0.15, 0.77, Some(Chapter::Canopy)),
-    Destination::new("03", 0.70, 0.77, Some(Chapter::Necropolis)),
-    Destination::new("04", 0.47, 0.14, Some(Chapter::Pass)),
-    Destination::new("05", 0.36, 0.82, Some(Chapter::Lagoon)),
-    Destination::new("06", 0.81, 0.52, Some(Chapter::Mine)),
-    Destination::new("07", 0.25, 0.26, Some(Chapter::Keep)),
-    Destination::new("08", 0.88, 0.30, Some(Chapter::Basalt)),
-    Destination::new("09", 0.68, 0.19, Some(Chapter::Orrery)),
-    Destination::new("10", 0.38, 0.43, Some(Chapter::Roots)),
+    Destination::new("00", 0.214, 0.580, Some(Chapter::Prologue)),
+    Destination::new("court", 0.648, 0.655, Some(Chapter::Court)),
+    Destination::new("02", 0.603, 0.444, Some(Chapter::Harbour)),
+    Destination::new("01", 0.187, 0.835, Some(Chapter::Canopy)),
+    Destination::new("03", 0.783, 0.836, Some(Chapter::Necropolis)),
+    Destination::new("04", 0.515, 0.169, Some(Chapter::Pass)),
+    Destination::new("05", 0.408, 0.879, Some(Chapter::Lagoon)),
+    Destination::new("06", 0.835, 0.502, Some(Chapter::Mine)),
+    Destination::new("07", 0.174, 0.218, Some(Chapter::Keep)),
+    Destination::new("08", 0.887, 0.298, Some(Chapter::Basalt)),
+    Destination::new("09", 0.804, 0.132, Some(Chapter::Orrery)),
+    Destination::new("10", 0.367, 0.411, Some(Chapter::Roots)),
 ];
 pub(super) fn destination(c: Chapter) -> &'static Destination {
     PLACES.iter().find(|d| d.chapter == Some(c)).expect("chapter has an atlas pin")
@@ -77,6 +77,15 @@ enum Hit {
     Center,
     Retry,
     Gallery,
+    Leaf(i8),
+    CloseJournal,
+}
+
+#[derive(Clone, Copy)]
+struct Zoom {
+    start: f32,
+    from: f32,
+    to: f32,
 }
 
 #[derive(Default)]
@@ -90,6 +99,9 @@ pub(super) struct Atlas {
     gallery: bool,
     drag: Option<(Vec2, Vec2, Option<Hit>)>,
     moved: bool,
+    hover: Option<Hit>,
+    last_focus: Option<(usize, f32)>,
+    zoom: Option<Zoom>,
     list: bool,
     pub(super) save_error: bool,
     failed: Option<bool>,
@@ -97,8 +109,48 @@ pub(super) struct Atlas {
     stamp: Option<(f32, UiAction)>,
 }
 
+impl Atlas {
+    fn focus(&mut self, book: &mut Passport, n: usize, now: f32) {
+        if book.index() != n {
+            self.restart = false;
+            self.last_focus = Some((book.index(), now));
+            book.focus = PLACES[n].id.into();
+        }
+        book.center();
+    }
+    // Accumulate wheel ticks on the destination, not on the intermediate
+    // scale. A pinch follows the fingers immediately, even during a glide.
+    fn magnify(&mut self, book: &mut Passport, delta: f32, now: f32, instant: bool) {
+        if instant {
+            self.zoom = None;
+            book.zoom_to(book.zoom * delta.exp());
+        } else {
+            let to = (self.zoom.map_or(book.zoom, |z| z.to) * delta.exp()).clamp(1., 2.5);
+            self.zoom = Some(Zoom { start: now, from: book.zoom, to });
+        }
+    }
+
+    fn advance_zoom(&mut self, book: &mut Passport, now: f32, reduced: bool) {
+        let Some(z) = self.zoom else { return };
+        let t = (now - z.start) / 0.19;
+        if reduced || t >= 1. {
+            book.zoom_to(z.to);
+            self.zoom = None;
+        } else {
+            book.zoom_to(z.from + (z.to - z.from) * theme::ease_out(t));
+        }
+    }
+
+    fn turn(&self, now: f32, reduced: bool) -> Option<(usize, f32)> {
+        self.last_focus.and_then(|(old, start)| {
+            let t = ((now - start) / 0.32).clamp(0., 1.);
+            (!reduced && t < 1.).then_some((old, t * t * (3. - 2. * t)))
+        })
+    }
+}
+
 const TOOLS: [Hit; 7] =
-    [Hit::Toggle, Hit::Journal, Hit::Options, Hit::Back, Hit::Zoom(-1), Hit::Center, Hit::Zoom(1)];
+    [Hit::Toggle, Hit::Options, Hit::Journal, Hit::Back, Hit::Zoom(-1), Hit::Center, Hit::Zoom(1)];
 
 struct Layout {
     area: Rect,
@@ -111,11 +163,22 @@ struct Layout {
 
 impl Layout {
     fn new(w: f32, h: f32, compact: bool, s: &Settings, a: &Atlas) -> Self {
-        let compact = compact || w < 1190.0;
-        let margin = touch::safe_margin(w) + 6.0;
-        let area = Rect::new(margin, 78.0, w - margin * 2.0, h - 144.0);
-        let list = (if compact { a.list } else { !s.passport.collapsed })
-            .then(|| Rect::new(margin, area.min.y, if compact { 316.0 } else { 265.0 }, area.size().y));
+        // Wide touch devices have room for the full notebook. Keep extra
+        // monitor width on the desk instead of stretching the painted islands.
+        let compact = w < 1190.0 || compact && w < 1440.0;
+        let show_list = if compact { a.list } else { !s.passport.collapsed };
+        let panels = if compact {
+            0.
+        } else if show_list {
+            619.
+        } else {
+            340.
+        };
+        let height = h - 144.;
+        let margin = (touch::safe_margin(w) + 6.).max((w - panels - height * 1.60) * 0.5);
+        let area = Rect::new(margin, 78., w - margin * 2., height);
+        let list =
+            show_list.then(|| Rect::new(margin, area.min.y, if compact { 316.0 } else { 265.0 }, area.size().y));
         let card = if !compact {
             Some(Rect::new(area.max.x - 326.0, area.min.y, 326.0, area.size().y))
         } else if a.card {
@@ -136,12 +199,12 @@ impl Layout {
         }
         let tools = [
             Rect::new(margin, 15.0, 175.0, 50.0),
-            Rect::new(w - margin - 402.0, 15.0, 182.0, 50.0),
-            Rect::new(w - margin - 214.0, 15.0, 110.0, 50.0),
+            Rect::new(margin + 181.0, 15.0, 110.0, 50.0),
+            Rect::new(w - margin - 291.0, 15.0, 187.0, 50.0),
             Rect::new(w - margin - 98.0, 15.0, 98.0, 50.0),
-            Rect::new(map.max.x - 164.0, h - 59.0, 50.0, 50.0),
-            Rect::new(map.max.x - 107.0, h - 59.0, 50.0, 50.0),
-            Rect::new(map.max.x - 50.0, h - 59.0, 50.0, 50.0),
+            Rect::new(area.max.x - 164.0, h - 59.0, 50.0, 50.0),
+            Rect::new(area.max.x - 107.0, h - 59.0, 50.0, 50.0),
+            Rect::new(area.max.x - 50.0, h - 59.0, 50.0, 50.0),
         ];
         Self { area, map, list, card, compact, tools }
     }
@@ -149,12 +212,13 @@ impl Layout {
         // The bottom sheet crops the paper without squashing the geography.
         let base = vec2(self.map.size().x, self.area.size().y);
         let size = base * book.zoom;
-        let mut min = self.map.center() - size * 0.5 + base * book.pan;
+        let pan = book.visible_pan();
+        let mut min = self.map.center() - size * 0.5 + base * pan;
         if self.compact && self.card.is_some() {
             let focus = PLACES[book.index()].at.y;
             let margin = (book.zoom - 1.0) * 0.5;
             let home = ((0.5 - focus) * book.zoom).clamp(-margin, margin);
-            min.y = (self.map.center().y - focus * size.y + (book.pan.y - home) * base.y)
+            min.y = (self.map.center().y - focus * size.y + (pan.y - home) * base.y)
                 .clamp(self.map.max.y - size.y, self.map.min.y);
         }
         Rect { min, max: min + size }
@@ -165,7 +229,7 @@ impl Layout {
     }
     fn button(&self, card: Rect, second: bool) -> Rect {
         let width = if self.compact { 233.0 } else { card.size().x - 36.0 };
-        let y = if self.compact { card.center().y - 12.0 } else { card.max.y - 113.0 };
+        let y = if self.compact { card.center().y - 12.0 } else { card.max.y - 114.0 };
         Rect::new(card.max.x - width - 18.0, y + if second { 51.0 } else { 0.0 }, width, 48.0)
     }
     fn hit(&self, p: Vec2, s: &Settings) -> Option<Hit> {
@@ -182,7 +246,7 @@ impl Layout {
                 if self.button(r, false).contains(p) {
                     return Some(Hit::Primary);
                 }
-                if self.button(r, true).contains(p) {
+                if PLACES[s.passport.index()].chapter.is_some_and(|c| s.resumable(c)) && self.button(r, true).contains(p) {
                     return Some(Hit::Restart);
                 }
             }
@@ -206,19 +270,27 @@ impl Passport {
     fn index(&self) -> usize {
         PLACES.iter().position(|d| d.id == self.focus).unwrap_or(0)
     }
-    fn constrain(&mut self) {
-        let edge = Vec2::splat((self.zoom - 1.0) * 0.5);
-        self.pan = self.pan.clamp(-edge, edge);
+    fn clamp_pan(&self, pan: Vec2) -> Vec2 {
+        let edge = Vec2::splat((self.zoom - 1.) * 0.5);
+        pan.clamp(-edge, edge)
+    }
+    // An older save can place the sheet past its edge. Clip the view
+    // without rewriting the passport just for opening the atlas at home.
+    fn visible_pan(&self) -> Vec2 {
+        self.clamp_pan(self.pan)
+    }
+    fn centered_pan(&self) -> Vec2 {
+        self.clamp_pan((Vec2::splat(0.5) - PLACES[self.index()].at) * self.zoom)
     }
     fn center(&mut self) {
-        self.pan = (Vec2::splat(0.5) - PLACES[self.index()].at) * self.zoom;
-        self.constrain();
+        self.pan = self.centered_pan();
     }
-    fn zoom_by(&mut self, delta: f32) {
-        let before = self.zoom;
-        self.zoom = (self.zoom * delta.exp()).clamp(1.0, 2.5);
-        self.pan += (Vec2::splat(0.5) - PLACES[self.index()].at) * (self.zoom - before);
-        self.constrain();
+    fn zoom_to(&mut self, scale: f32) {
+        // Let the focus move inwards as the paper grows. Otherwise an
+        // island near the edge can disappear while zooming into its pin.
+        let offset = (self.visible_pan() - self.centered_pan()) / self.zoom;
+        self.zoom = scale.clamp(1., 2.5);
+        self.pan = self.clamp_pan(self.centered_pan() + self.zoom * offset);
     }
 }
 
@@ -253,7 +325,6 @@ impl Ui {
         self.dialogue.clear();
         self.hints.clear();
         self.atlas = Atlas::default();
-        self.settings.passport.constrain();
         self.entered(Screen::Levels);
     }
     pub(crate) fn failed_flight(&mut self, fresh: bool) {
@@ -262,9 +333,11 @@ impl Ui {
     }
 
     fn pointer_hit(&mut self, layout: &Layout, view: &View) -> Option<Hit> {
+        self.atlas.hover = None;
         let book = &mut self.settings.passport;
-        if view.touch.zoom != 0.0 {
-            book.zoom_by(view.touch.zoom);
+        if view.touch.zoom != 0.0 && !self.atlas.journal {
+            let instant = self.settings.reduced_motion || view.touch.pinching || view.touch.active;
+            self.atlas.magnify(book, view.touch.zoom, self.time, instant);
         }
         if view.touch.pinching || view.touch.zoom != 0.0 {
             self.atlas.moved = true;
@@ -275,33 +348,31 @@ impl Ui {
         };
         let p = pos / paint::layout_scale(view.aspect);
         let hit = if self.atlas.journal {
-            let (close, gallery) = draw::journal_buttons(layout.area);
-            if close.contains(p) {
-                Some(Hit::Back)
-            } else if gallery.contains(p) {
-                Some(Hit::Gallery)
-            } else {
-                None
-            }
+            draw::journal_buttons(layout.area).into_iter().find(|(r, _)| r.contains(p)).map(|(_, hit)| hit)
         } else {
             layout.hit(p, &self.settings)
         };
+        if !view.touch.pinching && (down || view.device == Device::KeyboardMouse) {
+            self.atlas.hover = hit;
+        }
         if down {
             if let Some((start, pan, initial)) = self.atlas.drag {
                 if p.distance(start) > 6.0 {
                     self.atlas.moved = true;
+                    self.atlas.hover = None;
                     if layout.map.contains(start)
+                        && !layout.list.is_some_and(|r| r.contains(start))
                         && matches!(initial, None | Some(Hit::Pin(_)))
                         && !view.touch.pinching
                         && !self.atlas.journal
                     {
-                        self.settings.passport.pan =
-                            pan + (p - start) / vec2(layout.map.size().x, layout.area.size().y);
-                        self.settings.passport.constrain();
+                        self.atlas.zoom = None;
+                        let delta = (p - start) / vec2(layout.map.size().x, layout.area.size().y);
+                        self.settings.passport.pan = self.settings.passport.clamp_pan(pan + delta);
                     }
                 }
             } else {
-                self.atlas.drag = Some((p, self.settings.passport.pan, hit));
+                self.atlas.drag = Some((p, self.settings.passport.visible_pan(), hit));
                 self.atlas.moved = view.touch.pinching;
             }
         } else if let Some((start, _, original)) = self.atlas.drag.take()
@@ -325,6 +396,7 @@ impl Ui {
             }
             return;
         }
+        self.atlas.advance_zoom(&mut self.settings.passport, self.time, self.settings.reduced_motion);
         let scale = paint::layout_scale(view.aspect);
         let layout = Layout::new(
             720.0 * view.aspect / scale,
@@ -398,8 +470,7 @@ impl Ui {
             let a = &mut self.atlas;
             if a.journal {
                 let next = neighbor(n, i.nav, true);
-                self.settings.passport.focus = PLACES[next].id.into();
-                self.settings.passport.center();
+                a.focus(&mut self.settings.passport, next, self.time);
             } else if a.card && i.nav.y != 0.0 && PLACES[n].chapter.is_some_and(|c| self.settings.resumable(c)) {
                 a.restart = !a.restart;
             } else if a.mode == Focus::Tools {
@@ -407,8 +478,7 @@ impl Ui {
                 a.tool = (a.tool + step) % TOOLS.len();
             } else {
                 let next = neighbor(n, i.nav, a.mode == Focus::List);
-                self.settings.passport.focus = PLACES[next].id.into();
-                self.settings.passport.center();
+                a.focus(&mut self.settings.passport, next, self.time);
                 a.card = false;
                 a.restart = false;
             }
@@ -428,13 +498,20 @@ impl Ui {
             None
         };
         let Some(hit) = hit else { return };
-        ev.push(Event::Sfx(if hit == Hit::Back { Sfx::UiBack } else { Sfx::UiAccept }, Vec3::ZERO));
+        ev.push(Event::Sfx(if matches!(hit, Hit::Back | Hit::CloseJournal) { Sfx::UiBack } else { Sfx::UiAccept }, Vec3::ZERO));
         let a = &mut self.atlas;
         match hit {
             // Dismiss without discarding progress. Travel still requires a successful save.
             Hit::Back if a.save_error => {
                 a.save_error = false;
-                self.after_save(out);
+                // A failed snapshot must never tear down the level. Back
+                // cancels the return while Retry can still make a safe copy.
+                if self.chapter != Chapter::Home && a.finish.is_none() {
+                    self.settings.passport.on_map = false;
+                    self.screen = Screen::Pause;
+                    self.returning = false;
+                    self.entered(Screen::Pause);
+                }
             }
             Hit::Back if a.failed.is_some() => a.failed = None,
             Hit::Back if a.gallery => a.gallery = false,
@@ -454,6 +531,7 @@ impl Ui {
                     a.card = false;
                 } else {
                     self.settings.passport.collapsed = !self.settings.passport.collapsed;
+                    a.list = false;
                 }
                 a.mode = Focus::Map;
             }
@@ -461,13 +539,22 @@ impl Ui {
                 a.journal = true;
                 a.gallery = false;
             }
+            Hit::CloseJournal => {
+                a.gallery = false;
+                a.journal = false;
+            }
             Hit::Gallery => a.gallery = !a.gallery,
+            Hit::Leaf(dir) => {
+                let next = neighbor(n, Vec2::X * dir as f32, true);
+                a.focus(&mut self.settings.passport, next, self.time);
+            }
             Hit::Options => self.open_page(Screen::Options),
             Hit::Center => self.settings.passport.center(),
-            Hit::Zoom(z) => self.settings.passport.zoom_by(z as f32 * 0.25),
+            Hit::Zoom(z) => {
+                a.magnify(&mut self.settings.passport, z as f32 * 0.25, self.time, self.settings.reduced_motion);
+            }
             Hit::Pin(idx) => {
-                self.settings.passport.focus = PLACES[idx].id.into();
-                self.settings.passport.center();
+                a.focus(&mut self.settings.passport, idx, self.time);
                 a.mode = Focus::Map;
                 a.list = false;
                 a.card = true;

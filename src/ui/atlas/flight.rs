@@ -9,7 +9,7 @@ use crate::{chapter::Chapter, i18n::{t, tf}, types::*};
 use std::f32::consts::PI;
 
 const RED: Vec4 = vec4(0.73, 0.16, 0.11, 1.);
-const INK: Vec4 = theme::NIGHT;
+const INK: Vec4 = vec4(0.032, 0.116, 0.153, 1.);
 const PAPER: Vec4 = theme::GOLD_BRIGHT;
 
 impl Ui {
@@ -31,44 +31,100 @@ impl Ui {
         // Unroll a second copy only when crossing the fold at 180 degrees.
         let wrap = Vec2::X * (b.at.x - a.at.x).round();
         let end = b.at - wrap;
-        let view = vec2(p.w, p.h - 84.);
-        let zoom = if same { 1.8 } else { 1.22 + 0.72 * (1. - pull) };
-        let sheet = vec2(view.x.max(view.y), view.y.max(view.x / 1.8)) * zoom;
+        let height = p.h - 84.;
+        let view = vec2(p.w.min(height * 2.34), height);
+        let gutter = (p.w - view.x) * 0.5;
         let follow = if still { 0.5 } else { (0.42 + 0.16 * ease_in_out(progress)) * pull };
-        let focus = a.at.lerp(end, follow);
-        let mut corner = view * 0.5 - focus * sheet;
-        corner.y = corner.y.clamp(view.y - sheet.y, 0.);
-        if wrap.x == 0. { corner.x = corner.x.clamp(view.x - sheet.x, 0.); }
-        let map = Rect { min: corner, max: corner + sheet };
+        let mut map = flight_sheet(view, a.at, end, pull, follow);
+        map.min.x += gutter;
+        map.max.x += gutter;
+        let sheet = map.size();
         chart::draw(&mut p, map);
         if wrap.x != 0. {
             p.with_offset(-wrap * sheet, |p| chart::draw(p, map));
+            // The two painted edges meet at a fold in the chart.
+            let x = if wrap.x > 0. { map.min.x } else { map.max.x };
+            let shade = INK.with_w(0.57);
+            let clear = INK.with_w(0.);
+            p.gradient(Rect::new(x - 24., 0., 24., view.y), [clear, shade, shade, clear]);
+            p.gradient(Rect::new(x, 0., 19., view.y), [shade, clear, clear, shade]);
+            p.line(vec2(x, 0.), vec2(x, view.y), 1.25, PAPER.with_w(0.26));
         }
-        let (start, finish) = (corner + a.at * sheet, corner + end * sheet);
+        let (start, finish) = (map.min + a.at * sheet, map.min + end * sheet);
         let side = if finish.y < start.y { -1. } else { 1. };
         if !same {
             route(&mut p, start, finish, if arrived { 1. } else { progress });
             target(&mut p, start, INK);
-            label(&mut p, start, -side, &a.text("region"));
+            label(&mut p, start, vec2(0., -side), &a.text("region"), gutter);
         }
         target(&mut p, finish, RED);
-        p.with_alpha(pull, |p| label(p, finish, side, &place));
+        // Northern landmarks rise above the pin. Put the name outside
+        // the arc so it cannot cover the observatory or mountain pass.
+        let offset = if b.at.y < 0.31 { vec2((finish.x - start.x).signum(), 0.85) } else { vec2(0., side) };
+        p.with_alpha(pull, |p| label(p, finish, offset, &place, gutter));
         if travel && !arrived {
             let (at, heading) = course(start, finish, progress);
             let bank = (PI * ramp(progress, 0.65, 0.29)).sin();
             plane(&mut p, at, heading, seconds, bank);
         }
         if same || arrived {
-            let stamp = if still { 1. } else if same { ramp(seconds, 0., 0.19) }
-                else { ramp(progress, 0.94, 0.06) };
+            let stamp = if still {
+                1.
+            } else if same {
+                ramp(seconds, 0., 0.19)
+            } else {
+                ramp(progress, 0.94, 0.06)
+            };
             seal(&mut p, finish, stamp);
         }
-        let status = if arrived { tf("ui.arrival", &[("place", &place)]) }
-            else if same { place } else { tf("ui.loading", &[("place", &place)]) };
+        let status = if arrived {
+            tf("ui.arrival", &[("place", &place)])
+        } else if same {
+            place
+        } else {
+            tf("ui.loading", &[("place", &place)])
+        };
+        if gutter > 0. {
+            let grain = p.fonts.grain;
+            for x in [0., p.w - gutter] {
+                let panel = Rect::new(x, 0., gutter, height);
+                p.rect(panel, INK);
+                p.sprite(panel, grain, theme::GOLD.with_w(0.036));
+                let edge = if x == 0. { gutter } else { x };
+                p.line(vec2(edge, 0.), vec2(edge, height), 2., theme::GOLD_DEEP);
+                if gutter > 54. {
+                    p.star(panel.center(), 12., 0., theme::GOLD);
+                }
+            }
+        }
         footer(&mut p, &status, ready && !arrived);
         p.finish();
         f
     }
+}
+
+/// Preserve the painted proportions and leave room for the two captions,
+/// even for a long northbound crossing on a wide phone.
+fn flight_sheet(view: Vec2, from: Vec2, to: Vec2, pull: f32, follow: f32) -> Rect {
+    let width = view.x.max(view.y * 1.25) * 1.12;
+    let north = to.y < 0.18;
+    let cap = if north { (view.y - 94.) / from.y } else { (view.y - 164.) / (from.y - to.y).abs().max(0.01) };
+    let height = (width / 1.25).min(cap).max(view.y);
+    let zoom = if from == to { 1.45 } else { 1. + 0.62 * (1. - pull) };
+    let size = vec2(width, height) * zoom;
+    let mut min = view * 0.5 - from.lerp(to, follow) * size;
+    let top = 80. - from.y.min(to.y) * size.y;
+    let bottom = view.y - 80. - from.y.max(to.y) * size.y;
+    let overscan = view.y * (1. - pull);
+    min.y = min.y.clamp(top - overscan, bottom + overscan);
+    min.y = min.y.clamp(view.y - size.y, 0.);
+    if north {
+        min.y *= 1. - pull;
+    }
+    if (0.0..=1.0).contains(&to.x) {
+        min.x = min.x.clamp(view.x - size.x, 0.);
+    }
+    Rect { min, max: min + size }
 }
 
 /// A quadratic arc and its tangent in screen space. Bend towards the top
@@ -99,10 +155,12 @@ fn target(p: &mut Painter, c: Vec2, color: Vec4) {
     p.disc(c, 6., color);
 }
 
-fn label(p: &mut Painter, c: Vec2, side: f32, name: &str) {
+fn label(p: &mut Painter, c: Vec2, offset: Vec2, name: &str, gutter: f32) {
     let style = sans(20.).tracking(0.04).fit(p.fonts, name, 212.);
     let width = p.fonts.width(&style, name) + 32.;
-    let at = c + vec2(0., side * 55.);
+    let inset = width * 0.5 + gutter + 8.;
+    let mut at = c + offset * vec2(width * 0.5 + 44., 55.);
+    at.x = at.x.clamp(inset, p.w - inset);
     let r = Rect::centered(at, width, 35.);
     p.rounded(r, 5., |_| INK.with_w(0.94));
     p.rounded_outline(r, 5., 1.5, theme::GOLD);
@@ -150,9 +208,23 @@ fn plane(p: &mut Painter, c: Vec2, dir: Vec2, seconds: f32, bank: f32) {
 
 fn footer(p: &mut Painter, status: &str, skip: bool) {
     let bar = Rect::new(0., p.h - 84., p.w, 84.);
-    p.rect(bar, INK);
-    p.line(bar.min, bar.min + Vec2::X * p.w, 3., theme::GOLD);
+    let dark = theme::ABYSS;
+    p.gradient(bar, [INK, INK, dark, dark]);
+    p.sprite(bar, p.fonts.grain, theme::GOLD.with_w(0.045));
+    p.line(bar.min, bar.min + Vec2::X * p.w, 2.5, theme::GOLD);
+    let ledge = bar.min + Vec2::Y * 6.;
+    p.line(ledge, ledge + Vec2::X * p.w, 1., theme::GOLD_DEEP);
     let style = display(31.).color(PAPER).fit(p.fonts, status, p.w - 392.);
+    let half = p.fonts.width(&style, status) * 0.5;
+    for sign in [-1., 1.] {
+        let dir = Vec2::X * sign;
+        let point = bar.center() + dir * (half + 17.);
+        p.star(point, 6., 0., theme::GOLD);
+        let span = (p.w * 0.5 - half - 218.).min(165.);
+        if span > 18. {
+            p.fading_line(point + dir * 9., point + dir * span, 1.2, theme::GOLD);
+        }
+    }
     p.text(bar.center(), Align::Center, &style, status);
     if skip {
         let at = vec2(p.w - 118., bar.center().y);
@@ -161,6 +233,34 @@ fn footer(p: &mut Painter, status: &str, skip: bool) {
         for x in [38., 44.] {
             let v = at + Vec2::X * x;
             p.stroke(&[v - vec2(4., 6.), v, v - vec2(4., -6.)], false, 2., |_| theme::GOLD);
+        }
+    }
+}
+
+#[test]
+fn the_full_route_stays_on_the_sheet_after_pullback() {
+    for w in [960., 1280., 1560., 2240.] {
+        let view = vec2(w, 636.);
+        let from = destination(Chapter::Prologue).at;
+        for chapter in Chapter::ALL {
+            let mut to = destination(chapter).at;
+            to.x -= (to.x - from.x).round();
+            for follow in [0.42, 0.5, 0.58] {
+                let map = flight_sheet(view, from, to, 1., follow);
+                if chapter == Chapter::Orrery {
+                    assert_eq!(map.min.y, 0., "the northern island is cropped");
+                }
+                let start = map.min + map.size() * from;
+                let end = map.min + map.size() * to;
+                for c in [start, end] {
+                    assert!(c.x >= 126. && c.x <= w - 126., "{chapter:?}, {w}, {c}");
+                    assert!(c.y >= 75. && c.y <= view.y - 75., "{chapter:?}, {w}, {c}");
+                }
+                for i in 0..=30 {
+                    let (c, _) = course(start, end, i as f32 / 30.);
+                    assert!(Rect::new(0., 0., view.x, view.y).grow(-32.).contains(c), "{chapter:?}, {w}, {c}");
+                }
+            }
         }
     }
 }

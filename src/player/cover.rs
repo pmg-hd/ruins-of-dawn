@@ -1,5 +1,8 @@
 //! Cover: tucked in behind anything solid, out from it only to shoot. Nothing is marked in the levels: what she can hide behind is
 //! felt out with rays, so a crate, a parapet or the corner of a house all serve.
+//!
+//! In a shoot-out she also tucks in by herself when she is walked against something that hides her, and the stick alone takes her
+//! out again: away from the wall, or on past its end.
 use super::*;
 
 /// How far away a wall may be when she goes for it.
@@ -15,9 +18,14 @@ const CORNER: f32 = 1.6;
 const SHOULDER: f32 = 0.28;
 const ALONG: f32 = 2.3;
 const STEP_OUT: f32 = 4.2;
+/// Side step while she shoots over a low one.
+const CREEP: f32 = 1.5;
 /// Pushing away for this long leaves the cover.
-const LEAVE: f32 = 0.16;
-const LEAVE_END: f32 = 0.4;
+const LEAVE: f32 = 0.09;
+const LEAVE_END: f32 = 0.24;
+/// Walking against the wall for this long is enough in a shoot-out, unless she has only just left it.
+const LEAN: f32 = 0.1;
+const AGAIN: f32 = 0.5;
 const RISE: f32 = 0.14;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -101,6 +109,17 @@ impl Player {
         Some(Cover { normal, low, side, peek: 0.0, tuck: None, away: 0.0 })
     }
 
+    /// Walked against something solid under fire: nobody has to press anything.
+    pub(super) fn lean(&mut self, c: &Ctx) -> Option<Cover> {
+        self.left_cover = (self.left_cover - c.dt).max(0.0);
+        let calm = !self.hunted || c.aim.is_some() || self.left_cover > 0.0 || c.i.sprint.held || c.wish.length() < 0.5;
+        let dir = c.wish.normalize_or_zero();
+        let against = !calm && wall(c.ph, self.pos, KNEE, dir, GAP + 0.3).is_some_and(|(_, n)| dir.dot(-n) > 0.7);
+        self.leaning = if against { self.leaning + c.dt } else { 0.0 };
+        if self.leaning < LEAN { return None }
+        self.find_cover(c.ph, c.wish)
+    }
+
     pub(super) fn take_cover(&mut self, c: &mut Ctx, k: Cover) {
         self.interact_buf = 0.0;
         self.agility.interrupt();
@@ -112,6 +131,7 @@ impl Player {
     }
     pub(super) fn leave_cover(&mut self, c: &Ctx) {
         self.cover = None;
+        (self.left_cover, self.leaning) = (AGAIN, 0.0);
         self.interact_buf = 0.0;
         self.stand(c);
         if self.state == MoveState::Cover {
@@ -187,15 +207,26 @@ impl Player {
     fn peek(&mut self, c: &mut Ctx, k: &mut Cover, aim: Vec3) {
         let to = flat(aim - self.pos).normalize_or(yaw_dir(self.yaw));
         self.face(c.dt, dir_yaw(to), 18.0);
-        k.away = 0.0;
         self.vel = Vec3::ZERO;
+        // The stick still means what it means everywhere else: away from the wall she walks off, aiming.
+        let out = k.tuck.is_some() && k.peek >= 1.0 && c.wish.dot(k.along() * k.side) > 0.6;
+        k.away = if out || c.wish.dot(k.normal) > 0.55 { k.away + c.dt } else { 0.0 };
+        if k.away > LEAVE { return self.leave_cover(c) }
         let behind = to.dot(-k.normal) < 0.0;
         if k.low || behind && k.tuck.is_none() {
             if self.stand(c) { k.peek = (k.peek + c.dt / RISE).min(1.0) }
+            let stick = c.wish.dot(k.along());
+            let step = k.along() * stick.signum();
+            if k.low && stick.abs() > 0.35 && hides(c.ph, self.pos + step * (SHOULDER + CREEP * c.dt), k.normal, GAP + 0.35) {
+                self.vel = k.along() * stick * CREEP;
+            }
             return;
         }
         if k.tuck.is_none() {
-            let side = [k.side, -k.side].into_iter().find_map(|s| Some((s, corner(c.ph, self.pos, k.normal, s)?)));
+            // Between two corners she takes the one on the side of what she aims at.
+            let turn = to.dot(k.along());
+            let first = if turn.abs() > 0.25 { turn.signum() } else { k.side };
+            let side = [first, -first].into_iter().find_map(|s| Some((s, corner(c.ph, self.pos, k.normal, s)?)));
             let Some((side, _)) = side else { return self.leave_cover(c) };
             (k.side, k.tuck) = (side, Some(self.pos));
         }

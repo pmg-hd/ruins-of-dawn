@@ -139,6 +139,8 @@ struct Encounter {
 
 #[derive(Default)]
 pub struct Enemies {
+    /// Others that she may shoot at, which somebody else looks after.
+    pub extra: Vec<Target>,
     models: Models,
     crew: Crew,
     guardians: Vec<Guardian>,
@@ -395,6 +397,7 @@ impl Enemies {
         if let Some(b) = &self.bird {
             b.targets(&mut v);
         }
+        v.extend(&self.extra);
         v
     }
     /// Guardians that woke up to fight and still stand. The ones on watch only count while they are after her.

@@ -322,7 +322,10 @@ fn voyage(chapter:Chapter, sheet:&str) {
                 "shelf"=>usize::from(v.shelf>=1.),
                 "found"=>s.curios.count_ones() as usize,
                 "stage"=>v.gate,
-                "record"=>usize::from(s.lap_ticks.is_some()),
+                "record"=>usize::from(s.flight_ticks.is_some()),
+                "painted"=>usize::from(s.paint_ticks.is_some()),
+                "splashes"=>v.drill.hits as usize,
+                "lounge"=>usize::from(g.player.state==MoveState::Lounge),
                 "volley"=>usize::from(v.ball.tapped),
                 "ground"=>usize::from(g.player.on_ground() && g.player.pos.y> -0.18),
                 "swim"=>usize::from(g.player.state==MoveState::Swim),
@@ -452,7 +455,10 @@ fn voyage(chapter:Chapter, sheet:&str) {
                     .into_iter()
                     .filter(|t| {
                         let d = t.pos - p.chest();
-                        d.length() < 26. && g.ph.ray(p.chest(), d, d.length() - 0.2).is_none()
+                        // From behind cover she rises or leans out to see them.
+                        let eye = if p.state == MoveState::Cover { g.cam.cam.eye } else { p.chest() };
+                        let sight = t.pos - eye;
+                        d.length() < 26. && g.ph.ray(eye, sight, sight.length() - 0.2).is_none()
                     })
                     .min_by(|a, b| a.pos.distance_squared(p.pos).total_cmp(&b.pos.distance_squared(p.pos)));
                 // A guard can stagger Kaia just as she starts a climb. Wait for a
@@ -518,6 +524,7 @@ fn voyage(chapter:Chapter, sheet:&str) {
             } else {
                 Vec2::ZERO
             };
+            let (low, wet) = (op == "dive" || has("dive"), p.state == MoveState::Swim);
             let btn = |on: bool, old: Btn| Btn { held: on, pressed: on && !old.held, released: !on && old.held };
             let i = Input {
                 mv,
@@ -537,8 +544,9 @@ fn voyage(chapter:Chapter, sheet:&str) {
                 confirm:btn(chapter == Chapter::Home && has("ok") && n==0,held.confirm),
                 jump: btn(jump || has("jump"), held.jump),
                 grapple: btn(grapple, held.grapple),
-                crouch: btn(op == "dive" || has("dive") || has("crouch"), held.crouch),
-                slide: btn(has("lower") && n == 0, held.slide),
+                // `dive` keeps her low: under water with the slide key, on dry land by crouching.
+                crouch: btn(has("crouch") || low && !wet, held.crouch),
+                slide: btn(low && wet || has("lower") && n == 0, held.slide),
                 sprint: btn(has("sprint"), held.sprint),
                 ..Default::default()
             };

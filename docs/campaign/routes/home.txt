@@ -5,6 +5,8 @@ tour pool ball
 tour stones ford
 tour wardrobe wardrobe
 tour gallery atrium exhibits
+tour yard paint
+tour lounger lounge
 
 part wardrobe
 wait 346
@@ -77,13 +79,39 @@ face 47 -29 17.54
 shot pergola
 go -29.4 17.98
 go -28.542 15.565
-jump -26.83 10.298
-face 48 -26.83 0
-shot finale
+go -30.2 18.6
+jump -30 23.2 @30=beam_deck
+go -31.5 23.6
+go -36.6 23.6
+go -38.6 24.5
+shot dovecote
+hold 40 -38.6 30 jump
+
+hold 70 -39.4 30
+hold 40 -39.4 30 jump @20=course
+hold 50 -39.4 30
+hold 40 -39.4 30 jump
+hold 70 -39.4 30 @40=tower
+go -38.6 30.2
+shot bars
+go -36.2 30.2
+bars -23.7 30.2 2 @40=bar1
+shot lookout
+go -23.7 28.9
+face 46 -23.7 15
+shot arch
+swing -23.7 14.7 @60=arch2
+shot high
+go -22.9 12.9
+jump -22.7 9.6 @30=drop
+go -23.7 9.7
+face 40 -28 10.2
+shot oak
+jump -26.83 10.3
 jump -26.83 5.12
 go -26.83 0
-shot finish
-home stage 8
+shot lap_end
+home stage 14
 home record
 home found 1
 
@@ -302,7 +330,8 @@ go -23.89 -9.532
 go -23.781 0.483
 face 42 -36 1
 shot course
-go -23.74 8.561
+go -22.7 6.5
+go -22.7 12
 go -20.233 12.12
 face 53 -29 19
 shot outsideyard
@@ -526,3 +555,70 @@ home piece 1
 shot gift01
 wait 1 back
 wait 17
+
+part paint
+wait 346
+go 0 -3.6
+go -3.419 -2.78
+go -7 0
+go -21 0
+go -26.816 0
+go -24.3 -5.5
+go -23.4 -15
+go -23.4 -22.3
+shot entry
+go -22.9 -26.9
+use 40
+shot bell
+hold 40 -25.1 -24.4 sprint
+hold 30 -30 -24.6 @28=into
+wait 90 @80=hide
+fight 200 @40=aim1
+wait 70
+fight 200
+hold 40 -24 -27.5
+hold 70 -31.9 -27.6 sprint @40=dash
+hold 30 -32.1 -25.3
+hold 24 -36 -25.3 @20=crate
+wait 60 @50=low
+fight 220 @50=over
+wait 70
+fight 220 @150=w2
+wait 70
+fight 220 @150=w3
+wait 70
+fight 220 @150=w4
+wait 70
+fight 220 @150=w5
+wait 70
+fight 220 @150=w6
+wait 70
+fight 220 @150=w7
+home painted 1
+shot done
+
+part lounge
+wait 346
+go 0 -3.6
+go -3.419 -2.78
+go -7 0
+go -15 0
+go -21 0
+go -24.8 0
+go -24.8 7
+go -20 8.2
+go -19.6 17
+go -17.3 19.0
+use 250 @95=a_half
+wait 60 @1=b_slide
+wait 160 @150=c_lie
+wait 100 @60=d_knee
+wait 100 @20=e_turn
+wait 200 @150=f_wipe
+wait 200 @100=g_rest
+home lounge 1
+wait 420 @320=h_sky
+wait 600 @400=i_rest
+wait 420 @60=j_stretch
+use 300 @60=k_up
+home ground 1
