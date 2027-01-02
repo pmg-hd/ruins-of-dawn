@@ -146,6 +146,17 @@ const CHIPS: &[Emitter] = &[
     Emitter { sprite: Sprite::Leaf, count: 14, additive: false, from: vec4(0.78, 0.58, 0.36, 1.0), to: vec4(0.66, 0.48, 0.30, 0.9), size: 0.035, speed: 3.0, life: 0.9,
         gravity: 6.5, drag: 1.1, radius: 0.2, sway: 0.5, ..BASE },
 ];
+/// Bolts that pop out of their holes, and the sparks of the metal around them.
+const RIVETS: &[Emitter] = &[
+    // Short: what flies off has to be seen, and time nearly stands still.
+    flash(vec4(1.0, 0.95, 0.80, 0.9), 0.7, 0.04),
+    hoop(40, vec4(1.0, 0.9, 0.7, 0.9), 0.05, 0.4, 11.0, 0.30),
+    Emitter { radius: 0.35, ..smoke(6, vec4(0.80, 0.74, 0.66, 0.55), 0.28, 2.0, 3.4, 0.8) },
+    Emitter { spread: Spread::Cone(0.9), count: 11, additive: false, from: vec4(0.96, 0.76, 0.38, 1.0), to: vec4(0.62, 0.44, 0.24, 1.0), size: 0.042, speed: 7.5, life: 1.05, gravity: 13.0,
+        drag: 0.4, radius: 0.35, ..BASE },
+    Emitter { spread: Spread::Cone(0.75), size: 0.034, gravity: 9.0, streak: 0.06, radius: 0.25, ..streaks(20, vec4(1.0, 0.97, 0.82, 1.0), vec4(1.0, 0.60, 0.25, 1.0), 11.0, 0.55) },
+];
+const STEAM: &[Emitter] = &[Emitter { spread: Spread::Cone(0.28), radius: 0.06, ..smoke(3, vec4(0.96, 0.97, 1.0, 0.42), 0.11, 3.4, 2.8, 0.65) }];
 const fn paint(r: f32, g: f32, b: f32) -> Emitter {
     Emitter { count: 14, additive: false, from: vec4(r, g, b, 1.0), to: vec4(r, g, b, 0.9), size: 0.035, speed: 3.0, life: 0.65, gravity: 9.0, drag: 0.8, radius: 0.06, ..BASE }
 }
@@ -171,6 +182,8 @@ fn emitters(b: Burst) -> &'static [Emitter] {
         Burst::Glint => GLINT,
         Burst::Shards => SHARDS,
         Burst::Chips => CHIPS,
+        Burst::Rivets => RIVETS,
+        Burst::Steam => STEAM,
     }
 }
 
@@ -317,7 +330,7 @@ fn clear_the_view(f: &mut Frame) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    const ALL: [Burst; 13] = [Burst::Dust, Burst::Splash, Burst::Drip, Burst::Muzzle, Burst::Impact, Burst::Slash, Burst::Magic, Burst::Explosion, Burst::Leaves, Burst::Heal, Burst::Sparkle, Burst::Shards, Burst::Chips];
+    const ALL: [Burst; 15] = [Burst::Dust, Burst::Splash, Burst::Drip, Burst::Muzzle, Burst::Impact, Burst::Slash, Burst::Magic, Burst::Explosion, Burst::Leaves, Burst::Heal, Burst::Sparkle, Burst::Shards, Burst::Chips, Burst::Rivets, Burst::Steam];
 
     #[test]
     fn bursts_are_finite_repeatable_and_die_out() {

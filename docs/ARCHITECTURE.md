@@ -169,6 +169,19 @@ The latch belongs to the player. A respawn clears it. The HUD reads the same sta
   opponent hit during the move. An airborne kick keeps vertical velocity and respects gravity and fall damage.
   Hit count expires after 1.65 s without a hit or when Kaia takes damage.
 
+### Tearing off with the hook
+One language for every body that wears something the hook can take: the chest plates of the Colossus (2), breastplate and shoulder guards of the
+Simurgh (4), the collar of the jaguar (3 parts) and the round shields. `src/enemies/tear.rs` has what they share, `src/combat/rip.rs` what Kaia does.
+
+- **Loose:** the plate stands off, rattles and leaks light and steam. Only after `WARNING` seconds does `Enemies::grapple_anchor` name its ring, and
+  with that the prompt appears. One plate at a time; a plate that is off (`Rig::is_gone`) is never an anchor again.
+- **Pull:** throw, brace, `Enemies::pulls` heaves, release (`MoveState::Haul`, the part is `AnimInput::combo`). One press is enough; holding the button or pressing
+  again at each pull is faster. A blow, a dodge or a jump takes the rope out of her hands. The boss hears of it through `Enemies::tug` in every step.
+- **Torn:** `Scraps::tear` takes the piece off the rig and lets it fly, bounce, slide and lie there until the next try (`Enemies::calm`). The torn place has its own
+  mesh on the body, the health bar loses a shield (`Enemies::armour`).
+- **Tip:** `Patience` says one short line after the chance has been open for 13 s in all, and never after the first plate.
+- **Film:** `RIP=folder RIP_WHO=colossus game::ring::tear --ignored` draws the whole sequence.
+
 ### Stairs
 The capsule climbs each riser in two or three steps of the simulation and is level on the tread, a sawtooth that used to shake her, her feet
 and the camera. Only the picture is cured of it:

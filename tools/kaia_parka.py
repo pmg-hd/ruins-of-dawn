@@ -5,13 +5,13 @@ import kaia_clothes as k
 import kaia_patterns as pat
 import kaia_sew as w
 from kaia_clothes import SIDE, TAU, s, smooth_normals, unit
-from kaia_finish import (CLOTH, TWILL, WOOL, Finish, Garment, Surf, band, belt, bordered, buckle, case_straps, col, guard, hood, neck, paint_cloth,
-                         put, ribbed, ring_strap, rolled, row, snap, turned_cuffs, webbing, wristband)
+from kaia_finish import (CLOTH, HIDE, METAL, TWILL, WAX, WOOL, Finish, Garment, Surf, band, belt, bends, boot_laces, bordered, buckle, case_straps, col, creases, guard, hood, knee,
+                         knee_seams, neck, paint_cloth, put, ribbed, ring_strap, rolled, row, snap, stacked, turned_cuffs, webbing, wristband)
 from kaia_patterns import BACK, FRONT, HIGH, PIT, UNDER
 
 HEM, LOW, BELT = pat.Top.hem, pat.Top.rows, pat.Top.belt
-SHELL, DARK = '626d49', '48523a'
-TROUSER, FUR = '6b7053', 'fdf8ec'
+SHELL, DARK = '5d674a', '454e39'
+TROUSER, PATCH, FUR = '656a51', '555b46', 'fdf8ec'
 # Strands that swing the skirt of the coat: angles on each side, and where each strand bends.
 SWAY = .30, .95, 1.60, 2.25, 2.85
 BENDS = 1018., 952., 888.
@@ -22,23 +22,24 @@ def tiles(f):
     """Cuts shared by pockets, tabs and straps."""
     with_ = lambda **o: bordered(**{'base': SHELL, **o})
     f.tile('pocket', (8, 1772, 150, 150), (84, 84), with_(pleat=True, seed=1))
-    f.tile('flap', (168, 1772, 190, 96), (98, 46), with_(seed=2, base='727d55'))
+    f.tile('flap', (168, 1772, 190, 96), (98, 46), with_(seed=2, base='69744f'))
     f.tile('tab', (168, 1880, 110, 42), (56, 22), with_(seed=3, double=False))
     f.tile('cargo', (368, 1772, 160, 150), (96, 90), with_(pleat=True, seed=4, base=TROUSER))
-    f.tile('cargoflap', (538, 1772, 170, 76), (100, 42), with_(seed=5, base='7b805f'))
+    f.tile('cargoflap', (538, 1772, 170, 76), (100, 42), with_(seed=5, base='737a5c'))
 
     f.tile('strap', (538, 1860, 170, 62), (110, 38), webbing())
 
-    f.tile('placket', (718, 1772, 230, 52), (150, 34), band('66714b'))
+    f.tile('placket', (718, 1772, 230, 52), (150, 34), band('606b4a'))
     f.tile('lining', (268, 1936, 90, 60), (60, 40), band('3d4433', sewn=False))
 
     f.tile('guard', (718, 1836, 160, 200), (92, 118), guard())
 
     def coat_fur(x, y, a, b):
-        streak = np.sin(x*.9+2*np.sin(y*.09+x*.3)) + .6*np.sin(x*2.1+1.3*np.sin(y*.13))
+        streak = np.sin(x*2.1+1.3*np.sin(y*.13))
         up = y/b                                          # 0 at the skin, 1 at the tip
-        colour = k.rgb('d3c1a2')[None, None]*(1-s(0, .75, up))[..., None] + k.rgb(FUR)*s(0, .75, up)[..., None]
-        return colour*(1+.05*streak)[..., None], np.full(x.shape, TWILL, 'u1'), np.full(x.shape, WOOL, 'u1'), .5*streak
+        tone = np.array([.86, .95, 1.])[np.minimum(2, (x/a*4/1.4).astype(int))]     # of each lock, side by side
+        colour = k.rgb('b79f78')[None, None]*(1-s(0, .85, up))[..., None] + k.rgb(FUR)*(tone*s(0, .85, up))[..., None]
+        return colour*(1+.03*streak)[..., None], np.full(x.shape, TWILL, 'u1'), np.full(x.shape, WOOL, 'u1'), .12*streak
     f.tile('fur', (888, 1836, 60, 90), (26, 40), coat_fur)
 
     f.tile('rib', (8, 1936, 150, 60), (110, 42), ribbed('434a38'))
@@ -53,6 +54,21 @@ def tiles(f):
         return colour, np.full(x.shape, TWILL, 'u1'), np.full(x.shape, CLOTH, 'u1'), .8*np.maximum(ring, star) + 1.*s(0, 2, a/2-d)
     f.tile('badge', (168, 1936, 90, 90), (42, 42), badge)
 
+    def visor(x, y, a, b):
+        """One pane of tinted glass in a rubber frame. `x` runs up, `y` across."""
+        v, u = 2*x/a-1, 2*y/b-1
+        nose = np.exp(-(u/.17)**2)
+        edge = ((abs(u)**3.4 + (abs(v-.16*nose)*(1+.22*nose))**3.4)**(1/3.4)-.80)*a/2
+        glass = s(.5, -.5, edge)
+        colour = np.tile(k.rgb('33383c').astype('f8'), (*x.shape, 1))*(1+.25*np.exp(-((edge-5)/1.4)**2))[..., None]
+        sky = k.rgb('4b7389')+(k.rgb('8fb9c8')-k.rgb('4b7389'))*s(-.25, .25, v+.25*u*u)[..., None]
+        shine = np.maximum(s(.05, .02, abs(u+.52-.22*v)), .7*s(.022, .008, abs(u+.40-.22*v)))*s(.9, .6, abs(v))
+        sky += (k.rgb('eefafc')-sky)*.75*shine[..., None]
+        colour += (sky-colour)*glass[..., None]
+        material = np.where(glass > .5, METAL, WAX).astype('u1')
+        return colour, material, np.full(x.shape, HIDE, 'u1'), 1.6*s(7, 3, edge)*s(0, 2, edge)
+    f.tile('visor', (1118, 1010, 124, 268), (62, 150), visor)
+
 
 def charts(f):
     coat_, pants = f.coat, f.pants
@@ -66,29 +82,32 @@ def charts(f):
         boxes[name+'Back'] = (1252+300*i, 1354, 290, 262)
         boxes[name+'Hip'] = (8+410*i, 1610, 400, 120)
     yoke = 6.
+    folds = creases(bends(25.2, 47., pat.ROUND, .9)+stacked(pat.ROUND, 14.2, 2.8, 5, seed=6), pat.ROUND)
     seams = {
         'Body': [col(0., stitch=(), groove=.1), row(0.9, groove=.2, stitch=(0., 5.)), col(FRONT+.5), col(half+.5)],
         'Front': [row(HIGH-4.2, stitch=(3.5, 8.))],
         'Back': [row(yoke, stitch=(3.5, 8.))],
         'Sleeve': [row(0., stitch=(4., 8.)), row(24.5, stitch=(3.5,)),
-                   (lambda r, c, mm: (elbow_d(r, c)-1)*26, lambda r, c, mm: r*mm[1].mean()+c*mm[0].mean(), dict(groove=.8, stitch=(4.,))),
+                   (lambda r, c, mm: (elbow_d(r, c)-1)*26, lambda r, c, mm: r*mm[1].mean()+c*mm[0].mean(), dict(groove=.8, stitch=(4.,), pucker=.1)),
                    col(4., stitch=(4.,))],
         'Leg': [col(9.2, stitch=(4., 8.5)), col(22.5, stitch=(4.,)),
-                row(21.3, stitch=(3.5,)),
-                row(29.5, stitch=(3.5,))],
+                *knee_seams()],
         'Hip': [],
     }
     for name, g in f.pants.low.charts.items():
         kind = name.replace('left', '').replace('right', '')
-        put(f, name, pants, boxes[name], paint_cloth(TROUSER, seams[kind], seed=len(name)),
-            {'Leg': ((7, 20), (33, 46))}.get(kind, ()))
+        leg = kind == 'Leg'
+        put(f, name, pants, boxes[name],
+            paint_cloth(TROUSER, seams[kind], seed=len(name), relief=folds if leg else None, shade=.06,
+                        areas=[(lambda r, c, mm: s(1.01, .99, knee(r, c)), PATCH, None, None)] if leg else ()),
+            ((7, 20), (33, 46)) if leg else (), .3)
     for name, g in coat_.low.charts.items():
         kind = name.replace('left', '').replace('right', '')
         areas = []
         if kind == 'Sleeve':
             areas = [(lambda r, c, mm: s(1.02, .98, elbow_d(r, c)), DARK, None, None)]
         put(f, name, coat_, boxes[name], paint_cloth(SHELL, seams[kind], areas=areas, seed=len(name)*3),
-            {'Sleeve': ((3, 11),)}.get(kind, ()))
+            {'Sleeve': ((3, 11), (17, 24)), 'Body': ((2, 9),)}.get(kind, ()), .3)
 
 
 def elbow_d(r, c):
@@ -115,8 +134,8 @@ def dress(f):
 
     # Storm flap over the zip, with snaps.
     front, c = middle()
-    r = np.linspace(.15, LOW-1+5.5, 31)
-    p, n, load = front.at(r, np.full(31, c+.35))
+    r = np.linspace(.15, LOW-1+9., 34)
+    p, n, load = front.at(r, np.full(34, c+.35))
     for _ in range(6):
         n[1:-1] = unit(n[:-2]+n[2:]+n[1:-1])
     f.strip('placket', p, n, load, 36, 10, lift=(-1, 3.4, 4.2, 4.2, 3.4, -1))
@@ -140,7 +159,7 @@ def dress(f):
         f.patch('tab', rolled(arm_, 0), (24.9, 27.5), (17., 22.), 4.2, .8, (5, 6))
         # The inside of the hem.
         hem, out, load = coat_.surf(name+'Body').at(*np.meshgrid([0, 2.2], np.arange(FRONT+UNDER+BACK), indexing='ij'))
-        f.grid('lining', hem-out*2.2, -out, load, 0.)
+        f.grid('lining', hem-out*3.4, -out, load, 0.)
         # Knees.
         leg = rolled(pants.surf(name+'Leg'), 10)
         f.patch('guard', leg, (29.2, 20.8), (8.7, 16.3), 3.4, 4.5, (9, 9), round_=1.3)
@@ -154,11 +173,39 @@ def dress(f):
     snap(t, p+n*9.6, n, load)
     f.patch('badge', coat_.surf('leftSleeve'), (4.9, 8.5), (16.6, 20.6), 2.6, .8, (7, 7), round_=1.9)
     path, out, load = hood(f, (963, 1634, 1070, 400), SHELL)
-    t.cord(path, 10, load, 'efe6d3', TWILL, n=7, width=0)
-    f.fur(path, out, load, 32, 16, 46, 3)
+    t.cord(path, 10, load, 'd9c8a8', TWILL, n=7, width=0)
+    f.fur(path, out, load, 34, 15, 47, 3)
     neck(f)
-    k.goggles(t)
+    goggles(f)
     boots(f)
+
+
+def goggles(f):
+    """Snow goggles, pulled down round her neck."""
+    t = f.t
+    t.turned((0, 0, -8), [(1361, 43, 48), (1363, 68, 78), (1386, 62, 67), (1394, 42, 43)], 'upperChest', '383635', WAX, n=24)
+    u = np.concatenate([[-1, -1], np.linspace(-.95, .95, 15), [1, 1]])
+    v = np.array([-1, -1, -.84, -.45, 0, .45, .84, 1, 1])
+    uu, vv = np.meshgrid(u, v, indexing='ij')
+    round_ = 1-.5*s(.62, 1, abs(uu))**2
+    a = uu*1.12
+    # Domed glass, and edges that turn back to her neck.
+    dome = 5*(1-uu**2)*(1-vv**2)
+    dome[[0, -1]] = dome[:, [0, -1]] = -15
+    nose = 9*np.exp(-(uu/.16)**2)*np.clip(-vv, 0, 1)
+    p = np.stack([76*np.sin(a)/np.sin(1.12), 25*vv*round_+nose, 38*np.cos(a)-38], -1)
+    n = unit(np.stack([np.sin(a), .25*vv, np.cos(a)], -1))
+    # They lean on the slope of her chest, low enough to leave the throat free for a choker.
+    lean = .42
+    turn = np.array([[1, 0, 0], [0, np.cos(lean), -np.sin(lean)], [0, np.sin(lean), np.cos(lean)]])
+    p, n = p@turn+(0, 1336, 0), n@turn
+    q = f.coat.q[f.coat.q[:, 2] > 20]
+    near = [q[np.hypot(*(q[:, :2]-v).T) < 9, 2] for v in p[2:-2, 2:-2, :2].reshape(-1, 2)]
+    under = np.array([z.max() if len(z) else -99 for z in near])
+    p[..., 2] += np.max(under-p[2:-2, 2:-2, 2].ravel())-4
+    bone = t.weight('upperChest')
+    grow = lambda q: np.concatenate([[0, 0], np.linspace(.025, .975, len(q)-4), [1, 1]])*4
+    f.grid('visor', p+n*dome[..., None], n, np.broadcast_to(bone, (*p.shape[:2], len(bone))), .5, r=grow(u), c=2+2*v)
 
 
 def boots(f):
@@ -166,19 +213,11 @@ def boots(f):
     for side, name in SIDE:
         bone = t.weight(name+'LowerLeg')
         a = np.linspace(0, TAU, 21)
-        path = np.column_stack([side*50+41*np.sin(a), np.full(21, 226.), -36+55*np.cos(a)])
+        path = np.column_stack([side*50+43.5*np.sin(a), np.full(21, 227.), -36+58*np.cos(a)])
         out = np.column_stack([np.sin(a), np.full(21, .25), np.cos(a)])
-        t.cord(path, 11, bone, 'efe6d3', TWILL, n=6, width=0)
-        f.fur(path, out, np.tile(bone, (21, 1)), 20, 12, 20, 5+side, ((-.9, 1.), (.1, 1.), (1.2, .85)))
-        for i in range(7):
-            # Lace crossing follows the actual vamp under toe roll.
-            for sign in (1, -1):
-                points, weights = [], []
-                for q in (-1, 0, 1):
-                    p, load = t.cast((side*46 + sign*16*q, 65 + i*15 + q*5, -112), (0, 0, 1), trunk=False)
-                    points.append(p+[0, 0, 2.5 + .5*sign])
-                    weights.append(load)
-                t.cord(points, 2., np.array(weights), 'ae9371', TWILL, n=4, width=.25)
+        t.cord(path, 12, bone, 'd9c8a8', TWILL, n=6, width=0)
+        f.fur(path, out, np.tile(bone, (21, 1)), 23, 13, 20, 5+side, ((-.9, 1.), (0., 1.05), (1., .95)))
+    boot_laces(t, 'ae9371')
 
 
 def sew(t):

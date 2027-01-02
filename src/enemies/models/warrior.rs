@@ -435,6 +435,27 @@ impl Loom {
     }
 }
 
+/// What its hand still holds when the shield is gone: the grip, and splinters of the wood around it.
+pub(super) fn stub(gpu: &Gpu, r: &mut Renderer, p: &Palette, eagle: bool) -> Option<Piece> {
+    fire(gpu, r, p, |p, _| {
+        let mut s = Statue::default();
+        let mut f = Forge::default();
+        let wood = Paint::new(SEPIA.x, SEPIA.y, SEPIA.z);
+        f.lit(Solid::block(vec3(0.025, 0.12, 0.018), Vec2::ONE), at(0.0, 0.0, -0.075), 0.006, wood);
+        let ground = if eagle { AZURE } else { SCARLET };
+        let face = Paint::new(ground.x, ground.y, ground.z).clean();
+        for k in 0..7u32 {
+            let a = k as f32 / 7.0 * 360.0 + 20.0 * hash(k + 3);
+            let long = 0.09 + 0.10 * hash(k * 5 + 1);
+            let shard = Solid::blade(&[(0.0, -0.045, 0.045, 0.020), (long * 0.6, -0.030, 0.020, 0.018), (long, -0.008, 0.004, 0.006)]);
+            f.lit(shard, turn(0.0, 0.0, a) * at(0.0, 0.03, -0.045) * turn(8.0 * hash(k + 11), 90.0, 0.0), 0.004, if k % 2 == 0 { face } else { wood });
+        }
+        f.lit(Solid::gem(12, 0.060, 0.022, 0.01), at(0.0, 0.0, -0.030) * turn(90.0, 0.0, 0.0), 0.006, Paint::new(GILT.x, GILT.y, GILT.z).clean());
+        s.add(&f.build(p.stone, p.glow[0]));
+        s
+    })
+}
+
 pub(super) fn warriors(gpu: &Gpu, r: &mut Renderer, p: &Palette) -> [Parts; ORDERS] {
     let (fine, plain) = (Loom { p: *p, cell: 0.030 }, Loom { p: *p, cell: 0.042 });
     let loom = |rich: bool| if rich { &fine } else { &plain };

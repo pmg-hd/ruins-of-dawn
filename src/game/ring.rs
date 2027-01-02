@@ -306,3 +306,89 @@ fn film() {
         }
     }, |g| g.player.hp <= 0.0 || g.enemies.jaguar.as_ref().map_or(g.world.achieved(WON), |b| b.mode == Mode::Gone));
 }
+
+/// A body with a loose plate in front of her, in the phase and with the plates already off that are asked for.
+fn with_loose_plate(who: &str, off: usize, size: (u32, u32), q: Quality) -> Ring {
+    use crate::enemies::{colossus, simurgh};
+    let cast = match who {
+        "colossus" => (SpawnKind::Colossus, vec3(0.0, 0.0, 5.0)),
+        "simurgh" => (SpawnKind::Simurgh, vec3(0.0, 7.0, 5.0)),
+        "warrior" => (SpawnKind::Warrior, vec3(0.0, 0.0, 2.0)),
+        _ => (SpawnKind::Jaguar, vec3(0.0, 0.0, 6.0)),
+    };
+    let mut ring = Ring::new(arena(&[cast], 5), size, q);
+    let step = |r: &mut Ring, grapple: bool| {
+        let e = &r.g.enemies;
+        let boss = e.boss.as_ref().map(|b| b.pos + Vec3::Y * 2.0).or(e.bird.as_ref().map(|b| b.pos)).or(e.jaguar.as_ref().map(|b| b.pos + Vec3::Y * 1.4));
+        let foe = boss.or(e.guardians.first().map(|g| g.center()));
+        let far = foe.map_or(Vec3::ZERO, |at| (at - r.g.player.pos).with_y(0.0));
+        let wish = if r.g.player.pos.z < -11.0 { Vec3::Z } else if grapple { Vec3::ZERO } else { far.normalize_or_zero() * ((far.length() - 7.5) / 2.0).clamp(-1.0, 1.0) };
+        r.g.player.hp = 1.0;
+        r.play(hunter::Orders { wish, sight: e.grapple_anchor().or(foe), grapple, ..Default::default() });
+    };
+    (0..(6.0 / STEP) as u32).for_each(|_| step(&mut ring, false));
+    for n in 0..=off {
+        let e = &mut ring.g.enemies;
+        // At an arm's length of the rope, with the open ring behind her.
+        let foe = e.boss.as_ref().map(|b| b.pos).or(e.bird.as_ref().map(|b| b.pos)).or(e.jaguar.as_ref().map(|b| b.pos)).or(e.guardians.first().map(|g| g.pos));
+        let foe = foe.unwrap_or_default().with_y(0.0);
+        ring.g.player.pos = foe + (-foe).normalize_or(Vec3::NEG_Z) * if e.guardians.is_empty() { 7.5 } else { 5.0 };
+        ring.g.player.vel = Vec3::ZERO;
+        if let Some(b) = &mut e.boss {
+            (b.phase, b.mode, b.t) = (3, colossus::Mode::Overload, 0.0);
+        }
+        if let Some(b) = &mut e.bird {
+            (b.mode, b.t) = (simurgh::Mode::Grounded, 0.0);
+            b.pos.y = 0.9;
+        }
+        if let Some(b) = &mut e.jaguar {
+            (b.phase, b.mode, b.t) = (2, Mode::Brace, 0.0);
+        }
+        let mut waited = 0;
+        while ring.g.enemies.grapple_anchor().is_none() {
+            step(&mut ring, false);
+            waited += 1;
+            assert!(waited < 600, "{who}: nothing to pull at");
+        }
+        if n < off {
+            let off = |r: &Ring| r.g.enemies.armour().map_or(0, |a| a.off());
+            let was = off(&ring);
+            (0..240).for_each(|k| step(&mut ring, k == 2));
+            assert_eq!(off(&ring), was + 1, "{who}");
+        }
+    }
+    ring
+}
+
+/// Pictures of one tear from the throw to the plate on the floor, as the player sees it:
+/// `RIP=folder RIP_WHO=colossus,simurgh,jaguar,warrior RIP_OFF=0 RIP_EVERY=5 RIP_LONG=3 cargo test --lib game::ring::tear -- --ignored`.
+#[test]
+#[ignore = "writes pictures"]
+fn tear() {
+    let var = |k: &str, or: &str| std::env::var(k).unwrap_or_else(|_| or.into());
+    let out = std::path::PathBuf::from(var("RIP", "target/rip"));
+    std::fs::create_dir_all(&out).unwrap();
+    let every: usize = var("RIP_EVERY", "6").parse().unwrap();
+    let size = (854, 480);
+    for who in var("RIP_WHO", "colossus,simurgh,jaguar,warrior").split(',') {
+        let q = if std::env::var_os("LOW").is_some() { Quality::Lowest } else { Quality::High };
+        let mut ring = with_loose_plate(who, var("RIP_OFF", "0").parse().unwrap(), size, q);
+        let tex = ring.gpu.offscreen();
+        for n in 0..(var("RIP_LONG", "3").parse::<f32>().unwrap() / STEP) as usize {
+            let at = ring.g.enemies.grapple_anchor();
+            let o = hunter::Orders { sight: at.filter(|_| n < 30), grapple: n == 20 || n > 20 && std::env::var_os("RIP_HOLD").is_some(), ..Default::default() };
+            ring.g.player.hp = 1.0;
+            ring.play(o);
+            ring.g.ui.hush();
+            if n.is_multiple_of(every) {
+                let f = ring.g.frame(size, &crate::input::TouchView::default(), Device::KeyboardMouse);
+                ring.r.render(&ring.gpu, &tex.create_view(&Default::default()), &f);
+                ring.gpu.save_png(&tex, &out.join(format!("{who}_{:03}.png", n / every))).unwrap();
+                println!("{who} {n}: {} draws, {} particles, {} lights", f.draws.len(), f.particles.len(), f.lights.len());
+            }
+            if n > 20 && n.is_multiple_of(10) {
+                println!("{who} {n} {:?} {:?} {:?}", ring.g.player.state, ring.g.player.anim.combo, ring.g.enemies.armour());
+            }
+        }
+    }
+}

@@ -21,14 +21,16 @@ pub const MINT: Vec3 = Vec3::new(0.42, 1.0, 0.72);
 /// Pieces that only the idol has, after those of every cat.
 pub mod extra {
     use crate::enemies::cat::piece::COUNT as CAT;
+    /// The collar in the order in which the hook takes it apart: left, right, and the nape.
     pub const COLLAR: usize = CAT;
-    pub const GEM: usize = CAT + 1;
-    pub const HEART: usize = CAT + 2;
+    pub const COLLARS: [usize; 3] = [COLLAR, COLLAR + 1, COLLAR + 2];
+    pub const GEM: usize = CAT + 3;
+    pub const HEART: usize = CAT + 4;
     /// Plates over the front paws, left and right. They crack when she parries.
-    pub const PLATE: usize = CAT + 3;
+    pub const PLATE: usize = CAT + 5;
     /// The garden over the shoulders and the one over the hips.
-    pub const GARDEN: usize = CAT + 5;
-    pub const COUNT: usize = CAT + 7;
+    pub const GARDEN: usize = CAT + 7;
+    pub const COUNT: usize = CAT + 9;
 }
 use extra::{COLLAR, GARDEN, GEM, HEART, PLATE};
 
@@ -36,6 +38,8 @@ use extra::{COLLAR, GARDEN, GEM, HEART, PLATE};
 pub const GEM_AT: Vec3 = Vec3::new(0.0, -0.16, 1.02);
 pub const HEART_AT: Vec3 = Vec3::new(0.0, -0.60, 0.12);
 pub const RING_AT: Vec3 = Vec3::new(0.0, 0.62, 0.30);
+/// The one on the left side of the collar.
+pub const SIDE_RING_AT: Vec3 = Vec3::new(0.66, 0.04, 0.34);
 
 /// What it is made of.
 #[derive(Clone, Copy)]
@@ -538,19 +542,50 @@ pub(super) fn fang(long: f32, r: f32) -> Solid {
 
 // ---------- Ornaments of the idol ----------
 
-fn collar(p: &Palette) -> Statue {
+/// Where the collar lies on the neck: middle, axis and the angles between which each of its parts runs, 0 on the nape and positive to the left.
+const COLLAR_AT: Vec3 = Vec3::new(0.0, 0.03, 0.30);
+const COLLAR_TILT: Vec3 = Vec3::new(0.0, 0.30, 1.0);
+fn collar_span(part: usize) -> (f32, f32) {
+    [(0.92, PI), (-PI, -0.92), (-0.92, 0.92)][part]
+}
+fn around_neck(a: f32) -> Vec3 {
+    Vec3::X * a.sin() + COLLAR_TILT.normalize().cross(Vec3::X) * a.cos()
+}
+
+/// One of the three parts of the collar: left, right, nape.
+fn collar(p: &Palette, part: usize) -> Statue {
     let mut s = Statue::default();
     let neck = clay(NECK, &cat::IDOL);
-    let tilt = vec3(0.0, 0.30, 1.0);
-    let c = vec3(0.0, 0.03, 0.30);
-    s.girdle(&neck, c, tilt, 40, 0.17, 0.085, p.gold, GILT);
-    s.girdle(&neck, c + tilt * 0.10, tilt, 40, 0.060, 0.060, p.enamel, CORAL);
-    s.girdle(&neck, c - tilt * 0.10, tilt, 40, 0.060, 0.060, p.enamel, vec3(0.12, 0.62, 0.62));
+    let (c, tilt) = (COLLAR_AT, COLLAR_TILT);
+    let (from, to) = collar_span(part);
+    let band = |s: &mut Statue, c: Vec3, width: f32, lift: f32, mat: MatId, color: Vec3| {
+        let steps = ((to - from) * 7.0) as usize;
+        let path: Vec<Vec3> = (0..=steps).map(|k| neck.cast(c, around_neck(from + 0.012 + (to - from - 0.024) * k as f32 / steps as f32))).collect();
+        s.ridge(&neck, &path, width, lift, false, mat, color);
+    };
+    band(&mut s, c, 0.17, 0.085, p.gold, GILT);
+    band(&mut s, c + tilt * 0.10, 0.060, 0.060, p.enamel, CORAL);
+    band(&mut s, c - tilt * 0.10, 0.060, 0.060, p.enamel, vec3(0.12, 0.62, 0.62));
+    // Clasps where the parts meet, each with its rivet.
+    for a in [from, to] {
+        let inwards = if a == from { 0.10 } else { -0.10 };
+        let out = around_neck(a + inwards);
+        let at = neck.cast(c, out);
+        let mut clasp = Clay::default();
+        clasp.melt(0.03).egg(at + out * 0.05, Quat::from_rotation_arc(Vec3::Z, tilt.normalize()), vec3(0.075, 0.075, 0.15));
+        s.skin(&clasp, 0.034, 1.0, |_, n| (p.gold, GILT * (0.86 + 0.12 * n.y)));
+        let mut rivet = Clay::default();
+        rivet.ball(at + out * 0.125, Vec3::splat(0.040));
+        s.skin(&rivet, 0.024, 1.0, |_, _| (p.enamel, CORAL));
+    }
     // Beads of jade and little bells all around the front.
-    let (x, y) = (Vec3::X, tilt.normalize().cross(Vec3::X));
     for k in 0..14 {
-        let a = (k as f32 - 6.5) / 13.0 * 3.6;
-        let out = x * a.sin() - y * a.cos() * if y.y > 0.0 { 1.0 } else { -1.0 };
+        let a = PI - (k as f32 - 6.5) / 13.0 * 3.6;
+        let a = if a > PI { a - TAU } else { a };
+        if !(from..to).contains(&a) {
+            continue;
+        }
+        let out = around_neck(a);
         let at = neck.cast(c - tilt * 0.17, out) + out * 0.045;
         let mut bead = Clay::default();
         bead.ball(at, Vec3::splat(0.055));
@@ -558,15 +593,55 @@ fn collar(p: &Palette) -> Statue {
         s.skin(&bead, 0.032, 1.0, |_, _| if jade { (p.plant, vec3(0.24, 0.72, 0.50)) } else { (p.gold, GILT) });
     }
     // The ring for the chain that it has not worn for a thousand years.
-    let base = RING_AT - Vec3::Y * 0.20;
+    let (ring, out) = match part {
+        2 => (RING_AT, Vec3::Y),
+        k => (SIDE_RING_AT * vec3(cat::SIDES[k], 1.0, 1.0), Vec3::X * cat::SIDES[k]),
+    };
+    let base = ring - out * 0.20;
+    let along = if part == 2 { Vec3::X } else { Vec3::Y };
     let hoop: Vec<(Vec3, f32)> = (0..=28).map(|k| {
         let a = k as f32 / 28.0 * TAU;
-        (base + vec3(a.sin() * 0.235, 0.215 - a.cos() * 0.235, 0.0), 0.046)
+        (base + along * a.sin() * 0.235 + out * (0.215 - a.cos() * 0.235), 0.046)
     }).collect();
     s.tube(&hoop, 10, p.gold, |_, up| GILT * (0.93 + 0.1 * up));
     let mut knot = Clay::default();
-    knot.melt(0.05).egg(base - Vec3::Y * 0.03, Quat::IDENTITY, vec3(0.13, 0.085, 0.13));
+    knot.melt(0.05).egg(base - out * 0.03, Quat::from_rotation_arc(Vec3::Y, out), vec3(0.13, 0.085, 0.13));
     s.skin(&knot, 0.03, 1.0, |_, n| (p.gold, GILT * (0.9 + 0.1 * n.y)));
+    s
+}
+
+/// The stone under a part of the collar: dark, cracked, with the light of the well in the cracks and the stumps of the clasps.
+fn scar(p: &Palette, part: usize) -> Statue {
+    let mut s = Statue::default();
+    let neck = clay(NECK, &cat::IDOL);
+    let (c, tilt) = (COLLAR_AT, COLLAR_TILT);
+    let (from, to) = collar_span(part);
+    let at = |along: f32, a: f32| neck.cast(c + tilt * along, around_neck(a));
+    let steps = ((to - from) * 7.0) as usize;
+    let path: Vec<Vec3> = (0..=steps).map(|k| at(0.0, from + (to - from) * k as f32 / steps as f32)).collect();
+    s.ridge(&neck, &path, 0.30, 0.012, false, p.jet, JET);
+    // Cracks run along it and branch into the mosaic.
+    let h = |n: u32| hash(part as u32 * 211 + n);
+    let crooked: Vec<Vec3> = (0..=steps * 2).map(|k| at((h(k as u32) - 0.5) * 0.13, from + (to - from) * k as f32 / (steps * 2) as f32)).collect();
+    s.ridge(&neck, &crooked, 0.050, 0.026, false, p.glow[0], Vec3::ONE);
+    for n in 0..(steps / 2) as u32 {
+        let a = from + (to - from) * (n as f32 + 0.5) / (steps / 2) as f32;
+        let side = if n % 2 == 0 { 1.0 } else { -1.0 };
+        let branch: Vec<Vec3> = (0..4).map(|k| at(side * (0.02 + 0.085 * k as f32), a + (h(n * 9 + k + 60) - 0.5) * 0.20)).collect();
+        s.ridge(&neck, &branch, 0.034, 0.022, false, p.glow[0], Vec3::ONE);
+    }
+    // Torn gold at both ends.
+    for (a, side) in [(from, 1.0), (to, -1.0)] {
+        for n in 0..3 {
+            let root = at((n as f32 - 1.0) * 0.065, a + side * 0.02);
+            let out = neck.normal(root);
+            let lean = (out * 1.2 + around_neck(a + side * 1.57) * 0.9).normalize();
+            let tip = root + lean * (0.10 + 0.07 * h(n + 90));
+            let mut shard = Clay::default();
+            shard.melt(0.02).bone(root, tip, 0.040, 0.008);
+            s.skin(&shard, 0.030, 1.0, |_, _| (p.gold, GILT * 0.86));
+        }
+    }
     s
 }
 
@@ -769,7 +844,9 @@ pub(super) fn idol(gpu: &Gpu, r: &mut Renderer, p: &Palette) -> Parts {
     let (carver, plain) = (Carver { p, cell: 0.062, rich: true }, Carver { p, cell: 0.10, rich: false });
     let mut v: Parts = (0..cat::piece::COUNT).map(|k| fire(gpu, r, p, |_, rich| if rich { &carver } else { &plain }.piece(k, &cat::IDOL))).collect();
     v.resize(extra::COUNT, None);
-    v[COLLAR] = fire(gpu, r, p, |p, _| collar(p));
+    for k in 0..3 {
+        v[COLLAR + k] = fire(gpu, r, p, |p, _| collar(p, k));
+    }
     v[GEM] = fire(gpu, r, p, |p, rich| jewel(p, 0.17, if rich { 12 } else { 8 }, p.glow[0]));
     v[HEART] = fire(gpu, r, p, |p, rich| jewel(p, 0.27, if rich { 16 } else { 8 }, p.glow[0]));
     for k in 0..2 {
@@ -911,6 +988,10 @@ impl Living {
 #[derive(Default)]
 pub struct Beasts {
     pub idol: Parts,
+    /// What is left on its neck where each part of the collar was.
+    pub scars: Parts,
+    /// What is left in the hand of a warrior.
+    pub stubs: Parts,
     pub cub: Parts,
     pub warriors: [Parts; 2],
     pub living: Option<Living>,
@@ -929,6 +1010,7 @@ impl Beasts {
         let p = Palette::new(gpu, r);
         if idol_too {
             self.idol = idol(gpu, r, &p);
+            self.scars = (0..3).map(|k| fire(gpu, r, &p, |p, _| scar(p, k))).collect();
             self.living = Some(Living::new(gpu, r));
             self.pillars.load(gpu, r);
             self.spouts = (0..3).map(|k| r.add_mesh(gpu, &spout(&p, k).build())).collect();
@@ -938,6 +1020,7 @@ impl Beasts {
         }
         if warriors {
             self.warriors = super::warrior::warriors(gpu, r, &p);
+            self.stubs = [false, true].into_iter().map(|eagle| super::warrior::stub(gpu, r, &p, eagle)).collect();
         }
     }
 }

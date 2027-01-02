@@ -201,7 +201,7 @@ class Finish:
         return 1 if tree.query(p+into*6)[0].mean() < tree.query(p-into*6)[0].mean() else -1
 
     def fur(self, path, out, load, length, thick, clumps, seed=1, rings=((-1.6, .7), (-.7, .9), (.1, 1.), (.8, 1.), (1.7, .8))):
-        """Overlapping tufts along a path, each a bent leaf with three sides."""
+        """Overlapping locks along a path, each a leaf that curls and tapers."""
         rng = np.random.default_rng(seed)
         t = unit(np.gradient(path, axis=0))
         at = np.linspace(0, len(path)-1, clumps)
@@ -214,33 +214,36 @@ class Finish:
             d = unit(dirs*np.cos(g)[:, None] + up*np.sin(g)[:, None])
             root = centre + along*rng.uniform(-.5, .5, clumps)[:, None]*thick*.5 + d*thick*.15
             far = length*size*rng.uniform(.8, 1.18, clumps)[:, None]
-            bend = along*rng.uniform(-.45, .45, clumps)[:, None] + np.array([0, -1., 0])*np.cos(g-.3)[:, None].clip(0, 1)
+            # Neighbours lean the same way, in waves, and each lock curls over towards its tip.
+            lean = .55*np.sin(at*.55+angle*2.1+seed) + rng.uniform(-.2, .2, clumps)
+            bend = along*lean[:, None] + np.array([0, -1., 0])*np.cos(g-.3)[:, None].clip(0, 1)
             half = thick*.62*rng.uniform(.9, 1.2, clumps)[:, None]
-            middle = root + d*far*.5
-            tip = root + d*far*.93 + bend*far*.5
-            rows = [np.stack([root-along*half, root+d*half*.35, root+along*half], 1),
-                    np.stack([middle-along*half*1.02+bend*far*.16, middle+d*half*.2+bend*far*.16, middle+along*half*1.02+bend*far*.16], 1),
-                    np.stack([tip-along*.4, tip, tip+along*.4], 1)]
+            rows = []
+            for e, wide, high in ((0, .8, .35), (.34, 1.05, .34), (.72, .62, .2), (1, .03, 0)):
+                mid = root + d*far*(e-.07*e*e) + bend*far*.5*e*e
+                rows.append(np.stack([mid-along*half*wide, mid+d*half*high, mid+along*half*wide], 1))
             p = np.stack(rows, 1)                                   # clumps, rows, across
             lift = np.cross(along, d)
             bulge = np.zeros(p.shape)
-            bulge[:, :, 1] = lift[:, None]*half[:, None]*np.array([.5, .55, 0])[None, :, None]
+            bulge[:, :, 1] = lift[:, None]*half[:, None]*np.array([.5, .6, .38, 0])[None, :, None]
             for sign in (1, -1):
                 q = p + bulge*sign
-                i = np.arange(9).reshape(3, 3)[:, ::1 if sign > 0 else 2]    # the underside is plain
+                i = np.arange(12).reshape(4, 3)[:, ::1 if sign > 0 else 2]    # the underside is plain
                 c = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4)
                 tri = np.vstack([c[:, [0, 1, 2]], c[:, [0, 2, 3]]])[:, ::int(sign)]
-                every = (tri[None] + 9*np.arange(clumps)[:, None, None]).reshape(-1, 3)
+                tri = tri[(tri > 8).sum(1) < 2]                              # the tip is a point
+                every = (tri[None] + 12*np.arange(clumps)[:, None, None]).reshape(-1, 3)
                 flat = q.reshape(-1, 3)
                 # Lit like one soft body, with a hint of each tuft.
                 round_ = unit((d*.75)[:, None, None] + lift[:, None, None]*sign*.45 + np.zeros(q.shape))
                 a, b, c_ = flat[every].transpose(1, 0, 2)
                 if (np.cross(b-a, c_-a)*round_.reshape(-1, 3)[every].sum(1)).sum() < 0:
                     every = every[:, ::-1]
-                u, v = np.meshgrid([0, 2, 4], [0, 2, 4])
-                uv = np.broadcast_to(self.canvas.uv('fur', v, u), (clumps, 3, 3, 2))
-                who = np.broadcast_to(loads[:, None, None], (clumps, 3, 3, loads.shape[1]))
-                self.piece(q, round_, uv, who, every, np.array([.3, .25, 0.])[None, :, None] if sign > 0 else 0.)
+                u, v = np.meshgrid([.12, .6, 1.08], [0, 1.4, 2.9, 4])
+                # One of the three tones of the tile.
+                uv = self.canvas.uv('fur', np.broadcast_to(v, (clumps, 4, 3)), u+1.4*rng.integers(0, 3, clumps)[:, None, None])
+                who = np.broadcast_to(loads[:, None, None], (clumps, 4, 3, loads.shape[1]))
+                self.piece(q, round_, uv, who, every, np.array([.3, .28, .2, 0.])[None, :, None] if sign > 0 else 0.)
 
 
 def noise(x, y, seed=0):
@@ -318,6 +321,33 @@ def bends(knee, crotch, around, deep=1.):
     front = ((-1.8, 2.2, 56, 30, 7., 2.6, 5), (-4., 2.8, 64, 42, 8., 2.3, 6), (-.4, 3.8, 44, 15, 6., 2., 3))
     return ([(knee+r, c*k_, size, tilt, 7., 2.9*deep, bend) for r, c, size, tilt, bend in hollow] +
             [(crotch+r, c*k_, size, tilt, wide, high*deep, bend) for r, c, size, tilt, wide, high, bend in front])
+
+
+def knee(r, c, middle=25., around=28):
+    """Less than 1 in the harder cloth over her knee, which goes down her shin. Of a leg cut with `kaia_patterns.Legs`."""
+    d = (c-2.+around/2) % around-around/2
+    return (abs((r-middle)/6.2)**3.2 + abs(d/6.3)**3.2)**(1/3.2)
+
+
+def knee_seams(stitch=(3.5,)):
+    """Its edge, and the darts that let the cloth bend."""
+    along = lambda r, c, mm: r*mm[1].mean()+c*mm[0].mean()
+    return [(lambda r, c, mm: (knee(r, c)-1)*80, along, dict(stitch=stitch, groove=.9, pucker=.5)),
+            *((lambda r, c, mm, at=at: np.where(knee(r, c) < .86, (r-at)*mm[1], 99.), lambda r, c, mm: c*mm[0].mean(),
+               dict(stitch=(), groove=.9, pucker=.3)) for at in (22.6, 25.2, 27.8))]
+
+
+def boot_laces(t, colour):
+    """Laces that cross over the vamp of her boots and follow it as her toes bend."""
+    for side, name in SIDE:
+        for i in range(7):
+            for sign in (1, -1):
+                points, weights = [], []
+                for q in (-1, 0, 1):
+                    p, load = t.cast((side*46 + sign*16*q, 65 + i*15 + q*5, -112), (0, 0, 1), trunk=False)
+                    points.append(p+[0, 0, 2.5 + .5*sign])
+                    weights.append(load)
+                t.cord(points, 2., np.array(weights), colour, TWILL, n=4, width=.25)
 
 
 def row(at, **o):
@@ -554,7 +584,9 @@ def hood(f, box, base, size=1., over=None, start=.27, lining=None, **style):
             gap = ((flat-body.p[j])*body.n[j]).sum(1)
             p[1:3] += (body.n[j]*np.maximum(0, 9-gap)[:, None]*.5).reshape(2, n, 3)
         style['areas'] = [(lambda r, c, mm: s(1.9, 1.75, r), lining, CLOTH, TWILL)]
-    seams = [col(23., stitch=(4., 8.)), col(14., stitch=(3.5,)), col(32., stitch=(3.5,)), row(6.6, stitch=(3.5, 8.), groove=.7)]
+    seams = [col(23., stitch=(4., 8.)), col(14., stitch=(3.5,)), col(32., stitch=(3.5,)), 
+             # It stops before the ends, where the cloth is gathered.
+             (lambda r, c, mm: np.where(abs(c-23) < 17, (r-6.6)*mm[1], 99.), lambda r, c, mm: c*mm[0].mean(), dict(stitch=(3.5, 8.), groove=.7))]
     f.canvas.place('hood', box, p.shape[:2], paint_cloth(base, seams, **{'seed': 9, **style}), p, smooth_normals_like(p, normal))
     f.grid('hood', p, normal, load, .5)
     out = unit((path-(0, 1392, -6))*(1, .0, 1)) + (0, .55, 0)

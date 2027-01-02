@@ -1,8 +1,9 @@
 //! The Simurgh: the clockwork bird that guards the sky of the observatory, fought in three phases.
 //!
 //! It is never out of reach for long. While it prepares a dive or blows a gale, the lens on its breast is open: enough hits there bring
-//! it down. On the ground the grapple tears the breastplate off, and the heart behind it takes the real damage. Shots alone do as well,
-//! only more slowly.
+//! it down. On the ground its armour comes loose, one plate each time: the two halves of the breastplate, then the guards on its
+//! shoulders. What the hook tears off stays off. Behind the breast is the heart that takes the real damage, and without its guards it
+//! throws fewer feathers and blows less. Shots alone do as well, only more slowly.
 //!
 //! 1. Volleys of feathers, dives, and a gale that pushes her about unless she stands behind a pillar.
 //! 2. It calls a thunderstorm: each stroke shows where it will land.
@@ -12,6 +13,7 @@ use super::{
     hazards::{Bolt, Hazards},
     rig::{Joint, Rig, smooth},
     steer::{self, angle_diff, flat, turn_towards},
+    tear::{self, Armour, Tug, WARNING},
 };
 use crate::types::*;
 use std::f32::consts::{PI, TAU};
@@ -26,7 +28,11 @@ pub mod piece {
     pub const TAILS: usize = 5;
     pub const WING: usize = 11; // three per side: left first
     pub const TALON: usize = 17;
-    pub const COUNT: usize = 19;
+    /// Over the roots of the wings: left, right.
+    pub const GUARD: usize = 19;
+    pub const COUNT: usize = 21;
+    /// In the order in which they come loose.
+    pub const ARMOUR: [usize; 4] = [PLATE, PLATE + 1, GUARD, GUARD + 1];
 }
 pub mod part {
     pub const BODY: u32 = 0;
@@ -116,6 +122,10 @@ pub struct Simurgh {
     hit_done: bool,
     center: Vec3,
     radius: f32,
+    /// The hook in one of its plates.
+    pub(super) tug: Option<Tug>,
+    /// Seconds until it cries out.
+    cry: f32,
 }
 
 impl Simurgh {
@@ -123,7 +133,7 @@ impl Simurgh {
         let mut s = Self {
             id, zone, pos, yaw, mode: Mode::Dormant, t: 0.0, phase: 1, flash: 0.0, rig: Rig::default(), strokes: vec![], dazzled: 0.0,
             seg: PHASE_HP[0], balance: 0.0, vel: Vec3::ZERO, bank: 0.0, pitch: 0.0, beat: 0.0, clock: 0.0, orbit: 0.0, turn: 1.0, pattern: 0, count: 0,
-            from: pos, aim: pos, hit_done: false, center: pos - Vec3::Y * 4.0, radius: 14.0,
+            from: pos, aim: pos, hit_done: false, center: pos - Vec3::Y * 4.0, radius: 14.0, tug: None, cry: 0.0,
         };
         s.rig = Rig::new(&s.pose(pos + yaw_dir(yaw) * 9.0), pos);
         s
@@ -158,11 +168,31 @@ impl Simurgh {
     pub fn lens_open(&self) -> bool {
         matches!(self.mode, Mode::Dive | Mode::Gale)
     }
-    pub fn heart_open(&self) -> bool {
-        self.mode == Mode::Exposed && self.t > 0.2
+    /// Nothing covers its breast any more.
+    pub fn bare(&self) -> bool {
+        self.rig.is_gone(PLATE) && self.rig.is_gone(PLATE + 1)
     }
+    pub fn heart_open(&self) -> bool {
+        self.t > 0.2 && (self.mode == Mode::Exposed || self.mode == Mode::Grounded && self.bare())
+    }
+    /// The plate that is loose now.
+    pub fn loose_plate(&self) -> Option<usize> {
+        (self.mode == Mode::Grounded).then(|| ARMOUR.into_iter().find(|k| !self.rig.is_gone(*k))).flatten()
+    }
+    /// The ring on it, once it has rattled long enough to be seen.
     pub fn anchor(&self) -> Option<Vec3> {
-        (self.mode == Mode::Grounded && self.t > 0.45).then(|| self.rig.joint(HEART).pos)
+        self.loose_plate().filter(|_| self.t > WARNING).map(|k| self.ring(k))
+    }
+    pub fn ring(&self, plate: usize) -> Vec3 {
+        let (at, s) = if plate >= GUARD { (GUARD_RING, SIDES[plate - GUARD]) } else { (RING_AT, SIDES[plate - PLATE]) };
+        self.rig.joint(plate).point(at * vec3(s, 1.0, 1.0))
+    }
+    pub fn armour(&self) -> Armour {
+        Armour::of(&self.rig, &ARMOUR, self.loose_plate())
+    }
+    /// Guards that its wings have lost.
+    fn lamed(&self) -> u32 {
+        (GUARD..COUNT).filter(|k| self.rig.is_gone(*k)).count() as u32
     }
     pub fn dissolve(&self) -> f32 {
         if self.mode == Mode::Dying { smooth((self.t - BLAST - 0.3) / 1.2) } else { 0.0 }
@@ -200,7 +230,7 @@ impl Simurgh {
         if ph.ray(low, (chest - low).normalize_or(Vec3::Z), (chest.distance(low) - 0.35).max(0.1)).is_some() {
             return Vec3::ZERO;
         }
-        flat(d).normalize_or_zero() * GALE * k
+        flat(d).normalize_or_zero() * GALE * k * (1.0 - 0.13 * self.lamed() as f32)
     }
     fn blowing(&self) -> f32 {
         if self.mode != Mode::Gale {
@@ -239,7 +269,7 @@ impl Simurgh {
             part::HEART if self.heart_open() => amount * 1.7,
             part::LENS if self.lens_open() => amount,
             _ if self.down() => amount * 0.75,
-            _ => amount * 0.4,
+            _ => amount * if self.bare() { 0.5 } else { 0.4 },
         };
         f.sfx(Sfx::EnemyHit, at);
         f.burst(if dealt >= amount { Burst::Magic } else { Burst::Impact }, at, -dir);
@@ -296,19 +326,18 @@ impl Simurgh {
         f.ev.push(Event::Rumble(1.0, 1.0));
         f.sfx(Sfx::BossRoar, self.pos);
     }
-    /// The grapple tears the breastplate off.
+    /// The hook tears the loose plate off, and the pain keeps it on the ground.
     pub fn yank(&mut self, f: &mut Field) {
-        if self.mode != Mode::Grounded {
-            return;
-        }
+        let Some(k) = self.anchor().and(self.loose_plate()) else { return };
+        let way = flat(f.player - self.pos).normalize_or(yaw_dir(self.yaw));
+        let at = self.ring(k);
+        f.scraps.tear(&mut self.rig, tear::From::Simurgh, k, f.player, 0.6);
+        tear::rupture(f, at, way, 0.8);
+        f.burst(Burst::Leaves, at, Vec3::Y);
+        f.burst(Burst::Magic, at, way);
         self.go(Mode::Exposed);
-        let heart = self.rig.joint(HEART).pos;
-        self.rig.kick(yaw_dir(self.yaw) * 3.0);
-        f.burst(Burst::Explosion, heart, yaw_dir(self.yaw) * 0.5);
-        f.burst(Burst::Magic, heart, Vec3::Y);
-        f.sfx(Sfx::EnemyDie, heart);
-        f.ev.push(Event::Shake(0.5));
-        f.ev.push(Event::SlowMo(0.5));
+        self.rig.kick(way * 3.5 + Vec3::Y * 1.0);
+        (self.tug, self.cry, self.flash) = (None, 0.20, 1.0);
         f.hint("combat.hint_heart");
     }
     pub fn wake(&mut self, f: &mut Field) {
@@ -327,6 +356,15 @@ impl Simurgh {
         self.t += f.dt;
         self.clock += f.dt;
         self.flash = (self.flash - f.dt * 7.0).max(0.0);
+        if self.tug.is_some() {
+            self.t -= f.dt;
+        }
+        if self.cry > 0.0 {
+            self.cry -= f.dt;
+            if self.cry <= 0.0 {
+                f.sfx(Sfx::BossRoar, self.rig.joint(HEAD).pos);
+            }
+        }
         self.strike(f);
         match self.mode {
             Mode::Dormant | Mode::Gone => {}
@@ -354,11 +392,10 @@ impl Simurgh {
                 }
             }
             Mode::Grounded => {
-                if self.anchor().is_some() {
-                    f.hint("combat.hint_grapple");
-                }
-                if (self.t * 3.0).fract() < 3.0 * f.dt {
-                    f.burst(Burst::Magic, self.rig.joint(HEART).pos, Vec3::Y * 0.6);
+                if let Some(k) = self.loose_plate() && self.tug.is_none() && self.t > 0.3 && ((self.t - 0.3) / 0.62).fract() < f.dt / 0.62 {
+                    let at = self.rig.joint(k).pos;
+                    f.sfx(Sfx::PlateRattle, at);
+                    f.burst(Burst::Steam, at + Vec3::Y * 0.1, Vec3::Y + yaw_dir(self.yaw) * 0.3);
                 }
                 if self.t > GROUNDED {
                     self.go(Mode::Rise);
@@ -451,8 +488,9 @@ impl Simurgh {
     fn volley(&mut self, f: &mut Field, hz: &mut Hazards) {
         self.fly(f, self.from, 4.0);
         self.face(f, 3.4);
-        while self.count < FEATHERS && self.t >= VOLLEY_WINDUP + self.count as f32 * 0.1 {
-            let n = self.count as f32 - (FEATHERS - 1) as f32 * 0.5;
+        let feathers = FEATHERS - self.lamed();
+        while self.count < feathers && self.t >= VOLLEY_WINDUP + self.count as f32 * 0.1 {
+            let n = self.count as f32 - (feathers - 1) as f32 * 0.5;
             self.feather(f, hz, n * 0.13, 0.35);
             self.count += 1;
         }
@@ -697,18 +735,24 @@ impl Simurgh {
             _ => 0.12,
         } * (1.0 - limp);
         let breath = (self.clock * 1.6).sin();
+        // It beats its wings against the rope and is dragged along all the same.
+        let (drag, strain) = self.tug.as_ref().map_or((Vec3::ZERO, 0.0), |t| (flat(t.from - self.pos).normalize_or_zero() * (0.28 * t.strain + 0.12 * t.given), t.strain));
         let tilt = Quat::from_rotation_z(self.bank) * Quat::from_rotation_x(self.pitch * (1.0 - upright) - 0.95 * upright - 0.5 * limp);
-        let body = Joint::new(self.pos + Vec3::Y * 0.05 * breath, Quat::from_rotation_y(self.yaw) * tilt);
+        let haul = Quat::from_rotation_z((self.clock * 9.0).sin() * 0.05 * f32::from(self.tug.is_some())) * Quat::from_rotation_x(-0.20 * strain);
+        let body = Joint::new(self.pos + Vec3::Y * (0.05 * breath + 0.10 * strain) + drag, Quat::from_rotation_y(self.yaw) * tilt * haul);
         j[BODY] = body;
         let open = match self.mode {
-            Mode::Exposed => smooth(self.t / 0.15),
             Mode::Dying => 1.0,
             _ if self.lens_open() => 0.3,
             _ => 0.0,
         };
-        let shake = if self.mode == Mode::Grounded { (self.clock * 31.0).sin() * 0.03 } else { 0.0 };
+        let next = self.loose_plate();
+        let loose = |k: usize| if next == Some(k) { tear::loose(self.t - 0.3, self.clock, self.tug.as_ref()) } else { Default::default() };
+        let pulled = |k: usize| self.tug.as_ref().filter(|_| next == Some(k)).map_or(Vec3::ZERO, |t| body.rot.inverse() * (t.from - body.pos).normalize_or(Vec3::Z) * 0.24 * t.strain);
         for (k, s) in SIDES.into_iter().enumerate() {
-            j[PLATE + k] = body.child(vec3((0.24 + 0.55 * open) * s + shake, -0.34 - 0.1 * open, 0.62 + 0.1 * open), Quat::from_rotation_y(1.2 * open * s));
+            let (a, b) = (loose(PLATE + k), loose(GUARD + k));
+            j[PLATE + k] = body.child(vec3((0.24 + 0.55 * open + 0.42 * a.gap) * s, -0.34 - 0.1 * open - 0.12 * a.gap, 0.62 + 0.1 * open + 0.34 * a.gap) + a.shake + pulled(PLATE + k), Quat::from_rotation_y((1.2 * open + 1.0 * a.gap) * s));
+            j[GUARD + k] = body.child(vec3((0.50 + 0.22 * b.gap) * s, 0.42 + 0.38 * b.gap, 0.40) + b.shake + pulled(GUARD + k), Quat::from_rotation_z((-0.62 + 0.8 * b.gap) * s));
             j[TALON + k] = body.child(vec3(0.34 * s, -0.72, -0.35), Quat::from_rotation_x(0.9 * (1.0 - upright) - 1.3 * swoop));
         }
         j[HEART] = body.child(HEART_AT, Quat::IDENTITY);
@@ -730,7 +774,8 @@ impl Simurgh {
             let mut joint = body.child(vec3(0.42 * s, 0.3, 0.4), Quat::IDENTITY);
             for n in 0..3 {
                 let lag = n as f32 * 0.55;
-                let flap = (self.beat - lag).sin() * wide * [1.0, 0.75, 0.6][n];
+                let fight = if self.tug.is_some() { (self.clock * 13.0 - lag + w as f32 * 0.9).sin() * [0.20, 0.22, 0.25][n] } else { 0.0 };
+                let flap = (self.beat - lag).sin() * wide * [1.0, 0.75, 0.6][n] + fight;
                 // Up, back and along the wing, for each joint from the shoulder outwards.
                 let lift = flap + 0.16 + 0.7 * raised * [1.0, 0.5, 0.3][n] - swoop * [0.1, -0.1, 0.0][n] - limp * [0.5, 0.12, 0.05][n] - folded * [0.9, 0.1, 0.0][n];
                 let sweep = swoop * [0.75, 0.35, 0.3][n] + folded * [1.25, 0.25, 0.1][n] + limp * [0.25, -0.2, 0.2][n] - 0.12;
@@ -750,6 +795,9 @@ impl Simurgh {
 pub const STROKE_GLOW: f32 = 0.28;
 pub const STROKE_AT: f32 = STROKE_TIME;
 const HEART_AT: Vec3 = Vec3::new(0.0, -0.3, 0.66);
+/// The ring that hangs on its left breastplate, and the one on its left guard.
+pub const RING_AT: Vec3 = Vec3::new(0.06, -0.02, 0.30);
+pub const GUARD_RING: Vec3 = Vec3::new(0.06, 0.17, 0.10);
 
 /// Phase of the glowing ring around what can be shot now, for the view.
 pub fn pulse(time: f32) -> f32 {

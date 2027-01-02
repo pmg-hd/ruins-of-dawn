@@ -348,7 +348,8 @@ impl Game {
             if inp.device != Device::Touch { inp.look = Vec2::ZERO }
             self.pending = inp.clone();
             inp.look = look;
-            let lock = self.lock().map(|t| t.pos);
+            // The plate she pulls at counts more than whoever she aimed at.
+            let lock = self.combat.focus_point().or_else(|| self.lock().map(|t| t.pos));
             // The camera moves with every frame, so it follows her as she is seen.
             let seen = self.seen_player();
             let real = (std::mem::replace(&mut self.player.pos, seen.0), std::mem::replace(&mut self.player.tilt, seen.1), std::mem::replace(&mut self.player.lift, seen.2));
@@ -488,12 +489,12 @@ impl Game {
             layout: Layout { full: self.ui.settings().touch == TouchLayout::Full, size: self.ui.settings().touch_size },
             state: p.state,
             prompt: c.prompt.or(p.prompt),
-            grapple: p.grapple_at.is_some() && p.can_throw(),
+            grapple: p.grapple_at.is_some() && p.can_throw() || p.state == MoveState::Haul,
             burst: c.can_burst(p.state),
             hide,
             fight: self.threatened(),
             near: self.near_bag() || c.near || p.can_air_kick() || c.counter > 0.0
-                || matches!(p.state, MoveState::Melee | MoveState::Slide | MoveState::AirKick),
+                || matches!(p.state, MoveState::Melee | MoveState::Haul | MoveState::Slide | MoveState::AirKick),
             hard_landing: p.falls_hard(floor),
             floor,
             hp: p.hp,
@@ -665,6 +666,7 @@ impl Game {
                 }
                 Pickup::Loads => self.player.arms.fill(2),
                 Pickup::Blunderbuss => if !self.player.arms.blunderbuss { self.player.arms = Arsenal::won(Arsenal::FIRST); self.ui.keep_blunderbuss(self.progress(None)); self.ui.hint("combat.hint_blunderbuss") } } },
+            Event::Unhint(l) => self.ui.unhint(l),
             Event::SlowMo(t) => self.slowmo = self.slowmo.max(t),
             Event::RelicTaken => cleared = true,
             Event::Trigger(_) | Event::HitEnemy { .. } | Event::HurtPlayer { .. } | Event::Burst(..) | Event::Swing { .. } => {}
@@ -799,7 +801,7 @@ impl Game {
         } else { None };
         let hud = Hud { cutaway: self.world.cutaway(), can_release: self.player.can_release(), depth: self.player.depth(&self.world), air: (self.world.chapter() != Chapter::Home && self.player.state == MoveState::Swim).then_some(self.player.air), stamina, strain: self.player.comfort.chill - self.player.comfort.swelter, damp: self.player.comfort.load(), slide_recharge: a.slide_recharge(), incoming, chain: self.combat.chain, chain_time: self.combat.chain_time, counter: self.combat.counter,
             hp: self.player.hp, medkits: self.player.medkits, arms: self.player.arms, gems: self.player.gems, secrets: self.player.secrets, secrets_total: self.world.secrets(), focus: self.combat.focus,
-            heat: self.combat.gauge(&self.player), prompt: self.combat.prompt.or(self.player.prompt), objective: self.world.objective, boss: self.giant(), lock, cover: self.world.cover(),
+            heat: self.combat.gauge(&self.player), prompt: self.combat.prompt.or(self.player.prompt), objective: self.world.objective, boss: self.giant(), armour: self.enemies.armour(), lock, cover: self.world.cover(),
             fight: self.enemies.in_combat(), reticle: self.combat.aim.is_some() };
         self.ui.grapple_mark = match self.world.chapter() {
             Chapter::Basalt | Chapter::Orrery | Chapter::Lagoon | Chapter::Keep => None,

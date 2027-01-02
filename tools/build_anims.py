@@ -2163,6 +2163,61 @@ def fighting():
     )
 
 
+BACK = 3.4  # speed with which she stumbles back when it gives way, and her brake: see `combat::rip` and `Player::haul`
+BACK_BRAKE = 8.0
+
+
+def hauling():
+    """Pulling at something with the hook: it flies from her left wrist, and then both hands are on the rope. Right foot and right hand
+    in front, the left one at the hip where the rope comes out of the launcher."""
+    grip = dict(hands="root")
+    front = dict(Re=(0.9, -0.7, -0.3), Rg=(-0.35, -0.25, 0.9, -0.8, 0.35, -0.3))
+    rear = dict(Le=(0.9, 0.1, -0.9), Lg=(-0.45, -0.15, 0.88, -0.75, -0.5, -0.35))
+    feet = dict(Rf=(0.10, 0, 0.27, 0, 10), Lf=(0.13, 0, -0.30, 10, 50))
+    # The hook leaves: the whole left side goes along with it.
+    swing = pose(hip=(0.01, -0.06, -0.04), hr=(26, 2, 0), sp=(2, 10, 0), hd=(2, -14, 0), Lh=(0.20, 1.20, 0.02), Le=(0.8, -0.2, -0.8), Rh=(0.20, 1.10, 0.30),
+                 Re=(0.9, -0.7, -0.3), **feet)
+    throw = pose(hip=(0, -0.09, 0.10), hr=(-20, 14, 0), sp=(6, -8, 0), hd=(0, 6, 0), Lh=(0.02, 1.42, 0.60), Le=(0.7, -0.8, 0), Lg=(-0.05, 0.1, 1, 0, -1, 0),
+                 Rh=(0.24, 1.10, 0.06), Re=(0.8, -0.3, -0.8), **feet)
+    take = pose(hip=(0.01, -0.13, 0.03), hr=(10, 8, 0), sp=(6, 0, 0), hd=(2, 0, 0), Rh=(-0.02, 1.27, 0.50), Lh=(0.08, 1.16, 0.30), **front, **rear, **feet)
+    taut = pose(hip=(0.02, -0.19, -0.10), hr=(30, -6, 0), sp=(2, 2, 0), hd=(6, -8, 0), Rh=(-0.02, 1.16, 0.42), Lh=(0.17, 0.98, -0.02), **front, **rear, **feet)
+    clip(
+        "haul_throw",
+        keyed([(0, swing), (0.07, throw), (0.15, pose(throw, hip=(0, -0.10, 0.11), Rh=(0.17, 1.17, 0.22), Re=(0.85, -0.5, -0.5))), (0.25, take), (0.34, taut), (0.60, pose(taut, hip=(0.02, -0.20, -0.11)))], lag={"n": 0.02}, **grip),
+        quick=True,
+    )
+    # A pull: she reaches along the rope and sinks in, and then legs, back and arms go at once, one after the other.
+    reach = pose(taut, hip=(0.01, -0.20, 0.03), hr=(22, 16, 0), sp=(10, -4, 0), hd=(8, 0, 0), Rh=(-0.03, 1.20, 0.56), Lh=(0.12, 1.06, 0.16))
+    legs = pose(taut, hip=(0.03, -0.24, -0.18), hr=(32, -12, 0), sp=(8, -4, 0), hd=(6, -6, 0), Rh=(-0.02, 1.12, 0.40), Lh=(0.17, 0.96, 0.02), Rf=(0.10, 0, 0.27, -10, 10))
+    lean = pose(taut, hip=(0.05, -0.27, -0.38), hr=(42, -30, -4), sp=(-8, 8, 0), hd=(-4, -18, 6), Rh=(0.02, 1.02, 0.14), Lh=(0.27, 0.92, -0.30), Rf=(0.10, 0, 0.27, -20, 10),
+                Lf=(0.13, 0, -0.30, 0, 56))
+    rest = pose(taut, hip=(0.03, -0.22, -0.16), hr=(32, -10, 0))
+    times_ = (0.07, 0.13, 0.22, 0.32, 0.62)
+    clip("haul_1", keyed([(0, taut), *zip(times_, (reach, legs, lean, pose(lean, hip=(0.05, -0.26, -0.36)), rest))], lag={"n": 0.02, "a": 0.015}, **grip), quick=True)
+    # The next one comes from further below, with her face turned away from the strain.
+    low = pose(lean, hip=(0.06, -0.36, -0.44), hr=(54, -36, -8), sp=(-10, 12, 4), hd=(6, 26, 10), Rh=(0.02, 0.94, 0.06), Lh=(0.30, 0.84, -0.40), Lf=(0.14, 0, -0.34, 0, 62))
+    clip("haul_2", keyed([(0, rest), *zip(times_, (pose(reach, hip=(0.01, -0.25, 0.0)), pose(legs, hip=(0.03, -0.31, -0.20)), low, pose(low, hip=(0.06, -0.35, -0.42)), rest))],
+                         lag={"n": 0.02, "a": 0.015}, **grip), quick=True)
+    # It gives way: her weight has nothing to hang on to any more. Two steps back, arms out, and she stands.
+    T = times(0.62)
+    stop = BACK / BACK_BRAKE
+    way = BACK * np.minimum(T, stop) - 0.5 * BACK_BRAKE * np.minimum(T, stop) ** 2
+    whole = BACK * stop / 2
+    ease = lambda a, b: (lambda e: e * e * (3 - 2 * e))(np.clip((T - a) / (b - a), 0, 1))
+    planted = lambda z: z - (whole - way)
+    # The front foot goes back first and takes her weight, and the other one steps behind it.
+    right = (0.27 + way) * (1 - ease(0.02, 0.17)) + planted(-0.24) * ease(0.02, 0.17)
+    left = (-0.30 + way) * (1 - ease(0.17, 0.34)) + planted(0.13) * ease(0.17, 0.34)
+    lift = lambda a, b, h: h * np.sin(np.pi * np.clip((T - a) / (b - a), 0, 1))
+    fly = pose(hip=(0.04, -0.13, -0.30), hr=(34, -26, -2), sp=(-10, 6, 0), hd=(14, -14, 0), Rh=(0.24, 1.52, 0.30), Re=(1, -0.3, -0.4), Lh=(0.42, 1.24, -0.22), Le=(0.6, 0.2, -1))
+    catch = pose(hip=(-0.02, -0.22, -0.16), hr=(8, 4, 2), sp=(10, 4, 0), hd=(0, -4, 0), Rh=(0.42, 1.28, 0.16), Re=(0.7, -0.5, -0.6), Lh=(0.40, 1.12, 0.14), Le=(0.7, -0.4, -0.7))
+    stand = pose(hip=(-0.01, -0.06, -0.02), hr=(-6, 5, 0), sp=(2, 4, 0), Rh=(0.24, 0.98, 0.14), Re=(0.5, -0.5, -0.8), Lh=(0.25, 0.97, 0.16), Le=(0.5, -0.5, -0.8))
+    over = {"Rfz": right, "Lfz": left, "Rfy": lift(0.02, 0.17, 0.12), "Lfy": lift(0.17, 0.34, 0.10), "Rfx": 0.10 - 0.03 * ease(0.02, 0.17), "Lfx": 0.14 - 0.06 * ease(0.17, 0.34),
+            "Rfp": 22 * lift(0.02, 0.17, 1) + 12 * ease(0.17, 0.30), "Lfp": 30 * lift(0.17, 0.34, 1), "Rfw": 10 + 8 * ease(0.02, 0.17), "Lfw": 50 - 42 * ease(0.17, 0.34)}
+    clip("haul_release", keyed([(0, low), (0.07, fly), (0.16, pose(fly, hip=(0.01, -0.13, -0.28), Rh=(0.38, 1.56, 0.20), Lh=(0.48, 1.34, -0.10))), (0.30, catch), (0.46, pose(catch, hip=(-0.01, -0.13, -0.08))), (0.62, stand)],
+                               lag={"n": 0.03}, over=over, **grip), quick=True)
+
+
 def main():
     check_rig()
     build()
@@ -2199,6 +2254,7 @@ def build():
     fighting()
     agility()
     lounging()
+    hauling()
 
 
 def pack(path):

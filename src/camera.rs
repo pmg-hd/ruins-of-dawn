@@ -26,6 +26,9 @@ const PITCH: (f32, f32) = (-1.25, 0.95);
 /// Resting pitch: slightly from above.
 const REST_PITCH: f32 = -0.17;
 const BASE_FOV: f32 = 0.9;
+/// While she pulls at the hook.
+const HAUL_ARM: f32 = 4.0;
+const HAUL_FOV: f32 = 0.64;
 /// Height of the point she orbits around, above the feet.
 const PIVOT: f32 = 1.42;
 /// Closer than this she does not fit in the picture.
@@ -366,7 +369,7 @@ impl CameraRig {
             }
             Dead => f.dist = 5.0,
             // Leave both the windup and the opponent in frame when a lunge changes direction.
-            Guard | Melee | AirKick => {
+            Guard | Melee | AirKick | Haul => {
                 f.dist = 4.5;
                 f.fov = BASE_FOV + 0.08;
             }
@@ -546,6 +549,14 @@ impl CameraRig {
         f.pitch = Some((pitch, 2.5));
         let across = 2.0 * ((apart.abs() * 0.5 + MARGIN).min(1.2).tan() / WIDE).atan();
         (f.dist, f.shoulder, f.fov) = (dist, 0.0, (BASE_FOV - 0.02).max(up + size - low + 0.15).max(across).min(1.15));
+        if p.state == MoveState::Haul {
+            // A tug of war: closer to her back and through a longer lens, so what she pulls at stands right in front of her.
+            let (up, low) = (rise(t) + (1.1 - 0.05 * far).max(0.6).atan2(far), rise(from - Vec3::Y * 0.95));
+            f.dist = dist.min(HAUL_ARM);
+            f.fov = (up - low + 0.24).max(across).clamp(HAUL_FOV, BASE_FOV + 0.1);
+            // The bar of the boss covers the top of the picture.
+            f.pitch = Some((((up + low) * 0.5 + 0.06).clamp(-0.5, 0.45), 2.5));
+        }
     }
 
     /// Starts and stops softly: proportional near the goal, and limited in speed and in how fast it gathers speed.

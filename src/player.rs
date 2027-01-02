@@ -471,9 +471,10 @@ impl Player {
     }
 
     fn timers(&mut self, c: &mut Ctx) {
-        // Combat starts melee by writing `state` and `anim.combo` directly.
-        if self.state != self.last || (self.state == MoveState::Melee && self.anim.combo != self.combo) {
-            if self.state == MoveState::Melee && !matches!(self.act, Act::Free) {
+        // Combat starts melee and the pull at the hook by writing `state` and `anim.combo` directly.
+        let owned = matches!(self.state, MoveState::Melee | MoveState::Haul);
+        if self.state != self.last || (owned && self.anim.combo != self.combo) {
+            if owned && !matches!(self.act, Act::Free) {
                 self.state = self.last
             } else {
                 self.last = self.state;
@@ -528,6 +529,10 @@ impl Player {
         {
             self.throw_rope(c, p)
         }
+    }
+    /// She does not hold on to anything.
+    pub fn hands_free(&self) -> bool {
+        matches!(self.act, Act::Free) && self.alive()
     }
     /// Her hands are free for the rope. It still needs a ring: `grapple_at`.
     pub fn can_throw(&self) -> bool {
@@ -632,6 +637,7 @@ impl Player {
             MoveState::Dead if !self.grounded && self.t > 2.5 => self.vel = Vec3::ZERO,
             MoveState::Dead | MoveState::Victory => self.glide(c, 10.0),
             MoveState::Melee => self.melee(c),
+            MoveState::Haul => self.haul(c),
             MoveState::HardLand => {
                 self.glide(c, 30.0);
                 if self.t > 0.55 {
@@ -1100,6 +1106,27 @@ impl Player {
         if self.t >= 0.12 && self.grounded && self.try_technique(c) { return }
         if self.t > 0.55 {
             self.set(if self.grounded { MoveState::Ground } else { MoveState::Fall })
+        }
+    }
+
+    /// Both hands on the rope, see `combat::rip`. She can always let go of it.
+    fn haul(&mut self, c: &mut Ctx) {
+        self.glide(c, if self.anim.combo == crate::combat::rip::pose::RELEASE { 8.0 } else { 9.0 });
+        if self.state != MoveState::Haul {
+            return;
+        }
+        if !self.grounded {
+            return self.set(MoveState::Fall);
+        }
+        if self.dodge_buf > 0.0 && self.dodge_wait <= 0.0 {
+            return self.start_dodge(c);
+        }
+        if self.jump_buf > 0.0 && self.stand(c) {
+            return self.jump(c);
+        }
+        let done = self.anim.combo == crate::combat::rip::pose::RELEASE && self.t > 0.24 && c.wish.length() > 0.3;
+        if done || self.t > 1.2 {
+            self.set(MoveState::Ground)
         }
     }
 
@@ -2305,7 +2332,7 @@ impl Player {
     /// The smooth line along the stairs below her, for the picture.
     fn find_line(&mut self, c: &Ctx) {
         use MoveState::*;
-        let walking = self.grounded && matches!(self.act, Act::Free) && matches!(self.state, Ground | Land | Guard | Cover | Melee | Dodge | Slide);
+        let walking = self.grounded && matches!(self.act, Act::Free) && matches!(self.state, Ground | Land | Guard | Cover | Melee | Haul | Dodge | Slide);
         self.footing.update(c.dt, self.pos, self.vel, self.support_delta(c.dt), walking, c.ph);
         self.lift = self.footing.lift();
     }

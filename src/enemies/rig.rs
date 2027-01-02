@@ -34,6 +34,8 @@ struct Piece {
     vel: Vec3,
     spin: Vec3,
     loose: bool,
+    /// Torn off: it is no longer part of the body, see `tear`.
+    gone: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -125,6 +127,15 @@ impl Rig {
     }
     pub fn is_loose(&self, k: usize) -> bool {
         self.pieces.get(k).is_some_and(|p| p.loose)
+    }
+    /// Takes a piece off for good: where it was. It keeps its place in the pose, but nobody draws it any more.
+    pub fn take(&mut self, k: usize) -> Option<Joint> {
+        let p = self.pieces.get_mut(k).filter(|p| !p.gone)?;
+        p.gone = true;
+        Some(p.joint)
+    }
+    pub fn is_gone(&self, k: usize) -> bool {
+        self.pieces.get(k).is_some_and(|p| p.gone)
     }
     /// Breaks the whole body apart, away from `center`.
     pub fn shatter(&mut self, center: Vec3, push: Vec3, force: f32) {

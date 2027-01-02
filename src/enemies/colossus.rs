@@ -2,12 +2,14 @@
 //!
 //! 1. Slams and sweeps. The wrist core shows while a fist is stuck in the ground.
 //! 2. Three cores are exposed and boulders roll across the arena.
-//! 3. After a double slam it overloads: grappling the chest plates opens them and the heart takes damage for a few seconds.
+//! 3. After a double slam it overloads and its chest plates come loose. The hook tears them off, one after the other and for good, and the
+//!    heart behind them takes the damage.
 use super::{
     Field,
     hazards::{Boulder, Hazards, Marker, Shape},
     rig::{Joint, Rig, Stepper, basis, elbow, segment, smooth},
     steer::{self, angle_diff, flat, turn_towards},
+    tear::{self, Armour, Tug, WARNING},
 };
 use crate::types::*;
 
@@ -75,7 +77,7 @@ pub enum Mode {
     Sweep(usize),
     Boulders,
     Double,
-    /// Kneeling with the chest plates loose: the grapple can open them.
+    /// Kneeling with the chest plates loose: the hook can tear them off.
     Overload,
     Exposed,
     Rise,
@@ -109,6 +111,12 @@ pub struct Colossus {
     hit_done: bool,
     thrown: u32,
     stepper: Stepper,
+    /// The hook in one of its plates.
+    pub(super) tug: Option<Tug>,
+    /// Seconds since the plate that is next came loose.
+    rattle: f32,
+    /// Seconds until it cries out.
+    cry: f32,
 }
 
 impl Colossus {
@@ -116,7 +124,7 @@ impl Colossus {
         let mut c = Self {
             id, zone, pos, yaw, mode: Mode::Dormant, t: 0.0, phase: 1, cores: [CORE_HP; 3], flash: 0.0, rig: Rig::default(), seg: PHASE_HP[0],
             vel: Vec3::ZERO, clock: 0.0, cooldown: 0.0, pattern: 0, aim: pos, side: 1.0, hit_done: false, thrown: 0,
-            stepper: Stepper::new([pos; 2], 1.0, 0.75, 0.7),
+            stepper: Stepper::new([pos; 2], 1.0, 0.75, 0.7), tug: None, rattle: 0.0, cry: 0.0,
         };
         c.stepper.feet = c.ideal_feet();
         c.rig = Rig::new(&c.pose(pos + yaw_dir(yaw)), pos);
@@ -126,6 +134,7 @@ impl Colossus {
         self.mode = mode;
         self.t = 0.0;
         self.hit_done = false;
+        self.rattle = 0.0;
     }
 
     // ---------- Queries ----------
@@ -153,12 +162,39 @@ impl Colossus {
             _ => None,
         }
     }
-    /// Point the grapple can hook while overloading.
+    /// The chest plate that is loose now: the left one goes first.
+    pub fn loose_plate(&self) -> Option<usize> {
+        (self.mode == Mode::Overload && self.phase == 3).then(|| (PLATE..HEART).find(|k| !self.rig.is_gone(*k))).flatten()
+    }
+    /// The ring on it, once it has rattled long enough to be seen.
     pub fn anchor(&self) -> Option<Vec3> {
-        (self.mode == Mode::Overload && self.t > 0.5).then(|| self.rig.joint(HEART).pos)
+        self.loose_plate().filter(|_| self.rattle > WARNING).map(|k| self.ring(k))
+    }
+    pub fn ring(&self, plate: usize) -> Vec3 {
+        self.rig.joint(plate).point(RING_AT * vec3(HAND_SIDE[plate - PLATE], 1.0, 1.0))
+    }
+    /// How far the plates stand off, for the light behind them.
+    pub fn leak(&self) -> f32 {
+        smooth(self.rattle / 0.45)
+    }
+    /// Chest plates that are off.
+    pub fn bared(&self) -> usize {
+        (PLATE..HEART).filter(|k| self.rig.is_gone(*k)).count()
+    }
+    pub fn armour(&self) -> Option<Armour> {
+        (self.phase == 3).then(|| Armour::of(&self.rig, &[PLATE, PLATE + 1], self.loose_plate().filter(|_| self.rattle > 0.0)))
     }
     pub fn heart_open(&self) -> bool {
         self.mode == Mode::Exposed && self.t > 0.25
+    }
+    /// What a shot at the heart is worth: nothing behind the plates, a little through the hole, and most while it kneels with its chest open.
+    fn heart_worth(&self) -> f32 {
+        match (self.phase, self.bared()) {
+            (3, _) if self.heart_open() => 1.6,
+            (3, 1) if self.mode == Mode::Overload => 0.8,
+            (3, 2) => 0.45,
+            _ => 0.0,
+        }
     }
     pub fn core_alive(&self, k: usize) -> bool {
         self.phase == 2 && self.cores[k] > 0.0
@@ -209,7 +245,7 @@ impl Colossus {
                 }
             }
             2 => (0..3).filter(|&k| self.core_alive(k)).for_each(|k| add(part::CORE + k as u32, CORE + k, 0.7, self.cores[k] / CORE_HP)),
-            _ if self.heart_open() => add(part::HEART, HEART, 0.95, self.health()),
+            _ if self.heart_worth() > 0.0 => add(part::HEART, HEART, if self.heart_open() { 0.95 } else { 0.75 }, self.health()),
             _ => add(part::BODY, HEART, 1.5, self.health()),
         }
     }
@@ -234,7 +270,7 @@ impl Colossus {
             (1, part::BODY) => amount * 0.3,
             (1, p) if self.stuck_hand().is_some_and(|h| p == part::WRIST + h as u32) => amount * 1.5,
             (2, 3..=5) if self.core_alive((part - part::CORE) as usize) => amount,
-            (3, part::HEART) if self.heart_open() => amount * 1.6,
+            (3, part::HEART) if self.heart_worth() > 0.0 => amount * self.heart_worth(),
             _ => {
                 f.burst(Burst::Sparkle, at, -dir);
                 return 0.0;
@@ -287,20 +323,23 @@ impl Colossus {
         f.sfx(Sfx::BossRoar, self.rig.joint(HEAD).pos);
     }
 
-    /// The grapple tears the chest plates open.
+    /// The hook tears the loose plate off. With both of them gone it cannot get up for a while.
     pub fn yank(&mut self, f: &mut Field) {
-        if self.mode != Mode::Overload {
-            return;
+        let Some(k) = self.anchor().and(self.loose_plate()) else { return };
+        let way = flat(f.player - self.pos).normalize_or(yaw_dir(self.yaw));
+        let at = self.ring(k);
+        f.scraps.tear(&mut self.rig, tear::From::Colossus, k, f.player, 1.0);
+        tear::rupture(f, at, way, 1.0);
+        f.burst(Burst::Magic, self.rig.joint(HEART).pos, way);
+        self.rig.kick(way * 5.0 - Vec3::Y * 1.5);
+        self.flash = 1.0;
+        // First this one has to be down, and only then the other one begins to rattle.
+        (self.tug, self.rattle, self.cry) = (None, -0.45, 0.22);
+        if self.bared() == 2 {
+            self.go(Mode::Exposed);
+            f.quake(self.pos + way * 1.2, 0.5);
+            f.hint("combat.hint_heart");
         }
-        self.go(Mode::Exposed);
-        let heart = self.rig.joint(HEART).pos;
-        self.rig.kick(yaw_dir(self.yaw) * 5.0);
-        f.burst(Burst::Explosion, heart, yaw_dir(self.yaw) * 0.5);
-        f.burst(Burst::Magic, heart, yaw_dir(self.yaw));
-        f.sfx(Sfx::EnemyDie, heart);
-        f.ev.push(Event::Shake(0.5));
-        f.ev.push(Event::SlowMo(0.5));
-        f.hint("combat.hint_heart");
     }
 
     pub fn wake(&mut self, f: &mut Field) {
@@ -319,10 +358,20 @@ impl Colossus {
         self.cooldown -= f.dt;
         self.flash = (self.flash - f.dt * 7.0).max(0.0);
         self.vel *= (-f.dt * 4.0).exp();
+        if self.tug.is_some() {
+            // It has other things to think about.
+            self.t -= f.dt;
+        }
+        if self.cry > 0.0 {
+            self.cry -= f.dt;
+            if self.cry <= 0.0 {
+                f.sfx(Sfx::BossRoar, self.rig.joint(HEAD).pos);
+            }
+        }
         match self.mode {
             Mode::Dormant | Mode::Gone => {}
-            Mode::Awaken => self.roar_at(f, 2.1, AWAKEN, "combat.hint_wave"),
-            Mode::Shift => self.roar_at(f, 1.2, SHIFT, if self.phase == 2 { "combat.hint_cores" } else { "combat.hint_plates" }),
+            Mode::Awaken => self.roar_at(f, 2.1, AWAKEN, Some("combat.hint_wave")),
+            Mode::Shift => self.roar_at(f, 1.2, SHIFT, (self.phase == 2).then_some("combat.hint_cores")),
             Mode::Rise => {
                 if self.t > 1.3 {
                     self.cooldown = 0.5;
@@ -370,7 +419,7 @@ impl Colossus {
         }
     }
 
-    fn roar_at(&mut self, f: &mut Field, when: f32, end: f32, hint: &'static str) {
+    fn roar_at(&mut self, f: &mut Field, when: f32, end: f32, hint: Option<&'static str>) {
         self.face(f, 0.8);
         if self.t >= when && !self.hit_done {
             self.hit_done = true;
@@ -382,7 +431,9 @@ impl Colossus {
             f.burst(Burst::Explosion, self.pos, Vec3::Y * 0.2);
         }
         if self.t > end {
-            f.hint(hint);
+            if let Some(h) = hint {
+                f.hint(h);
+            }
             self.cooldown = 0.4;
             self.go(Mode::Stalk);
         }
@@ -546,16 +597,23 @@ impl Colossus {
             self.pound(f, hz, self.aim, 0.0, 0.0, 15.0);
         }
         if self.t > hit + 1.5 {
-            self.go(Mode::Overload);
+            self.go(if self.bared() == 2 { Mode::Exposed } else { Mode::Overload });
         }
     }
 
     fn overload(&mut self, f: &mut Field) {
-        if self.anchor().is_some() {
-            f.hint("combat.hint_grapple");
+        let before = self.rattle;
+        if self.tug.is_none() && self.t > 0.35 {
+            self.rattle += f.dt;
         }
-        if (self.t * 3.0).fract() < 3.0 * f.dt {
-            f.burst(Burst::Magic, self.rig.joint(HEART).pos, yaw_dir(self.yaw) * 0.6);
+        if let Some(k) = self.loose_plate() && self.tug.is_none() {
+            // It claps on its rivets and blows steam.
+            let beat = |t: f32, every: f32| (t / every).floor();
+            if beat(self.rattle, 0.62) > beat(before, 0.62) || before <= 0.0 && self.rattle > 0.0 {
+                let at = self.rig.joint(k).pos;
+                f.sfx(Sfx::PlateRattle, at);
+                f.burst(Burst::Steam, at + Vec3::Y * 0.3, yaw_dir(self.yaw) * 0.5 + Vec3::Y);
+            }
         }
         if self.t > OVERLOAD {
             self.go(Mode::Rise);
@@ -649,7 +707,7 @@ impl Colossus {
             }
             Mode::Shift => p.roar = smooth(self.t / 0.9) * (1.0 - smooth((self.t - 2.1) / 0.5)),
             Mode::Overload => p.kneel = 0.8 * smooth(self.t / 0.6),
-            Mode::Exposed => (p.kneel, p.open) = (0.8, 1.0),
+            Mode::Exposed => p.kneel = 0.8,
             Mode::Rise => p.kneel = 0.8 * (1.0 - smooth(self.t / 1.0)),
             Mode::Dying => (p.kneel, p.open) = (smooth(self.t / 3.0), 1.0),
             Mode::Slam(h) => {
@@ -686,6 +744,13 @@ impl Colossus {
             }
             Mode::Stalk => {}
         }
+        if let Some(tug) = &self.tug {
+            // Drawn towards her, and it throws its weight back.
+            let side = angle_diff(self.yaw, dir_yaw(tug.from - self.pos)).clamp(-0.6, 0.6);
+            p.pitch += 0.30 * tug.strain - 0.10 * (1.0 - tug.strain);
+            p.twist += side * 0.5 + (self.loose_plate().map_or(0.0, |k| -HAND_SIDE[k - PLATE])) * 0.28 * tug.strain;
+            p.roar = 0.35 * (1.0 - tug.strain);
+        }
         p
     }
     /// Raised high, then straight down on `at`, and finally back to the side as `hold` fades.
@@ -716,10 +781,14 @@ impl Colossus {
         j[HEAD] = self.head(chest, &p, player);
         j[CORE + 2] = Joint::new(hips.pos.lerp(chest.pos, 0.46) + chest.rot * vec3(0.0, 0.0, 0.62), chest.rot);
 
-        let shake = if self.mode == Mode::Overload { (self.clock * 31.0).sin() * 0.035 } else { 0.0 };
+        let next = self.loose_plate();
         for (k, s) in HAND_SIDE.into_iter().enumerate() {
-            let hinge = Quat::from_rotation_y(1.5 * p.open * s) * Quat::from_rotation_z(-0.3 * p.open * s);
-            j[PLATE + k] = chest.child(vec3((0.56 + 0.85 * p.open) * s + shake, 0.25 + 0.2 * p.open, 0.78 + 0.35 * p.open), hinge);
+            let tug = self.tug.as_ref().filter(|_| next == Some(PLATE + k));
+            let l = if next.is_some() { tear::loose(if next == Some(PLATE + k) { self.rattle } else { self.rattle * 0.3 }, self.clock + k as f32, tug) } else { Default::default() };
+            // It hangs from its outer edge: the seam opens, and it sags.
+            let hinge = Quat::from_rotation_y((1.5 * p.open + 0.75 * l.gap) * s) * Quat::from_rotation_z((-0.3 * p.open - 0.32 * l.gap) * s);
+            let pulled = tug.map_or(Vec3::ZERO, |t| chest.rot.inverse() * (t.from - chest.pos).normalize_or(Vec3::Z) * 0.34 * t.strain);
+            j[PLATE + k] = chest.child(vec3((0.56 + 0.85 * p.open + 0.30 * l.gap) * s, 0.25 + 0.2 * p.open - 0.10 * l.gap, 0.78 + 0.35 * p.open + 0.62 * l.gap) + l.shake + pulled, hinge);
             j[PAULDRON + k] = chest.child(vec3(1.95 * s, 1.05 + 0.05 * p.breath, 0.0), Quat::from_rotation_z((-0.12 - 0.2 * p.roar) * s));
             j[CORE + k] = j[PAULDRON + k].child(vec3(0.1 * s, 0.02, 0.86), Quat::IDENTITY);
 
@@ -756,6 +825,8 @@ impl Colossus {
 }
 
 const HEART_AT: Vec3 = Vec3::new(0.0, 0.22, 0.42);
+/// The ring that hangs on a chest plate, for the left one.
+pub const RING_AT: Vec3 = Vec3::new(0.30, -0.16, 0.36);
 const WRIST_AT: Vec3 = Vec3::new(0.0, 0.95, 0.0);
 
 /// Blend weights of the whole-body pose.

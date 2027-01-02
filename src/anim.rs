@@ -397,7 +397,7 @@ impl Water {
 /// She stands on something, so nothing of her may be below it.
 fn grounded(s: MoveState) -> bool {
     use MoveState::*;
-    matches!(s, Ground | Land | HardLand | Dodge | Slide | Guard | Cover | Push | Interact | Melee | Hurt | Dead | Victory)
+    matches!(s, Ground | Land | HardLand | Dodge | Slide | Guard | Cover | Push | Interact | Melee | Haul | Hurt | Dead | Victory)
 }
 
 impl Animator {
@@ -569,7 +569,7 @@ impl Animator {
         }
         let hard = match i.state {
             MoveState::Ground => smooth(2.0, 6.0, i.speed) * 0.7,
-            MoveState::LedgeClimb | MoveState::LedgeSlip | MoveState::Melee | MoveState::Dodge | MoveState::AirKick | MoveState::Slide | MoveState::Push | MoveState::WallClimb => 0.9,
+            MoveState::LedgeClimb | MoveState::LedgeSlip | MoveState::Melee | MoveState::Haul | MoveState::Dodge | MoveState::AirKick | MoveState::Slide | MoveState::Push | MoveState::WallClimb => 0.9,
             MoveState::Dead | MoveState::Lounge => 0.0,
             _ => 0.45,
         };
@@ -712,6 +712,7 @@ impl Animator {
             MoveState::Push => Travel(if i.local_vel.y < -0.05 || (i.local_vel.y < 0.05 && self.motion == Some(Travel(C::Pull))) { C::Pull } else { C::Push }),
             MoveState::Interact => Play(C::Lever),
             MoveState::Melee => Play([C::Kick1, C::Kick2, C::Kick3, C::Counter][i.combo as usize % 4]),
+            MoveState::Haul => Play([C::HaulThrow, C::Haul1, C::Haul2, C::HaulRelease][i.combo as usize % 4]),
             MoveState::Guard => Play(C::Guard),
             MoveState::Cover if i.aim.is_some() => Strafe,
             MoveState::Cover => Locomotion,
@@ -727,7 +728,7 @@ impl Animator {
     /// The controller is already free to move, but standing still she completes the recovery of landings, kicks and the like.
     fn finishing(&self, i: &AnimInput) -> bool {
         use C::*;
-        let Some(Motion::Play(c @ (Land | LandHard | Roll | CartwheelL | CartwheelR | Backflip | Kick1 | Kick2 | Kick3 | Lever | Hurt))) = self.motion else {
+        let Some(Motion::Play(c @ (Land | LandHard | Roll | CartwheelL | CartwheelR | Backflip | Kick1 | Kick2 | Kick3 | HaulRelease | Lever | Hurt))) = self.motion else {
             return false;
         };
         i.aim.is_none() && i.speed < 0.6 && !self.crouching && self.clock * rate(c) < clips().info(c).seconds
@@ -1556,7 +1557,7 @@ impl Animator {
 
     /// Turns neck and head towards `look_at` (or the aim point) within comfortable limits.
     fn look(&mut self, body: &mut Body, dt: f32, pos: Vec3, rot: Quat, i: &AnimInput) {
-        let busy = matches!(i.state, MoveState::Dead | MoveState::Dodge | MoveState::Hurt | MoveState::LedgeClimb | MoveState::LedgeSlip | MoveState::Melee
+        let busy = matches!(i.state, MoveState::Dead | MoveState::Dodge | MoveState::Hurt | MoveState::LedgeClimb | MoveState::LedgeSlip | MoveState::Melee | MoveState::Haul
             | MoveState::Guard | MoveState::Slide | MoveState::AirKick | MoveState::Lounge);
         let w = body.world();
         let (chest, _) = yaw_pitch(w.rot[rig::UPPER_CHEST] * Vec3::Z);
@@ -1579,7 +1580,7 @@ impl Animator {
         self.wanted = 0.0;
         let hurry = match i.state {
             MoveState::Dodge => 2.0,
-            MoveState::Melee => 1.3,
+            MoveState::Melee | MoveState::Haul => 1.3,
             _ => 1.0,
         };
         let first = std::mem::replace(&mut self.begun, true);
@@ -1618,6 +1619,9 @@ impl Animator {
             MoveState::Push | MoveState::HardLand | MoveState::LedgeClimb => both(Fingers::FLAT),
             MoveState::Dodge if self.dodge != Some(C::Roll) => both(Fingers::FLAT),
             MoveState::Melee | MoveState::AirKick | MoveState::Guard => both(Fingers::FIST),
+            // Open while the hook flies and when the rope gives way, closed on it in between.
+            MoveState::Haul if i.combo == 0 && self.clock < 0.22 || i.combo == 3 && self.clock > 0.06 => [Fingers::OPEN, Fingers::RELAXED],
+            MoveState::Haul => both(Fingers::BAR),
             MoveState::Slide => [Fingers::FLAT, Fingers::LOOSE_FIST],
             MoveState::Victory => [Fingers::RELAXED, Fingers::LEDGE],
             _ => both(Fingers::RELAXED),
@@ -1852,6 +1856,8 @@ fn transition(from: Motion, to: Motion) -> f32 {
         (_, Play(C::Slide)) => 0.088,
         (Play(C::Slide), Locomotion | Air) => 0.046,
         (Play(C::Guard), _) => 0.046,
+        (_, Play(C::HaulThrow)) => 0.05,
+        (_, Play(C::Haul1 | C::Haul2 | C::HaulRelease)) => 0.03,
         (_, Play(C::Hurt | C::Kick1 | C::Kick2 | C::Kick3)) => 0.035,
         (_, Play(C::Roll | C::CartwheelL | C::CartwheelR | C::Backflip | C::Land | C::LandHard)) => 0.045,
         (_, Play(C::Climb | C::Slip)) => 0.05,
@@ -1888,7 +1894,8 @@ mod clip {
         Hang "hang", ShimmyL "shimmy_l", ShimmyR "shimmy_r", Slip "slip", Climb "climb", Wall "wall", Pole "pole", Rope "rope",
         Push "push", Pull "pull", Lever "lever", Kick1 "kick_1", Kick2 "kick_2", Kick3 "kick_3", Hurt "hurt", Death "death", Victory "victory",
         Guard "guard", Counter "counter", AirKick "air_kick", Slide "slide",
-        Recline "recline", Lounge "lounge", LoungeFeet "lounge_feet", LoungeSky "lounge_sky", LoungeStretch "lounge_stretch", Rise "rise");
+        Recline "recline", Lounge "lounge", LoungeFeet "lounge_feet", LoungeSky "lounge_sky", LoungeStretch "lounge_stretch", Rise "rise",
+        HaulThrow "haul_throw", Haul1 "haul_1", Haul2 "haul_2", HaulRelease "haul_release");
 
     #[derive(serde::Deserialize)]
     struct Header {
@@ -2377,6 +2384,12 @@ mod face {
             MoveState::Guard => Face { angry: 0.54, blink: 0.11, ..Default::default() },
             MoveState::Slide => Face { angry: 0.36, fun: 0.1, ..Default::default() },
             MoveState::Melee | MoveState::AirKick => Face { angry: 0.65, mouth_a: 0.8 * smooth(0.4, 0.2, t), ..Default::default() },
+            // Teeth together in the pull, and a small surprise when it gives way.
+            MoveState::Haul if i.combo == 3 => Face { surprised: 0.7 * smooth(0.45, 0.15, t), mouth_o: 0.45 * smooth(0.4, 0.1, t), fun: 0.5 * smooth(0.25, 0.5, t), ..Default::default() },
+            MoveState::Haul => {
+                let pull = smooth(0.05, 0.2, t) * smooth(0.45, 0.28, t) * f32::from(i.combo > 0);
+                Face { angry: 0.45 + 0.3 * pull, blink: 0.45 * pull, mouth_a: 0.35 * pull, ..Default::default() }
+            }
             MoveState::Hurt => Face { sorrow: 0.6, blink: 0.75, mouth_a: 0.45, ..Default::default() },
             MoveState::Dead => Face { sorrow: 0.5, blink: smooth(0.6, 1.3, t), mouth_a: 0.15 * smooth(1.6, 0.8, t), ..Default::default() },
             MoveState::Victory => {
@@ -2392,7 +2405,7 @@ mod face {
 mod tests {
     use super::*;
     const DT: f32 = 1.0 / 60.0;
-    const EVERY: [MoveState; 24] = [
+    const EVERY: [MoveState; 25] = [
         MoveState::Lounge,
         MoveState::Guard,
         MoveState::Cover,
@@ -2414,6 +2427,7 @@ mod tests {
         MoveState::Push,
         MoveState::Interact,
         MoveState::Melee,
+        MoveState::Haul,
         MoveState::Hurt,
         MoveState::Dead,
         MoveState::Victory,
@@ -2612,6 +2626,9 @@ mod tests {
             (MoveState::Melee, 0, false, false, 0.42, 0.0, 1.0, 0.0),
             (MoveState::Melee, 1, false, false, 0.45, 0.0, 1.0, 0.0),
             (MoveState::Melee, 2, false, false, 0.7, 0.0, 1.0, 0.0),
+            (MoveState::Haul, 0, false, false, 0.32, 0.0, 0.0, 0.0),
+            (MoveState::Haul, 1, false, false, 0.32, 0.0, 0.0, 0.0),
+            (MoveState::Haul, 2, false, false, 0.32, 0.0, 0.0, 0.0),
             (MoveState::Ground, 0, false, false, 0.5, 0.0, 5.2, 0.0),
             (MoveState::Dodge, 0, false, false, 0.5, 0.0, 6.0, 0.0),
             (MoveState::Ground, 0, false, false, 0.7, 0.0, 0.0, 0.0),

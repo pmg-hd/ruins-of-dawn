@@ -7,6 +7,7 @@ use super::{
 use crate::{game::STEP, world::physics::Surface};
 
 mod buried;
+mod torn;
 mod wits;
 
 fn spawn(kind: SpawnKind, x: f32, z: f32, zone: u32) -> Spawn {
@@ -56,6 +57,12 @@ impl Bench {
             self.step(vec![]);
             done(self)
         })
+    }
+    /// The hook does its work at once.
+    fn yank(&mut self) {
+        let mut ev = vec![];
+        self.e.yank(&self.ph, &mut ev);
+        self.step(ev);
     }
     fn hurts(&self) -> usize {
         self.log.iter().filter(|e| matches!(e, Event::HurtPlayer { .. })).count()
@@ -234,9 +241,12 @@ fn colossus_goes_through_its_three_phases() {
     b.run(3.0);
     b.hit(id, 1000.0, Vec3::Z);
     assert_eq!(b.e.boss().map(|x| x.1), hp, "only the heart can be hurt now");
-    assert!(b.run_until(30.0, |b| b.e.grapple_anchor().is_some()), "it must overload by itself");
-    let mut ev = vec![];
-    b.e.yank(&b.ph, &mut ev);
+    for n in 1..=2 {
+        assert!(b.run_until(30.0, |b| b.e.grapple_anchor().is_some()), "it must overload by itself");
+        assert_eq!(b.e.armour().map(|a| (a.off(), a.count, a.loose.is_some())), Some((n - 1, 2, true)));
+        b.yank();
+        assert_eq!(b.e.armour().map(|a| a.off()), Some(n));
+    }
     b.run(0.4);
     assert!(b.e.grapple_anchor().is_none() && b.boss().heart_open());
     b.hit(id + part::HEART, 1000.0, Vec3::Z);
