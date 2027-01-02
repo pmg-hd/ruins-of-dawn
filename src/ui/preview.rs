@@ -616,7 +616,7 @@ fn shots() -> Vec<Shot> {
             })
             .at(2.0),
         phone("touch_hook_ready")
-            .doing(Situation { prey: true, ..battle })
+            .doing(Situation { prey: true, burst: false, ..battle })
             .hud(|h| {
                 fight(h);
                 (h.hook, h.prey) = (Some(1.0), Some(vec2(880.0, 260.0)));
@@ -627,7 +627,7 @@ fn shots() -> Vec<Shot> {
             })
             .at(2.0),
         phone("touch_hook_waits")
-            .doing(Situation { recharging: true, ..battle })
+            .doing(Situation { recharging: true, burst: false, ..battle })
             .hud(|h| {
                 fight(h);
                 h.hook = Some(0.6);
