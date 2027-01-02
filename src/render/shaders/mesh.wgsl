@@ -319,7 +319,7 @@ fn skinned_vertex(v: SkinnedIn, b: Blend) -> VsOut {
     o.face_sun = skin.face_sun.xyz;
     o.clip = g.view_proj * vec4f(o.world, 1.0);
     // In front of the fringe, but behind everything else.
-    if VEILED { o.clip.z *= 1.0 + 0.035 / o.clip.w; }
+    if VEILED { o.clip.z *= 1.0 + 0.055 / o.clip.w; }
     return o;
 }
 
@@ -585,7 +585,7 @@ fn surface(in: VsOut) -> Surface {
         s.albedo *= 0.87 + rings.x * 0.28 + fibre;
     }
     s.alpha = t.a * mat.color.a * in.color.a;
-    if VEILED { s.alpha *= 0.42; }
+    if VEILED { s.alpha *= 0.65; }
     // Without a glow the second texture holds shading data.
     if !SIMPLE || SKINNED || max(mat.emissive.r, max(mat.emissive.g, mat.emissive.b)) > 0.0 {
         s.map = textureSample(emissive_tex, mat_smp, in.uv).rgb;
@@ -934,11 +934,14 @@ fn face(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
     let shadow = sun_visibility(in.world, n, 0.38);
     let turned = mix(s.map.g, s.map.r, in.face_sun.x);
     let fringe = smoothstep(-0.03, 0.03, s.map.b - in.face_sun.z);
-    let lit = smoothstep(-0.018, 0.018, turned - in.face_sun.y) * fringe * shadow;
+    let form = smoothstep(-0.018, 0.018, turned - in.face_sun.y) * fringe;
+    // Alpha: how deep the shade of the face gets. Its front stays fair until the sun is behind her.
+    let depth = mix(s.alpha, 1.0, smoothstep(0.55, 0.85, in.face_sun.y));
+    let lit = (1.0 - depth * (1.0 - form)) * shadow;
     let ambient = character_ambient(vec3f(0.0, 0.3, 0.0));
-    // In the shade the fringe still darkens the forehead a little.
-    let shade = character_shade() * mix(0.93, 1.0, fringe);
-    return two_tone(s.albedo, shade, ambient, s.albedo * character_sun() * 1.04, lit) + rim(n, v, shadow) * 0.45;
+    let dark = s.albedo * character_shade() * ambient;
+    let bright = s.albedo * character_sun() * 1.04;
+    return mix(dark, max(bright, dark), lit) + rim(n, v, shadow) * 0.2;
 }
 
 fn hair(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {

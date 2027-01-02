@@ -79,10 +79,18 @@ def four(w):
     return j, w/w.sum(1, keepdims=True)
 
 
+def under(x, y, z):
+    """Shade that always lies under her chin: down to the middle of the throat, and along the jaw up to the ears."""
+    turn = np.degrees(abs(np.arctan2(x, z-AXIS)))
+    edge = np.interp(turn, [0, 25, 50, 75, 100, 125], [1405, 1407, 1415, 1429, 1446, 1466])
+    return s(edge-1.2, edge+1.2, y)*s(132, 112, turn)
+
+
 def colour(x, y, z):
-    """Of her neck, in the shade of the chin."""
-    under = s(1400, 1422, y)*s(-30, 15, z)*s(1500, 1446, y)
-    return rgb(k.FAIR)*(1-under[..., None]*(.02, .09, .105))
+    """Of her neck."""
+    # The neck of the head already has a faint shade.
+    faint = s(1400, 1422, y)*s(-30, 15, z)*s(1500, 1446, y)
+    return rgb(k.FAIR)*(1-faint[..., None]*(.02, .09, .105))*(1-under(x, y, z)[..., None]*(.04, .105, .11))
 
 
 AXIS = -10.     # z of the middle of her neck
@@ -258,7 +266,7 @@ def bare(f):
     return p.reshape(rows, n+1, 3)
 
 
-def paint(source, out, p):
+def paint(f, source, out, p):
     """The neck on its part of skin.png."""
     image = np.asarray(Image.open(source/'skin.png').convert('RGBA')).copy()
     x, y, wide, high = TILE
@@ -269,6 +277,17 @@ def paint(source, out, p):
     place = [map_coordinates(p[:, :, c], at, order=1) for c in range(3)]
     image[y:y+high, x:x+wide, :3] = colour(*place).round().clip(0, 255)
     image[y:y+high, x:x+wide, 3] = SKIN
+    # The same shade on the neck of the head, up to the jaw.
+    from kaia_face import bake
+    n = len(image)
+    place = bake(f.v['uv'], f.v['pos']*1000., f.parts['skin'], n, n)
+    here = ~np.isnan(place[..., 0])
+    here[y:y+high, x:x+wide] = False
+    here &= np.where(here, np.nan_to_num(place[..., 1]), 0) > TOP-8
+    here &= abs(np.nan_to_num(place[..., 0])) < 70
+    px, py, pz = np.moveaxis(np.nan_to_num(place), -1, 0)
+    share = gaussian_filter(under(px, py, pz)*here*s(1480, 1466, py), .6)
+    image[..., :3] = np.round(image[..., :3]*(1-share[..., None]*(.04, .105, .11)))
     Image.fromarray(image).save(out/'skin.png', compress_level=9)
 
 
@@ -538,7 +557,8 @@ def main():
     (args.out/'wear').mkdir(parents=True, exist_ok=True)
     f = File(args.source/'kaia.bin')
     if not args.fit_only:
-        paint(args.source, args.out, bare(f))
+        shape = bare(f)
+        paint(f, args.source, args.out, shape)
         mend(args.source, args.out, f)
         f.write(args.out/'kaia.bin')
         f = File(args.out/'kaia.bin')

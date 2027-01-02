@@ -177,7 +177,7 @@ fn renders_portraits() {
         ("thoughtful", Face { thoughtful: 0.94, ..rest }),
         ("happy", Face { joy: 1.0, ..rest }),
         ("sad", Face { sorrow: 0.82, blink: 0.17, ..rest }),
-        ("determined", Face { angry: 0.65, mouth_a: 0.40, ..rest }),
+        ("determined", Face { angry: 0.65, mouth_a: 0.92, ..rest }),
     ];
     let portraits = expressions.map(|(name, _)| if name == "thoughtful" {
         (name, vec3(-0.18, 1.57, 1.00), vec3(0.0, 1.51, 0.0), 2.15, Motion::Play(MoveState::Ground))

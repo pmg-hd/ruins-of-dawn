@@ -20,6 +20,8 @@ The [nine alternate outfit sheets](outfits/README.md) cover eight outfits and th
 
 The two head sheets set the proportions: a fine jaw with a short, pointed chin, almond eyes with a wing at the outer corner, a faint crease above the lid, long thin brows and a nose that is little more than a short line from the front. The eyes keep a thick, tapered upper line and only a hint of the lower one. Closed lids meet on a single arc: almost flat for a blink, raised for a wink and a laugh.
 
+Her irises have two flat tones, dark under the lid and pale below, and one light on the same side of both eyes. The closed mouth is a thin line in two strokes over a soft lower lip. Two shades never move with the sun: the one of the fringe on her forehead and the one under her chin. The brows show through the locks in front of them, so that every expression reads from a distance. Her hair runs close around the ears and ends at the nape in short, uneven tips.
+
 ## Acting and secondary motion
 
 The face combines 23 sparse shapes for eyelids, brows and mouth. Keep a neutral gaze, a slight smile, a one-sided wink, surprise, annoyance, thought, joy, sadness and resolve distinct at portrait distance. The eyes track targets independently of the head. A blink can interrupt a smile without stopping speech.
@@ -51,7 +53,7 @@ The game embeds the files under [assets/kaia](../../assets/kaia/) and [assets/an
 | Asset | Shipped data |
 |---|---|
 | Dressed body, including boots | 18,399 triangles. One connected surface with openings at the neck and the two cuffs. [The choker step](../../tools/kaia_choker.py) closes the neck with a skin of its own. |
-| Whole character, before detachable combat gear | 26,102 vertices, 37,807 triangles, 102 joints, up to four weights per vertex |
+| Whole character, before detachable combat gear | 25,909 vertices, 37,673 triangles, 102 joints, up to four weights per vertex |
 | Body atlas | 2048 × 2048, indexed PNG. Alpha carries a material mask for steel, leather, cloth and skin. |
 | Animation library | 57 clips, including both contemplative idles, the three-kick combo, guard, counter, flying kick and slide |
 
@@ -82,7 +84,7 @@ python tools/build_anims.py
 cargo test --locked --lib -- character:: anim:: world::water::
 ```
 
-[The outfit builder](../../tools/kaia_outfit.py) welds texture seams before a topology-preserving reduction. It checks the openings and connectivity before unwrapping, then transfers colour from the original 8K atlas. The animated head, hands and eyes replace the corresponding regions of the static sculpt. [The face step](../../tools/kaia_face.py) brings the head to the two head sheets: it reshapes the jaw, eyes, nose and ears, sets the closed lids and paints the features again. [The hair builder](../../tools/kaia_hair.py) generates the strands and binds them to their own chains. The clips, including the toe contact during the spinning kick, are authored in [build_anims.py](../../tools/build_anims.py).
+[The outfit builder](../../tools/kaia_outfit.py) welds texture seams before a topology-preserving reduction. It checks the openings and connectivity before unwrapping, then transfers colour from the original 8K atlas. The animated head, hands and eyes replace the corresponding regions of the static sculpt. [The face step](../../tools/kaia_face.py) brings the head to the two head sheets: it reshapes the jaw, eyes, nose and ears, sets the closed lids, the mouths and the brows of every expression, paints the features again and combs the hairline around her ears and her nape. [The hair builder](../../tools/kaia_hair.py) generates the strands and binds them to their own chains. The clips, including the toe contact during the spinning kick, are authored in [build_anims.py](../../tools/build_anims.py).
 
 The [launcher portrait](../icon_kaia.png) is a transparent 1536 × 1536 render of the smiling rig. Run `python tools/build_icon.py target/icons.png` to rebuild the Windows and Android icons and preview the crops. The smallest sizes and the Android monochrome icon retain the star.
 

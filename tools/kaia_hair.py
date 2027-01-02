@@ -313,9 +313,9 @@ def clump_edges():
 
 TIE = (180, 55)   # one high tie in line with the nape
 
-# From the centre of the forehead, around the ear and down to the nape.
-CAP_BORDER = ((0, 44), (16, 43), (32, 37), (47, 26), (60, 12), (68, 1), (82, 10),
-              (102, 11), (116, 0), (124, -22), (136, -38), (154, -48), (180, -50))
+# From the centre of the forehead to the temple, close around the top and the back of the ear and down to the nape.
+CAP_BORDER = ((0, 44), (16, 43), (31, 36), (43, 25), (51, 13), (57, 2), (64, -6), (73, -9), (84, -6),
+              (97, -6), (108, -16), (112, -28), (113, -39), (119, -49), (131, -57), (154, -63), (180, -65))
 
 def hairline():
     half = [direction(*p) for p in CAP_BORDER]
@@ -329,6 +329,10 @@ def cap(out, skull):
     u = np.r_[np.concatenate([np.linspace(a, b, 3, endpoint=False) for a, b in zip(edges, edges[1:])]), 1]
     v = np.linspace(0, 1, 11)
     start = unit(np.stack([np.interp(u, length, fine[:, k]) for k in range(3)], 1))
+    # The ends of the strands stand out as small teeth on the neck.
+    tooth = np.array([.05, -.045, -.01]*CLUMPS+[.05])
+    start[:, 1] += tooth*smooth(-.45, -.75, start[:, 1])
+    start = unit(start)
     tie = direction(*TIE)
     end = unit(tie + unit(start - tie * (start @ tie)[:, None]) * .125)
     angle = np.arccos(np.clip((start * end).sum(1), -1, 1))[None, :, None]
@@ -596,11 +600,18 @@ def paint_cap(w, h):
         out[:, x0:x1] = paint_lock(x1 - x0, h, 100 + k, False, 0.65)
     tone = ramp(v, (0, '#f3cc88'), (0.05, '#fee0a2'), (0.45, '#ffecbc'), (0.8, '#fde0a4'), (1, '#efc582'))
     base = ramp(v, (0, ROOT), (0.25, GOLD), (0.65, LIGHT), (1, TIP))
+    out = out / base * tone
     # The temples lie in the shade of the locks before them.
     fine, length = hairline()
     height, ahead = (np.interp(u, length, fine[:, k]) for k in (1, 2))
-    temple = smooth(0.62, 0.35, height) * smooth(-0.25, 0.05, ahead) * smooth(0.75, 0.35, v)
-    return lerp(out / base * tone, out / base * tone * rgb('#e2b183'), temple[..., None]).clip(0, 1)
+    temple = smooth(0.50, 0.15, height) * smooth(-0.25, 0.15, ahead) * smooth(0.75, 0.35, v)
+    out = lerp(out, out * rgb('#ead0a6'), temple[..., None])
+    # Behind the ears and on the nape the roots are dark. They run into the light hair in streaks.
+    nape = smooth(0.10, -0.25, height) * smooth(0.10, -0.15, ahead)
+    rng = np.random.default_rng(9)
+    reach = np.interp(u, np.linspace(0, 1, 260), rng.uniform(0.10, 0.52, 260))
+    dark = nape * smooth(reach, reach * 0.35, v)
+    return lerp(out, out * rgb('#d3a06c'), (0.9 * dark)[..., None]).clip(0, 1)
 
 def ring_lock(w, h, seed, strands):
     """How far the ring of light reaches down each strand of a lock, 0..1: pointed, at irregular heights."""

@@ -88,7 +88,7 @@ impl Expression {
             *w = v.clamp(0.0, 1.0);
         }
         let goal = look.map_or_else(
-            || self.idle_glance(dt) + vec2(0.126, 0.061) * face.thoughtful,
+            || self.idle_glance(dt) + vec2(0.05, 0.03) * face.thoughtful,
             |d| vec2(d.x.atan2(d.z), d.y.atan2(vec2(d.x, d.z).length())),
         );
         self.eyes += (goal.clamp(-EYE_RANGE, EYE_RANGE) - self.eyes) * (1.0 - (-dt * 22.0).exp());
