@@ -143,6 +143,20 @@ impl<'a> Painter<'a> {
     pub fn sprite(&mut self, r: Rect, s: Sprite, color: Vec4) {
         self.shaded_sprite(r, s, |_| color);
     }
+    /// Inscribed circular crop of a landscape or square sprite.
+    pub fn medallion(&mut self, c: Vec2, radius: f32, s: Sprite, aspect: f32) {
+        let mid = (s.uv_min + s.uv_max) * 0.5;
+        let ext = (s.uv_max - s.uv_min) * 0.5 * vec2(1.0 / aspect, 1.0);
+        let mut prev = Vec2::X;
+        for k in 1..=32 {
+            let dir = Vec2::from_angle(k as f32 * TAU / 32.);
+            self.vert(c, mid, Vec4::ONE);
+            self.vert(c + prev * radius, mid + ext * prev, Vec4::ONE);
+            self.vert(c + dir * radius, mid + ext * dir, Vec4::ONE);
+            prev = dir;
+        }
+    }
+
     /// Textured rectangle whose corners are coloured by position.
     pub fn shaded_sprite(&mut self, r: Rect, s: Sprite, color: impl Fn(Vec2) -> Vec4) {
         let corner = |x: f32, y: f32| {

@@ -176,6 +176,8 @@ pub enum MoveState {
     Guard,
     /// Tucked in behind something, or leaning out of it to shoot.
     Cover,
+    /// On a lounger; `AnimInput::combo` tells what she does there.
+    Lounge,
     AirKick,
     LedgeHang,
     LedgeShimmy,
@@ -248,7 +250,10 @@ pub enum Sfx { StepGrass, StepStone, Jump, Land, HardLand, LedgeGrab, Climb, Sli
     Tick, /// Points of steel out of the floor.
     Spikes, /// Smugglers: they find her, get hurt, and are beaten.
     ManAlert, ManHurt, ManDown, Gunshot, Bark, Growl, Yelp, /// A load of lead at once.
-    Blunderbuss, Bell }
+    Blunderbuss, Bell, /// The swallow that shows the way.
+    Chirp, /// Paint against a wall, or a hat.
+    Splat, /// A dummy jumps up.
+    Spring }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)] pub enum Music { #[default] None, Title, Explore, Temple, Combat, Boss, Victory }
 #[derive(Clone, Debug)]
 pub enum Event { Sfx(Sfx, Vec3), Shake(f32), Rumble(f32, f32), Burst(Burst, Vec3, Vec3), HurtPlayer { amount: f32, from: Vec3, melee: Option<u32> },
@@ -258,7 +263,10 @@ pub enum Event { Sfx(Sfx, Vec3), Shake(f32), Rumble(f32, f32), Burst(Burst, Vec3
     /// i18n keys, see `crate::i18n`.
     Say(&'static str), Hint(&'static str),
     Pickup(Pickup), SlowMo(f32), RelicTaken }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)] pub enum Burst { Dust, Splash, Drip, Muzzle, Impact, Slash, Magic, Explosion, Leaves, Heal, Sparkle }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)] pub enum Burst { Dust, Splash, Drip, Muzzle, Impact, Slash, Magic, Explosion, Leaves, Heal, Sparkle, /// Stuffing of a dummy.
+    Straw, /// Of one of the `PAINTS`.
+    Paint(u8), /// Left in the air by the swallow.
+    Glint }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)] pub enum Pickup { Gem, Medkit, Secret, /// Loads for the blunderbuss.
     Loads, Blunderbuss }
 /// What Kaia shoots with. The twin pistols never run out.

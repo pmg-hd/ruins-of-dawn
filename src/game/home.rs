@@ -13,6 +13,9 @@ enum Activity {
     Feed,
     Lap,
     Cancel,
+    Lounge(usize),
+    Paint,
+    Truce,
 }
 impl Activity {
     fn prompt(&self, back: bool) -> &'static str {
@@ -26,7 +29,9 @@ impl Activity {
             Self::Door => "home.pull",
             Self::Feed => "home.feed",
             Self::Lap => "home.start",
-            Self::Cancel => "home.stop",
+            Self::Cancel | Self::Truce => "home.stop",
+            Self::Lounge(_) => "home.lounge",
+            Self::Paint => "home.paint",
         }
     }
 }
@@ -34,7 +39,7 @@ impl Game {
     fn at_home(&self) -> Option<Activity> {
         let v = &self.world.home;
         let p = self.player.pos;
-        if p.y.abs() > 0.46 || !self.player.on_ground() {
+        if p.y.abs() > 0.46 || !self.player.on_ground() || self.player.taking_a_seat() {
             return None;
         }
         if p.distance(estate::START) < 1.956 {
@@ -43,6 +48,13 @@ impl Game {
             } else {
                 Activity::Lap
             });
+        }
+        if p.distance(estate::EASEL) < 1.8 {
+            return Some(if v.drill.running() { Activity::Truce } else { Activity::Paint });
+        }
+        let bed = |k: &usize| p.distance(estate::LOUNGERS[*k].0);
+        if let Some(k) = (0..estate::LOUNGERS.len()).min_by(|a, b| bed(a).total_cmp(&bed(b))).filter(|k| bed(k) < 1.95) {
+            return Some(Activity::Lounge(k));
         }
         if (3.788..7.821).contains(&p.x) && (7.014..9.219).contains(&p.z) {
             let k = (0..estate::NESTS.len()).min_by(|a, b| {
@@ -147,14 +159,55 @@ impl Game {
         self.ui.house = Default::default();
         self.world.home.lap = None;
         self.world.home.gate = 0;
+        self.world.home.drill = Default::default();
         self.ui.screen = Screen::Play;
+    }
+
+    /// Paint flies at her in the yard. Nothing here hurts.
+    fn paint_war(&mut self, ev: &mut Vec<Event>) {
+        let drill = &mut self.world.home.drill;
+        let house = &mut self.ui.house;
+        house.stains.clone_from(&drill.stains);
+        let over = drill.update(STEP, &self.player, &self.ph, ev);
+        if drill.running() && !estate::Drill::inside(self.player.pos) {
+            drill.stop();
+            house.paint = None;
+            return self.ui.note_at_home("home.stopped");
+        }
+        if over || drill.running() {
+            house.paint = Some((drill.ticks, drill.down, drill.hits));
+        } else if house.note.is_none() {
+            house.paint = None;
+        }
+        if over {
+            let total = drill.ticks + drill.hits as u32 * estate::FINE;
+            house.paint = Some((total, drill.down, drill.hits));
+            let clean = drill.hits == 0;
+            ev.push(Event::Sfx(Sfx::Checkpoint, self.player.pos));
+            self.ui.finish_paint(total, clean);
+        }
+    }
+
+    /// Settled on a lounger, something crosses her mind now and then.
+    fn daydream(&mut self, ev: &mut Vec<Event>) {
+        let v = &mut self.world.home;
+        if !self.player.at_ease() {
+            v.muse = v.muse.max(2.4);
+            return;
+        }
+        self.player.prompt = Some("home.getup");
+        v.muse -= STEP;
+        if v.muse <= 0. {
+            v.muse = 14.;
+            ev.push(Event::Say(self.ui.next_thought()));
+        }
     }
 
     fn circuit(&mut self, ev: &mut Vec<Event>) {
         let v = &mut self.world.home;
         let p = self.player.pos;
         if let Some(ticks) = v.lap {
-            if p.x > -22.36 || p.z > 23.453 || p.z < -22.253 {
+            if p.x > -19.6 || p.z > 35.2 || p.z < -22.253 {
                 v.lap = None;
                 v.gate = 0;
                 self.ui.house.clock = None;
@@ -226,7 +279,11 @@ impl Game {
             }
         }
         self.circuit(ev);
+        let v = &mut self.world.home;
+        v.guide.update(STEP, v.lap.map(|_| v.gate), p, ev);
         self.practice(ev);
+        self.paint_war(ev);
+        self.daydream(ev);
         if let Some(a) = self.at_home() {
             self.player.prompt = Some(a.prompt(p.x > PANEL.x));
             if i.interact.pressed {
@@ -237,6 +294,21 @@ impl Game {
                         self.world.home.gate = 0;
                         self.ui.note_at_home("home.follow");
                         ev.push(Event::Sfx(Sfx::Bell, p));
+                    }
+                    Activity::Lounge(k) => {
+                        let (at, yaw) = estate::LOUNGERS[k];
+                        self.world.home.muse = 2.4;
+                        self.player.recline(at, yaw, &self.ph);
+                    }
+                    Activity::Paint => {
+                        self.world.home.drill.start();
+                        self.ui.note_at_home("home.paintgo");
+                        ev.push(Event::Sfx(Sfx::Bell, p));
+                    }
+                    Activity::Truce => {
+                        self.world.home.drill.stop();
+                        self.ui.house.paint = None;
+                        self.ui.note_at_home("home.stopped")
                     }
                     Activity::Cancel => {
                         self.back_to_bell();
@@ -446,7 +518,7 @@ pub(super) mod tests {
             assert_eq!(g.player.pos, TABLE_LANDING);
             assert_eq!(g.ui.screen, Screen::Pause);
             assert_ne!(g.player.state, MoveState::Swim);
-            assert_eq!(g.ui.settings().home.lap_ticks, Some(1101));
+            assert_eq!(g.ui.settings().home.flight_ticks, Some(1101));
             assert_eq!(g.ui.settings().home.targets, 4);
             assert_eq!(g.world.home.found, 2);
             g.ui_action(UiAction::QuitToTitle, &mut audio, &mut commands);

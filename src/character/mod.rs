@@ -131,6 +131,11 @@ impl Kaia {
         self.springs.wall = wall.or(self.springs.wall).filter(|_| climbs);
     }
 
+    /// The lounger she lies on holds her hair, too: where it stands.
+    pub fn rest_on(&mut self, seat: Option<(Vec3, Quat)>) {
+        self.springs.seat = seat;
+    }
+
     /// Teleport or checkpoint: resets physics without whiplash.
     pub fn reset_physics(&mut self) {
         self.springs.reset();

@@ -238,7 +238,7 @@ impl Row {
 #[derive(Clone, Copy, Debug)]
 pub struct Context {
     pub can_continue: bool,
-    pub unlocked: bool,
+    pub can_return_home: bool,
     pub slots: bool,
     pub returning: bool,
     pub can_exit: bool,
@@ -285,9 +285,6 @@ pub fn rows(screen: Screen, ctx: &Context, w: f32, h: f32) -> Vec<Row> {
         Screen::Play => vec![],
         Screen::Title => {
             let mut items = vec![NewGame, Options, Controls, Credits];
-            if ctx.unlocked {
-                items.insert(1, Home);
-            }
             if ctx.slots { items.insert(1, Slot); }
             if ctx.can_continue {
                 items.insert(0, Continue);
@@ -301,7 +298,7 @@ pub fn rows(screen: Screen, ctx: &Context, w: f32, h: f32) -> Vec<Row> {
         Screen::Pause if ctx.returning => column(&[Back, SaveReturn], w * 0.5, h * 0.5 + 4.0, 420.0),
         Screen::Pause => {
             let mut items = vec![Resume, Restart, Options, Controls, QuitToTitle];
-            if ctx.unlocked { items.insert(2, ReturnMap); }
+            if ctx.can_return_home { items.insert(2, ReturnMap); }
             column(&items, pause_center(w), h * 0.5 - 90.0, 400.0)
         }
         Screen::Options => {
@@ -505,7 +502,7 @@ mod tests {
     use super::*;
     const CTX: Context = Context {
         can_continue: true,
-        unlocked: true,
+        can_return_home: true,
         slots: true,
         returning: false,
         can_exit: true,

@@ -480,7 +480,13 @@ impl Game {
         /// Enemies this close are a fight, or soon will be: the pistols lock on from here.
         const THREAT: f32 = 36.0;
         let near = || self.enemies.targets().iter().any(|t| t.pos.distance(self.player.chest()) < THREAT);
-        self.at_range() || self.near_bag() || self.enemies.in_combat() || near()
+        self.world.home.drill.running() || self.at_range() || self.near_bag() || self.enemies.in_combat() || near()
+    }
+
+    /// Shots may come, and nobody is close enough to have to fight them hand to hand.
+    fn under_fire(&self) -> bool {
+        let close = |t: &Target| t.pos.distance(self.player.chest()) < 4.5;
+        self.world.home.drill.running() || self.enemies.in_combat() && !self.enemies.targets().iter().any(close)
     }
 
     /// One fixed simulation step.
@@ -496,6 +502,8 @@ impl Game {
         let i = if hidden { &still } else { i };
         self.player.agility.configure(self.ui.settings().sprint);
         self.player.wary = self.threatened();
+        self.player.hunted = self.under_fire();
+        self.enemies.extra = self.world.home.drill.targets();
         self.combat.update(STEP, i, &mut self.player, &self.cam.cam, &mut self.enemies, &self.ph, ev);
         self.player.update(STEP, i, self.cam.yaw, self.combat.aim, &mut self.world, &mut self.ph, ev);
         if self.world.chapter() == Chapter::Home { self.visit_step(i,ev); }
@@ -546,6 +554,7 @@ impl Game {
             self.kaia.look_at(Some(feet + yaw * vec3(0., 1.78, 12.)));
             self.kaia.update(STEP, feet, yaw, &self.anim.at_wheel(angle), &self.anim.face, self.world.wind);
         } else {
+            self.kaia.rest_on(self.player.lounging().map(|(at, yaw, _)| (at, Quat::from_rotation_y(yaw))));
             self.kaia.update(STEP, pos, rot, &self.anim.pose, &self.anim.face, self.world.wind);
         }
         if let Some(drop) = self.kaia.water(STEP, self.world.wind, self.world.water_contact(pos)) {

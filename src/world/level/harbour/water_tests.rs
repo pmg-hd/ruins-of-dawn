@@ -49,7 +49,7 @@ fn the_market_ladder_can_be_taken_from_above() {
 fn customs_arch_is_clear_both_ways_across_the_towline() {
     let (mut w, mut ph) = port();
     let mut dive = Input { mv: Vec2::Y, ..Default::default() };
-    dive.crouch.held = true;
+    dive.slide.held = true;
     for dir in [-1.0, 1.0] {
         // A post at x=-27.2 used to bisect the underwater opening.
         for lane in 0..=6 {
@@ -73,7 +73,7 @@ fn the_shed_checkpoint_has_a_clear_return_dive() {
     let mut input = Input { mv: Vec2::Y, ..Default::default() };
     let mut crossed = false;
     for _ in 0..470 {
-        input.crouch.held = p.state == MoveState::Swim && p.pos.x < -23.3;
+        input.slide.held = p.state == MoveState::Swim && p.pos.x < -23.3;
         input.jump.pressed = !input.jump.held && p.pos.x > -20.4;
         input.jump.held = p.pos.x > -20.4;
         advance(&mut p, &input, &mut w, &mut ph);
@@ -94,7 +94,7 @@ fn the_submerged_clapper_can_be_released_from_both_sides() {
         w.restore_deeds(5, &deeds, &mut ph);
         let mut p = Player::new(vec3(dx, -4.5, 110.45), 0.0);
         let mut dive = Input::default();
-        dive.crouch.held = true;
+        dive.slide.held = true;
         for _ in 0..15 {
             advance(&mut p, &dive, &mut w, &mut ph);
         }
@@ -134,7 +134,7 @@ fn surface_for_air_or_restart_on_dry_land() {
     w.restore_deeds(5, &deeds, &mut ph);
     let mut p = Player::new(vec3(0., -1.58, 99.6), 0.);
     let mut dive = Input::default();
-    dive.crouch.held = true;
+    dive.slide.held = true;
     for _ in 0..60 * 30 {
         advance(&mut p, &dive, &mut w, &mut ph);
     }
@@ -197,7 +197,7 @@ fn both_vaults_are_swimmable_and_the_bell_grille_follows_the_drum() {
         assert_eq!(ph.ray(vec3(33.,1.,86.),Vec3::X,4.).is_none(),open);
     }
     let mut input = Input { mv: Vec2::Y, ..Default::default() };
-    input.crouch.held = true;
+    input.slide.held = true;
     for dir in [-1.,1.] {
         for x in [24.,26.,28.] {
             let mut p = Player::new(vec3(x,-3.68,100.-8.*dir),dir_yaw(Vec3::Z*dir));

@@ -1,4 +1,6 @@
 //! The travel desk. Window and hit geometry come from the same Layout.
+mod furniture;
+
 use super::super::{
     icons::{Icon, IconSet},
     text::{Align, Paragraph, Style, display, sans},
@@ -41,10 +43,21 @@ fn sun(p: &mut Painter, c: Vec2, r: f32, color: Vec4) {
     }
     p.disc(c, r * 0.45, color);
 }
-fn pin(p: &mut Painter, c: Vec2, d: &Destination, s: &Settings, radius: f32, paper: bool) {
+fn check(p: &mut Painter, c: Vec2, r: f32) {
+    p.stroke(
+        &[vec2(-0.49, -0.02), vec2(-0.15, 0.32), vec2(0.53, -0.35)].map(|v| c + v * r),
+        false,
+        (r * 0.18).max(1.65),
+        |_| IVORY,
+    );
+}
+
+/// Brass rims, unmarked enamel, a folded corner for a saved expedition
+/// and a vermilion seal when Kaia has returned with the relic.
+fn pin(p: &mut Painter, c: Vec2, d: &Destination, s: &Settings, r: f32, paper: bool) {
     let clear = d.chapter.is_some_and(|ch| s.passport.cleared(ch));
     let active = d.chapter.is_some_and(|ch| s.resumable(ch));
-    let color = if d.chapter.is_none() {
+    let body = if d.chapter.is_none() {
         GREY
     } else if clear {
         RED
@@ -52,34 +65,108 @@ fn pin(p: &mut Painter, c: Vec2, d: &Destination, s: &Settings, radius: f32, pap
         TEAL
     };
     if paper {
-        p.disc(c + vec2(1.0, 2.0), radius + 2.0, INK.with_w(0.32));
+        p.glow(c + vec2(1., 4.), Vec2::splat(r * 2.), ABYSS.with_w(0.95));
+        p.disc(c + Vec2::Y * 2., r + 2., INK);
     }
-    p.disc(c, radius + 1.5, if d.chapter.is_none() { MIST } else { GOLD_BRIGHT });
-    p.disc(c, radius, color);
+    p.disc(c, r + 1.7, GOLD_DEEP);
+    p.ring(c, r + 1.1, 1.8, GOLD_BRIGHT);
+    p.disc(c, r, body.lerp(ABYSS, 0.45));
+    p.disc(c - Vec2::Y * (r * 0.08), r * 0.87, body);
     if clear {
-        p.ring(c, radius * 0.78, 1.1, PAPER);
-        p.stroke(
-            &[vec2(-0.44, -0.01), vec2(-0.14, 0.31), vec2(0.48, -0.36)].map(|v| c + v * radius),
-            false,
-            2.2,
-            |_| IVORY,
-        );
+        p.ring(c, r * 0.78, (r * 0.065).max(0.9), PAPER);
+        check(p, c, r);
     } else if d.chapter.is_some() {
-        p.star(c, radius * 0.78, 0.0, GOLD_BRIGHT);
+        p.star(c, r * 0.68, 0., GOLD_BRIGHT);
+        p.diamond(c, r * 0.21, body);
     } else {
-        p.line(c - Vec2::X * radius * 0.46, c + Vec2::X * radius * 0.46, 2.2, IVORY);
+        p.line(c - Vec2::X * r * 0.46, c + Vec2::X * r * 0.46, 2.2, IVORY);
     }
     if active {
-        let q = c + vec2(1.0, -1.0) * radius;
-        p.fill(&[q, q - Vec2::X * radius, q + Vec2::Y * radius], GOLD);
+        let q = c + vec2(1., -1.) * r;
+        let fold = [q, q - Vec2::X * r, q + Vec2::Y * r];
+        p.fill(&fold, GOLD_BRIGHT);
+        p.stroke(&fold, true, 1.25, |_| GOLD_DEEP);
     }
     if d.chapter.is_some_and(|ch| {
         let (n, m) = expeditions::suns(s, ch);
         n == m && m > 0
     }) {
-        let q = c + vec2(0.8, 0.8) * radius;
-        p.disc(q, radius * 0.68, NIGHT);
-        sun(p, q, radius * 0.57, GOLD_BRIGHT);
+        let q = c + vec2(0.81, 0.81) * r;
+        p.disc(q, r * 0.67, INK);
+        p.ring(q, r * 0.67, 1., GOLD);
+        sun(p, q, r * 0.55, GOLD_BRIGHT);
+    }
+}
+
+fn locations(p: &mut Painter, l: &Layout, sheet: Rect, s: &Settings, a: &Atlas, time: f32) {
+    let map = l.map;
+    let pos = |d: &Destination| sheet.min + sheet.size() * d.at;
+    let n = s.passport.index();
+    let name_for = match a.hover {
+        Some(Hit::Pin(i)) => i,
+        _ => n,
+    };
+    for (i, place) in PLACES.iter().enumerate() {
+        let c = pos(place);
+        if !map.grow(-23.).contains(c) {
+            continue;
+        }
+        let chosen = i == n;
+        if chosen || i == name_for {
+            let drift = (time * 2.8).sin();
+            let radius = if chosen { 23. + drift * 1.1 } else { 18.5 };
+            p.ring(c, radius, 3.6, ABYSS.with_w(0.84));
+            p.ring(c, radius, 1.8, GOLD_BRIGHT);
+            if chosen {
+                for k in 0..4 {
+                    let angle = k as f32 * std::f32::consts::FRAC_PI_2 + 0.09 * drift;
+                    let q = c + Vec2::from_angle(angle) * radius;
+                    p.diamond(q, 4.6, INK);
+                    p.diamond(q, 3.2, GOLD_BRIGHT);
+                }
+                if let Some((_, t)) = a.turn(time, s.reduced_motion) {
+                    p.ring(c, 16. + 19. * t, 2.5, GOLD_BRIGHT.with_w(1. - t));
+                }
+            }
+        }
+        pin(
+            p,
+            c,
+            place,
+            s,
+            if chosen {
+                16.
+            } else if i == name_for {
+                13.5
+            } else {
+                11.5
+            },
+            true,
+        );
+    }
+    // Keep a single nameplate clear of adjacent pins, even near a map edge.
+    let c = pos(&PLACES[name_for]);
+    if !map.grow(-23.).contains(c) {
+        return;
+    }
+    let name = PLACES[name_for].text("region");
+    let style = sans(17.).tracking(0.04).color(GOLD_BRIGHT);
+    let width = (p.fonts.width(&style, &name) + 39.).min(map.size().x - 20.);
+    let x = c.x.clamp(map.min.x + width * 0.5 + 8., map.max.x - width * 0.5 - 8.);
+    let flag = [50., -50.].map(|dy| Rect::centered(vec2(x, c.y + dy), width, 32.)).into_iter().find(|r| {
+        r.min.y > map.min.y + 6.
+            && r.max.y < map.max.y - 6.
+            && !PLACES.iter().enumerate().any(|(i, d)| i != name_for && r.grow(24.).contains(pos(d)))
+    });
+    if let Some(r) = flag {
+        let f = r.center();
+        p.rounded(r.grow(1.), 5., |_| ABYSS.with_w(0.84));
+        p.rounded(r, 4., |_| vec4(0.034, 0.135, 0.156, 0.98));
+        p.rounded_outline(r, 4., 1.6, GOLD);
+        for sign in [-1., 1.] {
+            p.diamond(f + Vec2::X * sign * (width * 0.5 - 9.), 2.4, GOLD);
+        }
+        label(p, f, style, &name, width - 26.);
     }
 }
 
@@ -104,160 +191,22 @@ impl Ui {
             return;
         }
         let sheet = l.sheet(&s.passport);
-        let map = l.map;
-        chart::draw(p, sheet);
-        // Crop the magnified sheet at the desk edges before drawing its furniture.
-        for border in [
-            Rect::new(0.0, 0.0, w, map.min.y),
-            Rect::new(0.0, map.max.y, w, h - map.max.y),
-            Rect::new(0.0, 0.0, map.min.x, h),
-            Rect::new(map.max.x, 0.0, w - map.max.x, h),
-        ] {
-            p.rect(border, ABYSS);
-        }
-        p.rounded_outline(map, 1.5, 2.2, GOLD);
-        p.rounded_outline(map.grow(-5.0), 1.0, 1.0, INK.with_w(0.6));
-        let at = |d: &Destination| sheet.min + sheet.size() * d.at;
-        for (idx, place) in PLACES.iter().enumerate() {
-            let c = at(place);
-            if !map.grow(-23.0).contains(c) {
-                continue;
-            }
-            if n == idx {
-                let pulse = if s.reduced_motion { 0.0 } else { (self.time * 3.0).sin() * 1.6 };
-                p.ring(c, 25.0 + pulse, 2.2, INK);
-                p.ring(c, 27.0 + pulse, 2.2, GOLD_BRIGHT);
-            }
-            pin(
-                p,
-                c,
-                place,
-                s,
-                if n == idx {
-                    19.0
-                } else if place.chapter.is_some() {
-                    15.5
-                } else {
-                    11.5
-                },
-                true,
-            );
-        }
-        // Only the focussed pin needs a flag. No itinerary or numbering is implied.
-        let c = at(d);
-        if map.grow(-23.0).contains(c) {
-            let name = d.text("region");
-            let width = (p.fonts.width(&sans(18.0), &name) + 34.0).min(map.size().x - 20.0);
-            let x = c.x.clamp(map.min.x + width * 0.5 + 6.0, map.max.x - width * 0.5 - 6.0);
-            let y = c.y + if c.y > map.max.y - 77.0 { -52.0 } else { 52.0 };
-            let flag = Rect::centered(vec2(x, y), width, 34.0);
-            p.rounded(flag, 4.0, |_| INK);
-            p.rounded_outline(flag, 4.0, 1.4, GOLD);
-            label(p, flag.center(), sans(18.0).color(GOLD_BRIGHT), &name, width - 16.0);
-        }
+        let time = if s.reduced_motion { 0. } else { self.time };
+        chart::desk(p, sheet, l.map, time);
+        furniture::table(p, &l);
+        locations(p, &l, sheet, s, a, time);
         if let Some(r) = l.list {
-            p.rect(r, NIGHT);
-            for (i, place) in PLACES.iter().enumerate() {
-                let row = l.row(r, i);
-                let y = row.center().y;
-                let color = if i == n {
-                    GOLD_BRIGHT
-                } else if place.chapter.is_some() {
-                    IVORY
-                } else {
-                    MIST.with_w(0.78)
-                };
-                if i == n {
-                    p.rect(row, TEAL.with_w(0.74));
-                    p.rect(Rect::new(row.min.x, row.min.y, 3.0, row.size().y), GOLD);
-                }
-                pin(p, vec2(row.min.x + 22.0, y), place, s, 9.0, false);
-                // Suns only count where she has been, so an unknown place keeps its secret.
-                let mut room = row.size().x - 51.0;
-                if let Some((n, all)) = place.chapter.filter(|c| s.passport.cleared(*c)).map(|c| expeditions::suns(s, c)) {
-                    let tone = if n == all { GOLD } else { IVORY };
-                    let count = format!("{n}/{all}");
-                    let end = vec2(row.max.x - 10.0, y);
-                    p.text(end, Align::Right, &sans(16.0).color(tone), &count);
-                    sun(p, end - vec2(36.0, 0.0), 7.0, tone);
-                    room -= 50.0;
-                }
-                let name = place.text("title");
-                let style = sans(18.0).color(color).fit(p.fonts, &name, room);
-                p.text(vec2(row.min.x + 42.0, y), Align::Left, &style, &name);
-                if i != 0 {
-                    p.line(row.min, row.min + Vec2::X * row.size().x, 1.0, MIST.with_w(0.12));
-                }
-            }
-            p.rounded_outline(
-                r,
-                1.5,
-                if a.mode == Focus::List { 2.3 } else { 1.0 },
-                if a.mode == Focus::List { GOLD_BRIGHT } else { GOLD_DEEP },
-            );
+            furniture::index(p, &l, r, s, a);
         }
         if let Some(r) = l.card {
             self.draw_destination(p, icons, &l, r, d);
         }
-        let left = l.tools[0].max.x;
-        let span = l.tools[1].min.x - left;
-        let title = vec2(left + span * 0.5, 40.0);
-        label(p, title, display(31.0).color(GOLD_BRIGHT), t("ui.map"), span - 60.0);
-        for side in [-1.0, 1.0] {
-            p.star(title + Vec2::X * side * (span * 0.5 - 17.0), 7.0, 0.0, GOLD);
-        }
-        for (idx, r) in l.tools.iter().copied().enumerate() {
-            let lit = a.mode == Focus::Tools && a.tool == idx;
-            let color = if lit { ABYSS } else { GOLD };
-            let c = r.center();
-            let text = match TOOLS[idx] {
-                Hit::Toggle => "ui.destinations",
-                Hit::Journal => "ui.journal",
-                Hit::Options => "ui.menu.options",
-                Hit::Back => {
-                    if a.card || a.mode != Focus::Map || a.list {
-                        "ui.back"
-                    } else {
-                        "ui.close_map"
-                    }
-                }
-                _ => "",
-            };
-            button(p, r, if idx < 2 || text.is_empty() { "" } else { t(text) }, lit);
-            if idx < 2 {
-                if idx == 0 {
-                    for line in [-6.0, 0.0, 6.0] {
-                        let at = vec2(r.min.x + 16.0, c.y + line);
-                        p.line(at, at + Vec2::X * 18.0, 1.8, color);
-                    }
-                } else {
-                    let spine = vec2(r.min.x + 25., c.y);
-                    for sign in [-1., 1.] {
-                        let leaf = [vec2(0.,-7.),vec2(5.*sign,-10.),vec2(12.*sign,-10.),
-                            vec2(12.*sign,7.),vec2(5.*sign,7.),vec2(0.,10.)];
-                        p.stroke(&leaf.map(|v| spine+v), true, 1.65, |_| color);
-                        p.line(spine+vec2(3.*sign,-3.),spine+vec2(9.*sign,-5.),1.35,color);
-                    }
-                }
-                label(
-                    p,
-                    c + Vec2::X * 17.0,
-                    sans(18.0).color(if lit { ABYSS } else { IVORY }),
-                    t(text),
-                    r.size().x - 56.0,
-                );
-            } else if idx >= 4 {
-                if idx != 4 {
-                    p.line(c - Vec2::Y * 10.0, c + Vec2::Y * 10.0, 2.0, color);
-                }
-                p.line(c - Vec2::X * 10.0, c + Vec2::X * 10.0, 2.0, color);
-                if idx == 5 {
-                    p.ring(c, 7.0, 1.7, color);
-                }
-            }
-        }
+        furniture::heading(p, &l, a);
         let y = h - 34.0;
         let mut x = l.area.min.x;
+        let zoom = tf("ui.percent", &[("n",&format!("{:.0}",s.passport.zoom*100.))]);
+        let edge = l.tools[4].min.x - 12.;
+        p.text(vec2(edge,y),Align::Right,&sans(16.5).color(GOLD),&zoom);
         if icons.device != Device::Touch {
             let primary = if a.card { "ui.footer" } else { "ui.map_select" };
             for (action, text) in
@@ -277,7 +226,7 @@ impl Ui {
             }
         } else if !a.card {
             let name = format!("{}  ·  {}", d.text("title"), t(d.status(s)));
-            let style = sans(20.0).color(GOLD_BRIGHT).fit(p.fonts, &name, l.tools[4].min.x - x - 12.0);
+            let style = sans(20.0).color(GOLD_BRIGHT).fit(p.fonts, &name, edge - x - 72.0);
             p.text(vec2(x, y), Align::Left, &style, &name);
         }
         if a.journal {
@@ -318,14 +267,13 @@ impl Ui {
         let compact = l.compact;
         let paper = if playable { PAPER } else { vec4(0.82, 0.82, 0.80, 1.0) };
         let dark = if playable { TEAL } else { GREY };
-        let shade = paper * vec4(0.9, 0.89, 0.86, 1.0);
-        p.gradient(r, [paper, paper, shade, paper]);
-        p.rounded_outline(r.grow(-6.0), 2.0, 1.2, dark.with_w(0.57));
+        furniture::vellum(p, r, paper, false);
+        furniture::ribbon(p, vec2(r.max.x - 15., r.min.y));
         let x = if compact { r.min.x + 167.0 } else { r.center().x };
         let y = r.min.y;
         let pos = |dy| vec2(x, y + dy);
         let width = 288.0;
-        label(p, pos(34.0), display(26.0).color(INK), &d.text("title"), width);
+        label(p, pos(34.0), display(27.0).color(INK), &d.text("title"), width - 12.);
         label(p, pos(65.0), sans(17.0).tracking(0.11).color(dark), &d.text("region").to_uppercase(), width);
         let teaser = if compact {
             Rect::new(r.min.x + 335.0, y + 12.0, r.size().x - 608.0, 92.0)
@@ -334,10 +282,8 @@ impl Ui {
         };
         paragraph(p, icons, teaser, &d.text("teaser"), sans(18.0).color(INK));
         let photo = Rect::centered(pos(if compact { 163.0 } else { 242.0 }), 270.0, 151.875);
-        p.rect(photo.grow(5.0), IVORY);
-        p.rounded_outline(photo.grow(5.0), 1., 1., dark.with_w(0.45));
         if let Some(ch) = d.chapter {
-            p.sprite(photo, p.fonts.pictures[ch as usize], Vec4::ONE);
+            furniture::photo(p, photo, ch, a.turn(self.time, s.reduced_motion));
         } else {
             p.rect(photo, GREY);
             p.ring(photo.center(), 46.0, 1.0, MIST);
@@ -350,8 +296,13 @@ impl Ui {
         if let Some(ch) = d.chapter {
             let (count, total) = expeditions::suns(s, ch);
             let relic = if s.has_relic(ch) { d.text("relic") } else { t("ui.unknown").to_owned() };
-            let best =
-                s.passport.entries.get(&ch).and_then(|e| e.best).map(hud::play_time).unwrap_or_else(|| "—".into());
+            let best = s
+                .passport
+                .entries
+                .get(&ch)
+                .and_then(|e| e.best)
+                .map(hud::play_time)
+                .unwrap_or_else(|| "—".into());
             let lines = [
                 format!("{} · {}", t("ui.relic"), relic),
                 tf("ui.suns", &[("found", &count.to_string()), ("total", &total.to_string())]),
@@ -359,21 +310,32 @@ impl Ui {
             ];
             for (k, line) in lines.iter().enumerate() {
                 let q = data + Vec2::Y * k as f32 * 31.0;
+                if k > 0 {
+                    let line = q - Vec2::Y * 15.5;
+                    p.fading_line(
+                        line - Vec2::X * span * 0.5,
+                        line + Vec2::X * span * 0.5,
+                        1.,
+                        GOLD_DEEP.with_w(0.51),
+                    );
+                }
                 let mark = q - Vec2::X * (span * 0.5 - 14.);
                 let ink = if k == 1 && count == total { RED } else { dark };
                 match k {
                     0 => {
                         p.diamond(mark, 8., ink);
-                        if !s.has_relic(ch) { p.diamond(mark, 5., paper); }
+                        if !s.has_relic(ch) {
+                            p.diamond(mark, 5., paper);
+                        }
                     }
                     1 => sun(p, mark, 9., ink),
                     _ => {
                         p.ring(mark, 7., 1.7, ink);
-                        p.stroke(&[mark - Vec2::Y*5., mark, mark+vec2(4.,2.)], false, 1.5, |_| ink);
+                        p.stroke(&[mark - Vec2::Y * 5., mark, mark + vec2(4., 2.)], false, 1.5, |_| ink);
                     }
                 }
                 let style = sans(17.).color(INK).fit(p.fonts, line, span - 39.);
-                p.text(mark + Vec2::X*19., Align::Left, &style, line);
+                p.text(mark + Vec2::X * 19., Align::Left, &style, line);
             }
         }
         let status = if compact { vec2(r.max.x - 135.0, y + 73.0) } else { pos(439.0) };
@@ -402,84 +364,129 @@ impl Ui {
             "ui.travel"
         };
         if playable {
-            button(p, primary, t(key), a.card && !a.restart);
+            furniture::action(p, primary, t(key), a.card && !a.restart, a.hover == Some(Hit::Primary));
             if a.card && resume {
-                button(p, l.button(r, true), t("ui.start_over"), a.restart);
+                furniture::action(
+                    p,
+                    l.button(r, true),
+                    t("ui.start_over"),
+                    a.restart,
+                    a.hover == Some(Hit::Restart),
+                );
             }
         } else {
             p.rounded(primary.grow(-2.0), 4.0, |_| GREY);
             label(p, primary.center(), sans(18.0), t("ui.travel"), 210.0);
         }
         if !compact && !(a.card && resume) {
-            let bottom = pos(537.0);
-            p.fading_line(bottom - Vec2::X * 92.0, bottom + Vec2::X * 92.0, 1.0, dark);
-            p.diamond(bottom, 9.0, paper);
-            p.star(bottom, 8.0, 0.0, dark);
+            furniture::flourish(p, pos(537.), 208., dark);
         }
     }
 
     fn draw_journal_page(&self, p: &mut Painter, icons: &IconSet, area: Rect, d: &Destination) {
         let (s, a) = (&self.settings, &self.atlas);
         let c = area.center();
-        p.rect(Rect::new(0.0, 0.0, p.w, p.h), ABYSS.with_w(0.95));
-        let page = Rect::centered(c, 802.0, 544.0);
-        p.rect(page, PAPER);
-        p.rounded_outline(page.grow(-9.0), 1.0, 1.3, GOLD_DEEP);
-        label(
-            p,
-            c - Vec2::Y * 222.0,
-            display(31.0).color(INK),
-            t(if a.gallery { "ui.gallery" } else { "ui.journal" }),
-            660.0,
-        );
+        let left = c - Vec2::X * 192.;
+        let right = c + Vec2::X * 192.;
+        p.rect(Rect::new(0., 0., p.w, p.h), ABYSS.with_w(0.8));
+        let cover = Rect::centered(c, 794., 538.);
+        p.rounded(cover, 10., |_| TEAL);
+        p.rounded_outline(cover.grow(-4.), 7., 1.4, GOLD);
+        furniture::vellum(p, Rect::centered(left, 384., 512.), PAPER, true);
+        furniture::vellum(p, Rect::centered(right, 384., 512.), PAPER, false);
+        furniture::ribbon(p, right + vec2(155., -256.));
+        for k in -5..=5 {
+            let at = c + Vec2::Y * (k as f32 * 44.);
+            p.capsule(at - Vec2::X * 7., at + Vec2::X * 7., 2.6, GOLD_DEEP);
+        }
+        let title = d.text("title");
+        let region = d.text("region").to_uppercase();
+        label(p, left - Vec2::Y * 201., display(28.).color(INK), &title, 337.);
+        label(p, left - Vec2::Y * 163., sans(17.).tracking(0.13).color(TEAL), &region, 332.);
         let entry = d.chapter.and_then(|ch| s.passport.entries.get(&ch));
         let stamp = entry.and_then(|e| e.stamp.as_deref());
         let known = d.chapter.is_some_and(|ch| s.has_relic(ch));
-        let title = if !a.gallery {
-            d.text("title")
-        } else if known {
-            d.text("relic")
-        } else {
-            t("ui.unknown").to_owned()
-        };
-        label(p, c - Vec2::Y * 168.0, display(24.0).color(TEAL), &title, 680.0);
-        let center = c - vec2(0.0, 58.0);
+        let center = left - Vec2::Y * 35.;
         if a.gallery {
             artifact(p, center, d.chapter.filter(|_| known));
         } else if let Some(ch) = d.chapter {
-            p.sprite(Rect::centered(center, 284.0, 159.75), p.fonts.pictures[ch as usize], Vec4::ONE);
-        } else {
-            p.star(center, 62.0, 0.0, GOLD_DEEP);
+            furniture::photo(p, Rect::centered(center, 304., 171.), ch, a.turn(self.time, s.reduced_motion));
         }
-        let status = if let Some(date) = stamp {
+        let caption = if a.gallery {
+            if known { d.text("relic") } else { t("ui.unknown").to_owned() }
+        } else if let Some(date) = stamp {
             format!("{}  {}", t("ui.cleared"), date)
         } else {
             t(d.status(s)).to_owned()
         };
-        label(p, c + Vec2::Y * 51.0, sans(19.0).color(RED), &status, 680.0);
+        label(p, left + Vec2::Y * 98., sans(18.).color(if known { RED } else { TEAL }), &caption, 330.);
+        furniture::flourish(p, left + Vec2::Y * 137., 214., GOLD_DEEP);
+
+        let cameo = right - Vec2::Y * 184.;
+        p.disc(cameo, 37., TEAL);
+        p.medallion(cameo, 36., p.fonts.portrait, 1.);
+        p.ring(cameo, 37., 2., GOLD_DEEP);
+        label(
+            p,
+            right - Vec2::Y * 115.,
+            display(29.).color(TEAL),
+            t(if a.gallery { "ui.gallery" } else { "ui.journal" }),
+            322.,
+        );
         let copy = if let Some(ch) = d.chapter.filter(|_| known) {
             t(ch.ending()[1]).to_owned()
         } else {
             d.text("teaser")
         };
-        paragraph(p, icons, Rect::centered(c + Vec2::Y * 110.0, 680.0, 78.0), &copy, sans(18.0).color(INK));
-        if d.chapter.is_some_and(|ch| {
-            let (n, m) = expeditions::suns(s, ch);
-            n == m
-        }) {
-            let q = c + Vec2::Y * 165.0;
-            sun(p, q - Vec2::X * 172.0, 11.0, RED);
-            label(p, q, sans(17.0).color(TEAL), t("ui.all_suns"), 316.0);
+        paragraph(p, icons, Rect::centered(right - Vec2::Y * 31., 314., 111.), &copy, sans(19.).color(INK));
+        furniture::flourish(p, right + Vec2::Y * 43., 262., GOLD_DEEP);
+        if let Some(ch) = d.chapter {
+            let (count, all) = expeditions::suns(s, ch);
+            let mask = s.sun_mask(ch);
+            for i in 0..all {
+                let at = right + vec2((i as f32 - (all as f32 - 1.) * 0.5) * 43., 87.);
+                let lit = mask & (1 << i) != 0;
+                p.disc(at, 17., if lit { TEAL } else { GOLD_DEEP.with_w(0.23) });
+                p.ring(at, 17., 1.25, GOLD_DEEP);
+                sun(p, at, 12., if lit { GOLD_BRIGHT } else { GOLD_DEEP });
+            }
+            let detail = if all > 0 && count == all {
+                t("ui.all_suns").to_owned()
+            } else {
+                tf("ui.suns", &[("found", &count.to_string()), ("total", &all.to_string())])
+            };
+            label(p, right + Vec2::Y * 129., sans(17.).color(TEAL), &detail, 317.);
         }
-        let (back, gallery) = journal_buttons(area);
-        button(p, back, t("ui.back"), false);
-        button(p, gallery, t(if a.gallery { "ui.journal" } else { "ui.gallery" }), true);
+        for (r, hit) in journal_buttons(area) {
+            let hover = a.hover == Some(hit);
+            if let Hit::Leaf(dir) = hit {
+                let c = r.center();
+                p.disc(c, 23., if hover { TEAL } else { INK });
+                p.ring(c, 23., 1.5, if hover { GOLD_BRIGHT } else { GOLD });
+                let x = dir as f32 * 4.;
+                p.stroke(&[c + vec2(-x, -9.), c + vec2(x, 0.), c + vec2(-x, 9.)], false, 2.5, |_| IVORY);
+            } else {
+                let key = if hit == Hit::CloseJournal {
+                    "ui.close_map"
+                } else if a.gallery {
+                    "ui.journal"
+                } else {
+                    "ui.gallery"
+                };
+                furniture::action(p, r, t(key), hit == Hit::Gallery, hover);
+            }
+        }
     }
 }
 
-pub(super) fn journal_buttons(area: Rect) -> (Rect, Rect) {
-    let at = area.center() + vec2(0.0, 212.0);
-    (Rect::centered(at - Vec2::X * 128.0, 236.0, 50.0), Rect::centered(at + Vec2::X * 128.0, 236.0, 50.0))
+pub(super) fn journal_buttons(area: Rect) -> [(Rect, Hit); 4] {
+    let c = area.center();
+    [
+        (Rect::centered(c + vec2(-192., 198.), 260., 50.), Hit::CloseJournal),
+        (Rect::centered(c + vec2(192., 198.), 260., 50.), Hit::Gallery),
+        (Rect::centered(c - Vec2::X * 427., 54., 58.), Hit::Leaf(-1)),
+        (Rect::centered(c + Vec2::X * 427., 54., 58.), Hit::Leaf(1)),
+    ]
 }
 pub(super) fn error_buttons(area: Rect) -> (Rect, Rect) {
     let at = area.center() + vec2(0.0, 50.0);

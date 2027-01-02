@@ -31,7 +31,7 @@ Options and checkpoints last until you quit. Your regular saves stay untouched. 
 | Move / look | WASD / mouse | Left / right stick |
 | Jump, climb up | Space | A |
 | Sprint | Shift | Click left stick |
-| Slide tackle, lower over an edge, let go | C | Click right stick |
+| Slide tackle, lower over an edge, let go, dive | C | Click right stick |
 | Dodge | Ctrl | B |
 | Interact, push, recover grip, take or leave cover | E | X |
 | Grapple | R or middle mouse | Y |
@@ -50,7 +50,7 @@ Options and checkpoints last until you quit. Your regular saves stay untouched. 
 Release the direction, then climb or tap C again to let go without launching.
 Space still jumps. X and Ctrl still release a hold. On touch use the labelled buttons.
 
-**Swimming.** In deep water hold X to dive, release to float and use Space to climb out.
+**Swimming.** In deep water hold C to dive, release to float and use Space to climb out.
 On a gamepad tap D-pad down to dive and tap again to float. Use A to surface and climb.
 On touch hold the down arrows underwater. Follow the bright ripples overhead. The arrow by the air gauge
 shows how many metres Kaia still needs to rise to breathe.
@@ -64,8 +64,8 @@ Tap in the air for one flying kick per jump. Slide on the ground, then jump or s
 Hold guard to block a frontal weapon strike or press just before impact to parry. A successful parry staggers the attacker.
 Tap melee when the counter prompt appears. Dodge gunfire, hazards and shockwaves.
 
-**Cover.** With enemies near, a wall, a crate or a corner offers cover. Press E there, or slide into it. Move along it, aim or fire to
-lean out, and push away from it to leave. Shots from the other side do not reach Kaia while she is down. Blows do. On touch the
+**Cover.** With enemies near, a wall, a crate or a corner offers cover. Press E there, or slide into it. Under fire it is enough to
+walk against it. Move along it, aim or fire to lean out, and push away from it or walk on past its end to leave. Shots from the other side do not reach Kaia while she is down. Blows do. On touch the
 offer appears as a button and only where it is of use.
 
 **DualSense.** On a computer its triggers push back according to the weapon and its light shows Kaia's health. On a USB cable its
@@ -96,8 +96,10 @@ The atlas lies on the map table at home. You can revisit Aethra, explore the Bur
 or choose any of the ten expeditions. All twelve destinations are playable.
 Finishing a trip shows elapsed play time, personal best when available, secrets, gems, falls, guardians defeated,
 shots and accuracy. From there Kaia goes home or repeats the expedition.
-Choose **Return home** in the pause menu to leave an expedition at its latest checkpoint. New Game starts a separate
-save. Use Switch save on the title screen to go back to an earlier one.
+Once Kaia has reached home for the first time, pause and choose **Return to Kaia’s house** to leave an expedition early.
+Confirm to keep the checkpoint and collected items, or cancel to stay in the level. This works on later visits to the prologue too.
+**Continue** follows the selected save to the active expedition or, between trips, to the house.
+New Game starts a separate save. Use Switch save on the title screen to go back to an earlier one.
 
 Use the arrows or D-pad to move, Enter or A to open a card and confirm a trip, and Esc or B to go back.
 Tab, Page Down or RB cycles through the map, list and tools. Page Up or LB goes the other way.

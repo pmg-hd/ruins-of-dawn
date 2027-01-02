@@ -556,7 +556,7 @@ mod tests {
         s.home.curios = 0b101011;
         s.home.bookmark = 2;
         s.home.page = 11;
-        s.home.lap_ticks = Some(1452);
+        s.home.flight_ticks = Some(1452);
         s.home.targets = 4;
         s.home.punches = 94;
         let first = s.home.clone();

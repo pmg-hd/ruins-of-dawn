@@ -1,6 +1,7 @@
 //! The swallows' circuit follows the old drying racks. Each turn has
-//! a physical inlay. The lap clock adds a moving bird to just the next one.
+//! a physical inlay. A swallow shows the way, see `swallow.rs`.
 use super::*;
+use terrain::hash;
 pub(crate) const START: Vec3 = vec3(-26.83, 0.237, -5.535);
 const RUN: f32 = START.x;
 const SWING: f32 = -36.3;
@@ -19,14 +20,24 @@ const fn point(x: f32, y: f32, z: f32, w: f32, d: f32, dir: Vec3) -> Landing {
         dir,
     }
 }
-pub(crate) const GATES: [Landing; 8] = [
+/// Floors of the far half: two decks by the orchard, the dovecote, the lookout behind it and the way down from there.
+const LOW: f32 = 2.604;
+const COTE: f32 = 8.203;
+const LOOKOUT: f32 = 7.412;
+pub(crate) const GATES: [Landing; 14] = [
     point(RUN, 0.727, -12.62, 1.971, 1.192, Vec3::NEG_Z),
     point(RUN, 0.727, -16.542, 2.017, 1.51, Vec3::NEG_X),
     point(-32.152, 2.965, -16.542, 1.742, 1.541, Vec3::NEG_X),
     point(SWING, 2.965, -15.377, 1.72, 2.446, Z),
     point(SWING, 3.143, -5.224, 2.179, 2.532, Z),
     point(SWING, 3.181, 10.677, 2.348, 2.764, Z),
-    point(-29.21, 2.851, 17.596, 2.563, 2.241, Vec3::NEG_Z),
+    point(-31.1, 2.851, 17.596, 3.4, 2.241, Z),
+    point(-30., LOW, 23.4, 1.9, 1.5, Vec3::NEG_X),
+    point(-38., LOW, 23.8, 1.8, 1.7, Z),
+    point(-38., COTE, 30.2, 2.3, 2.3, X),
+    point(-23.7, LOOKOUT, 30.2, 1.9, 2.1, Vec3::NEG_Z),
+    point(-23.7, LOOKOUT, 14.95, 1.9, 2.65, Vec3::NEG_Z),
+    point(RUN, 1.451, 10.346, 1.86, 1.635, Vec3::NEG_Z),
     point(RUN, 0., 0., 1.862, 1.649, Vec3::NEG_Z),
 ];
 pub(crate) const STAGES: usize = GATES.len();
@@ -61,7 +72,7 @@ fn arrows(b: &mut Builder, p: Vec3, dir: Vec3) {
         }
     }
 }
-fn bell(b: &mut Builder, p: Vec3) {
+pub(super) fn bell(b: &mut Builder, p: Vec3) {
     let f = p + Y * 1.714;
     block(b, Mat::Wood, p + Y * 0.941, vec3(0.147, 1.035, 0.157), PINE);
     trim(b, Mat::Wood, f + X * 0.272, vec3(0.546, 0.097, 0.14), SEA);
@@ -245,6 +256,130 @@ fn uprights(b: &mut Builder, z: f32, top: f32, w: f32, arch: bool) {
     }
 }
 
+/// Tall trestles get girts and braces all the way down.
+fn stilts(b: &mut Builder, x: f32, z: f32, y: f32, rx: f32, rz: f32, paint: Vec3) {
+    rack(b, x, z, y, rx, rz, paint);
+    let (w, d) = (rx - 0.352, rz - 0.321);
+    // The garden path goes under the lower ones, so they have no rail at the height of her head.
+    let low = (y > 5.).then_some(y * 0.36);
+    for h in low.into_iter().chain([y * 0.68]) {
+        for s in [-1., 1.] {
+            for (a, c) in [(vec3(-w, h, s * d), vec3(w, h, s * d)), (vec3(s * w, h, -d), vec3(s * w, h, d))] {
+                girder(b, vec3(x, 0., z) + a, vec3(x, 0., z) + c, 0.094, 0.121, Mat::Wood, BARK);
+                let low = (a + c) * 0.5 - Y * 0.1;
+                for e in [a, c] {
+                    girder(b, vec3(x, 0., z) + e.with_y(h - y * 0.21), vec3(x, 0., z) + low, 0.063, 0.071, Mat::Wood, paint);
+                }
+            }
+        }
+    }
+}
+
+/// A square dovecote of field stone. Its north face has the courses she climbs by.
+fn dovecote(b: &mut Builder) {
+    let (c, r) = (vec3(-38., 0., 30.2), 2.4);
+    let wall = COTE - 0.36;
+    block(b, Mat::Stone, c + Y * (wall * 0.5 - 0.1), vec3(r, wall * 0.5 + 0.1, r), LIME);
+    block(b, Mat::Stone, c + Y * 0.21, vec3(r + 0.19, 0.36, r + 0.19), SHADE);
+    for (sx, sz) in [(-1., -1.), (-1., 1.), (1., -1.), (1., 1.)] {
+        for k in 0..13 {
+            let long = if k % 2 == 0 { vec3(0.43, 0.245, 0.26) } else { vec3(0.26, 0.245, 0.43) };
+            let at = c + vec3(sx * (r + 0.035 - long.x), 0.87 + k as f32 * 0.55, sz * (r + 0.035 - long.z));
+            painted(b, Mat::Stone, at, long, SAKE.lerp(LIME, 0.55 + 0.3 * hash(k, 7, 31)), 0.03);
+        }
+    }
+    // Nest holes with a sill each, where she does not climb.
+    for (n, side) in [(X, Z), (Vec3::NEG_X, Z), (Z, X)] {
+        for (row, y) in [4.3, 5.5, 6.7].into_iter().enumerate() {
+            for j in -1..=1 {
+                let at = c + n * r + side * (j as f32 * 1.02 + 0.25 * (row % 2) as f32) + Y * y;
+                let h = n.abs() * 0.02 + side * 0.15 + Y * 0.2;
+                painted(b, Mat::Cloth, at + n * 0.012, h, INK, 0.006);
+                painted(b, Mat::Wood, at + n * 0.09 - Y * 0.245, n.abs() * 0.11 + side * 0.24 + Y * 0.032, NUT, 0.01);
+                painted(b, Mat::Stone, at + n * 0.034 + Y * 0.26, n.abs() * 0.045 + side * 0.25 + Y * 0.06, CREAM, 0.014);
+            }
+        }
+    }
+    let door = c + X * (r + 0.01) + Y * 1.12;
+    painted(b, Mat::Wood, door, vec3(0.05, 1.03, 0.52), SEA, 0.012);
+    painted(b, Mat::Stone, door + Y * 1.16, vec3(0.1, 0.13, 0.74), CREAM, 0.03);
+    stud(b, door + vec3(0.06, -0.05, 0.36), X, 0.05);
+    let top = c.with_y(COTE);
+    let rim = vec3(r + 0.16, 0., r + 0.16);
+    floor(b, top - rim - Y * 0.36, top + rim, Mat::Wood, NUT);
+    arbour::edge(b, top, rim.x, rim.z, RED);
+    let face = c.z - r;
+    b.ledge(vec3(-36.15, 4.72, face), vec3(-39.95, 4.72, face), Vec3::NEG_Z, false);
+    b.ledge(vec3(-38.2, 6.46, face), vec3(-40.15, 6.46, face), Vec3::NEG_Z, false);
+    terrain::hanging_vines(b, c + vec3(0.4, 4.1, r + 0.03), c + vec3(2.1, 4.3, r + 0.03), Z, 2.6, 417);
+}
+
+/// From the arbour to the far corner of the orchard and back, higher every time.
+fn far_side(b: &mut Builder) {
+    rack(b, -30., 23.4, LOW, 1.9, 1.5, RED);
+    rack(b, -38., 23.8, LOW, 1.8, 1.7, SAKE);
+    // A single beam between both, on two trestles.
+    let (a, c) = (-36.25, -31.85);
+    floor(b, vec3(a, LOW - 0.27, 23.38), vec3(c, LOW - 0.012, 23.82), Mat::Wood, LIME);
+    for x in [-35.1, -33.] {
+        for s in [-1., 1.] {
+            girder(b, vec3(x, 0., 23.6 + 0.74 * s), vec3(x, LOW - 0.25, 23.6 + 0.1 * s), 0.083, 0.097, Mat::Wood, BARK);
+        }
+        girder(b, vec3(x, 1.1, 23.1), vec3(x, 1.1, 24.1), 0.061, 0.071, Mat::Wood, SEA);
+    }
+    dovecote(b);
+    // Two bars, each between its own masts, strung together at the top.
+    let bar = COTE + 2.63;
+    for x in [-33.1, -29.6] {
+        for s in [-1., 1.] {
+            let q = vec3(x, 0., 30.2 + 2.2 * s);
+            block(b, Mat::Wood, q + Y * (bar * 0.5 + 0.2), vec3(0.19, bar * 0.5 + 0.42, 0.19), BARK);
+            block(b, Mat::Marble, q + Y * 0.3, vec3(0.37, 0.52, 0.37), LIME);
+            for y in [2.2, bar * 0.55, bar - 0.55] {
+                trim(b, Mat::Trim, q.with_y(y), vec3(0.24, 0.09, 0.24), SEA);
+            }
+            for d in [-1., 1.] {
+                girder(b, q + X * 1.35 * d, q + Y * 3.1, 0.101, 0.117, Mat::Wood, SEA);
+            }
+            girder(b, q + vec3(0., 0., 1.5 * s), q + Y * 4.2, 0.101, 0.117, Mat::Wood, SEA);
+            turn(b, Mat::Trim, SAFFRON, q.with_y(bar + 0.6), &[(0.24, 0.), (0.2, 0.12), (0.09, 0.3), (0., 0.52)], 8);
+        }
+        b.pole(vec3(x, bar, 28.05), vec3(x, bar, 32.35));
+    }
+    for s in [-1., 1.] {
+        girder(b, vec3(-33.1, bar - 1.2, 30.2 + 2.2 * s), vec3(-29.6, bar - 1.2, 30.2 + 2.2 * s), 0.083, 0.099, Mat::Wood, NUT);
+    }
+    stilts(b, -23.7, 30.2, LOOKOUT, 1.9, 2.1, SEA);
+    // Whoever falls comes back up here.
+    b.vines(vec3(-21.765, LOOKOUT * 0.5, 30.2), X, 1.25, LOOKOUT * 0.5 - 0.05, true);
+    block(b, Mat::Wood, vec3(-21.93, LOOKOUT * 0.5 - 0.16, 30.2), vec3(0.13, LOOKOUT * 0.5 - 0.17, 1.34), BARK);
+    // The ring hangs as high above these floors as the first one above its own.
+    let (x, z, ring) = (-23.7, 22.95, LOOKOUT + 7.7);
+    let top = ring + 1.9;
+    for s in [-1., 1.] {
+        let q = vec3(x + 3.1 * s, 0., z);
+        block(b, Mat::Wood, q + Y * top * 0.5, vec3(0.25, top * 0.5 + 0.137, 0.27), BARK);
+        block(b, Mat::Marble, q + Y * 0.42, vec3(0.42, 0.643, 0.49), LIME);
+        for y in [1.1, top * 0.34, top * 0.67, top - 1.4, top - 0.2] {
+            trim(b, Mat::Trim, q.with_y(y), vec3(0.31, 0.11, 0.33), SEA);
+        }
+        for d in [-1., 1.] {
+            girder(b, q + Z * 2.3 * d, q + Y * 5.3, 0.133, 0.149, Mat::Wood, SEA);
+            block(b, Mat::Marble, q + Z * 2.3 * d, vec3(0.28, 0.35, 0.3), LIME);
+        }
+        girder(b, q + Y * (top - 2.1), vec3(x + 1.25 * s, top - 0.25, z), 0.153, 0.167, Mat::Wood, PINE);
+        turn(b, Mat::Trim, SEA, q.with_y(top), &[(0.379, 0.104), (0.313, 0.226), (0.184, 0.371), (0., 0.801)], 8);
+    }
+    block(b, Mat::Wood, vec3(x, top - 0.21, z), vec3(3.58, 0.25, 0.37), NUT);
+    trim(b, Mat::Wood, vec3(x, top + 0.025, z), vec3(3.7, 0.1, 0.42), SEA);
+    b.grapple(vec3(x, ring, z), 5.5, vec3(x, top - 0.4, z));
+    stilts(b, -23.7, 14.95, LOOKOUT, 1.9, 2.65, SEA);
+    stilts(b, -22.7, 9.6, 4.6, 1.5, 1.5, SAKE);
+    for s in [-1., 1.] {
+        arbour::flying_colors(b, vec3(x + 3.1 * s, top - 0.4, z), vec3(-23.7 + 1.7 * s, LOOKOUT + 0.1, 28.3), 1.1, 15);
+    }
+}
+
 pub(super) fn bird(body: Vec3, tips: Vec3, mat: Mat) -> Model {
     let mut m = Model::new();
     let q = Quat::IDENTITY;
@@ -331,6 +466,7 @@ pub(super) fn build(b: &mut Builder, h: &mut House) {
             NUT,
         );
     }
+    far_side(b);
     // The last oak allows a jump down or a short mantle from the lawn.
     rack(b, RUN, 10.346, 1.451, 1.861, 1.635, RED);
     floor(
@@ -340,21 +476,8 @@ pub(super) fn build(b: &mut Builder, h: &mut House) {
         Mat::Paving,
         LIME,
     );
-    for (i, g) in GATES.into_iter().enumerate() {
+    for g in GATES {
         arrows(b, g.at, g.dir);
-        h.put(
-            b,
-            bird(SAFFRON, CREAM, Mat::Gold),
-            g.at + Y * 1.482,
-            Motion::Pennant(i),
-        );
     }
-    for j in 0..3 {
-        h.put(
-            b,
-            bird(INK, RED, Mat::Trim),
-            vec3(-31., 8.751, 14.58) + Y * (0.447 * j as f32),
-            Motion::Swallow(0.939 * j as f32),
-        )
-    }
+    h.plumage = swallow::Plumage::new(b);
 }

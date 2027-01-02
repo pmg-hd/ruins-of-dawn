@@ -297,7 +297,7 @@ pub fn wanted(s: &Situation, crouched: bool, moving: bool) -> [Option<Want>; SLO
     out[JUMP] = Some(press(Action::Jump, None));
     out[PAUSE] = Some(press(Action::Pause, None));
     // While she slips any tap on the right side holds on: nothing may distract from it.
-    if matches!(s.state, LedgeSlip | Dead | Victory) {
+    if matches!(s.state, LedgeSlip | Dead | Victory | Lounge) {
         return out;
     }
     if s.state == Swim {
@@ -652,7 +652,8 @@ pub mod tests {
         medkits: 2,
         arms: Arsenal { weapon: Weapon::Pistols, blunderbuss: false, loads: 0 },
     };
-    const STATES: [MoveState; 22] = [
+    const STATES: [MoveState; 23] = [
+        Lounge,
         Slide,
         Guard,
         AirKick,

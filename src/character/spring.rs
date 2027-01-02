@@ -54,6 +54,8 @@ pub struct Springs {
     colliders: Vec<Collider>,
     root: Option<(Vec3, Quat)>,
     pub wall: Option<Wall>,
+    /// The lounger below her.
+    pub seat: Option<(Vec3, Quat)>,
     /// Phase of the ripples.
     beat: f32,
 }
@@ -131,6 +133,19 @@ struct Obstacles {
     cloth: Vec<Vec<(Vec3, Vec3)>>,
     floor: f32,
     wall: Option<Wall>,
+    seat: Option<(Vec3, Quat)>,
+}
+
+impl Obstacles {
+    /// Height of whatever a point of a strand would lie on. What hangs beside a lounger or behind it stays there.
+    fn support(&self, p: Vec3) -> f32 {
+        let Some((at, rot)) = self.seat else { return self.floor };
+        let q = rot.inverse() * (p - at);
+        // Like `lounger` in build_home.py: the back leans by 38 degrees.
+        let top = 0.445 + (-0.16 - q.z).max(0.0) * 0.781;
+        let over = q.x.abs() < 0.33 && (-1.14..1.34).contains(&q.z) && q.y > top - 0.22;
+        if over { self.floor.max(at.y + top) } else { self.floor }
+    }
 }
 
 /// Stone she hangs at: below `edge`, and behind it as seen from where `out` points.
@@ -176,7 +191,7 @@ impl Springs {
             let over = |(k, studs): (usize, &Vec<_>)| surface(studs, node.pos, f32::MAX).map(|s| (k, (s.normal.dot(node.pos) - s.height).min(COVER)));
             node.cover = cloth.iter().enumerate().filter_map(over).filter(|(_, d)| *d > 0.0).collect();
         }
-        Self { sheets, colliders: model.colliders.clone(), root: None, wall: None, beat: 0.0 }
+        Self { sheets, colliders: model.colliders.clone(), root: None, wall: None, seat: None, beat: 0.0 }
     }
 
     /// The next step starts from the rest shape, at rest.
@@ -196,6 +211,7 @@ impl Springs {
             cloth: Vec::with_capacity(self.sheets.len()),
             floor: root.0.y,
             wall: self.wall,
+            seat: self.seat,
         };
         for sheet in &mut self.sheets {
             for strand in &mut sheet.strands {
@@ -462,7 +478,7 @@ impl Strand {
             n.prev += (to - free) * SOFT_CONTACT;
         }
         // The floor has the last word. Locks and hems are thicker than the strands that carry them.
-        let ground = around.obstacles.floor + self.radius * 2.0 - base.y;
+        let ground = around.obstacles.support(base + to) + self.radius * 2.0 - base.y;
         if to.y < ground {
             to = lay_on(to, Vec3::Y, ground, rest, n.len);
         }
@@ -805,7 +821,7 @@ mod tests {
     fn cloth_lifts_the_hair_on_it() {
         // A sheet in the plane z = 0 that faces +Z, and a lock hanging in front of it.
         let sheet = (0..25).map(|k| (vec3((k % 5) as f32 * 0.1 - 0.2, (k / 5) as f32 * -0.1 + 0.2, 0.0), Vec3::Z)).collect();
-        let o = Obstacles { capsules: vec![], cloth: vec![sheet], floor: -9.0, wall: None };
+        let o = Obstacles { capsules: vec![], cloth: vec![sheet], floor: -9.0, wall: None, seat: None };
         let n = Node { joint: 0, dir: Vec3::NEG_Y, len: 0.1, sag: Vec3::ZERO, pos: Vec3::ZERO, prev: Vec3::ZERO, was: Vec3::NEG_Y, keep: vec![], cover: vec![(0, 0.05)] };
         let settle = |z: f32| {
             let base = vec3(0.02, 0.05, z);
