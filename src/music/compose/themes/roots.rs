@@ -62,12 +62,12 @@ fn explore() -> Piece {
     s.on(far).line(Ocarina, 0.46, 2, "B4:2 B4:1 A4 B4:3 | B4:5 r:2 | r:7 | r:7 | F#5:2 E5 D5:3 | E5:5 r:2");
     s.on(harp).arp(Harp, 0.40, "F#2", 1.0, "0 . . . 3 . 2");
     s.on(bass).line(Bass, 0.42, 0, "F#2:14 | F#2:14 | F#2:14 | D2:7 | E2:7");
-    s.on(logs).line(SlitDrum, 0.44, 0, "F#2:2 r:2 C#3:2 F#2:1 | r:4 C#3:1 r:2 | F#2:2 r:2 B2:2 F#2:1 | r:4 B2:1 r:2 | F#2:2 r:2 C#3:2 F#2:1 | r:4 C#3:1 r:2 | D3:2 r:2 A2:2 D3:1 | E3:2 r:2 B2:2 E3:1");
+    s.on(logs).line(SlitDrum, 0.44, 0, "F#2:1 r:3 C#3:1 r F#2:1 | r:4 C#3:1 r:2 | F#2:1 r:3 B2:1 r F#2:1 | r:4 B2:1 r:2 | F#2:1 r:3 C#3:1 r F#2:1 | r:4 C#3:1 r:2 | D3:1 r:3 A2:1 r D3:1 | E3:1 r:3 B2:1 r E3:1");
 
     let verse = "F#m | Aadd9 | D | Bm7 | F#m | A | G6 | F#m | D | A | F#m | Bm7 | A7/C# | F#m | G6 | F#m";
     let ground = "F#2:4 C#3:3 | A2:4 E2:3 | D2:4 A2:3 | B2:4 F#2:3 | F#2:4 C#3:3 | A2:4 C#3:3 | G2:4 B2:3 | F#2:4 C#2+C#3:3
         | D3:4 A2:3 | A2:4 E2:3 | F#2:4 C#3:3 | B2:4 F#2:3 | C#3:4 A2:3 | F#2:4 C#3:3 | G2:4 D2+D3:3 | F#2:4 F#2:3";
-    let steps = "F#2:2 C#3 F#2:1 A2 C#3 | F#2:2 C#3 A2:1 C#3 A2";
+    let steps = "F#2:1 r C#3 r F#2 A2 C#3 | F#2:1 r C#3 r A2 C#3 A2";
     s.section("song", verse);
     s.on(bed).pad(Pad, 0.38, 3, "F#3");
     s.on(breath).line(BigFrame, 0.40, 0, "C4:7 | r:7 | C4:7 | r:7 | C4:7 | r:7 | C4:7 | r:4 C4:3 | C4:7 | r:7 | C4:7 | r:7 | C4:7 | r:7 | C4:7 | r:4 C4:3");
@@ -134,7 +134,7 @@ fn explore() -> Piece {
         0,
         "D2:4 A2:3 | D2:4 F#2:3 | A2:4 E2:3 | A2:4 C#3:3 | B2:4 F#2:3 | D2:4 A2:3 | G2:4 D3:3 | A2:4 E2:3 | D2:4 A2:3 | F#2:4 C#3:3 | G2:4 B2:3 | D3:4 A2:3 | E2:4 B2:3 | E2:4 G2:3 | G2:4 D3:3 | F#2:4 C#3:3",
     );
-    s.on(logs).line(SlitDrum, 0.46, 0, &["D3:2 A2 D3 A2:1 | D3:2 A2:1 A2 D3:2 A2:1"; 8].join(" | "));
+    s.on(logs).line(SlitDrum, 0.46, 0, &["D3:1 r A2 r D3 r A2 | D3:1 r A2 A2 D3 r A2"; 8].join(" | "));
     s.on(skins).line(BigFrame, 0.46, 0, &["C4:4 C#4:2 C#4:1 | C4:2 C#4 C4 C#4:1"; 8].join(" | "));
     s.on(seeds).drum(SeedRattle, 0.42, 1.0, "x.x.x.o");
     s.on(run).drum(MidDrum, 0.42, 0.5, "x.....o.x...o.|x.....o.x.o.o.");
@@ -171,7 +171,7 @@ fn explore() -> Piece {
     s.on(bed).line(Pad, 0.40, 0, "F#3+A3+C#4:14 | r:14 | F#3+A3+C#4:14 | r:14 | F#3+A3+C#4:14 | G3+B3+D4:14");
     s.on(breath).line(BigFrame, 0.50, 0, "C4:4 C4:3 | r:7 | r:7 | r:7 | C4:4 C4:3 | r:7 | r:7 | r:7 | C4:4 C4:3 | r:7 | r:7 | r:7");
     s.on(far).line(Ocarina, 0.50, 1, "C#5:2 C#5:1 B4 C#5:3 | A4:5 r:2 | r:7 | r:7 | F#5:2 F#5:1 E5 F#5:3 | C#5:5 r:2 | r:7 | r:7 | r:4 B4:1 A4 G4 | r:7");
-    s.on(logs).line(SlitDrum, 0.44, 0, "r:7 | r:7 | F#2:2 F#2 G2:1 A2 F#2 | r:7 | r:7 | r:7 | F#2:2 F#2 G2:1 A2 F#2 | r:7 | r:7 | r:7 | F#2:2 F#2 G2:1 A2 F#2 | r:7");
+    s.on(logs).line(SlitDrum, 0.44, 0, "r:7 | r:7 | F#2:1 r F#2 r G2 A2 F#2 | r:7 | r:7 | r:7 | F#2:1 r F#2 r G2 A2 F#2 | r:7 | r:7 | r:7 | F#2:1 r F#2 r G2 A2 F#2 | r:7");
     s.on(harp).arp(Harp, 0.36, "F#2", 1.0, "0 . . . 3 . 2");
     s.on(bass).line(Bass, 0.42, 0, "F#2:14 | F#2:14 | F#2:14 | F#2:14 | F#2:14 | F#2:14");
 
@@ -202,7 +202,7 @@ fn moods(s: &mut Piece, hall: f32) {
     parts::glow(s, "F#5 | % | % | %", 4)
         .line(Flageolet, 0.50, 0, "F#5:2 B5 C#6:3 | F#6:2 C#6 B5:3 | F#5:2 B5 E6:3 | F#6:2 E6 C#6:3")
         .line(Harp, 0.36, 0, "r:1 F#4:2 B4 C#5:2 | r:1 F#5:2 C#5 B4:2 | r:1 F#4:2 B4 E5:2 | r:1 F#5:2 E5 C#5:2");
-    parts::voices(s, 2).line(Choir, 0.38, 0, "F#3+B3:14 | F#3+B3+E4:14");
+    parts::voices(s, 2).line(Choir, 0.38, 0, "E3+B3+E4:14 | A3+E4+B4:14");
 
     parts::ache(s, "F#m | % | D | % | Bm7 | % | G6 | %", 4, 0.55)
         .pad(Pad, 0.42, 3, "C#3")
@@ -228,7 +228,7 @@ fn temple() -> Piece {
     s.on(hands).line(Flageolet, 0.50, 1, "F#5:2 A5 C#6:3 | r:7 | r:7");
     s.on(bass).line(Bass, 0.42, 0, "F#2:14 | F#2:14");
     s.on(harp).arp(Harp, 0.34, "F#3", 1.0, "0 . . . 2 . .");
-    s.on(logs).line(SlitDrum, 0.40, 0, "F#2:1 r:3 C#3:1 r:2 | r:7 | F#2:1 r:3 B2:1 r:2 | r:7");
+    s.on(logs).line(SlitDrum, 0.40, 0, "F#2:.5 r:3.5 C#3:.5 r:2.5 | r:7 | F#2:.5 r:3.5 B2:.5 r:2.5 | r:7");
 
     s.section("names", "F#m | Aadd9 | D | Bm7 | F#m | A | G6 | F#m");
     s.on(bed).pad(Pad, 0.34, 3, "F#3");
@@ -238,7 +238,7 @@ fn temple() -> Piece {
     s.on(hum).line(Choir, 0.40, 0, "F#3:7 | E3:7 | D3:7 | D3:7 | F#3:7 | E3+C#4:7 | D3+B3:7 | C#3+A3:6 r:1");
     s.on(harp).arp(Harp, 0.40, "F#2", 1.0, "0 . 2 . 3 . 4");
     s.on(bass).line(Bass, 0.46, 0, "F#2:7 | A2:7 | D2:7 | B2:7 | F#2:7 | A2:4 C#3:3 | G2:7 | F#2:7");
-    s.on(logs).line(SlitDrum, 0.44, 0, &["F#2:1 r C#3 r F#2 r:2 | F#2:1 r C#3 r A2 C#3 r"; 4].join(" | "));
+    s.on(logs).line(SlitDrum, 0.44, 0, &["F#2:.5 r:1.5 C#3:.5 r:1.5 F#2:.5 r:2.5 | F#2:.5 r:1.5 C#3:.5 r:1.5 A2:.5 r:.5 C#3:.5 r:1.5"; 4].join(" | "));
     s.on(skins).line(BigFrame, 0.46, 0, &["C4:4 C#4:3 | C4:4 C4:2 C#4:1"; 4].join(" | "));
 
     // Three stone hands, three notes, each of them turned another way.
@@ -249,7 +249,7 @@ fn temple() -> Piece {
     s.on(hum).line(Choir, 0.42, 0, "F#3+B3:7 | F#3+C#4:7 | G3+D4:7 | F#3+D4:7 | G3+B3:7 | F#3+B3:7 | E3+C#4:13 r:1");
     s.on(harp).arp(Harp, 0.40, "B1", 1.0, "0 . 2 . 4 . 3");
     s.on(bass).line(Bass, 0.46, 0, "B2:7 | F#2:7 | G2:7 | D2:7 | E2:7 | B2:7 | A2:7 | A2:4 E2:3");
-    s.on(logs).line(SlitDrum, 0.44, 0, &["F#2:1 r B2 r F#2 r:2 | F#2:1 r B2 r C#3 B2 r"; 4].join(" | "));
+    s.on(logs).line(SlitDrum, 0.44, 0, &["F#2:.5 r:1.5 B2:.5 r:1.5 F#2:.5 r:2.5 | F#2:.5 r:1.5 B2:.5 r:1.5 C#3:.5 r:.5 B2:.5 r:1.5"; 4].join(" | "));
     s.on(skins).line(BigFrame, 0.44, 0, &["C4:7 | C4:4 C4:2 C#4:1"; 4].join(" | "));
 
     s.section("answer", "D | A | F#m | Bm7 | A7/C# | F#m | G6 | F#m");
@@ -260,7 +260,7 @@ fn temple() -> Piece {
     s.on(hum).line(Choir, 0.42, 0, "D3+A3:7 | E3+A3:7 | C#3+A3:7 | D3+F#3:7 | E3+A3:7 | C#3+A3:7 | D3+G3:7 | C#3+F#3:6 r:1");
     s.on(harp).arp(Harp, 0.42, "F#2", 1.0, "0 . 2 . 3 . 4");
     s.on(bass).line(Bass, 0.48, 0, "D2:7 | A2:7 | F#2:7 | B2:4 A2:3 | C#3:7 | F#2:7 | G2:4 D2:3 | F#2:7");
-    s.on(logs).line(SlitDrum, 0.46, 0, &["F#2:1 r C#3 r F#2 r:2 | F#2:1 r C#3 r A2 C#3 r"; 4].join(" | "));
+    s.on(logs).line(SlitDrum, 0.46, 0, &["F#2:.5 r:1.5 C#3:.5 r:1.5 F#2:.5 r:2.5 | F#2:.5 r:1.5 C#3:.5 r:1.5 A2:.5 r:.5 C#3:.5 r:1.5"; 4].join(" | "));
     s.on(skins).line(BigFrame, 0.48, 0, &["C4:4 C#4:3 | C4:4 C4:2 C#4:1"; 4].join(" | "));
 
     // Rain on the archive.
@@ -271,7 +271,7 @@ fn temple() -> Piece {
     s.on(hum).line(Choir, 0.36, 0, "C#3+F#3:14 | D3+G3:14 | C#3+F#3:14 | D3+G3:13 r:1");
     s.on(bass).line(Bass, 0.42, 0, "F#2:14 | F#2:14 | F#2:14 | F#2:14");
     s.on(harp).arp(Harp, 0.34, "F#3", 1.0, "0 . . . 2 . .");
-    s.on(logs).line(SlitDrum, 0.40, 0, "F#2:1 r:3 C#3:1 r:2 | r:7 | F#2:1 r:3 B2:1 r:2 | r:7 | F#2:1 r:3 C#3:1 r:2 | r:7 | F#2:1 r:3 B2:1 r:2 | r:7");
+    s.on(logs).line(SlitDrum, 0.40, 0, "F#2:.5 r:3.5 C#3:.5 r:2.5 | r:7 | F#2:.5 r:3.5 B2:.5 r:2.5 | r:7 | F#2:.5 r:3.5 C#3:.5 r:2.5 | r:7 | F#2:.5 r:3.5 B2:.5 r:2.5 | r:7");
 
     moods(&mut s, 0.5);
     s
