@@ -66,7 +66,7 @@ fn portal(b: &mut Builder, at: Vec3, dir: Vec3, seed: i32) {
         let edge = p + Z * s * 5.36;
         for j in 0..5 {
             let foot = edge + Z * s * (j as f32 * 1.86);
-            if !(33.7..66.3).contains(&foot.z) {
+            if !(83.7..116.3).contains(&foot.z) {
                 continue;
             }
             let f = |k| hash(k, seed, j + s as i32);
@@ -108,7 +108,7 @@ fn portal(b: &mut Builder, at: Vec3, dir: Vec3, seed: i32) {
 }
 
 pub(super) fn build(b: &mut Builder) {
-    for (i, p) in [vec3(78., 0., 46.), vec3(91., 0., 54.)]
+    for (i, p) in [vec3(122., 0., 96.), vec3(135., 0., 104.)]
         .into_iter()
         .enumerate()
     {
@@ -150,7 +150,7 @@ pub(super) fn build(b: &mut Builder) {
             .tube(&[line - Y * 2.3, line, line - u * 2.06], 0.061, 0.057, 7);
         lilies(
             b,
-            vec3(84. + j * 12.08, 7.55, 50. + j * 9.48),
+            vec3(128. + j * 12.08, 7.55, 100. + j * 9.48),
             2.17,
             318 + i as i32,
         );
@@ -160,7 +160,7 @@ pub(super) fn build(b: &mut Builder) {
             if s > 0. && (4..=5).contains(&i) {
                 continue;
             }
-            let foot = vec3(65.33 + i as f32 * 4.13, 2.79, 50. + 15.81 * s);
+            let foot = vec3(109.33 + i as f32 * 4.13, 2.79, 100. + 15.81 * s);
             let h = hash(i, 234, s as i32);
             let r = hash(i, 1, s as i32);
             rock(b, foot, vec3(3.49, 4.13 + 2.71 * r, 2.74), 318 + i);
@@ -172,7 +172,7 @@ pub(super) fn build(b: &mut Builder) {
                 tuft(b, low + X * j as f32, 1.52 + 1.2 * h, 202 + i + j * 9);
             }
         }
-        let detail = vec3(70., 0.75, 50. + 9.67 * s);
+        let detail = vec3(114., 0.75, 100. + 9.67 * s);
         for j in 0..5 {
             if s > 0. && j == 2 {
                 continue;
@@ -191,7 +191,7 @@ pub(super) fn build(b: &mut Builder) {
         let ridge = grotto::INTAKE + X * 2.4 + Y * 7.83;
         trunk(b, &[ridge + Z * 6.6 * s, frame, ridge], 0.57, 0.48, BARK);
     }
-    for (i, p) in [(69., 57.), (78.247, 59.416), (82.7, 40.), (98., 43.)]
+    for (i, p) in [(113., 107.), (122.247, 109.416), (126.7, 90.), (142., 93.)]
         .into_iter()
         .enumerate()
     {

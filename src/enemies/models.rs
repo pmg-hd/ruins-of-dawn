@@ -4,6 +4,7 @@ use crate::{gpu::Gpu, render::Renderer, types::*};
 use std::f32::consts::{PI, TAU};
 
 mod canopy;
+mod mantis;
 mod desert;
 mod orrery;
 mod snow;
@@ -45,6 +46,7 @@ pub struct Models {
     pub brute: Vec<Piece>,
     pub colossus: Vec<Piece>,
     pub simurgh: Vec<Piece>,
+    pub mantis: Vec<Piece>,
     pub boulder: MeshId,
     pub bolt: MeshId,
     pub disc: MeshId,
@@ -88,6 +90,7 @@ impl Models {
         })[1];
         let (sentinel, archer, brute, colossus) = (sentinel(&mut k), archer(&mut k), brute(&mut k), colossus(&mut k));
         let simurgh = simurgh::simurgh(&mut k);
+        let mantis = mantis::mantis(&mut k);
         let wardens = orrery::wardens(&mut k, &sentinel, &archer);
         let beetles = canopy::beetles(&mut k, &sentinel, &archer);
         let frost = snow::sentries(&mut k, &sentinel, &archer);
@@ -104,7 +107,7 @@ impl Models {
         Self {
             doubt: (0..=MARK_STEPS).map(|k| r.add_mesh(gpu, &doubt(k as f32 / MARK_STEPS as f32, plain))).collect(),
             alarm: r.add_mesh(gpu, &alarm(plain)),
-            sentinel, wardens, beetles, masks, frost, shells, castellans, glassmakers, river_masks, miners, archer, brute, colossus, simurgh, boulder, bolt,
+            sentinel, wardens, beetles, masks, frost, shells, castellans, glassmakers, river_masks, miners, archer, brute, colossus, simurgh, mantis, boulder, bolt,
             disc: r.add_mesh(gpu, &disc(PI, marker)),
             sector: r.add_mesh(gpu, &disc(SWEEP_HALF, marker)),
             wave: r.add_mesh(gpu, &wave_ring(wall)),

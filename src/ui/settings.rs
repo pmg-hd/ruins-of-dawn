@@ -33,7 +33,7 @@ pub struct Run {
     /// Known waystones in an open expedition.
     pub visited: Vec<u32>,
     /// Defeated crew, indexed by the chapter's stable spawn manifest.
-    pub defeated: u32,
+    pub defeated: u64,
     pub(crate) pocket: Option<crate::enemies::Pocket>,
     /// What has been achieved, in chapters without an order.
     pub deeds: Vec<Flag>,

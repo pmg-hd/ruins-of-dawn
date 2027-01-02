@@ -110,6 +110,11 @@ fn pairs<T>(old: &[T], new: &[T], same: impl Fn(&T, &T) -> bool, mut f: impl FnM
 }
 
 impl Game {
+    /// The guardian on the bar. The one in the fig moves like the Colossus and has a name of its own.
+    fn giant(&self) -> Option<(&'static str, f32, u8)> {
+        let canopy = self.world.chapter() == Chapter::Canopy;
+        self.enemies.boss().map(|b| if canopy && b.0 == "enemy.colossus" { ("enemy.mantis", b.1, b.2) } else { b })
+    }
     pub fn new(gpu: &Gpu, r: &mut Renderer, chapter: Chapter) -> Self {
         Self::with_level(gpu, r, crate::world::level::build(chapter))
     }
@@ -794,7 +799,7 @@ impl Game {
         } else { None };
         let hud = Hud { cutaway: self.world.cutaway(), can_release: self.player.can_release(), depth: self.player.depth(&self.world), air: (self.world.chapter() != Chapter::Home && self.player.state == MoveState::Swim).then_some(self.player.air), stamina, strain: self.player.comfort.chill - self.player.comfort.swelter, damp: self.player.comfort.load(), slide_recharge: a.slide_recharge(), incoming, chain: self.combat.chain, chain_time: self.combat.chain_time, counter: self.combat.counter,
             hp: self.player.hp, medkits: self.player.medkits, arms: self.player.arms, gems: self.player.gems, secrets: self.player.secrets, secrets_total: self.world.secrets(), focus: self.combat.focus,
-            heat: self.combat.gauge(&self.player), prompt: self.combat.prompt.or(self.player.prompt), objective: self.world.objective, boss: self.enemies.boss(), lock, cover: self.world.cover(),
+            heat: self.combat.gauge(&self.player), prompt: self.combat.prompt.or(self.player.prompt), objective: self.world.objective, boss: self.giant(), lock, cover: self.world.cover(),
             fight: self.enemies.in_combat(), reticle: self.combat.aim.is_some() };
         self.ui.grapple_mark = match self.world.chapter() {
             Chapter::Basalt | Chapter::Orrery | Chapter::Lagoon | Chapter::Keep => None,

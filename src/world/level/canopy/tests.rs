@@ -233,3 +233,81 @@ fn a_full_turn_restores_the_flow_direction() {
         }
     }
 }
+
+/// Everything that stands badly, in one list. The last lines are the landings for the sheet.
+#[test]
+#[ignore = "prints faults of the ground and the landings of the sheet"]
+fn faults_and_landings() {
+    use crate::world::{Watch, level::build::Move};
+    let mut ph = crate::world::physics::Physics::new();
+    let mut w = crate::world::World::from_level(super::super::build(Chapter::Canopy), &mut ph);
+    w.restore(w.checkpoints.len() as u32 - 1, &mut ph);
+    w.open_everything(&mut ph);
+    ph.step(1. / 60.);
+    let ground = |p: Vec3| ph.ray(p + Y * 0.6, -Y, 30.).map_or(f32::MIN, |h| h.point.y);
+    let free = |p: Vec3, up: f32| ph.capsule_free(p + Y * up, 0.5, 1.5);
+    for v in &w.walls {
+        let foot = v.center - Y * v.half_h + v.normal * 0.5;
+        let top = v.center + Y * v.half_h - v.normal * 0.6;
+        if foot.y - ground(foot) > 2.5 || v.top_exit && (ground(top) - top.y).abs() > 0.15 {
+            println!("vines {} half {:.2}: ground {:.2} at the foot {foot:.2}, {:.2} on top", v.center, v.half_h, ground(foot), ground(top));
+        }
+    }
+    for s in &w.spawns {
+        let y = ground(s.pos);
+        if (y - s.pos.y).abs() > 0.3 || !free(s.pos.with_y(y), 0.5) {
+            println!("{:?} zone {} at {:.2}: ground {y:.2}", s.kind, s.zone, s.pos);
+        }
+    }
+    for (k, watch) in &w.watches {
+        let Watch::Round(a, b) = watch else { continue };
+        let bad: Vec<_> = (0..=20).map(|k| a.lerp(*b, k as f32 / 20.)).filter(|p| !free(*p, 0.5)).collect();
+        if !bad.is_empty() {
+            println!("round {k} {a:.2} {b:.2}: {} blocked from {:.2}, ground {:.2}", bad.len(), bad[0], ground(bad[0]));
+        }
+    }
+    for l in w.level.route.iter().filter(|l| l.how == Move::Walk) {
+        for k in 0..=20 {
+            let p = l.from.lerp(l.to, k as f32 / 20.);
+            if (ground(p) - p.y).abs() > 0.4 {
+                println!("walk {:.1} {:.1}: {:.2} at {p:.2}", l.from, l.to, ground(p));
+                break;
+            }
+        }
+    }
+    for i in &w.level.items {
+        let y = ground(i.pos);
+        if !(0.2..1.6).contains(&(i.pos.y - y)) {
+            println!("item at {:.2}: ground {y:.2}", i.pos);
+        }
+    }
+    for (_, t) in &w.level.thickets {
+        let bad: Vec<_> = t.reeds.iter().map(|r| r.foot()).filter(|p| {
+            let hit = ph.ray(*p + Y, -Y, 3.);
+            hit.is_none_or(|h| (h.point.y - p.y).abs() > 0.2 || h.surface != Surface::Grass)
+                || (0..8).any(|k| { let a = k as f32 * PI / 4.; ground(*p + vec3(a.sin(), 0., a.cos())) < -99. })
+        }).collect();
+        println!("reeds at {:.2}: {} of {} bad, density {:.2}, {:?}", t.center, bad.len(), t.reeds.len(), t.density(t.center), bad.first());
+    }
+    for c in &w.checkpoints {
+        let y = ground(c.pos);
+        println!("landing [{}, {}, {}]{}", c.pos.x, c.pos.y, c.pos.z, if (y - c.pos.y).abs() > 0.1 || !ph.capsule_free(c.pos + Y * 0.06, 0.3, 1.7) { format!(" BAD ground {y:.2}") } else { String::new() });
+    }
+}
+
+/// `PROBE="x,y,z>x,y,z;..."`: what a body would meet on the straight way between two points.
+#[test]
+#[ignore = "looks for what stands in the way"]
+fn probe() {
+    let mut ph = crate::world::physics::Physics::new();
+    let mut w = crate::world::World::from_level(super::super::build(Chapter::Canopy), &mut ph);
+    w.open_everything(&mut ph);
+    ph.step(1. / 60.);
+    for line in std::env::var("PROBE").unwrap().split(';') {
+        let p: Vec<Vec3> = line.split('>').map(|p| { let v: Vec<f32> = p.split(',').map(|x| x.parse().unwrap()).collect(); vec3(v[0], v[1], v[2]) }).collect();
+        let d = p[1] - p[0];
+        let hit = ph.ray(p[0], d.normalize(), d.length());
+        println!("{line}: {:?}, ground below {:.2} and terrain {:.2}", hit.map(|h| (h.point, h.normal, h.surface, h.col)),
+            ph.ray(p[0], -Y, 60.).map_or(-99., |h| h.point.y), valley::stand(vec2(p[0].x, p[0].z)).y);
+    }
+}

@@ -51,7 +51,8 @@ fn curtain(b: &mut Builder, at: Vec3, key: Flag) {
             0.48,
             BARK,
         );
-        brace(b, knee, at + side * 1.74 - Y * 0.74 - Z * 3.2, 0.41);
+        // Only for the eye: a solid strut would be a stair up the face.
+        b.buf(Mat::Wood, knee).tube(&[knee, at + side * 1.74 - Y * 0.74 - Z * 3.2], 0.3, 0.2, 8);
         for h in [0., 3.13, 11.76] {
             ring(b, base + Y * h, Y, 0.63, 0.075, Mat::Gold);
         }
@@ -127,7 +128,8 @@ pub(super) fn build(b: &mut Builder) {
                         BARK,
                     );
                     tuft(b, peg + Y * 0.88, 1.47, 575 + i as i32);
-                    brace(b, peg - Y * 5.62, p + out * 1.37 - Y * 0.64, 0.51);
+                    // Only for the eye: a solid one is a stair up the lintel.
+                    b.buf(Mat::Wood, peg).tube(&[peg - Y * 5.62, p + out * 1.37 - Y * 0.64], 0.44, 0.27, 9);
                 }
                 continue;
             }
@@ -137,7 +139,7 @@ pub(super) fn build(b: &mut Builder) {
             let bottom = low.with_y(-16.) + out * (0.8 + i as f32 % 2. * 1.68);
             trunk(b, &[bottom, low - Y * 2., low], 1.08, 0.67, BARK);
             brace(b, low, a, 0.71);
-            brace(b, low, c, 0.68);
+            b.buf(Mat::Wood, low).tube(&[low, c], 0.6, 0.38, 9);
             let shelf = at + out * (offset + 0.16) - d * 1.23;
             for end in [shelf, shelf + d * (len + 2.47)] {
                 let pivot = end - d * 0.36;

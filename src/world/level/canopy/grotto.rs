@@ -2,20 +2,20 @@
 //! Two low crossings, with a pool of open air and a turn between them.
 use super::*;
 
-pub(super) const INTAKE: Vec3 = vec3(109., 8., 50.);
+pub(super) const INTAKE: Vec3 = vec3(153., 8., 100.);
 const TIDE: f32 = 7.55;
 const SAND: f32 = 0.63;
 
 pub(super) fn build(b: &mut Builder) {
-    let lo = vec3(64., SAND, 34.);
-    let hi = vec3(104., TIDE, 66.);
+    let lo = vec3(108., SAND, 84.);
+    let hi = vec3(148., TIDE, 116.);
     b.water_rect(vec2(lo.x, lo.z), vec2(hi.x, hi.z), TIDE, TIDE - SAND);
     b.level.pools.push(Aabb::new(lo - Y * 0.2, hi));
-    slab(b, vec3(84., SAND, 50.), 20.39, 16.31, 1.8, Mat::Ground);
+    slab(b, vec3(128., SAND, 100.), 20.39, 16.31, 1.8, Mat::Ground);
     // The reef ends at a beach on the west bank and a broken floor
     // on the east. The player can take either stair at any tide.
-    for (x, dir) in [(64., X), (104., -X)] {
-        let bank = vec3(x, 8., 50.);
+    for (x, dir) in [(108., X), (148., -X)] {
+        let bank = vec3(x, 8., 100.);
         slab(b, bank - dir * 3.24 - Y * 0.11, 3.32, 6.68, 7.75, Mat::Rock);
         let start = bank - Z * dir.x * 1.27;
         let bottom = start + dir * 10.68 - Y * 7.21;
@@ -45,10 +45,10 @@ pub(super) fn build(b: &mut Builder) {
     slab(b, INTAKE + X * 0.07, 5., 8.37, 3.81, Mat::Stone);
     // A hard limestone shelf keeps the first patch of daylight out
     // of sight from the second arch. Follow the glints in the sand.
-    for (idx, (x, z)) in [(78., 46.), (91., 54.)].into_iter().enumerate() {
+    for (idx, (x, z)) in [(122., 96.), (135., 104.)].into_iter().enumerate() {
         let sill = vec3(x, 0., z);
         let vault = sill + Y * 4.54;
-        for (lo, hi) in [(33.78, z - 3.8), (z + 3.8, 66.22)] {
+        for (lo, hi) in [(83.78, z - 3.8), (z + 3.8, 116.22)] {
             let p = vec3(x, 6.21, (lo + hi) * 0.5);
             b.solid_at(Mat::Rock, Frame3::at(p), vec3(2.06, 6.66, (hi - lo) * 0.5));
         }
@@ -104,7 +104,7 @@ pub(super) fn build(b: &mut Builder) {
         });
     }
     for s in [-1., 1.] {
-        let lip = vec3(84., 8., 50. + 17.38 * s);
+        let lip = vec3(128., 8., 100. + 17.38 * s);
         if s < 0. {
             b.solid_at(
                 Mat::StoneDeep,
@@ -113,7 +113,7 @@ pub(super) fn build(b: &mut Builder) {
             );
         } else {
             // Daylight from the second pool is visible below the fall.
-            for (x, r) in [(71.873, 9.033), (96.136, 9.024)] {
+            for (x, r) in [(115.873, 9.033), (140.136, 9.024)] {
                 let rim = Frame3::at(lip.with_x(x) - Y * 1.26);
                 let half = vec3(r, 8.17, 1.43);
                 b.show_at(Mat::StoneDeep, rim, half, Vec3::ONE);
@@ -169,7 +169,7 @@ pub(super) fn build(b: &mut Builder) {
         );
     }
     // The fall behind the skylight points back to the return opening.
-    let crest = vec3(84.1, 17.12, 66.);
+    let crest = vec3(128.1, 17.12, 116.);
     for s in [-1., 1.] {
         let tip = crest + X * s * 4.482;
         terrain::waterfall(b, tip, -Z, 1.748, crest.y - TIDE, 2.28);

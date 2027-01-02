@@ -424,8 +424,10 @@ fn closed_crossings(chapter: Chapter, spans: &[(&str, Vec3, Vec3, f32)]) {
         let side = Vec3::Y.cross(along);
         let seed = lip - along * 0.78;
         let across = |p: Vec3| (p - lip).dot(along) >= length - 0.37 && p.y > lip.y - 1.55;
+        // The garden lies in open country: her way around could be a long one.
+        let wide = if chapter == Chapter::Canopy { 17. } else { 5.33 };
         let end = |p: Vec3| {
-            across(p) || (p - lip).dot(side).abs() > 5.33 || (p - lip).dot(along) < -3.12 || p.y < lip.y - 9.5
+            across(p) || (p - lip).dot(side).abs() > wide || (p - lip).dot(along) < -3.12 || p.y < lip.y - 9.5
         };
         let [places, _] = reach(chapter, &[], &[seed], end);
         println!("{name}: {} places", places.len());
@@ -442,16 +444,19 @@ fn closed_crossings(chapter: Chapter, spans: &[(&str, Vec3, Vec3, f32)]) {
 fn reach_stops_at_the_garden() {
     use Vec3 as V;
     closed_crossings(Chapter::Canopy, &[
-        ("weir", vec3(-52.,16.,20.), V::Z, 10.),
-        ("mill lock", vec3(-52.,22.,64.), V::Z, 9.),
-        ("reed fen", vec3(52.,8.,19.98), V::Z, 10.04),
-        ("eel screen", vec3(52.,14.44,68.), V::Z, 8.57),
-        ("west race", vec3(-30.,26.,100.), V::X, 10.),
-        ("east race", vec3(31.,24.,100.), -V::X, 10.),
-        ("hollow fig", vec3(0.,16.,24.), V::Z, 8.89),
-        ("greenhouse", vec3(0.,30.,67.08), V::Z, 8.85),
-        ("drum", vec3(21.,41.,150.), V::X, 10.),
-        ("organ", vec3(48.,47.,131.), -V::Z, 11.2),
+        ("lamp gate", vec3(0., 9., -173.), V::Z, 6.),
+        ("weir", vec3(-96., 16., 20.), V::Z, 10.),
+        ("mill lock", vec3(-96., 22., 114.), V::Z, 9.),
+        ("cord gate", vec3(-96., 25.6, 180.), V::Z, 6.),
+        ("reed fen", vec3(96., 8., 19.98), V::Z, 10.04),
+        ("west race", vec3(-74., 26., 200.), V::X, 10.),
+        ("east race", vec3(75., 24., 150.), -V::X, 10.),
+        ("hollow fig", vec3(0., 16., 24.), V::Z, 8.89),
+        ("greenhouse", vec3(0., 30., 117.08), V::Z, 8.85),
+        ("hook gate", vec3(-4.4, 36.3, 258.), V::Z, 6.5),
+        ("drum", vec3(21., 41., 290.), V::X, 10.),
+        ("organ", vec3(48., 47., 271.), -V::Z, 11.2),
+        ("crown gate", vec3(92., 48.5, 191.), -V::Z, 6.5),
     ]);
 }
 

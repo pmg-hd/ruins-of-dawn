@@ -3,13 +3,13 @@
 //! from the harvesting net back to the first lip.
 use super::*;
 
-pub(super) const PLUG: Vec3 = vec3(52., 45., 178.41);
+pub(super) const PLUG: Vec3 = vec3(52., 45., 318.41);
 
 pub(super) fn build(b: &mut Builder) {
     let lip = G + Z * 10.39;
-    let near = vec3(53.02, 45.23, 164.82);
-    let far = vec3(50.87, 44.86, 170.83);
-    let ledge = vec3(53.4, 45., 177.77);
+    let near = vec3(53.02, 45.23, 304.82);
+    let far = vec3(50.87, 44.86, 310.83);
+    let ledge = vec3(53.4, 45., 317.77);
     slab(b, ledge, 5.44, 2.74, 1.16, Mat::Wood);
     let back = G + X * 5. + Z * 10.39;
     pier(b, back, back + Z * 14.64, 3.26, Some(FarDrain));

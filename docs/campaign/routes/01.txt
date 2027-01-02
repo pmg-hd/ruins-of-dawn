@@ -1,557 +1,681 @@
-# The hanging rain. The solution can start with either of the two feeders.
-wait 253
+# The Hanging Rain. Tours share their parts. 0 is the direct way, west first.
+# 1 starts in the east and takes the sun above the mill. 2 takes both suns,
+# the slower stairs and the ride with the seed.
+tour 0 cave fern gorge half millrace cable lake fork basket east dive swallow measures basket fig crown rain hatch organ ridge guardian seed
+tour 1 cave fern east dive swallow measures fork basket gorge half millstair millsun cable lake basket fig crown rain lattice organ ridge guardian seed
+tour 2 cave fern gorge half millstair millsun cable lake fork basket east dive swallow measures basket fig purple crown rain slingback organ ridge guardian return seed
+
+part cave
+wait 200
+shot camp
+go 0 -173
+mark 400 RainLamp
+wait 130
+shot mouth
+go 0 -164
+go 0 -152
+shot pool_fall
+go -6 -136
+go -16 -122
+go -9 -111
+go -8.6 -105.2
+jump -8.6 -101
+shot banktop
+go 1 -89
+shot overlook
+go 2.4 -82.6
+go 4.9 -79.8
+go 2.4 -76.5
+go 1.8 -69.9
+jump 1.5 -66
+go 0.8 -60
+go 0 -56
+
+part fern
 shot fern
-go -7 -36
+go -5 -47
+fight 8000 horde zone=251
+go -4 -43
+go -4 -37
 go -11 -24
 go -4 -14
 shot fig
 go 0 0
 face 61 0 20
 shot arch
-branch 1
-# Reassemble the fork on the first visit. It runs the basket even
-# before the second feeder is charged. The fig must stay closed.
+
+part gorge
+go -18 0
+go -27 0
+shot brook
+go -39.6 0
+bars -52.7 0 2
+shot river
+jump -59.5 0
+go -70 0
+go -83 0
+fight 1800 rout
+go -96 0
+go -101.21 0
+use 102
+check Weir
+shot teeth
+go -96 0
+go -96 18
+
+part half
+go -96 18
+go -96 31
+go -96 40
+fight 1800 rout
+go -99 45.8
+jump -99 47.4
+go -95 47.6
+go -93.2 48.5
+jump -93.2 50.4
+shot cliff
+go -96 55
+go -101.8 66.9
+go -101.8 68.8
+go -99.2 69.2
+go -95.6 69.5
+go -94.6 72.2
+go -96 76
+shot mill_foot
+
+part millrace
+quiet 134
+go -96 81.191
+face 29 -82 81.191
+shot millrace
+go -90.115 81.191 lower @31=axle
+go -85.164 81.271
+shot belt
+use 48
+use 49
+use 49
+shot transfer
+go -87.624 81.271
+go -87.624 83.941
+jump -87.624 86.273
+go -85.164 86.489
+go -85.164 88.418
+shot backstairs
+miss
+go -85.164 90.558
+wait 59
+wait 39 dive
+wait 25
+landed 14.601
+shot floor
+go -85.164 89.577
+jump -85.164 87.819
+wait 104
+landed 20.834
+go -85.164 88.418
+branch 012
+jump -85.164 92.199
+go -85.164 94.311
+go -91.453 96.935
+go -96 99.771
+go -99.43 100
+use 54
+absent Tension
+use 98
+check Tension
+quiet end
+shot knot
+go -96 100
+
+part millstair
+go -96 80.464
+go -103.69 80.454
+go -103.69 86.1
+fight 612 @63=dayguard
+go -103.69 89.017
+go -99.116 92.894
+go -96 100
+shot mill
+go -99.43 103.32
+use 50
+absent Tension
+go -96.027 94.357
+go -87.613 94.379
+go -85.164 92.227
+jump -85.164 88.346
+go -87.624 86.319
+go -87.624 81.271
+go -85.164 81.271
+shot belt
+use 48
+use 49
+use 49
+shot transfer
+go -87.624 81.271
+go -87.624 83.941
+jump -87.624 86.273
+go -85.164 86.489
+go -85.164 88.418
+shot backstairs
+miss
+go -85.164 90.558
+wait 59
+wait 39 dive
+wait 25
+landed 14.601
+shot floor
+go -85.164 89.577
+jump -85.164 87.819
+wait 104
+landed 20.834
+go -85.164 88.418
+branch 012
+jump -85.164 92.199
+go -85.164 94.311
+go -91.453 96.935
+go -96 99.771
+go -99.43 100
+use 54
+absent Tension
+use 98
+check Tension
+shot knot
+go -96 100
+
+part millsun
+go -96 93.83
+go -103 93.83
+go -110.37 93.83
+shot wheel
+jump -114.29 93.83
+go -117 93.83
+go -117 95
+shot drum_sun
+go -117 93.83
+go -113.87 93.83
+jump -109.97 93.83
+go -103 93.83
+go -96 93.83
+go -96 100
+
+part cable
+go -96 115
+go -96 122.29
+shot claw
+miss
+go -96 125.2
+wait 64
+wait 38 dive
+wait 20
+landed 17.63
+shot tumble
+go -96 122.14
+wait 43
+landed 22
+go -96 120
+go -96 122.29
+branch 012
+swing -96 134.3
+go -96 138.5
+shot scree
+go -97 146
+fight 9000 ScreeWon horde
+go -103 160
+go -104 170
+go -96 180
+shot cordgate
+mark 500 RainCord
+wait 130
+
+part lake
+go -96 189
+go -96 200
+go -96 204.18
+use 153
+check Cable
+shot crane
+go -96 200
+go -84 200
+go -74.6 200
+go -62 200
+shot lake
+go -58 200
+go -50 202
+dive -46 202
+dive -30 202
+shot sill
+wait 100
+go -20 201
+go 0 200
+
+part east
 go 16 0
-go 27.45 -7.46
-go 43 -2.15
-go 52 0
-go 56.23 0
+go 25 -2
+go 30 -5
+go 45 -4
+fight 8000 horde zone=252
+go 62 2
+go 72 0
+go 82 0
+fight 1800 rout
+go 88 4
+shot shelter
+go 84 0
+go 96 0
+go 100.23 0
 use 115
 check Sluice
-go 52 0
-go 52 20
-go 52 37
-fight 552
-go 52 50
-go 62.51 50
+go 96 0
+go 96 20
+go 96 37.6
+shot ford_hooks
+swing 96 49.4
+go 96 51.6
+swing 96 63.4
+go 97 66
+go 101 73
+fight 10000 horde zone=253
+go 102 82
+go 96 88
+
+part dive
+go 96 100
+go 106.51 100
 shot ford
-go 69.2 46
-dive 83.5 46
+go 113.2 96
+dive 127.5 96
 wait 105
 shot pool
-go 85.59 54
-hold 154 100 54 dive @103=fan
-go 98.5 54
+go 129.59 104
+hold 154 144 104 dive @103=fan
+go 142.5 104
 wait 35
-go 105.91 50
-go 109.68 50
+go 149.91 100
+go 153.68 100
 shot catch
 use 107
 check ScreenOff
-go 100.43 54
-dive 85.34 54
+go 144.43 104
+dive 130.6 102.7
 wait 106
-go 82.91 46
-hold 168 69 46 dive @85=eel
-go 71 46
-wait 45
-go 62.15 50
-go 52 50
-go 52 70
-go 52 89
-fight 465 @36=dart
-go 52 100
-go 55.65 103.32
+
+part swallow
+go 128 110.221
+face 42 128 116
+shot fallway
+hold 161 128 126 dive @105=pearl
+go 128 130
+wait 122
+shot hollow
+face 48 136 132
+shot risebank
+go 131.494 131.59
+wait 22
+jump 136.178 131.99
+shot foothold
+go 137.279 131.411
+jump 137.279 133.774
+wait 97
+landed 15.82
+go 132 134.211
+face 54 120 134.211
+shot kingfisher
+swing 119.661 134.211 @46=wing
+go 116.479 134.211
+go 116.479 140.322
+go 113 140.322
+jump 111.507 140.322
+wait 98
+landed 21
+go 96 140.322
+
+part measures
+go 96 150
+go 99.65 153.32
 use 40
 absent Reed
-go 55.65 96.68
+go 99.65 146.68
 use 66
-go 55.65 100
+go 99.65 150
 use 61
 shot measures
-go 55.65 103.32
+go 99.65 153.32
 use 52
-go 55.65 100
+go 99.65 150
 use 52
-go 55.65 96.68
+go 99.65 146.68
 use 64
 absent Reed
-go 55.65 100
+go 99.65 150
 use 83
 check Reed
 shot turn
-go 52 100
-go 21 100
-go 0 100
+go 96 150
+go 86 150
+go 75.4 150
+go 63.8 150
+go 60 153
+shot ferns
+go 54 161
+fight 12000 FernWon horde
+go 40 176
+go 30.4 183.4
+wait 130
+go 22 195
+go 8 199
+go 0 200
+
+part fork
 shot splitter
-go -3.32 103.56
+go -3.32 203.56
 use 51
 use 52
 shot fork
-go 3.32 103.56
+go 3.32 203.56
 use 52
 use 51
 use 52
-go 0 103.56
+go 0 203.56
 use 63
-absent Filled
-use 106
+use 138
 check ForkSet
-absent Filled
-go 0 100
-go 18 100
-go 18 93.58
-wait 70
-go 18 87
-wait 624 @301=early
+
+part basket
+go 0 200
+go 18 200
+go 18 192.4
+wait 700
+go 18 187
+wait 960 @400=spill
 landed 16
 go 18 4
 go 18 -2.34
 go 8 -2.34
 go 0 0
 
-branch 012
-go -18 0
-go -27 0
-shot brook
-go -42 0
-fight 535 @47=beetle
-go -52 0
-go -57.21 0
-use 102
-check Weir
-shot teeth
-go -52 0
-go -52 18
-branch 0
-quiet 134
-go -52 31.191
-face 29 -38 31.191
-shot millrace
-go -46.115 31.191 lower @31=axle
-go -41.164 31.271
-branch 12
-go -52 30.464
-go -59.69 30.454
-go -59.69 36.1
-fight 612 @63=dayguard
-go -59.69 39.017
-go -55.116 42.894
-go -52 50
-shot mill
-go -55.43 53.32
-use 50
-absent Tension
-go -52.027 44.357
-go -43.613 44.379
-go -41.164 42.227
-jump -41.164 38.346
-go -43.624 36.319
-go -43.624 31.271
-go -41.164 31.271
-branch 012
-shot belt
-use 48
-use 49
-use 49
-shot transfer
-go -43.624 31.271
-go -43.624 33.941
-jump -43.624 36.273
-go -41.164 36.489
-go -41.164 38.418
-shot backstairs
-miss
-go -41.164 40.558
-wait 59
-wait 39 dive
-wait 25
-landed 14.601
-shot floor
-go -41.164 39.577
-jump -41.164 37.819
-wait 104
-landed 20.834
-go -41.164 38.418
-branch 012
-jump -41.164 42.199
-go -41.164 44.311
-go -47.453 46.935
-go -52 49.771
-go -55.43 50
-use 54
-absent Tension
-use 98
-check Tension
-branch 0
-quiet end
-branch 012
-shot knot
-go -52 50
-branch 12
-go -52 43.83
-go -59 43.83
-go -66.37 43.83
-shot wheel
-jump -70.29 43.83
-go -73 43.83
-go -73 45
-shot drum_sun
-go -73 43.83
-go -69.87 43.83
-jump -65.97 43.83
-go -59 43.83
-go -52 43.83
-go -52 50
-branch 012
-go -52 65
-go -52 72.29
-shot claw
-miss
-go -52 75.2
-wait 64
-wait 38 dive
-wait 20
-landed 17.63
-shot tumble
-go -52 72.14
-wait 43
-landed 22
-go -52 70
-go -52 72.29
-branch 012
-swing -52 84.3
-go -52 100
-go -52 104.18
-use 153
-check Cable
-shot crane
-go -52 100
-branch 02
-go -52 90
-go -52 83.72
-swing -52 71.84
-go -52 50
-go -40 48
-shot basket
-go -35 48
-wait 645 @332=ride
-landed 8
-go 43 12
-go 52 0
-go 56.23 0
-use 115
-check Sluice
-go 52 0
-go 52 20
-go 52 37
-fight 552
-go 52 50
-go 62.51 50
-shot ford
-go 69.2 46
-dive 83.5 46
-wait 105
-shot pool
-go 85.59 54
-hold 154 100 54 dive @103=fan
-go 98.5 54
-wait 35
-go 105.91 50
-go 109.68 50
-shot catch
-use 107
-check ScreenOff
-go 100.43 54
-dive 85.34 54
-wait 106
-branch 0
-go 84 60.221
-face 42 84 66
-shot fallway
-hold 161 84 76 dive @105=pearl
-go 84 80
-wait 122
-shot hollow
-face 48 92 82
-shot risebank
-go 87.494 81.59
-wait 22
-jump 92.178 81.99
-shot foothold
-go 93.279 81.411
-jump 93.279 83.774
-wait 97
-landed 15.82
-go 88 84.211
-face 54 76 84.211
-shot kingfisher
-swing 75.661 84.211 @46=wing
-go 72.479 84.211
-go 72.479 90.322
-go 69 90.322
-jump 67.507 90.322
-wait 98
-landed 21
-go 52 90.322
-branch 2
-go 82.91 46
-hold 168 69 46 dive @85=eel
-go 71 46
-wait 45
-go 62.15 50
-go 52 50
-go 52 70
-go 52 89
-branch 02
-fight 465 @36=dart
-go 52 100
-go 55.65 103.32
-use 40
-absent Reed
-go 55.65 96.68
-use 66
-go 55.65 100
-use 61
-shot measures
-go 55.65 103.32
-use 52
-go 55.65 100
-use 52
-go 55.65 96.68
-use 64
-absent Reed
-go 55.65 100
-use 83
-check Reed
-shot turn
-go 52 100
-go 21 100
-go 0 100
-shot splitter
-go -3.32 103.56
-use 51
-use 52
-shot fork
-go 3.32 103.56
-use 52
-use 51
-use 52
-go 0 103.56
-use 63
-absent Filled
-use 138
-check ForkSet
-branch 1
-go -32 100
-go -21 100
-go 0 100
-branch 012
+part fig
 check Filled
-shot rise
-wait 107
-shot unfurl
-go 0 100
-go 18 100
-go 18 93.58
-branch 1
-go 18 91.45
-wait 588
-branch 02
-wait 70
-branch 012
-go 18 87
-wait 624 @301=spill
-landed 16
-go 18 4
-go 18 -2.34
-go 8 -2.34
-go 0 0
 go 0 18
 shot leaves
 go 0 24
 go 1.91 28.42
 go 0 32.89
-go 0 40.98
+go 0 38
+shot roots
+go -7 50
+fight 10000 horde zone=259
+go -3 62
+go 3 69
+go 0 84
+go 0 90.98
 fight 466
-go 0 50
-go -4.21 50
+go 0 100
+go -4.21 100
 use 112
 check Perch
 shot perch
-go 0 50
-go 0 67
-go 0 75.3
-swing 0 87
 go 0 100
+go 0 117
+go 0 125.3
+swing 0 137
+go 0 149.6
+shot hollow_bars
+bars 0 162.9 2
+jump 0 169.8
+go 0 182
+go 0 191
+go 0 200
 shot blooms
-branch 2
-go 0 96
-go -8 96
-go -18.1 96
-go -18.1 104
+
+part purple
+go 0 196
+go -8 196
+go -18.1 196
+go -18.1 204
 shot purple
-go -18.1 96
-go -8 96
-go 0 96
-go 0 100
-branch 012
-face 48 0 118
+go -18.1 196
+go -8 196
+go 0 196
+go 0 200
+
+part crown
+face 48 0 218
 shot greenhouse
-go 0 117.3
+go 0 217.3
 shot vine
-swing 0 129.2
-go 0 141.89
-shot enclave
-go 0 150
-go -5.46 150
+swing 0 229.2
+go -4 238.5
+shot highwood
+go -5 248
+fight 8000 horde zone=260
+go -5.5 250
+go -4.4 255
+shot hookgate
+mark 500 RainHook
+wait 130
+go -4.4 266
+go 0 276
+
+part rain
+go 0 290
+go -5.46 290
 use 254 @92=listen
-go 3.32 153.37
+go 3.32 293.37
 use 247 @135=error
 absent Beat
-go 0 153.37
+go 0 293.37
 use 42
-go -3.32 153.37
+go -3.32 293.37
 use 42
-go 3.32 153.37
+go 3.32 293.37
 use 45
-go 0 153.37
+go 0 293.37
 use 101
 check Beat
 shot drum
-go 0 150
-branch 02
-go 6.76 146.826
-go 9.391 146.826
-face 51 16.947 146.826
+go 0 290
+
+part hatch
+go 6.76 286.826
+go 9.391 286.826
+face 51 16.947 286.826
+shot splitfig
+go 9.391 286.826
+face 51 16.947 286.826
+jump 14.531 286.826 sprint @38=sproutjump
+go 15.949 285.888
+jump 18.229 285.888
+go 19.877 287.363
+go 20.194 290
+go 22 290
+face 43 34 289.983
+shot shell
+quiet 135
+go 32.179 290
+go 32.179 281.641 crouch
+face 39 32.179 276.43 crouch
+shot hatch
+go 32.179 280.075 crouch
+wait 12
+wait 51 lower
+hold 138 32.183 277.27
+wait 46
+landed 35.617
+go 32.179 278.426
+face 21 39 278.426
+shot gutter
+go 37.195 278.426 lower @27=dark
+go 38.732 278.426
+jump 38.732 281.226
+go 38.44 282.135
+go 41.128 282.135
+go 41.128 285.471
+shot shoot
+go 46.726 285.675
+quiet end
+
+part lattice
+go 6.84 294.093
+go 11.86 294.093
+go 15.142 295.661
+shot spring
+go 16.316 295.439
+go 19.976 295.382
+go 20.138 290
+go 22 290
+face 43 34 289.983
+shot shell
+go 32.231 290
+go 32.231 294.536
+face 47 36.05 291.663
+shot lattice
+go 35.795 294.535
+fight 637 @48=watch
+go 36.761 290.694
+go 38.264 290.694
+jump 40.737 290.694
+go 46.437 290
+
+part slingback
+go 6.76 286.826
+go 9.391 286.826
+face 51 16.947 286.826
 shot splitfig
 miss
-go 8.631 146.826
-jump 11.754 146.826
+go 8.631 286.826
+jump 11.754 286.826
 wait 56
 wait 43 dive
 wait 24
 landed 33.308
 shot sling
-go 11.332 146.826
-jump 9.339 146.826
+go 11.332 286.826
+jump 9.339 286.826
 wait 99
 landed 39
-go 8 146.826
-go 9.391 146.826
-face 51 16.947 146.826
-branch 02
-jump 14.531 146.826 sprint @38=sproutjump
-go 15.949 145.888
-jump 18.229 145.888
-go 19.877 147.363
-go 20.194 150
-branch 1
-go 6.84 154.093
-go 11.86 154.093
-go 15.142 155.661
-shot spring
-go 16.316 155.439
-go 19.976 155.382
-go 20.138 150
-branch 012
-go 22 150
-face 43 34 149.983
+branch 0123456789
+go 8 286.826
+go 9.391 286.826
+face 51 16.947 286.826
+jump 14.531 286.826 sprint @38=sproutjump
+go 15.949 285.888
+jump 18.229 285.888
+go 19.877 287.363
+go 20.194 290
+go 22 290
+face 43 34 289.983
 shot shell
-branch 0
-quiet 135
-go 32.179 150
-go 32.179 141.641 crouch
-face 39 32.179 136.43 crouch
-shot hatch
-go 32.179 140.075 crouch
-wait 12
-wait 51 lower
-hold 138 32.183 137.27
-wait 46
-landed 35.617
-go 32.179 138.426
-face 21 39 138.426
-shot gutter
-go 37.195 138.426 lower @27=dark
-go 38.732 138.426
-jump 38.732 141.226
-go 38.44 142.135
-go 41.128 142.135
-go 41.128 145.471
-shot shoot
-go 46.726 145.675
-quiet end
-branch 12
-go 32.231 150
-go 32.231 154.536
-face 47 36.05 151.663
+go 32.231 290
+go 32.231 294.536
+face 47 36.05 291.663
 shot lattice
-go 35.795 154.535
+go 35.795 294.535
 fight 637 @48=watch
-go 36.761 150.694
-go 38.264 150.694
-jump 40.737 150.694
-go 46.437 150
-branch 012
-go 52 150
+go 36.761 290.694
+go 38.264 290.694
+jump 40.737 290.694
+go 46.437 290
+
+part organ
+go 52 290
 shot organ
-go 52 159.88
+go 52 299.88
 shot stems
 miss
-go 52 162.14
+go 52 302.14
 wait 60
 wait 37 dive
 wait 31
 landed 39.13
 shot net
-go 52 159.53
+go 52 299.53
 wait 58
 landed 45
-go 52 156
-go 52 159.88
-branch 012
-jump 53.02 164.01
-go 52.5 165.92
-jump 51.33 169.81
-go 50.87 171.98
-jump 52 175.93
-go 52 177.6
+go 52 296
+go 52 299.88
+branch 0123456789
+jump 53.02 304.01
+go 52.5 305.92
+jump 51.33 309.81
+go 50.87 311.98
+jump 52 315.93
+go 52 317.6
 use 119
 check FarDrain
 absent Pawl
-go 55 176.54
-go 57 176.28
-go 57 158.2
-go 54 158.2
-go 54 155.04
-go 54 156.29
-go 56 156.29
-go 56 155.54
-face 41 56 140
+go 55 316.54
+go 57 316.28
+go 57 298.2
+go 54 298.2
+go 54 295.04
+go 54 296.29
+go 56 296.29
+go 56 295.54
+face 41 56 280
 use 25
-hold 394 56 140 @225=stopper
+hold 394 56 280 @225=stopper
 use 130
 check NearStop
 check Pawl
 shot released
-go 52 150
-go 48 147
-go 48 130
-go 48 100
-go 52 100
+
+part ridge
+go 52 290
+go 48 287
+go 48 270
+go 48 258
+go 50.5 253
+go 57 250.6
+shot ridgeway
+go 60 241
+fight 14000 horde zone=261
+go 66 241
+go 74 231
+go 80 223
+shot nest
+
+part guardian
+go 90 213
+fight 14000 MantisFallen horde
+shot fallen
+go 92 191
+wait 130
+go 92 176
+go 92 162
+go 92 150
+go 96 150
 shot crown
-go 52 95.78
+go 96 145.78
 use 162
 check BronzeSeed
-branch 2
-go 52 100
-go 48 105
-go 43 105
-go 38.75 105
-wait 450 @218=descend
+
+part ride
+go -84 98
+go -79 98
+wait 760
+landed 10.4
+go -18 10
+
+part return
+go 96 150
+go 92 155
+go 87 155
+go 82.75 155
+wait 480 @218=descend
 landed 24
-go 10.61 105
-go 15.1 105
-wait 450 @228=climb
+go 10.61 205
+go 15.1 205
+wait 480 @228=climb
 landed 49
-go 43 105
-go 49 105
-go 52 100
-go 53.42 97.08
+go 87 155
+go 93 155
+go 96 150
+
+part seed
+go 97.42 147.08
 branch 012
-go 53.4 96.16
-go 56 93
+go 97.4 146.16
+go 100 143
 shot seed
 use 135
 shot sprout

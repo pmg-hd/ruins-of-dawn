@@ -195,8 +195,14 @@ impl Body {
 pub struct Physics {
     cols: Vec<Collider>,
     bvh: Bvh,
+    /// Water where only swimmers go. Empty where the level of the water changes.
+    pub lakes: Vec<(Vec3, Vec3)>,
 }
 impl Physics {
+    /// Whether the floor at `p` lies under more water than somebody on foot can wade.
+    pub fn drowned(&self, p: Vec3) -> bool {
+        self.lakes.iter().any(|(lo, hi)| p.cmpge(*lo - Vec3::Y).all() && p.cmple(*hi).all() && hi.y - p.y > 1.15)
+    }
     pub fn new() -> Self {
         Self::default()
     }

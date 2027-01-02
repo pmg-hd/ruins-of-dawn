@@ -209,6 +209,10 @@ impl World {
                 Shape::Mesh { verts, idx } => ph.add_mesh(verts, idx, c.surface),
             })
             .collect();
+        // The streams of the garden run between the patrols. Nobody there can swim but her.
+        if level.chapter == Chapter::Canopy {
+            ph.lakes = level.pools.iter().map(|l| (l.lo, l.hi)).collect();
+        }
         let real = |l: &Ledge| Ledge { col: l.col.map(|c| cols[c.0 as usize]), ..*l };
         let block = |(k, d): (usize, &level::build::BlockDef)| Block { id: k as u32, pos: d.home, half: d.half, col: cols[d.col] };
         let mut w = Self {
@@ -306,6 +310,11 @@ impl World {
         self.wreck = breakables::Wreck::new(&self.level);
     }
     /// Items already collected, to save a run.
+    /// Supplies that are still where the level put them.
+    #[cfg(test)]
+    pub(crate) fn medkits(&self) -> Vec<Vec3> {
+        self.level.items.iter().zip(&self.state.taken).filter(|(i, taken)| i.kind == Pickup::Medkit && !**taken).map(|(i, _)| i.pos).collect()
+    }
     pub fn taken(&self) -> Vec<u32> {
         (0..).zip(&self.state.taken).filter(|(_, taken)| **taken).map(|(id, _)| id).collect()
     }

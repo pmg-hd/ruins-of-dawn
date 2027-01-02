@@ -718,9 +718,16 @@ pub enum Flag {
     SimurghFallen,
     SunCradle,
     GrottoLamp,
+    /// The Hanging Rain: three gates without a handle and three fights.
+    RainLamp,
+    RainCord,
+    RainHook,
+    ScreeWon,
+    FernWon,
+    MantisFallen,
 }
 impl Flag {
-    pub const ALL: [Flag; 496] = [
+    pub const ALL: [Flag; 502] = [
         Flag::ClearingWon,
         Flag::WestSeal,
         Flag::EastSeal,
@@ -1217,6 +1224,12 @@ impl Flag {
         Flag::SimurghFallen,
         Flag::SunCradle,
         Flag::GrottoLamp,
+        Flag::RainLamp,
+        Flag::RainCord,
+        Flag::RainHook,
+        Flag::ScreeWon,
+        Flag::FernWon,
+        Flag::MantisFallen,
     ];
     pub fn of(chapter: Chapter) -> impl Iterator<Item = Flag> {
         Self::ALL.into_iter().filter(move |f| *f == Flag::RelicTaken || f.chapter() == chapter)
@@ -1245,6 +1258,7 @@ impl Flag {
             Flag::MewsHoist | Flag::MewsSaddle | Flag::MewsLoft => Chapter::Keep,
             Flag::SnowShoe | Flag::SnowCable => Chapter::Pass,
             Flag::BrineRam | Flag::SteamRam => Chapter::Basalt,
+            f if f >= Flag::RainLamp => Chapter::Canopy,
             f if f >= Flag::PilgrimGate => Chapter::Orrery,
             _ => Chapter::Harbour,
         }
@@ -1310,7 +1324,7 @@ impl Flag {
             Flag::TipBridge | Flag::LampGrate | Flag::PumpDrain | Flag::Ratchet | Flag::RailUp | Flag::InspectMirror | Flag::ShortRail | Flag::BellTest | Flag::Dispatch | Flag::HandBrake | Flag::LoadAshore | Flag::CableLoop | Flag::JawLift | Flag::SafetyCatch | Flag::CopperStamp | Flag::YardFork | Flag::YardTub => u32::MAX,
             Flag::CanalPaddle | Flag::FlourGate | Flag::Mill | Flag::WheelPath | Flag::Duct | Flag::Inlet | Flag::Outlet | Flag::Fan | Flag::WindPath | Flag::Vine | Flag::Basket | Flag::GardenRoot | Flag::Service | Flag::ArchivePower | Flag::AllWards | Flag::Brake | Flag::Globe | Flag::Wave | Flag::LeafStone | Flag::NamesLift | Flag::Sleeve | Flag::WellCap | Flag::CitySeal => u32::MAX,
             Flag::BellRope | Flag::Stove | Flag::Cloth | Flag::Heat | Flag::Vent | Flag::Trap | Flag::Flue | Flag::LowBaffle | Flag::HighBaffle | Flag::Thaw | Flag::WindDrive | Flag::Ladder | Flag::BellStop | Flag::EngravedChime => u32::MAX,
-            Flag::Weir | Flag::Sluice | Flag::Tension | Flag::ScreenOff | Flag::Cable | Flag::Reed | Flag::ForkSet | Flag::Filled | Flag::Perch | Flag::Beat | Flag::FarDrain | Flag::NearStop | Flag::Pawl | Flag::BronzeSeed | Flag::Trunk => u32::MAX,
+            Flag::Weir | Flag::Sluice | Flag::Tension | Flag::ScreenOff | Flag::Cable | Flag::Reed | Flag::ForkSet | Flag::Filled | Flag::Perch | Flag::Beat | Flag::FarDrain | Flag::NearStop | Flag::Pawl | Flag::BronzeSeed | Flag::Trunk | Flag::RainLamp | Flag::RainCord | Flag::RainHook | Flag::ScreeWon | Flag::FernWon | Flag::MantisFallen => u32::MAX,
             Flag::TowEye | Flag::SailRaised | Flag::VaneFree | Flag::ChoirOpen | Flag::ChainLowered => u32::MAX,
             Flag::SledFree | Flag::RayAligned => u32::MAX,
             Flag::CrownCentre | Flag::CrownEast | Flag::BandCentre | Flag::BandEast | Flag::BaseCentre | Flag::BaseEast

@@ -55,7 +55,7 @@ Run `python validate.py`, `python validate_world.py` and `python validate_layout
 
 | Design | Biome | Sectors | XY projection | Z span |
 |---|---|---:|---:|---:|
-| [01 · The Hanging Rain](levels/01.md) | Canopy / rivers and hanging gardens | 14 | 873 m | 42 m |
+| [01 · The Hanging Rain](levels/01.md) | Canopy / rivers and hanging gardens | 14 | 1737 m | 42 m |
 | [02 · Bells Below the Quay](levels/02.md) | Marenza / lagoon and maritime gardens | 15 | 749 m | 21.75 m |
 | [03 · The Weight of Noon](levels/03.md) | Dune necropolis / wind, stone and groundwater | 18 | 1,112 m | 35 m |
 | [04 · The Thawing Choir](levels/04.md) | High pass / alpine thaw | 14 | 856 m | 56 m |

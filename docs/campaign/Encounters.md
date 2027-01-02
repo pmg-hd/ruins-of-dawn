@@ -48,7 +48,7 @@ b.horde(place, &[
 
 - Each wave needs a zone number that nothing else in the level uses. `seals` shuts a gate while it lasts, and `won` is set at the end. Both are flags of the level. The seal only works if a gate has it as its `shut_when`.
 - From four enemies on, the next wave comes when one is left.
-- New spawns go **after** the existing ones, and the order of the old ones stays: saved games remember the fallen by their place in the list. That list holds **32** per level.
+- New spawns go **after** the existing ones, and the order of the old ones stays: saved games remember the fallen by their place in the list. That list holds **64** per level.
 - Mix three roles. Sentinels only are a queue, archers only are a shooting range.
 - Leave room: about 25 m across for three waves, two medkits in sight and no dead end without a second way out.
 

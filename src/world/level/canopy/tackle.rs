@@ -7,17 +7,17 @@ const SHALE: Vec3 = vec3(0.41, 0.521, 0.468);
 const WAX: Vec3 = vec3(0.987, 0.647, 0.282);
 const OIL: Vec3 = vec3(0.218, 0.267, 0.286);
 const VERMILION: Vec3 = vec3(0.909, 0.193, 0.066);
-pub(super) const WINCH: Vec3 = vec3(-40.483, 15.918, 31.271);
-const BACK: Vec3 = vec3(-43.624, 15.918, 34.536);
+pub(super) const WINCH: Vec3 = vec3(-84.483, 15.918, 81.271);
+const BACK: Vec3 = vec3(-87.624, 15.918, 84.536);
 const TOP: f32 = 20.834;
-const TAIL: Vec3 = vec3(-41.164, TOP, 38.721);
-const MAT: Vec3 = vec3(-41.164, 19.128, 43.216);
+const TAIL: Vec3 = vec3(-85.164, TOP, 88.721);
+const MAT: Vec3 = vec3(-85.164, 19.128, 93.216);
 fn base(b: &mut Builder) {
     // The far side of the Weir bridge is a sheltered landing with
     // sight lines to both the low shaft and the outer stairs.
-    let landing = vec3(-45.687, WINCH.y + 0.029, 31.191);
+    let landing = vec3(-89.687, WINCH.y + 0.029, 81.191);
     slab(b, landing, 7.284, 3.451, 1.473, Mat::Wood);
-    let edge = vec3(-52.04, WINCH.y - 0.079, 33.712);
+    let edge = vec3(-96.04, WINCH.y - 0.079, 83.712);
     slab(b, edge, 2.024, 1.523, 1.719, Mat::StoneDeep);
     for (q, r) in [(landing - X * 4.418, 1.117), (landing + X * 5.733, 1.292)] {
         let foot = q.with_y(-16.57);
@@ -31,7 +31,7 @@ fn base(b: &mut Builder) {
     }
     // An oil-black axle. The lower edge is high enough for a running
     // slide or a crouch. Both ends are supported by stone sockets.
-    let axle = vec3(-48.931, WINCH.y + 1.608, 31.167);
+    let axle = vec3(-92.931, WINCH.y + 1.608, 81.167);
     tube(b, axle - Z * 3.018, axle + Z * 3.018, 0.481, Mat::Wood, OIL);
     for s in [-1., 1.] {
         let a = axle + Z * s * 2.698;
@@ -94,7 +94,7 @@ fn base(b: &mut Builder) {
             rod(b, Mat::Trim, q - Z * 0.527, q - Y * 0.291, 0.112, VERMILION);
         }
     }
-    let left = vec3(-50.179, 20.218, 35.416);
+    let left = vec3(-94.179, 20.218, 85.416);
     solid(b, Mat::Rock, left, vec3(4.588, 5.116, 0.827), SHALE);
     terrain::hanging_vines(
         b,
@@ -104,7 +104,7 @@ fn base(b: &mut Builder) {
         3.958,
         2471,
     );
-    let corner = vec3(-38.357, 20.147, 31.591);
+    let corner = vec3(-82.357, 20.147, 81.591);
     solid(b, Mat::Stone, corner, vec3(0.491, 4.837, 4.296), SHALE);
     for k in [-1., 1.] {
         let p = corner + Z * k * 2.913 - X * 0.556;
@@ -115,7 +115,7 @@ fn base(b: &mut Builder) {
         }
     }
     // An angled shaft visible from the pool and its upper landing.
-    let crown = vec3(-43.463, 26.841, 31.309);
+    let crown = vec3(-87.463, 26.841, 81.309);
     weave::roof(b, crown, X, 6.7, 4.284, vec3(0.537, 0.212, 0.133));
     for i in 0..3 {
         let p = crown - X * (i as f32 * 4.289 - 4.271);
@@ -135,8 +135,8 @@ fn base(b: &mut Builder) {
         vec3(1.181, 0.609, 0.233),
         7.439,
     );
-    b.inscription(vec3(-45.157, WINCH.y, 28.362), Z, "reading.tackle");
-    b.item(Pickup::Medkit, vec3(-40.134, 16.578, 28.772));
+    b.inscription(vec3(-89.157, WINCH.y, 78.362), Z, "reading.tackle");
+    b.item(Pickup::Medkit, vec3(-84.134, 16.578, 78.772));
 }
 fn loft(b: &mut Builder) {
     // Steps outside, a climb inside. The stair under the transfer
@@ -151,9 +151,9 @@ fn loft(b: &mut Builder) {
     );
     b.vines(mid - Z * 0.098, -Z, 1.518, (TOP - WINCH.y) * 0.5, true);
     let high = BACK.with_y(TOP);
-    let shelf = vec3(-42.411, TOP, 36.654);
+    let shelf = vec3(-86.411, TOP, 86.654);
     slab(b, shelf, 3.232, 2.144, 0.614, Mat::Wood);
-    let catch = vec3(-41.263, WINCH.y - 1.317, 40.235);
+    let catch = vec3(-85.263, WINCH.y - 1.317, 90.235);
     slab(b, catch, 2.622, 2.377, 0.768, Mat::Wood);
     let mount = TAIL - Y * ((TOP - catch.y) * 0.5) - Z * 0.113;
     solid(
@@ -167,7 +167,7 @@ fn loft(b: &mut Builder) {
     slab(b, MAT, 2.342, 1.486, 5.341, Mat::Stone);
     slab(
         b,
-        vec3(-41.063, 19.049, 45.613),
+        vec3(-85.063, 19.049, 95.613),
         1.913,
         0.925,
         2.719,
@@ -225,10 +225,10 @@ fn loft(b: &mut Builder) {
     terrain::hanging_vines(b, branch - Y * 0.251, branch + Z * 2.841, -X, 3.737, 1394);
     // Pulleys wrap the corner above the exterior stair. The striped
     // guide on each end identifies the empty socket in the upper bank.
-    let first = vec3(-39.331, 24.041, 29.249);
-    let arm = vec3(-47.717, 25.583, 35.467);
-    let next = vec3(-55.992, 27.122, 43.399);
-    let last = vec3(-60.55, 27.992, 46.68);
+    let first = vec3(-83.331, 24.041, 79.249);
+    let arm = vec3(-91.717, 25.583, 85.467);
+    let next = vec3(-99.992, 27.122, 93.399);
+    let last = vec3(-104.55, 27.992, 96.68);
     for (a, d) in [(first, arm), (arm, next), (next, last)] {
         rope(b, a, d, 0.691, 0.108);
         rope(b, a + Y * 0.406, d + Y * 0.406, 0.527, 0.074);
@@ -296,15 +296,15 @@ fn loft(b: &mut Builder) {
     let link = next - Y * 2.598 + Z * 3.202;
     tube(b, link - X * 0.389, link + X * 0.389, 0.418, Mat::Trim, WAX);
     b.inscription(C - X * 4.47 - Z * 5.13, X, "hint.rain_mill");
-    let post = vec3(-59.69, 19., 38.731);
+    let post = vec3(-103.69, 19., 88.731);
     b.sentry(
         SpawnKind::Sentinel,
         post,
         134,
-        Watch::Round(post, vec3(-59.69, 19., 42.047)),
+        Watch::Round(post, vec3(-103.69, 19., 92.047)),
     );
     b.trigger(
-        Aabb::around(vec3(-52., 18., 37.141), vec3(14.705, 5.931, 8.448)),
+        Aabb::around(vec3(-96., 18., 87.141), vec3(14.705, 5.931, 8.448)),
         Action::Wake(134),
     );
 }

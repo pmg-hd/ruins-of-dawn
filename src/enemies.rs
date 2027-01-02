@@ -190,7 +190,7 @@ pub struct Enemies {
     drops: Vec<Loot>,
     encounters: Vec<Encounter>,
     spawns: Vec<Spawn>,
-    pub(crate) defeated: u32,
+    pub(crate) defeated: u64,
     nest: nest::Nest,
     /// Duties by index in `spawns`.
     watches: Vec<(usize, Watch)>,
@@ -243,7 +243,7 @@ impl Enemies {
     pub(crate) fn remember(&mut self, id: u32) -> Option<SpawnKind> {
         let index = (id / ID_STEP).checked_sub(1)?;
         let spawn = self.spawns.get(index as usize)?;
-        self.defeated |= 1u32.checked_shl(index)?;
+        self.defeated |= 1u64.checked_shl(index)?;
         Some(spawn.kind)
     }
 
@@ -374,7 +374,7 @@ impl Enemies {
             let cleared = self.encounters.iter().any(|e| e.zone == s.zone && e.cleared.is_some());
             let id = (k as u32 + 1) * ID_STEP;
             match s.kind {
-                _ if cleared || self.defeated & 1u32.checked_shl(k as u32).unwrap_or(0) != 0 => {}
+                _ if cleared || self.defeated & 1u64.checked_shl(k as u32).unwrap_or(0) != 0 => {}
                 SpawnKind::Colossus => self.boss = Some(Colossus::new(id, s.zone, s.pos, s.yaw)),
                 SpawnKind::Simurgh => self.bird = Some(Simurgh::new(id, s.zone, s.pos, s.yaw)),
                 SpawnKind::Jaguar => self.jaguar = Some(Jaguar::new(id, s.zone, s.pos, s.yaw, &self.pillars)),
