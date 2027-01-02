@@ -121,7 +121,13 @@ fn transfer(b: &mut Builder) {
     }
     let ax = SOCKET + Y * 5.371;
     beam(b, ax - Z * 2.047, ax + Z * 2.033, 0.218, ENAMEL);
-    b.leg(Move::Walk, WEIGHT - X * 1.73, SOCKET - X * 1.74);
+    // After the pull, walk around the parked weight and its drum.
+    let a = WEIGHT - X * 1.73;
+    let c = SOCKET - X * 1.74;
+    let aisle = Z * 2.91;
+    for pair in [a, a + aisle, c + aisle, c].windows(2) {
+        b.leg(Move::Walk, pair[0], pair[1]);
+    }
 }
 
 // Two entrances. The bent steel stair above the mirror tram leads
