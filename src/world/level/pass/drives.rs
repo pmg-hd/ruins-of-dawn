@@ -199,7 +199,8 @@ fn brake(b: &mut Builder) -> usize {
         let post = F + X * 11.79 + Z * 3.53 * sign + Y * 5.81;
         beam(b, pulley + Y * 0.91, post, 0.116, CEDAR);
         beam(b, pulley + Y * 0.46, post - Y * 0.3, 0.093, RED);
-        let light = head - Z * 2.16;
+        // Hang the tassel outside the winding drum's upper rim.
+        let light = head - Z * 3.413 + Y * 0.271;
         beam(b, head, light, 0.21, RED);
         lantern(b, light - Y * 0.47, 0.76, true);
     }
