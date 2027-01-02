@@ -181,12 +181,13 @@ impl Game {
             loads: p.arms.loads,
             taken: self.world.taken(),
             stats: self.stats,
+            anew: self.ui.run_of(self.world.chapter()).is_some_and(|r| r.anew),
             left,
         }
     }
     fn resume(&mut self, run: &Run) {
         self.world.renew();
-        if run.chapter == Chapter::Prologue && self.ui.settings().passport.cleared(run.chapter) {
+        if run.chapter == Chapter::Prologue && self.ui.settings().passport.cleared(run.chapter) && !run.anew {
             self.world.revisit_aethra();
         }
         self.world.restore_deeds(run.checkpoint, &run.deeds, &mut self.ph);
@@ -261,7 +262,7 @@ impl Game {
                 self.new_game();
                 self.resume(&run);
                 self.ui.land(self.progress(None), fresh);
-                if fresh && !self.ui.settings().passport.cleared(run.chapter) { self.ui.open_chapter() }
+                if fresh && (run.anew || !self.ui.settings().passport.cleared(run.chapter)) { self.ui.open_chapter() }
             }
             Trip::Continue => if let Some(run) = self.ui.saved_run().cloned() { self.resume(&run) },
         }
@@ -408,6 +409,11 @@ impl Game {
                     None => {}
                 }
                 self.ui.screen = Screen::Play
+            }
+            UiAction::StartOver => {
+                let chapter = self.world.chapter();
+                self.ui.start_over(self.progress(None));
+                self.ui_action(UiAction::Play { chapter, fresh: true }, audio, req)
             }
             UiAction::RestartCheckpoint if self.world.chapter()==Chapter::Home && self.world.home.lap.is_some()=>self.back_to_bell(),
             UiAction::RestartCheckpoint => { self.warp(self.checkpoint); self.ui.screen = Screen::Play }
@@ -1077,6 +1083,33 @@ mod tests {
             assert!(g.ui.settings().passport.on_map);
             assert_eq!(g.ui.settings().passport.entries[&Chapter::Prologue].best, Some(234.0));
         }
+    }
+
+    /// Everything in a level can be done again without a new game. Only what she has collected of her mother's suns stays collected.
+    #[test]
+    fn a_level_starts_over_from_the_pause_menu() {
+        use crate::world::level::build::Flag;
+        let Ok(gpu) = Gpu::new(None, (64, 64)) else { return eprintln!("no GPU: skipped") };
+        let mut r = Renderer::new(&gpu, Quality::Low);
+        let mut audio = Audio::new(None);
+        let mut req = vec![];
+        let mut g = Game::new(&gpu, &mut r, Chapter::Orrery);
+        g.ui.return_to_map(Run::default(), true);
+        g.arrive(Trip::Expedition { run: Box::new(Run { chapter: Chapter::Orrery, ..Default::default() }), fresh: true });
+        let clean = g.progress(None);
+        let sun = crate::ui::expeditions::sun_ids(Chapter::Orrery)[0];
+        g.world.restore_deeds(5, &[Flag::SimurghFallen, Flag::RoseWon, Flag::Astrolabe], &mut g.ph);
+        g.world.set_taken(&[sun, 2]);
+        g.enemies.defeated = 3;
+        g.player.secrets = 1;
+        g.stats.seconds = 99.0;
+        g.warp(5);
+        g.ui_action(UiAction::StartOver, &mut audio, &mut req);
+        assert!(req.is_empty() && g.ui.screen == Screen::Play);
+        let now = g.progress(None);
+        assert_eq!((now.checkpoint, now.defeated, now.secrets, now.stats.seconds), (0, 0, 1, 0.0));
+        assert_eq!((&now.deeds, &now.taken, &now.pocket), (&clean.deeds, &vec![sun], &clean.pocket));
+        assert!(now.anew && g.ui.settings().passport.cleared(Chapter::Prologue));
     }
 
     /// A clear commits the map and waits for a choice. Returning preserves the local runs.

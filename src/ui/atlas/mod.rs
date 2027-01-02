@@ -95,6 +95,8 @@ pub(super) struct Atlas {
     tool: usize,
     card: bool,
     restart: bool,
+    /// Starting over asks twice: the second time it is meant.
+    sure: bool,
     journal: bool,
     gallery: bool,
     drag: Option<(Vec2, Vec2, Option<Hit>)>,
@@ -246,7 +248,7 @@ impl Layout {
                 if self.button(r, false).contains(p) {
                     return Some(Hit::Primary);
                 }
-                if PLACES[s.passport.index()].chapter.is_some_and(|c| s.resumable(c)) && self.button(r, true).contains(p) {
+                if PLACES[s.passport.index()].chapter.is_some_and(|c| s.replayable(c)) && self.button(r, true).contains(p) {
                     return Some(Hit::Restart);
                 }
             }
@@ -426,7 +428,7 @@ impl Ui {
             self.atlas.restart = again;
             if again {
                 let chapter = self.settings.passport.origin;
-                self.depart(chapter, true, out);
+                self.depart_anew(chapter, out);
                 // Without a save the results stay, and so does the choice.
                 if self.atlas.save_error {
                     return;
@@ -471,8 +473,9 @@ impl Ui {
             if a.journal {
                 let next = neighbor(n, i.nav, true);
                 a.focus(&mut self.settings.passport, next, self.time);
-            } else if a.card && i.nav.y != 0.0 && PLACES[n].chapter.is_some_and(|c| self.settings.resumable(c)) {
+            } else if a.card && i.nav.y != 0.0 && PLACES[n].chapter.is_some_and(|c| self.settings.replayable(c)) {
                 a.restart = !a.restart;
+                a.sure = false;
             } else if a.mode == Focus::Tools {
                 let step = if i.nav.x - i.nav.y > 0.0 { 1 } else { TOOLS.len() - 1 };
                 a.tool = (a.tool + step) % TOOLS.len();
@@ -480,7 +483,7 @@ impl Ui {
                 let next = neighbor(n, i.nav, a.mode == Focus::List);
                 a.focus(&mut self.settings.passport, next, self.time);
                 a.card = false;
-                a.restart = false;
+                (a.restart, a.sure) = (false, false);
             }
             ev.push(Event::Sfx(Sfx::UiMove, Vec3::ZERO));
             None
@@ -500,6 +503,7 @@ impl Ui {
         let Some(hit) = hit else { return };
         ev.push(Event::Sfx(if matches!(hit, Hit::Back | Hit::CloseJournal) { Sfx::UiBack } else { Sfx::UiAccept }, Vec3::ZERO));
         let a = &mut self.atlas;
+        let sure = std::mem::take(&mut a.sure);
         match hit {
             // Dismiss without discarding progress. Travel still requires a successful save.
             Hit::Back if a.save_error => {
@@ -509,13 +513,14 @@ impl Ui {
                 if self.chapter != Chapter::Home && a.finish.is_none() {
                     self.settings.passport.on_map = false;
                     self.screen = Screen::Pause;
-                    self.returning = false;
+                    (self.returning, self.starting_over) = (false, false);
                     self.entered(Screen::Pause);
                 }
             }
             Hit::Back if a.failed.is_some() => a.failed = None,
             Hit::Back if a.gallery => a.gallery = false,
             Hit::Back if a.journal => a.journal = false,
+            Hit::Back if sure => {}
             Hit::Back if a.card => {
                 a.card = false;
                 a.restart = false;
@@ -575,16 +580,22 @@ impl Ui {
             }
             Hit::Primary | Hit::Restart | Hit::Retry => {
                 let Some(chapter) = PLACES[n].chapter else { return };
-                let resume = self.settings.resumable(chapter);
-                if hit == Hit::Restart && (!a.card || !resume) {
+                if hit == Hit::Restart {
+                    if a.card && self.settings.replayable(chapter) {
+                        if sure { self.depart_anew(chapter, out) } else { (a.sure, a.restart) = (true, true) }
+                    }
                     return;
                 }
-                let fresh = a.failed.take().unwrap_or(!resume || hit == Hit::Restart);
+                let fresh = a.failed.take().unwrap_or(!self.settings.resumable(chapter));
                 self.depart(chapter, fresh, out);
             }
         }
     }
 
+    fn depart_anew(&mut self, chapter: Chapter, out: &mut Vec<UiAction>) {
+        self.settings.start_over(chapter);
+        self.depart(chapter, true, out);
+    }
     fn depart(&mut self, chapter: Chapter, fresh: bool, out: &mut Vec<UiAction>) {
         if self.persistent && !self.settings.save() {
             self.atlas.save_error = true;

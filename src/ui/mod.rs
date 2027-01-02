@@ -17,7 +17,7 @@ use crate::{
 use std::cell::{Cell, RefCell};
 
 mod atlas;
-mod expeditions;
+pub(crate) mod expeditions;
 mod dialogue;
 mod font;
 pub(crate) mod home;
@@ -71,6 +71,8 @@ pub enum UiAction {
     ReturnMap,
     /// Back to the last checkpoint of the run that is going on.
     RestartCheckpoint,
+    /// The expedition from nothing. What she has found stays found.
+    StartOver,
     QuitToTitle,
     Exit,
     Video(Video),
@@ -135,6 +137,7 @@ pub struct Ui {
     atlas: atlas::Atlas,
     pub(crate) house: home::Overlay,
     returning: bool,
+    starting_over: bool,
     pub chapter: Chapter,
     /// Seconds since the title card of the chapter came up.
     card: Option<f32>,
@@ -230,6 +233,7 @@ impl Ui {
             atlas: Default::default(),
             house: Default::default(),
             returning: false,
+            starting_over: false,
             screen: Screen::Title,
             bindings: Bindings::default(),
             grapple_mark: None,
@@ -435,9 +439,9 @@ impl Ui {
                 self.twirl(dt, i, &view);
             }
             for c in self.menu_commands(i, &view) {
-                let before = (self.screen, self.returning);
+                let before = (self.screen, self.returning, self.starting_over);
                 self.run(c, &view, &mut out, ev);
-                if before != (self.screen, self.returning) { break }
+                if before != (self.screen, self.returning, self.starting_over) { break }
             }
         }
         if self.screen == Screen::Dead {
@@ -537,6 +541,7 @@ impl Ui {
             can_return_home: self.can_return_home(),
             slots: !self.settings.other_slots.is_empty(),
             returning: self.returning,
+            starting_over: self.starting_over,
             can_exit: !cfg!(target_os = "android"),
             touch: self.touched,
             phone: self.phone,
@@ -646,6 +651,14 @@ impl Ui {
                 out.push(UiAction::ReturnMap);
             }
             Item::Restart => self.start(UiAction::RestartCheckpoint, out),
+            Item::StartOver if self.can_return_home() => {
+                self.starting_over = true;
+                self.menu.open();
+            }
+            Item::SureStartOver if self.starting_over && self.can_return_home() => {
+                self.starting_over = false;
+                self.start(UiAction::StartOver, out);
+            }
             Item::Resume => {
                 self.screen = Screen::Play;
                 out.push(UiAction::Resume);
@@ -696,10 +709,11 @@ impl Ui {
                 self.screen = Screen::Play;
                 out.push(UiAction::Resume);
             }
-            Screen::Pause if self.returning => {
-                self.returning = false;
+            Screen::Pause if self.returning || self.starting_over => {
+                let row = if self.returning { 3 } else { 2 };
+                (self.returning, self.starting_over) = (false, false);
                 self.menu.open();
-                self.menu.selected = 2;
+                self.menu.selected = row;
             }
             Screen::Pause => {
                 self.screen = Screen::Play;

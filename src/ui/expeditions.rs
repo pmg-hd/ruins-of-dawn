@@ -210,6 +210,30 @@ impl Settings {
         self.run_of(c).is_some_and(|r| self.passport.entries.get(&c).map_or(r.begun(), |e| !e.finished))
     }
 
+    /// Whether there is anything to undo in a place: an unfinished run or a clear.
+    pub(super) fn replayable(&self, c: Chapter) -> bool {
+        c != Chapter::Home && (self.resumable(c) || self.passport.cleared(c))
+    }
+
+    /// Forgets what happened in a place, so that its next visit begins like the first one: mechanisms, enemies, waystones and supplies.
+    /// The suns, the stamp, the best time and every other expedition stay.
+    pub(super) fn start_over(&mut self, c: Chapter) {
+        let Some(run) = self.run.iter_mut().chain(&mut self.shelf).find(|r| r.chapter == c) else { return };
+        let suns = sun_ids(c);
+        let old = std::mem::take(run);
+        *run = Run {
+            chapter: c,
+            layout: old.layout,
+            taken: old.taken.into_iter().filter(|id| suns.contains(id)).collect(),
+            secrets: old.secrets,
+            gems: old.gems,
+            medkits: old.medkits,
+            loads: old.loads,
+            anew: true,
+            ..Default::default()
+        };
+    }
+
     /// Carry inventory from the last successful landing. Pickup IDs and deeds are local.
     pub(crate) fn departure(&self, c: Chapter, fresh: bool) -> Option<Run> {
         if c == Chapter::Home || !self.passport.unlocked() {
@@ -248,7 +272,7 @@ impl Settings {
 /// Local indices in Run::taken, also used for the sockets in the gallery.
 /// A visit should never have to build the twelve campaign maps. The regression
 /// test below checks the pickup order in the actual maps.
-pub(super) const fn sun_ids(chapter: Chapter) -> &'static [u32] {
+pub(crate) const fn sun_ids(chapter: Chapter) -> &'static [u32] {
     use Chapter::*;
     match chapter {
         Prologue => &[5, 22, 41, 63, 69],
@@ -333,9 +357,19 @@ impl Ui {
         self.save();
     }
 
+    /// From the pause menu: `run` is where she is now, with the suns that she has just found.
+    pub(crate) fn start_over(&mut self, run: Run) {
+        let chapter = run.chapter;
+        self.settings.put_run(run);
+        self.settings.start_over(chapter);
+        self.stats = None;
+        self.save();
+    }
+
     /// One snapshot for the checkpoint, the clear, all rewards and the return scene.
     /// `false` while it is not safely stored.
-    pub(crate) fn return_to_map(&mut self, run: Run, cleared: bool) -> bool {
+    pub(crate) fn return_to_map(&mut self, mut run: Run, cleared: bool) -> bool {
+        run.anew &= !cleared;
         let c = run.chapter;
         if !self.settings.passport.unlocked() && !(cleared && c == Chapter::Prologue) {
             return false;

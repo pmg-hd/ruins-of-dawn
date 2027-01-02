@@ -330,6 +330,8 @@ fn atlas_screenshots() {
         ("journal", 1280, Lang::Es, "00", Device::KeyboardMouse, false),
         ("gallery", 1280, Lang::Es419, "00", Device::KeyboardMouse, false),
         ("resume", 1280, Lang::Es, "00", Device::Gamepad, true),
+        ("start_over", 1280, Lang::Es, "00", Device::KeyboardMouse, true),
+        ("start_over_phone", 960, Lang::Es419, "00", Device::Touch, true),
     ] {
         if name == "atlas" {
             game.ui.atlas.finish = None;
@@ -345,6 +347,7 @@ fn atlas_screenshots() {
         game.ui.settings.passport.collapsed = name == "collapsed";
         game.ui.atlas.list = name == "list";
         game.ui.atlas.card = card;
+        (game.ui.atlas.restart, game.ui.atlas.sure) = (name.starts_with("start_over"), name.starts_with("start_over"));
         game.ui.atlas.journal = matches!(name, "journal" | "journal_small" | "gallery");
         game.ui.atlas.gallery = name == "gallery";
         gpu.resize(w, 720);
@@ -482,6 +485,40 @@ fn finish_summary_is_for_a_clear_only_and_consumes_the_confirmation() {
     run.stats.seconds = 72.;
     u.return_to_map(run, true);
     assert!(u.atlas.finish.unwrap().record);
+}
+
+#[test]
+fn a_place_can_be_started_over_without_losing_its_suns() {
+    use crate::world::level::build::Flag;
+    let mut u = ready();
+    let c = Chapter::Orrery;
+    let found = super::super::expeditions::sun_ids(c)[..2].to_vec();
+    let mut taken = found.clone();
+    taken.extend([2, 3, 4]);
+    let run = Run { chapter: c, checkpoint: 9, deeds: vec![Flag::Astrolabe], secrets: 2, gems: 7, medkits: 3, defeated: 5, taken, ..Default::default() };
+    u.land(run.clone(), true);
+    u.return_to_map(run, true);
+    u.atlas.finish = None;
+    let other = u.settings.clone();
+    // Finished: the card offers a visit, and the same place from nothing.
+    u.update(STEP, &press(), &mut vec![]);
+    let down = Input { nav: Vec2::NEG_Y, ..Default::default() };
+    u.update(STEP, &down, &mut vec![]);
+    assert!(u.atlas.card && u.atlas.restart);
+    assert!(u.update(STEP, &press(), &mut vec![]).is_empty() && u.atlas.sure);
+    assert_eq!(u.settings.run_of(c), other.run_of(c), "nothing is lost by asking");
+    let cancel = Input { back: press().confirm, ..Default::default() };
+    u.update(STEP, &cancel, &mut vec![]);
+    assert!(u.atlas.card && !u.atlas.sure);
+    u.update(STEP, &press(), &mut vec![]);
+    let mut out = u.update(STEP, &press(), &mut vec![]);
+    for _ in 0..240 { out.extend(u.update(STEP, &Input::default(), &mut vec![])); }
+    assert_eq!(out, [UiAction::Play { chapter: c, fresh: true }]);
+    let new = u.settings.departure(c, true).unwrap();
+    assert_eq!((new.checkpoint, new.secrets, new.gems, new.medkits, new.defeated), (0, 2, 7, 3, 0));
+    assert!(new.anew && new.deeds.is_empty() && new.taken == found);
+    assert!(u.settings.passport.cleared(c));
+    for k in Chapter::ALL.into_iter().filter(|k| *k != c) { assert_eq!(u.settings.run_of(k), other.run_of(k)); }
 }
 
 #[test]
