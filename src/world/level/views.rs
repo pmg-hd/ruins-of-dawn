@@ -136,7 +136,7 @@ fn views() {
                     gpu.save_png(&tex, &out.join(format!("{file}.png"))).expect("a writable folder");
                 }
             }
-            println!("{name}: {} draws, {} lights, {} particles", f.draws.len(), f.lights.len(), f.particles.len());
+            println!("{name}: {} draws, {} lights, {} particles", f.draws.len(), f.lamps.len() + f.lights.len(), f.particles.len());
         }
     }
 }

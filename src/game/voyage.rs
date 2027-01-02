@@ -200,7 +200,7 @@ fn voyage(chapter:Chapter, sheet:&str) {
             times.sort_by(f32::total_cmp);
             let draws: u32 = renderer.load.iter().map(|v| v[0] as u32).sum();
             let tris: u32 = renderer.load.iter().map(|v| v[1] as u32).sum();
-            println!("meter {label} {:?} median {:.2} ms, {draws} draws, {tris} tris, {} lights", renderer.resolution(), times[3], f.lights.len());
+            println!("meter {label} {:?} median {:.2} ms, {draws} draws, {tris} tris, {} lights", renderer.resolution(), times[3], f.lamps.len() + f.lights.len());
         }
         let pixels = gpu.pixels(&tex).unwrap();
         if record { reel.as_mut().unwrap().send(&pixels); }

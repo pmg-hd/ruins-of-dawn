@@ -61,20 +61,30 @@ pub fn cascades(f: &Frame, size: u32) -> [Cascade; CASCADES] {
     })
 }
 
-/// The `most` lights that matter most around the player, closest first. The last ones fade in, so that none pops up.
-fn pick_lights(f: &Frame, most: usize) -> Vec<LightU> {
-    let mut v: Vec<(f32, &PointLight)> = f
-        .lights
-        .iter()
-        .filter(|l| l.radius > 0.0)
-        .map(|l| (l.pos.distance(f.player_pos).min(l.pos.distance(f.camera.eye)) - l.radius, l))
-        .collect();
-    v.sort_by(|a, b| a.0.total_cmp(&b.0));
+/// Metres over which a lamp comes on and goes out at the end of the list, and how far from her the light of one is still worth showing.
+const DAWN: f32 = 5.0;
+const LAST_LAMP: f32 = 60.0;
+
+/// The `most` lamps nearest to her or to the camera, and with them the lights that come and go. A lamp that is about to lose its place has
+/// gone dark before, and nothing but her own way decides about that: a shot in the same room must not put one out.
+fn pick_lights(f: &Frame, most: usize, flashes: usize) -> Vec<LightU> {
+    let nearest = |all: &[PointLight]| {
+        let mut v: Vec<(f32, PointLight)> = all
+            .iter()
+            .filter(|l| l.radius > 0.0)
+            .map(|l| (l.pos.distance(f.player_pos).min(l.pos.distance(f.camera.eye)) - l.radius, *l))
+            .collect();
+        v.sort_by(|a, b| a.0.total_cmp(&b.0));
+        v
+    };
+    let lamps = nearest(&f.lamps);
     // Metres from her to the first one that is left out.
-    let end = v.get(most).map_or(f32::INFINITY, |l| l.0);
-    v.iter()
-        .take(most)
-        .map(|(gap, l)| (l, ((end - gap) / 3.0).clamp(0.0, 1.0)))
+    let end = lamps.get(most).map_or(LAST_LAMP, |l| l.0.min(LAST_LAMP));
+    let lamps = lamps.into_iter().take(most).map(|(gap, l)| (l, ((end - gap) / DAWN).clamp(0.0, 1.0)));
+    let flashes = nearest(&f.lights).into_iter().take(flashes).map(|(_, l)| (l, 1.0));
+    lamps
+        .chain(flashes)
+        .filter(|(_, k)| *k > 0.0)
         .map(|(l, k)| LightU { pos_radius: l.pos.extend(l.radius).to_array(), color: (lin(l.color) * k).extend(0.0).to_array() })
         .collect()
 }
@@ -107,7 +117,7 @@ fn soften(sun: Vec3) -> Vec3 { sun.lerp(Vec3::splat(sun.max_element()), 0.55) }
 pub fn globals(f: &Frame, size: (u32, u32), cascades: &[Cascade; CASCADES], s: &Settings) -> Globals {
     let aspect = size.0 as f32 / size.1.max(1) as f32;
     let view_proj = view_proj(&f.camera, f.roll, aspect);
-    let lights = pick_lights(f, s.lamps.min(MAX_LIGHTS));
+    let lights = pick_lights(f, s.lamps.min(MAX_LAMPS), if s.simple { 3 } else { MAX_FLASHES });
     let mut all = [LightU::default(); MAX_LIGHTS];
     all[..lights.len()].copy_from_slice(&lights);
     let (w, h) = (size.0 as f32, size.1 as f32);
@@ -196,6 +206,37 @@ mod tests {
         let (day, dawn) = (sky::environment(Default::default(), Vec3::ZERO), sky::environment(Default::default(), Vec3::Z * 400.0));
         for (z, sky) in [(205.0, day), (240.0, day), (310.0, day), (353.0, day), (361.0, dawn), (376.0, dawn), (400.0, dawn), (428.0, dawn), (440.0, dawn)] {
             assert!(at(z).sky_top.distance(sky.sky_top) < 0.02 && at(z).sun_dir.distance(sky.sun_dir) < 0.05, "{z}");
+        }
+    }
+
+    /// Brightness of each lamp that was chosen, by its place.
+    fn shining(f: &Frame, most: usize) -> Vec<([f32; 4], f32)> {
+        pick_lights(f, most, 8).iter().map(|l| (l.pos_radius, l.color[0])).collect()
+    }
+
+    #[test]
+    fn no_lamp_goes_on_or_off_at_once() {
+        // A long gallery with a lamp every three metres on each side.
+        let lamp = |k: i32| PointLight { pos: vec3((k % 2 * 8 - 4) as f32, 3.0, (k / 2 * 3) as f32), color: Vec3::ONE, radius: 7.0 };
+        for (count, most) in [(60, 5), (60, 8), (60, 20), (60, 40), (9, 40)] {
+            let mut before: Option<Vec<([f32; 4], f32)>> = None;
+            for step in 0..900 {
+                let player_pos = Vec3::Z * step as f32 * 0.1;
+                let camera = Camera { eye: player_pos + vec3((step as f32 * 0.1).sin() * 3.0, 2.0, -4.0), ..Default::default() };
+                // She shoots now and then.
+                let lights = if step % 7 == 0 { vec![PointLight { pos: player_pos + Vec3::ONE, color: Vec3::ONE, radius: 5.0 }; 3] } else { vec![] };
+                let f = Frame { player_pos, camera, lamps: (0..count).map(lamp).collect(), lights, ..Default::default() };
+                let now: Vec<_> = shining(&f, most).into_iter().filter(|(at, _)| at[3] == 7.0).collect();
+                assert!(now.len() <= most);
+                if let Some(before) = &before {
+                    let was = |all: &[([f32; 4], f32)], at| all.iter().find(|l| l.0 == at).map_or(0.0, |l| l.1);
+                    for (at, _) in now.iter().chain(before) {
+                        let jump = (was(&now, *at) - was(before, *at)).abs();
+                        assert!(jump < 0.17, "{most} lamps, step {step}: {jump}");
+                    }
+                }
+                before = Some(now);
+            }
         }
     }
 

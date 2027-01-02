@@ -36,7 +36,7 @@ struct Globals {
     torch: vec4f,          // flashlight: xyz, w = reach
     torch_dir: vec4f,      // xyz, w = cosine at the edge of the cone
     torch_color: vec4f,    // black while it is off
-    lights: array<Light, 16>,
+    lights: array<Light, 48>,
     rooms: array<Room, 16>,
     movers: array<Mover, 12>,
 }
