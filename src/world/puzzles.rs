@@ -205,6 +205,7 @@ impl World {
         }
         if self.level.instruments.is_some() {
             self.state.optics.tick(dt, ev);
+            self.state.optics.lower(dt, &self.state.flags, ev);
             if self.state.has(Flag::TrackShoe) {
                 self.state.optics.car.step(dt, player, ev);
             }
@@ -607,6 +608,7 @@ impl World {
                     u.pos = self.state.optics.car.switch();
                     u.enabled = d.ready(flags) && self.state.optics.car.docked();
                 }
+                UseKind::Device(d) if self.level.instruments.is_some() => u.enabled = self.state.optics.ready(d, flags),
                 UseKind::Device(d) => u.enabled = d.ready(flags),
                 UseKind::Tomb(c) => u.enabled = c.ready(flags),
                 UseKind::Port(c) => u.enabled = c.ready(flags),

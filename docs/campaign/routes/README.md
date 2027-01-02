@@ -38,7 +38,7 @@ The Windows controller runs below finished with zero deaths. Times are simulatio
 | 06 | 567.9 | 717.8 | 11.2 |
 | 07 | 661.2 | 819.6 | 8.7 |
 | 08 | 730.3 | 817.3 | 10.5 |
-| 09 | 708.8 | 842.6 | 8.3 |
+| 09 | 710.1 | 844.5 | 8.3 |
 | 10 | 608.5 | 1036.3 | 12.9 |
 | Court | 455.2 | 514.8 | 10.0 |
 

@@ -2,7 +2,7 @@
 
 **What every expedition owes the player.** The [level-design skill](../../.claude/skills/level-design/SKILL.md) has the rules for building, the [acceptance contract](Acceptance.md) has the thresholds. This page says what a level has to contain, what each chapter takes from it and what is still to be built. Where an older sheet disagrees with this page, this page wins.
 
-Chapter 09 is the first one rebuilt to it. Use it as the worked example for scenes, weather and boss. Its one known fault is the order of the ending: the relic has to come after the Simurgh, see pillar 2. The others follow one at a time, and each is played by a person before the next one starts.
+Chapter 09 is the first one rebuilt to it. Use it as the worked example for scenes, weather and boss. Its relic now comes after the Simurgh, as pillar 2 asks. The others follow one at a time, and each is played by a person before the next one starts.
 
 ## What a real first visit showed
 
@@ -196,7 +196,7 @@ The ground and the weather are decided. Bosses and proposals are the starting po
 
 **08.** Shorter transfers and castings. Cross the plates before they cool down, and run.
 
-**09.** Done and liked, see [its sheet](levels/09.md). Next: the astrolabe moves behind the fight with the Simurgh. Its replay takes 11:45, so time a blind visit before deciding whether it needs another scene. Left for a second pass: the ring of the iris tower walked from the inside.
+**09.** Done and liked, see [its sheet](levels/09.md). The astrolabe is taken from the nest after the fight. Its replay takes 11:45, so time a blind visit before deciding whether it needs another scene. Left for a second pass: the ring of the iris tower walked from the inside.
 
 **10.** All three districts count, or the last well becomes an escape upwards while it fills.
 

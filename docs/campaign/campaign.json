@@ -4861,7 +4861,7 @@
           "Hk",
           "Fauna"
         ],
-        "brief": "Take the astrolabe from its open mount. The service gap leads to the folded bird. Boarding it starts the flight back to the atlas."
+        "brief": "The seat of the astrolabe is empty and the bird in the nest keeps it. Free the bird and take the relic. The service gap leads to the folded bird. Boarding it starts the flight back to the atlas."
       },
       "J": {
         "name": "Shepherd’s Fold",
@@ -5006,7 +5006,7 @@
       "room": "H",
       "required": true,
       "flag": "dial",
-      "presentation": "Retrieve the instrument under the dome and carry it aboard the mechanical bird."
+      "presentation": "Free the Simurgh, take the instrument that comes down from over its perch and carry it aboard the mechanical bird."
     },
     "destination": {
       "id": "09",
@@ -5344,11 +5344,11 @@
     "weather": {
       "climate": "Fair with passing drizzle",
       "gale": "Storm Peak until the vane turns",
-      "storm": "The nest from the astrolabe to the fall of the Simurgh"
+      "storm": "The dome and the nest from the bird in the lenses to the fall of the Simurgh"
     },
     "boss": {
       "id": "simurgh",
-      "opensWith": "dial",
+      "opensWith": "bird",
       "phases": [
         "Feathers, dives and a gale. Pillars give shelter and the open lens brings it down.",
         "Lightning that marks its circles before it strikes.",
