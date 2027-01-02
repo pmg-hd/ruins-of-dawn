@@ -31,11 +31,9 @@ wait 346
 go 0 -2.036
 shot desk
 use 51
-shot map
-wait 1 right
+home map 1
 wait 32
-shot listed
-home stamp 1
+shot map
 wait 1 back
 wait 16
 go -3.419 -2.78

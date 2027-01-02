@@ -306,6 +306,7 @@ impl Game {
         let dt = dt.clamp(0.0, 0.1);
         let was_playing = self.ui.screen == Screen::Play;
         if self.ui.screen == Screen::Play && i.pause.pressed { self.ui.screen = Screen::Pause; ev.push(Event::Sfx(Sfx::UiAccept, self.player.pos)); }
+        else if self.ui.screen == Screen::Play && i.map.pressed && self.ui.open_map() { ev.push(Event::Sfx(Sfx::UiAccept, self.player.pos)); }
         else { for a in self.ui.update(dt, i, &mut ev) { self.ui_action(a, audio, &mut req) } }
 
         let live = self.trip.is_none() && self.ui.live_backdrop();
@@ -393,10 +394,13 @@ impl Game {
                     self.arrive(trip);
                 } else { self.travel(chapter, trip, req) }
             }
-            UiAction::ReturnMap if self.world.chapter() == Chapter::Home => self.ui.show_map(),
             UiAction::ReturnMap => {
                 // Leaving an expedition early also ends at the table. Without a safe copy she stays to try again.
                 if self.ui.return_to_map(self.progress(None), false) { self.ui_action(UiAction::Home, audio, req) }
+            }
+            UiAction::Leave { chapter, fresh } => {
+                if self.trip.is_some() { return }
+                for next in self.ui.leave_for(self.progress(None), chapter, fresh) { self.ui_action(next, audio, req) }
             }
             UiAction::Resume => self.ui.screen = Screen::Play,
             // The menus have already moved on to `Screen::Play` by now.

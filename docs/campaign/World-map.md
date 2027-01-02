@@ -1,8 +1,10 @@
 # World map and return trips
 
-**Binding campaign rule** · New Game enters the existing prologue directly. Hide the map and block all shortcuts to it until the prologue's canonical ending has been committed. Finishing it opens [Kaia's house](Kaia-home.md), where the selector lies on the map table. Every expedition ends there. From then on all twelve destinations, including the Buried Court and the prologue, are selectable in any order. No relic thresholds, adjacent-route requirements, difficulty locks or sun quotas. Never auto-launch the next numbered chapter.
+**Binding campaign rule** · New Game enters the existing prologue directly. Hide the map and block all shortcuts to it until the prologue's canonical ending has been committed. Finishing it opens [Kaia's house](Kaia-home.md), where the map lies on the table. Every finished expedition ends there. From then on all twelve destinations, including the Buried Court and the prologue, are selectable in any order. No relic thresholds, adjacent-route requirements, difficulty locks or sun quotas. Never auto-launch the next numbered chapter.
 
 The numbers are internal reference keys. 00 is a proposed alias for the existing prologue. 01 is a separate jungle expedition. Bind 02 to the current Venetian slot once its new layout passes migration tests. Preserve any other shipped destinations by stable ID and give them the same post-prologue access. Do not create duplicates or silently drop existing maps. Treat the waterfall title, map regions and pins as creative proposals. Existing narrative, pickup counts and saved inventory remain authoritative.
+
+**One step to the map** · Whatever means "where to?" opens the illustrated map itself, with the last region in focus. No list, card or menu comes before it. Its card holds what there is to know and do about a place: resume, travel, start over, relic, suns, best time and the date of the stamp.
 
 **Selector boundary** · This is a destination picker only. Returning here ends or suspends a run at a safe point. Never use a map button to open a local plan or display Kaia inside a sector. Keep all existing destinations, including La Corte Enterrada, in addition to new designs. Match by canonical slot. Marenza retains three suns, the third page, its boss, the trabuco grant and the Aurora. Local map assets stay in the design package.
 
@@ -49,7 +51,10 @@ The atlas lists recommended display strings in English, neutral Latin American S
 | Prologue unfinished | Continue | Restore its checkpoint. Pause can save and quit to title. No destination picker. |
 | First prologue clear | Original ending succeeds | Save completion, rewards and map unlock atomically. Show the results, then arrive at Kaia's house. Focus the prologue pin. |
 | On map | Select a pin or list item | Open its expedition card. Moving focus costs nothing. Confirm the primary action to load. |
-| On map | Close | Stand beside the table at home. |
+| At home | Use the map table, press M, or choose Expedition map while paused | Open the map at once. |
+| In an expedition | Press M, or choose Expedition map while paused (M, View or a tap) | Open the map over the expedition, which stands still behind it. Its own card resumes. Looking changes nothing. |
+| In an expedition, on map | Travel elsewhere, or start over | Confirm, with Back as the first answer. Persist the latest safe checkpoint and all earned items as for a return home, then depart. |
+| On map | Close | Return to where it was opened: the table, the pause menu or the expedition. |
 | Between expeditions | Quit and continue | Return to the house. The map keeps its last focused pin, zoom and filters. |
 | In an expedition | Continue from title | Resume that expedition directly. No repeated flight or progress reset. |
 | In an expedition | Return home | Confirm, persist the latest safe checkpoint and all earned items, then arrive at the house. A canceled prompt changes nothing. |
@@ -67,11 +72,11 @@ Place fictional regions according to biome and existing art direction. Anchor th
 
 **Card order** · Localized title, region, one-sentence teaser, illustration, relic status, independent sun count, explored percentage, best full-clear time, primary action. Use a silhouette for a hidden relic. Derive exploration from unique authored discovery volumes divided by the total in that destination. Count once per stable volume ID, round down, hide the field if no data exists. Missing suns must never erase a clear stamp. Show a dash for missing times. A full timed attempt starts at entry and ends on confirmed completion, excluding menus and loading. Reject partial collection trips as records. Keep the existing timing policy if already established.
 
-**Input** · Mouse click or tap opens the card. Wheel or pinch zooms around focus. Drag pans without triggering travel on release. Arrow keys or D-pad navigate nearby pins with deterministic list fallback. Confirm opens the card, confirm again departs. Cancel closes the card first. Support remapping and visible focus. Keep touch targets at least 48 logical units wide, clear of safe-area insets. Validate the longest Spanish labels at the smallest supported resolution.
+**Input** · Mouse click or tap opens the card. Wheel or pinch zooms around focus. Drag pans without triggering travel on release. Arrow keys or D-pad navigate nearby pins with deterministic list fallback. Confirm opens the card, confirm again departs. Beside the map the card is always open, so a click on its button departs without opening it first. Cancel closes the card first. The key or button of the map closes all of it. Support remapping and visible focus. Keep touch targets at least 48 logical units wide, clear of safe-area insets. Validate the longest Spanish labels at the smallest supported resolution.
 
 ### Flight while loading
 
-1. On confirmation, snapshot the departing slot and start target loading immediately. Every flight leaves from the house in Aethra. A revisit to Aethra gets a brief passport stamp and fade in place. Never fly an artificial loop.
+1. On confirmation, snapshot the departing slot and start target loading immediately. Every flight leaves from the house in Aethra, also when she departs straight from another expedition. A revisit to Aethra gets a brief passport stamp and fade in place. Never fly an artificial loop.
 2. Over roughly 0.3 seconds zoom out to frame the route. Animate a small propeller plane tangent to a curved path for about 1.8 seconds. Reveal red dashes only behind it. Follow gently, wrap the map across the shortest longitude and keep localized names upright.
 3. Near the destination, bank once and straighten. If loading takes longer, hold over the destination with the propeller turning and a localized status. Show real progress only if measured. Never restart the whole flight. On fast loads allow immediate skip. Respect reduced motion with a static itinerary and fade.
 4. Enter only after the destination, collision, checkpoint, camera and player inventory are ready. Stamp arrival and fade in over 0.25 seconds. Skipping suppresses animation only. Consume the input so Kaia cannot jump or fire on arrival. Do not advance timers, AI, oxygen or physics during travel.

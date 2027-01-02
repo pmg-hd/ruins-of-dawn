@@ -97,7 +97,7 @@ impl Options {
 /// `START-END:ACTION[=x,y]` separated by `;`, in frames. E.g. `0-90:mv=0,1;40:jump;60-80:look=0.02,0`.
 /// A button stays held for the whole range; `pressed` only on the first frame.
 #[derive(Debug, Clone, Default)] pub struct Script(Vec<(u32, u32, String, Vec2)>);
-const BUTTONS: [&str; 21] = ["jump", "interact", "grapple", "dodge", "fire", "aim", "melee", "guard", "slide", "sprint", "heal", "walk", "crouch", "lamp", "first", "second", "swap", "pause", "confirm", "back", "none"];
+const BUTTONS: [&str; 22] = ["jump", "interact", "grapple", "dodge", "fire", "aim", "melee", "guard", "slide", "sprint", "heal", "walk", "crouch", "lamp", "first", "second", "swap", "pause", "map", "confirm", "back", "none"];
 impl Script {
     pub fn parse(s: &str) -> Result<Self, String> {
         let mut v = vec![];
@@ -124,7 +124,7 @@ impl Script {
                 "jump" => i.jump = btn, "interact" => i.interact = btn, "grapple" => i.grapple = btn, "dodge" => i.dodge = btn, "fire" => i.fire = btn,
                 "aim" => i.aim = btn, "melee" => i.melee = btn,
                 "guard" => i.guard = btn, "slide" => i.slide = btn, "sprint" => i.sprint = btn, "heal" => i.heal = btn, "walk" => i.walk = btn, "crouch" => i.crouch = btn, "lamp" => i.lamp = btn, "first" => i.first = btn, "second" => i.second = btn, "swap" => i.swap = btn,
-                "pause" => i.pause = btn, "confirm" => i.confirm = btn, "back" => i.back = btn, _ => {}
+                "pause" => i.pause = btn, "map" => i.map = btn, "confirm" => i.confirm = btn, "back" => i.back = btn, _ => {}
             }
         }
         i
@@ -614,7 +614,7 @@ pub fn run(o: Options) -> Result<(), String> {
             g.leave(Some(now()));
             gpu.drop_surface();
             // The results of an expedition are already saved. She goes on at home.
-            let cleared = g.ui.screen == Screen::Levels && g.world.chapter() != Chapter::Home;
+            let cleared = g.ui.screen == Screen::Levels && !g.ui.in_game() && g.world.chapter() != Chapter::Home;
             let here = if cleared { Chapter::Home } else { g.world.chapter() };
             let Some(all) = load_again(&window, &mut events, &mut unfocused, g.ui.settings(), here)? else { break };
             (gpu, r, g) = all;

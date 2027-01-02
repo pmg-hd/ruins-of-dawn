@@ -9,7 +9,6 @@ use serde::{Deserialize, Serialize};
 pub(crate) struct Album {
     pub curios: u16,
     pub bookmark: u8,
-    pub page: u8,
     /// The best flight behind the swallow, and the best round with the painters, splashes included.
     pub flight_ticks: Option<u32>,
     pub paint_ticks: Option<u32>,
@@ -148,7 +147,6 @@ const LABELS: [(&str, &str); 12] = [
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Panel {
-    Table,
     Case(usize),
     Book,
     Sill(usize),
@@ -175,12 +173,11 @@ fn paper(w: f32, h: f32) -> Rect {
     Rect::new(x, h * 0.5 - 289., width, 552.)
 }
 
-fn pair(p: &mut Painter, c: Vec2, text: &str, value: &str, w: f32, bright: bool) {
-    let tone = if bright { GOLD } else { MIST };
+fn pair(p: &mut Painter, c: Vec2, text: &str, value: &str, w: f32) {
     p.text(
         c - vec2(w * 0.5, 0.),
         Align::Left,
-        &sans(19.).color(tone).fit(p.fonts, text, w * 0.592),
+        &sans(19.).color(MIST).fit(p.fonts, text, w * 0.592),
         text,
     );
     p.text(
@@ -285,15 +282,6 @@ impl Ui {
         let r = paper(w, h);
         let mut items = vec![];
         match panel {
-            Panel::Table => {
-                items.push(Item::Browse);
-                if self.settings.run.is_some() && !self.settings.passport.on_map {
-                    items.push(Item::Continue);
-                }
-                if self.settings.passport.unlocked() {
-                    items.push(Item::Levels)
-                }
-            }
             Panel::Case(k) => {
                 items.push(Item::Browse);
                 if self.settings.has_relic(Chapter::ALL[k]) {
@@ -337,11 +325,6 @@ impl Ui {
             (Item::Browse, Panel::Book) => {
                 self.settings.home.bookmark =
                     offset(self.settings.home.bookmark as usize, NOTES.len()) as u8;
-                self.save();
-            }
-            (Item::Browse, Panel::Table) => {
-                self.settings.home.page =
-                    offset(self.settings.home.page as usize, Chapter::ALL.len()) as u8;
                 self.save();
             }
             (Item::Language, Panel::Book) => {
@@ -466,7 +449,7 @@ impl Ui {
         ];
         for (j, (key, val)) in entries.iter().enumerate() {
             let y = -130. + 56. * j as f32;
-            pair(p, c + vec2(0., y), t(key), val, width, false);
+            pair(p, c + vec2(0., y), t(key), val, width);
             p.fading_line(
                 c + vec2(-width * 0.5, y + 27.),
                 c + vec2(width * 0.5, y + 27.),
@@ -517,15 +500,8 @@ impl Ui {
         let idx = match panel {
             Panel::Case(n) | Panel::Sill(n) => n,
             Panel::Book => self.settings.home.bookmark as usize % NOTES.len(),
-            Panel::Table => self.settings.home.page as usize % Chapter::ALL.len(),
         };
         let chapter = Chapter::ALL[idx];
-        let date = self
-            .settings
-            .passport
-            .entries
-            .get(&chapter)
-            .and_then(|e| e.stamp.as_deref());
         let (count, all) = suns(&self.settings, chapter);
         let present = self.settings.has_relic(chapter);
         let (eyebrow, name, desc) = match panel {
@@ -535,18 +511,17 @@ impl Ui {
                 } else {
                     ("home.blank", "home.empty")
                 };
-                ("home.gallery", name, Some(body))
+                ("home.gallery", name, body)
             }
             Panel::Sill(_) => {
                 let (tag, note, clue) = TRINKETS[idx];
                 if self.settings.home.curios & (1 << idx) != 0 {
-                    ("home.curios", tag, Some(note))
+                    ("home.curios", tag, note)
                 } else {
-                    ("home.curios", "home.missing", Some(clue))
+                    ("home.curios", "home.missing", clue)
                 }
             }
-            Panel::Table => ("home.album", chapter.card()[1], None),
-            Panel::Book => ("home.read", NOTES[idx].0, Some(NOTES[idx].1)),
+            Panel::Book => ("home.read", NOTES[idx].0, NOTES[idx].1),
         };
         let small = t(eyebrow).to_uppercase();
         p.text(
@@ -562,50 +537,18 @@ impl Ui {
             &display(33.).color(IVORY).fit(p.fonts, title, w),
             title,
         );
-        if let Some(key) = desc {
-            let start = if matches!(panel, Panel::Case(_)) {
-                180.
-            } else {
-                165.
-            };
-            let mut para =
-                Paragraph::balanced(p.fonts, icons, t(key), sans(21.).color(IVORY), w - 8.);
-            if para.height() > 151. {
-                para = Paragraph::balanced(p.fonts, icons, t(key), sans(18.).color(IVORY), w - 6.);
-            }
-            p.paragraph(pt(start), Align::Center, &para, usize::MAX, icons);
+        let start = if matches!(panel, Panel::Case(_)) {
+            180.
+        } else {
+            165.
+        };
+        let mut para =
+            Paragraph::balanced(p.fonts, icons, t(desc), sans(21.).color(IVORY), w - 8.);
+        if para.height() > 151. {
+            para = Paragraph::balanced(p.fonts, icons, t(desc), sans(18.).color(IVORY), w - 6.);
         }
+        p.paragraph(pt(start), Align::Center, &para, usize::MAX, icons);
         match panel {
-            Panel::Table => {
-                let stamp = date.unwrap_or_else(|| {
-                    if self.settings.run_of(chapter).is_some() {
-                        t("home.open")
-                    } else {
-                        t("home.undated")
-                    }
-                });
-                pair(p, pt(185.), t("home.stamp"), stamp, w, true);
-                pair(
-                    p,
-                    pt(234.),
-                    t("home.suns"),
-                    &format!("{count} / {all}"),
-                    w,
-                    false,
-                );
-                let n = Chapter::ALL
-                    .iter()
-                    .filter(|c| self.settings.has_relic(**c))
-                    .count();
-                pair(
-                    p,
-                    pt(283.),
-                    t("home.pieces"),
-                    &format!("{n} / 12"),
-                    w,
-                    false,
-                );
-            }
             Panel::Book => {
                 let n = idx + 1;
                 let s = format!("{}  {n}  /  {}", t("home.page"), NOTES.len());
@@ -669,7 +612,6 @@ impl Ui {
                             format!("{:02} / {:02}", idx + 1, TRINKETS.len()),
                         ),
                         Panel::Case(_) => ("home.shelf", format!("{:02} / 12", idx + 1)),
-                        Panel::Table => ("home.view", format!("{:02} / 12", idx + 1)),
                     },
                 };
                 let v = row.value_rect();
@@ -697,8 +639,6 @@ impl Ui {
             } else {
                 let label = t(match row.item {
                     Item::Back => "home.close",
-                    Item::Levels => "home.atlas",
-                    Item::Continue => "home.return",
                     _ => row.item.label(),
                 });
                 p.text(

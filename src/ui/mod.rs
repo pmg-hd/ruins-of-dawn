@@ -69,6 +69,8 @@ pub enum UiAction {
     /// Starts a chapter from its beginning, or goes on with the run it has.
     Play { chapter: Chapter, fresh: bool },
     ReturnMap,
+    /// Puts the expedition that is going on away, safely, and departs for another one.
+    Leave { chapter: Chapter, fresh: bool },
     /// Back to the last checkpoint of the run that is going on.
     RestartCheckpoint,
     QuitToTitle,
@@ -362,8 +364,10 @@ impl Ui {
     /// A run is going on, even if a menu covers it.
     pub fn in_game(&self) -> bool {
         match self.screen {
-            Screen::Title | Screen::Ending | Screen::Levels => false,
-            Screen::Options | Screen::Controls | Screen::Credits => self.parent.0 == Screen::Pause,
+            Screen::Title | Screen::Ending => false,
+            Screen::Levels => self.map_over_run(),
+            Screen::Options | Screen::Controls | Screen::Credits =>
+                self.parent.0 == Screen::Pause || self.parent.0 == Screen::Levels && self.map_over_run(),
             _ => true,
         }
     }
@@ -428,7 +432,9 @@ impl Ui {
                 self.hints.update(dt);
             }
         }
-        if self.screen == Screen::Levels {
+        if i.map.pressed && self.screen == Screen::Pause && !self.returning && self.open_map() {
+            ev.push(Event::Sfx(Sfx::UiAccept, Vec3::ZERO));
+        } else if self.screen == Screen::Levels {
             self.atlas_input(i, &view, &mut out, ev);
         } else {
             if self.screen == Screen::Wardrobe {
@@ -528,6 +534,11 @@ impl Ui {
         self.screen == Screen::Pause && self.chapter != Chapter::Home && self.settings.passport.unlocked()
     }
 
+    /// The map waits for the first clear; from then on it is one press away, at home and on the road.
+    fn can_open_map(&self) -> bool {
+        matches!(self.screen, Screen::Play | Screen::Pause) && self.settings.passport.unlocked()
+    }
+
     fn rows(&self, w: f32, h: f32) -> Vec<Row> {
         if self.screen == Screen::Pause && let Some(panel) = self.house.panel {
             return self.home_rows(panel,w,h);
@@ -535,6 +546,7 @@ impl Ui {
         let ctx = Context {
             can_continue: self.settings.run.is_some() || self.settings.passport.on_map,
             can_return_home: self.can_return_home(),
+            can_open_map: self.can_open_map(),
             slots: !self.settings.other_slots.is_empty(),
             returning: self.returning,
             can_exit: !cfg!(target_os = "android"),
@@ -617,13 +629,8 @@ impl Ui {
     fn activate(&mut self, item: Item, view: &View, out: &mut Vec<UiAction>) {
         match item {
             Item::Home if self.screen == Screen::Ending => self.start(UiAction::Home, out),
-            Item::Levels if self.house.panel.is_some() && self.settings.passport.unlocked() => {
-                self.house.panel = None;
-                out.push(UiAction::ReturnMap);
-            }
-            Item::Continue if self.house.panel.is_some() => {
-                self.house.panel = None;
-                self.start(UiAction::Continue,out);
+            Item::Levels => {
+                self.open_map();
             }
             Item::NewGame => {
                 self.stats = None;
@@ -683,6 +690,11 @@ impl Ui {
         self.card = None;
         self.open_page(Screen::Wardrobe);
     }
+    /// Puts the focus on a row of the menu that is open.
+    fn select(&mut self, item: Item) {
+        // Which rows there are does not depend on the size of the screen.
+        self.menu.selected = self.rows(1280.0, 720.0).iter().position(|r| r.item == item).unwrap_or(0);
+    }
     fn open_page(&mut self, page: Screen) {
         self.parent = (self.screen, self.menu.selected);
         self.screen = page;
@@ -699,7 +711,7 @@ impl Ui {
             Screen::Pause if self.returning => {
                 self.returning = false;
                 self.menu.open();
-                self.menu.selected = 2;
+                self.select(Item::ReturnMap);
             }
             Screen::Pause => {
                 self.screen = Screen::Play;

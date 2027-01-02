@@ -555,9 +555,12 @@ mod tests {
         assert_eq!(s.home, Default::default());
         assert_eq!(s.visit().suns[0], 0b10001);
         let run = s.run.clone();
+        // Older albums also kept the page of a list that no longer exists.
+        let mut old = Settings { session_only: true, ..Default::default() };
+        old.merge_json(r#"{"home":{"curios":5,"page":11,"bookmark":2}}"#);
+        assert_eq!((old.home.curios, old.home.bookmark), (5, 2));
         s.home.curios = 0b101011;
         s.home.bookmark = 2;
-        s.home.page = 11;
         s.home.flight_ticks = Some(1452);
         s.home.targets = 4;
         s.home.punches = 94;

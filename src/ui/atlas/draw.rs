@@ -208,11 +208,13 @@ impl Ui {
         let edge = l.tools[4].min.x - 12.;
         p.text(vec2(edge,y),Align::Right,&sans(16.5).color(GOLD),&zoom);
         if icons.device != Device::Touch {
-            let primary = if a.card { "ui.footer" } else { "ui.map_select" };
+            // Only a card that is still folded has details to open.
+            let open = a.card || !l.compact;
+            let primary = if open { "ui.footer" } else { "ui.map_select" };
             for (action, text) in
                 [(Action::NextTab, t("ui.map_tools")), (Action::Confirm, t(primary)), (Action::Back, t("ui.back"))]
             {
-                if a.card && action == Action::Confirm {
+                if open && action == Action::Confirm {
                     let hint = Paragraph::new(p.fonts, icons, text, sans(17.0).color(MIST), 420.0);
                     p.paragraph(vec2(x, y - hint.height() * 0.5), Align::Left, &hint, usize::MAX, icons);
                     break;
@@ -225,12 +227,34 @@ impl Ui {
                 x += p.fonts.width(&style, text) + 24.0;
             }
         } else if !a.card {
-            let name = format!("{}  ·  {}", d.text("title"), t(d.status(s)));
+            let now = if d.chapter.is_some() && d.chapter == self.here() { "ui.here" } else { d.status(s) };
+            let name = format!("{}  ·  {}", d.text("title"), t(now));
             let style = sans(20.0).color(GOLD_BRIGHT).fit(p.fonts, &name, edge - x - 72.0);
             p.text(vec2(x, y), Align::Left, &style, &name);
         }
         if a.journal {
             self.draw_journal_page(p, icons, l.area, d);
+        }
+        if let Some((to, _)) = a.leaving {
+            p.rect(Rect::new(0.0, 0.0, w, h), ABYSS.with_w(0.8));
+            let c = l.area.center();
+            screens::panel(p, Rect::centered(c, 640.0, 284.0));
+            let question = if Some(to) == self.here() {
+                t("ui.confirm_restart").to_owned()
+            } else {
+                let key = if s.session_only { "ui.playtest.leave" } else { "ui.confirm_leave" };
+                tf(key, &[("place", &destination(to).text("region"))])
+            };
+            paragraph(p, icons, Rect::centered(c - Vec2::Y * 56.0, 570.0, 128.0), &question, sans(22.0).color(IVORY));
+            for (r, hit) in leave_buttons(l.area) {
+                let go = hit == Hit::Go;
+                let key = match go {
+                    false => "ui.back",
+                    true if Some(to) == self.here() => "ui.start_over",
+                    true => "ui.travel",
+                };
+                furniture::action(p, r, t(key), a.yes == go, a.hover == Some(hit));
+            }
         }
         if a.save_error || a.failed.is_some() {
             p.rect(Rect::new(0.0, 0.0, w, h), ABYSS.with_w(0.93));
@@ -339,10 +363,14 @@ impl Ui {
             }
         }
         let status = if compact { vec2(r.max.x - 135.0, y + 73.0) } else { pos(439.0) };
-        let status_text = if clear && resume {
-            format!("{} · {}", t("ui.cleared"), t("ui.active"))
-        } else {
-            t(d.status(s)).to_owned()
+        let now = if d.chapter.is_some() && d.chapter == self.here() { "ui.here" } else { "ui.active" };
+        let stamp = d.chapter.and_then(|c| s.passport.entries.get(&c)).and_then(|e| e.stamp.as_deref());
+        let status_text = match stamp {
+            Some(_) if resume => format!("{} · {}", t("ui.cleared"), t(now)),
+            // The same date as on the stamp in the journal.
+            Some(date) if !date.is_empty() => format!("{} · {date}", t("ui.cleared")),
+            _ if resume => t(now).to_owned(),
+            _ => t(d.status(s)).to_owned(),
         };
         label(
             p,
@@ -354,8 +382,6 @@ impl Ui {
         let primary = l.button(r, false);
         let key = if !playable {
             "ui.unavailable"
-        } else if !a.card {
-            "ui.map_select"
         } else if resume {
             "ui.resume"
         } else if clear {
@@ -365,7 +391,7 @@ impl Ui {
         };
         if playable {
             furniture::action(p, primary, t(key), a.card && !a.restart, a.hover == Some(Hit::Primary));
-            if a.card && resume {
+            if resume {
                 furniture::action(
                     p,
                     l.button(r, true),
@@ -378,7 +404,7 @@ impl Ui {
             p.rounded(primary.grow(-2.0), 4.0, |_| GREY);
             label(p, primary.center(), sans(18.0), t("ui.travel"), 210.0);
         }
-        if !compact && !(a.card && resume) {
+        if !compact && !resume {
             furniture::flourish(p, pos(537.), 208., dark);
         }
     }
@@ -487,6 +513,11 @@ pub(super) fn journal_buttons(area: Rect) -> [(Rect, Hit); 4] {
         (Rect::centered(c - Vec2::X * 427., 54., 58.), Hit::Leaf(-1)),
         (Rect::centered(c + Vec2::X * 427., 54., 58.), Hit::Leaf(1)),
     ]
+}
+/// Staying comes first, as in the pause menu.
+pub(super) fn leave_buttons(area: Rect) -> [(Rect, Hit); 2] {
+    let at = area.center() + Vec2::Y * 74.0;
+    [(-1.0, Hit::Stay), (1.0, Hit::Go)].map(|(side, hit)| (Rect::centered(at + Vec2::X * side * 140.0, 260.0, 52.0), hit))
 }
 pub(super) fn error_buttons(area: Rect) -> (Rect, Rect) {
     let at = area.center() + vec2(0.0, 50.0);

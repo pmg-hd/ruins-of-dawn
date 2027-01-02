@@ -7,6 +7,7 @@ use crate::{
 };
 
 enum Activity {
+    Map,
     View(Panel),
     Wardrobe,
     Door,
@@ -20,7 +21,7 @@ enum Activity {
 impl Activity {
     fn prompt(&self, back: bool) -> &'static str {
         match *self {
-            Self::View(Panel::Table) => "home.table",
+            Self::Map => "home.table",
             Self::View(Panel::Book) => "home.book",
             Self::View(Panel::Sill(_)) => "home.looksill",
             Self::View(Panel::Case(_)) => "home.case",
@@ -67,7 +68,7 @@ impl Game {
             return Some(Activity::Wardrobe);
         }
         if p.length() < 2.67 {
-            return Some(Activity::View(Panel::Table));
+            return Some(Activity::Map);
         }
         if p.distance(BOOK) < 2.071 {
             return Some(Activity::View(Panel::Book));
@@ -314,6 +315,13 @@ impl Game {
                         self.back_to_bell();
                         self.ui.note_at_home("home.stopped")
                     }
+                    Activity::Map => {
+                        if self.ui.open_map() {
+                            ev.push(Event::Sfx(Sfx::UiAccept, p));
+                        } else {
+                            self.ui.note_at_home("home.none");
+                        }
+                    }
                     Activity::View(panel) => {
                         self.ui.visit_panel(panel);
                         ev.push(Event::Sfx(Sfx::UiAccept, p));
@@ -351,10 +359,6 @@ impl Game {
                 let side = q.z.signum();
                 let focus = q + vec3(-0.757 * side, 1.512, 0.);
                 (focus, focus + vec3(0., 0.227, -side * 2.476), 0.841)
-            }
-            Panel::Table => {
-                let p = vec3(-1.019, 0.731, 0.);
-                (p, p + vec3(0., 3.936, -1.928), 0.816)
             }
             Panel::Book => {
                 let p = BOOK + vec3(0.769, 1.078, 0.);
@@ -591,12 +595,48 @@ pub(super) mod tests {
         g.update(STEP, &press(|i| &mut i.back), &mut audio);
         assert_eq!(g.ui.screen, Screen::Play);
 
+        // One press at the table and the map is open. Closing it leaves her there.
+        g.player.respawn(vec3(0., 0., -2.036), 0.);
+        for _ in 0..30 {
+            g.update(STEP + 1e-6, &Input::default(), &mut audio);
+        }
+        assert_eq!(g.player.prompt, Some("home.table"));
+        g.update(STEP + 1e-6, &press(|i| &mut i.interact), &mut audio);
+        assert_eq!((g.ui.screen, g.ui.settings().passport.focus.as_str()), (Screen::Levels, "00"));
+        g.update(STEP, &press(|i| &mut i.back), &mut audio);
+        assert_eq!(g.ui.screen, Screen::Play);
+        // So does the key of the map, from anywhere.
+        for _ in 0..2 {
+            g.update(STEP, &press(|i| &mut i.map), &mut audio);
+            assert_eq!(g.ui.screen, Screen::Levels);
+            g.update(STEP, &press(|i| &mut i.map), &mut audio);
+            assert_eq!(g.ui.screen, Screen::Play);
+        }
+
         // A short absence at the map does not outlive the next departure.
-        g.ui_action(UiAction::ReturnMap, &mut audio, &mut req);
+        assert!(g.ui.open_map());
         g.leave(Some(4200));
         assert!(g.ui.settings().recent_home(4201));
         level.ui.adopt(g.ui.settings().clone());
         level.arrive(Trip::Expedition { run: Box::new(level.ui.settings().departure(Chapter::Prologue, true).unwrap()), fresh: true });
+        // Looking at the map in the middle of an expedition is part of it: nothing is lost if the game ends there.
+        level.ui.screen = Screen::Pause;
+        level.update(STEP, &press(|i| &mut i.map), &mut audio);
+        assert!(level.ui.screen == Screen::Levels && level.ui.in_game());
+        level.stats.seconds = 12.;
+        level.checkpoint = 1;
+        level.leave(Some(4250));
+        let kept = level.ui.saved_run().unwrap().clone();
+        assert_eq!((kept.checkpoint, kept.stats.seconds, kept.left), (1, 12., Some(4250)));
+        assert!(!level.ui.settings().passport.on_map);
+        // From there she goes straight on to another region, with this one put away.
+        req.clear();
+        level.ui_action(UiAction::Leave { chapter: Chapter::Court, fresh: true }, &mut audio, &mut req);
+        assert_eq!(req, [Request::Travel(Chapter::Court)]);
+        assert!(matches!(level.trip.take(), Some(Trip::Expedition { run, fresh: true }) if run.chapter == Chapter::Court && run.checkpoint == 0));
+        let s = level.ui.settings().clone();
+        assert!(s.passport.on_map && s.passport.focus == "court" && s.departure(Chapter::Prologue, false).unwrap().checkpoint == 1);
+        level.arrive(Trip::Expedition { run: Box::new(s.departure(Chapter::Prologue, true).unwrap()), fresh: true });
         level.leave(Some(4300));
         assert!(!level.ui.settings().recent_home(4301));
         assert_eq!(level.ui.settings().first_chapter(4301), Chapter::Prologue);
@@ -610,7 +650,7 @@ pub(super) mod tests {
         // Both are told only once.
         g.arrive(Trip::Home);
         assert!(g.ui.house.note.is_none());
-        g.ui_action(UiAction::ReturnMap, &mut audio, &mut req);
+        assert!(g.ui.open_map());
         assert_eq!(g.ui.screen, Screen::Levels);
         req.clear();
         g.ui_action(UiAction::Play { chapter: Chapter::Prologue, fresh: true }, &mut audio, &mut req);
