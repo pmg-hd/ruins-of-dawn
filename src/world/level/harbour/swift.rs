@@ -1,6 +1,7 @@
 //! The swift is the moving counterweight on the ringer's cable. Each
 //! chimney releases one more length. The little bird stays where it landed,
-//! so a fall or a save never turns this lesson into a race.
+//! so a fall or a save never turns this lesson into a race, and
+//! whoever is quicker than the bird need not come back for it.
 use super::super::{craft::fixtures::*, shapes::Buf};
 use super::*;
 use Flag::*;
@@ -35,13 +36,12 @@ pub(super) enum Part {
 #[derive(Clone, Debug, Default)]
 pub(super) struct Flight {
     leg: f32,
-    held: f32,
-    previous: Vec3,
+    held: bool,
 }
 impl Flight {
     pub fn reset(&mut self, f: &BTreeSet<Flag>) {
         self.leg = step(f) as f32;
-        self.held = 0.;
+        self.held = false;
     }
     pub fn tick(&mut self, p: Vec3, f: &mut BTreeSet<Flag>, ev: &mut Vec<Event>, dt: f32) -> bool {
         let i = step(f);
@@ -49,18 +49,13 @@ impl Flight {
         if i == 3 || !f.contains(&SailRaised) {
             return false;
         }
-        let stride = p.distance(self.previous);
-        self.previous = p;
-        let d = p - REST[i];
-        if stride > dt * 0.769 || d.y.abs() > 0.135 || d.x * d.x + d.z * d.z > 0.847 {
-            self.held = 0.;
+        // Her weight on the plate is enough, at a run too. It stays pressed until the swift has arrived.
+        let d = (p - REST[i]).abs();
+        self.held |= d.y < 0.135 && d.x.max(d.z) < 1.1;
+        if !self.held || self.leg < i as f32 - 0.09 {
             return false;
         }
-        self.held += dt;
-        if self.held < 0.174 || self.leg < i as f32 - 0.09 {
-            return false;
-        }
-        self.held = 0.;
+        self.held = false;
         f.insert(RELEASE[i]);
         ev.push(Event::Sfx(Sfx::Bell, p));
         if i == 2 {

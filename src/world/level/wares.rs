@@ -1,5 +1,5 @@
 //! Things that break: pots, crates, baskets, barrels, plants, lanterns. Each is modelled once per variant, whole and in the pieces it
-//! falls into; `world::breakables` does the rest.
+//! falls into; `world::breakables` does the rest. `loose.rs` makes the ones that only move in the same way.
 use super::{
     build::{Builder, Mat, Model, buf},
     shapes::{Buf, Frame3},
@@ -35,6 +35,37 @@ pub enum Ware {
     /// For `Builder::hang`: a painted gourd and a paper lantern. They come down when they are hit.
     Gourd,
     Lantern(u8),
+    // ---------- Loose things, see `loose.rs`. Jars, urns, baskets, barrels and lanterns can be loose as well. ----------
+    /// Pail with a handle, of wood or of bronze.
+    Bucket(u8),
+    Stool(u8),
+    Chair(u8),
+    /// Small box that one hand can carry.
+    Box(u8),
+    /// Painted ball.
+    Ball(u8),
+    Melon(u8),
+    /// The gourd, standing on the floor.
+    Calabash,
+    /// Two boards and an oar, to lean on a wall.
+    Plank(u8),
+    Skull,
+    Bone,
+    Helmet(u8),
+    /// Round shield and bronze cog, each on its edge.
+    Shield(u8),
+    Cog(u8),
+    /// Copper pot.
+    Pan,
+    Sack(u8),
+    /// For `Builder::swing`: a small bell, and the board of a shop with a jar, a fish or the sun.
+    Bell,
+    Sign(u8),
+    /// Trunk, head and limbs of `Builder::dummy`.
+    Doll(u8),
+    /// So many decimetres of chain and of rope.
+    Chain(u8),
+    Rope(u8),
 }
 
 /// What it does when it breaks.
@@ -44,6 +75,8 @@ pub enum Stuff {
     Wood,
     Wicker,
     Paper,
+    /// Flesh of a fruit.
+    Pulp,
 }
 
 /// One piece of something broken, around its own centre.
@@ -67,6 +100,8 @@ pub struct Make {
     pub pieces: Vec<Piece>,
     /// Half the size of what collides, which stands on the floor (or hangs from its top).
     pub half: Vec3,
+    /// How it moves if it is placed loose.
+    pub body: Option<super::loose::Body>,
 }
 
 /// Every variant that a level uses.
@@ -81,7 +116,7 @@ impl Wares {
         self.models.push(m);
         self.models.len() - 1
     }
-    fn make(&mut self, w: Ware) -> Make {
+    pub(super) fn make(&mut self, w: Ware) -> Make {
         if let Some(m) = self.makes.get(&w) {
             return m.clone();
         }
@@ -111,7 +146,7 @@ impl Wares {
             pieces.push(Piece { model: self.add(own), at, flat, low, round });
         }
         join(&mut whole);
-        let make = Make { stuff: draft.stuff, model: self.add(whole), pieces, half: draft.half };
+        let make = Make { stuff: draft.stuff, model: self.add(whole), pieces, half: draft.half, body: super::loose::body(w) };
         self.makes.insert(w, make.clone());
         make
     }
@@ -169,18 +204,18 @@ impl Builder {
 
 // ---------- Models ----------
 
-struct Draft {
-    stuff: Stuff,
+pub(super) struct Draft {
+    pub stuff: Stuff,
     /// Only there while it is whole.
-    core: Model,
-    pieces: Vec<Part>,
-    half: Vec3,
+    pub core: Model,
+    pub pieces: Vec<Part>,
+    pub half: Vec3,
 }
-struct Part {
-    model: Model,
-    round: bool,
+pub(super) struct Part {
+    pub model: Model,
+    pub round: bool,
     /// Belongs to the whole thing as it is. Shards do not: the skin they were broken from is in `core`.
-    shown: bool,
+    pub shown: bool,
 }
 impl From<Model> for Part {
     fn from(model: Model) -> Self {
@@ -188,14 +223,14 @@ impl From<Model> for Part {
     }
 }
 /// The shards of a skin.
-fn shards(mat: Mat, g: &Buf, parts: usize, thick: f32, raw: Vec3) -> Vec<Part> {
+pub(super) fn shards(mat: Mat, g: &Buf, parts: usize, thick: f32, raw: Vec3) -> Vec<Part> {
     fracture(g, parts, thick, raw).into_iter().map(|g| Part { model: one(mat, g), round: false, shown: false }).collect()
 }
-fn rolling(model: Model) -> Part {
+pub(super) fn rolling(model: Model) -> Part {
     Part { model, round: true, shown: true }
 }
 
-fn bounds(m: &Model) -> (Vec3, Vec3) {
+pub(super) fn bounds(m: &Model) -> (Vec3, Vec3) {
     m.values().flat_map(|g| &g.verts).map(|v| Vec3::from(v.pos)).fold((Vec3::MAX, Vec3::MIN), |(lo, hi), p| (lo.min(p), hi.max(p)))
 }
 
@@ -224,17 +259,17 @@ fn thinnest(m: &Model) -> (Vec3, [f32; 2]) {
     (d, [(-lo).max(0.004), hi.max(0.004)])
 }
 
-const TERRACOTTA: Vec3 = vec3(0.80, 0.47, 0.32);
-const UMBER: Vec3 = vec3(0.62, 0.34, 0.24);
-const CREAM: Vec3 = vec3(0.95, 0.88, 0.74);
-const INDIGO: Vec3 = vec3(0.19, 0.27, 0.44);
-const OXBLOOD: Vec3 = vec3(0.56, 0.19, 0.17);
-const TEAL: Vec3 = vec3(0.20, 0.50, 0.50);
-const OCHRE: Vec3 = vec3(0.89, 0.64, 0.28);
-const SOOT: Vec3 = vec3(0.25, 0.19, 0.19);
-const IRON: Vec3 = vec3(0.31, 0.31, 0.36);
-const PLANK: Vec3 = vec3(0.80, 0.57, 0.37);
-const STRAW: Vec3 = vec3(0.86, 0.66, 0.38);
+pub(super) const TERRACOTTA: Vec3 = vec3(0.80, 0.47, 0.32);
+pub(super) const UMBER: Vec3 = vec3(0.62, 0.34, 0.24);
+pub(super) const CREAM: Vec3 = vec3(0.95, 0.88, 0.74);
+pub(super) const INDIGO: Vec3 = vec3(0.19, 0.27, 0.44);
+pub(super) const OXBLOOD: Vec3 = vec3(0.56, 0.19, 0.17);
+pub(super) const TEAL: Vec3 = vec3(0.20, 0.50, 0.50);
+pub(super) const OCHRE: Vec3 = vec3(0.89, 0.64, 0.28);
+pub(super) const SOOT: Vec3 = vec3(0.25, 0.19, 0.19);
+pub(super) const IRON: Vec3 = vec3(0.31, 0.31, 0.36);
+pub(super) const PLANK: Vec3 = vec3(0.80, 0.57, 0.37);
+pub(super) const STRAW: Vec3 = vec3(0.86, 0.66, 0.38);
 
 /// How a stretch of a pot is painted.
 #[derive(Clone, Copy)]
@@ -506,7 +541,19 @@ fn draft(w: Ware) -> Draft {
         Ware::Tiles => tiles(),
         Ware::Gourd => gourd(),
         Ware::Lantern(v) => lantern(pick(v, 3)),
+        Ware::Calabash => calabash(),
+        _ => super::loose::draft(w),
     }
+}
+
+/// Outline of what comes from the wheel, from the foot up.
+pub(super) fn outline(w: Ware) -> Option<&'static [(f32, f32)]> {
+    Some(match w {
+        Ware::Jar(v) => JARS[v as usize % JARS.len()].line,
+        Ware::Urn(v) => URNS[v as usize % URNS.len()].line,
+        Ware::Calabash => GOURD.line,
+        _ => return None,
+    })
 }
 
 fn pottery(pot: &Pot, parts: usize, thick: f32, more: impl FnOnce(&mut Buf)) -> Draft {
@@ -520,7 +567,7 @@ fn pottery(pot: &Pot, parts: usize, thick: f32, more: impl FnOnce(&mut Buf)) -> 
     Draft { stuff: Stuff::Clay, core: one(Mat::Ware, g), pieces, half: vec3(widest * 0.88, h * 0.5, widest * 0.88) }
 }
 
-fn one(mat: Mat, g: Buf) -> Model {
+pub(super) fn one(mat: Mat, g: Buf) -> Model {
     Model::from([(mat, g)])
 }
 
@@ -564,7 +611,7 @@ fn fracture(g: &Buf, parts: usize, thick: f32, raw: Vec3) -> Vec<Buf> {
 }
 
 /// Gives a skin an inside and edges.
-fn thicken(g: &mut Buf, thick: f32, raw: Vec3) {
+pub(super) fn thicken(g: &mut Buf, thick: f32, raw: Vec3) {
     let (verts, idx) = (g.verts.clone(), g.idx.clone());
     let base = verts.len() as u32;
     let inner = |v: &Vertex| Vec3::from(v.pos) - Vec3::from(v.normal) * thick;
@@ -588,13 +635,13 @@ fn thicken(g: &mut Buf, thick: f32, raw: Vec3) {
         let (pa, pb) = (Vec3::from(va.pos), Vec3::from(vb.pos));
         let n = (pb - pa).cross(Vec3::from(va.normal)).normalize_or(Vec3::Y);
         let q = [pa, pb, inner(&vb), inner(&va)].map(|p| g.vert(p, n, [0.0; 2], raw * 1.25, 0.0));
-        g.tri(q[0], q[1], q[2]);
-        g.tri(q[0], q[2], q[3]);
+        g.tri(q[0], q[2], q[1]);
+        g.tri(q[0], q[3], q[2]);
     }
 }
 
 /// A board of its own shade, slightly out of true.
-fn board(g: &mut Buf, at: Vec3, half: Vec3, seed: i32, tone: Vec3) {
+pub(super) fn board(g: &mut Buf, at: Vec3, half: Vec3, seed: i32, tone: Vec3) {
     let h = |s: i32| hash(seed, s, 211) - 0.5;
     g.tint = tone * (0.94 + 0.16 * h(1)) * vec3(1.0, 1.0 + 0.05 * h(2), 1.0 + 0.09 * h(3));
     let rot = Quat::from_euler(glam::EulerRot::XYZ, h(4) * 0.02, h(5) * 0.02, h(6) * 0.02);
@@ -605,14 +652,14 @@ fn board(g: &mut Buf, at: Vec3, half: Vec3, seed: i32, tone: Vec3) {
 }
 
 /// Lets the fibres of the vertices from `first` on run along an axis. The shader finds them by `uv.x`, which is never this large in clay.
-fn grain(g: &mut Buf, first: usize, axis: usize, seed: i32) {
+pub(super) fn grain(g: &mut Buf, first: usize, axis: usize, seed: i32) {
     let own = 8.0 + 40.0 * hash(seed, axis as i32, 223);
     for v in &mut g.verts[first..] {
         v.uv = [own + v.pos[(axis + 1) % 3] + v.pos[(axis + 2) % 3], own + v.pos[axis]];
     }
 }
 
-fn nail(m: &mut Model, at: Vec3, out: Vec3) {
+pub(super) fn nail(m: &mut Model, at: Vec3, out: Vec3) {
     let g = buf(m, Mat::Ware);
     g.tint = IRON;
     g.lathe(Frame3 { at, rot: Quat::from_rotation_arc(Vec3::Y, out) }, &[(0.017, 0.0), (0.013, 0.008), (0.0, 0.011)], 6, true);
@@ -771,7 +818,7 @@ fn barrel(v: usize) -> Draft {
 }
 
 /// Ball with a dimple and a stalk.
-fn fruit(at: Vec3, r: f32, tall: f32, c: Vec3, lean: f32) -> Model {
+pub(super) fn fruit(at: Vec3, r: f32, tall: f32, c: Vec3, lean: f32) -> Model {
     let mut m = Model::new();
     let g = buf(&mut m, Mat::Ware);
     let f = Frame3 { at, rot: Quat::from_euler(glam::EulerRot::YXZ, lean * 9.0, lean, lean * 0.7) };
@@ -993,6 +1040,9 @@ static GOURD: Pot = Pot {
 };
 
 fn gourd() -> Draft {
+    hung(calabash(), 0.50)
+}
+fn calabash() -> Draft {
     let mut d = pottery(&GOURD, 8, 0.009, |_| {});
     // Seeds.
     for k in 0..6 {
@@ -1000,7 +1050,7 @@ fn gourd() -> Draft {
         d.pieces.push(Part { shown: false, ..rolling(fruit(vec3(a.sin() * 0.05, 0.1 + 0.02 * k as f32, a.cos() * 0.05), 0.02, 1.3, CREAM, 0.3)) });
     }
     d.half = vec3(0.14, 0.25, 0.14);
-    hung(d, 0.50)
+    d
 }
 
 /// Lantern of oiled paper over hoops of cane.

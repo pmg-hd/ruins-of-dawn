@@ -73,6 +73,8 @@ impl Controls {
 #[derive(Clone, Copy, Debug)]
 pub enum Command {
     Play(Sfx, Vec3),
+    /// The same with a loudness and a speed of its own.
+    Knock(Sfx, Vec3, f32, f32),
     Say(Line, Vec3),
     /// Restarts from silence after the app returns to the foreground.
     FadeIn,
@@ -161,7 +163,8 @@ impl Engine {
         [self.shots.ears.pos, self.shots.ears.right] = self.controls.ears();
         while let Ok(c) = self.commands.try_recv() {
             match c {
-                Command::Play(s, at) => self.shots.play(&self.bank, Cue::Game(s), at),
+                Command::Play(s, at) => self.shots.play(&self.bank, Cue::Game(s), at, 1.0, 1.0),
+                Command::Knock(s, at, gain, rate) => self.shots.play(&self.bank, Cue::Game(s), at, gain, rate),
                 Command::Say(line, at) => self.shots.say(line, at),
                 Command::FadeIn => self.fade = 0.0,
             }
