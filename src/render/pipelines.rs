@@ -287,7 +287,7 @@ impl Pipelines {
         };
         let Layouts { globals, globals_depth, material, skin, post, ui, ui_texture } = layouts;
         Self {
-            mesh_module: shader!(d, "common", "lighting", "mesh", "water"),
+            mesh_module: shader!(d, "common", "lighting", "cloth", "mesh", "water"),
             sky_module: shader!(d, "common", "sky"),
             particle_module: shader!(d, "common", "lighting", "particles"),
             shafts_module: shader!(d, "common", "lighting", "shafts"),

@@ -50,6 +50,8 @@ pub struct Scene {
     plants: Vec<[MeshId; 2]>,
     pub(super) reeds: Vec<[MeshId; 2]>,
     models: Vec<MeshId>,
+    pub(in crate::world) wares: Vec<MeshId>,
+    pub(in crate::world) trinkets: Vec<MeshId>,
     props: Props,
 }
 
@@ -90,6 +92,8 @@ impl Scene {
         let reeds: Vec<[MeshId; 2]> = reed_models().iter().map(|[near, far]| [add(near), add(far)]).collect();
         let coarse: Vec<MeshId> = coarse_lawns().iter().map(&mut add).collect();
         let models: Vec<_> = std::mem::take(&mut level.models).iter().map(&mut add).collect();
+        let wares: Vec<_> = std::mem::take(&mut level.wares.models).iter().map(&mut add).collect();
+        let trinkets: Vec<_> = std::mem::take(&mut level.trinkets.models).iter().map(&mut add).collect();
         let props = Props {
             gem: add(&props::gem()),
             medkit: add(&props::medkit()),
@@ -113,8 +117,8 @@ impl Scene {
         reeds.iter().for_each(|[near, far]| r.set_sparse(*near, *far, 15.0));
         plants.iter().zip(coarse).for_each(|([_, far], coarse)| r.set_coarse(*far, coarse, 30.0));
         // Gates and platforms.
-        r.mark_furniture(models.iter().copied());
-        Self { pieces, lawns: std::mem::take(&mut level.lawns), plants, reeds, models, props }
+        r.mark_furniture(models.iter().chain(&wares).chain(&trinkets).copied());
+        Self { pieces, lawns: std::mem::take(&mut level.lawns), plants, reeds, models, wares, trinkets, props }
     }
 }
 
@@ -125,7 +129,7 @@ fn rooms(level: &Level) -> Vec<Room<'_>> {
         let near = move |c: &&Chunk| if inside { !matches!(c.area, Area::Shell | Area::Vista) } else { !c.area.indoors() && c.area != Area::Vista };
         let density = |m: Mat| match m {
             Mat::Shaft | Mat::Mist | Mat::Water | Mat::Streak | Mat::Fall | Mat::Glow => 0.0,
-            Mat::Leaf | Mat::Vine | Mat::Grass => 0.4,
+            Mat::Leaf | Mat::Vine | Mat::Grass | Mat::Sail => 0.4,
             _ => 1.0,
         };
         let parts = level.chunks.iter().filter(near).flat_map(|c| &c.model);
@@ -147,7 +151,8 @@ fn rooms(level: &Level) -> Vec<Room<'_>> {
     };
     match level.chapter {
         Chapter::Orrery => return super::orrery::rooms(room),
-        Chapter::Roots | Chapter::Basalt | Chapter::Lagoon | Chapter::Keep | Chapter::Mine | Chapter::Canopy | Chapter::Pass => return level.checkpoints.iter().map(|c| room(false, c.pos - vec3(19.,6.,19.), c.pos + vec3(19.,23.,19.))).collect(),
+        Chapter::Roots => return super::roots::rooms(room),
+        Chapter::Basalt | Chapter::Lagoon | Chapter::Keep | Chapter::Mine | Chapter::Canopy | Chapter::Pass => return level.checkpoints.iter().map(|c| room(false, c.pos - vec3(19.,6.,19.), c.pos + vec3(19.,23.,19.))).collect(),
         Chapter::Necropolis => return super::necropolis::rooms(room),
         Chapter::Court => return super::court::rooms(room),
         Chapter::Home => return super::home::rooms(room),
@@ -285,6 +290,8 @@ impl World {
         self.paint_items(f, &near);
         self.paint_lights(f);
         self.paint_air(f, &near);
+        self.wreck.draw(f, &self.level, &self.scene, &self.dangle, &near);
+        self.dangle.draw(f, &self.level, &self.scene, &near);
     }
 
     fn paint_lawns(&self, f: &mut Frame, seen: &impl Fn(Area, Vec3, f32) -> bool, cone: &Cone) {
@@ -349,7 +356,7 @@ impl World {
             }) {
                 let change = if self.level.well.is_some_and(|(id,_)| id == i) {
                     super::roots::water_offset(self.state.well_time)
-                } else { 0. };
+                } else { self.level.wards.as_ref().map_or(0., |w| w.swell(&self.state.city, i)) };
                 f.waterline = Some((b.hi.y, b.hi.y + change, vec4(b.lo.x,b.lo.z,b.hi.x,b.hi.z)));
             }
         }
@@ -532,7 +539,7 @@ impl World {
         if self.level.chapter==Chapter::Necropolis { self.state.scales.wake(f); }
         if let Some(wards) = &self.level.wards {
             self.state.city.air(f, &self.state.flags);
-            wards.flow(self.state.well_time, t, |id, xf, w| {
+            wards.flow(&self.state.city, t, &self.state.flags, |id, xf, w| {
                 if near(w.top, 90.) {
                     f.draws.push(Draw::new(self.scene.models[id], xf));
                     spray(&mut f.particles, &w, t, eye);

@@ -535,6 +535,7 @@ impl Game {
         self.player.agility.configure(self.ui.settings().sprint);
         let calm = !self.enemies.in_combat();
         self.combat.marks = if calm { self.world.shot_marks() } else { vec![] };
+        self.combat.loose = if calm { self.world.breakables_near(self.player.pos, 18.0) } else { vec![] };
         let view = (self.cam.cam.target - self.cam.cam.eye).normalize_or(Vec3::Z);
         let free = calm && self.player.grapple_at.is_none() && self.player.on_ground();
         self.combat.hook = if free { self.world.hook_mark(self.player.chest(), self.cam.cam.eye, view, &self.ph) } else { None };
@@ -576,6 +577,9 @@ impl Game {
             let before = self.player.hp;
             self.combat.receive(&mut self.player, &mut self.enemies, amount, from, melee, ev);
             if self.player.hp < before { self.hurt = 1.0 }
+        }
+        for (kind, at) in self.world.smash(self.player.rush(), |at, half| self.combat.contact(at, half), &mut self.ph, ev) {
+            self.enemies.leave(kind, at);
         }
         self.world.hear(ev);
         self.notice_grass(ev);
@@ -686,6 +690,10 @@ impl Game {
         let (camera, roll) = self.cam.picture();
         let mut f = Frame { time: self.time, camera, env: self.world.env, player_pos: self.player.pos, ..Default::default() };
         self.world.direct_view(&mut f.camera, self.ui.settings().reduced_motion);
+        if self.world.chapter() == Chapter::Roots && f.camera.eye.distance(camera.eye) > 3.0 {
+            // A view from elsewhere has the light of that place, even while she stands in a cave.
+            f.env = crate::world::level::sky::environment(Chapter::Roots, f.camera.eye);
+        }
         // Nobody holds the camera of a cutaway.
         f.roll = roll * (1.0 - f.camera.eye.distance(camera.eye) * 2.0).max(0.0);
         if self.player.state == MoveState::Swim {

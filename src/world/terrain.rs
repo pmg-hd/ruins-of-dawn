@@ -1014,8 +1014,12 @@ impl Waterfall {
 pub fn waterfall(b: &mut Builder, top: Vec3, out: Vec3, width: f32, drop: f32, reach: f32) {
     let w = Waterfall { top, out, width, drop, reach };
     b.level.waterfalls.push(w);
+    fall_sheet(b.buf(Mat::Fall, top), &w);
+}
+/// The sheet of a waterfall alone, for one that does not always run.
+pub fn fall_sheet(g: &mut Buf, w: &Waterfall) {
+    let Waterfall { out, width, drop, .. } = *w;
     let side = Vec3::Y.cross(out);
-    let g = b.buf(Mat::Fall, top);
     const ROWS: usize = 18;
     const COLS: usize = 10;
     let base = g.verts.len() as u32;

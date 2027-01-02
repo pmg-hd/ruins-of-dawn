@@ -65,7 +65,7 @@ pub fn environment(chapter: Chapter, p: Vec3) -> Environment {
     match chapter {
         Chapter::Canopy => return super::canopy::environment(),
         Chapter::Pass => return super::pass::environment(),
-        Chapter::Roots => return super::roots::environment(),
+        Chapter::Roots => return super::roots::environment(p),
         Chapter::Mine => return super::mine::environment(),
         Chapter::Keep => return super::keep::environment(),
         Chapter::Lagoon => return super::lagoon::environment(),

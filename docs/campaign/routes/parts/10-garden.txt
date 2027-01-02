@@ -1,0 +1,18 @@
+tour 0 garden
+part garden
+wait 30
+go 48 64.5
+go 50.9 64.9
+jump 53 65.3
+go 54.3 71.6
+go 57.1 76.4
+go 60.5 81.2
+go 63.1 83.4
+go 65.2 78.8
+go 66.2 75.3
+go 67.3 74.7
+go 66.9 73.7
+hold 60 67.3 70 jump
+hold 70 67.6 68 jump
+go 67.6 68.9
+hold 70 70.5 70.5 jump

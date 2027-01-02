@@ -53,9 +53,12 @@ pub enum Mat {
     Cloth,
     Silver,
     Magma,
+    /// What the wind moves, see `cloth.rs`, and what breaks, see `wares.rs`. Both are painted by their vertices.
+    Sail,
+    Ware,
 }
 impl Mat {
-    pub const ALL: [Mat; 33] = [
+    pub const ALL: [Mat; 35] = [
         Mat::Stone,
         Mat::StoneDeep,
         Mat::Paving,
@@ -89,6 +92,8 @@ impl Mat {
         Mat::Cloth,
         Mat::Silver,
         Mat::Magma,
+        Mat::Sail,
+        Mat::Ware,
     ];
 }
 
@@ -129,10 +134,12 @@ pub enum Area {
     Necropolis,
     Vault,
     Highlands,
+    /// The cave below the garden of the city under roots.
+    Hollow,
 }
 impl Area {
     pub fn indoors(self) -> bool {
-        matches!(self, Area::Nave | Area::Puzzle | Area::Guard | Area::Abyss | Area::Shaft | Area::Relic | Area::TileHall | Area::ClockHall | Area::RootHall | Area::Cistern | Area::Store | Area::Tower | Area::Vault)
+        matches!(self, Area::Nave | Area::Puzzle | Area::Guard | Area::Abyss | Area::Shaft | Area::Relic | Area::TileHall | Area::ClockHall | Area::RootHall | Area::Cistern | Area::Store | Area::Tower | Area::Vault | Area::Hollow)
     }
     /// Whether the area can be seen from a camera at `eye`; walls hide it everywhere else. The doorways of the temple are in line, so
     /// with the gates open some rooms are seen from far away. What the great door frames of the outdoors is added when painting.
@@ -141,6 +148,7 @@ impl Area {
         let (from, to) = match self {
             // Hollow only where the nave can be seen through the door.
             Area::Highlands | Area::Necropolis | Area::Vault => return true,
+            Area::Hollow => return super::roots::sees_cave(eye),
             Area::Shell => return !(203.4..372.0).contains(&z),
             Area::Vista => return !(216.0..372.0).contains(&z),
             Area::Cliffs => (-1e3, 216.0),
@@ -710,9 +718,21 @@ pub enum Flag {
     SimurghFallen,
     SunCradle,
     GrottoLamp,
+    CityGate,
+    CordWest,
+    CordEast,
+    StreetSealed,
+    StreetWon,
+    CourtSealed,
+    CourtWon,
+    CityClayOne,
+    CityClayTwo,
+    CityClayThree,
+    JaguarSealed,
+    JaguarFallen,
 }
 impl Flag {
-    pub const ALL: [Flag; 496] = [
+    pub const ALL: [Flag; 508] = [
         Flag::ClearingWon,
         Flag::WestSeal,
         Flag::EastSeal,
@@ -1209,6 +1229,18 @@ impl Flag {
         Flag::SimurghFallen,
         Flag::SunCradle,
         Flag::GrottoLamp,
+        Flag::CityGate,
+        Flag::CordWest,
+        Flag::CordEast,
+        Flag::StreetSealed,
+        Flag::StreetWon,
+        Flag::CourtSealed,
+        Flag::CourtWon,
+        Flag::CityClayOne,
+        Flag::CityClayTwo,
+        Flag::CityClayThree,
+        Flag::JaguarSealed,
+        Flag::JaguarFallen,
     ];
     pub fn of(chapter: Chapter) -> impl Iterator<Item = Flag> {
         Self::ALL.into_iter().filter(move |f| *f == Flag::RelicTaken || f.chapter() == chapter)
@@ -1237,6 +1269,7 @@ impl Flag {
             Flag::MewsHoist | Flag::MewsSaddle | Flag::MewsLoft => Chapter::Keep,
             Flag::SnowShoe | Flag::SnowCable => Chapter::Pass,
             Flag::BrineRam | Flag::SteamRam => Chapter::Basalt,
+            f if f >= Flag::CityGate => Chapter::Roots,
             f if f >= Flag::PilgrimGate => Chapter::Orrery,
             _ => Chapter::Harbour,
         }
@@ -1295,6 +1328,7 @@ impl Flag {
             Flag::SnowShoe | Flag::SnowCable => u32::MAX,
             Flag::BrineRam | Flag::SteamRam => u32::MAX,
             Flag::PilgrimGate | Flag::DarkSun | Flag::DarkMoon | Flag::DarkStar | Flag::ObscuraOpen | Flag::RoseWon | Flag::VaneCord | Flag::VaneHook | Flag::GaleVane | Flag::SimurghFallen | Flag::SunCradle | Flag::GrottoLamp => u32::MAX,
+            Flag::CityGate | Flag::CordWest | Flag::CordEast | Flag::StreetSealed | Flag::StreetWon | Flag::CourtSealed | Flag::CourtWon | Flag::CityClayOne | Flag::CityClayTwo | Flag::CityClayThree | Flag::JaguarSealed | Flag::JaguarFallen => u32::MAX,
             Flag::GuardSeat | Flag::StagPanel | Flag::ChoirStep | Flag::ShieldCrypt | Flag::WestHalf | Flag::BoarScreen | Flag::SpearRack | Flag::Belfry | Flag::EastHalf | Flag::BothWings | Flag::LinkWings | Flag::DeckWest | Flag::DeckEast | Flag::DeckNorth | Flag::BenchOne | Flag::RatchetDoor | Flag::BenchTwo | Flag::FalconPerch | Flag::IvoryRook => u32::MAX,
             Flag::JarVent | Flag::BathShutter | Flag::Towline | Flag::Diversion | Flag::FerryRudder | Flag::SchoolBell | Flag::ReserveFeed | Flag::VentClosed | Flag::MarketClosed | Flag::ArchFeed | Flag::AirLock | Flag::TailPin | Flag::PearlWeight | Flag::BeaconLatch | Flag::Compass => u32::MAX,
             Flag::TransitStep | Flag::CloudScreen | Flag::MirrorDrain | Flag::CrescentRail | Flag::MoonAligned | Flag::IrisLeaf | Flag::LowerPrism | Flag::BeamReady | Flag::StarAperture | Flag::HorizonRay | Flag::StarDisk | Flag::TrackShoe | Flag::BirdAligned | Flag::Astrolabe => u32::MAX,
@@ -1348,7 +1382,7 @@ impl Flag {
     ///
     /// Nothing that was achieved in the court is ever lost: its parts have no order.
     pub fn outlives_a_fall(self) -> bool {
-        matches!(self, Flag::WestSeal | Flag::EastSeal | Flag::DoorOpen) || self > Flag::RelicTaken && !matches!(self, Flag::ClockRuns | Flag::RootsSealed | Flag::TreeSealed)
+        matches!(self, Flag::WestSeal | Flag::EastSeal | Flag::DoorOpen) || self > Flag::RelicTaken && !matches!(self, Flag::ClockRuns | Flag::RootsSealed | Flag::TreeSealed | Flag::StreetSealed | Flag::CourtSealed | Flag::JaguarSealed)
     }
 }
 
@@ -1630,6 +1664,9 @@ pub struct Level {
     pub rigging: Vec<super::harbour::Rigging>,
     pub pools: Vec<Aabb>,
     pub rotors: Vec<super::heights::Rotor>,
+    pub(crate) wares: super::wares::Wares,
+    pub breakables: Vec<crate::world::breakables::Breakable>,
+    pub(crate) trinkets: super::trinkets::Trinkets,
 }
 
 const CELL: f32 = 32.0;
@@ -1647,6 +1684,8 @@ pub struct Builder {
     pub area: Area,
     /// Checkpoint the current section belongs to.
     pub stage: u32,
+    /// 0..1: how much of the wind is kept from the cloth that is added next.
+    pub shelter: f32,
     pub footprints: Vec<Footprint>,
     /// Lawns so far, for the ground they lie on.
     pub lawns: Vec<Island>,
@@ -1655,6 +1694,15 @@ pub struct Builder {
 }
 
 impl Builder {
+    /// Triangles so far, of stone and wood and of leaves: for looking up where the cost is.
+    #[cfg(test)]
+    pub fn tally(&self, name: &str) {
+        if std::env::var_os("WEIGH").is_none() { return }
+        let sum = |m: Mat| self.cells.values().filter_map(|c| c.get(&m)).map(|g| g.idx.len() / 3).sum::<usize>();
+        println!("{name:16} painted {:7} bark {:7} leaves {:7} vines {:7}", sum(Mat::Plaster), sum(Mat::KitDeep), sum(Mat::Leaf), sum(Mat::Vine));
+    }
+    #[cfg(not(test))]
+    pub fn tally(&self, _: &str) {}
     /// Buffer of the chunk that contains `at`.
     pub fn buf(&mut self, mat: Mat, at: Vec3) -> &mut Buf {
         // What is only seen from afar comes in larger pieces.

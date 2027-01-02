@@ -45,7 +45,13 @@ pub(crate) fn hunt(g: &Game, tick: usize, skill: Skill) -> Option<Orders> {
     let pulse = |every: usize| tick.is_multiple_of(every);
     // Anything that the shield can turn aside is turned aside.
     o.guard = skill.parry && g.enemies.incoming(&g.ph).is_some_and(|(_, left)| left < PARRY * 0.75);
-    let centre = g.world.boss_center;
+    // Away from the arena she circles the company itself.
+    let centre = if boss.is_some() || flat(g.world.boss_center - p.pos).length() < g.world.boss_radius + 4.0 {
+        g.world.boss_center
+    } else {
+        let all: Vec<Vec3> = g.enemies.guardians.iter().filter(|k| k.hunting()).map(|k| k.pos).collect();
+        all.iter().sum::<Vec3>() / all.len().max(1) as f32
+    };
     let near = |reach: f32| g.enemies.guardians.iter().filter(|k| k.hunting() && k.pos.distance(p.pos) < reach).min_by(|a, b| a.pos.distance_squared(p.pos).total_cmp(&b.pos.distance_squared(p.pos)));
     let foe = near(if boss.is_some() { 7.0 } else { 26.0 });
     if let Some(k) = foe {

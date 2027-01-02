@@ -432,6 +432,10 @@ impl Enemies {
         self.turned_aside |= self.jaguar.as_ref().is_some_and(|b| b.id == id);
     }
 
+    /// Lets something lie in the air for a moment, like what the guardians leave.
+    pub fn leave(&mut self, kind: Pickup, pos: Vec3) {
+        self.drops.push(Loot { kind, pos, vel: Vec3::Y * 3.0, t: 0.0 });
+    }
     pub fn targets(&self) -> Vec<Target> {
         let mut v: Vec<_> = self.guardians.iter().filter(|g| g.exposed()).map(Guardian::target).collect();
         self.nest.targets(&mut v);

@@ -86,6 +86,19 @@ impl World {
         });
         hit.into_iter().for_each(|k| self.answer(k, ev));
     }
+    /// What gives way to a shot gives way to a blow, a kick or a slide as well, if she gets that close.
+    pub(super) fn beat_marks(&mut self, rush: super::breakables::Rush, strike: &impl Fn(Vec3, f32) -> Option<Vec3>, ev: &mut Vec<Event>) {
+        let hit: Vec<usize> = (0..self.level.marks.len()).filter(|k| {
+            let m = &self.level.marks[*k];
+            let d = m.pos - rush.feet;
+            if m.how != How::Shot || d.length_squared() > 16.0 || !self.open_mark(m) {
+                return false;
+            }
+            let kicked = rush.hard && d.with_y(0.0).length() < m.radius + 0.9 && (-0.3..1.9).contains(&d.y) && d.dot(rush.way) > 0.0;
+            kicked || strike(m.pos, m.radius).is_some()
+        }).collect();
+        hit.into_iter().for_each(|k| self.answer(k, ev));
+    }
     fn answer(&mut self, k: usize, ev: &mut Vec<Event>) {
         let Some(m) = self.level.marks.get(k).copied().filter(|m| self.open_mark(m)) else { return };
         self.state.flags.insert(m.sets);
