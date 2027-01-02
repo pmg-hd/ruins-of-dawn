@@ -127,7 +127,7 @@ impl Relief {
         let (w, n) = (self.size[0], self.cells.len());
         self.knots.clear();
         self.knots.extend_from_slice(&self.cells);
-        if kn(17) == 0.0 || (kn(17) == 3.0 && self.wraps) { return; }
+        if kn(17) == 0.0 || (kn(17) >= 3.0 && self.wraps) { return; }
         for pass in 0..kn(18).max(1.0) as i32 { let old = self.knots.clone(); let _ = pass;
         for k in 0..n {
             let h = old[k];
@@ -137,8 +137,10 @@ impl Relief {
                 let (Some(c), r) = (self.column(x as i32 + i), y as i32 + j) else { return h };
                 if r < 0 || r >= self.size[1] as i32 { return h; }
                 let v = old[r as usize * w + c]; if v.is_finite() { v } else { h } };
-            let m = |j: i32| get(-1, j) * 0.125 + get(0, j) * 0.75 + get(1, j) * 0.125;
-            let blur = m(-1) * 0.125 + m(0) * 0.75 + m(1) * 0.125;
+            let (e, o) = if kn(24) > 0.0 { (kn(24), 1.0 - 2.0 * kn(24)) } else { (0.125, 0.75) };
+            let m = |j: i32| get(-1, j) * e + get(0, j) * o + get(1, j) * e;
+            let blur = m(-1) * e + m(0) * o + m(1) * e;
+            if kn(17) >= 4.0 { if kn(17) == 5.0 { self.knots[k] = blur; } else { self.knots[k] = self.cells[k] + (self.cells[k] - blur).abs(); } continue; }
             self.knots[k] += (self.cells[k] - blur).max(if kn(17) == 2.0 { f32::MIN } else { 0.0 });
         } }
     }
@@ -585,7 +587,7 @@ impl Choker {
                     b.pos += plane.n * deep;
                     bload[i] += deep;
                     if kn(6) == 0.0 {
-                    b.pos -= (b.pos - b.was).reject_from_normalized(plane.n).clamp_length_max(deep * GRIP);
+                    b.pos -= (b.pos - b.was).reject_from_normalized(plane.n).clamp_length_max(deep * (GRIP - kn(25)));
                     }
                 }
                 if kn(6) > 0.0 && bload[i] > 0.0 {
@@ -674,8 +676,9 @@ impl Choker {
             let l = (i + LINKS - 1) % LINKS; let n = (i + 1) % LINKS;
             match kn(0) as i32 {
                 0 => self.beads[i].pos += ((a + b) * 0.5 + bulge - self.beads[i].pos) * 0.12,
-                1 | 2 => {
+                1 | 2 | 4 | 5 => {
                     let p = self.beads[i].pos;
+                    let bulge = if kn(0) >= 4.0 { let b = self.rest[i] - (self.rest[l] + self.rest[n]) * 0.5; if kn(0) == 5.0 { b.with_y(0.0) } else { b } } else { bulge };
                     let bulge = if kn(0) == 2.0 { vec3(p.x, 0.0, p.z - AXIS).normalize_or(Vec3::Z) * bulge.length() } else { bulge };
                     let fix = ((a + b) * 0.5 + bulge - p) * (if kn(14) > 0.0 { kn(14) } else { 0.12 } / 1.5);
                     self.beads[i].pos += fix;
@@ -1120,6 +1123,37 @@ mod tests {
             }
             out += &format!("  run    {}\n  stop   {}\n  idle   {}\n", run.show(), stop.show(), idle.show());
             print!("{out}");
+        }); });
+    }
+
+    /// Runs and stops in eight directions: throw, throw back, offset 2 s and 4 s later; start pose; failures of the checks.
+    #[test]
+    fn zz_swing() {
+        std::thread::scope(|scope| for outfit in Outfit::ALL { scope.spawn(move || {
+            let model = dressed(outfit, false);
+            let mut w = Worn::new(&model);
+            (0..180).for_each(|_| w.step(Vec3::ZERO, Quat::IDENTITY, &Pose::default()));
+            let rest = w.choker().compass.pos;
+            let low = w.choker().beads[0].pos.y - rest.y;
+            let (mut sum, mut off, mut far, mut list) = ([0.0f32; 3], 0.0f32, 0.0f32, String::new());
+            for k in 0..8 {
+                let way = Quat::from_rotation_y(k as f32 * TAU / 8.0) * Vec3::X;
+                let mut w = Worn::new(&model);
+                let mut pos = Vec3::ZERO;
+                for _ in 0..90 { pos += way * 5.0 * H; w.step(pos, Quat::IDENTITY, &Pose::default()); }
+                let hung = w.choker().compass.pos;
+                let (mut a, mut b, mut last) = (0.0f32, 0.0f32, Vec3::ZERO);
+                for n in 0..240 {
+                    w.step(pos, Quat::IDENTITY, &Pose::default());
+                    last = w.choker().compass.pos;
+                    let d = last - hung;
+                    a = a.max(d.length());
+                    if n > 10 { b = b.max(-d.x * way.x.signum()); }
+                }
+                sum[0] += a / 8.0; sum[1] += b / 8.0; sum[2] += last.x.abs() / 8.0; off = off.max(last.x.abs()); far = far.max((last.y - rest.y).abs());
+                list += &format!("{:.0}/{:.0}/{:.0} ", last.x * 1e3, w.choker().eye().x * 1e3, w.choker().beads[0].pos.x * 1e3);
+            }
+            println!("{outfit:?}: starts x {:.1} low {:.1}; throw {:.0} back {:.0}; ends off centre {:.1}, at most {:.1}, height {:.1}: {list}", rest.x * 1e3, low * 1e3, sum[0] * 1e3, sum[1] * 1e3, sum[2] * 1e3, off * 1e3, far * 1e3);
         }); });
     }
 
