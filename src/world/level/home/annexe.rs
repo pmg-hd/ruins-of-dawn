@@ -354,6 +354,10 @@ fn facade(b: &mut Builder) {
         let side = [(w.from, w.to)];
         let doors = w.free(0.2, 0.2);
         let parts = if std::ptr::eq(w.holes, WEST.holes) { vec![(LOBBY[1] + 0.2, TERRACE_DOOR.at - TERRACE_DOOR.r - 0.2), doors[doors.len() - 1]] } else { doors };
+        // Round the corners none of them ends in the plane of the next wall.
+        let over = |e: f32| if w.n.z == 0. { e } else if e == w.from { e - 0.055 } else if e == w.to { e + 0.055 } else { e };
+        let parts: Vec<_> = parts.into_iter().map(|(a, c)| (over(a), over(c))).collect();
+        let side = side.map(|(a, c)| (over(a), over(c)));
         w.strip(b, 1., &parts, Mat::Stone, QUARRY, (0.24, 0.3, 0.07));
         w.strip(b, 1., &parts, Mat::Marble, LIME, (0.56, 0.035, 0.1));
         // String course between the storeys.
@@ -393,12 +397,12 @@ fn windows(b: &mut Builder) {
         for s in [-1., 1.] {
             let c = w.p(h.at + s * (h.r + 0.24 + half), (h.sill + h.spring) * 0.5 + 0.08, THICK + 0.045);
             let tall = (h.spring - h.sill) * 0.5 + 0.12;
-            painted(b, Mat::Wood, c, w.half(half, tall, 0.018), PINE, 0.006);
+            painted(b, Mat::Wood, c, w.half(half - 0.006, tall - 0.006, 0.018), PINE, 0.006);
             for x in [-1., 1.] {
                 painted(b, Mat::Wood, c + w.along() * (x * (half - 0.035)) + w.n * 0.014, w.half(0.035, tall, 0.018), SEA, 0.008);
             }
             for y in [-1., 0., 1.] {
-                painted(b, Mat::Wood, c + Y * (y * (tall - 0.04)) + w.n * 0.014, w.half(half - 0.07, 0.04, 0.017), SEA, 0.008);
+                painted(b, Mat::Wood, c + Y * (y * (tall - 0.043)) + w.n * 0.014, w.half(half - 0.07, 0.04, 0.017), SEA, 0.008);
             }
             let n = (tall * 2. / 0.075) as i32;
             for k in 1..n {

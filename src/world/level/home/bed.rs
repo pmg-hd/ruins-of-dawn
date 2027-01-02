@@ -42,7 +42,7 @@ pub(super) fn place(b: &mut Builder, home: &mut House, at: Vec3, yaw: f32) {
         g.tint = CREAM;
         rivet(g, p, Y, 0.03);
         g.tint = Vec3::ONE;
-        lamp(b, p + Y * 0.06, vec3(1.32, 0.77, 0.36), 2.6);
+        lamp(b, p + Y * 0.06, vec3(0.62, 0.38, 0.20), 2.6);
     }
     let mut stop = |c: Vec3, half: Vec3| {
         b.hull_at(Frame3 { at: at + turn * c, rot: turn }, half, Surface::Wood);
