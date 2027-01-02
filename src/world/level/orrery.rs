@@ -229,6 +229,7 @@ pub(super) fn build(b: &mut Builder) {
     arena::build(b);
     life::build(b);
     verge::build(b);
+    storm::reinforce(b);
 }
 
 // A stop is counted from the near end of the rail. Each image has a

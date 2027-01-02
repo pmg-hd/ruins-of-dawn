@@ -107,7 +107,6 @@ fn abyss(b: &mut Builder) {
     pier(b, vec3(0.0, F - 1.0, 336.6), vec2(3.0, 1.8));
     b.go(Move::Pole, vec3(0.0, F, 335.0));
     b.near(vec3(0.0, F, 336.5), 3.0, Action::Say("say.platforms"));
-    b.near(vec3(0.0, F, 337.5), 2.4, Action::Hint("hint.platforms"));
 
     // Two pillars to hop over.
     for z in STEPS {

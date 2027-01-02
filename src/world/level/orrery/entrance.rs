@@ -67,7 +67,7 @@ fn tunnel(b: &mut Builder) {
     }
     heights::moving(b, slab, vec3(-52., 13.28, DOOR + 0.1), vec3(1.42, 1.28, 0.14), Quat::IDENTITY, Y * 2.5, PilgrimGate);
     sunburst(b, sun(), -Z, 0.62);
-    b.level.marks.push(Mark { pos: sun(), radius: 0.62, how: How::Lamp, needs: None, sets: PilgrimGate, facing: -Z, hint: Some("hint.orrery_lamp") });
+    b.level.marks.push(Mark { pos: sun(), radius: 0.62, how: How::Lamp, needs: None, sets: PilgrimGate, facing: -Z });
     b.level.rules.joins.extend([(vec![DarkSun, DarkMoon, DarkStar], ObscuraOpen), (vec![VaneCord, VaneHook], GaleVane)]);
 }
 

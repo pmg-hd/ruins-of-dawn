@@ -54,7 +54,7 @@ const fn top(action: Action, corner: Corner, x: f32, y: f32, radius: f32) -> Tou
 }
 
 /// Every action has its own button, always on screen.
-pub const FULL: [TouchButton; 14] = [
+pub const FULL: [TouchButton; 15] = [
     button(Action::Jump, 104.0, 108.0, 56.0, None),
     button(Action::Fire, 96.0, 250.0, 50.0, Some(0.0)),
     button(Action::Aim, 308.0, 384.0, 42.0, Some(0.0)),
@@ -69,9 +69,10 @@ pub const FULL: [TouchButton; 14] = [
     top(Action::Lamp, Corner::TopRight, 132.0, 52.0, 30.0),
     button(Action::Guard, 206.0, 206.0, 42.0, None),
     button(Action::Slide, 356.0, 72.0, 39.0, None),
+    button(Action::Kick, 404.0, 236.0, 40.0, None),
 ];
-/// Order: `JUMP`, `DODGE`, `ATTACK`, `CONTEXT`, `HEAL`, `GAUGE`, `PAUSE`, `SWAP`, `GUARD`, `SWEEP`.
-pub const MINIMAL: [TouchButton; 10] = [
+/// Order: `JUMP`, `DODGE`, `ATTACK`, `CONTEXT`, `HEAL`, `GAUGE`, `PAUSE`, `SWAP`, `GUARD`, `SWEEP`, `KICK`.
+pub const MINIMAL: [TouchButton; 11] = [
     button(Action::Jump, 112.0, 112.0, 62.0, Some(14.0)),
     button(Action::Dodge, 262.0, 88.0, 50.0, Some(14.0)),
     button(Action::Fire, 96.0, 268.0, 56.0, Some(0.0)),
@@ -80,9 +81,10 @@ pub const MINIMAL: [TouchButton; 10] = [
     // The health gauge of the HUD.
     top(Action::Heal, Corner::TopLeft, 58.0, 64.0, 44.0),
     top(Action::Pause, Corner::TopRight, 52.0, 52.0, 36.0),
-    button(Action::SwapWeapon, 208.0, 356.0, 36.0, Some(SLIDE)),
+    button(Action::SwapWeapon, 330.0, 344.0, 36.0, Some(SLIDE)),
     button(Action::Guard, 358.0, 228.0, 44.0, None),
     button(Action::Slide, 378.0, 92.0, 41.0, None),
+    button(Action::Kick, 212.0, 362.0, 42.0, None),
 ];
 pub const JUMP: usize = 0;
 pub const DODGE: usize = 1;
@@ -94,6 +96,7 @@ pub const PAUSE: usize = 6;
 pub const SWAP: usize = 7;
 pub const GUARD: usize = 8;
 pub const SWEEP: usize = 9;
+pub const KICK: usize = 10;
 pub const SLOTS: usize = FULL.len();
 
 /// A thumb landing left of this fraction of the screen moves Kaia.
@@ -209,10 +212,12 @@ pub fn center(b: &TouchButton, width: f32) -> Vec2 {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Does {
     Press(Action),
-    /// A tap kicks an enemy at hand; anything else aims and fires.
+    /// A tap punches an enemy at hand; anything else aims and fires.
     Attack,
     /// Lets the full focus loose.
     Burst,
+    /// Fists and feet at once: the finisher.
+    Finish,
     /// Crouches in the tall grass, or stands up again.
     Crouch,
     /// Lets go of whatever she hangs from. For the game this is a dodge, but here it waits for the finger to lift.
@@ -267,8 +272,10 @@ pub struct Situation {
     /// She stands in grass that is tall enough to hide in.
     pub hide: bool,
     pub fight: bool,
-    /// A kick would land.
+    /// A punch would land.
     pub near: bool,
+    /// The hit counter has earned her the finisher.
+    pub finish: bool,
     pub hard_landing: bool,
     /// Metres from her feet to the floor below.
     pub floor: f32,
@@ -321,6 +328,7 @@ pub fn wanted(s: &Situation, crouched: bool, moving: bool) -> [Option<Want>; SLO
             icon: Action::Fire,
             label: Some("ui.touch.attack"),
         });
+        out[KICK] = Some(press(Action::Kick, Some("ui.touch.kick")));
     }
     if hands_free && (s.fight || s.hard_landing) {
         out[DODGE] = Some(press(Action::Dodge, Some("ui.touch.dodge")));
@@ -364,6 +372,9 @@ fn context(s: &Situation, crouched: bool) -> Option<Want> {
         }
         Some((Action::Interact, key)) => return Some(press(Action::Interact, Some(key))),
         _ => {}
+    }
+    if s.finish && s.fight {
+        return Some(Want { does: Does::Finish, icon: Action::Kick, label: Some("prompt.finisher") });
     }
     if s.burst && s.fight {
         return Some(Want {
@@ -530,7 +541,7 @@ fn face(p: &mut Painter, slot: usize, b: &TouchButton, c: Vec2, s: &Shown, down:
     match slot {
         GAUGE => return,
         PAUSE => return pause_mark(p, c),
-        _ if s.want.does == Does::Burst => icons::burst_button(p, c, b.radius, down),
+        _ if matches!(s.want.does, Does::Burst | Does::Finish) => icons::burst_button(p, c, b.radius, down),
         _ => icons::touch_button(p, c, b.radius, s.want.icon, down),
     }
     let Some(label) = s.want.label else { return };
@@ -557,7 +568,7 @@ fn pause_mark(p: &mut Painter, c: Vec2) {
         p.capsule(c + vec2(x, -10.0), c + vec2(x, 10.0), 5.0, theme::IVORY);
     }
 }
-/// Shows that a tap would kick.
+/// Shows that a tap would punch.
 fn kick_badge(p: &mut Painter, b: &TouchButton, c: Vec2) {
     let at = c + Vec2::from_angle(-TAU * 0.375) * b.radius;
     p.glow(at, Vec2::splat(32.0), theme::GOLD.with_w(0.4));
@@ -646,6 +657,7 @@ pub mod tests {
         hide: false,
         fight: false,
         near: false,
+        finish: false,
         hard_landing: false,
         floor: 0.0,
         hp: 1.0,
@@ -731,7 +743,7 @@ pub mod tests {
                 let can_slide = matches!(state, Ground | Land | Slide | Guard | Cover | Melee);
                 assert_eq!(on(&all).contains(&SWEEP), can_slide && fight, "{state:?}");
                 assert_eq!(wanted(&all, false, true)[SWEEP].is_some(), can_slide, "{state:?}");
-                assert!(drawn.count() <= 5 + usize::from(fight) + usize::from(fight && can_slide), "{state:?}");
+                assert!(drawn.count() <= 5 + 2 * usize::from(fight) + usize::from(fight && can_slide), "{state:?}");
                 assert!(on(&all).contains(&JUMP) && on(&all).contains(&PAUSE));
             }
         }

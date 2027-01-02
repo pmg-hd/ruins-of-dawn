@@ -115,7 +115,7 @@ impl Scene {
                 false => (bounds.center.distance(eye) - bounds.radius).max(0.0),
             };
             let grass = mesh.foliage && bounds.radius < GRASS_RADIUS;
-            if reflection.is_none() && mesh.has_opaque && !grass && draw.dissolve < 0.6 {
+            if reflection.is_none() && mesh.has_opaque && !grass && (draw.dissolve < 0.6 || draw.flash < -1.0) {
                 for ((volume, cascade), list) in volumes.iter().zip(cascades).zip(&mut casters).take(if far_shadows { 2 } else { 1 }) {
                     // The filter swallows a shadow of a few texels anyway.
                     if bounds.radius > s.least_caster * cascade.texel && volume.casts_into(&bounds) {
@@ -130,7 +130,11 @@ impl Scene {
             if mesh.has_opaque {
                 let (mesh, level) = match mesh.sparse {
                     Some((sparse, from)) if distance > from * s.lush => (coarse(sparse, distance), 0),
-                    _ => (coarse(id, distance), level(slack(distance))),
+                    _ => match coarse(id, distance) {
+                        fine if fine == id => (id, level(slack(distance))),
+                        // The plain stand-in may have fewer levels of its own.
+                        plain => (plain, level(slack(distance)).min(store.meshes[plain].levels.len() - 1)),
+                    },
                 };
                 seen.push(Item { draw, mesh, level, grow, distance });
             }

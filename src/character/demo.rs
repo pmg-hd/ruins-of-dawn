@@ -5,7 +5,7 @@
 //! and `KAIA_STIFF` to turn off the physics of her body.
 //! `view0`, `view45`, ..., `view315` form a turnaround, and `head0` to `head315` one of her head. `neutral` through `determined` exercise the expression sheet.
 use super::Kaia;
-use crate::anim::Animator;
+use crate::{anim::Animator, combat::Move};
 use crate::{gpu::Gpu, render::{Quality, Renderer}, types::*};
 use std::path::Path;
 
@@ -84,6 +84,7 @@ enum Motion {
     Bind,
     Aim,
     Play(MoveState),
+    Blow(Move),
 }
 
 fn bone(name: &str) -> usize {
@@ -111,7 +112,7 @@ fn pose(motion: Motion) -> Pose {
 /// Root transform; the camera follows the position.
 fn root(motion: Motion, t: f32) -> (Vec3, Quat) {
     match motion {
-        Motion::Stand | Motion::Expression | Motion::Bind | Motion::Play(_) | Motion::Aim => (Vec3::ZERO, Quat::IDENTITY),
+        Motion::Stand | Motion::Expression | Motion::Bind | Motion::Play(_) | Motion::Blow(_) | Motion::Aim => (Vec3::ZERO, Quat::IDENTITY),
         Motion::Run => (vec3(0.0, 0.0, 6.0 * t), Quat::IDENTITY),
         Motion::Turn => (Vec3::ZERO, Quat::from_rotation_y(((t - 1.0) * 9.0).clamp(0.0, 3.1))),
         Motion::Land => (Vec3::Y * (3.0 - 6.0 * t).max(0.0), Quat::IDENTITY),
@@ -207,7 +208,19 @@ fn renders_portraits() {
     let heads: Vec<_> = heads.iter().zip(&turnaround).map(|(&name, v)| {
         (name, v.1.with_y(1.53) * vec3(1.5, 1.0, 1.5), vec3(0.0, 1.51, 0.0), 1.0, Motion::Stand)
     }).collect();
-    let shots = SHOTS.iter().chain(&portraits).chain(&turnaround).chain(&heads);
+    // `KAIA_SHOTS=Jab_side2` is the third of five moments of a blow: before, on the way, contact, after and the end.
+    let blows: Vec<(&'static str, Vec3, Vec3, f32, Motion)> = Move::ALL.iter().flat_map(|&m| {
+        let b = m.blow();
+        let hit = b.beats.first().copied().unwrap_or(b.chain * 0.5);
+        let times = [hit * 0.45, hit * 0.8, hit, hit + (b.end - hit) * 0.35, b.end];
+        [("side", vec3(4.4, 1.25, 0.9)), ("front", vec3(-1.3, 1.35, 4.3))].into_iter().flat_map(move |(side, eye)| {
+            times.into_iter().enumerate().map(move |(k, t)| {
+                let name: &'static str = Box::leak(format!("{m:?}_{side}{k}").into_boxed_str());
+                (name, eye, vec3(0.0, 0.90, 0.25), t, Motion::Blow(m))
+            })
+        })
+    }).collect();
+    let shots = SHOTS.iter().chain(&portraits).chain(&turnaround).chain(&heads).chain(&blows);
     for &(name, eye, target, seconds, motion) in shots.take(if out.is_some() { usize::MAX } else { 1 }) {
         if !only.is_empty() && !only.split(',').any(|o| o == name) {
             continue;
@@ -230,8 +243,13 @@ fn renders_portraits() {
                 Motion::Aim => { input.aim = Some(vec3(-0.7, 1.45, 8.0)); input.look_at = input.aim; }
                 Motion::Play(state) => {
                     input.state = state;
-                    input.combo = match name { "roundhouse" => 1, "counter" | "counter_side" => 3, "spin" | "spin_side" | "spin_back" => 2, _ => 0 };
+                    input.combo = match name { "roundhouse" => Move::Round, "counter" | "counter_side" => Move::Counter, "spin" | "spin_side" | "spin_back" => Move::Heel, _ => Move::Rise } as u8;
                     if state == MoveState::LedgeHang { input.hands = Some([vec3(0.2, 1.95, 0.34), vec3(-0.2, 1.95, 0.34)]); }
+                }
+                Motion::Blow(m) => {
+                    // From the stance that the one before left her in.
+                    input.state = if m.sweeping() { MoveState::AirKick } else { MoveState::Melee };
+                    input.combo = m as u8;
                 }
                 _ => {
                     let mut p = pose(motion);

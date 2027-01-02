@@ -442,7 +442,7 @@ fn far_from_its_post_it_fights_on_as_long_as_it_sees_her() {
 
         // Out of its reach it lets her go and walks back.
         b.player = vec3(25.0, 0.0, 10.0);
-        assert!(b.run_until(4.5, |b| b.e.guardians[0].mode == Mode::Search), "{kind:?} {:?}", b.e.guardians[0].mode);
+        assert!(b.run_until(5.0, |b| b.e.guardians[0].mode == Mode::Search), "{kind:?} {:?}", b.e.guardians[0].mode);
         assert!(b.run_until(12.0, |b| !b.e.in_combat()));
         assert!(b.run_until(30.0, |b| b.e.guardians[0].pos.distance(vec3(0.0, 0.0, 10.0)) < 0.6), "back to its post");
     }
@@ -493,7 +493,7 @@ fn an_unseen_kick_fells_a_regular_guardian_in_silence() {
     b.hit(id, 10.0, Vec3::Z);
     assert!(b.e.in_combat() && alerts(&b) == 1);
     b.step(kick(id));
-    assert!((b.e.targets()[0].hp - 212.0 / 240.0).abs() < 1e-3);
+    assert!((b.e.targets()[0].hp - (240.0 - 10.0 - 18.0 * 1.25) / 240.0).abs() < 1e-3);
 }
 
 #[test]

@@ -416,7 +416,6 @@ impl Jaguar {
         f.burst(Burst::Dust, self.pos + self.front() * 1.4, Vec3::Y);
         f.ev.push(Event::SlowMo(0.4));
         f.ev.push(Event::Shake(0.4));
-        f.hint("combat.hint_jaguar_head");
     }
     /// Her bracer threw the claws aside. The plate over that paw cracks, and the second time it breaks.
     pub fn parried(&mut self, f: &mut Field, hz: &mut Hazards) {
@@ -600,7 +599,6 @@ impl Jaguar {
             self.roar(f);
         }
         if self.t > AWAKEN {
-            f.hint("combat.hint_jaguar_gem");
             self.go(Mode::Prowl);
         }
     }
@@ -817,7 +815,6 @@ impl Jaguar {
         self.go(Mode::Tail);
         self.turn = if angle_diff(self.yaw + PI, dir_yaw(f.player - self.hips())) > 0.0 { -1.0 } else { 1.0 };
         f.sfx(Sfx::Growl, self.rig.joint(HEAD).pos);
-        f.hint("combat.hint_jaguar_tail");
     }
     fn tail(&mut self, f: &mut Field) {
         self.vel *= (-f.dt * 8.0).exp();
@@ -854,7 +851,6 @@ impl Jaguar {
         if self.count == 0 && self.t > 0.55 {
             self.count = 1;
             self.roar(f);
-            f.hint("combat.hint_jaguar_water");
             let to = flat(f.player - self.pos).normalize_or(self.front());
             for a in [-0.52, 0.0, 0.52] {
                 let dir = Quat::from_rotation_y(a) * to;
@@ -917,7 +913,6 @@ impl Jaguar {
         self.go(Mode::Brace);
         self.aim = f.player;
         f.sfx(Sfx::Growl, self.rig.joint(HEAD).pos);
-        f.hint("combat.hint_jaguar_charge");
     }
     /// Direction of the charge and how far it can go, for the line on the floor.
     pub fn lane(&self) -> Option<(Vec3, Vec3, f32)> {
@@ -1031,7 +1026,6 @@ impl Jaguar {
         self.advance(f);
         // It always turns its eyes to her.
         self.face(f, 2.4);
-        f.hint("combat.hint_jaguar_dark");
         if self.phase == 3 && !self.called && self.t > 1.0 {
             self.called = true;
             self.calls = CUBS;
@@ -1057,7 +1051,6 @@ impl Jaguar {
             f.burst(Burst::Sparkle, eyes, Vec3::Y);
             f.sfx(Sfx::BossRoar, eyes);
             f.ev.push(Event::SlowMo(0.4));
-            f.hint("combat.hint_heart");
         }
     }
     fn rear(&mut self, f: &mut Field) {
