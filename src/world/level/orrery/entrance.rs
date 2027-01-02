@@ -36,7 +36,10 @@ fn tunnel(b: &mut Builder) {
     for k in 0..7 {
         let z = back + 2.4 + k as f32 * 4.6;
         let at = Frame3::at(vec3(-52., 14.1, z));
-        b.buf(Mat::Stone, at.at).arch(at, 2. * w - 1.16, 0.62, 0.75, 0., PI);
+        let mut rib = Buf::default();
+        rib.arch(at, 2. * w - 1.16, 0.62, 0.75, 0., PI);
+        b.mesh_hull(&rib, Surface::Stone);
+        b.buf(Mat::Stone, at.at).append(&rib, Mat4::IDENTITY);
         for s in [-1., 1.] {
             b.solid(Mat::Stone, vec3(-52. + s * (w - 0.58), 12., z - 0.37), vec3(-52. + s * w, 14.1, z + 0.37));
         }
@@ -153,7 +156,7 @@ fn garden(b: &mut Builder) {
         let at = vec2(x, z);
         let foot = vec3(x, isle.height(at), z);
         terrain::cypress(b, foot, h, 1., 300 + k as u32);
-        b.hull(foot - vec3(0.16, 0.5, 0.16), foot + vec3(0.16, h * 0.5, 0.16), Surface::Wood);
+        b.hull(foot - vec3(0.16, 0.5, 0.16), foot + vec3(0.16, h * 0.86, 0.16), Surface::Wood);
     }
     for (x, z, h, r, hue, seed) in [(-65.4, -107.5, 6.4, 3.7, 0.05, 331), (-40., -110.5, 5.8, 3.4, 0.3, 334), (-37.6, -96.8, 5.2, 3., 0.86, 337)] {
         let at = vec2(x, z);

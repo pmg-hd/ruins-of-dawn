@@ -516,7 +516,8 @@ pub(super) fn shutter(b: &mut Builder, p: Vec3, d: Vec3, w: f32, key: Flag) {
             vec3(1.69, 0.2, 2.54),
             Vec3::ONE,
         );
-        b.buf(Mat::Gold, q).lathe(
+        let mut finial = Buf::default();
+        finial.lathe(
             Frame3::at(q + Y * 7.02),
             &[
                 (0.81, 0.),
@@ -528,6 +529,8 @@ pub(super) fn shutter(b: &mut Builder, p: Vec3, d: Vec3, w: f32, key: Flag) {
             8,
             false,
         );
+        b.mesh_hull(&finial, Surface::Metal);
+        b.buf(Mat::Gold, q).append(&finial, Mat4::IDENTITY);
         b.banner(q - d * 2.42 + Y * 5.59, -d, 1.47, 3.89);
         architecture::lantern(b, q - d * 2.71 + Y * 6.94, 1.24, key == StarDisk);
     }

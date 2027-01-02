@@ -107,7 +107,7 @@ pub(super) fn build(b: &mut Builder) {
             }
             // Cypresses in tubs stand in the corners.
             let corner = p + yaw_dir(a + PI / 8.) * (APOTHEM - 0.45);
-            if terrain::hash(n, side, 874) > 0.42 && taken.free(corner, 0.75, 2.5) && taken.brink(corner, yaw_dir(a + PI / 8.)) {
+            if terrain::hash(n, side, 874) > 0.42 && taken.free(corner, 1.7, 2.5) && taken.brink(corner, yaw_dir(a + PI / 8.)) {
                 tub(b, corner, 4.4 + 2.2 * terrain::hash(n, side, 875), (n * 8 + side) as u32);
             }
         }
@@ -119,5 +119,6 @@ fn tub(b: &mut Builder, p: Vec3, h: f32, seed: u32) {
     b.buf(Mat::Marble, p).lathe(Frame3::at(p), &[(0.5, 0.), (0.62, 0.5), (0.72, 0.62), (0.72, 0.76), (0.56, 0.76), (0.54, 0.66), (0., 0.68)], 12, false);
     ring(b, p + Y * 0.56, X, Z, 0.68, 0.035, Mat::Gold);
     terrain::cypress(b, p + Y * 0.6, h, 1., 1800 + seed);
+    b.hull(p + vec3(-0.14, 0.6, -0.14), p + vec3(0.14, 0.6 + h * 0.86, 0.14), Surface::Wood);
     terrain::irises(b, p + Y * 0.62, 0.4, 1900 + seed);
 }

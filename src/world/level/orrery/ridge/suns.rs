@@ -57,6 +57,10 @@ pub(super) fn crossing(b: &mut Builder) {
     b.leg(Move::Walk, low + X * 0.86, low + X * 0.86 + Z * 2.75);
     for side in [-1., 1.] {
         let p = low + Z * side * 3.5;
+        // Where the rope rises past the end of the net it is within reach of her shoulder.
+        let mut rise = Buf::default();
+        rise.tube(&[p + X * 15.24, p + Y * 6.78 + X * 18.19], 0.09, 0.087, 8);
+        b.mesh_hull(&rise, Surface::Wood);
         b.buf(Mat::Wood, p).tube(
             &[
                 p + Y * 4.98 - X * 2.76,

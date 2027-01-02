@@ -78,7 +78,7 @@ fn terrace(b: &mut Builder) {
     for (x, z, h) in [(73.6, 112.8, 7.2), (70.9, 109.2, 5.4), (90.4, 108.9, 6.2)] {
         let q = vec2(x, z);
         terrain::conifer(b, vec3(x, isle.height(q), z), h, 1., 520 + x as u32);
-        b.hull(vec3(x - 0.18, 53.5, z - 0.18), vec3(x + 0.18, 57., z + 0.18), Surface::Wood);
+        b.hull(vec3(x - 0.18, 53.5, z - 0.18), vec3(x + 0.18, 53.5 + h * 0.86, z + 0.18), Surface::Wood);
     }
     terrain::rock(b, vec3(75.4, 54.3, 115.4), vec3(1.7, 1.5, 1.3), 31);
     terrain::rock(b, vec3(92.8, 54.2, 111.6), vec3(1.5, 1.8, 1.4), 32);
@@ -154,9 +154,9 @@ fn path(b: &mut Builder) {
     }
     heights::moving(b, grate, cage + vec3(0., 1.12, 0.42), vec3(0.85, 1.14, 0.06), Quat::IDENTITY, -Y * 2.5, SunCradle);
     let wheel = cage + vec3(0., 6.3, 0.9);
-    b.buf(Mat::Wood, wheel).tube(&[wheel + vec3(0., 0.35, -3.4), wheel + Y * 0.35], 0.14, 0.1, 8);
+    entrance::beam(b, wheel + vec3(0., 0.35, -3.4), wheel + Y * 0.35, 0.14, 0.1);
     b.buf(Mat::Gold, wheel).tube(&[wheel - X * 0.1, wheel + X * 0.1], 0.34, 0.34, 14);
-    b.buf(Mat::Wood, wheel).tube(&[wheel + Z * 0.33, cage + vec3(0., 2.3, 0.5)], 0.02, 0.02, 5);
+    entrance::beam(b, wheel + Z * 0.33, cage + vec3(0., 2.3, 0.5), 0.02, 0.02);
     b.level.marks.push(Mark { pos: wheel, radius: 0.38, how: How::Shot, needs: None, sets: SunCradle, facing: Vec3::ZERO, hint: Some("hint.orrery_shoot") });
     b.item(Pickup::Secret, cage + vec3(0., 0.66, -0.4));
     super::super::cliffs::finish_island(b, &low, 5);
@@ -374,9 +374,10 @@ fn vane(b: &mut Builder) {
     for k in 0..3 {
         let a = k as f32 * TAU / 3.;
         let d = vec3(a.sin(), 0., a.cos());
-        b.buf(Mat::Wood, p).tube(&[p + d * 1.15 + Y * 1.1, p + d * 0.34 + Y * 8.], 0.14, 0.1, 8);
+        entrance::beam(b, p + d * 1.15 + Y * 1.1, p + d * 0.34 + Y * 8., 0.14, 0.1);
     }
     b.buf(Mat::Gold, p).tube(&[p + Y * 1.1, p + Y * 9.1], 0.11, 0.09, 10);
+    b.hull(p + vec3(-0.1, 1.1, -0.1), p + vec3(0.1, 9.1, 0.1), Surface::Metal);
     for h in [3.4, 5.9, 7.9] {
         ring(b, p + Y * h, X, Z, 1.02 - 0.09 * h, 0.05, Mat::Gold);
     }
@@ -427,7 +428,9 @@ pub(super) fn banisters(b: &mut Builder, from: Vec3, to: Vec3, w: f32) {
         b.show_at(Mat::Marble, Frame3 { at: at + Y * 0.76, rot }, vec3(0.3, 0.07, half + 0.05), Vec3::ONE);
         for end in [from, to] {
             let post = end + side * s * (w * 0.5 + 0.2);
-            b.solid_at(Mat::Stone, Frame3::yaw(post + Y * 0.45, dir_yaw(along.with_y(0.))), vec3(0.34, 0.95, 0.34));
+            let newel = Frame3::yaw(post + Y * 0.45, dir_yaw(along.with_y(0.)));
+            b.show_at(Mat::Stone, newel, vec3(0.34, 0.95, 0.34), Vec3::ONE);
+            b.hull_at(newel, vec3(0.27, 0.95, 0.27), Surface::Stone);
             b.show_at(Mat::Gold, Frame3::yaw(post + Y * 1.46, dir_yaw(along.with_y(0.))), vec3(0.2, 0.1, 0.2), Vec3::ONE);
         }
     }

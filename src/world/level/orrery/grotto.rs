@@ -18,6 +18,12 @@ pub(super) fn build(b: &mut Builder) {
     let solid = |b: &mut Builder, mat, lo: (f32, f32, f32), hi: (f32, f32, f32)| {
         b.solid(mat, Vec3::from(lo), Vec3::from(hi));
     };
+    // What sticks out of the hillside has worn corners that carry nobody.
+    let block = |b: &mut Builder, mat, lo: (f32, f32, f32), hi: (f32, f32, f32), rim: (f32, f32, f32, f32)| {
+        let (lo, hi) = (Vec3::from(lo), Vec3::from(hi));
+        b.show(mat, lo, hi);
+        b.hull(lo + vec3(rim.0, 0., rim.2), hi - vec3(rim.1, 0., rim.3), Surface::Stone);
+    };
     // Floor of the siphon, and the beach that rises out of it.
     solid(b, Mat::Rock, (60., 2.6, MID - 5.), (84., 3.8, MID + 5.));
     ridge::stair(b, vec3(75., 3.8, MID), vec3(69., 7.2, MID), 7.);
@@ -35,12 +41,12 @@ pub(super) fn build(b: &mut Builder) {
         solid(b, Mat::Rock, (75.64, 3., a.min(c)), (76.9, 13.8, a.max(c)));
     }
     solid(b, Mat::StoneDeep, (SILL - 0.1, 9.14, MID - 2.72), (83.3, 10.1, MID + 2.72));
-    solid(b, Mat::StoneDeep, (75.72, 6.3, MID - 2.9), (SILL, 10.2, MID + 2.9));
+    block(b, Mat::StoneDeep, (75.72, 6.3, MID - 2.9), (SILL, 10.2, MID + 2.9), (0., 0.1, 0.1, 0.1));
     solid(b, Mat::Rock, (75.5, 10.04, MID - 5.2), (77.04, 13.7, MID + 5.2));
-    solid(b, Mat::Rock, (59.76, 12.6, MID - 5.46), (77.2, 14., MID + 5.46));
+    block(b, Mat::Rock, (59.76, 12.6, MID - 5.46), (77.2, 14., MID + 5.46), (0.1, 0.1, 0.1, 0.1));
     // West end with a niche behind a grate.
-    solid(b, Mat::Rock, (59., 7., MID - 5.52), (62., 14.06, MID - 1.));
-    solid(b, Mat::Rock, (59., 7., MID + 1.), (62., 14.06, MID + 5.52));
+    block(b, Mat::Rock, (59., 7., MID - 5.52), (62., 14.06, MID - 1.), (0.1, 0., 0.1, 0.));
+    block(b, Mat::Rock, (59., 7., MID + 1.), (62., 14.06, MID + 5.52), (0.1, 0., 0., 0.1));
     solid(b, Mat::Rock, (59.04, 9.5, MID - 1.), (61.96, 13.94, MID + 1.));
     solid(b, Mat::Rock, (58.6, 7., MID - 1.2), (59.9, 9.7, MID + 1.2));
     b.level.pools.push(Aabb::new(vec3(61.5, 3., MID - 4.4), vec3(82.8, LEVEL, MID + 4.4)));
@@ -90,8 +96,9 @@ pub(super) fn build(b: &mut Builder) {
     heights::moving(b, grate, vec3(61.8, 8.36, MID), vec3(0.06, 1.16, 1.), Quat::IDENTITY, Y * 2.3, GrottoLamp);
     b.item(Pickup::Secret, vec3(60.8, 7.95, MID));
     // The outside of it is mountain.
-    for (k, (x, y, z, r)) in [(66., 5., MID - 7.6, 5.4), (74., 4., MID - 7., 4.8), (66., 6., MID + 7.8, 5.2), (75., 5., MID + 7.2, 4.6), (56.6, 6., MID, 4.4), (71., 13.4, MID, 4.2)].into_iter().enumerate() {
-        let size = vec3(r, r * if k == 5 { 0.4 } else { 1.25 }, r * 0.62);
+    for (k, (x, y, z, r)) in [(66., 5., MID - 7.6, 5.4), (74., 4., MID - 7., 4.8), (66., 6., MID + 5.4, 5.2), (75., 5., MID + 7.2, 4.6), (56.6, 6., MID, 4.4), (71., 13.4, MID, 4.2)].into_iter().enumerate() {
+        // The third one leaves room for the crag of the stair next to it.
+        let size = vec3(r, r * if k == 5 { 0.4 } else { 1.25 }, r * if k == 2 { 0.29 } else { 0.62 });
         let g = terrain::boulder(vec3(x, y, z), size, 700 + k as i32);
         b.mesh_hull(&g, Surface::Stone);
         b.buf(Mat::Rock, vec3(x, y, z)).append(&g, Mat4::IDENTITY);
