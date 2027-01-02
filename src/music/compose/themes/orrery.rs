@@ -437,7 +437,7 @@ fn boss() -> Piece {
     s.on(bells).line(Bell, 0.58, 0, "C#4:12 | | C#4:12 | | F#4:12 | | G#3:12 |");
 
     // Lightning draws its circle, waits, and strikes.
-    s.section("lightning", "C#m | G | C#m | G | A | F | G#7 | %");
+    s.section("lightning", "C#m | G | C#m | G | A | D/C# | G#7 | %");
     storm(&mut s);
     s.on(air).hit(Cymbal, 0.62, 0.0).hit(Cymbal, 0.62, 24.0).hit(Cymbal, 0.62, 48.0).swell_out(0.62);
     s.on(strings).line(
@@ -445,13 +445,13 @@ fn boss() -> Piece {
         0.88,
         0,
         "C#6:3 r:3 G#5:2 E5:2 C#5:2 | B5:3 r:3 G5:2 D5:2 B4:2 | E6:3 r:3 C#6:2 G#5:2 E5:2 | D6:3 r:3 B5:2 G5:2 D5:2
-        | C#6:3 E6:9 | C6:3 F6:9 | D#6:3 D#6:3 F#6:2 D#6:2 C6:2 | C6:3 D#6:3 F#6:6",
+        | C#6:3 E6:9 | D6:3 F#6:9 | D#6:3 D#6:3 F#6:2 D#6:2 C6:2 | C6:3 D#6:3 F#6:6",
     );
     s.on(low).line(LowBrass, 0.88, 0, &again("C#3:3 r:9 | G2+D3:3 r:9", 2)).line(
         LowBrass,
         0.88,
         4,
-        "A2+E3:3 A2+E3:3 r:6 | F2+C3:3 F2+C3:3 r:6 | G#2:3 G#2:3 G#2:2 G#2:2 G#2:2 | G#2+G#3:12",
+        "A2+E3:3 A2+E3:3 r:6 | D2+D3:3 D2+D3:3 r:6 | G#2:3 G#2:3 G#2:2 G#2:2 G#2:2 | G#2+G#3:12",
     );
     s.on(feathers).line(Santur, 0.62, 0, &again(fan, 2));
 
