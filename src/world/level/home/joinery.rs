@@ -198,9 +198,6 @@ pub(super) fn opening(
     spring: f32,
 ) {
     let f = Frame3::yaw(foot, dir_yaw(n));
-    let d = Y.cross(n);
-    let mid = foot + Y * spring;
-    let window = sill > 0.;
     let mut wall = Buf {
         tint: WALL,
         ground_shade: 0.24,
@@ -208,6 +205,14 @@ pub(super) fn opening(
     };
     wall.arched_wall(f, w, h, 0.551, r * 2., sill, spring);
     cast(b, Mat::Plaster, foot, &wall);
+    dress(b, foot, n, r, sill, spring);
+}
+
+/// Dressed stone, sashes and sill of an opening with a round arch.
+pub(super) fn dress(b: &mut Builder, foot: Vec3, n: Vec3, r: f32, sill: f32, spring: f32) {
+    let d = Y.cross(n);
+    let mid = foot + Y * spring;
+    let window = sill > 0.;
     let border = if window { 0.173 } else { 0.356 };
     stone_arch(b, mid, n, r + 0.016, 0.724, border, LIME);
     let xy = |a: f32, y: f32, c: f32| d.abs() * a + Y * y + n.abs() * c;

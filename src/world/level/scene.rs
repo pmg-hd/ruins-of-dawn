@@ -339,7 +339,8 @@ impl World {
                 Chapter::Roots | Chapter::Basalt | Chapter::Orrery | Chapter::Lagoon | Chapter::Keep | Chapter::Mine | Chapter::Canopy | Chapter::Pass | Chapter::Necropolis => true,
                 Chapter::Court => super::court::shades(p.area, eye),
                 Chapter::Harbour => p.area.indoors() == super::harbour::inside(eye),
-                Chapter::Prologue | Chapter::Home => true,
+                Chapter::Home => super::home::shades(p.area, eye),
+                Chapter::Prologue => true,
             };
             let near = gap < SHADOW_REACH && shades;
             if !seen(p.area, p.center, p.radius) || !(near || visible(p.center, p.radius)) {
@@ -590,12 +591,16 @@ impl World {
     }
 
     fn paint_lights(&self, f: &mut Frame) {
+        // In her house some of them can be switched off.
+        let (house, visit) = (self.level.house.as_deref(), &self.home);
+        let out = |k: usize| house.is_some_and(|h| h.lamp_out(visit, k));
+        let doused = |k: usize| house.is_some_and(|h| h.fire_out(visit, k));
         let all = &mut f.lamps;
-        all.extend_from_slice(&self.level.lamps);
+        all.extend(self.level.lamps.iter().enumerate().filter(|(k, _)| !out(*k)).map(|(_, l)| *l));
         self.state.kiln.lights(all);
         self.state.bloom.lights(all);
         if self.level.wards.is_some() { self.state.city.lights(all, &self.state.flags); }
-        for (k, fire) in self.level.fires.iter().enumerate() {
+        for (k, fire) in self.level.fires.iter().enumerate().filter(|(k, _)| !doused(*k)) {
             all.push(PointLight { pos: fire.pos + Vec3::Y * 0.4, color: fire.color * fire.light * flicker(f.time, k), radius: 8.0 * fire.size });
         }
         if self.level.chapter == Chapter::Home { super::home::vault::part(all, f.camera.eye, self.home.open); }
@@ -604,10 +609,12 @@ impl World {
     /// Fire, spray, dust in the light and drifting leaves. Positions are functions of time: nothing to simulate.
     fn paint_air(&self, f: &mut Frame, near: &impl Fn(Vec3, f32) -> bool) {
         let t = f.time;
-        for (k, fire) in self.level.fires.iter().enumerate().filter(|(_, fire)| near(fire.pos, 55.0)) {
+        let doused = |k: usize| self.level.house.as_ref().is_some_and(|h| h.fire_out(&self.home, k));
+        for (k, fire) in self.level.fires.iter().enumerate().filter(|(k, fire)| near(fire.pos, 55.0) && !doused(*k)) {
             flame(&mut f.particles, fire.pos, fire.size, fire.color, t + k as f32 * 3.1);
         }
         let eye = f.camera.eye;
+        if let Some(house) = &self.level.house { house.smoke(&self.home, t, &mut f.particles); }
         self.state.bloom.air(f);
         if self.level.chapter==Chapter::Necropolis { self.state.scales.wake(f); }
         if let Some(wards) = &self.level.wards {

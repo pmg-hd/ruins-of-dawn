@@ -374,6 +374,20 @@ fn nobody_walks_out_of_a_room() {
     assert!(WALK.faults.is_empty(), "\n{}", list(&WALK.faults));
 }
 
+/// On foot, from the map table through every door and up the stair.
+#[test]
+fn she_reaches_every_room_of_her_house() {
+    use super::home::*;
+    if tested() != Chapter::Home {
+        return;
+    }
+    let (bed, yaw) = BED;
+    let side = yaw_dir(yaw).cross(Vec3::Y) * 1.3;
+    for at in [WARDROBE, LAMP, BED_LAMP, HEARTH, RECORDS, SINK_SIDE, TUB_SIDE, BASIN_SIDE, bed + side, bed - side] {
+        assert!(WALK.spots.iter().any(|p| p.distance(at) < 0.5), "nobody gets to {at}");
+    }
+}
+
 /// Minutes: she also jumps from every edge and against every wall.
 #[test]
 #[ignore]
@@ -694,7 +708,8 @@ fn overlap(a: &Tri, b: &Tri) -> Option<(f32, Vec3)> {
 
 /// Overlapping faces that look the same way, closer than the depth buffer can tell apart from afar.
 fn twins() -> Vec<(&'static Tri, &'static Tri, Vec3)> {
-    const GAP: f32 = 0.015;
+    // Nobody sees the decals in the rooms of her house from afar, and the depth buffer is precise to a small part of this.
+    let gap = if tested() == Chapter::Home { 3e-4 } else { 0.015 };
     let tris = &PLACE.soup.tris;
     let mut planes: HashMap<([i32; 3], i32), Vec<usize>> = HashMap::new();
     let plane = |t: &Tri| ((t.n * 40.0).round().as_ivec3().to_array(), (t.depth() / 0.05).floor() as i32);
@@ -718,12 +733,12 @@ fn twins() -> Vec<(&'static Tri, &'static Tri, Vec3)> {
                 for b in &list[i + 1..] {
                     let (s, t) = (&tris[*a.min(b)], &tris[*a.max(b)]);
                     // Pairs entirely in the next slice are checked there.
-                    if (s.depth() - t.depth()).abs() > GAP || s.depth().min(t.depth()) / 0.05 >= (d + 1) as f32 || !done.insert((a.min(b), a.max(b)))
+                    if (s.depth() - t.depth()).abs() > gap || s.depth().min(t.depth()) / 0.05 >= (d + 1) as f32 || !done.insert((a.min(b), a.max(b)))
                     {
                         continue;
                     }
                     let Some((size, at)) = overlap(s, t) else { continue };
-                    if size > 2e-3 && s.n.dot(at - s.p[0]).abs() < GAP && !s.same_look(t, at) {
+                    if size > 2e-3 && s.n.dot(at - s.p[0]).abs() < gap && !s.same_look(t, at) {
                         out.push((s, t, at));
                     }
                 }

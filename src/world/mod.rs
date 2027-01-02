@@ -500,13 +500,16 @@ impl World {
             let k = (ear - top).dot(foot - top) / (foot - top).length_squared().max(1e-3);
             top.lerp(foot, k.clamp(0.0, 1.0))
         });
-        closest(falls, ear)
+        // A tap that runs in her house counts as well.
+        let taps = self.level.house.iter().flat_map(|h| h.running(&self.home));
+        closest(falls.chain(taps), ear)
     }
 
     /// Closest burning brazier, for the sound.
     pub fn fire_near(&self, ear: Vec3) -> Option<Vec3> {
+        let burns = |k: &usize| !self.level.house.as_ref().is_some_and(|h| h.fire_out(&self.home, *k));
         let same_floor = |p: &Vec3| self.chapter() != Chapter::Home || level::home::vault::heard(*p, ear);
-        closest(self.level.fires.iter().map(|f| f.pos).filter(same_floor), ear)
+        closest(self.level.fires.iter().enumerate().filter(|(k, _)| burns(k)).map(|(_, f)| f.pos).filter(same_floor), ear)
     }
 
     /// How well plants hide Kaia: 0 = in plain sight, 1 = out of sight.

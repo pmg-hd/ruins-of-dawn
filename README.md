@@ -91,7 +91,7 @@ and her clothes at the wardrobe, explore the watermill, display your collection 
 The pool, stream and garden are open from the start. The house has its own mementos and records in each save.
 For a temporary visit use `--playtest home`. See the [house guide](docs/campaign/Kaia-home.md) for controls and routes.
 
-Open the wardrobe beside the map table to try on an outfit.
+Open the wardrobe in her bedroom upstairs to try on an outfit.
 To switch wetsuits, move right on the **Outfit** row from **Dive (one-piece)** to **Reef (two-piece)**.
 Drag Kaia with the mouse or a finger, or use the right stick, to turn her. Try running or taking a guard stance. The winter coat has a separate beanie switch.
 Kaia starts in the field vest. Saved choices stay as they were. Clothing is cosmetic and follows your choice between levels.

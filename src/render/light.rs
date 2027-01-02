@@ -83,6 +83,10 @@ pub struct Room<'a> {
     pub beams: Vec<Beam>,
     /// Beyond this many metres to a side the two rooms before this one in the list take over, first the one at +X and then the one at -X.
     pub wings: Option<f32>,
+    /// Depth where it takes over, if that is not where its box begins. So one box can serve several stretches with other neighbours.
+    pub start: Option<f32>,
+    /// Places inside the box that lie under the open sky around a house: even light.
+    pub outdoors: Option<fn(Vec3) -> bool>,
     /// A closed box under or inside of the others: whatever lies in it takes its light from there. These come last, `MAX_INNER` at most,
     /// and the first one that holds a place wins.
     pub inner: bool,
@@ -92,6 +96,7 @@ impl Room<'_> {
     /// Takes the box that surfaces with their own light may touch and adds the margin that rooms share.
     pub fn between(lo: Vec3, hi: Vec3) -> Self { Self { lo: lo - Vec3::Z * SEAM, hi: hi + Vec3::Z * SEAM, ..Default::default() } }
 
+    fn seam(&self) -> f32 { self.start.unwrap_or(self.lo.z + SEAM) }
     fn cell(&self) -> Vec3 { (self.hi - self.lo) / size() }
     fn center(&self, i: usize) -> Vec3 {
         let at = place(i).map(|k| k as f32 + 0.5);
@@ -181,7 +186,7 @@ impl Rooms {
                 .map(|k| {
                     let (r, from) = (&rooms[k], &rooms[beside(rooms, k).unwrap_or(k)]);
                     // Nobody gets to a closed box by walking along the line of rooms. Less than zero says which cells are its own.
-                    let (seam, kind) = if r.inner { (f32::MAX, -1.0 - k as f32) } else { (from.lo.z + SEAM, r.wings.unwrap_or(0.0)) };
+                    let (seam, kind) = if r.inner { (f32::MAX, -1.0 - k as f32) } else { (from.seam(), r.wings.unwrap_or(0.0)) };
                     [r.lo.extend(seam).into(), r.cell().recip().extend(kind).into()]
                 })
                 .collect(),
@@ -224,7 +229,7 @@ pub fn solve_all(rooms: &[Room]) -> Vec<Vec<Cell>> {
 
 /// Neighbours agree where one takes over from the other.
 fn join(rooms: [&Room; 2], solved: [&mut Vec<Cell>; 2]) {
-    let seam = rooms[1].lo.z + SEAM;
+    let seam = rooms[1].seam();
     let old = [solved[1].clone(), solved[0].clone()];
     for ((room, other), (cells, theirs)) in [(rooms[0], rooms[1]), (rooms[1], rooms[0])].into_iter().zip(solved.into_iter().zip(old)) {
         for (i, c) in cells.iter_mut().enumerate() {
@@ -272,7 +277,8 @@ fn solve(room: &Room) -> Vec<Cell> {
     // Whatever lies beyond the box reads its rim. Nothing lies beyond a closed one.
     for (i, c) in cells.iter_mut().enumerate() {
         let [x, y, _] = place(i);
-        if !room.inner && (x == 0 || y == 0 || x + 1 == CELLS[0] || y + 1 == CELLS[1]) {
+        let rim = !room.inner && (x == 0 || y == 0 || x + 1 == CELLS[0] || y + 1 == CELLS[1]);
+        if rim || room.outdoors.is_some_and(|f| f(room.center(i))) {
             *c = Cell::OUTSIDE;
         }
     }

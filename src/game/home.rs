@@ -1,12 +1,13 @@
 //! A visit is independent from the run kept in the atlas.
 
-use super::*;
+use super::{comforts::Comfort, *};
 use crate::{
     ui::home::Panel,
     world::level::home::{self as estate, BOOK, PANEL, WARDROBE, WINDOW, plinth},
 };
 
 enum Activity {
+    Comfort(Comfort),
     Map,
     View(Panel),
     Wardrobe,
@@ -20,8 +21,9 @@ enum Activity {
     Truce,
 }
 impl Activity {
-    fn prompt(&self) -> &'static str {
+    fn prompt(&self, v: &estate::Visit) -> &'static str {
         match *self {
+            Self::Comfort(c) => c.prompt(v),
             Self::Map => "home.table",
             Self::View(Panel::Book) => "home.book",
             Self::View(Panel::Sill(_)) => "home.looksill",
@@ -41,7 +43,23 @@ impl Game {
     fn at_home(&self) -> Option<Activity> {
         let v = &self.world.home;
         let p = self.player.pos;
-        if p.y.abs() > 0.46 || !self.player.on_ground() || self.player.taking_a_seat() {
+        if !self.player.on_ground() || self.player.taking_a_seat() {
+            return None;
+        }
+        if p.distance(WARDROBE) < 1.1 {
+            return Some(Activity::Wardrobe);
+        }
+        if let Some(c) = Comfort::near(p) {
+            return Some(Activity::Comfort(c));
+        }
+        if let Some((at, yaw)) = self.world.bed() {
+            let q = Quat::from_rotation_y(-yaw) * (p - at);
+            if q.y.abs() < 0.46 && (0.9..1.75).contains(&q.x.abs()) && (-0.65..1.05).contains(&q.z) && self.player.bed_in_reach(at, yaw, &self.ph) {
+                return Some(Activity::Bed);
+            }
+        }
+        // Everything else waits on the ground.
+        if p.y.abs() > 0.46 {
             return None;
         }
         if p.distance(estate::START) < 1.956 {
@@ -58,21 +76,12 @@ impl Game {
         if let Some(k) = (0..estate::LOUNGERS.len()).min_by(|a, b| bed(a).total_cmp(&bed(b))).filter(|k| bed(k) < 1.95) {
             return Some(Activity::Lounge(k));
         }
-        if let Some((at, yaw)) = self.world.bed() {
-            let q = Quat::from_rotation_y(-yaw) * (p - at);
-            if (0.9..1.75).contains(&q.x.abs()) && (-0.65..1.05).contains(&q.z) && self.player.bed_in_reach(at, yaw, &self.ph) {
-                return Some(Activity::Bed);
-            }
-        }
         if (3.788..7.821).contains(&p.x) && (7.014..9.219).contains(&p.z) {
             let k = (0..estate::NESTS.len()).min_by(|a, b| {
                 p.distance_squared(estate::sill(*a))
                     .total_cmp(&p.distance_squared(estate::sill(*b)))
             })?;
             return Some(Activity::View(Panel::Sill(k)));
-        }
-        if p.distance(WARDROBE) < 1.45 {
-            return Some(Activity::Wardrobe);
         }
         if p.length() < 2.67 {
             return Some(Activity::Map);
@@ -316,10 +325,11 @@ impl Game {
         self.paint_war(ev);
         self.daydream(ev);
         if let Some(a) = self.at_home() {
-            self.player.prompt = Some(a.prompt());
+            self.player.prompt = Some(a.prompt(&self.world.home));
             if i.interact.pressed {
                 self.player.prompt = None;
                 match a {
+                    Activity::Comfort(c) => c.switch(&mut self.world.home, ev),
                     Activity::Lap => {
                         self.world.home.lap = Some(0);
                         self.world.home.gate = 0;

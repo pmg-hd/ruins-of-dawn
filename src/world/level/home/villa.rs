@@ -73,17 +73,6 @@ fn bays() -> Vec<Bay> {
         sill: 0.,
         spring: 2.891,
     });
-    for x in [9.8, 18.2] {
-        v.push(Bay {
-            at: vec3(x, 0., 7.),
-            normal: Z,
-            span: 3.6,
-            height: 5.92,
-            radius: 1.011,
-            sill: 1.012,
-            spring: 3.504,
-        });
-    }
     v.push(Bay {
         at: vec3(20., 0., 4.165),
         normal: X,
@@ -98,7 +87,7 @@ fn bays() -> Vec<Bay> {
 
 #[cfg(test)]
 pub(in crate::world::level) fn openings() -> Vec<(Vec3, Vec3)> {
-    bays()
+    let mut holes: Vec<_> = bays()
         .into_iter()
         .map(|w| {
             let height = (w.spring + w.radius - w.sill) * 0.5;
@@ -109,10 +98,19 @@ pub(in crate::world::level) fn openings() -> Vec<(Vec3, Vec3)> {
                     + w.normal.cross(Y).abs() * (w.radius + 0.028),
             )
         })
-        .collect()
+        .collect();
+    for w in annexe::ALL {
+        for h in w.holes {
+            let half = (h.spring + h.rise - h.sill) * 0.5;
+            holes.push((w.p(h.at, h.sill + half, 0.), w.half(h.r + 0.03, half + 0.03, w.half + 0.13)));
+        }
+    }
+    holes
 }
 
-fn roof(b: &mut Builder, p: Vec3, n: Vec3, r: f32, len: f32, rise: f32) {
+/// Gabled roof with its ridge along `n`. Where a higher wall stands over the slope at +Z, `abut` gives the X from which on that slope ends
+/// there, and how far from the ridge.
+fn roof(b: &mut Builder, p: Vec3, n: Vec3, r: f32, len: f32, rise: f32, abut: Option<(f32, f32)>) {
     let x = Y.cross(n);
     let run = r + 1.026;
     let slope = rise / r;
@@ -123,32 +121,38 @@ fn roof(b: &mut Builder, p: Vec3, n: Vec3, r: f32, len: f32, rise: f32) {
         let a = p + Y * rise;
         let eave = p + side * run - Y * (1.026 * slope);
         let q = rot * Quat::from_rotation_z(-s * slope.atan());
-        let half = vec3(a.distance(eave) * 0.5 + 0.031, 0.179, d);
-        let f = Frame3 {
-            at: (a + eave) * 0.5,
-            rot: q,
+        // Parts along the ridge: middle, half of their length, and how far they reach down.
+        let cut = abut.filter(|_| side.z > 0.5);
+        let parts = match cut {
+            Some((x, reach)) => {
+                let (lo, hi) = (p.x - d, p.x + d);
+                vec![((lo + x) * 0.5 - p.x, (x - lo) * 0.5, run), ((x + hi) * 0.5 - p.x, (hi - x) * 0.5, reach)]
+            }
+            None => vec![(0., d, run)],
         };
-        angled(b, Mat::Wood, f.at, half, q, NUT, 0.048);
-        b.hull_at(f, half - Vec3::splat(0.021), Surface::Wood);
-        angled(
-            b,
-            Mat::Tiles,
-            f.at + (q * Y) * 0.218,
-            half + vec3(0.135, -0.077, 0.071),
-            q,
-            vec3(1., 0.839, 0.685),
-            0.053,
-        );
+        for (at, half_len, reach) in parts {
+            let a = a + n * at;
+            let eave = p + n * at + side * reach + Y * (rise - reach * slope);
+            let half = vec3(a.distance(eave) * 0.5 + 0.031, 0.179, half_len);
+            let f = Frame3 { at: (a + eave) * 0.5, rot: q };
+            angled(b, Mat::Wood, f.at, half, q, NUT, 0.048);
+            b.hull_at(f, half - Vec3::splat(0.021), Surface::Wood);
+            let up = (q * Y) * 0.19;
+            annexe::tiles(b, a + up, eave + up + (eave - a).normalize() * if reach < run { 0. } else { 0.12 }, n.abs(), half_len + if reach < run { 0. } else { 0.06 }, 17 + (p.x * 3.) as i32);
+        }
+        let half = vec3(a.distance(eave) * 0.5 + 0.031, 0.179, d);
         for (h, w, c) in [
             (0., 0.179, PINE),
             (-0.196, 0.054, CLAY),
             (-0.326, 0.137, SEA),
         ] {
+            let long = d - 0.103 - h * 0.371;
+            let (mid, long) = cut.map_or((0., long), |(x, _)| ((x - p.x - long) * 0.5, (x - p.x + long) * 0.5));
             trim(
                 b,
                 Mat::Wood,
-                eave + Y * h,
-                n.abs() * (d - 0.103 - h * 0.371) + Y * w + x.abs() * (w + 0.127),
+                eave + n * mid + Y * h,
+                n.abs() * long + Y * w + x.abs() * (w + 0.127),
                 c,
             );
         }
@@ -156,6 +160,11 @@ fn roof(b: &mut Builder, p: Vec3, n: Vec3, r: f32, len: f32, rise: f32) {
             if n == X && end.x * p.x < 0. {
                 continue;
             }
+            // Beside a higher wall the barge board ends there.
+            let (half, eave) = match cut {
+                Some((_, reach)) => (half.with_x(half.x * reach / run), a + (eave - a) * (reach / run)),
+                None => (half, eave),
+            };
             let v = end * (d + 0.108 + s * 0.023);
             angled(
                 b,
@@ -182,6 +191,9 @@ fn roof(b: &mut Builder, p: Vec3, n: Vec3, r: f32, len: f32, rise: f32) {
         }
         // Exposed purlins follow the slope. Their ends are stepped back at the gable.
         for j in 1..=4 {
+            if cut.is_some() && j == 4 {
+                continue;
+            }
             let m = a.lerp(eave, j as f32 * 0.198) - Y * 0.232;
             trim(
                 b,
@@ -195,6 +207,9 @@ fn roof(b: &mut Builder, p: Vec3, n: Vec3, r: f32, len: f32, rise: f32) {
         for k in 0..=count {
             let t = k as f32 / count as f32;
             let tip = eave + n * ((2. * t - 1.) * (len - 0.266));
+            if cut.is_some_and(|(x, _)| tip.x > x - 0.1) {
+                continue;
+            }
             trim(
                 b,
                 Mat::Wood,
@@ -251,20 +266,11 @@ fn roof(b: &mut Builder, p: Vec3, n: Vec3, r: f32, len: f32, rise: f32) {
             }
         }
         cast(b, Mat::Plaster, c, &g);
-        trim(
-            b,
-            Mat::Wood,
-            c - Y * 0.159,
-            x.abs() * (r + 0.514) + Y * 0.173 + n.abs() * 0.387,
-            PINE,
-        );
-        trim(
-            b,
-            Mat::Wood,
-            c - Y * 0.391,
-            x.abs() * (r + 0.306) + Y * 0.103 + n.abs() * 0.424,
-            SEA,
-        );
+        for (down, over, h, deep, tone) in [(0.159, 0.514, 0.173, 0.387, PINE), (0.391, 0.306, 0.103, 0.424, SEA)] {
+            // The higher wall stops them short.
+            let (far, near) = (r + over, abut.map_or(r + over, |_| r - 0.03));
+            trim(b, Mat::Wood, c - Y * down + Z * ((near - far) * 0.5), x.abs() * ((near + far) * 0.5) + Y * h + n.abs() * deep, tone);
+        }
         let tag = peak + end * (d + 0.11);
         turn(
             b,
@@ -515,7 +521,13 @@ pub(super) fn build(b: &mut Builder) {
             sill,
             spring,
         } = bay;
-        opening(b, at, normal, span, height, radius, sill, spring);
+        if at.x == 8. {
+            // Its wall has another door, to the rooms where she lives.
+            annexe::HALL_EAST.raise(b);
+            dress(b, at, normal, radius, sill, spring);
+        } else {
+            opening(b, at, normal, span, height, radius, sill, spring);
+        }
         if at.x < -8.5 && sill > 0. {
             shutters(b, at + Y * (spring + sill) * 0.5, normal, radius, 0.876);
             window_box(b, at, normal, sill);
@@ -547,14 +559,7 @@ pub(super) fn build(b: &mut Builder) {
             }
         }
     }
-    // A blind wall behind the tank and the stepped returns of the hidden library.
-    block(
-        b,
-        Mat::Plaster,
-        vec3(14., 2.96, 7.),
-        vec3(2.4, 2.96, 0.274),
-        WALL,
-    );
+    // The stepped returns of the hidden library.
     for (za, zb) in [(-6.725, -4.085), (-0.915, 1.605)] {
         block(
             b,
@@ -591,6 +596,9 @@ pub(super) fn build(b: &mut Builder) {
             }
         }
         for x in [-22.0f32, 20.] {
+            if x > 0. && s > 0. {
+                continue;
+            }
             let d = x.signum();
             let at = vec3(x - d * 0.082, 0., s * 6.91);
             block(b, Mat::Wood, at + Y * 2.866, vec3(0.434, 3., 0.451), SEA);
@@ -611,17 +619,20 @@ pub(super) fn build(b: &mut Builder) {
         }
         for a in [-1., 1.] {
             let at = vec3(5.681 * a, 0., s * 10.);
-            for y in [0.424, 0.898, 5.894, 6.076] {
+            for y in [5.894, 6.076] {
                 trim(
                     b,
                     Mat::Wood,
                     at + Y * y,
                     vec3(1.846, 0.071, 0.332),
-                    if y < 1. { PINE } else { SEA },
+                    SEA,
                 );
             }
         }
         for z in [-8.276, 8.276] {
+            if s * z > 0. && s > 0. {
+                continue;
+            }
             let at = vec3(8. * s, 0., z);
             block(b, Mat::Wood, at + Y * 4.322, vec3(0.476, 4.38, 0.149), PINE);
         }
@@ -640,9 +651,9 @@ pub(super) fn build(b: &mut Builder) {
             BRASS,
         );
     }
-    roof(b, Vec3::ZERO + Y * 8.96, Z, 8., 10., 2.876);
-    roof(b, vec3(-15.525, 5.91, 0.), X, 7., 6.515, 2.037);
-    roof(b, vec3(14.525, 5.92, 0.), X, 7., 5.515, 2.037);
+    roof(b, Vec3::ZERO + Y * 8.96, Z, 8., 10., 2.876, None);
+    roof(b, vec3(-15.525, 5.91, 0.), X, 7., 6.515, 2.037, None);
+    roof(b, vec3(14.525, 5.92, 0.), X, 7., 5.515, 2.037, Some((annexe::W - masonry::THICK, 6.72)));
     for z in [-7.074, 0., 7.074] {
         braces(b, Z * z, X, 7.848, 7.325, 2.753)
     }

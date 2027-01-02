@@ -388,12 +388,12 @@ fn surface(in: VsOut) -> Surface {
         // to the underlying dye before a single pixel covers a stitch.
         let p = in.extra.yzw;
         let uv = p.xy+p.z*vec2f(0.587,0.913);
-        let scale = uv*194.0;
+        let scale = uv*470.0;
         let warp = sin(scale);
         let thread = vec2f(1.0)-smoothstep(vec2f(0.76),vec2f(3.127),fwidth(scale));
         let nap = noise(uv*0.397).rb;
         let dye = noise(uv*0.071).g;
-        let loom = 0.777+0.193*nap.y+0.157*dye+0.097*dot(thread,warp);
+        let loom = 0.777+0.193*nap.y+0.157*dye+0.04*dot(thread,warp);
         let fold = 0.918+0.082*sin(8.3*uv.x-4.018*uv.y+nap.x*1.968);
         s.albedo = mat.color.rgb*in.color.rgb*loom*fold;
     }
