@@ -58,7 +58,7 @@ class DressForm:
 STYLES = ('sport', 'field', 'winter', 'casual', 'dive', 'track', 'rain')
 # Looks with patterns of their own, see docs/Kaia-wardrobe.md.
 SEWN = {'winter': 'kaia_parka', 'rain': 'kaia_storm', 'casual': 'kaia_denim', 'track': 'kaia_track',
-        'sport': 'kaia_trail'}
+        'sport': 'kaia_trail', 'dive': 'kaia_tide'}
 SIDE = ((-1, 'right'), (1, 'left'))
 TAU = 2 * np.pi
 
