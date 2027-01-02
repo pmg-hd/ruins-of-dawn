@@ -24,7 +24,13 @@ fn samples(secs: f32) -> usize {
 #[inline(always)]
 fn sine(x: f32) -> f32 {
     let y = x - (x as i32) as f32 - 0.5;
-    let y = if y > 0.25 { 0.5 - y } else if y < -0.25 { -0.5 - y } else { y };
+    let y = if y > 0.25 {
+        0.5 - y
+    } else if y < -0.25 {
+        -0.5 - y
+    } else {
+        y
+    };
     let z = 2.0 * PI * y;
     let s = z * z;
     -z * (1.0 + s * (-1.0 / 6.0 + s * (1.0 / 120.0 + s * (-1.0 / 5_040.0 + s / 362_880.0))))

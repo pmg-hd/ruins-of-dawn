@@ -17,12 +17,8 @@ const FIDDLE: Body = Body {
     rough: 4.5,
     seed: 83,
 };
-const GURDY: Body = Body {
-    peaks: &[(240.0, 0.7, 5.0), (430.0, 0.8, 5.0), (960.0, 1.0, 3.5), (1_850.0, 0.8, 3.0), (3_300.0, 0.45, 2.5)],
-    floor: 0.30,
-    rough: 3.5,
-    seed: 89,
-};
+const GURDY: Body =
+    Body { peaks: &[(240.0, 0.7, 5.0), (430.0, 0.8, 5.0), (960.0, 1.0, 3.5), (1_850.0, 0.8, 3.0), (3_300.0, 0.45, 2.5)], floor: 0.30, rough: 3.5, seed: 89 };
 
 impl Note {
     /// One player's intonation: vibrato for most, a slow wander for the others.
@@ -125,9 +121,18 @@ impl Note {
         let strings = sum([string(1.3, 0.12, 100), string(-1.9, 0.10, 200)]);
         let jerk = 0.11 * (v - 0.66).max(0.0);
         let buzz = |t: f32| rise(t, 0.012) * (1.0 - rise(t - 0.06, 0.12));
-        let buzz = tone::harmonics(self.secs.min(0.25), ALL, seed, |_| f0, |t, n, hz| {
-            jerk * buzz(t) * n.powf(-0.15) * (resonance(hz, 2_100.0, 1.6) + 0.8 * resonance(hz, 3_600.0, 2.0)) * (0.7 + 0.3 * drift(seed ^ 7 ^ n as u64, t * 60.0))
-        });
+        let buzz = tone::harmonics(
+            self.secs.min(0.25),
+            ALL,
+            seed,
+            |_| f0,
+            |t, n, hz| {
+                jerk * buzz(t)
+                    * n.powf(-0.15)
+                    * (resonance(hz, 2_100.0, 1.6) + 0.8 * resonance(hz, 3_600.0, 2.0))
+                    * (0.7 + 0.3 * drift(seed ^ 7 ^ n as u64, t * 60.0))
+            },
+        );
         let hiss = tone::hiss(self.secs, &mut self.luck);
         let hiss = tone::shape(tone::band(&hiss, 0.8, |_| 2_200.0), |t| 0.016 * p.at(t, 0.0) * (1.0 + 0.3 * wheel(t)));
         // Wooden keys knock on the melody strings; a drone has none.
@@ -142,7 +147,15 @@ impl Note {
         let slow = (held * 0.45).min(0.55);
         let (seed, release) = (self.luck.next(), self.stop());
         let even = (220.0 / f0).powf(0.35);
-        let modes = [(1.0, 0.30, 0.7), (1.002_5, 0.14, 0.9), (2.0, 0.05, 1.0), (2.744, 0.10 * (0.4 + v), 1.15), (2.751, 0.06, 1.3), (5.36, 0.045 * v, 1.5), (8.72, 0.016 * v, 1.7)];
+        let modes = [
+            (1.0, 0.30, 0.7),
+            (1.002_5, 0.14, 0.9),
+            (2.0, 0.05, 1.0),
+            (2.744, 0.10 * (0.4 + v), 1.15),
+            (2.751, 0.06, 1.3),
+            (5.36, 0.045 * v, 1.5),
+            (8.72, 0.016 * v, 1.7),
+        ];
         let voices = modes.into_iter().enumerate().map(|(i, (ratio, level, late))| {
             let seed = seed ^ (i as u64 * 977);
             let strength = move |t: f32, _, _| {
@@ -166,7 +179,8 @@ impl Note {
         let p = Pressure { attack, bite: 0.0, swell: 0.25, flutter: 0.05, sway: 0.0, held, release: self.stop(), seed: self.luck.next() };
         let (turn, phase) = (2.7 + 0.5 * self.luck.unit(), self.luck.unit());
         let rim = move |t: f32| 1.0 + 0.11 * (TAU * (turn * t + phase)).sin();
-        let tone = self.blow(4, &e, &p, |n, _, p| 0.40 * (600.0 / f0).powf(0.25) * [1.0, 0.045, 0.022, 0.006][n as usize - 1] * if n > 1.0 { p * (0.4 + v) } else { 1.0 });
+        let tone =
+            self.blow(4, &e, &p, |n, _, p| 0.40 * (600.0 / f0).powf(0.25) * [1.0, 0.045, 0.022, 0.006][n as usize - 1] * if n > 1.0 { p * (0.4 + v) } else { 1.0 });
         let skin = tone::hiss(self.secs, &mut self.luck);
         let skin = sum([tone::band(&skin, 14.0, |_| f0), tone::shape(tone::band(&skin, 1.5, |_| (f0 * 2.3).min(4_000.0)), |_| 0.25)]);
         let skin = tone::shape(skin, |t| 0.045 * p.at(t, 0.0) * (1.0 - rise(t - held, 0.2)));

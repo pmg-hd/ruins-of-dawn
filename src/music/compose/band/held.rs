@@ -66,9 +66,7 @@ impl Note {
         let octave = self.rank(2.0, -1.4, 10, &rows[2], |n, hz| 0.085 * n.powf(-1.1) * (-hz / 3_500.0).exp());
         let fifth = self.rank(3.0, 1.0, 4, &rows[2], |n, hz| 0.030 * n.powf(-1.6) * (-hz / 4_000.0).exp());
         let full = 0.16 * rise(v - 0.55, 0.35);
-        let reeds = self.rank(1.0, -3.0, ALL, &rows[3], |n, hz| {
-            full * n.powf(-0.35) * (0.35 + resonance(hz, 750.0, 1.3)) / (1.0 + (hz / 2_400.0).powi(2))
-        });
+        let reeds = self.rank(1.0, -3.0, ALL, &rows[3], |n, hz| full * n.powf(-0.35) * (0.35 + resonance(hz, 750.0, 1.3)) / (1.0 + (hz / 2_400.0).powi(2)));
         let wind = tone::hiss(self.secs, &mut self.luck);
         let chiff = (self.hz * 4.0).clamp(700.0, 3_500.0);
         let wind = tone::shape(tone::band(&wind, 0.9, |_| chiff), |t| (0.005 + 0.035 * rise(t, 0.01) * fade(t, 0.11)) * (1.0 - rise(t - held, 0.1)));
@@ -79,7 +77,16 @@ impl Note {
     pub fn squeeze_box(&mut self) -> Vec<f32> {
         let (v, held, written) = (self.vel, self.held, self.hz);
         let apart = 5.0 + 1.5 * self.luck.unit();
-        let p = Pressure { attack: (0.050 - 0.025 * v).min(held * 0.5), bite: 0.25 * v, swell: 0.30, flutter: 0.05, sway: 0.0, held, release: self.stop(), seed: self.luck.next() };
+        let p = Pressure {
+            attack: (0.050 - 0.025 * v).min(held * 0.5),
+            bite: 0.25 * v,
+            swell: 0.30,
+            flutter: 0.05,
+            sway: 0.0,
+            held,
+            release: self.stop(),
+            seed: self.luck.next(),
+        };
         let reed = |note: &mut Self, tune: f32, level: f32| {
             note.hz = written * tone::cents(tune);
             let e = Expression { drift: 1.5, sigh: -12.0, ..note.expression(-14.0 * v, 0.05, 1.0, 0.0, 9.0) };

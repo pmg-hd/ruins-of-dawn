@@ -51,7 +51,8 @@ impl Note {
                     break;
                 }
                 let comb = (n * PI * 0.118).sin();
-                let level = even * (comb + 0.05 * comb.signum()) * n.powf(0.5 * (v - 0.6) - 0.75) * SANTUR.gain(f) * (-(f - f0) / (1_600.0 + 5_000.0 * v.powf(1.4))).exp();
+                let level =
+                    even * (comb + 0.05 * comb.signum()) * n.powf(0.5 * (v - 0.6) - 0.75) * SANTUR.gain(f) * (-(f - f0) / (1_600.0 + 5_000.0 * v.powf(1.4))).exp();
                 let secs = secs / (1.0 + (f / 2_900.0).powf(1.3));
                 let uneven = 1.0 + 0.3 * self.luck.either();
                 partials.extend([partial(f, 0.65 * level * uneven, 0.42 * secs), partial(f, 0.35 * level * uneven, secs)]);

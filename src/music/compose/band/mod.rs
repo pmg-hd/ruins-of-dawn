@@ -121,10 +121,11 @@ pub const SWELL_SECS: f32 = 1.6;
 
 impl Inst {
     pub const ALL: [Inst; 61] = [
-        Piano, Harp, Pizzicato, Bass, Celesta, Chime, Bell, Strings, Spiccato, Tremolo, Choir, Pad, Flute, Horn, Brass, Timpani, Taiko, MidDrum,
-        HighDrum, FrameDrum, Rim, Shaker, Heart, Gong, Cymbal, Swell, Guitar, Oud, Saz, Lute, Upright, Flageolet, JawHarp, Santur, Kalimba,
-        Marimba, TongueDrum, SlitDrum, TubularBell, ElectricPiano, Fiddle, HurdyGurdy, BowedMetal, Glass, Organ, SqueezeBox, Ney, Duduk, Ocarina,
-        WoodFlute, Recorder, Chalumeau, MuteBrass, LowBrass, HandDrum, BigFrame, FieldDrum, SeedRattle, RainStick, Anvil, Brushes,
+        Piano, Harp, Pizzicato, Bass, Celesta, Chime, Bell, Strings, Spiccato, Tremolo, Choir, Pad, Flute, Horn, Brass, Timpani, Taiko,
+        MidDrum, HighDrum, FrameDrum, Rim, Shaker, Heart, Gong, Cymbal, Swell, Guitar, Oud, Saz, Lute, Upright, Flageolet, JawHarp, Santur,
+        Kalimba, Marimba, TongueDrum, SlitDrum, TubularBell, ElectricPiano, Fiddle, HurdyGurdy, BowedMetal, Glass, Organ, SqueezeBox, Ney,
+        Duduk, Ocarina, WoodFlute, Recorder, Chalumeau, MuteBrass, LowBrass, HandDrum, BigFrame, FieldDrum, SeedRattle, RainStick, Anvil,
+        Brushes,
     ];
 }
 

@@ -3,10 +3,9 @@ use super::{Inst, Inst::*, SWELL_SECS};
 
 #[derive(Clone, Copy, Debug)]
 pub struct Habits {
-    /// Lowest and highest key that sound like the instrument; for drums the keys that pick a stroke.
+    /// See the methods of `Inst`.
     pub range: (u8, u8),
     pub drum: bool,
-    /// See the methods of `Inst`.
     pub rings: bool,
     pub purity: f32,
     pub looseness: f32,
@@ -68,12 +67,10 @@ impl Inst {
             ElectricPiano => Habits { range: (36, 91), looseness: 0.008, reference: &[50, 60, 69, 76], release: 0.22, ..RINGS },
 
             // Bowed and rubbed.
-            Strings => Habits {
-                range: (28, 93), purity: 20.0, looseness: 0.012, attack: 0.040, reference: &[50, 62, 74], release: 0.45, section: (5, 0.030), ..BASE
-            },
-            Spiccato => Habits {
-                range: (28, 88), purity: 20.0, attack: 0.008, length: 0.55, reference: &[48, 55, 62], release: 0.12, section: (4, 0.012), ..BASE
-            },
+            Strings => {
+                Habits { range: (28, 93), purity: 20.0, looseness: 0.012, attack: 0.040, reference: &[50, 62, 74], release: 0.45, section: (5, 0.030), ..BASE }
+            }
+            Spiccato => Habits { range: (28, 88), purity: 20.0, attack: 0.008, length: 0.55, reference: &[48, 55, 62], release: 0.12, section: (4, 0.012), ..BASE },
             Tremolo => Habits { range: (43, 96), purity: 20.0, attack: 0.018, reference: &[81, 86], release: 0.5, section: (4, 0.040), ..BASE },
             Fiddle => Habits { range: (55, 91), looseness: 0.009, attack: 0.030, length: 0.98, reference: &[62, 69, 76], release: 0.32, ..BASE },
             HurdyGurdy => Habits { range: (36, 74), purity: 20.0, attack: 0.022, reference: &[43, 50, 62], release: 0.10, ..BASE },
@@ -120,6 +117,10 @@ impl Inst {
         }
     }
 
+    /// Lowest and highest key that sound like the instrument; for drums the keys that pick a stroke.
+    pub fn range(self) -> (u8, u8) {
+        self.habits().range
+    }
     pub fn is_drum(self) -> bool {
         self.habits().drum
     }

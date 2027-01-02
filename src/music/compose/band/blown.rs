@@ -18,7 +18,7 @@ const MUTE: Body = Body { peaks: &[(430.0, 0.30, 1.5), (820.0, 0.5, 2.5), (1_450
 fn blend<const N: usize>(n: f32, low: [f32; N], high: [f32; N], height: f32) -> f32 {
     let at = |levels: &[f32; N]| {
         let i = n as usize - 1;
-        levels.get(i).copied().unwrap_or(levels[N - 1] * 0.6f32.powi((i + 1 - N) as i32))
+        levels.get(i).copied().unwrap_or_else(|| levels[N - 1] * 0.6f32.powi((i + 1 - N) as i32))
     };
     let height = height.clamp(0.0, 1.0);
     at(&low) * (1.0 - height) + at(&high) * height
@@ -45,10 +45,8 @@ impl Note {
             partial(4.0, 0.36 * bright * (0.07 - 0.05 * height)),
             partial(5.0, 0.36 * bright * (0.03 - 0.02 * height)),
         ]);
-        let air = mix([
-            chain([noise(NoiseColor::White), band((f * 2.0).min(3_800.0), 0.5), gain(0.02 + 0.03 * v)]),
-            self.catalogue(catalog::Flute::concert(), 0.06),
-        ]);
+        let air =
+            mix([chain([noise(NoiseColor::White), band((f * 2.0).min(3_800.0), 0.5), gain(0.02 + 0.03 * v)]), self.catalogue(catalog::Flute::concert(), 0.06)]);
         let chiff = puff((f * 2.1).min(4_500.0), 1.6, 0.10, 0.05 * v);
         let a = 0.045 + 0.03 * (1.0 - v);
         mul([mix([tone, air, chiff]), env(a, 0.25, 0.86, 0.15), env(a * 0.5, 0.0, 1.0, 0.16)])

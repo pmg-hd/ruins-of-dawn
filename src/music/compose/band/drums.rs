@@ -9,8 +9,16 @@ use tono_core::dsl::{Curve, Modulator, Node, NoiseColor};
 use super::SWELL_SECS;
 
 /// Modes of a round skin with air behind it: ratio, level and share of the ring.
-const SKIN: [(f32, f32, f32); 8] =
-    [(1.0, 1.0, 1.0), (1.593, 0.55, 0.62), (2.136, 0.40, 0.45), (2.296, 0.30, 0.42), (2.653, 0.24, 0.32), (2.918, 0.18, 0.28), (3.50, 0.13, 0.20), (4.06, 0.10, 0.16)];
+const SKIN: [(f32, f32, f32); 8] = [
+    (1.0, 1.0, 1.0),
+    (1.593, 0.55, 0.62),
+    (2.136, 0.40, 0.45),
+    (2.296, 0.30, 0.42),
+    (2.653, 0.24, 0.32),
+    (2.918, 0.18, 0.28),
+    (3.50, 0.13, 0.20),
+    (4.06, 0.10, 0.16),
+];
 
 impl Note {
     /// A skin drum: membrane modes, a short pitch drop, and the slap that carries it on small speakers.
@@ -138,7 +146,8 @@ impl Note {
     pub fn big_frame(&mut self) -> Vec<f32> {
         let (v, secs) = (self.vel, self.secs);
         if self.key == 61 {
-            let wood = [(310.0, 0.14, 0.09), (545.0, -0.12, 0.06), (1_080.0, 0.07, 0.035)].map(|(f, level, secs)| partial(f * cents(30.0 * self.luck.either()), level, secs));
+            let wood = [(310.0, 0.14, 0.09), (545.0, -0.12, 0.06), (1_080.0, 0.07, 0.035)]
+                .map(|(f, level, secs)| partial(f * cents(30.0 * self.luck.either()), level, secs));
             let finger = tone::click(secs, &mut self.luck, 2_100.0, 0.6, 0.03, 0.22 * (0.3 + v));
             return sum([self.skin(126.0, 0.32, 1.0, 40.0), ring(secs.min(0.2), &wood, |_| 0.0, (9.0, 1.0)), finger]);
         }
@@ -151,7 +160,8 @@ impl Note {
         let gut = tone::hiss(secs, &mut self.luck);
         let gut = sum([tone::band(&gut, 2.0, |_| 1_050.0), tone::shape(tone::band(&gut, 1.5, |_| 2_300.0), |_| 0.7)]);
         // The string only touches the skin when it comes up.
-        let gut = tone::shape(gut, |t| 0.17 * (0.3 + v) * rise(t, 0.006) * fade(t, 0.75) * (0.15 + 0.85 * (std::f32::consts::TAU * 61.0 * t).sin().max(0.0).powi(2)));
+        let gut =
+            tone::shape(gut, |t| 0.17 * (0.3 + v) * rise(t, 0.006) * fade(t, 0.75) * (0.15 + 0.85 * (std::f32::consts::TAU * 61.0 * t).sin().max(0.0).powi(2)));
         sum([skin, beater, dust, gut])
     }
 
@@ -160,7 +170,8 @@ impl Note {
         let v = self.vel;
         match self.key {
             61 => {
-                let wood = [(840.0, 0.28, 0.07), (1_420.0, -0.22, 0.05), (2_350.0, 0.13, 0.03)].map(|(f, level, secs)| partial(f * cents(25.0 * self.luck.either()), level, secs));
+                let wood = [(840.0, 0.28, 0.07), (1_420.0, -0.22, 0.05), (2_350.0, 0.13, 0.03)]
+                    .map(|(f, level, secs)| partial(f * cents(25.0 * self.luck.either()), level, secs));
                 sum([ring(self.secs, &wood, |_| 0.0, (9.0, 1.0)), tone::click(self.secs, &mut self.luck, 2_800.0, 0.8, 0.012, 0.25 * v)])
             }
             62 => {
@@ -224,7 +235,9 @@ impl Note {
         let drops = [(1_150.0, 14.0, 0.9), (1_750.0, 16.0, 1.0), (2_500.0, 16.0, 0.9), (3_700.0, 14.0, 0.6), (5_500.0, 9.0, 0.35)].map(|(hz, q, level)| {
             let drops = tone::grains(self.secs, &mut self.luck, |t| 330.0 * flow(t));
             // What falls far lands low.
-            tone::shape(tone::band(&drops, q, move |t| hz * (1.12 - 0.22 * (t / length).min(1.0))), |t| 5.0 * level * (0.5 + 0.5 * v) * (1.0 - rise(t - length, 0.15)))
+            tone::shape(tone::band(&drops, q, move |t| hz * (1.12 - 0.22 * (t / length).min(1.0))), |t| {
+                5.0 * level * (0.5 + 0.5 * v) * (1.0 - rise(t - length, 0.15))
+            })
         });
         sum(drops)
     }
@@ -253,8 +266,15 @@ impl Note {
             (6_050.0, 0.05, 0.25),
             (7_900.0, 0.03, 0.15),
         ];
-        const PLATE: [(f32, f32, f32); 7] =
-            [(172.0, 0.20, 0.30), (308.0, 0.22, 0.34), (471.0, 0.17, 0.30), (655.0, 0.14, 0.24), (1_020.0, 0.09, 0.16), (1_640.0, 0.06, 0.10), (2_700.0, 0.03, 0.06)];
+        const PLATE: [(f32, f32, f32); 7] = [
+            (172.0, 0.20, 0.30),
+            (308.0, 0.22, 0.34),
+            (471.0, 0.17, 0.30),
+            (655.0, 0.14, 0.24),
+            (1_020.0, 0.09, 0.16),
+            (1_640.0, 0.06, 0.10),
+            (2_700.0, 0.03, 0.06),
+        ];
         match self.key {
             62 => {
                 let dirt = tone::click(self.secs, &mut self.luck, 800.0, 0.6, 0.06, 0.25 * (0.3 + v));
@@ -265,7 +285,8 @@ impl Note {
                 for i in 0..9 {
                     let at = 0.32 * (i as f32 + self.luck.unit()) / 9.0;
                     let pitch = cents(420.0 * self.luck.either());
-                    let link = [(1_290.0, 0.06, 0.08), (2_180.0, 0.06, 0.07), (3_420.0, 0.05, 0.05), (5_300.0, 0.03, 0.04)].map(|(f, l, s)| (f * pitch, l * (0.4 + 0.6 * v), s));
+                    let link = [(1_290.0, 0.06, 0.08), (2_180.0, 0.06, 0.07), (3_420.0, 0.05, 0.05), (5_300.0, 0.03, 0.04)]
+                        .map(|(f, l, s)| (f * pitch, l * (0.4 + 0.6 * v), s));
                     place(&mut out, at, &iron(self, &link, 1.0 - 0.07 * i as f32, 1.0));
                 }
                 out

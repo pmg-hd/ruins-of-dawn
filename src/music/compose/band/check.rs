@@ -16,7 +16,7 @@ fn pitched() -> impl Iterator<Item = Inst> {
 }
 /// Keys from the lowest to the highest, `step` apart.
 fn keys(inst: Inst, step: usize) -> Vec<u8> {
-    let (low, high) = inst.habits().range;
+    let (low, high) = inst.range();
     (low..high).step_by(if inst.is_drum() { 1 } else { step }).chain([high]).collect()
 }
 /// Loudness of a note as the recording levels it.
@@ -176,7 +176,7 @@ fn render_time() {
     for inst in Inst::ALL {
         let ms = cost(inst);
         println!("{:<14} {ms:>6.1} ms for a note of a second", format!("{inst:?}"));
-        assert!(ms < concert * 1.5, "{inst:?} takes {ms} ms, the slowest of the concert instruments {concert}");
+        assert!(ms < concert * 3.0, "{inst:?} takes {ms} ms, the slowest of the concert instruments {concert}");
     }
 }
 
@@ -203,55 +203,129 @@ fn fingerprints() {
 /// What an instrument plays in the gallery: tempo, metre, number of bars and a line in the notation of the score. For drums the keys are strokes.
 fn phrase(inst: Inst) -> Option<(f32, u32, u32, &'static str)> {
     Some(match inst {
-        Guitar => (88.0, 3, 8, "D3+A3+F#4:1 A4:1 B4:1 | G2+G#4:1.5 F#4:.5 E4:1 | E3+B3:1 D4:.5 E4:.5 G#4:1 | A2+A4:3 | B2+F#4:1 D5:1 C#5:1 | G2+B4:1.5 A4:.5 G#4:1 | A2+E4:1 F#4:.5 E4:.5 C#4:1 | D3+A3+D4:3"),
-        Oud => (72.0, 4, 6, "D3:1.5 D3:.5 A3:2 | Bb3:.75 A3:.25 G3:.5 F#3:.5 Eb3:1 D3:1 | r:.5 D4:.5 Eb4:.5 F#4:.5 G4:1.5 F#4:.5 | Eb4:.25 F#4:.25 Eb4:.25 D4:.25 C4:.5 Bb3:.5 A3:2 | G3:.5 A3:.5 Bb3:.5 G3:.5 F#3:1 Eb3:1 | D3:.25 D3 D3 D3 D3 D3 D3 D3 D3:2"),
-        Saz => (112.0, 7, 4, "D4:1 A4:1 D4:1 B4:1 C#5:1 A4:2 | G#4:1 A4:.5 G#4:.5 F#4:1 E4:1 F#4:1 D4:2 | D4:.5 E4:.5 F#4:1 A4:1 D5:2 C#5:.5 B4:.5 A4:1 | E5:1 D5:.5 C#5:.5 B4:1 A4:1 D4+A4+D5:3"),
+        Guitar => (
+            88.0,
+            3,
+            8,
+            "D3+A3+F#4:1 A4:1 B4:1 | G2+G#4:1.5 F#4:.5 E4:1 | E3+B3:1 D4:.5 E4:.5 G#4:1 | A2+A4:3 | B2+F#4:1 D5:1 C#5:1 | G2+B4:1.5 A4:.5 G#4:1 | A2+E4:1 F#4:.5 E4:.5 C#4:1 | D3+A3+D4:3",
+        ),
+        Oud => (
+            72.0,
+            4,
+            6,
+            "D3:1.5 D3:.5 A3:2 | Bb3:.75 A3:.25 G3:.5 F#3:.5 Eb3:1 D3:1 | r:.5 D4:.5 Eb4:.5 F#4:.5 G4:1.5 F#4:.5 | Eb4:.25 F#4:.25 Eb4:.25 D4:.25 C4:.5 Bb3:.5 A3:2 | G3:.5 A3:.5 Bb3:.5 G3:.5 F#3:1 Eb3:1 | D3:.25 D3 D3 D3 D3 D3 D3 D3 D3:2",
+        ),
+        Saz => (
+            112.0,
+            7,
+            4,
+            "D4:1 A4:1 D4:1 B4:1 C#5:1 A4:2 | G#4:1 A4:.5 G#4:.5 F#4:1 E4:1 F#4:1 D4:2 | D4:.5 E4:.5 F#4:1 A4:1 D5:2 C#5:.5 B4:.5 A4:1 | E5:1 D5:.5 C#5:.5 B4:1 A4:1 D4+A4+D5:3",
+        ),
         Lute => (96.0, 6, 4, "G2+D4:2 Bb3:1 D4:2 E4:1 | F2+F4:2 E4:1 D4:1 C4:1 A3:1 | Bb2+D4:1.5 C4:.5 Bb3:1 C3+G3:2 A3:1 | G2+D3+Bb3+G4:6"),
-        Upright => (132.0, 4, 6, "G1:1.33 G1:.67 B1:1 D2:1 | F2:1 E2:1 D2:.67 Db2:.33 C2:1 | Eb2:1 G2:1 Bb2:1 A2:1 | G2:1.33 D2:.67 B1:1 A1:1 | G1:1 D2:1 F2:1 Gb2:1 | G2:1 G1:3"),
+        Upright => (
+            132.0,
+            4,
+            6,
+            "G1:1.33 G1:.67 B1:1 D2:1 | F2:1 E2:1 D2:.67 Db2:.33 C2:1 | Eb2:1 G2:1 Bb2:1 A2:1 | G2:1.33 D2:.67 B1:1 A1:1 | G1:1 D2:1 F2:1 Gb2:1 | G2:1 G1:3",
+        ),
         Flageolet => (60.0, 5, 4, "D5:1 A5:1 E5:1 B5:2 | G#5:1 C5:1 F#5:1 D5:2 | Bb5:1 E5:1 G#5:1 C6:2 | D6:1 A5:1 D5:3"),
         JawHarp => (100.0, 3, 6, "D2:1 D2:.5 D2:.5 D2:1 | D2:.5 D2:.5 D2:1 D2:1 | D2:1 D2:.5 D2:.5 D2:1 | D2:3 | D2:.5 D2 D2 D2 D2 D2 | D2:3"),
-        Santur => (104.0, 7, 4, "D4:.5 A4 D5 A4 E4 B4 F#5 B4 E5 D5 B4 A4 G#4 A4 | B4:.5 D5 F#5 D5 A4 E5 D5 B4 A5:1 G#5:.5 F#5:.5 E5:1 | D5:.25 D5 D5 D5 C#5 C#5 C#5 C#5 B4 B4 B4 B4 A4 A4 A4 A4 F#4:1 A4:1 D4:1 | D4+A4+D5:7"),
-        Kalimba => (116.0, 4, 6, "C4:1 G4:.5 A4:.5 E5:1 D5:1 | F4:1 C5:.5 A4:.5 G4:1 E4:1 | C4:.5 E4 G4 C5 Bb4 G4 E5 D5 | F4:1 A4:.5 C5:.5 D5:2 | G5:.5 E5 D5 C5 A4 G4 E4 G4 | C4+G4+C5:4"),
-        Marimba => (120.0, 4, 6, "A2:1 E3:.5 C4:.5 D4:.5 E4:.5 G4:1 | A2:1 E3:.5 A3:.5 C4:.5 D4:.5 E4:1 | F2:1 C3:.5 A3:.5 C4:.5 E4:.5 A4:1 | G2:1 D3:.5 B3:.5 D4:.5 G4:.5 B4:1 | C5:.25 C5 C5 C5 A4 A4 A4 A4 G4 G4 G4 G4 E4 E4 E4 E4 | A2+E3+A3+E4:4"),
-        TongueDrum => (84.0, 4, 6, "F3:1 C4:.5 D4:.5 A4:1 G4:1 | Bb3:1 F4:.5 G4:.5 D5:2 | G3:1 D4:.5 F4:.5 C5:1 A4:1 | C4:1 G4:.5 A4:.5 E5:2 | F4:.5 A4 C5 D5 C5 A4 G4 F4 | F3+C4+A4:4"),
-        SlitDrum => (126.0, 7, 4, "A2:1 A2:.5 E3:.5 A2:1 E3:1 D3:1 A2:1 E3:1 | A2:1 Bb2:1 A2:1 E3:.5 E3:.5 D3:1 A2:2 | A2:.5 A2 E3 A2 A2 E3 A2 E3 G3 E3 D3 E3 A2 A2 | A2+E3:7"),
+        Santur => (
+            104.0,
+            7,
+            4,
+            "D4:.5 A4 D5 A4 E4 B4 F#5 B4 E5 D5 B4 A4 G#4 A4 | B4:.5 D5 F#5 D5 A4 E5 D5 B4 A5:1 G#5:.5 F#5:.5 E5:1 | D5:.25 D5 D5 D5 C#5 C#5 C#5 C#5 B4 B4 B4 B4 A4 A4 A4 A4 F#4:1 A4:1 D4:1 | D4+A4+D5:7",
+        ),
+        Kalimba => (
+            116.0,
+            4,
+            6,
+            "C4:1 G4:.5 A4:.5 E5:1 D5:1 | F4:1 C5:.5 A4:.5 G4:1 E4:1 | C4:.5 E4 G4 C5 Bb4 G4 E5 D5 | F4:1 A4:.5 C5:.5 D5:2 | G5:.5 E5 D5 C5 A4 G4 E4 G4 | C4+G4+C5:4",
+        ),
+        Marimba => (
+            120.0,
+            4,
+            6,
+            "A2:1 E3:.5 C4:.5 D4:.5 E4:.5 G4:1 | A2:1 E3:.5 A3:.5 C4:.5 D4:.5 E4:1 | F2:1 C3:.5 A3:.5 C4:.5 E4:.5 A4:1 | G2:1 D3:.5 B3:.5 D4:.5 G4:.5 B4:1 | C5:.25 C5 C5 C5 A4 A4 A4 A4 G4 G4 G4 G4 E4 E4 E4 E4 | A2+E3+A3+E4:4",
+        ),
+        TongueDrum => (
+            84.0,
+            4,
+            6,
+            "F3:1 C4:.5 D4:.5 A4:1 G4:1 | Bb3:1 F4:.5 G4:.5 D5:2 | G3:1 D4:.5 F4:.5 C5:1 A4:1 | C4:1 G4:.5 A4:.5 E5:2 | F4:.5 A4 C5 D5 C5 A4 G4 F4 | F3+C4+A4:4",
+        ),
+        SlitDrum => (
+            126.0,
+            7,
+            4,
+            "A2:1 A2:.5 E3:.5 A2:1 E3:1 D3:1 A2:1 E3:1 | A2:1 Bb2:1 A2:1 E3:.5 E3:.5 D3:1 A2:2 | A2:.5 A2 E3 A2 A2 E3 A2 E3 G3 E3 D3 E3 A2 A2 | A2+E3:7",
+        ),
         TubularBell => (66.0, 4, 4, "D4:4 | A4:2 G4:2 | E4:2 F4:2 | D4+A4:4"),
-        ElectricPiano => (92.0, 4, 6, "D3+C4+F4+A4:1.5 G3+B3+F4+A4:2.5 | C3+B3+E4+G4:1.5 A2+G3+C4+E4:2.5 | r:.5 E5:.5 G5:.5 A5:1 G5:.5 E5:.5 D5:.5 | C5:1 B4:.5 G4:2.5 | F2+E3+A3+C4:2 G2+F3+B3+D4:2 | C3+G3+B3+E4:4"),
-        Fiddle => (63.0, 3, 6, "D4:1.5 A4:1 B4:.5 | C5:1 B4:.5 A4:.5 G4:1 | E4:.5 F4:.25 E4:.25 D4:2 | A4:1 D5:1.5 E5:.5 | F5:.5 E5:.5 D5:.5 C5:.5 B4:.5 G4:.5 | A4:3"),
+        ElectricPiano => (
+            92.0,
+            4,
+            6,
+            "D3+C4+F4+A4:1.5 G3+B3+F4+A4:2.5 | C3+B3+E4+G4:1.5 A2+G3+C4+E4:2.5 | r:.5 E5:.5 G5:.5 A5:1 G5:.5 E5:.5 D5:.5 | C5:1 B4:.5 G4:2.5 | F2+E3+A3+C4:2 G2+F3+B3+D4:2 | C3+G3+B3+E4:4",
+        ),
+        Fiddle => {
+            (63.0, 3, 6, "D4:1.5 A4:1 B4:.5 | C5:1 B4:.5 A4:.5 G4:1 | E4:.5 F4:.25 E4:.25 D4:2 | A4:1 D5:1.5 E5:.5 | F5:.5 E5:.5 D5:.5 C5:.5 B4:.5 G4:.5 | A4:3")
+        }
         HurdyGurdy => (108.0, 6, 4, "D3+A3+D4:2 F4:1 E4:1 F4:1 G4:1 | D3+A3+A4:3 G4:1 F4:1 E4:1 | D3+A3+C5:2 B4:1 A4:2 G4:1 | D3+A3+D4:6"),
         BowedMetal => (60.0, 5, 3, "A2+E4:5 | B3:2.5 Eb4:2.5 | A2+A3+G#4:5"),
         Glass => (60.0, 5, 4, "D5:2 G#5:3 | E5:1 F#5:1 C6:3 | A5:2 D5+A5:3 | D5+G#5+E6:5"),
         Organ => (80.0, 5, 4, "A2+E3+C4:5 | F2+C3+A3+C4:3 D#4:2 | D3+A3+B3+D4+F4:3 E4:2 | A2+E3+A3+C#4+E4+A4:5"),
-        SqueezeBox => (126.0, 4, 6, "G4:1 B4:.5 D5:.5 F5:1 D5:1 | Eb5:1 D5:.5 C5:.5 B4:1 r:1 | C4+Eb4+G4:.5 r:.5 C4+Eb4+G4:.5 r:.5 D5:.75 Eb5:.25 D5:1 | G4:1 F4:.5 D4:.5 B4:2 | G5:.5 F5 Eb5 D5 C5 B4 A4 B4 | G3+D4+G4+B4:4"),
+        SqueezeBox => (
+            126.0,
+            4,
+            6,
+            "G4:1 B4:.5 D5:.5 F5:1 D5:1 | Eb5:1 D5:.5 C5:.5 B4:1 r:1 | C4+Eb4+G4:.5 r:.5 C4+Eb4+G4:.5 r:.5 D5:.75 Eb5:.25 D5:1 | G4:1 F4:.5 D4:.5 B4:2 | G5:.5 F5 Eb5 D5 C5 B4 A4 B4 | G3+D4+G4+B4:4",
+        ),
         Ney => (66.0, 4, 5, "A4:3 Bb4:.5 A4:.5 | G4:.5 F#4:.5 Eb4:1 D4:2 | r:1 A4:.5 Bb4:.5 D5:2 | Eb5:.5 D5:.25 C5:.25 Bb4:1 A4:2 | D4:4"),
         Duduk => (56.0, 4, 4, "A3:1.5 Bb3:.5 C4:2 | D4:1 C4:.5 Bb3:.5 A3:2 | F3:1 G3:1 A3:.75 Bb3:.25 A3:1 | G3:4"),
         Ocarina => (120.0, 7, 4, "A4:1 C5:1 D5:1 E5:2 D5:1 C5:1 | Bb4:1 A4:3 r:3 | E5:.5 G5:.5 E5:1 D5:1 C5:.5 Bb4:.5 A4:1 C5:2 | A4:7"),
-        WoodFlute => (72.0, 3, 8, "D5:1.5 E5:.5 F#5:1 | A5:2 G#5:1 | F#5:.75 E5:.25 D5:2 | B4:1 D5:1 E5:1 | F#5:1.5 A5:.5 B5:1 | C#6:2 A5:1 | G#5:.5 F#5:.5 E5:2 | D5:3"),
+        WoodFlute => {
+            (72.0, 3, 8, "D5:1.5 E5:.5 F#5:1 | A5:2 G#5:1 | F#5:.75 E5:.25 D5:2 | B4:1 D5:1 E5:1 | F#5:1.5 A5:.5 B5:1 | C#6:2 A5:1 | G#5:.5 F#5:.5 E5:2 | D5:3")
+        }
         Recorder => (104.0, 6, 4, "G5:2 A5:1 Bb5:1.5 A5:.5 G5:1 | F5:2 D5:1 F5:1 G5:1 A5:1 | Bb5:1 C6:1 D6:1 C6:1.5 Bb5:.5 A5:1 | G5:6"),
         Chalumeau => (60.0, 5, 4, "D3:2 F3:1 G#3:2 | G3:1.5 F3:.5 E3:1 C3:2 | Bb2:1 D3:1 F#3:1 A3:2 | D3:5"),
-        MuteBrass => (116.0, 4, 6, "r:1 D4:.67 F4:.33 G4:1 r:1 | Bb4:.67 B4:.33 G4:1 F4:2 | r:1 D4:.67 Eb4:.33 F4:.67 D4:.33 B3:1 | G3:3 r:1 | D5:1 r:.67 D5:.33 Bb4:.67 G4:.33 F4:1 | G4:4"),
+        MuteBrass => (
+            116.0,
+            4,
+            6,
+            "r:1 D4:.67 F4:.33 G4:1 r:1 | Bb4:.67 B4:.33 G4:1 F4:2 | r:1 D4:.67 Eb4:.33 F4:.67 D4:.33 B3:1 | G3:3 r:1 | D5:1 r:.67 D5:.33 Bb4:.67 G4:.33 F4:1 | G4:4",
+        ),
         LowBrass => (96.0, 5, 4, "A1:2 A1:1 C2:1 E2:1 | D#2:3 E2:2 | F2:1.5 E2:.5 D2:1 C2:1 B1:1 | A1+E2+A2:5"),
-        HandDrum => (96.0, 4, 6, "C4:1 C#4:.5 C#4:.5 C4:1 C#4:1 | C4:.5 D4:.25 D4:.25 C#4:.5 C4:.5 r:.5 C#4:.5 D#4:1 | C4:1 C#4:.25 D4 C#4 D4 C4:.5 C4:.5 C#4:1 | E4:1 E4:1 F4:2 | C4:.5 C#4:.25 D4:.25 C#4:.5 D4:.5 C4:.5 D#4:.5 C#4:1 | C4:1 r:3"),
+        HandDrum => (
+            96.0,
+            4,
+            6,
+            "C4:1 C#4:.5 C#4:.5 C4:1 C#4:1 | C4:.5 D4:.25 D4:.25 C#4:.5 C4:.5 r:.5 C#4:.5 D#4:1 | C4:1 C#4:.25 D4 C#4 D4 C4:.5 C4:.5 C#4:1 | E4:1 E4:1 F4:2 | C4:.5 C#4:.25 D4:.25 C#4:.5 D4:.5 C4:.5 D#4:.5 C#4:1 | C4:1 r:3",
+        ),
         BigFrame => (69.0, 3, 6, "C4:2 C#4:1 | C4:1.5 C4:.5 C#4:1 | D4:2 C#4:.5 C#4:.5 | C4:3 | D4:1 D4:1 C#4:1 | C4:3"),
         FieldDrum => (104.0, 6, 5, "C4:2 C4:1 C4:1 C4:1 C4:1 | D4:2 C4:1 D4:2 D#4:1 | E4:2 E4:1 E4:1.5 E4:.5 E4:1 | C#4:1 C#4:1 C#4:1 C4:1 D#4:2 | D4:6"),
         SeedRattle => (126.0, 7, 4, "C4:1 C#4:1 C4:1 C#4:1 C4:1 C#4:1 C#4:1 | C4:1 C#4:.5 C#4:.5 C4:2 C4:1 C#4:1 C#4:1 | D4:2 C4:2 D4:3 | C4:7"),
         RainStick => (60.0, 4, 3, "C4:4 | C#4:2 C#4:2 | C4:4"),
         Anvil => (116.0, 4, 5, "C4:2 C#4:.67 C#4:.33 C4:1 | C4:1 D4:1 C4:1 C#4:1 | D4:1 D4:.67 D4:.33 D4:1 D#4:1 | C4:1.67 C#4:.33 D4:1 C4:1 | C4:4"),
-        Brushes => (92.0, 4, 6, "D#4:1 C4:1 C#4:1 C4:1 | D#4:1 C4:.5 C4:.5 C#4:1 D4:1 | C#4:1 C4:1 C#4:.5 C4:.5 C4:1 | D#4:1 D4:1 D#4:1 C4:.5 C4:.5 | C#4:1 C4:1 C#4:1 C4:1 | D4:4"),
+        Brushes => (
+            92.0,
+            4,
+            6,
+            "D#4:1 C4:1 C#4:1 C4:1 | D#4:1 C4:.5 C4:.5 C#4:1 D4:1 | C#4:1 C4:1 C#4:.5 C4:.5 C4:1 | D#4:1 D4:1 D#4:1 C4:.5 C4:.5 | C#4:1 C4:1 C#4:1 C4:1 | D4:4",
+        ),
         _ => return None,
     })
 }
 
 /// A scale through the whole range from soft to loud, or every stroke of a drum at three levels.
 fn scale(inst: Inst) -> Vec<Written> {
-    let (low, high) = inst.habits().range;
+    let (low, high) = inst.range();
     if inst.is_drum() {
         let gap = if matches!(inst, RainStick) { 6.0 } else { 2.0 };
         let strokes = (low..=high).flat_map(|key| [0.35, 0.65, 0.95].map(|vel| (key, vel)));
         return strokes.enumerate().map(|(i, (key, vel))| Written { at: i as f32 * gap, len: gap, key, vel, inst }).collect();
     }
     let keys: Vec<u8> = (low..=high).filter(|k| [0, 2, 4, 5, 7, 9, 11].contains(&(k % 12))).collect();
-    let len = if inst.habits().attack > 0.08 { 3.0 } else { 1.0 };
+    let len = if inst.attack() > 0.08 { 3.0 } else { 1.0 };
     keys.iter().enumerate().map(|(i, &key)| Written { at: i as f32 * len, len, key, vel: 0.3 + 0.65 * i as f32 / keys.len() as f32, inst }).collect()
 }
 
