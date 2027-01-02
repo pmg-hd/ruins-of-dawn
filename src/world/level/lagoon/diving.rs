@@ -54,7 +54,7 @@ pub(super) const DRAIN: Reach = Reach {
     w: 8.54,
     bed: -4.9,
 };
-pub(super) const DISTRICTS: [Reach; 6] = [HULL, BATH, SCHOOL, CUSTOMS, LOCK, DRAIN];
+pub(super) const DISTRICTS: [Reach; 7] = [HULL, BATH, SCHOOL, CUSTOMS, LOCK, DRAIN, airworks::SALT];
 impl Reach {
     pub fn side(self) -> Vec3 {
         Y.cross(self.d)
@@ -427,6 +427,7 @@ pub(super) fn build(b: &mut Builder) {
             3.12,
         ));
     }
+    airworks::SALT.tunnel(b, 14.4, 0., 4.221, 3.123, None);
     HULL.tunnel(b, 13., 0., 5.13, 2.81, None);
     HULL.tunnel(b, 24., -2.44, 5.12, 2.94, None);
     BATH.tunnel(b, 15., 3.3, 4.58, 3.21, Some(JarVent));

@@ -298,7 +298,17 @@ impl Tide {
                 if !f.remove(&k) {
                     f.insert(k);
                 }
-                self.focus(F + vec3(0., 4.81, 9.14), F + vec3(0., 5.82, -2.6), 2.7);
+                // With the market sealed the footbridge rises, but the
+                // far bell starves. Removing the bypass restores flow.
+                if k == MarketClosed && f.contains(&MarketClosed) {
+                    self.focus(
+                        vec3(-29.453, 13.52, 113.55),
+                        vec3(-37.379, 18.08, 119.211),
+                        2.34,
+                    );
+                } else {
+                    self.focus(F + vec3(0., 4.81, 9.14), F + vec3(0., 5.82, -2.6), 2.31);
+                }
                 if f.contains(&VentClosed) && !f.contains(&MarketClosed) && f.contains(&ArchFeed) {
                     f.insert(AirLock);
                     ev.push(Event::Burst(Burst::Splash, p, Y));
@@ -405,10 +415,15 @@ pub(super) fn controls(b: &mut Builder) {
                     i + 1,
                 ),
             };
+            let (p, d) = if k == AirLock {
+                airworks::control(i)
+            } else {
+                (here(hub, i, n), Z)
+            };
             stone::winch(
                 b,
-                here(hub, i, n),
-                Z,
+                p,
+                d,
                 Device {
                     prompt,
                     needs,

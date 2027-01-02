@@ -1,5 +1,5 @@
 //! The reefs are a dry-land ambush. No creature can follow Kaia into
-//! the bell or interrupt an experiment on the diverter panel.
+//! the bell or interfere with a valve in the pressure galleries.
 use super::*;
 pub(super) fn build(b: &mut Builder) {
     // Brackish beds between the fish racks and at the two dry lookouts.
@@ -33,7 +33,27 @@ pub(super) fn build(b: &mut Builder) {
     ] {
         let a = p + vec3(4.83, 0., 1.41);
         let c = p + vec3(-4.79, 0., 1.41);
-        b.sentry(k, a, id, Watch::Round(a, c));
+        if id == 178 {
+            // Watch the channel and the open street. The line of three
+            // reserve jars hides a crouched approach from the rear quay.
+            let q = p + vec3(4.613, 0., -0.431);
+            b.sentry(
+                k,
+                q,
+                id,
+                Watch::Post(q + X * 9. - Z * 1.13, q + X * 9. - Z * 7.49),
+            );
+        } else if id == 171 {
+            let q = p + vec3(2.74, 0., 0.349);
+            b.sentry(
+                k,
+                q,
+                id,
+                Watch::Post(q - Z * 8.7 + X * 1.66, q - Z * 9.1 + X * 4.91),
+            );
+        } else {
+            b.sentry(k, a, id, Watch::Round(a, c));
+        }
         b.trigger(Aabb::around(p, vec3(15., 2.71, 15.)), Action::Wake(id));
     }
 }

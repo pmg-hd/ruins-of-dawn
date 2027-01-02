@@ -167,3 +167,61 @@ fn the_outer_sea_has_no_surface_inside_any_swimming_volume() {
             .any(|&(a, z)| a.cmple(vec2(45., 256.)).all() && z.cmpge(vec2(45., 256.)).all())
     );
 }
+
+#[test]
+fn the_market_bridge_borrows_air_from_customs_and_remembers_it() {
+    use crate::world::{World, level, physics::Physics};
+    let mut ph = Physics::new();
+    let mut w = World::from_level(level::build(Chapter::Lagoon), &mut ph);
+    let base = [
+        JarVent,
+        BathShutter,
+        Towline,
+        Diversion,
+        FerryRudder,
+        SchoolBell,
+        ReserveFeed,
+    ];
+    let bridge = w
+        .level
+        .gates
+        .iter()
+        .position(|g| g.open_when == Some(MarketClosed) && g.travel.y > 4.)
+        .expect("missing pressure bridge");
+    let set = |w: &mut World, ph: &mut Physics, key| {
+        let u = w
+            .usables
+            .iter()
+            .find(|u| matches!(u.kind,UseKind::Device(d) if d.sets==Some(key)))
+            .unwrap();
+        let (p, id) = (u.pos, u.id);
+        let mut ev = vec![];
+        w.use_item(id, &mut ev);
+        for _ in 0..286 {
+            w.update(1. / 60., ph, p, 0, &mut ev);
+        }
+        p
+    };
+    let customs = vec3(-78.5, 6., 137.);
+    let duct = airworks::SALT.p(9., 0.).with_y(5.);
+    w.restore_deeds(9, &base, &mut ph);
+    let middle = set(&mut w, &mut ph, MarketClosed);
+    assert!(w.state.gates[bridge] > 0.99);
+    let high = set(&mut w, &mut ph, VentClosed);
+    w.restore_deeds(9, &w.deeds(), &mut ph);
+    assert!(w.achieved(MarketClosed) && w.achieved(VentClosed));
+    assert!(w.state.gates[bridge] > 0.99);
+    let low = set(&mut w, &mut ph, ArchFeed);
+    assert!(high.y - low.y > 6. && low.distance(middle) > 30. && high.distance(middle) > 30.);
+    assert!(!w.achieved(AirLock));
+    assert!(w.swim_surface(customs).is_some());
+    set(&mut w, &mut ph, MarketClosed);
+    assert!(w.achieved(AirLock));
+    assert!(w.state.gates[bridge] < 0.01);
+    for cp in [1, 9, 10] {
+        w.restore_deeds(cp, &w.deeds(), &mut ph);
+        assert!(w.swim_surface(customs).is_none());
+        assert!((w.swim_surface(duct).unwrap() - 7.51).abs() < 0.01);
+        assert!(w.state.gates[bridge] < 0.01);
+    }
+}

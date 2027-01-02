@@ -316,7 +316,9 @@ pub(super) fn build(b: &mut Builder) {
     walk(b, SHELL - Z * 16., SHELL - Z * 9., 5.83);
     pier(b, SHELL - X * 9., M + X * 12., 6.34, None);
     bridge(b, M - X * 12., -X, ReserveFeed);
-    walk(b, M - X * 23., F + X * 14., 7.32);
+    pier(b, M - X * 23., vec3(-5.01, 8., 137.), 7.32, None);
+    airworks::quay(b);
+    pier(b, vec3(-26.239, 8., 137.), F + X * 14., 7.32, None);
     // Twin shortcuts meet on the sides of the plaza, clear of the pipes.
     let d = D + Z * 12.;
     stair(b, d, F - Z * 33., 6.34, Mat::Stone);
@@ -334,7 +336,7 @@ pub(super) fn build(b: &mut Builder) {
     surf(b);
 }
 
-fn ladder(b: &mut Builder, top: Vec3, d: Vec3, h: f32, w: f32) {
+pub(super) fn ladder(b: &mut Builder, top: Vec3, d: Vec3, h: f32, w: f32) {
     let side = Y.cross(d);
     let face = Frame3::yaw(top - Y * h * 0.5 - d * 0.36, dir_yaw(d));
     b.show_at(
@@ -367,13 +369,14 @@ fn ladder(b: &mut Builder, top: Vec3, d: Vec3, h: f32, w: f32) {
         rod(b, Mat::Cloth, p, p - Y * h, 0.071, OCHRE);
     }
 }
-fn tackle(b: &mut Builder, p: Vec3, d: Vec3) {
+pub(super) fn tackle(b: &mut Builder, p: Vec3, d: Vec3) {
     let side = Y.cross(d);
     let top = p + Y * 9.19;
     b.grapple_facing(p + Y * 7.7, 5.5, top, d);
     b.leg(Move::Swing, p - d * 5.4, p + d * 5.4);
     let low = p - Y * 4.57;
-    slab(b, low, 5.11, 2.98, 0.71, Mat::Wood);
+    let span = d.abs() * 5.11 + side.abs() * 2.98;
+    slab(b, low, span.x, span.z, 0.71, Mat::Wood);
     b.leg(Move::Walk, low - d * 4., low + d * 4.);
     for k in [1., -1.] {
         ladder(b, p + d * 4.74 * k, -d * k, 4.57, 1.75);

@@ -23,14 +23,47 @@ branch 012
 go 7.5 -31
 dive 7.5 -21.83 @81=port
 wait 118
+branch 1
+quiet 171
+go 7.51 -11.13 crouch
+go 6.161 -9.143 crouch
+go 4.73 -9.127 crouch
+face 32 -7 -9.13
+shot ice
+go -2.744 -9.123 crouch
+go -4.641 -10.223 crouch
+go -6.651 -10.726 crouch
+quiet end
+shot seals
+jump -11.251 -10.726 sprint @32=porter
+go -13.908 -9.821
+jump -16.486 -9.821
+wait 78
+landed 5.554
+go -20.441 -9.821
+go -24.983 -8.417
+shot crane
+jump -29.574 -8.417 sprint
+go -33 -8.417
+go -36 0
+branch 02
 go 10 -12
 fight 475 @31=crab
+branch 0
+go 8.683 -9.263
+face 36 8.683 -8.354
+prompt prompt.translate
+use 36
+shot icemark
+go 10 -10.528
+branch 02
 go 10 0
 face 55 -27 0
 shot market
 go -4 0
 go -22 0
 go -36 0
+branch 012
 go -42 0
 face 56 -42 9
 shot sign
@@ -143,10 +176,58 @@ go -42 64
 go -27 64
 go -10 64
 go 10 64
+branch 01
+go 18.234 64
+face 33 31 64
+shot yard
+go 22.908 64
+jump 27.064 64 sprint @34=slip
+go 30.173 64
+go 30.173 54.924
+shot tackle
+swing 30.173 44.159 @34=rig
+go 30.173 38.813
+face 33 30.173 28
+shot canopy
+go 30.173 35.421
+go 30.173 29.956 crouch @46=belay
+go 30.173 26.897
+branch 1
+go 37.271 26.897
+branch 0
+go 30.173 25.141
+face 32 30.173 16.9
+shot bleaching
+miss
+go 30.173 22.914
+wait 113
+landed 3.497
+shot rinse
+go 27.988 22.908
+jump 27.988 26.276
+wait 122
+landed 9.077
+go 30.173 26.276
+go 30.173 25.141
+branch 0
+jump 30.173 20.293 sprint @31=stitch
+branch 0
+go 30.173 16.998
+face 42 38 16.998
+shot bobbin
+go 32.353 17.663
+jump 37.271 17.663 @39=seam
+branch 01
+face 48 37.271 4
+shot slipway
+go 37.271 5.158
+jump 37.271 0.75
+branch 2
 go 10 44
 go 10 31
 go 10 0
 go 26 0
+branch 012
 go 49 0
 go 59 0
 shot ferry
@@ -205,36 +286,126 @@ dive 44 108 @141=drain
 wait 125
 go 44 120
 go 44 137
-branch 012
+branch 1
+quiet 178
+go 40.017 137 crouch
+go 40.017 146.725 crouch
+face 31 27 144
+shot casks
+go 27.246 147.797 crouch
+go 24 146.725 crouch
+go 24 142 crouch
+branch 02
 go 34 137
 fight 522 @30=lion
 go 24 137
 go 24 142
+branch 012
 use 105
 check ReserveFeed
+branch 1
+go 22.189 140.341 crouch
+go 21.615 137 crouch
+go 11.953 137 crouch
+quiet end
+branch 02
 go 24 137
+branch 012
 go 0 137
 shot shells
+go -15.621 137
+face 32 -15.621 116
+shot heads
+branch 0
+go -15.621 138.73
+face 26 -15.621 139.671
+prompt prompt.translate
+use 38
+shot inscription
+go -15.621 137
+branch 012
 go -24 137
 go -42 137
 face 60 -42 146
 shot valves
-branch 12
-go -42 141.32
-use 65
-go -38.94 141.32
-use 65
-go -45.06 141.32
-use 65
-absent AirLock
-shot leak
-go -42 141.32
-use 285
 branch 0
-go -45.06 141.32
-use 79
-go -38.94 141.32
-use 280 @131=draining
+# The service duct has an air pocket behind the three lit studs.
+go -31 137
+go -15.621 137
+go -15.621 131.325
+dive -15.621 115.236 @105=throat
+wait 141
+shot cavity
+go -15.621 107.116
+go -15.621 101.936
+go -13.497 98.37
+face 31 -13.497 94
+shot mural
+use 172 @63=flow
+check ArchFeed
+absent AirLock
+go -13.497 100.663
+go -21.349 100.663
+face 42 -28.19 100.663
+shot riser
+jump -24.125 100.663
+wait 102
+landed 14.731
+go -26 103.213
+go -29.453 103.213
+go -29.453 100.83
+face 31 -29.453 95
+shot roof
+use 287 @103=draining
+check AirLock
+go -29.453 111.354
+face 22 -29.453 118
+shot breachwalk
+jump -29.453 115.844 sprint @34=highwalk
+go -29.453 121.349
+wait 57 lower
+hold 76 -29.453 127 dive
+wait 47
+go -29.453 135.835
+go -42 137
+branch 12
+# A working bypass lifts the plank but robs one bell of its pressure.
+go -42 141.32
+use 174 @69=jack
+check MarketClosed
+go -42 137
+go -29.453 137
+go -29.453 123.681
+shot gallery
+jump -29.453 120.656
+wait 102
+landed 14.731
+go -29.453 119.916
+face 34 -29.453 105
+shot pontoon
+go -29.453 104
+go -29.453 100.83
+use 161
+check VentClosed
+go -29.453 102.27
+go -23.719 100.663
+wait 65 lower
+hold 89 -19.137 100.663 dive
+wait 39
+go -13.497 100.663
+go -13.497 98.37
+use 183 @91=leak
+check ArchFeed
+absent AirLock
+go -15.621 100.663
+go -15.621 106.63
+dive -15.621 122.739 @107=returnpipe
+wait 142
+go -15.621 137
+go -42 137
+go -42 141.32
+use 291
+go -42 137
 branch 012
 check AirLock
 go -50 138

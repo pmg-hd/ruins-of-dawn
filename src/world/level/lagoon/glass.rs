@@ -27,7 +27,11 @@ fn valves(b: &mut Builder) {
             let a = v + Y * (j as f32 * 0.951);
             ring(b.buf(Mat::Gold, a), a, Y, 0.53, 0.059, 16);
         }
-        let feed = tide::here(F, i, 3) + Z * 1.27;
+        let feed = if i == 1 {
+            tide::here(F, i, 3) + Z * 1.27
+        } else {
+            v - Y * 1.08 + Z * 0.243
+        };
         b.buf(Mat::Gold, v)
             .tube(&[feed + Y * 0.91, v - Y * 1.12, v], 0.19, 0.24, 14);
         heights::lift(
@@ -138,7 +142,11 @@ fn bell(b: &mut Builder) {
         b.buf(Mat::Gold, crown).tube(&line, 0.21, 0.117, 10);
         if [2, 7, 12, 17].contains(&i) {
             let q = F + d * 14.9;
-            let bend = F + d * 15.68 + Y * 7.21;
+            // Beside the hoist the capital is above the gallery.
+            // A low fork used to turn the rib into a ramp to the
+            // glass roof, the pressure lines and the next lock.
+            let shaft = if i == 17 { 9.41 } else { 7.21 };
+            let bend = F + d * 15.68 + Y * shaft;
             beam(b, q - Y * 18., bend, 0.81, WHITE);
             for sign in [-1., 1.] {
                 let head = crown + e(a + sign * 0.44) * 14.93;

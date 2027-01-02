@@ -57,6 +57,7 @@ const STOPS: [(Vec3, Vec3, Option<Flag>); 14] = [
     (H, Z, Some(BeaconLatch)),
 ];
 type Keys = BTreeSet<Flag>;
+mod airworks;
 mod beacon;
 mod blocks;
 mod boats;
@@ -66,6 +67,7 @@ mod glass;
 mod lock;
 mod market;
 mod port;
+mod racks;
 mod reef;
 mod skyline;
 mod station;
@@ -101,6 +103,8 @@ pub(super) fn build(b: &mut Builder) {
     street::build(b);
     diving::build(b);
     glass::build(b);
+    airworks::build(b);
+    racks::build(b);
     blocks::build(b);
     boats::build(b);
     skyline::build(b);

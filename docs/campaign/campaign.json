@@ -2564,7 +2564,7 @@
           "W",
           "Sun"
         ],
-        "brief": "Trace the sea green tiles to a fishmonger’s sign on the high bank. Follow the coin trail at the overturned hull to the old till."
+        "brief": "Look for the two shoals on the high bank. The watch faces the open street. A porter left a different way up behind the ice crates. The flooded till lies back under the overturned hull."
       },
       "C": {
         "name": "The bath house",
@@ -2587,7 +2587,7 @@
           "Hk",
           "!"
         ],
-        "brief": "Divert the tidal mill through a pair of sluices. Follow the salt channel above the market back to B."
+        "brief": "Divert the tide with the two caissons. The stairs wind down to the fish market. The riggers’ crane offers another way across the ferry channel."
       },
       "E": {
         "name": "School of fish",
@@ -2610,7 +2610,7 @@
           "W",
           "P"
         ],
-        "brief": "Close the leak and leave air for both occupied arches. The water falls under the customs roof and a dry route leads back to D."
+        "brief": "The glass floats under the bell show where air is being spent. Trace their pipes up into the loft and down through the cistern. The arch has a dry face and a submerged face."
       },
       "G": {
         "name": "Pearl lock",
@@ -2655,7 +2655,7 @@
       },
       "L": {
         "name": "Ferry gates",
-        "brief": "Trace the chain from the landing to a stranded rudder. Look below its blade to see the flooded school.",
+        "brief": "Reach the tiller from the market or the slipway. A break in the drying sails reveals a copper coil on the low roof. Beneath the ferry a chain leads into a flooded school.",
         "tags": [
           "Grass"
         ],
@@ -2665,7 +2665,7 @@
       },
       "M": {
         "name": "Shell arcade",
-        "brief": "Drive the old reserve. Look across its covered passage at the great bronze dome. The trapped air stays here even if other valves are shut.",
+        "brief": "The archer watches the channel in front of three great shell jars. Behind them the little mooring brings a diver to the same pump from the side.",
         "tags": [
           "Fauna",
           "CP",
@@ -2743,7 +2743,7 @@
       "OH": "counter"
     },
     "route": "A → B → J → C → K → D → B → L → E → M → F → N → G → O → H",
-    "solution": "At the fish market trade places between two shoals. Move coral once, blue twice, coral three times, blue three times, coral three times, blue twice and coral once. Raise the shutter and free the line. Push both caissons onto the circles in opposite directions. Return to the ferry and open the sluice. Sound the shells marked three, one, two, one, three. Start the reserve. Close the broken pipe and open the arch while keeping the market line live. Follow the chain, tip the two outer plates and release the pearl. At the lens turn the inner ring three times, the middle twice and the outer three times. Take the compass and sound the horn.",
+    "solution": "At the fish market trade places between two shoals. Move coral once, blue twice, coral three times, blue three times, coral three times, blue twice and coral once. Raise the shutter and free the line. Push both caissons onto the circles in opposite directions. Return to the ferry and open the sluice. Sound the shells marked three, one, two, one, three. Start the reserve. Dive through the inlet and open the arch. Climb the ladder, close the broken roof pipe and jump back to the bell. Closing the market first raises the service deck. In that case reopen the market to restore air at customs. Follow the chain, tip the two outer plates and release the pearl. At the lens turn the inner ring three times, the middle twice and the outer three times. Take the compass and sound the horn.",
     "secrets": [
       {
         "id": "rod.05.sun.1",
@@ -2759,10 +2759,10 @@
     "encounter": {
       "room": "B",
       "base": "A crustacean guard sweeps the fish racks with a heavy claw.",
-      "alternate": "Move through the reeds behind the stalls to reach the glazed steps.",
+      "alternate": "Use the ice crates to hide the crossing, jump to the porters’ crane and climb the rear quay.",
       "cue": "A serrated claw breaks the silhouette between the ropes and the red roofs."
     },
-    "test": "Split at the baths and the school. Cross customs in both directions at low tide and climb back to the mill. Catch a missed leap off the breakwater and return to the upper walk by ladder.",
+    "test": "Try the market and the reserve with and without combat. Drop onto the riggers’ catch deck and return to the beam. Miss the low roof, climb back by the opposite ladder and jump from the copper coil to the stairs. Approach the air valves in both orders. Check the inlet after a reload with the market shut. Swim back under customs at low tide.",
     "final_relic": {
       "proposal": "Compass",
       "room": "H",
@@ -2846,7 +2846,7 @@
     "memoryTest": "From the beacon identify the drain, the return stair, the missing part of the song and the mouth of the reserve. Ask which shells match the school mural.",
     "secondaryEncounter": {
       "room": "K",
-      "brief": "Lionfish archers wait by the tow ring and the reserve. Three more sentries patrol the mill, customs and the salt beacon. None stand between a swimmer and the next breath."
+      "brief": "The tow ring and the reserve have lionfish archers. The rear mooring skirts the second watch. The mill, customs and the beacon have dry patrols. Swimmers can always surface without a fight."
     },
     "lanes": {
       "AB": {
@@ -2932,37 +2932,64 @@
     },
     "routeChoices": [
       {
+        "segment": "Porters’ quay",
+        "brief": "The watch faces the open stalls. A second route threads between the back wall and a line of ice crates, crosses a broken jetty and climbs to the high bank."
+      },
+      {
         "segment": "Bath roofs",
         "brief": "Take the steps to the tow yard or turn onto the split roof and leap twice across the gap. A lower deck catches a miss."
+      },
+      {
+        "segment": "High channel",
+        "brief": "From the last mill landing, jump onto the sailmakers’ pier, ride the crane and duck under the belaying bar. Head straight down the slipway or jump across the rinse court to the bleaching roof, then turn and leap back to the steps. Both ladders reach the court below."
       },
       {
         "segment": "School arcade",
         "brief": "The bell gives access to both the high gallery and the submerged drain. They meet beside the reserve."
       },
       {
+        "segment": "Air gallery",
+        "brief": "Swim through the inlet to reach the arch from below or take the ladder beside the bell and cross above it. The market valve exchanges pressure for a raised footbridge. The crest of the cistern remains jumpable with the bridge down."
+      },
+      {
         "segment": "Beacon",
         "brief": "Cross the breakwater on the beam or turn north for the old dry stairs to the mill. A ladder at each end brings a fallen diver back up to the jump."
       }
     ],
-    "blindTest": "Give no hints on the first crossing. Record mistakes at the fish sign and the pearl, whether the player surfaces at customs and whether a missed leap leads naturally to a ladder. Separate time spent observing from travel and combat.",
+    "blindTest": "Can a player match each pipe to its gauge and predict the cost of raising the service deck? Observe what they hear from the damaged school tile and how they recover from a missed crossing. Time decisions separately from travel.",
     "consequence": "When the air lines feed the right arches, the tide drops by 2.70 m at customs. The exposed ceiling becomes a breathing place. A second path back through the mill opens above it.",
     "review": {
       "test": "bot_lagoon_voyage",
       "water": [
-        "keel",
         "hull",
-        "breath",
-        "port",
-        "baths",
         "glaze",
-        "shell",
+        "caisson",
+        "yard",
+        "slip",
+        "tackle",
+        "rig",
+        "canopy",
+        "belay",
+        "bleaching",
+        "stitch",
+        "bobbin",
+        "seam",
+        "slipway",
         "whale",
+        "primer",
         "desks",
+        "heads",
+        "inscription",
+        "throat",
+        "cavity",
+        "mural",
+        "riser",
+        "roof",
         "draining",
+        "highwalk",
         "customs",
         "pocket",
-        "chain",
-        "primer"
+        "chain"
       ],
       "turns": [
         "arrival",
@@ -2987,7 +3014,11 @@
         "lion",
         "shells",
         "valves",
+        "jack",
+        "gallery",
+        "pontoon",
         "leak",
+        "returnpipe",
         "lock",
         "homeward",
         "reserve",
@@ -3014,7 +3045,21 @@
         "customs_tide_and_school_survive_a_return"
       ],
       "populations": [],
-      "reduced_motion": true
+      "reduced_motion": true,
+      "sun_turns": {
+        "1": [
+          "ice",
+          "seals",
+          "porter",
+          "crane",
+          "yard",
+          "rig",
+          "casks",
+          "heads",
+          "jack",
+          "pontoon"
+        ]
+      }
     },
     "survey": {
       "source": "checkpoints",
