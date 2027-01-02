@@ -11,6 +11,7 @@ use crate::{
 };
 mod agility;
 mod cover;
+mod seat;
 pub use agility::{Agility, PARRY, RECOVER_AT};
 use glam::FloatExt as _;
 use std::f32::consts::{PI, TAU};
@@ -268,7 +269,13 @@ pub struct Player {
     animated_steps: bool,
     /// Danger is near: walls are for hiding. The game tells.
     pub wary: bool,
+    /// Somebody shoots at her from a distance: here she tucks in by herself.
+    pub hunted: bool,
+    /// Seconds that she has been walked against a wall, and until it counts again after leaving one.
+    leaning: f32,
+    left_cover: f32,
     cover: Option<cover::Cover>,
+    seat: Option<seat::Seat>,
 }
 
 // ---------- Small maths ----------
@@ -362,7 +369,11 @@ impl Player {
             committed: false,
             animated_steps: false,
             wary: false,
+            hunted: false,
+            leaning: 0.0,
+            left_cover: 0.0,
             cover: None,
+            seat: None,
         }
     }
     pub fn rot(&self) -> Quat {
@@ -552,6 +563,9 @@ impl Player {
 
     // ---------- Free movement ----------
     fn free(&mut self, c: &mut Ctx) {
+        if self.seat.is_some() && self.sit(c) {
+            return;
+        }
         if self.alive()
             && self.vel.y <= 3.0
             && let Some(surface) = c.w.swim_surface(self.pos)
@@ -567,6 +581,7 @@ impl Player {
             MoveState::Slide => self.slide(c),
             MoveState::Guard => self.defend(c),
             MoveState::Cover => self.covered(c),
+            MoveState::Lounge => self.set(MoveState::Ground),
             MoveState::AirKick => {
                 self.fly(c);
                 if self.state == MoveState::AirKick && self.t >= 0.43 {
@@ -616,6 +631,9 @@ impl Player {
             return;
         }
         if self.wary && self.interact_buf > 0.0 && c.aim.is_none() && let Some(k) = self.find_cover(c.ph, c.wish) {
+            return self.take_cover(c, k);
+        }
+        if let Some(k) = self.lean(c) {
             return self.take_cover(c, k);
         }
         if c.i.crouch.held {
@@ -787,7 +805,7 @@ impl Player {
         w.swim_surface(self.pos).map_or(0.0, |surface| (surface - self.pos.y - BREATH_HEIGHT).max(0.0))
     }
 
-    /// Hold crouch to dive, release to float. Jump accelerates ascent and
+    /// Hold slide to dive, release to float. Gamepads and glass also keep a button of their own for it. Jump accelerates ascent and
     /// reaches for the bank using exactly the usual free-climbing rules.
     fn swim(&mut self, c: &mut Ctx, surface: f32) {
         if self.state != MoveState::Swim {
@@ -802,6 +820,7 @@ impl Player {
         self.peak = self.pos.y;
         self.grapple_at = None;
         self.coyote = 0.0;
+        let dive = c.i.slide.held || c.i.device != Device::KeyboardMouse && c.i.crouch.held;
         let depth = surface - self.pos.y;
         if depth <= BREATH_HEIGHT {
             self.air = (self.air + c.dt * 1.7).min(1.0);
@@ -832,7 +851,7 @@ impl Player {
         }
         let up = if c.i.jump.held {
             3.5
-        } else if c.i.crouch.held {
+        } else if dive {
             -2.85
         } else {
             ((depth - 1.24) * 6.0).clamp(-2.0, 2.2)
@@ -844,7 +863,7 @@ impl Player {
         // On the shallow steps at home, regain a footing from a surface swim.
         // Physics still requires walkable ground within the normal step height.
         let wade = c.w.chapter() == crate::chapter::Chapter::Home && depth < 1.46
-            && !c.i.crouch.held && c.wish.length_squared() > 0.01;
+            && !dive && c.wish.length_squared() > 0.01;
         let m = c.ph.move_capsule(self.pos, RADIUS, 1.18, self.vel * c.dt, wade);
         self.pos = m.pos;
         if m.ceiling && self.vel.y > 0.0 || m.grounded && self.vel.y < 0.0 {
@@ -2349,9 +2368,9 @@ impl Player {
             hands,
             feet,
             combo: self.anim.combo,
-            shimmy: if on_wall { self.anim.shimmy } else { 0.0 },
+            shimmy: if self.state == MoveState::Lounge { self.seat_side() } else if on_wall { self.anim.shimmy } else { 0.0 },
             lean,
-            look_at: self.look_at(c),
+            look_at: if self.state == MoveState::Lounge { None } else { self.look_at(c) },
             fired: self.anim.fired,
             hp: self.hp,
         };
@@ -2609,6 +2628,65 @@ mod tests {
             assert!(r.p.state != Cover, "{:?}", r.p.state);
             r.run(90, (0.0, 0.0));
             assert!(!r.p.crouching && !r.p.tucked());
+        }
+    }
+
+    #[test]
+    fn under_fire_walking_into_it_is_enough() {
+        let walked = |hunted: bool, aim: bool, run: bool| {
+            let mut r = behind(1.0, 2.0);
+            (r.p.hunted, r.held.sprint.held) = (hunted, run);
+            r.aim = aim.then_some(vec3(0.0, 1.3, 14.0));
+            r.run(60, FORWARD);
+            r.p.state == Cover
+        };
+        assert!(walked(true, false, false));
+        assert!(!walked(false, false, false), "nobody is shooting");
+        assert!(!walked(true, true, false), "she aims: the stick is for walking");
+        assert!(!walked(true, false, true), "running past is running past");
+        // Along the wall, rather than into it, is no wish to hide either.
+        let mut r = behind(1.0, 6.0);
+        (r.p.hunted, r.p.pos) = (true, vec3(3.0, 0.0, 1.5));
+        r.run(40, (1.0, 0.25));
+        assert_eq!(r.p.state, Ground);
+    }
+
+    #[test]
+    fn cover_lets_go_at_once_and_does_not_snatch_her_back() {
+        let mut r = behind(1.0, 2.0);
+        r.p.hunted = true;
+        r.run(60, FORWARD);
+        assert_eq!(r.p.state, Cover);
+        r.run(14, (0.0, -1.0));
+        assert_eq!(r.p.state, Ground, "a pull on the stick");
+        r.run(10, FORWARD);
+        assert_eq!(r.p.state, Ground, "not the very next moment");
+        r.run(90, FORWARD);
+        assert_eq!(r.p.state, Cover, "but when she insists");
+    }
+
+    #[test]
+    fn she_shifts_along_low_cover_while_she_aims() {
+        let mut r = hidden(1.0, 2.0);
+        r.aim = Some(vec3(0.0, 1.3, 14.0));
+        r.run(20, (0.0, 0.0));
+        let x = r.p.pos.x;
+        r.run(30, (1.0, 0.0));
+        assert!(r.p.state == Cover && r.p.pos.x < x - 0.2 && r.p.clear_to_fire(), "{:?}", r.p.pos);
+        r.run(120, (1.0, 0.0));
+        assert!(r.p.pos.x > -2.0, "and not past its end: {:?}", r.p.pos);
+    }
+
+    #[test]
+    fn between_two_corners_she_takes_the_one_by_the_target() {
+        for side in [1.0, -1.0] {
+            let mut r = behind(3.0, 0.8);
+            r.p.pos.z = 1.5;
+            r.press(interact).run(30, (0.0, 0.0));
+            assert_eq!(r.p.state, Cover);
+            r.aim = Some(vec3(9.0 * side, 1.3, 12.0));
+            r.run(30, (0.0, 0.0));
+            assert!(r.p.pos.x * side > 0.9 && r.p.clear_to_fire(), "{:?}", r.p.pos);
         }
     }
 

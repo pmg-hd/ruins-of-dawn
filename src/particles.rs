@@ -131,6 +131,18 @@ const SPARKLE: &[Emitter] = &[
     Emitter { gravity: 4.0, ..streaks(6, vec4(1.0, 0.97, 0.8, 1.0), GOLD, 4.0, 0.3) },
 ];
 
+const STRAW: &[Emitter] = &[
+    Emitter { sprite: Sprite::Leaf, count: 16, additive: false, from: vec4(0.95, 0.78, 0.40, 1.0), to: vec4(0.86, 0.66, 0.32, 0.9), size: 0.05, speed: 2.6, life: 1.5,
+        gravity: 3.2, drag: 1.6, radius: 0.2, sway: 1.1, ..BASE },
+];
+const GLINT: &[Emitter] = &[Emitter { gravity: 0.15, ..stars(1, vec4(1.0, 0.97, 0.82, 0.9), fade(GOLD, 0.5), 0.075, 0.12, 1.3) }];
+const fn paint(r: f32, g: f32, b: f32) -> Emitter {
+    Emitter { count: 14, additive: false, from: vec4(r, g, b, 1.0), to: vec4(r, g, b, 0.9), size: 0.035, speed: 3.0, life: 0.65, gravity: 9.0, drag: 0.8, radius: 0.06, ..BASE }
+}
+/// In the order of `PAINTS`.
+const DROPS: [&[Emitter]; 5] =
+    [&[paint(0.95, 0.30, 0.24)], &[paint(1.0, 0.72, 0.16)], &[paint(0.10, 0.62, 0.56)], &[paint(0.50, 0.28, 0.86)], &[paint(0.16, 0.42, 0.90)]];
+
 fn emitters(b: Burst) -> &'static [Emitter] {
     match b {
         Burst::Dust => DUST,
@@ -144,6 +156,9 @@ fn emitters(b: Burst) -> &'static [Emitter] {
         Burst::Leaves => LEAVES,
         Burst::Heal => HEAL,
         Burst::Sparkle => SPARKLE,
+        Burst::Straw => STRAW,
+        Burst::Paint(k) => DROPS[k as usize % DROPS.len()],
+        Burst::Glint => GLINT,
     }
 }
 

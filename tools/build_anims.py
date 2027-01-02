@@ -1723,6 +1723,158 @@ def agility():
     clip("slide", keyed([(0, dip), (0.137, low), (0.30, glide), (0.415, fold), (0.535, up)], hands="root"), quick=True)
 
 
+# --- On a lounger ---
+def lounging():
+    """The root is the lounger (see `lounger` in build_home.py): cushion at 0.43, hips over the origin, feet towards +Z, back raised by
+    38 degrees. She comes from its left. The hands rest on the arms of it, so every hand target is in root space."""
+    cushion = 0.437
+    arm = dict(h=0.705, x=0.395)
+    left = dict(Lh=(arm["x"], arm["h"], 0.20), Le=(0.9, -0.5, -0.7), Lg=(0.06, -0.10, 1, 0, -1, 0))
+    right = dict(Rh=(arm["x"], arm["h"], 0.20), Re=(0.9, -0.5, -0.7), Rg=(0.06, -0.10, 1, 0, -1, 0))
+    belly = dict(Rh=(0.085, 0.765, -0.05), Re=(1, -0.35, -0.5), Rg=(-0.93, 0.05, 0.28, 0, -0.85, -0.5))
+    lie = pose(hip=(0, -0.440, 0.02), hr=(0, -47, 0), sp=(-6, 0, 0), hd=(-24, 0, 0),
+               Lf=(0.085, cushion, 1.0, -60, 12), Rf=(0.085, cushion, 1.0, -60, 12), Bk=4, **left, **right)
+    # Ankles crossed, one hand on her belly.
+    calm = pose(lie, hip=(0.008, -0.440, 0.02), hr=(3, -47, 2), sp=(-6, -4, -2), hd=(-23, -8, 3),
+                Lf=(0.045, cushion, 1.0, -60, 16), Rf=(-0.03, cushion + 0.095, 1.0, -56, 6), Lk=6, Rk=10, **belly)
+    clip(
+        "lounge",
+        keyed(
+            [
+                (0, calm),
+                (1.1, pose(calm, Rf=(-0.03, cushion + 0.095, 1.0, -64, 15), hd=(-22, -6, 4))),
+                (2.1, pose(calm, Rf=(-0.03, cushion + 0.095, 1.0, -50, 0), hd=(-23, -3, 2))),
+                (3.0, pose(calm, Rf=(-0.03, cushion + 0.095, 1.0, -64, 14), hd=(-25, 2, 0))),
+                (4.0, pose(calm, Rf=(-0.03, cushion + 0.095, 1.0, -52, 2), hd=(-26, 10, -3))),
+                (5.6, pose(calm, hd=(-24, 14, -5), sp=(-6, -1, -3))),
+                (7.0, pose(calm, Rf=(-0.03, cushion + 0.095, 1.0, -61, 12), hd=(-23, 4, -2))),
+                (9.0, calm),
+            ],
+            True,
+            lag={"n": 0.10, "s": 0.05},
+            hands="root",
+        ),
+        True,
+    )
+    # One sole on the cushion, the other ankle on that knee: the free foot draws circles and keeps time.
+    knee = pose(lie, hip=(0, -0.440, 0.02), hr=(0, -45, 0), sp=(-4, 0, 0), hd=(-10, 6, 4), Lf=(0.085, cushion - 0.005, 0.50, 0, 4), Lk=-3,
+                Rf=(0.01, 0.815, 0.27, -14, 58), Rk=62, **belly)
+    turn = lambda p, y, **k: pose(knee, Rf=(0.01, 0.815, 0.27, p, y), **k)
+    wave = lambda a, b, **k: pose(lie, Lf=(0.10, cushion, 1.0, -60 + b, 12 + a), Rf=(0.10, cushion, 1.0, -60 + b, 12 - a), **{"hd": (-8, 0.25 * a, 0.3 * a), **k})
+    clip(
+        "lounge_feet",
+        keyed(
+            [
+                (0, calm),
+                (0.9, pose(calm, Lf=(0.08, cushion + 0.02, 0.62, -18, 8), Rf=(0.02, cushion + 0.22, 0.70, -40, 20), Rk=25)),
+                (1.6, knee),
+                (1.95, turn(-34, 48)),
+                (2.3, turn(-20, 76)),
+                (2.65, turn(4, 62)),
+                (3.0, turn(-10, 44)),
+                (3.35, turn(-34, 50, hd=(-6, -4, -4))),
+                (3.7, turn(-18, 78, hd=(-7, -8, -5))),
+                (4.05, turn(5, 60)),
+                (4.5, knee),
+                # Time is kept with the heel of the other.
+                (4.75, pose(knee, Lf=(0.085, cushion - 0.005, 0.50, 16, 4))),
+                (5.0, knee),
+                (5.25, pose(knee, Lf=(0.085, cushion - 0.005, 0.50, 16, 4))),
+                (5.5, knee),
+                (6.2, pose(lie, Lf=(0.09, cushion, 0.80, -35, 10), Rf=(0.07, cushion + 0.20, 0.82, -45, 20), Rk=16)),
+                (6.9, wave(0, 0)),
+                # Wipers, left and right together, then the toes meet and part.
+                (7.3, wave(26, 0)),
+                (7.75, wave(-26, 0)),
+                (8.2, wave(26, 0)),
+                (8.65, wave(-26, 0)),
+                (9.1, pose(wave(0, 0), Lf=(0.10, cushion, 1.0, -58, -9), Rf=(0.10, cushion, 1.0, -58, -9))),
+                (9.4, pose(wave(0, 0), Lf=(0.10, cushion, 1.0, -62, 30), Rf=(0.10, cushion, 1.0, -62, 30))),
+                (9.7, pose(wave(0, 0), Lf=(0.10, cushion, 1.0, -58, -9), Rf=(0.10, cushion, 1.0, -58, -9))),
+                (10.3, pose(lie, Lf=(0.06, cushion, 1.0, -60, 14), Rf=(0.05, cushion + 0.14, 0.92, -56, 8), Rk=12)),
+                (11.0, calm),
+            ],
+            lag={"n": 0.09},
+            hands="root",
+        ),
+    )
+    # Hands behind the head, watching the clouds.
+    sky = pose(calm, hr=(0, -47, 0), sp=(-7, 0, 0), hd=(-38, 10, 0),
+               Lh=(0.100, 1.045, -0.560), Rh=(0.100, 1.045, -0.560), Be=(1, 0.15, 0.25), Bg=(-0.75, 0.25, -0.62, 0.1, 0.8, 0.6), Ls=(8, 0), Rs=(8, 0))
+    lift = pose(calm, Lh=(0.42, 1.10, -0.10), Rh=(0.40, 1.10, -0.10), Be=(1, -0.3, -0.2), hd=(-24, 4, 0))
+    clip(
+        "lounge_sky",
+        keyed(
+            [
+                (0, calm),
+                (0.8, lift),
+                (1.6, sky),
+                (3.2, pose(sky, hd=(-37, -12, -5), Rf=(-0.03, cushion + 0.095, 1.0, -64, 14))),
+                (4.4, pose(sky, hd=(-36, -14, -5), Rf=(-0.03, cushion + 0.095, 1.0, -50, 2))),
+                (5.6, pose(sky, hd=(-34, 6, 3), Rf=(-0.03, cushion + 0.095, 1.0, -63, 13))),
+                (7.2, pose(sky, hd=(-33, 14, 5))),
+                (8.0, lift),
+                (8.9, calm),
+            ],
+            lag={"n": 0.10},
+            hands="root",
+        ),
+    )
+    # A long stretch from the fingers to the toes, a yawn, and she sinks back.
+    up = pose(lie, hip=(0, -0.425, 0.02), hr=(0, -48, 0), sp=(-12, 0, 0), hd=(-48, 0, 0), Lh=(0.055, 1.20, -0.98), Rh=(0.055, 1.20, -0.98),
+              Be=(1, 0.3, 0), Bg=(0, 0.45, -0.85, 0, 0.8, 0.5), Lf=(0.05, cushion, 0.955, -28, 4), Rf=(0.05, cushion, 0.955, -28, 4))
+    yawn = pose(lie, hr=(0, -46, 0), hd=(-30, 8, 5), sp=(-1, 0, 0), **left, Rh=(-0.005, 1.035, -0.275), Re=(1, -0.6, 0.1), Rg=(-0.62, 0.66, -0.35, 0, -0.45, -0.85))
+    clip(
+        "lounge_stretch",
+        keyed(
+            [
+                (0, calm),
+                (0.7, pose(lift, Lf=(0.06, cushion, 1.0, -60, 10), Rf=(0.05, cushion + 0.02, 1.0, -60, 10))),
+                (1.6, up),
+                (2.1, pose(up, hr=(0, -48, 4), sp=(-10, 0, 5))),
+                (2.7, pose(up, hr=(0, -48, -4), sp=(-10, 0, -5))),
+                (3.5, pose(lift, Lf=(0.06, cushion, 1.0, -60, 10), Rf=(0.05, cushion + 0.02, 1.0, -60, 10))),
+                (4.2, yawn),
+                (5.4, pose(yawn, hd=(-31, 8, 6))),
+                (6.4, calm),
+            ],
+            lag={"n": 0.08},
+            hands="root",
+        ),
+    )
+    # Down: a look over the shoulder, she sits on the edge, swings her legs up and slides back.
+    stand = pose(hip=(0.74, -0.012, 0.72), hr=(90, 4, 0), hd=(0, 90, 0), Lf=(0.75, 0, 0.655, 0, 84), Rf=(-0.75, 0, 0.785, 0, -84), Ba=(2, 11, 12, 16))
+    glance = pose(stand, hip=(0.72, -0.03, 0.72), hd=(16, 42, 0), sp=(2, -16, 0), Ba=(-8, 16, 8, 24))
+    half = pose(stand, hip=(0.50, -0.27, 0.72), hr=(90, 38, 0), sp=(6, 0, 0), hd=(14, 80, 0), Lh=(0.28, 0.54, 0.46), Rh=(-0.28, 0.54, 0.98),
+                Le=(-0.8, 0.2, -1), Re=(0.8, 0.2, 1), Lg=(1, -0.5, -0.2, 0, -1, 0), Rg=(-1, -0.5, 0.2, 0, -1, 0))
+    seated = pose(half, hip=(0.20, -0.430, 0.72), hr=(90, -6, 0), sp=(5, 0, 0), hd=(4, 84, 0), Lh=(0.20, 0.50, 0.44), Rh=(-0.20, 0.50, 1.00),
+                  Lf=(0.64, 0, 0.655, 0, 88), Rf=(-0.64, 0, 0.785, 0, -88))
+    swing = pose(seated, hip=(0.08, -0.425, 0.50), hr=(46, -26, 0), sp=(12, 0, 0), hd=(0, 30, 0), Lf=(0.48, 0.34, 0.98, -12, 62),
+                 Rf=(0.20, 0.50, 1.10, -34, 10), Lh=(0.30, 0.55, 0.22), Le=(0.5, 0.2, -1), Lg=(0.9, -0.3, -0.4, 0, -1, 0),
+                 Rh=(0.10, 0.52, 0.66), Re=(0.8, 0.2, -0.4), Rg=(0.5, -0.2, 0.9, 0, -1, 0))
+    slide = pose(lie, hip=(0.02, -0.415, 0.18), hr=(10, -34, 0), sp=(16, 0, 0), hd=(0, 6, 0), Lf=(0.17, cushion + 0.05, 1.02, -44, 22), Rf=(0.07, cushion, 1.03, -52, 10))
+    clip(
+        "recline",
+        keyed(
+            [(0, stand), (0.4, glance), (0.95, half), (1.3, seated), (1.95, swing), (2.5, slide), (3.1, pose(lie, hr=(0, -47, 0), hd=(-28, 0, 0))), (3.5, lie)],
+            lag={"n": 0.05},
+            hands="root",
+        ),
+    )
+    push = pose(seated, hip=(0.34, -0.38, 0.72), hr=(90, 34, 0), sp=(10, 0, 0), hd=(10, 90, 0))
+    clip(
+        "rise",
+        keyed([(0, lie), (0.55, slide), (1.05, swing), (1.5, seated), (1.8, push), (2.1, pose(half, hip=(0.60, -0.19, 0.72), hr=(90, 28, 0), Ba=(4, 20, 8, 26))), (2.55, stand)],
+              lag={"n": 0.04}, hands="root"),
+    )
+    # The game leaves her root where she stands beside it, so that nothing jumps when she gets on or off.
+    back = ry(-90.0)
+    for name in ("recline", "lounge", "lounge_feet", "lounge_sky", "lounge_stretch", "rise"):
+        c = CLIPS[name]
+        c["hips"] = qrot(back, REST[0] + c["hips"] - np.array([0.74, 0, 0.72])) - REST[0]
+        c["rot"] = np.concatenate([qmul(back, c["rot"][:, :1]), c["rot"][:, 1:]], 1)
+
+
 def fighting():
     g = pose(**GUARD, hip=(0, -0.05, 0), hr=(-16, 6, 0), sp=(4, 10, 0), hd=(0, 0, 0), Lf=(0.07, 0, 0.14, 0, 6), Rf=(0.07, 0, -0.15, 14, 20))
     # 1: chamber to the outside and extend from the knee. Keep the bent
@@ -2046,6 +2198,7 @@ def build():
     working()
     fighting()
     agility()
+    lounging()
 
 
 def pack(path):

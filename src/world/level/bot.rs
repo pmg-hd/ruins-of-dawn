@@ -580,7 +580,7 @@ fn bot_court_waterworks() {
         for _ in 0..380 {
             let d = flat(goal - b.p.pos);
             if d.length() < 0.19 { break; }
-            b.step(d.normalize(), Vec2::Y, |i| i.crouch = press(true));
+            b.step(d.normalize(), Vec2::Y, |i| i.slide = press(true));
         }
         assert!(flat(goal - b.p.pos).length() < 0.3 && b.p.pos.y < -2.7, "hatch at {:.2} {:?}", b.p.pos, b.p.state);
     }

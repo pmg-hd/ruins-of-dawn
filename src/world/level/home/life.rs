@@ -8,6 +8,8 @@ pub(crate) struct House {
     pub(super) shelf: Option<usize>,
     pub(super) bag: Option<usize>,
     pub(super) targets: [Option<usize>; 5],
+    pub(super) kit: yard::Kit,
+    pub(super) plumage: swallow::Plumage,
 }
 
 pub(super) enum Motion {
@@ -25,9 +27,7 @@ pub(super) enum Motion {
     Trophy(usize, f32),
     Socket(usize, u8),
     Sun(usize, u8),
-    Swallow(f32),
     Orrery(f32),
-    Pennant(usize),
 }
 
 #[derive(Default)]
@@ -48,6 +48,10 @@ pub(crate) struct Visit {
     pub ball: waters::Ball,
     pub lap: Option<u32>,
     pub gate: usize,
+    pub guide: swallow::Swallow,
+    pub drill: yard::Drill,
+    /// Seconds until the next thought on a lounger.
+    pub muse: f32,
 }
 pub(crate) const PANEL: Vec3 = vec3(19.616, 1.72, -2.5);
 pub(crate) const BAG: Vec3 = vec3(6.7, 3.773, -16.);
@@ -94,6 +98,15 @@ impl Visit {
 }
 
 impl House {
+    /// What lives: birds, painters and their paint. None of it stops her.
+    pub(crate) fn animate(&self, v: &Visit, t: f32, mut show: impl FnMut(usize, Mat4, Vec4)) {
+        v.guide.draw(&self.plumage, &mut show);
+        for j in 0..3 {
+            let j = j as f32;
+            swallow::carefree(vec3(-30., 13.4 + 0.9 * j, 14.), 2.1 * j, t, &self.plumage, &mut show);
+        }
+        v.drill.draw(&self.kit, &mut show);
+    }
     fn rigs(&self, v: &Visit, ph: &mut Physics, cols: &[ColId]) {
         if let Some(i) = self.bag {
             ph.set_pose(cols[i], v.bag_at(), v.bag_rotation());
@@ -189,16 +202,7 @@ impl House {
                     let dx = (j as f32 - 0.5 * (v.slots[k] as f32 - 1.)) * 0.347;
                     (at + X * dx, q)
                 }
-                Swallow(s) => {
-                    let a = t * 0.54 + s;
-                    let r = Quat::from_rotation_y(a + FRAC_PI_2) * Quat::from_rotation_z(0.362);
-                    (at + yaw_dir(a) * 6. + Y * (0.83 * (a * 2.9).sin()), r)
-                }
                 Orrery(s) => (at, Quat::from_rotation_y(s * t)),
-                Pennant(k) if v.lap.is_some() && v.gate == k => (
-                    at + Y * (0.135 * (4. * t).sin()),
-                    Quat::from_rotation_y(t * 1.41),
-                ),
                 _ => continue,
             };
             show(id, p, r);

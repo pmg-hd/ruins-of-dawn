@@ -53,7 +53,7 @@ pub(super) fn wisteria(b: &mut Builder, a: Vec3, end: Vec3, n: Vec3, length: f32
     g.tint = Vec3::ONE;
 }
 
-fn flying_colors(b: &mut Builder, a: Vec3, end: Vec3, sag: f32, count: i32) {
+pub(super) fn flying_colors(b: &mut Builder, a: Vec3, end: Vec3, sag: f32, count: i32) {
     let cross = Y.cross(end - a).normalize();
     let line = |u: f32| a.lerp(end, u) - Y * (4. * sag * u * (1. - u));
     let colors = [SEA, CREAM, RED, SAFFRON, BLUE];

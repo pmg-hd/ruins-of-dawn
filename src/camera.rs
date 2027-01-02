@@ -236,6 +236,8 @@ impl CameraRig {
         let lock = lock.filter(|l| l.is_finite());
         self.look(dt, i, lock.is_some());
         self.chosen = flat(player.vel).length() < 1.5 && (self.chosen || self.still == 0.0);
+        // Over to the lounger with her, while her feet wait beside it.
+        let body = player.lounging().map_or(body, |(at, _, over)| body.lerp(at, over));
         let mut f = self.framing(player, w);
         let o = Obstacles { ph, fire: w.fire_near((body + self.cam.eye) * 0.5).map(|f| f + Vec3::Y * 0.2) };
         match lock {
@@ -349,6 +351,16 @@ impl CameraRig {
                 f.dist = 3.5;
                 f.fov = BASE_FOV + 0.05;
                 f.height = if p.crouching { 1.22 } else { PIVOT };
+            }
+            Lounge => {
+                let (_, yaw, over) = p.lounging().unwrap_or_default();
+                f.height = PIVOT + (0.86 - PIVOT) * over;
+                f.dist = 3.3;
+                if self.still > URGENT {
+                    // From the side she came from, a little ahead of her.
+                    f.yaw = Some((yaw + PI + 0.62 * p.anim.shimmy, 0.9));
+                    f.pitch = Some((-0.27, 0.6));
+                }
             }
             Slide => {
                 f.height = 0.82;

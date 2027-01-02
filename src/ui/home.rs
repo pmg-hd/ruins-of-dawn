@@ -1,7 +1,7 @@
 //! A visit can remember the page Kaia left open without advancing the campaign.
 use super::expeditions::{sun_ids, suns};
 use super::{Settings, Ui};
-use crate::{chapter::Chapter, world::level::home::Visit};
+use crate::{chapter::Chapter, world::level::home::{DUMMIES, NESTS, PAINTS, Stain, Visit}};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -10,7 +10,11 @@ pub(crate) struct Album {
     pub curios: u16,
     pub bookmark: u8,
     pub page: u8,
-    pub lap_ticks: Option<u32>,
+    /// The best flight behind the swallow, and the best round with the painters, splashes included.
+    pub flight_ticks: Option<u32>,
+    pub paint_ticks: Option<u32>,
+    /// How many of her thoughts on the lounger she has had.
+    pub mused: u16,
     pub targets: u8,
     pub punches: u16,
     /// A suspended visit always resumes at the dry table.
@@ -111,6 +115,22 @@ const TRINKETS: [(&str, &str, &str); 6] = [
     ("home.flower", "home.flower.note", "home.flower.clue"),
 ];
 
+/// One per chapter, in the order of `Chapter::ALL`.
+const MEMORIES: [&str; 12] = [
+    "say.rest_0",
+    "say.rest_1",
+    "say.rest_2",
+    "say.rest_3",
+    "say.rest_4",
+    "say.rest_5",
+    "say.rest_6",
+    "say.rest_7",
+    "say.rest_8",
+    "say.rest_9",
+    "say.rest_10",
+    "say.rest_11",
+];
+
 const LABELS: [(&str, &str); 12] = [
     ("destination.00.relic", "home.piece0"),
     ("destination.court.relic", "home.piece1"),
@@ -144,6 +164,9 @@ pub(crate) struct Overlay {
     pub clock: Option<(u32, usize)>,
     pub score: Option<u8>,
     pub fists: Option<u16>,
+    /// Time, dummies down and splashes on her.
+    pub paint: Option<(u32, u8, u8)>,
+    pub stains: Vec<Stain>,
 }
 
 fn paper(w: f32, h: f32) -> Rect {
@@ -191,7 +214,7 @@ impl Ui {
     }
 
     pub(crate) fn finish_lap(&mut self, ticks: u32) {
-        let record = &mut self.settings.home.lap_ticks;
+        let record = &mut self.settings.home.flight_ticks;
         if record.is_none_or(|best| ticks < best) {
             *record = Some(ticks);
             self.save();
@@ -199,6 +222,50 @@ impl Ui {
         } else {
             self.note_at_home("home.round");
         }
+    }
+
+    pub(crate) fn finish_paint(&mut self, ticks: u32, clean: bool) {
+        let record = &mut self.settings.home.paint_ticks;
+        let best = record.is_none_or(|best| ticks < best);
+        if best {
+            *record = Some(ticks);
+            self.save();
+        }
+        self.note_at_home(if clean {
+            "home.spotless"
+        } else if best {
+            "home.paintbest"
+        } else {
+            "home.painted"
+        });
+    }
+
+    /// What crosses her mind on a lounger: first whatever is new, then the rest in turn.
+    pub(crate) fn next_thought(&mut self) -> &'static str {
+        let s = &self.settings;
+        let mut all: Vec<&'static str> = vec!["say.rest_sun", "say.rest_feet"];
+        for (c, key) in Chapter::ALL.into_iter().zip(MEMORIES) {
+            if s.has_relic(c) {
+                all.push(key)
+            }
+        }
+        all.push("say.rest_clouds");
+        let n = s.home.curios.count_ones() as usize;
+        all.push(match n {
+            0 => "say.rest_tidy",
+            n if n < NESTS.len() => "say.rest_curios",
+            _ => "say.rest_allcurios",
+        });
+        all.push(if s.home.flight_ticks.is_some() { "say.rest_swallow_done" } else { "say.rest_swallow" });
+        all.push(if s.home.paint_ticks.is_some() { "say.rest_paint_done" } else { "say.rest_paint" });
+        all.push("say.rest_nap");
+        if Chapter::ALL.into_iter().all(|c| s.has_relic(c)) {
+            all.push("say.rest_all")
+        }
+        let key = all[self.settings.home.mused as usize % all.len()];
+        // Saved along with whatever is saved next.
+        self.settings.home.mused = self.settings.home.mused.wrapping_add(1);
+        key
     }
 
     pub(crate) fn visit_panel(&mut self, panel: Panel) {
@@ -294,9 +361,12 @@ impl Ui {
     }
 
     pub(super) fn draw_home_play(&self, p: &mut Painter, view: &View, icons: &IconSet) {
+        self.draw_stains(p);
         self.hud
             .draw_at_home(p, &view.hud, icons, view.touch.layout);
-        let label = if let Some((ticks, k)) = self.house.clock {
+        let label = if let Some((ticks, down, hits)) = self.house.paint {
+            Some(format!("{}   ·   {} / {}   ·   {} {}", elapsed(ticks), down, DUMMIES, t("home.stains"), hits))
+        } else if let Some((ticks, k)) = self.house.clock {
             Some(format!(
                 "{}   ·   {}  /  {}",
                 elapsed(ticks),
@@ -310,9 +380,11 @@ impl Ui {
                 .fists
                 .map(|n| format!("{}   ·   {}", t("home.gloves"), n))
         };
+        // A lesson goes above them.
+        let down = if self.hints.showing() { 104. } else { 0. };
         for (label, y) in [
-            (label, 49.),
-            (self.house.note.map(|(s, _)| t(s).to_string()), 104.),
+            (label, 49. + down),
+            (self.house.note.map(|(s, _)| t(s).to_string()), 104. + down),
         ] {
             if let Some(s) = label {
                 let style = sans(21.).color(IVORY).fit(p.fonts, &s, p.w * 0.55);
@@ -322,6 +394,34 @@ impl Ui {
                 p.star(c - vec2(width * 0.5 - 16., 0.), 6., 0., GOLD);
                 p.text(c, Align::Center, &style, &s);
             }
+        }
+    }
+    /// Paint on the lens: it lands at once, sags a little and dries away.
+    fn draw_stains(&self, p: &mut Painter) {
+        for (j, s) in self.house.stains.iter().enumerate() {
+            let grow = 1. - 0.8 * (-s.age * 30.).exp();
+            let fade = ((Stain::LIFE - s.age) / 1.5).clamp(0., 1.);
+            let r = 78. * s.size * grow;
+            let c = vec2(p.w * (0.5 + 0.46 * s.at.x), p.h * (0.5 + 0.46 * s.at.y) + 22. * (s.age * 0.8).min(1.));
+            let color = PAINTS[s.paint].extend(0.88 * fade);
+            let wob = |a: f32, k: f32| 1. + 0.2 * (a * 3. + k).sin() + 0.13 * (a * 7. + k * 2.3).sin();
+            let seed = j as f32 * 2.1 + s.at.x * 9.;
+            let edge: Vec<_> = (0..30)
+                .map(|k| {
+                    let a = k as f32 / 30. * PI * 2.;
+                    c + Vec2::from_angle(a) * r * wob(a, seed)
+                })
+                .collect();
+            p.fill(&edge, color);
+            for k in 0..6 {
+                let a = seed + k as f32 * 1.13;
+                let far = r * (1.45 + 0.35 * (a * 5.).sin());
+                p.disc(c + Vec2::from_angle(a) * far, r * (0.11 + 0.06 * (a * 3.).cos()), color);
+            }
+            // A wet glint and a run of paint below it.
+            let run = r * (0.5 + 0.9 * (s.age * 0.7).min(1.));
+            p.capsule(c, c + vec2(r * 0.25, r * 0.55 + run), r * 0.17, color);
+            p.disc(c + vec2(-r * 0.32, -r * 0.34), r * 0.13, Vec4::ONE.with_w(0.45 * fade));
         }
     }
     pub(super) fn draw_home_record(&self, p: &mut Painter) {
@@ -353,14 +453,19 @@ impl Ui {
             ),
             (
                 "home.lap",
-                a.lap_ticks
+                a.flight_ticks
+                    .map_or_else(|| t("home.notimed").to_string(), elapsed),
+            ),
+            (
+                "home.paintlap",
+                a.paint_ticks
                     .map_or_else(|| t("home.notimed").to_string(), elapsed),
             ),
             ("home.record", format!("{} / 5", a.targets)),
             ("home.gloves", a.punches.to_string()),
         ];
         for (j, (key, val)) in entries.iter().enumerate() {
-            let y = -117. + 62. * j as f32;
+            let y = -130. + 56. * j as f32;
             pair(p, c + vec2(0., y), t(key), val, width, false);
             p.fading_line(
                 c + vec2(-width * 0.5, y + 27.),
