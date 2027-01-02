@@ -242,6 +242,47 @@ impl HudState {
         if self.prompt.value==h.prompt { self.draw_prompt(p,icons,layout); }
     }
 
+    /// A flake, a sun or a drop: cold, heat or soaked clothes cost her strength. It only shows once she feels it.
+    fn draw_comfort(&self, p: &mut Painter, at: Vec2, h: &Hud) {
+        let strain = ramp(h.strain.abs(), 0.16, 0.14);
+        let wet = ramp(h.damp, 0.34, 0.14) * (1.0 - strain);
+        let axis = |k: usize, n: usize| Vec2::from_angle(k as f32 / n as f32 * std::f32::consts::TAU);
+        let bed = |p: &mut Painter| {
+            p.disc(at, 13.5, theme::NIGHT.with_w(0.78));
+        };
+        if strain > 0.0 {
+            p.with_alpha(strain, |p| {
+                bed(p);
+                // The ring closes as it gets worse.
+                let cold = h.strain > 0.0;
+                let ink = if cold { vec4(0.62, 0.88, 1.0, 1.0) } else { vec4(1.0, 0.68, 0.30, 1.0) };
+                p.ring(at, 13.0, 1.0 + 1.6 * h.strain.abs(), ink);
+                if cold {
+                    for k in 0..6 {
+                        let d = axis(k, 6);
+                        p.capsule(at, at + d * 8.5, 1.6, ink);
+                        for side in [-0.9, 0.9] {
+                            p.capsule(at + d * 5.0, at + d * 5.0 + Vec2::from_angle(side).rotate(d) * 3.2, 1.3, ink);
+                        }
+                    }
+                } else {
+                    p.disc(at, 4.2, ink);
+                    for k in 0..8 {
+                        p.capsule(at + axis(k, 8) * 6.2, at + axis(k, 8) * 9.0, 1.7, ink);
+                    }
+                }
+            });
+        }
+        if wet > 0.0 {
+            p.with_alpha(wet, |p| {
+                bed(p);
+                let ink = vec4(0.50, 0.80, 0.96, 1.0);
+                p.disc(at + vec2(0.0, 2.6), 4.9, ink);
+                p.fill(&[at + vec2(0.0, -8.5), at + vec2(4.6, 1.0), at + vec2(-4.6, 1.0)], ink);
+            });
+        }
+    }
+
     fn draw_agility(&self, p: &mut Painter, origin: Vec2, h: &Hud, icons: &IconSet) {
         if let Some(air) = h.air {
             let color = if air < 0.22 { theme::DANGER } else { vec4(0.39, 0.94, 1.0, 1.0) };
@@ -289,6 +330,7 @@ impl HudState {
                 }
             }
         }
+        self.draw_comfort(p, origin - vec2(27.0, 0.0), h);
         if let Some((at, left)) = h.incoming {
             // The two wings close on the shield when the timing window opens.
             let ready = left <= crate::player::PARRY;

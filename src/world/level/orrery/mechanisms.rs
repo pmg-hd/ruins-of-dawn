@@ -9,6 +9,7 @@ mod sluice;
 mod tests;
 pub(super) use brass::instruments;
 use controls::device;
+pub(super) use controls::seat;
 
 const MOON: u8 = 2;
 const IRIS: [u8; 3] = [2, 1, 0];
@@ -19,10 +20,9 @@ const ARM: u8 = 3;
 const PITCH: u8 = 2;
 
 pub(crate) fn objective(keys: &Keys) -> &'static str {
-    if keys.contains(&SimurghFallen) {
-        "objective.orrery_leave"
-    } else if keys.contains(&Astrolabe) {
-        "objective.orrery_simurgh"
+    if keys.contains(&Astrolabe) {
+        // Until January 2027 the relic came before the bird: a run from then may hold it with the fight still ahead.
+        if keys.contains(&SimurghFallen) { "objective.orrery_leave" } else { "objective.orrery_simurgh" }
     } else if keys.contains(&RoseWon) && !keys.contains(&GaleVane) {
         "objective.orrery_vane"
     } else if keys.contains(&StarDisk) && !keys.contains(&GaleVane) && !keys.contains(&BirdAligned) {
@@ -87,13 +87,6 @@ pub(super) fn controls(b: &mut Builder) {
             Some(HorizonRay),
             StarDisk,
         ),
-        (
-            H + Z * 5.,
-            Z,
-            "prompt.collect",
-            Some(BirdAligned),
-            Astrolabe,
-        ),
     ] {
         device(b, p, dir, prompt, needs, sets);
     }
@@ -151,6 +144,8 @@ pub struct Optics {
     pitch: u8,
     from: Pose,
     travel: f32,
+    /// 0..1: how far the astrolabe has come down from over the perch.
+    lowered: f32,
     reveal: bool,
     viewing: f32,
     view: Camera,
@@ -170,6 +165,9 @@ struct Pose {
 }
 
 const TRAVEL: f32 = 0.54;
+/// Seconds the astrolabe takes to come down, and its height over the foot of the seat.
+const LOWERING: f32 = 3.4;
+const SEATED: f32 = 1.67;
 fn turn(from: f32, to: u8, stops: f32, phase: f32) -> f32 {
     let half = stops * 0.5;
     let arc = (to as f32 - from + half).rem_euclid(stops) - half;
@@ -240,6 +238,7 @@ impl Optics {
             pins: solved(StarAperture, WING),
             arm: solved(HorizonRay, ARM),
             pitch: solved(StarDisk, PITCH),
+            lowered: f32::from(keys.contains(&SimurghFallen)),
             ..Self::default()
         }
     }
@@ -264,6 +263,24 @@ impl Optics {
         self.balance.tick(dt);
         self.travel = (self.travel - dt).max(0.);
         self.viewing = (self.viewing - dt).max(0.);
+    }
+    /// The bird lets go of what it kept: its chains pay out down to the seat in the nest.
+    pub(crate) fn lower(&mut self, dt: f32, keys: &Keys, ev: &mut Vec<Event>) {
+        if self.lowered >= 1. || !keys.contains(&SimurghFallen) {
+            return;
+        }
+        if self.lowered == 0. {
+            ev.push(Event::Sfx(Sfx::DoorOpen, arena::HELD));
+        }
+        self.lowered = (self.lowered + dt / LOWERING).min(1.);
+        if self.lowered == 1. {
+            ev.push(Event::Sfx(Sfx::PlateDown, arena::SEAT));
+            ev.push(Event::Burst(Burst::Magic, arena::SEAT + Y * SEATED, Y));
+        }
+    }
+    /// Whether a device can be used now. The flight takes both the fallen bird and the relic, in whichever order a saved run got them.
+    pub(crate) fn ready(&self, d: Device, keys: &Keys) -> bool {
+        d.ready(keys) && (d.sets != Some(Astrolabe) || self.lowered >= 1.) && (d.prompt != "prompt.sky_depart" || keys.contains(&SimurghFallen))
     }
     pub(crate) fn dawn(&self, env: &mut Environment) {
         if let Some(t) = self.flight.seconds {
@@ -312,7 +329,7 @@ impl Optics {
         keys: &mut Keys,
         ev: &mut Vec<Event>,
     ) -> bool {
-        if !d.ready(keys) || self.flight.seconds.is_some() {
+        if !self.ready(d, keys) || self.flight.seconds.is_some() {
             return false;
         }
         let index = |p: Vec3, n: usize| {
@@ -471,6 +488,8 @@ pub struct Instruments {
     ray: usize,
     stars: [usize; 5],
     shadow: usize,
+    /// The astrolabe and a link of its chains.
+    relic: [usize; 2],
     bird: flight::Glider,
     gauges: sluice::Gauges,
 }
@@ -502,6 +521,19 @@ impl Instruments {
         let id = Quat::IDENTITY;
         self.bird.pose(&s.flight, &mut put);
         self.gauges.pose(&s.balance, &mut put);
+        if !keys.contains(&Astrolabe) {
+            let t = terrain::smooth(0., 1., s.lowered);
+            let at = arena::HELD.lerp(arena::SEAT + Y * SEATED, t);
+            put(self.relic[0], at, Quat::from_rotation_y(TAU * t));
+            for horn in arena::HORNS {
+                let d = (horn - at).normalize();
+                let (from, long) = (at + d * 0.66, horn.distance(at) - 0.66);
+                let turn = Quat::from_rotation_arc(Y, d);
+                for k in 0..(long / 0.3).ceil() as i32 {
+                    put(self.relic[1], from + d * (0.3 * k as f32 + 0.13), turn);
+                }
+            }
+        }
         for (i, (p, q)) in self.mirrors(s).into_iter().enumerate() {
             put(self.mirror, p, q);
             if keys.contains(&[IrisLeaf, LowerPrism][i]) {

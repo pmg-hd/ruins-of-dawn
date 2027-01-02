@@ -64,8 +64,9 @@ pub(crate) fn weather(p: Vec3, flags: &BTreeSet<Flag>) -> Option<(crate::world::
         // Washed clean: this is the sky she flies into.
         return Some((Sky { cloud: 0.1, ..Default::default() }, 1.));
     }
-    if flags.contains(&Astrolabe) {
-        return Some((Sky::STORM, terrain::smooth(70., 40., p.distance(arena::NEST))));
+    // The bird in the lenses opens the way up, and she climbs into the storm: the disks are still in front of it.
+    if flags.contains(&BirdAligned) {
+        return Some((Sky::STORM, terrain::smooth(56., 38., p.distance(arena::NEST))));
     }
     let k = terrain::smooth(64., 74., p.x) * terrain::smooth(92., 101., p.z);
     (k > 0. && !flags.contains(&GaleVane)).then_some((Sky { cloud: 0.86, rain: 0.62, snow: 0., storm: 0.85 }, k))

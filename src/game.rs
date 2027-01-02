@@ -3,7 +3,7 @@
 //! The screen has its own beat. A step runs as soon as its time begins, and each frame shows the moment it stands for between the last
 //! two steps (`Motion`): movement stays even at every frame rate and in slow motion.
 use crate::{anim::Animator, audio::{Audio, Surroundings}, camera::CameraRig, chapter::Chapter, character::Kaia, combat::Combat, dualsense::Feel, enemies::Enemies, gpu::Gpu, input::TouchView, mood::{Facts, NEAR, Reader},
-    player::Player, render::Renderer, types::*, ui::{Hud, Run, Screen, TouchLayout, Ui, UiAction, Video, touch::{Layout, Situation}}, voice::{Line, Voice}, world::{World, physics::Physics}};
+    player::{Player, comfort::Kit}, render::Renderer, types::*, ui::{Hud, Run, Screen, TouchLayout, Ui, UiAction, Video, touch::{Layout, Situation}}, voice::{Line, Voice}, world::{World, physics::Physics}};
 use std::collections::HashMap;
 
 mod home;
@@ -533,6 +533,7 @@ impl Game {
         let (still, hidden) = (Input::default(), self.ui.curtain() > 0.6 || self.world.steering(i));
         let i = if hidden { &still } else { i };
         self.player.agility.configure(self.ui.settings().sprint);
+        self.player.comfort.kit = Kit::of(self.ui.settings().clothes);
         let calm = !self.enemies.in_combat();
         self.combat.marks = if calm { self.world.shot_marks() } else { vec![] };
         self.combat.loose = if calm { self.world.breakables_near(self.player.pos, 18.0) } else { vec![] };
@@ -547,6 +548,7 @@ impl Game {
         if let Some(at) = self.combat.tugged.take() { self.world.pull_mark(at, ev) }
         self.player.update(STEP, i, self.cam.yaw, self.combat.aim, &mut self.world, &mut self.ph, ev);
         if self.world.chapter() == Chapter::Home { self.visit_step(i,ev); }
+        if calm && !hidden && !self.ui.talking() && let Some(line) = self.player.comfort.remark() { ev.push(Event::Say(line)) }
         if let Some(old) = self.enemies.pocket() {
             let manual = !hidden && self.player.state == MoveState::Ground && self.ui.screen == Screen::Play;
             use crate::world::level::build::Flag;
@@ -726,7 +728,24 @@ impl Game {
         if let Some(t) = &self.world.torch { torch::draw(t, &mut f) }
         f.skinned.push(self.kaia.draw((self.hurt - 0.75).max(0.0) * 1.4));
         self.particles.draw(&mut f);
+        self.breath(&mut f);
         f
+    }
+
+    /// Out in the cold her breath shows. It comes faster when she is tired.
+    fn breath(&self, f: &mut Frame) {
+        let cold = ((-0.22 - self.world.exposure.warmth) * 2.4).clamp(0.0, 1.0);
+        if cold == 0.0 || f.immersion > 0.0 || matches!(self.player.state, MoveState::Swim | MoveState::Dead) { return }
+        let out = (self.time * if self.player.agility.stamina < 0.6 { 0.55 } else { 0.3 }).fract() * 2.2;
+        if out >= 1.0 { return }
+        let head = self.kaia.bone("head");
+        let way = yaw_dir(self.player.yaw);
+        for k in 0..4 {
+            let age = out - k as f32 * 0.09;
+            if age <= 0.0 { continue }
+            let pos = head.transform_point3(Vec3::ZERO) + Vec3::Y * (0.045 + 0.12 * age) + way * (0.13 + 0.34 * age) + self.world.wind * 0.05 * age;
+            f.particles.push(Particle { pos, size: 0.025 + 0.085 * age, rot: k as f32 * 1.7, color: vec4(0.93, 0.96, 1.0, 0.2 * cold * (1.0 - age) * (age * 8.0).min(1.0)), sprite: Sprite::Soft, additive: false, stretch: Vec3::ZERO });
+        }
     }
 
     /// Called on the render thread after the menu has handled input.
@@ -773,7 +792,7 @@ impl Game {
                 mark(crown + Vec3::Y * 0.54).map(|at| (at, left))
             })
         } else { None };
-        let hud = Hud { cutaway: self.world.cutaway(), can_release: self.player.can_release(), depth: self.player.depth(&self.world), air: (self.world.chapter() != Chapter::Home && self.player.state == MoveState::Swim).then_some(self.player.air), stamina, slide_recharge: a.slide_recharge(), incoming, chain: self.combat.chain, chain_time: self.combat.chain_time, counter: self.combat.counter,
+        let hud = Hud { cutaway: self.world.cutaway(), can_release: self.player.can_release(), depth: self.player.depth(&self.world), air: (self.world.chapter() != Chapter::Home && self.player.state == MoveState::Swim).then_some(self.player.air), stamina, strain: self.player.comfort.chill - self.player.comfort.swelter, damp: self.player.comfort.load(), slide_recharge: a.slide_recharge(), incoming, chain: self.combat.chain, chain_time: self.combat.chain_time, counter: self.combat.counter,
             hp: self.player.hp, medkits: self.player.medkits, arms: self.player.arms, gems: self.player.gems, secrets: self.player.secrets, secrets_total: self.world.secrets(), focus: self.combat.focus,
             heat: self.combat.gauge(&self.player), prompt: self.combat.prompt.or(self.player.prompt), objective: self.world.objective, boss: self.enemies.boss(), lock, cover: self.world.cover(),
             fight: self.enemies.in_combat(), reticle: self.combat.aim.is_some() };

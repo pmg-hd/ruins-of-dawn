@@ -139,7 +139,7 @@
 <text x="1075" y="1093" font-size="18" fill="#0b1824" font-weight="700" text-anchor="middle">8</text>
 <text x="1106" y="1093" font-size="22" fill="#eee8d9" font-weight="600" text-anchor="start">Nest of the Simurgh</text>
 <text x="1509" y="1093" font-size="17" fill="#bdcbd1" font-weight="400" text-anchor="end">68 m</text>
-<text x="1106" y="1122" font-size="17" fill="#bdcbd1" font-weight="400" text-anchor="start">Boss. Opens with the astrolabe. </text>
+<text x="1106" y="1122" font-size="17" fill="#bdcbd1" font-weight="400" text-anchor="start">Boss, then the astrolabe. </text>
 <path d="M1060 1260h46" stroke="#f3b868" stroke-width="5"/>
 <text x="1122" y="1266" font-size="17" fill="#bdcbd1" font-weight="400" text-anchor="start">New walking line</text>
 <path d="M1060 1302h46" stroke="#6acdc8" stroke-width="5"/>

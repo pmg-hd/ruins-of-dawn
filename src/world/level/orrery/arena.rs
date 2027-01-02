@@ -1,10 +1,15 @@
-//! Nest of the Simurgh, north of the dawn lens. Taking the astrolabe wakes it, and nobody flies while it holds the storm.
+//! Nest of the Simurgh, north of the dawn lens. It robbed the astrolabe from its seat under the dome and keeps it over the perch. The relic
+//! comes down once the bird is free, and nobody flies without both.
 use super::*;
 use crate::world::SpawnKind;
 
 pub(super) const NEST: Vec3 = vec3(104., 68., 90.);
 pub(super) const RADIUS: f32 = 17.;
 const ZONE: u32 = 243;
+/// Foot of the seat in the nest, where the astrolabe hangs until the bird falls, and the tips of the broken ring that hold its chains.
+pub(super) const SEAT: Vec3 = vec3(NEST.x, NEST.y, NEST.z + 13.12);
+pub(super) const HELD: Vec3 = vec3(NEST.x, NEST.y + 11.8, NEST.z + 15.5);
+pub(super) const HORNS: [Vec3; 2] = [vec3(NEST.x - 3.2, NEST.y + 13.9, NEST.z + 15.9), vec3(NEST.x + 3.2, NEST.y + 13.9, NEST.z + 15.9)];
 
 pub(super) fn build(b: &mut Builder) {
     b.area = Area::Highlands;
@@ -51,15 +56,18 @@ pub(super) fn build(b: &mut Builder) {
     let perch = p + vec3(0., 8.6, 15.4);
     for s in [-1., 1.] {
         b.solid_at(Mat::Stone, Frame3::at(p + vec3(6.6 * s, 2.5, 15.9)), vec3(1., 5.5, 1.));
-        b.buf(Mat::Gold, perch).tube(&[p + vec3(6.6 * s, 7.9, 15.9), p + vec3(5.4 * s, 11.4, 15.9), p + vec3(3.2 * s, 13.9, 15.9)], 0.3, 0.18, 9);
+        b.buf(Mat::Gold, perch).tube(&[p + vec3(6.6 * s, 7.9, 15.9), p + vec3(5.4 * s, 11.4, 15.9), HORNS[usize::from(s > 0.)]], 0.3, 0.18, 9);
     }
     let arm: Vec<_> = (0..=12).map(|k| { let t = k as f32 / 12. * 2. - 1.; p + vec3(6.4 * t, 7.2 - 0.9 * (1. - t * t), 15.9) }).collect();
     b.buf(Mat::Gold, perch).tube(&arm, 0.24, 0.24, 9);
     ridge::stair(b, H + Z * 11.6, p - Z * 16.52, 5.);
     super::storm::banisters(b, H + Z * 11.6, p - Z * 16.52, 5.);
-    ridge::shutter(b, H + Z * 11., Z, 5., Astrolabe);
+    mechanisms::seat(b, SEAT, false);
+    b.usable(UseKind::Device(Device { prompt: "prompt.collect", needs: Some(SimurghFallen), sets: Some(Astrolabe) }), SEAT - Z * 0.92, -Z, false);
+    robbed(b);
+    ridge::shutter(b, H + Z * 11., Z, 5., BirdAligned);
     b.stage = 13;
-    b.checkpoint_after(p - Z * 14.6, 0., Aabb::around(p - Z * 14.4, vec3(3., 1.8, 2.)), Some(Astrolabe));
+    b.checkpoint_after(p - Z * 14.6, 0., Aabb::around(p - Z * 14.4, vec3(3., 1.8, 2.)), Some(BirdAligned));
     b.level.boss = (p, RADIUS - 1.);
     b.spawn(SpawnKind::Simurgh, p + vec3(0., 7., 14.), PI, ZONE);
     let zone = Aabb::new(p + vec3(-14., -1., -9.5), p + vec3(14., 7., 14.));
@@ -69,4 +77,37 @@ pub(super) fn build(b: &mut Builder) {
     for s in [-1., 1.] {
         b.item(Pickup::Medkit, p + vec3(14.1 * s, 0.55, -3.));
     }
+}
+
+/// Under the dome the seat is empty, and what took the relic has moulted on its way up to the nest.
+fn robbed(b: &mut Builder) {
+    let q = H + Z * 5.92;
+    mechanisms::seat(b, q, true);
+    for (at, yaw, long) in [(q + vec3(-1.6, 0.03, -0.6), 0.5, 1.3), (q + vec3(1.3, 0.03, 0.9), 2.3, 1.05), (q + vec3(0.2, 0.03, 2.3), -0.7, 0.8), (NEST + vec3(1.3, 0.03, -13.4), 1.1, 1.2)] {
+        plume(b, at, yaw, long);
+    }
+    b.trigger(Aabb::around(H + Z * 4., vec3(3.4, 1.8, 3.)), Action::Say("say.orrery_robbed"));
+}
+
+/// Enamelled feather of the bird lying on the floor, curled up at its tip.
+fn plume(b: &mut Builder, at: Vec3, yaw: f32, long: f32) {
+    const N: i32 = 9;
+    let d = yaw_dir(yaw);
+    let w = Y.cross(d);
+    let shaft = |t: f32| at + d * (long * t) + w * (0.1 * long * t * t) + Y * (0.02 + 0.13 * long * t * t);
+    let half = |t: f32| 0.15 * long * (PI * (0.1 + 0.9 * t).powf(0.75)).sin().max(0.);
+    for k in 0..N {
+        let (a, c) = (0.14 + 0.86 * k as f32 / N as f32, 0.14 + 0.86 * (k + 1) as f32 / N as f32);
+        let g = b.buf(Mat::Cloth, at);
+        g.tint = if k >= N - 3 { vec3(0.3, 0.8, 0.84) } else { vec3(0.12, 0.42, 0.74) * (1. + 0.16 * (k % 2) as f32) };
+        for s in [-1., 1.] {
+            // Each barb ends a little behind the next, so the rim is ragged.
+            let (p, q) = (shaft(a), shaft(c));
+            let rim = [p + w * (s * half(a)) - d * (0.05 * long), q + w * (s * half(c) * 0.86) - d * (0.05 * long)].map(|v| v - Y * 0.012);
+            g.quad([p, rim[0], rim[1], q], Y, [[0.; 2]; 4], [1., 0.86, 0.86, 1.]);
+        }
+        g.tint = Vec3::ONE;
+    }
+    let spine: Vec<_> = (0..=8).map(|k| shaft(k as f32 / 8.) + Y * 0.008).collect();
+    b.buf(Mat::Gold, at).tube(&spine, 0.02, 0.006, 6);
 }

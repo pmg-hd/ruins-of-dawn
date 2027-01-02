@@ -346,6 +346,10 @@ fn voyage(chapter:Chapter, sheet:&str) {
         let mut num = || words.next().unwrap().parse::<f32>().unwrap();
         let timed = matches!(op, "wait" | "fight" | "use" | "face" | "hold" | "rest" | "mark");
         let max = if timed { num() as usize } else { 650 };
+        // The routes were timed in the vest. Slower clothes need a longer hold on a vine, and drift further at the end of a dive.
+        let kit = Kit::of(g.ui.settings().clothes);
+        let max = if op == "hold" && matches!(g.player.state, MoveState::WallClimb) { (max as f32 / g.player.comfort.climb().min(1.0)).ceil() as usize } else { max };
+        let stop = if op == "dive" && kit.swim != 1.0 { 0.26 } else { 0.18 };
         let target = if matches!(op, "wait" | "fight" | "use" | "rest" | "mark") { Vec3::ZERO } else { vec3(num(), 0., num()) };
         let buttons: Vec<_> = words.collect();
         let has = |s: &str| buttons.contains(&s);
@@ -382,7 +386,7 @@ fn voyage(chapter:Chapter, sheet:&str) {
                 break;
             }
             let swing = op == "swing";
-            let near = gap < if swing || op == "jump" { 0.38 } else { 0.18 };
+            let near = gap < if swing || op == "jump" { 0.38 } else { stop };
             if !timed && near && (op == "go" || op == "dive" || p.on_ground() && n > 10) {
                 done = true;
                 break;

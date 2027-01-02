@@ -2,7 +2,7 @@
 
 **What every expedition owes the player.** The [level-design skill](../../.claude/skills/level-design/SKILL.md) has the rules for building, the [acceptance contract](Acceptance.md) has the thresholds. This page says what a level has to contain, what each chapter takes from it and what is still to be built. Where an older sheet disagrees with this page, this page wins.
 
-Chapter 09 is the first one rebuilt to it. Use it as the worked example for scenes, weather and boss. Its one known fault is the order of the ending: the relic has to come after the Simurgh, see pillar 2. The others follow one at a time, and each is played by a person before the next one starts.
+Chapter 09 is the first one rebuilt to it. Use it as the worked example for scenes, weather and boss. Its relic now comes after the Simurgh, as pillar 2 asks. The others follow one at a time, and each is played by a person before the next one starts.
 
 ## What a real first visit showed
 
@@ -67,7 +67,7 @@ The sky is part of the brief. `weather::climate` holds the forecast of a chapter
 - It is an advantage, never a key. Every level can be finished, with all its suns, in every outfit, and the replay proves it with the worst one.
 - The effect is small enough to ignore and clear enough to feel. It shows on her and in the place, not only in a number.
 - Each level has at least two stretches where the choice is felt and one place to recover from the weather: a fire, shade, a roof.
-- The effects do not exist yet. Until they do, a sheet notes which stretches they are meant for. The values are settled when they are built.
+- Built in `player/comfort.rs`: see [how it works](../ARCHITECTURE.md#weather-and-clothes). A level adds roofs, shade, pools and braziers (`b.level.fires`) and the rest follows. A sheet names the stretches they are meant for.
 
 ### 5. Water to explore
 
@@ -158,7 +158,7 @@ Two separate engines were considered. Culling, skinning, rooms and water are the
 
 ## Each chapter
 
-So far the engine knows a clear sky and passing showers that can grow into a storm. Steady rain, snow and ash are added with the first chapter that needs them.
+`weather::climate` has a sky for every chapter: showers, steady rain, drizzle, snow, squalls, overcast, gales and clear days with sand or ash in the wind (`haze`). `weather::warmth` says how hot or cold it is there and how much of that is the sun.
 
 The ground and the weather are decided. Bosses and proposals are the starting point for its turn and may change when it is built.
 
@@ -196,7 +196,7 @@ The ground and the weather are decided. Bosses and proposals are the starting po
 
 **08.** Shorter transfers and castings. Cross the plates before they cool down, and run.
 
-**09.** Done and liked, see [its sheet](levels/09.md). Next: the astrolabe moves behind the fight with the Simurgh. Its replay takes 11:45, so time a blind visit before deciding whether it needs another scene. Left for a second pass: the ring of the iris tower walked from the inside.
+**09.** Done and liked, see [its sheet](levels/09.md). The astrolabe is taken from the nest after the fight. Its replay takes 11:50, so time a blind visit before deciding whether it needs another scene. Left for a second pass: the ring of the iris tower walked from the inside.
 
 **10.** All three districts count, or the last well becomes an escape upwards while it fills.
 

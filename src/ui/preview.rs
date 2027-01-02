@@ -465,6 +465,9 @@ fn shots() -> Vec<Shot> {
             u.grapple_mark = Some(vec2(900.0, 180.0));
         }),
         Shot::new("hud_fight", Play).hud(fight),
+        Shot::new("hud_cold", Play).hud(|h| (h.strain, h.stamina) = (0.6, Some((0.55, false, true)))),
+        Shot::new("hud_hot", Play).es().hud(|h| h.strain = -0.8),
+        Shot::new("hud_soaked", Play).es().hud(|h| h.damp = 0.7),
         // Before clouds and sunlit stone, while the objective is new and long after.
         Shot {
             brightness: 2.5,

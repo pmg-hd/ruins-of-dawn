@@ -8,7 +8,7 @@ El criterio es la partida de Pablo en [La lluvia suspendida](levels/01.md): 12:0
 
 1. **Empezar por 01.** Es el único con una primera visita real, así que se puede comparar el antes y el después con la misma persona.
 2. **Hacer en paralelo el trabajo de enemigos.** Ocho niveles comparten los mismos dos tipos. Sin eso, las peleas nuevas de cada mapa saldrían iguales. **Listo como sistema:** más aguante, cobertura, rodeos y brasas, dos tipos nuevos y peleas por oleadas, en [Encounters](Encounters.md). Falta usarlo en cada mapa al rehacerlo.
-3. **Corregir aparte el final de 09.** Mover el astrolabio detrás del Simurgh es un cambio chico en un nivel que ya gusta.
+3. **El final de 09 ya está corregido.** El astrolabio cuelga sobre el nido y baja cuando el Simurgh queda libre.
 4. Seguir con 07, 10, 08, 04, 05, 03, 06, la Corte y 02. Una persona que no conozca el nivel lo juega antes de pasar al siguiente.
 
 ## Lo comprobado, lo supuesto y lo que falta jugar
@@ -25,14 +25,14 @@ El criterio es la partida de Pablo en [La lluvia suspendida](levels/01.md): 12:0
 | 06 | 9:27 | 11:56 | 6 | centinela, arquero | no | 7 |
 | 07 | 11:01 | 13:40 | 8 | centinela, arquero | no | 8 |
 | 08 | 12:11 | 13:37 | 7 | centinela, arquero | no | 8 |
-| 09 | 11:45 | 14:00 | 21 | centinela, arquero, bruto | Simurgh | 10 |
+| 09 | 11:50 | 14:04 | 21 | centinela, arquero, bruto | Simurgh | 10 |
 | 10 | 10:09 | 17:16 | 6 | centinela, arquero | no | 9 |
 | Corte | 7:35 | 8:35 | 25 | centinela, arquero, bruto | no | 3 |
 
 Los tipos no cuentan la fauna chica. Los acertijos están contados a mano sobre la ruta directa: un tablero, una secuencia o unos bloques sobre rieles suman uno cada uno. Otra persona puede contar uno más o uno menos.
 
 - **Ningún nivel llega al nuevo mínimo de 18 minutos** del recorrido automático. El más largo queda en 12:11.
-- **Solo 09 tiene marcas para disparo, gancho o linterna, y solo 09 tiene clima variable.** El 04 tiene nieve y ráfagas propias que empujan. Los demás usan cielo despejado.
+- **Solo 09 tiene marcas para disparo, gancho o linterna.** Todos los niveles ya tienen clima propio que va cambiando, y el atuendo influye en la energía, el aire y el nado. Falta que cada rediseño coloque refugios, fuegos, sombra y agua honda para que esa elección pese en el recorrido. El 04 tiene además ráfagas que empujan.
 - **La ropa todavía no cambia nada en el juego.**
 - **Las arañas que caen del techo** están en 03, 05, 07 y 10. Esperan entre cuatro y seis metros arriba y bajan cuando Kaia pisa su zona, fuera de cámara. En 01 no hay ninguna, así que lo que vio Pablo pasó muy probablemente en uno de esos cuatro. En 03 aparecen en una de cada cuatro partidas guardadas. **Corregido:** ahora se las ve quietas en su lugar antes de acercarse (en la tela, colgadas o en el piso), avisan antes de moverse y se les puede disparar ahí. También los guardias de piedra con puesto están de pie desde el principio, y la gente de Marenza llega corriendo.
 
@@ -106,9 +106,10 @@ Los tipos no cuentan la fauna chica. Los acertijos están contados a mano sobre 
 
 ### Aparte. El cielo en pedazos (09) · retoques
 
-- **Problema.** La reliquia se toma antes del jefe. El tramo del medio sigue cargado de instrumentos.
-- **Evidencia.** El astrolabio está en `zenith`, a los 9:35, y el Simurgh empieza después. Estanque, rueda y luna caen en 50 segundos. Dura 11:45, lejos de los 18.
-- **Mejora.** Mover el astrolabio detrás del Simurgh sin romper partidas guardadas entre ambos. Cronometrar una primera visita antes de agregar algo. Si queda corto, poner movimiento entre los instrumentos, no más instrumentos.
+- **Hecho.** La reliquia se toma después del jefe, en su nido. Las partidas que ya la tenían la conservan y solo les queda la pelea. Lo cubre una prueba automática.
+- **Problema.** El tramo del medio sigue cargado de instrumentos.
+- **Evidencia.** Estanque, rueda y luna caen en 50 segundos. Dura 11:50, lejos de los 18.
+- **Mejora.** Cronometrar una primera visita antes de agregar algo. Si queda corto, poner movimiento entre los instrumentos, no más instrumentos.
 
 ## Qué comprobar en la siguiente versión
 

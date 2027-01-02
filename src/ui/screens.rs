@@ -255,8 +255,15 @@ impl Ui {
         let room=2.*(p.w-x).min(x-card.max.x)-20.;
         let hint=Paragraph::balanced(p.fonts,icons,hint,sans(18.).color(theme::MIST),room);
         p.paragraph(vec2(x,top+2.),Align::Center,&hint,usize::MAX,icons);
-        let note=t("wear.note");
-        p.text(vec2(c.x,card.max.y-94.),Align::Center,&sans(17.).color(theme::MIST).fit(p.fonts,note,463.),note);
+        // What the cloth is like, and what people say about the place marked on her map. The rest is up to the player.
+        let about=t(&format!("wear.{}.about",k.key())).to_owned();
+        let place=&super::atlas::PLACES[self.settings.passport.index()];
+        let note=if place.chapter.is_some_and(|c|c!=crate::chapter::Chapter::Prologue) {
+            tf("wear.rumour",&[("place",&place.text("region")),("note",&place.text("sky"))])
+        } else {t("wear.note").to_owned()};
+        p.text(vec2(c.x,top+97.),Align::Center,&sans(17.).color(theme::IVORY).fit(p.fonts,&about,497.),&about);
+        let note=Paragraph::balanced(p.fonts,icons,&note,sans(17.).color(theme::GOLD),463.);
+        p.paragraph(vec2(c.x,card.max.y-134.),Align::Center,&note,usize::MAX,icons);
     }
 
     fn draw_options(&self, p: &mut Painter, icons: &IconSet, rows: &[Row]) {

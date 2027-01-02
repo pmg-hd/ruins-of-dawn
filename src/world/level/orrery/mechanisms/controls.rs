@@ -33,44 +33,8 @@ pub(super) fn device(
     } else {
         0.84
     };
-    let radius = if sets == Astrolabe { 0.89 } else { 0.48 };
-    b.hull_at(
-        Frame3::yaw(q + Y * cap * 0.52, yaw),
-        vec3(radius * 0.91, cap * 0.55, radius * 0.86),
-        Surface::Stone,
-    );
-    b.buf(Mat::PavingDeep, q).lathe(
-        frame,
-        &[
-            (radius * 1.2, -0.03),
-            (radius * 1.2, 0.12),
-            (radius * 0.82, 0.23),
-            (radius * 0.64, cap - 0.23),
-            (radius * 0.94, cap - 0.13),
-            (radius, cap),
-            (0., cap),
-        ],
-        8,
-        false,
-    );
-    for (h, r) in [(0.13, 1.18), (cap - 0.16, 0.91), (cap, 1.04)] {
-        b.buf(Mat::Gold, q).lathe(
-            frame,
-            &[
-                (radius * r - 0.04, h - 0.045),
-                (radius * r, h - 0.02),
-                (radius * r, h + 0.025),
-                (radius * r - 0.06, h + 0.045),
-            ],
-            12,
-            false,
-        );
-    }
+    plinth(b, q, yaw, 0.48, cap);
     let hub = q + Y * cap;
-    if sets == Astrolabe {
-        astrolabe(b, hub);
-        return;
-    }
     match prompt {
         "prompt.netleaf" | "prompt.pinholes" => {
             for s in [-1., 1.] {
@@ -208,9 +172,67 @@ pub(super) fn device(
     }
 }
 
-fn astrolabe(b: &mut Builder, q: Vec3) {
-    b.buf(Mat::Rune, q)
-        .cylinder(Frame3::at(q), 0.77, 0.68, 0.08, 20);
+/// Turned foot of every instrument, with three bronze hoops.
+fn plinth(b: &mut Builder, q: Vec3, yaw: f32, radius: f32, cap: f32) {
+    let frame = Frame3::yaw(q, yaw);
+    b.hull_at(
+        Frame3::yaw(q + Y * cap * 0.52, yaw),
+        vec3(radius * 0.91, cap * 0.55, radius * 0.86),
+        Surface::Stone,
+    );
+    b.buf(Mat::PavingDeep, q).lathe(
+        frame,
+        &[
+            (radius * 1.2, -0.03),
+            (radius * 1.2, 0.12),
+            (radius * 0.82, 0.23),
+            (radius * 0.64, cap - 0.23),
+            (radius * 0.94, cap - 0.13),
+            (radius, cap),
+            (0., cap),
+        ],
+        8,
+        false,
+    );
+    for (h, r) in [(0.13, 1.18), (cap - 0.16, 0.91), (cap, 1.04)] {
+        b.buf(Mat::Gold, q).lathe(
+            frame,
+            &[
+                (radius * r - 0.04, h - 0.045),
+                (radius * r, h - 0.02),
+                (radius * r, h + 0.025),
+                (radius * r - 0.06, h + 0.045),
+            ],
+            12,
+            false,
+        );
+    }
+}
+
+/// Seat of the astrolabe: a pale disk with the print of its five points between bronze claws. There is one under the dome, which the bird
+/// has robbed, and one in the nest. `torn` bends the claws open.
+pub(in crate::world::level::orrery) fn seat(b: &mut Builder, q: Vec3, torn: bool) {
+    const CAP: f32 = 0.84;
+    plinth(b, q, 0., 0.89, CAP);
+    let top = q + Y * CAP;
+    b.buf(Mat::Rune, top).cylinder(Frame3::at(top), 0.77, 0.68, 0.08, 20);
+    for k in 0..5 {
+        let d = Quat::from_rotation_y(k as f32 * TAU / 5.) * Z;
+        b.buf(Mat::PavingDeep, top).tube(&[top + Y * 0.075, top + d * 0.55 + Y * 0.075], 0.13, 0.02, 7);
+        let d = Quat::from_rotation_y((k as f32 + 0.5) * TAU / 5.) * Z;
+        let foot = top + d * 0.7 + Y * 0.03;
+        // One claw came off altogether.
+        let (out, high) = match (torn, k) {
+            (true, 2) => (0.1, 0.12),
+            (true, _) => (0.24 + 0.07 * (k % 3) as f32, 0.3 - 0.04 * (k % 2) as f32),
+            _ => (-0.16, 0.44),
+        };
+        b.buf(Mat::Gold, top).tube(&[foot, foot + d * (out * 0.35 + 0.06) + Y * (high * 0.6), foot + d * out + Y * high], 0.06, 0.02, 8);
+    }
+}
+
+/// The astrolabe itself, and a link of the chains it hangs from.
+pub(super) fn relic(b: &mut Builder) -> [usize; 2] {
     let mut m = Model::new();
     for j in 0..3 {
         let tilt = Quat::from_rotation_y(j as f32 * PI / 3.);
@@ -231,15 +253,10 @@ fn astrolabe(b: &mut Builder, q: Vec3) {
         8,
         false,
     );
-    heights::moving(
-        b,
-        m,
-        q + Y * 0.83,
-        Vec3::splat(0.36),
-        Quat::IDENTITY,
-        -Y * 2.45,
-        Astrolabe,
-    );
+    let mut link = Model::new();
+    buf(&mut link, Mat::Gold).tube(&[-Y * 0.13, Y * 0.13], 0.035, 0.035, 7);
+    buf(&mut link, Mat::Gold).lathe(Frame3::at(Vec3::ZERO), &[(0., -0.07), (0.075, 0.), (0., 0.07)], 8, false);
+    [b.model(m), b.model(link)]
 }
 
 pub(super) fn grips(b: &mut Builder) -> [usize; 2] {

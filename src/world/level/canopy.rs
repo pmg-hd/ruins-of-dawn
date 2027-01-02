@@ -149,31 +149,9 @@ pub(super) fn build(b: &mut Builder) {
     b.item(Pickup::Medkit, vec3(94.304, 8.831, 80.362));
 }
 
-// Weather moves in world space. Crossing a cell boundary wraps just the
-// drops at the far edge of the volume, preserving motion near the camera.
+// The rain itself belongs to `world::weather`.
 pub(super) fn rain(frame: &mut Frame, r: &Rain) {
     if let Some(t) = r.bloom {
         petals::pollen(frame, t);
-    }
-    let eye = frame.camera.eye;
-    let span = vec3(26., 18., 26.);
-    for i in 0..380 {
-        let h = |k| terrain::hash(i, k, 81);
-        let drift = vec3(1., -13. - 4. * h(3), 0.4);
-        let pos = vec3(h(0), h(1), h(2)) * span + drift * frame.time;
-        let d = pos - eye;
-        let d = d - (d / span).round() * span;
-        if d.length_squared() < 2. {
-            continue;
-        }
-        frame.particles.push(Particle {
-            pos: eye + d,
-            size: 0.027,
-            rot: 0.,
-            color: vec4(0.79, 0.9, 1., 0.39),
-            sprite: Sprite::Soft,
-            additive: false,
-            stretch: drift * 0.035,
-        });
     }
 }

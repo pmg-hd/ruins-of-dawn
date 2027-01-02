@@ -441,9 +441,15 @@ impl Choker {
             for n in 0..240 {
                 self.advance(1.0 / 200.0, down, Vec3::ZERO, Vec3::ZERO, Vec3::ZERO);
                 if n < 180 {
-                    // She puts it on straight.
+                    // She puts it on straight. The strap turns as a whole: pulled by one link it would twist and spring back.
                     self.compass.pos.x *= 0.95;
-                    self.beads[0].pos.x *= 0.95;
+                    let (axis, throat) = (Vec3::Z * AXIS, self.beads[0].pos);
+                    let turn = Quat::from_rotation_y(-0.05 * throat.x.atan2(throat.z - AXIS));
+                    for b in &mut self.beads {
+                        b.pos = axis + turn * (b.pos - axis);
+                        b.speed = turn * b.speed;
+                        b.normal = turn * b.normal;
+                    }
                     self.beads.iter_mut().for_each(|b| b.speed *= 0.9);
                     self.compass.speed *= 0.95;
                     self.compass.spin *= 0.95;
@@ -477,11 +483,13 @@ impl Choker {
         c.spin = (c.spin - more + (was.turn * Vec3::Z).cross(face) * (55.0 * dt)) * (-2.6 * dt).exp();
         c.turn = (Quat::from_scaled_axis(c.spin * dt) * c.turn).normalize();
         c.untwist(face);
-        let ground: [Option<Plane>; LINKS] = std::array::from_fn(|i| self.under(i));
-        let rest = TIPS.map(|tip| self.below(self.compass.pos + self.compass.arm(tip)));
+        let (mut ground, mut rest) = ([None; LINKS], [None; TIPS.len()]);
         for _ in 0..PASSES {
             self.hang();
             self.hold();
+            // A plane only holds near the place where it was taken, and a hard jolt carries a link several
+            // millimetres, past the edge of a collar. Every pass looks again at what lies below.
+            ground = std::array::from_fn(|i| self.under(i));
             for (b, plane) in self.beads.iter_mut().zip(&ground) {
                 let Some(plane) = plane else { continue };
                 let deep = plane.depth(b.pos);
@@ -491,6 +499,7 @@ impl Choker {
                 }
                 b.pos.y = b.pos.y.min(JAW);
             }
+            rest = TIPS.map(|tip| self.below(self.compass.pos + self.compass.arm(tip)));
             self.lean_on(&rest, &was);
         }
         // Flattening the strap moves the eye. Limit the chain against its final position.
@@ -575,7 +584,8 @@ impl Choker {
         Some(Plane { n, at: n.dot(b.pos) + deep * n.dot(out) })
     }
 
-    /// The strap lies flat on the neck.
+    /// The strap lies flat on the neck. At once: `hold` pushes along these normals, and if they lagged behind
+    /// it would swing the part that stands off her nape for ever.
     fn flatten(&mut self) {
         let normals: [Vec3; LINKS] = std::array::from_fn(|i| {
             let b = &self.beads[i];
@@ -588,9 +598,7 @@ impl Choker {
             }
         });
         for i in 0..LINKS {
-            let around = (normals[(i + LINKS - 1) % LINKS] + normals[i] * 2.0 + normals[(i + 1) % LINKS]).normalize();
-            let b = &mut self.beads[i];
-            b.normal = b.normal.lerp(around, 0.15).normalize_or(around);
+            self.beads[i].normal = (normals[(i + LINKS - 1) % LINKS] + normals[i] * 2.0 + normals[(i + 1) % LINKS]).normalize();
         }
     }
 

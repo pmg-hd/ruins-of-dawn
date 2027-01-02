@@ -205,6 +205,7 @@ impl World {
         }
         if self.level.instruments.is_some() {
             self.state.optics.tick(dt, ev);
+            self.state.optics.lower(dt, &self.state.flags, ev);
             if self.state.has(Flag::TrackShoe) {
                 self.state.optics.car.step(dt, player, ev);
             }
@@ -271,10 +272,11 @@ impl World {
         self.keep(before, ev);
         let goal = sky::environment(self.level.chapter, player);
         self.env = sky::blend(&self.env, &goal, 1.0 - (-dt * 2.2).exp());
-        let local = (self.level.chapter == crate::chapter::Chapter::Orrery).then(|| super::level::orrery::weather(player, &self.state.flags)).flatten();
+        let local = sky::local(self.level.chapter, player, &self.state.flags);
         self.weather.tick(dt, self.level.chapter, player, self.state.time, self.env.indoor, local, ph);
         self.wind = sky::wind(self.level.chapter, player, self.state.time, self.weather.air.wind, &self.state.flags);
         self.gale = sky::gale(self.level.chapter, player, self.state.time, self.wind, &self.state.flags);
+        self.feel(dt, player, ph);
     }
 
     fn lasting(&self) -> usize {
@@ -611,6 +613,7 @@ impl World {
                     u.pos = self.state.optics.car.switch();
                     u.enabled = d.ready(flags) && self.state.optics.car.docked();
                 }
+                UseKind::Device(d) if self.level.instruments.is_some() => u.enabled = self.state.optics.ready(d, flags),
                 UseKind::Device(d) => u.enabled = d.ready(flags),
                 UseKind::Tomb(c) => u.enabled = c.ready(flags),
                 UseKind::Port(c) => u.enabled = c.ready(flags),
