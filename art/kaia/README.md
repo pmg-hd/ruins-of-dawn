@@ -4,7 +4,7 @@ Kaia is the adult explorer the player controls in *Ruins of Dawn*. Use the two o
 
 [Eight views at 45° intervals](turnaround.png) · [Modelling, expression and rigging sheet](model-sheet.png) · [Source credits](../../assets/kaia/CREDITS.txt)
 
-The [eight alternate outfit sheets](outfits/README.md) cover seven outfits and the optional winter hat. All use the same rig. She starts the game in the field vest. The expedition outfit is the base model for the rest. See the [wardrobe guide](../../docs/Kaia-wardrobe.md) for the selector, fitting tools and camera checks.
+The [nine alternate outfit sheets](outfits/README.md) cover eight outfits and the optional winter hat. All use the same rig. She starts the game in the field vest. The expedition outfit is the base model for the rest. See the [wardrobe guide](../../docs/Kaia-wardrobe.md) for the selector, fitting tools and camera checks.
 
 ![Kaia from eight angles and with nine expressions, rendered with the game camera in studio lighting](in-engine.jpg)
 

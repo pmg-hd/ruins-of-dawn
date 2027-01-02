@@ -55,10 +55,11 @@ class DressForm:
 
 
 # Use millimetres in the pattern. The character file stores metres.
-STYLES = ('sport', 'field', 'winter', 'casual', 'dive', 'track', 'rain')
+STYLES = ('sport', 'field', 'winter', 'casual', 'dive', 'reef', 'track', 'rain')
+SWIM = 'dive', 'reef'
 # Looks with patterns of their own, see docs/Kaia-wardrobe.md.
 SEWN = {'winter': 'kaia_parka', 'rain': 'kaia_storm', 'casual': 'kaia_denim', 'track': 'kaia_track',
-        'sport': 'kaia_trail', 'dive': 'kaia_tide'}
+        'sport': 'kaia_trail', 'dive': 'kaia_tide', 'reef': 'kaia_reef'}
 SIDE = ((-1, 'right'), (1, 'left'))
 TAU = 2 * np.pi
 
@@ -140,7 +141,7 @@ def alter(form, style):
         factor = (1. / np.maximum(.3, r) - 1.) * t * .86
         q[:, 0] += dx * factor
         q[:, 2] += dz * factor
-        if style == 'dive':
+        if style in SWIM:
             q[:, 0] -= (x - 46 * side) * s(122, 66, y) * .115
             q[:, 2] -= s(20, 130, z) * s(122, 66, y) * 8
     if boots:
@@ -163,7 +164,7 @@ def alter(form, style):
     else:
         # Keep the sports hems off the skin and soften the edge at the hip.
         d = s(953, 883, y) * band(y, 833 if style == 'sport' else 813, 904, 15)
-        d *= 0 if style == 'dive' else 4.
+        d *= 0 if style in SWIM else 4.
         q[:, 0] += d * side * s(91, 143, u)
         q[:, 2] += d * np.sign(z) * s(20, 60, abs(z))
 
@@ -211,6 +212,11 @@ WIDTH = 48  # one swatch per trim, at most 32
 
 def rgb(code):
     return np.array(tuple(bytes.fromhex(code)), dtype='f4')
+
+
+def tint(a, b, t):
+    """A colour between two others."""
+    return ''.join(f'{int(round(c)):02x}' for c in rgb(a)+(rgb(b)-rgb(a))*t)
 
 
 def unwrap(form, size=SIZE):
@@ -265,7 +271,7 @@ class Dye:
         rain = style == 'rain'
         gym = style == 'track'
         town = style == 'casual'
-        swim = style == 'dive'
+        swim = style in SWIM
         runner = style == 'sport'
         closed = rain or cold
         yoke = 1338 - .0011 * x**2 + 11 * s(6, -41, z)
@@ -349,7 +355,7 @@ class Dye:
             leg_band = (x < 0) & (abs(y - (797 - z*.103)) < 14)
             paint(leg_band, '1e2531', WAX)
             seam(leg_band, y - (797 - z*.103) + 9)
-        if swim or rain:
+        if rain:
             paint((x < 0) & (abs(y - (746 - z*.103)) < 10), '272834', WAX)
         # Ankles, contrast foxing, toe guard, heel and dipped instep.
         if closed:
@@ -358,10 +364,13 @@ class Dye:
             paint((y < 26) | ((z > 78) & (y < 45)), '25232a', WAX)
             seam(y < 231, y-28)
         elif swim:
-            paint(y < 188, '1c2c46', WAX)
-            paint((y < 188) & (abs(z+20) < 18) & (u > 63), '35668a', WAX)
-            paint(y < 20, '6292ae', WAX)
-            seam(y < 188, y-172)
+            # Neoprene boots: rubber toe, sides and heel, a moulded sole. The shaft is sewn.
+            paint(y < 242, '343842', WAX)
+            guard = np.maximum(40 + 26*s(40, 78, z) + 44*s(-62, -84, z) - y, 0)
+            self.rgb += (rgb('2b4483')-self.rgb)*(s(0, 1.6, guard)*(y < 242))[:, None]
+            seam(y < 242, guard-1.5, 1.)
+            paint(y < 23, '9fc6e6', WAX)
+            paint(y < 19, '20232b', WAX)
         else:
             paint(y < 174, MILK)
             canvas = 'f4ead5' if gym else ('5d6449' if runner else '767959')
@@ -383,7 +392,11 @@ class Dye:
                  - .051 * s(65, 0, abs(y-1009)) * (y > 909)
                  + cloth * (.016 * np.sin((x+y*.77-z*.63)*1.42)
                             + .009 * np.sin((x*.26-y+z*.83)*2.15)))
-        return np.column_stack((np.round(self.rgb * light[:, None]).clip(0, 255), self.material)).astype('u1')
+        colour = self.rgb * light[:, None]
+        if style == 'reef':
+            # Her thighs go on above in one even tone.
+            colour += (rgb('ffceb4')-colour)*(s(590, 688, y)*s(1000, 900, y)*body)[:, None]
+        return np.column_stack((np.round(colour).clip(0, 255), self.material)).astype('u1')
 
 
 def path_normals(grid, loop=False):
@@ -516,24 +529,16 @@ class Tailor:
         self.grid(p+at, joint, colour, material, outward=p, width=.52)
 
 
-def water_shoes(t):
-    """A soft cuff over the neck of each shoe."""
-    for side, name in SIDE:
-        t.turned((49*side, 0, -35), [(166, 24, 28), (171, 30, 38), (187, 29, 37), (192, 24, 28)],
-                 name+'LowerLeg', '284467', WAX, n=18)
-
-
-def gauge(t):
-    """A depth gauge on the left wrist."""
-    bone = 'leftLowerArm'
-    dial, y = 505, 1375
-    t.turned((0, 1339, 13),
-             [(dial-14, 20, 26), (dial-11, y-1339, 40), (dial+11, y-1339, 40), (dial+14, 20, 25)],
-             bone, INK, WAX, axis=0)
-    t.turned((dial, y, 13), [(-4, 16, 16), (3, 17, 17), (6, 16, 16), (7, 0, 0)],
-             bone, '919699', METAL, n=16)
-    t.turned((dial, y+7, 13), [(-1, 13, 13), (0, 13, 13), (1, 0, 0)], bone, '4dcac7', METAL, n=16)
-    t.cord([(dial-6, y+9, 17), (dial, y+9, 13), (dial, y+9, 3)], 1., bone, INK, n=4)
+def gauge(t, y, z):
+    """A dive computer on the left wrist, on a cuff whose top is at height `y`."""
+    bone, at = 'leftLowerArm', 524
+    t.turned((at, y, z), [(-5, 15, 15), (1, 17, 17), (5, 17, 17), (7, 15, 15), (7.5, 13, 13)], bone, '23262e', WAX, n=18)
+    t.turned((at, y+6, z), [(0, 13.5, 13.5), (.6, 13.5, 13.5), (.9, 0, 0)], bone, '4dbfd0', METAL, n=18)
+    t.turned((at, y+4, z), [(-1, 18, 18), (1, 18.6, 18.6), (2.5, 17.5, 17.5)], bone, '8b929c', METAL, n=18)
+    for a in np.arange(12)*(TAU/12):
+        d = np.array([np.sin(a), 0, np.cos(a)])
+        t.cord([(at, y+7.2, z)+d*9, (at, y+7.2, z)+d*12], .5, bone, 'e8f4f6', n=3, width=.1)
+    t.cord([(at-5, y+7.4, z+4), (at, y+7.4, z), (at+1, y+7.4, z-8)], .8, bone, 'f4fbfc', n=4, width=.1)
 
 
 def goggles(t):
@@ -645,14 +650,44 @@ def hands(form, out):
             hands[seen] = abs(x) > 480
             rgba[hands, :3] = rgb('353536') * (.83 + .29*s(1317, 1361, y[abs(x)>480]))[:, None]
             rgba[hands, 3] = WAX
-        valid = seen.copy()
-        for _ in range(5):
-            for axis, step in ((0, 1), (0, -1), (1, -1), (1, 1)):
-                mask = ~valid & np.roll(valid, step, axis)
-                rgba[mask] = np.roll(rgba, step, axis)[mask]
-                valid |= mask
-        rgba[~valid] = (84, 63, 57, WAX)
+        bleed(rgba, seen)
         Image.fromarray(rgba).save(out / (name + '.png'), compress_level=9)
+
+
+def diver_gloves(form, out):
+    """Her own fingerless gloves in neoprene."""
+    vertices, inverse = np.unique(form.parts['skin'], return_inverse=True)
+    from types import SimpleNamespace
+    v = form.vertices[vertices]
+    hand = SimpleNamespace(tri=inverse.reshape(-1, 3), pos=v['pos'], arm=np.zeros(len(v)), base=v, uv=v['uv'])
+    data, seen = unwrap(hand, 1024)
+    rgba = np.asarray(Image.open(ROOT / 'skin.png').convert('RGBA')).copy()
+    texel = rgba[seen]
+    on = texel[:, 3] < 128
+    x, y, z, _, _, ny, _ = data[on].T
+    u = abs(x)
+    shade = texel[on, :3].mean(1)
+    colour = np.tile(rgb('343842').astype('f8'), (on.sum(), 1))
+    # A panel on the back of the hand and the ends of the fingers.
+    panel = s(1.12, 1., ((u-573)/17)**4 + ((z-16)/19)**4) * (ny > .2)
+    tips = s(611, 613, u)
+    line = np.maximum(s(.25, .1, abs(((u-573)/17)**4 + ((z-16)/19)**4-1.15)) * (ny > .2), s(1.6, .9, abs(u-611)))
+    colour += (rgb('2f5cab')-colour)*np.maximum(panel, tips)[:, None]
+    colour *= (1-.45*line)[:, None]*(1+.8*(shade/shade.mean()-1))[:, None]
+    texel[on, :3] = colour.round().clip(0, 255)
+    rgba[seen] = texel
+    bleed(rgba, seen)
+    Image.fromarray(rgba).save(out / 'diver.png', compress_level=9)
+
+
+def bleed(rgba, seen):
+    valid = seen.copy()
+    for _ in range(5):
+        for axis, step in ((0, 1), (0, -1), (1, -1), (1, 1)):
+            mask = ~valid & np.roll(valid, step, axis)
+            rgba[mask] = np.roll(rgba, step, axis)[mask]
+            valid |= mask
+    rgba[~valid] = (84, 63, 57, WAX)
 
 
 def hidden(t, hat):
@@ -681,8 +716,11 @@ def hidden(t, hat):
         elif key == 'gear':
             joint = v['joints'][tri[:, 0], 0]
             mask = joint == f.ids['rightUpperArm']
-            if t.style in ('casual', 'track', 'winter', 'rain'):
+            if t.style in ('casual', 'track', 'winter', 'rain', *SWIM):
                 mask |= np.isin(joint, [f.ids['leftLowerArm'], f.ids['rightLowerArm']])
+            if t.style in SWIM:
+                # No choker in the water.
+                mask |= (np.abs(v['pos'][tri, 0]).max(1) < .061) & (v['pos'][tri, 1].min(1) > 1.25)
             if t.style in ('winter', 'rain'):
                 # The ski goggles and zipped collar cover the pendant.
                 mask |= np.abs(v['pos'][tri, 0]).max(1) < .061
@@ -788,6 +826,8 @@ def main():
     form = DressForm(args.source)
     if not args.styles or any(k in args.styles for k in ('winter', 'track', 'casual')):
         hands(form, out)
+    if not args.styles or any(k in args.styles for k in SWIM):
+        diver_gloves(form, out)
     texels, hit = unwrap(form)
     for style in args.styles or STYLES:
         if style not in STYLES:
