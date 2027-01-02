@@ -50,7 +50,7 @@ impl Note {
                     break;
                 }
                 let comb = (n * PI * 0.118).sin();
-                let level = 0.12 * (comb + 0.05 * comb.signum()) * n.powf(0.5 * (v - 0.6) - 0.75) * SANTUR.gain(f) * (-f / (1_600.0 + 5_000.0 * v.powf(1.4))).exp();
+                let level = 0.12 * (comb + 0.05 * comb.signum()) * n.powf(0.5 * (v - 0.6) - 0.75) * SANTUR.gain(f) * (-(f - f0) / (1_600.0 + 5_000.0 * v.powf(1.4))).exp();
                 let secs = secs / (1.0 + (f / 2_900.0).powf(1.3));
                 let uneven = 1.0 + 0.3 * self.luck.either();
                 partials.extend([partial(f, 0.65 * level * uneven, 0.35 * secs), partial(f, 0.35 * level * uneven, secs)]);
@@ -127,7 +127,7 @@ impl Note {
         let pair = |(i, &(ratio, level, share, bloom)): (usize, &(f32, f32, f32, f32))| {
             let (hz, secs) = (f * ratio, secs * share);
             let apart = beat * (1.0 + i as f32 * 0.6);
-            [Partial { hz, level: 0.27 * level, secs: secs * 0.7, bloom }, Partial { hz: hz + apart, level: 0.11 * level, secs, bloom }]
+            [Partial { hz: hz - 0.3 * apart, level: 0.27 * level, secs: secs * 0.7, bloom }, Partial { hz: hz + 0.7 * apart, level: 0.11 * level, secs, bloom }]
         };
         let steel: Vec<Partial> = modes.iter().enumerate().flat_map(pair).collect();
         let steel = ring(self.secs, &steel, |t| 11.0 * v * v * (-t / 0.03).exp(), (self.held, self.stop()));
@@ -174,7 +174,7 @@ impl Note {
         // A tube is never quite round, so that every partial is two.
         let pair = |(i, &(ratio, level, secs)): (usize, &(f32, f32, f32))| {
             let apart = 0.28 + 0.13 * i as f32;
-            [partial(f * ratio, 0.17 * level, secs * long * 0.8), partial(f * ratio + apart, 0.07 * level, secs * long)]
+            [partial(f * ratio - 0.3 * apart, 0.17 * level, secs * long * 0.8), partial(f * ratio + 0.7 * apart, 0.07 * level, secs * long)]
         };
         let tube: Vec<Partial> = modes.iter().enumerate().flat_map(pair).collect();
         let tube = ring(self.secs, &tube, |_| 0.0, (self.held, self.stop()));

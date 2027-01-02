@@ -9,8 +9,12 @@ use std::f32::consts::PI;
 const STEP: usize = 48;
 const TICK: f32 = STEP as f32 / RATE as f32;
 
-/// Above this frequency partials fade out, so that nothing folds back.
-const EDGE: f32 = 17_000.0;
+/// Partials fade out between these frequencies. Recordings keep less than that, and nothing folds back.
+const EDGE: f32 = 12_000.0;
+const END: f32 = 15_000.0;
+
+/// As many harmonics as there is room for.
+pub const ALL: usize = usize::MAX;
 
 fn samples(secs: f32) -> usize {
     (secs * RATE as f32) as usize
@@ -36,7 +40,7 @@ fn add(out: &mut [f32], turn: f64, hz: f32, from: f32, to: f32) {
 }
 
 fn guard(hz: f32) -> f32 {
-    ((EDGE + 3_000.0 - hz) / 3_000.0).clamp(0.0, 1.0)
+    ((END - hz) / (END - EDGE)).clamp(0.0, 1.0)
 }
 
 pub fn cents(c: f32) -> f32 {
@@ -65,8 +69,9 @@ pub fn fade(t: f32, secs: f32) -> f32 {
     (-6.908 * t / secs).exp()
 }
 
-/// Harmonics of one moving pitch. `hz` is the fundamental; `level(t, n, hz)` the level of harmonic `n`, which is at `hz` now.
-pub fn harmonics(secs: f32, count: usize, hz: impl Fn(f32) -> f32, level: impl Fn(f32, f32, f32) -> f32) -> Vec<f32> {
+/// The first `count` harmonics of one moving pitch. `hz` is the fundamental; `level(t, n, hz)` the level of harmonic `n`, which is at `hz` now.
+/// Where in their turn they start depends on `seed`: in step they would add up to a needle once per period.
+pub fn harmonics(secs: f32, count: usize, seed: u64, hz: impl Fn(f32) -> f32, level: impl Fn(f32, f32, f32) -> f32) -> Vec<f32> {
     let mut out = vec![0.0; samples(secs)];
     let steps = out.len().div_ceil(STEP);
     let pitch: Vec<f32> = (0..=steps).map(|i| hz(i as f32 * TICK)).collect();
@@ -75,15 +80,21 @@ pub fn harmonics(secs: f32, count: usize, hz: impl Fn(f32) -> f32, level: impl F
         turns[i + 1] = turns[i] + pitch[i] as f64 * TICK as f64;
     }
     let lowest = pitch.iter().copied().fold(f32::MAX, f32::min);
-    for n in (1..=count).map(|n| n as f32).take_while(|n| n * lowest < EDGE + 3_000.0) {
-        let mut from = 0.0f32;
+    for n in (1..=count).map(|n| n as f32).take_while(|n| n * lowest < END) {
+        let start = 1.0 + 0.22 * Luck(seed ^ n as u64).either() as f64;
+        let (mut from, mut most) = (0.0f32, 0.0f32);
         for (i, chunk) in out.chunks_mut(STEP).enumerate() {
             let f = pitch[i + 1] * n;
             let to = level((i + 1) as f32 * TICK, n, f) * guard(f);
             if from.abs().max(to.abs()) > 1e-6 {
-                add(chunk, turns[i] * n as f64, pitch[i] * n, from, to);
+                add(chunk, start + turns[i] * n as f64, pitch[i] * n, from, to);
             }
             from = to;
+            most = most.max(to.abs());
+        }
+        // What is left above is no longer heard.
+        if most < 1e-5 && n * lowest > 4_000.0 {
+            break;
         }
     }
     out
@@ -112,7 +123,7 @@ pub fn ring(secs: f32, partials: &[Partial], bend: impl Fn(f32) -> f32, (held, s
     for i in 1..steps {
         clock[i] = clock[i - 1] + speed[i - 1] as f64 * TICK as f64;
     }
-    for p in partials.iter().filter(|p| p.hz < EDGE + 3_000.0) {
+    for p in partials.iter().filter(|p| p.hz < END) {
         let level = |i: usize| {
             let t = i as f32 * TICK;
             let open = if p.bloom > 0.0 { 1.0 - (-t / p.bloom).exp() } else { 1.0 };

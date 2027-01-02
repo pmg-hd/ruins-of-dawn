@@ -2,7 +2,7 @@
 use super::{
     Note,
     graph::{band, chain, env, gain, high, low, mix, mul, noise, peak, puff},
-    tone::{self, Body, Expression, Partial, Pressure, cents, drift, fade, resonance, ring, rise, sum},
+    tone::{self, ALL, Body, Expression, Partial, Pressure, cents, drift, fade, resonance, ring, rise, sum},
 };
 use std::f32::consts::TAU;
 use tono_core::{
@@ -89,7 +89,7 @@ impl Note {
         let attack = (0.095 - 0.06 * v).min(held * 0.4);
         let p = Pressure { attack, bite: 0.35 * v, swell: 0.24, flutter: 0.09, sway: 0.05, held, release: self.stop().min(0.16), seed: self.luck.next() };
         let bow = 0.10 + 0.02 * self.luck.either();
-        let tone = self.blow(60, &e, &p, |n, hz, p| {
+        let tone = self.blow(ALL, &e, &p, |n, hz, p| {
             let contact = (n * std::f32::consts::PI * bow).sin().abs() + 0.35;
             let box_starts = (hz / 260.0).min(1.0);
             0.30 * contact * box_starts * n.powf(-0.92) * FIDDLE.gain(hz) * (-hz / (1_700.0 + 4_300.0 * p.max(0.0) * v)).exp()
@@ -120,12 +120,12 @@ impl Note {
                 let lean = 1.0 + 0.07 * wheel(t) + 0.08 * drift(seed ^ phase ^ n as u64, t * 5.0);
                 level * p.at(t, 0.0) * lean * n.powf(-0.55) * GURDY.gain(hz) * (-hz / (1_900.0 + 2_600.0 * v)).exp()
             };
-            tone::harmonics(self.secs, 70, move |t| f0 * cents(tune + 2.0 * wheel(t) + 2.5 * drift(seed ^ phase, t * 3.0)), strength)
+            tone::harmonics(self.secs, ALL, seed ^ phase, move |t| f0 * cents(tune + 2.0 * wheel(t) + 2.5 * drift(seed ^ phase, t * 3.0)), strength)
         };
         let strings = sum([string(1.3, 0.12, 100), string(-1.9, 0.10, 200)]);
         let jerk = 0.11 * (v - 0.66).max(0.0);
         let buzz = |t: f32| rise(t, 0.012) * (1.0 - rise(t - 0.06, 0.12));
-        let buzz = tone::harmonics(self.secs.min(0.25), 90, |_| f0, |t, n, hz| {
+        let buzz = tone::harmonics(self.secs.min(0.25), ALL, seed, |_| f0, |t, n, hz| {
             jerk * buzz(t) * n.powf(-0.15) * (resonance(hz, 2_100.0, 1.6) + 0.8 * resonance(hz, 3_600.0, 2.0)) * (0.7 + 0.3 * drift(seed ^ 7 ^ n as u64, t * 60.0))
         });
         let hiss = tone::hiss(self.secs, &mut self.luck);
@@ -141,14 +141,15 @@ impl Note {
         let (f0, v, held) = (self.hz, self.vel, self.held);
         let slow = (held * 0.45).min(0.55);
         let (seed, release) = (self.luck.next(), self.stop());
+        let even = (220.0 / f0).powf(0.35);
         let modes = [(1.0, 0.30, 0.7), (1.002_5, 0.14, 0.9), (2.0, 0.05, 1.0), (2.744, 0.10 * (0.4 + v), 1.15), (2.751, 0.06, 1.3), (5.36, 0.045 * v, 1.5), (8.72, 0.016 * v, 1.7)];
         let voices = modes.into_iter().enumerate().map(|(i, (ratio, level, late))| {
             let seed = seed ^ (i as u64 * 977);
             let strength = move |t: f32, _, _| {
                 let stick = 1.0 + if i == 0 { 0.10 } else { 0.55 } * drift(seed, t * 3.1);
-                level * stick * rise(t, slow * late).powf(1.3) * (1.0 - rise(t - held, release)).powi(2)
+                even * level * stick * rise(t, slow * late).powf(1.3) * (1.0 - rise(t - held, release)).powi(2)
             };
-            tone::harmonics(self.secs, 1, move |t| f0 * ratio * cents(-9.0 * (1.0 - rise(t, slow)) + 1.5 * drift(seed ^ 1, t)), strength)
+            tone::harmonics(self.secs, 1, seed, move |t| f0 * ratio * cents(-9.0 * (1.0 - rise(t, slow)) + 1.5 * drift(seed ^ 1, t)), strength)
         });
         let metal = sum(voices.collect::<Vec<_>>());
         let rub = tone::hiss(self.secs, &mut self.luck);
@@ -165,7 +166,7 @@ impl Note {
         let p = Pressure { attack, bite: 0.0, swell: 0.25, flutter: 0.05, sway: 0.0, held, release: self.stop(), seed: self.luck.next() };
         let (turn, phase) = (2.7 + 0.5 * self.luck.unit(), self.luck.unit());
         let rim = move |t: f32| 1.0 + 0.11 * (TAU * (turn * t + phase)).sin();
-        let tone = self.blow(4, &e, &p, |n, _, p| 0.40 * [1.0, 0.045, 0.022, 0.006][n as usize - 1] * if n > 1.0 { p * (0.4 + v) } else { 1.0 });
+        let tone = self.blow(4, &e, &p, |n, _, p| 0.40 * (600.0 / f0).powf(0.25) * [1.0, 0.045, 0.022, 0.006][n as usize - 1] * if n > 1.0 { p * (0.4 + v) } else { 1.0 });
         let skin = tone::hiss(self.secs, &mut self.luck);
         let skin = sum([tone::band(&skin, 14.0, |_| f0), tone::shape(tone::band(&skin, 1.5, |_| (f0 * 2.3).min(4_000.0)), |_| 0.25)]);
         let skin = tone::shape(skin, |t| 0.045 * p.at(t, 0.0) * (1.0 - rise(t - held, 0.2)));

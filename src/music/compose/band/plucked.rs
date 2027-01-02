@@ -2,7 +2,7 @@
 use super::{
     Note,
     graph::{mix, mode, puff, strike},
-    tone::{self, Body, Partial, cents, db, drift, fade, partial, place, ring, rise, sum},
+    tone::{self, ALL, Body, Partial, cents, db, drift, fade, partial, place, ring, rise, sum},
 };
 use std::f32::consts::PI;
 use tono_core::{catalog, dsl::Node};
@@ -133,16 +133,16 @@ impl Note {
         for &(tune, late, level) in &s.course {
             let f0 = self.hz * cents(tune);
             let mut partials = vec![];
-            for n in (1..=70).map(|n| n as f32) {
+            for n in (1..).map(|n| n as f32) {
                 let f = f0 * n * ((1.0 + s.stiff * n * n) / (1.0 + s.stiff)).sqrt();
-                if f > 15_000.0 {
+                if f > 12_000.0 {
                     break;
                 }
                 // The plectrum never hits the same spot twice.
                 let comb = (n * PI * s.place).sin();
                 let comb = comb + 0.06 * comb.signum();
                 let gain = body.gain(f);
-                let level = level * comb * n.powf(0.5 * (self.vel - 0.6) - s.slope) * gain * (-f / s.bright).exp() * (1.0 + 0.12 * self.luck.either());
+                let level = level * comb * n.powf(0.5 * (self.vel - 0.6) - s.slope) * gain * (-(f - f0) / s.bright).exp() * (1.0 + 0.12 * self.luck.either());
                 // What the box radiates, the string loses.
                 let secs = s.secs / (1.0 + (f / s.loss).powf(1.25)) / (1.0 + 0.35 * gain);
                 let bloom = if n > 3.0 { s.bloom } else { 0.0 };
@@ -311,7 +311,7 @@ impl Note {
             0.16 * vowel * n.powf(-0.35) * (-hz / (2_400.0 + 2_600.0 * v)).exp() * (0.5 * fade(t, secs * 0.3) + 0.5 * fade(t, secs))
         };
         let bend = move |t: f32| f0 * cents(14.0 * v * (-t / 0.05).exp());
-        let reed = tone::harmonics(self.secs, 70, bend, level);
+        let reed = tone::harmonics(self.secs, ALL, 0, bend, level);
         let (held, stop) = (self.held, self.stop());
         let reed = tone::shape(reed, |t| rise(t, 0.002) * fade((t - held).max(0.0), stop));
         let clack = tone::click(self.secs, &mut self.luck, 2_600.0, 1.2, 0.012, 0.10 * v);

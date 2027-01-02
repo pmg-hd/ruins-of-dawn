@@ -111,7 +111,7 @@ impl Note {
         match self.key {
             ..=60 => {
                 let palm = tone::click(secs, &mut self.luck, 340.0, 0.7, 0.05, 0.20 + 0.25 * v);
-                sum([self.skin(94.0, 0.50, 0.25 + 0.25 * v, 190.0), palm, self.discs(2, 0.02, 0.012 * v)])
+                sum([self.skin(94.0, 0.50, 0.45 + 0.35 * v, 190.0), palm, self.discs(2, 0.02, 0.012 * v)])
             }
             61 | 62 => {
                 let other = if self.key == 62 { 0.6 } else { 1.0 };
@@ -142,7 +142,7 @@ impl Note {
             let finger = tone::click(secs, &mut self.luck, 2_100.0, 0.6, 0.03, 0.22 * (0.3 + v));
             return sum([self.skin(126.0, 0.32, 1.0, 40.0), ring(secs.min(0.2), &wood, |_| 0.0, (9.0, 1.0)), finger]);
         }
-        let skin = self.skin(61.0, 1.35, 0.7 + 0.5 * v, 260.0);
+        let skin = self.skin(61.0, 1.35, 1.1 + 0.6 * v, 260.0);
         let beater = tone::click(secs, &mut self.luck, 230.0, 0.6, 0.09, 0.35 + 0.35 * v);
         let dust = tone::click(secs, &mut self.luck, 1_500.0, 0.5, 0.03, 0.10 * v);
         if self.key != 62 {
@@ -189,9 +189,9 @@ impl Note {
         let stick = tone::click(self.secs, &mut self.luck, 2_300.0, 0.7, 0.014, 0.35 * v);
         let level = if snares { 0.26 * (0.25 + v) } else { 0.02 };
         let gut = tone::hiss(self.secs, &mut self.luck);
-        let gut = sum([tone::band(&gut, 0.8, |_| 2_100.0), tone::band(&gut, 0.7, |_| 4_900.0)]);
+        let gut = sum([tone::band(&gut, 0.8, |_| 2_100.0), tone::band(&gut, 0.7, |_| 4_300.0)]);
         let gut = tone::shape(gut, |t| level * rise(t - 0.0015, 0.003) * (0.75 * fade(t, 0.15) + 0.25 * fade(t, 0.34)));
-        tone::shape(sum([skin, stick, gut]), |_| 0.35 + 0.65 * v)
+        tone::shape(sum([skin, stick, gut]), |_| 0.6 + 0.4 * v)
     }
 
     /// Dry seeds and nut shells on a string, around an ankle or in a gourd. 60 thrown forward, 61 falling back, 62 trembling for a while.
@@ -203,7 +203,7 @@ impl Note {
             _ => 0.5 * rise(t, 0.08) * (1.0 - rise(t - 0.35, 0.30)) * (0.55 + 0.45 * drift(seed, t * 24.0)),
         };
         let back = if key == 61 { 1.13 } else { 1.0 };
-        let shells = [(1_750.0, 7.0, 0.9), (2_600.0, 9.0, 1.0), (3_700.0, 9.0, 0.9), (5_200.0, 8.0, 0.7), (7_400.0, 5.0, 0.4)].map(|(hz, q, level)| {
+        let shells = [(1_450.0, 7.0, 0.9), (2_150.0, 9.0, 1.0), (3_100.0, 9.0, 0.8), (4_500.0, 8.0, 0.5), (6_800.0, 5.0, 0.25)].map(|(hz, q, level)| {
             let hz = hz * back * cents(60.0 * self.luck.either());
             let seeds = tone::grains(self.secs, &mut self.luck, |t| 1_100.0 * flow(t) * (0.5 + 0.6 * v));
             tone::shape(tone::band(&seeds, q, |_| hz), |_| 3.2 * level)
@@ -221,7 +221,7 @@ impl Note {
             let x = (t / length).min(1.0);
             rise(x, 0.22) * (1.0 - x).powf(1.3) * (1.0 + 0.45 * drift(seed, t * 7.0))
         };
-        let drops = [(1_450.0, 14.0, 0.8), (2_150.0, 16.0, 1.0), (3_050.0, 16.0, 1.0), (4_300.0, 14.0, 0.8), (6_100.0, 9.0, 0.5)].map(|(hz, q, level)| {
+        let drops = [(1_150.0, 14.0, 0.9), (1_750.0, 16.0, 1.0), (2_500.0, 16.0, 0.9), (3_700.0, 14.0, 0.6), (5_500.0, 9.0, 0.35)].map(|(hz, q, level)| {
             let drops = tone::grains(self.secs, &mut self.luck, |t| 330.0 * flow(t));
             // What falls far lands low.
             tone::shape(tone::band(&drops, q, move |t| hz * (1.12 - 0.22 * (t / length).min(1.0))), |t| 5.0 * level * (0.5 + 0.5 * v) * (1.0 - rise(t - length, 0.15)))
@@ -293,7 +293,7 @@ impl Note {
         let sweep = tone::band(&wires, 0.55, move |t| from + (to - from) * rise(t, length));
         let sweep = tone::high(&sweep, 0.7, |_| 900.0);
         let sweep = tone::shape(sweep, move |t| match key {
-            61 | 63 => 0.15 * (0.4 + 0.6 * v) * (std::f32::consts::PI * (t / length).clamp(0.0, 1.0).powf(0.75)).sin().powf(1.2),
+            61 | 63 => 0.15 * (0.4 + 0.6 * v) * (std::f32::consts::PI * (t / length).clamp(0.0, 1.0).powf(0.75)).sin().max(0.0).powf(1.2),
             _ => (0.18 + 0.20 * v) * rise(t, 0.003) * fade(t, if key == 62 { 0.16 } else { length }),
         });
         match key {

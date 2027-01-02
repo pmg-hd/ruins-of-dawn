@@ -2,7 +2,7 @@
 use super::{
     Note,
     graph::{band, chain, env, gain, high, low, mix, mul, noise, peak, puff},
-    tone::{self, Body, Expression, Pressure, cents, drift, fade, partial, resonance, ring, rise, sum},
+    tone::{self, ALL, Body, Expression, Pressure, cents, drift, fade, partial, resonance, ring, rise, sum},
 };
 use tono_core::{
     catalog,
@@ -83,7 +83,7 @@ impl Note {
             let now = p.at(t, e.sway(t));
             now * level(n, hz, now) * (1.0 + 0.09 * drift(seed ^ n as u64, t * 6.0))
         };
-        tone::harmonics(self.secs, count, |t| f0 * cents(e.cents(t)), strength)
+        tone::harmonics(self.secs, count, seed, |t| f0 * cents(e.cents(t)), strength)
     }
 
     /// Breath that does not turn into tone. Part of it stays free around `hz`, the rest is caught by the tube at the harmonics.
@@ -130,7 +130,7 @@ impl Note {
         let long = if self.held > 0.5 { 1.0 } else { 0.0 };
         let e = Expression { drift: 3.0, sigh: -25.0, ..self.expression(scoop, 0.09, 5.3, 15.0 * long, 0.35) };
         let p = self.pressure(0.085 - 0.03 * v, 0.05, 0.22, 0.10);
-        let tone = self.blow(32, &e, &p, |n, hz, p| {
+        let tone = self.blow(ALL, &e, &p, |n, hz, p| {
             // A narrow cylinder prefers odd harmonics until the reed takes over.
             let even = if n % 2.0 == 0.0 { 0.42 + 0.58 * rise(hz - 600.0, 1_400.0) } else { 1.0 };
             0.21 * even * n.powf(-0.25) * DUDUK.gain(hz) * (-hz / (900.0 + 1_500.0 * p * (0.5 + v))).exp()
@@ -194,7 +194,7 @@ impl Note {
         let e = Expression { drift: 2.0, sigh: -8.0, ..self.expression(-7.0, 0.05, 4.8, if self.held > 1.2 { 4.0 } else { 0.0 }, 0.7) };
         let p = self.pressure(0.075 - 0.035 * v, 0.05, 0.25, 0.05);
         let lowest = (self.hz / 90.0).min(1.0).sqrt();
-        let tone = self.blow(40, &e, &p, |n, hz, p| {
+        let tone = self.blow(ALL, &e, &p, |n, hz, p| {
             let even = if n % 2.0 == 0.0 { 0.06 + 0.60 * rise(hz - 900.0, 1_300.0) } else { 1.0 };
             let throat = 1.0 + 0.7 * resonance(hz, 1_500.0, 2.0) - 0.35 * resonance(hz, 800.0, 2.0);
             0.34 * lowest * even * throat * n.powf(-0.62) * (-hz / (380.0 + 1_650.0 * p * (0.20 + v))).exp()
@@ -215,13 +215,14 @@ impl Note {
         let (held, slow) = (self.held, 0.10 + 0.05 * self.luck.unit());
         let hand = move |t: f32| 430.0 + 1_150.0 * open * rise(t, slow) * (1.0 - 0.6 * rise(t - 0.6 * held, 0.5 * held + 0.05));
         let (f0, seed) = (self.hz, self.luck.next());
+        let even = 0.20 / (0.5 + 1.2 * v) * (f0 / 260.0).powf(0.6);
         let level = |t, n: f32, hz: f32| {
             let p = p.at(t, e.sway(t));
             let lips = 1.0 / (1.0 + (hz / (500.0 + 2_700.0 * p * (0.3 + v))).powi(2));
             let wah = 0.30 + 1.5 * resonance(hz, hand(t), 2.4);
-            0.20 / (0.5 + 1.2 * v) * p * lips * wah * MUTE.gain(hz) * n.powf(0.15) * (1.0 + 0.08 * drift(seed ^ n as u64, t * 7.0))
+            even * p * lips * wah * MUTE.gain(hz) * n.powf(0.15) * (1.0 + 0.08 * drift(seed ^ n as u64, t * 7.0))
         };
-        let tone = tone::harmonics(self.secs, 60, |t| f0 * cents(e.cents(t)), level);
+        let tone = tone::harmonics(self.secs, ALL, seed, |t| f0 * cents(e.cents(t)), level);
         let spit = tone::click(self.secs, &mut self.luck, 1_900.0, 1.0, 0.03, 0.03 + 0.05 * v);
         sum([tone, spit])
     }
@@ -234,10 +235,11 @@ impl Note {
         let p = self.pressure(0.055 - 0.025 * v, 0.20, 0.25, 0.04);
         self.hz *= cents(apart);
         let soft = 190.0 + 0.9 * self.hz;
-        let tone = self.blow(70, &e, &p, |n, hz, p| {
+        let even = 0.20 * (self.hz / 98.0).powf(0.35);
+        let tone = self.blow(ALL, &e, &p, |n, hz, p| {
             let edge = soft + 1_900.0 * (p * v).powi(2);
             let bell = 0.55 + 0.6 * resonance(hz, 240.0, 1.2) + 0.5 * resonance(hz, 560.0, 1.5) + 0.35 * resonance(hz, 1_300.0, 1.5);
-            0.20 * bell * n.powf(-0.15) / (1.0 + (hz / edge).powf(2.3))
+            even * bell * n.powf(-0.15) / (1.0 + (hz / edge).powf(2.3))
         });
         let held = self.held;
         let air = self.breath(&e, &p, (700.0, 0.010 + 0.014 * v), [0.0; 4]);

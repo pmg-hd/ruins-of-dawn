@@ -2,7 +2,7 @@
 use super::{
     Note,
     graph::{chain, env, gain, low, mix, mul, noise, peak},
-    tone::{self, Body, Expression, Pressure, fade, resonance, rise, sum},
+    tone::{self, ALL, Body, Expression, Pressure, fade, resonance, rise, sum},
 };
 use tono_core::dsl::{Modulator, Node, NoiseColor};
 
@@ -66,7 +66,7 @@ impl Note {
         let octave = self.rank(2.0, -1.4, 10, &rows[2], |n, hz| 0.085 * n.powf(-1.1) * (-hz / 3_500.0).exp());
         let fifth = self.rank(3.0, 1.0, 4, &rows[2], |n, hz| 0.030 * n.powf(-1.6) * (-hz / 4_000.0).exp());
         let full = 0.16 * rise(v - 0.55, 0.35);
-        let reeds = self.rank(1.0, -3.0, 50, &rows[3], |n, hz| {
+        let reeds = self.rank(1.0, -3.0, ALL, &rows[3], |n, hz| {
             full * n.powf(-0.35) * (0.35 + resonance(hz, 750.0, 1.3)) / (1.0 + (hz / 2_400.0).powi(2))
         });
         let wind = tone::hiss(self.secs, &mut self.luck);
@@ -83,9 +83,9 @@ impl Note {
         let reed = |note: &mut Self, tune: f32, level: f32| {
             note.hz = written * tone::cents(tune);
             let e = Expression { drift: 1.5, sigh: -12.0, ..note.expression(-14.0 * v, 0.05, 1.0, 0.0, 9.0) };
-            note.blow(60, &e, &p, |n, hz, p| level * n.powf(-0.40) * SQUEEZE.gain(hz) * (-hz / (1_100.0 + 2_500.0 * p.max(0.0) * (0.35 + v))).exp())
+            note.blow(ALL, &e, &p, |n, hz, p| level * n.powf(-0.40) * SQUEEZE.gain(hz) * (-hz / (1_100.0 + 2_500.0 * p.max(0.0) * (0.35 + v))).exp())
         };
-        let reeds = [reed(self, apart, 0.12), reed(self, -apart, 0.11)];
+        let reeds = [reed(self, apart, 0.13), reed(self, -apart, 0.09)];
         self.hz = written;
         let air = tone::hiss(self.secs, &mut self.luck);
         let air = tone::shape(tone::band(&air, 0.6, |_| 1_700.0), |t| 0.008 * p.at(t, 0.0).max(0.0));
