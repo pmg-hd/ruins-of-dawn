@@ -287,7 +287,6 @@ impl Cone {
 
 /// Things farther than this from the camera do not need to cast shadows off screen.
 const SHADOW_REACH: f32 = 36.0;
-const MAX_LIGHTS: usize = 12;
 
 impl World {
     pub(in crate::world) fn paint(&self, f: &mut Frame) {
@@ -586,18 +585,14 @@ impl World {
     }
 
     fn paint_lights(&self, f: &mut Frame) {
-        let eye = f.camera.eye.lerp(f.player_pos, 0.7);
-        let mut all: Vec<PointLight> = self.level.lamps.clone();
-        self.state.kiln.lights(&mut all);
-        self.state.bloom.lights(&mut all);
-        if self.level.wards.is_some() { self.state.city.lights(&mut all, &self.state.flags); }
+        let all = &mut f.lamps;
+        all.extend_from_slice(&self.level.lamps);
+        self.state.kiln.lights(all);
+        self.state.bloom.lights(all);
+        if self.level.wards.is_some() { self.state.city.lights(all, &self.state.flags); }
         for (k, fire) in self.level.fires.iter().enumerate() {
             all.push(PointLight { pos: fire.pos + Vec3::Y * 0.4, color: fire.color * fire.light * flicker(f.time, k), radius: 8.0 * fire.size });
         }
-        let score = |l: &PointLight| (l.pos - eye).length() - l.radius;
-        all.retain(|l| score(l) < 30.0);
-        all.sort_by(|a, b| score(a).total_cmp(&score(b)));
-        f.lights.extend(all.into_iter().take(MAX_LIGHTS));
     }
 
     /// Fire, spray, dust in the light and drifting leaves. Positions are functions of time: nothing to simulate.

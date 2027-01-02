@@ -125,6 +125,9 @@ pub struct Frame { /// Camera submersion and speed of a nearby swimmer, in metre
     pub env: Environment,
     pub draws: Vec<Draw>,
     pub skinned: Vec<SkinnedDraw>,
+    /// Lamps and fires that belong to the place.
+    pub lamps: Vec<PointLight>,
+    /// Light that comes and goes: shots, charged weapons, glowing hearts.
     pub lights: Vec<PointLight>,
     pub particles: Vec<Particle>,
     pub ui: UiFrame,

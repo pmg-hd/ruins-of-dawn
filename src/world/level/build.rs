@@ -56,9 +56,11 @@ pub enum Mat {
     /// What the wind moves, see `cloth.rs`, and what breaks, see `wares.rs`. Both are painted by their vertices.
     Sail,
     Ware,
+    /// The stone of the place in one piece, without joints: what is carved from a single block or moved as one.
+    Carved,
 }
 impl Mat {
-    pub const ALL: [Mat; 35] = [
+    pub const ALL: [Mat; 36] = [
         Mat::Stone,
         Mat::StoneDeep,
         Mat::Paving,
@@ -94,6 +96,7 @@ impl Mat {
         Mat::Magma,
         Mat::Sail,
         Mat::Ware,
+        Mat::Carved,
     ];
 }
 
@@ -182,7 +185,7 @@ pub fn tile(mat: Mat) -> f32 {
         Mat::Rock => 7.0,
         Mat::Ground | Mat::Path => 9.0,
         Mat::Paving | Mat::PavingDeep => 5.0,
-        Mat::Marble | Mat::Tiles => 3.0,
+        Mat::Marble | Mat::Tiles | Mat::Carved => 3.0,
         Mat::Plaster => 9.0,
         Mat::Gold | Mat::Trim => 1.2,
         _ => 4.0,

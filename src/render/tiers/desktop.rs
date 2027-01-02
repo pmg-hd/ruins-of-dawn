@@ -1,5 +1,5 @@
 //! PCs, Macs and strong tablets: light shafts, contact shadows, reflections, and on top of that the detail behind `RICH`.
-use super::super::{Ink, MAX_LIGHTS, Quality, Settings};
+use super::super::{Ink, MAX_LAMPS, Quality, Settings};
 
 pub(super) fn preset(q: Quality) -> Settings {
     let high = Settings {
@@ -19,7 +19,7 @@ pub(super) fn preset(q: Quality) -> Settings {
         movers: 12,
         grass_range: 80.0,
         lush: 1.0,
-        lamps: MAX_LIGHTS,
+        lamps: MAX_LAMPS,
         far_every: 1,
         shadow_slack: 0.8,
         least_caster: 3.0,
@@ -39,7 +39,7 @@ pub(super) fn preset(q: Quality) -> Settings {
             movers: 6,
             grass_range: 50.0,
             lush: 0.8,
-            lamps: 10,
+            lamps: 20,
             far_every: 2,
             shadow_slack: 1.0,
             least_caster: 4.0,

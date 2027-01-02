@@ -47,7 +47,7 @@ fn cost_of_every_checkpoint() {
                 let middle = |v: &mut Vec<f32>| { v.sort_by(f32::total_cmp); v[v.len() / 2] };
                 print!("{c:2} {:6.2} {:6.2} {:6.2} {:6.0} |", middle(&mut step), middle(&mut build), middle(&mut record), middle(&mut paint));
                 r.load.iter().for_each(|[draws, triangles]| print!(" {draws:4} {triangles:8} "));
-                println!("| {}", f.lights.len());
+                println!("| {}", f.lamps.len() + f.lights.len());
             }
         }
     }

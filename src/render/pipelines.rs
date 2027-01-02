@@ -665,3 +665,18 @@ const ADDITIVE: wgpu::BlendState = {
     };
     wgpu::BlendState { color: add, alpha: add }
 };
+
+#[cfg(test)]
+mod tests {
+    /// Joints that stay in the world while a block is pushed slide over its faces.
+    #[test]
+    fn patterns_go_where_the_thing_goes() {
+        let code = include_str!("shaders/mesh.wgsl");
+        let (_, rest) = code.split_once("fn surface(in: VsOut)").expect("surface");
+        let (surface, _) = rest.split_once("\nfn ").expect("the next function");
+        let still: Vec<&str> = surface.split("if SHADING == ").filter(|s| s.contains("in.world")).filter_map(|s| s.split([' ', ')']).next()).collect();
+        // Lava flows through its bed, and a veil turns towards the eye.
+        assert_eq!(still, ["MAGMA", "TIMBER"], "these shadings paint their pattern on the world");
+        assert_eq!(surface.matches("in.world").count(), 2);
+    }
+}

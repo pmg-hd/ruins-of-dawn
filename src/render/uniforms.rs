@@ -6,7 +6,10 @@ use super::{light::MAX_ROOMS, movers::MAX_MOVERS};
 use crate::types::*;
 use bytemuck::{Pod, Zeroable};
 
-pub const MAX_LIGHTS: usize = 16;
+/// Lamps of the place, and lights that come and go, which never take the room of a lamp.
+pub const MAX_LAMPS: usize = 40;
+pub const MAX_FLASHES: usize = 8;
+pub const MAX_LIGHTS: usize = MAX_LAMPS + MAX_FLASHES;
 pub const MAX_JOINTS: usize = 256;
 pub const CASCADES: usize = 2;
 
