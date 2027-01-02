@@ -112,7 +112,7 @@ fn explore() -> Piece {
 
     // The G was the way out: from here one sees over the trees.
     s.section("crown", "C69 | % | Am7 | % | Fmaj7 | Dm7 | C69 | G9sus4 | C69 | % | Am7 | % | Fmaj7 | G6 | Bm7 | E9sus4");
-    s.on(bed).hairpin(0.9, 1.2).line(Pad, 0.40, 0, &["G3+D4+A4:24"; 8].join(" | "));
+    s.on(bed).line(Pad, 0.40, 0, &format!("{}F#3+D4+A4:24", "G3+D4+A4:24 | ".repeat(7)));
     s.on(solo).line(Kalimba, 0.60, 0, crown);
     s.on(left).arp(Kalimba, 0.34, "G3", 6.0, "0 2");
     s.on(high).hairpin(0.85, 1.0).line(WoodFlute, 0.66, 0, crown);
@@ -203,19 +203,19 @@ fn moods(s: &mut Piece, hall: f32, voices: &str) {
 fn temple() -> Piece {
     let mut s = Piece::new(Music::Temple, 200.0, 12, "Am");
     s.db = -3.0;
-    let bed = s.layer(parts::calm(Layer::new("bed", -9.0).rest().rate(Low).cell(2).wide(0.7).hall(0.65)).fade(Peril, 1.5, 0.2));
-    let drops = s.layer(walk(Layer::new("drops", -7.0).rest().rate(Low).cell(4).pan(0.3).hall(0.8)));
+    let bed = s.layer(parts::calm(Layer::new("bed", -12.5).rest().rate(Low).cell(2).wide(0.7).hall(0.65)).fade(Peril, 1.5, 0.2));
+    let drops = s.layer(walk(Layer::new("drops", -4.0).rest().rate(Low).cell(4).pan(0.3).hall(0.8)));
     let solo = s.layer(walk(Layer::new("solo", 0.0).rate(Low).cell(4).pan(-0.1).hall(0.6)).pass(0, 2).melody());
     let low = s.layer(walk(Layer::new("low flute", 0.0).rate(Low).cell(4).pan(0.05).hall(0.6)).pass(1, 2).melody());
     let flute = s.layer(walk(Layer::new("flute", -1.0).rate(Low).cell(2).pan(0.15).hall(0.65)).melody());
-    let reed = s.layer(walk(Layer::new("reed", -5.0).rate(Low).cell(2).pan(-0.25).hall(0.6)).fade(Motion, 0.15, 0.50));
-    let wheels = s.layer(walk(Layer::new("wheels", -8.0).rate(Low).pan(0.35).hall(0.5)).fade(Motion, 0.25, 0.60));
+    let reed = s.layer(walk(Layer::new("reed", -7.0).rate(Low).cell(2).pan(-0.25).hall(0.6)).fade(Motion, 0.15, 0.50));
+    let wheels = s.layer(walk(Layer::new("wheels", -6.0).rate(Low).pan(0.35).hall(0.5)).fade(Motion, 0.25, 0.60));
     let bass = s.layer(walk(Layer::new("bass", -7.0).rate(Low).hall(0.35)).fade(Motion, 0.15, 0.50));
     let skins = s.layer(walk(Layer::new("skins", -9.0).cell(2).hall(0.55)).fade(Motion, 0.45, 0.80));
     let seeds = s.layer(walk(Layer::new("seeds", -16.0).pan(-0.35).hall(0.45)).fade(Motion, 0.60, 0.95));
     let low_notes = "0 _ _ _ . . . . . . . .";
 
-    s.section("hollow", "Am11 | % | Fmaj7/A | %");
+    s.section("hollow", "Am11 | % | D9/A | %");
     s.on(bed).line(Pad, 0.42, 0, "A3+E4:24 | A3+E4:24");
     s.on(drops).line(Flageolet, 0.46, 0, "r:3 E6:9 | r:7 A5:5 | r:3 E6:9 | r:10 C6:2");
     s.on(solo).line(Marimba, 0.60, 0, "r:12 | r:6 A4:2 A4 G4 | E4:6 r:6 | r:12");
@@ -225,8 +225,8 @@ fn temple() -> Piece {
     s.on(skins).drum(Rim, 0.34, 1.0, "........................|..................x..x.o");
 
     let question = "A4:2 A4 G4 E4:3 C4 | C4:2 D4:1 E4:3 r:6 | A4:2 A4 G4 E4:3 A4 | B4:6 r:3 A4:2 B4:1";
-    let reply = "C5:2 B4:1 A4:3 F#4:2 A4:1 D4:3 | A4:2 G4:1 F4:6 r:3 | E4:2 E4 D4 C4:3 B3 | E4:9 r:3";
-    s.section("trunk", "Am11 | C69 | Fmaj7 | G6 | D9 | Fmaj7 | Am11 | E7sus4");
+    let reply = "C5:2 B4:1 A4:3 F#4:2 A4:1 D4:3 | C5:2 B4:1 A4:6 r:3 | E4:2 E4 D4 C4:3 B3 | E4:9 r:3";
+    s.section("trunk", "Am11 | C69 | D9 | G6 | D9 | C69 | Am11 | E7sus4");
     s.on(bed).line(Pad, 0.42, 0, "A3+E4:24 | A3+E4:24 | r:24 | A3+E4:24");
     s.on(solo).line(Marimba, 0.66, 0, question).line(Marimba, 0.66, 4, reply);
     s.on(low).line(WoodFlute, 0.54, 0, question).line(Marimba, 0.66, 4, reply);
@@ -237,10 +237,10 @@ fn temple() -> Piece {
     s.on(seeds).drum(SeedRattle, 0.36, 1.0, "x..o..x..o..");
 
     // Rings of the tree: twos in the right ear, threes in the left, and the reed in the middle with the Dawn motif.
-    s.section("rings", "Am11 | Em7 | Am11 | Em7 | Fmaj7 | C69 | Dm7 | E7sus4");
+    s.section("rings", "Am11 | Em7 | Am11 | Em7 | D9 | C69 | D9 | E7sus4");
     s.on(reed).line(Chalumeau, 0.56, 0, "A3:12 | B3:12 | C4:12 | E4:12 | C4:12 | G3:12 | A3:12 | B3:9 r:3");
     for layer in [solo, low] {
-        s.on(layer).line(Marimba, 0.54, 2, "r:6 E4:2 A4 C5 | B4:6 G4:3 E4 | r:12 | r:6 C5:2 A4 G4 | A4:6 F4:3 D4 | E4:9 r:3");
+        s.on(layer).line(Marimba, 0.54, 2, "r:6 E4:2 A4 C5 | B4:6 G4:3 E4 | r:12 | r:6 C5:2 A4 G4 | A4:6 F#4:3 D4 | E4:9 r:3");
     }
     s.on(wheels).arp(Kalimba, 0.40, "A4", 1.0, "1 . 2 . 3 . 1 . 2 . 3 .").arp(Marimba, 0.34, "E3", 1.0, "1 . . 2 . . 1 . . 2 . .");
     s.on(drops).line(Flageolet, 0.38, 0, "r:10 E6:2 | r:12 | r:10 A5:2 | r:12 | r:10 E6:2 | r:12 | r:10 D6:2 | r:12");
@@ -249,14 +249,14 @@ fn temple() -> Piece {
     s.on(seeds).drum(SeedRattle, 0.36, 1.0, "x..o..x..o..");
 
     // Light falls through the crown.
-    s.section("light", "C69 | Am7 | Fmaj7 | G6 | C69 | Am7 | Dm7 | E7sus4");
+    s.section("light", "C69 | Am7 | D9 | G6 | C69 | Am7 | D9 | E7sus4");
     s.on(bed).line(Pad, 0.42, 0, &["A3+E4:24"; 4].join(" | "));
     s.on(flute).line(
         WoodFlute,
         0.56,
         0,
         "G5:3 E5 D5:2 E5:1 G5:3 | C6:3 A5:6 r:3 | A5:3 C6 E6:2 D6:1 C6:3 | D6:6 B5:3 r:3
-        | G5:3 E5 D5:2 E5:1 G5:3 | C6:3 A5:6 r:3 | A5:3 F5 E5:2 F5:1 D5:3 | B4:9 r:3",
+        | G5:3 E5 D5:2 E5:1 G5:3 | C6:3 A5:6 r:3 | A5:3 F#5 E5:2 F#5:1 D5:3 | B4:9 r:3",
     );
     s.on(wheels).arp(Kalimba, 0.40, "E4", 1.0, "1 2 3 . 2 3 4 . 3 2 . .");
     s.on(bass).arp(Bass, 0.46, "E2", 1.0, "0 _ _ _ . . . . . 2 _ .");
@@ -264,9 +264,9 @@ fn temple() -> Piece {
     s.on(skins).drum(FrameDrum, 0.40, 1.0, "x.....o..t..|x.......t..t");
     s.on(seeds).drum(SeedRattle, 0.36, 1.0, "x..o..x..o..");
 
-    s.section("echo", "Am11 | % | Dm7/A | E7sus4");
+    s.section("echo", "Am11 | % | D9/A | E7sus4");
     s.on(bed).line(Pad, 0.42, 0, "r:24 | A3+E4:24");
-    s.on(drops).line(Flageolet, 0.46, 0, "r:2 A5:2 A5 G5 E5:4 | r:12 | r:5 F6:7 | r:9 E6:3");
+    s.on(drops).line(Flageolet, 0.46, 0, "r:2 A5:2 A5 G5 E5:4 | r:12 | r:5 F#6:7 | r:9 E6:3");
     s.on(wheels).arp(Kalimba, 0.34, "E4", 1.0, "1 . . . 3 . . 2 . . . .");
     s.on(bass).arp(Bass, 0.42, "E2", 1.0, low_notes);
     s.on(skins).drum(Rim, 0.34, 1.0, "........................|..................x..x.o");
