@@ -41,24 +41,24 @@ fn explore() -> Piece {
     // Roots and fifths: the harmony moves, and the long notes of the bed stay where they are.
     let low = "0! _ _ _ . . 2 _ . 1 . .";
     let mut s = Piece::new(Music::Explore, 300.0, 12, "A");
-    s.db = -2.0;
+    s.db = -2.5;
     s.entries = vec![0, 24];
     let bed = s.layer(parts::calm(Layer::new("bed", -10.0).rest().rate(Low).cell(2).wide(0.8).hall(0.55)).fade(Peril, 1.5, 0.2));
     let drops = s.layer(walk(Layer::new("drops", -9.0).rest().rate(Low).cell(4).pan(0.35).hall(0.7)));
     let solo = s.layer(walk(Layer::new("solo", -1.0).cell(4).pan(-0.08).hall(0.45)).fade(Motion, 0.50, 0.20).melody());
-    let left = s.layer(walk(Layer::new("left", -12.0).rate(Low).pan(-0.15).hall(0.4)).fade(Motion, 0.50, 0.20));
+    let left = s.layer(walk(Layer::new("left", -9.0).rate(Low).pan(-0.15).hall(0.4)).fade(Motion, 0.50, 0.20));
     let thumbs = s.layer(walk(Layer::new("thumbs", 0.0).cell(4).pan(-0.1).hall(0.35)).fade(Motion, 0.20, 0.50).pass(0, 2).melody());
     let flute = s.layer(walk(Layer::new("flute", 0.0).cell(4).pan(0.10).hall(0.45)).fade(Motion, 0.20, 0.50).pass(1, 2).melody());
     let high = s.layer(walk(Layer::new("high", 0.0).cell(4).pan(0.10).hall(0.5)).fade(Motion, 0.20, 0.50).melody());
-    let answer = s.layer(walk(Layer::new("answer", -6.0).cell(4).pan(0.3).hall(0.55)).fade(Motion, 0.15, 0.45).pass(0, 2));
-    let second = s.layer(walk(Layer::new("second", -9.0).rate(Low).cell(4).pan(-0.3).hall(0.5)).fade(Motion, 0.30, 0.60));
-    let glitter = s.layer(walk(Layer::new("glitter", -10.0).rate(Low).pan(-0.35).hall(0.4)).fade(Motion, 0.25, 0.55).pass(1, 2));
-    let reed = s.layer(walk(Layer::new("reed", -6.0).rate(Low).cell(2).pan(-0.15).hall(0.5)).fade(Motion, 0.10, 0.45));
-    let wood = s.layer(walk(Layer::new("wood", -6.0).rate(Low).pan(0.25).hall(0.25)).fade(Motion, 0.10, 0.45));
-    let bass = s.layer(walk(Layer::new("bass", -8.0).rate(Low).hall(0.15)).fade(Motion, 0.15, 0.50));
-    let skins = s.layer(walk(Layer::new("skins", -10.0).hall(0.25)).fade(Motion, 0.35, 0.70));
-    let seeds = s.layer(walk(Layer::new("seeds", -15.0).pan(0.4).hall(0.2)).fade(Motion, 0.30, 0.65));
-    let run = s.layer(walk(Layer::new("run", -11.0).pan(-0.25).hall(0.2)).fade(Motion, 0.70, 1.0));
+    let answer = s.layer(walk(Layer::new("answer", -4.5).cell(4).pan(0.3).hall(0.55)).fade(Motion, 0.15, 0.45).pass(0, 2));
+    let second = s.layer(walk(Layer::new("second", -6.5).rate(Low).cell(4).pan(-0.3).hall(0.5)).fade(Motion, 0.30, 0.60));
+    let glitter = s.layer(walk(Layer::new("glitter", -7.0).rate(Low).pan(-0.35).hall(0.4)).fade(Motion, 0.25, 0.55).pass(1, 2));
+    let reed = s.layer(walk(Layer::new("reed", -4.0).rate(Low).cell(2).pan(-0.15).hall(0.5)).fade(Motion, 0.10, 0.45));
+    let wood = s.layer(walk(Layer::new("wood", -3.0).rate(Low).pan(0.25).hall(0.25)).fade(Motion, 0.10, 0.45));
+    let bass = s.layer(walk(Layer::new("bass", -5.5).rate(Low).hall(0.15)).fade(Motion, 0.15, 0.50));
+    let skins = s.layer(walk(Layer::new("skins", -6.5).hall(0.25)).fade(Motion, 0.35, 0.70));
+    let seeds = s.layer(walk(Layer::new("seeds", -12.5).pan(0.4).hall(0.2)).fade(Motion, 0.30, 0.65));
+    let run = s.layer(walk(Layer::new("run", -8.5).pan(-0.25).hall(0.2)).fade(Motion, 0.70, 1.0));
     let rain = s.layer(parts::calm(Layer::new("rain", -17.0).cell(4).pan(-0.3).wide(0.6).hall(0.4)));
 
     // Single drops, and where they will lead is not clear yet.
@@ -202,7 +202,7 @@ fn moods(s: &mut Piece, hall: f32, voices: &str) {
 
 fn temple() -> Piece {
     let mut s = Piece::new(Music::Temple, 200.0, 12, "Am");
-    s.db = -3.0;
+    s.db = -1.6;
     let bed = s.layer(parts::calm(Layer::new("bed", -12.5).rest().rate(Low).cell(2).wide(0.7).hall(0.65)).fade(Peril, 1.5, 0.2));
     let drops = s.layer(walk(Layer::new("drops", -4.0).rest().rate(Low).cell(4).pan(0.3).hall(0.8)));
     let solo = s.layer(walk(Layer::new("solo", 0.0).rate(Low).cell(4).pan(-0.1).hall(0.6)).pass(0, 2).melody());
@@ -210,9 +210,9 @@ fn temple() -> Piece {
     let flute = s.layer(walk(Layer::new("flute", -1.0).rate(Low).cell(2).pan(0.15).hall(0.65)).melody());
     let reed = s.layer(walk(Layer::new("reed", -7.0).rate(Low).cell(2).pan(-0.25).hall(0.6)).fade(Motion, 0.15, 0.50));
     let wheels = s.layer(walk(Layer::new("wheels", -6.0).rate(Low).pan(0.35).hall(0.5)).fade(Motion, 0.25, 0.60));
-    let bass = s.layer(walk(Layer::new("bass", -7.0).rate(Low).hall(0.35)).fade(Motion, 0.15, 0.50));
-    let skins = s.layer(walk(Layer::new("skins", -9.0).cell(2).hall(0.55)).fade(Motion, 0.45, 0.80));
-    let seeds = s.layer(walk(Layer::new("seeds", -16.0).pan(-0.35).hall(0.45)).fade(Motion, 0.60, 0.95));
+    let bass = s.layer(walk(Layer::new("bass", -5.5).rate(Low).hall(0.35)).fade(Motion, 0.15, 0.50));
+    let skins = s.layer(walk(Layer::new("skins", -6.5).cell(2).hall(0.55)).fade(Motion, 0.45, 0.80));
+    let seeds = s.layer(walk(Layer::new("seeds", -14.0).pan(-0.35).hall(0.45)).fade(Motion, 0.60, 0.95));
     let low_notes = "0 _ _ _ . . . . . . . .";
 
     s.section("hollow", "Am11 | % | D9/A | %");
@@ -285,14 +285,14 @@ fn combat() -> Piece {
     let taiko = s.layer(Layer::new("taiko", -3.5).rate(Low).hall(0.2).fade(Danger, -0.4, 0.30));
     let logs = s.layer(Layer::new("logs", -6.0).pan(0.3).hall(0.2).fade(Danger, 0.05, 0.35).fade(Wounded, 1.3, 0.6));
     let seeds = s.layer(Layer::new("seeds", -12.0).pan(0.35).hall(0.15).fade(Danger, 0.20, 0.50));
-    let highs = s.layer(Layer::new("highs", -8.0).pan(-0.3).hall(0.2).fade(Danger, 0.45, 0.75).fade(Wounded, 1.2, 0.5));
+    let highs = s.layer(Layer::new("highs", -5.5).pan(-0.3).hall(0.2).fade(Danger, 0.45, 0.75).fade(Wounded, 1.2, 0.5));
     let air = s.layer(Layer::new("air", -9.0).rate(High).pan(0.15).hall(0.25).fade(Danger, 0.05, 0.40));
     let flute = s.layer(Layer::new("flute", 1.0).cell(2).pan(0.15).hall(0.3).fade(Danger, -0.2, 0.35).fade(Wounded, 1.2, 0.5).melody());
     let bars = s.layer(Layer::new("bars", -4.0).cell(2).pan(-0.1).hall(0.25).fade(Danger, -0.2, 0.35));
     let horns = s.layer(Layer::new("horns", -2.0).rate(Low).cell(2).pan(-0.2).hall(0.35).fade(Danger, 0.35, 0.65).fade(Wounded, 1.1, 0.5));
     let chords = s.layer(Layer::new("chords", -8.0).rate(Low).wide(0.8).hall(0.4).fade(Danger, -0.4, 0.3));
-    let choir = s.layer(Layer::new("choir", -6.0).rate(Low).wide(0.8).hall(0.5).fade(Danger, 0.60, 0.90));
-    let stabs = s.layer(Layer::new("stabs", -5.0).rate(Low).pan(0.1).hall(0.3).fade(Danger, 0.70, 0.95));
+    let choir = s.layer(Layer::new("choir", -4.0).rate(Low).wide(0.8).hall(0.5).fade(Danger, 0.60, 0.90));
+    let stabs = s.layer(Layer::new("stabs", -2.5).rate(Low).pan(0.1).hall(0.3).fade(Danger, 0.70, 0.95));
 
     let band = |s: &mut Piece| {
         s.on(wood).arp(Marimba, 0.74, "A2", 1.0, roll);
