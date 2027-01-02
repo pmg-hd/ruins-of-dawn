@@ -57,7 +57,7 @@ fn explore() -> Piece {
     s.section("stair", "F#m | % | G6/F# | % | F#m | % | D | Em7");
     s.on(bed).pad(Pad, 0.42, 3, "F#3");
     s.on(breath).line(BigFrame, 0.44, 0, "C4:7 | r:4 C4:3 | C4:7 | r:7 | C4:7 | r:4 C4:3 | C4:7 | r:7");
-    s.on(solo).line(Ocarina, 0.50, 0, "C#5:2 C#5:1 B4 C#5:3 | C#5:5 r:2 | r:7 | r:7 | C#5:2 C#5:1 B4 C#5:3 | F#5:5 r:2 | r:7 | r:7");
+    s.on(solo).line(Ocarina, 0.52, 0, "C#5:2 C#5:1 B4 C#5:3 | C#5:5 r:2 | r:7 | r:7 | C#5:2 C#5:1 B4 C#5:3 | F#5:5 r:2 | r:7 | r:7");
     s.on(high).line(Ocarina, 0.52, 0, "C#5:2 C#5:1 B4 C#5:3 | C#5:5 r:2 | r:7 | r:7 | C#5:2 C#5:1 B4 C#5:3 | F#5:5 r:2 | r:7 | r:7");
     s.on(far).line(Ocarina, 0.46, 2, "B4:2 B4:1 A4 B4:3 | B4:5 r:2 | r:7 | r:7 | F#5:2 E5 D5:3 | E5:5 r:2");
     s.on(harp).arp(Harp, 0.40, "F#2", 1.0, "0 . . . 3 . 2");
@@ -71,9 +71,9 @@ fn explore() -> Piece {
     s.section("song", verse);
     s.on(bed).pad(Pad, 0.38, 3, "F#3");
     s.on(breath).line(BigFrame, 0.40, 0, "C4:7 | r:7 | C4:7 | r:7 | C4:7 | r:7 | C4:7 | r:4 C4:3 | C4:7 | r:7 | C4:7 | r:7 | C4:7 | r:7 | C4:7 | r:4 C4:3");
-    s.on(solo).line(Ocarina, 0.56, 0, FIRST).line(Ocarina, 0.56, 8, SECOND);
-    s.on(clay).line(Ocarina, 0.66, 0, FIRST).line(Ocarina, 0.66, 8, SECOND);
-    s.on(low).octave(-1).line(Chalumeau, 0.62, 0, FIRST).line(Chalumeau, 0.62, 8, SECOND);
+    s.on(solo).line(Ocarina, 0.62, 0, FIRST).line(Ocarina, 0.62, 8, SECOND);
+    s.on(clay).line(Ocarina, 0.62, 0, FIRST).line(Ocarina, 0.62, 8, SECOND);
+    s.on(low).octave(-1).line(Chalumeau, 0.60, 0, FIRST).line(Chalumeau, 0.60, 8, SECOND);
     s.on(sister).line(
         Ocarina,
         0.48,
@@ -117,8 +117,8 @@ fn explore() -> Piece {
     s.section("well", "D | % | A | % | Bm7 | D | G6 | A | D | F#m | G6 | D | Em7 | % | G6 | F#m");
     s.on(bed).hairpin(0.9, 1.2).pad(Pad, 0.40, 4, "F#3");
     s.on(breath).line(BigFrame, 0.38, 0, "C4:7 | r:7 | C4:7 | r:7 | C4:7 | r:7 | C4:7 | r:7 | C4:7 | r:7 | C4:7 | r:7 | C4:7 | r:7 | C4:7 | r:4 C4:3");
-    s.on(solo).line(Ocarina, 0.54, 0, day);
-    s.on(high).hairpin(0.85, 1.0).line(Ocarina, 0.68, 0, day);
+    s.on(solo).line(Ocarina, 0.64, 0, day);
+    s.on(high).hairpin(0.85, 1.0).line(Ocarina, 0.64, 0, day);
     s.on(sister).line(
         Ocarina,
         0.52,
@@ -143,8 +143,8 @@ fn explore() -> Piece {
     s.section("below", "F#m | Aadd9 | D | Bm7 | D | A | Em7 | F#m | Bm7 | A | D | Bm7 | A7/C# | F#m | G6 | F#m");
     s.on(bed).pad(Pad, 0.36, 3, "F#3");
     s.on(breath).line(BigFrame, 0.44, 0, "C4:7 | r:7 | C4:7 | r:4 C4:3 | C4:7 | r:7 | C4:7 | r:4 C4:3 | C4:7 | r:7 | C4:7 | r:4 C4:3 | C4:7 | r:7 | C4:7 | r:4 C4:3");
-    s.on(solo).octave(-1).line(Chalumeau, 0.54, 0, FIRST).line(Chalumeau, 0.54, 8, SECOND);
-    s.on(clay).octave(-1).line(Chalumeau, 0.64, 0, FIRST).line(Chalumeau, 0.64, 8, SECOND);
+    s.on(solo).octave(-1).line(Chalumeau, 0.60, 0, FIRST).line(Chalumeau, 0.60, 8, SECOND);
+    s.on(clay).octave(-1).line(Chalumeau, 0.60, 0, FIRST).line(Chalumeau, 0.60, 8, SECOND);
     s.on(low).line(
         Ocarina,
         0.66,

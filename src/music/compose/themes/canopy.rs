@@ -44,6 +44,7 @@ fn explore() -> Piece {
     let bed = s.layer(parts::calm(Layer::new("bed", -9.0).rest().rate(Low).cell(2).wide(0.8).hall(0.55)).fade(Peril, 1.5, 0.2));
     let drops = s.layer(walk(Layer::new("drops", -9.0).rest().rate(Low).cell(4).pan(0.35).hall(0.7)));
     let solo = s.layer(walk(Layer::new("solo", -1.0).cell(4).pan(-0.08).hall(0.45)).fade(Motion, 0.50, 0.20).melody());
+    let left = s.layer(walk(Layer::new("left", -12.0).rate(Low).pan(-0.15).hall(0.4)).fade(Motion, 0.50, 0.20));
     let thumbs = s.layer(walk(Layer::new("thumbs", 0.0).cell(4).pan(-0.1).hall(0.35)).fade(Motion, 0.20, 0.50).pass(0, 2).melody());
     let flute = s.layer(walk(Layer::new("flute", 0.0).cell(4).pan(0.12).hall(0.45)).fade(Motion, 0.20, 0.50).pass(1, 2).melody());
     let high = s.layer(walk(Layer::new("high", 0.0).cell(4).pan(0.10).hall(0.5)).fade(Motion, 0.20, 0.50).melody());
@@ -80,8 +81,9 @@ fn explore() -> Piece {
     s.section("song", verse);
     s.on(bed).pad(Pad, 0.36, 3, "A3");
     s.on(drops).line(Flageolet, 0.36, 1, "r:6 E6:6 | r:12 | r:12 | r:12 | r:9 D6:3 | r:12 | r:6 B5:2 E6:4 | r:12 | r:6 E6:6");
-    s.on(solo).line(Kalimba, 0.60, 0, tune).arp(Kalimba, 0.30, "G3", 3.0, "0 . 2 . | 0 . . 1");
-    s.on(thumbs).line(Kalimba, 0.74, 0, tune);
+    s.on(solo).line(Kalimba, 0.68, 0, tune);
+    s.on(left).arp(Kalimba, 0.34, "G3", 3.0, "0 . 2 . | 0 . . 1");
+    s.on(thumbs).line(Kalimba, 0.68, 0, tune);
     s.on(flute).line(WoodFlute, 0.62, 0, tune);
     s.on(answer)
         .line(WoodFlute, 0.52, 1, "r:6 B5:1 C#6 E6 C#6:3 | r:12 | r:12 | r:12 | r:9 B5:2 D6:1 | r:12 | r:6 E5:2 F#5 E5")
@@ -111,7 +113,7 @@ fn explore() -> Piece {
     s.on(reed).line(Chalumeau, 0.56, 0, "A3:12 | B3:12 | C#4:12 | E4:12 | C#4:12 | B3:12 | A3:12 | B3:9 r:3");
     s.on(solo).line(
         Kalimba,
-        0.44,
+        0.56,
         0,
         "r:1 E5:2 A5 E5 C#5 E5:3 | r:1 D5:2 G5 D5 B4 D5:3 | r:1 E5:2 A5 E5 C#5 E5:3 | r:1 D5:2 G5 D5 B4 D5:3
         | r:1 E5:2 A5 E5 C#5 F#5:3 | r:1 D5:2 B5 G5 D5 G5:3 | r:1 F#5:2 A5 F#5 C#5 D5:3 | r:1 F#5:2 B5 A5 E5 B4:3",
@@ -134,7 +136,8 @@ fn explore() -> Piece {
     // The G was the way out: from here one sees over the trees.
     s.section("crown", "C69 | % | Am7 | % | Fmaj7 | Dm7 | C69 | G9sus4 | C69 | Am7 | % | Em7 | Fmaj7 | G6 | Bm7 | E9sus4");
     s.on(bed).hairpin(0.9, 1.15).pad(Pad, 0.40, 4, "A3");
-    s.on(solo).line(Kalimba, 0.56, 0, crown).arp(Kalimba, 0.28, "G3", 6.0, "0 2");
+    s.on(solo).line(Kalimba, 0.60, 0, crown);
+    s.on(left).arp(Kalimba, 0.34, "G3", 6.0, "0 2");
     s.on(high).hairpin(0.85, 1.0).line(WoodFlute, 0.66, 0, crown);
     s.on(second).line(
         WoodFlute,
@@ -168,8 +171,9 @@ fn explore() -> Piece {
         "F#m7 | E9sus4 | Dmaj7 | Bm7 | Dmaj7 | G6 | F#m7 | Esus4 | A69 | % | F#m7 | Bm7 | Dmaj9 | G6 | E9sus4 | A69",
     );
     s.on(bed).pad(Pad, 0.36, 3, "A3");
-    s.on(solo).line(Kalimba, 0.56, 0, adorned).arp(Kalimba, 0.28, "G3", 6.0, "0 2");
-    s.on(thumbs).line(Kalimba, 0.72, 0, adorned).octave(-1).line(Marimba, 0.46, 0, adorned);
+    s.on(solo).line(Kalimba, 0.68, 0, adorned);
+    s.on(left).arp(Kalimba, 0.34, "G3", 6.0, "0 2");
+    s.on(thumbs).line(Kalimba, 0.68, 0, adorned);
     s.on(flute).line(WoodFlute, 0.62, 0, adorned);
     s.on(reed).line(
         Chalumeau,
@@ -196,7 +200,7 @@ fn explore() -> Piece {
     s.section("mist", "A69 | % | Dmaj7/A | % | G6 | % | A69 | E9sus4");
     s.on(bed).hairpin(1.0, 0.8).line(Pad, 0.36, 0, "A3+B3+C#4:24 | r:24 | B3+D4+E4:24 | r:12 | A3+B3+D4:12");
     s.on(drops).line(Flageolet, 0.38, 0, "r:6 A5:6 | r:12 | r:9 F#6:3 | r:12 | r:6 D6:6 | r:12 | r:12 | r:6 B5:2 E6:4");
-    s.on(solo).line(WoodFlute, 0.40, 0, "r:12 | r:6 C#5:2 B4:1 E5:3 | F#5:9 r:3 | r:12 | r:6 B4:2 A4:1 D5:3 | G4:9 r:3 | r:12 | r:12");
+    s.on(solo).line(WoodFlute, 0.46, 0, "r:12 | r:6 C#5:2 B4:1 E5:3 | F#5:9 r:3 | r:12 | r:6 B4:2 A4:1 D5:3 | G4:9 r:3 | r:12 | r:12");
     s.on(high).line(WoodFlute, 0.46, 0, "r:12 | r:6 C#5:2 B4:1 E5:3 | F#5:9 r:3 | r:12 | r:6 B4:2 A4:1 D5:3 | G4:9 r:3 | r:12 | r:12");
     s.on(wood).arp(Marimba, 0.38, "A2", 1.0, "0 . . . 3 . . 2 . . . . | 0 . . . 3 . . 2 . 4 . .");
     s.on(bass).arp(Bass, 0.40, "E2", 6.0, "0 .");
