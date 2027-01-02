@@ -44,9 +44,9 @@ fn call(s: &mut Piece) {
 fn stone(s: &mut Piece) {
     s.pad(Pad, 0.42, 2, "G3").arp(Strings, 0.32, "C2", 4.0, "0");
 }
-/// The same with nobody about: it breathes out for as long as it breathes in.
+/// The same with nobody about: the fifth breathes out for as long as it breathes in, and one string holds the thread.
 fn breath(s: &mut Piece, times: usize) {
-    s.line(Pad, 0.42, 0, &again("A3+D4:7 r:1 | | r:8 |", times)).line(Strings, 0.32, 0, &again("D2:6 r:2 | | r:8 |", times));
+    s.line(Pad, 0.42, 0, &again("A3+D4:7 r:1 | | r:8 |", times)).line(Strings, 0.32, 0, &again("D2:8 | | D3:8 |", times));
 }
 fn strum(s: &mut Piece) {
     s.arp(Oud, 0.44, "D3", 0.5, "0 . 2 3 . 2 4 .");
@@ -58,7 +58,7 @@ fn limp(s: &mut Piece) {
 fn explore() -> Piece {
     let (low, high) = (desert("D4"), desert("D5"));
     let mut s = Piece::new(Music::Explore, 66.0, 4, "Dm");
-    s.db = -0.7;
+    s.db = -0.8;
     s.entries = vec![0, 8];
     let bed = s.layer(parts::calm(Layer::new("bed", -8.0).rest().rate(Low).wide(0.8).hall(0.5)).fade(Peril, 1.5, 0.2));
     let haze = s.layer(parts::calm(Layer::new("haze", -13.0).rest().rate(Low).cell(4).pan(0.3).hall(0.7)).fade(Peril, 0.7, 0.3));
@@ -172,7 +172,7 @@ fn moods(s: &mut Piece, hall: f32) {
 fn temple() -> Piece {
     let (low, high) = (desert("D4"), desert("D5"));
     let mut s = Piece::new(Music::Temple, 66.0, 4, "Dm");
-    s.db = -3.4;
+    s.db = -1.6;
     s.entries = vec![0, 4];
     let bed = s.layer(parts::calm(Layer::new("bed", -10.0).rest().rate(Low).wide(0.7).hall(0.7)).fade(Peril, 1.5, 0.2));
     let drops = s.layer(parts::calm(Layer::new("drops", -8.0).rest().rate(Low).cell(4).pan(0.3).hall(0.8)));
