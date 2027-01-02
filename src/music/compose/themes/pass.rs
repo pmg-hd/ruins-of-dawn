@@ -36,7 +36,7 @@ pub fn suite() -> Suite {
 fn explore() -> Piece {
     let (high, low) = (Scale::new("A4", "dorian"), Scale::new("A3", "dorian"));
     let mut s = Piece::new(Music::Explore, 152.0, 9, "Am");
-    s.db = -0.6;
+    s.db = -0.5;
     s.entries = vec![0, 8, 24];
     let bed = s.layer(parts::calm(Layer::new("bed", -8.0).rest().rate(Low).cell(2).wide(0.8).hall(0.5)).fade(Peril, 1.5, 0.2));
     let bells = s.layer(parts::calm(Layer::new("bells", -11.0).rest().rate(Low).cell(4).pan(0.35).hall(0.8)));
@@ -159,7 +159,7 @@ fn explore() -> Piece {
         .line(Flageolet, 0.40, 0, "r:3 D6:2 G6:1 D7:3 | r:9 | r:3 D6:2 A6:1 G6:3 | r:9");
     parts::voices(&mut s, 2).line(Choir, 0.36, 0, "A3+D4+A4:18 | A3+D4+A4:18");
     parts::ache(&mut s, "Am | Fmaj7/A | Dm6/A | E7sus4", 4, 0.6)
-        .line(Strings, 0.40, 0, "A2+E3:9 | A2+F3:9 | A2+F3:9 | E2+B2:9")
+        .line(Horn, 0.34, 0, "A2:9 | A2:9 | A2:9 | B2:9")
         .line(Fiddle, 0.56, 0, "A3:2 B3:1 C4:6 | E4:2 C4:1 A3:6 | r:3 D4:2 F4:1 D4:3 | B3:6 r:3");
     s
 }
@@ -254,7 +254,7 @@ fn combat() -> Piece {
     // The call runs on A and E, as in the valley; the answer begins to climb.
     let (spin, ground) = ("A3:1 A3:1 E4:1 A3:1 A4:1 A3:1 E4:1 A3:1 B3:1 | A3:1 A3:1 E4:1 A3:1 B4:1 A3:1 A4:1 E4:1 B3:1", "A3+E4:18");
     let mut s = Piece::new(Music::Combat, 304.0, 9, "Am");
-    s.db = 0.0;
+    s.db = 0.2;
     s.loops = vec![(4, 44)];
     let ostinato = s.layer(Layer::new("ostinato", -4.0).rate(Low).cell(2).pan(0.2).hall(0.25));
     let bass = s.layer(Layer::new("bass", -8.0).rate(Low).hall(0.1));
