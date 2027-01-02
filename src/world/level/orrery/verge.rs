@@ -6,7 +6,7 @@ use crate::world::level::build::Shape;
 /// Metres from the middle of a court to the middle of each of its eight sides.
 const APOTHEM: f32 = ridge::COURT_RADIUS;
 
-struct Taken {
+pub(super) struct Taken {
     boxes: Vec<(Vec3, Vec3, Quat)>,
     meshes: Vec<Aabb>,
     spots: Vec<Vec3>,
@@ -14,7 +14,7 @@ struct Taken {
 }
 
 impl Taken {
-    fn of(b: &Builder, p: Vec3) -> Self {
+    pub(super) fn of(b: &Builder, p: Vec3) -> Self {
         let l = &b.level;
         let mut t = Self { boxes: vec![], meshes: vec![], spots: vec![], ways: vec![] };
         for c in &l.colliders {
@@ -47,7 +47,7 @@ impl Taken {
     fn hit(&self, q: Vec3, gap: f32) -> bool {
         self.boxes.iter().any(|(c, h, rot)| (rot.inverse() * (q - *c)).abs().cmple(*h + gap).all()) || self.meshes.iter().any(|a| (q.clamp(a.lo, a.hi) - q).length() < gap)
     }
-    fn free(&self, q: Vec3, gap: f32, way: f32) -> bool {
+    pub(super) fn free(&self, q: Vec3, gap: f32, way: f32) -> bool {
         let aside = self.ways.iter().all(|(a, c)| {
             let d = *c - *a;
             let k = ((q - *a).dot(d) / d.length_squared().max(0.01)).clamp(0., 1.);

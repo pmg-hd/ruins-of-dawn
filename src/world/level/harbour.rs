@@ -23,6 +23,7 @@ mod details;
 mod shoals;
 mod stair;
 mod festival;
+mod life;
 #[cfg(test)]
 mod water_tests;
 pub use bells::{Bells, Control, Rigging, objective};
@@ -190,6 +191,7 @@ pub fn build(b: &mut Builder) {
     marsh::build(b);
     shoals::build(b);
     festival::build(b);
+    life::build(b);
     surroundings(b);
 }
 
@@ -307,7 +309,7 @@ fn street(b: &mut Builder) {
         terrain::rock(b, vec3(x, y + 0.1, z), vec3(r * 1.2, r * 0.8, r), seed);
     }
     for (name, x, z, yaw, s) in [("barrel", -4.2, -12.8, 0.0, 0.6), ("crate", -4.0, -11.2, 0.2, 0.9), ("box", 13.1, -11.4, 0.1, 0.8), ("barrel", 13.2, 26.0, 0.0, 0.62), ("crate", 9.0, -12.8, 0.4, 1.0)] {
-        goods(b, name, vec3(x, 0.0, z), yaw, s);
+        life::goods(b, name, vec3(x, 0.0, z), yaw, s);
     }
     b.item(Pickup::Medkit, vec3(11.4, 0.6, -12.6));
     b.gems(vec3(11.0, 0.0, -9.0), vec3(11.0, 0.0, -2.0), 4, 0.0);
@@ -366,7 +368,7 @@ fn square(b: &mut Builder) {
         ("crate", 16.6, 71.8, 0.3, 1.0),
         ("box", 21.0, 36.0, 0.3, 0.8),
     ] {
-        goods(b, name, vec3(x, 0.0, z), yaw, s);
+        life::goods(b, name, vec3(x, 0.0, z), yaw, s);
     }
     for (x, z, c) in [(12.0, 74.6, 0), (21.0, 74.6, 0), (24.0, 81.4, 1)] {
         mooring(b, x, z, c);
@@ -412,7 +414,7 @@ fn goods(b: &mut Builder, name: &'static str, foot: Vec3, yaw: f32, s: f32) {
 fn stall(b: &mut Builder, at: Vec3, yaw: f32, colour: usize) {
     let f = Frame3::yaw(at, yaw);
     for (x, z) in [(-1.5, -0.7), (1.5, -0.7), (-1.5, 0.7), (1.5, 0.7)] {
-        b.buf(Mat::Wood, at).tube(&[f.p(vec3(x, 0.0, z)), f.p(vec3(x, 2.5, z))], 0.06, 0.06, 6);
+        b.buf(Mat::Wood, at).tube(&[f.p(vec3(x, 0.0, z)), f.p(vec3(x, 2.26, z))], 0.06, 0.06, 6);
     }
     b.show_at(Mat::Wood, Frame3 { at: f.p(Vec3::Y * 0.5), ..f }, vec3(1.45, 0.5, 0.6), vec3(1.0, 0.82, 0.68));
     b.hull_at(Frame3 { at: f.p(Vec3::Y * 0.5), ..f }, vec3(1.5, 0.52, 0.66), Surface::Wood);
@@ -608,7 +610,7 @@ fn arsenal(b: &mut Builder) {
     wooden_gate(b, vec3(0.0, 0.0, 129.0), 6.84, 5.9, false, Vec3::Y * 5.85, Flag::ArsenalOpen);
 
     for (name, x, z, yaw, s) in [("barrel", -18.4, 123.2, 0.0, 0.6), ("barrel", -19.8, 123.6, 0.7, 0.6)] {
-        goods(b, name, vec3(x, 0.0, z), yaw, s);
+        life::goods(b, name, vec3(x, 0.0, z), yaw, s);
     }
     b.item(Pickup::Medkit, vec3(-28.6, 0.6, 124.6));
     b.gems(vec3(-27.0, 0.0, 125.0), vec3(-22.0, 0.0, 125.0), 3, 0.0);
@@ -695,7 +697,7 @@ fn wharf(b: &mut Builder) {
         ("trunk", 13.4, 145.6, 0.4, 1.0),
         ("box", -20.6, 145.0, 0.3, 1.0),
     ] {
-        goods(b, name, vec3(x, 0.0, z), yaw, s);
+        life::goods(b, name, vec3(x, 0.0, z), yaw, s);
     }
     for (x, z) in [(-12.0, 146.4), (12.0, 146.4), (-21.0, 137.0), (21.0, 137.0)] {
         lamp_post(b, vec3(x, 0.0, z));

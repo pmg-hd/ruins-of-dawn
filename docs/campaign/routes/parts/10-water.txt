@@ -1,0 +1,153 @@
+# Water quarter of the city: from its camp on the lane over the lake, through the bakery and the mill, and back to the forum on the aqueduct.
+go 52 -17
+shot overlook
+go 55 -12.8
+go 55 -6
+shot quay
+go 56.4 4.4
+jump 61 6
+shot boat
+hold 60 60.4 11.6 jump
+jump 60.4 11.6
+shot roof
+go 59.4 12.5
+bars 59.4 22 1
+shot crossing
+go 61 23.4
+shot town
+go 64.3 23.4
+hold 60 70.4 23.4 jump
+jump 70.4 23.4
+shot terrace
+go 71 21.4
+bars 71 13 1
+shot canal
+go 69.9 13
+go 69.9 4.5
+mark 400 CanalPaddle
+shot drained
+wait 420
+check CanalPaddle
+go 72.6 2 jump
+dive 73.4 10.1
+shot shutter
+dive 78 10.1
+dive 83.6 9.2
+shot shop
+dive 83.7 1.6
+dive 83.4 -9.4
+shot bakehouse
+dive 86.2 -9.4
+wait 60
+shot oven
+dive 86.2 -14
+dive 85.9 -22
+shot conduit
+go 86 -26.4
+wait 60
+hold 20 84.1 -26.4 jump
+hold 60 84.1 -26.4 jump
+jump 84.1 -26.4
+wait 6
+hold 24 82.2 -26.4 jump
+wait 6
+hold 50 82.2 -26.4 jump
+jump 82.2 -26.4
+shot dock
+use 80
+check FlourGate
+go 82.1 -29.9
+go 84 -30
+go 84 -32.6
+shot yard
+fight 900 clear
+go 85.5 -35.6
+fight 900 clear
+go 85.5 -35.6
+fight 900 clear
+go 85.5 -35.6
+fight 900 clear
+go 85.5 -35.6
+fight 900 clear
+go 85.5 -35.6
+fight 900 clear
+go 85.5 -35.6
+fight 900 clear
+go 85.5 -35.6
+fight 900 clear
+go 85.5 -35.6
+fight 900 clear
+go 85.5 -35.6
+fight 2500 LockLath2
+shot won
+go 93.8 -33.6
+go 93.4 -37
+go 92.1 -40.1
+go 93.4 -37
+go 95 -31
+go 98.5 -24
+go 98.5 -18
+shot west_wedge
+mark 400 LockLath0
+go 98.5 1
+go 104 5
+go 109 1
+shot east_wedge
+mark 400 LockLath1
+wait 10
+check Mill
+wait 420
+shot turning
+go 104 2.8
+shot jetty
+wait 60
+hold 30 104 1 jump
+wait 540
+jump 104 8.4
+shot gallery
+go 92.4 8.3
+go 92.3 10
+hold 50 94 10 jump
+shot shelf
+hold 330 92.4 22
+wait 20 lower
+go 92 17.3
+shot corner
+bars 92 21.8 1
+shot south
+go 95.9 21.9
+go 96.1 21.45
+hold 420 96.1 18 jump
+go 96.1 18.4
+shot head
+go 99.4 12.9
+use 100
+shot first
+go 99.4 15
+go 105 15
+go 105 18.5
+use 100
+use 100
+shot second
+go 101 19.9
+go 97.4 19.9
+use 100
+wait 120
+check WheelPath
+shot water
+go 94.5 17
+go 84 17
+shot wade
+go 68 17
+jump 63 17
+shot breach
+go 50 17
+go 46 17
+shot edge
+go 39 17 jump
+wait 60
+shot basin
+go 32.4 17
+hold 60 30 17 jump
+go 24 13
+shot forum

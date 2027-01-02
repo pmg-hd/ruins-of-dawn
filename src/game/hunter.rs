@@ -52,6 +52,8 @@ pub(crate) fn hunt(g: &Game, tick: usize, skill: Skill) -> Option<Orders> {
         let to = flat(k.pos - p.pos);
         let gap = to.length();
         o.sight = Some(k.center());
+        // Away from any arena it keeps circling whoever it fights.
+        let centre = if boss.is_none() && centre.distance(p.pos) > 40.0 { k.pos } else { centre };
         let out = flat(p.pos - centre);
         let around = Vec3::Y.cross(out.normalize_or(Vec3::X));
         o.wish = (around - out.normalize_or_zero() * (out.length() - 6.0) * 0.4).normalize_or_zero();

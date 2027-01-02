@@ -136,6 +136,16 @@ const STRAW: &[Emitter] = &[
         gravity: 3.2, drag: 1.6, radius: 0.2, sway: 1.1, ..BASE },
 ];
 const GLINT: &[Emitter] = &[Emitter { gravity: 0.15, ..stars(1, vec4(1.0, 0.97, 0.82, 0.9), fade(GOLD, 0.5), 0.075, 0.12, 1.3) }];
+/// What clay leaves in the air, and a few crumbs.
+const SHARDS: &[Emitter] = &[
+    Emitter { radius: 0.16, ..smoke(7, vec4(0.84, 0.66, 0.52, 0.55), 0.15, 2.7, 1.3, 0.8) },
+    Emitter { count: 12, additive: false, from: vec4(0.80, 0.50, 0.34, 1.0), to: vec4(0.72, 0.46, 0.33, 0.9), size: 0.022, speed: 3.1, life: 0.7, gravity: 9.0, drag: 0.7, radius: 0.16, ..BASE },
+];
+const CHIPS: &[Emitter] = &[
+    Emitter { radius: 0.2, ..smoke(5, vec4(0.82, 0.74, 0.60, 0.42), 0.16, 2.6, 1.2, 0.7) },
+    Emitter { sprite: Sprite::Leaf, count: 14, additive: false, from: vec4(0.78, 0.58, 0.36, 1.0), to: vec4(0.66, 0.48, 0.30, 0.9), size: 0.035, speed: 3.0, life: 0.9,
+        gravity: 6.5, drag: 1.1, radius: 0.2, sway: 0.5, ..BASE },
+];
 const fn paint(r: f32, g: f32, b: f32) -> Emitter {
     Emitter { count: 14, additive: false, from: vec4(r, g, b, 1.0), to: vec4(r, g, b, 0.9), size: 0.035, speed: 3.0, life: 0.65, gravity: 9.0, drag: 0.8, radius: 0.06, ..BASE }
 }
@@ -159,6 +169,8 @@ fn emitters(b: Burst) -> &'static [Emitter] {
         Burst::Straw => STRAW,
         Burst::Paint(k) => DROPS[k as usize % DROPS.len()],
         Burst::Glint => GLINT,
+        Burst::Shards => SHARDS,
+        Burst::Chips => CHIPS,
     }
 }
 
@@ -305,7 +317,7 @@ fn clear_the_view(f: &mut Frame) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    const ALL: [Burst; 11] = [Burst::Dust, Burst::Splash, Burst::Drip, Burst::Muzzle, Burst::Impact, Burst::Slash, Burst::Magic, Burst::Explosion, Burst::Leaves, Burst::Heal, Burst::Sparkle];
+    const ALL: [Burst; 13] = [Burst::Dust, Burst::Splash, Burst::Drip, Burst::Muzzle, Burst::Impact, Burst::Slash, Burst::Magic, Burst::Explosion, Burst::Leaves, Burst::Heal, Burst::Sparkle, Burst::Shards, Burst::Chips];
 
     #[test]
     fn bursts_are_finite_repeatable_and_die_out() {
