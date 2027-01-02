@@ -3,6 +3,7 @@
 //! Every physical control is a `Source`; `Bindings` maps sources to actions, so rebinding is a table edit.
 //! Edges are latched between polls: a tap shorter than a frame still yields one held frame.
 use crate::{
+    dualsense::{Feel, Link},
     types::*,
     ui::{
         thumbs::{Cue, Thumbs},
@@ -12,7 +13,7 @@ use crate::{
 use sdl3::{
     event::{Event as Sdl, WindowEvent},
     gamepad::{Axis, Button, Gamepad, GamepadType},
-    joystick::JoystickId,
+    joystick::{ConnectionState, JoystickId},
     keyboard::Scancode,
     mouse::MouseButton,
 };
@@ -336,6 +337,7 @@ pub struct InputState {
     zoom: f32,
     zoom_shown: f32,
     pads: Vec<(JoystickId, Gamepad)>,
+    links: Vec<(JoystickId, Link)>,
     pad_style: PadStyle,
     pad_system: Option<sdl3::GamepadSubsystem>,
     cursor: Option<sdl3::mouse::MouseUtil>,
@@ -375,6 +377,7 @@ impl Default for InputState {
             zoom: 0.0,
             zoom_shown: 0.0,
             pads: vec![],
+            links: vec![],
             pad_style: PadStyle::default(),
             pad_system: None,
             cursor: None,
@@ -508,6 +511,9 @@ impl InputState {
         match self.pad_system.as_ref().map(|s| s.open(id)) {
             Some(Ok(pad)) => {
                 self.pad_style = PadStyle::of(&pad);
+                if Link::is_dualsense(&pad) {
+                    self.links.push((id, Link::default()))
+                }
                 self.pads.push((id, pad));
             }
             Some(Err(e)) => eprintln!("gamepad ignored: {e}"),
@@ -516,6 +522,7 @@ impl InputState {
     }
     fn disconnect(&mut self, id: JoystickId) {
         self.pads.retain(|(i, _)| *i != id);
+        self.links.retain(|(i, _)| *i != id);
         self.down.retain(|s| s.device() != Device::Gamepad);
         self.axes = [0.0; 6];
         if self.pads.is_empty() && self.device == Device::Gamepad {
@@ -762,6 +769,30 @@ impl InputState {
         for (_, pad) in &mut self.pads {
             // Many gamepads have no motors; that is not an error worth reporting.
             let _ = pad.set_rumble(force, force / 2, ms);
+        }
+    }
+    /// What a DualSense makes the hands feel; `None` lets go of it. See `crate::dualsense`.
+    pub fn feel(&mut self, feel: Option<Feel>, speaker: bool) {
+        for (id, link) in &mut self.links {
+            if let Some((_, pad)) = self.pads.iter_mut().find(|(i, _)| i == id) {
+                link.show(pad, feel, speaker)
+            }
+        }
+    }
+    /// One of them is on a cable, where it also takes sound.
+    pub fn wired_dualsense(&self) -> bool {
+        let wired = |id: &JoystickId| self.pads.iter().any(|(i, p)| i == id && matches!(p.connection_state(), Ok(ConnectionState::Wired)));
+        self.links.iter().any(|(id, _)| wired(id))
+    }
+    pub fn plays_with_pad(&self) -> bool {
+        self.device == Device::Gamepad
+    }
+    /// Before the game ends: a trigger must not stay stiff on the desktop.
+    pub fn let_go(&mut self) {
+        if self.links.iter().any(|(_, l)| l.touched()) {
+            self.feel(None, false);
+            // SDL sends from another thread and forgets what is still waiting when it closes.
+            std::thread::sleep(std::time::Duration::from_millis(40));
         }
     }
     pub fn wants_mouse_capture(&self) -> bool {
@@ -1527,5 +1558,65 @@ pub mod tests {
         let i = run(&mut s);
         assert!(s.pads.is_empty() && !i.jump.held && i.mv == Vec2::ZERO);
         assert_ne!(i.device, Device::Gamepad);
+    }
+
+    /// The same with one that says it is a DualSense: `cargo test --lib a_dualsense -- --ignored`.
+    #[test]
+    #[ignore = "starts SDL"]
+    fn a_dualsense_feels_the_weapon_and_is_left_as_it_was() {
+        use sdl3::sys::joystick::*;
+        use std::sync::Mutex;
+        static SENT: Mutex<Vec<Vec<u8>>> = Mutex::new(vec![]);
+        static LIGHT: Mutex<[u8; 3]> = Mutex::new([9; 3]);
+        unsafe extern "C" fn effect(_: *mut std::ffi::c_void, data: *const std::ffi::c_void, size: i32) -> bool {
+            SENT.lock().unwrap().push(unsafe { std::slice::from_raw_parts(data.cast::<u8>(), size as usize) }.to_vec());
+            true
+        }
+        unsafe extern "C" fn led(_: *mut std::ffi::c_void, r: u8, g: u8, b: u8) -> bool {
+            *LIGHT.lock().unwrap() = [r, g, b];
+            true
+        }
+        let sent = || std::mem::take(&mut *SENT.lock().unwrap());
+        sdl3::hint::set("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1");
+        let sdl = sdl3::init().expect("SDL");
+        let mut s = InputState::new(Some(&sdl));
+        let mut pump = sdl.event_pump().expect("events");
+        let desc = SDL_VirtualJoystickDesc {
+            version: size_of::<SDL_VirtualJoystickDesc>() as u32,
+            r#type: SDL_JoystickType::GAMEPAD.0 as u16,
+            vendor_id: 0x054c,
+            product_id: 0x0ce6,
+            naxes: 6,
+            nbuttons: 15,
+            button_mask: (1 << 15) - 1,
+            axis_mask: (1 << 6) - 1,
+            SendEffect: Some(effect),
+            SetLED: Some(led),
+            ..Default::default()
+        };
+        let id = unsafe { SDL_AttachVirtualJoystick(&desc) };
+        pump.pump_events();
+        pump.poll_iter().for_each(|e| s.event(&e, WINDOW));
+        assert_eq!((s.pads.len(), s.links.len(), s.pad_style), (1, 1, PadStyle::PlayStation));
+
+        s.feel(None, false);
+        s.let_go();
+        assert!(sent().is_empty(), "switched off it hears nothing");
+        let feel = Feel { weapon: Weapon::Pistols, ready: true, jammed: false, hp: 1.0 };
+        (0..30).for_each(|_| s.feel(Some(feel), false));
+        let pistols = sent();
+        assert!(pistols.len() == 1 && pistols[0].len() == 47 && pistols[0][10] == 0x25, "once, not every frame: {pistols:?}");
+        let healthy = *LIGHT.lock().unwrap();
+        s.feel(Some(Feel { weapon: Weapon::Blunderbuss, hp: 0.2, ..feel }), true);
+        let long = sent();
+        assert!(long.len() == 1 && long[0][13] > pistols[0][13] && long[0][7] == 0x20);
+        assert_ne!(*LIGHT.lock().unwrap(), healthy);
+        s.let_go();
+        let last = sent();
+        assert_eq!((last.len(), last[0][10], last[0][21], last[0][7]), (1, 5, 5, 0), "loose again, and sound back where it was");
+        unsafe { SDL_DetachVirtualJoystick(id) };
+        pump.pump_events();
+        pump.poll_iter().for_each(|e| s.event(&e, WINDOW));
+        assert!(s.links.is_empty() && !s.wired_dualsense());
     }
 }
