@@ -4,14 +4,15 @@ The old watermill in Aethra is where every journey starts and ends. It opens whe
 
 ## An afternoon by the stream
 
-The map table sits between two open arches. Through one lies the pool. Through the other, the practice range and the orchard. Look for painted swallows by the west door and running water beyond the books. The garden path goes all the way around the house.
+The map table sits between two open arches. Through one lies the pool. Through the other, the practice range and the orchard. Look for painted swallows by the west door and running water beneath the books. The garden path goes all the way around the house.
 
 | Place | What to try |
 |---|---|
 | Table | One press opens the [map](World-map.md). Its card resumes an open expedition or departs for another, and its journal keeps the dated stamps and suns. Closing it leaves Kaia beside the table. |
 | Wardrobe | Opposite the entrance, on the gallery side. Try on an outfit, drag Kaia to turn her and check it running or on guard. The choice applies to all expeditions and matters in their weather. A line from travellers hints at what to expect at the marked destination. |
 | Gallery | Examine a stand, change shelves and turn a collected object in eighths of a turn. Empty cases can still hold suns. The Heart, the seed seal and the chart are represented by drawings and copies. |
-| Library | Read four illustrated entries, switch languages and return to the same page. Feed the fish. A draft gives away the way to the mill. |
+| Library | Read four illustrated entries, switch languages and return to the same page. Feed the fish. A draft gives away what lies behind the books. |
+| Cistern | Behind the library’s sliding bookcase a stair goes down under the lawn to a vaulted cistern far older than the mill. Two flights lead from the balcony to the quays, or jump into the water. One of the six objects waits on the boatbuilder’s bench. The bookcase is the only way in and out: the old garden gate of the shed is walled up. |
 | Courtyard | Strike the bag with a combo or a flying kick. At the range, knock down five bullseyes before the first one springs back. A hit on the wood does not score. |
 | Drying racks | Ring the bell to time a lap. A swallow sets off ahead: it flies the line to take, settles on the next landing, calls, and comes back for Kaia when she dawdles. Fourteen landings link a low slide, a mantle, a bar, the grapple, the wisteria, a beam, a climb up the dovecote, two more bars at the top, a long swing and three drops to the ground. Whoever falls lands on the grass and climbs back up by the vines. Free practice also works without the clock. |
 | Painters' yard | Ring the bell beyond the racks. Eighteen dummies pop up in four waves, throw paint, duck and come back. Bales and crates give low cover, the painted screens give a corner to lean out of. Every splash adds three seconds to the time. |

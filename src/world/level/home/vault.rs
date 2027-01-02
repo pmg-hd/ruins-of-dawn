@@ -246,18 +246,19 @@ fn bore(b: &mut Builder, path: &[Vec3], half: f32, spring: f32, tone: Vec3) {
     }
     b.buf(Mat::Plaster, top).append(&g, Mat4::IDENTITY);
     // Thick slabs hold her in: a jump under a thin shell may end above it.
-    const THICK: f32 = 0.25;
     let edge = |a: f32| side * (a.cos() * half) + Y * (spring + a.sin() * half);
     let mut ring = vec![(side * half - Y * 0.5, edge(0.))];
     ring.extend((0..6).map(|k| (edge(PI * k as f32 / 6.), edge(PI * (k + 1) as f32 / 6.))));
     ring.push((edge(PI), -side * half - Y * 0.5));
     for w in path.windows(2) {
         let along = (w[1] - w[0]).normalize();
+        // The lawn is close to the upper end of a slope.
+        let thick = if along.y.abs() < 0.1 { 0.7 } else { 0.4 };
         for (p, q) in &ring {
             let out = (*q - *p).cross(along).normalize();
             let rot = Quat::from_mat3(&glam::Mat3::from_cols(along, out, along.cross(out)));
-            let size = vec3(w[0].distance(w[1]) * 0.5 + 0.1, THICK, (*q - *p).reject_from(along).length() * 0.5 + 0.06);
-            b.hull_at(Frame3 { at: (w[0] + w[1] + *p + *q) * 0.5 + out * THICK, rot }, size, Surface::Stone);
+            let size = vec3(w[0].distance(w[1]) * 0.5 + 0.1, thick, (*q - *p).reject_from(along).length() * 0.5 + 0.06);
+            b.hull_at(Frame3 { at: (w[0] + w[1] + *p + *q) * 0.5 + out * thick, rot }, size, Surface::Stone);
         }
     }
 }
@@ -311,7 +312,7 @@ fn shaft(b: &mut Builder) {
     let wall = vec3(25.9, TURN - 0.5, SHAFT);
     pierced(b, wall, X, vec3(3.72, 8.12, 0.5), 1.33, 0., 2.02, WORN);
     sun(b, vec3(25.62, 1.27, SHAFT), -X, 0.62);
-    hanging_lamp(b, vec3(23.07, 1.63, SHAFT), 2.05, 0.3);
+    hanging_lamp(b, vec3(22.4, 2.83, SHAFT), 0.85, 0.27);
 }
 
 /// Seen from the garden: a tool shed whose gate somebody closed long ago.
@@ -387,9 +388,15 @@ fn passage(b: &mut Builder) {
     floor(b, vec3(EAST + 0.05, BALCONY - 0.4, AXIS - 1.4), vec3(23.34, BALCONY, AXIS + 1.4), Mat::Paving, DAMP.lerp(LIME, 0.5));
     bore(b, &[vec3(26., TURN, AXIS), steps[1], vec3(19.6, BALCONY, AXIS)], 1.27, 1.5, WORN);
     for x in [23.08, 21.2] {
-        stone_arch(b, vec3(x, BALCONY + 1.5, AXIS), X, 1.13, 0.36, 0.19, LIME);
+        // Only for the eye: on a shelf under this low vault she would climb into the ceiling.
+        let p = vec3(x, BALCONY + 1.5, AXIS);
+        let g = b.buf(Mat::Marble, p);
+        g.tint = LIME;
+        g.arch(Frame3::yaw(p, dir_yaw(X)), 2.34, 0.16, 0.36, 0., PI);
+        g.tint = Vec3::ONE;
+        trim(b, Mat::Trim, p + Y * 1.23, vec3(0.24, 0.15, 0.13), SEA);
         for s in [-1., 1.] {
-            block(b, Mat::Marble, vec3(x, BALCONY + 0.75, AXIS + 1.2 * s), vec3(0.17, 0.76, 0.09), LIME);
+            trim(b, Mat::Marble, p + vec3(0., -0.75, 1.24 * s), vec3(0.17, 0.76, 0.08), LIME);
         }
     }
     for s in [-1., 1.] {
@@ -559,21 +566,23 @@ fn balcony(b: &mut Builder) {
         let (top, low) = (vec3(FLIGHT, BALCONY, AXIS + s * (wide - 0.04)), vec3(FLIGHT, FLOOR, AXIS + s * 6.74));
         super::super::craft::stair(b, top, low, 2.02, Mat::Stone);
         // Masonry under the steps, as far as the floor.
-        let x = FLIGHT - 0.93;
+        let x = FLIGHT - 1.08;
         let under = |t: f32| top.lerp(low, t).with_x(x) - Y * 0.24;
-        let (a, c) = (under(0.), under(0.935));
+        // It begins a hand's breadth before the first riser.
+        let (a, c) = (under(0.) - Z * (0.05 * s), under(0.935));
         let mut g = Buf { tint: WORN, ..Default::default() };
         let base = |p: Vec3| p.with_y(FLOOR - 0.05);
         let p = [base(a), base(c), c, a];
         let p = if s > 0. { p } else { [p[1], p[0], p[3], p[2]] };
         g.quad(p, -X, p.map(|v| [v.z / 4., v.y / 4.]), [0.8, 0.8, 1., 1.]);
         let e = EAST + 0.02;
-        // A hand's breadth behind the last riser.
-        let a = a - Z * (0.05 * s);
         let q = [a.with_y(FLOOR - 0.05).with_x(e), a.with_y(FLOOR - 0.05), a.with_y(BALCONY - 0.3), a.with_y(BALCONY - 0.3).with_x(e)];
         let q = if s > 0. { q } else { [q[1], q[0], q[3], q[2]] };
         g.quad(q, -Z * s, q.map(|v| [v.x / 4., v.y / 4.]), [0.8, 0.8, 1., 1.]);
         cast(b, Mat::Stone, a, &g);
+        // String of the stair: it covers the seam between the steps and the masonry.
+        let (p, q) = (a + X * 0.03 + Y * 0.03, under(0.985) + X * 0.03 + Y * 0.03);
+        angled(b, Mat::Marble, (p + q) * 0.5, vec3(0.07, 0.1, p.distance(q) * 0.5), Quat::from_rotation_arc(Z, (q - p).normalize()), LIME, 0.02);
         // Rail on the open side.
         let rail = |t: f32| top.lerp(low, t).with_x(FRONT + 0.16) + Y * 0.97;
         tube(b, rail(0.), rail(0.97), 0.045, Mat::Gold, BRASS);
@@ -684,6 +693,17 @@ fn yard(b: &mut Builder) {
         block(b, Mat::Wood, end + Y * 0.287, vec3(0.105, 0.288, 0.431), SEA);
         stud(b, end - Z * 0.441 + Y * 0.386, -Z, 0.052);
     }
+    // A lantern for the fine work.
+    let p = BENCH + vec3(-1.05, 0.711, 0.05);
+    turn(b, Mat::Gold, BRASS, p, &[(0.13, 0.), (0.13, 0.03), (0.09, 0.05), (0.09, 0.07)], 12);
+    turn(b, Mat::Ember, CREAM, p, &[(0.05, 0.07), (0.075, 0.14), (0.05, 0.24), (0., 0.29)], 10);
+    for k in 0..4 {
+        let d = yaw_dir(PI * 0.5 * (k as f32 + 0.5)) * 0.1;
+        tube(b, p + d + Y * 0.04, p + d + Y * 0.32, 0.009, Mat::Gold, BRASS);
+    }
+    turn(b, Mat::Gold, BRASS, p, &[(0.14, 0.31), (0.1, 0.36), (0.035, 0.42), (0., 0.42)], 12);
+    hoop(b, p + Y * 0.48, Z, 0.055, 0.008, Mat::Gold, BRASS);
+    lamp(b, p + Y * 0.3 - Z * 0.35, vec3(1.9, 1.2, 0.6), 5.2);
     // The finished one rides on the black water, tied to a post.
     let post = vec3(6.9, FLOOR, 6.3);
     boat(b, vec3(8.5, LINE - 0.16, 5.18), X, 5, [RED, CREAM]);
