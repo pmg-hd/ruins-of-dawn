@@ -1,6 +1,6 @@
 //! The hook in a fight: it brings one of the lighter ones to her, as one more link of the chain. `enemies::drag` knows on whom it holds and
 //! flies him over. It needs time until it can be thrown again, and hardly less if she only ever does the same.
-use super::{Combat, blows::{ROOM, wish}, moves::{Limb, Move}, rip::pose, smooth};
+use super::{Combat, blows::{ROOM, wish}, moves::{Limb, Move}, rip::{can_stand, pose}, smooth};
 use crate::{
     enemies::{
         Enemies,
@@ -35,6 +35,8 @@ const EARLY: f32 = 0.22;
 const CONE: [f32; 2] = [1.15, 0.72];
 /// Metres by which those who shoot from afar are preferred.
 const SHOOTERS: f32 = 3.0;
+/// Metres by which whoever is offered already goes before the others, so that the ring does not jump to and fro between two of them.
+const STAY: f32 = 0.9;
 /// Ways that are looked at in one step.
 const TRIES: usize = 3;
 
@@ -65,8 +67,9 @@ struct Pull {
 #[derive(Default)]
 pub(super) struct Grab {
     pull: Option<Pull>,
-    /// Seconds until it is ready again.
+    /// Seconds until it is ready again, and whether there were any in the last step.
     wait: f32,
+    waited: bool,
     /// Time left for a press that came early.
     asked: f32,
     /// Whom it would take now.
@@ -105,6 +108,11 @@ impl Grab {
     #[cfg(test)]
     pub fn rest(&mut self) {
         self.wait = 0.0;
+    }
+    /// As if it had found no hold.
+    #[cfg(test)]
+    pub fn glance_off(&mut self) {
+        self.wait = GLANCED;
     }
     /// A blow has landed.
     pub fn note(&mut self, mv: Move) {
@@ -163,20 +171,22 @@ impl Combat {
             if self.grab.busy() { return self.grab.prey = None }
         }
         let fights = e.in_combat();
-        if self.grab.wait > 0.0 && self.grab.wait <= dt && fights { ev.push(Event::Sfx(Sfx::Tick, p.chest())) }
-        let ready = matches!(p.state, MoveState::Ground | MoveState::Land | MoveState::Guard | MoveState::Cover | MoveState::Melee) && p.on_ground() && p.hands_free();
+        // Whether time or a blow has done the last bit of it.
+        if std::mem::replace(&mut self.grab.waited, self.grab.wait > 0.0) && self.grab.wait <= 0.0 && fights { ev.push(Event::Sfx(Sfx::Tick, p.chest())) }
+        let ready = matches!(p.state, MoveState::Ground | MoveState::Land | MoveState::Guard | MoveState::Cover | MoveState::Melee) && p.on_ground() && p.hands_free() && can_stand(p, ph);
         // A ring that she could swing from comes first.
         let ring = p.grapple_at.is_some() && p.can_throw();
         if taken || ring || !fights || self.grab.wait > 0.0 || !ready {
             (self.grab.prey, self.grab.asked) = (None, if ready && !taken && !ring { self.grab.asked } else { 0.0 });
             return;
         }
-        self.grab.prey = choose(i, p, cam, e, ph);
+        self.grab.prey = choose(i, p, cam, e, ph, self.grab.prey.map(|c| c.id));
         if self.prey().is_some() { self.hint_once(64, "combat.hint_pull", ev) }
         if i.melee.pressed || i.kick.pressed { self.grab.asked = 0.0 }
         if i.grapple.pressed {
             self.grab.asked = EARLY;
-            self.flow.unasked();
+            // With nobody to throw it at, the blow that she has asked for still comes.
+            if self.grab.prey.is_some() { self.flow.unasked() }
         }
         if self.grab.asked <= 0.0 { return }
         match self.flow.now.filter(|_| p.state == MoveState::Melee) {
@@ -188,7 +198,7 @@ impl Combat {
         let flight = THROW + METRE * c.at.distance(p.pos);
         self.grab.pull = Some(Pull { part: Part::Throw, s: 0.0, t: 0.0, id: c.id, at: c.at, flight, lands: 0.0, next: None });
         self.grab.asked = 0.0;
-        self.chain_time = self.chain_time.max(if self.chain > 0 { super::CHAIN_TIME } else { 0.0 });
+        self.hold_count(dt);
         ev.push(Event::Sfx(Sfx::Grapple, p.chest()));
     }
 
@@ -198,8 +208,9 @@ impl Combat {
             if pull.s >= RETURN { self.grab.pull = None }
             return;
         }
-        // The chain waits for her.
-        self.flow.hold();
+        // The chain waits for her, but a throw that comes to nothing does not renew it.
+        self.flow.hold(dt);
+        if pull.part == Part::Throw { self.hold_count(dt) }
         if p.state == MoveState::Haul && i.guard.pressed { p.state = MoveState::Ground }
         if p.state != MoveState::Haul {
             e.cut_loose(pull.id);
@@ -264,13 +275,13 @@ impl Combat {
 }
 
 /// Like her blows: whoever the stick points at, or else whoever is closest to the middle of the view. Somebody whom the hook cannot move is
-/// only taken if there is nobody else.
-fn choose(i: &Input, p: &Player, cam: &Camera, e: &Enemies, ph: &Physics) -> Option<Catch> {
+/// only taken if there is nobody else. `last` is the one it was a moment ago.
+fn choose(i: &Input, p: &Player, cam: &Camera, e: &Enemies, ph: &Physics, last: Option<u32>) -> Option<Catch> {
     let (stick, pushed) = wish(i, p, cam);
     let front = if pushed { stick } else { flat(cam.target - cam.eye).normalize_or(stick) };
     let cost = |c: &Catch| {
         let d = flat(c.at - p.pos);
-        d.length() * 0.6 + 6.0 * (1.0 - front.dot(d.normalize_or(front))) - if c.shooter { SHOOTERS } else { 0.0 }
+        d.length() * 0.6 + 6.0 * (1.0 - front.dot(d.normalize_or(front))) - if c.shooter { SHOOTERS } else { 0.0 } - if last == Some(c.id) { STAY } else { 0.0 }
     };
     let mut all = e.catches(p.pos, p.chest(), ph);
     all.retain(|c| front.angle_between(flat(c.at - p.pos).normalize_or(front)) < CONE[usize::from(!pushed)]);

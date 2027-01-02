@@ -335,6 +335,26 @@ fn a_crowd_forgives_some_mistakes() {
     }
 }
 
+/// On a gamepad the fist and the hand that uses things share a button. Next to a wall that would give cover the one on the rope goes first.
+#[test]
+fn the_shared_button_strikes_while_somebody_is_on_the_rope() {
+    let mut ring = Ring::new(crowd(1), (64, 64), Quality::Lowest);
+    let mut thrown = false;
+    for n in 0..(40.0 / STEP) as usize {
+        let mut o = hunter::brawl(&ring.g, n, false, true).unwrap_or_default();
+        (o.melee, o.kick, o.fire) = (false, false, false);
+        ring.play(o);
+        ring.g.player.hp = 1.0;
+        thrown = ring.g.combat.reeling();
+        if thrown { break }
+    }
+    assert!(thrown && ring.g.combat.chain == 0);
+    ring.g.player.prompt = Some("prompt.cover");
+    let both = Btn { held: true, pressed: true, released: false };
+    let i = ring.g.sort_hands(&Input { melee: both, interact: both, ..Default::default() });
+    assert!(i.melee.pressed && !i.interact.pressed);
+}
+
 /// Ten of them, three with guns or bows who keep away from her fists.
 fn company() -> Level {
     use SpawnKind::{Archer, Gunner, Sentinel, Thug};

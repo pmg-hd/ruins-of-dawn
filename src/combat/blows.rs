@@ -372,8 +372,12 @@ impl Combat {
     pub(super) fn count_link(&mut self, ev: &mut Vec<Event>) {
         self.chain = self.chain.saturating_add(1);
         self.flow.earned = self.flow.earned.saturating_add(1);
-        (self.chain_time, self.flow.landed) = (CHAIN_TIME, 0.0);
+        (self.chain_time, self.flow.landed, self.flow.idle) = (CHAIN_TIME, 0.0, 0.0);
         self.gain_focus(0.035, ev);
+    }
+    /// The time of the counter stands still for this step.
+    pub(super) fn hold_count(&mut self, dt: f32) {
+        if self.chain > 0 { self.chain_time += dt }
     }
 
     fn finish(&mut self, wish: Vec3, p: &mut Player, ev: &mut Vec<Event>) {
@@ -522,8 +526,8 @@ impl Flow {
         if let Some(m) = &mut self.now { m.queued = None }
     }
     /// The chain stays where it is.
-    pub(super) fn hold(&mut self) {
-        (self.idle, self.buffer) = (0.0, 0.0);
+    pub(super) fn hold(&mut self, dt: f32) {
+        (self.idle, self.buffer) = ((self.idle - dt).max(0.0), 0.0);
     }
     /// The chain goes on from a blow or shortly after it.
     fn trail_for(&self, before: MoveState) -> Trail {

@@ -725,11 +725,14 @@ impl Enemies {
     pub(crate) fn scraps(&self) -> &[tear::Scrap] {
         &self.scraps.0
     }
+    /// The room that the body of a boss takes: points on the axis of each part, and its radius.
+    fn columns(&self) -> impl Iterator<Item = (Vec3, f32)> + '_ {
+        self.boss.iter().flat_map(Colossus::columns).chain(self.bird.iter().flat_map(Simurgh::columns)).chain(self.jaguar.iter().flat_map(Jaguar::columns))
+    }
     /// How far a body of that radius standing at `p` has to move to leave the bodies of the others.
     pub fn push_out(&self, p: Vec3, radius: f32) -> Vec3 {
-        let boss = self.boss.iter().flat_map(Colossus::columns);
         let bodies = self.guardians.iter().filter(|g| g.exposed() || g.awake()).map(|g| (g.pos, g.radius() * 0.75));
-        boss.chain(self.bird.iter().flat_map(Simurgh::columns)).chain(self.jaguar.iter().flat_map(Jaguar::columns)).chain(bodies).fold(Vec3::ZERO, |push, (c, r)| {
+        self.columns().chain(bodies).fold(Vec3::ZERO, |push, (c, r)| {
             let d = steer::flat(p - c);
             let depth = r + radius - d.length();
             let level = p.y < c.y + r.max(1.2) && p.y > c.y - 3.0;

@@ -155,6 +155,12 @@ impl Guardian {
     }
 }
 
+/// How far a point is from that line.
+fn off(at: Vec3, from: Vec3, line: Vec3) -> f32 {
+    let d = at - from;
+    (d - line * (d.dot(line) / line.length_squared().max(1e-3)).clamp(0.0, 1.0)).length()
+}
+
 /// Somebody whom the hook could meet.
 #[derive(Clone, Copy, Debug)]
 pub struct Catch {
@@ -167,7 +173,7 @@ pub struct Catch {
 }
 
 impl Enemies {
-    /// Everybody in reach of the hook who can be seen from her chest. What is as big as a boss counts as somebody who stands firm.
+    /// Everybody in reach of the hook who can be seen from her chest. Bosses are none of them.
     pub fn catches(&self, her: Vec3, chest: Vec3, ph: &Physics) -> Vec<Catch> {
         let men = self.guardians.iter().filter_map(|g| Some(Catch { id: g.id, at: g.center(), grip: g.grip(her)?, shooter: wits::shooter(g.kind) }).filter(|_| LEVEL.contains(&(g.pos.y - her.y))));
         men.filter(|c| REACH.contains(&flat(c.at - her).length()) && visible(ph, chest, c.at)).collect()
@@ -176,19 +182,19 @@ impl Enemies {
     pub fn grip(&self, id: u32, her: Vec3) -> Option<Grip> {
         self.guardians.iter().find(|g| g.id == id)?.grip(her)
     }
-    /// The way to her, if nothing stands in it and there is a floor all along. Somebody heavy does not make room.
+    /// The way to her, if nothing stands in it and there is a floor all along. Neither somebody heavy nor a giant makes room.
     pub fn way_to(&self, id: u32, her: Vec3, ph: &Physics) -> Option<Way> {
         let g = self.guardians.iter().find(|g| g.id == id)?;
         let back = flat(g.pos - her).normalize_or_zero();
         let to = her + back * LANDING;
         let way = Way { from: g.pos, to: to.with_y(ground(ph, to, 0.5).filter(|y| (y - her.y).abs() < 0.5)?) };
         let (from, line) = (flat(way.from), flat(way.to - way.from));
-        let blocked = self.guardians.iter().filter(|o| o.id != id && o.awake() && !light(o.kind) && (o.pos.y - her.y).abs() < 2.0).any(|o| {
-            let d = flat(o.pos) - from;
-            let u = (d.dot(line) / line.length_squared().max(1e-3)).clamp(0.0, 1.0);
-            (d - line * u).length() < o.radius() + g.radius() * 0.6
+        let blocked = self.guardians.iter().filter(|o| o.id != id && o.awake() && !light(o.kind) && (o.pos.y - her.y).abs() < 2.0).any(|o| off(flat(o.pos), from, line) < o.radius() + g.radius() * 0.6);
+        let giant = self.columns().any(|(at, r)| {
+            let level = at.y - 3.0 < way.from.y.max(way.to.y) && way.from.y.min(way.to.y) < at.y + r.max(1.2);
+            level && off(flat(at), from, line) < r + g.radius() * 0.6
         });
-        (!blocked && way.free(ph, g.radius(), g.stature() * 1.25)).then_some(way)
+        (!blocked && !giant && way.free(ph, g.radius(), g.stature() * 1.25)).then_some(way)
     }
     /// The hook holds, and she pulls.
     pub fn snatch(&mut self, id: u32, way: Way, ph: &Physics, ev: &mut Vec<Event>) {

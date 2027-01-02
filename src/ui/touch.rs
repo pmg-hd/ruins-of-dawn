@@ -384,6 +384,10 @@ fn context(s: &Situation, crouched: bool) -> Option<Want> {
     if s.finish && s.fight {
         return Some(Want { does: Does::Finish, icon: Action::Kick, label: Some("prompt.finisher") });
     }
+    // Soon gone again, and she needs seconds until the next one. What follows has time until then.
+    if s.prey && !s.grapple {
+        return Some(press(Action::Grapple, Some("combat.prompt_pull")));
+    }
     if s.burst && s.fight {
         return Some(Want {
             does: Does::Burst,
@@ -404,9 +408,6 @@ fn context(s: &Situation, crouched: bool) -> Option<Want> {
     }
     if s.grapple {
         return Some(press(Action::Grapple, Some("prompt.grapple")));
-    }
-    if s.prey {
-        return Some(press(Action::Grapple, Some("combat.prompt_pull")));
     }
     // Without a name: it fills up again before it is offered.
     (s.recharging && s.fight).then(|| press(Action::Grapple, None))
@@ -856,6 +857,18 @@ pub mod tests {
         assert_eq!(does(&s), Some(Does::Press(Action::Grapple)));
         s.grapple = false;
         assert_eq!(does(&s), None, "a ring that cannot be reached is no offer");
+        // Somebody whom the hook would bring over does not wait, and afterwards there is time for the rest.
+        let pull = Some((Does::Press(Action::Grapple), Some("combat.prompt_pull")));
+        (s.burst, s.hide, s.prey) = (true, true, true);
+        assert_eq!(offer(&s), pull);
+        s.finish = true;
+        assert_eq!(does(&s), Some(Does::Finish));
+        (s.finish, s.prey, s.recharging) = (false, false, true);
+        assert_eq!(does(&s), Some(Does::Burst));
+        (s.burst, s.hide) = (false, false);
+        assert_eq!(offer(&s), Some((Does::Press(Action::Grapple), None)));
+        s.fight = false;
+        assert_eq!(does(&s), None);
     }
 
     #[test]

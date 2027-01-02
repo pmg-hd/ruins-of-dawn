@@ -384,3 +384,216 @@ fn the_button_is_named_once() {
     assert_eq!(hints, 1);
     assert_eq!(r.e.grip(r.e.guardians[0].id, r.p.pos), Some(Grip::Holds));
 }
+
+/// A throw that is broken off before the hook bites costs nothing, and so it must not be worth anything either.
+#[test]
+fn a_broken_throw_does_not_keep_the_counter_alive() {
+    let count = |throws: bool| {
+        let mut r = facing(&[(SpawnKind::Archer, 0.0, 8.0)]);
+        (r.c.chain, r.c.chain_time) = (9, blows::CHAIN_TIME);
+        (1..(6.0 / STEP) as u32).take_while(|n| {
+            r.e.guardians[0].stand(vec3(0.0, 0.0, 8.0), r.p.pos);
+            let i = match n % 12 { 0 if throws => THROW, 4 if throws => Input { guard: TAP, ..NOTHING }, _ => NOTHING };
+            r.spar(&i);
+            assert!(r.c.hook_recharge().is_none(), "it never bites");
+            r.c.chain > 0
+        }).count() as f32 * STEP
+    };
+    let (without, with) = (count(false), count(true));
+    assert!(with < without * 1.8, "{without} s without and {with} s with the hook");
+}
+
+#[test]
+fn it_says_that_it_is_ready_whatever_has_done_the_last_bit() {
+    for blow in [false, true] {
+        let mut r = facing(&[(SpawnKind::Brute, 0.0, 12.0)]);
+        r.spar(&NOTHING);
+        r.c.grab.note(Move::Jab);
+        r.c.grab.glance_off();
+        let mut clicks = 0;
+        for n in 0..(5.0 / STEP) as usize {
+            r.p.hp = 1.0;
+            if blow && n % 40 == 39 { r.c.grab.note(Move::ALL[n / 40 % 12]) }
+            clicks += r.spar(&NOTHING).iter().filter(|e| matches!(e, Event::Sfx(Sfx::Tick, _))).count();
+        }
+        assert_eq!(clicks, 1, "{blow}");
+    }
+}
+
+/// Two archers as far away as each other, who do not stand quite still.
+#[test]
+fn the_ring_does_not_jump_between_two_of_them() {
+    let mut r = facing(&[(SpawnKind::Archer, -1.5, 8.0), (SpawnKind::Archer, 1.5, 8.0)]);
+    let (mut last, mut jumps) = (None, 0);
+    for n in 0..240 {
+        let sway = 0.25 * (n as f32 * 0.35).sin();
+        for (k, x) in [-1.5f32, 1.5].into_iter().enumerate() {
+            r.e.guardians[k].stand(vec3(x, 0.0, 8.0 + sway * x.signum()), r.p.pos);
+        }
+        r.e.simulate(STEP, r.p.pos, None, &r.ph, &mut vec![]);
+        r.play(&NOTHING);
+        let now = r.c.prey().map(|at| at.x > 0.0);
+        assert!(now.is_some(), "{n}");
+        jumps += u32::from(last.is_some() && last != now);
+        last = now;
+    }
+    assert!(jumps <= 1, "{jumps} times in 4 s");
+}
+
+/// The button does not swallow a blow if there is nobody to throw the hook at.
+#[test]
+fn a_press_into_nothing_leaves_the_chain_alone() {
+    let mut r = facing(&[(SpawnKind::Sentinel, 0.0, 1.6)]);
+    r.spar(&PUNCH);
+    for _ in 0..4 { r.spar(&NOTHING); }
+    r.spar(&PUNCH);
+    r.spar(&THROW);
+    let mut moves = vec![];
+    for _ in 0..50 {
+        r.spar(&NOTHING);
+        moves.extend(r.c.flow.now.map(|m| m.mv));
+    }
+    moves.dedup();
+    assert!(moves.len() >= 2, "{moves:?}");
+}
+
+/// A new start, her death and a hand on other buttons, at every moment of it.
+#[test]
+fn nothing_is_left_over_when_it_is_interrupted() {
+    for way in 0..5 {
+        for after in (0..44).step_by(3) {
+            let mut r = facing(&[(SpawnKind::Gunner, 0.0, 9.0)]);
+            r.p.arms = Arsenal::won(Arsenal::FIRST);
+            r.p.medkits = 2;
+            r.spar(&THROW);
+            for _ in 0..after { r.spar(&NOTHING); }
+            match way {
+                0 => {
+                    r.p.respawn(Vec3::ZERO, 0.0);
+                    r.c.reset_actions();
+                    assert!(!r.c.reeling() && r.c.line_is_in() && r.c.hook_recharge().is_none() && r.c.prey().is_none());
+                }
+                1 => r.p.hp = 0.0,
+                2 => drop(r.spar(&Input { swap: TAP, second: TAP, ..NOTHING })),
+                3 => { r.p.hp = 0.4; r.spar(&Input { heal: TAP, ..NOTHING }); }
+                _ => drop(r.spar(&Input { interact: TAP, crouch: TAP, slide: TAP, fire: TAP, aim: TAP, ..NOTHING })),
+            }
+            for n in 0..100 {
+                r.spar(&NOTHING);
+                let g = &r.e.guardians[0];
+                assert!(g.pos.is_finite() && (-0.05..1.5).contains(&g.pos.y), "{way} {after} {n}: {}", g.pos);
+            }
+            let g = &r.e.guardians[0];
+            assert!(!g.dragged() && g.pos.y.abs() < 0.05 && !r.c.reeling() && r.c.line_is_in(), "{way} {after}: {:?} {}", g.mode, g.pos);
+            assert!(r.p.state != MoveState::Haul, "{way} {after}");
+        }
+    }
+}
+
+/// Whoever is on the rope and is hit, by her or by whomever, does not fly on, nor does he hang in the air.
+#[test]
+fn a_blow_takes_him_off_the_rope() {
+    use Strike::*;
+    for how in [None, Some(Head), Some(Shove), Some(Launch), Some(Slam), Some(Legs)] {
+        for kind in [SpawnKind::Sentinel, SpawnKind::Gunner, SpawnKind::Hound] {
+            for (after, amount) in [(16, 5.0), (24, 5.0), (20, 900.0)] {
+                let mut r = facing(&[(kind, 0.0, 9.0)]);
+                r.spar(&THROW);
+                for _ in 0..after { r.spar(&NOTHING); }
+                let (id, at) = (r.e.guardians[0].id, r.e.guardians[0].center());
+                assert!(r.e.guardians[0].dragged(), "{kind:?}");
+                let mut ev: Vec<Event> = how.map(|how| Event::Struck(id, how)).into_iter().collect();
+                ev.push(Event::HitEnemy { id, amount, at, dir: Vec3::X });
+                r.e.simulate(STEP, r.p.pos, None, &r.ph, &mut ev);
+                for _ in 0..200 {
+                    r.p.hp = 1.0;
+                    r.spar(&NOTHING);
+                }
+                let g = &r.e.guardians[0];
+                assert!(!g.dragged() && g.pos.y.abs() < 0.05, "{how:?} {kind:?} {after}: {:?} {}", g.mode, g.pos);
+                assert!(g.awake() == (amount < 100.0) && !r.c.reeling(), "{how:?} {kind:?} {after}: {:?}", g.mode);
+            }
+        }
+    }
+}
+
+#[test]
+fn nobody_flies_through_a_boss() {
+    use crate::enemies::{colossus::Colossus, jaguar::Jaguar};
+    let offered = |at: f32, boss: &dyn Fn(&mut Range, Vec3)| {
+        let mut r = facing(&[(SpawnKind::Cub, 0.0, 9.0)]);
+        boss(&mut r, vec3(at, 0.0, 5.0));
+        r.play(&NOTHING);
+        r.c.prey().is_some()
+    };
+    let giant = |r: &mut Range, at: Vec3| r.e.boss = Some(Colossus::new(9000, 9, at, 0.0));
+    let cat = |r: &mut Range, at: Vec3| r.e.jaguar = Some(Jaguar::new(9000, 9, at, 0.0, &[]));
+    for boss in [&giant as &dyn Fn(&mut Range, Vec3), &cat] {
+        assert!(!offered(0.0, boss), "through its body");
+        assert!(offered(7.0, boss), "past it");
+    }
+}
+
+/// Hook and blows together must not hold anybody for good: whatever she presses, each of them gets his turn.
+#[test]
+fn nobody_hangs_on_the_hook_for_good() {
+    let mut r = facing(&[(SpawnKind::Gunner, 0.0, 7.0)]);
+    let (mut pulls, mut free) = (0, 0);
+    for n in 0..(40.0 / STEP) as u32 {
+        r.p.hp = 1.0;
+        r.e.guardians[0].hp = 200.0;
+        let ready = r.c.prey().is_some();
+        let i = if ready { THROW } else if r.c.reeling() && n % 7 == 0 { if n % 2 == 0 { KICK } else { PUNCH } } else { NOTHING };
+        pulls += bites(&r.spar(&i));
+        free += u32::from(!r.e.guardians[0].reeling());
+    }
+    assert!((2..=4).contains(&pulls), "{pulls}");
+    assert!(free as f32 * STEP > 25.0, "on his feet for {} of 40 s", free as f32 * STEP);
+}
+
+/// Anything at all pressed in a place with walls, steps, a beam and edges.
+#[test]
+fn no_mess_of_buttons_gets_anybody_stuck() {
+    let (mut pulls, mut most) = (0, 0.0f32);
+    for seed in 0..24u32 {
+        let cast: Vec<_> = (0..6).map(|k| (LIGHT[((seed + k) % 8) as usize], 7.0 * (k as f32 * 1.05).sin(), 7.0 * (k as f32 * 1.05).cos())).collect();
+        let mut r = facing(&cast);
+        r.ph = walls(&[
+            (vec3(0.0, -1.0, 0.0), vec3(12.0, 1.0, 9.0)), (vec3(3.0, 1.0, 3.5), vec3(0.3, 1.0, 1.6)), (vec3(-4.0, 0.2, 4.0), vec3(2.0, 0.2, 2.0)),
+            (vec3(0.0, 2.0, -4.0), vec3(3.0, 0.3, 0.3)), (vec3(-5.0, 1.2, -6.0), vec3(3.0, 1.2, 2.0)),
+        ]);
+        let mut dice = seed.wrapping_mul(2_654_435_761) | 1;
+        let (mut haul, mut before) = (0.0f32, vec![false; cast.len()]);
+        for n in 0..1500 {
+            dice ^= dice << 13;
+            dice ^= dice >> 17;
+            dice ^= dice << 5;
+            let tap = |k: u32, one_in: u32| if (dice >> k) % one_in == 0 { TAP } else { UP };
+            let i = Input {
+                mv: if dice & 3 == 0 { Vec2::ZERO } else { Vec2::from_angle((n / 30 + seed) as f32) },
+                grapple: if r.c.prey().is_some() && dice & 3 == 0 { TAP } else { tap(3, 40) },
+                melee: tap(5, 25), kick: tap(7, 25), guard: tap(9, 60), dodge: tap(11, 90), jump: tap(13, 150), slide: tap(15, 150), crouch: tap(17, 200), heal: tap(19, 200),
+                ..NOTHING
+            };
+            (r.p.hp, r.p.agility.stamina) = (1.0, 1.0);
+            r.e.guardians.iter_mut().filter(|g| g.awake()).for_each(|g| g.hp = g.hp.max(60.0));
+            pulls += bites(&r.spar(&i));
+            haul = if r.p.state == MoveState::Haul { haul + STEP } else { 0.0 };
+            most = most.max(haul);
+            assert!(haul < 0.8, "{seed} {n}: she stands there with the rope");
+            assert!(r.c.reeling() || r.e.guardians.iter().filter(|g| g.dragged()).count() <= 1, "{seed} {n}");
+            for (g, was) in r.e.guardians.iter().zip(&mut before) {
+                assert!(g.pos.is_finite());
+                // Nobody is inside of a wall while he flies to her.
+                if g.dragged() && *was {
+                    let c = g.center();
+                    assert!(r.ph.sphere_cast(c, Vec3::Y, 0.05, 0.02).is_none(), "{seed} {n}: {:?} in a wall at {c}", g.kind);
+                }
+                *was = g.dragged();
+            }
+            if r.p.pos.y < -2.0 { r.p.respawn(Vec3::Y * 0.05, 0.0) }
+        }
+    }
+    println!("{pulls} pulls, {most} s at the rope at most");
+    assert!(pulls >= 24, "{pulls}");
+}

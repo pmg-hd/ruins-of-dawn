@@ -230,9 +230,7 @@ impl Combat {
     /// Feet apart, both hands on the rope. Only on the ground, and not in the middle of something else.
     pub(super) fn take_stand(&self, p: &mut Player, ph: &Physics, combo: u8) -> bool {
         let ready = matches!(p.state, MoveState::Ground | MoveState::Land | MoveState::Guard | MoveState::Cover | MoveState::Melee | MoveState::Haul) && p.on_ground() && p.hands_free();
-        if !ready || p.crouching && !ph.capsule_free(p.pos, crate::player::RADIUS * 0.9, crate::player::HEIGHT) {
-            return false;
-        }
+        if !ready || !can_stand(p, ph) { return false }
         p.crouching = false;
         p.state = MoveState::Haul;
         p.anim.combo = combo;
@@ -247,4 +245,9 @@ impl Combat {
         r.braced = false;
         r.go(Part::Return);
     }
+}
+
+/// Nothing above her is in the way of getting up.
+pub(super) fn can_stand(p: &Player, ph: &Physics) -> bool {
+    !p.crouching || ph.capsule_free(p.pos, crate::player::RADIUS * 0.9, crate::player::HEIGHT)
 }
