@@ -51,7 +51,8 @@ Besides walking, jumping and using things, a route can fight, aim and wait for t
 | `mark n Flag` | looks at the mark that sets the flag and answers it with a shot, the hook or the lamp, in at most n ticks |
 | `wait n lull` | waits until a gust has just passed |
 | `wait n lamp` | switches her lamp and waits |
-| `fight n Flag` | fights until the flag is set, `boss` and `horde` choose the tactics |
+| `fight n Flag` | fights until the flag is set. `boss` and `horde` choose the tactics, `parry` turns blows aside and `circle` keeps moving around the place where the fight began |
+| `fight n rout` | fights until nobody is after her and nobody else is in sight, for at most n ticks |
 
 `WARP="18:Astrolabe,GaleVane"` with `ROUTE=file` starts a trial of a part at a checkpoint with those flags. `WARP="18:all"` gives every flag. Use it while building and always finish with the whole route.
 

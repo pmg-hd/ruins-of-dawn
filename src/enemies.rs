@@ -12,6 +12,7 @@ mod nest;
 pub(crate) use nest::Pocket;
 pub mod models;
 mod pack;
+mod path;
 pub mod pillar;
 pub mod ragdoll;
 pub mod raiders;
@@ -20,6 +21,8 @@ pub mod sculpt;
 pub mod senses;
 pub mod simurgh;
 pub mod steer;
+pub(crate) mod vermin;
+mod wits;
 
 use crate::{
     gpu::Gpu,
@@ -36,11 +39,19 @@ use raiders::Crew;
 use senses::Noise;
 use simurgh::Simurgh;
 
-/// At most this many guardians attack at the same time.
+/// At most this many guardians attack at the same time, and one more in a crowd of `CROWD`.
 pub const MAX_ATTACKERS: usize = 2;
+const CROWD: usize = 6;
+/// Seconds between two pots, whoever throws them, and what sets their marker apart from the one of their owner's blows.
+const POT_GAP: f32 = 4.5;
+const POT: u32 = 8;
 const ATTACK_GAP: f32 = 0.5;
+/// Seconds without a new attack after one that got her.
+const MERCY: f32 = 1.3;
 /// How far the alarm of a guardian reaches others on watch.
 const CALL: f32 = 12.0;
+/// How far somebody sees that the others of its group are fighting.
+const HELP: f32 = 26.0;
 /// Ids leave room for the weak points of each body.
 const ID_STEP: u32 = 16;
 
@@ -49,18 +60,26 @@ const ID_STEP: u32 = 16;
 pub struct Tokens {
     holders: Vec<u32>,
     gap: f32,
+    pots: f32,
+    spare: usize,
 }
 impl Tokens {
     pub fn take(&mut self, id: u32) -> bool {
         if self.holds(id) {
             return true;
         }
-        if self.gap > 0.0 || self.holders.len() >= MAX_ATTACKERS {
+        if self.gap > 0.0 || self.holders.len() >= MAX_ATTACKERS + self.spare {
             return false;
         }
         self.gap = ATTACK_GAP;
         self.holders.push(id);
         true
+    }
+    pub fn may_throw(&self) -> bool {
+        self.pots <= 0.0
+    }
+    pub fn thrown(&mut self) {
+        self.pots = POT_GAP;
     }
     /// Does not wait for its turn; the others wait for this one.
     pub fn insist(&mut self, id: u32) {
@@ -90,6 +109,11 @@ pub struct Field<'a> {
     pub cover: f32,
     pub noises: &'a [Noise],
     pub ph: &'a Physics,
+    /// Seconds that she has kept to the same spot, and whether she is down behind something right now.
+    pub dug_in: f32,
+    pub tucked: bool,
+    /// Searches for a way that are still free in this step.
+    pub paths: u32,
     /// Boss arena: centre and radius.
     pub arena: Option<(Vec3, f32)>,
     pub ev: &'a mut Vec<Event>,
@@ -174,6 +198,11 @@ pub struct Enemies {
     /// She has the blunderbuss: whoever falls may leave loads for it.
     pub loads: bool,
     cover: f32,
+    /// See `Player::tucked`.
+    pub tucked: bool,
+    /// Where she stopped, and for how long she has been around there.
+    spot: (Vec3, f32),
+    spider: Option<vermin::Body>,
     /// No tall grass around her: nothing to explain about hiding in it.
     bare: bool,
     checkpoint: u32,
@@ -192,6 +221,9 @@ impl Enemies {
         self.crew.enlist(gpu, r, spawns);
         if spawns.iter().any(|s| s.kind == SpawnKind::Captain) {
             self.nest.load(gpu, r, false);
+        }
+        if self.spider.is_none() && spawns.iter().any(|s| s.kind == SpawnKind::Spider) {
+            self.spider = Some(vermin::Body::new(gpu, r));
         }
         let any = |k: SpawnKind| spawns.iter().any(|s| s.kind == k);
         self.beasts.load(gpu, r, any(SpawnKind::Jaguar), any(SpawnKind::Cub), any(SpawnKind::Warrior));
@@ -241,6 +273,9 @@ impl Enemies {
         self.time += dt;
         self.near_miss = false;
         self.tokens.gap -= dt;
+        self.tokens.pots -= dt;
+        self.tokens.spare = usize::from(self.guardians.iter().filter(|g| g.hunting()).count() >= CROWD);
+        self.spot = if steer::flat(player - self.spot.0).length() < 2.6 && (player.y - self.spot.0.y).abs() < 1.5 { (self.spot.0, self.spot.1 + dt) } else { (player, 0.0) };
         // A jump of several metres in one step is a teleport, not a velocity.
         let moved = player - self.player;
         let player_vel = if moved.length() < 1.0 { moved / dt } else { Vec3::ZERO };
@@ -248,7 +283,7 @@ impl Enemies {
         let inbox = self.read_events(ev);
 
         let mut f = Field {
-            dt, player, player_vel, crouching: self.crouching, cover: self.cover, noises: &inbox.noises, ph, arena, ev, near_miss: &mut self.near_miss,
+            dt, player, player_vel, crouching: self.crouching, cover: self.cover, dug_in: self.spot.1, tucked: self.tucked, paths: 1, noises: &inbox.noises, ph, arena, ev, near_miss: &mut self.near_miss,
             hints: &mut self.hints,
         };
         for zone in inbox.zones {
@@ -279,6 +314,7 @@ impl Enemies {
             self.guardians.iter_mut().filter(|g| g.awake()).for_each(|g| g.lose_heart(&mut self.tokens, &mut self.hazards));
         }
         pack::surround(&mut self.guardians, player);
+        wits::lines_of_fire(&mut self.guardians, player);
         let crowd = crowding(&self.guardians);
         for (g, push) in self.guardians.iter_mut().zip(crowd) {
             g.update(&mut f, push, &mut self.tokens, &mut self.hazards);
@@ -309,6 +345,10 @@ impl Enemies {
             }
         }
         self.hazards.update(&mut f);
+        // Whoever was hit gets a moment to find her feet before the next one comes in.
+        if f.ev.iter().any(|e| matches!(e, Event::HurtPlayer { .. })) {
+            self.tokens.gap = self.tokens.gap.max(MERCY);
+        }
         self.drops.retain_mut(|d| d.advance(&mut f));
         self.close_encounters();
         self.reward(dt, ev);
@@ -341,7 +381,7 @@ impl Enemies {
                 kind => {
                     let watch = self.watches.iter().find(|(i, _)| *i == k).map(|(_, w)| *w);
                     let mut g = Guardian::new(id, kind, s.zone, s.pos, s.yaw);
-                    g.watch = watch;
+                    if let Some(w) = watch { g.post(w) }
                     self.guardians.push(g);
                 }
             }
@@ -371,7 +411,13 @@ impl Enemies {
     }
 
     fn close_encounters(&mut self) {
-        for e in self.encounters.iter_mut().filter(|e| e.active && e.cleared.is_none()) {
+        for e in self.encounters.iter_mut().filter(|e| e.cleared.is_none()) {
+            // Guards stand there before their zone is called, and can be dealt with from afar.
+            let mut posted = self.guardians.iter().filter(|g| g.zone == e.zone).peekable();
+            let early = posted.peek().is_some() && posted.all(|g| g.watch.is_some() && !g.exposed());
+            if !e.active && !early {
+                continue;
+            }
             let standing = self.guardians.iter().any(|g| g.zone == e.zone && g.awake());
             let boss = self.boss.as_ref().is_some_and(|b| b.zone == e.zone && b.awake()) || self.bird.as_ref().is_some_and(|b| b.zone == e.zone && b.awake())
                 || self.jaguar.as_ref().is_some_and(|b| b.zone == e.zone && b.awake());
@@ -388,7 +434,7 @@ impl Enemies {
             let Event::EnemyDied(id) = e else { continue };
             let Some(g) = self.guardians.iter().find(|g| g.id == *id && matches!(g.mode, guardian::Mode::Dying | guardian::Mode::Flee) && g.t < dt * 1.5) else { continue };
             let last = !self.guardians.iter().any(|o| o.zone == g.zone && o.awake());
-            if matches!(g.kind, SpawnKind::Hound | SpawnKind::Cub) && !last {
+            if matches!(g.kind, SpawnKind::Hound | SpawnKind::Cub | SpawnKind::Spider) && !last {
                 continue;
             }
             if g.kind == SpawnKind::Captain && !self.loads {
@@ -410,7 +456,7 @@ impl Enemies {
     /// an archer or the Colossus would teach the wrong response.
     pub fn closing_in(&self, player: Vec3, ph: &Physics) -> bool {
         self.guardians.iter().any(|g| g.hunting() && g.exposed()
-            && matches!(g.kind, SpawnKind::Sentinel | SpawnKind::Thug | SpawnKind::Hound | SpawnKind::Captain | SpawnKind::Cub | SpawnKind::Warrior)
+            && matches!(g.kind, SpawnKind::Sentinel | SpawnKind::Thug | SpawnKind::Hound | SpawnKind::Captain | SpawnKind::Cub | SpawnKind::Warrior | SpawnKind::Stalker | SpawnKind::Spider)
             && g.pos.distance_squared(player) < 5.5 * 5.5 && (g.pos.y - player.y).abs() < 1.5
             && g.clear_swing(ph, player))
             || self.jaguar.as_ref().is_some_and(|b| b.mode == jaguar::Mode::Stalk)
@@ -537,7 +583,7 @@ impl Enemies {
             || self.jaguar.as_ref().and_then(Jaguar::anchor).is_some();
         let buckler = if giant { None } else { self.buckler().map(|g| g.id) };
         let mut f = Field {
-            dt: 0.0, player, player_vel, crouching: false, cover: 0.0, noises: &[], ph, arena: None, ev, near_miss: &mut self.near_miss,
+            dt: 0.0, player, player_vel, crouching: false, cover: 0.0, dug_in: 0.0, tucked: false, paths: 0, noises: &[], ph, arena: None, ev, near_miss: &mut self.near_miss,
             hints: &mut self.hints,
         };
         self.boss.iter_mut().for_each(|b| b.yank(&mut f));
@@ -624,6 +670,11 @@ fn pass_the_alarm(all: &mut [Guardian], her: Vec3, dt: f32) {
         let from = all[k].pos;
         if all[k].raised_alarm(dt) {
             all.iter_mut().filter(|o| o.unaware() && o.awake() && o.pos.distance(from) < CALL).for_each(|o| o.senses.hear(her, 1.0));
+        }
+        // Who was called to a fight does not walk up and down while the others are in the middle of it.
+        if all[k].hunting() {
+            let zone = all[k].zone;
+            all.iter_mut().filter(|o| o.zone == zone && o.pos.distance(from) < HELP).for_each(|o| o.join(her));
         }
     }
 }

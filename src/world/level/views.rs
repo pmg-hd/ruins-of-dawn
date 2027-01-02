@@ -3,6 +3,7 @@
 //!     VIEWS="name:eye>target;name:eye>target>where_kaia_stands;..." VIEWS_OUT=dir cargo test views -- --ignored
 //!
 //! Every place is `x,y,z`. `name:cp3` stands at checkpoint 3 with the camera of the game instead. `VIEWS_BIG=1` renders at 1080p and
+//! `VIEWS_NEST=1` puts the small animals of the level into their dens.
 //! `VIEWS_INK=off,full` every picture once for each strength of the contours.
 use crate::{
     audio::Audio,
@@ -66,6 +67,20 @@ fn views() {
     if std::env::var("VIEWS_DONE").is_ok() {
         use crate::world::level::build::Flag;
         g.world.state.flags.extend(Flag::ALL.into_iter().filter(|f| f.outlives_a_fall() || *f == Flag::RelicTaken));
+    }
+    if std::env::var_os("VIEWS_NEST").is_some() {
+        use crate::{chapter::Chapter::*, enemies::Pocket};
+        let pocket = match crate::chapter::tested() {
+            Keep => Some(Pocket::cloister()),
+            Lagoon => Some(Pocket::baths()),
+            Orrery => Some(Pocket::fold()),
+            Basalt => Some(Pocket::coast()),
+            Mine => Some(Pocket::mine()),
+            Roots => Some(Pocket::nursery()),
+            Necropolis => Some(Pocket::dunes(0)),
+            _ => None,
+        };
+        g.enemies.restore_pocket(pocket);
     }
     // `VIEWS_TIME` is the hour of the level, which decides the weather, and `VIEWS_LAMP` turns her flashlight on.
     if let Some(t) = std::env::var("VIEWS_TIME").ok().and_then(|t| t.parse().ok()) {

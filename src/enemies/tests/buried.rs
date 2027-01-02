@@ -277,7 +277,7 @@ fn a_group_comes_from_all_sides_and_in_turns() {
         widest = widest.min(gap);
     }
     assert!(widest < 2.3, "nobody gets around her: a gap of {widest:.1} radians stays open");
-    assert!(b.most_attackers == 2 && b.hurts() >= 3, "{} at once, {} blows", b.most_attackers, b.hurts());
+    assert!(b.most_attackers == MAX_ATTACKERS + 1 && b.hurts() >= 3, "{} at once, {} blows", b.most_attackers, b.hurts());
 }
 
 #[test]

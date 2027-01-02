@@ -57,6 +57,8 @@ pub(super) struct Ring {
     audio: Audio,
     held: Input,
     pub tick: usize,
+    /// Who plays instead of the hunter.
+    pub driver: Option<fn(&Game, usize) -> hunter::Orders>,
 }
 impl Ring {
     pub fn new(level: Level, size: (u32, u32), q: Quality) -> Self {
@@ -64,7 +66,7 @@ impl Ring {
         let mut r = Renderer::new(&gpu, q);
         let mut g = Game::with_level(&gpu, &mut r, level);
         g.ui.screen = Screen::Play;
-        Self { gpu, r, g, audio: Audio::new(None), held: Input::default(), tick: 0 }
+        Self { gpu, r, g, audio: Audio::new(None), held: Input::default(), tick: 0, driver: None }
     }
     /// One step with the buttons that the orders ask for.
     pub fn play(&mut self, o: hunter::Orders) {
@@ -101,7 +103,7 @@ impl Ring {
     pub fn fight(&mut self, skill: Skill, limit: f32, mut each: impl FnMut(&mut Self), done: impl Fn(&Game) -> bool) -> Option<f32> {
         let from = self.tick;
         for _ in 0..(limit / STEP) as usize {
-            let o = hunter::hunt(&self.g, self.tick, skill).unwrap_or_else(|| hunter::Orders {
+            let o = self.driver.map(|d| d(&self.g, self.tick)).or_else(|| hunter::hunt(&self.g, self.tick, skill)).unwrap_or_else(|| hunter::Orders {
                 wish: if self.g.player.pos.z < -11.0 { Vec3::Z } else { Vec3::ZERO },
                 // She watches it go.
                 sight: self.g.enemies.jaguar.as_ref().and_then(|b| b.spirit.as_ref()).map(|s| s.pos + Vec3::Y * 0.8),
@@ -187,6 +189,87 @@ fn a_mixed_company_is_beaten_and_takes_its_turns() {
     assert!(t.unwrap() > 12.0, "a crowd that falls in {t:?} s is no crowd");
 }
 
+/// A yard with low and tall cover, and three waves of everybody who is made of stone.
+fn yard() -> Level {
+    use SpawnKind::*;
+    let mut b = Builder::default();
+    b.level.chapter = Chapter::Roots;
+    let mut floor = Buf::default();
+    floor.lathe(Frame3::at(Vec3::ZERO), &[(RADIUS, -1.5), (RADIUS, 0.0), (0.0, 0.0)], 48, false);
+    b.mesh_hull(&floor, Surface::Stone);
+    b.buf(Mat::PavingDeep, Vec3::ZERO).append(&floor, Mat4::IDENTITY);
+    for k in 0..40 {
+        let a = k as f32 / 40.0 * TAU;
+        let d = yaw_dir(a);
+        b.solid_at(Mat::StoneDeep, Frame3::yaw(d * (RADIUS + 0.7) + Vec3::Y * 3.0, a), vec3(1.42, 3.4, 0.8));
+    }
+    for (x, z, yaw, long, tall) in [(-5.0, -5.0, 0.2, 3.4, false), (5.0, -4.0, -0.3, 3.0, false), (0.0, 2.0, 0.0, 2.6, true), (-7.0, 4.0, 0.9, 3.0, false), (7.0, 5.0, -0.8, 2.6, true)] {
+        b.ruined_cover(Mat::StoneDeep, vec3(x, 0.0, z), yaw, long, tall, (x * 3.0 + z) as i32);
+    }
+    for (x, z, tall) in [(1.0, 8.5, false), (-3.0, -0.5, false), (10.0, 0.0, true)] {
+        b.rock_cover(vec3(x, 0.0, z), 0.3, 2.6, tall, (x + z) as i32);
+    }
+    b.checkpoint(vec3(0.0, 0.0, -13.5), 0.0);
+    b.level.boss = (Vec3::ZERO, RADIUS);
+    let at = |x: f32, z: f32| vec3(x, 0.0, z);
+    for x in [-8.0, 8.0] { b.item(Pickup::Medkit, vec3(x, 0.55, 0.0)) }
+    b.horde(Aabb::new(vec3(-16.0, -1.0, -12.5), vec3(16.0, 6.0, 16.0)), &[
+        (1, &[(Sentinel, at(-4.0, 6.0)), (Sentinel, at(4.0, 7.0)), (Archer, at(0.0, 12.0)), (Stalker, at(9.0, 8.0))]),
+        (2, &[(Warrior, at(-3.0, 9.0)), (Warrior, at(3.0, 9.0)), (Stalker, at(-10.0, 4.0)), (Archer, at(8.0, 11.0))]),
+        (3, &[(Brute, at(0.0, 10.0)), (Stalker, at(-9.0, 6.0)), (Spider, at(8.0, 2.0)), (Spider, at(-8.0, 9.0)), (Archer, at(-5.0, 12.0))]),
+    ], None, WON);
+    b.finish()
+}
+/// Keeps moving, turns aside what comes, kicks who is open and shoots the rest: no more than what the game teaches.
+fn brawl(g: &Game, tick: usize) -> hunter::Orders {
+    let p = &g.player;
+    let mut o = hunter::Orders { guard: g.enemies.incoming(&g.ph).is_some_and(|(_, left)| left < crate::player::PARRY * 0.75), ..Default::default() };
+    let out = p.pos.with_y(0.0);
+    o.wish = (Vec3::Y.cross(out.normalize_or(Vec3::X)) - out.normalize_or_zero() * (out.length() - 8.0) * 0.4).normalize_or_zero();
+    for m in &g.enemies.hazards.markers {
+        let d = (p.pos - m.center).with_y(0.0);
+        if d.length() < m.radius + 0.7 { o.wish = d.normalize_or(Vec3::X) }
+    }
+    // Aside when a shot is about to leave, or a blow comes that she is late for.
+    let arrow = g.enemies.guardians.iter().any(|k| k.drawing().is_some_and(|left| left < 0.12)) || g.enemies.hazards.bolts.iter().any(|b| b.pos.distance(p.chest()) < 3.5);
+    o.dodge = arrow && !o.guard && tick.is_multiple_of(4);
+    let sees = |t: &Target| { let d = t.pos - p.chest(); g.ph.ray(p.chest(), d, d.length() - 0.2).is_none() };
+    let foe = g.enemies.targets().into_iter().filter(sees).min_by(|a, b| a.pos.distance_squared(p.pos).total_cmp(&b.pos.distance_squared(p.pos)));
+    if let Some(t) = foe {
+        let to = (t.pos - p.pos).with_y(0.0);
+        o.sight = Some(t.pos);
+        let strong = g.combat.can_burst(p.state) || g.combat.counter > 0.0;
+        o.melee = !o.guard && tick.is_multiple_of(8) && (to.length() < 2.2 || strong);
+        o.fire = !o.guard && !o.melee;
+    } else if p.pos.z < -11.0 {
+        o.wish = Vec3::Z;
+    }
+    o
+}
+
+#[test]
+fn three_waves_between_walls_are_a_long_fight_that_can_be_won() {
+    let mut ring = Ring::new(yard(), (64, 64), Quality::Lowest);
+    let (mut least, mut ducked, mut most, mut pots) = (1.0f32, 0, 0, 0);
+    while !ring.g.world.achieved(WON) && ring.g.player.hp > 0.0 && ring.tick < (240.0 / STEP) as usize {
+        let o = brawl(&ring.g, ring.tick);
+        let hp = ring.g.player.hp;
+        ring.play(o);
+        if ring.g.player.hp < hp - 0.001 {
+            let near: Vec<_> = ring.g.enemies.guardians.iter().filter(|k| matches!(k.mode, crate::enemies::guardian::Mode::Strike)).map(|k| (k.kind, k.attack)).collect();
+            println!("{:5.1} s: {hp:.2} to {:.2}, {near:?}, {:?}", ring.tick as f32 * STEP, ring.g.player.hp, ring.g.player.state);
+        }
+        least = least.min(ring.g.player.hp);
+        ducked += ring.g.enemies.guardians.iter().filter(|k| k.ducking()).count();
+        most = most.max(ring.g.enemies.alive());
+        pots = pots.max(ring.g.enemies.hazards.pots.len());
+    }
+    let t = ring.tick as f32 * STEP;
+    println!("yard: {t:.0} s, least hp {least:.2}, {most} at once, {ducked} steps behind cover, {pots} pots, {:?}", ring.g.stats);
+    assert!(ring.g.world.achieved(WON), "after {t:.0} s with {:.2} left", ring.g.player.hp);
+    assert!(t > 40.0 && most >= 5 && ducked > 30, "{t:.0} s, {most} at once, {ducked}");
+}
+
 /// Pictures of a whole fight: `RING=folder cargo test --lib game::ring::film -- --ignored`. `RING_EVERY` is the time between two.
 #[test]
 #[ignore = "writes pictures"]
@@ -200,11 +283,14 @@ fn film() {
             use SpawnKind::{Cub, Warrior};
             arena(&[(Warrior, vec3(-3.0, 0.0, 4.0)), (Warrior, vec3(3.0, 0.0, 4.5)), (Warrior, vec3(0.0, 0.0, 8.0)), (Cub, vec3(6.0, 0.0, 2.0)), (Cub, vec3(-6.0, 0.0, 2.0)), (Cub, vec3(0.0, 0.0, 3.0))], 4)
         }
+        Ok("yard") => yard(),
         _ => jaguar(),
     };
+    let crowd = std::env::var("RING_CAST").as_deref() == Ok("yard");
     let skill = Skill { hook: std::env::var_os("PILLARS").is_none(), ..Skill::ALL };
     let mut ring = Ring::new(level, (1280, 720), if low { Quality::Lowest } else { Quality::High });
     ring.r.measure = true;
+    if crowd { ring.driver = Some(brawl) }
     let tex = ring.gpu.offscreen();
     let mut n = 0;
     ring.fight(skill, 200.0, |r| {

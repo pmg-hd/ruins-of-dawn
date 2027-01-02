@@ -6,7 +6,7 @@ go 10.9 7.5
 go 11 12
 face 40 11 28
 shot board
-fight 220
+fight 900 rout
 go 11 16.83
 check QuayBird
 shot heron
@@ -22,11 +22,11 @@ branch 0123
 jump 11 23.6
 go 11 36
 shot customs
-fight 300
+fight 900 rout
 go 9 43
-fight 380
+fight 950 rout
 go 0 47
-fight 300
+fight 900 rout
 go -10 49
 face 28 -15 57
 shot mural
@@ -78,7 +78,7 @@ wait 90
 jump -103 -15
 go -104 -6
 branch 0123
-fight 490 clear
+fight 1225 rout
 go -111 -6
 go -111 -28
 go -82 -28
@@ -125,9 +125,9 @@ go -52 20
 face 40 -85 20
 shot dyers
 go -67 20
-fight 440 clear
+fight 1100 rout
 go -86.8 20
-fight 460 clear
+fight 1150 rout
 go -86.8 42
 go -92 42
 branch 03
@@ -257,7 +257,7 @@ go -31 47.1
 face 45 -29 46
 wait 100
 shot pocket
-fight 530
+fight 1325 rout
 go -35.5 50
 go -40.9 51
 branch 0123
@@ -330,9 +330,9 @@ shot peal
 go 3.9 72
 go 3.9 52
 go 0 52
-fight 340
+fight 900 rout
 go 0 70
-fight 180
+fight 900 rout
 go 0 86
 shot nave
 # F. Swim the two vaults, climb the old belfry and open the short lane.
@@ -351,9 +351,9 @@ wait 80
 jump 26 111
 go 26 114
 go 36 114
-fight 450 clear
+fight 1125 rout
 go 52 114
-fight 460 clear
+fight 1150 rout
 go 37.94 114
 face 49 37.94 104
 shot reedgate
@@ -417,11 +417,11 @@ branch 03
 quiet end
 branch 0123
 go 65.44 106.62
-fight 440 clear
+fight 1100 rout
 go 65.44 114
-fight 400 clear
+fight 1000 rout
 go 73.8 114
-fight 314 clear
+fight 900 rout
 go 73.8 108.91
 go 73.8 110.2
 face 53 73.8 117
@@ -532,9 +532,9 @@ go -52 113.7
 go -52 99
 face 42 -100 99
 shot foundry
-fight 500 clear
+fight 1250 rout
 go -65 99
-fight 460 clear
+fight 1150 rout
 go -54 99
 go -54 87
 go -56.3 87
@@ -556,7 +556,7 @@ shot hook
 branch 3
 # Before dropping to the cooling bed, clear the gunner from above.
 # The guard on the near side can have shielded him from the entrance.
-fight 360 clear
+fight 900 rout
 go -86.49 101.45
 wait 30
 landed 4.7
@@ -650,10 +650,10 @@ go 0 125
 face 35 0 140
 shot arsenal
 go 0 132
-fight 460
+fight 1150 rout
 go 0 140.2
 shot wharf
-fight 650
+fight 1625 rout
 shot captain
 fight 4950 boss
 check ShipReady
@@ -748,7 +748,7 @@ go 21 53
 go 28.8 53
 # A hit can interrupt the climb. Allow up to 1,240 ticks, ending
 # after half a second on the ground with no visible threat within 6 m.
-fight 1240 clear
+fight 3100 rout
 go 29.5 47.7
 jump 27.8 47.7
 jump 26.5 47.7

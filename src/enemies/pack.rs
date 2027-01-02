@@ -33,22 +33,33 @@ const SIDES: [f32; 2] = [1.0, -1.0];
 pub fn pack(kind: SpawnKind) -> bool {
     matches!(kind, SpawnKind::Cub | SpawnKind::Warrior)
 }
+/// Whoever fights hand to hand, and spreads out with the others.
+fn melee(kind: SpawnKind) -> bool {
+    pack(kind) || matches!(kind, SpawnKind::Sentinel | SpawnKind::Thug | SpawnKind::Stalker | SpawnKind::Spider)
+}
 
 // ---------- Places around her ----------
 
 /// Distance at which each kind waits for its turn.
 pub fn ring(kind: SpawnKind) -> f32 {
-    if kind == SpawnKind::Cub { 4.6 } else { 4.1 }
+    match kind {
+        SpawnKind::Cub => 4.6,
+        SpawnKind::Warrior => 4.1,
+        SpawnKind::Stalker => 6.2,
+        SpawnKind::Spider => 4.4,
+        _ => 4.8,
+    }
 }
 
 /// Gives everybody in the group a direction to come from, as seen from her: evenly spread, and so that nobody has to cross over. The
 /// first one of them stays where it is and the circle turns with it.
 pub fn surround(all: &mut [Guardian], her: Vec3) {
     let mut band: Vec<(f32, usize)> = all.iter().enumerate()
-        .filter(|(_, g)| pack(g.kind) && g.hunting() && flat(g.pos - her).length() < 16.0)
+        .filter(|(_, g)| melee(g.kind) && g.hunting() && flat(g.pos - her).length() < 16.0)
         .map(|(k, g)| (dir_yaw(g.pos - her).rem_euclid(TAU), k)).collect();
+    all.iter_mut().filter(|g| !pack(g.kind)).for_each(|g| g.side_of_her = None);
     let count = band.len();
-    if count == 0 {
+    if count == 0 || count == 1 && !pack(all[band[0].1].kind) {
         return;
     }
     let lead = band.iter().min_by_key(|(_, k)| all[*k].id).map_or(0.0, |(a, _)| *a);
@@ -65,7 +76,12 @@ impl Guardian {
         let to = flat(her - self.pos);
         let (dist, dir) = (to.length(), to.normalize_or(yaw_dir(self.yaw)));
         let ring = ring(self.kind);
-        let pace = if self.kind == SpawnKind::Cub { 3.4 } else { 1.7 };
+        let pace = match self.kind {
+            SpawnKind::Cub | SpawnKind::Stalker => 3.4,
+            SpawnKind::Spider => 2.8,
+            SpawnKind::Warrior => 1.7,
+            _ => 2.3,
+        };
         let Some(goal) = self.side_of_her else { return dir * (dist - ring).clamp(-2.0, speed) + Vec3::Y.cross(dir) * self.strafe * 1.3 };
         let gap = angle_diff(dir_yaw(-dir), goal);
         let around = Vec3::Y.cross(-dir) * (gap * 2.2).clamp(-1.0, 1.0);

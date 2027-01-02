@@ -81,6 +81,8 @@ const Y: Vec3 = Vec3::Y;
 enum Phase {
     #[default]
     Rest,
+    /// Has noticed her: trembles and can be heard, but stays where it is.
+    Stir,
     Approach,
     Warn,
     Strike,
@@ -100,6 +102,11 @@ struct Animal {
     misses: u8,
     touched: bool,
     velocity: Vec3,
+    /// What it has taken so far.
+    hurt: f32,
+    flash: f32,
+    /// Where it waits, once the roof over it has been felt out.
+    perch: Option<Vec3>,
 }
 
 impl Animal {
@@ -134,6 +141,7 @@ fn shelter(p: Vec3) -> bool {
 }
 
 impl Group {
+    fn hp(self) -> f32 { match self { Group::Rats | Group::SumpRats | Group::ShellRats => 30., Group::Bats | Group::DomeBats => 20., _ if self.spider() => 80., _ => 60. } }
     fn count(self) -> usize { match self {Group::Spider | Group::ShoreSkitter=>1,Group::SumpRats=>3,_=>2} }
     fn floor(self) -> f32 { match self {Group::Reeds=>32.,Group::SpoilTip=>34.,Group::SumpRats=>6., Group::ShoreSkitter=>9., Group::HammerBeetles=>38., Group::FoldBeetles | Group::DomeBats => crate::world::level::orrery::nest(self == Group::DomeBats).y, Group::Overflow=>17., Group::Cloister=>24.,Group::ShellRats=>3.,_=>0.} }
     fn spider(self) -> bool { matches!(self, Group::Spider | Group::Reeds | Group::Cloister | Group::ShoreSkitter | Group::Overflow) }
@@ -194,8 +202,9 @@ impl Nest {
     pub fn targets(&self, out: &mut Vec<Target>) {
         let Some(s) = self.state else { return };
         for (i, a) in self.pair.iter().enumerate() {
-            if !matches!(a.phase, Phase::Rest | Phase::Retreat) && s.fallen & (1 << i) == 0 {
-                out.push(Target { id: FIRST + i as u32, pos: a.at, radius: 0.31, hp: 1., boss: false });
+            // What can be seen can be shot at, even before it moves.
+            if i < s.group.count() && (a.phase != Phase::Rest || self.ready > 0. && s.retired & (1 << i) == 0) && a.phase != Phase::Retreat && s.fallen & (1 << i) == 0 {
+                out.push(Target { id: FIRST + i as u32, pos: a.at, radius: 0.31, hp: 1. - a.hurt / s.group.hp(), boss: false });
             }
         }
     }
@@ -222,6 +231,20 @@ impl Nest {
             }
         }
         let Some(s) = &mut self.state else { return };
+        // They are where they live long before she gets there.
+        for (i, a) in self.pair.iter_mut().enumerate().filter(|(_, a)| a.perch.is_none()) {
+            let mut at = s.group.den(i);
+            if s.group == Group::Cloister {
+                // The grass of the cloister would hide them: one sits in the web between the pillars, the other on the paving under it.
+                at = [vec3(-77.4, 28., -10.5), vec3(-76.4, 24.23, -9.4)][i.min(1)];
+            } else if s.group.spider() {
+                // A thread needs a roof to hang from. Without one it waits on the floor, where she can see it too.
+                at.y = s.group.floor() + 0.23;
+                let roof = ph.ray(at + Y * 0.9, Y, 8.).map(|h| h.t + 0.9);
+                at.y += roof.filter(|h| *h > 2.6).map_or(0., |h| h - 0.75);
+            }
+            (a.at, a.perch) = (at, Some(at));
+        }
         let bat = matches!(s.group, Group::Bats | Group::DomeBats);
         if s.group == Group::Quiet || ((s.fallen | s.retired) & 7).count_ones() >= s.group.count() as u32 && self.pair.iter().all(|a| a.phase == Phase::Rest) {
             return;
@@ -236,20 +259,18 @@ impl Nest {
         self.cooldown -= dt;
         let mut hit = 0;
         let mut impact = [Vec3::ZERO; 3];
+        let mut wound = [0.; 3];
         ev.retain(|e| {
-            if let Event::HitEnemy { id, dir, .. } = *e
+            if let Event::HitEnemy { id, dir, amount, .. } = *e
                 && (FIRST..FIRST + s.group.count() as u32).contains(&id)
             {
                 hit |= 1 << (id - FIRST);
                 impact[(id - FIRST) as usize] = dir;
+                wound[(id - FIRST) as usize] += amount;
                 return false;
             }
             true
         });
-        if hit != 0 {
-            self.active = None;
-            self.cooldown = 1.35;
-        }
         for (i, a) in self.pair.iter_mut().enumerate() {
             if i >= s.group.count() { continue }
             let bit = 1 << i;
@@ -265,7 +286,29 @@ impl Nest {
                 }
                 continue;
             }
-            if hit & bit != 0 && !matches!(a.phase, Phase::Rest | Phase::Retreat) {
+            a.flash = (a.flash - dt * 9.).max(0.);
+            if hit & bit != 0 && a.phase != Phase::Retreat && a.hurt + wound[i] < s.group.hp() {
+                a.hurt += wound[i];
+                a.flash = 1.;
+                ev.push(Event::Burst(Burst::Impact, a.at, -impact[i]));
+                // Loses its footing and its turn. The others do not wait for it.
+                let push = a.at + impact[i].with_y(0.).normalize_or_zero() * 0.14;
+                if !matches!(a.phase, Phase::Rest | Phase::Stir) && s.group.arena(push.with_y(s.group.floor())) {
+                    a.at = push;
+                }
+                if matches!(a.phase, Phase::Warn | Phase::Strike) {
+                    self.active = None;
+                    self.cooldown = 0.7;
+                    a.begin(Phase::Recover);
+                } else if a.phase == Phase::Rest {
+                    s.disturbed = true;
+                    a.begin(Phase::Stir);
+                }
+            } else if hit & bit != 0 && a.phase != Phase::Retreat {
+                if self.active == Some(i) {
+                    self.active = None;
+                }
+                self.cooldown = self.cooldown.max(0.9);
                 s.fallen |= bit;
                 ev.push(Event::Sfx(Sfx::Rustle, a.at));
                 ev.push(Event::Burst(Burst::Dust, a.at, Y));
@@ -278,14 +321,14 @@ impl Nest {
                 }
                 continue;
             }
-            let perch = s.group.den(i);
+            let perch = a.perch.unwrap_or(a.at);
             let height = s.group.floor() + if bat { 1.22 } else if s.group.shelled() { 0.23 } else { 0.19 };
             let pos = p.with_y(height);
             let sight = p + Y * 1.12 - a.at;
             let seen = here && ph.ray(a.at, sight, (sight.length() - 0.18).max(0.)).is_none();
             a.lost = if seen { 0. } else { a.lost + dt };
             a.t += dt;
-            if a.phase != Phase::Rest && a.phase != Phase::Retreat && (!here || a.lost >= 3. || hit != 0 || !manual && a.phase == Phase::Warn) {
+            if a.phase != Phase::Rest && a.phase != Phase::Retreat && (!here || a.lost >= 3. || !manual && a.phase == Phase::Warn) {
                 if self.active == Some(i) {
                     self.active = None;
                     self.cooldown = 1.2;
@@ -295,9 +338,15 @@ impl Nest {
             match a.phase {
                 Phase::Rest if self.ready > 0.35 && seen && s.retired & bit == 0 => {
                     s.disturbed = true;
-                    a.begin(Phase::Approach);
+                    a.begin(Phase::Stir);
                     ev.push(Event::Sfx(if bat { Sfx::Flutter } else { Sfx::Rustle }, a.at));
                     ev.push(Event::Burst(Burst::Dust, a.at, Y));
+                }
+                Phase::Stir => {
+                    a.dir = (pos - a.at).with_y(0.).normalize_or(a.dir);
+                    if a.t > 0.8 {
+                        a.begin(Phase::Approach);
+                    }
                 }
                 Phase::Rest | Phase::Fallen => {}
                 Phase::Retreat => {
@@ -308,7 +357,7 @@ impl Nest {
                 }
                 Phase::Approach => {
                     if s.group.spider() && a.at.y > height {
-                        a.at.y = (a.at.y - dt * 5.2).max(height);
+                        a.at.y = (a.at.y - dt * 3.4).max(height);
                         continue;
                     }
                     let d = pos - a.at;
@@ -322,7 +371,12 @@ impl Nest {
                         a.begin(Phase::Warn);
                         ev.push(Event::Sfx(if bat { Sfx::Flutter } else { Sfx::Rustle }, a.at));
                     } else {
-                        a.at = a.at.move_towards(perch.with_y(height), dt * 0.63);
+                        // Waits for its turn on the move, around her.
+                        let way = a.dir.cross(Y) * if i % 2 == 0 { 1. } else { -1. } - a.dir * 0.35;
+                        let next = a.at + way * dt * 1.15;
+                        if s.group.arena(next.with_y(s.group.floor())) && ph.ray(a.at, way, 0.5).is_none() {
+                            a.at = next;
+                        }
                     }
                 }
                 Phase::Warn => {
@@ -384,7 +438,10 @@ impl Nest {
             let t = self.age + i as f32 * 0.79;
             let bird = matches!(s.group, Group::Bats | Group::DomeBats);
             let rest = a.phase == Phase::Rest;
-            let bob = if rest || down {
+            let hangs = s.group.spider() && a.perch.is_some_and(|p| p.y > s.group.floor() + 1.) && a.at.y > s.group.floor() + 0.5 && !down;
+            let bob = if a.phase == Phase::Stir {
+                (a.t * 60.).sin() * 0.018
+            } else if rest || down {
                 0.
             } else if bird {
                 (t * 9.).sin() * 0.066
@@ -400,16 +457,20 @@ impl Nest {
                 0.
             };
             let fold = if down { (a.t * 2.).min(1.) } else { 0. };
-            let xf = root * turn(tilt, 0., fold * 174.);
+            let xf = root * turn(if hangs { 62. } else { tilt }, 0., fold * 174.);
+            let flash = a.flash * 0.3;
             if s.group.shelled() {
-                if rest { continue }
+                if hangs && let Some(top) = a.perch {
+                    f.particles.push(Particle { pos: a.at, size: 0.022, rot: 0., color: vec4(0.90, 0.92, 0.97, 0.6), sprite: Sprite::Beam, additive: false, stretch: top + Y * 0.75 - a.at });
+                }
                 let spider = s.group.spider();
                 let count = if spider { 4 } else { 3 };
-                f.draws.push(Draw::new(if spider { bat } else { rat }, xf));
+                f.draws.push(Draw { flash, ..Draw::new(if spider { bat } else { rat }, xf) });
                 for side in [-1., 1.] {
                     for j in 0..count {
                         let k = j as f32 - (count as f32 - 1.) * 0.5;
-                        let stride = (1. - fold) * (t * 20. + j as f32 * 3.14).sin() * side;
+                        let still = rest || a.phase == Phase::Stir || hangs;
+                        let stride = if still { 0.1 } else { 1. - fold } * (t * if still { 2. } else { 20. } + j as f32 * 3.14).sin() * side;
                         let pivot = xf * at(0.12 * side, 0., k * 0.137) * Mat4::from_scale(vec3(side, 1., 1.));
                         f.draws.push(Draw::new(wing, pivot * turn(0., -19. * k + stride * 13., stride.max(0.) * 16. - fold * 62.)));
                     }
@@ -420,7 +481,7 @@ impl Nest {
                 }
                 continue;
             }
-            f.draws.push(Draw::new(if bird { bat } else { rat }, xf));
+            f.draws.push(Draw { flash, ..Draw::new(if bird { bat } else { rat }, xf) });
             if bird {
                 for side in [-1., 1.] {
                     let flap = if rest { 66. } else { (t * 23.).sin() * 46. };
@@ -458,7 +519,7 @@ fn ball(f: &mut Forge, p: Vec3, size: Vec3, col: Paint) {
 }
 const CARAPACE: Paint = Paint::new(0.098, 0.51, 0.56);
 const OCHRE: Paint = Paint::new(0.96, 0.65, 0.21);
-fn shell(spider: bool) -> Forge {
+pub(super) fn shell(spider: bool) -> Forge {
     let mut f = Forge::default();
     ball(&mut f, vec3(0., 0., -0.09), vec3(0.27, 0.225, 0.34), if spider { EAR } else { CARAPACE });
     ball(&mut f, vec3(0., 0., 0.23), vec3(0.19, 0.185, 0.16), INK);
@@ -472,7 +533,7 @@ fn shell(spider: bool) -> Forge {
     }
     f
 }
-fn leg() -> Forge {
+pub(super) fn leg() -> Forge {
     let mut f = Forge::default();
     for (a,b) in [(Vec3::ZERO,vec3(0.26,0.14,0.)),(vec3(0.26,0.14,0.),vec3(0.42,-0.243,0.))] {
         let shape = Solid::loft(6,&[(-0.5,0.034,0.034),(0.5,0.022,0.022)]);
@@ -586,7 +647,7 @@ mod tests {
             nest.targets(&mut targets);
             assert_eq!(targets.len(),count);
             if count>1 {
-                ev.push(Event::HitEnemy{id:FIRST,amount:1.,at:p,dir:Y});
+                ev.push(Event::HitEnemy{id:FIRST,amount:100.,at:p,dir:Y});
                 nest.advance(1./60.,p,true,drained,&ph,&mut ev);
                 nest.restore(nest.state);
             }
@@ -606,7 +667,7 @@ mod tests {
             let mut ev = vec![];
             for frame in 0..210 {
                 if matches!(frame, 64 | 65) {
-                    ev.push(Event::HitEnemy { id: FIRST, amount: 1., at: p, dir: Vec3::X });
+                    ev.push(Event::HitEnemy { id: FIRST, amount: 100., at: p, dir: Vec3::X });
                 }
                 nest.advance(1. / 60., p, true, true, &ph, &mut ev);
                 if frame == 80 {
@@ -680,7 +741,7 @@ mod tests {
                 continue;
             }
             assert!(damage.len() >= 2 && damage.windows(2).all(|w| w[1] - w[0] >= 72), "{group:?} {damage:?}");
-            ev.push(Event::HitEnemy { id: FIRST, amount: 1., at: p, dir: Y });
+            ev.push(Event::HitEnemy { id: FIRST, amount: 100., at: p, dir: Y });
             nest.advance(dt, p, true, true, &ph, &mut ev);
             assert!(ev.iter().any(|e| matches!(e, Event::EnemyDied(FIRST))));
             let saved = serde_json::to_vec(&nest.state).unwrap();

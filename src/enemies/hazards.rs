@@ -59,6 +59,7 @@ pub struct Hazards {
     pub waves: Vec<Wave>,
     pub boulders: Vec<Boulder>,
     pub markers: Vec<Marker>,
+    pub pots: Vec<Pot>,
 }
 
 impl Hazards {
@@ -83,6 +84,7 @@ impl Hazards {
         self.bolts.retain_mut(|b| b.advance(f));
         self.waves.retain_mut(|w| w.advance(f));
         self.boulders.retain_mut(|b| b.advance(f));
+        self.pots.retain_mut(|p| p.advance(f));
     }
 }
 
@@ -168,6 +170,68 @@ impl Boulder {
         }
         f.burst(Burst::Explosion, self.pos, Vec3::Y * 0.4);
         f.sfx(Sfx::EnemyHit, self.pos);
+        false
+    }
+}
+
+/// Pot of embers that somebody throws over her cover. It bursts where it lands, and its marker says where that is.
+#[derive(Clone, Debug)]
+pub struct Pot {
+    pub pos: Vec3,
+    pub vel: Vec3,
+    pub t: f32,
+    /// Seconds in the air.
+    pub time: f32,
+    pub damage: f32,
+}
+pub const POT_RADIUS: f32 = 2.1;
+const POT_FALL: f32 = 15.0;
+const POT_NEAR: f32 = 1.2;
+
+/// Speed with which something has to leave `from` to land on `goal` after that time.
+pub fn throw(from: Vec3, goal: Vec3, time: f32) -> Vec3 {
+    (goal - from + Vec3::Y * 0.5 * POT_FALL * time * time) / time
+}
+/// Time in the air of the flattest throw that gets there: over walls, and under roofs.
+pub fn arc(ph: &crate::world::physics::Physics, from: Vec3, goal: Vec3) -> Option<f32> {
+    const PARTS: usize = 10;
+    let flat_one = 0.95 + 0.022 * flat(goal - from).length();
+    [1.0, 1.3, 1.65].into_iter().map(|k| k * flat_one).find(|time| {
+        let vel = throw(from, goal, *time);
+        let at = |k: usize| {
+            let t = k as f32 / PARTS as f32 * time;
+            from + vel * t - Vec3::Y * 0.5 * POT_FALL * t * t
+        };
+        // The last stretch ends at the floor.
+        (0..PARTS).all(|k| steer::visible(ph, at(k), at(k + 1) + Vec3::Y * if k + 1 == PARTS { 0.15 } else { 0.0 }))
+    })
+}
+
+impl Pot {
+    fn advance(&mut self, f: &mut Field) -> bool {
+        self.t += f.dt;
+        self.vel.y -= POT_FALL * f.dt;
+        let step = self.vel * f.dt;
+        let hit = f.ph.ray(self.pos, step, step.length() + 0.05);
+        if hit.is_none() && self.t < self.time {
+            self.pos += step;
+            return true;
+        }
+        let at = hit.map_or(self.pos, |h| h.point);
+        f.sfx(Sfx::EnemyHit, at);
+        f.burst(Burst::Explosion, at, Vec3::Y * 0.5);
+        f.burst(Burst::Dust, at, Vec3::Y);
+        f.ev.push(Event::Shake(0.14));
+        f.ev.push(Event::Swing { from: at, way: Vec3::ZERO, reach: POT_RADIUS });
+        let to = f.player - at;
+        let gap = flat(to).length();
+        if gap < POT_RADIUS + POT_NEAR && to.y.abs() < 1.8 {
+            *f.near_miss = true;
+            if gap < POT_RADIUS {
+                // It comes from above: a wall does not stop it.
+                f.hurt(self.damage, f.player + Vec3::Y);
+            }
+        }
         false
     }
 }

@@ -7,7 +7,7 @@ El criterio es la partida de Pablo en [La lluvia suspendida](levels/01.md): 12:0
 ## Conclusión
 
 1. **Empezar por 01.** Es el único con una primera visita real, así que se puede comparar el antes y el después con la misma persona.
-2. **Hacer en paralelo el trabajo de enemigos.** Ocho niveles comparten los mismos dos tipos. Sin eso, las peleas nuevas de cada mapa saldrían iguales.
+2. **Hacer en paralelo el trabajo de enemigos.** Ocho niveles comparten los mismos dos tipos. Sin eso, las peleas nuevas de cada mapa saldrían iguales. **Listo como sistema:** más aguante, cobertura, rodeos y brasas, dos tipos nuevos y peleas por oleadas, en [Encounters](Encounters.md). Falta usarlo en cada mapa al rehacerlo.
 3. **Corregir aparte el final de 09.** Mover el astrolabio detrás del Simurgh es un cambio chico en un nivel que ya gusta.
 4. Seguir con 07, 10, 08, 04, 05, 03, 06, la Corte y 02. Una persona que no conozca el nivel lo juega antes de pasar al siguiente.
 
@@ -34,7 +34,7 @@ Los tipos no cuentan la fauna chica. Los acertijos están contados a mano sobre 
 - **Ningún nivel llega al nuevo mínimo de 18 minutos** del recorrido automático. El más largo queda en 12:11.
 - **Solo 09 tiene marcas para disparo, gancho o linterna, y solo 09 tiene clima variable.** El 04 tiene nieve y ráfagas propias que empujan. Los demás usan cielo despejado.
 - **La ropa todavía no cambia nada en el juego.**
-- **Las arañas que caen del techo** están en 03, 05, 07 y 10. Esperan entre cuatro y seis metros arriba y bajan cuando Kaia pisa su zona, fuera de cámara. En 01 no hay ninguna, así que lo que vio Pablo pasó muy probablemente en uno de esos cuatro. En 03 aparecen en una de cada cuatro partidas guardadas.
+- **Las arañas que caen del techo** están en 03, 05, 07 y 10. Esperan entre cuatro y seis metros arriba y bajan cuando Kaia pisa su zona, fuera de cámara. En 01 no hay ninguna, así que lo que vio Pablo pasó muy probablemente en uno de esos cuatro. En 03 aparecen en una de cada cuatro partidas guardadas. **Corregido:** ahora se las ve quietas en su lugar antes de acercarse (en la tela, colgadas o en el piso), avisan antes de moverse y se les puede disparar ahí. También los guardias de piedra con puesto están de pie desde el principio, y la gente de Marenza llega corriendo.
 
 **Visto en capturas de la cámara de Kaia, a criterio.** En todos salvo 09 y partes de 01, la mitad inferior de la imagen es un enlosado plano y recto. En 03, 04, 05, 06 y 07 la primera imagen muestra a Kaia parada sobre un emblema del piso, sin señal de cómo llegó.
 

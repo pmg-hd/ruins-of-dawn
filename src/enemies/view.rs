@@ -14,6 +14,7 @@ use crate::{types::*, world::SpawnKind};
 
 const GEM: Vec3 = Vec3::new(1.0, 0.85, 0.4);
 const EMBER: Vec3 = Vec3::new(1.0, 0.62, 0.25);
+const STALKER: Vec4 = Vec4::new(0.50, 0.44, 0.66, 1.0);
 const LIFE: Vec3 = Vec3::new(0.45, 1.0, 0.6);
 
 fn glow(f: &mut Frame, pos: Vec3, size: f32, color: Vec3, alpha: f32) {
@@ -40,7 +41,7 @@ impl Enemies {
     pub fn draw(&self, f: &mut Frame) {
         self.nest.draw(f);
         for g in self.guardians.iter().filter(|g| g.mode != Mode::Gone && !g.offstage()) {
-            if flesh(g.kind) { self.draw_raider(g, f) } else if pack::pack(g.kind) { draw_pack(&self.models, &self.beasts, g, self.time, f) } else { draw_guardian(&self.models, g, self.time, f) }
+            if let Some(b) = self.spider.as_ref().filter(|_| g.kind == SpawnKind::Spider) { b.draw(g, f) } else if flesh(g.kind) { self.draw_raider(g, f) } else if pack::pack(g.kind) { draw_pack(&self.models, &self.beasts, g, self.time, f) } else { draw_guardian(&self.models, g, self.time, f) }
             draw_mark(&self.models, g, f);
         }
         if let Some(b) = self.boss.as_ref().filter(|b| b.mode != colossus::Mode::Gone) {
@@ -107,23 +108,23 @@ fn draw_guardian(m: &Models, g: &Guardian, time: f32, f: &mut Frame) {
     let canopy = f.env.chapter == crate::chapter::Chapter::Canopy;
     let sky = f.env.chapter == crate::chapter::Chapter::Orrery;
     let pieces = match g.kind {
-        SpawnKind::Sentinel if roots => &m.river_masks[0],
+        SpawnKind::Sentinel | SpawnKind::Stalker if roots => &m.river_masks[0],
         SpawnKind::Archer if roots => &m.river_masks[1],
-        SpawnKind::Sentinel if basalt => &m.glassmakers[0],
+        SpawnKind::Sentinel | SpawnKind::Stalker if basalt => &m.glassmakers[0],
         SpawnKind::Archer if basalt => &m.glassmakers[1],
-        SpawnKind::Sentinel if keep => &m.castellans[0],
+        SpawnKind::Sentinel | SpawnKind::Stalker if keep => &m.castellans[0],
         SpawnKind::Archer if keep => &m.castellans[1],
-        SpawnKind::Sentinel if mine => &m.miners[0],
+        SpawnKind::Sentinel | SpawnKind::Stalker if mine => &m.miners[0],
         SpawnKind::Archer if mine => &m.miners[1],
-        SpawnKind::Sentinel if tide => &m.shells[0],
+        SpawnKind::Sentinel | SpawnKind::Stalker if tide => &m.shells[0],
         SpawnKind::Archer if tide => &m.shells[1],
-        SpawnKind::Sentinel if snow => &m.frost[0],
+        SpawnKind::Sentinel | SpawnKind::Stalker if snow => &m.frost[0],
         SpawnKind::Archer if snow => &m.frost[1],
-        SpawnKind::Sentinel if desert => &m.masks[0],
+        SpawnKind::Sentinel | SpawnKind::Stalker if desert => &m.masks[0],
         SpawnKind::Archer if desert => &m.masks[1],
-        SpawnKind::Sentinel if canopy => &m.beetles[0],
+        SpawnKind::Sentinel | SpawnKind::Stalker if canopy => &m.beetles[0],
         SpawnKind::Archer if canopy => &m.beetles[1],
-        SpawnKind::Sentinel if sky => &m.wardens[0],
+        SpawnKind::Sentinel | SpawnKind::Stalker if sky => &m.wardens[0],
         SpawnKind::Archer if sky => &m.wardens[1],
         SpawnKind::Archer => &m.archer,
         SpawnKind::Brute => &m.brute,
@@ -133,14 +134,28 @@ fn draw_guardian(m: &Models, g: &Guardian, time: f32, f: &mut Frame) {
     // Turquoise while calm, crimson from the instant a blow is announced.
     let (tone, color) = mood(charge > 0.0 || g.mode == Mode::Engage);
     let dissolve = g.dissolve();
+    let first = f.draws.len();
     draw_pieces(f, &g.rig, pieces, |_| tone, g.flash * 0.2, dissolve);
+    if g.kind == SpawnKind::Stalker {
+        use bodies::sentinel::*;
+        // The second blade lies along the other arm.
+        let arm = g.rig.joint(FORE);
+        let blade = arm.child(vec3(0.0, -0.20, 0.0), Quat::from_rotation_x(2.5));
+        f.draws.push(Draw { flash: g.flash * 0.2, dissolve, ..Draw::new(pieces[BLADE][tone], blade.mat()) });
+        // Lean: narrower than it is tall, and dark.
+        let lean = Mat4::from_translation(g.pos) * Mat4::from_scale(vec3(0.80, 0.90, 0.80)) * Mat4::from_translation(-g.pos);
+        for d in &mut f.draws[first..] {
+            d.xf = lean * d.xf;
+            d.tint = STALKER;
+        }
+    }
     if let Some((dir, k)) = g.cutting() {
         draw_cut(m, g.pos + Vec3::Y * 1.2, g.yaw, dir, 1.95, k, f);
     }
     let core = g.rig.joint(0);
     let front = core.point(Vec3::new(0.0, 0.06, 0.24));
     match g.mode {
-        Mode::Dormant => return glow(f, g.pos + Vec3::Y * 0.35, 0.5, TURQUOISE, 0.16 + 0.08 * (time * 1.4 + g.id as f32).sin()),
+        Mode::Dormant if g.watch.is_none() => return glow(f, g.pos + Vec3::Y * 0.35, 0.5, TURQUOISE, 0.16 + 0.08 * (time * 1.4 + g.id as f32).sin()),
         Mode::Dying => return glow(f, core.pos, 1.2, TURQUOISE, 0.5 * (1.0 - dissolve)),
         _ => {}
     }
@@ -148,7 +163,7 @@ fn draw_guardian(m: &Models, g: &Guardian, time: f32, f: &mut Frame) {
     f.lights.push(PointLight { pos: front + yaw_dir(g.yaw) * 0.5, color: color * (0.22 + 0.4 * charge), radius: 3.0 + charge });
     if g.kind == SpawnKind::Archer {
         draw_bow(g, m, time, f);
-    } else if g.kind == SpawnKind::Sentinel && charge > 0.5 {
+    } else if matches!(g.kind, SpawnKind::Sentinel | SpawnKind::Stalker) && g.attack != bodies::Attack::Lob && charge > 0.5 {
         let tip = g.blade_tip();
         let k = (charge - 0.5) * 2.0;
         sprite(f, Sprite::Star, tip, 0.16 + 0.3 * k, time * 5.0, CRIMSON.lerp(Vec3::ONE, 0.5).extend(k));
@@ -556,6 +571,12 @@ fn draw_hazards(m: &Models, h: &Hazards, time: f32, f: &mut Frame) {
     for b in &h.boulders {
         f.draws.push(Draw::new(m.boulder, Mat4::from_scale_rotation_translation(Vec3::splat(b.radius), b.rot, b.pos)));
         glow(f, b.pos, b.radius * 2.4, CRIMSON, 0.3);
+    }
+    for p in &h.pots {
+        f.draws.push(Draw::new(m.boulder, Mat4::from_scale_rotation_translation(Vec3::splat(0.17), Quat::from_rotation_x(p.t * 9.0), p.pos)));
+        beam(f, p.pos, p.pos - p.vel * 0.07, 0.16, EMBER.extend(0.7));
+        glow(f, p.pos, 0.6, EMBER, 0.9);
+        f.lights.push(PointLight { pos: p.pos, color: EMBER * 1.2, radius: 4.0 });
     }
 }
 

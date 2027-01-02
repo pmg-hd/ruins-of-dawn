@@ -7,6 +7,7 @@ use super::{
 use crate::{game::STEP, world::physics::Surface};
 
 mod buried;
+mod wits;
 
 fn spawn(kind: SpawnKind, x: f32, z: f32, zone: u32) -> Spawn {
     Spawn { kind, pos: vec3(x, 0.0, z), yaw: std::f32::consts::PI, zone }
@@ -78,11 +79,12 @@ fn damage_kills_once_and_leaves_a_reward() {
     b.trigger(1);
     b.run(1.4);
     let id = b.e.targets()[0].id;
-    let hits = (0..40).take_while(|_| {
+    let hits = (0..60).take_while(|_| {
         b.hit(id, 10.0, Vec3::Z);
         b.e.alive() > 0
     });
-    assert_eq!(hits.count() + 1, 11, "110 health points at 10 per shot");
+    let hits = hits.count() + 1;
+    assert!((24..=32).contains(&hits), "240 health points at 10 per shot, and some miss the mark while it jumps aside: {hits}");
     b.run(3.0);
     assert_eq!(b.log.iter().filter(|e| matches!(e, Event::EnemyDied(_))).count(), 1);
     assert_eq!(b.log.iter().filter(|e| matches!(e, Event::Pickup(_))).count(), 1);
@@ -97,7 +99,7 @@ fn hits_are_consumed_so_a_long_frame_does_not_repeat_them() {
     let id = b.e.targets()[0].id;
     let ev = b.step(vec![Event::HitEnemy { id, amount: 10.0, at: Vec3::Y, dir: Vec3::Z }]);
     b.step(ev);
-    assert!((b.e.targets()[0].hp - 100.0 / 110.0).abs() < 1e-4);
+    assert!((b.e.targets()[0].hp - 230.0 / 240.0).abs() < 1e-4);
 }
 
 #[test]
@@ -105,27 +107,29 @@ fn brute_shield_covers_the_front_and_breaks() {
     let mut b = Bench::new(&[spawn(SpawnKind::Brute, 0.0, 9.0, 1)]);
     b.trigger(1);
     b.run(1.4);
-    b.player = vec3(0.0, 0.0, 22.0);
+    b.player = vec3(0.0, 0.0, -20.0);
     let id = b.e.targets()[0].id;
     b.hit(id, 10.0, Vec3::Z);
     assert_eq!(b.e.targets()[0].hp, 1.0, "the shield takes frontal shots");
     b.hit(id, 10.0, Vec3::NEG_Z);
     let hp = b.e.targets()[0].hp;
-    assert!(hp < 1.0 - 10.0 / 300.0, "the back core takes extra damage");
-    (0..11).for_each(|_| b.hit(id, 10.0, Vec3::Z));
+    assert!(hp < 1.0 - 10.0 / 620.0, "the back core takes extra damage");
+    (0..21).for_each(|_| b.hit(id, 10.0, Vec3::Z));
     assert_eq!(b.e.guardians[0].mode, Mode::Stagger, "breaking the shield staggers");
     b.hit(id, 10.0, Vec3::Z);
     assert!(b.e.targets()[0].hp < hp);
 }
 
 #[test]
-fn at_most_two_attack_at_once_and_they_do_attack() {
-    let ring: Vec<_> = (0..6).map(|k| spawn(SpawnKind::Sentinel, (k as f32 * 1.05).sin() * 7.0, (k as f32 * 1.05).cos() * 7.0, 1)).collect();
+fn few_attack_at_once_and_they_do_attack() {
+  for (count, most) in [(5, MAX_ATTACKERS), (CROWD, MAX_ATTACKERS + 1)] {
+    let ring: Vec<_> = (0..count).map(|k| spawn(SpawnKind::Sentinel, (k as f32 * 1.05).sin() * 7.0, (k as f32 * 1.05).cos() * 7.0, 1)).collect();
     let mut b = Bench::new(&ring);
     b.trigger(1);
     b.run(15.0);
-    assert_eq!(b.most_attackers, MAX_ATTACKERS);
+    assert_eq!(b.most_attackers, most);
     assert!(b.hurts() >= 3, "a still player gets hit: {}", b.hurts());
+  }
 }
 
 #[test]
@@ -428,7 +432,7 @@ fn far_from_its_post_it_fights_on_as_long_as_it_sees_her() {
 
         // Out of its reach it lets her go and walks back.
         b.player = vec3(25.0, 0.0, 10.0);
-        assert!(b.run_until(3.0, |b| b.e.guardians[0].mode == Mode::Search));
+        assert!(b.run_until(4.5, |b| b.e.guardians[0].mode == Mode::Search), "{kind:?} {:?}", b.e.guardians[0].mode);
         assert!(b.run_until(12.0, |b| !b.e.in_combat()));
         assert!(b.run_until(30.0, |b| b.e.guardians[0].pos.distance(vec3(0.0, 0.0, 10.0)) < 0.6), "back to its post");
     }
@@ -479,7 +483,7 @@ fn an_unseen_kick_fells_a_regular_guardian_in_silence() {
     b.hit(id, 10.0, Vec3::Z);
     assert!(b.e.in_combat() && alerts(&b) == 1);
     b.step(kick(id));
-    assert!((b.e.targets()[0].hp - 82.0 / 110.0).abs() < 1e-3);
+    assert!((b.e.targets()[0].hp - 212.0 / 240.0).abs() < 1e-3);
 }
 
 #[test]

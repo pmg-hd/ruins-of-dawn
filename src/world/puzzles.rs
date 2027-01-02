@@ -474,6 +474,8 @@ impl World {
     fn run_fights(&mut self, dt: f32, player: Vec3, alive: usize, ev: &mut Vec<Event>) {
         /// Time for a wave to appear before counting the survivors.
         const WARM_UP: f32 = 1.5;
+        /// The last one of a wave this big does not make the next wait.
+        const BIG: usize = 4;
         for (e, f) in self.level.encounters.iter().zip(&mut self.state.fights) {
             match f {
                 Fight::Idle if e.zone.has(player) => {
@@ -483,7 +485,9 @@ impl World {
                 }
                 Fight::Wave(k, t) => {
                     *t += dt;
-                    if *t < WARM_UP || alive > 0 {
+                    let more = e.waves.len() > *k + 1;
+                    let big = || self.level.spawns.iter().filter(|s| s.zone == e.waves[*k]).count() >= BIG;
+                    if *t < WARM_UP || alive > usize::from(more && big()) {
                         continue;
                     }
                     if let Some(next) = e.waves.get(*k + 1) {
