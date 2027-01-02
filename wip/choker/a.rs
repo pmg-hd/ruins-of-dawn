@@ -7,10 +7,6 @@ use crate::types::*;
 use glam::Mat3;
 use std::f32::consts::TAU;
 
-fn knob(k: &'static str, d: f32) -> f32 {
-    static V: std::sync::OnceLock<std::collections::HashMap<String, f32>> = std::sync::OnceLock::new();
-    *V.get_or_init(|| std::env::vars().filter_map(|(k, v)| Some((k, v.parse().ok()?))).collect()).get(k).unwrap_or(&d)
-}
 /// Joints of the strap; the first one is at her throat.
 const LINKS: usize = 16;
 pub(super) const PREFIX: &str = "choker_";
@@ -51,6 +47,9 @@ const TELEPORT: f32 = 1.5;
 /// Nothing around her neck gets faster than this, m/s, nor leaves her faster than that when it was pushed out of her.
 const FAST: f32 = 3.0;
 const LEAVE: f32 = 0.12;
+/// What the compass lies on rises and sinks no faster than this, m/s. The edge of a collar that creeps over a cell of the
+/// map changes its height at once, and would kick away whatever rests there.
+const SHIFT: f32 = 0.06;
 /// Leather grips the skin; polished silver slides.
 const GRIP: f32 = 0.6;
 const SLIDE: f32 = 0.012;
@@ -66,12 +65,15 @@ struct Relief {
     step: Vec2,
     wraps: bool,
     cells: Vec<f32>,
+    /// What `round` blends, so that it keeps the height of the cells.
+    knots: Vec<f32>,
 }
 
 impl Relief {
     fn new(size: [usize; 2], from: Vec2, to: Vec2, wraps: bool) -> Self {
         let n = vec2(if wraps { size[0] as f32 } else { size[0] as f32 - 1.0 }, size[1] as f32 - 1.0);
-        Self { size, from, step: (to - from) / n, wraps, cells: vec![f32::NEG_INFINITY; size[0] * size[1]] }
+        let cells = vec![f32::NEG_INFINITY; size[0] * size[1]];
+        Self { size, from, step: (to - from) / n, wraps, knots: cells.clone(), cells }
     }
 
     /// Angle around the neck in turns, height and radius.
@@ -152,6 +154,45 @@ impl Relief {
         }
         (share > 0.2).then(|| sum / share)
     }
+
+    /// Blending alone would lower the ridges, and the compass would sink into them.
+    fn sharpen(&mut self) {
+        let (n, last) = (self.size[0], self.cells.len() - 1);
+        for (i, &h) in self.cells.iter().enumerate() {
+            // Cells at the edge of the map or of what it covers stay as they are.
+            let bend = |by: usize| {
+                let sum = self.cells[i.saturating_sub(by)] + self.cells[(i + by).min(last)];
+                if sum.is_finite() { sum - 2.0 * h } else { 0.0 }
+            };
+            let across = if (1..n - 1).contains(&(i % n)) { bend(1) } else { 0.0 };
+            self.knots[i] = if h.is_finite() { h - (across + bend(n)) / 8.0 } else { h };
+        }
+    }
+
+    /// Slope along both directions and height of the surface with its edges rounded. They belong together: pushed along
+    /// anything but the slope of what carries it, a thing would climb a little each time and never come to rest.
+    fn round(&self, p: Vec2) -> Option<Vec3> {
+        let q = (p - self.from) / self.step;
+        let (c, t) = (q.round(), q - q.round());
+        // Slopes and values of the quadratic splines around the nearest cell.
+        let spline = |t: f32| [vec2(t - 0.5, 0.5 * (0.5 - t).powi(2)), vec2(-2.0 * t, 0.75 - t * t), vec2(t + 0.5, 0.5 * (0.5 + t).powi(2))];
+        let (mut sum, mut share) = (Vec3::ZERO, Vec3::ZERO);
+        for (v, y) in spline(t.y).into_iter().zip(c.y as i32 - 1..) {
+            for (u, x) in spline(t.x).into_iter().zip(c.x as i32 - 1..) {
+                let Some(x) = self.column(x).filter(|_| (0..self.size[1] as i32).contains(&y)) else { continue };
+                let h = self.knots[y as usize * self.size[0] + x];
+                if h.is_finite() {
+                    let w = vec3(u.x * v.y, u.y * v.x, u.y * v.y);
+                    sum += w * h;
+                    share += w;
+                }
+            }
+        }
+        (share.z > 0.2).then(|| {
+            let h = sum.z / share.z;
+            ((sum - share * h).truncate() / share.z / self.step).extend(h)
+        })
+    }
 }
 
 /// Leaves only the triangles on top of the others and in `relief` their height.
@@ -192,8 +233,8 @@ impl Patch {
         patch
     }
 
-    /// Where the points are now, seen from the frame of the choker, and as `map` measures them.
-    fn lay(&self, s: &Skeleton, frame: &Frame, relief: &mut Relief, map: impl Fn(Vec3) -> Vec3) {
+    /// Where the points are now, seen from the frame of the choker, and as `map` measures them. Heights change by `shift` at most.
+    fn lay(&self, s: &Skeleton, frame: &Frame, relief: &mut Relief, shift: f32, map: impl Fn(Vec3) -> Vec3) {
         let at: Vec<_> = self.points.iter().map(|(joints, weights, rest)| {
             // Blend offsets from the neck. Weight quantisation on world coordinates
             // can otherwise move the collar by millimetres after a long cut.
@@ -201,10 +242,17 @@ impl Patch {
                 .map(|(&j, &w)| (s.point(j as usize, *rest) - frame.at) * w).sum();
             map(frame.origin + frame.turn.inverse() * offset)
         }).collect();
+        let old = relief.cells.clone();
         relief.cells.fill(f32::NEG_INFINITY);
         self.triangles.iter().for_each(|t| relief.fill(t.map(|i| at[i as usize])));
         if relief.wraps {
             relief.close();
+        }
+        for (h, old) in relief.cells.iter_mut().zip(old).filter(|(h, old)| h.is_finite() && old.is_finite()) {
+            *h = h.clamp(old - shift, old + shift);
+        }
+        if !relief.wraps {
+            relief.sharpen();
         }
     }
 }
@@ -423,10 +471,12 @@ impl Choker {
         // Alternate the two maps during motion. After a cut, settle on the new pose on both.
         self.beat = !self.beat;
         if self.beat || last.is_none() {
-            self.under.lay(s, &frame, &mut self.collar, Relief::around);
+            self.under.lay(s, &frame, &mut self.collar, f32::INFINITY, Relief::around);
         }
         if !self.beat || last.is_none() {
-            self.front.lay(s, &frame, &mut self.chest_map, |p| p);
+            // Every second step.
+            let shift = if last.is_some() { SHIFT * 2.0 * h } else { f32::INFINITY };
+            self.front.lay(s, &frame, &mut self.chest_map, shift, |p| p);
         }
         self.chin = frame.local(s.point(self.head, CHIN.0));
         let down = frame.turn.inverse() * (Vec3::NEG_Y * GRAVITY);
@@ -516,6 +566,8 @@ impl Choker {
         self.flatten();
         let (arm, eye) = (self.compass.arm(Vec3::Y * HUB), self.eye());
         let d = self.compass.pos + arm - eye;
+        // That, too, is a correction and no movement.
+        let pos = self.compass.pos;
         self.compass.pos -= d - d.clamp_length_max(self.chain);
         let leave = |v: Vec3, n: Vec3| v - n * (v.dot(n) - LEAVE).max(0.0);
         for (b, plane) in self.beads.iter_mut().zip(&ground) {
@@ -525,22 +577,18 @@ impl Choker {
             }
         }
         let c = &mut self.compass;
-        c.speed = ((c.pos - was.pos) / dt).clamp_length_max(FAST);
+        c.speed = ((pos - was.pos) / dt).clamp_length_max(FAST);
         c.spin = ((c.turn * was.turn.inverse()).to_scaled_axis() / dt).clamp_length_max(60.0);
-        let touching = |c: &Compass, tip: Vec3, plane: &Plane| plane.depth(c.pos + c.arm(tip)) > -GROUND;
-        for _ in 0..knob("VP", 2.0) as usize {
-            for (tip, plane) in TIPS.into_iter().zip(&rest) {
-                let Some(plane) = plane.filter(|p| touching(c, tip, p)) else { continue };
-                let arm = c.arm(tip);
-                let v = (c.speed + c.spin.cross(arm)).dot(plane.n) - knob("TIP", 0.0);
-                if v > 0.0 { c.kick(arm, plane.n * (-v / c.lightness(arm, plane.n))); }
-            }
-        }
         for (tip, plane) in TIPS.into_iter().zip(&rest) {
-            if let Some(plane) = plane.filter(|p| touching(c, tip, p)) {
+            if let Some(plane) = plane.filter(|p| p.depth(c.pos + c.arm(tip)) > -GROUND) {
+                // What pushed it out of her leaves no speed behind, above all no spin: it would rock from one tip to the next for ever.
+                let arm = c.arm(tip);
+                let away = (c.speed + c.spin.cross(arm)).dot(plane.n).max(0.0);
+                c.kick(arm, plane.n * (-away / c.lightness(arm, plane.n)));
+                // Whatever it touches stops it from rattling, above all a ledge that carries it.
                 let carried = smoothstep(0.86, 0.93, -plane.n.dot(down) / GRAVITY);
                 c.speed *= (-90.0 * carried * dt).exp();
-                c.spin *= (-(knob("REST", 9.0) + 200.0 * carried) * dt).exp();
+                c.spin *= (-(9.0 + 200.0 * carried) * dt).exp();
             }
         }
     }
@@ -626,15 +674,12 @@ impl Choker {
             let n = away.normalize_or(Vec3::Z);
             return Some(Plane { n, at: n.dot(self.chin) + CHIN.1 });
         }
-        let h = self.chest_map.at(p.truncate())?;
+        let Vec3 { x, y, z: h } = self.chest_map.round(p.truncate())?;
         // Anything deeper went past the edge of a collar.
         if h + THICK - p.z > 0.045 {
             return None;
         }
-        const E: f32 = 0.004;
-        let side = |d: Vec2| self.chest_map.at(p.truncate() + d).unwrap_or(h);
-        let slope = vec2(side(Vec2::X * E) - side(Vec2::X * -E), side(Vec2::Y * E) - side(Vec2::Y * -E)) / (2.0 * E);
-        let n = (-slope.clamp_length_max(3.0)).extend(1.0).normalize();
+        let n = (-vec2(x, y).clamp_length_max(3.0)).extend(1.0).normalize();
         Some(Plane { n, at: n.dot(p.truncate().extend(h)) + THICK * n.z })
     }
 
@@ -648,7 +693,7 @@ impl Choker {
             }
             self.compass.push(arm, plane.n * (deep / self.compass.lightness(arm, plane.n)));
             let arm = self.compass.arm(tip);
-            let slip = (self.compass.pos + arm - was.pos - was.arm(tip)).reject_from_normalized(plane.n).clamp_length_max(deep * knob("SLIDE", SLIDE));
+            let slip = (self.compass.pos + arm - was.pos - was.arm(tip)).reject_from_normalized(plane.n).clamp_length_max(deep * SLIDE);
             if let Some(along) = slip.try_normalize() {
                 self.compass.push(arm, -slip / self.compass.lightness(arm, along));
             }
@@ -751,14 +796,63 @@ mod tests {
                 }
                 let c = w.choker();
                 let (strap, star) = w.buried();
-                let (v, spin) = (c.compass.speed.length(), c.compass.spin.length());
-                println!("{outfit:?}: {v:.4} m/s, {spin:.3} rad/s, length {:.1} mm, throat {:.4}, compass {:.4} {:?}, buried {:.2} {:.2} mm, {} points",
+                let pos = c.compass.pos;
+                println!("{outfit:?}: length {:.1} mm, throat {:.4}, compass {:.4} {:?}, buried {:.2} {:.2} mm, {} points",
                     c.length * 16e3, c.beads[0].pos, c.compass.pos, c.compass.turn.to_euler(glam::EulerRot::YXZ), strap * 1e3, star * 1e3, c.under.points.len() + c.front.points.len());
                 assert!(strap < 0.0012 && star < 0.0015, "{outfit:?}: {strap} m of the strap and {star} m of the compass inside her");
                 assert!(c.compass.pos.x.abs() < 0.009 && c.compass.pos.y < c.beads[0].pos.y - 0.003, "{outfit:?}: it hangs at {}", c.compass.pos);
-                assert!(v < 0.02 && spin < 1.0, "{outfit:?}: restless, {v} m/s and {spin} rad/s");
+                // A single moment says little about a thing that trembles.
+                let (mut v, mut spin) = (0.0f32, 0.0f32);
+                for _ in 0..240 {
+                    w.step(Vec3::ZERO, Quat::IDENTITY, &Pose::default());
+                    let c = &w.choker().compass;
+                    (v, spin) = (v.max(c.speed.length()), spin.max(c.spin.length()));
+                }
+                println!("{outfit:?}: up to {v:.4} m/s and {spin:.3} rad/s, moved {}", w.choker().compass.pos - pos);
+                assert!(v < 0.02 && spin < 0.5, "{outfit:?}: restless, {v} m/s and {spin} rad/s");
             }
         }
+    }
+
+    /// Turned and bent every way, with the compass on her chest, on a collar or off both.
+    #[test]
+    fn comes_to_rest_in_any_pose() {
+        std::thread::scope(|scope| {
+            for outfit in Outfit::ALL {
+                scope.spawn(move || {
+                    let model = dressed(outfit, false);
+                    let mut worst = (0.0f32, 0);
+                    for k in 0..16 {
+                        // Spread evenly over what she can do.
+                        let part = |n: f32, most: f32| ((k as f32 + 0.5) * n).fract() * 2.0 * most - most;
+                        let over = bend(&[
+                            ("neck", vec3(part(0.618, 0.25), part(0.414, 0.4), part(0.732, 0.1))),
+                            ("head", vec3(part(0.236, 0.25), part(0.646, 0.5), 0.0)),
+                            ("spine", vec3(part(0.303, 0.35), part(0.873, 0.2), part(0.123, 0.2))),
+                            ("chest", vec3(part(0.541, 0.2), 0.0, part(0.358, 0.1))),
+                        ]);
+                        let (mut w, mut shake) = (Worn::new(&model), 0.0);
+                        let mut rim = [[Vec3::ZERO; 4]; 3];
+                        for n in 0..600 {
+                            let t = (n as f32 / 40.0).min(1.0);
+                            let pose = Pose { rot: std::array::from_fn(|i| Quat::IDENTITY.slerp(over.rot[i], t)), ..over };
+                            w.step(Vec3::ZERO, Quat::IDENTITY, &pose);
+                            // How far its rim jumps back and forth between steps. Creeping along or turning evenly is no trembling.
+                            let c = &w.choker().compass;
+                            rim = [rim[1], rim[2], std::array::from_fn(|i| c.pos + c.arm(TIPS[i]))];
+                            if n >= 300 {
+                                shake += (0..4).map(|i| (rim[0][i] + rim[2][i]).distance(rim[1][i] * 2.0)).fold(0.0, f32::max) / 300.0;
+                            }
+                        }
+                        if shake > worst.0 {
+                            worst = (shake, k);
+                        }
+                    }
+                    println!("{outfit:?}: trembles by {:.4} mm in pose {}", worst.0 * 1e3, worst.1);
+                    assert!(worst.0 < 1.5e-4, "{outfit:?}: it never rests in pose {}, {} m", worst.1, worst.0);
+                });
+            }
+        });
     }
 
     #[test]
@@ -836,6 +930,23 @@ mod tests {
             }
             println!("{outfit:?}: at most {:.1} and {:.1} mm inside, {}", deep.0 * 1e3, deep.1 * 1e3, w.worst);
             assert!(deep.0 < 0.004, "{outfit:?}: the strap sinks {} m", deep.0);
+        }
+    }
+
+    #[test]
+    fn a_rounded_surface_knows_its_slope() {
+        let mut r = Relief::new([9, 9], Vec2::ZERO, Vec2::ONE, false);
+        // A roof.
+        for (i, h) in r.cells.iter_mut().enumerate() {
+            *h = -((i % 9) as f32 / 8.0 - 0.5).abs() + (i / 9) as f32 * 0.05;
+        }
+        r.sharpen();
+        for k in 0..200 {
+            let p = vec2(0.1 + k as f32 * 0.004, 0.2 + (k as f32 * 0.37).fract() * 0.6);
+            let (Vec3 { x, y, z }, e) = (r.round(p).unwrap(), 1e-3);
+            let side = |d: Vec2| (r.round(p + d).unwrap().z - r.round(p - d).unwrap().z) / (2.0 * e);
+            assert!((x - side(Vec2::X * e)).abs() < 0.02 && (y - side(Vec2::Y * e)).abs() < 0.02, "at {p}: {x} {y}");
+            assert!((z - r.at(p).unwrap()).abs() < 0.04, "{z} at {p}, {:?} before", r.at(p));
         }
     }
 
@@ -962,6 +1073,36 @@ mod tests {
             }
             list.sort_by(f32::total_cmp);
             print!("{outfit:?}: {bad} of 24 poses restless, median peak {:.3}, worst {:.2} rad/s\n{}", list[12], list[23], if std::env::var("VERBOSE").is_ok() { out } else { String::new() });
+        }); });
+    }
+
+    /// The real idle after runs of different lengths and speeds.
+    #[test]
+    fn zz_idle() {
+        std::thread::scope(|scope| for outfit in Outfit::ALL { scope.spawn(move || {
+            let model = dressed(outfit, false);
+            let (mut peaks, mut rms, mut events, mut run, mut log) = (vec![], 0.0, 0, 0.0, String::new());
+            for k in 0..16 {
+                let (mut w, mut a) = (Worn::new(&model), crate::anim::Animator::new());
+                let (mut s, mut r, mut pos) = (Shake::default(), Shake::default(), Vec3::ZERO);
+                let (len, v) = (90 + k * 11, 3.0 + (k % 5) as f32 * 0.8);
+                let mut hot = 0;
+                for n in 0..len + 1020 {
+                    let speed = if n < len { v } else { 0.0 };
+                    pos.z += speed * H;
+                    a.update(H, pos, Quat::IDENTITY, &AnimInput { t: n as f32 * H, speed, ..Default::default() });
+                    w.step(pos, Quat::IDENTITY, &a.pose);
+                    if n > 45 && n < len { r.add(w.choker()) }
+                    if n >= len + 180 {
+                        s.add(w.choker());
+                        if w.choker().compass.spin.length() > 3.0 { hot += 1; if hot == 1 { log += &format!(" {k}@{}", n - len); } }
+                    }
+                }
+                peaks.push(s.peak); rms += s.sum.0 / s.n / 16.0; events += (hot > 0) as i32;
+                run += (r.square / r.n - (r.at / r.n).length_squared()).max(0.0).sqrt() * 1e3 / 16.0;
+            }
+            peaks.sort_by(f32::total_cmp);
+            println!("{outfit:?}: idle shake {:.3}, median peak {:.2}, worst {:.1}, fast moments in {events} of 16{log}; run sway {run:.1}", rms.sqrt().to_degrees(), peaks[8], peaks[15]);
         }); });
     }
 }

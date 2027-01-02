@@ -29,3 +29,10 @@ of a test loosened, cost within 15 %. Then `lies_on_her_with_any_outfit` has to 
 - `a.rs`, `b.rs`, `c.rs`: latest snapshots of three independent attempts at `src/character/choker.rs`, perhaps half done.
   a: minimal contact fix. b: energy audit. c: rigid-body XPBD.
 - `designs-workflow.js`: the brief of each attempt. `baseline.txt`: measurements before any fix. `measure.sh`: how they were run.
+
+## Status: solved on top of `develop` at `c119b75`
+
+`final.rs` is the version to ship as `src/character/choker.rs`; a, b and c are superseded. `develop` had meanwhile fixed the largest
+cause in `5cde23f` (lagging normals). Three small things were left: corrections of a contact turned into spin, the push did not
+match the slope of the surface, and the map of the clothes jumped when a collar edge crossed a cell. Still to do: full test suite,
+review, commit to `develop`.
