@@ -7,12 +7,12 @@ Use the wardrobe in [Kaia's house](campaign/Kaia-home.md), to the right of the m
 | Field vest (default) | Open olive vest with a lined collar, brass zip and four flap pockets over a ribbed cotton top. Keeps the expedition shorts, belt and boots | Armholes during overhead grips and while aiming, collar under the ponytail, zip and pocket edges as she twists |
 | Expedition | The model as shipped, and its materials | Baseline for the face, ponytail and weapons |
 | Trail | Racer top with mesh sides, drawstring shorts close at the hips, and trainers | Landing, sole roll, the straps with the arms up and the edge of the shorts |
-| Winter | Field parka with a fur-trimmed hood, belt, goggles, knee pads and lined boots | Turn **Beanie** on to tuck away the ponytail. Check the hem over a raised thigh, the armpits with the arms up, and the wet sleeves |
+| Winter | Field parka with a fur-trimmed hood, belt, snow goggles, padded knees and lined boots | Turn **Beanie** on to tuck away the ponytail. Check the hem over a raised thigh, the armpits with the arms up, and the wet sleeves |
 | Off duty | Open bomber jacket with ribbed edges over a tee, jeans, canvas shoes and a watch | Wrist bend, toe flexion and the off-hand pistol |
 | Dive (one-piece) | Neoprene shorty with a front zip, flat-sewn panels, a ribbed back, a standing collar, high boots, gloves and a dive computer | Swimming, vaulting out and drying, the seams over a raised thigh, the collar at the nape |
 | Reef (two-piece) | Neoprene bikini with a zipped racer top, embossed side panels, full briefs and a webbing belt with a metal buckle | Leg bindings while sliding and hanging, armholes while aiming, bands and belt in a high step |
 | Training | Zipped jacket with ribbed edges over a short top, and joggers close at the hips and thighs | Boxing, sprinting and sliding |
-| Storm | Two-tone shell, waterproof zips and cargo trousers | Shoulder seams while aiming, wet highlights and silhouettes in foliage |
+| Storm | Orange and red shell with dark shoulders and waterproof zips, cargo trousers with darts at the knees and laced boots | Shoulder seams while aiming, wet highlights and silhouettes in foliage |
 
 **Choker** adds a silver compass on a leather strap to any of them. It is off at first and stays on from one outfit to the next. See [the choker](#the-choker).
 
