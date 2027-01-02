@@ -355,7 +355,7 @@ fn gallery() {
     let dir = std::env::var("MUSIC_OUT").unwrap_or_else(|_| std::env::temp_dir().to_string_lossy().into());
     for inst in Inst::ALL {
         let Some((bpm, meter, bars, line)) = phrase(inst) else { continue };
-        let mut piece = Piece::new(Music::Explore, bpm, meter);
+        let mut piece = Piece::new(Music::Explore, bpm, meter, "C");
         let layer = piece.layer(Layer::new("gallery", 0.0));
         piece.section("phrase", &vec!["C"; bars as usize].join(" | ")).on(layer).line(inst, 0.72, 0, line);
         let mut x = perform(&scale(inst), 110.0);
