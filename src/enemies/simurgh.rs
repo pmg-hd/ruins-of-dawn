@@ -338,7 +338,6 @@ impl Simurgh {
         self.go(Mode::Exposed);
         self.rig.kick(way * 3.5 + Vec3::Y * 1.0);
         (self.tug, self.cry, self.flash) = (None, 0.20, 1.0);
-        f.hint("combat.hint_heart");
     }
     pub fn wake(&mut self, f: &mut Field) {
         if self.mode == Mode::Dormant {
@@ -373,11 +372,11 @@ impl Simurgh {
                 if self.t > 1.0 {
                     self.fly(f, up, 6.0);
                 }
-                self.roar(f, 1.9, AWAKEN, "combat.hint_simurgh_lens");
+                self.roar(f, 1.9, AWAKEN);
             }
             Mode::Shift => {
                 self.fly(f, self.center + Vec3::Y * (HEIGHT + 1.6), 9.0);
-                self.roar(f, 1.2, SHIFT, if self.phase == 2 { "combat.hint_simurgh_storm" } else { "combat.hint_simurgh_dark" });
+                self.roar(f, 1.2, SHIFT);
             }
             Mode::Circle => self.circle(f, hz),
             Mode::Volley => self.volley(f, hz),
@@ -428,7 +427,7 @@ impl Simurgh {
         }
     }
 
-    fn roar(&mut self, f: &mut Field, when: f32, end: f32, hint: &'static str) {
+    fn roar(&mut self, f: &mut Field, when: f32, end: f32) {
         self.face(f, 2.0);
         if self.t >= when && !self.hit_done {
             self.hit_done = true;
@@ -440,7 +439,6 @@ impl Simurgh {
             f.burst(Burst::Magic, head, Vec3::Y);
         }
         if self.t > end {
-            f.hint(hint);
             self.orbit = dir_yaw(self.pos - self.center);
             self.go(Mode::Circle);
         }
@@ -476,7 +474,6 @@ impl Simurgh {
                 self.aim = self.floor(f, f.player);
                 hz.marker(self.id, self.aim, DIVE_RADIUS, DIVE_WINDUP + DIVE_TIME * 0.5);
             }
-            Gale => f.hint("combat.hint_simurgh_gale"),
             _ => {}
         }
     }
@@ -624,8 +621,15 @@ impl Simurgh {
     fn shy_from(&mut self, torch: Option<&Torch>, f: &mut Field, hz: &mut Hazards) {
         let head = self.rig.joint(HEAD).pos;
         let flying = matches!(self.mode, Mode::Circle | Mode::Volley | Mode::Gale | Mode::Storm) || self.mode == Mode::Dive && self.t < DIVE_WINDUP;
-        let seen = self.phase == 3 && flying && torch.is_some_and(|t| t.lights(head, 1.5) && steer::visible(f.ph, t.pos, head));
-        self.dazzled = (self.dazzled + f.dt * if seen { 1.0 / DAZZLE } else { -0.6 }).clamp(0.0, 1.0);
+        let seen = flying && torch.is_some_and(|t| t.lights(head, 1.5) && steer::visible(f.ph, t.pos, head));
+        // By day the light only bothers it: it cries and turns its head away.
+        let most = if self.phase == 3 { 1.0 } else { 0.6 };
+        let before = self.dazzled;
+        self.dazzled = (self.dazzled + f.dt * if seen { 1.0 / DAZZLE } else { -0.6 }).clamp(0.0, most);
+        if before < 0.3 && self.dazzled >= 0.3 {
+            f.sfx(Sfx::Flutter, head);
+            self.rig.kick(flat(head - f.player).normalize_or_zero() * 2.0 + Vec3::Y);
+        }
         if self.dazzled >= 1.0 {
             f.burst(Burst::Sparkle, head, Vec3::Y);
             self.tumble(f, hz);
@@ -760,7 +764,7 @@ impl Simurgh {
         j[NECK] = neck;
         let at = neck.point(vec3(0.0, 0.16, 0.72));
         let look = (player + Vec3::Y * 1.2 - at).normalize_or(Vec3::Z);
-        let turn = angle_diff(self.yaw, dir_yaw(look)).clamp(-1.3, 1.3) * (1.0 - limp);
+        let turn = angle_diff(self.yaw, dir_yaw(look)).clamp(-1.3, 1.3) * (1.0 - limp) + 1.1 * smooth(self.dazzled / 0.45);
         let down = (-look.y).clamp(-0.6, 1.1) * (1.0 - limp) + 0.5 * limp;
         j[HEAD] = Joint::new(at, Quat::from_rotation_y(self.yaw + turn) * Quat::from_rotation_x(down));
         for k in 0..TAILS {

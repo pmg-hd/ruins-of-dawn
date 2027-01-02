@@ -10,7 +10,7 @@ use crate::{
     ui::Screen,
     world::{SpawnKind, level::build::{Aabb, Builder, Encounter, Flag, Level, Mat}, level::shapes::{Buf, Frame3}, physics::Surface},
 };
-use std::f32::consts::{PI, TAU};
+use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 pub(super) const RADIUS: f32 = 17.0;
 const ZONE: u32 = 1;
@@ -83,10 +83,11 @@ impl Ring {
         let i = Input {
             mv: vec2(o.wish.dot(right), o.wish.dot(cam)),
             look,
-            fire: btn(o.fire, h.fire),
+            fire: btn(o.fire || o.close, h.fire),
             aim: btn(o.fire, h.aim),
             guard: btn(o.guard, h.guard),
             melee: btn(o.melee, h.melee),
+            kick: btn(o.kick, h.kick),
             lamp: btn(o.lamp, h.lamp),
             grapple: btn(o.grapple, h.grapple),
             jump: btn(o.jump, h.jump),
@@ -221,7 +222,7 @@ fn yard() -> Level {
     b.finish()
 }
 /// Keeps moving, turns aside what comes, kicks who is open and shoots the rest: no more than what the game teaches.
-fn brawl(g: &Game, tick: usize) -> hunter::Orders {
+fn spar(g: &Game, tick: usize) -> hunter::Orders {
     let p = &g.player;
     let mut o = hunter::Orders { guard: g.enemies.incoming(&g.ph).is_some_and(|(_, left)| left < crate::player::PARRY * 0.75), ..Default::default() };
     let out = p.pos.with_y(0.0);
@@ -252,7 +253,7 @@ fn three_waves_between_walls_are_a_long_fight_that_can_be_won() {
     let mut ring = Ring::new(yard(), (64, 64), Quality::Lowest);
     let (mut least, mut ducked, mut most, mut pots) = (1.0f32, 0, 0, 0);
     while !ring.g.world.achieved(WON) && ring.g.player.hp > 0.0 && ring.tick < (240.0 / STEP) as usize {
-        let o = brawl(&ring.g, ring.tick);
+        let o = spar(&ring.g, ring.tick);
         let hp = ring.g.player.hp;
         ring.play(o);
         if ring.g.player.hp < hp - 0.001 {
@@ -270,6 +271,45 @@ fn three_waves_between_walls_are_a_long_fight_that_can_be_won() {
     assert!(t > 40.0 && most >= 5 && ducked > 30, "{t:.0} s, {most} at once, {ducked}");
 }
 
+fn crowd(count: usize) -> Level {
+    use SpawnKind::{Sentinel, Thug, Warrior};
+    let cast: Vec<_> = (0..count).map(|k| ([Sentinel, Warrior, Sentinel, Thug, Sentinel][k % 5], yaw_dir(k as f32 / count as f32 * TAU) * 6.5)).collect();
+    arena(&cast, 0)
+}
+
+/// Nobody shoots: eight of them, and only what her arms and legs can do. Returns the seconds it took if she won, her lowest health, the
+/// longest chain and what she did.
+fn brawl(sloppy: bool) -> (Option<f32>, f32, u16, std::collections::BTreeSet<String>) {
+    let mut ring = Ring::new(crowd(8), (64, 64), Quality::Lowest);
+    let (mut least, mut most, mut seen) = (1.0f32, 0, std::collections::BTreeSet::new());
+    let mut won = None;
+    for n in 0..(90.0 / STEP) as usize {
+        let o = hunter::brawl(&ring.g, n, sloppy).unwrap_or_else(|| hunter::Orders { wish: if ring.g.player.pos.z < -8.0 { Vec3::Z } else { Vec3::ZERO }, ..Default::default() });
+        ring.play(o);
+        let g = &ring.g;
+        (least, most) = (least.min(g.player.hp), most.max(g.combat.chain));
+        if g.player.state == MoveState::Melee { seen.insert(format!("{:?}", crate::combat::Move::of(g.player.anim.combo))); }
+        if g.player.hp <= 0.0 { break }
+        if g.world.achieved(WON) { won = Some(n as f32 * STEP); break }
+    }
+    println!("sloppy {sloppy}: {won:?} s, least hp {least:.2}, longest chain {most}, {} moves: {seen:?}, {:?}", seen.len(), ring.g.stats);
+    (won, least, most, seen)
+}
+
+#[test]
+fn eight_are_beaten_with_fists_and_feet() {
+    let (won, _, most, seen) = brawl(false);
+    assert!(won.is_some_and(|t| t > 18.0), "a crowd that falls in {won:?} s is no crowd");
+    assert!(most >= 15 && seen.len() >= 14, "{most} {seen:?}");
+}
+
+/// Missing every other warning costs her blood, but she need not be perfect.
+#[test]
+fn a_crowd_forgives_some_mistakes() {
+    let (won, least, ..) = brawl(true);
+    assert!(won.is_some() && (0.05..0.95).contains(&least), "{won:?} {least}");
+}
+
 /// Pictures of a whole fight: `RING=folder cargo test --lib game::ring::film -- --ignored`. `RING_EVERY` is the time between two.
 #[test]
 #[ignore = "writes pictures"]
@@ -284,27 +324,58 @@ fn film() {
             arena(&[(Warrior, vec3(-3.0, 0.0, 4.0)), (Warrior, vec3(3.0, 0.0, 4.5)), (Warrior, vec3(0.0, 0.0, 8.0)), (Cub, vec3(6.0, 0.0, 2.0)), (Cub, vec3(-6.0, 0.0, 2.0)), (Cub, vec3(0.0, 0.0, 3.0))], 4)
         }
         Ok("yard") => yard(),
+        Ok("crowd") => crowd(8),
+        Ok("one") => crowd(1),
+        Ok("rose") => crate::world::level::build(Chapter::Orrery),
         _ => jaguar(),
     };
     let crowd = std::env::var("RING_CAST").as_deref() == Ok("yard");
+    let rose = level.chapter == Chapter::Orrery;
+    let fists = rose || matches!(std::env::var("RING_CAST").as_deref(), Ok("crowd" | "one"));
     let skill = Skill { hook: std::env::var_os("PILLARS").is_none(), ..Skill::ALL };
     let mut ring = Ring::new(level, (1280, 720), if low { Quality::Lowest } else { Quality::High });
+    if rose { ring.g.player.respawn(vec3(99.0, 62.6, 160.0), -FRAC_PI_2) }
     ring.r.measure = true;
-    if crowd { ring.driver = Some(brawl) }
+    if crowd { ring.driver = Some(spar) }
     let tex = ring.gpu.offscreen();
     let mut n = 0;
-    ring.fight(skill, 200.0, |r| {
+    let each = |r: &mut Ring| {
         if r.tick.is_multiple_of((every / STEP) as usize) {
-            let f = r.g.frame((1280, 720), &crate::input::TouchView::default(), Device::Gamepad);
+            let mut f = r.g.frame((1280, 720), &crate::input::TouchView::default(), Device::Gamepad);
+            if std::env::var_os("RING_SIDE").is_some() {
+                // From her left and close, to see what the hands do.
+                let p = &r.g.player;
+                f.camera.target = p.pos + Vec3::Y + yaw_dir(p.yaw) * 0.5;
+                f.camera.eye = f.camera.target + yaw_dir(p.yaw + FRAC_PI_2) * 2.6 + Vec3::Y * 0.3;
+            }
             let now = std::time::Instant::now();
             r.r.render(&r.gpu, &tex.create_view(&Default::default()), &f);
             r.gpu.save_png(&tex, &out.join(format!("{n:03}.png"))).unwrap();
             let sum = |k: usize| r.r.load.iter().map(|v| v[k] as u32).sum::<u32>();
             let what = r.g.enemies.jaguar.as_ref().map(|b| (b.mode, b.phase, b.t));
-            println!("{n:03} {what:?} {} draws {} tris, frame {:.1?}", sum(0), sum(1), now.elapsed());
+            let what = what.map_or_else(|| format!("{:?} {:?} {}", r.g.player.state, crate::combat::Move::of(r.g.player.anim.combo), r.g.combat.chain), |w| format!("{w:?}"));
+            println!("{n:03} {what} {} draws {} tris, frame {:.1?}", sum(0), sum(1), now.elapsed());
             n += 1;
         }
-    }, |g| g.player.hp <= 0.0 || g.enemies.jaguar.as_ref().map_or(g.world.achieved(WON), |b| b.mode == Mode::Gone));
+    };
+    if fists {
+        let mut each = each;
+        // The wind rose of the orrery is a round like this one, higher up.
+        let middle = if rose { vec3(84.0, 62.5, 160.0) } else { Vec3::ZERO };
+        let most: f32 = std::env::var("RING_TIME").ok().and_then(|s| s.parse().ok()).unwrap_or(30.0);
+        for k in 0..(most / STEP) as usize {
+            let back = (middle - ring.g.player.pos).with_y(0.0);
+            let wish = if back.length() > 8.0 { back.normalize() } else { Vec3::ZERO };
+            let o = hunter::brawl(&ring.g, k, std::env::var_os("RING_SLOPPY").is_some()).unwrap_or_else(|| hunter::Orders { wish, ..Default::default() });
+            ring.play(o);
+            each(&mut ring);
+            if ring.g.player.hp <= 0.0 || ring.g.world.achieved(WON) {
+                return println!("over after {:.1} s with {:.2} left, {:?}", k as f32 * STEP, ring.g.player.hp, ring.g.stats);
+            }
+        }
+        return;
+    }
+    ring.fight(skill, 200.0, each, |g| g.player.hp <= 0.0 || g.enemies.jaguar.as_ref().map_or(g.world.achieved(WON), |b| b.mode == Mode::Gone));
 }
 
 /// A body with a loose plate in front of her, in the phase and with the plates already off that are asked for.

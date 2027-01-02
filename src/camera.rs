@@ -370,8 +370,17 @@ impl CameraRig {
             Dead => f.dist = 5.0,
             // Leave both the windup and the opponent in frame when a lunge changes direction.
             Guard | Melee | AirKick | Haul => {
-                f.dist = 4.5;
+                f.dist = 4.5 + 1.4 * p.crowd;
+                f.height = PIVOT + 0.3 * p.crowd;
                 f.fov = BASE_FOV + 0.08;
+                // A little from above she and those behind her can be told apart.
+                if relaxed && p.crowd > 0.3 { f.pitch = Some((0.30, 0.6)) }
+            }
+            Ground | Land if p.crowd > 0.05 && p.anim.aim.is_none() => {
+                f.dist += (1.4 * p.crowd).min(6.0 - f.dist).max(0.0);
+                f.height += 0.3 * p.crowd;
+                f.fov = BASE_FOV + 0.08 * p.crowd;
+                if relaxed && p.crowd > 0.3 { f.pitch = Some((0.30, 0.6)) }
             }
             Cover => {
                 f.dist = 3.5;
@@ -423,7 +432,7 @@ impl CameraRig {
                 f.pitch = Some((d.y.asin().clamp(PITCH.0, PITCH.1), 1.0));
             }
         }
-        if p.anim.aim.is_some() {
+        if p.anim.aim.is_some() && p.state != Melee {
             (f.dist, f.fov, f.shoulder, f.height, f.yaw, f.pitch) = (2.1, 0.74, SHOULDER, 1.5, None, None);
             // Out of a corner the view comes from the open side.
             if let Some(open) = p.cover_side() && open.dot(yaw_dir(self.yaw).cross(Vec3::Y)) < -0.3 {
@@ -595,7 +604,7 @@ impl CameraRig {
         focus += late - late.clamp_length_max(0.6);
         focus.y = focus.y.clamp(body.y - 1.1, body.y + 1.1);
         self.focus = Some(focus);
-        let want = if p.anim.aim.is_some() { Vec3::ZERO } else { (flat(p.vel) * 0.13).clamp_length_max(0.9) };
+        let want = if p.anim.aim.is_some() && p.state != MoveState::Melee { Vec3::ZERO } else { (flat(p.vel) * 0.13).clamp_length_max(0.9) };
         self.ahead += (want - self.ahead) * ease(dt, 0.45);
     }
 
