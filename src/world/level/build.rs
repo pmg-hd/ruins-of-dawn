@@ -134,6 +134,8 @@ pub enum Area {
     Necropolis,
     Vault,
     Highlands,
+    /// What furnishes a room of Kaia's house; the number is its place in `home::ROOMS`.
+    Room(u8),
 }
 impl Area {
     pub fn indoors(self) -> bool {
@@ -146,6 +148,7 @@ impl Area {
         let (from, to) = match self {
             // Hollow only where the nave can be seen through the door.
             Area::Highlands | Area::Necropolis | Area::Vault => return true,
+            Area::Room(k) => return super::home::sees(k as usize, eye),
             Area::Shell => return !(203.4..372.0).contains(&z),
             Area::Vista => return !(216.0..372.0).contains(&z),
             Area::Cliffs => (-1e3, 216.0),
@@ -1553,13 +1556,16 @@ pub struct Flight {
     pub from: Vec2,
     pub to: Vec2,
     pub steps: usize,
+    /// It climbs along X instead: then x and z change places in the two fields above.
+    pub along_x: bool,
 }
 impl Flight {
     /// Height of the tread at `p`, which lies close to the ramp.
     pub fn tread(&self, p: Vec3) -> Option<f32> {
         let way = self.to - self.from;
-        let t = (p.z - self.from.x) / way.x;
-        if p.x < self.x.0 || p.x > self.x.1 || !(0.0..1.0).contains(&t) {
+        let (across, along) = if self.along_x { (p.z, p.x) } else { (p.x, p.z) };
+        let t = (along - self.from.x) / way.x;
+        if across < self.x.0 || across > self.x.1 || !(0.0..1.0).contains(&t) {
             return None;
         }
         let y = self.from.y + way.y * ((t * self.steps as f32).floor() + 1.0) / self.steps as f32;
@@ -1671,6 +1677,10 @@ impl Builder {
         let cell = if self.area == Area::Vista { CELL * 2.0 } else { CELL };
         let key = (self.area, (at.x / cell).floor() as i32, (at.z / cell).floor() as i32);
         buf(self.cells.entry(key).or_default(), mat)
+    }
+    /// Goes once more over all corners built of `mat` so far.
+    pub fn revise(&mut self, mat: Mat, mut f: impl FnMut(&mut Vertex)) {
+        self.cells.values_mut().filter_map(|m| m.get_mut(&mat)).for_each(|g| g.verts.iter_mut().for_each(&mut f));
     }
     pub fn stone(&self) -> Mat {
         if self.area.indoors() { Mat::StoneDeep } else { Mat::Stone }

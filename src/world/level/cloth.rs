@@ -406,6 +406,22 @@ impl Builder {
         g.tint = Vec3::ONE;
     }
 
+    /// Gathered cloth that hangs from a rod between `a` and `b`. `free` is how much of the wind gets at it, 0..1.
+    pub fn curtain(&mut self, a: Vec3, b: Vec3, n: Vec3, h: f32, dye: Dye, free: f32) {
+        let (long, heading) = (a.distance(b), dir_yaw(n));
+        let side = (b - a) / long;
+        let folds = (long / 0.13).round().max(2.0);
+        let at = move |u: f32, v: f32| {
+            // The pleats open a little on the way down.
+            let (deep, a2) = (0.028 + 0.022 * v, u * folds * TAU);
+            let p = a + side * (u * long) - Vec3::Y * (v * h) + n * (deep * a2.sin());
+            (p, (n - side * (deep * a2.cos() * folds * TAU / long)).normalize())
+        };
+        let hold = move |u: f32, v: f32| (Hold::Hung(v * h, heading, 0.0), free * (0.55 + 0.45 * (u * 3.0).sin().abs()));
+        let g = self.buf(Mat::Sail, a);
+        Sheet { size: vec2(long * 2.0, h * 0.25), fine: 2.0 * long / (folds * 6.0), dye, cut: None, at: &at, hold: &hold }.sew(g);
+    }
+
     /// Strips of paper with written wishes, tied to a cord from `a` to `b`.
     pub fn prayer_strips(&mut self, a: Vec3, b: Vec3, sag: f32, seed: i32) {
         self.rope(a, b, sag, 0.009, ROPE);

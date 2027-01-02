@@ -48,6 +48,7 @@ fn views() {
         _ => Quality::High,
     };
     let mut r = Renderer::new(&gpu, quality);
+    r.measure = true;
     let inks: Vec<(String, Ink)> = std::env::var("VIEWS_INK").map_or(vec![], |v| {
         let strength = |v: &str| match v { "off" => Ink::Off, "soft" => Ink::Soft, _ => Ink::Full };
         v.split(',').map(|v| (format!(".{v}"), strength(v))).collect()
@@ -121,7 +122,8 @@ fn views() {
                     gpu.save_png(&tex, &out.join(format!("{file}.png"))).expect("a writable folder");
                 }
             }
-            println!("{name}: {} draws, {} lights, {} particles", f.draws.len(), f.lights.len(), f.particles.len());
+            let triangles: Vec<u32> = r.load.iter().map(|[_, n]| n.div_ceil(1000)).collect();
+            println!("{name}: {} draws, {} lights, {} particles; thousands of triangles per pass: {triangles:?}", f.draws.len(), f.lights.len(), f.particles.len());
         }
     }
 }

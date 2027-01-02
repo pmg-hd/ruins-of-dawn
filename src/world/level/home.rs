@@ -7,17 +7,30 @@ use super::{
 use crate::world::{physics::Surface, terrain};
 use joinery::*;
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
+mod annexe;
+mod bath;
+pub(crate) mod bedroom;
+mod furniture;
 mod gallery;
 mod garden;
 mod hall;
 mod joinery;
+mod kitchen;
+mod masonry;
 mod orchard;
+mod parlour;
 mod terraces;
 pub(crate) use terraces::SEATS as LOUNGERS;
 pub(super) mod villa;
 mod vista;
 mod waters;
+pub(crate) use bath::{BASIN_SIDE, TUB_SIDE};
+#[cfg_attr(not(test), expect(unused_imports, reason = "whoever builds the bed needs it"))]
+pub(crate) use bedroom::BED;
+pub(crate) use bedroom::{LAMP as BED_LAMP, WARDROBE};
 pub(crate) use gallery::plinth;
+pub(crate) use kitchen::SINK_SIDE;
+pub(crate) use parlour::{HEARTH, LAMP, RECORDS};
 mod library;
 pub(crate) use library::{BOOK, WINDOW};
 mod arbour;
@@ -57,22 +70,102 @@ const SHADE: Vec3 = vec3(0.603, 0.596, 0.583);
 
 use crate::{render::light::Room, types::*};
 
-/// Where she stands in front of her clothes.
-pub(crate) const WARDROBE: Vec3 = vec3(-5.75, 0., 5.332);
 pub(crate) const TABLE_LANDING: Vec3 = vec3(0., 0., -5.7);
+
+/// The rooms, in the order of `Area::Room`: hall, gallery, library, lobby, parlour and kitchen, bedroom, bathroom; each with the distance
+/// from which its furniture shows through doors and windows, and the rooms that are seen from inside it.
+struct Chamber {
+    lo: Vec3,
+    hi: Vec3,
+    far: f32,
+    sees: &'static [usize],
+}
+const fn chamber(lo: Vec3, hi: Vec3, far: f32, sees: &'static [usize]) -> Chamber {
+    Chamber { lo, hi, far, sees }
+}
+const CHAMBERS: [Chamber; 7] = [
+    chamber(vec3(-7.7, -0.5, -9.7), vec3(7.7, 11.5, 9.7), 34., &[0, 1, 2, 3, 4]),
+    chamber(vec3(-21.7, -0.5, -6.7), vec3(-8.3, 7.8, 6.7), 15., &[0, 1, 2]),
+    chamber(vec3(8.3, -0.5, -6.7), vec3(19.7, 7.8, 6.7), 15., &[0, 1, 2, 4]),
+    chamber(vec3(8.3, -0.5, 7.3), vec3(10.9, 4.6, 9.65), 7., &[0, 3, 4]),
+    chamber(vec3(11.5, -0.5, 7.3), vec3(22.1, 4.3, 15.3), 17., &[0, 2, 3, 4]),
+    chamber(vec3(16., 4.3, 8.9), vec3(22.1, 9.3, 15.3), 17., &[5, 6]),
+    chamber(vec3(11.5, 4.3, 7.3), vec3(15.85, 9.3, 15.3), 10., &[5, 6]),
+];
+/// Above the stair and on the landing.
+const WELL: [Vec3; 2] = [vec3(14.7, 3.4, 7.2), vec3(22.1, 9., 8.7)];
+
+fn within(p: Vec3, lo: Vec3, hi: Vec3) -> bool {
+    p.cmpge(lo - 0.32).all() && p.cmple(hi + 0.32).all()
+}
+/// Whether the furniture of room `k` is worth drawing for an eye at `eye`.
+pub(super) fn sees(k: usize, eye: Vec3) -> bool {
+    let c = &CHAMBERS[k];
+    if within(eye, c.lo, c.hi) {
+        return true;
+    }
+    if within(eye, WELL[0], WELL[1]) {
+        return k == 4 || k == 5;
+    }
+    match CHAMBERS.iter().find(|c| within(eye, c.lo, c.hi)) {
+        Some(from) => from.sees.contains(&k),
+        None => (eye.clamp(c.lo, c.hi) - eye).length() < c.far,
+    }
+}
+/// Furniture throws shadows that matter only for somebody in the same room.
+pub(super) fn shades(a: Area, eye: Vec3) -> bool {
+    match a {
+        Area::Room(k) => within(eye, CHAMBERS[k as usize].lo, CHAMBERS[k as usize].hi),
+        _ => true,
+    }
+}
 
 #[cfg(test)]
 pub(super) const INTERIORS: &[[f32; 6]] = &[
     [-7.6, 0., -9.6, 7.6, 8.4, 9.6],
     [-21.6, 0., -6.6, -8.4, 5.4, 6.6],
     [8.4, 0., -6.6, 19.6, 5.4, 6.6],
+    [8.4, 0., 7.4, 10.8, 3.4, 9.55],
+    [11.6, 0., 7.4, 22., 7.2, 15.2],
 ];
 
+/// Places around the house that lie within the boxes of its rooms.
+fn outdoors(p: Vec3) -> bool {
+    let hall = p.x.abs() < 8.05 && p.z.abs() < 10.05 && p.y < 9.1 + 0.36 * (8. - p.x.abs());
+    let wings = (-22.05..20.05).contains(&p.x) && p.z.abs() < 7.05 && p.y < 6.05 + 0.29 * (7. - p.z.abs());
+    let lobby = (8. ..11.3).contains(&p.x) && (6.9..9.9).contains(&p.z) && p.y < 4.85 - 0.39 * (p.z - 7.3);
+    let annexe = (annexe::W - 0.05..annexe::E + 0.05).contains(&p.x) && (6.95..annexe::N + 0.05).contains(&p.z) && p.y < annexe::rafters(p.z) + 0.15;
+    !(hall || wings || lobby || annexe)
+}
+
+/// The house is three rooms wide, so that its depth falls into stretches with one room in the middle and one on each side.
 pub(super) fn rooms<'a>(room: impl Fn(bool, Vec3, Vec3) -> Room<'a>) -> Vec<Room<'a>> {
+    let inner = |lo: Vec3, hi: Vec3| Room {
+        outdoors: Some(outdoors),
+        sky: vec3(4.8, 4.6, 4.3),
+        ends: [vec3(5.0, 4.8, 4.3); 2],
+        air: [vec3(1.7, 1.45, 1.15), vec3(1.33, 1.13, 0.90)],
+        ..room(true, lo, hi)
+    };
+    let open = |lo: Vec3, hi: Vec3| room(false, lo, hi);
+    let hall = |start: f32, wings: f32| Room { start: Some(start), wings: Some(wings), ..inner(vec3(-8.35, -0.5, -8.), vec3(8.35, 12.2, 8.)) };
+    // The windows are small beside the grid of this box, so each lets in more.
+    let annexe = || Room { sky: vec3(6.0, 6.0, 5.9), ends: [vec3(6.0, 6.0, 5.9); 2], air: [vec3(1.55, 1.48, 1.25), vec3(1.30, 1.24, 1.05)], ..inner(vec3(8., -0.4, 8.6), vec3(23.1, 9.8, 14.)) };
     vec![
-        room(true, vec3(-8., -1., -10.), vec3(8., 10., 10.)),
-        room(true, vec3(-22., -1., -7.), vec3(-8., 6., 7.)),
-        room(true, vec3(8., -1., -7.), vec3(20., 6., 7.)),
+        open(vec3(-26., -1.5, -36.), vec3(26., 13., -10.)),
+        // Library, gallery and hall.
+        inner(vec3(7.7, -0.5, -7.3), vec3(20.4, 8.4, 7.3)),
+        inner(vec3(-22.4, -0.5, -7.3), vec3(-7.7, 8.4, 7.3)),
+        hall(-10., 8.),
+        // The living rooms, the yard behind the gallery, and the hall once more.
+        annexe(),
+        open(vec3(-26., -1.5, 7.), vec3(-7., 13., 34.)),
+        hall(7., 8.),
+        // Between the living rooms and the yard now lies the terrace with its pool.
+        annexe(),
+        open(vec3(-26., -1.5, 7.), vec3(-7., 13., 34.)),
+        Room { wings: Some(10.9), ..open(vec3(-12., -4.5, 10.), vec3(12., 12., 34.)) },
+        open(vec3(-26., -4.5, annexe::N), vec3(26., 12., 37.)),
     ]
 }
 
@@ -82,13 +175,20 @@ pub(super) fn environment(p: Vec3) -> Environment {
         .min(20. - p.x)
         .min(7. - p.z.abs())
         .min(5.8 - p.y);
-    let inside = (0.5 + 0.29 * main.max(wings)).clamp(0., 1.);
-    let k = inside * inside * (3. - 2. * inside);
+    let annexe = (p.x - annexe::W).min(annexe::E - p.x).min(p.z - annexe::S).min(annexe::N - p.z).min(annexe::rafters(p.z) - p.y);
+    let lobby = (p.x - 7.).min(12. - p.x).min(p.z - 6.).min(9.85 - p.z).min(4.2 - p.y);
+    let within = |d: f32| {
+        let t = (0.5 + 0.29 * d).clamp(0., 1.);
+        t * t * (3. - 2. * t)
+    };
+    let k = within(main.max(wings).max(annexe).max(lobby));
+    // Her rooms have pale walls and big windows for their size. Most of that is in the light of the rooms: this also falls on her.
+    let halls = vec3(0.50, 0.46, 0.40).lerp(vec3(0.61, 0.58, 0.515), within(annexe.max(lobby)));
     Environment {
         chapter: crate::chapter::Chapter::Home,
         sun_dir: vec3(-0.57, -0.72, -0.39),
         sun_color: vec3(1.14, 0.966, 0.734) * (1. - 0.29 * k),
-        ambient: vec3(0.496, 0.574, 0.716).lerp(vec3(0.381, 0.333, 0.312), k),
+        ambient: vec3(0.496, 0.574, 0.716).lerp(halls, k),
         sky_top: vec3(0.12, 0.379, 0.79),
         sky_horizon: vec3(0.937, 0.842, 0.741),
         fog_color: vec3(0.72, 0.795, 0.86),
@@ -97,15 +197,35 @@ pub(super) fn environment(p: Vec3) -> Environment {
     }
 }
 
+/// Paint hides the joints and the grain of the wood below it. Such faces show one clean spot of the palest board in the picture of pine.
+fn painted_smooth(v: &mut Vertex) {
+    let [r, g, b, _] = v.color.map(i32::from);
+    let (most, least) = (r.max(g).max(b), r.min(g).min(b));
+    let bare = r == most && (most - least) * 6 > most;
+    if !bare && least < 255 {
+        v.uv = [0.844 + v.uv[0] * 0.003, 0.26 + v.uv[1] * 0.02];
+    }
+}
+
 pub(super) fn build(b: &mut Builder) {
     let mut home = House::default();
     b.area = Area::Highlands;
     garden::ground(b);
     villa::build(b);
+    annexe::build(b);
+    b.area = Area::Room(0);
     hall::build(b, &mut home);
     curios::build(b, &mut home);
+    b.area = Area::Room(1);
     gallery::build(b, &mut home);
+    b.area = Area::Room(2);
     library::build(b, &mut home);
+    parlour::build(b, &mut home);
+    kitchen::build(b, &mut home);
+    bedroom::build(b, &mut home);
+    bath::build(b, &mut home);
+    b.revise(Mat::Wood, painted_smooth);
+    b.area = Area::Highlands;
     waters::build(b, &mut home);
     gym::build(b, &mut home);
     arbour::yard(b);

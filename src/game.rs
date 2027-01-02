@@ -6,6 +6,7 @@ use crate::{anim::Animator, audio::{Audio, Surroundings}, camera::CameraRig, cha
     player::Player, render::Renderer, types::*, ui::{Hud, Run, Screen, TouchLayout, Ui, UiAction, Video, touch::{Layout, Situation}}, voice::{Line, Voice}, world::{World, physics::Physics}};
 use std::collections::HashMap;
 
+mod comforts;
 mod home;
 mod torch;
 #[cfg(test)]
@@ -456,7 +457,8 @@ impl Game {
         let chest = p.chest();
         const FAR: f32 = 40.0;
         Facts {
-            title: self.ui.screen == Screen::Title,
+            // Her gramophone knows only one song.
+            title: self.ui.screen == Screen::Title || self.world.home.record && p.pos.distance(crate::world::level::home::RECORDS) < 17.0,
             ending: self.ui.screen == Screen::Ending,
             menu: !matches!(self.ui.screen, Screen::Play | Screen::Title | Screen::Ending),
             state: p.state,

@@ -1,12 +1,13 @@
 //! A visit is independent from the run kept in the atlas.
 
-use super::*;
+use super::{comforts::Comfort, *};
 use crate::{
     ui::home::Panel,
     world::level::home::{self as estate, BOOK, PANEL, WARDROBE, WINDOW, plinth},
 };
 
 enum Activity {
+    Comfort(Comfort),
     Map,
     View(Panel),
     Wardrobe,
@@ -19,8 +20,9 @@ enum Activity {
     Truce,
 }
 impl Activity {
-    fn prompt(&self, back: bool) -> &'static str {
+    fn prompt(&self, back: bool, v: &estate::Visit) -> &'static str {
         match *self {
+            Self::Comfort(c) => c.prompt(v),
             Self::Map => "home.table",
             Self::View(Panel::Book) => "home.book",
             Self::View(Panel::Sill(_)) => "home.looksill",
@@ -40,7 +42,17 @@ impl Game {
     fn at_home(&self) -> Option<Activity> {
         let v = &self.world.home;
         let p = self.player.pos;
-        if p.y.abs() > 0.46 || !self.player.on_ground() || self.player.taking_a_seat() {
+        if !self.player.on_ground() || self.player.taking_a_seat() {
+            return None;
+        }
+        if p.distance(WARDROBE) < 1.1 {
+            return Some(Activity::Wardrobe);
+        }
+        if let Some(c) = Comfort::near(p) {
+            return Some(Activity::Comfort(c));
+        }
+        // Everything else waits on the ground.
+        if p.y.abs() > 0.46 {
             return None;
         }
         if p.distance(estate::START) < 1.956 {
@@ -63,9 +75,6 @@ impl Game {
                     .total_cmp(&p.distance_squared(estate::sill(*b)))
             })?;
             return Some(Activity::View(Panel::Sill(k)));
-        }
-        if p.distance(WARDROBE) < 1.45 {
-            return Some(Activity::Wardrobe);
         }
         if p.length() < 2.67 {
             return Some(Activity::Map);
@@ -286,10 +295,11 @@ impl Game {
         self.paint_war(ev);
         self.daydream(ev);
         if let Some(a) = self.at_home() {
-            self.player.prompt = Some(a.prompt(p.x > PANEL.x));
+            self.player.prompt = Some(a.prompt(p.x > PANEL.x, &self.world.home));
             if i.interact.pressed {
                 self.player.prompt = None;
                 match a {
+                    Activity::Comfort(c) => c.switch(&mut self.world.home, ev),
                     Activity::Lap => {
                         self.world.home.lap = Some(0);
                         self.world.home.gate = 0;
