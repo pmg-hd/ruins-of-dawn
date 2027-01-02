@@ -109,18 +109,21 @@ fn restore_rebuilds_the_solved_machines_and_clears_transient_views() {
 }
 
 #[test]
-fn a_flight_requires_the_relic_survives_input_and_finishes_exactly_once() {
+fn a_flight_requires_bird_and_relic_survives_input_and_finishes_exactly_once() {
     let mut optics = Optics::default();
     let mut keys = Keys::new();
     let mut events = Vec::new();
     let takeoff = Device {
         prompt: "prompt.sky_depart",
-        needs: Some(SimurghFallen),
+        needs: Some(Astrolabe),
         sets: None,
     };
-    optics.operate(takeoff, H, &mut keys, &mut events);
-    assert!(optics.passage().is_none() && events.is_empty());
-    keys.insert(SimurghFallen);
+    for held in [vec![], vec![Astrolabe], vec![SimurghFallen]] {
+        keys = held.into_iter().collect();
+        optics.operate(takeoff, H, &mut keys, &mut events);
+        assert!(optics.passage().is_none() && events.is_empty());
+    }
+    keys.insert(Astrolabe);
     optics.operate(takeoff, H, &mut keys, &mut events);
     for i in 0..600 {
         optics.tick(1. / 60., &mut events);
@@ -250,4 +253,55 @@ fn inscriptions_are_optional_and_the_sundial_has_two_independent_exits() {
             .unwrap();
         assert_eq!(lock.enabled, !open);
     }
+}
+
+/// The relic waits behind the bird. Runs saved while it still came first keep it, and only have the fight left to do.
+#[test]
+fn the_bird_falls_before_the_relic_and_old_runs_keep_theirs() {
+    use crate::world::{World, physics::Physics};
+    let mut ph = Physics::new();
+    let mut w = World::from_level(crate::world::level::build(Chapter::Orrery), &mut ph);
+    let solved: Vec<_> = Flag::of(Chapter::Orrery).filter(|f| *f >= TransitStep && *f <= BirdAligned).collect();
+    let usable = |w: &World, prompt: &str| {
+        let mut found = w.usables.iter().filter(|u| matches!(u.kind, UseKind::Device(d) if d.prompt == prompt));
+        let u = found.next().unwrap();
+        assert!(found.next().is_none());
+        (u.id, u.enabled)
+    };
+    let away = vec3(104., 66., 50.);
+    let mut ev = vec![];
+    for (extra, goal, relic, flight) in [
+        (vec![], "objective.orrery_dawn", false, false),
+        (vec![Astrolabe], "objective.orrery_simurgh", false, false),
+        (vec![SimurghFallen], "objective.orrery_dawn", true, false),
+        (vec![SimurghFallen, Astrolabe], "objective.orrery_leave", false, true),
+    ] {
+        for checkpoint in [13, 18] {
+            w.restore_deeds(checkpoint, &[solved.clone(), extra.clone()].concat(), &mut ph);
+            w.update(1. / 60., &mut ph, away, 0, &mut ev);
+            assert_eq!((w.objective, usable(&w, "prompt.collect").1, usable(&w, "prompt.sky_depart").1), (goal, relic, flight), "{extra:?}");
+            assert_eq!(w.fights(true).contains(&243), extra.contains(&SimurghFallen));
+            // Either way up to the nest is open: nobody is left without the fight.
+            ph.step(1. / 60.);
+            assert!(ph.ray(H + Z * 9. + Y, Z, 4.).is_none());
+        }
+    }
+    // Fresh: it comes down after the fall, not before, and is saved when it is taken.
+    w.restore_deeds(18, &[solved, vec![SimurghFallen]].concat(), &mut ph);
+    w.state.optics.lowered = 0.;
+    let (id, mut secs) = (usable(&w, "prompt.collect").0, 0.);
+    loop {
+        w.update(1. / 60., &mut ph, arena::NEST, 0, &mut ev);
+        if usable(&w, "prompt.collect").1 {
+            break;
+        }
+        secs += 1. / 60.;
+        assert!(secs < 5.);
+    }
+    assert!(secs > 3.);
+    ev.clear();
+    w.use_item(id, &mut ev);
+    assert!(w.deeds().contains(&Astrolabe) && ev.iter().any(|e| matches!(e, Event::Progress(18))));
+    w.update(1. / 60., &mut ph, away, 0, &mut ev);
+    assert!(!usable(&w, "prompt.collect").1 && usable(&w, "prompt.sky_depart").1);
 }

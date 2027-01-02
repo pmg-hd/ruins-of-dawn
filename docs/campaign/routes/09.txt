@@ -698,9 +698,8 @@ go 84.43 51.84
 jump 87.23 52
 go 104 52
 go 104 56.25
-use 95
-check Astrolabe
 shot dawn
+absent Astrolabe
 go 108 56
 go 107.4 59.6
 go 104 61
@@ -711,6 +710,16 @@ shot nest
 go 104 82
 fight 12000 SimurghFallen
 shot dawn_again
+go 104 90
+face 90 104 103.1
+shot lowering
+wait 170
+go 104 102.2
+shot relic
+use 95
+check Astrolabe
+shot taken
+go 104 88
 go 104 74
 go 104 61
 go 107.4 59.6

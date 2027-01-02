@@ -26,7 +26,7 @@ pub(super) fn build(b: &mut Builder) {
     };
     // Floor of the siphon, and the beach that rises out of it.
     solid(b, Mat::Rock, (60., 2.6, MID - 5.), (84., 3.8, MID + 5.));
-    ridge::stair(b, vec3(75., 3.8, MID), vec3(69., 7.2, MID), 7.);
+    ridge::stair(b, vec3(75., 3.8, MID), vec3(69., 7.2, MID), 7.7);
     solid(b, Mat::Rock, (59.6, 3., MID - 4.2), (69.1, 7.2, MID + 4.2));
     // The foundation of the cistern closes the shaft to the east.
     solid(b, Mat::StoneDeep, (83.95, 2.6, MID - 5.), (86., 6.6, MID + 5.));

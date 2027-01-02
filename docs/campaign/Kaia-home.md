@@ -9,7 +9,7 @@ The map table sits between two open arches. Through one lies the pool. Through t
 | Place | What to try |
 |---|---|
 | Table | One press opens the [map](World-map.md). Its card resumes an open expedition or departs for another, and its journal keeps the dated stamps and suns. Closing it leaves Kaia beside the table. |
-| Wardrobe | Opposite the entrance, on the gallery side. Try on an outfit, drag Kaia to turn her and check it running or on guard. The choice applies to all expeditions. |
+| Wardrobe | Opposite the entrance, on the gallery side. Try on an outfit, drag Kaia to turn her and check it running or on guard. The choice applies to all expeditions and matters in their weather. A line from travellers hints at what to expect at the marked destination. |
 | Gallery | Examine a stand, change shelves and turn a collected object in eighths of a turn. Empty cases can still hold suns. The Heart, the seed seal and the chart are represented by drawings and copies. |
 | Library | Read four illustrated entries, switch languages and return to the same page. Feed the fish. A draft gives away the way to the mill. |
 | Courtyard | Strike the bag with a combo or a flying kick. At the range, knock down five bullseyes before the first one springs back. A hit on the wood does not score. |
