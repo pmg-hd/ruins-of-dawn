@@ -329,8 +329,9 @@ One file per level, `src/music/compose/themes/<theme>.rs`, whose `suite()` retur
 
 - `Piece::new(music, bpm, metre, "F#m")`: the metre counts beats, so 7/8 is 7 with a tempo in eighths. Calm cues are transposed to the key of each
   piece. Two keys in a level cost less than three (about 150 KB each).
-- Add the layers, then the sections, then write on the layers. Mark the tunes with `.melody()`; the checks and `no_level_sounds_like_another` go by that.
-  Mark one or two quiet layers of Explore and Temple with `.rest()`.
+- Add the layers, then the sections, then write on the layers. Mark the tunes of every piece with `.melody()`; the checks go by that, and
+  `no_level_sounds_like_another` compares the Explore, Temple and Combat of a level with those of all the others.
+  Mark one or two quiet layers of Explore and Temple with `.rest()`: cells of at most four bars, no `pass` and no `Motion`.
 - `parts.rs` has the layers that answer to the mood: `edge` and `heart` (height), `hunted`, `drone`, `chase` (danger), `glow`, `voices` (wonder), `ache`
   (wounds), and `calm` for everything that steps aside. They bring thresholds and mix, the level brings notes, drums and instruments.
 - A cell is recorded once, however often it repeats. Every entry, return and loop has to begin on a whole cell of every layer: sections of a
@@ -348,8 +349,8 @@ python3 tools/score_look.py $MUSIC_OUT                                        # 
 ```
 
 After every change of the notes the level has to be baked again; `everything_is_recorded` compares fingerprints. It also holds the limits: 2.6 MB per
-level, 33 MB in all, and the loudness of Marenza, for which the bake prints the right `db`. New instruments go to the end of `Inst`: recordings depend
-on the numbers of the old ones.
+level, 33 MB in all (so about 2 MB for most of them), and the loudness of Marenza, for which the bake prints the right `db`. New instruments go to the
+end of `Inst`: recordings depend on the numbers of the old ones.
 
 ## Animals, grass and guards on watch
 - `world/fauna/` moves birds, butterflies and small animals: only for the eye, nothing in the game depends on them.

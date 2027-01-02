@@ -98,25 +98,28 @@ fn mistaken(a: &Portrait, b: &Portrait) -> Option<String> {
     (frame || alike.len() > 4 || quoted > 0.20).then(|| format!("the same {}; {:.0}% of the turns", alike.join(", "), quoted * 100.0))
 }
 
-fn explore(theme: Theme) -> Piece {
-    themes::of(theme).pieces.into_iter().find(|p| p.music == Music::Explore).expect("every level has an Explore")
+fn piece(theme: Theme, music: Music) -> Piece {
+    themes::of(theme).pieces.into_iter().find(|p| p.music == music).expect("every level has an Explore, a Temple and a Combat")
 }
 
 #[test]
 fn no_level_sounds_like_another() {
-    let known: Vec<(Theme, Portrait)> =
-        Theme::ALL.into_iter().filter(|&t| themes::of(t).written).map(|t| (t, Portrait::of(&explore(t)))).collect();
     let mut bad = vec![];
-    for (i, (a, pa)) in known.iter().enumerate() {
-        let modes = pa.mode.map(|m| (m * 100.0).round() as i32);
-        println!("{:<11} {}/bar of {:.2} s, {:?}, mode {modes:?}, {} turns", a.name(), pa.meter, pa.bar, pa.lead, pa.turns.len());
-        for (b, pb) in &known[..i] {
-            let (alike, quoted) = pa.compare(pb);
-            println!("    {:<11} {:<36} {:>3.0}%", b.name(), alike.join(" "), quoted * 100.0);
-            // The sky hears Marenza from above.
-            let family = matches!((a, b), (Theme::Orrery, Theme::Harbour) | (Theme::Harbour, Theme::Orrery));
-            if let Some(why) = mistaken(pa, pb).filter(|_| !family) {
-                bad.push(format!("{} and {}: {why}", a.name(), b.name()));
+    for music in [Music::Explore, Music::Temple, Music::Combat] {
+        let known: Vec<(Theme, Portrait)> =
+            Theme::ALL.into_iter().filter(|&t| themes::of(t).written).map(|t| (t, Portrait::of(&piece(t, music)))).collect();
+        println!("{music:?}");
+        for (i, (a, pa)) in known.iter().enumerate() {
+            let modes = pa.mode.map(|m| (m * 100.0).round() as i32);
+            println!("  {:<11} {}/bar of {:.2} s, {:?}, mode {modes:?}, {} turns", a.name(), pa.meter, pa.bar, pa.lead, pa.turns.len());
+            for (b, pb) in &known[..i] {
+                let (alike, quoted) = pa.compare(pb);
+                println!("      {:<11} {:<36} {:>3.0}%", b.name(), alike.join(" "), quoted * 100.0);
+                // The sky hears Marenza from above.
+                let family = matches!((a, b), (Theme::Orrery, Theme::Harbour) | (Theme::Harbour, Theme::Orrery));
+                if let Some(why) = mistaken(pa, pb).filter(|_| !family) {
+                    bad.push(format!("{} and {}, {music:?}: {why}", a.name(), b.name()));
+                }
             }
         }
     }
@@ -125,9 +128,9 @@ fn no_level_sounds_like_another() {
 
 #[test]
 fn a_disguise_is_seen_through() {
-    let plain = Portrait::of(&explore(Theme::Harbour));
+    let plain = Portrait::of(&piece(Theme::Harbour, Music::Explore));
     // Another key, and everything twice as fast.
-    let mut moved = explore(Theme::Harbour);
+    let mut moved = piece(Theme::Harbour, Music::Explore);
     moved.transpose(3);
     moved.bpm *= 2.0;
     assert!(mistaken(&plain, &Portrait::of(&moved)).is_some());
@@ -142,6 +145,5 @@ fn a_disguise_is_seen_through() {
     let (alike, quoted) = plain.compare(&Portrait::of(&moved));
     assert!(!alike.contains(&"metre") && !alike.contains(&"lead") && quoted > 0.9, "{alike:?} {quoted}");
     // And a piece that is really another one passes.
-    let temple = themes::of(Theme::Harbour).pieces.swap_remove(1);
-    assert_eq!(mistaken(&plain, &Portrait::of(&temple)), None);
+    assert_eq!(mistaken(&plain, &Portrait::of(&piece(Theme::Harbour, Music::Temple))), None);
 }

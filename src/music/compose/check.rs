@@ -12,7 +12,7 @@ use super::{
 use crate::{
     music::{
         Mood, Shared, Sting, Theme,
-        bank::{Index, Moment, Shelf},
+        bank::{Axis, Index, Moment, Shelf},
         director::MAX_LAYERS,
         player::Player,
     },
@@ -127,6 +127,11 @@ fn pieces_begin_and_return_on_whole_cells() {
         }
         if matches!(p.music, Music::Explore | Music::Temple) {
             assert!(p.returns.len() > 1, "{name}: after a rest it always comes back in the same place, {:?}", p.returns);
+            let quiet: Vec<&Layer> = p.layers.iter().filter(|l| l.rest).collect();
+            assert!((1..=3).contains(&quiet.len()), "{name}: {} layers go on during a rest", quiet.len());
+            // A rest lasts whole phrases of four bars, whether she walks or not.
+            let steady = |l: &&Layer| l.cycle == 0 && 4 % l.cell == 0 && l.pass.is_none() && l.fades.iter().all(|f| f.0 != Axis::Motion);
+            assert!(quiet.iter().all(steady), "{name}: what goes on during a rest has cells of 1, 2 or 4 bars, in every pass and at every pace");
         }
     }
 }
