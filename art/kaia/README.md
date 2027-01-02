@@ -18,7 +18,7 @@ The [nine alternate outfit sheets](outfits/README.md) cover eight outfits and th
 
 ## Face
 
-The two head sheets set the proportions: a fine jaw with a short, pointed chin, almond eyes with a wing at the outer corner, a faint crease above the lid, long thin brows and a nose that is little more than a short line from the front. The eyes keep a thick, tapered upper line and only a hint of the lower one. Closed lids meet on a single arc: almost flat for a blink, raised for a wink and a laugh. The choker on the hair sheet belongs to the expedition look.
+The two head sheets set the proportions: a fine jaw with a short, pointed chin, almond eyes with a wing at the outer corner, a faint crease above the lid, long thin brows and a nose that is little more than a short line from the front. The eyes keep a thick, tapered upper line and only a hint of the lower one. Closed lids meet on a single arc: almost flat for a blink, raised for a wink and a laugh.
 
 ## Acting and secondary motion
 

@@ -71,7 +71,7 @@ class Head:
         at = self.form.vertex_table+self.v.nbytes+4*sum(t.size for t in self.parts.values())
         at += sum(1+len(name)+8 for name in self.parts)
         self.table, self.morphs = at, {}
-        for _ in range(int.from_bytes(self.data[28:32], 'little')):
+        for _ in range(int.from_bytes(self.data[24:28], 'little')):
             name = bytes(self.data[at+1:at+1+self.data[at]]).decode()
             at += 1+len(name)
             n = int.from_bytes(self.data[at:at+4], 'little')
@@ -83,6 +83,7 @@ class Head:
         data = self.data[:self.table]
         data[self.form.vertex_table:self.form.vertex_table+self.v.nbytes] = self.v.tobytes()
         for name, d in self.morphs.items():
+            assert np.isfinite(d['pos']).all() and abs(d['pos']).max() < .05, name
             data += bytes([len(name)])+name.encode()+len(d).to_bytes(4, 'little')+d.tobytes()
         return bytes(data)+self.rest
 
@@ -145,13 +146,13 @@ class Head:
         gain = np.exp(-((shut[ids, 1]-line)/13)**2)*s(8, 19, q)*s(84, 68, q)
         move[ids, 1] += (arc(q)-line)*gain
         # Her eyes stay behind the lids.
-        eye = (p+move)[np.vstack([self.parts[k] for k in ('eye_white', 'iris')])]
+        eye = (p+move)[np.vstack([self.parts[k] for k in ('eye_white', 'iris', 'eye_light')])]
         skin = (p+move)[ids]
         push = np.maximum(top(eye, skin[:, 0], skin[:, 1])+1.2-skin[:, 2], 0)*gain
         move[ids, 2] += push
         moved = [d['id'], ids[(abs((arc(q)-line)*gain) > .02) | (push > .02)]]
         # The strips with the liner and the lashes fold onto that arc, each as far from it as from its own lid.
-        under = (p+move)[np.vstack([self.parts[k] for k in ('face', 'eye_white', 'iris')])]
+        under = (p+move)[np.vstack([self.parts[k] for k in ('face', 'eye_white', 'iris', 'eye_light')])]
         under = under[(under[..., 0]*side > 0).all(1) & (under[..., 2] > 30).all(1)]
         uv = self.v['uv'].astype('f8')
         line = np.unique(self.parts['eyeline'])
@@ -188,7 +189,7 @@ class Head:
 
 
 def top(tri, x, y):
-    """How far forward the triangles reach at each point, seen from the front."""
+    """How far forward the triangles reach at each point, seen from the front. Beside them, the depth of the nearest corner."""
     a, b, c = tri.transpose(1, 0, 2)
     area = (b[:, 0]-a[:, 0])*(c[:, 1]-a[:, 1])-(c[:, 0]-a[:, 0])*(b[:, 1]-a[:, 1])
     area = np.where(abs(area) < 1e-6, np.nan, area)
@@ -196,7 +197,10 @@ def top(tri, x, y):
     i = ((x-a[:, 0])*(c[:, 1]-a[:, 1])-(c[:, 0]-a[:, 0])*(y-a[:, 1]))/area
     j = ((b[:, 0]-a[:, 0])*(y-a[:, 1])-(x-a[:, 0])*(b[:, 1]-a[:, 1]))/area
     z = a[:, 2]+i*(b[:, 2]-a[:, 2])+j*(c[:, 2]-a[:, 2])
-    return np.where((i > -.02) & (j > -.02) & (i+j < 1.02), z, -np.inf).max(1)
+    z = np.where((i > -.02) & (j > -.02) & (i+j < 1.02), z, -np.inf).max(1)
+    corner = tri.reshape(-1, 3)
+    near = corner[np.hypot(x-corner[:, 0], y-corner[:, 1]).argmin(1), 2]
+    return np.where(np.isfinite(z), z, near)
 
 
 @nb.njit(cache=True)

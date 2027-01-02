@@ -94,8 +94,8 @@ impl Kaia {
         // head turns, instead of following the previous frame by one tick.
         let look = self.look_at.map(|p| self.skeleton.rot(self.head).inverse() * (p - self.eye_level()));
         self.expression.update(dt, face, look);
-        let eyes = self.expression.eyes;
-        for joint in self.eyes.into_iter().flatten() {
+        for (joint, eyes) in self.eyes.into_iter().zip(self.expression.gaze()) {
+            let Some(joint) = joint else { continue };
             let (centre, parent) = self.skeleton.follow(joint);
             self.skeleton.set(joint, centre, parent * Quat::from_rotation_y(eyes.x) * Quat::from_rotation_x(-eyes.y));
         }

@@ -235,7 +235,7 @@ impl Ui {
         let name=t(&format!("wear.{}",k.key())).to_owned();
         p.text(c,Align::Center,&display(28.).tracking(0.055).color(theme::GOLD_BRIGHT),&name);
         for i in 0..styles.len() {
-            let at=c+vec2((i as f32-3.5)*17.,27.);
+            let at=c+vec2((i as f32-(styles.len()-1) as f32*0.5)*17.,27.);
             if i==index {p.star(at,7.,0.,theme::GOLD);} else {p.diamond(at,2.2,theme::MIST.with_w(0.57));}
         }
         rows.iter().for_each(|r| self.draw_row(p,r,&rows));
