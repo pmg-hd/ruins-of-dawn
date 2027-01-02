@@ -1369,7 +1369,7 @@ impl Animator {
         let total = (gripping[0] + gripping[1]).max(1.0);
         let shift = (0..2).map(|h| (goals[h] - self.grips[h]) * gripping[h] / total).sum::<Vec3>();
         let shift = match i.state {
-            MoveState::Push => vec3(shift.x, 0.0, shift.z).clamp_length_max(0.2),
+            MoveState::Push | MoveState::Interact => vec3(shift.x, 0.0, shift.z).clamp_length_max(0.2),
             MoveState::LedgeClimb | MoveState::Jump | MoveState::Fall => Vec3::ZERO,
             _ => shift.clamp_length_max(0.45),
         };
@@ -1508,6 +1508,8 @@ impl Animator {
             MoveState::LedgeSlip => [(t < 0.04) as u8 as f32, 1.0],
             // About to catch something.
             MoveState::Jump | MoveState::Fall => [1.0; 2],
+            // The lid of a chest and what lies in it. Everything else she works with the hands of the clip.
+            MoveState::Interact if i.hands.is_some() => [1.0; 2],
             _ => [0.0; 2],
         }
     }

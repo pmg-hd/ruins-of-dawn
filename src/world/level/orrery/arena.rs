@@ -1,4 +1,5 @@
-//! Nest of the Simurgh, north of the dawn lens. Taking the astrolabe wakes it, and nobody flies while it holds the storm.
+//! Nest of the Simurgh, north of the dawn lens. The light that reaches the treasury behind it brings the storm, and the gate stays shut
+//! while the bird holds it.
 use super::*;
 use crate::world::SpawnKind;
 
@@ -35,8 +36,8 @@ pub(super) fn build(b: &mut Builder) {
     for k in 0..32 {
         let a = (k as f32 + 0.5) * TAU / 32.;
         let d = vec3(a.sin(), 0., a.cos());
-        // Open where the stair comes up.
-        if d.z < -0.975 {
+        // Open where the stair comes up, and at the gate of the treasury.
+        if d.z < -0.975 || d.x > 0.975 {
             continue;
         }
         let h = 0.5 + 0.12 * terrain::hash(k, 8, 3);
@@ -57,9 +58,9 @@ pub(super) fn build(b: &mut Builder) {
     b.buf(Mat::Gold, perch).tube(&arm, 0.24, 0.24, 9);
     ridge::stair(b, H + Z * 11.6, p - Z * 16.52, 5.);
     super::storm::banisters(b, H + Z * 11.6, p - Z * 16.52, 5.);
-    ridge::shutter(b, H + Z * 11., Z, 5., Astrolabe);
+    ridge::shutter(b, H + Z * 11., Z, 5., DawnLens);
     b.stage = 13;
-    b.checkpoint_after(p - Z * 14.6, 0., Aabb::around(p - Z * 14.4, vec3(3., 1.8, 2.)), Some(Astrolabe));
+    b.checkpoint_after(p - Z * 14.6, 0., Aabb::around(p - Z * 14.4, vec3(3., 1.8, 2.)), Some(DawnLens));
     b.level.boss = (p, RADIUS - 1.);
     b.spawn(SpawnKind::Simurgh, p + vec3(0., 7., 14.), PI, ZONE);
     let zone = Aabb::new(p + vec3(-14., -1., -9.5), p + vec3(14., 7., 14.));

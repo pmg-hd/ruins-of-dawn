@@ -1,5 +1,5 @@
 //! Things that are not worked by hand: they answer to a shot, to the hook of her rope or to the light of her lamp.
-use super::{World, level::build::Flag, physics::Physics};
+use super::{World, level::build::Flag, physics::Physics, terrain::{hash, smooth}};
 use crate::types::*;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -20,8 +20,6 @@ pub struct Mark {
     pub sets: Flag,
     /// From which side it can be reached, if not from everywhere.
     pub facing: Vec3,
-    /// What she says about it when she first comes near: an i18n key.
-    pub hint: Option<&'static str>,
 }
 
 /// Ids of marks as targets start here, far above those of any enemy.
@@ -30,8 +28,11 @@ pub const FIRST: u32 = 0xF000_0000;
 const REVEAL: f32 = 0.9;
 /// How far the hook flies.
 const HOOK: f32 = 22.0;
-/// How near she has to be for a hint.
-const NEAR: f32 = 16.0;
+/// What can be hit or pulled stirs when she is as near as this, one after the other, every few seconds. Nobody tells her what to do with it.
+const NEAR: f32 = 15.0;
+const STIRS: f32 = 3.4;
+/// From this far a picture that waits for light catches some of any light that passes.
+const GLINT: f32 = 24.0;
 
 #[derive(Clone, Debug, Default)]
 pub struct Marks {
@@ -39,7 +40,10 @@ pub struct Marks {
     pub lit: Vec<f32>,
     /// Seconds since it was done, for its flash.
     pub since: Vec<f32>,
-    hinted: Vec<&'static str>,
+    /// Seconds since it stirred.
+    pub stir: Vec<f32>,
+    /// How close the light of her lamp has come to it, 0..1.
+    pub glint: Vec<f32>,
 }
 
 impl World {
@@ -106,19 +110,29 @@ impl World {
         }
         self.state.marks.lit.resize(count, 0.0);
         self.state.marks.since.resize(count, 99.0);
+        self.state.marks.stir.resize(count, 0.0);
+        self.state.marks.glint.resize(count, 0.0);
         for k in 0..count {
             let m = self.level.marks[k];
             self.state.marks.since[k] += dt;
             if !self.open_mark(&m) {
                 continue;
             }
-            let near = player.distance(m.pos) < NEAR;
-            if let Some(key) = m.hint.filter(|h| near && !self.state.marks.hinted.contains(h)) {
-                let eye = player + Vec3::Y * 1.5;
-                let d = m.pos - eye;
-                if ph.ray(eye, d.normalize_or(Vec3::Y), d.length() - m.radius - 0.2).is_none() {
-                    self.state.marks.hinted.push(key);
-                    ev.push(Event::Hint(key));
+            if m.how == How::Lamp {
+                // Gold leaf answers to light that only brushes past.
+                let near = self.torch.map_or(0.0, |t| {
+                    let d = m.pos - t.pos;
+                    let off = t.dir.angle_between(d.normalize_or(t.dir));
+                    if d.length() < GLINT && m.facing.dot(d) <= 0.0 { smooth(0.75, 0.15, off) } else { 0.0 }
+                });
+                let g = &mut self.state.marks.glint[k];
+                *g += (near - *g) * (1.0 - (-dt * 6.0).exp());
+            } else {
+                let stir = &mut self.state.marks.stir[k];
+                *stir += dt;
+                if player.distance(m.pos) < NEAR && *stir > STIRS + k as f32 * 0.37 {
+                    *stir = 0.0;
+                    ev.extend([Event::Sfx(Sfx::Tick, m.pos), Event::Burst(Burst::Dust, m.pos, -Vec3::Y * 0.3)]);
                 }
             }
             if m.how == How::Lamp {
@@ -146,7 +160,9 @@ impl World {
             let (lit, since) = (self.state.marks.lit.get(k).copied().unwrap_or(0.0), self.state.marks.since.get(k).copied().unwrap_or(99.0));
             let at = m.pos + m.facing * (m.radius + 0.06);
             if m.how == How::Lamp && f.camera.eye.distance(at) < 40.0 {
-                picture(f, m, k, self.revealed(m.sets));
+                // Light that brushes past already shows the first stroke of it.
+                let brushed = self.state.marks.glint.get(k).map_or(0.0, |g| 0.24 * g);
+                picture(f, m, k, self.revealed(m.sets).max(brushed));
             }
             let mut add = |sprite, size, rot, color: Vec4| f.particles.push(Particle { pos: at, size, rot, color, sprite, additive: true, stretch: Vec3::ZERO });
             if since < 1.2 {
@@ -155,6 +171,27 @@ impl World {
                 add(Sprite::Star, 0.5 + 0.9 * k, since * 3.0, vec4(1.0, 0.92, 0.7, k));
             }
             if !self.open_mark(m) || f.camera.eye.distance(at) > 45.0 {
+                continue;
+            }
+            // What has just stirred flashes up and trembles.
+            let stir = self.state.marks.stir.get(k).map_or(0.0, |t| (1.0 - t / 0.9).max(0.0));
+            if m.how != How::Lamp && stir > 0.0 {
+                add(Sprite::Star, m.radius * (0.9 + 1.5 * stir), 0.3 * (f.time * 40.0).sin() * stir, vec4(1.0, 0.9, 0.65, 0.8 * stir));
+            }
+            let glint = self.state.marks.glint.get(k).copied().unwrap_or(0.0);
+            if m.how == How::Lamp && lit <= 0.0 {
+                // A few grains of gold that sparkle one after the other, more of them the closer the light is.
+                let side = Vec3::Y.cross(m.facing).normalize_or(Vec3::X);
+                for n in 0..14 {
+                    let h = |s: i32| hash(k as i32 * 17 + n, s, 551);
+                    let blink = ((f.time * (0.35 + 0.3 * h(1)) + h(2)).fract() * 8.0 - 7.0 + 1.6 * glint).clamp(0.0, 1.0);
+                    let on = (blink * std::f32::consts::PI).sin() * (0.3 + 0.7 * glint);
+                    if on > 0.02 && (n < 4 || glint > 0.1) {
+                        let q = Vec2::from_angle(h(3) * std::f32::consts::TAU) * h(4).sqrt() * m.radius;
+                        let pos = at + side * q.x + Vec3::Y * q.y;
+                        f.particles.push(Particle { pos, size: 0.09 + 0.09 * glint, rot: h(5) * 3.0, color: vec4(1.0, 0.85, 0.5, on), sprite: Sprite::Star, additive: true, stretch: Vec3::ZERO });
+                    }
+                }
                 continue;
             }
             match m.how {

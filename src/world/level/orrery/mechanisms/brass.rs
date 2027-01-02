@@ -488,6 +488,7 @@ pub(in crate::world::level::orrery) fn instruments(b: &mut Builder) {
         disk: b.model(disk),
         shadow: b.model(shadow),
         bird: flight::build(b),
+        works: dawn::build(b),
         gauges: sluice::build(b),
         ray: b.model(ray),
     });

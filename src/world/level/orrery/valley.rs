@@ -6,7 +6,7 @@ use terrain::{fbm, hash, smooth};
 
 /// Shoulders that the mountain lends to what stands on it: a place with the height of the ground there, how far that reaches, and where the
 /// natural slope takes over again. Later ones cut into earlier ones.
-const SHOULDERS: [(Vec3, f32, f32); 16] = [
+const SHOULDERS: [(Vec3, f32, f32); 17] = [
     // The rim over the pilgrims' tunnel, and the garden in front of it.
     (vec3(-52., 29., -148.), 18., 40.),
     (vec3(-88., 30., -118.), 8., 30.),
@@ -25,6 +25,8 @@ const SHOULDERS: [(Vec3, f32, f32); 16] = [
     (vec3(104., 44., 121.), 13., 19.),
     (vec3(108., 45., 134.), 6., 11.),
     (vec3(109., 48., 150.5), 4.5, 9.),
+    // Under the treasury.
+    (vec3(135., 57., 92.), 6., 15.),
 ];
 
 /// The visible ground of the valley. Nothing stands on it directly: paths and gardens bring their own.

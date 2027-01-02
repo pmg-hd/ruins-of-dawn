@@ -20,6 +20,7 @@ const Y: Vec3 = Vec3::Y;
 const Z: Vec3 = Vec3::Z;
 mod architecture;
 mod arena;
+mod dawn;
 mod entrance;
 mod flight;
 mod funicular;
@@ -31,6 +32,7 @@ mod mechanisms;
 mod net;
 mod ridge;
 mod storm;
+mod treasury;
 mod valley;
 mod verge;
 
@@ -64,7 +66,7 @@ pub(crate) fn weather(p: Vec3, flags: &BTreeSet<Flag>) -> Option<(crate::world::
         // Washed clean: this is the sky she flies into.
         return Some((Sky { cloud: 0.1, ..Default::default() }, 1.));
     }
-    if flags.contains(&Astrolabe) {
+    if flags.contains(&DawnLens) {
         return Some((Sky::STORM, terrain::smooth(70., 40., p.distance(arena::NEST))));
     }
     let k = terrain::smooth(64., 74., p.x) * terrain::smooth(92., 101., p.z);
@@ -82,6 +84,15 @@ pub(crate) fn rose() -> Vec3 {
 #[cfg(test)]
 pub(crate) fn lull(t: f32) -> bool {
     storm::gust(t) == 0. && storm::gust(t - 0.3) > 0.
+}
+/// Brings a saved game into line with the order of things at the end: first the lens, then the bird, then the relic. Whoever took the relic
+/// under the old rules and has not beaten the bird finds it back in the treasury.
+pub(crate) fn settle(flags: &mut BTreeSet<Flag>) {
+    if flags.contains(&SimurghFallen) {
+        flags.extend([DawnLens, VaultOpen]);
+    } else if flags.remove(&Astrolabe) {
+        flags.insert(DawnLens);
+    }
 }
 /// How dark it is at a place: 1 where only her lamp helps.
 fn dark(p: Vec3) -> f32 {
@@ -137,6 +148,7 @@ pub(super) fn rooms<'a>(room: impl Fn(bool, Vec3, Vec3) -> crate::render::light:
         list.push(room(false, vec3(-102., west.0, z0), vec3(-AISLE, west.1, z1)));
         list.push(Room { wings: Some(AISLE), ..room(false, vec3(-AISLE, middle.0, z0), vec3(AISLE, middle.1, z1)) });
     }
+    list.push(room(false, vec3(126., 50., 40.), vec3(150., 88., 104.)));
     list
 }
 fn daylight() -> Environment {
@@ -226,6 +238,7 @@ pub(super) fn build(b: &mut Builder) {
     grotto::build(b);
     storm::build(b);
     arena::build(b);
+    treasury::build(b);
     life::build(b);
     verge::build(b);
 }

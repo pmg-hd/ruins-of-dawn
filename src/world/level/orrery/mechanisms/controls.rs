@@ -33,7 +33,7 @@ pub(super) fn device(
     } else {
         0.84
     };
-    let radius = if sets == Astrolabe { 0.89 } else { 0.48 };
+    let radius = 0.48;
     b.hull_at(
         Frame3::yaw(q + Y * cap * 0.52, yaw),
         vec3(radius * 0.91, cap * 0.55, radius * 0.86),
@@ -67,10 +67,6 @@ pub(super) fn device(
         );
     }
     let hub = q + Y * cap;
-    if sets == Astrolabe {
-        astrolabe(b, hub);
-        return;
-    }
     match prompt {
         "prompt.netleaf" | "prompt.pinholes" => {
             for s in [-1., 1.] {
@@ -206,40 +202,6 @@ pub(super) fn device(
             );
         }
     }
-}
-
-fn astrolabe(b: &mut Builder, q: Vec3) {
-    b.buf(Mat::Rune, q)
-        .cylinder(Frame3::at(q), 0.77, 0.68, 0.08, 20);
-    let mut m = Model::new();
-    for j in 0..3 {
-        let tilt = Quat::from_rotation_y(j as f32 * PI / 3.);
-        let mut path = Vec::new();
-        for i in 0..=48 {
-            let a = i as f32 * TAU / 48.;
-            path.push(tilt * vec3(a.sin(), a.cos(), 0.) * (0.67 - j as f32 * 0.075));
-        }
-        buf(&mut m, Mat::Gold).tube(&path, 0.036, 0.036, 9);
-    }
-    for a in 0..12 {
-        let d = Quat::from_rotation_z(a as f32 * PI / 6.) * Y;
-        buf(&mut m, Mat::Trim).tube(&[d * 0.49, d * 0.83], 0.063, 0.014, 8);
-    }
-    buf(&mut m, Mat::Ember).lathe(
-        Frame3::at(Vec3::ZERO),
-        &[(0., -0.4), (0.27, -0.08), (0.22, 0.14), (0., 0.4)],
-        8,
-        false,
-    );
-    heights::moving(
-        b,
-        m,
-        q + Y * 0.83,
-        Vec3::splat(0.36),
-        Quat::IDENTITY,
-        -Y * 2.45,
-        Astrolabe,
-    );
 }
 
 pub(super) fn grips(b: &mut Builder) -> [usize; 2] {

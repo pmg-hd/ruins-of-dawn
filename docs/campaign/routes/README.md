@@ -53,7 +53,7 @@ Besides walking, jumping and using things, a route can fight, aim and wait for t
 | `wait n lamp` | switches her lamp and waits |
 | `fight n Flag` | fights until the flag is set, `boss` and `horde` choose the tactics |
 
-`WARP="18:Astrolabe,GaleVane"` with `ROUTE=file` starts a trial of a part at a checkpoint with those flags. `WARP="18:all"` gives every flag. Use it while building and always finish with the whole route.
+`WARP="18:DawnLens,GaleVane"` with `ROUTE=file` starts a trial of a part at a checkpoint with those flags. `WARP="18:all"` gives every flag. Use it while building and always finish with the whole route.
 
 ## Quick checks
 

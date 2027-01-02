@@ -334,6 +334,8 @@ impl Enemies {
             let cleared = self.encounters.iter().any(|e| e.zone == s.zone && e.cleared.is_some());
             let id = (k as u32 + 1) * ID_STEP;
             match s.kind {
+                // This one does not die of it.
+                SpawnKind::Simurgh if cleared => self.bird = Some(Simurgh::freed(id, s.zone, s.pos, s.yaw)),
                 _ if cleared || self.defeated & 1u32.checked_shl(k as u32).unwrap_or(0) != 0 => {}
                 SpawnKind::Colossus => self.boss = Some(Colossus::new(id, s.zone, s.pos, s.yaw)),
                 SpawnKind::Simurgh => self.bird = Some(Simurgh::new(id, s.zone, s.pos, s.yaw)),
@@ -462,6 +464,16 @@ impl Enemies {
     /// The air that the boss sets in motion where she stands, metres per second.
     pub fn gale(&self, ph: &Physics) -> Vec3 {
         self.bird.as_ref().map_or(Vec3::ZERO, |b| b.gale(self.player, ph))
+    }
+    /// What she does on the other side of its nest wakes the bird for a moment.
+    pub fn disturb_bird(&mut self, dt: f32, loud: bool) {
+        if let Some(b) = &mut self.bird {
+            b.disturb(dt, loud);
+        }
+    }
+    /// Head of the bird that she has set free, and for how long it has been.
+    pub fn released(&self) -> Option<(Vec3, f32)> {
+        self.bird.as_ref().and_then(Simurgh::released)
     }
     /// How dark the boss makes the place, 0..1.
     pub fn gloom(&self) -> f32 {
@@ -628,12 +640,9 @@ fn pass_the_alarm(all: &mut [Guardian], her: Vec3, dt: f32) {
     }
 }
 
-/// Explains how to hide, and what to do with it, next to the first guardian on watch.
+/// Explains how to hide next to the first guardian on watch. What to do with it is up to her.
 fn teach(all: &[Guardian], bare: bool, f: &mut Field) {
-    let near = |d: f32| all.iter().any(|g| g.on_rounds() && g.pos.distance(f.player) < d);
-    if near(9.0) && f.cover > senses::HIDDEN {
-        f.hint("stealth.melee");
-    } else if near(18.0) && !bare {
+    if !bare && all.iter().any(|g| g.on_rounds() && g.pos.distance(f.player) < 18.0) {
         f.hint("stealth.crouch");
     }
 }

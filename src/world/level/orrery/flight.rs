@@ -11,7 +11,11 @@ pub(super) struct Glider {
     keel: usize,
     wings: [usize; 2],
     tips: [usize; 2],
+    relic: usize,
 }
+
+/// Where the relic belongs on board, from the middle of the keel.
+const CRADLE: Vec3 = vec3(1.98, 1.98, 0.);
 
 fn spar(m: &mut Model, a: Vec3, c: Vec3, r: f32) {
     buf(m, Mat::Gold).tube(&[a, c], r, r * 0.65, 8);
@@ -135,7 +139,7 @@ pub(super) fn build(b: &mut Builder) -> Glider {
     b.usable(
         UseKind::Device(Device {
             prompt: "prompt.sky_depart",
-            needs: Some(SimurghFallen),
+            needs: Some(SkyOpen),
             sets: None,
         }),
         LAUNCH + X * 0.75,
@@ -299,7 +303,21 @@ pub(super) fn build(b: &mut Builder) -> Glider {
             TAU,
         );
     }
+    // An empty cradle before the helm, as wide as the relic.
+    for s in [-1., 1.] {
+        buf(&mut keel, Mat::Gold).tube(
+            &[CRADLE - Y * 0.62, CRADLE + Z * s * 0.3 - Y * 0.44, CRADLE + Z * s * 0.47 - Y * 0.1, CRADLE + Z * s * 0.44 + Y * 0.18],
+            0.05,
+            0.025,
+            7,
+        );
+    }
+    let mut relic = Model::new();
+    for (mat, part) in dawn::astrolabe() {
+        buf(&mut relic, mat).append(&part, Mat4::from_scale_rotation_translation(Vec3::splat(0.42), Quat::from_rotation_y(PI / 2.), Vec3::ZERO));
+    }
     Glider {
+        relic: b.model(relic),
         keel: b.model(keel),
         wings: [-1., 1.].map(|s| b.model(wing(s, false))),
         tips: [-1., 1.].map(|s| b.model(wing(s, true))),
@@ -312,6 +330,9 @@ impl Glider {
         let open = terrain::smooth(0., 1.6, flight.seconds.unwrap_or_default());
         let body = p - q * Y * 0.99;
         put(self.keel, body, q);
+        if flight.seconds.is_some() {
+            put(self.relic, body + q * CRADLE, q);
+        }
         for (i, s) in [-1., 1.].into_iter().enumerate() {
             let beat = flight.seconds.unwrap_or_default() * 3.1;
             let flap = 0.12 + 0.086 * beat.sin();

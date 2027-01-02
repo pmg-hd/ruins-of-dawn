@@ -642,7 +642,8 @@ impl Combat {
             return;
         }
         if wish == Weapon::Blunderbuss && p.arms.loads == 0 {
-            return self.hint_once(8, "combat.hint_empty", ev);
+            ev.push(Event::Sfx(Sfx::Tick, p.chest()));
+            return;
         }
         p.arms.weapon = wish;
         self.next_shot = self.next_shot.max(0.3);
@@ -704,9 +705,6 @@ impl Combat {
             self.gain_focus(0.05, ev);
         }
         ev.extend([Event::Sfx(Sfx::Blunderbuss, from), Event::Burst(Burst::Dust, from + dir * 0.4, dir), Event::Shake(0.16), Event::Rumble(0.7, 0.16)]);
-        if p.arms.loads == 0 {
-            self.hint_once(8, "combat.hint_empty", ev);
-        }
     }
 
     // ---------- Shots ----------

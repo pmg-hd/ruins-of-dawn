@@ -66,11 +66,16 @@ pub(super) fn arch(b: &mut Builder, at: Vec3, d: Vec3, w: f32) {
 }
 
 pub(super) fn edges(b: &mut Builder, a: Vec3, c: Vec3, w: f32) {
+    edges_on(b, a, c, w, &[-1., 1.]);
+}
+
+/// Only to the right of the way from `a` to `c` with -1, only to its left with 1.
+pub(super) fn edges_on(b: &mut Builder, a: Vec3, c: Vec3, w: f32, sides: &[f32]) {
     let along = (c - a).normalize();
     let side = Y.cross(along).normalize();
     let rot = Quat::from_mat3(&glam::Mat3::from_cols(side, along.cross(side), along));
     let len = c.distance(a);
-    for sign in [-1., 1.] {
+    for &sign in sides {
         let off = side * sign * (w * 0.5 - 0.1);
         let p = (a + c) * 0.5 + off;
         let center = p - Y * 0.419;

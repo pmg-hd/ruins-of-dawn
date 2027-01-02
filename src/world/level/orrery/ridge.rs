@@ -192,7 +192,11 @@ pub(super) fn build(b: &mut Builder) {
     }
     walk(b, H + X * 12., H + X * 18., 6., Mat::Paving);
     crossing(b, H + X * 23., X);
-    walk(b, H + X * 28., H + X * 33.5, 5.6, Mat::Wood);
+    let (shore, berth) = (H + X * 28., H + X * 33.5);
+    span(b, shore, berth, 5.6, Mat::Wood, None);
+    garden::edges_on(b, shore, berth, 5.6, &[1.]);
+    // The garden bridge from the treasury arrives on the other side.
+    garden::edges_on(b, berth.with_x(treasury::HALL.x + 2.15), berth, 5.6, &[-1.]);
     b.hull_at(
         Frame3::at(H + X * 35.25 - Y * 0.23),
         vec3(1.76, 0.23, 0.83),
@@ -333,6 +337,14 @@ fn hoop(b: &mut Builder, p: Vec3, r: f32, edge: f32, mat: Mat) {
     let mut rim = Buf::default();
     rim.tube(&pts, edge, edge, 8);
     b.mesh_hull(&rim, Surface::Stone);
+    // The surface alone is hollow: whoever drops onto a thick rim at the wrong angle would stand inside it.
+    if edge > 0.2 {
+        for i in 0..16 {
+            let a = TAU * i as f32 / 16.;
+            let at = p + (X * a.cos() + Y * a.sin()) * r;
+            b.hull_at(Frame3 { at, rot: Quat::from_rotation_z(a) }, vec3(edge * 0.68, r * 0.2, edge * 0.68), Surface::Stone);
+        }
+    }
     b.buf(mat, p).append(&rim, Mat4::IDENTITY);
 }
 
@@ -392,7 +404,7 @@ pub(super) fn stair(b: &mut Builder, from: Vec3, to: Vec3, w: f32) {
 
 // Colliders and the carved faces travel as one. The inactive span is
 // below jump reach, the two shores remain visible from each other.
-fn bridge(b: &mut Builder, a: Vec3, c: Vec3, w: f32, key: Flag) {
+pub(super) fn bridge(b: &mut Builder, a: Vec3, c: Vec3, w: f32, key: Flag) {
     let d = (c - a).normalize();
     let rot = Quat::from_rotation_y(dir_yaw(d));
     let half = vec3(w / 2., 0.5, a.distance(c) * 0.5);

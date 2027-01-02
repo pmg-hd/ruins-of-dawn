@@ -88,7 +88,7 @@ pub(super) fn build(b: &mut Builder) {
         terrain::fern(b, vec3(x, 7.2, z), 0.5, 690 + k as u32);
     }
     entrance::sunburst(b, sun(), X, 0.6);
-    b.level.marks.push(Mark { pos: sun() + X * 0.1, radius: 0.6, how: How::Lamp, needs: None, sets: GrottoLamp, facing: X, hint: Some("hint.orrery_lamp") });
+    b.level.marks.push(Mark { pos: sun() + X * 0.1, radius: 0.6, how: How::Lamp, needs: None, sets: GrottoLamp, facing: X });
     let mut grate = Model::new();
     for k in -3..=3 {
         buf(&mut grate, Mat::Gold).tube(&[vec3(0., -1.15, k as f32 * 0.28), vec3(0., 1.15, k as f32 * 0.28)], 0.045, 0.045, 6);

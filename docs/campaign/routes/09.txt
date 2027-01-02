@@ -697,29 +697,54 @@ jump 83.22 51.68
 go 84.43 51.84
 jump 87.23 52
 go 104 52
-go 104 56.25
+go 105.6 55.5
 use 95
-check Astrolabe
+check DawnLens
+wait 70
+shot lens
+wait 110
 shot dawn
-go 108 56
-go 107.4 59.6
-go 104 61
+wait 130
+shot cry
+wait 160
+absent VaultOpen
+go 102.6 57.5
+go 102.6 60.6
+go 104 61.6
 go 104 64
 go 104 74
 go 104 78
 shot nest
 go 104 82
 fight 12000 SimurghFallen
+wait 110
+shot bow
+wait 250
+shot perch
+wait 150
+check VaultOpen
 shot dawn_again
-go 104 74
-go 104 61
-go 107.4 59.6
-go 108 56
-go 104 52
-go 120.35 52
-swing 133.2 52
-go 139.25 52 @14=board
+wait 150
+go 110 90
+go 120 90
+go 128 90
+shot treasury
+go 133.2 90
+use 50
+check Astrolabe
+wait 60
+shot chest
+wait 90
+shot relic
+wait 200
+check SkyOpen
+go 131 88.4
+go 131.4 85.8
+go 134 84
+go 134 81
 shot trail
+go 134 56.5
+go 139.25 52 @14=board
 use 130
 shot unfold
 wait 190

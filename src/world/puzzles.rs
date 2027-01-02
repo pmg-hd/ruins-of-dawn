@@ -28,6 +28,7 @@ pub(super) struct State {
     pub bearing: f32,
     pub well_time: f32,
     pub marks: super::marks::Marks,
+    pub coffers: super::level::coffer::Coffers,
     pub optics: super::level::orrery::Optics,
     pub choir: super::level::pass::Choir,
     pub tide: super::level::lagoon::Tide,
@@ -203,8 +204,11 @@ impl World {
             self.state.rain.tick(dt, player, &self.state.flags, ev);
             self.objective = super::level::canopy::objective(&self.state.flags);
         }
+        // Before what may depend on them: what follows from a chest follows at once.
+        self.tick_coffers(dt, ev);
         if self.level.instruments.is_some() {
             self.state.optics.tick(dt, ev);
+            self.state.optics.dawn.tick(dt, &mut self.state.flags, ev);
             if self.state.has(Flag::TrackShoe) {
                 self.state.optics.car.step(dt, player, ev);
             }
@@ -574,6 +578,11 @@ impl World {
     }
 
     fn refresh_usables(&mut self) {
+        for k in 0..self.usables.len() {
+            if self.usables[k].kind == UseKind::Chest {
+                self.usables[k].enabled = self.coffer_ready(self.usables[k].id);
+            }
+        }
         let flags = &self.state.flags;
         for (l, angle) in self.level.levers.iter().zip(&mut self.state.levers) {
             let done = flags.contains(&l.sets) || l.runs.is_some_and(|(_, last)| flags.contains(&last));
@@ -727,7 +736,7 @@ impl World {
                 ev.push(Event::Burst(Burst::Magic, u.pos + Vec3::Y * 1.4, Vec3::Y));
             }
             UseKind::Inscription(text) => ev.push(Event::Hint(text)),
-            UseKind::Chest => {}
+            UseKind::Chest => self.open_coffer(id, ev),
         }
         self.refresh_usables();
     }
@@ -817,6 +826,9 @@ impl World {
         s.flags = Flag::of(chapter)
             .filter(|f| f.done_by() <= checkpoint && !(open && respawn) || (respawn && f.outlives_a_fall() && s.flags.contains(f)))
             .collect();
+        if self.level.instruments.is_some() { super::level::orrery::settle(&mut s.flags); }
+        super::level::coffer::settle(&self.level.coffers, &mut s.flags);
+        s.coffers = Default::default();
         if let Some(stock) = &self.level.stock {
             s.traffic.restore(&mut s.flags);
             for (i,cage) in stock.cages.iter().enumerate(){

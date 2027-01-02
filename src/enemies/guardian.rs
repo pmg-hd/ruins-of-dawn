@@ -1016,10 +1016,8 @@ impl Guardian {
         self.shield -= amount;
         f.burst(Burst::Sparkle, at, -dir);
         f.sfx(Sfx::EnemyHit, at);
-        let warrior = self.kind == SpawnKind::Warrior;
-        f.hint(if warrior { "combat.hint_round_shield" } else { "combat.hint_shield" });
         if self.shield <= 0.0 {
-            self.rig.release(if warrior { pack::warrior::SHIELD } else { bodies::brute::SHIELD }, dir * 4.0 + Vec3::Y * 3.0);
+            self.rig.release(if self.kind == SpawnKind::Warrior { pack::warrior::SHIELD } else { bodies::brute::SHIELD }, dir * 4.0 + Vec3::Y * 3.0);
             f.burst(Burst::Explosion, at, -dir);
             self.stagger(f, tokens, hz, dir);
         }

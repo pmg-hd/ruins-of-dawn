@@ -4,7 +4,7 @@
 
 Chapter 09 is the first one rebuilt to it. Use it as the worked example. The others follow one at a time, and each is played by a person before the next one starts.
 
-## The twelve pillars
+## The thirteen pillars
 
 ### 1. Different kinds of play, not a string of puzzles
 
@@ -22,6 +22,7 @@ The prologue promises it with its guardian. Every level keeps the promise.
 
 - It belongs to the place and was announced: a shadow, a roar, a claw mark, an empty nest.
 - It has three phases, each of which asks for another skill of hers. At least one weak moment is opened with the rope, the lamp or the arena itself, never only with bullets.
+- **The reward comes after the boss.** The bird, the cat or the giant holds it, or holds shut what leads to it: nobody sees the relic within reach before the fight, and nobody leaves without it. Let its end *show* the way to it. `Builder::coffer` is the chest for the last step.
 - Every attack shows for at least half a second before it lands and has an answer. A checkpoint stands at the door and the fight starts again in seconds.
 - Its end changes the place: the weather breaks, the way out opens, the sun comes up. Animals are set free, not slaughtered.
 
@@ -49,7 +50,7 @@ A third of the mechanisms and half of the secrets answer to something else. `Lev
 | `Hook` | the hook of her rope from where she stands | a ring, a handle or a beak out of reach |
 | `Lamp` | her light for a second | gold leaf, glass or crystals that glint before they are lit |
 
-Nothing tells the answer before she is near it. A mark is seen from the place where it is answered, and it is never lost for lack of ammunition.
+No text tells the answer, near or far. What can be hit or pulled stirs with a tick and a glint when she is close, and gold leaf catches any light that brushes past it. A mark is seen from the place where it is answered, and it is never lost for lack of ammunition.
 
 ### 7. Parkour like the classics
 
@@ -77,6 +78,23 @@ She *arrives*. Each level starts with a threshold that belongs to it: a tunnel, 
 ### 12. Long because it is full
 
 **A first visit takes 20 to 25 minutes at least. Two or three chapters may take 45 to 60.** Get there with scenes, secrets and a boss. Never with longer corridors, more hit points, repeated trips or waiting. The controller replay knows all answers, aims perfectly and never looks around: a level in which it needs less than 11 minutes is too short.
+
+### 13. Nobody tells the player what to do
+
+Finding out is the game. A line that gives it away is the yellow paint of other games.
+
+**The rule.** A text may come up by itself only if it teaches *a button and what it does*, once, when she can use it for the first time. That is mostly the prologue, and elsewhere the first guard, the first cover, the first dive.
+
+| Stays | Goes |
+|---|---|
+| the controls, once | what to do with a place: light this, shoot that, out of reach but not out of range |
+| what the player asks for with the interact button: inscriptions, notes, signs | what to do with an enemy: the lens opens, he hides in the dark, get behind a pillar |
+| lines of the story that solve nothing | lines she says that name the next step |
+| an objective that names the goal | an objective that names the method |
+
+- Where a mechanic cannot be read without its text, **the world says it**: an animation, a sound, a light, a glint in the lamp, a mark that rattles near her, an enemy that flinches. The Simurgh cries and turns its head away from her lamp long before the lamp matters. Delaying or rewording a popup does not count.
+- The one exception: after a while, a light tip that loose plates of a giant can be torn off.
+- `nothing_tells_her_what_to_do_unless_she_asks` in `src/ui/dialogue.rs` holds the list of texts that may come up by themselves. A new one needs a good reason and a line there.
 
 ## Plants
 

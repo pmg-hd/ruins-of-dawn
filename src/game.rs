@@ -565,7 +565,9 @@ impl Game {
                 ev.push(Event::Progress(self.world.current_checkpoint()));
             }
         }
+        self.enemies.disturb_bird(STEP, self.world.wakes_bird());
         self.enemies.update(STEP, self.player.pos, &self.world, &self.ph, ev);
+        self.world.mind_bird(self.enemies.released().map(|(head, _)| head), self.player.pos);
         self.world.set_rubble(self.enemies.rubble(), &mut self.ph);
         // Block only direct weapon strikes. Spikes, gunfire and shockwaves still hurt.
         let hits: Vec<_> = ev.iter().filter_map(|e| match *e {

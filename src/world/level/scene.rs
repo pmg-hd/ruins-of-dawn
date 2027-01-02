@@ -391,6 +391,7 @@ impl World {
         if let Some(h) = self.level.house.as_deref() {
             h.animate(&self.home, t, |id, xf, tint| if near(xf.w_axis.truncate(), 60.) { f.draws.push(Draw { tint, ..Draw::new(s.models[id], xf) }) });
         }
+        self.draw_coffers(f, |id| s.models[id]);
         let mut put = |mesh: MeshId, at: Vec3, rot: Quat| f.draws.push(Draw::new(mesh, Mat4::from_rotation_translation(rot, at)));
         if let Some(h) = self.level.house.as_deref() {
             h.pose(&self.home, t, |id,p,q| if near(p, 54.) { put(s.models[id],p,q); });

@@ -4861,7 +4861,7 @@
           "Hk",
           "Fauna"
         ],
-        "brief": "Take the astrolabe from its open mount. The service gap leads to the folded bird. Boarding it starts the flight back to the atlas."
+        "brief": "Turn the great lens until its light crosses the nest to the gate of the treasury. The Simurgh answers with its storm. Free it, take the astrolabe out of the chest and cross the hanging garden to the folded bird."
       },
       "J": {
         "name": "Shepherd’s Fold",
@@ -5006,7 +5006,7 @@
       "room": "H",
       "required": true,
       "flag": "dial",
-      "presentation": "Retrieve the instrument under the dome and carry it aboard the mechanical bird."
+      "presentation": "The freed Simurgh shows the way to the treasury behind its nest. Open the chest and carry the instrument aboard the mechanical bird."
     },
     "destination": {
       "id": "09",
@@ -5193,7 +5193,7 @@
       }
     ],
     "blindTest": "Verify that looking away and coming back produces the same alignment. Nobody should need to aim while swinging. The skyline and tile fractures must tell the player where to stand when bloom is disabled.",
-    "consequence": "The astrolabe and the final crossing lead to the bird whose wings appeared at the rail.",
+    "consequence": "The freed bird gives up what it guarded, and the hanging garden leads to the bird whose wings appeared at the rail.",
     "survey": {
       "source": "checkpoints",
       "radius": 12,
@@ -5339,12 +5339,21 @@
           90
         ],
         "kind": "boss"
+      },
+      {
+        "name": "Treasury",
+        "feet": [
+          134,
+          68,
+          90
+        ],
+        "kind": "chest, way home"
       }
     ],
     "weather": {
       "climate": "Fair with passing drizzle",
       "gale": "Storm Peak until the vane turns",
-      "storm": "The nest from the astrolabe to the fall of the Simurgh"
+      "storm": "The nest from the turn of the dawn lens until the Simurgh is free"
     },
     "boss": {
       "id": "simurgh",

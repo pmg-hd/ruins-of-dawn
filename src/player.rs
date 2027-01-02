@@ -2228,7 +2228,7 @@ impl Player {
             UseKind::Port(_) | UseKind::Tomb(_) | UseKind::Device(_) => (0.34, 0.72),
             UseKind::Inscription(_) => (0.22, 0.54),
             UseKind::Lever => (0.45, 0.95),
-            UseKind::Chest => (0.6, 1.2),
+            UseKind::Chest => (0.5, 1.2),
             UseKind::Shrine => (0.6, 1.3),
             UseKind::Relic | UseKind::Seed => (1.0, 1.6),
         };
@@ -2253,7 +2253,8 @@ impl Player {
                 c.ev.push(Event::RelicTaken)
             }
         }
-        if self.t > total {
+        // A chest lets her go when what was in it is hers.
+        if self.t > total && !(kind == UseKind::Chest && c.w.coffer_opening(id).is_some_and(|o| o.busy)) {
             self.let_go();
             self.set(if kind == UseKind::Relic && c.w.chapter() != crate::chapter::Chapter::Harbour { MoveState::Victory } else { MoveState::Ground })
         }
@@ -2382,6 +2383,7 @@ impl Player {
                     hands = Some([face - r, face + r]);
                 }
             }
+            Act::Use { id, kind: UseKind::Chest, .. } => hands = c.w.coffer_opening(id).and_then(|o| o.hands),
             _ => {}
         }
         let lean = match self.act {
@@ -2402,7 +2404,11 @@ impl Player {
             combo: self.anim.combo,
             shimmy: if self.state == MoveState::Lounge { self.seat_side() } else if on_wall { self.anim.shimmy } else { 0.0 },
             lean,
-            look_at: if self.state == MoveState::Lounge { None } else { self.look_at(c) },
+            look_at: match self.act {
+                _ if self.state == MoveState::Lounge => None,
+                Act::Use { id, kind: UseKind::Chest, .. } => c.w.coffer_opening(id).map(|o| o.look),
+                _ => self.look_at(c),
+            },
             fired: self.anim.fired,
             hp: self.hp,
         };

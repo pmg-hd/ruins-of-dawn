@@ -715,9 +715,13 @@ pub enum Flag {
     SimurghFallen,
     SunCradle,
     GrottoLamp,
+    // The end of the observatory: the light reaches the treasury, its gate opens, and with the relic the sky does.
+    DawnLens,
+    VaultOpen,
+    SkyOpen,
 }
 impl Flag {
-    pub const ALL: [Flag; 496] = [
+    pub const ALL: [Flag; 499] = [
         Flag::ClearingWon,
         Flag::WestSeal,
         Flag::EastSeal,
@@ -1214,6 +1218,9 @@ impl Flag {
         Flag::SimurghFallen,
         Flag::SunCradle,
         Flag::GrottoLamp,
+        Flag::DawnLens,
+        Flag::VaultOpen,
+        Flag::SkyOpen,
     ];
     pub fn of(chapter: Chapter) -> impl Iterator<Item = Flag> {
         Self::ALL.into_iter().filter(move |f| *f == Flag::RelicTaken || f.chapter() == chapter)
@@ -1299,7 +1306,8 @@ impl Flag {
             Flag::MewsHoist | Flag::MewsSaddle | Flag::MewsLoft => u32::MAX,
             Flag::SnowShoe | Flag::SnowCable => u32::MAX,
             Flag::BrineRam | Flag::SteamRam => u32::MAX,
-            Flag::PilgrimGate | Flag::DarkSun | Flag::DarkMoon | Flag::DarkStar | Flag::ObscuraOpen | Flag::RoseWon | Flag::VaneCord | Flag::VaneHook | Flag::GaleVane | Flag::SimurghFallen | Flag::SunCradle | Flag::GrottoLamp => u32::MAX,
+            Flag::PilgrimGate | Flag::DarkSun | Flag::DarkMoon | Flag::DarkStar | Flag::ObscuraOpen | Flag::RoseWon | Flag::VaneCord | Flag::VaneHook | Flag::GaleVane | Flag::SimurghFallen | Flag::SunCradle | Flag::GrottoLamp
+                | Flag::DawnLens | Flag::VaultOpen | Flag::SkyOpen => u32::MAX,
             Flag::GuardSeat | Flag::StagPanel | Flag::ChoirStep | Flag::ShieldCrypt | Flag::WestHalf | Flag::BoarScreen | Flag::SpearRack | Flag::Belfry | Flag::EastHalf | Flag::BothWings | Flag::LinkWings | Flag::DeckWest | Flag::DeckEast | Flag::DeckNorth | Flag::BenchOne | Flag::RatchetDoor | Flag::BenchTwo | Flag::FalconPerch | Flag::IvoryRook => u32::MAX,
             Flag::JarVent | Flag::BathShutter | Flag::Towline | Flag::Diversion | Flag::FerryRudder | Flag::SchoolBell | Flag::ReserveFeed | Flag::VentClosed | Flag::MarketClosed | Flag::ArchFeed | Flag::AirLock | Flag::TailPin | Flag::PearlWeight | Flag::BeaconLatch | Flag::Compass => u32::MAX,
             Flag::TransitStep | Flag::CloudScreen | Flag::MirrorDrain | Flag::CrescentRail | Flag::MoonAligned | Flag::IrisLeaf | Flag::LowerPrism | Flag::BeamReady | Flag::StarAperture | Flag::HorizonRay | Flag::StarDisk | Flag::TrackShoe | Flag::BirdAligned | Flag::Astrolabe => u32::MAX,
@@ -1619,6 +1627,7 @@ pub struct Level {
     pub well: Option<(usize,usize)>,
     pub triggers: Vec<TriggerDef>,
     pub encounters: Vec<Encounter>,
+    pub(crate) coffers: Vec<super::coffer::Coffer>,
     pub conduits: Vec<Conduit>,
     /// Foliage mesh in local space and the twig it grows from in the Court.
     pub tree_crowns: Vec<(usize, Vec3)>,

@@ -7,6 +7,8 @@
 //! 1. Volleys of feathers, dives, and a gale that pushes her about unless she stands behind a pillar.
 //! 2. It calls a thunderstorm: each stroke shows where it will land.
 //! 3. It fights from the dark of its own cloud. Her flashlight in its eyes brings it down too.
+//!
+//! It does not die: see `calm`.
 use super::{
     Field,
     hazards::{Bolt, Hazards},
@@ -15,6 +17,7 @@ use super::{
 };
 use crate::types::*;
 use std::f32::consts::{PI, TAU};
+mod calm;
 
 pub mod piece {
     pub const BODY: usize = 0;
@@ -60,8 +63,6 @@ const GROUNDED: f32 = 6.5;
 const EXPOSED: f32 = 5.5;
 const AWAKEN: f32 = 3.6;
 const SHIFT: f32 = 2.6;
-const BLAST: f32 = 3.0;
-const DEATH: f32 = 4.8;
 /// Seconds of light in its eyes until it loses its way.
 const DAZZLE: f32 = 0.9;
 
@@ -81,8 +82,10 @@ pub enum Mode {
     Exposed,
     Rise,
     Shift,
+    /// The storm leaves it.
     Dying,
-    Gone,
+    /// Free, and at peace with her.
+    Tame,
 }
 
 #[derive(Clone, Debug)]
@@ -100,6 +103,8 @@ pub struct Simurgh {
     pub strokes: Vec<(Vec3, f32)>,
     /// 0..1: how blinded it is by the flashlight.
     pub dazzled: f32,
+    /// 0..1: something below has disturbed its sleep.
+    upset: f32,
     seg: f32,
     balance: f32,
     vel: Vec3,
@@ -121,7 +126,7 @@ pub struct Simurgh {
 impl Simurgh {
     pub fn new(id: u32, zone: u32, pos: Vec3, yaw: f32) -> Self {
         let mut s = Self {
-            id, zone, pos, yaw, mode: Mode::Dormant, t: 0.0, phase: 1, flash: 0.0, rig: Rig::default(), strokes: vec![], dazzled: 0.0,
+            id, zone, pos, yaw, mode: Mode::Dormant, t: 0.0, phase: 1, flash: 0.0, rig: Rig::default(), strokes: vec![], dazzled: 0.0, upset: 0.0,
             seg: PHASE_HP[0], balance: 0.0, vel: Vec3::ZERO, bank: 0.0, pitch: 0.0, beat: 0.0, clock: 0.0, orbit: 0.0, turn: 1.0, pattern: 0, count: 0,
             from: pos, aim: pos, hit_done: false, center: pos - Vec3::Y * 4.0, radius: 14.0,
         };
@@ -138,19 +143,19 @@ impl Simurgh {
     // ---------- Queries ----------
 
     pub fn awake(&self) -> bool {
-        !matches!(self.mode, Mode::Dormant | Mode::Gone)
+        !matches!(self.mode, Mode::Dormant | Mode::Tame)
     }
     pub fn fighting(&self) -> bool {
-        self.awake() && !(self.mode == Mode::Dying && self.t > BLAST)
+        self.awake() && !(self.mode == Mode::Dying && self.t > calm::LEAVES)
     }
     pub fn health(&self) -> f32 {
-        if matches!(self.mode, Mode::Dying | Mode::Gone) {
+        if matches!(self.mode, Mode::Dying | Mode::Tame) {
             return 0.0;
         }
         ((2 - self.k()) as f32 + (self.seg / PHASE_HP[self.k()]).clamp(0.0, 1.0)) / 3.0
     }
     fn vulnerable(&self) -> bool {
-        !matches!(self.mode, Mode::Dormant | Mode::Awaken | Mode::Shift | Mode::Dying | Mode::Gone)
+        !matches!(self.mode, Mode::Dormant | Mode::Awaken | Mode::Shift | Mode::Dying | Mode::Tame)
     }
     fn down(&self) -> bool {
         matches!(self.mode, Mode::Grounded | Mode::Exposed)
@@ -163,9 +168,6 @@ impl Simurgh {
     }
     pub fn anchor(&self) -> Option<Vec3> {
         (self.mode == Mode::Grounded && self.t > 0.45).then(|| self.rig.joint(HEART).pos)
-    }
-    pub fn dissolve(&self) -> f32 {
-        if self.mode == Mode::Dying { smooth((self.t - BLAST - 0.3) / 1.2) } else { 0.0 }
     }
     /// 0..1: an attack is on its way.
     pub fn charge(&self) -> f32 {
@@ -181,7 +183,9 @@ impl Simurgh {
     /// How dark its cloud makes the place.
     pub fn gloom(&self) -> f32 {
         match (self.phase, self.mode) {
-            (_, Mode::Dormant | Mode::Dying | Mode::Gone) => 0.0,
+            (_, Mode::Dormant | Mode::Tame) => 0.0,
+            // The cloud lifts as the storm leaves.
+            (3, Mode::Dying) => 0.8 * (1.0 - smooth((self.t - calm::LEAVES + 0.3) / 0.6)),
             (3, _) => 0.8,
             (2, _) => 0.25,
             _ => 0.0,
@@ -309,7 +313,14 @@ impl Simurgh {
         f.sfx(Sfx::EnemyDie, heart);
         f.ev.push(Event::Shake(0.5));
         f.ev.push(Event::SlowMo(0.5));
-        f.hint("combat.hint_heart");
+    }
+    /// The light that reaches its treasury, or the end of that.
+    pub fn disturb(&mut self, dt: f32, loud: bool) {
+        if self.mode == Mode::Dormant {
+            self.upset = (self.upset + dt * if loud { 4.5 } else { -1.1 }).clamp(0.0, 1.0);
+        } else {
+            self.upset = 0.0;
+        }
     }
     pub fn wake(&mut self, f: &mut Field) {
         if self.mode == Mode::Dormant {
@@ -329,17 +340,17 @@ impl Simurgh {
         self.flash = (self.flash - f.dt * 7.0).max(0.0);
         self.strike(f);
         match self.mode {
-            Mode::Dormant | Mode::Gone => {}
+            Mode::Dormant => {}
             Mode::Awaken => {
                 let up = self.center + yaw_dir(self.yaw) * -self.radius * 0.45 + Vec3::Y * (HEIGHT + 0.6);
                 if self.t > 1.0 {
                     self.fly(f, up, 6.0);
                 }
-                self.roar(f, 1.9, AWAKEN, "combat.hint_simurgh_lens");
+                self.roar(f, 1.9, AWAKEN);
             }
             Mode::Shift => {
                 self.fly(f, self.center + Vec3::Y * (HEIGHT + 1.6), 9.0);
-                self.roar(f, 1.2, SHIFT, if self.phase == 2 { "combat.hint_simurgh_storm" } else { "combat.hint_simurgh_dark" });
+                self.roar(f, 1.2, SHIFT);
             }
             Mode::Circle => self.circle(f, hz),
             Mode::Volley => self.volley(f, hz),
@@ -375,23 +386,22 @@ impl Simurgh {
                     self.go(Mode::Circle);
                 }
             }
-            Mode::Dying => self.fall_apart(f),
+            Mode::Dying => self.let_go_of_storm(f),
+            Mode::Tame => self.keep_watch(f),
         }
         self.shy_from(torch, f, hz);
-        if self.mode != Mode::Gone {
-            let hurry = if matches!(self.mode, Mode::Dive) && self.t > DIVE_WINDUP { 17.0 } else { 12.0 };
-            self.beat += f.dt * self.flapping().0;
-            let pose = self.pose(f.player);
-            self.rig.follow(f.dt, &pose, self.pos, self.center.y, |k| if k >= WING { hurry + 2.0 } else { hurry });
-            // A weak point that lags behind its mount would be unfair to shoot at.
-            if !self.rig.is_loose(HEART) {
-                let body = self.rig.joint(BODY);
-                self.rig.place(HEART, body.child(HEART_AT, Quat::IDENTITY));
-            }
+        let hurry = if matches!(self.mode, Mode::Dive) && self.t > DIVE_WINDUP { 17.0 } else { 12.0 };
+        self.beat += f.dt * self.flapping().0;
+        let pose = self.pose(f.player);
+        self.rig.follow(f.dt, &pose, self.pos, self.center.y, |k| if k >= WING { hurry + 2.0 } else { hurry });
+        // A weak point that lags behind its mount would be unfair to shoot at.
+        if !self.rig.is_loose(HEART) {
+            let body = self.rig.joint(BODY);
+            self.rig.place(HEART, body.child(HEART_AT, Quat::IDENTITY));
         }
     }
 
-    fn roar(&mut self, f: &mut Field, when: f32, end: f32, hint: &'static str) {
+    fn roar(&mut self, f: &mut Field, when: f32, end: f32) {
         self.face(f, 2.0);
         if self.t >= when && !self.hit_done {
             self.hit_done = true;
@@ -403,7 +413,6 @@ impl Simurgh {
             f.burst(Burst::Magic, head, Vec3::Y);
         }
         if self.t > end {
-            f.hint(hint);
             self.orbit = dir_yaw(self.pos - self.center);
             self.go(Mode::Circle);
         }
@@ -439,7 +448,6 @@ impl Simurgh {
                 self.aim = self.floor(f, f.player);
                 hz.marker(self.id, self.aim, DIVE_RADIUS, DIVE_WINDUP + DIVE_TIME * 0.5);
             }
-            Gale => f.hint("combat.hint_simurgh_gale"),
             _ => {}
         }
     }
@@ -586,46 +594,18 @@ impl Simurgh {
     fn shy_from(&mut self, torch: Option<&Torch>, f: &mut Field, hz: &mut Hazards) {
         let head = self.rig.joint(HEAD).pos;
         let flying = matches!(self.mode, Mode::Circle | Mode::Volley | Mode::Gale | Mode::Storm) || self.mode == Mode::Dive && self.t < DIVE_WINDUP;
-        let seen = self.phase == 3 && flying && torch.is_some_and(|t| t.lights(head, 1.5) && steer::visible(f.ph, t.pos, head));
-        self.dazzled = (self.dazzled + f.dt * if seen { 1.0 / DAZZLE } else { -0.6 }).clamp(0.0, 1.0);
+        let seen = flying && torch.is_some_and(|t| t.lights(head, 1.5) && steer::visible(f.ph, t.pos, head));
+        // By day the light only bothers it: it cries and turns its head away.
+        let most = if self.phase == 3 { 1.0 } else { 0.6 };
+        let before = self.dazzled;
+        self.dazzled = (self.dazzled + f.dt * if seen { 1.0 / DAZZLE } else { -0.6 }).clamp(0.0, most);
+        if before < 0.3 && self.dazzled >= 0.3 {
+            f.sfx(Sfx::Flutter, head);
+            self.rig.kick(flat(head - f.player).normalize_or_zero() * 2.0 + Vec3::Y);
+        }
         if self.dazzled >= 1.0 {
             f.burst(Burst::Sparkle, head, Vec3::Y);
             self.tumble(f, hz);
-        }
-    }
-
-    fn fall_apart(&mut self, f: &mut Field) {
-        if self.t < TUMBLE {
-            self.drop_to(TUMBLE);
-        }
-        const ORDER: [usize; 9] = [WING + 2, WING + 5, TAIL, TAIL + 3, WING + 1, PLATE, WING + 4, TALON, PLATE + 1];
-        let step = ((self.t - TUMBLE).max(0.0) / 0.24) as u32;
-        if step > self.count && self.t < BLAST {
-            self.count = step;
-            let k = ORDER[(step as usize - 1) % ORDER.len()];
-            let at = self.rig.joint(k).pos;
-            self.rig.release(k, flat(at - self.pos).normalize_or_zero() * 3.0 + Vec3::Y * 3.5);
-            f.burst(Burst::Explosion, at, Vec3::Y * 0.3);
-            f.burst(Burst::Leaves, at, Vec3::Y);
-            f.sfx(if step.is_multiple_of(3) { Sfx::BossSlam } else { Sfx::EnemyHit }, at);
-            f.ev.push(Event::Shake(0.25));
-        }
-        if self.t >= BLAST && !self.hit_done {
-            self.hit_done = true;
-            let heart = self.rig.joint(HEART).pos;
-            self.rig.shatter(heart, Vec3::ZERO, 7.0);
-            for d in [Vec3::Y, Vec3::X, Vec3::NEG_X, Vec3::Z] {
-                f.burst(Burst::Explosion, heart + d * 0.8, d);
-                f.burst(Burst::Magic, heart, d);
-                f.burst(Burst::Sparkle, heart, d * 2.0);
-            }
-            f.sfx(Sfx::EnemyDie, heart);
-            f.quake(self.pos, 1.0);
-            f.ev.push(Event::SlowMo(1.2));
-            f.ev.push(Event::EnemyDied(self.id));
-        }
-        if self.t > DEATH {
-            self.go(Mode::Gone);
         }
     }
 
@@ -666,27 +646,33 @@ impl Simurgh {
             Mode::Dive if self.t > DIVE_WINDUP => (0.0, 0.0),
             Mode::Dive | Mode::Volley | Mode::Awaken | Mode::Rise | Mode::Shift => (8.0, 0.6),
             Mode::Circle | Mode::Storm => (4.6, 0.42),
+            Mode::Tame => self.tame_wings(),
+            Mode::Dormant => (7.5 * self.upset, 0.5 * self.upset),
             _ => (0.0, 0.0),
         }
     }
 
     fn pose(&self, player: Vec3) -> Vec<Joint> {
         let mut j = vec![Joint::default(); COUNT];
+        let ease = (self.mode == Mode::Tame).then(|| self.ease());
+        let eased = |what: fn(&calm::Ease) -> f32| ease.as_ref().map_or(0.0, what);
+        let (bow, ruffle) = (eased(|e| e.bow), eased(|e| e.ruffle));
         let swoop = if self.mode == Mode::Dive { smooth((self.t - DIVE_WINDUP) / 0.15) } else { 0.0 };
         let folded = match self.mode {
-            Mode::Dormant => 1.0,
+            Mode::Dormant => 1.0 - self.upset,
             Mode::Awaken => 1.0 - smooth((self.t - 0.5) / 0.9),
-            _ => 0.0,
+            _ => eased(|e| e.folded),
         };
         let limp = match self.mode {
             Mode::Tumble => smooth(self.t / 0.3),
             Mode::Grounded | Mode::Exposed | Mode::Dying => 1.0,
             Mode::Rise => 1.0 - smooth(self.t / 0.7),
-            _ => 0.0,
+            _ => eased(|e| e.limp),
         };
         let raised = match self.mode {
             Mode::Gale => 1.0 - smooth(self.t / GALE_WINDUP),
             Mode::Shift | Mode::Awaken => 0.4,
+            Mode::Dormant => 0.7 * self.upset,
             _ => 0.0,
         };
         // Upright when it hovers and shows its breast, level when it travels.
@@ -694,15 +680,18 @@ impl Simurgh {
             Mode::Dormant | Mode::Awaken | Mode::Gale | Mode::Shift | Mode::Volley => 0.85,
             Mode::Dive => 0.85 * (1.0 - swoop),
             Mode::Storm => 0.6,
+            Mode::Tame => eased(|e| e.upright),
             _ => 0.12,
         } * (1.0 - limp);
         let breath = (self.clock * 1.6).sin();
-        let tilt = Quat::from_rotation_z(self.bank) * Quat::from_rotation_x(self.pitch * (1.0 - upright) - 0.95 * upright - 0.5 * limp);
+        let tilt = Quat::from_rotation_z(self.bank) * Quat::from_rotation_x(self.pitch * (1.0 - upright) - 0.95 * upright - 0.5 * limp + 0.75 * bow)
+            * Quat::from_rotation_z((self.clock * 38.0).sin() * 0.05 * ruffle);
         let body = Joint::new(self.pos + Vec3::Y * 0.05 * breath, Quat::from_rotation_y(self.yaw) * tilt);
         j[BODY] = body;
         let open = match self.mode {
             Mode::Exposed => smooth(self.t / 0.15),
-            Mode::Dying => 1.0,
+            Mode::Dying => 0.7,
+            Mode::Tame => 0.7 * (1.0 - smooth(self.t / 0.8)),
             _ if self.lens_open() => 0.3,
             _ => 0.0,
         };
@@ -716,8 +705,8 @@ impl Simurgh {
         j[NECK] = neck;
         let at = neck.point(vec3(0.0, 0.16, 0.72));
         let look = (player + Vec3::Y * 1.2 - at).normalize_or(Vec3::Z);
-        let turn = angle_diff(self.yaw, dir_yaw(look)).clamp(-1.3, 1.3) * (1.0 - limp);
-        let down = (-look.y).clamp(-0.6, 1.1) * (1.0 - limp) + 0.5 * limp;
+        let turn = angle_diff(self.yaw, dir_yaw(look)).clamp(-1.3, 1.3) * (1.0 - limp) + 1.1 * smooth(self.dazzled / 0.45);
+        let down = (-look.y).clamp(-0.6, 1.1) * (1.0 - limp) + 0.5 * limp + 0.7 * bow - 0.75 * self.upset;
         j[HEAD] = Joint::new(at, Quat::from_rotation_y(self.yaw + turn) * Quat::from_rotation_x(down));
         for k in 0..TAILS {
             let n = k as f32 - 2.0;
@@ -726,18 +715,22 @@ impl Simurgh {
             j[TAIL + k] = body.child(vec3(0.13 * n, 0.02, -0.95), rot);
         }
         let (_, wide) = self.flapping();
+        let (tame, folded) = if self.mode == Mode::Tame { (folded, 0.0) } else { (0.0, folded) };
         for (w, s) in SIDES.into_iter().enumerate() {
             let mut joint = body.child(vec3(0.42 * s, 0.3, 0.4), Quat::IDENTITY);
             for n in 0..3 {
                 let lag = n as f32 * 0.55;
-                let flap = (self.beat - lag).sin() * wide * [1.0, 0.75, 0.6][n];
+                let flap = (self.beat - lag).sin() * wide * [1.0, 0.75, 0.6][n] + (self.clock * 34.0 + n as f32).sin() * 0.11 * ruffle;
                 // Up, back and along the wing, for each joint from the shoulder outwards.
                 let lift = flap + 0.16 + 0.7 * raised * [1.0, 0.5, 0.3][n] - swoop * [0.1, -0.1, 0.0][n] - limp * [0.5, 0.12, 0.05][n] - folded * [0.9, 0.1, 0.0][n];
                 let sweep = swoop * [0.75, 0.35, 0.3][n] + folded * [1.25, 0.25, 0.1][n] + limp * [0.25, -0.2, 0.2][n] - 0.12;
                 // A wing folds like a fan: the middle part turns back against the first.
                 let fold = if n == 1 { -folded * 0.3 } else { 0.0 };
                 let rot = Quat::from_rotation_y((sweep + fold) * s) * Quat::from_rotation_z(lift * s) * Quat::from_rotation_x(flap * 0.35);
-                joint = Joint::new(joint.pos, joint.rot * rot);
+                // Asleep it lets them hang. A bird that is at home lays them against its back: the hand over the arm, and both over its sides.
+                let back = Quat::from_rotation_y((LAID[n] - if n > 0 { LAID[n - 1] } else { 0.0 }) * s) * Quat::from_rotation_z((self.clock * 34.0 + n as f32).sin() * 0.06 * ruffle);
+                let back = if n == 0 { Quat::from_rotation_z(-0.4 * s) * back } else { back };
+                joint = Joint::new(joint.pos, joint.rot * rot.slerp(back, tame));
                 j[WING + w * 3 + n] = joint;
                 joint = joint.child(vec3(WING_PARTS[n] * s, 0.0, 0.0), Quat::IDENTITY);
             }
@@ -749,6 +742,8 @@ impl Simurgh {
 /// How long a stroke of lightning can be seen.
 pub const STROKE_GLOW: f32 = 0.28;
 pub const STROKE_AT: f32 = STROKE_TIME;
+/// How far each part of a wing points back while it is laid against the body.
+const LAID: [f32; 3] = [1.2, -1.1, 1.5];
 const HEART_AT: Vec3 = Vec3::new(0.0, -0.3, 0.66);
 
 /// Phase of the glowing ring around what can be shot now, for the view.

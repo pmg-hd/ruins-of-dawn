@@ -19,9 +19,11 @@ const ARM: u8 = 3;
 const PITCH: u8 = 2;
 
 pub(crate) fn objective(keys: &Keys) -> &'static str {
-    if keys.contains(&SimurghFallen) {
+    if keys.contains(&SkyOpen) {
         "objective.orrery_leave"
-    } else if keys.contains(&Astrolabe) {
+    } else if keys.contains(&SimurghFallen) {
+        "objective.orrery_dawn"
+    } else if keys.contains(&DawnLens) {
         "objective.orrery_simurgh"
     } else if keys.contains(&RoseWon) && !keys.contains(&GaleVane) {
         "objective.orrery_vane"
@@ -88,11 +90,11 @@ pub(super) fn controls(b: &mut Builder) {
             StarDisk,
         ),
         (
-            H + Z * 5.,
-            Z,
-            "prompt.collect",
+            dawn::handle(),
+            dawn::aim(),
+            "prompt.dawnlens",
             Some(BirdAligned),
-            Astrolabe,
+            DawnLens,
         ),
     ] {
         device(b, p, dir, prompt, needs, sets);
@@ -138,6 +140,7 @@ pub(super) fn controls(b: &mut Builder) {
 #[derive(Default, Clone, Debug)]
 pub struct Optics {
     flight: flight::Flight,
+    pub(crate) dawn: dawn::Dawn,
     pub(crate) car: funicular::Car,
     balance: sluice::Balance,
     levers: [u8; 2],
@@ -226,6 +229,7 @@ impl Optics {
     pub(crate) fn restore(&mut self, keys: &Keys) {
         let solved = |k, v| if keys.contains(&k) { v } else { 0 };
         *self = Self {
+            dawn: dawn::Dawn::restore(keys),
             balance: sluice::Balance::restore(keys.contains(&MirrorDrain)),
             levers: [solved(CloudScreen, 0b101), solved(StarAperture, 0b01110)],
             shutters: solved(CloudScreen, 5),
@@ -275,11 +279,13 @@ impl Optics {
         }
     }
     pub(crate) fn looking(&self) -> bool {
-        self.flight.seconds.is_some() || self.viewing > 0.
+        self.flight.seconds.is_some() || self.viewing > 0. || self.dawn.looking()
     }
     pub(crate) fn view(&self, camera: &mut Camera, reduced: bool) {
         if self.flight.seconds.is_some() {
             self.flight.view(camera, reduced);
+        } else if self.dawn.looking() {
+            self.dawn.view(camera, reduced);
         } else if self.looking() {
             *camera = self.view;
             if self.reveal && self.viewing < 2.33 {
@@ -292,6 +298,7 @@ impl Optics {
     pub(crate) fn release(&mut self, i: &Input) {
         if i.mv.length_squared() > 0.03 || i.jump.pressed || i.look.length_squared() > 0.0001 {
             self.viewing = 0.;
+            self.dawn.look_away();
         }
     }
     fn watch(&mut self, eye: Vec3, target: Vec3, fov: f32, time: f32) {
@@ -472,6 +479,7 @@ pub struct Instruments {
     stars: [usize; 5],
     shadow: usize,
     bird: flight::Glider,
+    works: dawn::Works,
     gauges: sluice::Gauges,
 }
 
@@ -502,6 +510,7 @@ impl Instruments {
         let id = Quat::IDENTITY;
         self.bird.pose(&s.flight, &mut put);
         self.gauges.pose(&s.balance, &mut put);
+        s.dawn.pose(&self.works, &mut put);
         for (i, (p, q)) in self.mirrors(s).into_iter().enumerate() {
             put(self.mirror, p, q);
             if keys.contains(&[IrisLeaf, LowerPrism][i]) {

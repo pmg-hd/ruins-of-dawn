@@ -91,6 +91,7 @@ fn restore_rebuilds_the_solved_machines_and_clears_transient_views() {
         BirdAligned,
         Astrolabe,
         SimurghFallen,
+        SkyOpen,
     ]);
     optics.restore(&keys);
     assert_eq!(optics.shutters ^ 2, 7);
@@ -115,12 +116,14 @@ fn a_flight_requires_the_relic_survives_input_and_finishes_exactly_once() {
     let mut events = Vec::new();
     let takeoff = Device {
         prompt: "prompt.sky_depart",
-        needs: Some(SimurghFallen),
+        needs: Some(SkyOpen),
         sets: None,
     };
     optics.operate(takeoff, H, &mut keys, &mut events);
+    keys.extend([SimurghFallen, Astrolabe]);
+    optics.operate(takeoff, H, &mut keys, &mut events);
     assert!(optics.passage().is_none() && events.is_empty());
-    keys.insert(SimurghFallen);
+    keys.insert(SkyOpen);
     optics.operate(takeoff, H, &mut keys, &mut events);
     for i in 0..600 {
         optics.tick(1. / 60., &mut events);
@@ -250,4 +253,97 @@ fn inscriptions_are_optional_and_the_sundial_has_two_independent_exits() {
             .unwrap();
         assert_eq!(lock.enabled, !open);
     }
+}
+
+#[test]
+fn saves_from_before_the_treasury_can_finish() {
+    for (had, has) in [
+        (vec![BirdAligned], vec![BirdAligned]),
+        // Took the relic from its mount and has not beaten the bird: it lies in the treasury again.
+        (vec![BirdAligned, Astrolabe], vec![BirdAligned, DawnLens]),
+        // Beat it: everything is open and the relic is hers.
+        (vec![Astrolabe, SimurghFallen], vec![Astrolabe, SimurghFallen, DawnLens, VaultOpen]),
+        // Left while the bird was still bowing.
+        (vec![DawnLens, SimurghFallen], vec![SimurghFallen, DawnLens, VaultOpen]),
+    ] {
+        let mut flags: Keys = had.into_iter().collect();
+        settle(&mut flags);
+        assert_eq!(flags, has.into_iter().collect());
+        let before = flags.clone();
+        settle(&mut flags);
+        assert_eq!(flags, before);
+    }
+}
+
+/// The lens, the bird, the relic, the way home: each waits for the one before, and the walls say so too.
+#[test]
+fn the_end_has_one_order_and_nobody_gets_around_it() {
+    use crate::world::{World, physics::Physics};
+    let mut ph = Physics::new();
+    let mut w = World::from_level(crate::world::level::build(Chapter::Orrery), &mut ph);
+    const DT: f32 = 1. / 60.;
+    let find = |w: &World, what: fn(&UseKind) -> bool| w.usables.iter().find(|u| what(&u.kind)).map(|u| (u.id, u.pos, u.enabled)).unwrap();
+    let lens = |w: &World| find(w, |k| matches!(k, UseKind::Device(d) if d.prompt == "prompt.dawnlens"));
+    let chest = |w: &World| find(w, |k| *k == UseKind::Chest);
+    let bird = |w: &World| find(w, |k| matches!(k, UseKind::Device(d) if d.prompt == "prompt.sky_depart"));
+    // Walls across the gate, the grate and the gap in the bridge.
+    let shut = |ph: &Physics| {
+        let g = dawn::gate();
+        let gate = (-3..=3).all(|k| ph.ray(g + vec3(-1.5, 1., k as f32 * 0.5), X, 3.).is_some());
+        let south = treasury::HALL - Z * 5.;
+        let grate = (-5..=5).all(|k| ph.ray(south + vec3(k as f32 * 0.48, 1., 0.), -Z, 3.).is_some());
+        let gap = ph.ray(vec3(treasury::HALL.x, H.y + 1., 67.3), -Y, 2.).is_none();
+        [gate, grate, gap]
+    };
+    let here = treasury::HALL;
+    let run = |w: &mut World, ph: &mut Physics, seconds: f32| {
+        let mut ev = vec![];
+        for _ in 0..(seconds / DT) as u32 {
+            w.update(DT, ph, here, 0, &mut ev);
+            ph.step(DT);
+        }
+        ev
+    };
+    let all: Vec<_> = Flag::ALL.into_iter().filter(|f| (TransitStep..=BirdAligned).contains(f) || (PilgrimGate..=GaleVane).contains(f)).collect();
+    w.restore_deeds(13, &all, &mut ph);
+    run(&mut w, &mut ph, 0.1);
+    assert_eq!((lens(&w).2, chest(&w).2, bird(&w).2), (true, false, false));
+    assert_eq!(shut(&ph), [true; 3]);
+    // Wrong ends do nothing.
+    w.use_item(chest(&w).0, &mut vec![]);
+    w.use_item(bird(&w).0, &mut vec![]);
+    assert!(!w.achieved(Astrolabe) && !w.cutaway());
+
+    w.use_item(lens(&w).0, &mut vec![]);
+    assert!(w.achieved(DawnLens));
+    run(&mut w, &mut ph, 0.2);
+    assert!(w.cutaway(), "she looks where the light goes");
+    run(&mut w, &mut ph, 9.);
+    assert!(!w.cutaway() && !w.achieved(VaultOpen) && !chest(&w).2 && shut(&ph) == [true; 3], "the storm keeps it shut");
+    assert_eq!(objective(&w.state.flags), "objective.orrery_simurgh");
+
+    w.state.flags.insert(SimurghFallen);
+    run(&mut w, &mut ph, 12.);
+    assert!(w.achieved(VaultOpen) && chest(&w).2 && !bird(&w).2 && !w.cutaway());
+    assert_eq!(shut(&ph), [false, true, true]);
+    assert_eq!(objective(&w.state.flags), "objective.orrery_dawn");
+
+    w.use_item(chest(&w).0, &mut vec![]);
+    assert!(w.achieved(Astrolabe) && !chest(&w).2);
+    run(&mut w, &mut ph, 1.);
+    assert!(w.cutaway() && !w.achieved(SkyOpen));
+    run(&mut w, &mut ph, 4.5);
+    assert!(w.cutaway() && w.achieved(SkyOpen), "she sees the way home open");
+    run(&mut w, &mut ph, 3.);
+    assert!(w.achieved(SkyOpen) && bird(&w).2 && !w.cutaway());
+    assert_eq!(shut(&ph), [false; 3]);
+    assert_eq!(objective(&w.state.flags), "objective.orrery_leave");
+
+    // Whoever leaves in the middle of a moment finds it done.
+    let mut left: Vec<_> = all.clone();
+    left.extend([DawnLens, SimurghFallen, VaultOpen, Astrolabe]);
+    w.restore_deeds(18, &left, &mut ph);
+    assert!(w.achieved(SkyOpen));
+    run(&mut w, &mut ph, 2.);
+    assert!(bird(&w).2 && !w.cutaway() && shut(&ph) == [false; 3]);
 }

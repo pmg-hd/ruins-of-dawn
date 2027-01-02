@@ -147,7 +147,6 @@ fn arena(b: &mut Builder) {
     b.level.encounters.push(Encounter { zone, waves: vec![5], seals: Some(Flag::ArenaSealed), won: Flag::BossWon });
     b.trigger(zone, Action::Objective("objective.defeat_colossus"));
     b.trigger(zone, Action::Say("say.boss_wakes"));
-    b.trigger(zone, Action::Hint("hint.boss"));
     let all = Aabb::new(CENTER + vec3(-24.0, -2.0, -28.0), CENTER + vec3(24.0, 12.0, 24.0));
     b.trigger_after(all, Action::Say("say.boss_falls"), Some(Flag::BossWon));
     b.trigger_after(all, Action::Objective("objective.take_heart"), Some(Flag::BossWon));

@@ -770,7 +770,7 @@ fn shoot_bird(b: &mut Bench, grapple: bool, lamp: bool) -> f32 {
             b.log.extend(ev);
         }
         spent = t;
-        if b.e.bird.as_ref().unwrap().mode == simurgh::Mode::Gone {
+        if b.e.bird.as_ref().unwrap().mode == simurgh::Mode::Tame {
             break;
         }
     }
@@ -782,7 +782,7 @@ fn simurgh_falls_to_shots_alone_and_sooner_with_the_grapple_and_the_lamp() {
     let times = [(false, false), (true, false), (true, true)].map(|(grapple, lamp)| {
         let mut b = bird_fight();
         let t = shoot_bird(&mut b, grapple, lamp);
-        assert_eq!(b.e.bird.as_ref().unwrap().mode, simurgh::Mode::Gone, "it still flies after {t} s");
+        assert_eq!(b.e.bird.as_ref().unwrap().mode, simurgh::Mode::Tame, "it still flies after {t} s");
         assert_eq!(b.log.iter().filter(|e| matches!(e, Event::EnemyDied(_))).count(), 1);
         assert!(b.e.targets().is_empty() && !b.e.in_combat() && b.e.gloom() == 0.0);
         t

@@ -46,7 +46,7 @@ impl Enemies {
         if let Some(b) = self.boss.as_ref().filter(|b| b.mode != colossus::Mode::Gone) {
             draw_colossus(&self.models, b, self.time, f);
         }
-        if let Some(b) = self.bird.as_ref().filter(|b| b.mode != simurgh::Mode::Gone) {
+        if let Some(b) = &self.bird {
             draw_simurgh(&self.models, b, self.time, f);
         }
         if !self.pillars.is_empty() {
@@ -483,8 +483,9 @@ fn draw_simurgh(m: &Models, b: &Simurgh, time: f32, f: &mut Frame) {
     let charge = b.charge();
     let (rage, open) = (charge > 0.0, b.lens_open() || b.heart_open());
     let tone = |k: usize| usize::from(rage || open && k == HEART);
-    let dissolve = b.dissolve();
-    draw_pieces(f, &b.rig, &m.simurgh, tone, b.flash * 0.22, dissolve);
+    let (leaving, gone) = (b.storm_leaving(), b.storm_gone());
+    let tone = |k: usize| if leaving > 0.3 { 1 } else { tone(k) };
+    draw_pieces(f, &b.rig, &m.simurgh, tone, (b.flash * 0.22).max(0.3 * gone * gone), 0.0);
     for (at, t) in &b.strokes {
         let since = t - simurgh::STROKE_AT;
         if since >= 0.0 {
@@ -502,10 +503,8 @@ fn draw_simurgh(m: &Models, b: &Simurgh, time: f32, f: &mut Frame) {
             f.lights.push(PointLight { pos: *at + Vec3::Y * 2.0, color: vec3(1.3, 1.6, 2.1) * k, radius: 16.0 });
         }
     }
-    if dissolve > 0.0 {
-        return;
-    }
-    let (_, color) = mood(rage || open);
+    let tame = b.mode == simurgh::Mode::Tame;
+    let (_, color) = if tame { (0, GEM) } else { mood(rage || open || leaving > 0.3) };
     let heart = b.rig.joint(HEART);
     let breast = heart.point(vec3(0.0, -0.1, 0.28));
     glow(f, breast, 0.8 + 0.5 * charge, color, 0.28 + 0.3 * charge);
@@ -538,11 +537,41 @@ fn draw_simurgh(m: &Models, b: &Simurgh, time: f32, f: &mut Frame) {
             f.particles.push(Particle { pos: from, size: 0.035, rot: 0.0, color: vec4(0.9, 0.97, 1.0, 0.42 * (run * std::f32::consts::PI).sin()), sprite: Sprite::Spark, additive: false, stretch: way * 2.4 });
         }
     }
-    if b.mode == simurgh::Mode::Dying {
-        let k = (b.t / 3.0).min(1.0);
-        beam(f, heart.pos, heart.pos + Vec3::Y * 45.0 * k, 0.6 + 1.6 * k, vec4(0.7, 1.0, 1.0, 0.7 * k));
-        glow(f, heart.pos, 2.0 + 5.0 * k, vec3(0.8, 1.0, 1.0), 0.8 * k);
+    if leaving > 0.0 {
+        draw_storm(b, leaving, time, f);
     }
+    if gone > 0.0 {
+        let k = gone * gone;
+        beam(f, heart.pos, heart.pos + Vec3::Y * 60.0, 0.3 + 2.2 * k, GEM.lerp(Vec3::ONE, 0.5).extend(0.75 * k));
+        glow(f, heart.pos, 2.0 + 5.0 * k, vec3(1.0, 0.95, 0.8), 0.85 * k);
+        f.lights.push(PointLight { pos: heart.pos + Vec3::Y, color: vec3(2.0, 1.7, 1.1) * k, radius: 18.0 });
+    }
+}
+
+/// What had it in its grip goes up as a whirl of black cloud with sparks in it.
+fn draw_storm(b: &Simurgh, k: f32, time: f32, f: &mut Frame) {
+    let heart = b.rig.joint(simurgh::piece::HEART).pos;
+    for n in 0..34u32 {
+        let h = |j: u32| super::forge::hash(n * 11 + j);
+        let life = (time * (0.42 + 0.25 * h(1)) + h(2)).fract();
+        let turn = h(3) * std::f32::consts::TAU + time * 2.4 + life * 3.0;
+        let wide = 0.7 + 3.4 * life + 0.8 * h(4);
+        let pos = heart + yaw_dir(turn) * wide + Vec3::Y * (0.2 + 11.0 * life * life + 1.5 * life);
+        let shade = (life * std::f32::consts::PI).sin();
+        f.particles.push(Particle { pos, size: 0.8 + 2.6 * life, rot: turn, color: vec4(0.07, 0.08, 0.14, 0.62 * k * shade), sprite: Sprite::Smoke, additive: false, stretch: Vec3::ZERO });
+    }
+    // Lightning runs over its feathers into the whirl.
+    let beat = (time * 11.0) as u32;
+    for n in 0..4u32 {
+        let h = |j: u32| super::forge::hash(beat.wrapping_mul(31).wrapping_add(n * 17 + j)) - 0.5;
+        let mut from = b.rig.joint((beat.wrapping_mul(7) + n * 5) as usize % simurgh::piece::COUNT).pos;
+        for i in 0..4u32 {
+            let to = from + vec3(h(i * 3) * 2.4, 0.5 + 1.6 * (h(i * 3 + 1) + 0.5), h(i * 3 + 2) * 2.4);
+            beam(f, from, to, 0.09, vec4(1.0, 0.55, 0.5, k * 0.9));
+            from = to;
+        }
+    }
+    f.lights.push(PointLight { pos: heart + Vec3::Y * 2.0, color: vec3(1.6, 0.5, 0.5) * k * (0.6 + 0.4 * (time * 37.0).sin()), radius: 12.0 });
 }
 
 fn draw_hazards(m: &Models, h: &Hazards, time: f32, f: &mut Frame) {

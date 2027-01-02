@@ -157,7 +157,7 @@ fn path(b: &mut Builder) {
     entrance::beam(b, wheel + vec3(0., 0.35, -3.4), wheel + Y * 0.35, 0.14, 0.1);
     b.buf(Mat::Gold, wheel).tube(&[wheel - X * 0.1, wheel + X * 0.1], 0.34, 0.34, 14);
     entrance::beam(b, wheel + Z * 0.33, cage + vec3(0., 2.3, 0.5), 0.02, 0.02);
-    b.level.marks.push(Mark { pos: wheel, radius: 0.38, how: How::Shot, needs: None, sets: SunCradle, facing: Vec3::ZERO, hint: Some("hint.orrery_shoot") });
+    b.level.marks.push(Mark { pos: wheel, radius: 0.38, how: How::Shot, needs: None, sets: SunCradle, facing: Vec3::ZERO });
     b.item(Pickup::Secret, cage + vec3(0., 0.66, -0.4));
     super::super::cliffs::finish_island(b, &low, 5);
 }
@@ -268,11 +268,11 @@ fn hall(b: &mut Builder) {
     ball.lathe(Frame3::at(globe), &(0..=8).map(|k| { let a = (k as f32 / 8. - 0.5) * PI; (0.66 * a.cos(), 0.66 * a.sin()) }).collect::<Vec<_>>(), 16, true);
     b.mesh_hull(&ball, Surface::Metal);
     b.buf(Mat::Tiles, globe).append(&ball, Mat4::IDENTITY);
-    for (k, (flag, at, n)) in pictures().into_iter().enumerate() {
+    for (flag, at, n) in pictures() {
         // Engraved so finely that only light along the wall brings it out.
         b.show_at(Mat::Marble, Frame3::yaw(at + n * 0.01, dir_yaw(n)), vec3(1.25, 1.25, 0.05), vec3(0.52, 0.6, 0.8));
         b.show_at(Mat::Gold, Frame3::yaw(at - Y * 1.32 + n * 0.03, dir_yaw(n)), vec3(1.25, 0.05, 0.05), Vec3::ONE);
-        b.level.marks.push(Mark { pos: at + n * 0.08, radius: 0.9, how: How::Lamp, needs: None, sets: flag, facing: n, hint: (k == 0).then_some("hint.orrery_dark") });
+        b.level.marks.push(Mark { pos: at + n * 0.08, radius: 0.9, how: How::Lamp, needs: None, sets: flag, facing: n });
     }
     let mut leaf = Model::new();
     buf(&mut leaf, Mat::Wood).bevel_box(Frame3::at(Vec3::ZERO), vec3(0.16, 1.76, 1.62), 0.03);
@@ -406,14 +406,14 @@ fn vane(b: &mut Builder) {
     let mut weight = Model::new();
     buf(&mut weight, Mat::Gold).lathe(Frame3::at(Vec3::ZERO), &[(0., -0.5), (0.36, -0.34), (0.42, 0.2), (0.14, 0.5), (0., 0.56)], 12, false);
     heights::moving(b, weight, knot - Y * 0.85, vec3(0.34, 0.45, 0.34), Quat::IDENTITY, -Y * 5.25, VaneCord);
-    b.level.marks.push(Mark { pos: knot - Y * 0.1, radius: 0.34, how: How::Shot, needs: Some(RoseWon), sets: VaneCord, facing: Vec3::ZERO, hint: Some("hint.orrery_cord") });
+    b.level.marks.push(Mark { pos: knot - Y * 0.1, radius: 0.34, how: How::Shot, needs: Some(RoseWon), sets: VaneCord, facing: Vec3::ZERO });
     // Brake lever with the ring for the hook.
     let pivot = p + Y * 6.3;
     let mut lever = Model::new();
     buf(&mut lever, Mat::Wood).tube(&[X * 2.1, Vec3::ZERO], 0.11, 0.09, 7);
     buf(&mut lever, Mat::Gold).arch(Frame3::at(-Y * 0.3), 0.5, 0.07, 0.08, 0., TAU);
     heights::moving(b, lever, pivot - X * 2.3, vec3(0.2, 0.2, 0.2), Quat::IDENTITY, vec3(-0.35, -1.3, 0.), VaneHook);
-    b.level.marks.push(Mark { pos: pivot - X * 2.3 - Y * 0.3, radius: 0.36, how: How::Hook, needs: Some(RoseWon), sets: VaneHook, facing: Vec3::ZERO, hint: Some("hint.orrery_brake") });
+    b.level.marks.push(Mark { pos: pivot - X * 2.3 - Y * 0.3, radius: 0.36, how: How::Hook, needs: Some(RoseWon), sets: VaneHook, facing: Vec3::ZERO });
 }
 
 /// Walls along both sides of a stair, as high as her hips: a blow on the steps does not throw her off the mountain.
