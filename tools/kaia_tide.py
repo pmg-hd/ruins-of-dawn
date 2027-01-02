@@ -195,21 +195,21 @@ class Short(pat.Legs):
     slim = ((690, 20), (880, 20))
 
     def bag(self, y):
-        return 4.
+        return 2.5
 
 
 class Shell(pat.Top):
     hem, rows, belt = pat.CROTCH, 31, None
     end, reach, arm_rows = 246., 513., 11
     above = 6., 2.
-    room, gravity, cuff = 4.5, 1., None
+    room, gravity, cuff = 3., 1., None
     rim = 1250., 75.
 
     def hull(self, y):
         return curve(y, (880, .05), (1000, .1), (1110, .2), (1170, .45), (1246, .6))
 
     def ease(self, y):
-        return 5.
+        return 3.5
 
     def girth(self, x):
         return curve(x, (132, 62), (160, 52), (200, 43.5), (246, 39.5))
@@ -220,7 +220,8 @@ class Shell(pat.Top):
     def stretch(self, p, up):
         x, y, z = p.T
         waist = s(1040, 1062, y)*s(1120, 1090, y)
-        return 1 + up*(.05*waist + .012)
+        # Cut a little small below the chest, so that it is taut. Only the waist has some to spare.
+        return 1 - .015*s(1240, 1160, y) + up*(.05*waist + .012*s(1160, 1240, y))
 
 
 LEAD = flow((690, 47), (760, 46), (850, 46), (930, 52), (1000, 63), (1060, 76), (1120, 82), (1170, 76), (1215, 56), (1260, 30))
@@ -252,8 +253,7 @@ def suit_cloth(x, y, z):
     plain = lambda d, where: np.where(where & (free < 1), d, 99.)
     cup = plain(y-1168-.0030*(u-54)**2, front & (y > 1120) & (y < 1210))
     groin = plain((y-899-1.02*(u-10))*.7, front & (y < 1012) & (y > 886))
-    spine = plain(x, (z < 0) & (y < 1000) & (y > 872))
-    colour, alpha, kind, height = panels(x, y, z, ((thigh, SKY), (chest, SKY), (coal, COAL), (arm, SKY)), (cup, groin, spine))
+    colour, alpha, kind, height = panels(x, y, z, ((thigh, SKY), (chest, SKY), (coal, COAL), (arm, SKY)), (cup, groin))
     mix(colour, 'dcecf8', .9*np.maximum(emblem(x, y, 62, 1292), 0)*front)
     # Foam creases where she bends.
     height += .6*s(1122, 1080, y)*s(1034, 1052, y)*s(52, 84, u)*np.sin(y*.27+np.sin(u*.05+z*.03)*1.4)
@@ -310,12 +310,12 @@ def dress(f, m, suit):
 def sew(t):
     m = pat.Mannequin(t.form, t.pos, bare=True)
     a, wa, pa, low = pat.fall_suit(m, Short(), Shell())
-    suit = Garment(a, w.unskin(pa, wa, m.pose), wa, low)
+    p = w.unskin(pa, wa, m.pose)
+    suit = Garment(a, pat.seat(pat.level(a, p), 7., 16., 6.), wa, low)
     f = Finish(t, suit, suit)
     f.strands = pat.together()
     conceal(t, m, [(suit, 14.)], 190., seen=lambda x, y, z: (z > 20) & (y > 1250) & (abs(x) < 62))
-    y = t.pos[t.form.tri, 1]
-    t.covered |= (y.min(1) > 738) & (y.max(1) < 1226) & (t.form.arm[t.form.tri].max(1) < .3)
+    pat.hide_hips(t, 738, 1226)
     charts(f, suit, a.p[:low])
     dress(f, m, suit)
     return f

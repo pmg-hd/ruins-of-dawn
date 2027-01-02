@@ -99,8 +99,7 @@ def on_cloth(cloth, p, n):
 def briefs_cloth(x, y, z):
     u = abs(x)
     flank = np.where(u > 60, 30-abs(z+4+.10*(y-960)), -99.)
-    spine = np.where((z < 0) & (y > 868), x, 99.)
-    colour, alpha, kind, height = panels(x, y, z, ((flank, BLUE),), (spine,), plain=NAVY)
+    colour, alpha, kind, height = panels(x, y, z, ((flank, BLUE),), (), plain=NAVY)
     d = evenly(flank, x, y, z)
     mix(colour, PALE, .9*np.maximum(s(1.5, 1., abs(d-7.5)), s(1.1, .6, abs(d-11.5))))
     return colour, alpha, kind, height
@@ -283,7 +282,7 @@ def sew(t):
     m = pat.Mannequin(t.form, t.pos, bare=True)
     top = racer(m)
     sheet, load, low = m.even()
-    sheet.p = meet(m, sheet)
+    sheet.p = pat.seat(meet(m, sheet), 7., 16., 16.)
     body = Garment(sheet, sheet.p, load, low)
     # The cloth is the same surface, a little further out.
     n = w.average(sheet, body.fine_n, 4, .5)
@@ -293,8 +292,7 @@ def sew(t):
     f.strands = pat.together()
     conceal(t, m, [(top, 12.)], 190., False, lambda x, y, z: y > 1338, WAIST, top.fit)
     waist(t, m, *WAIST, 700.)
-    y = t.pos[t.form.tri, 1]
-    t.covered |= (y.min(1) > 700) & (y.max(1) < 1150) & (t.form.arm[t.form.tri].max(1) < .3)
+    pat.hide_hips(t, 700, 1150)
     f.tile('bind', (1430, 8, 300, 34), (150, 14), band(NIGHT, thread=THREAD, kind=NYLON, alpha=WAX, inset=3.4))
     f.tile('band', (1430, 52, 300, 82), (150, 40), band(BLUE, thread=THREAD, kind=NYLON, alpha=WAX, inset=5.))
     f.tile('yoke', (1430, 144, 170, 62), (110, 42), band(NAVY, kind=NYLON, alpha=WAX, sewn=False))

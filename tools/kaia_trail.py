@@ -1,4 +1,4 @@
-"""The trail look: a racer top and loose running shorts."""
+"""The trail look: a racer top and running shorts, close at the hips and open at the hem."""
 import numpy as np
 
 import kaia_clothes as k
@@ -17,20 +17,20 @@ CORD = dict(stiffness=14., damping=3., gravity=9.8, radius=.008, air=.7, limit=.
 
 class Shorts(pat.Legs):
     hem, rows = 818., 9
-    waist, band, room = 1018., 11, 6.
-    wide = ((690, 140), (818, 152), (880, 146))
-    slim = ((690, 84), (880, 82))
+    waist, band, room = 1018., 11, 3.5
+    wide = ((690, 138), (818, 149), (880, 146))
+    slim = ((690, 78), (880, 77))
     pinned = 0., 1004.
     ankle = None
     gravity = 4.5
     dent = 2.5
 
     def bag(self, y):
-        return 22 - 9*s(830, 880, y)
+        return 17 - 9*s(826, 880, y)
 
     def slack(self, y, up):
         # Gathered by the elastic of the waist.
-        return 1 + (1-up)*(.05*s(1000, 950, y)) + up*.03
+        return 1 + (1-up)*(.05*s(1000, 950, y)) + up*.01
 
 
 def racer(m):
@@ -115,10 +115,10 @@ def dress(f, m, top, cords):
 
 
 def sew(t):
-    m = pat.Mannequin(t.form, t.pos)
+    m = pat.Mannequin(t.form, t.pos, bare=True)
     top = racer(m)
     a, wa, pa, low_a = pat.fall_legs(m, Shorts())
-    a_ = w.unskin(pa, wa, m.pose)
+    a_ = pat.seat(pat.level(a, w.unskin(pa, wa, m.pose), 0.), 6., 12., 3., 9.)
     cords = pat.Strands(t.form, a_, (.085,), (1004., 974., 942.), CORD, (1006, 998), sewn=False)
     pants = Garment(a, a_, wa, low_a)
     f = Finish(t, pants, pants)

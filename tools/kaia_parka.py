@@ -190,7 +190,7 @@ def sew(t):
     t.pos = np.where((y < 245)[:, None], t.pos, m.p)
     t.norm = smooth_normals(t.pos, t.form.tri)
     bind = lambda p, load: w.unskin(p, load, m.pose)
-    b_ = turned_cuffs(b, bind(pb, wb))
+    b_ = pat.fall_in(turned_cuffs(b, bind(pb, wb)), 862, 28.)
     a_ = bind(pa, wa)
     # Slimmer where the coat hangs over them.
     a_ -= smooth_normals(a_, a.tri())*(25*s(846, 912, a_[:, 1]))[:, None]

@@ -22,7 +22,7 @@ class Shell(pat.Top):
     pressure, gravity = 4.5, 4.
 
     def ease(self, y):
-        return curve(y, (900, 33), (960, 23), (1020, 11), (1075, 20), (1150, 21), (1250, 17))
+        return curve(y, (900, 24), (960, 18), (1020, 11), (1075, 20), (1150, 21), (1250, 17))
 
     def slack(self, y, up):
         # Stiff cloth: fewer and larger folds above the belt.
@@ -200,14 +200,17 @@ def sew(t):
     m = pat.Mannequin(t.form)
     a, wa, pa, low_a = pat.fall_legs(m, pat.Legs())
     b, wb, pb, low_b = pat.fall_top(m, Shell(), [(a, pa, 4.)])
-    b_ = turned_cuffs(b, w.unskin(pb, wb, m.pose))
+    b_ = pat.fall_in(turned_cuffs(b, w.unskin(pb, wb, m.pose)), 880, 29.)
     a_ = w.unskin(pa, wa, m.pose)
     # Slimmer where the coat hangs over them, but not between the legs.
     n = k.smooth_normals(a_, a.tri())
-    a_ -= n*(34*s(806, 882, a_[:, 1])*s(-.7, 0, np.sign(a_[:, 0])*n[:, 0]))[:, None]
+    a_ -= n*(24*s(790, 900, a_[:, 1])*s(-.7, 0, np.sign(a_[:, 0])*n[:, 0]))[:, None]
     strands = pat.Strands(t.form, b_, SWAY, BENDS, SWING, (1018, 984))
     f = Finish(t, Garment(b, b_, strands.hang(b_, wb), low_b), Garment(a, a_, wa, low_a))
     f.strands = strands
     conceal(t, m, [(f.pants, 30.), (f.coat, 13., True)])
+    # The coat hangs close, and its hem rides up when she runs: the trousers stay whole well above it.
+    f.pants.gone &= f.pants.p[:, 1] > 970
+    pat.hide_hips(t, 640, 1030)
     dress(f)
     return f

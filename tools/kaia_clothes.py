@@ -452,10 +452,15 @@ class Tailor:
         u = (winding*f).sum(1) / denominator
         v = -(winding*e).sum(1) / denominator
         t = (normal * (a-origin)).sum(1) / denominator
-        valid &= (u >= -.008) & (v >= -.008) & (u + v <= 1.008) & (t > 0)
-        if not valid.any():
+        valid &= t > 0
+        outside = np.where(valid, np.max([-u, -v, u+v-1], axis=0), np.inf)
+        if (outside <= .008).any():
+            i = np.where(outside <= .008, t, -1).argmax()
+        elif (outside < .15).any():
+            # It slipped through between two triangles: the nearest of them.
+            i = outside.argmin()
+        else:
             raise ValueError(f'no seam at {origin} along {direction}')
-        i = np.where(valid, t, -1).argmax()
         bary = np.array([1-u[i]-v[i], u[i], v[i]]).clip(0, 1)
         w = bary @ self.form.weights[tri[i]]
         return origin + direction*t[i], w / w.sum()

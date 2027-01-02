@@ -3,7 +3,8 @@
     python tools/kaia_body.py --bust 0.10 --waist 0.05 --out target/body/kaia.bin
 
 `--bust` is the share of the projection in front of the ribs to take off,
-`--waist` the width to add at the narrowest point. Topology, UVs, weights,
+`--waist` the width to add at the narrowest point, `--seat` how many
+millimetres rounder her behind gets. Topology, UVs, weights,
 skeleton and expressions stay as they are. Fit the clothes again afterwards
 with tools/kaia_clothes.py --source.
 """
@@ -40,7 +41,21 @@ def reshape(p, bust, waist):
     return q
 
 
-def build(source, out, bust, waist):
+def behind(p, full, dip, soft=5.):
+    """Her behind as two round volumes, fullest at 926. No line is drawn between them: a fold is left where they
+    meet, and it runs out towards the small of her back with the volumes themselves.
+
+    `full`: how far they come out, `dip`: how deep the fold gets, `soft`: how wide the cloth spans it. Millimetres."""
+    x, y, z = p.T
+    u = abs(x)
+    rear = s(-18, -64, z)
+    tall = np.maximum(0, 1 - (abs(y-926) / np.where(y > 926, 78, 70))**2.2)**1.5
+    inner = np.clip(1 - (np.sqrt(u*u + soft*soft)-soft) / 56, 0, 1)
+    across = np.where(u < 56, np.maximum(0, 1 - inner**2)**.62, s(134, 56, u))
+    return p - np.column_stack([0*x, 0*x, rear * tall * (full*across - dip*(1-across)*(u < 56))])
+
+
+def build(source, out, bust, waist, seat=0.):
     form = DressForm(source)
     v = form.vertices.copy()
     # Everything else hangs from joints that hold still.
@@ -51,6 +66,9 @@ def build(source, out, bust, waist):
         joints = np.array(list(form.ids))[v['joints'][ids, 0]]
         torso = np.isin(joints, ['hips', 'spine', 'chest', 'upperChest', 'leftBust', 'rightBust'])
         new = np.where(torso[:, None], reshape(old, bust, waist), old)
+        if seat:
+            trunk = form.arm[ids] < .3
+            new = np.where(trunk[:, None], behind(new, seat, .4*seat), new)
         moved = np.linalg.norm(new - old, axis=1) > 1e-4
         turn = smooth_normals(new, tri) - smooth_normals(old, tri)
         v['pos'][ids] = new / 1000
@@ -74,7 +92,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bust', type=float, default=0.)
     parser.add_argument('--waist', type=float, default=0.)
+    parser.add_argument('--seat', type=float, default=0.)
     parser.add_argument('--source', type=Path, default=ROOT / 'kaia.bin')
     parser.add_argument('--out', type=Path, required=True)
     a = parser.parse_args()
-    build(a.source, a.out, a.bust, a.waist)
+    build(a.source, a.out, a.bust, a.waist, a.seat)

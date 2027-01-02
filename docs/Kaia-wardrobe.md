@@ -6,12 +6,12 @@ Use the wardrobe in [Kaia's house](campaign/Kaia-home.md), to the right of the m
 |---|---|---|
 | Field vest (default) | Open utility vest over a cotton top, with the shorts, belt and boots of the expedition | Armholes during overhead grips and while aiming, collar under the ponytail |
 | Expedition | The model as shipped, and its materials | Baseline for the face, ponytail and weapons |
-| Trail | Racer top with mesh sides, loose drawstring shorts and trainers | Landing, sole roll, the straps with the arms up and the edge of the shorts |
+| Trail | Racer top with mesh sides, drawstring shorts close at the hips, and trainers | Landing, sole roll, the straps with the arms up and the edge of the shorts |
 | Winter | Field parka with a fur-trimmed hood, belt, goggles, knee pads and lined boots | Turn **Beanie** on to tuck away the ponytail. Check the hem over a raised thigh, the armpits with the arms up, and the wet sleeves |
 | Off duty | Open overshirt with turned cuffs over a tee, jeans and a watch | Wrist bend, toe flexion and the off-hand pistol |
-| Dive | One-piece neoprene shorty with a front zip and glued panels, high boots, gloves and a dive computer | Swimming, vaulting out and drying, the seams over a raised thigh |
+| Dive | One-piece neoprene shorty, taut all over, with a front zip and glued panels, high boots, gloves and a dive computer | Swimming, vaulting out and drying, the seams over a raised thigh |
 | Reef | The same neoprene as a two-piece: zipped racer top and full briefs | The edge at the legs while sliding and hanging, the armholes while aiming |
-| Training | Zipped jacket with ribbed edges over a short top, and joggers | Boxing, sprinting and sliding |
+| Training | Zipped jacket with ribbed edges over a short top, and joggers close at the hips and thighs | Boxing, sprinting and sliding |
 | Storm | Two-tone shell, waterproof zips and cargo trousers | Shoulder seams while aiming, wet highlights and silhouettes in foliage |
 
 **Choker** adds a silver compass on a leather strap to any of them. It is off at first and stays on from one outfit to the next. See [the choker](#the-choker).
@@ -33,7 +33,7 @@ The field vest works differently. `tools/kaia_vest.py` lays out the vest and the
 All the others go one step further: their clothes are separate garments, sewn and draped by a small cloth simulation.
 
 - `tools/kaia_sew.py` is the workshop. It joins grids of cloth along their seams, lets them fall over her body in a relaxed pose and bakes the fine result into two sheets: `<outfit>_cloth.png` for the colour and `<outfit>_relief_map.png` for folds, seams and stitches. The blue channel of the relief names the thread: twill, nylon, wool or hide.
-- `tools/kaia_patterns.py` holds the patterns every look can cut its own clothes from: loose trousers, coats and tight garments read off her body, plus the strands that swing a hem.
+- `tools/kaia_patterns.py` holds the patterns every look can cut its own clothes from: loose trousers, coats and tight garments read off her body, plus the strands that swing a hem. Cut close-fitting bottoms on `Mannequin(bare=True)`. After the drape, `level` evens out the step between hips and thighs, `seat` makes the cloth follow the two volumes of her behind, and `hide_hips` leaves out the body right under it. Each look says how many millimetres of each: thin, taut cloth goes deep into the fold, heavy cloth spans it. Do not draw that fold with a groove or a centre seam. It has to come from the shape, so that it fades towards the waist and changes with the pose. `fall_in` lets the back of a coat fall straight instead of standing out. Keep all of it at what the sheets show.
 - `tools/kaia_finish.py` holds the finishing: woven and sewn tiles, pockets, zips, cuffs, belts, hoods and bindings. It also leaves out the body and the cloth that nobody can see.
 - Each look keeps only its own cut, colours and parts: `tools/kaia_parka.py` is the winter coat, `tools/kaia_storm.py` the storm shell, `tools/kaia_denim.py` the jeans and overshirt, `tools/kaia_track.py` the training jacket, `tools/kaia_trail.py` the racer top and shorts, `tools/kaia_tide.py` the wetsuit with the neoprene, boots and cuffs that both dive looks share, and `tools/kaia_reef.py` the two-piece. `SEWN` in `tools/kaia_clothes.py` lists them.
 - In `mesh.wgsl`, `cloth_normal` applies the relief and `fibres` adds the weave, sheen and fuzz of each thread. Outfits without a relief map take the thread from the alpha of their atlas.
@@ -41,13 +41,13 @@ All the others go one step further: their clothes are separate garments, sewn an
 
 ## Change her figure
 
-`tools/kaia_body.py` adjusts the bust and waist of `kaia.bin` without moving joints, weights or UVs. The shipped model has `--bust 0.20 --waist 0.08` applied to the output of `tools/build_kaia.py`. Amounts add up, so start from the unadjusted model. Without the private sources, take it from history: commit `91e1db291c` is the last one with that body. `tools/kaia_face.py` then gives her the face, starting from a folder with that model and the textures from before this step, which are in commit `c0b6b4a`. It moves the hairline too, and the beanie rests on it. Fit every outfit again afterwards:
+`tools/kaia_body.py` adjusts the bust, waist and behind of `kaia.bin` without moving joints, weights or UVs. The shipped model has `--bust 0.20 --waist 0.08 --seat 12` applied to the output of `tools/build_kaia.py`. Amounts add up, so start from the unadjusted model. Without the private sources, take it from history: commit `91e1db291c` is the last one with that body. `tools/kaia_face.py` then gives her the face, starting from a folder with that model and the textures from before this step, which are in commit `c0b6b4a`. It moves the hairline too, and the beanie rests on it. Fit every outfit again afterwards:
 
 ```sh
 mkdir -p target/before
 git archive c0b6b4a assets/kaia | tar x --strip-components=2 -C target/before
 git show 91e1db291c:assets/kaia/kaia.bin > target/unadjusted.bin
-python tools/kaia_body.py --bust 0.20 --waist 0.08 --source target/unadjusted.bin --out target/before/kaia.bin
+python tools/kaia_body.py --bust 0.20 --waist 0.08 --seat 12 --source target/unadjusted.bin --out target/before/kaia.bin
 python tools/kaia_face.py --source target/before --out assets/kaia
 python tools/kaia_choker.py
 python tools/kaia_clothes.py
