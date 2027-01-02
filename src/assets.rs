@@ -13,4 +13,8 @@ pub fn load(name: &str) -> &'static [u8] {
         Err(_) => panic!("missing asset {name}"),
     }
 }
-pub fn exists(name: &str) -> bool { FILES.binary_search_by(|(n, _)| (*n).cmp(name)).is_ok() }
+pub fn exists(name: &str) -> bool {
+    #[cfg(test)]
+    if std::env::var_os("ASSETS_FROM").is_some_and(|dir| std::path::Path::new(&dir).join(name).exists()) { return true }
+    FILES.binary_search_by(|(n, _)| (*n).cmp(name)).is_ok()
+}

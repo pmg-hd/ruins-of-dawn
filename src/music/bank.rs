@@ -1,7 +1,8 @@
 //! The recorded score: an index of pieces and cues, and the compressed recordings of their cells.
-use super::Sting;
+use super::{Sting, Theme};
 use crate::types::Music;
 use serde::{Deserialize, Serialize};
+use std::sync::Arc;
 
 /// Ticks per second of the mix and of the transport.
 pub const TICKS: u32 = 24_000;
@@ -40,23 +41,12 @@ impl Rate {
     }
 }
 
-/// Tonal centres that cues are written for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Home {
-    G,
-    Dm,
-    D,
-    Cm,
-}
-impl Home {
-    pub fn of(music: Music) -> Self {
-        match music {
-            Music::Explore => Home::G,
-            Music::Temple | Music::Combat => Home::Dm,
-            Music::Boss => Home::Cm,
-            _ => Home::D,
-        }
-    }
+/// Tonal centre of a piece, and of the cues that answer in its key.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct Home {
+    /// Semitones above C.
+    pub tonic: u8,
+    pub minor: bool,
 }
 
 /// What a cue answers to.
@@ -87,13 +77,18 @@ enum MusicName {
 pub struct Piece {
     #[serde(with = "MusicName")]
     pub music: Music,
+    pub home: Home,
     pub bpm: f32,
     pub meter: u32,
     /// Bars where the piece may begin, taken in turns.
     pub entries: Vec<u32>,
+    /// Bars where it may come back after a rest.
+    pub returns: Vec<u32>,
     /// First bar and end of what repeats; the phase picks one when there are several.
     pub loops: Vec<(u32, u32)>,
     pub layers: Vec<Layer>,
+    /// Loudness of one round at a walk, or in the middle of a fight.
+    pub lufs: f32,
 }
 impl Piece {
     pub fn beat(&self) -> f64 {
@@ -115,6 +110,8 @@ pub struct Layer {
     pub pass: Option<(u32, u32)>,
     /// Bars of a layer that loops on its own; 0 follows the piece.
     pub cycle: u32,
+    /// Goes on, softly, while the piece rests.
+    pub rest: bool,
     /// Bars per cell.
     pub step: u32,
     /// Recording and gain of each cell.
@@ -151,8 +148,11 @@ pub struct Index {
     pub pieces: Vec<Piece>,
     pub cues: Vec<Cue>,
     pub cells: Vec<Cell>,
+    /// Fingerprint of the notes that were recorded.
+    pub stamp: u64,
 }
 
+#[derive(Default)]
 pub struct Bank {
     pub index: Index,
     pub blob: Vec<u8>,
@@ -168,13 +168,83 @@ impl Bank {
         }
         Ok(Self { index, blob })
     }
-    pub fn piece(&self, music: Music) -> Option<usize> {
-        self.index.pieces.iter().position(|p| p.music == music)
+    /// A cue in this key, or in any key without one.
+    fn cue(&self, moment: Moment, home: Option<Home>) -> Option<usize> {
+        self.index.cues.iter().position(|c| c.moment == moment && home.is_none_or(|h| h == c.home))
     }
-    pub fn cue(&self, moment: Moment, home: Home) -> Option<usize> {
-        // Bridges are written for the place they lead to or come from; death and the relic silence everything else, so their key does not matter.
-        let anywhere = matches!(moment, Moment::Pickup(_) | Moment::Release | Moment::Sting(Sting::Relic | Sting::Death));
-        let find = |home: Option<Home>| self.index.cues.iter().position(|c| c.moment == moment && home.is_none_or(|h| h == c.home));
-        find(Some(home)).or_else(|| if anywhere { find(None) } else { None })
+}
+
+/// Levels whose recordings can be in memory at once: the one where she is, one that fades, and one more for who travels on in a hurry.
+pub const ROOM: usize = 3;
+
+/// A piece or a cue: which recordings, and where in their index.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Spot {
+    /// 0 for the recordings that all levels share, then one number for each place of `Shelf::themes`.
+    pub bank: usize,
+    at: usize,
+}
+
+/// All recordings within reach of the audio thread. It only ever hands them back to the keeper, which frees them.
+#[derive(Default)]
+pub struct Shelf {
+    pub common: Option<Arc<Bank>>,
+    pub themes: [Option<(Theme, Arc<Bank>)>; ROOM],
+}
+impl Shelf {
+    /// The recordings with this number. They stay while anything plays from them, see `Shelf::tidy`.
+    pub fn bank(&self, n: usize) -> &Bank {
+        let bank = if n == 0 { self.common.as_ref() } else { self.themes[n - 1].as_ref().map(|t| &t.1) };
+        bank.expect("recordings in use stay on the shelf")
+    }
+    pub fn piece(&self, spot: Spot) -> &Piece {
+        &self.bank(spot.bank).index.pieces[spot.at]
+    }
+    pub fn cue(&self, spot: Spot) -> &Cue {
+        &self.bank(spot.bank).index.cues[spot.at]
+    }
+    fn theme(&self, theme: Theme) -> Option<(usize, &Bank)> {
+        self.themes.iter().enumerate().find_map(|(i, t)| t.as_ref().filter(|t| t.0 == theme).map(|t| (i + 1, &*t.1)))
+    }
+    fn shared(&self) -> Option<(usize, &Bank)> {
+        self.common.as_ref().map(|b| (0, &**b))
+    }
+
+    /// The piece of a level, or the one that all share. Nothing until the recordings of the level are there: they decide which of the two.
+    pub fn find(&self, theme: Theme, music: Music) -> Option<Spot> {
+        let own = if Theme::shares(music) { None } else { Some(self.theme(theme)?) };
+        let mut banks = own.into_iter().chain(self.shared());
+        banks.find_map(|(bank, b)| b.index.pieces.iter().position(|p| p.music == music).map(|at| Spot { bank, at }))
+    }
+    /// The cue for a moment in the key of the music around it. Without music there is only what sounds alone.
+    pub fn answer(&self, theme: Theme, moment: Moment, home: Option<Home>) -> Option<Spot> {
+        let find = |home| {
+            let mut banks = self.theme(theme).into_iter().chain(self.shared());
+            banks.find_map(|(bank, b)| b.cue(moment, home).map(|at| Spot { bank, at }))
+        };
+        // Bridges are written for the place they lead to or come from, and the rest of these silence everything else: their key does not matter.
+        let anywhere = matches!(moment, Moment::Pickup(_) | Moment::Release | Moment::Sting(Sting::Relic | Sting::Death | Sting::FightWon));
+        home.and_then(|h| find(Some(h))).or_else(|| if anywhere { find(None) } else { None })
+    }
+
+    /// Takes in what the keeper has loaded. What nobody wants any more goes straight back to it.
+    pub fn put(&mut self, theme: Option<Theme>, bank: Arc<Bank>, wanted: Theme) {
+        match theme {
+            None => self.common = Some(bank),
+            Some(theme) if theme == wanted && self.theme(theme).is_none() => {
+                if let Some(free) = self.themes.iter_mut().find(|t| t.is_none()) {
+                    *free = Some((theme, bank));
+                }
+            }
+            Some(_) => {}
+        }
+    }
+    /// Lets go of the levels that she has left, once nothing plays from them.
+    pub fn tidy(&mut self, wanted: Theme, used: impl Fn(usize) -> bool) {
+        for (i, place) in self.themes.iter_mut().enumerate() {
+            if place.as_ref().is_some_and(|t| t.0 != wanted) && !used(i + 1) {
+                *place = None;
+            }
+        }
     }
 }
