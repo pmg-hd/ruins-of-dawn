@@ -378,6 +378,15 @@ impl World {
         self.level.items.iter().filter(|i| i.kind == Pickup::Secret).count() as u32
     }
 
+    /// What she must not leap into: beds of spikes, and water over her depth.
+    pub fn perils(&self, p: Vec3, reach: f32) -> Vec<crate::combat::Peril> {
+        let spikes = self.level.spikes.iter().map(|d| (d.pos - vec3(d.half.x, 0.2, d.half.y), d.pos + vec3(d.half.x, 0.7, d.half.y)));
+        let pools = self.level.pools.iter().filter(|b| b.hi.y - b.lo.y > 0.9).map(|b| (b.lo, b.hi - Vec3::Y * 0.7));
+        let grow = Vec3::splat(0.2).with_y(0.0);
+        let near = |(lo, hi): &(Vec3, Vec3)| p.clamp(*lo, *hi).distance_squared(p) < reach * reach;
+        spikes.chain(pools).filter(near).map(|(lo, hi)| crate::combat::Peril { lo: lo - grow, hi: hi + grow }).collect()
+    }
+
     /// Only surveyed deep water affects locomotion. Shallow canals remain walkable.
     pub fn swim_surface(&self, p: Vec3) -> Option<f32> {
         self.level.pools.iter().enumerate().filter(|(_,b)| b.has(p)).find_map(|(k,b)| {

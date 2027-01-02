@@ -253,7 +253,8 @@ impl Figure {
             broaden(&mut pose);
         }
         self.fight(dt, g, &mut pose, aims);
-        self.skeleton.pose(g.pos, rot, &pose);
+        let root = g.bowl(super::rig::Joint::new(g.pos, rot));
+        self.skeleton.pose(root.pos, root.rot, &pose);
     }
 
     /// Arms of the fight over the pose of the clip.

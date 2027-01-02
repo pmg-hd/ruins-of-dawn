@@ -338,7 +338,6 @@ impl Colossus {
         if self.bared() == 2 {
             self.go(Mode::Exposed);
             f.quake(self.pos + way * 1.2, 0.5);
-            f.hint("combat.hint_heart");
         }
     }
 
@@ -370,8 +369,8 @@ impl Colossus {
         }
         match self.mode {
             Mode::Dormant | Mode::Gone => {}
-            Mode::Awaken => self.roar_at(f, 2.1, AWAKEN, Some("combat.hint_wave")),
-            Mode::Shift => self.roar_at(f, 1.2, SHIFT, (self.phase == 2).then_some("combat.hint_cores")),
+            Mode::Awaken => self.roar_at(f, 2.1, AWAKEN),
+            Mode::Shift => self.roar_at(f, 1.2, SHIFT),
             Mode::Rise => {
                 if self.t > 1.3 {
                     self.cooldown = 0.5;
@@ -419,7 +418,7 @@ impl Colossus {
         }
     }
 
-    fn roar_at(&mut self, f: &mut Field, when: f32, end: f32, hint: Option<&'static str>) {
+    fn roar_at(&mut self, f: &mut Field, when: f32, end: f32) {
         self.face(f, 0.8);
         if self.t >= when && !self.hit_done {
             self.hit_done = true;
@@ -431,9 +430,6 @@ impl Colossus {
             f.burst(Burst::Explosion, self.pos, Vec3::Y * 0.2);
         }
         if self.t > end {
-            if let Some(h) = hint {
-                f.hint(h);
-            }
             self.cooldown = 0.4;
             self.go(Mode::Stalk);
         }
@@ -510,7 +506,6 @@ impl Colossus {
         if self.t >= w + SLAM_STRIKE && !self.hit_done {
             self.hit_done = true;
             self.pound(f, hz, self.aim, SLAM_RADIUS, 0.28, 11.0);
-            f.hint("combat.hint_wrist");
         }
         if self.t > w + SLAM_STRIKE + SLAM_STUCK {
             self.cooldown = if self.phase == 1 { 0.9 } else { 0.5 };

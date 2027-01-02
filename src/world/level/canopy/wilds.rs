@@ -75,7 +75,7 @@ fn cave(b: &mut Builder) {
         b.buf(Mat::Gold, BIRD).tube(&[BIRD + vec3(0., -0.1, 0.26), BIRD + vec3(s * 0.3, -0.62, 0.26)], 0.07, 0.02, 6);
     }
     b.buf(Mat::Gold, BIRD).tube(&[BIRD + vec3(0., -0.3, 0.26), BIRD + vec3(0., 0.4, 0.26)], 0.12, 0.06, 8);
-    b.level.marks.push(Mark { pos: BIRD, radius: 0.62, how: How::Lamp, needs: None, sets: RainLamp, facing: -Z, hint: Some("hint.rain_lamp") });
+    b.level.marks.push(Mark { pos: BIRD, radius: 0.62, how: How::Lamp, needs: None, sets: RainLamp, facing: -Z });
     // Daylight through the fall.
     let lip = vec3(0., 15.9, -158.6);
     terrain::waterfall(b, lip, Z, 2.5, 9.5, 1.7);
@@ -143,7 +143,7 @@ fn gates(b: &mut Builder) {
     b.buf(Mat::Wood, CORD).tube(&[CORD + Y * 1.8, CORD + Y * 0.3], 0.03, 0.03, 5);
     // A stone the size of a head in a net of cord.
     b.buf(Mat::Gold, CORD).lathe(Frame3::at(CORD), &[(0., -0.36), (0.22, -0.28), (0.33, 0.), (0.22, 0.26), (0.06, 0.36)], 9, false);
-    b.level.marks.push(Mark { pos: CORD, radius: 0.34, how: How::Shot, needs: None, sets: RainCord, facing: Vec3::ZERO, hint: None });
+    b.level.marks.push(Mark { pos: CORD, radius: 0.34, how: How::Shot, needs: None, sets: RainCord, facing: Vec3::ZERO });
     // The same wall again in the high wood, with a ring nobody could reach.
     let c = vec3(-4.4, height(vec2(-4.4, 262.4)) - 0.1, 262.4);
     wall(b, c, X, 11.6, RainHook);
@@ -151,7 +151,7 @@ fn gates(b: &mut Builder) {
     let ring: Vec<_> = (0..=14).map(|k| { let a = k as f32 * TAU / 14.; HOOK + vec3(a.cos(), a.sin(), 0.) * 0.42 }).collect();
     b.buf(Mat::Gold, HOOK).tube(&ring, 0.07, 0.07, 7);
     b.buf(Mat::Wood, HOOK).tube(&[HOOK + Y * 0.4, HOOK + vec3(0.3, 2.2, 0.9), c + vec3(3., 5.4, 0.4)], 0.13, 0.2, 7);
-    b.level.marks.push(Mark { pos: HOOK, radius: 0.5, how: How::Hook, needs: None, sets: RainHook, facing: Vec3::ZERO, hint: None });
+    b.level.marks.push(Mark { pos: HOOK, radius: 0.5, how: How::Hook, needs: None, sets: RainHook, facing: Vec3::ZERO });
     // The ferns keep the way to the fig shut while their wood is disturbed.
     wall(b, vec3(28.2, 23.9, 186.2), vec3(0.78, 0., 0.62).normalize(), 9.6, FernWon);
     wall(b, vec3(92., 47.05, 187.), X, 7.6, MantisFallen);

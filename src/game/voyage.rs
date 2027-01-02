@@ -598,6 +598,7 @@ fn voyage(chapter:Chapter, sheet:&str) {
             }
             let cam = yaw_dir(g.cam.yaw);
             let mv = vec2(wish.dot(cam.cross(Vec3::Y)), wish.dot(cam));
+            let kicks = has("kick");
             let bull=if chapter==Chapter::Home{
                 strike=has("punch") && n==0;
                 buttons.iter().find_map(|s|s.strip_prefix("aim=")).map(|j|{
@@ -631,7 +632,8 @@ fn voyage(chapter:Chapter, sheet:&str) {
                 look,
                 device,
                 guard: btn(guard, held.guard),
-                melee: btn(strike, held.melee),
+                melee: btn(strike && !kicks, held.melee),
+                kick: btn(strike && kicks, held.kick),
                 fire: btn(fire, held.fire),
                 lamp: btn(lamp || op == "wait" && n == 0 && has("lamp"), held.lamp),
                 aim: btn(fire || bull.is_some(), held.aim),

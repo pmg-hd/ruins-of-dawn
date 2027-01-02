@@ -34,7 +34,8 @@ pub struct Game {
     pub world: World, pub ph: Physics, pub player: Player, pub cam: CameraRig, pub enemies: Enemies, pub combat: Combat, pub kaia: Kaia,
     pub anim: Animator, pub ui: Ui, pub checkpoint: u32, pub particles: crate::particles::Particles,
     time: f32, /// How far the picture is ahead of the simulation; mostly negative.
-    acc: f32, motion: Motion, slowmo: f32, hurt: f32, fade: f32, dead_t: f32, mood: Reader, voice: Voice, voice_gain: f32, stats: Stats, /// Input that waits for the next fixed step: above 60 Hz many frames run none.
+    acc: f32, motion: Motion, slowmo: f32, /// Real seconds that the time all but stands still.
+    hitstop: f32, hurt: f32, fade: f32, dead_t: f32, mood: Reader, voice: Voice, voice_gain: f32, stats: Stats, /// Input that waits for the next fixed step: above 60 Hz many frames run none.
     pending: Input,
     /// Where she last rustled through high grass.
     grass: Option<Vec3>,
@@ -134,7 +135,7 @@ impl Game {
         enemies.prepare(&world);
         Self { trip: None, studio: None, enemies, combat: Combat::new(gpu, r), kaia: Kaia::new(gpu, r), ui, anim: Animator::new(),
             player: Player::new(c.pos, c.yaw), cam: CameraRig::new(c.yaw), world, ph, checkpoint: 0, particles: Default::default(),
-            time: 0.0, acc: 0.0, motion: Motion::default(), slowmo: 0.0, hurt: 0.0, fade: 1.0, dead_t: 0.0, mood: Reader::default(), voice: Voice::default(), voice_gain: 1.0, stats: Stats::default(), pending: Input::default(), grass: None }
+            time: 0.0, acc: 0.0, motion: Motion::default(), slowmo: 0.0, hitstop: 0.0, hurt: 0.0, fade: 1.0, dead_t: 0.0, mood: Reader::default(), voice: Voice::default(), voice_gain: 1.0, stats: Stats::default(), pending: Input::default(), grass: None }
     }
 
     /// Jumps to a checkpoint with a consistent world (also used by tests).
@@ -157,7 +158,7 @@ impl Game {
         self.pending = Input::default();
         self.cam.snap(c.pos, c.yaw);
         self.kaia.reset_physics();
-        self.dead_t = 0.0; self.slowmo = 0.0; self.fade = 1.0;
+        self.dead_t = 0.0; self.slowmo = 0.0; self.hitstop = 0.0; self.fade = 1.0;
         (self.acc, self.motion) = (0.0, Motion::default());
     }
 
@@ -328,7 +329,8 @@ impl Game {
 
         let live = self.trip.is_none() && self.ui.live_backdrop();
         if live {
-            let scale = if self.slowmo > 0.0 { 0.35 } else { 1.0 };
+            let scale = if self.hitstop > 0.0 { 0.06 } else if self.slowmo > 0.0 { 0.35 } else { 1.0 };
+            self.hitstop = (self.hitstop - dt).max(0.0);
             self.slowmo = (self.slowmo - dt).max(0.0);
             self.acc += dt * scale;
             let mut inp = if was_playing && self.ui.screen == Screen::Play { i.clone() } else { Input::default() };
@@ -491,6 +493,7 @@ impl Game {
             prompt: c.prompt.or(p.prompt),
             grapple: p.grapple_at.is_some() && p.can_throw() || p.state == MoveState::Haul,
             burst: c.can_burst(p.state),
+            finish: c.finisher(),
             hide,
             fight: self.threatened(),
             near: self.near_bag() || c.near || p.can_air_kick() || c.counter > 0.0
@@ -520,6 +523,17 @@ impl Game {
         self.world.home.drill.running() || self.enemies.in_combat() && !self.enemies.targets().iter().any(close)
     }
 
+    /// A gamepad strikes and uses things with the same button. A prompt in front of her wins as long as nobody is at hand.
+    fn sort_hands(&self, i: &Input) -> Input {
+        let mut i = i.clone();
+        if i.melee.pressed && i.interact.pressed {
+            let prompt = self.combat.prompt.or(self.player.prompt).is_some_and(|k| crate::ui::uses_things(k));
+            let busy = self.combat.near || self.combat.chain > 0 || matches!(self.player.state, MoveState::Melee | MoveState::AirKick);
+            if prompt && !busy { i.melee = Btn::default() } else { i.interact.pressed = false }
+        }
+        i
+    }
+
     /// One fixed simulation step.
     fn step(&mut self, i: &Input, ev: &mut Vec<Event>) {
         self.time += STEP;
@@ -537,7 +551,8 @@ impl Game {
         self.world.wind += gale * 0.8;
         // She waits while the title card of the chapter hides her.
         let (still, hidden) = (Input::default(), self.ui.curtain() > 0.6 || self.world.steering(i));
-        let i = if hidden { &still } else { i };
+        let sorted = self.sort_hands(if hidden { &still } else { i });
+        let i = &sorted;
         self.player.agility.configure(self.ui.settings().sprint);
         self.player.comfort.kit = Kit::of(self.ui.settings().clothes);
         let calm = !self.enemies.in_combat();
@@ -549,6 +564,8 @@ impl Game {
         self.player.wary = self.threatened();
         self.player.hunted = self.under_fire();
         self.enemies.extra = self.world.home.drill.targets();
+        self.combat.props = self.near_bag().then(|| self.bag()).into_iter().collect();
+        self.combat.perils = self.world.perils(self.player.pos, 11.0);
         self.combat.update(STEP, i, &mut self.player, &self.cam.cam, &mut self.enemies, &self.ph, ev);
         self.world.strike_marks(ev);
         if let Some(at) = self.combat.tugged.take() { self.world.pull_mark(at, ev) }
@@ -667,9 +684,10 @@ impl Game {
                 Pickup::Loads => self.player.arms.fill(2),
                 Pickup::Blunderbuss => if !self.player.arms.blunderbuss { self.player.arms = Arsenal::won(Arsenal::FIRST); self.ui.keep_blunderbuss(self.progress(None)); self.ui.hint("combat.hint_blunderbuss") } } },
             Event::Unhint(l) => self.ui.unhint(l),
+            Event::HitStop(t) => self.hitstop = self.hitstop.max(t),
             Event::SlowMo(t) => self.slowmo = self.slowmo.max(t),
             Event::RelicTaken => cleared = true,
-            Event::Trigger(_) | Event::HitEnemy { .. } | Event::HurtPlayer { .. } | Event::Burst(..) | Event::Swing { .. } => {}
+            Event::Trigger(_) | Event::HitEnemy { .. } | Event::Struck(..) | Event::HurtPlayer { .. } | Event::Burst(..) | Event::Swing { .. } => {}
         } }
         // One commit after all simultaneous pickups have updated the inventory.
         if self.ui.screen == Screen::Play && self.world.chapter() != Chapter::Home {
@@ -796,13 +814,16 @@ impl Game {
         let incoming = if self.player.on_ground() && self.player.invulnerable <= 0.0 && a.can_parry()
             && matches!(self.player.state, MoveState::Ground | MoveState::Land | MoveState::Melee | MoveState::Slide) {
             self.enemies.incoming(&self.ph).and_then(|(crown, left)| {
-                mark(crown + Vec3::Y * 0.54).map(|at| (at, left))
+                let seen = |at: &Vec2| at.cmpgt(Vec2::splat(44.0)).all() && at.cmplt(vec2(720.0 * aspect - 44.0, 640.0)).all();
+                // Out of the picture or behind the lens: beside her, on the side from which it comes.
+                let beside = || self.player.pos + Vec3::Y * 1.1 + (crown - self.player.pos).with_y(0.0).normalize_or_zero() * 1.15;
+                mark(crown + Vec3::Y * 0.54).filter(seen).or_else(|| mark(beside())).map(|at| (at, left))
             })
         } else { None };
-        let hud = Hud { cutaway: self.world.cutaway(), can_release: self.player.can_release(), depth: self.player.depth(&self.world), air: (self.world.chapter() != Chapter::Home && self.player.state == MoveState::Swim).then_some(self.player.air), stamina, strain: self.player.comfort.chill - self.player.comfort.swelter, damp: self.player.comfort.load(), slide_recharge: a.slide_recharge(), incoming, chain: self.combat.chain, chain_time: self.combat.chain_time, counter: self.combat.counter,
+        let hud = Hud { cutaway: self.world.cutaway(), can_release: self.player.can_release(), depth: self.player.depth(&self.world), air: (self.world.chapter() != Chapter::Home && self.player.state == MoveState::Swim).then_some(self.player.air), stamina, strain: self.player.comfort.chill - self.player.comfort.swelter, damp: self.player.comfort.load(), slide_recharge: a.slide_recharge(), incoming, chain: self.combat.chain, chain_time: self.combat.chain_time, counter: self.combat.counter, earned: self.combat.earned(),
             hp: self.player.hp, medkits: self.player.medkits, arms: self.player.arms, gems: self.player.gems, secrets: self.player.secrets, secrets_total: self.world.secrets(), focus: self.combat.focus,
             heat: self.combat.gauge(&self.player), prompt: self.combat.prompt.or(self.player.prompt), objective: self.world.objective, boss: self.giant(), armour: self.enemies.armour(), lock, cover: self.world.cover(),
-            fight: self.enemies.in_combat(), reticle: self.combat.aim.is_some() };
+            fight: self.enemies.in_combat(), reticle: self.combat.aim.is_some() && self.player.state != MoveState::Melee };
         self.ui.grapple_mark = match self.world.chapter() {
             Chapter::Basalt | Chapter::Orrery | Chapter::Lagoon | Chapter::Keep => None,
             _ => self.player.grapple_at.and_then(mark),
@@ -835,19 +856,24 @@ mod tests {
         let (mut g, mut audio) = (Game::new(&gpu, &mut r, Chapter::Prologue), Audio::new(None));
         g.ui.screen = Screen::Play;
         g.warp(3);
-        // Sprint through the middle of the approach, matching the touch replay.
-        let path = crate::app::Script::parse("0-150:mv=0,1;42-107:sprint;307:guard;331:melee;358:melee;394:melee;416:melee;454-471:mv=-1,0;455:slide;466:melee;480:melee;506:melee;530:melee").unwrap();
-        let (mut parried, mut chain, mut warning) = (false, 0, None);
-        for n in 0..560 {
-            g.update(STEP, &path.at(n), &mut audio);
-            if warning.is_none() && g.enemies.incoming(&g.ph).is_some_and(|(_, left)| left <= crate::player::PARRY) { warning = Some(n); }
+        // Sprint through the middle of the approach, then wait for the first blade, turn it aside and answer.
+        let path = crate::app::Script::parse("0-150:mv=0,1;42-107:sprint").unwrap();
+        let tap = Btn { held: true, pressed: true, released: false };
+        let (mut parried, mut chain, mut warned, mut beat) = (false, 0, false, 0);
+        for n in 0..1500 {
+            let mut i = path.at(n);
+            let due = g.enemies.incoming(&g.ph).map(|(_, left)| left);
+            warned |= due.is_some();
+            beat = (beat + 1) % 14;
+            if due.is_some_and(|left| left < 0.10) { i.guard = tap } else if parried && beat == 0 { i.melee = tap }
+            g.update(STEP, &i, &mut audio);
             parried |= g.combat.counter > 0.0;
             chain = chain.max(g.combat.chain);
             assert!(!g.combat.fired);
-            if n == 365 { assert_eq!(g.player.hp, 1.0, "the other blade interrupted the counter"); }
+            if parried && !g.enemies.in_combat() { break }
         }
-        assert!(warning.is_some_and(|n| (300..=307).contains(&n)), "warning at {warning:?}");
-        assert!(parried && chain >= 7, "parry {parried}, chain {chain}");
+        assert!(warned && parried && chain >= 9, "warning {warned}, parry {parried}, chain {chain}");
+        assert!(!g.enemies.in_combat(), "both are down");
         // The pair outlasts these blows, so the last one may be answered.
         assert!(g.player.hp > 0.8, "{}", g.player.hp);
         g.warp(0);
@@ -1474,28 +1500,33 @@ mod tests {
             p.input = InputState::default();
             p.input.situation = p.g.situation();
             p.input.poll(p.dt, true);
-            let mut parried = false;
-            let mut swept = false;
-            let mut chain = 0;
-            // Times in sixtieths of a second. Steer into the second guardian
-            // with the left thumb while the right one taps the sweep.
+            let (mut parried, mut swept, mut chain) = (false, false, 0);
+            // Times in sixtieths of a second: first the way there, then the right thumb does what the fight asks for.
             let frame = |tick: u32| tick * hz / 60;
-            for n in 0..frame(560) {
-                for (at, dir) in [(0, Vec2::Y), (42, Vec2::Y * 1.55), (108, Vec2::Y), (151, Vec2::ZERO), (454, -Vec2::X), (472, Vec2::ZERO)] {
+            let (mut lift, mut next) = (0, 0);
+            for n in 0..frame(1800) {
+                for (at, dir) in [(0, Vec2::Y), (42, Vec2::Y * 1.55), (108, Vec2::Y), (151, Vec2::ZERO)] {
                     if n == frame(at) { p.walk(dir) }
                 }
-                for (at, action) in [(307, touch::GUARD), (328, ATTACK), (355, ATTACK), (391, ATTACK), (413, ATTACK),
-                        (455, touch::SWEEP), (463, ATTACK), (477, ATTACK), (503, ATTACK), (527, ATTACK)] {
-                    if n == frame(at) { p.down(2, Phone::at(action)) }
-                    if n == frame(at + 3) { p.up(2) }
+                if n == lift { p.up(2) }
+                let due = p.g.enemies.incoming(&p.g.ph).is_some_and(|(_, left)| left < 0.11);
+                let tap = if due && n > lift { Some(touch::GUARD) } else if !parried || n < next {
+                    None
+                } else if p.g.combat.chain >= 3 && !swept { Some(touch::SWEEP) } else { Some(ATTACK) };
+                if let Some(action) = tap {
+                    p.up(2);
+                    p.down(2, Phone::at(action));
+                    (lift, next) = (n + frame(4), n + frame(if action == touch::SWEEP { 20 } else { 15 }));
                 }
                 p.run(1);
                 parried |= p.g.combat.counter > 0.0;
                 swept |= p.state() == MoveState::Slide;
                 chain = chain.max(p.g.combat.chain);
                 assert!(!p.g.combat.fired, "unexpected shot at {hz} Hz on frame {n}");
+                if parried && swept && !p.g.enemies.in_combat() { break }
             }
-            assert!(parried && swept && chain >= 7, "{hz} Hz, parry {parried}, sweep {swept}, chain {chain}");
+            p.up(2);
+            assert!(parried && swept && chain >= 9, "{hz} Hz, parry {parried}, sweep {swept}, chain {chain}");
             assert!(p.g.player.hp > 0.8, "{hz} Hz: {}", p.g.player.hp);
         }
     }
