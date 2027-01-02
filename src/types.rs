@@ -115,6 +115,8 @@ pub struct Frame { /// Camera submersion and speed of a nearby swimmer, in metre
     pub swim_speed: f32,
     pub time: f32,
     pub camera: Camera,
+    /// Of the camera around its view, in radians: clockwise as seen from behind it.
+    pub roll: f32,
     pub mirror: Option<Mirror>,
     /// High water mark and current water level for porous stone.
     pub waterline: Option<(f32, f32, Vec4)>,
@@ -181,6 +183,13 @@ impl Input {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SprintMode { #[default] Hold, Toggle, Off }
 
+/// How much the camera feels like one that somebody carries behind her.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CameraMotion { Off, Subtle, #[default] Full }
+impl CameraMotion {
+    pub fn amount(self) -> f32 { match self { Self::Off => 0.0, Self::Subtle => 0.45, Self::Full => 1.0 } }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 pub enum MoveState {
     #[default]
@@ -216,6 +225,8 @@ pub enum MoveState {
 pub struct AnimInput {
     /// World displacement supplied by the supporting surface during this tick.
     pub support_delta: Vec3,
+    /// Depth of the treads of the stairs she walks on, 0 elsewhere.
+    pub tread: f32,
     pub state: MoveState, /// Seconds since the state started.
     pub t: f32, /// Planar m/s.
     pub speed: f32, /// Velocity in body axes: x right, y forward.
@@ -227,7 +238,7 @@ pub struct AnimInput {
     pub lean: f32, /// Where the head looks.
     pub look_at: Option<Vec3>, pub fired: bool, pub hp: f32 }
 impl Default for AnimInput {
-    fn default() -> Self { Self { support_delta: Vec3::ZERO, state: MoveState::Ground, t: 0.0, speed: 0.0, local_vel: Vec2::ZERO, vy: 0.0, aim: None, hands: None, feet: None,
+    fn default() -> Self { Self { support_delta: Vec3::ZERO, tread: 0.0, state: MoveState::Ground, t: 0.0, speed: 0.0, local_vel: Vec2::ZERO, vy: 0.0, aim: None, hands: None, feet: None,
         combo: 0, shimmy: 0.0, lean: 0.0, look_at: None, fired: false, hp: 1.0 } }
 }
 pub const BONES: usize = 52;

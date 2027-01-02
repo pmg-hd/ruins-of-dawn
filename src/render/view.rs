@@ -93,8 +93,12 @@ pub fn outside(env: &Environment, eye: Vec3) -> Environment {
 
 /// Camera matrix with depth reversed: 1 at the near plane, 0 at the far one. Floats are densest around zero, which makes up for the
 /// coarse steps of perspective: surfaces a fraction of a millimetre apart stay apart anywhere in the level.
-pub fn view_proj(c: &Camera, aspect: f32) -> Mat4 {
-    perspective(c.fov_y, aspect, c.far, c.near) * look_at_mat4(c.eye, c.target, Vec3::Y)
+pub fn view_proj(c: &Camera, roll: f32, aspect: f32) -> Mat4 {
+    perspective(c.fov_y, aspect, c.far, c.near) * view(c, roll)
+}
+/// World to camera. `roll` turns the camera clockwise, so the world appears to turn the other way.
+fn view(c: &Camera, roll: f32) -> Mat4 {
+    Mat4::from_rotation_z(roll) * look_at_mat4(c.eye, c.target, Vec3::Y)
 }
 
 /// Sunlight tints whites too much when taken literally: keep the brightness and part of the hue.
@@ -102,7 +106,7 @@ fn soften(sun: Vec3) -> Vec3 { sun.lerp(Vec3::splat(sun.max_element()), 0.55) }
 
 pub fn globals(f: &Frame, size: (u32, u32), cascades: &[Cascade; CASCADES], s: &Settings) -> Globals {
     let aspect = size.0 as f32 / size.1.max(1) as f32;
-    let view_proj = view_proj(&f.camera, aspect);
+    let view_proj = view_proj(&f.camera, f.roll, aspect);
     let lights = pick_lights(f, s.lamps.min(MAX_LIGHTS));
     let mut all = [LightU::default(); MAX_LIGHTS];
     all[..lights.len()].copy_from_slice(&lights);
@@ -113,7 +117,7 @@ pub fn globals(f: &Frame, size: (u32, u32), cascades: &[Cascade; CASCADES], s: &
     let globals = Globals {
         view_proj: view_proj.to_cols_array_2d(),
         inv_view_proj: view_proj.inverse().to_cols_array_2d(),
-        view: look_at_mat4(f.camera.eye, f.camera.target, Vec3::Y).to_cols_array_2d(),
+        view: view(&f.camera, f.roll).to_cols_array_2d(),
         cascades: [0, 1].map(|i| cascades[i].view_proj.to_cols_array_2d()),
         eye: f.camera.eye.extend(f.time).to_array(),
         player: f.player_pos.extend(0.0).to_array(),
@@ -174,7 +178,7 @@ mod tests {
     #[test]
     fn frustum_keeps_what_is_in_front() {
         let c = Camera { eye: Vec3::ZERO, target: Vec3::Z, ..Default::default() };
-        let fr = Frustum::new(&view_proj(&c, 1.5));
+        let fr = Frustum::new(&view_proj(&c, 0.0, 1.5));
         let at = |x, z| fr.contains(&Sphere { center: vec3(x, 0.0, z), radius: 1.0 });
         assert!(at(0.0, 10.0) && !at(0.0, -5.0) && !at(40.0, 10.0) && !at(0.0, 700.0));
     }
@@ -182,7 +186,7 @@ mod tests {
     #[test]
     fn depth_runs_from_one_to_zero() {
         let c = Camera { eye: Vec3::ZERO, target: Vec3::Z, ..Default::default() };
-        let depth = |z: f32| view_proj(&c, 1.5).project_point3(Vec3::Z * z).z;
+        let depth = |z: f32| view_proj(&c, 0.0, 1.5).project_point3(Vec3::Z * z).z;
         assert!((depth(c.near) - 1.0).abs() < 1e-4 && depth(c.far).abs() < 1e-6 && depth(5.0) > depth(6.0));
     }
 

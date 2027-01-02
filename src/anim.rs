@@ -31,8 +31,14 @@ const LOCK_DISTANCE: f32 = 0.16;
 const LOCK_ANGLE: f32 = 0.55;
 /// Half-life in seconds of position or heading jumps of the root (snapping to a ledge, letting go of a rope).
 const ROOT_HALF_LIFE: f32 = 0.045;
-/// Strides per second she never exceeds.
+/// Strides per second she never exceeds on the flat, and on steep stairs, where they are short.
 const MAX_CADENCE: f32 = 2.1;
+const STAIR_CADENCE: f32 = 2.7;
+/// Length of the boot behind and before the ball of the foot.
+const HEEL_ROOM: f32 = 0.185;
+const TOE_ROOM: f32 = 0.09;
+/// The ground below a foot is never further than this from the slope she walks on. Beyond it there is a wall or an edge.
+const OFF_SLOPE: f32 = 0.37;
 /// No bone turns faster than this, in radians per second: a safety net for hands and knees that have to swap sides.
 const FASTEST: f32 = 28.0;
 /// Peak of the dip of a `Spring` with this half-life is its starting speed divided by this.
@@ -82,10 +88,23 @@ pub struct Animator {
     cut_short: bool,
     /// How far the hips give way for a foot that is out of reach.
     give: f32,
+    /// How far the gait still moves the balls of both feet before they touch down, in root space.
+    landing: Option<[Vec3; 2]>,
     /// She was standing in the last step.
     rested: bool,
     /// Rise of the ground per metre along world X and Z, learnt from the path of the root.
     slope: Vec2,
+    /// The same along the way she goes, smoothed: how steeply she climbs, or goes down.
+    climb: f32,
+    /// How much of its usual length the stride keeps on stairs, and how many treads a step takes there.
+    short: f32,
+    treads: f32,
+    /// Height of the root in the last step.
+    stood: f32,
+    /// Direction of travel over the ground, in the world.
+    way: Vec3,
+    /// Strides per second of the gait.
+    cadence: f32,
     turning: f32,
     /// Fraction of the current stride; the left foot lands at 0.
     phase: f32,
@@ -131,6 +150,8 @@ pub struct Animator {
     root_gap: (Vec3, Vec3),
     feet: [Foot; 2],
     dip: Spring,
+    /// How far the hips are lower because of the slope, or because one foot stands lower than the other.
+    sink: Spring,
     crouch: Spring,
     drag: Spring,
     lean: [Spring; 2],
@@ -155,6 +176,28 @@ pub struct Animator {
     begun: bool,
     /// Fastest turn of a bone that the last pose asked for, as a fraction of what is allowed.
     wanted: f32,
+}
+
+#[cfg(test)]
+impl Animator {
+    pub(crate) fn trace(&self) -> String {
+        let f = |h: usize| {
+            let f = &self.feet[h];
+            format!("h {:6.3} air {:.2} next {:6.3} off {:5.2} aside {:5.2} step {:.2}", f.height, f.air, f.next.map_or(0.0, |n| n.z), f.offset.z, f.aside.z, f.step)
+        };
+        format!("ph {:.3} cad {:.2} short {:.2} climb {:5.2} give {:.3} sink {:.3} {} {}", self.phase, self.cadence, self.short, self.climb, self.give, self.sink.x, f(0), f(1))
+    }
+}
+#[cfg(test)]
+pub(crate) struct Stance {
+    pub hips: Vec3,
+    pub head: Vec3,
+    pub balls: [Vec3; 2],
+    pub soles: [Vec<Vec3>; 2],
+    pub planted: [bool; 2],
+    pub loose: [bool; 2],
+    pub entered: bool,
+    pub held_back: bool,
 }
 
 /// What is playing. A change starts a transition.
@@ -280,7 +323,22 @@ struct Foot {
     step: f32,
     /// Smoothed height of the ground below it, relative to the root.
     height: f32,
+    /// Fraction of its swing, and how much longer it takes, in seconds.
+    air: f32,
+    left: f32,
+    /// Where it left the ground, and where it will come down, in the world.
+    from: Vec3,
+    next: Option<Vec3>,
+    /// At rest: how far beside its usual place it has room to stand.
+    aside: Vec3,
+    /// The same for one that has let go.
+    swerve: Vec3,
+    /// Rise of the ground below it per metre along world X and Z.
+    tilt: Vec2,
 }
+
+/// Finds the ground near a point: its height and its normal.
+pub type Ground<'a> = &'a dyn Fn(Vec3) -> Option<(f32, Vec3)>;
 
 /// She stands on something, so nothing of her may be below it.
 fn grounded(s: MoveState) -> bool {
@@ -290,11 +348,15 @@ fn grounded(s: MoveState) -> bool {
 
 impl Animator {
     pub fn new() -> Self {
-        Self { aim_dir: Vec3::Z, next_gun: 1, fingers: [Fingers::RELAXED; 2], patience: 6.0, ..Self::default() }
+        Self { aim_dir: Vec3::Z, next_gun: 1, fingers: [Fingers::RELAXED; 2], patience: 6.0, short: 1.0, ..Self::default() }
     }
 
     /// `pos`/`rot` = character root; needed for world-space IK.
     pub fn update(&mut self, dt: f32, pos: Vec3, rot: Quat, i: &AnimInput) {
+        self.update_on(dt, pos, rot, i, &|_| None)
+    }
+    /// The same over known ground: her feet stand on the treads of a stair while `pos` follows their slope.
+    pub fn update_on(&mut self, dt: f32, pos: Vec3, rot: Quat, i: &AnimInput, ground: Ground) {
         let dt = dt.clamp(1e-4, 0.1);
         self.footsteps.clear();
         // Carry planted contacts and the previous body sample together. A
@@ -304,6 +366,10 @@ impl Animator {
             for foot in &mut self.feet {
                 if let Some((at, _)) = &mut foot.held {
                     *at += i.support_delta;
+                }
+                foot.from += i.support_delta;
+                if let Some(next) = &mut foot.next {
+                    *next += i.support_delta
                 }
             }
         }
@@ -338,7 +404,7 @@ impl Animator {
 
         self.absorb_root(&mut body, dt, rot);
         self.push_off(&mut body, dt, pos, i);
-        self.stand(&mut body, dt, pos, rot, i);
+        self.stand(&mut body, dt, pos, rot, i, ground);
         self.breathe(&mut body, dt, i);
         self.aim_guns(&mut body, dt, pos, rot, i);
         self.hold(&mut body, dt, pos, rot, i);
@@ -402,6 +468,12 @@ impl Animator {
         self.mood.speech = line.map(|(text, cursor)| face::vowels(text, cursor));
     }
 
+    /// Her stride, for whoever wants to move in time with it.
+    pub fn gait(&self) -> crate::camera::Gait {
+        let walking = matches!(self.motion, Some(Motion::Locomotion | Motion::Strafe));
+        crate::camera::Gait { phase: self.phase, rate: self.cadence, weight: if walking { self.moving } else { 0.0 } }
+    }
+
     /// Tracks speed, turning, exertion and jumps of the root.
     fn measure(&mut self, dt: f32, pos: Vec3, rot: Quat, i: &AnimInput) {
         let last = self.root.unwrap_or(Root { pos, rot, vel: Vec3::ZERO, jump: Vec3::ZERO });
@@ -429,7 +501,7 @@ impl Animator {
                 self.root_gap.1 += spin
             }
         }
-        self.learn_slope(step, i);
+        self.learn_slope(step, dt, i);
         if grounded(self.last.0) && matches!(i.state, MoveState::Jump | MoveState::Fall) {
             self.leave_ground(last, i)
         }
@@ -478,6 +550,24 @@ impl Animator {
                 f.held = Some((ball, yaw_pitch(last.rot * w.rot[foot] * Vec3::Z).0));
                 f.step = 0.0
             }
+        }
+    }
+
+    /// What the stair measurements need to know about a pose: joints and skin of the feet relative to the root, which feet stand, and
+    /// whether the motion has just changed.
+    #[cfg(test)]
+    pub(crate) fn stance(&self) -> Stance {
+        let w = self.shown().world();
+        let skin = |leg: usize| (leg + 2..leg + 4).flat_map(|b| clips().hull[b].iter().map(move |p| (b, *p))).map(|(b, p)| w.pos[b] + w.rot[b] * p).collect();
+        Stance {
+            hips: w.pos[0],
+            head: w.pos[rig::HEAD],
+            balls: rig::UPPER_LEG.map(|leg| w.pos[leg + 2] + w.rot[leg + 2] * PIVOT),
+            soles: rig::UPPER_LEG.map(skin),
+            planted: self.feet.map(|f| f.planted),
+            loose: self.feet.map(|f| f.loose),
+            entered: self.clock == 0.0,
+            held_back: self.wanted > 1.0,
         }
     }
 
@@ -622,7 +712,7 @@ impl Animator {
         let lib = clips();
         self.idle += dt;
         match m {
-            Motion::Locomotion => self.locomotion(dt),
+            Motion::Locomotion => self.locomotion(dt, i.tread),
             Motion::Strafe => self.strafe(dt, i),
             Motion::Air => {
                 ease(&mut self.leaping, smooth(1.2, 3.2, i.speed), 0.08, dt);
@@ -701,7 +791,7 @@ impl Animator {
     }
 
     /// Idle, walk, jog, run and sprint blended by speed. The cadence follows from speed / stride, so feet match the ground.
-    fn locomotion(&mut self, dt: f32) -> Body {
+    fn locomotion(&mut self, dt: f32, tread: f32) -> Body {
         const GAITS: [C; 4] = [C::Walk, C::Jog, C::Run, C::Sprint];
         let lib = clips();
         let v = self.speed;
@@ -713,6 +803,8 @@ impl Animator {
         let low = self.crouch.to(self.crouching as u8 as f32, 0.07, dt).clamp(0.0, 1.0);
         let sneak = lib.info(C::CrouchWalk);
         let gait = Stride { length: gait.length + (sneak.stride() - gait.length) * low, duty: gait.duty + (sneak.duty - gait.duty) * low };
+        self.fit_stride(gait.length, tread, dt);
+        let gait = Stride { length: gait.length * self.short, ..gait };
         let legs = |p: f32| lib.phase(GAITS[k], p).blend(&lib.phase(GAITS[k + 1], p), w);
         // The controller turns the body at once, and the motion follows. Meanwhile she stands on one foot, and the stride waits for it.
         let front = self.root.map_or(Vec3::Z, |r| r.rot * Vec3::Z);
@@ -725,6 +817,7 @@ impl Animator {
             self.phase = self.match_stride(|p| legs(p).blend(&lib.phase(C::CrouchWalk, p), low), gait.duty)
         }
         self.advance(v, moving, gait, dt);
+        self.landing = Some(touch_down(|p| legs(p).blend(&lib.phase(C::CrouchWalk, p), low), self.phase));
         let upright = lib.at(C::Idle, self.idle).blend(&legs(self.phase), moving);
         if low < 1e-3 {
             return upright;
@@ -765,10 +858,13 @@ impl Animator {
             duty += lib.info(c).duty * w
         }
         let gait = Stride { length: length.length().max(0.4), duty };
+        self.fit_stride(gait.length, i.tread, dt);
+        let gait = Stride { length: gait.length * self.short, ..gait };
         if veers || moving > 0.0 && std::mem::take(&mut self.rested) {
             self.phase = self.match_stride(legs, gait.duty)
         }
         self.advance(self.speed, moving, gait, dt);
+        self.landing = Some(touch_down(legs, self.phase));
         lib.at(C::AimIdle, self.clock).blend(&legs(self.phase), moving)
     }
 
@@ -841,19 +937,42 @@ impl Animator {
     fn advance(&mut self, v: f32, moving: f32, gait: Stride, dt: f32) {
         if moving <= 0.0 {
             self.feet.iter_mut().for_each(Foot::rest);
-            self.rested = true;
+            (self.rested, self.cadence) = (true, 0.0);
             return;
         }
         let before = self.phase;
-        self.phase = (before + (v / (gait.length * smooth(0.05, 1.1, v).max(0.2))).min(MAX_CADENCE) * dt).fract();
+        let most = MAX_CADENCE + (STAIR_CADENCE - MAX_CADENCE) * smooth(1.0, 0.8, self.short);
+        self.cadence = (v / (gait.length * smooth(0.05, 1.1, v).max(0.2))).min(most);
+        self.phase = (before + self.cadence * dt).fract();
         for (foot, at) in [(0u8, 0.02), (1u8, 0.52)] {
             if moving > 0.3 && (before - at).rem_euclid(1.0) > (self.phase - at).rem_euclid(1.0) {
                 self.footsteps.push(foot)
             }
         }
         for (h, f) in self.feet.iter_mut().enumerate() {
-            f.walk((self.phase + 0.5 * h as f32).fract(), gait.duty)
+            let p = (self.phase + 0.5 * h as f32).fract();
+            f.walk(p, gait.duty);
+            f.air = ((p - gait.duty) / (1.0 - gait.duty)).clamp(0.0, 1.0);
+            f.left = (1.0 - p) / self.cadence.max(0.2)
         }
+    }
+
+    /// On steep ground she takes shorter steps, whole treads at a time where there are any.
+    fn fit_stride(&mut self, length: f32, tread: f32, dt: f32) {
+        let steep = smooth(0.14, 0.5, self.climb.abs());
+        let mut goal = 1.0 - 0.38 * steep;
+        // No faster than the legs can turn over.
+        let least = (self.speed / (STAIR_CADENCE * length.max(0.1))).min(1.0);
+        goal = goal.max(least);
+        if tread > 0.15 && steep > 0.3 {
+            let whole = |treads: f32| 2.0 * treads * tread / length.max(0.1);
+            let treads = 0.5 * length * goal / tread;
+            if (treads - self.treads).abs() > 0.65 { self.treads = treads.round().max(1.0) }
+            let whole = if whole(self.treads) < least { whole(self.treads + 1.0) } else { whole(self.treads) };
+            if (0.75..1.3).contains(&(whole / goal)) { goal = whole.min(1.05) }
+        }
+        let goal = if self.speed < 0.3 { 1.0 } else { goal };
+        ease(&mut self.short, goal, 0.1, dt)
     }
 
     /// Clips that are not gaits: a foot stands if it is down and still, over the ground or relative to the root.
@@ -878,7 +997,7 @@ impl Animator {
         }
     }
 
-    fn learn_slope(&mut self, step: Vec3, i: &AnimInput) {
+    fn learn_slope(&mut self, step: Vec3, dt: f32, i: &AnimInput) {
         let run = step.xz().length();
         if !grounded(i.state) || i.state == MoveState::Hurt || run > 1.5 {
             self.slope = Vec2::ZERO;
@@ -888,6 +1007,12 @@ impl Animator {
             let rise = (step.y / run).clamp(-1.2, 1.2);
             self.slope += along * (rise - self.slope.dot(along)) * (1.0 - fade(0.18, run));
         }
+        let vel = self.root.map_or(Vec3::ZERO, |r| r.vel.with_y(0.0));
+        if vel.length() > 0.3 {
+            self.way = vel.normalize()
+        }
+        let climb = if vel.length() > 0.3 { self.slope.dot(self.way.xz()) } else { 0.0 };
+        ease(&mut self.climb, climb, 0.07, dt);
     }
 
     /// Hides sudden jumps of the root by letting the body catch up.
@@ -918,8 +1043,25 @@ impl Animator {
         body.hips.y -= self.trail;
     }
 
+    /// Uphill she steps further ahead of her hips, and downhill closer below them, or the leg would not reach the tread.
+    fn ahead(&self) -> f32 {
+        (self.climb * if self.climb > 0.0 { 0.2 } else { 0.3 }).clamp(-0.2, 0.13) * smooth(0.3, 1.5, self.speed)
+    }
+
+    /// How far the balls of both feet still have to go in the world before they touch down. Only a gait knows.
+    fn landings(&self, way: Vec3, rot: Quat) -> Option<[Vec3; 2]> {
+        let (root, legs) = (self.root?, self.landing?);
+        if self.moving < 0.3 || self.cadence < 0.3 {
+            return None;
+        }
+        Some(std::array::from_fn(|h| {
+            let left = legs[h] + way * (legs[h].dot(way) * (self.short - 1.0));
+            root.vel.with_y(0.0) * self.feet[h].left + rot * left
+        }))
+    }
+
     /// Leans against whatever pushes her, and keeps planted feet still in the world, on uneven ground too.
-    fn stand(&mut self, body: &mut Body, dt: f32, pos: Vec3, rot: Quat, i: &AnimInput) {
+    fn stand(&mut self, body: &mut Body, dt: f32, pos: Vec3, rot: Quat, i: &AnimInput, ground: Ground) {
         let air = self.motion == Some(Motion::Air);
         let walking = match self.motion {
             Some(Motion::Locomotion | Motion::Strafe) => true,
@@ -929,7 +1071,9 @@ impl Animator {
         let footed = walking || i.state != MoveState::Slide && grounded(i.state) && matches!(self.motion, Some(Motion::Play(_) | Motion::Travel(_)));
         let load = if walking { self.accel * if i.aim.is_some() { 0.5 } else { 1.0 } } else { Vec3::ZERO };
         let dip = self.dip.to(-0.05 * smooth(12.0, 32.0, load.length()), DIP_HALF_LIFE, dt).max(-0.24);
-        let lean = (load * 0.0105).clamp_length_max(0.24);
+        // Into the hill on the way up, and a little back on the way down.
+        let hill = if walking { self.way * (self.climb * if self.climb > 0.0 { 0.17 } else { 0.06 }).clamp(-0.05, 0.13) * smooth(0.3, 1.5, self.speed) } else { Vec3::ZERO };
+        let lean = (load * 0.0105 + hill).clamp_length_max(0.24);
         let lean = rot.inverse() * vec3(self.lean[0].to(lean.x, 0.06, dt), 0.0, self.lean[1].to(lean.z, 0.06, dt));
         if !footed {
             for f in &mut self.feet {
@@ -942,7 +1086,9 @@ impl Animator {
                 f.step = 0.0;
                 f.offset *= fade(0.05, dt);
                 f.turn *= fade(0.05, dt);
-                ease(&mut f.height, 0.0, 0.05, dt)
+                ease(&mut f.height, 0.0, 0.05, dt);
+                f.next = None;
+                f.tilt *= fade(0.05, dt)
             }
             let still = lean.length() < 1e-3 && dip > -1e-3;
             if still && i.state != MoveState::Land && self.feet.iter().all(|f| !f.planted && f.offset.length() < 1e-3) {
@@ -950,16 +1096,38 @@ impl Animator {
                 return;
             }
         }
+        // A foot stays where it is while the root goes up and down.
+        let gone = pos.y - std::mem::replace(&mut self.stood, pos.y) - i.support_delta.y;
+        if gone.abs() < 0.3 && !air {
+            self.feet.iter_mut().for_each(|f| f.height -= gone)
+        }
         let w = body.world();
         let standing = self.speed < 0.15 || !matches!(self.motion, Some(Motion::Locomotion | Motion::Strafe | Motion::Play(C::Roll)));
         // Soles lie flat on a ramp too.
-        let up = rot.inverse() * vec3(-self.slope.x, 1.0, -self.slope.y).normalize();
-        let ramp = Quat::from_rotation_arc(Vec3::Y, up);
-        let soles: [Quat; 2] = std::array::from_fn(|h| ramp * w.rot[rig::UPPER_LEG[h] + 2]);
+        let slope = self.slope;
+        let soles: [Quat; 2] = std::array::from_fn(|h| {
+            let tilt = self.feet[h].tilt;
+            let up = rot.inverse() * vec3(-tilt.x, 1.0, -tilt.y).normalize();
+            Quat::from_rotation_arc(Vec3::Y, up) * w.rot[rig::UPPER_LEG[h] + 2]
+        });
         let mut ankles: [Vec3; 2] = std::array::from_fn(|h| {
             let foot = rig::UPPER_LEG[h] + 2;
             w.pos[foot] + w.rot[foot] * PIVOT - soles[h] * PIVOT
         });
+        if standing {
+            ease(&mut self.short, 1.0, 0.1, dt)
+        }
+        // Short steps keep their feet closer to the hips.
+        let (way, front) = (rot.inverse() * self.way, rot * Vec3::Z);
+        if walking {
+            let ahead = self.ahead();
+            for a in &mut ankles {
+                *a += way * (a.dot(way) * (self.short - 1.0) + ahead)
+            }
+        }
+        // Without it the controller has to say how high a standing foot is.
+        let known = ground(pos).is_some();
+        let landing = (walking && !standing).then(|| self.landings(way, rot)).flatten();
         let other_steps = [self.feet[1].step > 0.0, self.feet[0].step > 0.0];
         for (h, f) in self.feet.iter_mut().enumerate() {
             // The pivot is the ball: the heel is free to rise.
@@ -976,17 +1144,41 @@ impl Animator {
             }
             let heading = yaw_pitch(rot * soles[h] * Vec3::Z).0;
             let reach = if self.pivot == Some(h) { 0.6 } else if standing { LOCK_DISTANCE } else { 1.75 * LOCK_DISTANCE };
-            f.hold(pos + rot * (ankles[h] + ball), heading, !walking, standing, reach, other_steps[h], dt);
+            let at = pos + rot * (ankles[h] + ball);
+            let plan = match landing {
+                Some(l) => f.plan(at + l[h], at, pos, slope, self.way, front, ground),
+                None => {
+                    f.next = None;
+                    Vec3::ZERO
+                }
+            };
+            // At rest no boot stays halfway inside of a riser: she looks for room beside the place where it came to stand.
+            let site = Site { root: pos, slope, front, ground };
+            let (mut aside, mut reach) = (Vec3::ZERO, reach);
+            if standing && landing.is_none() && (known || i.feet.is_none()) {
+                aside = site.nearest(at, self.way, f.aside);
+                if f.held.is_some_and(|(place, _)| !site.fits(place)) && site.fits(at + aside) { reach = 0.03 }
+            }
+            f.aside = aside;
+            f.offset -= aside;
+            f.hold(at + aside, heading, !walking, standing, reach, other_steps[h], plan, dt);
+            f.offset += aside;
             ankles[h] += ball - Quat::from_rotation_y(f.turn) * ball;
-            let ground = i.feet.map_or(self.slope.dot((rot * (ankles[h] + ball)).xz()), |t| t[h].y - pos.y).clamp(-0.35, 0.35);
-            ease(&mut f.height, ground, 0.007, dt);
+            let under = pos + rot * (ankles[h] + ball) + f.offset;
+            match i.feet.filter(|_| !known) {
+                Some(t) => ease(&mut f.height, (t[h].y - pos.y).clamp(-0.35, 0.35), 0.007, dt),
+                None => f.settle(under, pos, slope, front, ground, dt),
+            }
             ankles[h] += rot.inverse() * f.offset + Vec3::Y * (f.height + 0.06 * (f.step * PI).sin());
         }
 
         // Tilt around the ground point below the hips, then let the legs reach back to their footholds.
         let tilt = Quat::from_scaled_axis(vec3(lean.z, 0.0, -lean.x));
         let rest = clips().offset[0];
-        body.hips = tilt * (rest + body.hips) - rest + Vec3::Y * (dip + self.feet[0].height.min(self.feet[1].height).min(0.0));
+        // The lower foot takes the hips down with it, unless it is only on its way there.
+        let low = self.feet.iter().filter(|f| f.planted || !walking).map(|f| f.height).fold(0.0, f32::min);
+        let low = if walking { -(0.06 + 0.1 * smooth(2.5, 5.0, self.speed)) * smooth(0.1, 0.7, self.climb.abs()) * smooth(0.3, 1.2, self.speed) + low * smooth(1.0, 0.2, self.speed) } else { low };
+        body.hips = tilt * (rest + body.hips) - rest + Vec3::Y * (dip + self.sink.to(low, 0.05, dt));
         body.rot[0] = tilt * body.rot[0];
         let mut w = body.world();
         // The hips give way for a foot that is out of reach, but only a little while she moves: then it is time to lift the foot.
@@ -996,7 +1188,9 @@ impl Animator {
         } else if standing && walking {
             0.3
         } else {
-            0.07
+            // The leg that goes down to the next tread takes the hips along.
+            let down = self.feet.iter().filter_map(|f| f.next).map(|n| pos.y - n.y).fold(0.0, f32::max);
+            0.07 + 0.06 * smooth(0.05, 0.3, down)
         };
         let before = body.hips.y;
         for _ in 0..3 {
@@ -1009,7 +1203,8 @@ impl Animator {
             w = body.world();
         }
         for (h, f) in self.feet.iter_mut().enumerate() {
-            if footed && missing(&w, h) > 0.02 {
+            // One that is on its way has nothing to let go of.
+            if footed && missing(&w, h) > 0.02 && !(f.next.is_some() && f.swing > 0.0) {
                 f.let_go()
             }
         }
@@ -1034,6 +1229,11 @@ impl Animator {
             None => return,
         };
         let slope = rot.inverse() * vec3(self.slope.x, 0.0, self.slope.y);
+        // Under a boot it is the ground below this foot that counts.
+        let planes: [(Vec3, f32); 2] = std::array::from_fn(|h| {
+            let f = &self.feet[h];
+            (rot.inverse() * vec3(f.tilt.x, 0.0, f.tilt.y), f.height)
+        });
         let depth = |w: &rig::World, bones: std::ops::Range<usize>| {
             let below = |b: usize| clips().hull[b].iter().map(move |p| (b, *p));
             bones.flat_map(below).map(|(b, p)| w.pos[b] + w.rot[b] * p).map(|p| level + slope.dot(p.with_y(0.0)) - p.y).fold(f32::MIN, f32::max)
@@ -1050,7 +1250,14 @@ impl Animator {
         }
         for (k, limb) in limbs.into_iter().enumerate() {
             let bones = if k < 2 { limb + 2..limb + 4 } else { limb + 2..limb + 3 };
-            let sunk = depth(&w, bones) + if k < 2 { CLEARANCE * self.feet[k].lift } else { 0.0 };
+            let sunk = if k < 2 {
+                let ((tilt, height), middle) = (planes[k], w.pos[limb + 3]);
+                let skin = bones.flat_map(|b| clips().hull[b].iter().map(move |p| (b, *p))).map(|(b, p)| w.pos[b] + w.rot[b] * p);
+                let deep = skin.map(|p| level + height + tilt.dot((p - middle).with_y(0.0)) - p.y).fold(f32::MIN, f32::max);
+                deep + CLEARANCE * self.feet[k].lift
+            } else {
+                depth(&w, bones)
+            };
             if sunk > 0.0 {
                 let (tip, end) = (w.pos[limb + 2] + Vec3::Y * sunk, w.rot[limb + 2]);
                 let hinge = w.rot[limb] * rig::rest_hinge(limb);
@@ -1380,11 +1587,17 @@ struct Stride {
     length: f32,
     duty: f32,
 }
+/// Way of the ball of each foot relative to the root from `phase` of a gait to the moment it lands.
+fn touch_down(legs: impl Fn(f32) -> Body, phase: f32) -> [Vec3; 2] {
+    let ball = |w: &rig::World, h: usize| w.pos[rig::UPPER_LEG[h] + 2] + w.rot[rig::UPPER_LEG[h] + 2] * PIVOT;
+    let now = legs(phase).world();
+    std::array::from_fn(|h| ball(&legs(0.5 * h as f32).world(), h) - ball(&now, h))
+}
 
 impl Foot {
     /// `lifted`: how much the clip itself raises the foot, 0..1. One that merely slides must not hover instead.
     fn stand(&mut self, down: bool, lifted: f32) {
-        self.loose &= down && self.offset.length() + 0.3 * self.turn.abs() > 0.03;
+        self.loose &= down && (self.offset - self.swerve).length() + 0.3 * self.turn.abs() > 0.03;
         self.planted = down && !self.loose;
         self.swing = if self.loose { 1.0 } else { lifted }
     }
@@ -1393,7 +1606,7 @@ impl Foot {
         self.stand(p < duty * 0.96, ((p - duty).max(0.0) / (1.0 - duty) * PI).sin().max(0.0).sqrt())
     }
     fn rest(&mut self) {
-        self.loose = false;
+        (self.loose, self.next) = (false, None);
         self.stand(true, 0.0)
     }
     fn let_go(&mut self) {
@@ -1402,7 +1615,8 @@ impl Foot {
     }
     /// Updates the correction that keeps the foot at its foothold. `at` and `heading` are where the clip wants it, in the world.
     /// `free`: it may turn on its ball as the clip wants.
-    fn hold(&mut self, at: Vec3, heading: f32, free: bool, standing: bool, reach: f32, other_steps: bool, dt: f32) {
+    /// `plan`: how far beside its usual place it is about to land, to come down on the middle of a tread.
+    fn hold(&mut self, at: Vec3, heading: f32, free: bool, standing: bool, reach: f32, other_steps: bool, plan: Vec3, dt: f32) {
         if self.step > 0.0 {
             self.step = (self.step - dt / 0.26).max(0.0);
             self.swing = (self.step > 0.25) as u8 as f32;
@@ -1412,7 +1626,9 @@ impl Foot {
         }
         if !self.planted {
             self.held = None;
-            self.offset *= fade(0.05, dt);
+            // In time for the contact.
+            let half_life = if self.next.is_some() { (self.left * 0.3).clamp(0.006, 0.045) } else { 0.045 };
+            self.offset = plan + (self.offset - plan) * fade(half_life, dt);
             self.turn *= fade(0.05, dt);
             return;
         }
@@ -1446,6 +1662,118 @@ impl Foot {
         }
         self.offset = gap;
         self.turn = turn;
+    }
+}
+
+/// Height of the ground at `p` if it belongs to the slope she is on: neither the top of a wall nor the bottom of a drop.
+fn level_at(p: Vec3, root: Vec3, slope: Vec2, ground: Ground) -> Option<(f32, Vec2)> {
+    let line = root.y + slope.dot((p - root).xz());
+    let (y, n) = ground(p.with_y(line))?;
+    ((y - line).abs() < OFF_SLOPE && n.y > 0.6).then(|| (y, -n.xz() / n.y))
+}
+
+/// The ground around her, for a boot that points to `front`.
+struct Site<'a> {
+    root: Vec3,
+    slope: Vec2,
+    front: Vec3,
+    ground: Ground<'a>,
+}
+impl Site<'_> {
+    fn level(&self, p: Vec3) -> Option<(f32, Vec2)> {
+        level_at(p, self.root, self.slope, self.ground)
+    }
+    /// A boot with its ball at `p` touches no riser, and the ball does not stand on the edge.
+    fn fits(&self, p: Vec3) -> bool {
+        let Some((h, tilt)) = self.level(p) else { return false };
+        let y = |d: f32| self.level(p + self.front * d).map(|g| g.0 - h);
+        // On a ramp heel and toes differ. Whatever is lower may stay below the sole, but not below the ball.
+        let clear = |d: f32| y(d).is_none_or(|g| g < 0.03 + 1.3 * tilt.length() * d.abs());
+        let firm = |d: f32| y(d).is_some_and(|g| g > -0.06);
+        clear(TOE_ROOM) && clear(-HEEL_ROOM) && firm(0.035) && firm(-0.045)
+    }
+    /// The highest ground below a boot.
+    fn top(&self, p: Vec3) -> Option<f32> {
+        [-HEEL_ROOM, 0.0, TOE_ROOM].into_iter().filter_map(|d| self.level(p + self.front * d)).map(|g| g.0).reduce(f32::max)
+    }
+    /// Way from `p` to the closest place where it fits, or nothing. It does not change its mind easily: `last` is the last answer.
+    fn nearest(&self, p: Vec3, way: Vec3, last: Vec3) -> Vec3 {
+        let score = |d: f32| d.abs() + 0.7 * (way * d - last).length();
+        let mut shifts: [f32; 17] = std::array::from_fn(|k| (k as f32 - 8.0) * 0.025);
+        shifts.sort_by(|a, b| score(*a).total_cmp(&score(*b)));
+        way * shifts.into_iter().find(|d| self.fits(p + way * *d)).unwrap_or(0.0)
+    }
+}
+
+impl Foot {
+    /// Chooses the next foothold close to `to`: with the ball on one tread, the toes clear of the next riser and the heel of the last
+    /// one. Returns how far that is from `to`. `front` is where the boot points.
+    fn plan(&mut self, to: Vec3, at: Vec3, root: Vec3, slope: Vec2, way: Vec3, front: Vec3, ground: Ground) -> Vec3 {
+        let site = Site { root, slope, front, ground };
+        if self.planted || self.loose && self.air == 0.0 {
+            self.next = None;
+            let p = at + self.offset;
+            let level = if self.planted { site.level(p).map(|g| g.0) } else { site.top(p) };
+            self.from = p.with_y(level.unwrap_or(root.y + self.height));
+            self.swerve = if self.planted { Vec3::ZERO } else { site.nearest(at, way, self.swerve) };
+            return self.swerve;
+        }
+        self.swerve = Vec3::ZERO;
+        let last = self.next.map(|n| (n - to).with_y(0.0));
+        let shift = site.nearest(to, way, last.unwrap_or(Vec3::ZERO));
+        // Once chosen it stays where it is, unless she changes her way.
+        let shift = last.filter(|l| l.length() < (shift.length() + 0.06).min(0.24) && site.fits(to + *l)).unwrap_or(shift);
+        let next = to + shift;
+        self.next = Some(next.with_y(site.level(next).map_or(root.y + slope.dot((next - root).xz()), |g| g.0)));
+        shift
+    }
+
+    /// Height that the sole has to clear on the way from one foothold to the next: a string drawn tight over the edges in between.
+    /// `x` is the fraction of that way.
+    fn over(&self, next: Vec3, x: f32, root: Vec3, slope: Vec2, front: Vec3, ground: Ground) -> f32 {
+        const N: usize = 11;
+        let high = |p: Vec3| {
+            let y = |d: f32| level_at(p + front * d, root, slope, ground).map(|g| g.0);
+            [-0.12, 0.0, 0.08].into_iter().filter_map(y).fold(f32::MIN, f32::max)
+        };
+        let bar: [f32; N + 1] = std::array::from_fn(|k| match k {
+            0 => self.from.y,
+            N => next.y,
+            _ => high(self.from.lerp(next, k as f32 / N as f32)),
+        });
+        let (x, line) = (x * N as f32, |a: usize, b: usize, x: f32| bar[a] + (bar[b] - bar[a]) * (x - a as f32) / (b - a) as f32);
+        let k = (x as usize).min(N - 1);
+        let mut top = f32::MIN;
+        for a in 0..=k {
+            for b in k + 1..=N {
+                if bar[a] > f32::MIN && bar[b] > f32::MIN { top = top.max(line(a, b, x)) }
+            }
+        }
+        top
+    }
+
+    /// Height of the ground for this foot, which is at `p`: below it while it stands; in the air it changes from one tread to the next.
+    fn settle(&mut self, p: Vec3, root: Vec3, slope: Vec2, front: Vec3, ground: Ground, dt: f32) {
+        let line = slope.dot((p - root).xz());
+        let (goal, tilt, half_life) = match self.next.filter(|_| !self.planted) {
+            Some(next) => {
+                let (gone, all) = ((p - self.from).xz(), (next - self.from).xz());
+                let x = (gone.dot(all) / all.length_squared().max(1e-4)).clamp(0.0, 1.0);
+                let tilt = level_at(next, root, slope, ground).map_or(slope, |g| g.1);
+                (self.over(next, x, root, slope, front, ground) - root.y, tilt, 0.006)
+            }
+            None => match level_at(p, root, slope, ground) {
+                Some((y, tilt)) if self.planted && self.step < 0.3 => (y - root.y, tilt, 0.01),
+                // One that has let go, or takes a step at rest, stays above whatever it passes.
+                Some((y, tilt)) => {
+                    let top = Site { root, slope, front, ground }.top(p);
+                    (top.unwrap_or(y) - root.y, tilt, 0.02)
+                }
+                None => (line, slope, 0.01),
+            },
+        };
+        ease(&mut self.height, goal.clamp(-0.75, 0.75), half_life, dt);
+        self.tilt = tilt + (self.tilt - tilt) * fade(0.025, dt);
     }
 }
 

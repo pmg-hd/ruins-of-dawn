@@ -110,6 +110,29 @@ The latch belongs to the player. A respawn clears it. The HUD reads the same sta
   opponent hit during the move. An airborne kick keeps vertical velocity and respects gravity and fall damage.
   Hit count expires after 1.65 s without a hit or when Kaia takes damage.
 
+### Stairs
+The capsule climbs each riser in two or three steps of the simulation and is level on the tread, a sawtooth that used to shake her, her feet
+and the camera. Only the picture is cured of it:
+
+- `player/footing.rs` reads the ground 0.66 m ahead of and behind her and keeps a smooth line through it. `Player::lift` is its distance from
+  the capsule, `Player::shown()` the place where she is drawn and where the camera follows her. It is zero on even ground, on ramps and on
+  lifts, and fades in the air. The simulation reads neither of them.
+- `Animator::update_on` gets a floor to look at. Every foot picks a tread with room for the whole boot, holds on to it, and is lifted over the
+  edges on its way. On steep flights her steps become shorter and quicker, and she leans into the climb.
+- `Builder::stairs` draws steps over a solid ramp. It leaves a `Flight` in the level, so that `World::floor_near` finds the treads there too.
+- `Physics::walk` goes in strides of 0.17 radii. Longer ones met the riser after the next, which stopped a sprint on steep stairs.
+
+`game/stairs.rs` holds the tests. Its ignored ones print measurements of test flights (`measure_stairs`) and of the stairs in the levels
+(`measure_places`), and draw her from the side (`STAIR_SHOTS=dir PLACE=orrery`, `picture_stairs`).
+
+### The camera in somebody's hands
+`camera/handheld.rs` adds the steps, turns, landings and breath of whoever runs after her. It comes after `CameraRig::update` and its
+collision, and changes only what is drawn: `CameraRig::cam` stays steady for aim, lock, torch and hook, and `CameraRig::picture()` is the
+camera of the frame with its roll (`Frame::roll`). Marks of the HUD use the latter. The steps come from the phase of the animation
+(`Animator::gait`), the drift from a fixed noise of the time played. Full stays within a few centimetres and 0.6 degrees, aiming leaves
+a twentieth of it, and it fades in front of walls. `Settings::camera_motion` is Off, Subtle or Full; reduced motion, menus and cutaways
+turn it off.
+
 Use `--script "0-108:mv=0,1;0-60:sprint;64:slide;79-105:jump;86:melee"` at checkpoint 0 to check the movement sequence.
 
 ## Modules
@@ -119,7 +142,7 @@ Use `--script "0-108:mv=0,1;0-60:sprint;64:slide;79-105:jump;86:melee"` at check
 | character | `src/character/`, `tools/build_kaia.py`, `tools/kaia_hair.py`, `tools/kaia_outfit.py`, `assets/kaia/` | Kaia's model, expressions, hair, secondary motion and wetness |
 | animation | `src/anim.rs`, `tools/build_anims.py`, `assets/anims/` | `Animator`: `AnimInput` -> `Pose` + `Face` |
 | world | `src/world/`, `assets/kit/` | `World`: geometry, collision, ledges, puzzles, checkpoints |
-| player | `src/player.rs`, `src/player/agility.rs`, `src/player/cover.rs`, `src/camera.rs` | Locomotion, stamina, guard, slide, air movement and camera |
+| player | `src/player.rs`, `src/player/agility.rs`, `src/player/cover.rs`, `src/player/footing.rs`, `src/camera.rs`, `src/camera/handheld.rs` | Locomotion, stamina, guard, slide, air movement and camera |
 | combat | `src/combat.rs`, `src/enemies.rs` | `Combat`, `Enemies`: guardians and Colossus |
 | captain | `src/enemies/captain.rs` | how he hides, loads, shoots, charges and jumps aside; the same plans in the same order, so that he can be learned |
 | Simurgh | `src/enemies/simurgh.rs`, `src/enemies/models/simurgh.rs` | boss of chapter 09: three phases, what opens each of them, its model and its flight |

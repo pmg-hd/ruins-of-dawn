@@ -11,6 +11,7 @@ use crate::{
 };
 mod agility;
 mod cover;
+mod footing;
 mod seat;
 pub use agility::{Agility, PARRY, RECOVER_AT};
 use glam::FloatExt as _;
@@ -210,6 +211,8 @@ pub struct Player {
     pub yaw: f32,
     /// Full body tilt (swinging).
     pub tilt: Quat,
+    /// How far above `pos` she is drawn: on stairs the picture follows their slope, not the single risers.
+    pub lift: f32,
     pub state: MoveState,
     pub hp: f32,
     pub medkits: u32,
@@ -276,6 +279,7 @@ pub struct Player {
     left_cover: f32,
     cover: Option<cover::Cover>,
     seat: Option<seat::Seat>,
+    footing: footing::Footing,
 }
 
 // ---------- Small maths ----------
@@ -322,6 +326,7 @@ impl Player {
             vel: Vec3::ZERO,
             yaw,
             tilt: Quat::IDENTITY,
+            lift: 0.0,
             state: MoveState::Ground,
             hp: 1.0,
             medkits: 2,
@@ -374,6 +379,7 @@ impl Player {
             left_cover: 0.0,
             cover: None,
             seat: None,
+            footing: Default::default(),
         }
     }
     pub fn rot(&self) -> Quat {
@@ -385,6 +391,18 @@ impl Player {
     /// Feet of the upright collision capsule. Unlike `pos` it does not swing with the legs, so the camera follows it.
     pub fn body(&self) -> Vec3 {
         self.pos + (self.tilt * Vec3::Y - Vec3::Y) * CENTER
+    }
+    /// Where her feet are in the picture. The simulation knows only `pos`.
+    pub fn shown(&self) -> Vec3 {
+        self.pos + Vec3::Y * self.lift
+    }
+    /// The way she goes over the ground, as long as it rises per metre; downhill it points back.
+    pub fn grade(&self) -> Vec3 {
+        self.footing.grade()
+    }
+    /// Grass and the like swallow part of a step.
+    pub fn soft_ground(&self) -> bool {
+        self.surface == Surface::Grass
     }
     pub fn can_release(&self) -> bool {
         matches!(self.act, Act::Hang(_) | Act::Pole(_) | Act::Rope(_)) && self.state != MoveState::LedgeSlip
@@ -425,6 +443,7 @@ impl Player {
             self.air = 1.0;
         }
         self.settle(c, before);
+        self.find_line(c);
         self.agility.finish(dt, flat(self.body() - before - self.support_delta(dt)).length(), self.state == MoveState::Guard);
         self.prompt = if self.alive() { self.find_prompt(c) } else { None };
         self.fill_anim(c);
@@ -2264,6 +2283,14 @@ impl Player {
         }
     }
 
+    /// The smooth line along the stairs below her, for the picture.
+    fn find_line(&mut self, c: &Ctx) {
+        use MoveState::*;
+        let walking = self.grounded && matches!(self.act, Act::Free) && matches!(self.state, Ground | Land | Guard | Cover | Melee | Dodge | Slide);
+        self.footing.update(c.dt, self.pos, self.vel, self.support_delta(c.dt), walking, c.ph);
+        self.lift = self.footing.lift();
+    }
+
     fn find_prompt(&self, c: &Ctx) -> Option<&'static str> {
         match self.act {
             Act::Hang(_) if self.state == MoveState::LedgeSlip => return Some("prompt.recover"),
@@ -2357,6 +2384,7 @@ impl Player {
         };
         self.anim = AnimInput {
             support_delta: self.support_delta(c.dt),
+            tread: self.footing.tread(),
             state: self.state,
             t: self.t,
             speed: self.speed,

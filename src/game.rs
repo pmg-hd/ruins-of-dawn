@@ -9,6 +9,8 @@ use std::collections::HashMap;
 mod home;
 mod torch;
 #[cfg(test)]
+mod stairs;
+#[cfg(test)]
 mod voyage;
 
 pub const STEP: f32 = 1.0 / 60.0;
@@ -43,8 +45,8 @@ struct Motion {
     /// The same with the direction of streaks.
     sprites: HashMap<Sprite, Vec<([Vec3; 2], [Vec3; 2])>>,
     skinned: Vec<SkinnedDraw>,
-    /// Position and tilt of Kaia one step ago.
-    player: Option<(Vec3, Quat)>,
+    /// Position, tilt and lift of Kaia one step ago.
+    player: Option<(Vec3, Quat, f32)>,
     targets: Vec<Target>,
 }
 impl Motion {
@@ -323,7 +325,7 @@ impl Game {
             while self.acc > SLACK {
                 self.acc -= STEP;
                 // Only a picture between two steps needs both.
-                let old = (self.acc < -SLACK).then(|| (self.scene(), (self.player.pos, self.player.tilt), self.enemies.targets()));
+                let old = (self.acc < -SLACK).then(|| (self.scene(), (self.player.pos, self.player.tilt, self.player.lift), self.enemies.targets()));
                 self.step(&inp, &mut ev);
                 self.motion = old.map_or_else(Motion::default, |(f, player, targets)| Motion { player: Some(player), targets, ..Motion::between(f, &self.scene()) });
                 inp.consume();
@@ -335,9 +337,12 @@ impl Game {
             let lock = self.lock().map(|t| t.pos);
             // The camera moves with every frame, so it follows her as she is seen.
             let seen = self.seen_player();
-            let real = (std::mem::replace(&mut self.player.pos, seen.0), std::mem::replace(&mut self.player.tilt, seen.1));
+            let real = (std::mem::replace(&mut self.player.pos, seen.0), std::mem::replace(&mut self.player.tilt, seen.1), std::mem::replace(&mut self.player.lift, seen.2));
             self.cam.update(dt, &inp, &self.player, lock, &self.world, &self.ph);
-            (self.player.pos, self.player.tilt) = real;
+            (self.player.pos, self.player.tilt, self.player.lift) = real;
+            let s = self.ui.settings();
+            let hand = if self.ui.screen == Screen::Play && !s.reduced_motion { s.camera_motion.amount() } else { 0.0 };
+            self.cam.carry(dt, &self.player, self.anim.gait(), self.late() * STEP, hand, &self.ph);
             // The title and the pages opened from it look around slowly.
             if !matches!(self.ui.screen, Screen::Play | Screen::Ending | Screen::Dead) { self.cam.yaw += dt * 0.05 }
         }
@@ -564,12 +569,13 @@ impl Game {
         }
         self.world.hear(ev);
         self.notice_grass(ev);
-        let (pos, rot) = (self.player.pos, self.player.rot());
+        let (pos, rot) = (self.player.shown(), self.player.rot());
         self.anim.set_dialogue(self.ui.speech());
         self.anim.crouching = self.player.crouching;
         self.anim.long_gun = self.combat.long(&self.player);
         self.enemies.loads = self.player.arms.blunderbuss;
-        self.anim.update(STEP, pos, rot, &self.player.anim);
+        let (w, ph) = (&self.world, &self.ph);
+        self.anim.update_on(STEP, pos, rot, &self.player.anim, &|p| w.floor_near(p, ph));
         self.combat.armed = self.anim.armed;
         self.kaia.look_at(self.player.anim.look_at);
         self.kaia.hang_at(&self.player.anim, rot);
@@ -652,10 +658,10 @@ impl Game {
 
     /// The part of a step by which the picture is behind the simulation, 0..1.
     fn late(&self) -> f32 { (-self.acc / STEP).clamp(0.0, 1.0) }
-    /// Position and tilt of Kaia in the picture.
-    fn seen_player(&self) -> (Vec3, Quat) {
-        let (pos, tilt) = (self.player.pos, self.player.tilt);
-        match self.motion.player { Some((p, t)) if p.distance(pos) < 1.0 => (pos.lerp(p, self.late()), tilt.slerp(t, self.late())), _ => (pos, tilt) }
+    /// Position, tilt and lift of Kaia in the picture.
+    fn seen_player(&self) -> (Vec3, Quat, f32) {
+        let (pos, tilt, lift, late) = (self.player.pos, self.player.tilt, self.player.lift, self.late());
+        match self.motion.player { Some((p, t, l)) if p.distance(pos) < 1.0 => (pos.lerp(p, late), tilt.slerp(t, late), lift + (l - lift) * late), _ => (pos, tilt, lift) }
     }
     /// The enemy she aims at, where the picture shows it.
     fn lock(&self) -> Option<Target> {
@@ -667,14 +673,18 @@ impl Game {
 
     /// The world as of the last step.
     fn scene(&self) -> Frame {
-        let mut f = Frame { time: self.time, camera: self.cam.cam, env: self.world.env, player_pos: self.player.pos, ..Default::default() };
+        let (camera, roll) = self.cam.picture();
+        let mut f = Frame { time: self.time, camera, env: self.world.env, player_pos: self.player.pos, ..Default::default() };
         self.world.direct_view(&mut f.camera, self.ui.settings().reduced_motion);
+        // Nobody holds the camera of a cutaway.
+        f.roll = roll * (1.0 - f.camera.eye.distance(camera.eye) * 2.0).max(0.0);
         if self.player.state == MoveState::Swim {
             f.swim_speed = self.player.vel.length();
         }
         let inspecting = self.world.chapter() == Chapter::Home && self.home_camera(&mut f.camera);
         self.world.draw(&mut f);
         if inspecting {
+            f.roll = 0.0;
             f.player_pos = f.camera.target;
             return f;
         }
@@ -723,16 +733,25 @@ impl Game {
         self.motion.rewind(self.late(), &mut f);
         f.time -= self.late() * STEP;
         // Keep the shadow and light origin aboard a moving vehicle.
-        if self.world.passage().is_none() && self.ui.house.panel.is_none() { f.player_pos = self.seen_player().0; }
+        if self.world.passage().is_none() && self.ui.house.panel.is_none() {
+            let (at, _, lift) = self.seen_player();
+            f.player_pos = at + Vec3::Y * lift;
+        }
         (f.hurt, f.fade, f.slowmo) = (self.hurt, self.fade.max(self.ui.curtain()), if self.slowmo > 0.0 { 1.0 } else { 0.0 });
         let aspect = size.0 as f32 / size.1.max(1) as f32;
-        let lock = self.lock().and_then(|t| project(&self.cam.cam, aspect, t.pos).map(|p| (p, t.hp)));
+        // Marks lie on what the picture shows, not where the steady camera would have it.
+        let (camera, roll) = self.cam.picture();
+        let mark = |p: Vec3| project(&camera, aspect, p).map(|q| {
+            let middle = vec2(360.0 * aspect, 360.0);
+            middle + Vec2::from_angle(-roll).rotate(q - middle)
+        });
+        let lock = self.lock().and_then(|t| mark(t.pos).map(|p| (p, t.hp)));
         let a = &self.player.agility;
         let stamina = (a.stamina < 1.0 || a.wants_sprint()).then_some((a.stamina, a.exhausted, a.wants_sprint()));
         let incoming = if self.player.on_ground() && self.player.invulnerable <= 0.0 && a.can_parry()
             && matches!(self.player.state, MoveState::Ground | MoveState::Land | MoveState::Melee | MoveState::Slide) {
             self.enemies.incoming(&self.ph).and_then(|(crown, left)| {
-                project(&self.cam.cam, aspect, crown + Vec3::Y * 0.54).map(|at| (at, left))
+                mark(crown + Vec3::Y * 0.54).map(|at| (at, left))
             })
         } else { None };
         let hud = Hud { cutaway: self.world.cutaway(), can_release: self.player.can_release(), depth: self.player.depth(&self.world), air: (self.world.chapter() != Chapter::Home && self.player.state == MoveState::Swim).then_some(self.player.air), stamina, slide_recharge: a.slide_recharge(), incoming, chain: self.combat.chain, chain_time: self.combat.chain_time, counter: self.combat.counter,
@@ -741,8 +760,8 @@ impl Game {
             fight: self.enemies.in_combat(), reticle: self.combat.aim.is_some() };
         self.ui.grapple_mark = match self.world.chapter() {
             Chapter::Basalt | Chapter::Orrery | Chapter::Lagoon | Chapter::Keep => None,
-            _ => self.player.grapple_at.and_then(|p| project(&self.cam.cam, aspect, p)),
-        }.or_else(|| self.combat.hook.and_then(|p| project(&self.cam.cam, aspect, p)));
+            _ => self.player.grapple_at.and_then(mark),
+        }.or_else(|| self.combat.hook.and_then(mark));
         self.ui.draw(&mut f.ui, aspect, &hud, touch, device);
         f
     }

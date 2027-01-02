@@ -13,6 +13,9 @@ use crate::{
 };
 use std::f32::consts::{PI, TAU};
 
+mod handheld;
+pub use handheld::{Gait, Handheld};
+
 /// Kept free around the eye; larger than the corner of the near plane.
 const EYE_RADIUS: f32 = 0.22;
 /// A little more for the point it hangs from, or an arm along a wall would touch it all the time.
@@ -139,10 +142,12 @@ pub struct CameraRig {
     kick: f32,
     time: f32,
     last: MoveState,
+    /// What the picture adds to `cam`, which stays steady for everything that aims or steers.
+    hand: Handheld,
 }
 
 /// Critically damped and never past its goal.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 struct Spring {
     at: f32,
     speed: f32,
@@ -155,6 +160,12 @@ impl Spring {
         if (self.at - goal) * gap < 0.0 {
             *self = Self { at: goal, speed: 0.0 }
         }
+    }
+    /// The same for a goal that swings to and fro.
+    fn follow_freely(&mut self, dt: f32, goal: f32, pace: f32) {
+        let (gap, fade) = (self.at - goal, (-pace * dt).exp());
+        let n = self.speed + pace * gap;
+        *self = Self { at: goal + (gap + n * dt) * fade, speed: (self.speed - pace * n * dt) * fade };
     }
 }
 fn ease(dt: f32, seconds: f32) -> f32 {
@@ -211,13 +222,25 @@ impl CameraRig {
             kick: 0.0,
             time: 0.0,
             last: MoveState::Ground,
+            hand: Handheld::default(),
         }
     }
     /// Cut behind the player, without easing.
     pub fn snap(&mut self, pos: Vec3, yaw: f32) {
-        *self = Self { sensitivity: self.sensitivity, invert_y: self.invert_y, ..Self::new(yaw) };
+        self.hand.cut();
+        *self = Self { sensitivity: self.sensitivity, invert_y: self.invert_y, hand: self.hand.clone(), ..Self::new(yaw) };
         self.cam.target = pos + Vec3::Y * PIVOT;
         self.cam.eye = self.cam.target - view(yaw, self.pitch) * self.dist;
+    }
+    /// Call it after `update` for the movements of the camera in somebody's hands. `late`: seconds by which the picture is behind the
+    /// last step of the simulation. `wanted`: 0..1.
+    pub fn carry(&mut self, dt: f32, p: &Player, gait: Gait, late: f32, wanted: f32, ph: &Physics) {
+        self.hand.update(dt, p, gait, late, self.yaw, wanted);
+        self.hand.place(dt, &self.cam, ph)
+    }
+    /// The camera of the picture and its roll. `cam` is the one to aim with.
+    pub fn picture(&self) -> (Camera, f32) {
+        self.hand.picture(&self.cam)
     }
     /// Adds trauma, 0..1; the visible shake grows with its square.
     pub fn shake(&mut self, amount: f32) {
@@ -266,7 +289,7 @@ impl CameraRig {
         self.last = player.state;
         self.kick *= (-dt * 4.5).exp();
         self.fov += (f.fov - self.fov) * ease(dt, 0.18);
-        self.place(dt, body, &o);
+        self.place(dt, body, player.lift, &o);
         self.trauma = (self.trauma - dt * 1.4).max(0.0);
         if !(self.cam.eye.is_finite() && self.cam.target.is_finite() && self.yaw.is_finite() && self.pitch.is_finite()) {
             self.snap(body, player.yaw)
@@ -371,7 +394,10 @@ impl CameraRig {
             _ if relaxed && speed > 1.5 => {
                 f.yaw = Some(self.behind(p.vel, TURN));
                 if p.on_ground() {
-                    f.pitch = Some((REST_PITCH, 0.35))
+                    // Down a flight of steps the eye would hit the treads behind her, and nobody would see where it leads.
+                    let rise = p.grade().dot(yaw_dir(self.yaw));
+                    let slope = if rise < 0.0 { (rise * 0.55).max(-0.38) } else { (rise * 0.12).min(0.08) };
+                    f.pitch = Some((REST_PITCH + slope, 0.35 + slope.abs() * 1.5))
                 }
             }
             _ => {}
@@ -545,10 +571,13 @@ impl CameraRig {
     }
 
     fn follow(&mut self, dt: f32, p: &Player, body: Vec3) {
+        // Up a flight of steps she is followed along its slope.
+        let body = body + Vec3::Y * p.lift;
         let mut focus = self.focus.filter(|f| f.distance(body) < 7.0).unwrap_or(body);
         let gap = body - focus;
         // Small jumps barely move the horizon; long falls are followed closely.
-        let calm = if p.on_ground() { 0.11 } else { 0.2 / (1.0 + (gap.y.abs() * 1.6).powi(2)) };
+        // Uphill at a sprint the steps in front of her would otherwise reach the pivot.
+        let calm = if p.on_ground() { 0.11 / (1.0 + 1.2 * p.grade().dot(flat(p.vel).normalize_or_zero()).max(0.0)) } else { 0.2 / (1.0 + (gap.y.abs() * 1.6).powi(2)) };
         focus += flat(gap) * ease(dt, 0.055) + Vec3::Y * gap.y * ease(dt, calm.max(0.03));
         // Limits how far behind it can be at any speed.
         let late = flat(body - focus);
@@ -559,12 +588,13 @@ impl CameraRig {
         self.ahead += (want - self.ahead) * ease(dt, 0.45);
     }
 
-    fn place(&mut self, dt: f32, body: Vec3, o: &Obstacles) {
+    /// `lift`: how far above `body` she is drawn.
+    fn place(&mut self, dt: f32, body: Vec3, lift: f32, o: &Obstacles) {
         let d = view(self.yaw, self.pitch);
         let right = flat(d).normalize_or(Vec3::Z).cross(Vec3::Y);
         // The capsule axis is always free; anything added to it is checked, so the pivot never enters a wall.
-        let body = if self.last == MoveState::Dead { self.focus.unwrap_or(body) } else { body };
-        let safe = body + Vec3::Y * self.height.min(HEIGHT - 0.1);
+        let (body, lift) = if self.last == MoveState::Dead { (self.focus.unwrap_or(body), 0.0) } else { (body, lift) };
+        let safe = body + Vec3::Y * (self.height + lift).min(HEIGHT - 0.1);
         let wish = self.focus.unwrap_or(body) + Vec3::Y * self.height + right * self.shoulder + self.ahead;
         let pivot = safe + (wish - safe).normalize_or_zero() * o.slide(safe, wish - safe, PIVOT_RADIUS, wish.distance(safe));
         let (arm, len) = (-view(self.yaw + self.swing.x, self.pitch + self.swing.y), self.dist);
@@ -593,7 +623,7 @@ impl CameraRig {
         self.veil = if o.open(pivot, eye) || o.open(safe, eye) { 0.0 } else { self.veil + dt };
         self.seat = Some((eye, lag));
         let room = self.room.at;
-        let low = (body.y + 1.3 - eye.y).atan2(flat(eye - body).length()) + self.cam.fov_y * 0.5 - 0.1;
+        let low = (body.y + lift + 1.3 - eye.y).atan2(flat(eye - body).length()) + self.cam.fov_y * 0.5 - 0.1;
         // Unless the player wants to see what is above, or aims: then the direction is hers alone.
         let most = LOOK_DOWN * (1.0 - (self.pitch / PITCH.1).max(0.0)) * hand;
         let low = low.max(self.floor);
@@ -684,6 +714,10 @@ impl Obstacles<'_> {
             }
         }
         self.ph.ray(from, dir, max).map_or(max, |h| (h.t - 0.1).max(0.0))
+    }
+    /// The same for a small movement of the eye from where it is.
+    fn margin(&self, eye: Vec3, dir: Vec3, max: f32) -> f32 {
+        self.ph.sphere_cast(eye, dir, EYE_RADIUS * 0.7, max).map_or(max, |h| h.t)
     }
     /// Moves the eye towards its place and along whatever it touches on the way.
     fn glide(&self, from: Vec3, to: Vec3) -> Vec3 {

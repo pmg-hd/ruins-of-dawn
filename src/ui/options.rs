@@ -120,6 +120,7 @@ impl Ui {
             Item::Stance => self.fitting.1=(self.fitting.1 as i32+step).rem_euclid(3) as u8,
             Item::Language => s.lang = next(&Lang::ALL, s.lang, step),
             Item::ReducedMotion => s.reduced_motion = !s.reduced_motion,
+            Item::CameraMotion => s.camera_motion = next(&[CameraMotion::Off, CameraMotion::Subtle, CameraMotion::Full], s.camera_motion, step),
             Item::Subtitles => {
                 const SIZES: [TextSize; 3] = [TextSize::Normal, TextSize::Large, TextSize::Huge];
                 s.subtitles = next(&SIZES, s.subtitles, step)
@@ -243,6 +244,11 @@ impl Ui {
             Item::Stance => ["wear.stand","wear.run","wear.guard"][self.fitting.1 as usize],
             Item::Language => return s.lang.native_name().into(),
             Item::ReducedMotion => switch(s.reduced_motion),
+            Item::CameraMotion => match s.camera_motion {
+                CameraMotion::Off => "ui.camera.off",
+                CameraMotion::Subtle => "ui.camera.subtle",
+                CameraMotion::Full => "ui.camera.full",
+            },
             Item::FrameLimit => match self.frame_limit() {
                 0 => "ui.limit.none",
                 n => return tf("ui.fps", &[("n", &n.to_string())]),

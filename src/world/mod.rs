@@ -229,6 +229,12 @@ impl World {
     pub fn push_block(&mut self, id: u32, delta: Vec3, ph: &mut Physics) -> Vec3 {
         self.slide_block(id, delta, ph)
     }
+    /// Height and normal of the floor that a foot near `p` is seen on.
+    pub fn floor_near(&self, p: Vec3, ph: &Physics) -> Option<(f32, Vec3)> {
+        let (y, normal) = ph.ground_near(p)?;
+        let tread = self.level.flights.iter().find_map(|f| f.tread(p.with_y(y)));
+        Some(tread.map_or((y, normal), |y| (y, Vec3::Y)))
+    }
     /// Bare hillside: nothing to hold on to.
     pub fn hillside(&self, col: ColId) -> bool {
         self.slopes.contains(&col)

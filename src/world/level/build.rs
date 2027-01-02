@@ -1540,6 +1540,28 @@ pub struct Fire {
     pub light: f32,
 }
 
+/// Steps that are drawn but not solid: she walks on a ramp through them, and only her feet know the treads.
+#[derive(Clone, Copy, Debug)]
+pub struct Flight {
+    pub x: (f32, f32),
+    /// Foot and head as (z, y).
+    pub from: Vec2,
+    pub to: Vec2,
+    pub steps: usize,
+}
+impl Flight {
+    /// Height of the tread at `p`, which lies close to the ramp.
+    pub fn tread(&self, p: Vec3) -> Option<f32> {
+        let way = self.to - self.from;
+        let t = (p.z - self.from.x) / way.x;
+        if p.x < self.x.0 || p.x > self.x.1 || !(0.0..1.0).contains(&t) {
+            return None;
+        }
+        let y = self.from.y + way.y * ((t * self.steps as f32).floor() + 1.0) / self.steps as f32;
+        ((y - p.y).abs() < 1.2 * way.y / self.steps as f32).then_some(y)
+    }
+}
+
 #[derive(Default)]
 pub struct Level {
     pub chapter: Chapter,
@@ -1553,6 +1575,8 @@ pub struct Level {
     /// Colliders that are bare hillside, where her hands find nothing to hold.
     pub slopes: Vec<usize>,
     pub colliders: Vec<Collider>,
+    /// Steps whose collider is a ramp.
+    pub flights: Vec<Flight>,
     pub ledges: Vec<Ledge>,
     pub walls: Vec<ClimbWall>,
     pub grapples: Vec<GrapplePoint>,

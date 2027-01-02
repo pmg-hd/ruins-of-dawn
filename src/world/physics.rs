@@ -390,6 +390,11 @@ impl Physics {
         rim.filter(|g| g.walkable).max_by(|a, b| a.y.total_cmp(&b.y)).or(center)
     }
 
+    /// Height and normal of the nearest floor around the height of `p`, for the feet that are drawn.
+    pub fn ground_near(&self, p: Vec3) -> Option<(f32, Vec3)> {
+        self.ray(p + Vec3::Y * 0.42, Vec3::NEG_Y, 0.9).map(|h| (h.point.y, h.normal))
+    }
+
     /// Displacement during the last `step` of the point of `c` that is now at `p`.
     pub fn motion(&self, c: ColId, p: Vec3) -> Vec3 {
         let Some(c) = self.cols.get(c.0 as usize) else { return Vec3::ZERO };
@@ -436,7 +441,8 @@ impl Physics {
         if let Some(h) = self.ground(m.pos.with_y(g.y), b.foot(), STEP_UP, STEP_UP).filter(|h| h.walkable) {
             g = h
         }
-        let n = (run.length() / (b.radius * 0.5)).ceil().clamp(1.0, 256.0);
+        // In short strides: on steep stairs the one after the next riser comes within reach before she stands on the next tread.
+        let n = (run.length() / (b.radius * 0.17)).ceil().clamp(1.0, 256.0);
         let d = run / n;
         for k in 0..n as u32 {
             let from = m.pos;

@@ -1065,6 +1065,35 @@ fn outfits_are_chosen_at_the_wardrobe() {
     }
 }
 
+/// The page with the camera options on a television and on a phone: OPTIONS_SHOTS=directory.
+#[test]
+#[ignore = "needs a GPU and the OPTIONS_SHOTS variable"]
+fn photo_game_options() {
+    use crate::{chapter::Chapter, game::Game, gpu::Gpu, render::Renderer};
+    let Some(dir) = std::env::var_os("OPTIONS_SHOTS").map(std::path::PathBuf::from) else { return };
+    std::fs::create_dir_all(&dir).unwrap();
+    for (name, size) in [("16x9", (1280, 720)), ("20x9", (1600, 720))] {
+        let gpu = Gpu::new(None, size).expect("a GPU");
+        let mut r = Renderer::new(&gpu, Quality::High);
+        let mut g = Game::new(&gpu, &mut r, Chapter::Home);
+        let target = gpu.offscreen();
+        let view = target.create_view(&Default::default());
+        let phone = name == "20x9";
+        for lang in ["en", "es", "es-419"] {
+            let _guard = in_language(Lang::from_code(lang).unwrap());
+            (g.ui.settings.lang, g.ui.phone) = (Lang::from_code(lang).unwrap(), phone);
+            (g.ui.screen, g.ui.section) = (Screen::Options, Section::all(phone).len() - 1);
+            for _ in 0..60 { g.ui.update(DT, &Input::default(), &mut vec![]); }
+            g.ui.menu.selected = g.ui.rows(size.0 as f32, size.1 as f32).iter().position(|r| r.item == Item::CameraMotion).expect("the option is on its page");
+            for _ in 0..30 { g.ui.update(DT, &Input::default(), &mut vec![]); }
+            let device = if phone { Device::Touch } else { Device::Gamepad };
+            let frame = g.frame(size, &TouchView::default(), device);
+            r.render(&gpu, &view, &frame);
+            gpu.save_png(&target, &dir.join(format!("options_{name}_{lang}.png"))).unwrap();
+        }
+    }
+}
+
 #[test]
 #[ignore = "GPU fitting room and actual pause menu. Optional KAIA_STUDIO=directory"]
 fn photo_fitting_room() {

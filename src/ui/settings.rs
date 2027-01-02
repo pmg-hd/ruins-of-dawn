@@ -2,7 +2,7 @@
 use crate::{
     chapter::Chapter,
     game::Stats,
-    types::SprintMode,
+    types::{CameraMotion, SprintMode},
     i18n::Lang,
     render::{Quality, Tuning},
     world::level::build::Flag,
@@ -251,6 +251,7 @@ pub struct Settings {
     /// A playtest never reads or changes the player's settings file. Cloned on reload, never serialized.
     pub(crate) session_only: bool,
     pub(crate) reduced_motion: bool,
+    pub camera_motion: CameraMotion,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -281,6 +282,7 @@ impl Default for Settings {
             session_only: false,
             other_slots: vec![],
             reduced_motion: false,
+            camera_motion: CameraMotion::default(),
         }
     }
 }
@@ -300,6 +302,11 @@ const SPRINT_MODES: [(&str, SprintMode); 3] = [
     ("hold", SprintMode::Hold),
     ("toggle", SprintMode::Toggle),
     ("off", SprintMode::Off),
+];
+const CAMERA_MOTIONS: [(&str, CameraMotion); 3] = [
+    ("off", CameraMotion::Off),
+    ("subtle", CameraMotion::Subtle),
+    ("full", CameraMotion::Full),
 ];
 const STICKS: [(&str, StickView); 3] = [
     ("hidden", StickView::Hidden),
@@ -371,6 +378,7 @@ impl Settings {
             "passport": self.passport,
             "other_slots": self.other_slots,
             "reduced_motion": self.reduced_motion,
+            "camera_motion": name_of(&CAMERA_MOTIONS, self.camera_motion),
             "clothes": self.clothes,
         });
         serde_json::to_string_pretty(&all).unwrap_or_default()
@@ -439,6 +447,7 @@ impl Settings {
         let shelf = s.get::<Vec<Value>>("shelf").unwrap_or_default();
         self.shelf = shelf.into_iter().filter_map(|r| serde_json::from_value(r).ok()).collect();
         put(&mut self.reduced_motion, s.get("reduced_motion"));
+        put(&mut self.camera_motion, s.named("camera_motion", &CAMERA_MOTIONS));
         put(&mut self.clothes, s.get("clothes"));
         let slots = s.get::<Vec<Value>>("other_slots").unwrap_or_default();
         self.other_slots = slots.into_iter().filter_map(|r| serde_json::from_value(r).ok()).collect();
@@ -838,6 +847,7 @@ mod tests {
             sensitivity: 1.7,
             sprint: SprintMode::Toggle,
             dualsense: false,
+            camera_motion: CameraMotion::Subtle,
             invert_y: true,
             touch: TouchLayout::Full,
             touch_size: 1.2,

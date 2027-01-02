@@ -32,6 +32,7 @@ impl Builder {
             let (lo, hi) = (vec3(x0, from.y - 0.4, z0), vec3(x1, y1, to.x));
             b.bevel_box(Frame3::at((lo + hi) * 0.5), (hi - lo) * 0.5, 0.06);
         }
+        self.level.flights.push(super::build::Flight { x: (x0, x1), from, to, steps });
         let dir = (to - from).normalize();
         let half_len = (to - from).length() * 0.5;
         let tread = (to.x - from.x) / n;
