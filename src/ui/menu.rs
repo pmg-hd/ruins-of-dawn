@@ -13,6 +13,8 @@ pub enum Item {
     SaveReturn,
     Resume,
     Restart,
+    StartOver,
+    SureStartOver,
     Options,
     Controls,
     Credits,
@@ -68,6 +70,8 @@ impl Item {
             Item::SaveReturn => "ui.return_yes",
             Item::Resume => "ui.menu.resume",
             Item::Restart => "ui.menu.restart",
+            Item::StartOver => "ui.start_over",
+            Item::SureStartOver => "ui.start_over_sure",
             Item::Options => "ui.menu.options",
             Item::Controls | Item::Tabs => "ui.menu.controls",
             Item::Credits => "ui.menu.credits",
@@ -241,6 +245,7 @@ pub struct Context {
     pub can_return_home: bool,
     pub slots: bool,
     pub returning: bool,
+    pub starting_over: bool,
     pub can_exit: bool,
     /// The game is or has been played with fingers.
     pub touch: bool,
@@ -296,9 +301,10 @@ pub fn rows(screen: Screen, ctx: &Context, w: f32, h: f32) -> Vec<Row> {
             column(&items, title_center(w), top.min(h * 0.5 + 58.0), 412.0)
         }
         Screen::Pause if ctx.returning => column(&[Back, SaveReturn], w * 0.5, h * 0.5 + 4.0, 420.0),
+        Screen::Pause if ctx.starting_over => column(&[Back, SureStartOver], w * 0.5, h * 0.5 + 4.0, 420.0),
         Screen::Pause => {
             let mut items = vec![Resume, Restart, Options, Controls, QuitToTitle];
-            if ctx.can_return_home { items.insert(2, ReturnMap); }
+            if ctx.can_return_home { items.splice(2..2, [StartOver, ReturnMap]); }
             column(&items, pause_center(w), h * 0.5 - 90.0, 400.0)
         }
         Screen::Options => {
@@ -505,6 +511,7 @@ mod tests {
         can_return_home: true,
         slots: true,
         returning: false,
+        starting_over: false,
         can_exit: true,
         touch: true,
         phone: false,

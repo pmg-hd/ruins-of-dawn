@@ -271,7 +271,7 @@ impl Ui {
     pub(crate) fn visit_panel(&mut self, panel: Panel) {
         self.house.panel = Some(panel);
         self.house.turn = 0;
-        self.returning = false;
+        (self.returning, self.starting_over) = (false, false);
         self.card = None;
         self.screen = Screen::Pause;
         self.entered(Screen::Pause);

@@ -45,6 +45,8 @@ pub struct Run {
     pub loads: u32,
     /// Items that are no longer in the world.
     pub taken: Vec<u32>,
+    /// Started over from nothing: a place that was cleared before plays out as it did the first time.
+    pub anew: bool,
     pub stats: Stats,
     /// When the player went to another app in the middle of the game, in seconds since 1970.
     pub left: Option<u64>,

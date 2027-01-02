@@ -352,6 +352,7 @@ impl Ui {
             if compact { 226.0 } else { width },
         );
         let primary = l.button(r, false);
+        let again = d.chapter.is_some_and(|c| s.replayable(c));
         let key = if !playable {
             "ui.unavailable"
         } else if !a.card {
@@ -365,11 +366,11 @@ impl Ui {
         };
         if playable {
             furniture::action(p, primary, t(key), a.card && !a.restart, a.hover == Some(Hit::Primary));
-            if a.card && resume {
+            if a.card && again {
                 furniture::action(
                     p,
                     l.button(r, true),
-                    t("ui.start_over"),
+                    t(if a.sure { "ui.start_over_sure" } else { "ui.start_over" }),
                     a.restart,
                     a.hover == Some(Hit::Restart),
                 );
@@ -378,7 +379,7 @@ impl Ui {
             p.rounded(primary.grow(-2.0), 4.0, |_| GREY);
             label(p, primary.center(), sans(18.0), t("ui.travel"), 210.0);
         }
-        if !compact && !(a.card && resume) {
+        if !compact && !(a.card && again) {
             furniture::flourish(p, pos(537.), 208., dark);
         }
     }

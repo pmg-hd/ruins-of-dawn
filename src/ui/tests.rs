@@ -232,6 +232,15 @@ fn the_house_is_part_of_a_save_and_not_a_title_shortcut() {
         assert_eq!(b.ui.settings, before);
         assert_eq!(b.ui.screen, Screen::Pause);
         assert!(!b.ui.returning);
+        assert_eq!(b.items().contains(&Item::StartOver), c != Chapter::Home);
+        if c == Chapter::Home { continue }
+        assert!(b.choose(Item::StartOver).is_empty());
+        assert_eq!(b.items(), [Item::Back, Item::SureStartOver]);
+        b.step(&back());
+        assert!(b.ui.screen == Screen::Pause && !b.ui.starting_over);
+        b.choose(Item::StartOver);
+        assert_eq!(b.choose(Item::SureStartOver), [UiAction::StartOver]);
+        b.ui.screen = Screen::Pause;
     }
     b.touch.active = true;
     b.ui.chapter = Chapter::Court;
@@ -740,6 +749,7 @@ const ALL_ROWS: Context = Context {
     can_return_home: true,
     slots: true,
     returning: false,
+    starting_over: false,
     can_exit: true,
     touch: true,
     phone: false,

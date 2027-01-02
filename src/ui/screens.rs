@@ -86,11 +86,11 @@ impl Ui {
             Screen::Pause if self.house.panel.is_some() => {
                 self.draw_home_panel(p,icons);
             }
-            Screen::Pause if self.returning => {
+            Screen::Pause if self.returning || self.starting_over => {
                 backdrop(p, 0.74);
                 let c = vec2(p.w, p.h) * 0.5;
                 panel(p, Rect::centered(c, 640.0, 284.0));
-                let key = if self.settings.session_only { "ui.playtest.return" } else { "ui.confirm_return" };
+                let key = if self.starting_over { "ui.start_over_note" } else if self.settings.session_only { "ui.playtest.return" } else { "ui.confirm_return" };
                 let q = Paragraph::balanced(p.fonts, icons, t(key), sans(22.0), 570.0);
                 p.paragraph(c - vec2(0.0, 60.0 + q.height() * 0.5), Align::Center, &q, usize::MAX, icons);
                 let rows = self.rows(p.w, p.h);

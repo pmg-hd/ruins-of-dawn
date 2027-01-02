@@ -55,6 +55,7 @@ The atlas lists recommended display strings in English, neutral Latin American S
 | In an expedition | Return home | Confirm, persist the latest safe checkpoint and all earned items, then arrive at the house. A canceled prompt changes nothing. |
 | At a normal exit | Finish | Save clear and best eligible time. Stamp the journal and show the results. Go home or repeat the expedition. The map focuses that region. |
 | Already cleared | Revisit | Enter from the start or resume an unfinished revisit. Retain all earned items. Return home at any time. |
+| Begun or cleared | Start the level over | Offered on the card, on the results and in the pause menu. Ask once more on the card and in the pause menu. Forget mechanisms, enemies, the boss, waystones and supplies of this place only, so that it plays like the first time. Keep its suns, inventory, stamp and best time. Nothing changes until the second answer. |
 | All destinations cleared | Continue | Keep the map open permanently for remaining secrets and free exploration. |
 
 ### Player-facing screen
