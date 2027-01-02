@@ -30,7 +30,7 @@ The Windows controller runs below finished with zero deaths. Times are simulatio
 
 | Sheet | No suns | All suns | Longest dive across both runs |
 |---|---:|---:|---:|
-| 01 | 1174.0 | 1160.7 | 8.4 |
+| 01 | 1071.0 | 1188.5 | 8.4 |
 | 02 | 676.0 | 888.8 | 4.9 |
 | 03 | 637.1 | 771.3 | 7.3 |
 | 04 | 542.1 | 657.3 | 7.6 |

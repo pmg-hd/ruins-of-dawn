@@ -55,7 +55,9 @@ fn reclaim(b: &mut Builder, c: Vec3, half: f32, seed: i32) {
             continue;
         }
         let soil = b.buf(Mat::Ground, c + q);
-        let keep = |p: Vec3| p.clamp(vec3(-half, p.y, -half), vec3(half, p.y, half));
+        // No two patches end in the same plane.
+        let rim = half - 0.03 * (k / 4) as f32;
+        let keep = |p: Vec3| p.clamp(vec3(-rim, p.y, -rim), vec3(rim, p.y, rim));
         let ids: Vec<Vec<u32>> = [(0., 0.085), (0.5, 0.075), (0.82, 0.05), (1., -0.012)].iter().enumerate().map(|(j, (f, y))| {
             (0..14).map(|i| {
                 let a = i as f32 * TAU / 14.;

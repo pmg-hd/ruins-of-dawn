@@ -17,7 +17,7 @@ El criterio es la partida de Pablo en [La lluvia suspendida](levels/01.md): 12:0
 
 | Nivel | Directo | Con todos | Enemigos vencidos en el directo | Tipos de enemigo | Jefe | Acertijos obligatorios |
 |---|---:|---:|---:|---|---|---:|
-| 01 | 19:34 | 19:21 | 45 | centinela, arquero, bruto, acechador | mantis | 5 |
+| 01 | 17:51 | 19:48 | 44 | centinela, arquero, bruto, acechador | mantis | 5 |
 | 02 | 11:17 | 14:49 | 16 | matón, tirador, perro | capitán | 7 |
 | 03 | 10:37 | 12:51 | 5 | centinela, arquero | no | 7 |
 | 04 | 9:02 | 10:58 | 5 | centinela, arquero | no | 5 |
@@ -31,7 +31,7 @@ El criterio es la partida de Pablo en [La lluvia suspendida](levels/01.md): 12:0
 
 Los tipos no cuentan la fauna chica. Los acertijos están contados a mano sobre la ruta directa: un tablero, una secuencia o unos bloques sobre rieles suman uno cada uno. Otra persona puede contar uno más o uno menos.
 
-- **Solo 01 llega al nuevo mínimo de 18 minutos** del recorrido automático, después de rehacerlo. De los demás, el más largo queda en 12:11.
+- **Solo 01 ronda el nuevo mínimo de 18 minutos** del recorrido automático, después de rehacerlo. De los demás, el más largo queda en 12:11.
 - **Solo 09 tiene marcas para disparo, gancho o linterna.** Todos los niveles ya tienen clima propio que va cambiando, y el atuendo influye en la energía, el aire y el nado. Falta que cada rediseño coloque refugios, fuegos, sombra y agua honda para que esa elección pese en el recorrido. El 04 tiene además ráfagas que empujan.
 - **La ropa todavía no cambia nada en el juego.**
 - **Las arañas que caen del techo** están en 03, 05, 07 y 10. Esperan entre cuatro y seis metros arriba y bajan cuando Kaia pisa su zona, fuera de cámara. En 01 no hay ninguna, así que lo que vio Pablo pasó muy probablemente en uno de esos cuatro. En 03 aparecen en una de cada cuatro partidas guardadas. **Corregido:** ahora se las ve quietas en su lugar antes de acercarse (en la tela, colgadas o en el piso), avisan antes de moverse y se les puede disparar ahí. También los guardias de piedra con puesto están de pie desde el principio, y la gente de Marenza llega corriendo.
@@ -47,7 +47,7 @@ Los tipos no cuentan la fauna chica. Los acertijos están contados a mano sobre 
 ### 1. La lluvia suspendida (01) · rehecho, falta jugarlo
 
 - **Qué cambió.** Un valle continuo con cauce, juncal, cantera inundada y lago en lugar de las islas. Kaia despierta en una cueva detrás de una cascada. Los mismos acertijos quedaron a unos cien metros unos de otros, con trepada, nado, gancho, barras y peleas en el medio. Tres portones sin cartel que se abren con la luz, un tiro y la soga. Dos peleas con cobertura y una mantis en la copa, con la semilla después.
-- **Medido.** El recorrido automático pasó de 7:48 a 19:34 y los enemigos de 4 a 45.
+- **Medido.** El recorrido automático pasó de 7:48 a unos 18 minutos (entre 17:51 y 19:34 según cómo salen las peleas) y los enemigos de 4 a 44.
 - **Falta.** Una primera visita de Pablo que diga cuánto dura a ciegas, si las peleas divierten y si alguno de los portones sin cartel deja trabado. Medir cuadros por segundo en un teléfono. La planta de la casa de orquídeas, los tambores y el vivero sigue siendo cuadrada, ahora con los bordes tomados por el monte.
 
 ### 2. El castillo giratorio (07) · rehacer el lugar
