@@ -134,7 +134,7 @@ fn it_goes_for_the_one_she_is_pointed_at_and_for_shooters() {
 fn it_glances_off_whoever_stands_firm() {
     let swinging = |r: &mut Range| {
         let g = &mut r.e.guardians[0];
-        (g.mode, g.t) = (Mode::Strike, 0.0);
+        (g.mode, g.attack, g.t) = (Mode::Strike, Attack::Lunge, 0.0);
     };
     let braced = |r: &mut Range| r.e.guardians[0].heels = 5.0;
     let nothing = |_: &mut Range| {};

@@ -2,6 +2,7 @@
 //! `combat::pull` throws it.
 use super::{
     Enemies, Field, Tokens,
+    bodies::Attack,
     guardian::{Guardian, Mode},
     hazards::Hazards,
     reel::{Reel, light},
@@ -38,7 +39,7 @@ const SLACK: f32 = 5.0;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Grip {
     Holds,
-    /// Too heavy, behind a shield or behind cover, in the middle of a blow, or braced for it.
+    /// Too heavy, behind a shield or behind cover, in the middle of a heavy blow, or braced for it.
     Slips,
 }
 
@@ -106,7 +107,7 @@ impl Guardian {
     pub(super) fn grip(&self, from: Vec3) -> Option<Grip> {
         let there = self.hunting() && self.exposed() && !matches!(self.mode, Mode::Assemble | Mode::Enter);
         if !there || self.down() || self.reel.airborne() || self.dragged() { return None }
-        let swings = self.mode == Mode::Strike && !matches!(self.attack, super::bodies::Attack::Bolt | super::bodies::Attack::Lob);
+        let swings = self.mode == Mode::Strike && matches!(self.attack, Attack::Slam | Attack::Bash | Attack::Lunge);
         let firm = !light(self.kind) || self.heels > 0.0 || self.shield > 0.0 || self.blocks(self.pos - from) || self.ducking() || swings;
         Some(if firm { Grip::Slips } else { Grip::Holds })
     }

@@ -345,9 +345,10 @@ fn company() -> Level {
 /// The hook is there to play with, not to be done sooner: on the average of a few fights it changes neither their length nor the work much.
 #[test]
 fn the_hook_makes_the_fight_richer_and_not_shorter() {
+    let bouts: usize = std::env::var("BOUTS").ok().and_then(|s| s.parse().ok()).unwrap_or(4);
     let sum = |hook: bool| {
-        [(0, false), (1, false), (0, true), (1, true)].iter().enumerate().fold((0.0, 0, 0), |(t, hits, pulls), (k, &(who, sloppy))| {
-            let b = brawl(if who == 0 { crowd(10) } else { company() }, k * 37, sloppy, hook);
+        (0..bouts).fold((0.0, 0, 0), |(t, hits, pulls), k| {
+            let b = brawl(if k % 2 == 0 { crowd(10) } else { company() }, k * 37, k % 4 > 1, hook);
             (t + b.won.unwrap_or(120.0), hits + b.hits, pulls + b.pulls)
         })
     };
@@ -359,6 +360,7 @@ fn the_hook_makes_the_fight_richer_and_not_shorter() {
 }
 
 /// Pictures of a whole fight: `RING=folder cargo test --lib game::ring::film -- --ignored`. `RING_EVERY` is the time between two.
+/// With `RING_HOOK` only while she pulls somebody over, and what comes of it.
 #[test]
 #[ignore = "writes pictures"]
 fn film() {
@@ -387,9 +389,11 @@ fn film() {
     ring.r.measure = true;
     if crowd { ring.driver = Some(spar) }
     let tex = ring.gpu.offscreen();
-    let mut n = 0;
+    let (mut n, mut pulled) = (0, usize::MAX / 2);
+    let pulls = std::env::var_os("RING_HOOK").is_some();
     let each = |r: &mut Ring| {
-        if r.tick.is_multiple_of((every / STEP) as usize) {
+        pulled = if r.g.combat.reeling() { 0 } else { pulled + 1 };
+        if r.tick.is_multiple_of((every / STEP) as usize) && (!pulls || pulled < 50) {
             let mut f = r.g.frame((1280, 720), &crate::input::TouchView::default(), Device::Gamepad);
             if std::env::var_os("RING_SIDE").is_some() {
                 // From her left and close, to see what the hands do.

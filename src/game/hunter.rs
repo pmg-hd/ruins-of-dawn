@@ -44,7 +44,9 @@ pub(crate) fn brawl(g: &Game, tick: usize, sloppy: bool, hook: bool) -> Option<O
     const CHAINS: [&str; 10] = ["PPPP", "KKP", "PPSK", "PPPK", "PPK", "KPK", "PKP", "KKK", "PKK", "KPPK"];
     let p = &g.player;
     let cost = |k: &&crate::enemies::guardian::Guardian| flat(k.pos - p.pos).length() + if k.down() { 2.5 } else { 0.0 };
-    let foe = g.enemies.guardians.iter().filter(|k| k.hunting() && k.exposed() && (k.pos.y - p.pos.y).abs() < 1.5).filter(|k| flat(k.pos - p.pos).length() < 9.0)
+    let all = || g.enemies.guardians.iter().filter(|k| k.hunting() && k.exposed() && (k.pos.y - p.pos.y).abs() < 1.5);
+    // The others come by themselves, but whoever shoots has to be fetched.
+    let foe = all().filter(|k| flat(k.pos - p.pos).length() < 9.0 || all().all(|o| matches!(o.kind, SpawnKind::Archer | SpawnKind::Gunner)))
         .min_by(|a, b| cost(a).total_cmp(&cost(b)))?;
     let to = flat(foe.pos - p.pos);
     let mut o = Orders { sight: Some(foe.center()), wish: to.normalize_or_zero(), ..Default::default() };

@@ -221,7 +221,7 @@ around her (`pack::surround`). At most two attack at once, three when six or mor
 (`Tokens::beat`), so that each can be answered.
 
 `game::ring::eight_are_beaten_with_fists_and_feet` plays a whole fight, `RING=folder RING_CAST=crowd RING_EVERY=0.1 cargo test --lib game::ring::film -- --ignored`
-films it (`RING_CAST=rose` the one in chapter 09, `RING_SIDE=1` from beside her), and `KAIA_SHOTS=Jab_side2` of the portraits shows the five moments of each blow.
+films it (`RING_CAST=rose` the one in chapter 09, `RING_SIDE=1` from beside her, `RING_HOOK=1` only while the hook is out), and `KAIA_SHOTS=Jab_side2` of the portraits shows the five moments of each blow.
 
 ### Pulling somebody over
 In a fight the same button brings one of the lighter enemies to her. `combat/pull.rs` is her side of it (whom, the recharge, the pose, the
@@ -232,7 +232,7 @@ follow-up), `enemies/drag.rs` theirs (on whom the hook holds, the free way, the 
   an enemy is never offered.
 - **Whom.** `Guardian::grip` says `Holds`, `Slips` or nothing. The stick chooses first, then the middle of the view, and archers and gunners are
   preferred by 3 m. From 2.8 to 11 m, seen from her chest, and at most 1.5 m below or 3 m above her.
-- **Who stands firm.** Brutes, the captain, whoever carries a shield, ducks behind cover or is in the middle of a blow, and whoever has been
+- **Who stands firm.** Brutes, the captain, whoever carries a shield, ducks behind cover or is in the middle of a heavy blow, and whoever has been
   pulled within the last 12 s (`HEELS`). The hook glances off and half of the recharge is gone. They are only taken if nobody else is there,
   and there is no prompt at them.
 - **Never unfair.** `Way::free` sweeps his body along the whole way before the prompt appears and once more when the hook bites: nothing in it,
