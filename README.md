@@ -44,6 +44,7 @@ Options and checkpoints last until you quit. Your regular saves stay untouched. 
 | Crouch | Hold X | Tap D-pad down |
 | Lamp | L | View |
 | Pause | Esc | Menu |
+| Expedition map, after the prologue | M | View while paused |
 | Full screen or window | Alt+Enter, F11 | — |
 
 **Descent.** Face a drop or the top of a ladder. Tap C when offered to turn and hang.
@@ -92,7 +93,9 @@ Kaia starts in the field vest. Saved choices stay as they were. Clothing is cosm
 The [wardrobe guide](docs/Kaia-wardrobe.md) covers the controls, fitting process and checks.
 
 ## Kaia's atlas
-The atlas lies on the map table at home. You can revisit Aethra, explore the Buried Court
+The atlas lies on the map table at home. Use the table, press M or choose **Expedition map** in the pause menu to open it directly,
+also in the middle of an expedition: the game waits behind it. Travelling to another place from there asks first and keeps
+the checkpoint and the items. You can revisit Aethra, explore the Buried Court
 or choose any of the ten expeditions. All twelve destinations are playable.
 Finishing a trip shows elapsed play time, personal best when available, secrets, gems, falls, guardians defeated,
 shots and accuracy. From there Kaia goes home or repeats the expedition.

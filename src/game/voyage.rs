@@ -312,7 +312,9 @@ fn voyage(chapter:Chapter, sheet:&str) {
                 "targets"=>s.targets as usize,
                 "bag"=>s.punches as usize,
                 "page"=>s.bookmark as usize,
-                "stamp"=>s.page as usize,
+                // Only the empty album, which has no first journey, gets a note instead.
+                "map"=>usize::from(if g.ui.settings().passport.unlocked() { g.ui.screen==Screen::Levels }
+                    else { g.ui.house.note.is_some_and(|(k,_)|k=="home.none") }),
                 "feed"=>usize::from(v.food>0.),
                 "sill"=>match g.ui.house.panel{
                     Some(crate::ui::home::Panel::Sill(k))=>k,

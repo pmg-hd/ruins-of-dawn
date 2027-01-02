@@ -243,6 +243,8 @@ impl Row {
 pub struct Context {
     pub can_continue: bool,
     pub can_return_home: bool,
+    /// The expedition map is open to this save.
+    pub can_open_map: bool,
     pub slots: bool,
     pub returning: bool,
     pub starting_over: bool,
@@ -303,8 +305,11 @@ pub fn rows(screen: Screen, ctx: &Context, w: f32, h: f32) -> Vec<Row> {
         Screen::Pause if ctx.returning => column(&[Back, SaveReturn], w * 0.5, h * 0.5 + 4.0, 420.0),
         Screen::Pause if ctx.starting_over => column(&[Back, SureStartOver], w * 0.5, h * 0.5 + 4.0, 420.0),
         Screen::Pause => {
-            let mut items = vec![Resume, Restart, Options, Controls, QuitToTitle];
-            if ctx.can_return_home { items.splice(2..2, [StartOver, ReturnMap]); }
+            let mut items = vec![Resume];
+            if ctx.can_open_map { items.push(Levels); }
+            items.push(Restart);
+            if ctx.can_return_home { items.extend([StartOver, ReturnMap]); }
+            items.extend([Options, Controls, QuitToTitle]);
             column(&items, pause_center(w), h * 0.5 - 90.0, 400.0)
         }
         Screen::Options => {
@@ -509,6 +514,7 @@ mod tests {
     const CTX: Context = Context {
         can_continue: true,
         can_return_home: true,
+        can_open_map: true,
         slots: true,
         returning: false,
         starting_over: false,

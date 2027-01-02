@@ -347,7 +347,8 @@ fn atlas_screenshots() {
         game.ui.settings.passport.collapsed = name == "collapsed";
         game.ui.atlas.list = name == "list";
         game.ui.atlas.card = card;
-        (game.ui.atlas.restart, game.ui.atlas.sure) = (name.starts_with("start_over"), name.starts_with("start_over"));
+        (game.ui.atlas.restart, game.ui.atlas.anew) = (name.starts_with("start_over"), name.starts_with("start_over"));
+        game.ui.atlas.leaving = name.starts_with("start_over").then_some((Chapter::Prologue, true));
         game.ui.atlas.journal = matches!(name, "journal" | "journal_small" | "gallery");
         game.ui.atlas.gallery = name == "gallery";
         gpu.resize(w, 720);
@@ -505,12 +506,13 @@ fn a_place_can_be_started_over_without_losing_its_suns() {
     let down = Input { nav: Vec2::NEG_Y, ..Default::default() };
     u.update(STEP, &down, &mut vec![]);
     assert!(u.atlas.card && u.atlas.restart);
-    assert!(u.update(STEP, &press(), &mut vec![]).is_empty() && u.atlas.sure);
+    assert!(u.update(STEP, &press(), &mut vec![]).is_empty() && u.atlas.leaving == Some((c, true)));
     assert_eq!(u.settings.run_of(c), other.run_of(c), "nothing is lost by asking");
     let cancel = Input { back: press().confirm, ..Default::default() };
     u.update(STEP, &cancel, &mut vec![]);
-    assert!(u.atlas.card && !u.atlas.sure);
+    assert!(u.atlas.card && u.atlas.leaving.is_none() && !u.atlas.anew);
     u.update(STEP, &press(), &mut vec![]);
+    u.update(STEP, &down, &mut vec![]);
     let mut out = u.update(STEP, &press(), &mut vec![]);
     for _ in 0..240 { out.extend(u.update(STEP, &Input::default(), &mut vec![])); }
     assert_eq!(out, [UiAction::Play { chapter: c, fresh: true }]);
@@ -570,4 +572,100 @@ fn results_lead_home_or_back_to_the_start() {
     u.show_map();
     assert_eq!(u.update(STEP, &cancel, &mut vec![]), [UiAction::Resume]);
     assert_eq!(u.screen, Screen::Play);
+}
+
+/// An expedition behind the map: nothing is lost by looking, and leaving asks first.
+#[test]
+fn an_expedition_waits_behind_the_map_until_she_departs() {
+    let mut u = ready();
+    u.chapter = Chapter::Court;
+    let at = |checkpoint| Run { chapter: Chapter::Court, checkpoint, ..Default::default() };
+    u.land(at(0), true);
+    u.land(at(2), false);
+    let cancel = Input { back: press().confirm, ..Default::default() };
+    let down = Input { nav: -Vec2::Y, ..Default::default() };
+    let pick = |u: &mut Ui, id: &str| {
+        u.screen = Screen::Pause;
+        assert!(u.open_map() && u.in_game());
+        u.settings.passport.focus = id.into();
+        assert!(u.update(STEP, &press(), &mut vec![]).is_empty());
+    };
+    // Her own place leads straight back.
+    pick(&mut u, "court");
+    assert_eq!(u.update(STEP, &press(), &mut vec![]), [UiAction::Resume]);
+    assert_eq!(u.screen, Screen::Play);
+    // Another one asks. Staying is the first answer.
+    let before = u.settings.clone();
+    pick(&mut u, "02");
+    for answer in [press(), cancel] {
+        assert!(u.update(STEP, &press(), &mut vec![]).is_empty());
+        assert_eq!(u.atlas.leaving, Some((Chapter::Harbour, true)));
+        assert!(u.update(STEP, &answer, &mut vec![]).is_empty());
+        assert!(u.atlas.leaving.is_none() && u.atlas.card && u.screen == Screen::Levels);
+    }
+    assert_eq!((&u.settings.run, &u.settings.shelf), (&before.run, &before.shelf));
+    u.update(STEP, &press(), &mut vec![]);
+    u.update(STEP, &down, &mut vec![]);
+    assert_eq!(u.update(STEP, &press(), &mut vec![]), [UiAction::Leave { chapter: Chapter::Harbour, fresh: true }]);
+    assert_eq!(u.leave_for(at(3), Chapter::Harbour, true), [UiAction::Play { chapter: Chapter::Harbour, fresh: true }]);
+    assert!(u.settings.passport.on_map && !u.in_game());
+    assert_eq!((u.settings.passport.focus.as_str(), u.settings.passport.origin), ("02", Chapter::Court));
+    assert_eq!(u.run_of(Chapter::Court).unwrap().checkpoint, 3);
+    assert!(u.settings.resumable(Chapter::Court));
+    // The same place from its beginning asks too, and is stamped without a flight.
+    u.land(at(3), false);
+    pick(&mut u, "court");
+    u.update(STEP, &down, &mut vec![]);
+    u.update(STEP, &press(), &mut vec![]);
+    assert_eq!(u.atlas.leaving, Some((Chapter::Court, true)));
+    u.update(STEP, &down, &mut vec![]);
+    assert_eq!(u.update(STEP, &press(), &mut vec![]), [UiAction::Leave { chapter: Chapter::Court, fresh: true }]);
+    assert!(u.leave_for(Run { gems: 4, defeated: 2, ..at(3) }, Chapter::Court, true).is_empty() && u.atlas.stamp.is_some());
+    let new = u.run_of(Chapter::Court).unwrap();
+    assert!(new.anew && (new.checkpoint, new.gems, new.defeated) == (0, 4, 0), "the place forgets, she keeps what she carries");
+    assert_eq!(u.update(STEP, &press(), &mut vec![]), [UiAction::Play { chapter: Chapter::Court, fresh: true }]);
+    // A save that needed a second try still goes where she wanted to.
+    u.land(at(3), false);
+    u.leave_for(at(3), Chapter::Harbour, true);
+    u.atlas.save_error = true;
+    u.atlas.bound = Some((Chapter::Harbour, true));
+    assert_eq!(u.update(STEP, &press(), &mut vec![]), [UiAction::Play { chapter: Chapter::Harbour, fresh: true }]);
+}
+
+#[test]
+fn a_click_on_the_open_card_departs_and_fingers_answer_the_question() {
+    let mut u = ready();
+    u.chapter = Chapter::Home;
+    u.settings.passport.focus = "02".into();
+    u.seen.get_mut().aspect = 1280. / 720.;
+    u.seen.get_mut().device = Device::KeyboardMouse;
+    u.screen = Screen::Play;
+    u.open_map();
+    let l = Layout::new(1280., 720., false, &u.settings, &u.atlas);
+    let go = l.button(l.card.unwrap(), false).center();
+    assert_eq!(tap(&mut u, go), [UiAction::Play { chapter: Chapter::Harbour, fresh: true }]);
+    for w in [960., 1280., 1600.] {
+        u.chapter = Chapter::Court;
+        u.land(Run { chapter: Chapter::Court, checkpoint: 2, ..Default::default() }, true);
+        u.screen = Screen::Pause;
+        u.open_map();
+        u.seen.get_mut().aspect = w / 720.;
+        u.seen.get_mut().touch.active = true;
+        u.settings.passport.focus = "02".into();
+        u.atlas.card = true;
+        let l = Layout::new(w, 720., true, &u.settings, &u.atlas);
+        let go = l.button(l.card.unwrap(), false).center();
+        for answer in [0, 1] {
+            assert!(tap(&mut u, go).is_empty() && u.atlas.leaving.is_some());
+            let [stay, leave] = draw::leave_buttons(l.area).map(|(r, _)| {
+                assert!(r.size().min_element() >= 48. && r.min.x >= 0. && r.max.x <= w);
+                r.center()
+            });
+            // Nothing beneath the question answers.
+            assert!(tap(&mut u, l.tools[3].center()).is_empty() && u.atlas.leaving.is_some());
+            let out = tap(&mut u, [stay, leave][answer]);
+            assert_eq!(out.contains(&UiAction::Leave { chapter: Chapter::Harbour, fresh: true }), answer == 1);
+            assert!(u.atlas.leaving.is_none() && u.screen == Screen::Levels);
+        }
+    }
 }

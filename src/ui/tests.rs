@@ -32,6 +32,12 @@ fn back() -> Input {
         ..Default::default()
     }
 }
+fn map() -> Input {
+    Input {
+        map: press(),
+        ..Default::default()
+    }
+}
 fn nav(x: f32, y: f32) -> Input {
     Input {
         nav: vec2(x, y),
@@ -142,7 +148,7 @@ fn title_starts_a_game_with_every_device() {
 }
 
 #[test]
-fn home_bookmarks_labels_and_table_work_with_fingers_and_keys() {
+fn home_bookmarks_and_labels_work_with_fingers_and_keys() {
     use super::home::Panel;
     let mut b = Bench::new(Screen::Title);
     b.wait(0.1);
@@ -154,7 +160,7 @@ fn home_bookmarks_labels_and_table_work_with_fingers_and_keys() {
     assert_eq!(b.click(Item::Continue), [UiAction::Home]);
     b.ui.settings.passport = Default::default();
     b.ui.chapter = Chapter::Home;
-    b.ui.visit_panel(Panel::Table);
+    b.ui.visit_panel(Panel::Sill(0));
     assert_eq!(b.items(), [Item::Browse, Item::Back]);
     assert_eq!(b.click(Item::Back), [UiAction::Resume]);
     assert_eq!(b.ui.house.panel, None);
@@ -182,17 +188,59 @@ fn home_bookmarks_labels_and_table_work_with_fingers_and_keys() {
     b.choose(Item::Browse);
     assert_eq!(b.ui.house.turn, 0);
     assert!(!b.items().contains(&Item::TurnPiece));
-    b.step(&back());
-    b.ui.visit_panel(Panel::Table);
-    b.choose(Item::Browse);
-    assert_eq!(b.ui.settings().home.page, 1);
-    assert_eq!(b.choose(Item::Levels), [UiAction::ReturnMap]);
-    assert_eq!(b.ui.house.panel, None);
-    b.ui.visit_panel(Panel::Table);
-    assert_eq!(b.click(Item::Continue), [UiAction::Continue]);
-    assert_eq!(b.ui.saved_run(), Some(&run));
-    assert_eq!(b.ui.house.panel, None);
+    // The key of the map works over an exhibit too, and closes beside it.
+    assert!(b.step(&map()).is_empty());
+    assert_eq!((b.ui.screen, b.ui.house.panel), (Screen::Levels, None));
+    assert_eq!(b.step(&map()), [UiAction::Resume]);
     assert_eq!(b.ui.screen, Screen::Play);
+    assert_eq!(b.ui.saved_run(), Some(&run));
+}
+
+/// Nothing stands between "where to?" and the paper itself.
+#[test]
+fn the_map_opens_in_one_step_and_closes_where_it_was_opened() {
+    let mut b = Bench::new(Screen::Play);
+    b.wait(0.1);
+    b.ui.chapter = Chapter::Home;
+    assert!(!b.ui.open_map(), "locked until the first clear");
+    b.ui.screen = Screen::Pause;
+    assert!(!b.items().contains(&Item::Levels) && b.step(&map()).is_empty());
+    assert_eq!(b.ui.screen, Screen::Pause);
+    b.ui.settings.passport.entries.entry(Chapter::Prologue).or_default().stamp = Some(String::new());
+    b.ui.settings.passport.focus = "05".into();
+    for chapter in [Chapter::Home, Chapter::Court] {
+        b.ui.chapter = chapter;
+        let before = b.ui.settings.clone();
+        // At the table, or with the key while playing.
+        b.ui.screen = Screen::Play;
+        assert!(b.ui.open_map());
+        assert_eq!((b.ui.screen, b.ui.settings.passport.focus.as_str()), (Screen::Levels, "05"));
+        assert_eq!(b.step(&back()), [UiAction::Resume]);
+        assert_eq!(b.ui.screen, Screen::Play);
+        // From the pause menu: its row, the key and a finger.
+        b.ui.screen = Screen::Pause;
+        b.wait(0.1);
+        assert!(b.choose(Item::Levels).is_empty());
+        assert_eq!(b.ui.screen, Screen::Levels);
+        assert_eq!(b.ui.in_game(), chapter != Chapter::Home);
+        assert!(b.step(&back()).is_empty());
+        assert_eq!(b.ui.screen, Screen::Pause);
+        assert_eq!(b.items()[b.ui.menu.selected], Item::Levels, "the row stays selected");
+        b.step(&map());
+        assert_eq!(b.ui.screen, Screen::Levels);
+        b.step(&map());
+        assert_eq!(b.ui.screen, Screen::Pause);
+        b.click(Item::Levels);
+        assert_eq!(b.ui.screen, Screen::Levels);
+        // A page opened from the map comes back to it, and the expedition is still there.
+        b.ui.open_page(Screen::Options);
+        assert_eq!(b.ui.in_game(), chapter != Chapter::Home);
+        b.step(&back());
+        b.step(&back());
+        b.touch.pointer = None;
+        assert_eq!(b.ui.screen, Screen::Pause);
+        assert_eq!(b.ui.settings, before);
+    }
 }
 
 #[test]
@@ -747,6 +795,7 @@ fn credits_stay_inside_their_card() {
 const ALL_ROWS: Context = Context {
     can_continue: true,
     can_return_home: true,
+    can_open_map: true,
     slots: true,
     returning: false,
     starting_over: false,

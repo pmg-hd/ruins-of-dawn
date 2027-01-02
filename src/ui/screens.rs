@@ -17,7 +17,7 @@ use crate::{
 };
 
 /// Icon and description of every line of the controls page.
-const CONTROLS: [(Icon, &str); 18] = [
+const CONTROLS: [(Icon, &str); 19] = [
     (Icon::Move, "ui.controls.move"),
     (Icon::Look, "ui.controls.look"),
     (Icon::Do(Action::Jump), "ui.controls.jump"),
@@ -36,6 +36,8 @@ const CONTROLS: [(Icon, &str); 18] = [
     (Icon::Do(Action::Walk), "ui.controls.walk"),
     (Icon::Do(Action::Lamp), "ui.controls.lamp"),
     (Icon::Do(Action::Pause), "ui.controls.pause"),
+    // Last: fingers tap it in the pause menu, which needs no explanation.
+    (Icon::Do(Action::Map), "ui.controls.map"),
 ];
 /// The same for a touch screen that only shows the useful buttons.
 const CONTROLS_MINIMAL: [(Icon, &str); 14] = [
@@ -165,6 +167,10 @@ impl Ui {
                 let title = if self.settings.session_only { "ui.playtest.title" } else { "ui.pause.title" };
                 heading(p, vec2(c, top - 74.0), title, 340.0, self.age);
                 rows.iter().for_each(|r| self.draw_row(p, r, &rows));
+                // The one row with a button of its own.
+                if let Some(r) = rows.iter().find(|r| r.item == Item::Levels && icons.device != Device::Touch) {
+                    icons.draw(p, Icon::Do(Action::Map), r.rect.center() + vec2(174.0, 0.0), 22.0);
+                }
             });
             p.with_offset(vec2((1.0 - show) * 30.0, 0.0), |p| {
                 if self.chapter == crate::chapter::Chapter::Home {
@@ -344,8 +350,10 @@ impl Ui {
         let minimal = self.settings.touch == TouchLayout::Minimal;
         let (list, pitch): (&[_], f32) = if icons.device == Device::Touch && minimal {
             (&CONTROLS_MINIMAL, 51.0)
+        } else if icons.device == Device::Touch {
+            (&CONTROLS[..CONTROLS.len() - 1], 40.0)
         } else {
-            (&CONTROLS, 40.0)
+            (&CONTROLS, 36.0)
         };
         let half = list.len().div_ceil(2);
         for (i, (icon, label)) in list.iter().enumerate() {
@@ -374,6 +382,7 @@ impl Ui {
                 (Icon::Do(Action::Sprint), Device::Touch) => "ui.controls.touch_sprint",
                 (Icon::Do(Action::Walk), Device::Gamepad | Device::Touch) => "ui.controls.gentle",
                 (Icon::Do(Action::Crouch), Device::Gamepad) => "ui.controls.toggle_crouch",
+                (Icon::Do(Action::Map), Device::Gamepad) => "ui.controls.pad_map",
                 _ => label,
             };
             let style = sans(20.0).fit(p.fonts, t(label), width - ICONS - 24.0);

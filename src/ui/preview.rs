@@ -314,6 +314,58 @@ fn options() -> Vec<Shot> {
     all
 }
 
+/// The ways to the map: both pause menus, the map over an expedition and the question before leaving it.
+fn journeys() -> Vec<Shot> {
+    fn away(u: &mut Ui) {
+        u.settings.passport.entries.entry(Chapter::Prologue).or_default().stamp = Some("2026-12-31".into());
+        u.chapter = Chapter::Court;
+        let run = Run { chapter: Chapter::Court, checkpoint: 2, ..Default::default() };
+        u.land(run.clone(), true);
+        u.land(run, false);
+        u.screen = Screen::Pause;
+    }
+    fn open(u: &mut Ui) {
+        away(u);
+        u.open_map();
+    }
+    fn tap(u: &mut Ui) {
+        let confirm = Btn { held: true, pressed: true, released: false };
+        u.update(1.0 / 60.0, &Input { confirm, ..Default::default() }, &mut vec![]);
+    }
+    fn card(u: &mut Ui) {
+        open(u);
+        tap(u);
+    }
+    fn leave(u: &mut Ui) {
+        open(u);
+        u.settings.passport.focus = "00".into();
+        tap(u);
+        tap(u);
+    }
+    fn home(u: &mut Ui) {
+        away(u);
+        u.chapter = Chapter::Home;
+        u.settings.passport.on_map = true;
+    }
+    fn table(u: &mut Ui) {
+        home(u);
+        u.settings.passport.focus = "00".into();
+        u.open_map();
+    }
+    let states: [(&str, fn(&mut Ui)); 6] =
+        [("pause", away), ("pause_home", home), ("table", table), ("over", open), ("card", card), ("leave", leave)];
+    let mut all = vec![];
+    for (w, h, device) in [(1280, 720, Device::KeyboardMouse), (1600, 720, Device::Touch), (960, 720, Device::Gamepad)] {
+        for lang in Lang::ALL {
+            for (state, prepare) in states {
+                let name = format!("journey_{state}_{w}x{h}_{}", lang.code());
+                all.push(Shot { lang, phone: device == Device::Touch, ..Shot::new(name, Screen::Pause).size(w, h).device(device).prepare(prepare).at(1.0) });
+            }
+        }
+    }
+    all
+}
+
 fn shots() -> Vec<Shot> {
     use {Device::*, Screen::*};
     fn known(u: &mut Ui) {
@@ -689,6 +741,7 @@ fn gallery() {
     for mut s in shots()
         .into_iter()
         .chain(options())
+        .chain(journeys())
         .filter(|s| s.name.contains(only.as_str()))
     {
         s.lang = forced.unwrap_or(s.lang);

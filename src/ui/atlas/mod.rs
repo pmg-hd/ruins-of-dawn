@@ -79,6 +79,9 @@ enum Hit {
     Gallery,
     Leaf(i8),
     CloseJournal,
+    /// The answers to `Atlas::leaving`.
+    Stay,
+    Go,
 }
 
 #[derive(Clone, Copy)]
@@ -95,8 +98,8 @@ pub(super) struct Atlas {
     tool: usize,
     card: bool,
     restart: bool,
-    /// Starting over asks twice: the second time it is meant.
-    sure: bool,
+    /// The next departure forgets what happened there.
+    anew: bool,
     journal: bool,
     gallery: bool,
     drag: Option<(Vec2, Vec2, Option<Hit>)>,
@@ -107,6 +110,14 @@ pub(super) struct Atlas {
     list: bool,
     pub(super) save_error: bool,
     failed: Option<bool>,
+    /// Where the map was opened and closes again. `None`: after a trip, when she goes home.
+    from: Option<Screen>,
+    /// Asks before the expedition behind the map is left for a destination, or before any is started over.
+    leaving: Option<(Chapter, bool)>,
+    /// The answer to that question is yes.
+    yes: bool,
+    /// Where she was going when the expedition behind her could not be saved.
+    bound: Option<(Chapter, bool)>,
     /// A revisit where the scene is already resident.
     stamp: Option<(f32, UiAction)>,
 }
@@ -329,6 +340,44 @@ impl Ui {
         self.atlas = Atlas::default();
         self.entered(Screen::Levels);
     }
+    /// Lays the map over the game or its pause menu. Closing it leads back there.
+    /// An expedition behind it stands still, unchanged, until she departs for another place.
+    pub(crate) fn open_map(&mut self) -> bool {
+        if !self.can_open_map() {
+            return false;
+        }
+        // The exhibits at home are closed by then.
+        let from = if self.house.panel.is_some() { Screen::Play } else { self.screen };
+        // It only interrupts: whatever was being said goes on afterwards.
+        let (dialogue, hints) = (std::mem::take(&mut self.dialogue), std::mem::take(&mut self.hints));
+        let card = self.card;
+        self.show_map();
+        (self.dialogue, self.hints, self.card) = (dialogue, hints, card);
+        self.atlas.from = Some(from);
+        true
+    }
+    /// The expedition behind the map has not ended.
+    pub(super) fn map_over_run(&self) -> bool {
+        self.chapter != Chapter::Home && self.atlas.from.is_some()
+    }
+    /// Where she stands while the map is open.
+    fn here(&self) -> Option<Chapter> {
+        self.map_over_run().then_some(self.chapter)
+    }
+    /// Commits the expedition behind the map exactly like a return home, then departs.
+    pub(crate) fn leave_for(&mut self, run: Run, chapter: Chapter, fresh: bool) -> Vec<UiAction> {
+        let mut out = vec![];
+        let anew = self.atlas.anew;
+        let safe = self.return_to_map(run, false);
+        self.atlas.anew = anew;
+        self.settings.passport.focus = destination(chapter).id.into();
+        if safe {
+            self.depart(chapter, fresh, &mut out);
+        } else {
+            self.atlas.bound = Some((chapter, fresh));
+        }
+        out
+    }
     pub(crate) fn failed_flight(&mut self, fresh: bool) {
         self.show_map();
         self.atlas.failed = Some(fresh);
@@ -337,7 +386,7 @@ impl Ui {
     fn pointer_hit(&mut self, layout: &Layout, view: &View) -> Option<Hit> {
         self.atlas.hover = None;
         let book = &mut self.settings.passport;
-        if view.touch.zoom != 0.0 && !self.atlas.journal {
+        if view.touch.zoom != 0.0 && !self.atlas.journal && self.atlas.leaving.is_none() {
             let instant = self.settings.reduced_motion || view.touch.pinching || view.touch.active;
             self.atlas.magnify(book, view.touch.zoom, self.time, instant);
         }
@@ -349,7 +398,9 @@ impl Ui {
             return None;
         };
         let p = pos / paint::layout_scale(view.aspect);
-        let hit = if self.atlas.journal {
+        let hit = if self.atlas.leaving.is_some() {
+            draw::leave_buttons(layout.area).into_iter().find(|(r, _)| r.contains(p)).map(|(_, hit)| hit)
+        } else if self.atlas.journal {
             draw::journal_buttons(layout.area).into_iter().find(|(r, _)| r.contains(p)).map(|(_, hit)| hit)
         } else {
             layout.hit(p, &self.settings)
@@ -367,6 +418,7 @@ impl Ui {
                         && matches!(initial, None | Some(Hit::Pin(_)))
                         && !view.touch.pinching
                         && !self.atlas.journal
+                        && self.atlas.leaving.is_none()
                     {
                         self.atlas.zoom = None;
                         let delta = (p - start) / vec2(layout.map.size().x, layout.area.size().y);
@@ -428,7 +480,8 @@ impl Ui {
             self.atlas.restart = again;
             if again {
                 let chapter = self.settings.passport.origin;
-                self.depart_anew(chapter, out);
+                self.atlas.anew = true;
+                self.depart(chapter, true, out);
                 // Without a save the results stay, and so does the choice.
                 if self.atlas.save_error {
                     return;
@@ -441,6 +494,7 @@ impl Ui {
             }
             return;
         }
+        let mut clicked = false;
         let hit = if self.atlas.save_error || self.atlas.failed.is_some() {
             let click = view.touch.pointer.filter(|(_, d)| *d).map(|(p, _)| p / scale);
             if back || click.is_some_and(|p| draw::error_buttons(layout.area).1.contains(p)) {
@@ -450,9 +504,25 @@ impl Ui {
             } else {
                 None
             }
+        } else if self.atlas.leaving.is_some() {
+            if i.nav.length_squared() > 0.25 {
+                self.atlas.yes = !self.atlas.yes;
+                ev.push(Event::Sfx(Sfx::UiMove, Vec3::ZERO));
+            }
+            match self.pointer_hit(&layout, view) {
+                _ if back => Some(Hit::Stay),
+                None if i.confirm.pressed => Some(if self.atlas.yes { Hit::Go } else { Hit::Stay }),
+                hit => hit,
+            }
+        } else if i.map.pressed {
+            // The same key folds the map, whatever lies open on it.
+            ev.push(Event::Sfx(Sfx::UiBack, Vec3::ZERO));
+            self.leave_map(out);
+            return;
         } else if back {
             Some(Hit::Back)
         } else if let Some(hit) = self.pointer_hit(&layout, view) {
+            clicked = true;
             Some(hit)
         } else if i.page != 0 && !self.atlas.journal {
             let a = &mut self.atlas;
@@ -475,7 +545,6 @@ impl Ui {
                 a.focus(&mut self.settings.passport, next, self.time);
             } else if a.card && i.nav.y != 0.0 && PLACES[n].chapter.is_some_and(|c| self.settings.replayable(c)) {
                 a.restart = !a.restart;
-                a.sure = false;
             } else if a.mode == Focus::Tools {
                 let step = if i.nav.x - i.nav.y > 0.0 { 1 } else { TOOLS.len() - 1 };
                 a.tool = (a.tool + step) % TOOLS.len();
@@ -483,7 +552,7 @@ impl Ui {
                 let next = neighbor(n, i.nav, a.mode == Focus::List);
                 a.focus(&mut self.settings.passport, next, self.time);
                 a.card = false;
-                (a.restart, a.sure) = (false, false);
+                a.restart = false;
             }
             ev.push(Event::Sfx(Sfx::UiMove, Vec3::ZERO));
             None
@@ -501,13 +570,16 @@ impl Ui {
             None
         };
         let Some(hit) = hit else { return };
-        ev.push(Event::Sfx(if matches!(hit, Hit::Back | Hit::CloseJournal) { Sfx::UiBack } else { Sfx::UiAccept }, Vec3::ZERO));
+        ev.push(Event::Sfx(if matches!(hit, Hit::Back | Hit::CloseJournal | Hit::Stay) { Sfx::UiBack } else { Sfx::UiAccept }, Vec3::ZERO));
+        let here = self.here();
         let a = &mut self.atlas;
-        let sure = std::mem::take(&mut a.sure);
+        // Beside the map the card shows all it has: its buttons need no click to open it first.
+        let open = a.card || clicked && !layout.compact;
         match hit {
             // Dismiss without discarding progress. Travel still requires a successful save.
             Hit::Back if a.save_error => {
                 a.save_error = false;
+                a.bound = None;
                 // A failed snapshot must never tear down the level. Back
                 // cancels the return while Retry can still make a safe copy.
                 if self.chapter != Chapter::Home && a.finish.is_none() {
@@ -520,7 +592,6 @@ impl Ui {
             Hit::Back if a.failed.is_some() => a.failed = None,
             Hit::Back if a.gallery => a.gallery = false,
             Hit::Back if a.journal => a.journal = false,
-            Hit::Back if sure => {}
             Hit::Back if a.card => {
                 a.card = false;
                 a.restart = false;
@@ -565,7 +636,17 @@ impl Ui {
                 a.card = true;
                 a.restart = false;
             }
-            Hit::Primary if !a.card => {
+            Hit::Stay => (a.leaving, a.anew) = (None, false),
+            Hit::Go => {
+                if let Some((chapter, fresh)) = a.leaving.take() {
+                    if here.is_some() {
+                        out.push(UiAction::Leave { chapter, fresh });
+                    } else {
+                        self.depart(chapter, fresh, out);
+                    }
+                }
+            }
+            Hit::Primary if !open => {
                 a.mode = Focus::Map;
                 a.card = true;
                 a.list = false;
@@ -580,23 +661,31 @@ impl Ui {
             }
             Hit::Primary | Hit::Restart | Hit::Retry => {
                 let Some(chapter) = PLACES[n].chapter else { return };
-                if hit == Hit::Restart {
-                    if a.card && self.settings.replayable(chapter) {
-                        if sure { self.depart_anew(chapter, out) } else { (a.sure, a.restart) = (true, true) }
-                    }
+                if hit == Hit::Restart && (!open || !self.settings.replayable(chapter)) {
                     return;
                 }
-                let fresh = a.failed.take().unwrap_or(!self.settings.resumable(chapter));
-                self.depart(chapter, fresh, out);
+                if hit == Hit::Restart {
+                    (a.restart, a.anew) = (true, true);
+                }
+                let fresh = a.failed.take().unwrap_or(!self.settings.resumable(chapter) || hit == Hit::Restart);
+                if here == Some(chapter) && !fresh {
+                    // She is already there.
+                    self.save();
+                    self.screen = Screen::Play;
+                    out.push(UiAction::Resume);
+                } else if here.is_some() || a.anew {
+                    (a.leaving, a.yes) = (Some((chapter, fresh)), false);
+                } else {
+                    self.depart(chapter, fresh, out);
+                }
             }
         }
     }
 
-    fn depart_anew(&mut self, chapter: Chapter, out: &mut Vec<UiAction>) {
-        self.settings.start_over(chapter);
-        self.depart(chapter, true, out);
-    }
     fn depart(&mut self, chapter: Chapter, fresh: bool, out: &mut Vec<UiAction>) {
+        if std::mem::take(&mut self.atlas.anew) {
+            self.settings.start_over(chapter);
+        }
         if self.persistent && !self.settings.save() {
             self.atlas.save_error = true;
             return;
@@ -611,20 +700,27 @@ impl Ui {
         }
     }
 
-    /// The atlas lies on the table at home. Closing it puts her back beside it.
+    /// Back to where the map was opened. After a trip that is beside the table at home.
     fn leave_map(&mut self, out: &mut Vec<UiAction>) {
         self.save();
-        if self.chapter == Chapter::Home {
+        if self.atlas.from == Some(Screen::Pause) {
+            self.screen = Screen::Pause;
+            self.entered(Screen::Pause);
+            self.select(Item::Levels);
+        } else if self.chapter == Chapter::Home || self.atlas.from.is_some() {
             self.screen = Screen::Play;
             out.push(UiAction::Resume);
         } else {
             self.start(UiAction::Home, out);
         }
     }
-    /// An expedition was left early, but its save needed a second try.
+    /// An expedition was left early, but its save needed a second try. She goes where she was going.
     fn after_save(&mut self, out: &mut Vec<UiAction>) {
         if self.chapter != Chapter::Home && self.atlas.finish.is_none() {
-            self.leave_map(out);
+            match self.atlas.bound.take() {
+                Some((chapter, fresh)) => self.depart(chapter, fresh, out),
+                None => self.leave_map(out),
+            }
         }
     }
 }

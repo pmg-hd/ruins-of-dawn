@@ -67,15 +67,17 @@ pub enum Action {
     NavRight,
     PrevTab,
     NextTab,
+    /// The expedition map, from the pause menu or straight from the keyboard.
+    Map,
 }
 impl Action {
-    pub const COUNT: usize = Action::NextTab as usize + 1;
+    pub const COUNT: usize = Action::Map as usize + 1;
     pub const ALL: [Action; Action::COUNT] = {
         use Action::*;
         [
             Forward, Backward, Left, Right, Jump, Interact, Grapple, Dodge, Fire, Aim, Melee, Guard, Slide, Sprint, Heal,
             Walk, Crouch, Lamp, FirstWeapon, SecondWeapon, SwapWeapon, Pause, Confirm, Back, NavUp, NavDown, NavLeft, NavRight, PrevTab,
-            NextTab,
+            NextTab, Map,
         ]
     };
     fn is_direction(self) -> bool {
@@ -162,6 +164,7 @@ impl Default for Bindings {
             (PrevTab, K::PageUp),
             (NextTab, K::PageDown),
             (NextTab, K::Tab),
+            (Map, K::M),
         ];
         let pad = [
             (Jump, B::South),
@@ -186,6 +189,8 @@ impl Default for Bindings {
             (NavRight, B::DPadRight),
             (PrevTab, B::LeftShoulder),
             (NextTab, B::RightShoulder),
+            // The lamp uses it while playing.
+            (Map, B::Back),
         ];
         let mut all = vec![
             (Fire, Source::Mouse(M::Left)),
@@ -616,6 +621,8 @@ impl InputState {
         let on = |a: Action| if at(a).held { 1.0 } else { 0.0 };
         let mut i = Input {
             pause: at(Action::Pause),
+            // On a gamepad only a menu leaves that button free.
+            map: if gameplay && self.device != Device::KeyboardMouse { Btn::default() } else { at(Action::Map) },
             device: self.device,
             ..Default::default()
         };
@@ -1482,6 +1489,29 @@ pub mod tests {
                 .any(|s| s == Source::Key(Scancode::Space)),
             "menus keep their keys"
         );
+    }
+
+    #[test]
+    fn the_map_has_a_key_everywhere_and_a_pad_button_in_menus() {
+        let mut s = InputState::new(None);
+        s.poll(DT, true);
+        feed(&mut s, [key(Scancode::M, true)]);
+        assert!(s.poll(DT, true).map.pressed);
+        // Still held when the map has opened, so it does not close at once.
+        assert!(!s.poll(DT, false).map.pressed);
+        feed(&mut s, [key(Scancode::M, false)]);
+        s.poll(DT, false);
+        feed(&mut s, [key(Scancode::M, true)]);
+        assert!(s.poll(DT, false).map.pressed);
+
+        let mut s = InputState::new(None);
+        s.poll(DT, true);
+        feed(&mut s, [pad(Button::Back)]);
+        let i = s.poll(DT, true);
+        assert!(i.lamp.pressed && !i.map.pressed);
+        let mut s = InputState::new(None);
+        feed(&mut s, [pad(Button::Back)]);
+        assert!(s.poll(DT, false).map.pressed);
     }
 
     #[test]

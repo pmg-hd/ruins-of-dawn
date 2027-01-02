@@ -47,6 +47,7 @@ impl Icon {
         ("pause", Icon::Do(Action::Pause)),
         ("confirm", Icon::Do(Action::Confirm)),
         ("back", Icon::Do(Action::Back)),
+        ("map", Icon::Do(Action::Map)),
     ];
     pub fn from_name(name: &str) -> Option<Icon> {
         Self::NAMES
