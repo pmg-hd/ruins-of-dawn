@@ -7,6 +7,7 @@ tour wardrobe wardrobe
 tour gallery atrium exhibits
 tour yard paint
 tour lounger lounge
+tour bed nap
 
 part wardrobe
 wait 346
@@ -110,6 +111,7 @@ jump -26.83 5.12
 go -26.83 0
 shot lap_end
 home stage 14
+home led
 home record
 home found 1
 
@@ -619,4 +621,54 @@ wait 420 @320=h_sky
 wait 600 @400=i_rest
 wait 420 @60=j_stretch
 use 300 @60=k_up
+home ground 1
+
+part nap
+wait 346
+go -4.6 -2.9
+go -4.6 3.6
+go -3.55 7.2
+go -3.75 8.1
+shot bed
+use 90 @60=a_walk
+wait 40 @20=b_sit
+wait 45 @20=b_swing
+wait 70 @25=b_settle
+wait 65 @45=c_back
+home abed 1
+wait 195 @150=d_first
+wait 90 @45=d_second
+wait 315 @45=d_third
+wait 110 @60=e_first
+wait 120 @50=e_second
+wait 370 @70=e_third
+use 50 @30=f_lean
+wait 40 @20=f_side
+wait 50 @20=f_prone
+wait 40 @30=g_front
+home abed 2
+wait 240 @180=h_first
+wait 160 @60=h_second
+wait 200 @100=h_third
+wait 300 @100=h_fourth
+use 102 @40=i_round
+wait 68 @63=i_back
+home abed 1
+wait 4 crouch
+wait 105 @60=j_reach
+wait 85 @45=j_hug
+wait 110 @40=j_dusk
+wait 200 @60=k_asleep
+wait 200 @140=k_wake
+wait 90 @60=l_yawn
+wait 165 @30=l_stretch
+wait 145 @135=l_morning
+home naps 1
+home rested 1
+home abed 1
+wait 30 jump
+wait 60 @30=m_sit
+wait 60 @30=m_swing
+wait 100 @30=m_stand
+home abed 0
 home ground 1

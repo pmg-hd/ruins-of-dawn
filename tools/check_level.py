@@ -134,6 +134,7 @@ def review_build(level, full, run, exe):
             play("stones", TOUR="stones", ALBUM="empty", PLAY_LANG="en", STRIPS="steps")
             play("yard", TOUR="yard", ALBUM="mixed", PLAY_LANG="es-AR")
             play("lounger", TOUR="lounger", ALBUM="full", PLAY_LANG="es-419")
+            play("bed", TOUR="bed", ALBUM="full", PLAY_LANG="es-AR")
         print(f'Open {gallery(run, sheet=chapter)} to compare the visits', flush=True)
         if full:
             test("gaps", "level::gaps", ignored=False)

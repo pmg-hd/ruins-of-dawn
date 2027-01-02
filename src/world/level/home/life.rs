@@ -1,6 +1,9 @@
 //! Everything that moves in a visit has one pose for the camera and for collision.
 use super::*;
-use crate::world::physics::{ColId, Physics};
+use crate::{
+    player::Resting,
+    world::physics::{ColId, Physics},
+};
 
 #[derive(Default)]
 pub(crate) struct House {
@@ -10,6 +13,8 @@ pub(crate) struct House {
     pub(super) targets: [Option<usize>; 5],
     pub(super) kit: yard::Kit,
     pub(super) plumage: swallow::Plumage,
+    /// The middle of her bed, and where its foot points.
+    pub bed: Option<(Vec3, f32)>,
 }
 
 pub(super) enum Motion {
@@ -28,6 +33,7 @@ pub(super) enum Motion {
     Socket(usize, u8),
     Sun(usize, u8),
     Orrery(f32),
+    Bedside(bed::Thing),
 }
 
 #[derive(Default)]
@@ -52,6 +58,11 @@ pub(crate) struct Visit {
     pub drill: yard::Drill,
     /// Seconds until the next thought on a lounger.
     pub muse: f32,
+    /// What she does on the bed, and what she holds meanwhile.
+    pub rest: Option<Resting>,
+    pub keepers: bed::Keepers,
+    /// How often she has slept since she came home: the sun has moved on by then.
+    pub hour: u32,
 }
 pub(crate) const PANEL: Vec3 = vec3(19.616, 1.72, -2.5);
 pub(crate) const BAG: Vec3 = vec3(6.7, 3.773, -16.);
@@ -78,7 +89,22 @@ impl Visit {
         for t in &mut self.down {
             *t = (*t - dt).max(0.);
         }
+        self.keepers.tick(dt, self.rest.as_ref());
         h.rigs(self, ph, cols);
+    }
+    /// The light outside by the hour: an afternoon, a golden evening, the next morning.
+    pub(crate) fn daylight(&self, mut e: Environment) -> Environment {
+        let (dir, sun, top, horizon) = match self.hour % 3 {
+            0 => return e,
+            1 => (vec3(0.66, -0.46, -0.43), vec3(1.06, 0.76, 0.56), vec3(0.88, 0.86, 0.94), vec3(1.05, 0.86, 0.72)),
+            _ => (vec3(-0.30, -0.56, 0.66), vec3(0.94, 1.0, 1.09), vec3(1.05, 1.06, 1.03), vec3(0.95, 1.02, 1.09)),
+        };
+        e.sun_dir = dir.normalize() * e.sun_dir.length();
+        e.sun_color *= sun;
+        e.sky_top *= top;
+        e.sky_horizon *= horizon;
+        e.fog_color *= horizon;
+        e
     }
     fn bag_rotation(&self) -> Quat {
         Quat::from_rotation_arc(-Y, (-Y + self.struck).normalize())
@@ -203,6 +229,11 @@ impl House {
                     (at + X * dx, q)
                 }
                 Orrery(s) => (at, Quat::from_rotation_y(s * t)),
+                Bedside(thing) => {
+                    let (Some((_, yaw)), Some((p, r))) = (self.bed, v.keepers.pose(thing)) else { continue };
+                    let turn = Quat::from_rotation_y(yaw);
+                    (at + turn * p, turn * r)
+                }
                 _ => continue,
             };
             show(id, p, r);

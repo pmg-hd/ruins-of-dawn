@@ -14,6 +14,13 @@ pub(crate) struct Album {
     pub paint_ticks: Option<u32>,
     /// How many of her thoughts on the lounger she has had.
     pub mused: u16,
+    /// The same in bed. And she has slept since her last expedition: the next one starts with one more medkit.
+    pub dozed: u16,
+    pub rested: bool,
+    /// What she says next when she has woken up.
+    dreams: u16,
+    #[serde(skip)]
+    woke: bool,
     pub targets: u8,
     pub punches: u16,
     /// A suspended visit always resumes at the dry table.
@@ -89,13 +96,13 @@ impl Settings {
 // The notebook shares the pause menu's keyboard, gamepad and touch focus.
 use super::{
     Screen, UiAction, View,
-    icons::IconSet,
+    icons::{Icon, IconSet},
     menu::{Item, Row},
     paint::{Painter, Rect},
     text::{Align, Paragraph, display, sans},
     theme::{self, AETHER, GOLD, IVORY, MIST, NIGHT},
 };
-use crate::{i18n::t, types::*};
+use crate::{i18n::t, input::Action, types::*};
 use std::f32::consts::PI;
 
 const NOTES: [(&str, &str); 4] = [
@@ -165,6 +172,9 @@ pub(crate) struct Overlay {
     /// Time, dummies down and splashes on her.
     pub paint: Option<(u32, u8, u8)>,
     pub stains: Vec<Stain>,
+    /// Darkness while she sleeps, 0..1, and whether she would turn over or go to sleep.
+    pub night: f32,
+    pub abed: bool,
 }
 
 fn paper(w: f32, h: f32) -> Rect {
@@ -265,6 +275,51 @@ impl Ui {
         key
     }
 
+    /// She has slept until she woke up by herself.
+    pub(crate) fn slept(&mut self) {
+        let home = &mut self.settings.home;
+        let first = !home.rested;
+        (home.rested, home.woke) = (true, true);
+        self.save();
+        if first {
+            self.house.note = Some(("home.rested", 5.));
+        }
+    }
+    /// True once after a good sleep.
+    pub(crate) fn spend_rest(&mut self) -> bool {
+        std::mem::take(&mut self.settings.home.rested)
+    }
+    /// In bed she thinks of the house, of her fox, and of what she has brought home.
+    pub(crate) fn next_bedtime_thought(&mut self) -> &'static str {
+        const DREAMS: [&str; 4] = ["say.bed_wake0", "say.bed_wake1", "say.bed_wake2", "say.bed_wake3"];
+        let s = &self.settings;
+        let finds = Chapter::ALL.into_iter().filter(|c| s.has_relic(*c)).count();
+        let mut all = vec!["say.bed_pillow", "say.bed_fox", "say.bed_ceiling", "say.bed_book"];
+        if finds > 1 {
+            all.extend(["say.bed_finds", "say.bed_quilt"])
+        }
+        all.extend(["say.bed_mill", "say.bed_stairs"]);
+        if s.has_relic(Chapter::Harbour) {
+            all.push("say.bed_sea")
+        }
+        all.extend(["say.bed_mother", "say.bed_tidy"]);
+        if s.home.flight_ticks.is_some() {
+            all.push("say.bed_swallow")
+        }
+        if finds == Chapter::ALL.len() {
+            all.push("say.bed_all")
+        }
+        all.push("say.bed_five");
+        let home = &mut self.settings.home;
+        // Saved along with whatever is saved next.
+        if std::mem::take(&mut home.woke) {
+            home.dreams = home.dreams.wrapping_add(1);
+            return DREAMS[(home.dreams as usize + 3) % DREAMS.len()];
+        }
+        home.dozed = home.dozed.wrapping_add(1);
+        all[(home.dozed as usize + all.len() - 1) % all.len()]
+    }
+
     pub(crate) fn visit_panel(&mut self, panel: Panel) {
         self.house.panel = Some(panel);
         self.house.turn = 0;
@@ -363,6 +418,17 @@ impl Ui {
                 .fists
                 .map(|n| format!("{}   ·   {}", t("home.gloves"), n))
         };
+        if self.house.abed && !icons.minimal {
+            // Below the button that turns her over.
+            let (at, side) = if icons.device == Device::Touch {
+                (view.touch.layout.prompt_corner(p.w) - vec2(0., 168.), Align::Right)
+            } else {
+                (vec2(p.w * 0.5 + 132., p.h * 0.5 + 96.), Align::Left)
+            };
+            for (k, (action, key)) in [(Action::Crouch, "home.sleep"), (Action::Jump, "home.getup")].into_iter().enumerate() {
+                super::hud::pill(p, Some((icons, Icon::Do(action))), t(key), (at + Vec2::Y * (56. * k as f32), side), (380., 48.));
+            }
+        }
         // A lesson goes above them.
         let down = if self.hints.showing() { 104. } else { 0. };
         for (label, y) in [
