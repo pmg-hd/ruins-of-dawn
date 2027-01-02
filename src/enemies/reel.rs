@@ -2,6 +2,7 @@
 //! how much it hurts, this is how it looks and where it ends up.
 use super::{
     Field, Tokens,
+    drag::Drag,
     guardian::{Guardian, Mode},
     hazards::Hazards,
     raiders::person,
@@ -35,6 +36,8 @@ pub struct Reel {
     /// Sent flying by her: whom it has run into already.
     thrown: bool,
     met: Vec<u32>,
+    /// Her hook has pulled it off its feet.
+    pub(super) drag: Option<Drag>,
 }
 
 /// Small enough to be thrown about. The others only lose their balance.
@@ -43,12 +46,27 @@ pub(super) fn light(kind: SpawnKind) -> bool {
 }
 
 impl Reel {
+    /// On the rope to her, `dir` being the way there.
+    pub(super) fn pulled(drag: Drag, dir: Vec3, floor: f32) -> Self {
+        Self { span: drag.span(), dir, peak: floor, thrown: true, drag: Some(drag), ..Default::default() }
+    }
+    /// Back on the floor, and nobody is knocked over by it any more.
+    pub(super) fn land(&mut self) {
+        (self.air, self.thrown) = (false, false);
+    }
+    pub(super) fn way(&self) -> Vec3 {
+        self.dir
+    }
+    /// Nothing holds it up any more.
+    pub(super) fn drop_from(&mut self, height: f32) {
+        (self.air, self.rise, self.peak) = (true, 0.0, height);
+    }
     pub fn span(&self) -> f32 {
-        if self.how.is_some() { self.span } else { 1.0 }
+        if self.flat_out() { self.span } else { 1.0 }
     }
     /// Thrown about rather than shaken.
     pub fn flat_out(&self) -> bool {
-        self.how.is_some()
+        self.how.is_some() || self.drag.is_some()
     }
     pub fn airborne(&self) -> bool {
         self.air
@@ -59,8 +77,9 @@ impl Reel {
     }
     /// Turn of the whole body about its middle in world space, and how much of its height it loses.
     fn turn(&self, t: f32) -> (Quat, f32) {
-        let Some(how) = self.how.filter(|_| t < self.span) else { return (Quat::IDENTITY, 0.0) };
         let over = |a: f32| Quat::from_axis_angle(Vec3::Y.cross(self.dir).normalize_or(Vec3::X), a);
+        if let Some(d) = self.drag { return (over(d.lean(t)), 0.0) }
+        let Some(how) = self.how.filter(|_| t < self.span) else { return (Quat::IDENTITY, 0.0) };
         let pulse = smooth(t / 0.08) * (1.0 - smooth((t - 0.10) / (self.span - 0.10)));
         match how {
             Strike::Head => (over(0.46 * pulse), 0.0),
@@ -120,7 +139,7 @@ impl Guardian {
         };
         self.push(dir * speed);
         let (rise, air) = (up, up > 0.0);
-        self.reel = Reel { how: Some(how), span, dir, air, rise, peak: self.pos.y, thrown: matches!(how, Strike::Shove | Strike::Launch | Strike::Break), met: vec![] };
+        self.reel = Reel { how: Some(how), span, dir, air, rise, peak: self.pos.y, thrown: matches!(how, Strike::Shove | Strike::Launch | Strike::Break), ..Default::default() };
         if span > 1.0 { f.burst(Burst::Dust, self.pos, Vec3::Y) }
     }
     /// It is on its feet again.

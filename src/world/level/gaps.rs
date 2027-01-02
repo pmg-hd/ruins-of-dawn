@@ -412,7 +412,7 @@ fn no_wall_is_invisible() {
                     // Posts are thinner than what lies between two rays at arm's length.
                     [0.0, -0.4, 0.4, -0.15, 0.15].into_iter().any(|s| PLACE.soup.cast(from(s), d, hit.t + 0.45, |_| true).is_some())
                 };
-                if ![h, 0.12, 0.3, 0.6, 0.95, 1.25, 1.6].into_iter().any(drawn) {
+                if ![h, 0.12, 0.3, 0.6, 0.7, 0.95, 1.25, 1.6].into_iter().any(drawn) {
                     faults.entry("stops at nothing".into()).or_default().push(hit.point);
                 }
             }

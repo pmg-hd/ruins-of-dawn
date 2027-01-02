@@ -38,13 +38,15 @@ impl Skill {
 }
 
 /// With nothing but fists, feet and the guard: one chain after the other, each at whoever stands closest.
-/// Whoever is sloppy misses every other warning.
-pub(crate) fn brawl(g: &Game, tick: usize, sloppy: bool) -> Option<Orders> {
+/// Whoever is sloppy misses every other warning. With `hook` it also pulls somebody over whenever that is offered.
+pub(crate) fn brawl(g: &Game, tick: usize, sloppy: bool, hook: bool) -> Option<Orders> {
     /// S is a shot in the middle of it.
     const CHAINS: [&str; 10] = ["PPPP", "KKP", "PPSK", "PPPK", "PPK", "KPK", "PKP", "KKK", "PKK", "KPPK"];
     let p = &g.player;
     let cost = |k: &&crate::enemies::guardian::Guardian| flat(k.pos - p.pos).length() + if k.down() { 2.5 } else { 0.0 };
-    let foe = g.enemies.guardians.iter().filter(|k| k.hunting() && k.exposed() && (k.pos.y - p.pos.y).abs() < 1.5).filter(|k| flat(k.pos - p.pos).length() < 9.0)
+    let all = || g.enemies.guardians.iter().filter(|k| k.hunting() && k.exposed() && (k.pos.y - p.pos.y).abs() < 1.5);
+    // The others come by themselves, but whoever shoots has to be fetched.
+    let foe = all().filter(|k| flat(k.pos - p.pos).length() < 9.0 || all().all(|o| matches!(o.kind, SpawnKind::Archer | SpawnKind::Gunner)))
         .min_by(|a, b| cost(a).total_cmp(&cost(b)))?;
     let to = flat(foe.pos - p.pos);
     let mut o = Orders { sight: Some(foe.center()), wish: to.normalize_or_zero(), ..Default::default() };
@@ -52,7 +54,8 @@ pub(crate) fn brawl(g: &Game, tick: usize, sloppy: bool) -> Option<Orders> {
     let beat = tick / 13;
     let press = tick.is_multiple_of(13) && !o.guard && to.length() < 6.0;
     let all: Vec<u8> = CHAINS.iter().flat_map(|c| c.bytes()).collect();
-    let (key, both) = (all[beat % all.len()], g.combat.finisher());
+    o.grapple = hook && tick.is_multiple_of(13) && !o.guard && g.combat.prey().is_some();
+    let (key, both, press) = (all[beat % all.len()], g.combat.finisher(), press && !o.grapple);
     (o.melee, o.kick) = (press && (key == b'P' || both), press && (key == b'K' || both));
     o.close = press && key == b'S' && !both && g.player.state == crate::types::MoveState::Melee;
     Some(o)
