@@ -244,7 +244,7 @@ fn nothing_leaves_its_collider() {
     }
     println!("{coarse} -> {finer} triangles; {wrung} twisted tubes, {decks} to stand on, up to {:.3} m off: {}", farthest.0, farthest.1);
     let mut kinds: Vec<_> = kinds.into_iter().collect();
-    kinds.sort_by_key(|(_, k)| std::cmp::Reverse(k[2] - k[1]));
+    kinds.sort_by_key(|(_, k)| std::cmp::Reverse(k[2] as i64 - k[1] as i64));
     kinds.iter().take(25).for_each(|(name, [n, a, b])| println!("{name}: {n} pieces, {a} -> {b}"));
     assert!(finer > coarse && failed == 0, "{failed} pieces left their place");
 }
