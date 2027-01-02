@@ -98,7 +98,7 @@ fn bays() -> Vec<Bay> {
 
 #[cfg(test)]
 pub(in crate::world::level) fn openings() -> Vec<(Vec3, Vec3)> {
-    let mut holes: Vec<_> = bays()
+    bays()
         .into_iter()
         .map(|w| {
             let height = (w.spring + w.radius - w.sill) * 0.5;
@@ -109,9 +109,7 @@ pub(in crate::world::level) fn openings() -> Vec<(Vec3, Vec3)> {
                     + w.normal.cross(Y).abs() * (w.radius + 0.028),
             )
         })
-        .collect();
-    holes.push((vec3(20., 1.723, -2.5), vec3(0.61, 1.735, 1.599)));
-    holes
+        .collect()
 }
 
 fn roof(b: &mut Builder, p: Vec3, n: Vec3, r: f32, len: f32, rise: f32) {

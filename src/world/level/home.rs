@@ -32,6 +32,7 @@ mod range;
 pub(crate) use gym::{GATES, NESTS, STAGES, START};
 mod life;
 mod river;
+pub(super) mod vault;
 use life::*;
 pub(crate) use life::{BAG, House, PANEL, RANGE, Visit};
 const X: Vec3 = Vec3::X;
@@ -66,13 +67,27 @@ pub(super) const INTERIORS: &[[f32; 6]] = &[
     [-7.6, 0., -9.6, 7.6, 8.4, 9.6],
     [-21.6, 0., -6.6, -8.4, 5.4, 6.6],
     [8.4, 0., -6.6, 19.6, 5.4, 6.6],
+    [-2.2, -9.2, -6.6, 19.2, -2., 9.2],
+    [26.4, -3.9, -4.1, 29.2, -1.2, 2.8],
 ];
 
 pub(super) fn rooms<'a>(room: impl Fn(bool, Vec3, Vec3) -> Room<'a>) -> Vec<Room<'a>> {
+    let [shaft, deep] = vault::SHELL;
+    let cellar = |[lo, hi]: [Vec3; 2], air: Vec3| Room {
+        lo,
+        hi,
+        inner: true,
+        sky: air,
+        ends: [air; 2],
+        air: [air, air * 0.3],
+        ..room(true, lo, hi)
+    };
     vec![
         room(true, vec3(-8., -1., -10.), vec3(8., 10., 10.)),
         room(true, vec3(-22., -1., -7.), vec3(-8., 6., 7.)),
         room(true, vec3(8., -1., -7.), vec3(20., 6., 7.)),
+        cellar(shaft, vec3(0.51, 0.45, 0.41)),
+        cellar(deep, vec3(0.47, 0.64, 0.68)),
     ]
 }
 
@@ -84,7 +99,7 @@ pub(super) fn environment(p: Vec3) -> Environment {
         .min(5.8 - p.y);
     let inside = (0.5 + 0.29 * main.max(wings)).clamp(0., 1.);
     let k = inside * inside * (3. - 2. * inside);
-    Environment {
+    let day = Environment {
         chapter: crate::chapter::Chapter::Home,
         sun_dir: vec3(-0.57, -0.72, -0.39),
         sun_color: vec3(1.14, 0.966, 0.734) * (1. - 0.29 * k),
@@ -94,7 +109,16 @@ pub(super) fn environment(p: Vec3) -> Environment {
         fog_color: vec3(0.72, 0.795, 0.86),
         fog_density: 0.0062 - 0.0043 * k,
         indoor: k * 0.78,
-    }
+    };
+    let cistern = Environment {
+        sun_color: vec3(0.05, 0.05, 0.05),
+        ambient: vec3(0.41, 0.52, 0.58),
+        fog_color: vec3(0.05, 0.17, 0.21),
+        fog_density: 0.011,
+        indoor: 0.88,
+        ..day
+    };
+    super::sky::blend(&day, &cistern, vault::below(p))
 }
 
 pub(super) fn build(b: &mut Builder) {
@@ -106,6 +130,7 @@ pub(super) fn build(b: &mut Builder) {
     curios::build(b, &mut home);
     gallery::build(b, &mut home);
     library::build(b, &mut home);
+    vault::build(b);
     waters::build(b, &mut home);
     gym::build(b, &mut home);
     arbour::yard(b);

@@ -134,7 +134,8 @@ pub fn gale(chapter: Chapter, p: Vec3, time: f32, wind: Vec3, flags: &BTreeSet<F
 
 /// Nobody gets below this height unless something is wrong with the ground. Follows the lowest floor of each section.
 pub fn kill_height(chapter: Chapter, p: Vec3) -> f32 {
-    if matches!(chapter, Chapter::Canopy | Chapter::Pass | Chapter::Home) { return -12.; }
+    if matches!(chapter, Chapter::Canopy | Chapter::Pass) { return -12.; }
+    if chapter == Chapter::Home { return -15.; }
     if chapter == Chapter::Roots { return -26.; }
     if chapter == Chapter::Mine { return -12.; }
     if chapter == Chapter::Keep { return -12.; }

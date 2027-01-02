@@ -310,6 +310,9 @@ impl World {
             if shut.is_some_and(|r| (center.clamp(r.lo, r.hi) - center).length() > radius) {
                 return false;
             }
+            if self.level.chapter == Chapter::Home && super::home::vault::hides(a, eye) {
+                return false;
+            }
             let outdoors = matches!(a, Area::Cliffs | Area::Clearing | Area::Vista) && self.level.chapter == Chapter::Prologue;
             a.shows_from(eye) || outdoors && door.as_ref().is_some_and(|d| d.sees(center, radius))
         };

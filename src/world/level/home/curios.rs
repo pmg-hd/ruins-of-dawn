@@ -175,25 +175,6 @@ fn tiny(k: usize) -> Model {
 
 pub(super) fn build(b: &mut Builder, h: &mut House) {
     let p = vec3(5.838, 0., 9.292);
-    let bench = vec3(23.657, 0., -3.685);
-    block(
-        b,
-        Mat::Wood,
-        bench + Y * 0.614,
-        vec3(1.454, 0.097, 0.501),
-        NUT,
-    );
-    for d in [-1., 1.] {
-        let end = bench + X * (1.146 * d);
-        block(
-            b,
-            Mat::Wood,
-            end + Y * 0.287,
-            vec3(0.105, 0.288, 0.431),
-            SEA,
-        );
-        stud(b, end + Z * 0.441 + Y * 0.386, Z, 0.052)
-    }
     block(b, Mat::Wood, p + Y * 0.568, vec3(1.874, 0.597, 0.337), PINE);
     block(
         b,
