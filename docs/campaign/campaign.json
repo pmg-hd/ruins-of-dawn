@@ -4202,7 +4202,7 @@
         "tags": [
           "Fauna"
         ],
-        "brief": "Follow the iron pipes from the slip to the broken dyke. The black tideway below it still has its service ladder. Look for the return cable above the boathouse."
+        "brief": "The pipe stairs and the blowhole behind the skiff reach different sides of the archer’s post. The two openings in the roof lie diagonally across a deep pool. Look through the water between the steps and the salt teeth for the glow of the second lens."
       },
       "B": {
         "name": "The caldera balcony",
@@ -4268,7 +4268,7 @@
         "tags": [
           "CP"
         ],
-        "brief": "Divert the seawater before touching the inland shutter. The cisterns have different capacities on this side. Equalize their head before closing the last valve."
+        "brief": "Follow the seawater out to the cut in the cliff. The first pan lifts a crossing above the cold pipes. The carriage there must change direction at the gold ring before it can open the lower return stair. The three hand valves can still level the condenser from this side."
       },
       "H": {
         "name": "The lens house",
@@ -4290,7 +4290,7 @@
       },
       "K": {
         "name": "The salt pans",
-        "brief": "The large tank has eight measures. The other two can hold five and three. Run a hose until a tank fills or empties. Divide the brine between the two brass collars.",
+        "brief": "The sentry patrols the gap between the drying racks. Tall grass runs along the rim behind the pans. The brass collars record equal shares of eight measures, with the small jug empty. Each hose stops at an empty vessel or a full one.",
         "tags": [
           "Grass",
           "Fauna",
@@ -4384,7 +4384,7 @@
       "OH": "car"
     },
     "route": "A → J → B → K → C → L → D → M → E → B → N → F → G → O → H",
-    "solution": "Copy the flame on the test furnace. Divide the brine into two equal measures and open the head tank. Balance the hammer and free the rib. Complete the guide and fit the rib. Cast three bridges. Restore the second screen, cross the steam field, divert the sea, level the tanks and close the inland shutter. Move the three brake discs onto the marked spindle. Secure the lens in the carriage and ride the cable home.",
+    "solution": "Copy the flame on the test furnace. Divide the brine into two equal measures and open the head tank. Balance the hammer and free the rib. Complete the guide and fit the rib. Cast three bridges. Restore the second screen, cross the steam field, divert the sea and level the tanks using either the two clifftop weights or the three hoses. Close the inland shutter. Move the three brake discs onto the marked spindle. Secure the lens in the carriage and ride the cable home.",
     "secrets": [
       {
         "id": "rod.08.sun.1",
@@ -4403,7 +4403,7 @@
       "alternate": "Releasing the rib disturbs the beetles under the empty rack.",
       "cue": "A pair of flat shells rises from the iron flakes."
     },
-    "test": "Do the machinery first, then the tanks. Try a short pour, a bad fork and a premature closure. Save with one plate down and leave the lens on the summit before the last flight.",
+    "test": "Surface at both ends of the blowhole, then approach the archer from the west. Pass the salt guard while it is awake. Reload after one weight, change grip at the bend and walk back along the low span. Repeat with only the hand valves. Try a bad fork, a short pour and a premature closure.",
     "final_relic": {
       "proposal": "Black glass lens",
       "room": "H",
@@ -4488,7 +4488,7 @@
     "landform": "A fractured volcanic island. Vertical pipes are drilled into sea stacks at the south wall. Ash terraces descend from the high lip toward a breached crater.",
     "planting": "Wind-stunted trees, agaves and bright succulents collect in the grooves of the basalt. The lower cistern has a hanging fringe of kelp.",
     "wildlife": "Spiders in the pans and dark-shelled beetles under the rack. The forge guards wear slag armour.",
-    "memoryTest": "At the far spout, point back to the three beds, the intake, the hammer and the way home.",
+    "memoryTest": "Point back from the die to the three beds, the intake and the hammer. From the top of the cold ladder, predict which bridge brings the crew home.",
     "secondaryEncounter": {
       "room": "K",
       "brief": "A skitter drops into the salt pans. Sentinels patrol the wide landings outside the workings."
@@ -4577,15 +4577,27 @@
     },
     "routeChoices": [
       {
+        "segment": "The tide door",
+        "brief": "Follow the pipes under the iron gate or swim beneath the teeth from the mooring and climb out behind the arch. Both approaches meet at the broken dyke."
+      },
+      {
         "segment": "Two trades",
         "brief": "Either reach the mill first by rope or follow the seaward path into the salt pans. The die waits for both jobs."
       },
       {
+        "segment": "Drying racks",
+        "brief": "The open salt street leaves room to fight. From the outer pier, grass, stacked pans and the turned end of the rack conceal a quieter approach to the same taps."
+      },
+      {
         "segment": "Two returns",
         "brief": "Climb to the yard through the tank chimney, or go back through the water. Once the guide is connected, the switch house has its own way down to the mill."
+      },
+      {
+        "segment": "Two pressures",
+        "brief": "Across the inlet a blue line rises to an overhead landing. The amber line descends to a second bridge. Both loads together equalise the tanks, even after a partial manual transfer."
       }
     ],
-    "blindTest": "Log the first prediction at each screen, the number of pours and what the player understood after a bad casting. Track time spent in discovery separately from transit and recovery.",
+    "blindTest": "Ask which glint under the jetty looked like daylight. Log the first prediction at each screen, the first grip on the second carriage and the number of pours. Separate discovery, transit and recovery in the timing notes.",
     "consequence": "The view from the first balcony changes one cast at a time. The second baffle gives the cooled plates a purpose. The last cable journey ends above the first jetty.",
     "survey": {
       "source": "checkpoints",
@@ -4618,11 +4630,27 @@
         "chimney",
         "blue",
         "basin",
-        "head"
+        "head",
+        "inletdrive",
+        "cold",
+        "haul",
+        "cooler",
+        "bridges",
+        "crosscut",
+        "carriage",
+        "hot",
+        "feed",
+        "hotreturn",
+        "settled"
       ],
       "turns": [
         "jetty",
-        "pipes",
+        "mooring",
+        "mouth",
+        "prisms",
+        "fan",
+        "well",
+        "flank",
         "ashguard",
         "breach",
         "veil",
@@ -4734,6 +4762,8 @@
           "bellroad",
           "gutter",
           "fringe",
+          "rushes",
+          "racks",
           "inside",
           "turnback",
           "undercut",

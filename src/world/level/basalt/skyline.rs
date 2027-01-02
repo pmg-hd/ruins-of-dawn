@@ -324,7 +324,9 @@ fn car(b: &mut Builder, w: &mut Molds) {
             tube(
                 b,
                 p - Y * 3.486,
-                beam + side * k * 2.21,
+                // A short knee at the lower station keeps the strut
+                // too steep to walk up into the crosshead.
+                beam + side * k * if s > 0. { 6.07 } else { 2.21 },
                 0.226,
                 Mat::Trim,
                 OXIDE,
