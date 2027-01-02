@@ -1,0 +1,92 @@
+# The Processional Way, the forum and the stair to the archive. Starts on the gate plaza:
+#   ROUTE=docs/campaign/routes/parts/10-street.txt WARP="14:CityGate" cargo test --release bot_roots_voyage -- --ignored --nocapture
+# TOUR=0 goes down the middle and finds both hiding places. TOUR=1 takes the roofs to the archers.
+# With "14:CityGate,WindPath,GardenRoot" two palms are awake, and TOUR=2 also meets the company in the forum.
+tour 0 arrive ground cell down lamp forum ascent
+tour 1 arrive roofs down forum
+tour 2 arrive ground down company ascent back
+
+part arrive
+go 0 -92 sprint
+go 0 -82 sprint
+check CityGate
+
+part ground
+go 0 -76.6
+go 0 -65
+fight 9000 horde StreetWon
+check StreetWon
+
+part roofs
+go -17.6 -79.2
+go -17.6 -77.9
+jump -17.6 -73.8
+landed 27.2
+go -16 -67
+jump -16 -59.6
+landed 23.6
+fight 9000 horde StreetWon
+check StreetWon
+go 0 -58
+
+part cell
+go 2 -60
+mark 20 CityMap2
+go 11 -69.4
+go 12.6 -70.3
+go 18.4 -70.3
+go 17.6 -72.4
+go 17.4 -70.3
+go 12 -70.3
+go 9 -62
+
+part down
+go 0 -51.6
+go 0 -46.6
+go 0 -36.4
+go 0 -34.4
+go 0 -23.2
+
+part lamp
+go -12 -26
+go -16.6 -31.5
+mark 20 CityMap3
+wait 1.5
+go -20 -31.5
+go -23 -31.5
+go -18 -31.5
+go -14 -27.4
+go -6 -23
+
+part forum
+go 13 -11
+go 22.6 -7.6
+go 13 5
+go 16.6 16.8
+go 0 16
+go -16.6 16.8
+go -13 4
+go -21.5 -9
+go -12 3
+go -8 14
+
+part company
+go -9 -12
+fight 9000 horde CityMap1
+go -9 11
+go 0 18
+
+part ascent
+go 0 23.6
+go 0 34.8
+go 0 38.4
+go 0 48.4
+go 0 52
+go 0 61.6
+
+part back
+go 0 50.4
+go 0 36.8
+go 0 24
+go -12 0
+go 0 -19

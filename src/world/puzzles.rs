@@ -187,7 +187,7 @@ impl World {
             self.usables[stock.brake as usize].pos = p + super::level::mine::brake_pos();
         }
         if self.level.wards.is_some() {
-            self.state.city.tick(self.state.time, dt, player, &self.state.flags, ev);
+            self.state.city.tick(self.state.time, dt, player, &mut self.state.flags, ev);
             self.objective = super::level::roots::objective(&self.state.flags, self.state.checkpoint);
         }
         if self.level.molds.is_some() {
@@ -474,8 +474,9 @@ impl World {
     fn run_fights(&mut self, dt: f32, player: Vec3, alive: usize, ev: &mut Vec<Event>) {
         /// Time for a wave to appear before counting the survivors.
         const WARM_UP: f32 = 1.5;
-        for (e, f) in self.level.encounters.iter().zip(&mut self.state.fights) {
+        for (k, (e, f)) in self.level.encounters.iter().zip(&mut self.state.fights).enumerate() {
             match f {
+                Fight::Idle if self.level.fight_locks.get(&k).is_some_and(|l| !self.state.flags.contains(l)) => {}
                 Fight::Idle if e.zone.has(player) => {
                     ev.push(Event::Trigger(e.waves[0]));
                     self.state.flags.extend(e.seals);
