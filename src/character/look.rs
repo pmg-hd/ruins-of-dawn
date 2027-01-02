@@ -23,17 +23,17 @@ fn look(part: &str) -> Look {
     let line = Material { shading: Shading::Eye, alpha: Alpha::Blend, double_sided: true, ..m.clone() };
     let cloth = Material { shading: Shading::Outfit, shade: vec3(0.89, 0.71, 0.67), outline: LINE, outline_color: UMBER, ..m.clone() };
     let (texture, material) = match part {
-        "skin" => ("skin", Material { outline_color: vec3(0.36, 0.16, 0.18), ..cloth }),
+        "skin" => ("skin", Material { outline_color: vec3(0.21, 0.09, 0.08), ..cloth }),
         // Small folds in the armpits turn inside out as she aims. Her skin shows there, not the line behind it.
         "outfit" => ("outfit", Material { double_sided: true, ..cloth }),
-        "face" => ("face", Material { shading: Shading::Face, shade: vec3(0.94, 0.77, 0.76), outline: LINE, outline_color: vec3(0.45, 0.2, 0.24), ..m }),
+        "face" => ("face", Material { shading: Shading::Face, shade: vec3(0.94, 0.77, 0.76), outline: LINE, outline_color: vec3(0.21, 0.09, 0.08), ..m }),
         "mouth" => ("mouth", eye),
         "eye_white" => ("eye_white", eye),
         "iris" => ("iris", Material { alpha: Alpha::Cutout, ..eye }),
         "eye_light" => ("eye_light", Material { emissive: Vec3::splat(0.4), ..line }),
         "eyeline" => ("eyeline", line),
         "lash" => ("lash", line),
-        "brow" => ("brow", line),
+        "brow" => ("brow", Material { through_hair: true, ..line }),
         "hair" => ("hair", Material { double_sided: true, outline: LINE, ..hair }),
         "elastic" => return Look {
             texture: None, map: None,
@@ -41,6 +41,7 @@ fn look(part: &str) -> Look {
         },
         "gear" => ("gear", cloth),
         // Separate clothes. Their sheets arrive with the outfit, see `Wardrobe::change`.
+        "choker" => ("wear/choker", cloth),
         "garment" => (NOTHING, Material { double_sided: true, ..cloth }),
         _ => return Look { texture: None, map: None, material: cloth },
     };

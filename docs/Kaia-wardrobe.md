@@ -5,7 +5,7 @@ Use the wardrobe in [Kaia's house](campaign/Kaia-home.md), to the right of the m
 | Choice | Fit | What to look for |
 |---|---|---|
 | Field vest (default) | Open utility vest over a cotton top, with the shorts, belt and boots of the expedition | Armholes during overhead grips and while aiming, collar under the ponytail |
-| Expedition | The model as shipped, and its materials | Baseline for the face, ponytail, compass and weapons |
+| Expedition | The model as shipped, and its materials | Baseline for the face, ponytail and weapons |
 | Trail | Racer top with mesh sides, loose drawstring shorts and trainers | Landing, sole roll, the straps with the arms up and the edge of the shorts |
 | Winter | Field parka with a fur-trimmed hood, belt, goggles, knee pads and lined boots | Turn **Beanie** on to tuck away the ponytail. Check the hem over a raised thigh, the armpits with the arms up, and the wet sleeves |
 | Off duty | Open overshirt with turned cuffs over a tee, jeans and a watch | Wrist bend, toe flexion and the off-hand pistol |
@@ -13,6 +13,8 @@ Use the wardrobe in [Kaia's house](campaign/Kaia-home.md), to the right of the m
 | Reef | The same neoprene as a two-piece: zipped racer top and full briefs | The edge at the legs while sliding and hanging, the armholes while aiming |
 | Training | Zipped jacket with ribbed edges over a short top, and joggers | Boxing, sprinting and sliding |
 | Storm | Two-tone shell, waterproof zips and cargo trousers | Shoulder seams while aiming, wet highlights and silhouettes in foliage |
+
+**Choker** adds a silver compass on a leather strap to any of them. It is off at first and stays on from one outfit to the next. See [the choker](#the-choker).
 
 The choice belongs to player preferences. It stays through travel, retries and loading another save. Playtest sessions keep preferences in memory only. All outfits are available immediately. Clothing has no effect on health, air, detection, weapon access, movement or collision.
 
@@ -26,7 +28,7 @@ The [nine design sheets](../art/kaia/outfits/README.md) include a second view of
 4. Add the variant, key, hands (`Outfit::skin`) and menu order in `src/character/outfit.rs` and its displayed name under `wear.*` in each locale. Existing preferences use stable names. Saves from before the wardrobe start with the field vest.
 5. Inspect every angle in the renderer, then exercise the fitting room and replay the relevant route. Include a full switch back to Expedition in the same session.
 
-The field vest works differently. `tools/kaia_vest.py` lays out the vest and the cotton top as separate grids, pulls them taut over the body, and adds lining, piping, collar and pockets. It then rehearses several arm positions and takes in the skin that would show through. The whole character must stay under 50,000 triangles.
+The field vest works differently. `tools/kaia_vest.py` lays out the vest and the cotton top as separate grids, pulls them taut over the body, and adds lining, piping, collar and pockets. It then rehearses several arm positions and takes in the skin that would show through. The whole character must stay under 50,500 triangles, and under 53,000 with the choker.
 
 All the others go one step further: their clothes are separate garments, sewn and draped by a small cloth simulation.
 
@@ -39,7 +41,7 @@ All the others go one step further: their clothes are separate garments, sewn an
 
 ## Change her figure
 
-`tools/kaia_body.py` adjusts the bust and waist of `kaia.bin` without moving joints, weights or UVs. The shipped model has `--bust 0.20 --waist 0.08` applied to the output of `tools/build_kaia.py`. Amounts add up, so start from the unadjusted model. Without the private sources, take it from history: commit `91e1db291c` is the last one with that body. `tools/kaia_face.py` then gives her the face, starting from a folder with that model and the textures from before this step, which are in commit `c0b6b4a`. Fit every outfit again afterwards:
+`tools/kaia_body.py` adjusts the bust and waist of `kaia.bin` without moving joints, weights or UVs. The shipped model has `--bust 0.20 --waist 0.08` applied to the output of `tools/build_kaia.py`. Amounts add up, so start from the unadjusted model. Without the private sources, take it from history: commit `91e1db291c` is the last one with that body. `tools/kaia_face.py` then gives her the face, starting from a folder with that model and the textures from before this step, which are in commit `c0b6b4a`. It moves the hairline too, and the beanie rests on it. Fit every outfit again afterwards:
 
 ```sh
 mkdir -p target/before
@@ -47,8 +49,15 @@ git archive c0b6b4a assets/kaia | tar x --strip-components=2 -C target/before
 git show 91e1db291c:assets/kaia/kaia.bin > target/unadjusted.bin
 python tools/kaia_body.py --bust 0.20 --waist 0.08 --source target/unadjusted.bin --out target/before/kaia.bin
 python tools/kaia_face.py --source target/before --out assets/kaia
+python tools/kaia_choker.py
 python tools/kaia_clothes.py
 ```
+
+### The choker
+
+`tools/kaia_choker.py` takes the choker of the first sculpt off the model, closes her neck with one smooth skin and paints it, so that every outfit starts from the same bare neck. It also writes the accessory: `wear/choker.fit` and `wear/choker.png`. `--fit-only` rebuilds only these two.
+
+The accessory has 18 joints of its own: 16 links around the strap, the link of the pendant and the compass. `src/character/choker.rs` moves them. The strap cannot stretch, grips the skin and settles on whatever closes around her neck, be it skin or the collar of a pullover. The compass is a rigid body with the weight of silver. It swings with every start, stop and turn, slides over her chest, her clothes or the goggles, and falls towards her chin when she hangs head down. Both read the skinned surface, so a new outfit needs no work. Check it with `KAIA_FIT=dive+choker` and the shots `throat`, `throat_side`, `throat_back`, `throat_run`, `throat_hang` and `throat_kick` of `character::demo`.
 
 To compare figures first, write them to another folder and pass `--source` and `--out` to `kaia_clothes.py`.
 
@@ -67,7 +76,7 @@ cargo test --release --lib --locked
 $env:PLAY_LANG = "es-419"
 $env:KAIA_STUDIO = "target/wardrobe"
 cargo test --release --lib ui::tests::photo_fitting_room -- --ignored --exact
-$env:KAIA_FIT = "hat"
+$env:KAIA_FIT = "winter+hat"
 $env:KAIA_LIGHT = "studio"
 $env:KAIA_SHOTS = "view0,view45,view90,view180,aim,hang_front,slide,run_side,wet_back"
 $env:KAIA_DEMO = "target/coat"
@@ -79,7 +88,7 @@ $env:SHOTS = "target/dive"
 cargo test --release --lib game::voyage::bot_home_voyage -- --ignored --exact
 ```
 
-To look at one outfit from close up, set `KAIA_OUTFIT` to its key (`hat` for the beanie) and `KAIA_CLOSE` to a height in metres for `photo_fitting_room`. `KAIA_WET=1` soaks it and `FIT_WIDTH` sets the width of the picture. In the game, `--outfit winter` or `--outfit winter+hat` dresses her from the command line.
+To look at one outfit from close up, set `KAIA_OUTFIT` to its key (`winter+hat` with the beanie, `field+choker` with the choker) and `KAIA_CLOSE` to a height in metres for `photo_fitting_room`. `KAIA_WET=1` soaks it and `FIT_WIDTH` sets the width of the picture. In the game, `--outfit winter`, `--outfit winter+hat` or `--outfit dive+choker` dresses her from the command line.
 
 To look at new clothes without building the game again, write them with `--out <dir>/kaia/wear` and set `ASSETS_FROM=<dir>` for the test.
 

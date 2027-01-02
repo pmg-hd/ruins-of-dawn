@@ -4,7 +4,7 @@ Third-person action adventure. Movement, ledges, grapple and twin pistols in the
 anime look: cel shading, painted sky, dense grass. Characters, story and names are original.
 
 - **Lead** — Kaia is an adult explorer with green eyes and a single high blonde ponytail. She wears an olive halter and cargo shorts,
-  a dark choker with a compass, fingerless gloves and leather boots. She carries twin aether pistols and a grapple.
+  fingerless gloves and leather boots. A dark choker with a compass is an accessory of her wardrobe. She carries twin aether pistols and a grapple.
   The [character specification](../art/kaia/README.md) includes her turnaround, facial expressions and rig.
 - **Premise:** the Heart of Dawn, which gives Aethra its water and its light, is fading. Kaia seeks it inside the temple.
 - **Story:** a journey through the lands of the world. The first chapter, on Aethra, is a memory that teaches the moves. She then

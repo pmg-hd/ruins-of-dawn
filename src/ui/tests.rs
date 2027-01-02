@@ -1042,7 +1042,14 @@ fn outfits_are_chosen_at_the_wardrobe() {
                 b.choose(Item::Beanie);
                 assert!(b.ui.settings().clothes.hat);
             }
+            // The choker goes with anything and stays on from one outfit to the next.
+            let choker=b.ui.settings().clothes.choker;
+            assert_eq!(choker,outfit!=Outfit::ALL[1],"{outfit:?}");
+            b.choose(Item::Choker);
+            assert_eq!(b.ui.settings().clothes.choker,!choker);
+            if choker {b.choose(Item::Choker);}
         }
+        b.select(Item::Costume);
         b.step(&nav(-1.,0.));
         b.choose(Item::Stance);
         let turn=|b:&Bench| b.ui.fitting().unwrap().0;
@@ -1082,11 +1089,10 @@ fn photo_fitting_room() {
     g.fit_clothes(&gpu,&mut r);
     let initial=r.skin_resources();
     let (only,mut shown)=(std::env::var("KAIA_OUTFIT").ok(),0);
-    for (index,(outfit,hat)) in Outfit::ALL.into_iter().map(|o|(o,false))
-        .chain([(Outfit::Winter,true),(Outfit::Expedition,false)]).enumerate()
-        .filter(|(_,(o,hat))|only.as_ref().is_none_or(|k|k==if *hat{"hat"}else{o.key()})) {
+    let keys=Outfit::ALL.map(|o|o.key().to_owned()).into_iter().chain(["winter+hat","expedition","dive+choker","winter+choker+hat"].map(String::from));
+    for (index,key) in keys.enumerate().filter(|(_,k)|only.as_ref().is_none_or(|o|k==o)) {
         shown+=1;
-        g.ui.settings.clothes=Clothes{outfit,hat};
+        g.ui.settings.clothes=Clothes::from_key(&key).unwrap();
         g.fit_clothes(&gpu,&mut r);
         assert_eq!(r.skin_resources(),initial);
         for (k,(turn,stance)) in [(0,0),(1,0),(4,0),(6,1),(7,2)].into_iter().enumerate(){
@@ -1104,9 +1110,9 @@ fn photo_fitting_room() {
             assert_eq!(frame.skinned.len(),1);
             assert_eq!(frame.skinned[0].mesh,mesh);
             r.render(&gpu,&view,&frame);
-            assert!(r.can_draw(mesh),"part of {outfit:?} is not drawn");
+            assert!(r.can_draw(mesh),"part of {key} is not drawn");
             if let Some(dir)=&dir {
-                let file=format!("{index}-{}-{k}.png", if hat{"hat"}else{outfit.key()});
+                let file=format!("{index}-{key}-{k}.png");
                 gpu.save_png(&target,&dir.join(file)).unwrap();
             }
         }

@@ -5,8 +5,8 @@ from scipy.spatial import cKDTree
 
 import kaia_patterns as pat
 import kaia_sew as w
-from kaia_clothes import BORDER, HEIGHT, SIDE, SIZE, SKIN, TAU, WIDTH, curve, s, unit
-from kaia_finish import NYLON, WAX, Finish, FittedCloth, Garment, band, belt, buckle, conceal, leg_ring, shoulder, throat, waist
+from kaia_clothes import BORDER, FAIR, HEIGHT, SIDE, SIZE, SKIN, TAU, WIDTH, curve, s, unit
+from kaia_finish import NYLON, WAX, Finish, FittedCloth, Garment, band, belt, buckle, conceal, leg_ring, shoulder, waist
 from kaia_tide import NIGHT, THREAD, boots, cuffs, emblem, evenly, flow, mix, panels, puller, spot, tiles
 
 NAVY, BLUE, PALE = '2a4886', '3c7cc2', 'cfe6f6'
@@ -164,9 +164,9 @@ def meet(m, sheet, hem=696.):
 
 def skin_piece(t, p, n, load, tri):
     """Skin in the same swatch as her waist."""
-    if ('ffceb4', SKIN) not in t.swatches:
-        t.swatches.append(('ffceb4', SKIN))
-    i = t.swatches.index(('ffceb4', SKIN))
+    if (FAIR, SKIN) not in t.swatches:
+        t.swatches.append((FAIR, SKIN))
+    i = t.swatches.index((FAIR, SKIN))
     uv = np.tile([((i+.5)*WIDTH)/SIZE, (SIZE+BORDER*.5)/HEIGHT], (len(p), 1))
     t.pieces.append((p, n, uv, load, np.full(len(p), .5), tri))
 
@@ -298,7 +298,6 @@ def sew(t):
     f.tile('bind', (1430, 8, 300, 34), (150, 14), band(NIGHT, thread=THREAD, kind=NYLON, alpha=WAX, inset=3.4))
     f.tile('band', (1430, 52, 300, 82), (150, 40), band(BLUE, thread=THREAD, kind=NYLON, alpha=WAX, inset=5.))
     f.tile('yoke', (1430, 144, 170, 62), (110, 42), band(NAVY, kind=NYLON, alpha=WAX, sewn=False))
-    throat(t)
     tiles(f, 1146)
     dress(f, m, top)
     for piece in f.skin:

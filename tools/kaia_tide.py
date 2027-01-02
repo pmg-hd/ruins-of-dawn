@@ -7,7 +7,7 @@ import kaia_patterns as pat
 import kaia_sew as w
 from kaia_clothes import SIDE, TAU, curve, s, unit
 from kaia_finish import (METAL, NYLON, WAX, Finish, Garment, Surf, band, belt, buckle, case_straps, collar, conceal, loop_smooth,
-                         neckline, noise, put, throat, webbing)
+                         neckline, noise, put, webbing)
 from kaia_patterns import BACK, FRONT, UNDER
 
 ROYAL, SKY, COAL, NIGHT = '2a4590', '3b92d2', '353943', '1a2140'
@@ -317,6 +317,5 @@ def sew(t):
     y = t.pos[t.form.tri, 1]
     t.covered |= (y.min(1) > 738) & (y.max(1) < 1226) & (t.form.arm[t.form.tri].max(1) < .3)
     charts(f, suit, a.p[:low])
-    throat(t)
     dress(f, m, suit)
     return f

@@ -2006,7 +2006,7 @@ mod face {
             MoveState::Cover => Face { angry: 0.42, blink: 0.06, ..Default::default() },
             MoveState::Guard => Face { angry: 0.54, blink: 0.11, ..Default::default() },
             MoveState::Slide => Face { angry: 0.36, fun: 0.1, ..Default::default() },
-            MoveState::Melee | MoveState::AirKick => Face { angry: 0.65, mouth_a: 0.35 * smooth(0.4, 0.2, t), ..Default::default() },
+            MoveState::Melee | MoveState::AirKick => Face { angry: 0.65, mouth_a: 0.8 * smooth(0.4, 0.2, t), ..Default::default() },
             MoveState::Hurt => Face { sorrow: 0.6, blink: 0.75, mouth_a: 0.45, ..Default::default() },
             MoveState::Dead => Face { sorrow: 0.5, blink: smooth(0.6, 1.3, t), mouth_a: 0.15 * smooth(1.6, 0.8, t), ..Default::default() },
             MoveState::Victory => {

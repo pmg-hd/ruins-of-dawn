@@ -4,12 +4,14 @@
 
 `--source` is a folder with the model and textures as they were before this
 step. Her jaw gets finer and her chin longer, the eyes sit a little deeper, and
-eyes, lashes, brows, nose and mouth are painted again. Joints, weights, UVs and
-the hair stay as they are, and every expression moves along with the new shape.
+eyes, lashes, brows, nose and mouth are painted again. Her hair gets a new edge
+around the ears and at the nape. Joints, weights, UVs and the locks stay as they
+are, and every expression moves along with the new shape.
 Work in millimetres, on her front: x to her left, y up.
 """
 from pathlib import Path
 import argparse
+import shutil
 
 import numba as nb
 import numpy as np
@@ -21,7 +23,22 @@ from kaia_clothes import ROOT, DressForm, curve, rgb, s, smooth_normals, unit
 HEAD = 'face', 'mouth', 'eye_white', 'iris', 'eyeline', 'eye_light', 'lash', 'brow'
 # Half the width of her face from the front at each height: as shipped, and as drawn.
 WIDE = (1437, 9), (1444, 27), (1450, 38), (1458, 50), (1466, 58.5), (1475, 66), (1487, 72.5), (1500, 78), (1512, 82), (1528, 86), (1546, 89)
-SLIM = (1430, 6), (1439, 25), (1448, 39), (1457, 49.5), (1466, 56.5), (1475, 62), (1487, 67), (1500, 71), (1512, 74), (1530, 79), (1548, 84)
+SLIM = (1430, 6), (1439, 24), (1448, 38.5), (1457, 48.2), (1466, 54.3), (1475, 59.4), (1487, 64.5), (1500, 69.4), (1512, 73.1), (1530, 79), (1548, 84)
+IRIS = 39.2         # the middle of an iris, from the middle of the face
+LIGHT = 6.3, 7.0    # the light in it, from there: to her right and up
+# The line from her forehead to the tip of her nose, and how much further forward it lies than in the model.
+BRIDGE = (1498.7, 0), (1502.5, 2.8), (1506.2, 4.7), (1509.9, 5.8), (1513.7, 6.2), (1521.1, 4.9), (1528.6, 4.1), (1537.9, 5.2), (1547.3, 5.2), (1556.6, 5.4), (1565.9, 4.1), (1592, 0)
+# The edge of each upper lid rises towards the nose, and the one below towards the iris.
+UPPER = (19.5, 0), (21, .8), (23.3, 3.0), (26, 4.8), (28, 4.6), (30, 3.8), (33.6, 2.0), (39, .5), (45, 0)
+LOWER = (19, 0), (25, .9), (30, 1.6), (36, 2.3), (41, 2.4), (46.5, 1.7), (54, .8), (62, 0)
+MM = 1.867          # of hers for one on the head sheets
+# Mouths on the sheets, in their millimetres from the closed line: half the width, the corners, and the middle of both lips.
+MOUTHS = {
+    'mouth_joy': (10., 2., 1.3, -8.6), 'mouth_surprised': (8.3, -2.6, 2.2, -10.4), 'mouth_o': (6.6, -2.2, 1.5, -7.4),
+    'mouth_a': (8.2, .2, 1.5, -9.), 'mouth_angry': (7.4, -.7, .1, .1), 'mouth_sorrow': (7.3, -1., .2, .2), 'mouth_fun': (10., 1.9, -.4, -.4)}
+# How far each brow moves at its inner and its outer end.
+BROWS = {
+    'brow_angry': (-4.5, -.7), 'brow_sorrow': (2.2, -3.8), 'brow_surprised': (3.5, 3.4), 'brow_joy': (1.4, .7), 'brow_fun': (1.5, 1.3)}
 MORPH = np.dtype([('id', '<u4'), ('pos', '<f4', 3), ('nrm', '<f4', 3)])
 LAYER = 24      # pixels per millimetre of the sheets the features are drawn on
 
@@ -49,6 +66,27 @@ def shape(p, lift=1.):
     # Less of a flat mask: everything falls back a little from the middle of the face.
     q[:, 2] -= .075*np.maximum(u-7, 0)*front*s(1436, 1462, y)*s(1608, 1560, y)*s(96, 70, u)
     q[:, 2] += 2.6*tip-2.2*np.exp(-(u/20)**2-((y-1467)/9)**2)*s(60, 86, z)
+    return q
+
+
+def refine(p, lid):
+    """A second pass over the new shape. `lid` is 1 where a point belongs to the skin around her eyes, and 0 in the eyes."""
+    x, y, z = p.T
+    u, side = abs(x), np.where(x < 0, -1., 1.)
+    q = p.copy()
+    front = s(15, 45, z)
+    # The eyes turn a little more to the front, so that the far one stays open from the side.
+    near = np.clip(u-IRIS, -21, 33)*s(7, 19, u)*s(96, 74, u)
+    q[:, 2] += .115*near*s(1484, 1506, y)*s(1576, 1552, y)*front
+    # One soft curve from the forehead to the tip of the nose.
+    broad = np.interp(y, [1538, 1562], [8.5, 27])
+    q[:, 2] += curve(y, *BRIDGE)*np.exp(-(u/broad)**2)*s(40, 62, z)
+    # Below her cheeks both sides run down to a small chin.
+    q[:, 0] *= 1-(1-curve(y, (1431, .87), (1435, .87), (1439, .91), (1447, .985), (1455, 1)))*s(38, 62, z)*s(1400, 1425, y)
+    lid = lid*front
+    q[:, 1] += lid*curve(u, *UPPER)*s(1528.5, 1534, y)*s(1566, 1549, y)
+    q[:, 1] += lid*curve(u, *LOWER)*s(1486, 1508, y)*s(1527, 1519, y)
+    q[:, 0] += lid*side*1.7*np.exp(-((u-22.5)/4)**2)*s(1510, 1518, y)*s(1533, 1527, y)
     return q
 
 
@@ -95,9 +133,16 @@ class Head:
         skin = skin[np.isin(names[v['joints'][skin, 0]], ('head', 'neck')) & (old[skin, 1] > 1400)]
         ids = np.concatenate([ids, skin])
         new = old.copy()
-        new[ids] = shape(old[ids])+calm(old[ids])
+        lid = np.zeros(len(v))
+        for part in ('face', 'eyeline', 'lash', 'skin'):
+            lid[self.parts[part]] = 1
+        new[ids] = refine(shape(old[ids])+calm(old[ids]), lid[ids])
         brow = np.unique(self.parts['brow'])
         new[brow] += (0, 3.2, 1.2)
+        # Closed lips leave no gap.
+        lips = np.unique(self.parts['face'])
+        lips = lips[abs(v['uv'][lips, 1]-.7569) < .0007]
+        new[lips, 1] += .55*s(16, 14.9, abs(new[lips, 0]))*(new[lips, 2] > 70)
         # The face and the neck meet under the jaw: turn their normals together.
         tri = np.vstack([self.parts['face'], self.parts['skin']])
         used, inverse = np.unique(tri, return_inverse=True)
@@ -111,12 +156,128 @@ class Head:
             a = old[d['id']]
             # Lids close on the line where they used to.
             b = a+d['pos']*1000.
-            d['pos'] = np.round((shape(b, 1-s(0, 5, np.linalg.norm(b-a, axis=1)))-shape(a))/1000, 7)
+            on = lid[d['id']]
+            d['pos'] = np.round((refine(shape(b, 1-s(0, 5, np.linalg.norm(b-a, axis=1))), on)-refine(shape(a), on))/1000, 7)
+        # Around the corners of an open mouth her skin folds. No line belongs there.
+        ids = np.unique(self.parts['face'])
+        u, y, z = abs(new[ids, 0]), new[ids, 1], new[ids, 2]
+        v['width'][ids] = np.round(v['width'][ids]*(1-s(8, 12, u)*s(40, 32, u)*s(1444, 1452, y)*s(1492, 1484, y)*s(50, 60, z)))
         self.old, self.pos = old, v['pos'].astype('f8')*1000
-        for name, inner, rise in (('blink', 1521.5, -4.5), ('wink_l', 1522.5, 6.5), ('wink_r', 1522.5, 6.5), ('joy', 1524., 7.5)):
+        for name, inner, rise in (('blink', 1521.5, -4.5), ('wink_l', 1521.5, 9.5), ('wink_r', 1521.5, 9.5), ('joy', 1522.5, 10.)):
             for side in (-1, 1):
                 self.close(name, side, inner, rise)
+        self.pose()
         return np.linalg.norm(new-old, axis=1).max()
+
+    def take(self, name):
+        """One expression as a move of every vertex."""
+        move = np.zeros_like(self.pos)
+        move[self.morphs[name]['id']] = self.morphs[name]['pos']*1000.
+        return move
+
+    def give(self, name, move):
+        d = self.morphs[name]
+        new = np.flatnonzero((abs(move) > .015).any(1))
+        out = np.zeros(len(new), MORPH)
+        out['id'], out['pos'] = new, np.round(move[new]/1000, 7)
+        both, here, there = np.intersect1d(new, d['id'], return_indices=True)
+        out['nrm'][here] = d['nrm'][there]
+        self.morphs[name] = out
+
+    def pose(self):
+        """Mouths, brows and lids of the expressions as on the sheets."""
+        from scipy.interpolate import RBFInterpolator
+        p = self.pos
+        on = lambda *parts: np.unique(np.concatenate([self.parts[k].ravel() for k in parts]))
+        tri = self.parts['face']
+        edge, times = np.unique(np.sort(np.vstack([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]]), 1), axis=0, return_counts=True)
+        rim = np.unique(edge[times == 1])
+        rim = rim[(abs(p[rim, 0]) < 15.5) & (abs(p[rim, 1]-1466.7) < 1.) & (p[rim, 2] > 70)]
+        upper = self.v['uv'][rim, 1] < .7564
+        line, wide = 1466.6, 14.5
+        ids = on('face', 'mouth')
+        ids = ids[(p[ids, 2] > 38) & (p[ids, 1] < 1500) & (abs(p[ids, 0]) < 70)]
+        x, y = p[ids, 0], p[ids, 1]
+        tongue = on('mouth')
+        tongue = tongue[(self.v['uv'][tongue, 0] > .5) & (self.v['uv'][tongue, 1] < .496)]
+        still = np.array([(0, 1486), (9, 1488), (20, 1486), (32, 1480), (42, 1466), (46, 1454)], float)
+        chin = np.array([(0, 1430), (0, 1440), (12, 1433), (24, 1440), (-12, 1433), (-24, 1440)], float)
+        share = s(40, 66, p[ids, 2])*s(1492, 1482, y)*s(66, 44, abs(x))
+        for name, (half, corner, high, low) in MOUTHS.items():
+            if high == low:
+                # Closed lips only bend.
+                move = np.zeros_like(p)
+                side = abs(x)/wide
+                near = s(38, 15, abs(x))*np.exp(-(np.maximum(abs(y-line)-4, 0)/8)**2)*s(1486, 1478, y)
+                move[ids, 0] = x*(half*MM/wide-1)*near
+                move[ids, 1] = MM*(low+(corner-low)*np.minimum(side, 1.3)**2)*near
+                self.give(name, move*s(40, 66, p[:, 2])[:, None])
+                continue
+            move = self.take(name)
+            was = p[:, :2]+move[:, :2]
+            t = was[rim, 0]/abs(was[rim, 0]).max()
+            side = abs(t)
+            arch = np.where(upper, (1-side**2)**.8, (1-side**2.4)**.75)
+            goal = np.column_stack([t*half*MM, line+MM*(corner+(np.where(upper, high, low)-corner)*arch)])
+            # The jaw opens with the lower lip.
+            shift = np.zeros_like(chin)
+            shift[:, 1] = -MM*.27*(-low-1)*np.array([1, 1, 1, .8, 1, .8])
+            # Points that lie together stay together.
+            _, one = np.unique(np.round(was[rim], 1), axis=0, return_index=True)
+            at = np.vstack([was[rim][one], still, still*(-1, 1), chin])
+            by = np.vstack([(goal-was[rim])[one], 0*still, 0*still, shift])
+            move[ids, :2] += RBFInterpolator(at, by, kernel='thin_plate_spline', smoothing=.4)(was[ids])*share[:, None]
+            # Her tongue lies low, with the dark of the mouth above it and on both sides.
+            shown = (p+move)[tongue]
+            least, most = shown[:, 1].min(), shown[:, 1].max()
+            floor, tip = line+MM*low-3, line+MM*(low+.55*(high-low))
+            move[tongue, 0] -= .26*shown[:, 0]
+            move[tongue, 1] = floor+(shown[:, 1]-least)*(tip-floor)/(most-least)-p[tongue, 1]
+            self.give(name, move)
+        skin = p[self.parts['face']]
+        skin = skin[(skin[..., 2] > 20).all(1) & (skin[..., 1] > 1520).all(1)]
+        brow = on('brow')
+        x, y = p[brow, 0], p[brow, 1]
+        out = np.clip((abs(x)-17)/50, -.2, 1.2)
+        ground = top(skin, x, y)
+        poses = dict(BROWS, brow_thought=None)
+        for name, ends in poses.items():
+            if ends:
+                inner, outer = ends
+            else:
+                inner, outer = np.where(x < 0, -.9, 1.6), np.where(x < 0, .2, 1.3)
+            move = np.zeros_like(p)
+            dy = MM*(inner+(outer-inner)*out)
+            move[brow, 1] = dy
+            move[brow, 2] = top(skin, x, y+dy)-ground
+            if not ends:
+                # A hint of a smile on one side.
+                lips = on('face', 'mouth')
+                q = p[lips]
+                move[lips, 1] = 2.1*(np.clip(q[:, 0], 0, 20)/14.5)**2*s(30, 18, q[:, 0])*np.exp(-((q[:, 1]-line)/8)**2)*s(60, 76, q[:, 2])
+            self.give(name, move)
+        # Wide eyes: the irises keep their size and the lower lids stay where they are.
+        lids, light = on('face', 'eyeline', 'lash'), on('eye_light')
+        move = self.take('surprised')
+        move[on('iris', 'eye_light', 'eye_white')] = 0
+        low = s(1526, 1534, p[:, 1])
+        move[lids] *= low[lids, None]
+        self.give('surprised', move)
+        # Sad eyes stay open further. Under a low lid the light in them moves down with it.
+        for name, open_, down in (('sorrow', .52, 3.), ('angry', 1., 5.)):
+            move = self.take(name)
+            move[lids] *= np.where(p[lids, 1] > 1526, open_, 1.)[:, None]
+            q = p[light]
+            middle = np.array([(a*(IRIS-LIGHT[0]*a), 1529.8+LIGHT[1]) for a in (-1, 1)])
+            middle = middle[(q[:, 0] > 0).astype(int)]
+            move[light, :2] = (middle-q[:, :2])*.2+(0, -down)
+            self.give(name, move)
+        for name, side in (('wink_l', 1), ('wink_r', -1)):
+            move = self.take(name)
+            lips = on('face', 'mouth')
+            q = p[lips]*(side, 1, 1)
+            move[lips, 1] += 2.4*(np.clip(q[:, 0], 0, 20)/14.5)**2*s(30, 18, q[:, 0])*np.exp(-((q[:, 1]-line)/8)**2)*s(60, 76, q[:, 2])
+            self.give(name, move)
 
     def close(self, name, side, inner, rise):
         """The closed lids of one eye meet on one arc, from `inner` at the nose to the outer corner. `rise` bends it."""
@@ -183,9 +344,15 @@ class Head:
 
     def bake(self, part, w, h):
         """Where each texel of a part lies on her, and which texels are used."""
-        out = np.full((h, w, 3), np.nan)
-        spread(self.v['uv'].astype('f8')*(w, h)-.5, self.pos.astype('f8'), self.parts[part].astype('i8'), out)
+        out = bake(self.v['uv'], self.pos, self.parts[part], w, h)
         return out, ~np.isnan(out[..., 0])
+
+
+def bake(uv, value, tri, w, h):
+    """What three values of the vertices come to at each texel, and nan where nothing is."""
+    out = np.full((h, w, 3), np.nan)
+    spread(uv.astype('f8')*(w, h)-.5, value.astype('f8'), tri.astype('i8'), out)
+    return out
 
 
 def top(tri, x, y):
@@ -285,34 +452,35 @@ def save(path, colour, alpha=None):
     Image.fromarray(np.round(c).astype('u1')).save(path, optimize=True)
 
 
-# The upper lid line of her left eye, from the inner corner to the wing and back along the lid.
+# The upper lid line of her left eye, from the inner corner to the tip of the wing and back along the lid.
 # It starts thin: seen from the side, this end faces the camera.
-LID = [(21.8, 1532.9), (26.2, 1535.4), (31.6, 1540.4), (38, 1545.5), (46, 1545.8), (53, 1543.6), (59.5, 1540.2), (65, 1538.0), (71.5, 1537.9)]
-EDGE = [(71.5, 1537.9), (66.5, 1534.9), (62.2, 1531.2), (57.4, 1533.0), (52, 1536.4), (45, 1538.6), (38, 1538.8), (31, 1536.6), (25.5, 1533.0), (21.8, 1532.9)]
+LID = [(20.9, 1532.3), (23.3, 1537.2), (26.1, 1540.4), (29.9, 1543.2), (33.6, 1544.7), (39.2, 1546.0), (44.8, 1546.3), (50.4, 1546.1), (56, 1544.7), (61.6, 1542.2), (67.2, 1539.4), (72.0, 1538.1)]
+EDGE = [(72.0, 1538.1), (66.6, 1534.6), (63.2, 1530.4), (60.2, 1531.2), (57.4, 1533.2), (52, 1536.6), (45, 1539.0), (38, 1540.0), (32.5, 1539.9), (28, 1538.2), (24.3, 1535.2), (20.9, 1532.3)]
 
 
 def lashes(head, out):
     """Black liner with a wing, and the lashes that stand in front of it."""
-    eye = Sheet()
+    eye = Sheet(colour='20140f')
     eye.fill(np.vstack([smooth(LID), smooth(EDGE)]))
-    eye.line([(63.8, 1534.5), (61.4, 1528.8), (58.4, 1523.4), (54.4, 1518.6)], [6.4, 4.2, 2.4, .4])
-    eye.line([(55, 1518.2), (48.5, 1514.2), (40, 1512.8), (32, 1514.0), (27.5, 1516.8)], [.1, .6, .7, .5, .1], '8a5f50', .6)
-    for a, b in (((57.0, 1519.6), (58.8, 1517.8)), ((53.6, 1516.8), (54.8, 1514.9))):
-        eye.line([a, b], [.8, .2], '4a302a', .8)
+    eye.line([(65.4, 1536.2), (62.4, 1529.2), (59.2, 1524.0), (55.8, 1519.8)], [6.2, 4.2, 2.4, .5], '33180f')
+    eye.fill(np.vstack([smooth(LID), smooth(EDGE)]))
+    # Along the lower lid only the outer half has a line.
+    eye.line([(56.5, 1520.3), (51, 1516.8), (45, 1515.2), (40, 1514.9)], [.3, .7, .5, .1], 'a5745c', .8)
+    for a, b in (((57.6, 1520.6), (59.0, 1518.9)), ((54.0, 1517.9), (55.0, 1516.1))):
+        eye.line([a, b], [.9, .3], '7a4a38', .9)
     # The crease follows the lid when it closes.
-    eye.line([(17.2, 1542.6), (23, 1546.9), (31, 1549.6), (41, 1550.3), (51, 1548.9), (59, 1545.6)], [.2, .9, 1.0, .8, .5, .1], 'bb7866', .75)
+    eye.line([(48.5, 1549.9), (39.2, 1550.5), (33.6, 1550.0), (28, 1547.9), (22.4, 1543.8), (20.0, 1541.0)], [.1, 1.2, 1.7, 1.6, .9, .1], 'ab7e6b', .85, .12)
     place, used = head.bake('eyeline', 2048, 512)
     col, ink = eye.at(np.where(used[..., None], place, 0))
     save(out/'eyeline.png', col, ink*used)
 
     # These stand out from the lid. Seen from the side they must end before the inner corner.
-    lash = Sheet()
-    lash.fill(np.vstack([smooth([(33, 1538.6), (39, 1542.2), (46, 1543.4), (53, 1542.2), (59.5, 1539.6), (65, 1537.8), (71.5, 1537.9)]),
-                         smooth(EDGE[:7]), [(33, 1537.4)]]))
-    for root, tip, wide in (((61.0, 1538.6), (66.8, 1542.2), 3.2), ((55.0, 1541.9), (58.8, 1546.6), 3.0)):
-        root, tip = np.array(root), np.array(tip)
-        bend = (root+tip)/2+np.array((tip-root)[::-1])*(.1, -.1)
-        lash.line([root, bend, tip], [wide, wide*.55, .05])
+    lash = Sheet(colour='20140f')
+    lash.fill(np.vstack([smooth([(22.2, 1533.9), (25.6, 1538.2), (29.5, 1541.2), (34, 1543.1), (39, 1544.2), (46, 1544.6), (53, 1543.6), (59.5, 1541.4), (65, 1539.0), (72.0, 1538.1)]),
+                         smooth(EDGE)]))
+    # Two short ones stand out from the top of the wing.
+    for root, tip in (((60.6, 1541.0), (63.9, 1543.8)), ((51.5, 1544.6), (53.6, 1547.9))):
+        lash.line([root, tip], [2.6, .2], raw=True)
     place, used = head.bake('lash', 2048, 512)
     col, ink = lash.at(np.where(used[..., None], place, 0))
     save(out/'lash.png', col, ink*used)
@@ -320,11 +488,12 @@ def lashes(head, out):
 
 def brows(head, out):
     """Long, thin and arched, olive brown as the roots of her hair."""
-    b = Sheet(colour='735230')
-    top = smooth([(14.8, 1555.4), (20.5, 1560.4), (30, 1564.7), (41, 1566.6), (53, 1565.6), (67, 1561.9)])
-    low = smooth([(67, 1561.9), (53, 1563.9), (41, 1563.7), (30, 1561.0), (22, 1557.4), (14.8, 1555.4)])
+    b = Sheet(colour='6a4a30')
+    top = smooth([(18.0, 1559.4), (23, 1562.3), (31, 1565.2), (41, 1566.9), (53, 1566.0), (67, 1562.4)])
+    low = smooth([(67, 1562.0), (53, 1563.9), (41, 1564.3), (31, 1561.1), (23, 1557.9), (16.9, 1555.7)])
     b.fill(np.vstack([top, low]))
-    b.line(top[6:], [.3, .9, .8, .6, .3], '50371f', .7, raw=True)
+    # A lighter middle on the inner half, inside a dark contour.
+    b.fill(np.vstack([top[2:44]+(0, -.9), (low+(0, .8))[-44:-2]]), '97714a', 1., .25)
     place, used = head.bake('brow', 1024, 256)
     col, ink = b.at(np.where(used[..., None], place, 0))
     save(out/'brow.png', col, ink*used)
@@ -341,33 +510,32 @@ def eyes(head, out):
     x, y = np.nan_to_num(x, nan=99.), np.nan_to_num(y, nan=99.)
     a, b = 12.6, 15.6
     r = np.hypot(x/a, y/b)
-    turn = np.arctan2(x/a, -y/b)
-    t = np.clip((y/b+1)/2, 0, 1)
-    c = ramp(t, (0, 'd0e985'), (.16, 'b6d96c'), (.34, '86b64c'), (.50, '557f38'), (.64, '355629'), (.80, '233c20'), (1, '1a2a19'))
-    # Fine rays and a paler crescent at the bottom.
-    rays = sum(np.sin(n*turn+f) for n, f in ((17, .4), (29, 2.1), (41, 4.)))/3
-    c = c+(rays*9*s(.35, .6, r)*s(.96, .8, r)*s(.8, .3, t))[..., None]
-    c = blend(c, 'e6f7a4', .5*np.exp(-((r-.72)/.11)**2)*s(1.15, .35, abs(turn)))
-    pupil = np.hypot(x/4.0, (y-.6)/6.6)
-    c = blend(c, '2b5222', .55*s(1.75, 1.0, pupil))
-    c = blend(c, '0f1710', s(1.1, .92, pupil))
-    c = blend(c, '14201a', s(.86, .95, r)*.92)
+    # Two flat tones, as on cel: a dark half under the lid and a pale one that catches the light.
+    step = -1.6+1.4*(x/a)**2
+    upper = ramp(y, (-2, '6b834b'), (3, '55703e'), (8, '3f5833'), (11.5, '2f412a'))
+    lower = ramp(y, (-14, 'e4e8a6'), (-8, 'd3dc93'), (-4.5, 'bac97b'), (-1, 'a0b465'))
+    c = lower+(upper-lower)*s(step-1.1, step+1.1, y)[..., None]
+    for turn, wide in ((-.62, .20), (.18, .26), (.86, .15)):
+        c = blend(c, '96ab50', .30*s(wide, wide*.35, abs(np.arctan2(x/a, -y/b)-turn))*s(.3, .5, r)*s(.95, .75, r))
+    pupil = np.hypot(x/3.1, (y-1.3)/5.2)
+    c = c+(ramp(y, (-4, '34371f'), (4, '1b2013'))-c)*s(1.12, .9, pupil)[..., None]
+    c = c+(ramp(y, (-15, '4a4422'), (-8, '2a2e18'))-c)*s(.865, .925, r)[..., None]
     save(out/'iris.png', c, s(1.012, .985, r))
 
-    # One clear light on the upper side and a faint one across from it.
+    # One clear light, on the same side of both eyes.
     place, used = head.bake('eye_light', 1024, 512)
     lx = np.nan_to_num(place[..., 0]-np.sign(place[..., 0])*middle[0], nan=99.)
     ly = np.nan_to_num(place[..., 1]-middle[1], nan=99.)
-    main = np.hypot((lx+4.6+.25*(ly-5.6))/2.5, (ly-5.6)/3.2)
-    small = np.hypot((lx-4.9)/1.25, (ly+7.0)/1.5)
-    save(out/'eye_light.png', np.full((512, 1024, 3), 255.), np.maximum(s(1.1, .9, main), .75*s(1.15, .85, small)))
+    main = np.hypot((lx+LIGHT[0])/2.5, (ly-LIGHT[1])/2.6)
+    save(out/'eye_light.png', np.broadcast_to(rgb('f4f8e8'), (512, 1024, 3)), s(1.12, .9, main))
 
     place, used = head.bake('eye_white', 1024, 512)
     u, h = np.nan_to_num(abs(place[..., 0]), nan=40.), np.nan_to_num(place[..., 1], nan=1520.)
-    lid = curve(u, (20, 1533), (25, 1535), (31, 1539), (38, 1541), (45, 1541), (52, 1538.5), (58, 1534.5), (66, 1528))
-    c = np.broadcast_to(rgb('fbf8f5'), (*u.shape, 3)).astype(float)
-    c = blend(c, 'e6e0e8', s(13, 5, lid-h))
-    c = blend(c, 'b7adc4', s(7.5, 3.5, lid-h)*.85)
+    lid = curve(u, (20, 1533), (25, 1536), (31, 1539.5), (38, 1540), (45, 1539), (52, 1536.6), (58, 1533), (66, 1528))
+    c = np.broadcast_to(rgb('fbf5f2'), (*u.shape, 3)).astype(float)
+    c = blend(c, 'd3c9cc', s(4.6, 3.8, lid-h))
+    # It melts into the skin at the nose.
+    c = blend(c, 'f3d6c2', s(24.6, 21.4, u)*.8)
     save(out/'eye_white.png', c)
 
 
@@ -395,32 +563,31 @@ def face(head, source, out):
     hole = spot(.174, .642, .115, .062) | spot(0, .668, .034, .034) | spot(0, .758, .066, .026)
     hole |= (abs(u-.13) < .085) & (abs(v-.478) < .038)
     c = fade(c, hole)
-    # More depth inside the ears.
-    ear = (u > .27) & ((v < .155) | (v > .87))
-    c = np.where(ear[..., None], np.clip(c+(c-rgb('fddcc8'))*.7, rgb('d98f7a'), rgb('ffe4d2')), c)
     place, used = head.bake('face', n, n)
+    turn = np.nan_to_num(bake(head.v['uv'], head.v['nrm']/32767., head.parts['face'], n, n))
     place = np.where(used[..., None], place, 0)
     front = s(30, 60, place[..., 2])
     x, y = abs(place[..., 0]), place[..., 1]
-    blush = np.hypot((x-45)/21, (y-1499+.12*(x-45))/9.5)
-    c = blend(c, 'fba78f', .25*np.exp(-blush**2*1.3)*front)
-    c = blend(c, 'fbb49a', .16*np.exp(-(x/9)**2-((y-1491)/8)**2)*front)
-    # Between the lips, along the seam of the mesh. It thins out towards the corners.
-    half = .0042*s(.054, .016, u)
-    line = s(1.35, .75, abs(v-.7533)/np.maximum(half, 1e-4))*s(.054, .044, u)
-    c = blend(c, '7c3f38', .95*line)
+    blush = np.hypot((x-52)/16, (y-1500+.12*(x-52))/10)
+    c = blend(c, 'fba78f', .16*np.exp(-blush**2*1.1)*front)
+    c = blend(c, 'fbb49a', .10*np.exp(-(x/9)**2-((y-1491)/8)**2)*front)
+    # Two dashes on both sides of the seam between the lips, faint where they meet.
+    seam = y-curve(x, (0, 1466.2), (8, 1466.6), (12.6, 1467.0), (14.4, 1467.2))
+    thick = curve(x, (0, .5), (3, .9), (9, 1.05), (12.6, .6), (14.8, .15))
+    line = np.where(v < .7564, s(thick+.5, thick-.1, abs(seam)), s(.75, .25, abs(seam)))*s(14.7, 14.2, x)*(front > 0)
+    c = c+(ramp(x, (4, '9c6c59'), (13, '7f5644'))-c)*(line*(.3+.62*s(1.8, 3.6, x)))[..., None]
     d = Sheet(u=(-30, 80), y=(1440, 1570), colour='c98a78')
     # A little warmth over the inner end of the lid.
-    d.fill([(17.5, 1543), (23, 1546.5), (33, 1548.6), (33, 1545), (26, 1540), (20, 1535)], 'e79c88', .36, 1.6)
-    # A wider lower lip, and the shade under it.
-    d.fill(smooth([(-8.0, 1465.9), (0, 1466.2), (8.0, 1465.9), (5.2, 1462.3), (0, 1461.0), (-5.2, 1462.3)], closed=True), 'ef9f8f', .5, .55)
-    d.line([(-5.2, 1457.0), (0, 1456.2), (5.2, 1457.0)], [.2, 1.0, .2], 'cb8674', .6, .15)
+    d.fill([(20, 1543), (25, 1547.5), (34, 1549.5), (34, 1546), (28, 1542), (22, 1537)], 'eba48f', .30, 1.4)
+    # The lower lip, and the short shade under it.
+    d.fill(smooth([(-9.5, 1465.9), (0, 1466.4), (9.5, 1465.9), (5.4, 1460.9), (0, 1459.4), (-5.4, 1460.9)], closed=True), 'f4b0a0', .62, .7)
+    d.line([(-5.6, 1456.9), (-2.5, 1456.1), (2.5, 1456.1), (5.6, 1456.9)], [.5, 2.1, 2.1, .5], 'd09c88', .75, .25)
     col, ink = d.at(place)
     c += (col-c)*(ink*front)[..., None]
     # The nose is a short line with a touch of shade, on her right side only.
     d = Sheet(u=(-30, 30), y=(1470, 1520), colour='c98a78')
-    d.fill([(-.1, 1498.0), (3.1, 1491.6), (.1, 1486.4)], 'd99a83', .6, .3)
-    d.line([(.1, 1498.4), (-.1, 1492.4), (.1, 1486.4)], [.3, 1.2, .3], '95604e', .85, .1)
+    d.fill([(-.1, 1498.4), (4.0, 1491.2), (.1, 1486.0)], 'dba48f', .8, .15)
+    d.line([(.1, 1498.8), (-.1, 1492.4), (.1, 1486.0)], [.8, 1.7, .9], 'a06f5b', .9, .08)
     flipped = place*(-1, 1, 1)
     xy = [(d.y[1]-flipped[..., 1])*LAYER-.5, (flipped[..., 0]-d.u[0])*LAYER-.5]
     # Few texels cover the tip of the nose.
@@ -428,7 +595,62 @@ def face(head, source, out):
     ink = gaussian_filter(ink, (1.5, .7))
     col = np.stack([map_coordinates(d.rgb[..., i], xy, order=1, mode='nearest') for i in range(3)], -1)
     c += (col-c)*ink[..., None]
-    save(out/'face.png', c)
+    # The ears, drawn from the side: a pale rim, the hollow under it and the shell in the middle.
+    ear = used & ((v < .155) | (v > .87))
+    fair = rgb('fddcc8')
+    c = np.where((ear & (u > .27))[..., None], fair+(c-fair)*.15, c)
+    d = Sheet(u=(-20, 50), y=(1475, 1555), colour='dda897')
+    hollow = smooth([(3, 1530.5), (9, 1536.5), (18, 1540), (26, 1536), (31, 1527), (32, 1516), (29, 1505.5), (22, 1497.5), (13, 1492.5), (8.5, 1494),
+                     (12, 1499.5), (18, 1504.5), (22.5, 1511), (23.5, 1519), (20, 1526.5), (13, 1530), (6, 1528.5)], closed=True)
+    shell = smooth([(2, 1521.5), (8, 1523.5), (15, 1520.5), (17.5, 1513), (14, 1505), (8, 1499.5), (4.5, 1502), (8, 1508.5), (7.5, 1514.5), (2.5, 1517)], closed=True)
+    d.fill(hollow, 'e2ae9b', 1., .2).fill(shell, 'd99f8b', 1., .2)
+    d.line(hollow[:130], [.2, 1.1, 1.2, 1., .2], 'a06a56', .9, .1, raw=True)
+    d.line(shell[28:100], [.2, .9, 1., .2], 'a06a56', .8, .1, raw=True)
+    side = np.dstack([-place[..., 2], place[..., 1]])
+    xy = [(d.y[1]-side[..., 1])*LAYER-.5, (side[..., 0]-d.u[0])*LAYER-.5]
+    ink = map_coordinates(gaussian_filter(d.ink, LAYER/6), xy, order=1)*ear*s(.15, .4, turn[..., 0]*np.sign(place[..., 0]))*s(60, 64, x)
+    col = np.stack([map_coordinates(d.rgb[..., i], xy, order=1, mode='nearest') for i in range(3)], -1)
+    c += (col-c)*ink[..., None]
+    # Alpha says how deep her face gets in the shade. Its front stays fair, below the jaw and behind the ears it is as dark as her neck.
+    fair = s(-.80, -.50, turn[..., 1])*s(-6, 14, place[..., 2])
+    fair = gaussian_filter(np.where(used, fair, 0.), 2.)/np.maximum(gaussian_filter(used.astype(float), 2.), 1e-3)
+    save(out/'face.png', c, 1-.65*fair)
+
+
+def hairline(head, out):
+    """Combs the cap of her hair again, close around the ears and down to the nape, and the wisps below it."""
+    from types import SimpleNamespace
+    import kaia_hair as hair
+    form = head.form
+    skull = hair.Skull(form.joints['head'], head.v['pos'].astype('f8'), np.vstack([head.parts['skin'], head.parts['face']]))
+    new = hair.Builder('hair', SimpleNamespace(names=None))
+    hair.cap(new, skull)
+    hair.loose_strands(new, skull, SimpleNamespace(weights=lambda path, side: (np.zeros((len(path), 1), int), np.ones((len(path), 1)))))
+    every = np.unique(head.parts['hair'])
+    still = every[head.v['joints'][every, 0] == form.ids['head']]
+    cap = still[head.v['uv'][still, 1] > .5]
+    # The loose strands come last: a wisp at the nape and a fine one beside the side lock, twice.
+    left = every[-sum(len(row[2]) for row in new.rows[1:]):]
+    for row, part in zip(new.rows, (cap, *np.split(left, np.cumsum([len(row[2]) for row in new.rows[1:-1]])))):
+        pos, nrm, uv, *_, outline, width = row
+        assert len(part) == len(pos) and abs(head.v['uv'][part]-uv).max() < 1e-3, 'her hair has another layout'
+        if not np.isin(part, still).all():
+            continue        # it swings with the side lock and stays as it is
+        head.v['pos'][part] = pos
+        head.v['nrm'][part], head.v['outline'][part] = (np.round(unit(a)*32767) for a in (nrm, outline))
+        head.v['width'][part] = np.round(np.clip(width, 0, 1)*65535)
+    save(out/'hair.png', hair.paint_hair()*255)
+
+
+def mouth(source, out):
+    """Warm and flat: a pale tongue in a dark mouth. Her teeth do not show."""
+    n = len(np.asarray(Image.open(source/'mouth.png')))
+    u, v = np.meshgrid(*[(np.arange(n)+.5)/n]*2)
+    # The lower half of the map is the wall, from the back of the mouth to the lips.
+    new = ramp(v, (.62, '7a453c'), (.84, '8f5045'), (.98, 'b0685a'))
+    tongue = (u > .5) & (v < .5)
+    new = np.where(tongue[..., None], ramp(u, (.53, 'c4705f'), (.60, 'ea8f7b'), (.72, 'f29b86')), new)
+    save(out/'mouth.png', np.where(((u < .5) & (v < .5))[..., None], rgb('7a453c'), new))
 
 
 def shade(head, source, out):
@@ -440,18 +662,27 @@ def shade(head, source, out):
     place, used = head.bake('face', n, n)
     locks = SimpleNamespace(pos=head.v['pos'].astype('f8'), tri=head.parts['hair'])
     b = fringe_shadow(np.where(used[..., None], place/1000, 0), locks)
-    b = gaussian_filter(np.where(used, b, 1.), 2.6)*255
+    # Only right beside the locks. It runs together sideways, without bright stripes between the tips, and fades out above the brows.
+    height = np.where(used, place[..., 1], 1600.)
+    b = np.where(used & (b <= .2), np.maximum(b, np.clip((1582-height)/30, 0, 1)), 1.)
+    b = gaussian_filter(b, (2.6, 6.))*255
     save(out/'face_map.png', np.dstack([was[..., :2], np.where(used, b, was[..., 2])]))
 
 
 def build(source, out):
     out.mkdir(parents=True, exist_ok=True)
+    # The choker step starts from these as they were.
+    for name in ('skin.png', 'outfit.png'):
+        if source.resolve() != out.resolve():
+            shutil.copyfile(source/name, out/name)
     head = Head(source)
     far = head.reshape()
+    hairline(head, out)
     (out/'kaia.bin').write_bytes(head.file())
     for paint in (lashes, brows, eyes):
         paint(head, out)
     face(head, source, out)
+    mouth(source, out)
     shade(head, source, out)
     print(f'{out}: {far:.1f} mm at most')
 

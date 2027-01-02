@@ -21,7 +21,7 @@ pub struct GpuMaterial {
     pub alpha: Alpha,
     pub double_sided: bool,
     pub outline: bool,
-    pub glows: bool,
+    pub through_hair: bool,
 }
 
 impl GpuMaterial {
@@ -178,7 +178,7 @@ impl Store {
             alpha: m.alpha,
             double_sided: m.double_sided,
             outline: m.outline > 0.0,
-            glows: m.emissive != Vec3::ZERO,
+            through_hair: m.through_hair,
         });
         MatId(self.materials.len() as u32 - 1)
     }

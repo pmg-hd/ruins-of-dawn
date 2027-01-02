@@ -741,7 +741,9 @@ mod tests {
         assert_eq!(parse("").map(|o| (o.fullscreen, o.size)), Ok((None, None)));
         assert!(parse("--size 800").is_err());
         assert_eq!(parse("--outfit winter+hat").unwrap().outfit, Clothes::from_key("winter+hat"));
-        assert!(parse("--outfit cape").is_err() && parse("--outfit field+hat").is_err());
+        assert!(parse("--outfit cape").is_err() && parse("--outfit field+hat").is_err() && parse("--outfit field+").is_err());
+        let both = parse("--outfit winter+choker+hat").unwrap().outfit.unwrap();
+        assert!(both.hat && both.choker);
     }
 
     #[test]

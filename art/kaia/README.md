@@ -12,13 +12,15 @@ The [nine alternate outfit sheets](outfits/README.md) cover eight outfits and th
 
 - Keep a single high, golden ponytail. A dark elastic frames the raised root. Taper the locks at different lengths down to the lower back. Leave both green irises readable beneath the fringe.
 - The fitted olive halter has slim shoulder straps, a crossed back and a dark underband. Match the cargo shorts to the top. Keep the seams, back pockets, belt pouches, buckles and laces visible in the side and rear views.
-- A silver compass hangs from a dark choker. The armband and thigh strap are on **her right**. Fingerless gloves leave the fingertips free to curl around a ledge, a weapon or a grapple.
+- A silver compass hangs from a dark choker. In the game it is an accessory: off at first, and it goes with any outfit. The armband and thigh strap are on **her right**. Fingerless gloves leave the fingertips free to curl around a ledge, a weapon or a grapple.
 - The combat kit adds the second pistol behind the belt and the launcher on her left forearm. Draw the right pistol from the thigh. Leave the left leg free. The studio sheet hides the detachable equipment.
 - In the bind pose she faces +Z, with +X on her left. Check skinning with the arms extended, then in the game’s relaxed stance. The soles should touch the floor as the foot rolls onto the toes.
 
 ## Face
 
 The two head sheets set the proportions: a fine jaw with a short, pointed chin, almond eyes with a wing at the outer corner, a faint crease above the lid, long thin brows and a nose that is little more than a short line from the front. The eyes keep a thick, tapered upper line and only a hint of the lower one. Closed lids meet on a single arc: almost flat for a blink, raised for a wink and a laugh.
+
+Her irises have two flat tones, dark under the lid and pale below, and one light on the same side of both eyes. The closed mouth is a thin line in two strokes over a soft lower lip. An open mouth is dark, with a pale tongue low in it. The shade under her chin is painted and does not move with the sun; that of the fringe fades out above the brows. The brows show through the locks in front of them, so that every expression reads from a distance. Her hair runs close around the ears and ends at the nape in short tips, with one loose wisp on each side.
 
 ## Acting and secondary motion
 
@@ -50,8 +52,8 @@ The game embeds the files under [assets/kaia](../../assets/kaia/) and [assets/an
 
 | Asset | Shipped data |
 |---|---|
-| Dressed body, including boots | 18,399 triangles. One connected surface with openings under the choker and the two cuffs. |
-| Whole character, before detachable combat gear | 26,102 vertices, 37,807 triangles, 102 joints, up to four weights per vertex |
+| Dressed body, including boots | 18,399 triangles. One connected surface with openings at the neck and the two cuffs. [The choker step](../../tools/kaia_choker.py) closes the neck with a skin of its own. |
+| Whole character, before detachable combat gear | 25,909 vertices, 37,673 triangles, 102 joints, up to four weights per vertex |
 | Body atlas | 2048 × 2048, indexed PNG. Alpha carries a material mask for steel, leather, cloth and skin. |
 | Animation library | 57 clips, including both contemplative idles, the three-kick combo, guard, counter, flying kick and slide |
 
@@ -76,12 +78,13 @@ mkdir -p target/face
 cp assets/kaia/*.png target/face
 python tools/kaia_body.py --bust 0.20 --waist 0.08 --source target/unadjusted.bin --out target/face/kaia.bin
 python tools/kaia_face.py --source target/face --out assets/kaia
+python tools/kaia_choker.py
 python tools/kaia_clothes.py
 python tools/build_anims.py
 cargo test --locked --lib -- character:: anim:: world::water::
 ```
 
-[The outfit builder](../../tools/kaia_outfit.py) welds texture seams before a topology-preserving reduction. It checks the openings and connectivity before unwrapping, then transfers colour from the original 8K atlas. The animated head, hands and eyes replace the corresponding regions of the static sculpt. [The face step](../../tools/kaia_face.py) brings the head to the two head sheets: it reshapes the jaw, eyes, nose and ears, sets the closed lids and paints the features again. [The hair builder](../../tools/kaia_hair.py) generates the strands and binds them to their own chains. The clips, including the toe contact during the spinning kick, are authored in [build_anims.py](../../tools/build_anims.py).
+[The outfit builder](../../tools/kaia_outfit.py) welds texture seams before a topology-preserving reduction. It checks the openings and connectivity before unwrapping, then transfers colour from the original 8K atlas. The animated head, hands and eyes replace the corresponding regions of the static sculpt. [The face step](../../tools/kaia_face.py) brings the head to the two head sheets: it reshapes the jaw, eyes, nose and ears, sets the closed lids, the mouths and the brows of every expression, paints the features again and combs the hairline around her ears and her nape. [The hair builder](../../tools/kaia_hair.py) generates the strands and binds them to their own chains. The clips, including the toe contact during the spinning kick, are authored in [build_anims.py](../../tools/build_anims.py).
 
 The [launcher portrait](../icon_kaia.png) is a transparent 1536 × 1536 render of the smiling rig. Run `python tools/build_icon.py target/icons.png` to rebuild the Windows and Android icons and preview the crops. The smallest sizes and the Android monochrome icon retain the star.
 

@@ -54,7 +54,7 @@ pub enum FaceView {
     /// Seen from behind: eyes and mouth need no drawing.
     Hidden,
     Plain,
-    /// Close and towards the camera: brows and lashes show through the fringe.
+    /// Close and towards the camera: the brows show through the fringe.
     Close,
 }
 
@@ -342,8 +342,7 @@ pub fn key(m: &GpuMaterial, pass: Pass, skinned: bool, mirrored: bool, fades: bo
         // Eyes sit inside the head.
         Pass::Shadow => !m.blends() && m.shading != Shading::Eye,
         Pass::Blend => m.blends(),
-        // Not the lights in the eyes: they would shine through closed lids.
-        Pass::Veiled => m.blends() && m.shading == Shading::Eye && !m.glows,
+        Pass::Veiled => m.through_hair,
         Pass::Outline => m.outline && !m.blends(),
     };
     let outline = pass == Pass::Outline;

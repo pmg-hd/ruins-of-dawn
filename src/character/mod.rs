@@ -1,4 +1,5 @@
 //! Kaia's skinned model, expressions, hair and secondary motion.
+mod choker;
 #[cfg(test)]
 mod demo;
 mod face;
@@ -45,6 +46,7 @@ impl Kaia {
         let mut wardrobe = look::Wardrobe::default();
         // Keeps its place, so that changing clothes never adds resources.
         wardrobe.material(gpu, r, "garment");
+        wardrobe.material(gpu, r, "choker");
         let parts = model.parts.iter().map(|p| Part { start: p.start, count: p.count, mat: wardrobe.material(gpu, r, &p.material) }).collect();
         let (skeleton, springs, expression) = (Skeleton::new(&model), Springs::new(&model), Expression::new(&model.morphs));
         let wet = wet::Wet::new(&model);
@@ -76,6 +78,8 @@ impl Kaia {
             self.skeleton.refit(&m);
             self.springs=Springs::new(&m);
             self.joints=m.joints.iter().map(|j|j.name.clone()).collect();
+        } else {
+            self.springs.dress(&m);
         }
         let parts=m.parts.iter().filter(|p|p.count!=0).map(|p|Part{
             start:p.start,count:p.count,mat:self.wardrobe.material(gpu,r,&p.material)

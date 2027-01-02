@@ -106,7 +106,7 @@ fn every_garment_brings_its_own_strands() {
     let bare = Model::parse(crate::assets::load("kaia/kaia.bin")).unwrap();
     let dressed = Outfit::ALL.map(|outfit| {
         let mut m = bare.clone();
-        Clothes { outfit, hat: false }.apply(&mut m).unwrap();
+        Clothes { outfit, ..Clothes::MODEL }.apply(&mut m).unwrap();
         m
     });
     for (a, from) in dressed.iter().enumerate() {

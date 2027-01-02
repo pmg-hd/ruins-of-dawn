@@ -119,9 +119,7 @@ fn voyage(chapter:Chapter, sheet:&str) {
     if let Ok(key)=env::var("KAIA_FIT") {
         let mut s=g.ui.settings().clone();
         s.session_only=true;
-        let hat=key=="hat";
-        let outfit=crate::character::Outfit::ALL.into_iter().find(|o|o.key()==if hat{"winter"}else{&key}).unwrap();
-        s.clothes=crate::character::Clothes{outfit,hat};
+        s.clothes=crate::character::Clothes::from_key(&key).unwrap();
         g.ui.adopt(s);
     }
     g.fit_clothes(&gpu,&mut renderer);
