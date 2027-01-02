@@ -50,7 +50,7 @@ fn export_scene() {
     ];
     sounds.extend(story.map(|(t, s)| (t, s, vec3(0.0, 0.0, 6.0))));
     sounds.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let mood = |scene, danger| Mood { scene, danger, motion: 0.6, ..Default::default() };
+    let mood = |scene, danger| Mood { theme: music::Theme::Harbour, scene, danger, motion: 0.6, ..Default::default() };
     let moods = vec![
         (15.6, mood(Music::Combat, 0.7)),
         (25.0, mood(Music::Explore, 0.0)),

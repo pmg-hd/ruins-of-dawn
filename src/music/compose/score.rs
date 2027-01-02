@@ -4,11 +4,14 @@
 //! - Melody: `"D5:1.5 E5:.5 F#5:2 | r:1 ..."`: pitch and beats; a missing length repeats the last one, `r` is a rest.
 //! - Patterns: one token per step. Numbers climb the notes of the chord from the bass, `.` rests, `!` accents, `_` holds.
 //! - Drums: `X` accent, `x` normal, `o` soft, `T` and `t` on the rim, `.` rest; spaces are ignored.
+//! - Degrees: `"1:1.5 2:.5 3:2 | 5 ..."`, see `Scale`: the same melody in any key and mode.
+//!
+//! A beat is whatever the metre counts: a 7/8 bar has seven of them, and its tempo counts eighths.
 //!
 //! Mistakes in the notation panic: the pieces are constant data and only the composing tools read them.
 use super::band::{Inst, SWELL_SECS};
 use crate::{
-    music::bank::{Axis, Fade, Rate},
+    music::bank::{Axis, Fade, Home, Rate},
     types::Music,
 };
 
@@ -63,6 +66,8 @@ pub struct Layer {
     pub hairpins: Vec<(f32, f32, f32, f32)>,
     /// The melody has to agree with the harmony on strong beats.
     pub melody: bool,
+    /// Stays, softly, while the piece rests.
+    pub rest: bool,
     /// Plays the notes of another layer, under other conditions.
     pub twin: Option<usize>,
 }
@@ -83,6 +88,7 @@ impl Layer {
             chords: vec![],
             hairpins: vec![],
             melody: false,
+            rest: false,
             twin: None,
         }
     }
@@ -113,11 +119,15 @@ impl Layer {
     pub fn melody(self) -> Self {
         Self { melody: true, ..self }
     }
+    pub fn rest(self) -> Self {
+        Self { rest: true, ..self }
+    }
 }
 
 #[derive(Clone, Debug)]
 pub struct Piece {
     pub music: Music,
+    pub home: Home,
     pub bpm: f32,
     pub meter: u32,
     pub bars: u32,
@@ -129,8 +139,12 @@ pub struct Piece {
     pub db: f32,
     /// Bars where it may begin, taken in turns.
     pub entries: Vec<u32>,
+    /// Bars where it may come back after a rest. Left empty, it is every section that no layer joins in the middle of a cell.
+    pub returns: Vec<u32>,
     /// What repeats, one for each phase.
     pub loops: Vec<(u32, u32)>,
+    /// Beats by which the second half of every beat comes late; 1/6 is a triplet.
+    pub swing: f32,
     // Where the next part is written.
     layer: usize,
     start: f32,
@@ -141,9 +155,11 @@ pub struct Piece {
 }
 
 impl Piece {
-    pub fn new(music: Music, bpm: f32, meter: u32) -> Self {
+    /// `key` is the tonic, with an `m` behind it for minor: `"G"`, `"F#m"`.
+    pub fn new(music: Music, bpm: f32, meter: u32, key: &str) -> Self {
         Self {
             music,
+            home: parse_home(key),
             bpm,
             meter,
             bars: 0,
@@ -152,7 +168,9 @@ impl Piece {
             layers: vec![],
             db: 0.0,
             entries: vec![0],
+            returns: vec![],
             loops: vec![],
+            swing: 0.0,
             layer: 0,
             start: 0.0,
             beats: 0.0,
@@ -185,6 +203,7 @@ impl Piece {
             c.bass = turn(c.bass);
             c.tones.iter_mut().for_each(|t| *t = turn(*t));
         }
+        self.home.tonic = turn(self.home.tonic);
     }
     /// Sorts the notes and hands them to the twins; call once, at the end.
     pub fn finish(mut self) -> Self {
@@ -198,7 +217,16 @@ impl Piece {
             }
             self.layers[i].notes.sort_by(|a, b| a.at.total_cmp(&b.at).then(a.key.cmp(&b.key)));
         }
+        if let ([(from, to)], true) = (&self.loops[..], self.returns.is_empty()) {
+            let starts = self.sections.iter().map(|s| s.1).filter(|b| (from..to).contains(&b) && self.aligned(*b));
+            self.returns = starts.collect();
+        }
         self
+    }
+
+    /// Every layer that follows the piece begins a cell in this bar.
+    pub fn aligned(&self, bar: u32) -> bool {
+        self.layers.iter().all(|l| l.cycle > 0 || bar.is_multiple_of(l.cell))
     }
 
     /// Appends a section with these chords; the parts that follow are written into it.
@@ -352,6 +380,7 @@ impl Piece {
     }
 
     fn push(&mut self, inst: Inst, key: u8, at: f32, len: f32, vel: f32) {
+        let at = if (at.fract() - 0.5).abs() < 0.01 { at + self.swing } else { at };
         self.layers[self.layer].notes.push(Note { at: self.start + at, len, key, vel: vel.min(1.0), inst });
     }
 }
@@ -395,6 +424,12 @@ fn split_root(s: &str) -> (u8, &str) {
     }
 }
 
+fn parse_home(key: &str) -> Home {
+    let (tonic, mode) = split_root(key);
+    assert!(matches!(mode, "" | "m"), "bad key: {key}");
+    Home { tonic, minor: mode == "m" }
+}
+
 /// `"F#5"` -> MIDI key; C4 = 60.
 pub fn parse_key(s: &str) -> u8 {
     let (pc, octave) = split_root(s);
@@ -425,8 +460,101 @@ fn parse_chord(symbol: &str) -> (Vec<u8>, u8) {
         "dim7" => &[0, 3, 6, 9],
         "m7b5" => &[0, 3, 6, 10],
         "7b9" => &[0, 1, 4, 7, 10],
+        "9" => &[0, 2, 4, 7, 10],
+        "69" => &[0, 2, 4, 7, 9],
+        "m69" => &[0, 2, 3, 7, 9],
+        "m11" => &[0, 2, 3, 5, 7, 10],
+        "mmaj7" => &[0, 3, 7, 11],
+        "maj7#11" => &[0, 4, 6, 7, 11],
+        "7#11" => &[0, 4, 6, 7, 10],
+        "add#11" => &[0, 4, 6, 7],
+        "7b13" => &[0, 4, 7, 8, 10],
+        "dim" => &[0, 3, 6],
+        "aug" => &[0, 4, 8],
+        "7#5" => &[0, 4, 8, 10],
+        "b5" => &[0, 4, 6],
+        "7b5" => &[0, 4, 6, 10],
+        "sus2sus4" => &[0, 2, 5, 7],
+        "9sus4" => &[0, 2, 5, 7, 10],
+        "susb9" => &[0, 1, 5, 7],
+        "mb6" => &[0, 3, 7, 8],
         _ => panic!("unknown chord: {symbol}"),
     };
     let bass = slash.map_or(root, |b| split_root(b).0);
     (intervals.iter().map(|i| (root + i) % 12).collect(), bass)
+}
+
+/// Notes to choose from. Degrees count them from the tonic: in a scale of seven notes 8 is the tonic above, 0 the note below the tonic.
+pub struct Scale {
+    tonic: u8,
+    steps: &'static [u8],
+}
+impl Scale {
+    /// From a tonic such as `"D4"`.
+    pub fn new(tonic: &str, mode: &str) -> Self {
+        let steps: &[u8] = match mode {
+            "major" => &[0, 2, 4, 5, 7, 9, 11],
+            "lydian" => &[0, 2, 4, 6, 7, 9, 11],
+            "mixolydian" => &[0, 2, 4, 5, 7, 9, 10],
+            "mixolydian b6" => &[0, 2, 4, 5, 7, 8, 10],
+            "minor" => &[0, 2, 3, 5, 7, 8, 10],
+            "minor #4" => &[0, 2, 3, 6, 7, 8, 10],
+            "dorian" => &[0, 2, 3, 5, 7, 9, 10],
+            "phrygian" => &[0, 1, 3, 5, 7, 8, 10],
+            "phrygian dominant" => &[0, 1, 4, 5, 7, 8, 10],
+            "harmonic minor" => &[0, 2, 3, 5, 7, 8, 11],
+            "pentatonic" => &[0, 2, 4, 7, 9],
+            "minor pentatonic" => &[0, 3, 5, 7, 10],
+            "whole tone" => &[0, 2, 4, 6, 8, 10],
+            _ => panic!("unknown mode: {mode}"),
+        };
+        Self { tonic: parse_key(tonic), steps }
+    }
+    pub fn minor(&self) -> bool {
+        self.steps.contains(&3)
+    }
+    fn key(&self, degree: i32) -> i32 {
+        let (octave, step) = ((degree - 1).div_euclid(self.steps.len() as i32), (degree - 1).rem_euclid(self.steps.len() as i32));
+        self.tonic as i32 + 12 * octave + self.steps[step as usize] as i32
+    }
+    /// Turns degrees into a melody for `Piece::line`. `#` or `b` behind a degree alters it, `+` joins a chord, `r` rests.
+    pub fn sing(&self, degrees: &str) -> String {
+        const NAMES: [&str; 12] = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
+        let note = |d: &str| {
+            let (d, shift) = match (d.strip_suffix('#'), d.strip_suffix('b')) {
+                (Some(d), _) => (d, 1),
+                (_, Some(d)) => (d, -1),
+                _ => (d, 0),
+            };
+            let key = self.key(d.parse().unwrap_or_else(|_| panic!("bad degree: {d}"))) + shift;
+            format!("{}{}", NAMES[key as usize % 12], key / 12 - 1)
+        };
+        let word = |token: &str| {
+            let (names, beats) = token.split_once(':').map_or((token, String::new()), |(a, b)| (a, format!(":{b}")));
+            if matches!(names, "r" | "|") { token.into() } else { names.split('+').map(note).collect::<Vec<_>>().join("+") + &beats }
+        };
+        degrees.split_whitespace().map(word).collect::<Vec<String>>().join(" ")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn degrees_become_notes() {
+        let d = Scale::new("D4", "dorian");
+        assert_eq!(d.sing("1:1.5 2:.5 3:2 | r:1 5+8:2 0 7#"), "D4:1.5 E4:.5 F4:2 | r:1 A4+D5:2 C4 C#5");
+        assert_eq!(Scale::new("F#3", "pentatonic").sing("6 -1 3b"), "F#4 C#3 A3");
+        assert_eq!(parse_home("F#m"), Home { tonic: 6, minor: true });
+    }
+    #[test]
+    fn swing_moves_only_the_off_beats() {
+        let mut s = Piece::new(Music::Explore, 90.0, 4, "C");
+        s.swing = 0.125;
+        s.section("one", "C");
+        let drums = s.layer(Layer::new("drums", 0.0));
+        s.on(drums).drum(Inst::Rim, 0.5, 0.25, "xxxx............");
+        let at: Vec<f32> = s.layers[0].notes.iter().map(|n| n.at).collect();
+        assert_eq!(at, [0.0, 0.25, 0.625, 0.75]);
+    }
 }

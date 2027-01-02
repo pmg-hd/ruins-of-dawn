@@ -459,6 +459,7 @@ impl Game {
         let chest = p.chest();
         const FAR: f32 = 40.0;
         Facts {
+            chapter: self.world.chapter(),
             title: self.ui.screen == Screen::Title,
             ending: self.ui.screen == Screen::Ending,
             menu: !matches!(self.ui.screen, Screen::Play | Screen::Title | Screen::Ending),

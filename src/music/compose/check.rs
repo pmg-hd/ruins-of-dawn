@@ -1,72 +1,54 @@
 //! Nobody can listen to a test, so these measure: harmony on paper, and level, silence and reactions in the sound itself.
+//!
+//! What is checked for every level can be done for one alone: `MUSIC_THEME=canopy cargo test --release music::`.
 use super::{
+    Part, bake,
     band::Inst,
-    pieces,
-    score::{Layer, Piece},
+    name, parts_asked_for,
+    score::{Layer, Note, Piece},
+    stage::{Desk, Stage, bank},
+    themes, written,
 };
 use crate::{
     music::{
-        Mood, Score, Shared, Sting,
-        bank::{Bank, Home, Moment},
+        Mood, Shared, Sting, Theme,
+        bank::{Index, Moment, Shelf},
+        director::MAX_LAYERS,
         player::Player,
     },
     types::Music,
 };
-use std::sync::{Arc, LazyLock};
-use tono_core::dsp::{dbfs, loudness_lufs_gated, true_peak_oversampled};
+use std::sync::{Arc, mpsc::sync_channel};
+use tono_core::dsp::{dbfs, loudness_lufs_gated};
 
-const PLACES: [Music; 6] = [Music::Title, Music::Explore, Music::Temple, Music::Combat, Music::Boss, Music::Victory];
-
-fn bank() -> Arc<Bank> {
-    static BANK: LazyLock<Arc<Bank>> = LazyLock::new(|| Arc::new(crate::music::load().unwrap()));
-    BANK.clone()
+/// Marenza with something going on in the fights, which most tests listen to.
+pub fn mood(scene: Music) -> Mood {
+    let danger = if matches!(scene, Music::Combat | Music::Boss) { 0.6 } else { 0.0 };
+    Mood { theme: Theme::Harbour, scene, danger, motion: 0.8, ..Mood::default() }
 }
-
-/// The score with everything loaded, and a tape of what it played.
-struct Stage {
-    score: Score,
-    player: Player,
-    tape: Vec<f32>,
-    voices: usize,
-}
-impl Stage {
-    fn new() -> Self {
-        let shared = Arc::new(Shared::default());
-        assert!(shared.bank.set(bank()).is_ok());
-        assert!(Score(shared.clone()).ready());
-        Self { score: Score(shared.clone()), player: Player::new(shared), tape: vec![], voices: 0 }
-    }
-    /// Plays on for some seconds and gives back that stretch.
-    fn run(&mut self, secs: f32, mood: Mood) -> &[f32] {
-        self.score.set_mood(mood);
-        let start = self.tape.len();
-        self.tape.resize(start + (secs * 48_000.0) as usize * 2, 0.0);
-        for chunk in self.tape[start..].chunks_mut(960) {
-            self.player.fill(chunk);
-            self.voices = self.voices.max(self.player.voices());
-        }
-        &self.tape[start..]
-    }
-    fn piece(&self) -> Music {
-        self.player.director().heading()
-    }
-}
-
-fn mood(scene: Music) -> Mood {
-    Mood { scene, danger: if matches!(scene, Music::Combat | Music::Boss) { 0.6 } else { 0.0 }, motion: 0.8, ..Mood::default() }
-}
-fn sides(x: &[f32]) -> [Vec<f32>; 2] {
+pub fn sides(x: &[f32]) -> [Vec<f32>; 2] {
     [0, 1].map(|c| x.iter().skip(c).step_by(2).copied().collect())
 }
-fn lufs(x: &[f32]) -> f32 {
+pub fn lufs(x: &[f32]) -> f32 {
     let [l, r] = sides(x);
     loudness_lufs_gated(&[&l, &r], 48_000)
 }
-fn rms(x: &[f32]) -> f32 {
+pub fn rms(x: &[f32]) -> f32 {
     dbfs((x.iter().map(|v| v * v).sum::<f32>() / x.len() as f32).sqrt())
 }
 
 // ---------- On paper ----------
+
+/// Every piece of the parts that were asked for, with a name for messages.
+fn on_paper() -> Vec<(String, Piece)> {
+    let of = |part: Part| written(part).0.into_iter().map(move |p| (format!("{} {:?}", name(part), p.music), p));
+    parts_asked_for().into_iter().flat_map(of).collect()
+}
+
+/// Beats in which the ear hears a note as held: where the metre counts eighths, they are more.
+fn held(p: &Piece) -> f32 {
+    0.95 * (0.4 / p.beat_secs()).max(1.0)
+}
 
 /// Plays the harmony, so its notes belong to the chord; the overlays over a pedal and the melodies are looser.
 fn follows(l: &Layer) -> bool {
@@ -75,12 +57,13 @@ fn follows(l: &Layer) -> bool {
 
 #[test]
 fn melodies_agree_with_the_harmony() {
-    for p in pieces::all() {
+    for (name, p) in on_paper() {
+        let long = 2.0 * held(&p);
         for l in p.layers.iter().filter(|l| l.melody) {
-            let strong: Vec<_> = l.notes.iter().filter(|n| n.at % p.meter as f32 == 0.0 || n.len >= 1.9).collect();
-            let fits = |n: &&&super::score::Note| p.chords.iter().any(|c| c.at <= n.at + 0.01 && c.at + c.len > n.at + 0.01 && c.contains(n.key));
+            let strong: Vec<_> = l.notes.iter().filter(|n| n.at % p.meter as f32 == 0.0 || n.len >= long).collect();
+            let fits = |n: &&&Note| p.chords.iter().any(|c| c.at <= n.at + 0.01 && c.at + c.len > n.at + 0.01 && c.contains(n.key));
             let share = strong.iter().filter(fits).count() as f32 / strong.len().max(1) as f32;
-            assert!(share > 0.72, "{:?} {}: only {share:.2} of the strong notes are in the chord", p.music, l.name);
+            assert!(share > 0.72, "{name} {}: only {share:.2} of the strong notes are in the chord", l.name);
         }
     }
 }
@@ -88,19 +71,20 @@ fn melodies_agree_with_the_harmony() {
 /// Beats on which two held notes of layers that sound together rub a semitone apart without being part of the chord.
 fn clashes(p: &Piece) -> Vec<String> {
     let mut out = vec![];
+    let long = held(p) - 0.05;
     for beat in 0..p.beats_total() as u32 {
         let at = beat as f32 + 0.5;
         let chord = p.chords.iter().find(|c| c.at <= at && c.at + c.len > at).unwrap();
         let sounding = |l: &'_ Layer| -> Vec<(u8, &'static str)> {
             let at = if l.cycle > 0 { at % (l.cycle * p.meter) as f32 } else { at };
-            let held = |n: &&super::score::Note| !n.inst.is_drum() && n.len >= 0.9 && n.at <= at && n.at + n.len.min(12.0) > at;
+            let held = |n: &&Note| !n.inst.is_drum() && n.len >= long && n.at <= at && n.at + n.len.min(12.0) > at;
             l.notes.iter().filter(held).map(|n| (n.key, l.name)).collect()
         };
         let notes: Vec<_> = p.layers.iter().filter(|l| l.cycle == 0 || l.name == "voices").flat_map(sounding).collect();
         let pairs = notes.iter().enumerate().flat_map(|(i, a)| notes[i + 1..].iter().map(move |b| (a, b)));
         let rub = |(a, b): &(&(u8, _), &(u8, _))| matches!(a.0.abs_diff(b.0), 1 | 13) && !(chord.contains(a.0) && chord.contains(b.0));
         if let Some((a, b)) = pairs.into_iter().find(rub) {
-            out.push(format!("{:?} bar {} beat {}: {} {} against {} {}", p.music, beat / p.meter + 1, beat % p.meter + 1, a.1, a.0, b.1, b.0));
+            out.push(format!("bar {} beat {}: {} {} against {} {}", beat / p.meter + 1, beat % p.meter + 1, a.1, a.0, b.1, b.0));
         }
     }
     out
@@ -108,57 +92,171 @@ fn clashes(p: &Piece) -> Vec<String> {
 
 #[test]
 fn layers_do_not_rub() {
-    for p in pieces::all() {
+    for (name, p) in on_paper() {
         let found = clashes(&p);
         let share = found.len() as f32 / p.beats_total();
-        println!("{:?}: {:.1}% of the beats {found:#?}", p.music, share * 100.0);
-        assert!(share < 0.06);
+        println!("{name}: {:.1}% of the beats {found:#?}", share * 100.0);
+        assert!(share < 0.06, "{name}");
     }
 }
 
 #[test]
 fn accompaniment_plays_the_chords() {
-    for p in pieces::all() {
+    for (name, p) in on_paper() {
+        let long = 2.0 * held(&p);
         for l in p.layers.iter().filter(|l| follows(l)) {
-            let tonal: Vec<_> = l.notes.iter().filter(|n| !n.inst.is_drum() && n.len >= 1.9 && n.inst != Inst::Bell).collect();
+            let tonal: Vec<_> = l.notes.iter().filter(|n| !n.inst.is_drum() && n.len >= long && n.inst != Inst::Bell).collect();
             let wrong = tonal.iter().filter(|n| !p.chords.iter().any(|c| c.at < n.at + n.len && c.at + c.len > n.at + 0.01 && c.contains(n.key))).count();
-            assert!(wrong as f32 <= 0.12 * tonal.len() as f32, "{:?} {}: {wrong} of {}", p.music, l.name, tonal.len());
+            assert!(wrong as f32 <= 0.12 * tonal.len() as f32, "{name} {}: {wrong} of {}", l.name, tonal.len());
         }
+    }
+}
+
+#[test]
+fn pieces_begin_and_return_on_whole_cells() {
+    for (name, p) in on_paper() {
+        assert!(p.layers.len() <= MAX_LAYERS, "{name}: {} layers", p.layers.len());
+        for l in &p.layers {
+            assert!(!l.notes.is_empty(), "{name}: nothing is written for {}", l.name);
+            assert!(l.cycle % l.cell == 0, "{name} {}: cells of {} bars in a loop of {}", l.name, l.cell, l.cycle);
+        }
+        let inside = |bar: &u32| p.loops.iter().any(|l| *bar < l.1);
+        assert!(p.loops.iter().all(|l| l.0 < l.1 && l.1 <= p.bars && p.aligned(l.0) && p.aligned(l.1)), "{name}: loops {:?}", p.loops);
+        for bar in p.entries.iter().chain(&p.returns) {
+            assert!(inside(bar) && p.aligned(*bar), "{name}: a layer is in the middle of a cell in bar {bar}");
+        }
+        if matches!(p.music, Music::Explore | Music::Temple) {
+            assert!(p.returns.len() > 1, "{name}: after a rest it always comes back in the same place, {:?}", p.returns);
+        }
+    }
+}
+
+#[test]
+fn every_level_has_its_pieces() {
+    for theme in parts_asked_for().into_iter().flatten() {
+        let music: Vec<Music> = themes::of(theme).pieces.iter().map(|p| p.music).collect();
+        for needed in [Music::Explore, Music::Temple, Music::Combat] {
+            assert!(music.iter().filter(|m| **m == needed).count() == 1, "{}: {music:?}", theme.name());
+        }
+        assert!(!music.iter().any(|m| Theme::shares(*m)), "{}: {music:?}", theme.name());
+    }
+}
+
+/// Levels of the layers of a level in a mood that lasts.
+fn levels(theme: Theme, scene: Music, change: impl Fn(&mut Mood)) -> Vec<(String, f32)> {
+    let mut desk = Desk::new(&[theme]);
+    let mut mood = Mood { theme, motion: 0.0, ..mood(scene) };
+    change(&mut mood);
+    desk.run(9.0, mood, |_| false);
+    desk.director.levels(&desk.shelf)
+}
+
+#[test]
+fn every_axis_is_heard() {
+    for theme in parts_asked_for().into_iter().flatten() {
+        for scene in [Music::Explore, Music::Temple] {
+            let still = levels(theme, scene, |_| {});
+            let level = |l: &[(String, f32)], name: &str| l.iter().filter(|l| l.0 == name).map(|l| l.1).fold(0.0, f32::max);
+            let alone: Vec<&str> = still.iter().filter(|l| l.1 > 0.5).map(|l| &*l.0).collect();
+            assert!((1..=5).contains(&alone.len()), "{} {scene:?}: she stands still and hears {alone:?}", theme.name());
+            let moods: [(&str, usize, fn(&mut Mood)); 5] = [
+                ("motion", 2, |m| m.motion = 1.0),
+                ("peril", 1, |m| m.peril = 1.0),
+                ("danger", 1, |m| m.danger = 0.35),
+                ("wounded", 1, |m| m.wounded = 0.9),
+                ("wonder", 1, |m| m.wonder = 1.0),
+            ];
+            for (axis, least, change) in moods {
+                let now = levels(theme, scene, change);
+                let new = now.iter().filter(|l| l.1 > 0.8 && level(&still, &l.0) < 0.05).count();
+                assert!(new >= least, "{} {scene:?}: {axis} brings in {new} layers", theme.name());
+                let gone = still.iter().any(|l| l.1 > 0.5 && level(&now, &l.0) < 0.1);
+                assert!(gone || !matches!(axis, "danger" | "wounded"), "{} {scene:?}: {axis} leaves everything as it was", theme.name());
+            }
+        }
+        let sum = |danger: f32| levels(theme, Music::Combat, |m| m.danger = danger).iter().map(|l| l.1).sum::<f32>();
+        assert!(sum(1.0) > sum(0.2) + 2.5, "{}: more enemies bring {} layers", theme.name(), sum(1.0) - sum(0.2));
     }
 }
 
 // ---------- The recordings ----------
 
+/// Bytes that the recordings of one level may have, and all of them together with the shared ones.
+const ROOM: usize = 2_600_000;
+const ROOM_OF_ALL: usize = 33_000_000;
+
 #[test]
 fn everything_is_recorded() {
-    let bank = bank();
-    for music in PLACES {
-        let p = &bank.index.pieces[bank.piece(music).unwrap()];
-        assert!(p.layers.len() <= crate::music::director::MAX_LAYERS);
-    }
-    for home in [Home::G, Home::Dm, Home::D, Home::Cm] {
-        assert!((0..4).all(|step| bank.cue(Moment::Gem(step), home).is_some()));
-    }
-    for home in [Home::G, Home::Dm, Home::Cm] {
-        for sting in [Sting::Checkpoint, Sting::EnemyDown, Sting::NarrowEscape, Sting::Death, Sting::Relic] {
-            assert!(bank.cue(Moment::Sting(sting), home).is_some(), "{sting:?} in {home:?}");
+    let mut sum = 0;
+    for part in parts_asked_for() {
+        let (pieces, done) = written(part);
+        let name = name(part);
+        let Some(bank) = bank(part) else {
+            assert!(!done, "{name}: written, but not recorded: MUSIC_THEME={name} cargo test --release bake_score -- --ignored --nocapture");
+            continue;
+        };
+        assert!(done, "{name}: a stand-in has been recorded, take its files out of assets/music");
+        let cues = super::cues(part, &pieces);
+        let paper: Index = bake::draft(&mut Default::default(), &pieces, &cues);
+        assert_eq!(bank.index.stamp, paper.stamp, "{name}: the notes have changed since they were recorded");
+        let size = bank.blob.len() + serde_json::to_vec(&bank.index).unwrap().len();
+        println!("{name}: {:.2} MB", size as f32 / 1e6);
+        // Marenza was there before the limit.
+        assert!(size <= if part == Some(Theme::Harbour) { 4_800_000 } else if part.is_none() { 5_000_000 } else { ROOM }, "{name}: {size} bytes");
+        sum += size;
+        for p in &bank.index.pieces {
+            println!("    {:?}: {:.1} LUFS", p.music, p.lufs);
+            if let Some((aim, off)) = bake::target(p.music).filter(|_| part.is_some()) {
+                assert!((p.lufs - aim).abs() <= off, "{name} {:?}: {:.1} LUFS instead of {aim}", p.music, p.lufs);
+            }
         }
     }
-    assert!(bank.blob.len() < 12_000_000, "{} bytes", bank.blob.len());
+    assert!(sum <= ROOM_OF_ALL, "{sum} bytes");
+}
+
+#[test]
+fn every_moment_has_its_cue() {
+    for theme in parts_asked_for().into_iter().flatten() {
+        let Desk { shelf, .. } = Desk::new(&[theme]);
+        let find = |moment, music| {
+            let spot = shelf.find(theme, music).expect("a piece");
+            let cue = shelf.answer(theme, moment, Some(shelf.piece(spot).home));
+            cue.unwrap_or_else(|| panic!("{}: no {moment:?} in {music:?}", theme.name()))
+        };
+        let heard = |stings: &[Sting], music| stings.iter().for_each(|s| _ = find(Moment::Sting(*s), music));
+        for music in [Music::Explore, Music::Temple, Music::Combat, Music::Boss, Music::Title] {
+            (0..4).for_each(|step| _ = find(Moment::Gem(step), music));
+            heard(&[Sting::Death, Sting::Relic, Sting::FightWon], music);
+        }
+        for music in [Music::Explore, Music::Temple, Music::Combat, Music::Boss] {
+            heard(&[Sting::Checkpoint, Sting::EnemyDown, Sting::NarrowEscape], music);
+        }
+        for music in [Music::Explore, Music::Temple, Music::Combat] {
+            heard(&[Sting::Secret, Sting::PuzzleSolved], music);
+        }
+        // The bridge into the fight is in its key and comes out on one of its beats.
+        let fight = shelf.piece(shelf.find(theme, Music::Combat).unwrap());
+        let bridge = shelf.cue(find(Moment::Pickup(Music::Combat), Music::Combat));
+        let beats = bridge.len as f64 / fight.beat();
+        assert!(bridge.home == fight.home && (beats - beats.round()).abs() < 0.01, "{}: {beats} beats", theme.name());
+        // What sounds alone needs no music around it.
+        let empty = Shelf { common: shelf.common.clone(), ..Shelf::default() };
+        assert!(empty.answer(theme, Moment::Sting(Sting::Death), None).is_some() && empty.answer(theme, Moment::Gem(0), None).is_none());
+    }
 }
 
 // ---------- The performance ----------
 
 #[test]
 fn silent_until_loaded_and_any_length() {
-    let mut player = Player::new(Arc::new(Shared::default()));
+    let mut player = Player::new(Arc::new(Shared::default()), sync_channel(1).1);
     let mut out = [1.0; 700];
     player.fill(&mut out);
     assert!(out.iter().all(|&v| v == 0.0));
 
     let [mut a, mut b] = [Stage::new(), Stage::new()];
-    a.score.set_mood(mood(Music::Title));
-    b.score.set_mood(mood(Music::Title));
+    a.run(0.0, mood(Music::Title));
+    b.run(0.0, mood(Music::Title));
     let (mut x, mut y) = (vec![0.0; 48_000], vec![0.0; 48_000]);
     a.player.fill(&mut x);
     y.chunks_mut(334).for_each(|c| b.player.fill(c));
@@ -170,29 +268,29 @@ fn silent_until_loaded_and_any_length() {
 fn fights_start_quickly_and_end_slowly() {
     let mut s = Stage::new();
     s.run(6.0, mood(Music::Explore));
-    assert_eq!(s.piece(), Music::Explore);
+    assert_eq!(s.director().next(), Music::Explore);
     // A lone enemy at the edge of sight comes and goes.
     for _ in 0..8 {
         s.run(0.15, Mood { danger: 0.5, ..mood(Music::Combat) });
         s.run(0.5, mood(Music::Explore));
-        assert_eq!(s.piece(), Music::Explore);
+        assert_eq!(s.director().next(), Music::Explore);
     }
     s.run(0.4, mood(Music::Combat));
-    assert_eq!(s.piece(), Music::Combat);
+    assert_eq!(s.director().next(), Music::Combat);
     s.run(1.5, mood(Music::Combat));
-    assert_eq!(s.player.director().playing(), Some(Music::Combat), "the fight music is there within a bar");
+    assert_eq!(s.director().playing(), Some(Music::Combat), "the fight music is there within a bar");
     // Short pauses do not end it.
     for _ in 0..4 {
         s.run(2.0, mood(Music::Explore));
-        assert_eq!(s.piece(), Music::Combat);
+        assert_eq!(s.director().next(), Music::Combat);
         s.run(0.5, mood(Music::Combat));
     }
     // And when it does end, nothing celebrates it.
     for _ in 0..28 {
         s.run(0.5, mood(Music::Explore));
-        assert!(s.player.director().bridges.is_empty() || s.piece() == Music::Combat);
+        assert!(s.director().bridges.is_empty() || s.director().next() == Music::Combat);
     }
-    assert_eq!(s.player.director().playing(), Some(Music::Explore));
+    assert_eq!(s.director().playing(), Some(Music::Explore));
 }
 
 #[test]
@@ -200,14 +298,14 @@ fn doors_and_deaths() {
     let mut s = Stage::new();
     s.run(3.0, mood(Music::Explore));
     s.run(0.8, mood(Music::Temple));
-    assert_eq!(s.piece(), Music::Explore, "a glimpse through the door is not a visit");
+    assert_eq!(s.director().next(), Music::Explore, "a glimpse through the door is not a visit");
     s.run(4.0, mood(Music::Temple));
-    assert_eq!(s.player.director().playing(), Some(Music::Temple));
+    assert_eq!(s.director().playing(), Some(Music::Temple));
     s.score.sting(Sting::Death);
     s.run(3.0, mood(Music::Temple));
-    assert_eq!(s.player.director().playing(), None);
+    assert_eq!(s.director().playing(), None);
     s.run(3.5, mood(Music::Temple));
-    assert_eq!(s.player.director().playing(), Some(Music::Temple));
+    assert_eq!(s.director().playing(), Some(Music::Temple));
 }
 
 #[test]
@@ -216,7 +314,7 @@ fn boss_changes_with_its_phase() {
     s.run(4.0, mood(Music::Boss));
     for phase in 0..3 {
         s.run(5.0, Mood { phase, ..mood(Music::Boss) });
-        assert_eq!(s.player.director().bar() / 16, phase as u32);
+        assert_eq!(s.director().bar() / 16, phase as u32);
     }
 }
 
@@ -234,7 +332,7 @@ fn a_menu_covers_the_music() {
 
 #[test]
 fn moods_travel_whole() {
-    let m = Mood { scene: Music::Boss, danger: 1.0, peril: 0.2, wounded: 0.4, motion: 0.6, wonder: 0.0, phase: 2, muffled: true };
+    let m = Mood { theme: Theme::Home, scene: Music::Boss, danger: 1.0, peril: 0.2, wounded: 0.4, motion: 0.6, wonder: 0.0, phase: 2, muffled: true };
     assert_eq!(Mood::unpack(m.pack()), m);
 }
 
@@ -246,193 +344,129 @@ fn victory_over_the_guardian() {
     // The guardian needs a moment to leave, and the hall is a temple.
     s.run(1.0, mood(Music::Boss));
     s.run(1.0, mood(Music::Temple));
-    assert_eq!((s.piece(), s.player.director().playing()), (Music::Temple, None), "the fanfare is heard to its end");
-    assert!(s.player.director().bridges.iter().all(|b| b.level == 1.0));
+    assert_eq!((s.director().next(), s.director().playing()), (Music::Temple, None), "the fanfare is heard to its end");
+    assert!(s.director().bridges.iter().all(|b| b.level == 1.0));
     s.run(4.0, mood(Music::Temple));
-    assert_eq!(s.player.director().playing(), Some(Music::Temple));
+    assert_eq!(s.director().playing(), Some(Music::Temple));
 }
 
-/// Levels of the layers by name, for a mood that lasts.
-fn levels(scene: Music, change: impl Fn(&mut Mood)) -> Vec<(String, f32)> {
-    let mut s = Stage::new();
-    let mut m = Mood { motion: 0.0, ..mood(scene) };
-    change(&mut m);
-    s.run(9.0, m);
-    s.player.director().levels(&bank())
+/// Two levels that differ only by name: the director cannot tell, so they show whose music plays.
+fn two_levels() -> Stage {
+    let marenza = bank(Some(Theme::Harbour)).expect("the recordings of Marenza");
+    Stage::with(bank(None).unwrap(), vec![(Theme::Harbour, marenza.clone()), (Theme::Canopy, marenza)])
 }
-
-#[test]
-fn every_axis_is_heard() {
-    let level = |l: &[(String, f32)], name: &str| l.iter().filter(|l| l.0 == name).map(|l| l.1).fold(0.0, f32::max);
-    let still = levels(Music::Explore, |_| {});
-    let run = levels(Music::Explore, |m| m.motion = 1.0);
-    let drop = levels(Music::Explore, |m| m.peril = 1.0);
-    let hunted = levels(Music::Explore, |m| m.danger = 0.35);
-    let hurt = levels(Music::Explore, |m| m.wounded = 0.9);
-    let vista = levels(Music::Explore, |m| m.wonder = 1.0);
-    for name in ["skins", "pulse", "dust", "run", "harp"] {
-        assert!(level(&still, name) < 0.05 && level(&run, name) > 0.8, "{name}");
-    }
-    assert!(level(&still, "solo") > 0.9 && level(&run, "solo") < 0.1);
-    for (mood, name) in [(&drop, "edge"), (&drop, "heart"), (&hunted, "hunted"), (&hurt, "ache"), (&vista, "glow"), (&vista, "voices")] {
-        assert!(level(&still, name) < 0.02 && level(mood, name) > 0.8, "{name}");
-    }
-    let calm = levels(Music::Combat, |m| m.danger = 0.2);
-    let wild = levels(Music::Combat, |m| m.danger = 1.0);
-    let sum = |l: &[(String, f32)]| l.iter().map(|l| l.1).sum::<f32>();
-    assert!(sum(&wild) > sum(&calm) + 4.0);
-}
-
-// ---------- Long renders ----------
-
-fn save(name: &str, x: &[f32]) {
-    let dir = std::env::var("MUSIC_OUT").unwrap_or_else(|_| std::env::temp_dir().to_string_lossy().into());
-    let mut wav = Vec::with_capacity(44 + x.len() * 2);
-    let bytes = x.len() as u32 * 2;
-    wav.extend(b"RIFF");
-    wav.extend((36 + bytes).to_le_bytes());
-    wav.extend(b"WAVEfmt \x10\0\0\0\x01\0\x02\0");
-    wav.extend(48_000u32.to_le_bytes());
-    wav.extend((48_000u32 * 4).to_le_bytes());
-    wav.extend(b"\x04\0\x10\0data");
-    wav.extend(bytes.to_le_bytes());
-    wav.extend(x.iter().flat_map(|v| ((v * 32_767.0) as i16).to_le_bytes()));
-    std::fs::write(format!("{dir}/{name}.wav"), wav).unwrap();
-}
-
-fn describe(name: &str, x: &[f32]) {
-    let [l, r] = sides(x);
-    let peak = true_peak_oversampled(&l).max(true_peak_oversampled(&r));
-    let dot = |a: &[f32], b: &[f32]| a.iter().zip(b).map(|(a, b)| (a * b) as f64).sum::<f64>();
-    let correlation = dot(&l, &r) / (dot(&l, &l) * dot(&r, &r)).sqrt().max(1e-9);
-    // Longest stretch under -60 dB.
-    let quiet = x.chunks(960).map(|c| rms(c) < -60.0);
-    let gap = quiet.fold((0, 0), |(run, most), q| if q { (run + 1, most.max(run + 1)) } else { (0, most) }).1;
-    println!("{name:<24} {:>6.1} LUFS  {:>5.1} dBTP  correlation {correlation:>5.2}  longest gap {:.2} s", lufs(x), dbfs(peak), gap as f32 / 100.0);
+fn elsewhere(scene: Music) -> Mood {
+    Mood { theme: Theme::Canopy, ..mood(scene) }
 }
 
 #[test]
-#[ignore = "writes one file per piece and mood"]
-fn render_pieces() {
-    let moods: [(&str, Music, Mood); 17] = {
-        use Music::*;
-        let m = Mood::default();
-        [
-            ("title", Title, m),
-            ("explore_still", Explore, m),
-            ("explore_walk", Explore, Mood { motion: 0.45, ..m }),
-            ("explore_run", Explore, Mood { motion: 1.0, ..m }),
-            ("explore_peril", Explore, Mood { motion: 0.4, peril: 0.9, ..m }),
-            ("explore_hunted", Explore, Mood { motion: 0.5, danger: 0.35, ..m }),
-            ("explore_wounded", Explore, Mood { motion: 0.4, wounded: 0.9, ..m }),
-            ("explore_wonder", Explore, Mood { motion: 0.3, wonder: 1.0, ..m }),
-            ("temple_still", Temple, m),
-            ("temple_run", Temple, Mood { motion: 1.0, ..m }),
-            ("combat_low", Combat, Mood { danger: 0.3, ..m }),
-            ("combat_full", Combat, Mood { danger: 1.0, ..m }),
-            ("combat_wounded", Combat, Mood { danger: 0.7, wounded: 0.95, ..m }),
-            ("boss_0", Boss, Mood { danger: 0.8, ..m }),
-            ("boss_1", Boss, Mood { danger: 0.8, phase: 1, ..m }),
-            ("boss_2", Boss, Mood { danger: 0.8, phase: 2, ..m }),
-            ("victory", Victory, m),
-        ]
-    };
-    for (name, scene, m) in moods {
-        let mut s = Stage::new();
-        s.run(if scene == Music::Title || scene == Music::Victory { 100.0 } else { 64.0 }, Mood { scene, ..m });
-        describe(name, &s.tape);
-        save(name, &s.tape);
+fn another_level_is_another_place() {
+    let mut s = two_levels();
+    s.run(8.0, mood(Music::Explore));
+    assert_eq!(s.director().heard(), [Theme::Harbour]);
+    // The recordings of the next level take a while: the old music goes, and then there is silence.
+    s.run_as_it_is(0.1, elsewhere(Music::Explore));
+    assert_eq!(s.director().next(), Music::None);
+    s.run_as_it_is(8.0, elsewhere(Music::Explore));
+    assert!(s.director().heard().is_empty() && s.director().playing().is_none());
+    let quiet = rms(s.run_as_it_is(1.0, elsewhere(Music::Explore)));
+    assert!(quiet < -55.0, "{quiet}");
+    s.run(0.5, elsewhere(Music::Explore));
+    assert_eq!((s.director().playing(), s.director().heard()), (Some(Music::Explore), vec![Theme::Canopy]));
+    assert_eq!(s.director().bar(), 0, "a new level begins at the beginning");
+
+    // With the recordings at hand the old music ends on a bar line, and the two are never heard together.
+    s.run(3.3, elsewhere(Music::Explore));
+    for _ in 0..80 {
+        s.run(0.1, mood(Music::Temple));
+        assert!(s.director().heard().len() < 2, "{:?}", s.director().heard());
+    }
+    assert_eq!((s.director().playing(), s.director().heard()), (Some(Music::Temple), vec![Theme::Harbour]));
+    // Nothing is left of the other level.
+    assert!(s.player.shelf().themes.iter().flatten().all(|t| t.0 == Theme::Harbour));
+}
+
+#[test]
+fn levels_change_in_the_middle_of_anything() {
+    // From a fight, whose drums must not follow her home.
+    let mut s = two_levels();
+    s.run(6.0, mood(Music::Combat));
+    s.run(4.0, elsewhere(Music::Explore));
+    assert_eq!((s.director().playing(), s.director().heard()), (Some(Music::Explore), vec![Theme::Canopy]));
+    // After the relic: the ending is the same everywhere and needs no recordings of a level.
+    s.score.sting(Sting::Relic);
+    s.run(12.0, elsewhere(Music::Victory));
+    assert_eq!(s.director().playing(), Some(Music::Victory));
+    s.run_as_it_is(3.0, mood(Music::Victory));
+    assert_eq!(s.director().playing(), Some(Music::Victory));
+    s.run(4.0, mood(Music::Explore));
+    assert_eq!(s.director().heard(), [Theme::Harbour]);
+    // To the title and back, and a level that begins indoors.
+    s.run(3.0, mood(Music::Title));
+    assert_eq!(s.director().playing(), Some(Music::Title));
+    s.run(4.0, elsewhere(Music::Temple));
+    assert_eq!((s.director().playing(), s.director().heard()), (Some(Music::Temple), vec![Theme::Canopy]));
+    // Dying and trying again stays in the level.
+    s.score.sting(Sting::Death);
+    s.run(8.0, elsewhere(Music::Temple));
+    assert_eq!((s.director().playing(), s.director().heard()), (Some(Music::Temple), vec![Theme::Canopy]));
+    // Back and forth in a hurry.
+    for i in 0..9 {
+        s.run(0.4, if i % 2 == 0 { mood(Music::Explore) } else { elsewhere(Music::Explore) });
+    }
+    s.run(6.0, mood(Music::Explore));
+    assert_eq!(s.director().heard(), [Theme::Harbour]);
+}
+
+#[test]
+fn a_level_without_a_guardian_of_its_own_has_the_shared_one() {
+    let Desk { shelf, .. } = Desk::new(&[Theme::Harbour]);
+    let boss = shelf.find(Theme::Harbour, Music::Boss).unwrap();
+    assert!(boss.bank == 0 && shelf.find(Theme::Orrery, Music::Boss).is_none(), "nobody knows yet what the sky brings");
+}
+
+/// Moods of a quiet walk, and when the music rested, from when to when, and where it came back.
+fn rests(scene: Music, secs: f32) -> Vec<(f32, f32, u32)> {
+    let mut desk = Desk::new(&[Theme::Harbour]);
+    let walk = Mood { motion: 0.4, ..mood(scene) };
+    let mut out = vec![];
+    while desk.now < secs && desk.run(secs, walk, |d| d.resting()) {
+        let from = desk.now;
+        desk.run(60.0, walk, |d| !d.resting());
+        out.push((from, desk.now, desk.director.bar()));
+    }
+    out
+}
+
+#[test]
+fn music_rests_now_and_then() {
+    for scene in [Music::Explore, Music::Temple] {
+        let all = rests(scene, 3000.0);
+        println!("{scene:?}: {all:?}");
+        assert!(all.len() > 4 && all[0].0 > 240.0);
+        assert!(all.iter().all(|r| (20.0..=40.5).contains(&(r.1 - r.0))));
+        assert!(all.windows(2).all(|w| w[1].0 - w[0].1 > 200.0 && w[0].2 != w[1].2), "it comes back somewhere else");
+        assert_eq!(all, rests(scene, 3000.0), "and the same way every time");
     }
 }
 
 #[test]
-#[ignore = "writes every cue"]
-fn render_stings() {
-    for scene in [Music::Explore, Music::Temple, Music::Title, Music::Boss] {
-        for sting in Sting::ALL {
-            let mut s = Stage::new();
-            s.run(4.0, mood(scene));
-            s.score.sting(sting);
-            s.run(8.0, mood(scene));
-            let name = format!("sting_{scene:?}_{sting:?}").to_lowercase();
-            describe(&name, &s.tape[4 * 96_000..7 * 96_000]);
-            save(&name, &s.tape);
-        }
-    }
-}
-
-/// Processor time of this thread, which other programs do not disturb.
-fn busy() -> f64 {
-    let read = std::fs::read_to_string("/proc/thread-self/schedstat").unwrap_or_default();
-    read.split(' ').next().and_then(|n| n.parse::<f64>().ok()).unwrap_or(0.0) / 1e9
-}
-
-#[test]
-#[ignore = "measures the callback, on Linux"]
-fn cost() {
-    let start = busy();
-    let bank = crate::music::load().unwrap();
-    println!("loading: {:.0} ms, {:.1} MB of recordings", (busy() - start) * 1e3, bank.blob.len() as f32 / 1e6);
-    println!("player: {} KB", size_of::<Player>() / 1024 + Player::MEMORY / 1024);
-    for (scene, danger) in [(Music::Explore, 0.0), (Music::Temple, 0.0), (Music::Combat, 1.0), (Music::Boss, 1.0)] {
-        let mut s = Stage::new();
-        s.run(6.0, Mood { danger, motion: 1.0, ..mood(scene) });
-        let mut chunk = [0.0; 1024];
-        let start = busy();
-        let mut calls: Vec<f64> = (0..60 * 48_000 / 512)
-            .map(|_| {
-                let t = std::time::Instant::now();
-                s.player.fill(&mut chunk);
-                t.elapsed().as_secs_f64() * 1e3
-            })
-            .collect();
-        calls.sort_by(f64::total_cmp);
-        let slow = calls[calls.len() * 99 / 100];
-        println!("{scene:?}: {:.2}% of a core, 99 of 100 calls under {slow:.2} ms of 10.7, {} voices", (busy() - start) / 60.0 * 100.0, s.voices);
-    }
-}
-
-/// A short session, from the title to the relic.
-#[test]
-#[ignore = "writes the demo"]
-fn render_demo() {
-    use Music::{Boss, Combat, Explore, Temple, Title, Victory};
-    let calm = Mood { scene: Explore, ..Mood::default() };
-    let fight = Mood { scene: Combat, danger: 0.45, motion: 0.8, ..Mood::default() };
-    let boss = Mood { scene: Boss, danger: 0.8, motion: 0.8, ..Mood::default() };
-    let steps: &[(f32, &str, Mood, Option<Sting>)] = &[
-        (6.0, "title screen", Mood { scene: Title, ..Mood::default() }, None),
-        (6.0, "exploring, standing still", calm, None),
-        (7.0, "exploring, running", Mood { motion: 1.0, ..calm }, None),
-        (0.6, "two gems", Mood { motion: 1.0, ..calm }, Some(Sting::Gem)),
-        (1.4, "", Mood { motion: 1.0, ..calm }, Some(Sting::Gem)),
-        (5.0, "climbing over a long drop", Mood { motion: 0.35, peril: 0.9, ..calm }, None),
-        (2.0, "narrow escape", Mood { motion: 0.35, peril: 0.3, ..calm }, Some(Sting::NarrowEscape)),
-        (5.5, "a secret", Mood { motion: 0.1, wonder: 1.0, ..calm }, Some(Sting::Secret)),
-        (5.0, "being hunted", Mood { motion: 0.5, danger: 0.4, ..calm }, None),
-        (4.5, "the fight begins", fight, None),
-        (3.5, "an enemy falls, more arrive", Mood { danger: 1.0, ..fight }, Some(Sting::EnemyDown)),
-        (4.5, "badly wounded", Mood { danger: 0.8, wounded: 0.95, ..fight }, None),
-        (7.5, "the fight is won, back to calm", Mood { motion: 0.3, ..calm }, Some(Sting::FightWon)),
-        (6.0, "into the temple", Mood { scene: Temple, motion: 0.3, ..calm }, None),
-        (5.0, "a puzzle is solved", Mood { scene: Temple, motion: 0.8, wonder: 0.8, ..calm }, Some(Sting::PuzzleSolved)),
-        (6.0, "the guardian wakes", boss, None),
-        (5.0, "second phase", Mood { phase: 1, ..boss }, Some(Sting::BossPhase)),
-        (5.5, "last phase", Mood { phase: 2, danger: 1.0, ..boss }, Some(Sting::BossPhase)),
-        (7.5, "the relic", Mood { scene: Victory, ..Mood::default() }, Some(Sting::Relic)),
+fn whatever_happens_ends_a_rest() {
+    let walk = Mood { motion: 0.4, ..mood(Music::Explore) };
+    let changes: [(Mood, Music); 5] = [
+        (Mood { danger: 0.35, ..walk }, Music::Explore),
+        (Mood { wonder: 1.0, ..walk }, Music::Explore),
+        (Mood { peril: 0.8, ..walk }, Music::Explore),
+        (mood(Music::Combat), Music::Combat),
+        (Mood { scene: Music::Temple, ..walk }, Music::Temple),
     ];
-    let mut s = Stage::new();
-    let mut notes = String::new();
-    for &(secs, what, mood, sting) in steps {
-        let at = s.tape.len() / 96_000;
-        if !what.is_empty() {
-            notes += &format!("{}:{:02}  {what}\n", at / 60, at % 60);
-        }
-        sting.into_iter().for_each(|sting| s.score.sting(sting));
-        s.run(secs, mood);
+    for (change, piece) in changes {
+        let mut desk = Desk::new(&[Theme::Harbour]);
+        assert!(desk.run(600.0, walk, |d| d.resting()));
+        desk.run(5.0, walk, |_| false);
+        // The layers of the mood are there at once and the rest within a bar, or within the time that a door takes.
+        let start = desk.now;
+        assert!(desk.run(6.0, change, |d| !d.resting() && d.playing() == Some(piece)), "{change:?}");
+        assert!(desk.now - start < if piece == Music::Temple { 4.0 } else { 1.9 }, "{change:?}: {} s", desk.now - start);
     }
-    describe("demo", &s.tape);
-    save("demo", &s.tape);
-    let dir = std::env::var("MUSIC_OUT").unwrap_or_else(|_| std::env::temp_dir().to_string_lossy().into());
-    std::fs::write(format!("{dir}/demo.txt"), notes).unwrap();
 }

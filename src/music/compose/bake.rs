@@ -1,25 +1,30 @@
 //! Records the score: plays every distinct cell once, levels the layers and writes the assets of the player.
 //!
-//! `cargo test --release bake_score -- --ignored` rewrites `assets/music`. Set `MUSIC_CACHE` to a folder to keep recordings between runs, and
-//! `MUSIC_FORGET` to the instruments (`Piano,Harp`) that sound different now.
+//! `MUSIC_THEME=canopy cargo test --release bake_score -- --ignored --nocapture` rewrites the files of that level in `assets/music`; without
+//! `MUSIC_THEME` it does all of them. Set `MUSIC_CACHE` to a folder to keep recordings between runs, `MUSIC_FORGET` to the instruments
+//! (`Piano,Harp`) that sound different now, and `MUSIC_OUT` to write somewhere else.
 use super::{
+    Part,
     band::{self, Inst, Luck},
-    cues, pieces,
-    score::{Layer, Note},
+    cues::Draft,
+    score::{Layer, Note, Piece},
+    stage::Stage,
 };
 use crate::music::{
-    bank::{self, Index, Rate, TICKS},
+    Mood,
+    bank::{self, Bank, Index, Rate, TICKS},
     codec::{
         Reader,
         encode::{Care, encode},
     },
 };
+use crate::types::Music;
 use std::{
     collections::HashMap,
     hash::{DefaultHasher, Hash, Hasher},
     path::Path,
     sync::{
-        Mutex,
+        Arc, Mutex,
         atomic::{AtomicUsize, Ordering::Relaxed},
     },
 };
@@ -152,7 +157,8 @@ impl Session {
     }
 }
 
-pub fn draft(session: &mut Session) -> Index {
+/// The index before anything is recorded: every cell stands for its take.
+pub fn draft(session: &mut Session, pieces: &[Piece], cues: &[Draft]) -> Index {
     let layer = |l: &Layer, cells| bank::Layer {
         name: l.name.into(),
         pan: l.pan,
@@ -161,19 +167,23 @@ pub fn draft(session: &mut Session) -> Index {
         fades: l.fades.clone(),
         pass: l.pass,
         cycle: l.cycle,
+        rest: l.rest,
         step: l.cell,
         cells,
     };
-    let pieces = pieces::all().into_iter().map(|p| bank::Piece {
+    let pieces_in = pieces.iter().map(|p| bank::Piece {
         music: p.music,
+        home: p.home,
         bpm: p.bpm,
         meter: p.meter,
         entries: p.entries.clone(),
+        returns: p.returns.clone(),
         loops: p.loops.clone(),
         layers: p.layers.iter().map(|l| layer(l, session.split(l, p.beat_secs(), p.meter, p.bars, LEAD))).collect(),
+        lufs: 0.0,
     });
-    let pieces = pieces.collect();
-    let cues = cues::all().into_iter().map(|c| {
+    let pieces_in = pieces_in.collect();
+    let cues_in = cues.iter().map(|c| {
         let p = &c.score;
         let ticks = |secs: f32| (secs * TICKS as f32) as u32;
         let lead = if c.at_once() { 0 } else { LEAD };
@@ -187,8 +197,25 @@ pub fn draft(session: &mut Session) -> Index {
             layers: p.layers.iter().map(|l| layer(l, session.split(l, p.beat_secs(), p.meter, p.bars, lead))).collect(),
         }
     });
-    let cues = cues.collect();
-    Index { pieces, cues, cells: vec![] }
+    let cues_in = cues_in.collect();
+    Index { pieces: pieces_in, cues: cues_in, cells: vec![], stamp: stamp(session, pieces, cues) }
+}
+
+/// Fingerprint of everything that the recordings depend on, apart from the sound of the instruments.
+fn stamp(session: &Session, pieces: &[Piece], cues: &[Draft]) -> u64 {
+    let mut h = DefaultHasher::new();
+    session.takes.iter().for_each(|t| t.seed().hash(&mut h));
+    for p in pieces.iter().chain(cues.iter().map(|c| &c.score)) {
+        // Rounded, so that no computer finds another last digit.
+        let fine = |x: f32| (x * 1_000.0).round() as i64;
+        (p.music as u8, p.home, fine(p.bpm), p.meter, fine(p.db), &p.entries, &p.returns, &p.loops).hash(&mut h);
+        for l in &p.layers {
+            (l.name, [l.db, l.pan, l.hall, l.wide].map(fine), l.rate, l.cell, l.pass, l.cycle, l.rest).hash(&mut h);
+            l.fades.iter().for_each(|f| (f.0 as u8, fine(f.1), fine(f.2)).hash(&mut h));
+            l.hairpins.iter().for_each(|p| [p.0, p.1, p.2, p.3].map(fine).hash(&mut h));
+        }
+    }
+    h.finish()
 }
 
 /// Runs `job` for every number below `n` on two threads.
@@ -214,19 +241,52 @@ fn in_parallel<T: Send>(n: usize, job: impl Fn(usize) -> T + Sync) -> Vec<T> {
     done.into_iter().map(|d| d.1).collect()
 }
 
-/// Gains that make all instruments equally loud.
-fn trims() -> HashMap<Inst, f32> {
+/// Gains that make the instruments of these takes equally loud.
+fn trims(takes: &[Take], cache: &Cache) -> HashMap<Inst, f32> {
+    let used: Vec<Inst> = Inst::ALL.into_iter().filter(|i| takes.iter().any(|t| t.notes.iter().any(|n| n.inst == *i))).collect();
     let one = |i: usize| {
-        let inst = Inst::ALL[i];
-        let keys = inst.reference();
-        let loud = keys.iter().map(|&key| {
-            let mut x = band::play(inst, key, 0.8, 0.7, 5);
-            x.resize(x.len().max(band::RATE as usize), 0.0);
-            loudness_lufs_gated(&[&x], band::RATE)
-        });
-        (inst, 10f32.powf((REFERENCE - loud.sum::<f32>() / keys.len() as f32) / 20.0))
+        let inst = used[i];
+        let measure = || {
+            let keys = inst.reference();
+            let loud = keys.iter().map(|&key| {
+                let mut x = band::play(inst, key, 0.8, 0.7, 5);
+                x.resize(x.len().max(band::RATE as usize), 0.0);
+                loudness_lufs_gated(&[&x], band::RATE)
+            });
+            vec![10f32.powf((REFERENCE - loud.sum::<f32>() / keys.len() as f32) / 20.0)]
+        };
+        (inst, cache.get(&format!("{inst:?}"), cache.forgets(inst), measure)[0])
     };
-    in_parallel(Inst::ALL.len(), one).into_iter().collect()
+    in_parallel(used.len(), one).into_iter().collect()
+}
+
+/// Keeps what takes long to compute between two bakes.
+struct Cache {
+    dir: Option<String>,
+    forget: Vec<String>,
+}
+impl Cache {
+    fn open() -> Self {
+        let forget = std::env::var("MUSIC_FORGET").unwrap_or_default().split(',').map(String::from).collect();
+        Self { dir: std::env::var("MUSIC_CACHE").ok(), forget }
+    }
+    fn forgets(&self, inst: Inst) -> bool {
+        self.forget.contains(&format!("{inst:?}"))
+    }
+    fn get(&self, name: &str, stale: bool, make: impl Fn() -> Vec<f32>) -> Vec<f32> {
+        let file = self.dir.as_ref().map(|dir| format!("{dir}/{name}.f32"));
+        if let Some(bytes) = file.as_ref().filter(|_| !stale).and_then(|f| std::fs::read(f).ok()) {
+            return bytes.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
+        }
+        let x = make();
+        if let Some(file) = file {
+            // Several bakes may share the folder: nobody must find half a file.
+            let draft = format!("{file}.{}", std::process::id());
+            std::fs::write(&draft, x.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>()).unwrap();
+            std::fs::rename(draft, file).unwrap();
+        }
+        x
+    }
 }
 
 /// Loudness of a layer played once through, at its own rate.
@@ -240,30 +300,37 @@ fn loudness(layer: &bank::Layer, step: usize, recordings: &[Vec<f32>], hz: u32) 
     loudness_lufs_gated(&[&all], hz)
 }
 
-/// Index and blob of the whole score.
-pub fn bake() -> (Index, Vec<u8>) {
+/// Loudness of one round of a piece, as she hears it at a walk or in the middle of a fight.
+fn round(bank: &Arc<Bank>, part: Part, music: Music) -> f32 {
+    let theme = part.unwrap_or_default();
+    let mut stage = Stage::with(bank.clone(), vec![(theme, bank.clone())]);
+    let fight = matches!(music, Music::Combat | Music::Boss);
+    let mood = Mood { theme, scene: music, motion: if fight { 0.8 } else { 0.5 }, danger: if fight { 0.6 } else { 0.0 }, ..Mood::default() };
+    let piece = bank.index.pieces.iter().find(|p| p.music == music).expect("a piece of this bank");
+    let secs = piece.bar() as f32 / TICKS as f32 * piece.loops.iter().map(|l| l.1).max().unwrap_or(0) as f32;
+    let x = stage.run(secs.min(240.0), mood);
+    let [l, r] = [0, 1].map(|c| x.iter().skip(c).step_by(2).copied().collect::<Vec<f32>>());
+    loudness_lufs_gated(&[&l, &r], band::RATE)
+}
+
+/// Index and blob of a part of the score.
+pub fn bake(part: Part) -> Bank {
+    let (pieces, _) = super::written(part);
+    let cues = super::cues(part, &pieces);
     let mut session = Session::default();
-    let mut index = draft(&mut session);
-    let trims = trims();
-    let cache = std::env::var("MUSIC_CACHE").ok();
-    let forget = std::env::var("MUSIC_FORGET").unwrap_or_default();
+    let mut index = draft(&mut session, &pieces, &cues);
+    let cache = Cache::open();
+    let trims = trims(&session.takes, &cache);
     let recordings = in_parallel(session.takes.len(), |i| {
         let take = &session.takes[i];
-        let file = cache.as_ref().map(|dir| format!("{dir}/{:016x}.f32", take.seed() ^ SOUND));
-        let stale = take.notes.iter().any(|n| forget.split(',').any(|f| f == format!("{:?}", n.inst)));
-        if let Some(bytes) = file.as_ref().filter(|_| !stale).and_then(|f| std::fs::read(f).ok()) {
-            return bytes.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
-        }
-        let mut x = resample(&take.record(&trims), take.rate);
-        trim(&mut x, take.rate);
-        if let Some(file) = file {
-            std::fs::write(file, x.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>()).unwrap();
-        }
-        x
+        cache.get(&format!("{:016x}", take.seed() ^ SOUND), take.notes.iter().any(|n| cache.forgets(n.inst)), || {
+            let mut x = resample(&take.record(&trims), take.rate);
+            trim(&mut x, take.rate);
+            x
+        })
     });
 
     // Level the layers.
-    let (pieces, cues) = (pieces::all(), cues::all());
     let level = |layers: &mut [bank::Layer], written: &[Layer], bar: f32, trim: f32| {
         for (l, w) in layers.iter_mut().zip(written) {
             let step = (l.step as f32 * bar * w.rate.hz() as f32) as usize;
@@ -324,6 +391,7 @@ pub fn bake() -> (Index, Vec<u8>) {
         println!("{:<52} {secs:>8.1} {:>8.0} {:>6.2} {snr:>6.1}", format!("{rate:?} {name}"), bytes / 1e3, bytes * 8.0 / secs / rate.hz() as f64);
     }
     let mut seen = vec![false; index.cells.len()];
+    println!();
     let mut size = |layers: &[bank::Layer]| {
         let used = layers.iter().flat_map(|l| &l.cells).flatten().map(|c| c.0 as usize).filter(|&c| !std::mem::replace(&mut seen[c], true));
         used.map(|c| index.cells.get(c + 1).map_or(blob.len(), |n| n.at as usize) - index.cells[c].at as usize).sum::<usize>() / 1000
@@ -333,40 +401,71 @@ pub fn bake() -> (Index, Vec<u8>) {
         println!("{:?}: {}", p.music, layers.join(", "));
     }
     println!("cues {}", index.cues.iter().map(|c| size(&c.layers)).sum::<usize>());
-    println!("{} cells, {:.2} MB", session.takes.len(), blob.len() as f32 / 1e6);
-    (index, blob)
+    println!("{}: {} cells, {:.2} MB", super::name(part), session.takes.len(), blob.len() as f32 / 1e6);
+
+    let bank = Arc::new(Bank { index, blob });
+    let loud = in_parallel(bank.index.pieces.len(), |i| round(&bank, part, bank.index.pieces[i].music));
+    let Ok(mut bank) = Arc::try_unwrap(bank) else { unreachable!("the stages are gone") };
+    for ((p, lufs), w) in bank.index.pieces.iter_mut().zip(loud).zip(&pieces) {
+        p.lufs = lufs;
+        let advice = match target(p.music) {
+            Some((aim, _)) if part.is_some() => format!("; for {aim:.1} LUFS set its `db` to {:.1}", w.db + aim - lufs),
+            _ => String::new(),
+        };
+        println!("{:?}: {lufs:.1} LUFS{advice}", p.music);
+    }
+    bank
+}
+
+/// Loudness that the music of every level has, and how far it may be off: that of Marenza.
+pub fn target(music: Music) -> Option<(f32, f32)> {
+    match music {
+        Music::Explore | Music::Temple => Some((-24.0, 0.75)),
+        Music::Combat => Some((-18.0, 1.5)),
+        _ => None,
+    }
 }
 
 #[test]
 #[ignore = "rewrites assets/music, takes minutes"]
 fn bake_score() {
     let dir = std::env::var("MUSIC_OUT").unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/assets/music").into());
-    let (index, blob) = bake();
     std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(Path::new(&dir).join("score.json"), serde_json::to_vec(&index).unwrap()).unwrap();
-    std::fs::write(Path::new(&dir).join("cells.bin"), blob).unwrap();
+    for part in super::parts_asked_for() {
+        if !super::written(part).1 && std::env::var("MUSIC_THEME").is_err() {
+            println!("{}: nobody has written it yet", super::name(part));
+            continue;
+        }
+        let bank = bake(part);
+        let (index, blob) = part.map_or(("score.json".into(), "cells.bin".into()), |t| (format!("{}.json", t.name()), format!("{}.bin", t.name())));
+        std::fs::write(Path::new(&dir).join(index), serde_json::to_vec(&bank.index).unwrap()).unwrap();
+        std::fs::write(Path::new(&dir).join(blob), bank.blob).unwrap();
+    }
 }
 
 #[test]
 #[ignore = "prints how much there is to record"]
 fn count_score() {
-    let mut session = Session::default();
-    draft(&mut session);
-    let mut secs: HashMap<(Rate, Vec<String>), (usize, f32, f32)> = HashMap::new();
-    for t in &session.takes {
-        let mut names: Vec<String> = t.notes.iter().map(|n| format!("{:?}", n.inst)).collect();
-        names.sort();
-        names.dedup();
-        let work: f32 = t.notes.iter().map(|n| n.len * t.beat + 1.0).sum();
-        let e = secs.entry((t.rate, names)).or_default();
-        *e = (e.0 + 1, e.1 + t.secs, e.2 + work);
+    for part in super::parts_asked_for() {
+        let (pieces, _) = super::written(part);
+        let mut session = Session::default();
+        draft(&mut session, &pieces, &super::cues(part, &pieces));
+        let mut secs: HashMap<(Rate, Vec<String>), (usize, f32, f32)> = HashMap::new();
+        for t in &session.takes {
+            let mut names: Vec<String> = t.notes.iter().map(|n| format!("{:?}", n.inst)).collect();
+            names.sort();
+            names.dedup();
+            let work: f32 = t.notes.iter().map(|n| n.len * t.beat + 1.0).sum();
+            let e = secs.entry((t.rate, names)).or_default();
+            *e = (e.0 + 1, e.1 + t.secs, e.2 + work);
+        }
+        let mut rows: Vec<_> = secs.into_iter().collect();
+        rows.sort_by(|a, b| b.1.1.total_cmp(&a.1.1));
+        let mut total = (0.0, 0.0);
+        for ((rate, names), (n, s, w)) in &rows {
+            println!("{rate:?} {n:>4} cells {s:>7.1} s, {w:>7.0} note-seconds {}", names.join("+"));
+            total = (total.0 + s * rate.hz() as f32 / 24_000.0, total.1 + w);
+        }
+        println!("{}: {:.0} s at the middle rate, {:.0} note-seconds", super::name(part), total.0, total.1);
     }
-    let mut rows: Vec<_> = secs.into_iter().collect();
-    rows.sort_by(|a, b| b.1.1.total_cmp(&a.1.1));
-    let mut total = (0.0, 0.0);
-    for ((rate, names), (n, s, w)) in &rows {
-        println!("{rate:?} {n:>4} cells {s:>7.1} s, {w:>7.0} note-seconds {}", names.join("+"));
-        total = (total.0 + s * rate.hz() as f32 / 24_000.0, total.1 + w);
-    }
-    println!("{:.0} s at the middle rate, {:.0} note-seconds", total.0, total.1);
 }

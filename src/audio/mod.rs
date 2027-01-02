@@ -228,10 +228,10 @@ fn render(bank: Arc<Bank>, take: &Take) -> Vec<f32> {
     controls.set_volumes(take.music_volume, take.sfx_volume);
     controls.set_surroundings(&take.around);
     let (score, player) = music::open();
+    score.set_mood(take.mood);
     while take.music_volume > 0.0 && !score.ready() {
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
-    score.set_mood(take.mood);
     let (commands, inbox) = sync_channel(QUEUE);
     let mut engine = Engine::new(bank, player, controls, inbox);
     let mut out = vec![0.0; (take.seconds * dsp::RATE) as usize * 2];
