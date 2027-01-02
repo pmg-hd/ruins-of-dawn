@@ -1,6 +1,6 @@
 # Kaia's house · Casa de Kaia
 
-The old watermill in Aethra is where every journey starts and ends. It opens when the prologue is cleared. Kaia arrives here after each expedition, whether she finished it or left it early, and chooses the next one at the map table. **Kaia's house** then also appears on the title screen. Continue leads here between expeditions. The house has no pin, completion screen or time limit. The [atlas](README.md) still has twelve destinations.
+The old watermill in Aethra is where every journey starts and ends. It opens when the prologue is cleared. Kaia arrives here after each expedition, whether she finished it or left it early, and chooses the next one at the map table. The house belongs to the selected save. **Continue** leads here between expeditions and to the last checkpoint during an expedition. Once the prologue is complete, **Return to Kaia’s house** in the pause menu also works on revisits to Aethra. The house has no pin, completion screen or time limit. The [atlas](README.md) still has twelve destinations.
 
 ## An afternoon by the stream
 
@@ -26,7 +26,7 @@ Each slot keeps its own six objects, atlas page, bookmark, best lap in simulatio
 
 ## Reproducing a visit
 
-- `cargo run --release -- --playtest home` opens an isolated visit. Use the main title screen to see pieces earned on a real save.
+- `cargo run --release -- --playtest home` opens an isolated visit. To see the pieces from a specific save, select it on the title screen and choose **Continue**. If Kaia is away, pause and return home.
 - `python tools/check_level.py home --play` follows the [controller itinerary](routes/home.txt) with an empty gallery and a completed collection. It writes camera positions and stills under `target/home`.
 - `python tools/check_level.py home --full` adds a mixed profile, every display, a pool game, the stepping-stone return, camera strips, geometry checks, record isolation, language changes, touch menus and a frame cost report.
 

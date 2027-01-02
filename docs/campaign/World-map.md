@@ -1,6 +1,6 @@
 # World map and return trips
 
-**Binding campaign rule** · New Game enters the existing prologue directly. Hide the map and block all shortcuts to it until the prologue's canonical ending has been committed. Finishing it opens [Kaia's house](Kaia-home.md), where the selector lies on the map table. Every expedition ends there. From then on all ten expeditions and the prologue itself are selectable in any order. No relic thresholds, adjacent-route requirements, difficulty locks or sun quotas. Never auto-launch the next numbered chapter.
+**Binding campaign rule** · New Game enters the existing prologue directly. Hide the map and block all shortcuts to it until the prologue's canonical ending has been committed. Finishing it opens [Kaia's house](Kaia-home.md), where the selector lies on the map table. Every expedition ends there. From then on all twelve destinations, including the Buried Court and the prologue, are selectable in any order. No relic thresholds, adjacent-route requirements, difficulty locks or sun quotas. Never auto-launch the next numbered chapter.
 
 The numbers are internal reference keys. 00 is a proposed alias for the existing prologue. 01 is a separate jungle expedition. Bind 02 to the current Venetian slot once its new layout passes migration tests. Preserve any other shipped destinations by stable ID and give them the same post-prologue access. Do not create duplicates or silently drop existing maps. Treat the waterfall title, map regions and pins as creative proposals. Existing narrative, pickup counts and saved inventory remain authoritative.
 
@@ -44,6 +44,7 @@ The atlas lists recommended display strings in English, neutral Latin American S
 
 | State | Event | Result |
 |---|---|---|
+| Title | Continue | Follow the selected save. Only offer access to its house through the save, with no separate house shortcut. |
 | New slot | Start | Load the prologue directly, no departure screen. |
 | Prologue unfinished | Continue | Restore its checkpoint. Pause can save and quit to title. No destination picker. |
 | First prologue clear | Original ending succeeds | Save completion, rewards and map unlock atomically. Show the results, then arrive at Kaia's house. Focus the prologue pin. |
@@ -57,6 +58,8 @@ The atlas lists recommended display strings in English, neutral Latin American S
 | All destinations cleared | Continue | Keep the map open permanently for remaining secrets and free exploration. |
 
 ### Player-facing screen
+
+See the [painted archipelago and its coordinates](Atlas-art.md) for the in-game artwork.
 
 Lay out a worn paper world atlas over a travel desk, with thin coastlines, hand-drawn regional silhouettes, a compass rose, ink stamps and a red dashed flight trail. Use a landscape viewport with a collapsible destination list on the left, the interactive map at center and a journal card on the right. On compact screens use the full map with a bottom sheet, expanding only on selection. Preserve the game's art direction. Use Kaia’s existing portrait and a shot of each actual environment. No puzzle solution, collectible coordinates or unvisited secret names in the card art.
 

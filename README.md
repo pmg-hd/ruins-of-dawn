@@ -96,8 +96,10 @@ The atlas lies on the map table at home. You can revisit Aethra, explore the Bur
 or choose any of the ten expeditions. All twelve destinations are playable.
 Finishing a trip shows elapsed play time, personal best when available, secrets, gems, falls, guardians defeated,
 shots and accuracy. From there Kaia goes home or repeats the expedition.
-Choose **Return home** in the pause menu to leave an expedition at its latest checkpoint. New Game starts a separate
-save. Use Switch save on the title screen to go back to an earlier one.
+Once Kaia has reached home for the first time, pause and choose **Return to Kaia’s house** to leave an expedition early.
+Confirm to keep the checkpoint and collected items, or cancel to stay in the level. This works on later visits to the prologue too.
+**Continue** follows the selected save to the active expedition or, between trips, to the house.
+New Game starts a separate save. Use Switch save on the title screen to go back to an earlier one.
 
 Use the arrows or D-pad to move, Enter or A to open a card and confirm a trip, and Esc or B to go back.
 Tab, Page Down or RB cycles through the map, list and tools. Page Up or LB goes the other way.

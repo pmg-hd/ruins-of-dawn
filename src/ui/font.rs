@@ -57,6 +57,10 @@ pub struct Fonts {
     pub soft: Sprite,
     /// One in-engine landscape per playable chapter, in Chapter::ALL order.
     pub pictures: [Sprite; crate::chapter::Chapter::ALL.len()],
+    /// The travel desk and the in-flight pass share the very same texture.
+    pub chart: Sprite,
+    pub portrait: Sprite,
+    pub grain: Sprite,
 }
 
 /// Every character the fonts provide: Latin-1 plus typographic punctuation.
@@ -85,7 +89,7 @@ struct Bitmap {
     h: u32,
     alpha: Vec<u8>,
 }
-/// Shelf packer: sprites sorted by height fill rows from left to right.
+/// Origins of non-overlapping, padded atlas sprites.
 struct Packed {
     height: u32,
     places: Vec<(u32, u32)>,
@@ -94,22 +98,50 @@ fn pack(bitmaps: &[Bitmap]) -> Packed {
     let mut order: Vec<usize> = (0..bitmaps.len()).collect();
     order.sort_by_key(|&i| std::cmp::Reverse(bitmaps[i].h));
     let mut places = vec![(0, 0); bitmaps.len()];
-    let (mut x, mut y, mut row) = (PADDING, PADDING, 0);
+    // Test the left edge of each free span. A chart is much taller
+    // than the landscape photos, so several can stack alongside it.
+    let mut skyline = [PADDING; ATLAS_WIDTH as usize];
+    let mut starts = vec![PADDING as usize];
     for i in order {
         let b = &bitmaps[i];
-        if x + b.w + PADDING > ATLAS_WIDTH {
-            x = PADDING;
-            y += row + PADDING;
-            row = 0;
+        let span = (b.w + PADDING) as usize;
+        let (y, x) = starts
+            .iter()
+            .copied()
+            .filter(|&x| x + span <= skyline.len())
+            .map(|x| (*skyline[x..x + span].iter().max().unwrap(), x))
+            .min()
+            .expect("sprite wider than the font atlas");
+        places[i] = (x as u32, y);
+        skyline[x..x + span].fill(y + b.h + PADDING);
+        starts.retain(|&left| left <= x || left > x + span);
+        if x + span < skyline.len() {
+            starts.push(x + span);
         }
-        places[i] = (x, y);
-        x += b.w + PADDING;
-        row = row.max(b.h);
     }
-    Packed {
-        height: (y + row + PADDING).next_power_of_two(),
-        places,
+    Packed { height: skyline.into_iter().max().unwrap().next_power_of_two(), places }
+}
+
+/// A small, deterministic alpha mask for the journal paper and leather.
+/// The fine grain and occasional longer fibres cost a single textured quad.
+fn paper_grain() -> Bitmap {
+    let (w, h) = (144, 192);
+    let mut seed = 0x7183_2ac9_u32;
+    let mut noise = || {
+        seed ^= seed << 13;
+        seed ^= seed >> 17;
+        seed ^= seed << 5;
+        (seed >> 24) as u8
+    };
+    let mut alpha: Vec<_> = (0..w * h).map(|_| noise() / 2).collect();
+    for _ in 0..180 {
+        let start = (noise() as u32 * (h - 1) / 256) * w + noise() as u32 * (w - 9) / 256;
+        for j in 0..(2 + noise() as u32 % 7) {
+            let texel = &mut alpha[(start + j) as usize];
+            *texel = texel.saturating_add(97);
+        }
     }
+    Bitmap { w, h, alpha }
 }
 
 fn soft_disc() -> Bitmap {
@@ -205,6 +237,20 @@ impl Fonts {
             .into_iter()
             .for_each(|c| add(0, LOGO_SIZE, c, &faces));
 
+        // At 720p–1440p keep the whole interface in one 2048² texture.
+        // Higher densities already need a taller atlas, so use the source art.
+        let illustration = |file: &str, width: u32| {
+            let bytes = assets::load(&format!("ui/atlas/{file}"));
+            let img = image::load_from_memory(bytes).expect("embedded atlas illustration").to_rgba8();
+            if density > MIN_DENSITY || img.width() <= width {
+                img
+            } else {
+                let height = (img.height() * width + img.width() / 2) / img.width();
+                image::imageops::resize(&img, width, height, image::imageops::FilterType::Triangle)
+            }
+        };
+        let grain = bitmaps.len();
+        bitmaps.push(paper_grain());
         let first_picture = bitmaps.len();
         let pictures = crate::chapter::Chapter::ALL.map(|chapter| {
             use crate::chapter::Chapter;
@@ -223,11 +269,18 @@ impl Fonts {
                 Chapter::Harbour => "harbour.jpg",
                 Chapter::Necropolis => "necropolis.jpg",
             };
-            let bytes = assets::load(&format!("ui/atlas/{file}"));
-            let picture = image::load_from_memory(bytes).expect("embedded atlas illustration").to_rgba8();
-            bitmaps.push(Bitmap { w: picture.width(), h: picture.height(), alpha: vec![] });
-            picture
+            illustration(file, 352)
         });
+        let mut pictures = Vec::from(pictures);
+        let face_index = first_picture + pictures.len();
+        pictures.push(illustration("kaia.png", 144));
+        let chart_index = face_index + 1;
+        pictures.push(illustration("archipelago.png", 1024));
+        bitmaps.extend(pictures.iter().map(|picture| Bitmap {
+            w: picture.width(),
+            h: picture.height(),
+            alpha: vec![],
+        }));
         let packed = pack(&bitmaps);
         let atlas_size = vec2(ATLAS_WIDTH as f32, packed.height as f32);
         let sprite = |i: usize| {
@@ -265,6 +318,9 @@ impl Fonts {
             white: (white.uv_min + white.uv_max) * 0.5,
             soft: sprite(1),
             pictures: std::array::from_fn(|i| sprite(first_picture + i)),
+            chart: sprite(chart_index),
+            portrait: sprite(face_index),
+            grain: sprite(grain),
         };
         let mut texture = compose(&bitmaps[..first_picture], &packed);
         for (picture, &(x, y)) in pictures.iter().zip(&packed.places[first_picture..]) {
@@ -347,6 +403,9 @@ mod tests {
             }
         }
         assert!(texture.h <= 2048, "atlas is {}x{}", texture.w, texture.h);
+        let pixels = |s: Sprite| (s.uv_max.x - s.uv_min.x) * texture.w as f32;
+        assert!(pixels(fonts.chart) >= 1024.);
+        assert!(fonts.pictures.iter().all(|&s| pixels(s) >= 352.));
     }
 
     #[test]

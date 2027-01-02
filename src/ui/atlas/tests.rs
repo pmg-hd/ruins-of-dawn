@@ -68,6 +68,116 @@ fn all_pins_can_be_inspected_but_only_real_chapters_can_be_loaded() {
 }
 
 #[test]
+fn changing_focus_never_flies_or_restarts_a_saved_expedition() {
+    let mut u = ready();
+    u.seen.get_mut().aspect = 1280. / 720.;
+    u.seen.get_mut().device = Device::KeyboardMouse;
+    let layout = Layout::new(1280., 720., false, &u.settings, &u.atlas);
+    let before = u.settings.passport.clone();
+    let row = layout.row(layout.list.unwrap(), 2);
+    assert!(pointer(&mut u, row.center(), false).is_empty());
+    assert_eq!(u.atlas.hover, Some(Hit::Pin(2)));
+    assert_eq!(u.settings.passport, before);
+    assert!(tap(&mut u, row.center()).is_empty());
+    assert!(u.atlas.card && !u.atlas.restart);
+    assert_eq!(u.settings.passport.index(), 2);
+    let now = u.time;
+    assert_eq!(u.atlas.turn(now, false), Some((before.index(), 0.)));
+    assert!(u.atlas.turn(now, true).is_none());
+    assert!(u.atlas.turn(now + 0.34, false).is_none());
+    assert_eq!(u.settings.passport.entries, before.entries);
+    // Once magnified, dragging the index must never move the chart.
+    u.settings.passport.zoom_to(1.75);
+    u.settings.passport.center();
+    let before = u.settings.passport.clone();
+    assert!(pointer(&mut u, row.center(), true).is_empty());
+    assert!(pointer(&mut u, row.center() + Vec2::Y * 54., true).is_empty());
+    assert!(pointer(&mut u, row.center() + Vec2::Y * 54., false).is_empty());
+    assert_eq!(u.settings.passport, before);
+}
+
+#[test]
+fn the_tools_and_pins_have_separate_touch_targets() {
+    let mut u = ready();
+    for w in [960., 1190., 1280., 1440., 1632., 2520.] {
+        for touch in [false, true] {
+            for collapsed in [false, true] {
+                u.settings.passport.collapsed = collapsed;
+                let l = Layout::new(w, 720., touch, &u.settings, &u.atlas);
+                for (&r, hit) in l.tools.iter().zip(TOOLS) {
+                    assert_eq!(l.hit(r.center(), &u.settings), Some(hit));
+                    assert!(r.size().min_element() >= 48.);
+                    assert!(r.min.x >= touch::safe_margin(w) && r.max.x <= w - touch::safe_margin(w));
+                }
+                let sheet = l.sheet(&u.settings.passport);
+                assert!(sheet.size().x / sheet.size().y <= 1.601);
+                for (i, d) in PLACES.iter().enumerate() {
+                    let c = sheet.min + d.at * sheet.size();
+                    for sign in [vec2(1., 1.), vec2(1., -1.), vec2(-1., 1.), vec2(-1., -1.)] {
+                        assert_eq!(l.hit(c + sign * 23.99, &u.settings), Some(Hit::Pin(i)));
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn the_observatory_stays_in_view_when_zooming_near_the_north_edge() {
+    let mut u = ready();
+    u.settings.passport.focus = "09".into();
+    u.seen.get_mut().aspect = 1280. / 720.;
+    let l = Layout::new(1280., 720., false, &u.settings, &u.atlas);
+    let tool = |hit| l.tools[TOOLS.iter().position(|&h| h == hit).unwrap()].center();
+    // Two fast wheel ticks should both be counted during the transition.
+    for _ in 0..2 {
+        u.seen.get_mut().touch.zoom = 0.18;
+        assert!(u.update(STEP, &Input::default(), &mut vec![]).is_empty());
+    }
+    u.seen.get_mut().touch.zoom = 0.;
+    u.update(0.08, &Input::default(), &mut vec![]);
+    let target = 0.36f32.exp();
+    assert!(u.settings.passport.zoom > 1. && u.settings.passport.zoom < target);
+    u.update(0.2, &Input::default(), &mut vec![]);
+    assert!((u.settings.passport.zoom - target).abs() < 1.0e-5);
+    for _ in 0..3 {
+        assert!(tap(&mut u, tool(Hit::Zoom(1))).is_empty());
+    }
+    u.update(0.21, &Input::default(), &mut vec![]);
+    assert_eq!(u.settings.passport.zoom, 2.5);
+    let sheet = l.sheet(&u.settings.passport);
+    for point in [vec2(0.76, 0.026), vec2(0.934, 0.173), PLACES[10].at] {
+        assert!(l.map.grow(-7.).contains(sheet.min + sheet.size() * point));
+    }
+    let offset = vec2(0.048, -0.038);
+    u.settings.passport.pan += offset * 2.5;
+    u.settings.reduced_motion = true;
+    assert!(tap(&mut u, tool(Hit::Zoom(-1))).is_empty());
+    let b = &u.settings.passport;
+    assert!(b.zoom < 2.5 && u.atlas.zoom.is_none());
+    assert!(((b.pan - b.centered_pan()) / b.zoom).distance(offset) < 1.0e-5);
+}
+
+#[test]
+fn inspecting_an_old_map_at_home_does_not_change_the_save() {
+    let mut u = ready();
+    u.chapter = Chapter::Home;
+    u.settings.passport.focus = "02".into();
+    u.settings.passport.zoom = 1.47;
+    u.settings.passport.pan = vec2(0.11, -0.24);
+    let before = u.settings.passport.clone();
+    u.show_map();
+    let l = Layout::new(1280., 720., false, &u.settings, &u.atlas);
+    let sheet = l.sheet(&u.settings.passport);
+    assert!((sheet.max.y - l.map.max.y).abs() < 0.001);
+    let port = sheet.min + PLACES[2].at * sheet.size();
+    assert_eq!(l.hit(port, &u.settings), Some(Hit::Pin(2)));
+    let cancel = Input { back: press().confirm, ..Default::default() };
+    assert_eq!(u.update(STEP, &cancel, &mut vec![]), [UiAction::Resume]);
+    assert_eq!(u.settings.passport, before);
+}
+
+#[test]
 fn pinch_and_drag_do_not_tap_the_map() {
     let mut u = ready();
     let mut input = InputState::new(None);
@@ -79,7 +189,8 @@ fn pinch_and_drag_do_not_tap_the_map() {
         u.seen.get_mut().touch = input.touch();
         assert!(u.update(STEP, &i, &mut vec![]).is_empty());
     };
-    let point = vec2(54.0, 78.0) + vec2(1492.0, 576.0) * PLACES[2].at;
+    let map = Layout::new(1600., 720., true, &u.settings, &u.atlas).map;
+    let point = map.min + map.size() * PLACES[2].at;
     send(&mut u, finger(1, point, true));
     send(&mut u, finger(2, point + Vec2::X * 100.0, true));
     send(&mut u, slide(2, point + Vec2::X * 200.0));
@@ -121,13 +232,36 @@ fn pause_confirmation_can_be_cancelled_and_map_settings_keep_focus() {
 }
 
 #[test]
+fn a_failed_return_keeps_the_live_expedition_until_retry_succeeds() {
+    let mut u = ready();
+    u.chapter = Chapter::Court;
+    let away = Run { chapter: Chapter::Court, checkpoint: 2, ..Default::default() };
+    u.land(away.clone(), true);
+    u.return_to_map(away.clone(), false);
+    u.atlas.save_error = true;
+    let cancel = Input { back: press().confirm, ..Default::default() };
+    assert!(u.update(STEP, &cancel, &mut vec![]).is_empty());
+    assert_eq!(u.screen, Screen::Pause);
+    assert!(!u.settings.passport.on_map && !u.atlas.save_error);
+    assert_eq!(u.saved_run().unwrap().checkpoint, 2);
+    u.return_to_map(away, false);
+    u.atlas.save_error = true;
+    assert_eq!(u.update(STEP, &press(), &mut vec![]), [UiAction::Home]);
+    assert!(u.settings.passport.on_map);
+    assert!(!u.settings.passport.cleared(Chapter::Court));
+}
+
+#[test]
 fn journal_and_failure_recovery_are_independent_of_landing() {
     let mut u = ready();
     u.chapter = Chapter::Home;
     u.settings.passport.focus = "02".into();
     let book = u.settings.passport.clone();
     u.failed_flight(true);
-    assert_eq!(u.update(STEP, &press(), &mut vec![]), [UiAction::Play { chapter: Chapter::Harbour, fresh: true }]);
+    assert_eq!(
+        u.update(STEP, &press(), &mut vec![]),
+        [UiAction::Play { chapter: Chapter::Harbour, fresh: true }]
+    );
     assert_eq!(u.settings.passport, book);
     u.failed_flight(true);
     let cancel = Input { back: press().confirm, ..Default::default() };
@@ -136,10 +270,19 @@ fn journal_and_failure_recovery_are_independent_of_landing() {
     assert!(u.update(STEP, &cancel, &mut vec![]).is_empty());
     assert!(!u.atlas.save_error && u.screen == Screen::Levels);
     let layout = Layout::new(1280.0, 720.0, false, &u.settings, &u.atlas);
-    tap(&mut u, layout.tools[1].center());
+    let journal = TOOLS.iter().position(|&h| h == Hit::Journal).unwrap();
+    tap(&mut u, layout.tools[journal].center());
     assert!(u.atlas.journal);
     u.update(STEP, &press(), &mut vec![]);
     assert!(u.atlas.gallery);
+    let page = |dir| {
+        draw::journal_buttons(layout.area).into_iter().find(|(_, hit)| *hit == Hit::Leaf(dir)).unwrap().0.center()
+    };
+    assert!(tap(&mut u, page(1)).is_empty());
+    assert_eq!(u.settings.passport.index(), 3);
+    assert!(u.atlas.gallery && u.atlas.journal);
+    assert!(tap(&mut u, page(-1)).is_empty());
+    assert_eq!(u.settings.passport.index(), 2);
     u.update(STEP, &cancel, &mut vec![]);
     u.update(STEP, &cancel, &mut vec![]);
     assert_eq!(u.settings.passport, book);
@@ -163,6 +306,13 @@ fn atlas_screenshots() {
         ("result", 1280, Lang::Es, "00", Device::KeyboardMouse, false),
         ("result_phone", 960, Lang::Es419, "00", Device::Touch, false),
         ("atlas", 1280, Lang::Es, "00", Device::KeyboardMouse, false),
+        ("desk", 1440, Lang::Es, "court", Device::KeyboardMouse, false),
+        ("collapsed", 1280, Lang::Es, "07", Device::KeyboardMouse, false),
+        ("narrow", 1190, Lang::Es, "10", Device::KeyboardMouse, true),
+        ("wide", 2240, Lang::En, "03", Device::Gamepad, false),
+        ("small", 960, Lang::Es, "09", Device::Touch, false),
+        ("list", 960, Lang::Es, "10", Device::Touch, false),
+        ("journal_small", 960, Lang::Es, "09", Device::Touch, false),
         ("canopy", 1280, Lang::Es, "01", Device::KeyboardMouse, true),
         ("pass", 1280, Lang::Es, "04", Device::KeyboardMouse, true),
         ("roots", 1280, Lang::Es, "10", Device::KeyboardMouse, true),
@@ -181,7 +331,9 @@ fn atlas_screenshots() {
         ("gallery", 1280, Lang::Es419, "00", Device::KeyboardMouse, false),
         ("resume", 1280, Lang::Es, "00", Device::Gamepad, true),
     ] {
-        if name == "atlas" { game.ui.atlas.finish = None; }
+        if name == "atlas" {
+            game.ui.atlas.finish = None;
+        }
         i18n::set(lang);
         game.ui.settings.lang = lang;
         if name == "resume" {
@@ -190,8 +342,10 @@ fn atlas_screenshots() {
             game.ui.return_to_map(visit, false);
         }
         game.ui.settings.passport.focus = id.to_owned();
+        game.ui.settings.passport.collapsed = name == "collapsed";
+        game.ui.atlas.list = name == "list";
         game.ui.atlas.card = card;
-        game.ui.atlas.journal = matches!(name, "journal" | "gallery");
+        game.ui.atlas.journal = matches!(name, "journal" | "journal_small" | "gallery");
         game.ui.atlas.gallery = name == "gallery";
         gpu.resize(w, 720);
         let tex = gpu.offscreen();
@@ -201,17 +355,113 @@ fn atlas_screenshots() {
         r.render(&gpu, &tex.create_view(&Default::default()), &f);
         gpu.save_png(&tex, &out.join(format!("{name}.png"))).unwrap();
     }
+    let saved = game.ui.settings.passport.clone();
+    for (name, screen, confirm) in [
+        ("title_after_clear", Screen::Title, false),
+        ("revisit", Screen::Pause, false),
+        ("return", Screen::Pause, true),
+        ("first_prologue", Screen::Pause, false),
+    ] {
+        if name == "first_prologue" {
+            game.ui.settings.passport = Passport::default();
+        }
+        game.ui.screen = screen;
+        game.ui.entered(screen);
+        game.ui.returning = false;
+        if confirm {
+            let view = game.ui.seen.borrow().clone();
+            game.ui.activate(Item::ReturnMap, &view, &mut vec![]);
+            assert!(game.ui.returning);
+        }
+        game.ui.age = 2.;
+        game.ui.logo_age = 6.;
+        game.ui.menu.animate(0.2);
+        let tex = gpu.offscreen();
+        let touch = TouchView { height_px: 720, ..Default::default() };
+        let f = game.frame(gpu.size, &touch, Device::KeyboardMouse);
+        r.render(&gpu, &tex.create_view(&Default::default()), &f);
+        gpu.save_png(&tex, &out.join(format!("{name}.png"))).unwrap();
+    }
+    game.ui.settings.passport = saved;
+    game.ui.show_map();
     let mut pass = r.into_atlas(game.ui.atlas_texture()).unwrap();
-    for (name, reduced, seconds, ready) in [
-        ("flight", false, 1.35, true),
-        ("loading", false, 6.0, false),
-        ("reduced", true, 0.2, false),
+    for (name, chapter, reduced, seconds, ready) in [
+        ("flight", Chapter::Harbour, false, 1.35, true),
+        ("loading", Chapter::Harbour, false, 6.0, false),
+        ("reduced", Chapter::Harbour, true, 0.2, false),
+        ("crossing", Chapter::Orrery, false, 1.45, true),
+        ("arrival", Chapter::Orrery, false, 2.3, true),
     ] {
         game.ui.settings.reduced_motion = reduced;
         let tex = gpu.offscreen();
-        let f = game.ui.flight_frame(gpu.size, Chapter::Harbour, seconds, ready);
+        let f = game.ui.flight_frame(gpu.size, chapter, seconds, ready);
         pass.draw(&gpu, &tex.create_view(&Default::default()), &f);
         gpu.save_png(&tex, &out.join(format!("{name}.png"))).unwrap();
+    }
+    if std::env::var_os("ATLAS_REEL").is_some() {
+        atlas_reel(&mut game.ui, &gpu, &mut pass, out);
+    }
+}
+
+/// Optional motion proof for art review. Exercise the same pointer paths as a player
+/// and use the light loading pass after the scene is released.
+fn atlas_reel(ui: &mut Ui, gpu: &Gpu, pass: &mut crate::render::AtlasPass, out: &std::path::Path) {
+    let out = out.join("reel");
+    std::fs::create_dir_all(&out).unwrap();
+    let tex = gpu.offscreen();
+    let view = tex.create_view(&Default::default());
+    ui.settings = Settings::default();
+    i18n::set(Lang::Es);
+    ui.settings.lang = Lang::Es;
+    ui.return_to_map(Run::default(), true);
+    ui.chapter = Chapter::Home;
+    let touch = TouchView { height_px: 720, ..Default::default() };
+    for frame in 0..555 {
+        let t = 4. + frame as f32 / 30.;
+        ui.time = t;
+        let mut f = UiFrame::default();
+        if frame < 474 {
+            let layout = Layout::new(1280., 720., false, &ui.settings, &ui.atlas);
+            let click = match frame {
+                39 => Some(Hit::Pin(1)),
+                87 => Some(Hit::Pin(3)),
+                124 => Some(Hit::Pin(8)),
+                166 => Some(Hit::Pin(10)),
+                277 => Some(Hit::Pin(0)),
+                305 => Some(Hit::Journal),
+                362 => Some(Hit::Gallery),
+                399 => Some(Hit::CloseJournal),
+                421 => Some(Hit::Pin(2)),
+                _ => None,
+            };
+            if let Some(hit) = click {
+                let q = if ui.atlas.journal {
+                    draw::journal_buttons(layout.area).into_iter().find(|(_, h)| *h == hit).unwrap().0.center()
+                } else if let Hit::Pin(i) = hit {
+                    let sheet = layout.sheet(&ui.settings.passport);
+                    sheet.min + sheet.size() * PLACES[i].at
+                } else {
+                    layout.tools[TOOLS.iter().position(|&h| h == hit).unwrap()].center()
+                };
+                assert!(tap(ui, q).is_empty());
+            } else if (188..=271).contains(&frame) {
+                ui.seen.get_mut().touch.zoom = match frame {
+                    188 | 193 | 198 | 203 | 208 => 0.18,
+                    240 | 245 | 250 | 255 | 260 => -0.18,
+                    _ => 0.,
+                };
+                assert!(ui.update(STEP, &Input::default(), &mut vec![]).is_empty());
+            }
+            ui.draw(&mut f, 16. / 9., &Hud::default(), &touch, Device::KeyboardMouse);
+        } else {
+            if frame == 474 {
+                let trip = ui.update(STEP, &press(), &mut vec![]);
+                assert_eq!(trip, [UiAction::Play { chapter: Chapter::Harbour, fresh: true }]);
+            }
+            f = ui.flight_frame(gpu.size, Chapter::Harbour, (frame - 474) as f32 / 30., true);
+        }
+        pass.draw(gpu, &view, &f);
+        gpu.save_png(&tex, &out.join(format!("{frame:04}.png"))).unwrap();
     }
 }
 
