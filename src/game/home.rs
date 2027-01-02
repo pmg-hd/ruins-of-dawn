@@ -20,14 +20,13 @@ enum Activity {
     Truce,
 }
 impl Activity {
-    fn prompt(&self, back: bool) -> &'static str {
+    fn prompt(&self) -> &'static str {
         match *self {
             Self::Map => "home.table",
             Self::View(Panel::Book) => "home.book",
             Self::View(Panel::Sill(_)) => "home.looksill",
             Self::View(Panel::Case(_)) => "home.case",
             Self::Wardrobe => "home.wardrobe",
-            Self::Door if back => "home.catch",
             Self::Door => "home.pull",
             Self::Feed => "home.feed",
             Self::Lap => "home.start",
@@ -84,7 +83,7 @@ impl Game {
         if p.x > 11.42 && p.x < 16.68 && (p.z - WINDOW.z).abs() < 1.27 && v.food <= 0. {
             return Some(Activity::Feed);
         }
-        if !v.open && (p.x - PANEL.x).abs() < 2.527 && (p.z - PANEL.z).abs() < 1.459 {
+        if !v.open && (PANEL.x - 2.527..PANEL.x).contains(&p.x) && (p.z - PANEL.z).abs() < 1.459 {
             return Some(Activity::Door);
         }
         if p.x < -8.591 && p.z.abs() > 1.708 && p.z.abs() < 4.231 {
@@ -317,7 +316,7 @@ impl Game {
         self.paint_war(ev);
         self.daydream(ev);
         if let Some(a) = self.at_home() {
-            self.player.prompt = Some(a.prompt(p.x > PANEL.x));
+            self.player.prompt = Some(a.prompt());
             if i.interact.pressed {
                 self.player.prompt = None;
                 match a {

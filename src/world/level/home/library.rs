@@ -350,14 +350,7 @@ fn shelves(b: &mut Builder, h: &mut House) {
             NUT,
         )
     }
-    // A covered path to the race with a tool rack and a low window on the wheel.
-    floor(
-        b,
-        vec3(20., -0.34, -4.591),
-        vec3(26., 0.012, -0.456),
-        Mat::Stone,
-        SHADE,
-    );
+    // A shed leans on the wall here. The way down starts under its roof, see `vault`.
     floor(
         b,
         vec3(20., 3.692, -4.691),
@@ -386,24 +379,6 @@ fn shelves(b: &mut Builder, h: &mut House) {
             block(b, Mat::Wood, q + Y * 1.821, vec3(0.112, 1.914, 0.349), NUT);
         }
         trim(b, Mat::Wood, p + Y * 3.491, vec3(3.152, 0.161, 0.386), SEA)
-    }
-    for x in [21.082, 24.821] {
-        hanging_lamp(b, vec3(x, 2.926, -2.465), 0.82, 0.273)
-    }
-    let p = vec3(23.582, 1.711, -4.117);
-    for k in -2..=2 {
-        let p = p + X * (k as f32) * 0.426;
-        let a = Quat::from_rotation_z(k as f32 * -0.126);
-        angled(b, Mat::Wood, p, vec3(0.043, 0.623, 0.054), a, NUT, 0.024);
-        angled(
-            b,
-            Mat::Trim,
-            p - a * Y * 0.62,
-            vec3(0.116, 0.24, 0.078),
-            a,
-            if k % 2 == 0 { SEA } else { BLUE },
-            0.034,
-        );
     }
     terrain::hanging_vines(
         b,

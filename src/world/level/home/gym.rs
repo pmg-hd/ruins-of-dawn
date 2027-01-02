@@ -42,7 +42,7 @@ pub(crate) const GATES: [Landing; 14] = [
 ];
 pub(crate) const STAGES: usize = GATES.len();
 pub(crate) const NESTS: [Vec3; 6] = [
-    vec3(23.67, 1.12, -3.498),
+    vec3(12.9, -8.08, 8.741),
     vec3(12.5, -4.041, 22.),
     vec3(-6.926, 2.276, 24.571),
     vec3(-29.572, 3.529, 18.506),

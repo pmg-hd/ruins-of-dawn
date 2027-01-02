@@ -38,7 +38,7 @@ pub(super) fn slab(b: &mut Builder, p: Vec3, x: f32, z: f32, depth: f32, mat: Ma
 
 /// Walking direction is independent of the direction of ascent. Treat
 /// the nosing as part of the tread instead of using a sloped push plane.
-pub(super) fn stair(b: &mut Builder, from: Vec3, to: Vec3, width: f32, mat: Mat) {
+pub(super) fn steps(b: &mut Builder, from: Vec3, to: Vec3, width: f32, mat: Mat) {
     let (a, c) = if from.y < to.y {
         (from, to)
     } else {
@@ -90,6 +90,15 @@ pub(super) fn stair(b: &mut Builder, from: Vec3, to: Vec3, width: f32, mat: Mat)
             }
         }
     }
+    b.leg(Move::Walk, from, to);
+}
+
+/// The same on a pair of round stringers, for stairs that one can look under.
+pub(super) fn stair(b: &mut Builder, from: Vec3, to: Vec3, width: f32, mat: Mat) {
+    steps(b, from, to, width, mat);
+    let (a, c) = if from.y < to.y { (from, to) } else { (to, from) };
+    let side = Y.cross((c - a).with_y(0.).normalize());
+    let wooden = mat == Mat::Wood;
     for s in [-1., 1.] {
         let p = side * s * (width * 0.5 - 0.31) - Y * if wooden { 0.38 } else { 0.93 };
         let r = if wooden { 0.17 } else { 0.32 };
@@ -106,7 +115,6 @@ pub(super) fn stair(b: &mut Builder, from: Vec3, to: Vec3, width: f32, mat: Mat)
         b.buf(if wooden { Mat::Wood } else { Mat::StoneDeep }, a)
             .append(&stringer, Mat4::IDENTITY);
     }
-    b.leg(Move::Walk, from, to);
 }
 
 /// Cut joists to fit the actual span. The decking sits on a continuous

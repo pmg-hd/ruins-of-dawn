@@ -289,7 +289,7 @@ fn the_same_fight_goes_the_same_way() {
             };
             r.p.hp = 1.0;
             r.spar(&i);
-            trace.push((r.p.pos.to_array().map(f32::to_bits), r.c.chain, r.e.targets().iter().map(|t| t.hp.to_bits()).sum::<u32>() ^ r.e.targets().len() as u32));
+            trace.push((r.p.pos.to_array().map(f32::to_bits), r.c.chain, r.e.targets().iter().fold(0u32, |k, t| k.wrapping_add(t.hp.to_bits())) ^ r.e.targets().len() as u32));
         }
         (trace, r.e.targets().len())
     };

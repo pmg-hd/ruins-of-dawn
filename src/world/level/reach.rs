@@ -247,6 +247,23 @@ fn reach_stops_at_the_gates_of_the_desert() {
         ],
     );
 }
+/// The bookcase is shut. Nobody gets into the cistern under the house from the garden, and whoever is down there finds the way up.
+#[test]
+#[ignore = "a minute"]
+fn the_cistern_has_one_door() {
+    use super::home::vault::{LANDING, QUAY};
+    let under = |p: Vec3| p.cmpgt(vec3(-3.3, -12.7, -7.6)).all() && p.cmplt(vec3(30., -0.8, 10.3)).all();
+    let [places, _] = reach(Chapter::Home, &[], &[vec3(0., 0., -5.7)], under);
+    println!("house and garden: {} places", places.len());
+    assert!(places.len() > 5000, "she cannot leave the house");
+    if let Some(w) = way(&places, under) { panic!("a way in: {}", tell(&w)) }
+    let top = |p: Vec3| p.distance(LANDING) < 0.9;
+    let [places, lost] = reach(Chapter::Home, &[], &[QUAY], |p| top(p) || p.y > 0.3);
+    println!("cistern: {} places", places.len());
+    assert!(lost.is_empty(), "she falls out of the cistern\n{}", cells(&lost, 8.));
+    assert!(way(&places, top).is_some(), "she cannot climb back to the library");
+    if let Some(w) = way(&places, |p| p.y > 0.3) { panic!("another way out: {}", tell(&w)) }
+}
 // Narrow checks keep "having a shorter way back" distinct from
 // "being able to solve the district from its exit".
 #[test]

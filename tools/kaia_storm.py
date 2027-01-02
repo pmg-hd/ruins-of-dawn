@@ -39,8 +39,6 @@ def tiles(f):
     f.tile('cargo', (368, 1772, 160, 150), (96, 90), bordered(PATCH, thread='5a6272', pleat=True, seed=4, **nylon))
     f.tile('cargoflap', (538, 1772, 170, 76), (100, 42), bordered(TROUSER, thread='5a6272', seed=5, **nylon))
     f.tile('strap', (538, 1860, 170, 62), (110, 38), webbing('23272f'))
-    f.tile('placket', (718, 1772, 230, 52), (150, 34), band(RED, thread='8c2a1e', **nylon))
-    f.tile('lining', (268, 1936, 90, 60), (60, 40), band('5d1b18', sewn=False, **nylon))
     f.tile('hem', (958, 1772, 230, 40), (150, 22), band(NIGHT, thread='566074', inset=3., **nylon))
     f.tile('rib', (8, 1936, 150, 60), (110, 42), ribbed('2c313d'))
 
@@ -140,7 +138,7 @@ def dress(f):
     join = lambda a, b: np.concatenate([b[:, n_:0:-1], a[:, :n_+1]], 1)
     l, r = halves['left'], halves['right']
     front = Surf(join(l.p, r.p), join(l.n, r.n), join(l.w, r.w))
-    # A wide zip up to the chin, and a flap that covers its lower part.
+    # A wide zip up to the chin.
     at = np.linspace(.15, low-1+6.4, 31)
     p, n, load = front.at(at, np.full(31, float(n_)))
     for _ in range(6):
@@ -234,6 +232,17 @@ def sew(t):
     f = Finish(t, Garment(b, b_, strands.hang(b_, wb), low_b), Garment(a, a_, wa, low_a))
     f.strands = strands
     conceal(t, m, [(f.pants, 30.), (f.coat, 13., True)])
+    # The bow of the scanned boots is wider than the new shafts.
+    y = t.pos[t.form.tri, 1]
+    t.covered |= (y.min(1) > 166) & (y.max(1) < 262) & (t.form.arm[t.form.tri].max(1) < .3)
+    # So are the ends of its laces and its heel, just under the lower rim.
+    x, y, z = t.pos.T
+    axis = np.column_stack([49*np.sign(x), y, np.full(len(y), -28.)])
+    r = np.hypot((x-axis[:, 0])/(curve(y, (152, 35), (165, 38))-1.5), (z+28)/(curve(y, (152, 51), (165, 54))-1.5))
+    near = (y > 138) & (y < 178) & (r > 1) & (t.form.arm < .3)
+    t.pos = np.where(near[:, None], axis+(t.pos-axis)*(1-s(138, 148, y)*(1-1/np.maximum(r, 1)))[:, None], t.pos)
+    t.norm = k.smooth_normals(t.pos, t.form.tri)
+    t.lo, t.hi = t.pos[t.form.tri].min(1), t.pos[t.form.tri].max(1)
     # The coat hangs close, and its hem rides up when she runs: the trousers stay whole well above it.
     f.pants.gone &= f.pants.p[:, 1] > 970
     pat.hide_hips(t, 640, 1030)

@@ -709,11 +709,6 @@ def pouch(t, colour, flap, clasp='d8bc7a'):
     t.case(p+[24, 1, 24], (8, 8, 4), 'hips', clasp, METAL, angle=.78)
 
 
-def socks(t, colour):
-    for side, name in SIDE:
-        t.turned((47*side, 0, -34), [(151, 24, 30), (155, 30, 36), (173, 30, 36), (176, 26, 31)], name+'LowerLeg', colour, n=16)
-
-
 def hug(path, n, lift):
     """Evens out a ring around her, without cutting into what sticks out."""
     soft = loop_smooth(path, 3)
@@ -837,19 +832,6 @@ def collar(f, tile, path, load, rise, fall=0., points=12., count=33, lean=.12, r
     return np.array(rows), out
 
 
-def laces(t, colour, count=4):
-    """Crossed over the vamp, which they follow when the toes bend."""
-    for side, _ in SIDE:
-        for i in range(count):
-            for sign in (1, -1):
-                points, weights = [], []
-                for q in (-1, 0, 1):
-                    p, load = t.cast((side*46 + sign*16*q, 65 + i*15 + q*5, -112), (0, 0, 1), trunk=False)
-                    points.append(p+[0, 0, 2.5 + .5*sign])
-                    weights.append(load)
-                t.cord(points, 2., np.array(weights), colour, TWILL, n=4, width=.25)
-
-
 def waist(t, m, low, high, legs):
     """Her bare waist between two garments. The scan has the folds of its old belt there.
 
@@ -934,23 +916,6 @@ def shoulder(f, m, top, cloth, trim, neck, arm, ease=3.6):
             f.grid(cloth, p[:, i:i+9], n[:, i:i+9], load[:, i:i+9], .4)
         for e, i in ((0, 1), (-1, -2)):
             f.strip(trim, p[e]+unit(p[i]-p[e])*2.5+n[e]*.4, n[e], load[e], 9., 9, lift=(-2.4, .9, 1.3, 1.3, .9, -2.4))
-
-
-def shoe_top(f, tile, low=97., high=121.):
-    """The padded edge of a low shoe."""
-    for side, _ in SIDE:
-        rows, loads = [], []
-        for y in (low, (low+high)/2, high):
-            hits = [f.t.cast((47*side, y, -34), (np.sin(a), 1e-5, np.cos(a)), trunk=False, side=side) for a in np.linspace(0, TAU, 33)]
-            rows.append(loop_smooth(np.array([p for p, _ in hits]), 2))
-            loads.append([load for _, load in hits])
-        (a, b, c), (la, lb, lc) = rows, np.array(loads)
-        out = unit((b-(47*side, 0, -34))*(1, 0, 1))
-        p = np.array([a-out*.6, a+out*2.2+(0, 2, 0), b+out*3.2, c+out*2.4-(0, 2, 0), c+out*.4+(0, 1, 0), c-out*6-(0, 2, 0)])
-        load = np.array([la, la, lb, lc, lc, lc])
-        for i in range(0, 32, 8):
-            part = p[:, i:i+9]
-            f.grid(tile, part, np.broadcast_to(out[i:i+9], part.shape), load[:, i:i+9], .45)
 
 
 def watch(t, strap, face):

@@ -80,6 +80,13 @@ fn room_light(p: vec3f, n: vec3f) -> Ambient {
     if front.z >= g.rooms[i + 1u].lo.w { i += 1u; }
     let wings = g.rooms[i].scale.w;
     if wings > 0.0 && abs(front.x) > wings { i -= select(1u, 2u, front.x > 0.0); }
+    // Closed boxes under the others, see `Room::inner`.
+    for (var k = 15u; k >= 14u; k--) {
+        let shut = g.rooms[k];
+        if shut.scale.w >= 0.0 { continue; }
+        let q = (front - shut.lo.xyz) * shut.scale.xyz;
+        if all(q >= vec3f(0.0)) && all(q < ROOM_CELLS) { i = u32(-shut.scale.w) - 1u; }
+    }
     let room = g.rooms[i];
     var o: Ambient;
     if room.scale.x == 0.0 {

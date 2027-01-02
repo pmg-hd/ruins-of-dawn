@@ -505,7 +505,8 @@ impl World {
 
     /// Closest burning brazier, for the sound.
     pub fn fire_near(&self, ear: Vec3) -> Option<Vec3> {
-        closest(self.level.fires.iter().map(|f| f.pos), ear)
+        let same_floor = |p: &Vec3| self.chapter() != Chapter::Home || level::home::vault::heard(*p, ear);
+        closest(self.level.fires.iter().map(|f| f.pos).filter(same_floor), ear)
     }
 
     /// How well plants hide Kaia: 0 = in plain sight, 1 = out of sight.

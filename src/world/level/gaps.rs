@@ -268,6 +268,10 @@ impl Walk {
         for l in &PLACE.w.level.route {
             k.stand(l.to);
         }
+        // Behind a bookcase that is still shut here.
+        if tested() == Chapter::Home {
+            k.stand(super::home::vault::QUAY);
+        }
         while let Some(p) = k.open.pop() {
             k.explore(p);
         }

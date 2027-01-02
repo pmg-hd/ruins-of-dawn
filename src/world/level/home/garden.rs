@@ -59,7 +59,7 @@ const WALKS: &[&[(f32, f32)]] = &[
         (27.27, 21.845),
         (30.991, 24.537),
     ],
-    &[(26., -2.5), (30.27, -2.493)],
+    &[(28.72, -2.496), (30.27, -2.493)],
     &[
         (12., 11.45),
         (16.512, 10.053),
@@ -196,7 +196,11 @@ fn meadow(b: &mut Builder, ax: f32, bx: f32, az: f32, bz: f32) {
 pub(super) fn ground(b: &mut Builder) {
     // Two flooded courtyards and a continuous millrace across the meadow.
     for (x, u, z, v) in [
-        (-47., 31., -38., 14.),
+        // Around the shaft of the stair behind the library.
+        (-47., 20., -38., 14.),
+        (20., 26., -38., -4.6),
+        (20., 26., -0.36, 14.),
+        (26., 31., -38., 14.),
         (-47., -9., 14., 30.),
         (9., 16., 14., 30.),
         (16., 31., 14., 18.),

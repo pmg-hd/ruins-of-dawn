@@ -18,6 +18,8 @@ const STRIDE: [usize; 3] = [1, CELLS[0], CELLS[0] * CELLS[1]];
 /// Rooms side by side in the texture.
 const COLUMNS: usize = 2;
 pub const MAX_ROOMS: usize = 16;
+/// The last entries of the table on the GPU point at the closed boxes among the rooms.
+pub const MAX_INNER: usize = 2;
 /// Brightest value the texture holds.
 const PEAK: f32 = 4.0;
 /// Pairs of directions, mirrored along X.
@@ -81,6 +83,9 @@ pub struct Room<'a> {
     pub beams: Vec<Beam>,
     /// Beyond this many metres to a side the two rooms before this one in the list take over, first the one at +X and then the one at -X.
     pub wings: Option<f32>,
+    /// A closed box under or inside of the others: whatever lies in it takes its light from there. These come last, `MAX_INNER` at most,
+    /// and the first one that holds a place wins.
+    pub inner: bool,
 }
 
 impl Room<'_> {
@@ -175,7 +180,9 @@ impl Rooms {
             boxes: (0..rooms.len())
                 .map(|k| {
                     let (r, from) = (&rooms[k], &rooms[beside(rooms, k).unwrap_or(k)]);
-                    [r.lo.extend(from.lo.z + SEAM).into(), r.cell().recip().extend(r.wings.unwrap_or(0.0)).into()]
+                    // Nobody gets to a closed box by walking along the line of rooms. Less than zero says which cells are its own.
+                    let (seam, kind) = if r.inner { (f32::MAX, -1.0 - k as f32) } else { (from.lo.z + SEAM, r.wings.unwrap_or(0.0)) };
+                    [r.lo.extend(seam).into(), r.cell().recip().extend(kind).into()]
                 })
                 .collect(),
         }
@@ -188,7 +195,9 @@ fn beside(rooms: &[Room], k: usize) -> Option<usize> {
 }
 
 pub fn solve_all(rooms: &[Room]) -> Vec<Vec<Cell>> {
-    assert!(rooms.len() <= MAX_ROOMS);
+    let inner = rooms.iter().filter(|r| r.inner).count();
+    assert!(inner <= MAX_INNER && rooms.len() + inner <= MAX_ROOMS);
+    assert!(rooms.iter().skip_while(|r| !r.inner).all(|r| r.inner), "closed boxes come last");
     let next = AtomicUsize::new(0);
     let work = || {
         let mut done = vec![];
@@ -205,7 +214,7 @@ pub fn solve_all(rooms: &[Room]) -> Vec<Vec<Cell>> {
     });
     solved.sort_by_key(|(k, _)| *k);
     let mut solved: Vec<_> = solved.into_iter().map(|(_, cells)| cells).collect();
-    let line: Vec<usize> = (0..rooms.len()).filter(|k| beside(rooms, *k).is_none()).collect();
+    let line: Vec<usize> = (0..rooms.len()).filter(|k| !rooms[*k].inner && beside(rooms, *k).is_none()).collect();
     for pair in line.windows(2) {
         let (before, after) = solved.split_at_mut(pair[1]);
         join([&rooms[pair[0]], &rooms[pair[1]]], [&mut before[pair[0]], &mut after[0]]);
@@ -260,10 +269,10 @@ fn solve(room: &Room) -> Vec<Cell> {
         open: (l.w * 2.0).min(1.0),
     });
     let mut cells = spread(&cover, cells.collect());
-    // Whatever lies beyond the box reads its rim.
+    // Whatever lies beyond the box reads its rim. Nothing lies beyond a closed one.
     for (i, c) in cells.iter_mut().enumerate() {
         let [x, y, _] = place(i);
-        if x == 0 || y == 0 || x + 1 == CELLS[0] || y + 1 == CELLS[1] {
+        if !room.inner && (x == 0 || y == 0 || x + 1 == CELLS[0] || y + 1 == CELLS[1]) {
             *c = Cell::OUTSIDE;
         }
     }

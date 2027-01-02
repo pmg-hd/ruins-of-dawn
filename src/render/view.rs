@@ -1,5 +1,5 @@
 //! Camera frustum and sun shadow cascades.
-use super::{Settings, light::MAX_ROOMS, movers::MAX_MOVERS, store::Sphere, uniforms::*};
+use super::{Settings, light::{MAX_INNER, MAX_ROOMS}, movers::MAX_MOVERS, store::Sphere, uniforms::*};
 use crate::{types::*, world::level::sky};
 use glam::camera::rh::{proj::directx::{orthographic, perspective}, view::{look_at_mat4, look_to_mat4}};
 
@@ -160,6 +160,9 @@ impl Globals {
     /// Adds what keeps light away: the solved rooms and the boxes around everything that moves.
     pub fn surround(&mut self, rooms: &[[[f32; 4]; 2]], movers: &[[[f32; 4]; 2]]) {
         self.rooms[..rooms.len()].copy_from_slice(rooms);
+        // The closed ones once more at the very end, where the shader looks first.
+        let inner = rooms.iter().filter(|r| r[1][3] < 0.0);
+        self.rooms[MAX_ROOMS - MAX_INNER..].iter_mut().zip(inner).for_each(|(slot, r)| *slot = *r);
         self.movers[..movers.len()].copy_from_slice(movers);
         self.misc[3] = movers.len() as f32;
     }
