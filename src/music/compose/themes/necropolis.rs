@@ -58,6 +58,7 @@ fn limp(s: &mut Piece) {
 fn explore() -> Piece {
     let (low, high) = (desert("D4"), desert("D5"));
     let mut s = Piece::new(Music::Explore, 66.0, 4, "Dm");
+    s.db = -0.7;
     s.entries = vec![0, 8];
     let bed = s.layer(parts::calm(Layer::new("bed", -8.0).rest().rate(Low).wide(0.8).hall(0.5)).fade(Peril, 1.5, 0.2));
     let haze = s.layer(parts::calm(Layer::new("haze", -13.0).rest().rate(Low).cell(4).pan(0.3).hall(0.7)).fade(Peril, 0.7, 0.3));
@@ -171,9 +172,9 @@ fn moods(s: &mut Piece, hall: f32) {
 fn temple() -> Piece {
     let (low, high) = (desert("D4"), desert("D5"));
     let mut s = Piece::new(Music::Temple, 66.0, 4, "Dm");
-    s.db = -1.5;
+    s.db = -3.4;
     s.entries = vec![0, 4];
-    let bed = s.layer(parts::calm(Layer::new("bed", -8.0).rest().rate(Low).wide(0.7).hall(0.7)).fade(Peril, 1.5, 0.2));
+    let bed = s.layer(parts::calm(Layer::new("bed", -10.0).rest().rate(Low).wide(0.7).hall(0.7)).fade(Peril, 1.5, 0.2));
     let drops = s.layer(parts::calm(Layer::new("drops", -8.0).rest().rate(Low).cell(4).pan(0.3).hall(0.8)));
     let duduk = s.layer(parts::calm(Layer::new("duduk", -1.5).rate(Low).cell(4).pan(0.1).hall(0.6)).fade(Peril, 0.8, 0.4).pass(0, 2).melody());
     let tune = s.layer(parts::calm(Layer::new("call", -2.0).cell(4).pan(-0.15).hall(0.7)).fade(Peril, 0.8, 0.4).pass(1, 2).melody());
