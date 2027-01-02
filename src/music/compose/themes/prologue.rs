@@ -2,9 +2,9 @@
 //!
 //! The tune steps up, leaps to the fifth and sinks back through the raised fourth: `1 2 5 - | #4 3 2 -`, always long-short-long.
 //!
-//! - Explore (D lydian, 6/8): a nylon guitar tells it, a wooden flute takes it along. The second tune counts in threes across the bar and opens
+//! - Explore (D lydian, 6/8): a nylon guitar tells it, a wooden flute begins it again for who walks. The second tune counts in threes across the bar and opens
 //!   a window to F. The Dawn motif lies stretched in the harmonics of "breath".
-//! - Temple (D dorian, 6/8): the same tune on a piano in a large, dark room.
+//! - Temple (D dorian, 6/8): the same tune on a piano or a distant horn in a large, dark room.
 //! - Combat (D minor, 12/8 as 3+3+2+2+2): a bar lasts as long as one outside. At the end the tune itself comes running, in its own bright mode.
 use super::Suite;
 use crate::{
@@ -266,10 +266,10 @@ fn combat() -> Piece {
     let air = s.layer(Layer::new("air", -9.0).rate(High).pan(0.15).hall(0.25).fade(Danger, 0.05, 0.40));
     let lead = s.layer(Layer::new("lead", 0.0).cell(4).pan(0.1).wide(0.3).hall(0.35).fade(Danger, -0.2, 0.35).fade(Wounded, 1.2, 0.5).melody());
     let call = s.layer(Layer::new("call", 0.0).rate(Low).cell(4).pan(0.15).hall(0.35).fade(Danger, -0.2, 0.35).fade(Wounded, 1.2, 0.5).melody());
-    let shout = s.layer(Layer::new("shout", -3.0).rate(Low).cell(4).pan(-0.15).wide(0.3).hall(0.35).fade(Danger, 0.35, 0.65).fade(Wounded, 1.1, 0.5));
+    let shout = s.layer(Layer::new("shout", -2.0).rate(Low).cell(4).pan(-0.15).wide(0.3).hall(0.35).fade(Danger, 0.35, 0.65).fade(Wounded, 1.1, 0.5));
     let chords = s.layer(Layer::new("chords", -8.0).rate(Low).wide(0.8).hall(0.4).fade(Danger, -0.4, 0.3));
-    let choir = s.layer(Layer::new("choir", -6.0).rate(Low).wide(0.8).hall(0.5).fade(Danger, 0.60, 0.90));
-    let stabs = s.layer(Layer::new("stabs", -4.0).pan(0.1).hall(0.3).fade(Danger, 0.70, 0.95));
+    let choir = s.layer(Layer::new("choir", -5.0).rate(Low).wide(0.8).hall(0.5).fade(Danger, 0.60, 0.90));
+    let stabs = s.layer(Layer::new("stabs", -2.0).pan(0.1).hall(0.3).fade(Danger, 0.70, 0.95));
 
     let kit = |s: &mut Piece| {
         s.on(ostinato).arp(Spiccato, 0.62, "D3", 1.0, "0! 0 2 0! 0 2 3! 2 0! 2 3! 2");
