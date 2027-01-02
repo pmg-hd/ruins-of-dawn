@@ -3,9 +3,9 @@
 //! The question climbs in whole tones, C D E F#, and waits. The answer comes down in C minor, and the E is an E flat again, as if one had seen
 //! it in the water. In "mirror" the question itself is heard upside down.
 //!
-//! - Explore (C minor and whole tones, 5/4): a low reed asks, harmonics drip. In "depth" the E stays an E, and the sky opens over C major. Who
+//! - Explore (C minor and whole tones, 5/4): a low reed asks, harmonics drip, and the water has a voice like thin crystal. In "depth" the E stays an E, and the sky opens over C major. Who
 //!   walks sets a clockwork going.
-//! - Temple (the same, 5/4, slower): the question in glass, and below it the reed gives back the reflection, a bar later. "roots" answers it in
+//! - Temple (the same, 5/4, slower): the reed asks, and the crystal gives back the reflection a bar later. "roots" answers in
 //!   major.
 //! - Combat (C minor, twice the tempo of Explore, 3+2+3+2 quavers): the clockwork has the riddle now and hammers it out on a piano.
 use super::Suite;
@@ -34,16 +34,22 @@ const SOLVE: &str = "C4:1 D4:.5 E4:.5 F#4:3 | G4:2 Bb4:1 D5:2 | C5:1 Bb4:.5 Ab4:
     | F4:2 Ab4:1 C5:2 | D5:1 C5:.5 Ab4:.5 F4:3 | F4:2 D4:1 B3:2 | C4:4 r:1";
 const SOLVE_OVER: &str = "C7b5 | Ebmaj7 | Ab7b5 | Cm | Fm6 | Fm6 | G7 | Cm";
 
+/// The voice of the water: harmonics that a celesta touches.
+fn crystal(s: &mut Piece, layer: usize, vel: f32, tune: &str) {
+    s.on(layer).octave(1).line(Flageolet, vel, 0, tune).line(Celesta, 0.8 * vel, 0, tune);
+}
+
 fn explore() -> Piece {
     let mut s = Piece::new(Music::Explore, 76.0, 5, "Cm");
+    s.db = -0.8;
     s.entries = vec![0, 20];
     let still = |l: Layer| parts::calm(l).fade(Peril, 0.7, 0.3);
     let bed = s.layer(parts::calm(Layer::new("water", -7.0).rest().rate(Low).wide(0.6).hall(0.6)).fade(Peril, 1.5, 0.2));
     let drops = s.layer(parts::calm(Layer::new("drops", -8.0).rest().rate(Low).pan(0.35).hall(0.7)).fade(Peril, 0.7, 0.3));
     let reed = s.layer(still(Layer::new("reed", 0.0).rate(Low).cell(4).pan(-0.1).hall(0.5)).pass(0, 2).melody());
-    let glass = s.layer(still(Layer::new("glass", 0.0).rate(Low).cell(4).pan(0.15).hall(0.65)).pass(1, 2).melody());
+    let water = s.layer(still(Layer::new("crystal", 0.0).rate(Low).cell(4).pan(0.15).hall(0.65)).pass(1, 2).melody());
     let voice = s.layer(still(Layer::new("voice", 0.0).rate(Low).cell(4).pan(0.05).hall(0.6)).melody());
-    let under = s.layer(still(Layer::new("under", -5.0).rate(Low).cell(4).pan(-0.2).hall(0.5)).fade(Motion, 0.20, 0.50));
+    let plucks = s.layer(still(Layer::new("plucks", -6.0).rate(Low).cell(4).pan(-0.2).hall(0.5)).fade(Motion, 0.20, 0.50));
     let strings = s.layer(still(Layer::new("strings", -8.0).rate(Low).wide(0.6).hall(0.5)).fade(Motion, 0.25, 0.55));
     let clock = s.layer(still(Layer::new("clock", -6.0).pan(0.25).hall(0.25)).fade(Motion, 0.12, 0.45));
     let bass = s.layer(parts::calm(Layer::new("bass", -6.0).rate(Low).hall(0.15)).fade(Motion, 0.30, 0.65));
@@ -57,7 +63,7 @@ fn explore() -> Piece {
     let works = |s: &mut Piece| {
         s.on(clock).drum(Rim, 0.34, 0.5, "x..o.x..o.").arp(Pizzicato, 0.44, "C3", 1.0, "0 . 2 . 3");
         s.on(skins).drum(FrameDrum, 0.42, 0.5, "x.....o...|x...t.o...");
-        s.on(wheels).arp(Celesta, 0.36, "C5", 0.5, "0 . 3 . 4 2 . 3 . .");
+        s.on(wheels).arp(Pizzicato, 0.40, "C4", 0.5, "0 . 3 . 4 2 . 3 . .");
     };
 
     s.section("open", "Cm | Cm | C7b5 | C7b5");
@@ -69,34 +75,33 @@ fn explore() -> Piece {
     pool(&mut s);
     works(&mut s);
     s.on(reed).line(Chalumeau, 0.56, 0, ASK);
-    s.on(glass).octave(1).line(Glass, 0.56, 0, ASK);
+    crystal(&mut s, water, 0.56, ASK);
     s.on(drops).line(Flageolet, 0.40, 0, "r:5 | r:3.5 Eb6:1.5 | r:5 | r:3.5 D6:1.5 | r:5 | r:3.5 G5:1.5 | r:5 | r:2.5 G5:1 C6:1.5");
 
     // Another answer: the E was no mistake.
     s.section("depth", "C7b5 | Cmaj7 | Cmaj7 | Cmaj7 | Am6 | Cmaj7 | Abmaj7 | G7sus4");
     pool(&mut s);
-    s.on(voice).octave(1).line(Glass, 0.50, 0, "C4:1 D4:.5 E4:.5 F#4:3 | G4:2 E4:1 B3:2 | r:5 | r:5 | E4:1 F#4:.5 G4:.5 C5:3 | B4:2 G4:1 E4:2 | r:5 | r:5");
+    crystal(&mut s, voice, 0.50, "C4:1 D4:.5 E4:.5 F#4:3 | G4:2 E4:1 B3:2 | r:5 | r:5 | E4:1 F#4:.5 G4:.5 C5:3 | B4:2 G4:1 E4:2 | r:5 | r:5");
     s.on(drops).line(Flageolet, 0.44, 0, "r:5 | r:5 | r:1 B5:.5 G5:.5 E5:3 | r:2 C6:1 B5:2 | r:5 | r:3.5 E6:1.5 | r:1 Ab5:.5 C6:.5 Eb6:3 | r:2 C6:1 G5:2");
     s.on(clock).drum(Rim, 0.30, 0.5, "x....o....");
 
     s.section("mirror", "Ab7b5 | Cm | Bb7b5 | Ebmaj7 | Abmaj7 | Fm6 | G7 | Cm");
     pool(&mut s);
     works(&mut s);
-    s.on(voice).octave(1).line(
-        Glass,
+    crystal(
+        &mut s,
+        voice,
         0.56,
-        0,
         "C5:1 Bb4:.5 Ab4:.5 F#4:3 | G4:2 Bb4:1 C5:2 | D5:1 C5:.5 Bb4:.5 Ab4:3 | G4:2 Eb4:1 Bb4:2
         | Eb5:1 D5:.5 C5:.5 Ab4:3 | F4:2 Ab4:1 C5:2 | D5:2 C5:1 B4:2 | G4:2 C4:2 r:1",
     );
-    s.on(under).line(Chalumeau, 0.48, 0, "r:2 C4:1 D4:2 | Eb4:3 C4:2 | r:2 Bb3:1 D4:2 | Eb4:3 G3:2 | r:2 C4:1 Eb4:2 | D4:3 C4:2 | B3:2 D4:1 F4:2 | Eb4:4 r:1");
     s.on(strings).pad(Strings, 0.42, 2, "C3");
 
     s.section("clock", "Cm | Cm | Abmaj7 | Abmaj7 | Fm6 | Fm6 | Ab7b5 | Bb7b5");
     pool(&mut s);
     works(&mut s);
     s.on(drops).line(Flageolet, 0.40, 1, "r:2.5 C6:.5 G5:2 | r:5 | r:2.5 C6:.5 Eb6:2 | r:5 | r:2.5 D6:.5 C6:2 | r:5 | r:2.5 Bb5:.5 D5:2");
-    s.on(under).line(Pizzicato, 0.50, 0, "r:1.5 G4:.5 C5:.5 D5:.5 Eb5:2 | r:5 | r:1.5 G4:.5 C5:.5 D5:.5 Eb5:2 | r:5 | r:1.5 F4:.5 C5:.5 D5:.5 F5:2 | r:5 | r:1.5 F#4:.5 C5:.5 D5:.5 F#5:2 | r:1.5 E4:.5 Bb4:.5 D5:.5 E5:2");
+    s.on(plucks).line(Pizzicato, 0.50, 0, "r:1.5 G4:.5 C5:.5 D5:.5 Eb5:2 | r:5 | r:1.5 G4:.5 C5:.5 D5:.5 Eb5:2 | r:5 | r:1.5 F4:.5 C5:.5 D5:.5 F5:2 | r:5 | r:1.5 F#4:.5 C5:.5 D5:.5 F#5:2 | r:1.5 E4:.5 Bb4:.5 D5:.5 E5:2");
     s.on(skins).drum(HighDrum, 0.34, 0.5, "..x..x..x.|..x.xx..xx");
     s.on(strings).hairpin(0.6, 1.05).pad(Strings, 0.42, 2, "C3");
 
@@ -115,16 +120,15 @@ fn explore() -> Piece {
         .line(Pizzicato, 0.60, 0, "C3:.5 C3 G3 C3 F#3 C3 C3 G3 F#3 Eb3 | C3:.5 C3 G3 C3 F#3 C3 C3 Ab3 F#3 D3")
         .octave(-1)
         .line(Piano, 0.50, 0, "C3:1.5 C3:1 C3:1.5 F#3:1 | C3:1.5 C3:1 C3:1.5 Ab3:1");
-    parts::drone(&mut s, 2, 0.4).line(BowedMetal, 0.50, 0, "C3+G3:10").line(Strings, 0.44, 0, "C2:10").drum(Taiko, 0.36, 0.5, "x.........");
+    parts::drone(&mut s, 2, 0.4).line(Strings, 0.50, 0, "C2+G2:10").drum(Taiko, 0.36, 0.5, "x.........");
     parts::chase(&mut s, 2, 0.3)
         .drum(MidDrum, 0.52, 0.5, "x..x.x..x.|x..x.x.xxx")
         .drum(Rim, 0.44, 0.5, ".oo.o.oo.o")
         .drum(Taiko, 0.60, 0.5, "X....x....")
-        .line(Chalumeau, 0.80, 0, "C4:1 D4:.5 E4:.5 F#4:3 | G4:2 Eb4:1 C4:2");
+        .line(Horn, 0.66, 0, "C4:1 D4:.5 E4:.5 F#4:3 | G4:2 Eb4:1 C4:2");
 
     wonder(&mut s);
     parts::ache(&mut s, "Cm | Abmaj7/C | Fm6/C | G7sus4/C", 2, 0.5)
-        .pad(Pad, 0.42, 3, "Eb3")
         .arp(Strings, 0.36, "C2", 5.0, "0")
         .line(Chalumeau, 0.60, 0, "r:1 C3:1 D3:1 Eb3:2 | G3:3 Eb3:2 | r:1 F3:1 Ab3:1 G3:2 | F3:3 D3:2");
     s
@@ -139,20 +143,21 @@ fn wonder(s: &mut Piece) {
 
 fn temple() -> Piece {
     let mut s = Piece::new(Music::Temple, 64.0, 5, "Cm");
+    s.db = -1.0;
     let still = |l: Layer| parts::calm(l).fade(Peril, 0.8, 0.4);
     let bed = s.layer(parts::calm(Layer::new("bed", -7.0).rest().rate(Low).wide(0.6).hall(0.7)).fade(Peril, 1.5, 0.2));
     let drops = s.layer(parts::calm(Layer::new("drops", -8.0).rate(Low).cell(2).pan(0.4).hall(0.85)).fade(Peril, 0.8, 0.4));
-    let glass = s.layer(still(Layer::new("glass", 0.0).rate(Low).cell(4).pan(0.15).hall(0.75)).pass(0, 2).melody());
-    let deep = s.layer(still(Layer::new("deep", 0.0).rate(Low).cell(4).pan(-0.1).hall(0.65)).pass(1, 2).melody());
+    let reed = s.layer(still(Layer::new("reed", 0.0).rate(Low).cell(4).pan(-0.1).hall(0.65)).pass(0, 2).melody());
+    let water = s.layer(still(Layer::new("crystal", 0.0).rate(Low).cell(4).pan(0.15).hall(0.75)).pass(1, 2).melody());
     let light = s.layer(still(Layer::new("light", 0.0).rate(Low).cell(4).pan(0.1).hall(0.75)).melody());
-    let reed = s.layer(still(Layer::new("reed", -3.0).rate(Low).cell(4).pan(-0.25).hall(0.6)).fade(Motion, 0.20, 0.50).pass(0, 2));
+    let mirror = s.layer(still(Layer::new("mirror", -4.0).rate(Low).cell(4).pan(0.3).hall(0.8)).fade(Motion, 0.20, 0.50).pass(0, 2));
     let harp = s.layer(still(Layer::new("harp", -8.0).rate(Low).pan(-0.35).hall(0.55)).fade(Motion, 0.12, 0.45));
     let pulse = s.layer(parts::calm(Layer::new("pulse", -6.0).rate(Low).pan(0.1).hall(0.35)).fade(Motion, 0.30, 0.65));
     let skins = s.layer(still(Layer::new("skins", -7.0).pan(0.1).hall(0.5)).fade(Motion, 0.45, 0.80));
     let choir = s.layer(parts::calm(Layer::new("choir", -7.0).rate(Low).wide(0.6).hall(0.7)).fade(Motion, 0.20, 0.60));
     s.also(choir, |l| parts::calm(l).fade(Motion, 0.60, 0.20).fade(Wonder, 0.10, 0.50));
     let pool = |s: &mut Piece| {
-        s.on(bed).pad(Pad, 0.40, 3, "G3").arp(Pad, 0.40, "F2", 5.0, "0");
+        s.on(bed).pad(Pad, 0.40, 2, "G3").arp(Pad, 0.40, "F2", 5.0, "0");
         s.on(pulse).arp(Bass, 0.44, "F1", 1.0, "0 _ . 0 .");
     };
 
@@ -162,10 +167,10 @@ fn temple() -> Piece {
 
     s.section("hall", ASK_OVER);
     pool(&mut s);
-    s.on(glass).octave(1).line(Glass, 0.60, 0, ASK);
-    s.on(deep).line(Chalumeau, 0.56, 0, ASK);
-    // What goes up in the glass comes down here.
-    s.on(reed).line(Chalumeau, 0.46, 0, "r:5 | C4:1 Bb3:.5 Ab3:.5 G3:3 | r:5 | D4:1 C4:.5 Ab3:.5 F3:3 | r:5 | Eb4:1 C4:.5 Ab3:.5 G3:3 | r:5 | F4:1 D4:.5 C4:.5 G3:3");
+    s.on(reed).line(Chalumeau, 0.58, 0, ASK);
+    crystal(&mut s, water, 0.58, ASK);
+    // What goes up in the reed comes down here.
+    crystal(&mut s, mirror, 0.46, "r:5 | C4:1 Bb3:.5 Ab3:.5 G3:3 | r:5 | D4:1 C4:.5 Ab3:.5 F3:3 | r:5 | Eb4:1 C4:.5 Ab3:.5 G3:3 | r:5 | F4:1 D4:.5 C4:.5 G3:3");
     s.on(drops).line(Flageolet, 0.36, 3, "r:3.5 C6:1.5 | r:5 | r:5 | r:5 | r:2.5 C6:1 G5:1.5");
     s.on(skins).drum(Taiko, 0.34, 0.5, "x.........").drum(Rim, 0.30, 0.5, ".......o.o|.......o..");
 
@@ -179,11 +184,12 @@ fn temple() -> Piece {
     s.section("roots", "C | G | Am7 | C | Fmaj7 | C | Abmaj7 | G7sus4");
     pool(&mut s);
     s.on(bed).hairpin(0.9, 1.1);
-    s.on(light).octave(1).line(
-        Glass,
+    crystal(
+        &mut s,
+        light,
         0.62,
-        0,
-        "C4:1 D4:.5 E4:.5 G4:3 | B4:2 G4:1 D4:2 | C4:1 D4:.5 E4:.5 A4:3 | G4:2 E4:1 C4:2 | A3:1 C4:.5 E4:.5 A4:3 | G4:2 E4:1 D4:2 | C4:1 D4:.5 Eb4:.5 G4:3 | F4:2 D4:3",
+        "C4:1 D4:.5 E4:.5 G4:3 | B4:2 G4:1 D4:2 | C4:1 D4:.5 E4:.5 A4:3 | G4:2 E4:1 C4:2 | A3:1 C4:.5 E4:.5 A4:3 | G4:2 E4:1 D4:2
+        | C4:1 D4:.5 Eb4:.5 G4:3 | F4:2 D4:3",
     );
     s.on(harp).arp(Harp, 0.42, "C3", 0.5, "0 . 2 3 . 4 . 5 . 3");
     s.on(skins).drum(Taiko, 0.34, 0.5, "x.....o...").drum(FrameDrum, 0.34, 0.5, "...t....t.");
@@ -199,15 +205,14 @@ fn temple() -> Piece {
     parts::hunted(&mut s, "Cm | %", 1, 0.35)
         .line(Pizzicato, 0.58, 0, "C3:.25 C3 C3:.5 G3 C3 F#3:.5 C3:.25 C3 C3:.5 G3 F#3 Eb3 | C3:.25 C3 C3:.5 G3 C3 F#3:.5 C3:.25 C3 C3:.5 Ab3 F#3 D3")
         .line(Piano, 0.48, 0, "C2:1.5 C2:1 C2:1.5 F#2:1 | C2:1.5 C2:1 C2:1.5 Ab2:1");
-    parts::drone(&mut s, 2, 0.5).line(BowedMetal, 0.50, 0, "C3+G3:10").line(Strings, 0.44, 0, "C2:10").drum(Taiko, 0.36, 0.5, "x....o....");
+    parts::drone(&mut s, 2, 0.5).line(Strings, 0.50, 0, "C2+G2:10").drum(Taiko, 0.36, 0.5, "x....o....");
     parts::chase(&mut s, 2, 0.4)
         .drum(MidDrum, 0.52, 0.25, "x.xx..x.x.x..xx..x..")
         .drum(Rim, 0.44, 0.25, ".o.o.oo.o.o.oo.o.ooo")
         .drum(Taiko, 0.60, 0.5, "X..x.X..x.")
-        .line(Chalumeau, 0.80, 0, "C4:1 D4:.5 E4:.5 F#4:3 | G4:2 Eb4:1 C4:2");
+        .line(Horn, 0.66, 0, "C4:1 D4:.5 E4:.5 F#4:3 | G4:2 Eb4:1 C4:2");
     wonder(&mut s);
     parts::ache(&mut s, "Cm | Abmaj7/C | Fm6/C | G7sus4/C", 2, 0.6)
-        .pad(Pad, 0.42, 3, "Eb3")
         .arp(Strings, 0.36, "C2", 5.0, "0")
         .line(Chalumeau, 0.60, 0, "r:1 C3:1 D3:1 Eb3:2 | G3:3 Eb3:2 | r:1 F3:1 Ab3:1 G3:2 | F3:3 D3:2");
     s
@@ -215,7 +220,8 @@ fn temple() -> Piece {
 
 fn combat() -> Piece {
     let mut s = Piece::new(Music::Combat, 152.0, 5, "Cm");
-    s.loops = vec![(4, 44)];
+    s.db = -0.2;
+    s.loops = vec![(4, 36)];
     let gears = s.layer(Layer::new("gears", -6.0).pan(-0.25).hall(0.2));
     let bass = s.layer(Layer::new("bass", -5.5).rate(Low).hall(0.1));
     let taiko = s.layer(Layer::new("taiko", -3.5).hall(0.2).fade(Danger, -0.4, 0.30));
@@ -292,15 +298,7 @@ fn combat() -> Piece {
     s.on(strings).hairpin(0.6, 1.1).line(Strings, 0.66, 0, "G4:5 | Eb5:3 D5:2 | C5:5 | G5:3 Eb5:2 | D5:5 | Ab5:3 F5:2 | C5:1 D5:1 E5:1 F#5:1 Ab5:1 | B5:3 D6:2");
     s.on(air).hit(Cymbal, 0.44, 0.0).swell_out(0.6);
 
-    // Upside down, and then the answer of the temple over everything.
-    s.section("mirror", "Ab7b5 | Cm | Bb7b5 | Ebmaj7 | Abmaj7 | Fm6 | G7 | G7");
-    works(&mut s);
-    kit(&mut s);
-    hands(&mut s, "C5:1 Bb4:.5 Ab4:.5 F#4:3 | G4:2 Bb4:1 C5:2 | D5:1 C5:.5 Bb4:.5 Ab4:3 | G4:2 Eb4:1 Bb4:2 | Eb5:1 D5:.5 C5:.5 Ab4:3 | F4:2 Ab4:1 C5:2 | D5:2 C5:1 B4:2 | G4:2 B4:1 D5:2");
-    s.on(horns).line(Horn, 0.78, 0, "Ab3:2 C4:1 D4:2 | Eb4:3 C4:2 | Ab3:2 D4:1 E4:2 | Eb4:3 D4:2 | C4:2 Eb4:1 G4:2 | F4:3 D4:2 | F4:2 D4:1 B3:2 | D4:2 F4:1 G4:2");
-    s.on(stabs).line(Brass, 0.70, 0, &["r:5", &cm, "r:5", &eb, &ab, &fm, &g7, &g7].join("|"));
-    s.on(air).hit(Cymbal, 0.58, 0.0).swell_out(0.5);
-
+    // The answer of the temple over everything.
     s.section("roots", "C | G | Am7 | C | Fmaj7 | C | Abmaj7 | G7");
     works(&mut s);
     kit(&mut s);
