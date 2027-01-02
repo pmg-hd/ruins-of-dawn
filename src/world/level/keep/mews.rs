@@ -158,7 +158,7 @@ fn loft(b: &mut Builder) {
     slab(b, vec3(76.16, LOFT, 32.18), 4.67, 5.8, 0.641, Mat::Wood);
     ladder(b, vec3(71.47, LOFT, 36.39), -X, 5.34, 1.033);
     b.leg(Move::Jump, start + X * 2.58, lift - X * 1.13);
-    b.leg(Move::Jump, lift + X * 1.1, lift + X * 4.76);
+    b.leg(Move::Jump, lift + X * 1.19, lift + X * 4.54);
     for (x, z) in [
         (56.53, 23.67),
         (61.33, 23.67),

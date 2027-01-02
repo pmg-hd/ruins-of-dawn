@@ -12,8 +12,33 @@ pub(super) fn build(b: &mut Builder, a: Vec3, c: Vec3, k: f32) {
         road(b, vec3(30., TOP, -40.), c, 6.47, Mat::Stone);
         breach(b);
     } else {
-        road(b, a, c, 6.47, Mat::Stone);
+        plinth(b, (a + c) * 0.5, (c.x - a.x) * 0.5, 3.235, Mat::Stone);
         watch(b);
+        // The direct line is a slide under the windbreak. A standing
+        // approach crosses both oak sills on the sentry's gallery.
+        let west = -44.721;
+        let east = -32.458;
+        for x in [west, east] {
+            slab(
+                b,
+                vec3(x, TOP + 0.044, -43.235),
+                1.1,
+                0.45,
+                0.137,
+                Mat::Wood,
+            );
+        }
+        let path = [
+            a + X * 0.67,
+            vec3(west, TOP, -40.),
+            vec3(west, TOP, -44.376),
+            vec3(east, TOP, -44.376),
+            vec3(east, TOP, -40.),
+            c - X * 0.67,
+        ];
+        for pair in path.windows(2) {
+            b.leg(Move::Walk, pair[0], pair[1]);
+        }
     }
 }
 fn escutcheon(b: &mut Builder, p: Vec3, clan: usize) {
@@ -38,8 +63,8 @@ fn breach(b: &mut Builder) {
     // The last two merlons on top of the broken wall. In winter the
     // watch draws a strip of ochre across the end of each usable stone.
     for (x, z, y, w) in [
-        (42.89, -40.379, 32.82, 1.791),
-        (35.497, -39.727, 32.594, 1.98),
+        (42.89, -40.379, 32.82, 1.912),
+        (35.497, -39.727, 32.594, 2.114),
     ] {
         let p = vec3(x, y, z);
         slab(b, p, w, 1.631, 0.718, Mat::PavingDeep);
@@ -74,13 +99,13 @@ fn breach(b: &mut Builder) {
         ring(b.buf(Mat::Gold, p), p - Y * 1.411, Y, 1.371, 0.089, 13);
         livery::ivy(b, p - Z * 1.48 - Y * 0.619, -Z, 1.92, 3.76);
     }
-    for (u, v) in [(48., 44.681), (41.099, 37.477), (33.517, 30.)] {
+    for (u, v) in [(48., 44.802), (40.978, 37.611), (33.383, 30.)] {
         // Survey the open span, independent of the run-up used in play.
         let h = |x| if x > 40. && x < 45. { 32.82 } else { TOP };
         b.leg(
             Move::Jump,
-            vec3(u + 0.031, h(u), -40.),
-            vec3(v - 0.031, h(v), -40.),
+            vec3(u + 0.094, h(u), -40.),
+            vec3(v - 0.094, h(v), -40.),
         );
     }
     plinth(b, vec3(39., YARD, -37.564), 9., 9.234, Mat::Paving);
@@ -91,7 +116,7 @@ fn breach(b: &mut Builder) {
         ladder(b, lip - X * side * 0.182, -X * side, TOP - YARD, 1.381);
         let cap = vec3(39. + side * 13., TOP, -35.33);
         plinth(b, cap, 3.812, 1.435, Mat::PavingDeep);
-        let heel = vec3(cap.x, YARD, -28.33);
+        let heel = vec3(cap.x, YARD, -25.82);
         stair(b, heel, cap + Z * 1.435, 4.186, Mat::Stone);
         for sign in [-1., 1.] {
             let off = X * sign * 2.026 + Y * 0.476;
