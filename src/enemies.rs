@@ -16,6 +16,7 @@ mod path;
 pub mod pillar;
 pub mod ragdoll;
 pub mod raiders;
+pub mod reel;
 pub mod rig;
 pub mod sculpt;
 pub mod senses;
@@ -48,6 +49,8 @@ const CROWD: usize = 6;
 const POT_GAP: f32 = 4.5;
 const POT: u32 = 8;
 const ATTACK_GAP: f32 = 0.5;
+/// Two blows never land closer together than this: one guard answers one blow.
+const BEAT: f32 = 0.3;
 /// Seconds without a new attack after one that got her.
 const MERCY: f32 = 1.3;
 /// How far the alarm of a guardian reaches others on watch.
@@ -66,8 +69,16 @@ pub struct Tokens {
     gap: f32,
     pots: f32,
     spare: usize,
+    /// Seconds until the blow lands that was announced last.
+    lands: f32,
 }
 impl Tokens {
+    /// May a blow be announced that lands in `windup` seconds? If so, the others time theirs by it.
+    pub fn beat(&mut self, windup: f32) -> bool {
+        let free = (windup - self.lands).abs() >= BEAT;
+        if free { self.lands = windup }
+        free
+    }
     pub fn take(&mut self, id: u32) -> bool {
         if self.holds(id) {
             return true;
@@ -291,6 +302,7 @@ impl Enemies {
         self.near_miss = false;
         self.tokens.gap -= dt;
         self.tokens.pots -= dt;
+        self.tokens.lands -= dt;
         self.tokens.spare = usize::from(self.guardians.iter().filter(|g| g.hunting()).count() >= CROWD);
         self.spot = if steer::flat(player - self.spot.0).length() < 2.6 && (player.y - self.spot.0.y).abs() < 1.5 { (self.spot.0, self.spot.1 + dt) } else { (player, 0.0) };
         // A jump of several metres in one step is a teleport, not a velocity.
@@ -335,6 +347,12 @@ impl Enemies {
         let crowd = crowding(&self.guardians);
         for (g, push) in self.guardians.iter_mut().zip(crowd) {
             g.update(&mut f, push, &mut self.tokens, &mut self.hazards);
+        }
+        for (id, at, dir) in reel::ram(&mut self.guardians) {
+            let hit = Blow { id, amount: reel::ram_damage(), at, dir, by_hand: true, how: Some(Strike::Legs) };
+            self.guardians.iter_mut().filter(|g| g.id == id).for_each(|g| {
+                g.damage(&mut f, &mut self.tokens, &mut self.hazards, Blow { ..hit });
+            });
         }
         pass_the_alarm(&mut self.guardians, player, dt);
         self.crew.follow(dt, &self.guardians, player, ph);
@@ -421,9 +439,15 @@ impl Enemies {
     fn read_events(&mut self, ev: &mut Vec<Event>) -> Inbox {
         let by_hand = ev.iter().any(|e| matches!(e, Event::Sfx(Sfx::MeleeHit, _)));
         let mut inbox = Inbox { noises: ev.iter().filter_map(senses::noise).collect(), ..Default::default() };
+        let mut struck = None;
         ev.retain(|e| match e {
             Event::HitEnemy { id, amount, at, dir } => {
-                inbox.hits.push(Blow { id: *id, amount: *amount, at: *at, dir: *dir, by_hand });
+                let how = struck.take().filter(|(s, _)| s == id).map(|(_, how)| how);
+                inbox.hits.push(Blow { id: *id, amount: *amount, at: *at, dir: *dir, by_hand, how });
+                false
+            }
+            Event::Struck(id, how) => {
+                struck = Some((*id, *how));
                 false
             }
             Event::Trigger(zone) => {
@@ -499,6 +523,19 @@ impl Enemies {
         }).chain(self.jaguar.iter().filter_map(|b| b.incoming(self.player))).min_by(|a, b| a.1.total_cmp(&b.1))
     }
 
+    /// Whose blow lands next, and where it stands.
+    pub fn threat(&self, ph: &Physics) -> Option<(u32, Vec3)> {
+        let men = self.guardians.iter().filter_map(|g| Some((g.incoming(self.player)?, g.id, g.pos))).filter(|(_, id, _)| {
+            self.guardians.iter().any(|g| g.id == *id && g.clear_swing(ph, self.player))
+        });
+        men.chain(self.jaguar.iter().filter_map(|b| Some((b.incoming(self.player)?.1, b.id, b.pos))))
+            .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1))).map(|(_, id, at)| (id, at))
+    }
+    /// A blow from that direction would meet a shield.
+    pub fn shielded(&self, id: u32, dir: Vec3) -> bool {
+        self.guardians.iter().any(|g| g.id == id && g.blocks(dir))
+    }
+
     /// Only the attacker whose weapon met her bracer loses its attack token.
     pub fn parried(&mut self, id: u32, dir: Vec3) {
         if let Some(g) = self.guardians.iter_mut().find(|g| g.id == id && g.awake()) {
@@ -525,6 +562,10 @@ impl Enemies {
         }
         v.extend(&self.extra);
         v
+    }
+    /// Who lies on the floor and will still be there in `lead` seconds.
+    pub fn floored(&self, lead: f32) -> impl Iterator<Item = u32> {
+        self.guardians.iter().filter(move |g| g.awake() && g.floored(lead)).map(|g| g.id)
     }
     /// Guardians that woke up to fight and still stand. The ones on watch only count while they are after her.
     pub fn alive(&self) -> usize {
@@ -750,6 +791,7 @@ pub struct Blow {
     dir: Vec3,
     /// Not a shot.
     by_hand: bool,
+    how: Option<Strike>,
 }
 
 /// Whoever finds her calls the others on watch: they come to look.

@@ -5,7 +5,7 @@
 //!
 //! Hand convention, for whoever attaches weapons: fingers point along the hand's local ±X (+X left, -X right), the palm faces local -Y
 //! and the thumb side is +Z. While aiming, a barrel lies along the fingers with its top towards the thumb.
-use crate::types::*;
+use crate::{combat::Move, types::*};
 use clip::{C, clips};
 use glam::Vec3Swizzles;
 use rig::Body;
@@ -711,13 +711,13 @@ impl Animator {
             MoveState::GrappleSwing => Swing(C::Rope),
             MoveState::Push => Travel(if i.local_vel.y < -0.05 || (i.local_vel.y < 0.05 && self.motion == Some(Travel(C::Pull))) { C::Pull } else { C::Push }),
             MoveState::Interact => Play(C::Lever),
-            MoveState::Melee => Play([C::Kick1, C::Kick2, C::Kick3, C::Counter][i.combo as usize % 4]),
+            MoveState::Melee => Play(blow_clip(Move::of(i.combo))),
             MoveState::Haul => Play([C::HaulThrow, C::Haul1, C::Haul2, C::HaulRelease][i.combo as usize % 4]),
             MoveState::Guard => Play(C::Guard),
             MoveState::Cover if i.aim.is_some() => Strafe,
             MoveState::Cover => Locomotion,
             MoveState::Lounge => Play([C::Recline, C::Lounge, C::LoungeFeet, C::LoungeSky, C::LoungeStretch, C::Rise][i.combo as usize % 6]),
-            MoveState::AirKick => Play(C::AirKick),
+            MoveState::AirKick => Play(if Move::of(i.combo) == Move::Dive { C::Dive } else { C::AirKick }),
             MoveState::Slide => Play(C::Slide),
             MoveState::Hurt => Play(C::Hurt),
             MoveState::Dead => Play(C::Death),
@@ -776,6 +776,10 @@ impl Animator {
             Motion::Play(C::Land) => lib.at(C::Idle, 0.0).blend(&lib.at(C::Land, self.clock * rate(C::Land)), (self.impact / 8.0).clamp(0.12, 1.0)),
             Motion::Play(C::Climb) => self.climb(i),
             Motion::Play(c) if i.state == MoveState::Lounge && i.shimmy < 0.0 => lib.at(c, self.clock).mirrored(),
+            Motion::Play(c) if matches!(i.state, MoveState::Melee | MoveState::AirKick) => {
+                let body = lib.at(c, self.clock * i.pace * if i.state == MoveState::AirKick { rate(c) } else { blow_rate(c) });
+                if i.combo & crate::combat::MIRROR != 0 { body.mirrored() } else { body }
+            }
             Motion::Play(c) => lib.at(c, self.clock * rate(c)),
             Motion::Travel(c) => {
                 let v = self.velocity();
@@ -1327,7 +1331,8 @@ impl Animator {
 
     /// Turns the torso to the target and points both pistols at it.
     fn aim_guns(&mut self, body: &mut Body, dt: f32, pos: Vec3, rot: Quat, i: &AnimInput) {
-        let able = matches!(i.state, MoveState::Ground | MoveState::Cover | MoveState::Jump | MoveState::Fall | MoveState::Land);
+        let able = matches!(i.state, MoveState::Ground | MoveState::Cover | MoveState::Jump | MoveState::Fall | MoveState::Land)
+            || i.state == MoveState::Melee && Move::of(i.combo) == Move::PointBlank;
         let target = i.aim.filter(|_| able).map(|p| rot.inverse() * (p - pos));
         let weight = smooth(0.0, 1.0, self.aim.to(target.is_some() as u8 as f32, 0.05, dt));
         self.armed = weight > if self.armed { 0.12 } else { 0.06 };
@@ -1618,7 +1623,12 @@ impl Animator {
             MoveState::PoleSwing | MoveState::GrappleSwing | MoveState::Interact => both(Fingers::BAR),
             MoveState::Push | MoveState::HardLand | MoveState::LedgeClimb => both(Fingers::FLAT),
             MoveState::Dodge if self.dodge != Some(C::Roll) => both(Fingers::FLAT),
-            MoveState::Melee | MoveState::AirKick | MoveState::Guard => both(Fingers::FIST),
+            MoveState::Melee => match Move::of(i.combo) {
+                Move::Palms | Move::Roll | Move::WheelLeft | Move::WheelRight | Move::Flash => both(Fingers::FLAT),
+                Move::PointBlank => both(Fingers::PISTOL),
+                _ => both(Fingers::FIST),
+            },
+            MoveState::AirKick | MoveState::Guard => both(Fingers::FIST),
             // Open while the hook flies and when the rope gives way, closed on it in between.
             MoveState::Haul if i.combo == 0 && self.clock < 0.22 || i.combo == 3 && self.clock > 0.06 => [Fingers::OPEN, Fingers::RELAXED],
             MoveState::Haul => both(Fingers::BAR),
@@ -1823,6 +1833,50 @@ impl Foot {
     }
 }
 
+/// The clip of a blow.
+fn blow_clip(m: Move) -> C {
+    match m {
+        Move::Rise => C::Kick1,
+        Move::Round => C::Kick2,
+        Move::Jab => C::Jab,
+        Move::Cross => C::Cross,
+        Move::Hook => C::Hook,
+        Move::Elbow => C::Elbow,
+        Move::Knee => C::Knee,
+        Move::Heel => C::Kick3,
+        Move::Uppercut => C::Uppercut,
+        Move::Thrust => C::SideKick,
+        Move::Sweep => C::Sweep,
+        Move::Palms => C::Palms,
+        Move::Axe => C::AxeKick,
+        Move::BackFist => C::BackFist,
+        Move::Flash => C::FlashKick,
+        Move::Hammer => C::Hammer,
+        Move::LeapPunch => C::LeapPunch,
+        Move::LeapKick => C::LeapKick,
+        Move::Mule => C::MuleKick,
+        Move::Counter => C::Counter,
+        Move::PointBlank => C::PointBlank,
+        Move::Tempest => C::Tempest,
+        Move::Crash => C::Crash,
+        Move::Slide | Move::Under => C::Slide,
+        Move::Flying => C::AirKick,
+        Move::Dive => C::Dive,
+        Move::Roll => C::Roll,
+        Move::WheelLeft => C::CartwheelL,
+        Move::WheelRight => C::CartwheelR,
+    }
+}
+
+/// The moments of contact in `combat::moves` belong to these.
+fn blow_rate(c: C) -> f32 {
+    match c {
+        C::Roll | C::CartwheelL | C::CartwheelR => 1.35,
+        C::Slide => 1.0,
+        _ => rate(c),
+    }
+}
+
 /// Playback rate that fits a clip into the time the controller gives it.
 fn rate(c: C) -> f32 {
     match c {
@@ -1837,6 +1891,9 @@ fn rate(c: C) -> f32 {
     }
 }
 
+fn blow(c: C) -> bool {
+    (C::Jab as u8..=C::Tempest as u8).contains(&(c as u8)) || matches!(c, C::Kick1 | C::Kick2 | C::Kick3 | C::Counter)
+}
 fn fidget(c: C) -> bool {
     (C::IdleLook as u8..=C::IdleBootR as u8).contains(&(c as u8))
 }
@@ -1849,6 +1906,10 @@ fn transition(from: Motion, to: Motion) -> f32 {
         (_, Play(C::Lounge | C::LoungeFeet | C::LoungeSky | C::LoungeStretch | C::Rise)) => 0.28,
         (_, Play(C::Guard)) => 0.048,
         (_, Play(C::Counter | C::AirKick)) => 0.037,
+        // Out of a circle the other way, or out of a wheel, the arms have a long way.
+        (Play(C::Sweep | C::BackFist | C::Kick3 | C::Tempest | C::FlashKick | C::CartwheelL | C::CartwheelR | C::Roll), Play(c)) if blow(c) => 0.050,
+        (_, Play(C::Jab | C::Cross | C::Elbow)) => 0.030,
+        (_, Play(c)) if blow(c) => 0.038,
         (Locomotion | Strafe, Play(C::Slide)) => 0.045,
         // From the supporting palm on the ground to an overhead grip is
         // nearly a half turn. Give that arm room to swing both ways.
@@ -1894,6 +1955,9 @@ mod clip {
         Hang "hang", ShimmyL "shimmy_l", ShimmyR "shimmy_r", Slip "slip", Climb "climb", Wall "wall", Pole "pole", Rope "rope",
         Push "push", Pull "pull", Lever "lever", Kick1 "kick_1", Kick2 "kick_2", Kick3 "kick_3", Hurt "hurt", Death "death", Victory "victory",
         Guard "guard", Counter "counter", AirKick "air_kick", Slide "slide",
+        Jab "jab", Cross "cross", Hook "hook", Uppercut "uppercut", SideKick "side_kick", Sweep "sweep", Palms "palms", AxeKick "axe_kick",
+        BackFist "back_fist", Elbow "elbow", Knee "knee", FlashKick "flash_kick", Hammer "hammer", LeapPunch "leap_punch", LeapKick "leap_kick",
+        MuleKick "mule_kick", Dive "dive", Crash "crash", PointBlank "point_blank", Tempest "tempest",
         Recline "recline", Lounge "lounge", LoungeFeet "lounge_feet", LoungeSky "lounge_sky", LoungeStretch "lounge_stretch", Rise "rise",
         HaulThrow "haul_throw", Haul1 "haul_1", Haul2 "haul_2", HaulRelease "haul_release");
 

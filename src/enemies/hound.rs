@@ -241,7 +241,8 @@ impl Gait {
         let roll = Quat::from_rotation_z(bank * (1.0 - down) + side * 1.42 * down);
         let trunk = Quat::from_rotation_y(heading);
         let lying = trunk * vec3(side * 0.30, 0.13, 0.0) * down;
-        s.pose(g.pos + lying, trunk * roll, &pose);
+        let root = g.bowl(super::rig::Joint::new(g.pos + lying, trunk * roll));
+        s.pose(root.pos, root.rot, &pose);
     }
 }
 

@@ -34,9 +34,10 @@ Options and checkpoints last until you quit. Your regular saves stay untouched. 
 | Slide tackle, lower over an edge, let go, dive | C | Click right stick |
 | Dodge | Ctrl | B |
 | Interact, push, recover grip, take or leave cover | E | X |
-| Grapple | R or middle mouse | Y |
+| Grapple | R or middle mouse | RB |
 | Aim / fire | Right / left mouse | LT / RT |
-| Combo, flying kick, counter | F or mouse X1 | RB |
+| Punch | F or mouse X1 | X, when somebody is at hand |
+| Kick | G | Y |
 | Guard, parry | Q or mouse X2 | LB |
 | Medkit | H | D-pad up |
 | Pistols / blunderbuss | 1 / 2 | D-pad left / right |
@@ -60,10 +61,13 @@ shows how many metres Kaia still needs to rise to breathe.
 Very low keeps the original surface. Low adds ripples and underwater light, Medium adds wakes and
 lamp reflections, and High uses the scene for reflections and refraction on supported devices.
 
-**Close combat.** Tap melee up to three times to build to a spinning finisher. Aim the next hit with movement.
-Tap in the air for one flying kick per jump. Slide on the ground, then jump or strike to follow through.
-Hold guard to block a frontal weapon strike or press just before impact to parry. A successful parry staggers the attacker.
-Tap melee when the counter prompt appears. Dodge gunfire, hazards and shockwaves.
+**Close combat.** Punches and kicks link into chains, and the last link decides how they end: four punches throw somebody into the air,
+three and a kick send him into the others, punch-kick-punch goes through a shield, and there are more to find. Push towards somebody
+and strike: Kaia crosses several metres by herself. Wait a moment inside a chain for a heavy blow, or fire in the middle of it for two shots at point blank.
+In the air kick to fly forwards or punch to dive. Slide on the ground, then jump or strike to follow through.
+Press guard just before impact to parry, from whatever side it comes, and strike back. Hold it to block a frontal weapon strike.
+The counter grows with every hit and goes with a wound or a pause. Once the fist and the boot beside it light up, press both.
+Dodge gunfire, hazards and shockwaves.
 
 **Cover.** With enemies near, a wall, a crate or a corner offers cover. Press E there, or slide into it. Under fire it is enough to
 walk against it. Move along it, aim or fire to lean out, and push away from it or walk on past its end to leave. Shots from the other side do not reach Kaia while she is down. Blows do. On touch the
@@ -77,7 +81,7 @@ blocking share the gold bar. Lower your guard and ease off the sprint to recover
 diamond at 40%. Toggle switches off at exhaustion. A well-timed parry restores stamina.
 
 **Touch.** Push the left thumb farther for sprint. Pull back to jog. The compact layout offers Slide while
-moving and Guard in a fight. Tap Attack at close range or in midair to strike, or hold to aim and fire.
+moving and Guard in a fight. Tap Attack at close range or in midair to punch, or hold to aim and fire. Kick has its own button beside it in a fight.
 The full layout has separate attack buttons. The sprint setting applies to both layouts.
 
 ## Between expeditions

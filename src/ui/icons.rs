@@ -35,6 +35,7 @@ impl Icon {
         ("fire", Icon::Do(Action::Fire)),
         ("aim", Icon::Do(Action::Aim)),
         ("melee", Icon::Do(Action::Melee)),
+        ("kick", Icon::Do(Action::Kick)),
         ("guard", Icon::Do(Action::Guard)),
         ("slide", Icon::Do(Action::Slide)),
         ("sprint", Icon::Do(Action::Sprint)),
@@ -487,7 +488,8 @@ pub fn pictogram(p: &mut Painter, c: Vec2, r: f32, a: Action, color: Vec4) {
                 pen.bar((x * 0.3, y * 0.3), (x * 0.72, y * 0.72), 0.12);
             }
         }
-        Action::Melee => slash(pen),
+        Action::Melee => fist(pen),
+        Action::Kick => boot(pen),
         Action::Guard => {
             pen.path(&[(0.0, -0.64), (0.49, -0.42), (0.43, 0.19), (0.0, 0.60), (-0.43, 0.19), (-0.49, -0.42)], true, 0.11);
             pen.star((0.0, -0.08), 0.31);
@@ -531,6 +533,23 @@ fn hand(pen: &mut Pen) {
     pen.bar((-0.22, 0.3), (-0.55, -0.02), 0.16);
     pen.bar((-0.06, 0.28), (0.1, 0.28), 0.56);
 }
+/// Raised, seen from the front.
+fn fist(pen: &mut Pen) {
+    for x in [-0.51, -0.17, 0.17, 0.51] {
+        pen.bar((x, -0.48), (x, -0.12), 0.27);
+    }
+    pen.bar((-0.45, 0.23), (0.15, 0.23), 0.28);
+    pen.bar((0.49, 0.15), (0.49, 0.32), 0.28);
+    pen.shape(&[(-0.36, 0.51), (0.45, 0.51), (0.36, 0.90), (-0.30, 0.90)]);
+}
+/// A boot in full swing.
+fn boot(pen: &mut Pen) {
+    pen.shape(&[(-0.68, -0.55), (-0.26, -0.74), (0.05, -0.13), (0.10, 0.20), (-0.21, 0.55)]);
+    pen.shape(&[(0.05, -0.13), (0.46, -0.10), (0.69, 0.02), (0.74, 0.13), (-0.21, 0.55)]);
+    pen.bar((-0.07, 0.73), (0.79, 0.35), 0.17);
+    pen.bar((-0.98, 0.16), (-0.72, 0.16), 0.12);
+    pen.bar((-0.92, 0.50), (-0.60, 0.50), 0.12);
+}
 fn hook(pen: &mut Pen) {
     pen.arc((0.0, -0.58), 0.13, 0.0, 360.0, 0.1);
     pen.bar((0.0, -0.4), (0.0, 0.5), 0.13);
@@ -564,21 +583,6 @@ pub fn load(p: &mut Painter, c: Vec2, r: f32) {
         blunderbuss(&mut Pen { p, c: c + way, r, color: vec4(0.05, 0.06, 0.12, 1.0) });
     }
     blunderbuss(&mut Pen { p, c, r, color: theme::GOLD });
-}
-fn slash(pen: &mut Pen) {
-    let (c, r, color) = (pen.at((0.28, 0.28)), pen.r, pen.color);
-    for (radius, width, from, to) in [(0.86, 0.3, 172.0, 288.0), (0.5, 0.17, 178.0, 282.0)] {
-        let points: Vec<_> = (0..=20)
-            .map(|i| {
-                c + Vec2::from_angle(f32::to_radians(from + (to - from) * i as f32 / 20.0))
-                    * radius
-                    * r
-            })
-            .collect();
-        pen.p
-            .ribbon(&points, false, |t| width * r * (t * PI).sin(), |_| color);
-    }
-    pen.star((0.42, 0.42), 0.34);
 }
 fn lantern(pen: &mut Pen) {
     pen.arc((0.0, -0.36), 0.24, 180.0, 360.0, 0.1);
