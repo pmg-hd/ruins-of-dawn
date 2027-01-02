@@ -260,6 +260,9 @@ Use `--script "0-108:mv=0,1;0-60:sprint;64:slide;79-105:jump;86:melee"` at check
   `pick_lights` in `render/view.rs` keeps the nearest lamps, 40 on High, 20 on Medium, 8 and 5 on phones, and fades one out over five metres
   before it loses its place. Never cut the list anywhere else: whatever is missing at once shows as a wall that goes dark beside a lamp that
   still glows. Flashes have places of their own, so that a shot never puts out a lamp.
+- The patterns of `mesh.wgsl` (joints, veins, tiles, strata) are laid out in `in.extra.yzw`, the place on the model itself. What stands still is
+  built where it stands, so they run on from one wall to the next, and what moves takes them along. In `in.world` they would slide over a block
+  that she pushes; a test in `render/pipelines.rs` keeps it out of `surface`. `Mat::Carved` is the stone of the place without any joints.
 
 ## Chapters
 - [Campaign sheets and maps](campaign/README.md), [construction and playtesting](campaign/Field-guide.md) and [atlas rules](campaign/World-map.md).

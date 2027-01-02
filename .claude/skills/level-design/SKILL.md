@@ -137,6 +137,7 @@ Treat any load-bearing ornament within reach as a potential route. Try the outer
 - A gust that pushes shows itself half a second before, has a lull long enough to run in, and dies behind a wall. Test the crossing with `wait n lull` in the replay.
 - Dark rooms: check that the shapes read at the lowest preset without the lamp, and that the lamp is wanted. Close what cannot be seen from a sealed room with an `enclosure`: the phone pays for what is behind the wall too.
 - Lamps: count those within reach of a room. Up to 40 shine together on High, 20 on Medium, 8 on Low and 5 on Very low, and the next ones fade in as she walks. Few lamps with a wide radius that overlap read better on every preset than a row of small ones. Stand in the middle of the room, walk to each wall and watch the others: none may go dark while its glass still glows.
+- What is one piece of stone is made of `Mat::Carved`: blocks she pushes, pedestals, plates, standing stones. `Mat::Stone` is a wall and draws its joints across whatever wears it. Push, open and lift everything that moves once and watch its surface: joints, veins and grain have to travel with it.
 - Marks (`Level::marks`): look at each from where it is answered, in the rain and in the dark. A `Shot` mark needs no weapon she may not have.
 - Plants come from `terrain::flora` and the lawns. Look at a rim, a meadow and a tree from two metres and from thirty. If a shape is recognised twice, vary it. `orrery/verge.rs` shows how to dress a whole level without blocking a route, an item or a handle.
 

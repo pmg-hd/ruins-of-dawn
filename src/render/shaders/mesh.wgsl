@@ -37,6 +37,14 @@ const WEAVE = 24u;
 const CLOTH = 25u;
 const WARE = 26u;
 
+// Cut, cast, woven or grown, with a relief that the light shows. Their pattern is laid out from the origin of the model: what stands still is
+// built where it stands, and what moves takes its joints along.
+fn in_relief() -> bool {
+    return SHADING == WEAVE || SHADING == ALABASTER || SHADING == TUFA || SHADING == INLAY || SHADING == OBSIDIAN || SHADING == BASALT
+        || SHADING == ASHLAR || SHADING == SLATE || SHADING == MASONRY || SHADING == BRONZE || SHADING == TIMBER || SHADING == RIME
+        || SHADING == GLAZE || SHADING == ORE;
+}
+
 struct MaterialU {
     color: vec4f,
     shade: vec4f,     // w = alpha cutoff
@@ -198,9 +206,8 @@ fn static_vertex(v: StaticIn) -> VsOut {
     o.fx = vec4f(v.fx.xyz, v.smooth_normal.w);
     o.extra = vec4f(v.fx.w, 0.0, 0.0, v.color.a);
     o.face_sun = vec3f(0.0);
-    // The local coordinates keep the glaze on each rotating ring and
-    // moving fish. Enamel has no leaf or wind data.
-    if SHADING == WARE || SHADING == WEAVE || SHADING == ALABASTER || SHADING == OBSIDIAN || SHADING == SLATE || SHADING == GLAZE || SHADING == BRONZE || SHADING == TIMBER || SHADING == ORE { o.extra = vec4f(v.fx.w, v.pos); }
+    // Joints, veins and glaze belong to the thing and go where it goes. None of these has leaf or wind data.
+    if in_relief() || SHADING == WARE { o.extra = vec4f(v.fx.w, v.pos); }
     if SHADING == CLOTH {
         let moved = drape(o.world, o.normal, v.uv, v.color.a);
         o.extra = vec4f(v.fx.w, o.world);
@@ -368,6 +375,10 @@ struct Surface {
     edge: f32,         // hair: change of the painted shade from one pixel to the next
 }
 
+// Which way the flat piece of the surface looks, seen from the thing itself. The normals of a chamfer turn from one face to the other, and
+// a pattern that changed sides halfway would leave a dotted line.
+fn facet(p: vec3f) -> vec3f { return abs(normalize(cross(dpdx(p), dpdy(p)) + vec3f(0.0, 1e-12, 0.0))); }
+
 fn surface(in: VsOut) -> Surface {
     let t = textureSample(base_tex, mat_smp, in.uv);
     var s: Surface;
@@ -435,10 +446,10 @@ fn surface(in: VsOut) -> Surface {
     if SHADING == TUFA {
         // Flowstone laid down on the karst wall. The mineral ribs follow
         // the contour, with cracks and moss along the breaks in the crust.
-        let p = in.world;
-        let axis = abs(in.normal);
-        let upright = axis.y < max(axis.x, axis.z);
-        let uv = select(p.xz, vec2f(select(p.x, p.z, axis.x>axis.z), p.y), upright);
+        let p = in.extra.yzw;
+        let axis = facet(p);
+        let upright = axis.y < 0.99 * max(axis.x, axis.z);
+        let uv = select(p.xz, vec2f(select(p.x, p.z, axis.x > 1.01 * axis.z), p.y), upright);
         let bed = noise(uv*vec2f(0.017,0.023)).rg;
         let drip = noise(uv*vec2f(0.132,0.014)).rgb;
         let pores = noise(uv*0.451).br;
@@ -457,9 +468,9 @@ fn surface(in: VsOut) -> Surface {
     if SHADING == INLAY {
         // Alternating cut squares and quatrefoils. Bevel, mortar and
         // calcite bleed are continuous across neighbouring floor meshes.
-        let p = in.world;
-        let axis = abs(in.normal);
-        let uv = select(p.xz, vec2f(select(p.x,p.z,axis.x>axis.z), p.y), axis.y<max(axis.x,axis.z));
+        let p = in.extra.yzw;
+        let axis = facet(p);
+        let uv = select(p.xz, vec2f(select(p.x,p.z,axis.x > 1.01 * axis.z), p.y), axis.y < 0.99 * max(axis.x, axis.z));
         let scale = uv*0.647;
         let salt = noise(uv*0.159).rg;
         let warped = scale + (salt-0.5)*0.033;
@@ -481,10 +492,10 @@ fn surface(in: VsOut) -> Surface {
     if SHADING == BASALT {
         // Cooling joints run across the face of the cliff. The thin
         // pale bands weather fastest above the tide of the intake.
-        let p = in.world;
-        let axis = abs(in.normal);
-        let upright = axis.y < max(axis.x, axis.z);
-        let uv = select(p.xz, vec2f(select(p.x,p.z,axis.x>axis.z), p.y), upright);
+        let p = in.extra.yzw;
+        let axis = facet(p);
+        let upright = axis.y < 0.99 * max(axis.x, axis.z);
+        let uv = select(p.xz, vec2f(select(p.x,p.z,axis.x > 1.01 * axis.z), p.y), upright);
         let ragged = noise(uv*0.123).rg;
         let vein = noise(uv*vec2f(0.031,0.049)).gb;
         let band = uv * select(vec2f(0.356,0.437),vec2f(0.489,0.263),upright);
@@ -532,10 +543,10 @@ fn surface(in: VsOut) -> Surface {
     if SHADING == ASHLAR {
         // Split limestone laid in broken courses. Use metre-space joints
         // so the drip lines carry through the coping and the buttresses.
-        let p = in.world;
-        let axis = abs(in.normal);
-        let upright = axis.y < max(axis.x,axis.z);
-        let uv = select(p.xz, vec2f(select(p.x,p.z,axis.x>axis.z),p.y),upright);
+        let p = in.extra.yzw;
+        let axis = facet(p);
+        let upright = axis.y < 0.99 * max(axis.x, axis.z);
+        let uv = select(p.xz, vec2f(select(p.x,p.z,axis.x > 1.01 * axis.z),p.y),upright);
         let course = uv * select(vec2f(0.915,1.276),vec2f(0.788,1.742),upright);
         let chips = noise(uv*0.196).rg;
         let grid = course + vec2f(0.47 * floor(course.y),0.0) + (chips-0.5)*vec2f(0.039,0.072);
@@ -604,7 +615,7 @@ fn surface(in: VsOut) -> Surface {
     if SHADING == RIME {
         // Packed layers run through the glacier. Wind deposits a finer,
         // brighter crust only on upward-facing shelves.
-        let p = in.world;
+        let p = in.extra.yzw;
         let uv = p.xz + p.y * vec2f(0.53,0.28);
         let drift = noise(uv * 0.069);
         let dust = noise(uv * 0.83).g;
@@ -703,7 +714,8 @@ fn toon(in: VsOut, n: vec3f, v: vec3f, s: Surface, around: vec3f) -> vec3f {
     var lit = smoothstep(0.02, 0.24, ndl);
     if lit > 0.0 { lit *= sun_visibility(in.world, n, 0.0); }
     // Hand-painted variation so that large surfaces do not look flat.
-    let brush = noise(in.world.xz * 0.045 + in.world.yy * vec2f(0.031, 0.057)).r - 0.5;
+    let own = select(in.world, in.extra.yzw, in_relief() || SHADING == WARE);
+    let brush = noise(own.xz * 0.045 + own.yy * vec2f(0.031, 0.057)).r - 0.5;
     let albedo = s.albedo * (1.0 + vec3f(0.16, 0.10, 0.02) * brush);
     let dark = albedo * scenery_shade() * ambient_light(n) * around;
     let bright = albedo * g.sun_color.rgb * (0.78 + 0.22 * max(ndl, 0.0));
@@ -721,7 +733,7 @@ fn polish(p: vec3f, n: vec3f, v: vec3f) -> vec3f {
 // on a tangent basis (pillars, vaults and the radial floors all differ).
 fn relief_normal(in: VsOut, normal: vec3f, source: Surface) -> vec3f {
     let p = in.world;
-    let local = select(p, in.extra.yzw, SHADING == WEAVE || SHADING == ALABASTER || SHADING == OBSIDIAN || SHADING == SLATE || SHADING == ORE || SHADING == TIMBER || SHADING == BRONZE || SHADING == GLAZE);
+    let local = in.extra.yzw;
     let uv = local.xz + local.y * vec2f(0.43, 0.87);
     let grain = noise(uv * 0.38).gb;
 
@@ -735,14 +747,17 @@ fn relief_normal(in: VsOut, normal: vec3f, source: Surface) -> vec3f {
         let b = cross(n, dx);
         let det = dot(dx, a);
         let slope = (a * dpdx(height) + b * dpdy(height)) * sign(det) / max(abs(det), 0.0000001);
-        n = normalize(n - slope * (near * 0.72 / max(length(slope), 0.62)));
+        // Around a narrow edge the painting jumps from one side to the other within a few pixels. Taken for a relief it would be a dotted line.
+        let bend = length(dpdx(normal)) + length(dpdy(normal));
+        let calm = 1.0 - smoothstep(0.015, 0.06, bend);
+        n = normalize(n - slope * (calm * near * 0.72 / max(length(slope), 0.62)));
     }
     return n;
 }
 
 fn relief(in: VsOut, n: vec3f, v: vec3f, source: Surface, around: vec3f) -> vec3f {
     let p = in.world;
-    let local = select(p, in.extra.yzw, SHADING == WEAVE || SHADING == ALABASTER || SHADING == OBSIDIAN || SHADING == SLATE || SHADING == ORE || SHADING == TIMBER || SHADING == BRONZE || SHADING == GLAZE);
+    let local = in.extra.yzw;
     let uv = local.xz + local.y * vec2f(0.43, 0.87);
     let grain = noise(uv * 0.38).gb;
     let wash = noise(uv * 0.045).r;
@@ -790,13 +805,14 @@ fn relief(in: VsOut, n: vec3f, v: vec3f, source: Surface, around: vec3f) -> vec3
     }
     if SHADING == ASHLAR {
         let weather = noise(uv*0.021).gr;
-        let run = noise(vec2f(p.x+p.z,0.093*p.y)*0.104).g;
+        let run = noise(vec2f(local.x+local.z,0.093*local.y)*0.104).g;
         let patina = weather.r+0.236*(run-0.5)+0.141*(grain.x-0.5);
         let slick = smoothstep(0.518,0.703,patina);
-        wet = max(wet, slick*(0.353+0.458*max(0.0,n.y)));
+        // Years of damp, for walls. A thing that is moved about has dried.
+        wet = max(wet, slick*(0.353+0.458*max(0.0,n.y))*step(distance(p,local),0.01));
     }
     if SHADING == TUFA || SHADING == INLAY {
-        let dew = noise(vec2f(p.x+p.z,0.162*p.y)*0.137).b;
+        let dew = noise(vec2f(local.x+local.z,0.162*local.y)*0.137).b;
         let seep = smoothstep(0.571,0.769,wash+0.239*dew+0.079*(grain.x-0.47));
         wet = max(wet, seep*select(0.601,0.367,SHADING==INLAY));
     }
@@ -1083,7 +1099,7 @@ fn shade(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
         if in.extra.x > 0.5 { around = max(around, vec4f(0.62, 0.66, 0.74, 0.0)); }
         around = vec4f(kept_hue(around.rgb, s.albedo), around.w);
     }
-    if SHADING == WEAVE || SHADING == ALABASTER || SHADING == TUFA || SHADING == INLAY || SHADING == OBSIDIAN || SHADING == BASALT || SHADING == ASHLAR || SHADING == SLATE || SHADING == MASONRY || SHADING == BRONZE || SHADING == TIMBER || SHADING == RIME || SHADING == GLAZE || SHADING == ORE { c = relief(in, n, v, s, around.rgb); }
+    if in_relief() { c = relief(in, n, v, s, around.rgb); }
     else if SHADING == WARE { c = toon(in, n, v, s, around.rgb) + polish(in.world, n, v); }
     else if SHADING == CLOTH { c = toon(in, n, v, s, around.rgb) + sheer(in.world, n, s.albedo); }
     else if SHADING == TOON {
@@ -1225,7 +1241,7 @@ fn paint(in: VsOut, front: bool) -> vec4f {
     var n = normalize(in.normal);
     let inside = !front && dot(n, v) < 0.0;
     if inside { n = -n; }
-    if SHADING == WEAVE || SHADING == ALABASTER || SHADING == TUFA || SHADING == INLAY || SHADING == OBSIDIAN || SHADING == BASALT || SHADING == ASHLAR || SHADING == SLATE || SHADING == MASONRY || SHADING == BRONZE || SHADING == TIMBER || SHADING == RIME || SHADING == GLAZE || SHADING == ORE { n = relief_normal(in, n, s); }
+    if in_relief() { n = relief_normal(in, n, s); }
     if SHADING == OUTFIT {
         s.weave = 1000.0 * length(fwidth(in.extra.xyz));
         // A fold that stands out on one side is a hollow on the other.

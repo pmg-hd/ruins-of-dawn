@@ -47,29 +47,48 @@ pub fn secret() -> Model {
     m
 }
 
-/// Pushable block: pale stone, golden frame and a rune on every side.
+/// Pushable block, carved from one pale stone: a sunken panel on every side with a rune in it, golden corners and a worn hollow on top.
 pub fn block() -> Model {
+    const RAIL: f32 = 0.1;
+    // Every step between two parts is wider than `GAP` in gaps.rs, and only the metal touches the floor.
+    const STEP: f32 = 0.017;
     let mut m = Model::new();
     let h = BLOCK_HALF;
-    buf(&mut m, Mat::Stone).bevel_box(at0(), h - Vec3::splat(0.02), 0.07);
+    let g = buf(&mut m, Mat::Carved);
+    g.tint = vec3(0.86, 0.85, 0.84);
+    g.bevel_box(at0(), h - vec3(0.055, 2.2 * STEP, 0.055), 0.02);
+    g.tint = Vec3::ONE;
+    for s in [-1.0, 1.0] {
+        // Along the top and the bottom, around the panels and the hollow.
+        for y in [-1.0, 1.0] {
+            let c = vec3(0.0, y * (h.y - RAIL - STEP), s * (h.z - RAIL));
+            g.bevel_box(Frame3::at(c), vec3(h.x - 0.05, RAIL, RAIL), 0.035);
+            g.bevel_box(Frame3::at(vec3(c.z, c.y, 0.0)), vec3(RAIL, RAIL, h.z - 2.0 * RAIL), 0.035);
+        }
+    }
     for x in [-1.0, 1.0] {
         for z in [-1.0, 1.0] {
-            let c = vec3(x * (h.x - 0.07), 0.0, z * (h.z - 0.07));
-            buf(&mut m, Mat::Gold).bevel_box(Frame3::at(c), vec3(0.085, h.y, 0.085), 0.03);
+            // Cast caps hold the stone where hands and walls hit it, over a slim edge.
+            let at = |y: f32| Frame3::at(vec3(x * (h.x - 0.075), y, z * (h.z - 0.075)));
+            let g = buf(&mut m, Mat::Gold);
+            g.bevel_box(at(0.0), vec3(0.057, h.y - 0.12, 0.057), 0.02);
+            for y in [-1.0, 1.0] {
+                g.bevel_box(at(y * (h.y - 0.102)), vec3(0.092, 0.102, 0.092), 0.03);
+            }
         }
     }
     for k in 0..4 {
         let rot = Quat::from_rotation_y(k as f32 * PI * 0.5);
-        let f = Frame3 { at: rot * vec3(0.0, 0.0, h.x - 0.03), rot: rot * Quat::from_rotation_x(PI * 0.5) };
-        buf(&mut m, Mat::Gold).lathe(f, &[(0.3, 0.0), (0.28, 0.05), (0.22, 0.05), (0.2, 0.0)], 20, true);
-        buf(&mut m, Mat::Glow).lathe(f, &[(0.12, 0.0), (0.1, 0.05), (0.0, 0.06)], 16, true);
+        let f = Frame3 { at: rot * vec3(0.0, 0.0, h.x - 0.06), rot: rot * Quat::from_rotation_x(PI * 0.5) };
+        buf(&mut m, Mat::Gold).lathe(f, &[(0.27, 0.0), (0.262, 0.035), (0.22, 0.045), (0.19, 0.03), (0.18, 0.0)], 32, true);
+        buf(&mut m, Mat::Glow).lathe(f, &[(0.11, 0.0), (0.09, 0.035), (0.0, 0.045)], 24, true);
     }
     m
 }
 
 pub fn plate(lit: bool) -> Model {
     let mut m = Model::new();
-    buf(&mut m, Mat::Stone).bevel_box(Frame3::at(Vec3::Y * -0.03), vec3(0.95, 0.09, 0.95), 0.03);
+    buf(&mut m, Mat::Carved).bevel_box(Frame3::at(Vec3::Y * -0.03), vec3(0.95, 0.09, 0.95), 0.03);
     let g = buf(&mut m, Mat::Gold);
     for (c, h) in [
         (vec3(0.0, 0.06, 0.86), vec3(0.95, 0.02, 0.06)),
@@ -88,7 +107,7 @@ pub fn plate(lit: bool) -> Model {
 
 pub fn lever_base() -> Model {
     let mut m = Model::new();
-    let g = buf(&mut m, Mat::Stone);
+    let g = buf(&mut m, Mat::Carved);
     g.lathe(at0(), &[(0.46, 0.0), (0.46, 0.14), (0.3, 0.26), (0.24, 0.72), (0.34, 0.86), (0.34, 0.96), (0.0, 0.96)], 8, false);
     buf(&mut m, Mat::Gold).lathe(at0(), &[(0.36, 0.84), (0.39, 0.9), (0.36, 0.96)], 8, false);
     m
@@ -106,7 +125,7 @@ pub fn lever_arm(ready: bool) -> Model {
 /// Pedestal with a floating rune: puts the blocks back.
 pub fn shrine() -> Model {
     let mut m = Model::new();
-    buf(&mut m, Mat::Stone).lathe(at0(), &[(0.5, 0.0), (0.5, 0.16), (0.3, 0.3), (0.22, 0.8), (0.42, 1.0), (0.36, 1.04), (0.0, 0.98)], 12, false);
+    buf(&mut m, Mat::Carved).lathe(at0(), &[(0.5, 0.0), (0.5, 0.16), (0.3, 0.3), (0.22, 0.8), (0.42, 1.0), (0.36, 1.04), (0.0, 0.98)], 12, false);
     buf(&mut m, Mat::Gold).lathe(at0(), &[(0.43, 0.96), (0.46, 1.01), (0.42, 1.06)], 24, true);
     m
 }
@@ -148,7 +167,7 @@ pub fn seed() -> Model {
 /// Standing stone that lights up when its checkpoint is reached.
 pub fn waystone(lit: bool) -> Model {
     let mut m = Model::new();
-    buf(&mut m, Mat::Stone).lathe(at0(), &[(0.34, 0.0), (0.34, 0.12), (0.22, 0.2), (0.15, 1.25), (0.0, 1.45)], 4, false);
+    buf(&mut m, Mat::Carved).lathe(at0(), &[(0.34, 0.0), (0.34, 0.12), (0.22, 0.2), (0.15, 1.25), (0.0, 1.45)], 4, false);
     buf(&mut m, Mat::Gold).lathe(at0(), &[(0.2, 0.7), (0.235, 0.75), (0.19, 0.8)], 4, false);
     let g = buf(&mut m, if lit { Mat::Glow } else { Mat::Rune });
     g.lathe(Frame3::at(Vec3::Y * 1.72), &[(0.0, -0.18), (0.1, 0.0), (0.0, 0.22)], 6, false);

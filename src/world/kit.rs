@@ -112,6 +112,8 @@ pub fn materials(gpu: &Gpu, r: &mut Renderer, chapter: Chapter) -> BTreeMap<Mat,
         let aether = vec3(0.3, 0.95, 0.95);
         match m {
             Mat::Stone => Material { base: stone, color: vec4(0.9, 0.97, 0.95, 1.0), shade: vec3(0.58, 0.68, 0.86), ..base },
+            // Takes the tone of `Stone` below, once the place has chosen it.
+            Mat::Carved => Material { base: ground, ..base },
             Mat::StoneDeep => Material { base: stone, color: vec4(0.6, 0.71, 0.82, 1.0), shade: vec3(0.5, 0.57, 0.76), ..base },
             Mat::Paving => Material { base: paving, color: vec4(0.98, 0.98, 0.94, 1.0), shade: vec3(0.6, 0.68, 0.88), ..base },
             Mat::PavingDeep => Material { base: paving, color: vec4(0.64, 0.75, 0.84, 1.0), shade: vec3(0.5, 0.57, 0.76), ..base },
@@ -150,7 +152,7 @@ pub fn materials(gpu: &Gpu, r: &mut Renderer, chapter: Chapter) -> BTreeMap<Mat,
             Mat::Water => Material { color: vec4(0.2, 0.62, 0.74, 1.0), shading: Shading::Water, double_sided: true, ..base },
         }
     };
-    let list: Vec<(Mat, Material)> = Mat::ALL.into_iter().map(|m| {
+    let mut list: Vec<(Mat, Material)> = Mat::ALL.into_iter().map(|m| {
         let d = look(m);
         if chapter == Chapter::Home {
             match m {
@@ -363,5 +365,10 @@ pub fn materials(gpu: &Gpu, r: &mut Renderer, chapter: Chapter) -> BTreeMap<Mat,
         };
         (m, Material { color: color.extend(1.0), shade, ..d })
     }).collect();
+    let stone = list.iter().find(|(m, _)| *m == Mat::Stone).expect("stone").1.clone();
+    for (_, d) in list.iter_mut().filter(|(m, _)| *m == Mat::Carved) {
+        // The relief has a grain of its own. On top of it the flecks of the texture would look like concrete.
+        *d = if stone.shading == Shading::Toon { Material { base: d.base, ..stone.clone() } } else { Material { base: None, shading: Shading::Masonry, ..stone.clone() } };
+    }
     list.into_iter().map(|(m, d)| (m, r.add_material(gpu, &d))).collect()
 }
