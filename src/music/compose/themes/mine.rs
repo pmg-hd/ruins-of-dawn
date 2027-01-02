@@ -96,19 +96,14 @@ const DAY: &str = "F5:2 Ab5:1 F5:1 | Eb5:3 C5:.5 Eb5:.5 | Db5:2 F5:1 Db5:1 | C5:
 fn explore() -> Piece {
     let quiet = |l: Layer| parts::calm(l).fade(Peril, 0.7, 0.3);
     let mut s = Piece::new(Music::Explore, 104.0, 4, "Bb");
-    s.db = 0.3;
     s.swing = SWING;
     s.entries = vec![0, 8, 36];
     let hum = s.layer(parts::calm(Layer::new("hum", -9.0).rest().rate(Low).wide(0.7).hall(0.6)).fade(Peril, 1.5, 0.2));
     let drip = s.layer(parts::calm(Layer::new("drip", -13.0).rest().rate(Low).cell(4).pan(0.5).hall(0.85)));
-    let far = s.layer(parts::calm(Layer::new("far", -12.0).cell(2).pan(-0.4).hall(0.85)));
     let solo = s.layer(quiet(Layer::new("solo", -3.0).rate(Low).cell(2).pan(0.1).hall(0.5)).fade(Motion, 0.50, 0.20).pass(0, 2).melody());
     let brass = s.layer(quiet(Layer::new("brass", -2.0).rate(Low).cell(2).pan(0.1).hall(0.35)).fade(Motion, 0.20, 0.50).pass(0, 2).melody());
     let box_ = s.layer(quiet(Layer::new("box", -3.0).rate(Low).cell(2).pan(-0.15).hall(0.35)).pass(1, 2).melody());
-    let day = s.layer(quiet(Layer::new("day", -2.5).rate(Low).cell(4).pan(-0.15).hall(0.4)).pass(0, 2).melody());
-    let both = s.layer(quiet(Layer::new("both", -2.5).rate(Low).cell(4).pan(-0.15).hall(0.4)).melody());
-    let whistle = s.layer(quiet(Layer::new("whistle", -3.0).rate(Low).cell(4).pan(0.2).hall(0.6)).pass(1, 2).melody());
-    let echo = s.layer(quiet(Layer::new("echo", -11.0).rate(Low).cell(4).pan(-0.6).hall(0.9)));
+    let echo = s.layer(quiet(Layer::new("echo", -11.0).rate(Low).cell(4).pan(-0.6).hall(0.9)).fade(Motion, -0.20, 0.35));
     let bass = s.layer(parts::calm(Layer::new("bass", -3.0).rate(Low).hall(0.15)).fade(Motion, 0.05, 0.35).fade(Peril, 0.8, 0.4));
     let pump = s.layer(quiet(Layer::new("pump", -5.5).rate(Low).pan(-0.3).hall(0.2)).fade(Motion, 0.15, 0.50));
     let low = s.layer(quiet(Layer::new("low", -4.5).rate(Low).cell(2).pan(0.3).hall(0.4)).fade(Motion, 0.25, 0.55));
@@ -130,7 +125,7 @@ fn explore() -> Piece {
     s.section("shaft", "Bb7 | % | Bb | Ebm/Bb | Bb7 | % | Gb | Ab");
     s.on(hum).pad(Choir, 0.36, 3, "D3");
     s.on(drip).line(Marimba, 0.42, 0, drops);
-    s.on(far).drum(Anvil, 0.50, 0.5, blows);
+    s.on(drip).drum(Anvil, 0.50, 0.5, blows);
     s.on(solo).octave(-1);
     mute(&mut s, 0.42, 0.62, "r:4 | r:4 | r:1 Bb4:.5 D5:.5 F5:1 D5:1 | Gb5:3! r:1 | r:4 | r:4 | r:1 Bb4:.5 Db5:.5 Gb5:1 F5:1 | Eb5:3! r:1");
     s.on(echo).line(MuteBrass, 0.34, 0, "r:4 | r:4 | r:4 | r:3 Gb4:1 | r:4 | r:4 | r:4 | r:3 Eb4:1");
@@ -143,7 +138,7 @@ fn explore() -> Piece {
     let plain = |song: &str| song.replace('!', "").replace("Bb3:1", "r:1");
     s.section("shift", first(CREW));
     s.on(drip).line(Marimba, 0.42, 0, drops);
-    s.on(far).drum(Anvil, 0.50, 0.5, blows);
+    s.on(drip).drum(Anvil, 0.50, 0.5, blows);
     s.on(solo).octave(-1);
     mute(&mut s, 0.44, 0.64, first(SONG));
     s.on(brass);
@@ -156,7 +151,7 @@ fn explore() -> Piece {
     s.section("all hands", second(CREW));
     s.on(hum).pad(Choir, 0.36, 3, "D3");
     s.on(drip).line(Marimba, 0.42, 0, drops);
-    s.on(far).drum(Anvil, 0.50, 0.5, blows);
+    s.on(drip).drum(Anvil, 0.50, 0.5, blows);
     s.on(solo).octave(-1);
     mute(&mut s, 0.44, 0.64, second(SONG));
     s.on(brass);
@@ -169,7 +164,7 @@ fn explore() -> Piece {
 
     s.section("haul", "Bb7 | % | Gb | Ab | Bb7 | % | Gb | Ab | Ebm | % | Cm7b5 | Fm7");
     s.on(drip).line(Marimba, 0.42, 0, drops);
-    s.on(far).drum(Anvil, 0.50, 0.5, blows);
+    s.on(drip).drum(Anvil, 0.50, 0.5, blows);
     s.on(bass).hairpin(1.05, 1.05).line(
         Upright,
         0.62,
@@ -193,9 +188,10 @@ fn explore() -> Piece {
 
     s.section("daylight", SKY);
     s.on(drip).line(Marimba, 0.42, 0, drops);
-    s.on(day).line(SqueezeBox, 0.62, 0, first(DAY));
-    s.on(whistle).line(Ocarina, 0.55, 0, first(DAY));
-    s.on(both).line(SqueezeBox, 0.62, 8, second(DAY));
+    s.on(solo).line(SqueezeBox, 0.62, 0, DAY);
+    s.on(brass).line(SqueezeBox, 0.62, 0, DAY);
+    // The second time somebody up there whistles the first half.
+    s.on(box_).line(Ocarina, 0.55, 0, first(DAY)).line(SqueezeBox, 0.62, 8, second(DAY));
     s.on(low).line(
         LowBrass,
         0.42,
@@ -218,7 +214,7 @@ fn explore() -> Piece {
     s.section("gallery", "Ebm | % | Bb | % | Ab | % | Gb | Fm7");
     s.on(hum).hairpin(0.9, 0.7).pad(Choir, 0.36, 3, "D3");
     s.on(drip).line(Marimba, 0.42, 0, drops);
-    s.on(far).drum(Anvil, 0.50, 0.5, blows);
+    s.on(drip).drum(Anvil, 0.50, 0.5, blows);
     let call = "Eb5:1 Eb5:.5 Gb5:.5 Bb5:1 r:1 | r:4 | D5:1 D5:.5 F5:.5 Ab5:1 r:1 | r:4 | C5:1 C5:.5 Eb5:.5 Ab5:1 r:1 | r:4 | Db5:1.5 Bb4:.5 Gb4:1 r:1 | F4:3 r:1";
     s.on(solo).octave(-1);
     mute(&mut s, 0.42, 0.60, call);
@@ -231,7 +227,7 @@ fn explore() -> Piece {
 
     s.section("last shift", first(CREW));
     s.on(drip).line(Marimba, 0.42, 0, drops);
-    s.on(far).drum(Anvil, 0.50, 0.5, blows);
+    s.on(drip).drum(Anvil, 0.50, 0.5, blows);
     s.on(solo).octave(-1);
     mute(&mut s, 0.44, 0.64, first(SONG));
     s.on(brass);
@@ -247,7 +243,7 @@ fn explore() -> Piece {
         | Gb5:1.5! Eb5:.5 Bb4:1 r:1 | F5:1.5! D5:.5 Ab4:1 r:1 | Eb5:1.5! C5:.5 Ab4:.5 C5:.5 D5:1 | Bb4:1 r:1 Bb3:1! r:1";
     s.on(hum).hairpin(1.0, 1.2).pad(Choir, 0.36, 3, "D3");
     s.on(drip).line(Marimba, 0.42, 0, drops);
-    s.on(far).drum(Anvil, 0.50, 0.5, blows);
+    s.on(drip).drum(Anvil, 0.50, 0.5, blows);
     s.on(solo).octave(-1);
     mute(&mut s, 0.44, 0.64, home);
     s.on(brass);
@@ -293,10 +289,9 @@ const GLIMMER: &str = "Gb | Db/F | Bmaj7 | Gb/Bb | Abm7 | Db7sus4 | Db7 | Gb | G
 fn temple() -> Piece {
     let quiet = |l: Layer| parts::calm(l).fade(Peril, 0.8, 0.4);
     let mut s = Piece::new(Music::Temple, 78.0, 3, "Bb");
-    s.db = 0.5;
+    s.db = 0.2;
     let hum = s.layer(parts::calm(Layer::new("hum", -8.0).rest().rate(Low).wide(0.7).hall(0.7)).fade(Peril, 1.5, 0.2));
     let drip = s.layer(parts::calm(Layer::new("drip", -12.0).rest().rate(Low).cell(4).pan(0.5).hall(0.9)));
-    let bell = s.layer(parts::calm(Layer::new("bell", -11.0).rate(Low).cell(4).pan(-0.4).hall(0.8)));
     let tune = s.layer(quiet(Layer::new("tune", -4.5).rate(Low).cell(4).pan(-0.1).hall(0.5)).melody());
     let box_ = s.layer(quiet(Layer::new("box", -4.5).rate(Low).cell(2).pan(-0.1).hall(0.5)).pass(0, 2).melody());
     let reed = s.layer(quiet(Layer::new("reed", -4.0).rate(Low).cell(2).pan(0.1).hall(0.5)).pass(1, 2).melody());
@@ -317,7 +312,7 @@ fn temple() -> Piece {
     s.section("open", "Bb | % | Bmaj7/Bb | % | Bb | % | Abm6/Bb | Bb");
     s.on(hum).pad(Choir, 0.36, 3, "D3");
     s.on(drip).line(Marimba, 0.44, 0, drops);
-    s.on(bell).line(TubularBell, 0.40, 0, "Bb4:3 | r:3 | r:3 | r:3 | F4:3 | r:3 | r:3 | r:3");
+    s.on(drip).line(TubularBell, 0.40, 0, "Bb4:3 | r:3 | r:3 | r:3 | F4:3 | r:3 | r:3 | r:3");
     s.on(lights).arp(Flageolet, 0.44, "Bb4", 1.0, ". 1 .");
     s.on(bass).arp(Upright, 0.54, "F1", 0.5, "0 . . . . .");
     work(&mut s);
@@ -327,7 +322,7 @@ fn temple() -> Piece {
     s.on(box_).line(SqueezeBox, 0.52, 0, first(WALTZ));
     s.on(reed).octave(-1).line(Chalumeau, 0.58, 0, first(WALTZ));
     s.on(drip).line(Marimba, 0.44, 0, drops);
-    s.on(bell).line(TubularBell, 0.40, 7, "r:1 F4:2");
+    s.on(drip).line(TubularBell, 0.40, 7, "r:1 F4:2");
     waltz(&mut s);
     s.on(bass).line(Upright, 0.54, 0, "Bb1:2 Ab2:1 | Gb2:2 Eb2:1 | D2:2 F2:1 | Eb2:2 Bb1:1 | B1:2 Gb2:1 | Ab1:2 F2:1 | Bb1:2 Eb2:1 | D2:2 Bb1:1");
     work(&mut s);
@@ -335,7 +330,7 @@ fn temple() -> Piece {
     s.section("lamps", second(LAMPS));
     s.on(tune).line(SqueezeBox, 0.52, 0, second(WALTZ));
     s.on(drip).line(Marimba, 0.44, 0, drops);
-    s.on(bell).line(TubularBell, 0.40, 7, "r:1 F4:2");
+    s.on(drip).line(TubularBell, 0.40, 7, "r:1 F4:2");
     waltz(&mut s);
     s.on(bass).line(Upright, 0.54, 0, "Bb1:2 Ab2:1 | Gb2:2 Eb2:1 | Db2:2 Bb1:1 | B1:2 Gb2:1 | Ab1:2 B1:1 | Bb1:2 Eb2:1 | B1:2 F2:1 | Bb1:3");
     work(&mut s);
@@ -344,7 +339,7 @@ fn temple() -> Piece {
     s.section("pump", "Ebm | % | Fm7b5/Eb | % | Ebm | % | Bmaj7 | Bb7 | Abm | % | Ebm | % | Bmaj7 | Abm6 | Bb7 | %");
     s.on(hum).pad(Choir, 0.36, 3, "D3");
     s.on(drip).line(Marimba, 0.44, 0, &format!("{drops} | {drops}"));
-    s.on(bell).line(TubularBell, 0.40, 0, "Eb4:3").line(TubularBell, 0.40, 8, "Ab4:3");
+    s.on(drip).line(TubularBell, 0.40, 0, "Eb4:3").line(TubularBell, 0.40, 8, "Ab4:3");
     s.on(tune).line(MuteBrass, 0.46, 8, "Eb4:1.5 B4:.5 Ab4:1 | Gb4:2 r:1 | Bb3:1.5 Gb4:.5 Eb4:1 | Db4:2 r:1 | B3:1.5 Eb4:.5 Gb4:1 | B4:2 Ab4:1 | F4:1 D4:1 Ab4:1 | F4:3");
     s.on(lights).arp(Marimba, 0.44, "Eb3", 0.5, "0 . 2 . 1 .");
     s.on(bass).arp(Upright, 0.54, "F1", 0.5, "0 . . 0 . .");
@@ -363,7 +358,7 @@ fn temple() -> Piece {
     s.section("alone", "Bb | % | Bb7 | Ebm | Bmaj7/Bb | % | Abm6/Bb | Bb");
     s.on(hum).hairpin(1.0, 0.7).pad(Choir, 0.36, 3, "D3");
     s.on(drip).line(Marimba, 0.44, 0, drops);
-    s.on(bell).line(TubularBell, 0.40, 0, "Bb4:3 | r:3 | r:3 | r:3 | Gb4:3 | r:3 | r:3 | r:3");
+    s.on(drip).line(TubularBell, 0.40, 0, "Bb4:3 | r:3 | r:3 | r:3 | Gb4:3 | r:3 | r:3 | r:3");
     s.on(tune).line(SqueezeBox, 0.44, 0, "r:3 | r:3 | Bb4:1.5 D5:.5 F5:1 | Gb5:2 r:1 | r:3 | r:3 | Eb5:1 B4:1 F5:1 | D5:2 r:1");
     s.on(bass).arp(Upright, 0.54, "F1", 0.5, "0 . . . . .");
 
@@ -390,7 +385,7 @@ fn temple() -> Piece {
 fn combat() -> Piece {
     let mut s = Piece::new(Music::Combat, 138.0, 4, "Bb");
     s.swing = SWING;
-    s.db = 0.5;
+    s.db = 0.6;
     s.loops = vec![(4, 44)];
     let riff = s.layer(Layer::new("riff", -5.0).rate(Low).pan(-0.2).hall(0.2));
     let bass = s.layer(Layer::new("bass", -6.0).rate(Low).hall(0.1));
