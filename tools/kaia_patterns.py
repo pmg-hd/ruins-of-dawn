@@ -48,7 +48,8 @@ def leg_axis(y):
 
 class Mannequin:
     """Her body without pouches, straps and the moulded halter."""
-    def __init__(self, form):
+    def __init__(self, form, feet=None):
+        """`feet`: the whole body with other shoes, in place of the boots."""
         import kaia_vest
         self.form, self.tri = form, form.tri
         p = kaia_vest.relax(form)
@@ -92,6 +93,15 @@ class Mannequin:
         trunk = form.arm < .3
         over = np.maximum(0, abs(x)-wide) * s(1130, 1100, y) * s(690, 720, y) * trunk
         p[:, 0] -= np.sign(x)*over*.97
+        if feet is not None:
+            p = p + (feet-p)*s(262, 240, form.pos[:, 1]*1000)[:, None]
+            # The boots had a folded rim with an inside. Plain ankles instead.
+            x, y = p[:, 0], p[:, 1]
+            shin = s(305, 268, y)*s(126, 138, y)*(form.arm < .3)
+            cx, cz = leg_axis(y)
+            d = np.column_stack([x-np.sign(x)*cx, 0*y, p[:, 2]-cz])
+            size = np.hypot(d[:, 0]/curve(y, (126, 29), (200, 29), (262, 38), (305, 46)), d[:, 2]/curve(y, (126, 34), (200, 34), (262, 43), (305, 50)))
+            p = p + d*((1/np.maximum(size, .1)-1)*shin)[:, None]
         total = np.bincount(ids)[:, None]
         self.p = (np.column_stack([np.bincount(ids, p[:, c]) for c in range(3)])/total)[ids]
         self.n = smooth_normals(self.p, self.tri)
@@ -103,6 +113,8 @@ class Mannequin:
         _, near = cKDTree(self.q[waist]).query(self.q[waist], k=40)
         for _ in range(3):
             self.m[waist] = unit(self.m[waist][near].sum(1))
+        if feet is not None:
+            self.m = np.where((shin > .5)[:, None], unit(d), self.m)
 
     def body(self, room):
         return w.Body(self.q, self.m, room)
@@ -115,6 +127,8 @@ class Legs:
     room = 9.                          # around the hips
     wide = ((690, 130), (780, 136), (880, 142))
     slim = ((214, 45), (262, 53), (300, 55), (420, 60), (571, 65), (700, 72), (880, 78))
+
+    most = None                        # upper limit, where the scan still wears boots
 
     def bag(self, y):
         return 11 + 4*s(470, 300, y) - 8*s(262, 218, y) + 4*s(90, 0, abs(y-571)) - 5*s(700, 860, y)
@@ -148,6 +162,8 @@ def trousers(m, cut):
                           for a in turn for row in [low[np.argmin(abs(ys-y))]]])
             r = gaussian_filter(r, 1., mode='wrap') + cut.bag(y)
             r = np.maximum(r, curve(y, *cut.slim))
+            if cut.most:
+                r = np.minimum(r, curve(y, *cut.most))
             x = np.sin(turn)*r
             x = np.maximum(x, -(cx-3.))      # the legs stay on their own side
             x = np.minimum(x, curve(y, *cut.wide)-cx)
@@ -435,8 +451,12 @@ def fall_top(m, cut, beneath_=(), steps=300):
     rim = rim[(y[rim] > cut.rim[0]) & (u[rim] < cut.rim[1])]
     inv[rim] = 0
 
+    # The facings are stiff: an open front keeps its line and only settles.
+    front = np.unique(np.concatenate([np.concatenate([c.charts[n+'Body'][:, 0], c.charts[n+'Front'][:, 0]]) for _, n in SIDE])) if cut.open else []
+
     def hold(p, t):
         p = p.copy()
+        p[front] += (begin[front]-p[front])*(.12, .03, .05)
         if cut.belt:
             q = p[waist]
             d, i = both.tree.query(q, k=4)
@@ -479,6 +499,7 @@ class Strands:
             points = []
             for y in bends:
                 near = (abs(p[:, 1]-y) < 14) & (abs((around-a+np.pi) % TAU-np.pi) < .2)
+                assert near.any(), f'no cloth at {y} mm for the strand at {a}'
                 r = np.hypot(p[near, 0], p[near, 2]-8).mean()
                 points.append(np.array([np.sin(a)*r, y, 8+np.cos(a)*r])/1000)
             own = self.ids+len(self.joints)
@@ -595,6 +616,10 @@ class Fitted:
                         edges[k_].append((point(a[:2]), point(b[:2])))
         self.rc = np.array(points)
         self.faces = np.array([f for f in faces if len(set(f)) == 3])
+        p, n, _ = self.at(self.rc)
+        a, b, c = p[self.faces].transpose(1, 0, 2)
+        if (np.cross(b-a, c-a)*n[self.faces[:, 0]]).sum() < 0:
+            self.faces = self.faces[:, ::-1]
         self.edges = [self.chain(e) for e in edges]
 
     def chain(self, segments):
@@ -633,8 +658,10 @@ def rim_of(tri):
     return np.unique(e[n == 1])
 
 
-def beneath(q, p, n, edge, margin, deep=75., skin=3.):
-    """Which points `q` lie under the cloth `p`, farther than `margin` from its edge."""
+def beneath(q, p, n, edge, margin, beyond=False, deep=75., skin=3.):
+    """Which points `q` lie under the cloth `p`, farther than `margin` from its edge. `beyond`: or a little past it."""
     d, i = cKDTree(p).query(q, k=3)
     inside = np.median(((q[:, None]-p[i])*n[i]).sum(-1), 1) < skin
-    return (d[:, 0] < deep) & inside & (cKDTree(edge).query(q)[0] > margin)
+    far = cKDTree(edge).query(q)[0]
+    # Where the edge itself is nearest, `q` lies beyond the cloth.
+    return (d[:, 0] < deep) & inside & (far > margin) & (beyond | (far > d[:, 0]+1.5))

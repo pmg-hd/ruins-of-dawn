@@ -57,7 +57,7 @@ class DressForm:
 # Use millimetres in the pattern. The character file stores metres.
 STYLES = ('sport', 'field', 'winter', 'casual', 'dive', 'track', 'rain')
 # Looks with patterns of their own, see docs/Kaia-wardrobe.md.
-SEWN = {'winter': 'kaia_parka', 'rain': 'kaia_storm'}
+SEWN = {'winter': 'kaia_parka', 'rain': 'kaia_storm', 'casual': 'kaia_denim'}
 SIDE = ((-1, 'right'), (1, 'left'))
 TAU = 2 * np.pi
 
@@ -100,8 +100,8 @@ def alter(form, style):
     arm = form.arm
     leg = s(958, 870, y)
     boots = style in ('winter', 'rain')
-    trousers = boots or style in ('casual', 'track')
-    jacket = boots or style in ('track', 'casual')
+    trousers = boots or (style in ('casual', 'track') and style not in SEWN)
+    jacket = trousers
     # Remove the moulded backing of the thigh case and smooth the two small
     # pouches in the scan. The real holsters are on their own moving joints.
     top = s(1090, 978, y) * s(735, 801, y)
@@ -306,7 +306,7 @@ class Dye:
             seam(suit & ~front, y - 1013 - .38 * u)
             paint(suit & front & (u < 6), INK, WAX)
             paint(suit & front & (u < 1.8), '95a8b4', METAL)
-        else:
+        elif closed or style not in SEWN:
             lower = 989 if town else 1109
             edge = lower + 9 * s(6, 100, u)
             # Sleeveless underlayer. The back and front openings differ.
@@ -439,7 +439,7 @@ class Dye:
                 seam(pocket, y - 904 - .31*a)
                 seam(bottom & front & (y > 929), y - 1040 + u*.67)
         # Physical keepers on the case have a mating strap on the trousers.
-        leg_band = (x < 0) & (abs(y - (797 - z*.103)) < (14 if not swim else 11))
+        leg_band = (x < 0) & (closed or style not in SEWN) & (abs(y - (797 - z*.103)) < (14 if not swim else 11))
         paint(leg_band, '302e29' if runner else '1e2531', WAX)
         seam(leg_band, y - (797 - z*.103) + 9)
         if swim or rain:
@@ -456,7 +456,7 @@ class Dye:
             paint(y < 20, '6292ae', WAX)
             seam(y < 188, y-172)
         else:
-            paint((y < 174) & (not pants), MILK)
+            paint((y < 174) & (not pants or style in SEWN), MILK)
             canvas = 'f4ead5' if gym else ('5d6449' if runner else '767959')
             paint(y < 115, canvas)
             paint((y < 117) & (y > 98), '334566' if gym else '53563c')

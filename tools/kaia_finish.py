@@ -536,6 +536,104 @@ def case_straps(f, leg, cut, heights=((797, 27), (744, 20)), tile='strap', crotc
         f.strip(tile, loop_smooth(p, 1)+n*2.2, n, load, span, 12)
 
 
+def turn_up(f, tube, at, width, tile, lift=2.5, repeat=9, axis=None, columns=28):
+    """The end of a sleeve or leg, folded back on the outside. `at` is the row where it starts, `width` in mm."""
+    cols = np.linspace(0, tube.p.shape[1]-1, columns)
+    p, n, load = tube.at(np.full(columns, at), cols)
+    q = tube.at(np.full(columns, at+(2.5 if at < len(tube.p)/2 else -2.5)), cols)[0]
+    up = unit((q-p)[:-1].mean(0)) if axis is None else np.asarray(axis, 'f8')
+    mid = p[:-1].mean(0)
+    flat = p - mid
+    flat -= np.outer(flat @ up, up)
+    size = np.linalg.norm(flat, axis=1, keepdims=True)
+    # Two layers of cloth are stiff: a rounder tube than the one below.
+    far = loop_smooth(size*.5 + size.max()*.5, 3)
+    out = unit(flat)
+    wave = np.sin(np.linspace(0, TAU*3, columns))[:, None]*.9
+    ring = lambda h, d: mid + out*(far+d) + up*h
+    rows = [ring(3, -5.), ring(-1.5, -2.5), ring(-2., lift), ring(width*.3, lift+1.6+wave), ring(width*.75, lift+2.6-wave),
+            ring(width, lift+2.), ring(width+.8, lift-.4), ring(width-3, lift-5)]
+    face = [-out, -out-up, out-up, out, out, out+up*.6, up, up-out*.2]
+    v = np.array((0, .03, .07, .3, .75, .94, .99, 1.))*4
+    for start in range(0, columns-1, repeat):
+        sel = slice(start, min(columns-1, start+repeat)+1)
+        part = np.array([r[sel] for r in rows])
+        f.grid(tile, part, np.array([np.broadcast_to(e, p.shape)[sel] for e in face]), np.broadcast_to(load[sel], (*part.shape[:2], load.shape[1])), .5,
+               r=4-v, c=np.linspace(0, 4*(part.shape[1]-1)/repeat, part.shape[1]))
+
+
+def neckline(garment, first):
+    """The edge a collar is sewn to, from her right front over the nape to the left: points and weights.
+    `first` is the row of the front panels where it starts."""
+    halves = []
+    for name in ('right', 'left'):
+        a, b = garment.surf(name+'Front'), garment.surf(name+'Back')
+        halves.append([np.vstack([u[first:, 0], v[-1, 1:]]) for u, v in ((a.p, b.p), (a.w, b.w))])
+    (p, load), (q, more) = halves
+    return np.vstack([p, q[-2::-1]]), np.vstack([load, more[-2::-1]])
+
+
+def collar(f, tile, path, load, rise, fall=0., points=12., count=33, lean=.12, repeat=8, over=None):
+    """Stands along `path`. With `fall` it folds and lies on the garment `over`, longer at its `points`."""
+    d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))])
+    at = np.linspace(0, d[-1], count)
+    read = lambda v: np.stack([np.interp(at, d, v[:, i]) for i in range(v.shape[1])], 1)
+    p, load = read(path), read(load)
+    for _ in range(3):
+        p[1:-1] = (p[:-2]+2*p[1:-1]+p[2:])/4
+    out = unit((p-(0, 0, -14.))*(1, 0, 1))
+    up = np.array([0, 1., 0])
+    end = abs(np.linspace(-1, 1, count))[:, None]**6
+    rows = [p-up*4+out*1.5, p+up*rise*.5-out*rise*lean*.5, p+up*rise-out*rise*lean]
+    face = [out, out, out]
+    if fall:
+        top = rows[-1]
+        drop = fall + points*end
+        rows += [top+up*2.5+out*3, top+out*6-up*1]
+        laid = [top+out*(6+drop*.7*e)-up*drop*.72*e for e in (.5, 1.)]
+        body = w.Body(over.q, over.fine_n, 3.)
+        for q in laid:
+            for _ in range(20):
+                i = body.tree.query(q)[1]
+                q += body.n[i]*(np.maximum(0, 3.5-((q-body.p[i])*body.n[i]).sum(1))*.6)[:, None]
+            q[1:-1] = (q[:-2]+2*q[1:-1]+q[2:])/4
+        rows += [*laid, laid[1]-up*2.5-out, laid[0]-up*2.]
+        face = [-out, -out, -out+up*.5, up, out+up*.6, out+up*.3, out, -up, -out]
+        v = np.array((0, .1, .2, .25, .3, .62, .97, 1., 1.))*4
+    else:
+        rows += [top_ for top_ in (rows[-1]+up*2-out*1.6, rows[-1]-out*3.2, rows[1]-out*3, rows[0]-out*3)]
+        face += [up, -out, -out, -out]
+        v = np.array((0, .5, .95, 1., .95, .5, 0))*4
+    for start in range(0, count-1, repeat):
+        sel = slice(start, min(count-1, start+repeat)+1)
+        part = np.array([r[sel] for r in rows])
+        f.grid(tile, part, np.array([np.broadcast_to(e, p.shape)[sel] for e in face]),
+               np.broadcast_to(load[sel], (*part.shape[:2], load.shape[1])), .5, r=v, c=np.linspace(0, 4*(part.shape[1]-1)/repeat, part.shape[1]))
+    return np.array(rows), out
+
+
+def laces(t, colour, count=4):
+    """Crossed over the vamp, which they follow when the toes bend."""
+    for side, _ in SIDE:
+        for i in range(count):
+            for sign in (1, -1):
+                points, weights = [], []
+                for q in (-1, 0, 1):
+                    p, load = t.cast((side*46 + sign*16*q, 65 + i*15 + q*5, -112), (0, 0, 1), trunk=False)
+                    points.append(p+[0, 0, 2.5 + .5*sign])
+                    weights.append(load)
+                t.cord(points, 2., np.array(weights), colour, TWILL, n=4, width=.25)
+
+
+def watch(t, strap, face):
+    """On her left wrist, where it covers the seam between arm and hand."""
+    bone = 'leftLowerArm'
+    t.turned((0, 1339, 13), [(500, 15, 23), (502, 20, 28), (532, 20, 28), (534, 15, 23)], bone, strap, WAX, axis=0)
+    t.turned((517, 1359, 13), [(-4, 17, 17), (4, 18, 18), (7, 17, 17), (8, 0, 0)], bone, '919699', METAL, n=16)
+    t.turned((517, 1367, 13), [(-1, 14, 14), (0, 14, 14), (1, 0, 0)], bone, face, METAL, n=16)
+    t.cord([(511, 1368.6, 17), (517, 1368.6, 13), (517, 1368.6, 4)], 1., bone, k.INK, n=4)
+
+
 class FittedCloth:
     """A `Fitted` tube on its way into the mesh."""
     def __init__(self, fit):
@@ -558,25 +656,36 @@ class FittedCloth:
         return read
 
 
-def conceal(t, m, layers, shoes=236.):
+def conceal(t, m, layers, shoes=236., bare=False, seen=None):
     """Leaves out what nobody sees: her body under the clothes and clothes under others.
 
     `layers` from the innermost to the outermost, each with how far from an edge one can look under it.
-    Nothing below `shoes` is left out."""
+    A third value hides what hangs just below a hem as well. `seen(x, y, z)` marks skin that always stays.
+    Nothing below `shoes` is left out. `bare`: her wrists show, without the flare of the gloves."""
     import kaia_patterns as pat
     form = t.form
     t.pos = np.where((t.pos[:, 1] < 245)[:, None] & (form.pos[:, 1:2]*1000 < 245), t.pos, m.p)
+    if bare:
+        x, y, z = t.pos.T
+        u = abs(x)
+        size = np.hypot((y-1339.5)/curve(u, (484, 18), (512, 14)), (z-13)/curve(u, (484, 25), (512, 22)))
+        f = 1 + (1/np.maximum(size, 1)-1)*s(484, 500, u)*(form.arm > .5)
+        # Room for the choker.
+        g = 1 - .05*s(1362, 1376, y)*s(1416, 1404, y)*s(75, 60, u)
+        t.pos = np.column_stack([x*g, 1339.5+(y-1339.5)*f, 13+(z-13)*f - (z+14)*(1-g)])
     t.norm = smooth_normals(t.pos, form.tri)
-    shells = [(g.shell(), margin) for g, margin in layers]
+    shells = [(g.shell(), margin) for g, *margin in layers]
     under = np.zeros(len(t.pos), bool)
     for (p, n, rim), margin in shells:
-        under |= pat.beneath(t.pos, p, n, rim, margin)
+        under |= pat.beneath(t.pos, p, n, rim, *margin)
     under &= form.pos[:, 1]*1000 > shoes
+    if seen is not None:
+        under &= ~seen(*t.pos.T)
     t.covered = under[form.tri].all(1)
     gone = np.ones(len(t.pos), bool)
     gone[form.tri[~t.covered]] = False
     t.pos[gone] = form.pos[gone]*1000
-    for i, (g, _) in enumerate(layers):
+    for i, (g, *_) in enumerate(layers):
         g.gone = np.zeros(len(g.p), bool)
         for (p, n, rim), margin in shells[i+1:]:
-            g.gone |= pat.beneath(g.p, p, n, rim, margin, 40., 6.)
+            g.gone |= pat.beneath(g.p, p, n, rim, *margin, deep=40., skin=6.)

@@ -208,6 +208,6 @@ def sew(t):
     strands = pat.Strands(t.form, b_, SWAY, BENDS, SWING, (1018, 984))
     f = Finish(t, Garment(b, b_, strands.hang(b_, wb), low_b), Garment(a, a_, wa, low_a))
     f.strands = strands
-    conceal(t, m, [(f.pants, 30.), (f.coat, 13.)])
+    conceal(t, m, [(f.pants, 30.), (f.coat, 13., True)])
     dress(f)
     return f

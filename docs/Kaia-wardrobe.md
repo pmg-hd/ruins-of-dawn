@@ -27,14 +27,14 @@ The [eight original design sheets](../art/kaia/outfits/README.md) include a seco
 
 The field vest works differently. `tools/kaia_vest.py` lays out the vest and the cotton top as separate grids, pulls them taut over the body, and adds lining, piping, collar and pockets. It then rehearses several arm positions and takes in the skin that would show through. Use it as the starting point for new garments. The whole character must stay under 50,000 triangles.
 
-Winter and rain go one step further: their clothes are separate garments, sewn and draped by a small cloth simulation.
+Winter, rain and town go one step further: their clothes are separate garments, sewn and draped by a small cloth simulation.
 
 - `tools/kaia_sew.py` is the workshop. It joins grids of cloth along their seams, lets them fall over her body in a relaxed pose and bakes the fine result into two sheets: `<outfit>_cloth.png` for the colour and `<outfit>_relief_map.png` for folds, seams and stitches. The blue channel of the relief names the thread: twill, nylon, wool or hide.
 - `tools/kaia_patterns.py` holds the patterns every look can cut its own clothes from: loose trousers, coats and tight garments read off her body, plus the strands that swing a hem.
 - `tools/kaia_finish.py` holds the finishing: woven and sewn tiles, pockets, zips, cuffs, belts, hoods and bindings. It also leaves out the body and the cloth that nobody can see.
-- Each look keeps only its own cut, colours and parts: `tools/kaia_parka.py` is the winter coat and `tools/kaia_storm.py` the storm shell. `SEWN` in `tools/kaia_clothes.py` lists them.
+- Each look keeps only its own cut, colours and parts: `tools/kaia_parka.py` is the winter coat, `tools/kaia_storm.py` the storm shell and `tools/kaia_denim.py` the jeans and overshirt of the town look. `SEWN` in `tools/kaia_clothes.py` lists them.
 - In `mesh.wgsl`, `cloth_normal` applies the relief and `fibres` adds the weave, sheen and fuzz of each thread. Outfits without a relief map take the thread from the alpha of their atlas.
-- The skirt of the coat hangs from strands of its own, ten for winter and twelve for rain. They follow the same spring simulation as the hair, with wind and contact against the thighs.
+- The skirt of the coat hangs from strands of its own, ten to twelve of them. They follow the same spring simulation as the hair, with wind and contact against the thighs.
 
 To use it for another outfit, write its patterns next to the parka, name them in `SEWN` in `kaia_clothes.py` and add the outfit to `Outfit::garment`.
 
