@@ -53,9 +53,12 @@ pub enum Mat {
     Cloth,
     Silver,
     Magma,
+    /// What the wind moves, see `cloth.rs`, and what breaks, see `wares.rs`. Both are painted by their vertices.
+    Sail,
+    Ware,
 }
 impl Mat {
-    pub const ALL: [Mat; 33] = [
+    pub const ALL: [Mat; 35] = [
         Mat::Stone,
         Mat::StoneDeep,
         Mat::Paving,
@@ -89,6 +92,8 @@ impl Mat {
         Mat::Cloth,
         Mat::Silver,
         Mat::Magma,
+        Mat::Sail,
+        Mat::Ware,
     ];
 }
 
@@ -1630,6 +1635,9 @@ pub struct Level {
     pub rigging: Vec<super::harbour::Rigging>,
     pub pools: Vec<Aabb>,
     pub rotors: Vec<super::heights::Rotor>,
+    pub(crate) wares: super::wares::Wares,
+    pub breakables: Vec<crate::world::breakables::Breakable>,
+    pub(crate) trinkets: super::trinkets::Trinkets,
 }
 
 const CELL: f32 = 32.0;
@@ -1647,6 +1655,8 @@ pub struct Builder {
     pub area: Area,
     /// Checkpoint the current section belongs to.
     pub stage: u32,
+    /// 0..1: how much of the wind is kept from the cloth that is added next.
+    pub shelter: f32,
     pub footprints: Vec<Footprint>,
     /// Lawns so far, for the ground they lie on.
     pub lawns: Vec<Island>,

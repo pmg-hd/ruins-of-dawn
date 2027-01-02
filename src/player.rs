@@ -385,6 +385,12 @@ impl Player {
     pub fn rot(&self) -> Quat {
         self.tilt * Quat::from_rotation_y(self.yaw)
     }
+    /// How she runs into pots and crates now: a tumble takes care of clay, a slide or a kick of planks too.
+    pub fn rush(&self) -> crate::world::breakables::Rush {
+        let hard = matches!(self.state, MoveState::Slide | MoveState::AirKick);
+        let way = if hard || self.state == MoveState::Dodge { self.vel.with_y(0.0).normalize_or_zero() } else { Vec3::ZERO };
+        crate::world::breakables::Rush { feet: self.pos, way, hard }
+    }
     pub fn chest(&self) -> Vec3 {
         self.pos + self.tilt * (Vec3::Y * 1.15)
     }

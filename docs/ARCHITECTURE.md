@@ -56,6 +56,18 @@ The setting follows the preset unless overridden. High falls back to Medium with
 
 `game/torch.rs` points her lamp, `world/marks.rs` holds what answers to light, to a shot or to the hook.
 
+## Things that break, cloth in the wind
+- `world/level/wares.rs` models jars, amphorae, urns, crates, baskets, barrels, plants in pots, tiles, gourds and lanterns with their pieces.
+  `b.breakable(Ware::Jar(1), foot, yaw, scale)` places one, `b.hang(Ware::Lantern(0), anchor, drop, scale)` hangs it on a cord, `b.urn_shelf(..)` fills a shelf.
+  Variants wrap around, and each is built once per level. Crates, barrels and amphorae are at least 0.9 m high and serve as cover.
+- `world/breakables.rs` compares whatever happened in a step (impacts, blasts, her blows, a slide, a tumble, and `Event::Swing` of a guardian whose blow missed her) with what stands nearby. Planks and amphorae resist a
+  tumble. Shards are only for show. What lies inside depends on the place alone and never counts for progress. Broken things stay broken until the level
+  starts again, except inside the zone of an encounter, where a fall brings the cover back.
+- `world/level/cloth.rs` cuts awnings, bunting, washing, scrolls, paper strips and flags into the static geometry (`Mat::Sail`). Texture coordinates and alpha say how
+  each vertex hangs (`Hold`), and `shaders/cloth.wgsl` bends it with the wind of `Frame::air`. Rooms and `b.shelter` keep the wind out. `Mat::Sail` is never solid.
+- `world/level/trinkets.rs` places chimes, bead curtains and loose sheets, `world/dangle.rs` swings them as pendulums and lets Kaia push them. Only what is near moves.
+- Look at them over time with the views test: `VIEWS_FILM=0,10,30,90` takes the same view at those steps, and `VIEWS_SMASH=x,y,z` hits whatever stands there first.
+
 ## Presets for desktop and handheld
 
 `render/tiers` splits the presets into two families over one renderer. `handheld` (Very low, Low) runs the `SIMPLE` shaders and is measured against a small phone. `desktop` (Medium, High, Ultra) may turn on `RICH`. Put a new effect behind one of these constants in `common.wgsl`, and leave the shared path alone.

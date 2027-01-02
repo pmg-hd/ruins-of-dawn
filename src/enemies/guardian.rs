@@ -889,6 +889,10 @@ impl Guardian {
         if self.t < time.active {
             return;
         }
+        // Told when it is over, so that cover takes the blow for her and only then gives way.
+        if !self.hit_done && person(self.kind) | (self.attack != Attack::Lunge) && let Some((_, reach)) = self.melee_motion() {
+            f.ev.push(Event::Swing { from: self.center(), way: fwd, reach });
+        }
         let close = flat(f.player - self.pos).length() < 4.0;
         if self.kind == SpawnKind::Captain {
             // Left, right, and all in: the last one leaves him open.
@@ -927,6 +931,7 @@ impl Guardian {
         let at = self.slam_point();
         hz.wave(at, 9.0, SLAM_WAVE);
         f.quake(at, 0.55);
+        f.ev.push(Event::Swing { from: at, way: Vec3::ZERO, reach: SLAM_RADIUS });
         let to = f.player - at;
         if flat(to).length() < SLAM_RADIUS + NEAR && to.y.abs() < 1.8 {
             *f.near_miss = true;

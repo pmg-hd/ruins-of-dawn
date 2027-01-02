@@ -34,6 +34,8 @@ const TUFA = 21u;
 const INLAY = 22u;
 const ALABASTER = 23u;
 const WEAVE = 24u;
+const CLOTH = 25u;
+const WARE = 26u;
 
 struct MaterialU {
     color: vec4f,
@@ -198,7 +200,13 @@ fn static_vertex(v: StaticIn) -> VsOut {
     o.face_sun = vec3f(0.0);
     // The local coordinates keep the glaze on each rotating ring and
     // moving fish. Enamel has no leaf or wind data.
-    if SHADING == WEAVE || SHADING == ALABASTER || SHADING == OBSIDIAN || SHADING == SLATE || SHADING == GLAZE || SHADING == BRONZE || SHADING == TIMBER || SHADING == ORE { o.extra = vec4f(v.fx.w, v.pos); }
+    if SHADING == WARE || SHADING == WEAVE || SHADING == ALABASTER || SHADING == OBSIDIAN || SHADING == SLATE || SHADING == GLAZE || SHADING == BRONZE || SHADING == TIMBER || SHADING == ORE { o.extra = vec4f(v.fx.w, v.pos); }
+    if SHADING == CLOTH {
+        let moved = drape(o.world, o.normal, v.uv, v.color.a);
+        o.extra = vec4f(v.fx.w, o.world);
+        o.world = moved.at;
+        o.normal = moved.normal;
+    }
     if SHADING == FOLIAGE {
         o.world = sway(o.world, v.color.a, v.fx.z);
         if !CUTOUT { o = blade(v, o); }
@@ -221,6 +229,7 @@ fn instance_normal(v: StaticIn, n: vec3f) -> vec3f {
 
 @vertex fn vs_static(v: StaticIn) -> VsOut {
     var o = static_vertex(v);
+    if SHADING == CLOTH && v.uv.x >= 256.0 { o.clip.z = on_top(o.clip, o.world); }
     // Leaves and blades are small and lie on top of each other: once per corner is enough for them.
     if SHADING == FOLIAGE { o.around = scenery_light(o.world, normalize(o.normal + vec3f(0.0, 2.0, 0.0))); }
     if SIMPLE && SHADING != WATER {
@@ -376,6 +385,36 @@ fn surface(in: VsOut) -> Surface {
         let loom = 0.777+0.193*nap.y+0.157*dye+0.097*dot(thread,warp);
         let fold = 0.918+0.082*sin(8.3*uv.x-4.018*uv.y+nap.x*1.968);
         s.albedo = mat.color.rgb*in.color.rgb*loom*fold;
+    }
+    if SHADING == CLOTH {
+        // Uneven dye, and threads for as long as a pixel does not cover them. Both stay with the cloth while it moves.
+        let p = in.extra.yzw;
+        let uv = p.xy + p.z * vec2f(0.587, 0.913);
+        var dye = 0.93 + 0.16 * (noise(uv * 0.061).g - 0.5);
+        if !SIMPLE {
+            let thread = vec2f(1.0) - smoothstep(vec2f(0.7), vec2f(2.6), fwidth(uv * 260.0));
+            dye += 0.055 * dot(thread, sin(uv * 260.0)) + 0.07 * (noise(uv * 0.43).r - 0.5);
+        }
+        s.albedo = mat.color.rgb * in.color.rgb * dye;
+    }
+    if SHADING == WARE {
+        // Fingers leave rings in clay, and the fire burns it unevenly.
+        let p = in.extra.yzw;
+        let burnt = noise(p.xy * 0.37 + p.z * vec2f(0.61, 0.29)).r - 0.5;
+        var tone = 1.0 + 0.22 * burnt;
+        if in.uv.x > 6.0 {
+            // Planks: broad years and thin dark fibres along them.
+            let w = in.uv;
+            let years = noise(vec2f(w.x * 1.1, w.y * 0.07)).rg;
+            let fibre = noise(vec2f(w.x * 5.3 + years.x * 0.2, w.y * 0.13)).r;
+            let crisp = 1.0 - smoothstep(0.01, 0.05, fwidth(w.x));
+            tone = 0.82 + 0.36 * years.x - 0.34 * crisp * smoothstep(0.52, 0.72, fibre) + 0.1 * burnt;
+        } else if !SIMPLE {
+            let ring = noise(vec2f(p.y * 2.9, burnt * 0.05)).a - 0.5;
+            let crisp = 1.0 - smoothstep(0.004, 0.02, fwidth(p.y));
+            tone += 0.13 * ring * crisp + 0.05 * (noise(p.xz * 1.7 + p.y * vec2f(1.9, 1.1)).a - 0.5) * crisp;
+        }
+        s.albedo = mat.color.rgb * in.color.rgb * mix(vec3f(tone), vec3f(1.0, tone, tone * tone), 0.3);
     }
     if SHADING == ALABASTER {
         // Folded calcite veins. Use the sculptor's space so the streaks
@@ -669,6 +708,13 @@ fn toon(in: VsOut, n: vec3f, v: vec3f, s: Surface, around: vec3f) -> vec3f {
     let dark = albedo * scenery_shade() * ambient_light(n) * around;
     let bright = albedo * g.sun_color.rgb * (0.78 + 0.22 * max(ndl, 0.0));
     return mix(dark, max(bright, dark), lit) + warm_edge(albedo, lit) * 0.7 * (1.0 - g.player.w);
+}
+
+// One drawn highlight of the sun on a smooth belly.
+fn polish(p: vec3f, n: vec3f, v: vec3f) -> vec3f {
+    let shine = smoothstep(0.90, 0.94, dot(reflect(-v, n), g.sun_dir.xyz));
+    if shine <= 0.0 { return vec3f(0.0); }
+    return g.sun_color.rgb * (0.15 * shine * sun_visibility(p, n, 0.0));
 }
 
 // Derive a surface gradient from the painted joints, without depending
@@ -1038,6 +1084,8 @@ fn shade(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
         around = vec4f(kept_hue(around.rgb, s.albedo), around.w);
     }
     if SHADING == WEAVE || SHADING == ALABASTER || SHADING == TUFA || SHADING == INLAY || SHADING == OBSIDIAN || SHADING == BASALT || SHADING == ASHLAR || SHADING == SLATE || SHADING == MASONRY || SHADING == BRONZE || SHADING == TIMBER || SHADING == RIME || SHADING == GLAZE || SHADING == ORE { c = relief(in, n, v, s, around.rgb); }
+    else if SHADING == WARE { c = toon(in, n, v, s, around.rgb) + polish(in.world, n, v); }
+    else if SHADING == CLOTH { c = toon(in, n, v, s, around.rgb) + sheer(in.world, n, s.albedo); }
     else if SHADING == TOON {
         if SKINNED { c = skin_or_cloth(in, n, v, s); } else { c = toon(in, n, v, s, around.rgb); }
     } else if SHADING == SKIN || SHADING == OUTFIT { c = skin_or_cloth(in, n, v, s); }

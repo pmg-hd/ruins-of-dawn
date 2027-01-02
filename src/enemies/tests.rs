@@ -580,6 +580,22 @@ fn people_fall_and_dogs_run_and_neither_breaks_into_stones() {
     }
 }
 
+/// Cover stops a blade, and the cover hears of it once per swing.
+#[test]
+fn a_swing_that_cover_stops_is_told() {
+    let mut b = Bench::new(&[spawn(SpawnKind::Thug, 0.0, 5.0, 1)]);
+    b.trigger(1);
+    let told = |b: &Bench| b.log.iter().filter(|e| matches!(e, Event::Swing { .. })).count();
+    assert!(b.run_until(12.0, |b| b.e.guardians[0].mode == Mode::Strike));
+    let g = &b.e.guardians[0];
+    let at = (g.pos + b.player) * 0.5;
+    b.ph.add_box(at.with_y(1.2), vec3(0.3, 1.2, 0.1), Quat::from_rotation_y(g.yaw), Surface::Wood);
+    b.ph.step(STEP);
+    let hurts = b.hurts();
+    assert!(b.run_until(1.5, |b| b.e.guardians[0].mode != Mode::Strike));
+    assert!(b.hurts() == hurts && (1..=2).contains(&told(&b)), "{} {}", b.hurts(), told(&b));
+}
+
 #[test]
 fn a_gunner_reloads_behind_cover_and_comes_out_again() {
     let mut b = Bench::new(&[spawn(SpawnKind::Gunner, 0.0, 10.0, 1)]);
