@@ -41,7 +41,7 @@ impl Note {
     /// Four thin strings per note under light wooden hammers. Nobody damps them: they ring into each other.
     pub fn santur(&mut self) -> Vec<f32> {
         let (f0, v) = (self.hz, self.vel);
-        let secs = 5.5 * (294.0 / f0).powf(0.55);
+        let secs = 6.5 * (294.0 / f0).powf(0.55);
         let even = 0.12 * (f0 / 440.0).powf(0.25);
         let mut partials = vec![];
         for tune in [0.3, 2.6, -2.4, -0.9 + self.luck.either()] {
@@ -54,7 +54,7 @@ impl Note {
                 let level = even * (comb + 0.05 * comb.signum()) * n.powf(0.5 * (v - 0.6) - 0.75) * SANTUR.gain(f) * (-(f - f0) / (1_600.0 + 5_000.0 * v.powf(1.4))).exp();
                 let secs = secs / (1.0 + (f / 2_900.0).powf(1.3));
                 let uneven = 1.0 + 0.3 * self.luck.either();
-                partials.extend([partial(f, 0.65 * level * uneven, 0.35 * secs), partial(f, 0.35 * level * uneven, secs)]);
+                partials.extend([partial(f, 0.65 * level * uneven, 0.42 * secs), partial(f, 0.35 * level * uneven, secs)]);
             }
         }
         // Neighbours an octave and a twelfth above wake up softly.
@@ -115,7 +115,7 @@ impl Note {
     /// swing slowly against themselves.
     pub fn tongue_drum(&mut self) -> Vec<f32> {
         let (f, v) = (self.hz, self.vel);
-        let secs = 3.4 * (262.0 / f).powf(0.4);
+        let secs = 4.2 * (262.0 / f).powf(0.4);
         let modes = [
             (1.0, 1.0, 1.0, 0.0),
             (2.0, 0.40 * (0.5 + 0.7 * v), 0.75, 0.014),
@@ -128,7 +128,7 @@ impl Note {
         let pair = |(i, &(ratio, level, share, bloom)): (usize, &(f32, f32, f32, f32))| {
             let (hz, secs) = (f * ratio, secs * share);
             let apart = beat * (1.0 + i as f32 * 0.6);
-            [Partial { hz: hz - 0.3 * apart, level: 0.27 * level, secs: secs * 0.7, bloom }, Partial { hz: hz + 0.7 * apart, level: 0.11 * level, secs, bloom }]
+            [Partial { hz: hz - 0.3 * apart, level: 0.27 * level, secs: secs * 0.95, bloom }, Partial { hz: hz + 0.7 * apart, level: 0.08 * level, secs, bloom }]
         };
         let steel: Vec<Partial> = modes.iter().enumerate().flat_map(pair).collect();
         let steel = ring(self.secs, &steel, |t| 11.0 * v * v * (-t / 0.03).exp(), (self.held, self.stop()));
@@ -175,7 +175,7 @@ impl Note {
         // A tube is never quite round, so that every partial is two.
         let pair = |(i, &(ratio, level, secs)): (usize, &(f32, f32, f32))| {
             let apart = 0.28 + 0.13 * i as f32;
-            [partial(f * ratio - 0.3 * apart, 0.17 * level, secs * long * 0.8), partial(f * ratio + 0.7 * apart, 0.07 * level, secs * long)]
+            [partial(f * ratio - 0.3 * apart, 0.17 * level, secs * long * 0.95), partial(f * ratio + 0.7 * apart, 0.05 * level, secs * long)]
         };
         let tube: Vec<Partial> = modes.iter().enumerate().flat_map(pair).collect();
         let tube = ring(self.secs, &tube, |_| 0.0, (self.held, self.stop()));

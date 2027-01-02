@@ -3,7 +3,7 @@
 mod blown;
 mod bowed;
 #[cfg(test)]
-mod check;
+pub(crate) mod check;
 mod drums;
 mod graph;
 mod habits;
@@ -284,6 +284,9 @@ impl Note {
 
     /// Bend into the note and vibrato; the rest is added where it is needed.
     fn expression(&mut self, from: f32, into: f32, rate: f32, width: f32, after: f32) -> Expression {
+        // Nobody slides into every note, and a short one leaves no time for it.
+        let from = from * (self.held / 0.4).clamp(0.35, 1.0) * (0.4 + 0.8 * self.luck.unit());
+        let into = into.min(self.held * 0.5);
         let rate = rate * (1.0 + 0.07 * self.luck.either());
         let (width, after) = (width * (1.0 + 0.2 * self.luck.either()), after * (1.0 + 0.3 * self.luck.either()));
         Expression { from, into, rate, width, after, grow: 0.5, drift: 1.0, sigh: 0.0, held: self.held, release: self.stop(), seed: self.luck.next() }

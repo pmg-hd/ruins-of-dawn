@@ -146,7 +146,7 @@ impl Note {
                 // What the box radiates, the string loses.
                 let secs = s.secs / (1.0 + (f / s.loss).powf(1.25)) / (1.0 + 0.35 * gain);
                 let bloom = if n > 3.0 { s.bloom } else { 0.0 };
-                partials.push(Partial { hz: f, level: level * 0.62, secs: secs * 0.38, bloom });
+                partials.push(Partial { hz: f, level: level * 0.62, secs: secs * 0.48, bloom });
                 partials.push(Partial { hz: f * cents(0.7), level: level * 0.38, secs, bloom });
             }
             let stop = (self.held - late, self.stop());
@@ -176,8 +176,8 @@ impl Note {
             stiff: 0.000_03,
             slope: 0.95,
             bright: 650.0 + 4_600.0 * v.powf(1.4),
-            secs: 4.6 * (147.0 / f0).powf(0.45),
-            loss: 1_300.0,
+            secs: 5.8 * (147.0 / f0).powf(0.45),
+            loss: 1_600.0,
             bloom: 0.0,
         };
         // A hard pluck stretches the string for a moment. Long notes get a little life from the left hand.
@@ -198,7 +198,7 @@ impl Note {
             stiff: 0.000_05,
             slope: 0.72,
             bright: 1_000.0 + 3_900.0 * v.powf(1.4),
-            secs: 2.5 * (147.0 / f0).powf(0.40),
+            secs: 2.8 * (147.0 / f0).powf(0.40),
             loss: 1_500.0,
             bloom: 0.0,
         };
@@ -221,7 +221,7 @@ impl Note {
             stiff: 0.000_09,
             slope: 0.62,
             bright: 1_500.0 + 5_000.0 * v.powf(1.4),
-            secs: 4.2 * (220.0 / f0).powf(0.5),
+            secs: 4.8 * (220.0 / f0).powf(0.5),
             loss: 2_600.0,
             bloom: 0.006,
         };
@@ -244,7 +244,7 @@ impl Note {
             stiff: 0.000_04,
             slope: 0.85,
             bright: 1_100.0 + 3_600.0 * v.powf(1.4),
-            secs: 2.7 * (196.0 / f0).powf(0.45),
+            secs: 3.4 * (196.0 / f0).powf(0.45),
             loss: 1_500.0,
             bloom: 0.0,
         };
@@ -263,8 +263,8 @@ impl Note {
             stiff: 0.000_10,
             slope: 0.62,
             bright: 380.0 + 1_800.0 * v.powf(1.4),
-            secs: 3.6 * (55.0 / f0).powf(0.35),
-            loss: 520.0,
+            secs: 4.8 * (55.0 / f0).powf(0.35),
+            loss: 560.0,
             bloom: 0.022,
         };
         let slide = if v > 0.6 { -70.0 * self.luck.unit() } else { -12.0 };

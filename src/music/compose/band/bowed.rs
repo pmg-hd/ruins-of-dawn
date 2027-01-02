@@ -100,7 +100,7 @@ impl Note {
         let scratch = 0.05 * (0.4 + v);
         let hair = tone::shape(hair, |t| {
             let slip = 0.35 + 0.65 * (1.0 - (f0 * t).fract()).powi(2);
-            p.at(t, 0.0).max(0.0) * slip * (0.022 + 0.012 * v + scratch * fade(t, 0.14))
+            p.at(t, 0.0).max(0.0) * slip * (0.016 + 0.010 * v + scratch * fade(t, 0.14))
         });
         let under = [1.0, 2.0, 3.0].map(|n| Partial { hz: f0 * n, level: 0.016 / n, secs: 1.6, bloom: 0.12 });
         let under = ring(self.secs, &under, |_| 0.0, (9.0, 1.0));

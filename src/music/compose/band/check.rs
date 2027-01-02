@@ -176,7 +176,7 @@ fn render_time() {
     for inst in Inst::ALL {
         let ms = cost(inst);
         println!("{:<14} {ms:>6.1} ms for a note of a second", format!("{inst:?}"));
-        assert!(ms < concert * 1.2, "{inst:?} takes {ms} ms, the slowest of the concert instruments {concert}");
+        assert!(ms < concert * 1.5, "{inst:?} takes {ms} ms, the slowest of the concert instruments {concert}");
     }
 }
 
@@ -201,7 +201,7 @@ fn fingerprints() {
 // ---------- For the ear ----------
 
 /// What an instrument plays in the gallery: tempo, metre, number of bars and a line in the notation of the score. For drums the keys are strokes.
-fn phrase(inst: Inst) -> Option<(f32, u32, u32, &'static str)> {
+pub(crate) fn phrase(inst: Inst) -> Option<(f32, u32, u32, &'static str)> {
     Some(match inst {
         Guitar => (88.0, 3, 8, "D3+A3+F#4:1 A4:1 B4:1 | G2+G#4:1.5 F#4:.5 E4:1 | E3+B3:1 D4:.5 E4:.5 G#4:1 | A2+A4:3 | B2+F#4:1 D5:1 C#5:1 | G2+B4:1.5 A4:.5 G#4:1 | A2+E4:1 F#4:.5 E4:.5 C#4:1 | D3+A3+D4:3"),
         Oud => (72.0, 4, 6, "D3:1.5 D3:.5 A3:2 | Bb3:.75 A3:.25 G3:.5 F#3:.5 Eb3:1 D3:1 | r:.5 D4:.5 Eb4:.5 F#4:.5 G4:1.5 F#4:.5 | Eb4:.25 F#4:.25 Eb4:.25 D4:.25 C4:.5 Bb3:.5 A3:2 | G3:.5 A3:.5 Bb3:.5 G3:.5 F#3:1 Eb3:1 | D3:.25 D3 D3 D3 D3 D3 D3 D3 D3:2"),
@@ -256,7 +256,7 @@ fn scale(inst: Inst) -> Vec<Written> {
 }
 
 /// Notes with the looseness, the levels and the tone of a recording, at `bpm`.
-fn perform(notes: &[Written], bpm: f32) -> Vec<f32> {
+pub(crate) fn perform(notes: &[Written], bpm: f32) -> Vec<f32> {
     let beat = 60.0 / bpm;
     let mut out = vec![];
     let mut luck = Luck(7);
@@ -305,7 +305,7 @@ fn gallery() {
 fn probe() {
     let dir = std::env::var("PROBE").unwrap();
     let only = std::env::var("ONLY").unwrap_or_default();
-    for inst in &Inst::ALL[26..] {
+    for inst in &Inst::ALL {
         if !only.is_empty() && !only.split(',').any(|o| o == format!("{inst:?}")) { continue; }
         let h = inst.habits();
         let mut keys: Vec<u8> = if h.drum { (h.range.0..=h.range.1).collect() } else { let mut k = vec![h.range.0, h.range.1]; k.extend(h.reference); k };

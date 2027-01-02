@@ -93,7 +93,7 @@ pub fn harmonics(secs: f32, count: usize, seed: u64, hz: impl Fn(f32) -> f32, le
             most = most.max(to.abs());
         }
         // What is left above is no longer heard.
-        if most < 1e-5 && n * lowest > 4_000.0 {
+        if most < 4e-5 && n * lowest > 4_000.0 {
             break;
         }
     }
@@ -132,7 +132,7 @@ pub fn ring(secs: f32, partials: &[Partial], bend: impl Fn(f32) -> f32, (held, s
         let mut from = level(0);
         for (i, chunk) in out.chunks_mut(STEP).enumerate() {
             let to = level(i + 1);
-            if from.abs().max(to.abs()) < 1e-6 && p.bloom == 0.0 {
+            if from.abs().max(to.abs()) < 1e-6 && i as f32 * TICK >= 4.0 * p.bloom {
                 break;
             }
             add(chunk, clock[i] * p.hz as f64, p.hz * speed[i], from, to);

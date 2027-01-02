@@ -291,7 +291,7 @@ impl Note {
             _ => (3_400.0, 2_900.0, 0.11),
         };
         let sweep = tone::band(&wires, 0.55, move |t| from + (to - from) * rise(t, length));
-        let sweep = tone::high(&sweep, 0.7, |_| 900.0);
+        let sweep = tone::low(&tone::high(&sweep, 0.7, |_| 900.0), 0.6, |_| 6_500.0);
         let sweep = tone::shape(sweep, move |t| match key {
             61 | 63 => 0.15 * (0.4 + 0.6 * v) * (std::f32::consts::PI * (t / length).clamp(0.0, 1.0).powf(0.75)).sin().max(0.0).powf(1.2),
             _ => (0.18 + 0.20 * v) * rise(t, 0.003) * fade(t, if key == 62 { 0.16 } else { length }),

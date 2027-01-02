@@ -118,7 +118,7 @@ impl Note {
             let dark = (-(1.0 - p.min(1.2)) * 0.35 * (n - 1.0)).exp();
             0.30 * dark * blend(n, [0.60, 0.95, 0.55, 0.36, 0.18, 0.14, 0.08, 0.05], [1.0, 0.44, 0.20, 0.09, 0.05, 0.025, 0.01, 0.005], height)
         });
-        let air = self.breath(&e, &p, (2_000.0, 0.060 + 0.045 * v), [0.045, 0.05, 0.03, 0.018]);
+        let air = self.breath(&e, &p, (1_700.0, 0.058 + 0.045 * v), [0.045, 0.05, 0.03, 0.018]);
         let lips = tone::click(self.secs, &mut self.luck, 1_500.0, 0.6, 0.06, 0.05 * v);
         sum([tone, air, lips])
     }
@@ -135,7 +135,7 @@ impl Note {
             let even = if n % 2.0 == 0.0 { 0.42 + 0.58 * rise(hz - 600.0, 1_400.0) } else { 1.0 };
             0.21 * even * n.powf(-0.25) * DUDUK.gain(hz) * (-hz / (900.0 + 1_500.0 * p * (0.5 + v))).exp()
         });
-        let air = self.breath(&e, &p, (1_300.0, 0.016 + 0.012 * v), [0.0, 0.010, 0.008, 0.0]);
+        let air = self.breath(&e, &p, (1_300.0, 0.008 + 0.007 * v), [0.0, 0.006, 0.005, 0.0]);
         sum([tone, air])
     }
 
@@ -147,7 +147,7 @@ impl Note {
         let e = Expression { drift: 4.0, sigh: -70.0, ..self.expression(scoop, 0.06, 5.6, 14.0 * long, 0.22) };
         let p = self.pressure(0.045, 0.05, 0.2, 0.14);
         let tone = self.blow(5, &e, &p, |n, _, p| 0.42 * [1.0, 0.055, 0.045, 0.010, 0.006][n as usize - 1] * if n > 1.0 { p * (0.5 + v) } else { 1.0 });
-        let air = self.breath(&e, &p, (1_700.0, 0.030 + 0.025 * v), [0.060, 0.0, 0.0, 0.0]);
+        let air = self.breath(&e, &p, (1_700.0, 0.023 + 0.020 * v), [0.045, 0.0, 0.0, 0.0]);
         let chiff = tone::click(self.secs, &mut self.luck, (self.hz * 2.4).min(3_500.0), 1.0, 0.035, 0.09 * v);
         sum([tone, air, chiff])
     }
@@ -164,7 +164,7 @@ impl Note {
             let colour = if n > 1.0 { (0.45 + 0.75 * v) * p.max(0.0) } else { 1.0 };
             0.36 * colour * blend(n, [0.85, 0.52, 0.34, 0.15, 0.09, 0.045, 0.02], [1.0, 0.20, 0.08, 0.03, 0.015, 0.007, 0.003], height)
         });
-        let air = self.breath(&e, &p, (2_600.0, 0.026 + 0.022 * v), [0.022, 0.016, 0.008, 0.0]);
+        let air = self.breath(&e, &p, (2_400.0, 0.017 + 0.016 * v), [0.015, 0.011, 0.006, 0.0]);
         let chiff = tone::click(self.secs, &mut self.luck, (self.hz * 2.1).min(4_000.0), 1.2, 0.05, 0.08 * v);
         sum([tone, air, chiff])
     }
@@ -236,7 +236,8 @@ impl Note {
         self.hz *= cents(apart);
         let soft = 190.0 + 0.9 * self.hz;
         let even = 0.17 * (self.hz / 98.0).powf(0.35) * v.powf(-0.45);
-        let tone = self.blow(ALL, &e, &p, |n, hz, p| {
+        let heard = (7_000.0 / self.hz) as usize;
+        let tone = self.blow(heard, &e, &p, |n, hz, p| {
             let edge = soft + 1_900.0 * (p * v).powi(2);
             let bell = 0.55 + 0.6 * resonance(hz, 240.0, 1.2) + 0.5 * resonance(hz, 560.0, 1.5) + 0.35 * resonance(hz, 1_300.0, 1.5);
             even * bell * n.powf(-0.15) / (1.0 + (hz / edge).powf(2.3))
