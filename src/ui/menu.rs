@@ -48,6 +48,7 @@ pub enum Item {
     Subtitles,
     Costume,
     Beanie,
+    Choker,
     Stance,
     /// Tabs of the options and controls pages.
     Tabs,
@@ -101,6 +102,7 @@ impl Item {
             Item::ReducedMotion => "ui.reduced",
             Item::Costume => "wear.look",
             Item::Beanie => "wear.hat",
+            Item::Choker => "wear.choker",
             Item::Stance => "wear.pose",
             Item::Subtitles => "ui.options.subtitles",
         }
@@ -323,7 +325,7 @@ pub fn rows(screen: Screen, ctx: &Context, w: f32, h: f32) -> Vec<Row> {
         }
         Screen::Wardrobe => {
             let x = panel.min.x + 28.;
-            let mut rows: Vec<_> = [Costume, Stance, Beanie].into_iter().enumerate().map(|(i, item)| Row {
+            let mut rows: Vec<_> = [Costume, Stance, Choker, Beanie].into_iter().enumerate().map(|(i, item)| Row {
                 item, rect: Rect::new(x, panel.center().y - 96. + i as f32 * 58., 487., ROW),
             }).collect();
             rows.push(Row { item: Back, rect: Rect::centered(vec2(x + 243., panel.max.y - 42.), 260., ROW) });

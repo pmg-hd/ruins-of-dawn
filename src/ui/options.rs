@@ -116,6 +116,7 @@ impl Ui {
             }
             Item::Costume => s.clothes.outfit=next(&crate::character::Outfit::ALL,s.clothes.outfit,step),
             Item::Beanie => s.clothes.hat=!s.clothes.hat,
+            Item::Choker => s.clothes.choker=!s.clothes.choker,
             Item::Stance => self.fitting.1=(self.fitting.1 as i32+step).rem_euclid(3) as u8,
             Item::Language => s.lang = next(&Lang::ALL, s.lang, step),
             Item::ReducedMotion => s.reduced_motion = !s.reduced_motion,
@@ -238,6 +239,7 @@ impl Ui {
                 return format!("{:02} / {:02}",i+1,styles.len());
             },
             Item::Beanie => switch(s.clothes.hat),
+            Item::Choker => switch(s.clothes.choker),
             Item::Stance => ["wear.stand","wear.run","wear.guard"][self.fitting.1 as usize],
             Item::Language => return s.lang.native_name().into(),
             Item::ReducedMotion => switch(s.reduced_motion),

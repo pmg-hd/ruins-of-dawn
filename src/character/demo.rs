@@ -2,7 +2,7 @@
 //! `KAIA_DEMO=directory cargo test --lib character::demo`. Without the variable it is a plain smoke test.
 //! `KAIA_SHOTS=face,back` picks some of the shots; `KAIA_LIGHT` is where the sun stands (degrees to her left, 180 = behind her),
 //! `shade`, `temple` or `studio`. Set `KAIA_GEAR` to include the combat attachments.
-//! `view0`, `view45`, ..., `view315` form a turnaround. `neutral` through `determined` exercise the expression sheet.
+//! `view0`, `view45`, ..., `view315` form a turnaround, and `head0` to `head315` one of her head. `neutral` through `determined` exercise the expression sheet.
 use super::Kaia;
 use crate::anim::Animator;
 use crate::{gpu::Gpu, render::{Quality, Renderer}, types::*};
@@ -19,6 +19,12 @@ const SHOTS: &[(&str, Vec3, Vec3, f32, Motion)] = &[
     ("profile", vec3(0.97, 1.56, 0.05), vec3(0.0, 1.535, 0.03), 1.0, Motion::Stand),
     ("eyes", vec3(0.0, 1.55, 0.86), vec3(0.0, 1.54, 0.3), 1.0, Motion::Stand),
     ("shoulder", vec3(0.9, 1.75, 1.0), vec3(0.05, 1.34, 0.0), 1.0, Motion::Stand),
+    ("throat", vec3(0.0, 1.50, 1.45), vec3(0.0, 1.385, 0.0), 1.0, Motion::Stand),
+    ("throat_side", vec3(0.95, 1.56, 1.07), vec3(0.0, 1.385, 0.0), 1.0, Motion::Stand),
+    ("throat_back", vec3(-0.5, 1.60, -1.40), vec3(0.0, 1.40, 0.0), 1.0, Motion::Stand),
+    ("throat_run", vec3(0.55, 1.50, 1.35), vec3(0.0, 1.38, 0.05), 1.43, Motion::Run),
+    ("throat_hang", vec3(0.75, 1.65, 1.2), vec3(0.0, 1.50, 0.0), 1.0, Motion::Play(MoveState::LedgeHang)),
+    ("throat_kick", vec3(-1.3, 1.60, 1.9), vec3(0.0, 1.30, 0.1), 0.20, Motion::Play(MoveState::AirKick)),
     ("waist", vec3(1.0, 1.1, 1.5), vec3(0.0, 0.92, 0.0), 1.0, Motion::Stand),
     ("nape", vec3(-0.35, 1.85, -1.15), vec3(0.0, 1.48, 0.0), 1.0, Motion::Stand),
     ("boots", vec3(0.7, 0.6, 1.3), vec3(0.0, 0.24, 0.0), 1.0, Motion::Stand),
@@ -156,9 +162,7 @@ fn renders_portraits() {
     let mut r = Renderer::new(&gpu, Quality::High);
     let mut kaia = Kaia::new(&gpu, &mut r);
     if let Ok(name)=std::env::var("KAIA_FIT") {
-        let hat=name=="hat";
-        let outfit=super::Outfit::ALL.into_iter().find(|x|x.key()==if hat{"winter"}else{&name}).expect("outfit key");
-        kaia.wear(&gpu,&mut r,super::Clothes{outfit,hat});
+        kaia.wear(&gpu, &mut r, super::Clothes::from_key(&name).expect("outfit key"));
     }
     let floor = ground(&gpu, &mut r, studio);
     let mut gear = std::env::var_os("KAIA_GEAR").map(|_| crate::combat::Combat::new(&gpu, &mut r));
@@ -185,7 +189,12 @@ fn renders_portraits() {
         let eye = yaw_dir(-(i as f32) * std::f32::consts::FRAC_PI_4) * 3.84 + Vec3::Y * 0.98;
         (name, eye, vec3(0.0, 0.875, 0.0), 1.0, Motion::Stand)
     }).collect();
-    let shots = SHOTS.iter().chain(&portraits).chain(&turnaround);
+    // The same views as art/kaia/head.png, from far away like a drawing.
+    let heads = ["head0", "head45", "head90", "head135", "head180", "head225", "head270", "head315"];
+    let heads: Vec<_> = heads.iter().zip(&turnaround).map(|(&name, v)| {
+        (name, v.1.with_y(1.53) * vec3(1.5, 1.0, 1.5), vec3(0.0, 1.51, 0.0), 1.0, Motion::Stand)
+    }).collect();
+    let shots = SHOTS.iter().chain(&portraits).chain(&turnaround).chain(&heads);
     for &(name, eye, target, seconds, motion) in shots.take(if out.is_some() { usize::MAX } else { 1 }) {
         if !only.is_empty() && !only.split(',').any(|o| o == name) {
             continue;
@@ -232,7 +241,7 @@ fn renders_portraits() {
         let (pos, _) = root(motion, seconds);
         let mut frame = Frame { player_pos: pos, ..Default::default() };
         light(&mut frame, floor, &sun);
-        frame.camera = Camera { eye: eye + pos, target: target + pos, fov_y: if target.y < 1.0 && target.y > 0.8 { 0.51 } else { 0.46 }, ..Default::default() };
+        frame.camera = Camera { eye: eye + pos, target: target + pos, fov_y: if name.starts_with("head") { 0.08 } else if target.y < 1.0 && target.y > 0.8 { 0.51 } else { 0.46 }, ..Default::default() };
         let backdrop = if studio {
             let yaw = eye.x.atan2(eye.z);
             frame.env.sun_dir = -(yaw_dir(yaw + 0.55) * 0.8 + Vec3::Y * 0.6);

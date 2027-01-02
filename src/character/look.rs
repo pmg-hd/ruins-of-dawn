@@ -41,6 +41,7 @@ fn look(part: &str) -> Look {
         },
         "gear" => ("gear", cloth),
         // Separate clothes. Their sheets arrive with the outfit, see `Wardrobe::change`.
+        "choker" => ("wear/choker", cloth),
         "garment" => (NOTHING, Material { double_sided: true, ..cloth }),
         _ => return Look { texture: None, map: None, material: cloth },
     };

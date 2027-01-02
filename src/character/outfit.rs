@@ -67,24 +67,42 @@ impl Outfit {
 pub struct Clothes {
     pub outfit: Outfit,
     pub hat: bool,
+    /// Goes with any outfit.
+    pub choker: bool,
 }
 
 impl Clothes {
     /// The shipped mesh, before any fitting. Not the same as the outfit she starts with.
-    pub(super) const MODEL: Self = Self { outfit: Outfit::Expedition, hat: false };
+    pub(super) const MODEL: Self = Self { outfit: Outfit::Expedition, hat: false, choker: false };
 
-    /// `winter` or `winter+hat`, for the command line.
+    /// `winter`, `winter+hat` or `dive+choker`, for the command line.
     pub fn from_key(key: &str) -> Option<Self> {
-        let (name, hat) = key.strip_suffix("+hat").map_or((key, false), |name| (name, true));
-        let outfit = Outfit::ALL.into_iter().find(|o| o.key() == name)?;
-        (!hat || outfit == Outfit::Winter).then_some(Self { outfit, hat })
+        let mut words = key.split('+');
+        let name = words.next()?;
+        let mut clothes = Self { outfit: Outfit::ALL.into_iter().find(|o| o.key() == name)?, ..Self::MODEL };
+        for word in words {
+            match word {
+                "hat" if clothes.outfit == Outfit::Winter => clothes.hat = true,
+                "choker" => clothes.choker = true,
+                _ => return None,
+            }
+        }
+        Some(clothes)
     }
 
     pub(super) fn apply(self, model: &mut Model) -> Option<()> {
-        if self.outfit == Outfit::Expedition {
-            return Some(());
-        }
         let base = model.verts.len();
+        if self.outfit != Outfit::Expedition {
+            self.dress(model, base)?;
+        }
+        if self.choker {
+            // Last, over anything: its joints go after those of the clothes.
+            Pattern(assets::load("kaia/wear/choker.fit")).apply(model, base, &vec![false; base], ("choker", super::choker::PREFIX))?;
+        }
+        Some(())
+    }
+
+    fn dress(self, model: &mut Model, base: usize) -> Option<()> {
         let mut changed = vec![false; base];
         let body = model.parts.iter().find(|p| p.material == "outfit")?;
         for &i in &model.indices[body.start as usize..(body.start + body.count) as usize] {
@@ -94,18 +112,21 @@ impl Clothes {
             }
         }
         let data = assets::load(&format!("kaia/wear/{}.fit", self.outfit.key()));
-        Pattern(data).apply(model, base, &changed)?;
+        Pattern(data).apply(model, base, &changed, CLOTH)?;
         if self.outfit == Outfit::Winter && self.hat {
             changed.fill(false);
             let hair = model.parts.iter().find(|p| p.material == "hair")?;
             for &i in &model.indices[hair.start as usize..(hair.start + hair.count) as usize] {
                 changed[i as usize] = true;
             }
-            Pattern(assets::load("kaia/wear/hat.fit")).apply(model, base, &changed)?;
+            Pattern(assets::load("kaia/wear/hat.fit")).apply(model, base, &changed, CLOTH)?;
         }
         Some(())
     }
 }
+
+/// Part of the model that a separate garment becomes, and what the names of its joints start with.
+const CLOTH: (&str, &str) = ("garment", "cloth_");
 
 struct Pattern<'a>(&'a [u8]);
 
@@ -123,7 +144,7 @@ impl Pattern<'_> {
         Some(vec3(f()?, f()?, f()?))
     }
 
-    fn apply(&mut self, m: &mut Model, base: usize, body: &[bool]) -> Option<()> {
+    fn apply(&mut self, m: &mut Model, base: usize, body: &[bool], (part, prefix): (&str, &str)) -> Option<()> {
         if self.bytes::<4>()? != *b"KAIF" {
             return None;
         }
@@ -133,15 +154,18 @@ impl Pattern<'_> {
         }
         let (edits, extra, indices, runs) =
             (self.count()?, self.count()?, self.count()?, self.count()?);
-        let bones = m.joints.iter().filter(|j| !j.name.starts_with("cloth_")).count();
+        // Patterns count her own joints and then theirs, whatever else she wears.
+        let bones = m.joints.iter().filter(|j| !j.name.starts_with(CLOTH.1)).count();
+        let others = m.joints.len() - bones;
+        let place = |j: usize| if j < bones { j } else { j + others };
         // Version 2 ends the index stream with a separate garment and may bring joints of its own.
         let joints = self.count()?;
         let garment = if version > 1 { self.count()? } else { 0 };
         if version > 1 {
-            self.strands(m)?;
+            self.strands(m, prefix, place)?;
         }
         // A hat over the parka only knows her own joints.
-        if joints != if version > 1 { m.joints.len() } else { bones }
+        if joints != if version > 1 { m.joints.len() - others } else { bones }
             || garment > indices
             || !garment.is_multiple_of(3)
             || edits > base
@@ -203,7 +227,7 @@ impl Pattern<'_> {
                 u16::from_le_bytes(self.bytes()?) as f32 / 65535.,
                 u16::from_le_bytes(self.bytes()?) as f32 / 65535.,
             ];
-            let joints = self.bytes::<4>()?.map(u16::from);
+            let joints = self.bytes::<4>()?.map(|j| place(j as usize) as u16);
             let w = self.bytes::<4>()?.map(f32::from);
             let sum = w.iter().sum::<f32>();
             if sum <= 0. || joints.iter().any(|j| *j as usize >= m.joints.len()) {
@@ -234,7 +258,7 @@ impl Pattern<'_> {
             return None;
         }
         let hardware = (indices - garment) as u32;
-        for (material, start, count) in [("outfit", start, hardware), ("garment", start + hardware, garment as u32)] {
+        for (material, start, count) in [("outfit", start, hardware), (part, start + hardware, garment as u32)] {
             if count > 0 {
                 m.parts.push(NamedPart { material: material.to_string(), start, count });
             }
@@ -251,22 +275,22 @@ impl Pattern<'_> {
     }
 
     /// Joints that only this garment has, and the springs that move them.
-    fn strands(&mut self, m: &mut Model) -> Option<()> {
+    fn strands(&mut self, m: &mut Model, prefix: &str, place: impl Fn(usize) -> usize) -> Option<()> {
         let (joints, chains) = (self.count()?, self.count()?);
         if joints + m.joints.len() > u8::MAX as usize || chains > joints {
             return None;
         }
         let own = m.joints.len();
         for i in 0..joints {
-            let parent = self.bytes::<1>()?[0] as usize;
+            let parent = place(self.bytes::<1>()?[0] as usize);
             if parent >= m.joints.len() {
                 return None;
             }
-            m.joints.push(Joint { name: format!("cloth_{i}"), parent: Some(parent), pos: self.point()? });
+            m.joints.push(Joint { name: format!("{prefix}{i}"), parent: Some(parent), pos: self.point()? });
         }
         for _ in 0..chains {
             let [count, sewn] = self.bytes::<2>()?;
-            let joints: Vec<_> = self.0.split_at_checked(count as usize)?.0.iter().map(|&j| j as usize).collect();
+            let joints: Vec<_> = self.0.split_at_checked(count as usize)?.0.iter().map(|&j| place(j as usize)).collect();
             self.0 = &self.0[count as usize..];
             if joints.is_empty() || joints.iter().any(|j| !(own..m.joints.len()).contains(j)) {
                 return None;
@@ -290,7 +314,7 @@ fn every_fit_keeps_the_explorer() {
     for outfit in Outfit::ALL {
         for hat in [false, true] {
             let mut m = original.clone();
-            Clothes { outfit, hat }
+            Clothes { outfit, hat, choker: false }
                 .apply(&mut m)
                 .expect("shipped fitting");
             if outfit == Outfit::Expedition {
@@ -343,8 +367,19 @@ fn every_fit_keeps_the_explorer() {
                 assert!(v.pos[1] >= -0.001 && v.pos[1] < 1.8);
             }
             assert!(m.indices.iter().all(|i| (*i as usize) < m.verts.len()));
-            let drawn: u32 = m.parts.iter().map(|p| p.count / 3).sum();
-            assert!(drawn < 50_000, "{outfit:?}: {drawn} triangles");
+            // The choker only adds to it.
+            let mut full = original.clone();
+            Clothes { outfit, hat, choker: true }.apply(&mut full).expect("choker over any outfit");
+            assert_eq!(bytes(&full)[..bytes(&m).len()], bytes(&m)[..]);
+            assert_eq!(full.indices[..m.indices.len()], m.indices[..]);
+            assert_eq!((full.parts.len(), full.parts.last().unwrap().material.as_str()), (m.parts.len() + 1, "choker"));
+            let own = m.joints.len()..full.joints.len();
+            assert!(own.len() == 18 && full.joints[own.clone()].iter().all(|j| j.name.starts_with("choker_")));
+            assert!(full.verts[m.verts.len()..].iter().all(|v| v.joints.iter().zip(&v.weights).all(|(&j, &w)| w == 0.0 || own.contains(&(j as usize)))));
+            for (m, most) in [(&m, 50_500), (&full, 53_000)] {
+                let drawn: u32 = m.parts.iter().map(|p| p.count / 3).sum();
+                assert!(drawn < most, "{outfit:?}: {drawn} triangles");
+            }
         }
     }
 }
@@ -370,10 +405,11 @@ fn a_damaged_or_obsolete_pattern_fails_closed() {
                 .apply(
                     &mut original.clone(),
                     original.verts.len(),
-                    &vec![true; original.verts.len()]
+                    &vec![true; original.verts.len()],
+                    CLOTH
                 )
                 .is_none()
         );
     }
-    assert!(Pattern(file).apply(&mut original.clone(), 1, &[]).is_none());
+    assert!(Pattern(file).apply(&mut original.clone(), 1, &[], CLOTH).is_none());
 }

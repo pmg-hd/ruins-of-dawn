@@ -536,7 +536,7 @@ mod tests {
         let mut s=super::Settings::default();
         s.merge_json(r#"{"sfx":0.3}"#);
         assert_eq!(s.clothes,Clothes::default());
-        s.clothes=Clothes{outfit: Outfit::Winter,hat:true};
+        s.clothes=Clothes{outfit: Outfit::Winter,hat:true,choker:true};
         let mut loaded=super::Settings::default();
         loaded.merge_json(&s.to_json());
         assert_eq!(loaded.clothes,s.clothes);

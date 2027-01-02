@@ -1,6 +1,7 @@
 //! Secondary motion of hair, cloth, hanging gear and soft parts: Verlet strands in world space, pulled towards their rest shape.
 //! They stay out of the body and the floor, and hair stays outside the cloth.
 use super::{
+    choker::Choker,
     model::{Chain, Collider, Model},
     skeleton::Skeleton,
 };
@@ -58,6 +59,7 @@ pub struct Springs {
     pub seat: Option<(Vec3, Quat)>,
     /// Phase of the ripples.
     beat: f32,
+    pub(super) choker: Option<Choker>,
 }
 
 /// Neighbouring strands sewn together, or a single loose one.
@@ -191,7 +193,17 @@ impl Springs {
             let over = |(k, studs): (usize, &Vec<_>)| surface(studs, node.pos, f32::MAX).map(|s| (k, (s.normal.dot(node.pos) - s.height).min(COVER)));
             node.cover = cloth.iter().enumerate().filter_map(over).filter(|(_, d)| *d > 0.0).collect();
         }
-        Self { sheets, colliders: model.colliders.clone(), root: None, wall: None, seat: None, beat: 0.0 }
+        Self { sheets, colliders: model.colliders.clone(), root: None, wall: None, seat: None, beat: 0.0, choker: Choker::new(model) }
+    }
+
+    #[cfg(test)]
+    pub(super) fn choker(&self) -> Option<&Choker> {
+        self.choker.as_ref()
+    }
+
+    /// The strands stay as they are, but what the choker lies on has changed.
+    pub fn dress(&mut self, model: &Model) {
+        self.choker = Choker::new(model);
     }
 
     /// The next step starts from the rest shape, at rest.
@@ -199,6 +211,9 @@ impl Springs {
         self.root = None;
         self.wall = None;
         self.beat = 0.0;
+        if let Some(choker) = &mut self.choker {
+            choker.reset();
+        }
     }
 
     /// `s` holds the solved body; the joints of every strand are written back to it. `root` is at her feet, on the floor.
@@ -224,6 +239,9 @@ impl Springs {
             }
             sheet.sew(s, &obstacles);
             obstacles.cloth.push(sheet.studs.iter().map(|p| (s.point(p.joint, p.at), s.rot(p.joint) * p.out)).collect());
+        }
+        if let Some(choker) = &mut self.choker {
+            choker.step(h, s);
         }
     }
 }

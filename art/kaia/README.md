@@ -12,7 +12,7 @@ The [nine alternate outfit sheets](outfits/README.md) cover eight outfits and th
 
 - Keep a single high, golden ponytail. A dark elastic frames the raised root. Taper the locks at different lengths down to the lower back. Leave both green irises readable beneath the fringe.
 - The fitted olive halter has slim shoulder straps, a crossed back and a dark underband. Match the cargo shorts to the top. Keep the seams, back pockets, belt pouches, buckles and laces visible in the side and rear views.
-- A silver compass hangs from a dark choker. The armband and thigh strap are on **her right**. Fingerless gloves leave the fingertips free to curl around a ledge, a weapon or a grapple.
+- A silver compass hangs from a dark choker. In the game it is an accessory: off at first, and it goes with any outfit. The armband and thigh strap are on **her right**. Fingerless gloves leave the fingertips free to curl around a ledge, a weapon or a grapple.
 - The combat kit adds the second pistol behind the belt and the launcher on her left forearm. Draw the right pistol from the thigh. Leave the left leg free. The studio sheet hides the detachable equipment.
 - In the bind pose she faces +Z, with +X on her left. Check skinning with the arms extended, then in the game’s relaxed stance. The soles should touch the floor as the foot rolls onto the toes.
 
@@ -50,7 +50,7 @@ The game embeds the files under [assets/kaia](../../assets/kaia/) and [assets/an
 
 | Asset | Shipped data |
 |---|---|
-| Dressed body, including boots | 18,399 triangles. One connected surface with openings under the choker and the two cuffs. |
+| Dressed body, including boots | 18,399 triangles. One connected surface with openings at the neck and the two cuffs. [The choker step](../../tools/kaia_choker.py) closes the neck with a skin of its own. |
 | Whole character, before detachable combat gear | 26,102 vertices, 37,807 triangles, 102 joints, up to four weights per vertex |
 | Body atlas | 2048 × 2048, indexed PNG. Alpha carries a material mask for steel, leather, cloth and skin. |
 | Animation library | 57 clips, including both contemplative idles, the three-kick combo, guard, counter, flying kick and slide |
@@ -76,6 +76,7 @@ mkdir -p target/face
 cp assets/kaia/*.png target/face
 python tools/kaia_body.py --bust 0.20 --waist 0.08 --source target/unadjusted.bin --out target/face/kaia.bin
 python tools/kaia_face.py --source target/face --out assets/kaia
+python tools/kaia_choker.py
 python tools/kaia_clothes.py
 python tools/build_anims.py
 cargo test --locked --lib -- character:: anim:: world::water::

@@ -722,51 +722,7 @@ def waist(t, m, low, high, legs):
     load = gaussian_filter(load, (1., 1.5, 0), mode=('nearest', 'wrap', 'nearest'))
     load = np.where(load < .004, 0, load)
     load /= load.sum(-1, keepdims=True)
-    t.grid(p, load, 'ffceb4', SKIN, outward=p*(1, 0, 1), width=.5)
-
-
-def throat(t, low=1379., high=1427.):
-    """Her bare neck, for looks without the choker. The neck of the head and the body of the scan end under it."""
-    from kaia_patterns import rays
-    form = t.form
-    v = form.vertices
-    head = form.parts['skin']
-    at = v['pos']*1000.
-    head = head[(at[head, 1] > 1384).all(1) & (at[head, 1] < 1470).all(1) & (abs(at[head, 0]) < 60).all(1)]
-    body = form.tri[(abs(t.pos[form.tri, 0]) < 120).all(1) & (t.pos[form.tri, 1] > 1340).all(1)]
-    ys, a = np.linspace(low, high, 15), np.linspace(0, TAU, 33)[:-1]
-    d = np.column_stack([np.sin(a), 0*a+1e-5, np.cos(a)])
-    ring = lambda p, tri, y: rays(p, tri, np.tile((0., y, -10.), (32, 1)), d, far=110.)
-    r = np.array([ring(t.pos, body, y) if y < 1386 else np.full(32, np.nan) for y in ys])
-    over = np.array([ring(at, head, y) if y > 1389 else np.full(32, np.nan) for y in ys])
-    r = np.fmax(r, over)
-    r = np.array([np.interp(ys, ys[~np.isnan(c)], c[~np.isnan(c)]) for c in r.T]).T
-    # It only gets wider on its way down, and has no groove where the choker was.
-    r = np.maximum.accumulate(r[::-1], 0)[::-1]
-    ends = r[[0, -1]].copy()
-    r = gaussian_filter(np.vstack([2*r[0]-r[4:0:-1], r, r[:0:-1][:4]]), (1.6, 1.2), mode=('nearest', 'wrap'))[4:-4]
-    r += .5
-    r[0], r[-1] = ends[0]-2, ends[1]-2
-    p = np.stack([np.sin(a)*r, np.broadcast_to(ys[:, None], r.shape), np.cos(a)*r-10], -1)
-    ids = np.unique(head)
-    load = np.zeros((len(ids), form.weights.shape[1]))
-    np.add.at(load, (np.arange(len(ids))[:, None], v['joints'][ids]), v['weights'][ids]/65535.)
-    near = (form.pos[:, 1]*1000 > 1340) & (form.pos[:, 1]*1000 < 1384)
-    load = w.borrow(p.reshape(-1, 3), np.vstack([at[ids], t.pos[near]]), np.vstack([load, form.weights[near]])).reshape(*r.shape, -1)
-    load = gaussian_filter(load, (1.2, 1.5, 0), mode=('nearest', 'wrap', 'nearest'))
-    load[load < .004] = 0
-    load /= load.sum(-1, keepdims=True)
-    # The face is a little fairer than the body. Thin bands of colour, on one smooth surface.
-    normal = k.path_normals(p, True)
-    normal *= np.sign((normal*(p*(1, 0, 1)+(0, 0, 10))).sum())
-    keep = [0, 1, 3, 5, 7, 9, 11, 13, 14]
-    p, load, normal, ys = p[keep], load[keep], normal[keep], ys[keep]
-    for i in range(len(keep)-1):
-        t.grid(p[i:i+2], load[i:i+2], k.tint('ffceb4', 'fed8c5', round(8*float(s(1384, 1422, ys[i:i+2].mean())))/8), SKIN,
-               outward=p[i:i+2]*(1, 0, 1)+(0, 0, 10), width=.5)
-        own = list(t.pieces[-1])
-        own[1] = normal[i:i+2].reshape(-1, 3)
-        t.pieces[-1] = tuple(own)
+    t.grid(p, load, k.FAIR, SKIN, outward=p*(1, 0, 1), width=.5)
 
 
 def shoulder(f, m, top, cloth, trim, neck, arm, ease=3.6):
@@ -881,9 +837,7 @@ def conceal(t, m, layers, shoes=236., bare=False, seen=None, midriff=None, cut=N
         u = abs(x)
         size = np.hypot((y-1339.5)/curve(u, (484, 18), (512, 14)), (z-13)/curve(u, (484, 25), (512, 22)))
         f = 1 + (1/np.maximum(size, 1)-1)*s(484, 500, u)*(form.arm > .5)
-        # Room for the choker.
-        g = 1 - .05*s(1362, 1376, y)*s(1416, 1404, y)*s(75, 60, u)
-        t.pos = np.column_stack([x*g, 1339.5+(y-1339.5)*f, 13+(z-13)*f - (z+14)*(1-g)])
+        t.pos = np.column_stack([x, 1339.5+(y-1339.5)*f, 13+(z-13)*f])
     t.norm = smooth_normals(t.pos, form.tri)
     t.lo, t.hi = t.pos[form.tri].min(1), t.pos[form.tri].max(1)
     shells = [(g.shell(), margin) for g, *margin in layers]

@@ -199,6 +199,7 @@ def alter(form, style):
 
 # Same response bands as outfit.png, not transparency.
 SKIN, TWILL, WAX, METAL = 255, 170, 85, 12
+FAIR = 'ffdac7'  # her skin, like the face
 INK = '222635'
 MILK = 'f7efdc'
 SAND = 'd8bc7a'
@@ -247,7 +248,7 @@ def unwrap(form, size=SIZE):
 class Dye:
     """The atlas contains seams and panels. Silhouette details are sewn below."""
     def __init__(self, attrs):
-        self.rgb = np.tile(rgb('ffceb4'), (len(attrs), 1))
+        self.rgb = np.tile(rgb(FAIR), (len(attrs), 1))
         self.material = np.full(len(attrs), SKIN, 'u1')
 
     def paint(self, where, colour, material=TWILL):
@@ -383,7 +384,7 @@ class Dye:
             seam(y < 120, y-27)
             seam(y < 120, z - 80)
             seam(y < 172, y - 160)
-        paint(arm & (u > 498), '202c42' if swim else ('ffceb4' if gym or town else '2c2b2d'),
+        paint(arm & (u > 498), '202c42' if swim else (FAIR if gym or town else '2c2b2d'),
               SKIN if gym or town else WAX)
         # Fold occlusion and a restrained diagonal weave. Don't put fibres on
         # skin or metal. Keep the albedo independent of the in-game sun.
@@ -395,7 +396,7 @@ class Dye:
         colour = self.rgb * light[:, None]
         if style == 'reef':
             # Her thighs go on above in one even tone.
-            colour += (rgb('ffceb4')-colour)*(s(590, 688, y)*s(1000, 900, y)*body)[:, None]
+            colour += (rgb(FAIR)-colour)*(s(590, 688, y)*s(1000, 900, y)*body)[:, None]
         return np.column_stack((np.round(colour).clip(0, 255), self.material)).astype('u1')
 
 
@@ -639,8 +640,7 @@ def hands(form, out):
                            base=v, uv=v['uv'])
     data, seen = unwrap(hand, 1024)
     x, y, z = data[:, :3].T
-    under = s(1400, 1422, y) * s(-30, 15, z) * s(1500, 1446, y)
-    colour = rgb('ffdac7') * (1 - under[:, None] * (.02, .09, .105))
+    colour = kaia_choker.colour(x, y, z)
     for name in ('bare', 'glove'):
         rgba = np.zeros((1024, 1024, 4), 'u1')
         rgba[seen, :3] = colour
@@ -718,12 +718,6 @@ def hidden(t, hat):
             mask = joint == f.ids['rightUpperArm']
             if t.style in ('casual', 'track', 'winter', 'rain', *SWIM):
                 mask |= np.isin(joint, [f.ids['leftLowerArm'], f.ids['rightLowerArm']])
-            if t.style in SWIM:
-                # No choker in the water.
-                mask |= (np.abs(v['pos'][tri, 0]).max(1) < .061) & (v['pos'][tri, 1].min(1) > 1.25)
-            if t.style in ('winter', 'rain'):
-                # The ski goggles and zipped collar cover the pendant.
-                mask |= np.abs(v['pos'][tri, 0]).max(1) < .061
         elif key == 'outfit' and getattr(t, 'covered', None) is not None:
             mask = t.covered
         edges = np.flatnonzero(np.diff(mask.astype(int), prepend=0, append=0))
@@ -835,7 +829,8 @@ def main():
         make(style, form, texels, hit, out)
 
 
-import kaia_vest  # noqa: E402  (it builds on the helpers above)
+import kaia_choker  # noqa: E402
+import kaia_vest  # noqa: E402  (they build on the helpers above)
 
 if __name__ == '__main__':
     main()
