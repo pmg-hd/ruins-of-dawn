@@ -21,8 +21,8 @@ CORD = dict(stiffness=14., damping=3., gravity=9.8, radius=.008, air=.7, limit=.
 
 class Sweats(pat.Legs):
     hem, rows = 158., 50
-    waist, band, room = 1020., 10, 6.
-    wide = ((690, 128), (780, 135), (880, 141))
+    waist, band, room = 1020., 10, 3.5
+    wide = ((690, 126), (728, 135), (780, 144), (880, 145))
     slim = ((158, 34), (214, 44), (300, 54), (420, 60), (571, 63), (700, 72), (880, 78))
     most = (158, 40), (200, 52), (262, 60), (300, 300)
     pinned = 166., 1008.
@@ -30,10 +30,11 @@ class Sweats(pat.Legs):
     dent = 2.5
 
     def bag(self, y):
-        return 9 + 3*s(430, 300, y) + 3*s(90, 0, abs(y-571)) - 4*s(700, 860, y)
+        # Loose over the shin, close around the thigh.
+        return 9 + 3*s(430, 300, y) + 2*s(90, 0, abs(y-571)) - 5.5*s(600, 800, y)
 
     def slack(self, y, up):
-        return 1 + up*(.10*s(380, 240, y) + .08*s(115, 20, abs(y-568)) + .04*s(760, 860, y) + .015)
+        return 1 + up*(.10*s(380, 240, y) + .08*s(115, 20, abs(y-568)) + .015)
 
 
 class Jacket(pat.Top):
@@ -188,12 +189,12 @@ def dress(f, top, cords):
 
 
 def sew(t):
-    m = pat.Mannequin(t.form, t.pos)
+    m = pat.Mannequin(t.form, t.pos, bare=True)
     top = short_top(m)
     a, wa, pa, low_a = pat.fall_legs(m, Sweats())
     under = w.skin(top.p, top.w, m.pose)
     b, wb, pb, low_b = pat.fall_top(m, Jacket(), [(top.fit.faces, under, 4.)])
-    a_, b_ = w.unskin(pa, wa, m.pose), turned_cuffs(b, w.unskin(pb, wb, m.pose))
+    a_, b_ = pat.seat(pat.level(a, w.unskin(pa, wa, m.pose)), 7., 13., 4., 8.), turned_cuffs(b, w.unskin(pb, wb, m.pose))
     hem = pat.Strands(t.form, b_, SWAY, BENDS, SWING, (1196, 1160), 'spine')
     cords = pat.Strands(t.form, a_, (.085,), (1006., 976., 944.), CORD, (1008, 1000), after=hem)
     f = Finish(t, Garment(b, b_, hem.hang(b_, wb), low_b), Garment(a, a_, wa, low_a))

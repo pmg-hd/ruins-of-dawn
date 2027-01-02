@@ -20,18 +20,22 @@ SWING = dict(stiffness=70., damping=8., gravity=9.8, radius=.035, air=.85, limit
 
 class Jeans(pat.Legs):
     hem, rows = 128., 52
-    waist, band, room = 1022., 10, 7.
-    wide = ((690, 124), (780, 131), (880, 139))
+    waist, band = 1022., 10
+    wide = ((690, 124), (728, 133), (780, 142), (880, 144))
     slim = ((128, 41), (214, 43), (300, 50), (420, 58), (571, 59), (700, 70), (880, 78))
     most = (128, 43), (214, 46), (262, 52), (300, 300)
     pinned = 100., 1010.
     ankle = None
 
+    def room(self, y):
+        # The shirt is tucked in at the top.
+        return 4 + 4*s(945, 975, y)
+
     def bag(self, y):
-        return 5 + 2*s(90, 0, abs(y-571)) - 2*s(700, 860, y)
+        return 4.5 + 2*s(90, 0, abs(y-571)) - 2*s(640, 820, y)
 
     def slack(self, y, up):
-        return 1 + up*(.05*s(330, 210, y) + .07*s(110, 20, abs(y-565)) + .03*s(760, 860, y) + .01)
+        return 1 + up*(.05*s(330, 210, y) + .07*s(110, 20, abs(y-565)) + .02*s(760, 860, y) + .01)
 
 
 class Overshirt(pat.Top):
@@ -42,7 +46,7 @@ class Overshirt(pat.Top):
     end, arm_rows, cuff = 402., 23, None
 
     def ease(self, y):
-        return curve(y, (966, 31), (1020, 25), (1075, 24), (1150, 18), (1250, 13))
+        return curve(y, (966, 24), (1020, 19), (1075, 24), (1150, 18), (1250, 13))
 
     def opening(self, y):
         return curve(y, (930, 74), (1120, 64), (1246, 66), (1322, 62), (1360, 54), (1400, 52))
@@ -61,7 +65,7 @@ def tee(m):
     """Cotton that follows her and folds over the belt."""
     ease = lambda p: 2.5 + 5*s(1125, 1055, p[..., 1])*s(1010, 1034, p[..., 1])
     arm = lambda y: curve(y, (1246, 150), (1280, 134), (1307, 116), (1330, 100), (1369, 84), (1400, 74))
-    return FittedCloth(pat.Fitted(m, 975, 1395, [
+    return FittedCloth(pat.Fitted(m, 999, 1395, [
         lambda x, y, z, a: 1302 + .0125*x**2 + 40*s(45, -5, z) - y,
         lambda x, y, z, a: arm(y)-abs(x),
         lambda x, y, z, a: 1352-y,        # the rest lies under the overshirt
@@ -131,7 +135,7 @@ def charts(f, shirt):
     seams = {
         'Leg': [col(9.2, **gold), col(22.5, stitch=(3.,))],
         'Hip': [(slash, lambda r, c, mm: c*mm[0].mean(), dict(stitch=(4., 8.), inside=lambda r, c, mm: s(3., 3.3, c)*s(9.1, 8.8, c))), col(9.2, **gold),
-                (fly, lambda r, c, mm: r*mm[1].mean(), dict(stitch=(0., 4.), groove=.3, pucker=.3)), col(0., stitch=()), row(8.4, stitch=(3., -3.)),
+                (fly, lambda r, c, mm: r*mm[1].mean(), dict(stitch=(0., 4.), groove=.3, pucker=.3)), col(0., stitch=()), col(OUTER-1., **gold, groove=.25, pucker=.3), row(8.4, stitch=(3., -3.)),
                 ((lambda r, c, mm: (r-3.2-.25*(c-11))*mm[1]), lambda r, c, mm: c*mm[0].mean(), dict(stitch=(4.,), inside=lambda r, c, mm: s(9.3, 9.6, c)))],
         'Body': [col(FRONT+UNDER/2, stitch=(4., 8.)), col(FRONT+UNDER+BACK*.55, stitch=(4.,))],
         'Front': [], 'Back': [row(4.4, stitch=(3.5, 8.))],
@@ -192,7 +196,7 @@ def dress(f, shirt):
         whole = Surf(leg.p[:, :OUTER], leg.n[:, :OUTER], leg.w[:, :OUTER]).above(hip)
         hips[name] = whole
         top = len(leg.p)-1
-        f.patch('pocket', whole, (top+5.6, top-.9), (12.3, 16.6), 1.6, 1.4, (7, 7))
+        f.patch('pocket', whole, (top+5.6, top-.9), (12.3, 16.6), 2.4, 1.4, (11, 11))
     buckle_at = belt(f, pants, 8.2, 31, 'belt', 'leftHip', 'rightHip', OUTER)
     buckle(t, *buckle_at, metal='b8a77c', dark='3d2a1d')
     for name, u in hips.items():
@@ -220,14 +224,18 @@ def button(t, p, n, load, colour):
 def sew(t):
     m = pat.Mannequin(t.form, t.pos)
     shirt = tee(m)
-    a, wa, pa, low_a = pat.fall_legs(m, Jeans())
+    bare = pat.Mannequin(t.form, t.pos, bare=True)
+    a, wa, pa, low_a = pat.fall_legs(bare, Jeans())
+    a_ = pat.seat(pat.calm(a, pat.level(a, w.unskin(pa, wa, m.pose))), 4., 11., 4., 9.)
+    pa = w.skin(a_, wa, m.pose)
     under = w.skin(shirt.p, shirt.w, m.pose)
-    b, wb, pb, low_b = pat.fall_top(m, Overshirt(), [(shirt.fit.faces, under, 4.), (a, pa, 7. + 10*s(36, 20, abs(a.p[:, 1]-1007)))])
-    a_, b_ = w.unskin(pa, wa, m.pose), w.unskin(pb, wb, m.pose)
+    b, wb, pb, low_b = pat.fall_top(m, Overshirt(), [(shirt.fit.faces, under, 4.), (a, pa, 4. + 10*s(36, 20, abs(a.p[:, 1]-1007)))])
+    b_ = w.unskin(pb, wb, m.pose)
     strands = pat.Strands(t.form, b_, SWAY, BENDS, SWING, (1050, 1018))
     f = Finish(t, Garment(b, b_, strands.hang(b_, wb), low_b), Garment(a, a_, wa, low_a))
     f.strands = strands
     conceal(t, m, [(shirt, 16.), (f.pants, 16.), (f.coat, 60.)], 150., True,
             lambda x, y, z: (y > 1296) & (abs(x) < 72) & (z > -5))
+    pat.hide_hips(t, 200, 1045)
     dress(f, shirt)
     return f

@@ -10,6 +10,7 @@ from scipy.ndimage import gaussian_filter, maximum_filter, minimum_filter
 from scipy.spatial import cKDTree
 
 import kaia_sew as w
+from kaia_body import behind
 from kaia_clothes import SIDE, TAU, curve, s, smooth_normals, unit
 
 PIT, FOLD, CROTCH = 1246., 1322., 880.
@@ -216,7 +217,7 @@ class Legs:
     """How trousers or shorts are cut. Every function takes heights."""
     hem, rows = 214., 48
     waist, band = 992., 8              # top edge, rows from the crotch to it
-    room = 9.                          # around the hips
+    room = 9.                          # around the hips, or a function of the height
     wide = ((690, 130), (780, 136), (880, 142))
     slim = ((214, 45), (262, 53), (300, 55), (420, 60), (571, 65), (700, 72), (880, 78))
 
@@ -283,7 +284,7 @@ def trousers(m, cut):
         around = np.linspace(0, np.pi, OUTER)
         for i, y in enumerate(top):
             d = np.column_stack([sign*np.sin(around), np.full(OUTER, 1e-5), np.cos(around)])
-            r = rays(m.p, m.tri, np.tile((0, y, 2.), (OUTER, 1)), d) + cut.room
+            r = rays(m.p, m.tri, np.tile((0, y, 2.), (OUTER, 1)), d) + (cut.room(y) if callable(cut.room) else cut.room)
             panel[i+1] = (0, y, 2.) + d*r[:, None]
             panel[i+1, [0, -1], 0] = 0
         if sign == 1:
@@ -503,6 +504,43 @@ def weights_of(m, sheet, p, kind):
 def steep(p, e):
     """How much each thread runs up and down."""
     return abs(p[e[:, 0], 1]-p[e[:, 1], 1]) / np.maximum(1e-6, np.linalg.norm(p[e[:, 0]]-p[e[:, 1]], axis=1))
+
+
+def seat(p, full=7., dip=14., under=14., soft=5.):
+    """Close-fitting cloth follows her behind, which the drape and the closed shape of `Mannequin` leave flat.
+
+    `p`: points of the bind pose. `full`, `dip` and `soft` as in `kaia_body.behind`: taut, thin cloth goes deep into
+    the fold, heavy cloth spans it. `under`: fills the step to the thighs, so that one runs into the other."""
+    x, y, z = p.T
+    u = abs(x)
+    below = s(-22, -62, z)*s(8, 34, u)*s(128, 92, u)*np.exp(-((y-868)/np.where(y > 868, 15, 22))**2)
+    return behind(p, full, dip, soft) - np.column_stack([0*x, 0*x, under*below])
+
+
+def level(sheet, p, inward=99.):
+    """The thighs run into the hips without a step. Points only move out, or `inward` at most, so that seams stay straight."""
+    n = w.average(sheet, smooth_normals(p, sheet.tri()), 4, .5)
+    gap = ((w.average(sheet, p, 40, .6)-p)*n).sum(1)*s(80, 30, abs(p[:, 1]-880))
+    return p + n*np.maximum(gap, -inward)[:, None]
+
+
+def calm(sheet, p):
+    """No small folds at the front of the crotch: a raised thigh turns them to the light and they shine like stains."""
+    x, y, z = p.T
+    here = s(800, 845, y)*s(930, 900, y)*s(-15, 10, z)*s(105, 70, abs(x))
+    return p + (w.average(sheet, p, 30, .6)-p)*here[:, None]
+
+
+def fall_in(p, hem, by):
+    """The back of a skirt falls straight from her behind to `hem`, in millimetres closer there, instead of standing out like a tail."""
+    x, y, z = p.T
+    return p + np.column_stack([0*x, 0*x, by*s(965, hem, y)*s(-20, -75, z)*s(165, 115, abs(x))])
+
+
+def hide_hips(t, low, high):
+    """Nothing of her body shows between these heights: close-fitting cloth lies nearer than `conceal` can tell."""
+    y = t.pos[t.form.tri, 1]
+    t.covered |= (y.min(1) > low) & (y.max(1) < high) & (t.form.arm[t.form.tri].max(1) < .3)
 
 
 def fall_legs(m, cut, steps=240):
