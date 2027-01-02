@@ -36,7 +36,7 @@ fn show(parts: &Parts, joints: &[Joint], mood: usize, f: &mut Frame) {
 fn adorned(j: &[Joint]) -> Vec<Joint> {
     let mut v = j.to_vec();
     v.resize(extra::COUNT, Joint::default());
-    v[extra::COLLAR] = j[NECK];
+    extra::COLLARS.into_iter().for_each(|k| v[k] = j[NECK]);
     v[extra::GEM] = j[CHEST].child(GEM_AT, Quat::from_rotation_x(0.12));
     v[extra::HEART] = j[CHEST].child(HEART_AT, Quat::from_rotation_x(1.5));
     (v[extra::PLATE], v[extra::PLATE + 1]) = (j[PAW], j[PAW + 1]);

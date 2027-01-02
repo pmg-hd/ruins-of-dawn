@@ -189,7 +189,7 @@ impl Handheld {
                 Dodge => self.kick([0.0, -0.035, 0.012, -0.004, 0.0, 0.006 + 0.002 * side]),
                 Slide => self.kick([0.0, -0.03, 0.014, -0.0045, 0.0, -0.0055]),
                 LedgeHang | WallClimb if air(was) => self.kick([0.0, -0.02, 0.008, -0.003, 0.0, 0.0]),
-                Melee | AirKick => self.kick([0.0, -0.006, 0.01, 0.0015, 0.0, 0.002]),
+                Melee | Haul | AirKick => self.kick([0.0, -0.006, 0.01, 0.0015, 0.0, 0.002]),
                 _ => {}
             }
             if air(was) && matches!(p.state, Ground | Land | HardLand | Dodge | Hurt | Dead) {

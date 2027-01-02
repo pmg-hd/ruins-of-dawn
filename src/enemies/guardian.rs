@@ -13,6 +13,7 @@ use super::{
     rig::{Joint, Rig, Stepper, heap, smooth},
     senses::{self, CURIOUS, HIDDEN, Senses, TOUCH},
     steer::{self, angle_diff, flat, turn_towards},
+    tear::{self, From},
     wits,
 };
 use crate::{
@@ -1079,8 +1080,10 @@ impl Guardian {
         let warrior = self.kind == SpawnKind::Warrior;
         f.hint(if warrior { "combat.hint_round_shield" } else { "combat.hint_shield" });
         if self.shield <= 0.0 {
-            self.rig.release(if warrior { pack::warrior::SHIELD } else { bodies::brute::SHIELD }, dir * 4.0 + Vec3::Y * 3.0);
+            // Shot to pieces or torn off, it ends up on the floor.
+            self.drop_shield(f, at + dir * 4.0, 0.5);
             f.burst(Burst::Explosion, at, -dir);
+            f.sfx(Sfx::PlateTear, at);
             self.stagger(f, tokens, hz, dir);
         }
         0.0
@@ -1093,14 +1096,22 @@ impl Guardian {
     pub(super) fn leaping(&self) -> Option<f32> {
         (self.kind == SpawnKind::Cub && self.mode == Mode::Strike).then(|| self.act().1)
     }
+    /// Its shield goes its own way.
+    fn drop_shield(&mut self, f: &mut Field, towards: Vec3, force: f32) {
+        let (from, piece) = match self.kind {
+            SpawnKind::Warrior => (From::Warrior((self.id / super::ID_STEP) as usize % 2), pack::warrior::SHIELD),
+            _ => (From::Brute, bodies::brute::SHIELD),
+        };
+        f.scraps.tear(&mut self.rig, from, piece, towards, force);
+    }
     /// The hook tears the shield off its arm.
     pub(super) fn disarm(&mut self, f: &mut Field, tokens: &mut Tokens, hz: &mut Hazards) {
         let to = flat(f.player - self.pos).normalize_or(yaw_dir(self.yaw));
         let at = self.rig.joint(pack::warrior::SHIELD).pos;
         self.shield = 0.0;
-        self.rig.release(pack::warrior::SHIELD, to * 7.0 + Vec3::Y * 3.5);
-        f.burst(Burst::Sparkle, at, to);
-        f.sfx(Sfx::EnemyHit, at);
+        let to_her = f.player;
+        self.drop_shield(f, to_her, 0.3);
+        tear::rupture(f, at, to, 0.15);
         self.stagger(f, tokens, hz, to);
         self.vel = to * 2.6;
     }

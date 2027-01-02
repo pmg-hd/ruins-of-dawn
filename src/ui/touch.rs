@@ -306,7 +306,7 @@ pub fn wanted(s: &Situation, crouched: bool, moving: bool) -> [Option<Want>; SLO
     }
     let hands_free = matches!(
         s.state,
-        Ground | Jump | Fall | Land | HardLand | Dodge | Melee | Hurt | Guard | Cover | Slide | AirKick
+        Ground | Jump | Fall | Land | HardLand | Dodge | Melee | Haul | Hurt | Guard | Cover | Slide | AirKick
     );
     let holding = matches!(s.state, LedgeHang | LedgeShimmy | WallClimb | PoleSwing | GrappleSwing);
     if s.prompt == Some("prompt.lower") {
@@ -652,7 +652,7 @@ pub mod tests {
         medkits: 2,
         arms: Arsenal { weapon: Weapon::Pistols, blunderbuss: false, loads: 0 },
     };
-    const STATES: [MoveState; 23] = [
+    const STATES: [MoveState; 24] = [
         Lounge,
         Slide,
         Guard,
@@ -673,6 +673,7 @@ pub mod tests {
         Push,
         Interact,
         Melee,
+        Haul,
         Hurt,
         Dead,
         Victory,
@@ -709,7 +710,7 @@ pub mod tests {
             };
             let free = matches!(
                 state,
-                Ground | Jump | Fall | Land | HardLand | Dodge | Melee | Hurt | Guard | Cover | Slide | AirKick
+                Ground | Jump | Fall | Land | HardLand | Dodge | Melee | Haul | Hurt | Guard | Cover | Slide | AirKick
             );
             let holding = matches!(state, LedgeHang | LedgeShimmy | WallClimb | PoleSwing | GrappleSwing);
             assert_eq!(on(&calm).contains(&DODGE), holding, "{state:?}");

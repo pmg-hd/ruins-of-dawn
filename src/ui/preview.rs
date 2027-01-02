@@ -636,7 +636,7 @@ fn shots() -> Vec<Shot> {
             .hud(fight)
             .prepare(|u| {
                 known(u);
-                u.hint("combat.hint_grapple");
+                u.hint("combat.hint_tear");
             })
             .pressing(ATTACK),
         phone("touch_fight_4x3")

@@ -222,6 +222,8 @@ pub enum MoveState {
     Push,
     Interact,
     Melee,
+    /// Pulls at something with the hook; `AnimInput::combo` tells which part of it.
+    Haul,
     Hurt,
     Dead,
     Victory,
@@ -290,7 +292,12 @@ pub enum Sfx { StepGrass, StepStone, Jump, Land, HardLand, LedgeGrab, Climb, Sli
     Spring, /// Clay breaks.
     Shatter, /// Planks and wicker give way.
     Splinter, /// Glass and bronze tubes in the wind.
-    Chime }
+    Chime, /// The hook finds its hold in metal.
+    HookBite, /// A loose plate claps on its rivets.
+    PlateRattle, /// It bends under a pull.
+    PlateBend, /// It comes off.
+    PlateTear, /// It hits the floor: heavy ones and small ones.
+    PlateFall, PlateClank }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)] pub enum Music { #[default] None, Title, Explore, Temple, Combat, Boss, Victory }
 #[derive(Clone, Debug)]
 pub enum Event { Sfx(Sfx, Vec3), Shake(f32), Rumble(f32, f32), Burst(Burst, Vec3, Vec3), HurtPlayer { amount: f32, from: Vec3, melee: Option<u32> },
@@ -298,7 +305,8 @@ pub enum Event { Sfx(Sfx, Vec3), Shake(f32), Rumble(f32, f32), Burst(Burst, Vec3
     /// Something worth keeping changed, or she is back at a checkpoint she knew already: saves the run without any fuss.
     Progress(u32),
     /// i18n keys, see `crate::i18n`.
-    Say(&'static str), Hint(&'static str),
+    Say(&'static str), Hint(&'static str), /// Takes back a hint that has become pointless, on screen or still waiting.
+    Unhint(&'static str),
     Pickup(Pickup), SlowMo(f32), RelicTaken,
     /// A guardian has struck without hitting her: from where, which way (zero is all around) and how far. Whatever gives way breaks.
     Swing { from: Vec3, way: Vec3, reach: f32 } }
@@ -307,7 +315,9 @@ pub enum Event { Sfx(Sfx, Vec3), Shake(f32), Rumble(f32, f32), Burst(Burst, Vec3
     Paint(u8), /// Left in the air by the swallow.
     Glint, /// Dust of fired clay.
     Shards, /// Chips of wood and straw.
-    Chips }
+    Chips, /// Bolts that fly out of a plate.
+    Rivets, /// Hot breath out of a gap.
+    Steam }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)] pub enum Pickup { Gem, Medkit, Secret, /// Loads for the blunderbuss.
     Loads, Blunderbuss }
 /// What Kaia shoots with. The twin pistols never run out.

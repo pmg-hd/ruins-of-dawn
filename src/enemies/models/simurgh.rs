@@ -1,6 +1,6 @@
 //! The Simurgh: enamelled feathers in brass sockets around a glass heart.
 use super::*;
-use crate::enemies::simurgh::{WING_PARTS, piece::*};
+use crate::enemies::simurgh::{GUARD_RING, RING_AT, WING_PARTS, piece::*};
 
 const LAPIS: Paint = Paint::new(0.15, 0.36, 0.60).clean();
 const TEAL: Paint = Paint::new(0.16, 0.56, 0.60).clean();
@@ -12,6 +12,41 @@ fn feather(long: f32, wide: f32, thick: f32) -> Solid {
     let lie = turn(-90.0, 0.0, 0.0) * turn(0.0, 90.0, 0.0);
     s.pts.iter_mut().for_each(|p| *p = lie.transform_point3(*p));
     s
+}
+
+/// Ring that a hook can bite into, standing on a plate.
+fn handle(f: &mut Forge, place: Vec3, lean: Mat4) {
+    let xf = Mat4::from_translation(place) * lean;
+    f.lit(Solid::arc(0.085, 0.030, 0.034, 12, 0.0, TAU), xf, 0.008, IVORY.clean());
+    f.lit(Solid::block(vec3(0.045, 0.035, 0.045), vec2(0.8, 0.8)), xf * at(0.0, -0.085, 0.0), 0.010, COPPER);
+}
+
+/// What is left where its plates were, in the space of the body: sockets with broken glass and down.
+pub(super) fn raw(k: &mut Kiln) -> Vec<Piece> {
+    const SOOT: Paint = Paint::new(0.14, 0.15, 0.22);
+    let breast = k.mirrored(|f, s| {
+        let xf = at(0.26 * s, -0.36, 0.72) * turn(24.0, 30.0 * s, 0.0);
+        f.lit(Solid::loft(8, &[(-0.06, 0.22, 0.30), (0.02, 0.25, 0.33), (0.05, 0.20, 0.28)]).rough(321, 0.02), xf * turn(90.0, 0.0, 0.0), 0.012, SOOT);
+        torn_rim(f, xf * at(0.0, 0.0, 0.02), vec2(0.23, 0.31), 11, 0.17, 41, |n| if n % 3 == 0 { COPPER } else { GOLD });
+        for (n, a) in [(0u32, 62.0), (1, 92.0), (2, 122.0)] {
+            let root = xf * at(-0.20 * s, 0.0, 0.055) * turn(0.0, 0.0, -a * s);
+            f.glow(Solid::block(vec3(0.020, 0.15 - 0.02 * n as f32, 0.018), vec2(0.35, 1.0)), root * at(0.0, 0.16, 0.0), 0.006);
+        }
+    });
+    let shoulder = k.mirrored(|f, s| {
+        let xf = at(0.44 * s, 0.40, 0.40) * turn(0.0, 0.0, -36.0 * s);
+        f.lit(Solid::loft(9, &[(-0.05, 0.16, 0.34), (0.03, 0.19, 0.38), (0.06, 0.15, 0.33)]).rough(331, 0.02), xf, 0.012, SOOT);
+        torn_rim(f, xf * at(0.0, 0.03, 0.0) * turn(-90.0, 0.0, 0.0), vec2(0.18, 0.36), 10, 0.17, 43, |n| if n % 3 == 1 { COPPER } else { GOLD });
+        for (z, a) in [(-0.16, 24.0), (0.04, -30.0), (0.20, 16.0)] {
+            f.glow(Solid::block(vec3(0.15, 0.018, 0.018), Vec2::ONE), xf * at(0.0, 0.065, z) * turn(0.0, a, 0.0), 0.006);
+        }
+        // Down that stands up around the wound.
+        for n in 0..5 {
+            let a = -60.0 + 30.0 * n as f32;
+            f.lit(feather(0.22, 0.05, 0.012), xf * at(-0.14 * s, 0.03, 0.06 * (n as f32 - 2.0)) * turn(34.0, a, 0.0), 0.004, IVORY);
+        }
+    });
+    vec![breast[0], breast[1], shoulder[0], shoulder[1]]
 }
 
 pub(super) fn simurgh(k: &mut Kiln) -> Vec<Piece> {
@@ -41,8 +76,21 @@ pub(super) fn simurgh(k: &mut Kiln) -> Vec<Piece> {
     let plate = k.mirrored(|f, s| {
         f.lit(Solid::loft(6, &[(-0.07, 0.24, 0.34), (0.0, 0.28, 0.40), (0.09, 0.17, 0.27)]), at(0.0, 0.0, 0.12) * turn(112.0, 0.0, 0.0), 0.02, GOLD);
         f.lit(feather(0.5, 0.15, 0.03), at(0.05 * s, -0.12, 0.28) * turn(28.0, 18.0 * s, 0.0), 0.01, IVORY);
+        handle(f, RING_AT * vec3(s, 1.0, 1.0), turn(20.0, 0.0, 0.0));
     });
     (v[PLATE], v[PLATE + 1]) = (plate[0], plate[1]);
+    // Guards over the roots of the wings: three scales of brass that lie on each other like the shoulder of a knight.
+    let guard = k.mirrored(|f, s| {
+        for n in 0..3 {
+            let u = n as f32;
+            let xf = at((0.02 + 0.13 * u) * s, 0.06 - 0.055 * u, 0.0) * turn(0.0, 0.0, -20.0 * u * s);
+            f.lit(Solid::loft(9, &[(-0.05, 0.19, 0.40 - 0.03 * u), (0.0, 0.21, 0.43 - 0.03 * u), (0.055, 0.12, 0.31 - 0.03 * u)]), xf, 0.016, if n == 1 { COPPER } else { GOLD });
+        }
+        f.lit(feather(0.74, 0.13, 0.03), at(0.05 * s, 0.13, 0.10) * turn(14.0, 10.0 * s, 0.0), 0.01, IVORY);
+        f.glow(Solid::gem(8, 0.06, 0.05, 0.03), at(0.05 * s, 0.12, 0.27) * turn(30.0, 0.0, 0.0), 0.008);
+        handle(f, GUARD_RING * vec3(s, 1.0, 1.0), Mat4::IDENTITY);
+    });
+    (v[GUARD], v[GUARD + 1]) = (guard[0], guard[1]);
     v[HEART] = k.piece(|f| {
         let face = turn(25.0, 0.0, 0.0);
         f.glow(Solid::gem(10, 0.30, 0.20, 0.12), face * turn(90.0, 0.0, 0.0), 0.02);

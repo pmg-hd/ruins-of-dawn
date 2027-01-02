@@ -118,6 +118,8 @@ pub struct Hud {
     pub objective: &'static str,
     /// Name, health 0..1 and phase, counted from 1.
     pub boss: Option<(&'static str, f32, u8)>,
+    /// The plates of that boss.
+    pub armour: Option<crate::enemies::tear::Armour>,
     /// Locked target in virtual pixels, and its health.
     pub lock: Option<(Vec2, f32)>,
     pub reticle: bool,
@@ -294,6 +296,17 @@ impl Ui {
             } else {
                 line
             });
+        }
+    }
+    /// For pictures without tutorials.
+    #[cfg(test)]
+    pub fn hush(&mut self) {
+        self.hints.clear();
+    }
+    /// She has just done what that hint is about.
+    pub fn unhint(&mut self, line: &'static str) {
+        for key in [line, dialogue::touch_hint(line)] {
+            self.hints.retract(key);
         }
     }
     /// Kaia is speaking right now (lip sync).
@@ -829,7 +842,8 @@ impl Ui {
         let top = match view.hud.boss {
             None => 44.0,
             Some(_) if p.w < 1200.0 => 236.0,
-            Some(_) => 118.0,
+            // Its plates hang below the bar.
+            Some(_) => if view.hud.armour.is_some() { 142.0 } else { 118.0 },
         };
         // Keep the tutorial between the objective and the pause/lamp buttons.
         let tired = view.hud.stamina.is_some_and(|(_, tired, _)| tired) && p.w >= 1280.0;

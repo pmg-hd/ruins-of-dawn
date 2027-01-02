@@ -45,6 +45,12 @@ pub struct Models {
     pub brute: Vec<Piece>,
     pub colossus: Vec<Piece>,
     pub simurgh: Vec<Piece>,
+    /// What is left where each chest plate of the colossus was: left, right.
+    pub gashes: Vec<Piece>,
+    /// The same for the armour of the Simurgh, in the order of `simurgh::piece::ARMOUR`.
+    pub raw: Vec<Piece>,
+    /// What is left on the arm of a brute without its shield.
+    pub strap: Piece,
     pub boulder: MeshId,
     pub bolt: MeshId,
     pub disc: MeshId,
@@ -88,6 +94,8 @@ impl Models {
         })[1];
         let (sentinel, archer, brute, colossus) = (sentinel(&mut k), archer(&mut k), brute(&mut k), colossus(&mut k));
         let simurgh = simurgh::simurgh(&mut k);
+        let (gashes, raw) = (k.mirrored(gash).to_vec(), simurgh::raw(&mut k));
+        let strap = k.piece(strap);
         let wardens = orrery::wardens(&mut k, &sentinel, &archer);
         let beetles = canopy::beetles(&mut k, &sentinel, &archer);
         let frost = snow::sentries(&mut k, &sentinel, &archer);
@@ -104,7 +112,7 @@ impl Models {
         Self {
             doubt: (0..=MARK_STEPS).map(|k| r.add_mesh(gpu, &doubt(k as f32 / MARK_STEPS as f32, plain))).collect(),
             alarm: r.add_mesh(gpu, &alarm(plain)),
-            sentinel, wardens, beetles, masks, frost, shells, castellans, glassmakers, river_masks, miners, archer, brute, colossus, simurgh, boulder, bolt,
+            sentinel, wardens, beetles, masks, frost, shells, castellans, glassmakers, river_masks, miners, archer, brute, colossus, simurgh, gashes, raw, strap, boulder, bolt,
             disc: r.add_mesh(gpu, &disc(PI, marker)),
             sector: r.add_mesh(gpu, &disc(SWEEP_HALF, marker)),
             wave: r.add_mesh(gpu, &wave_ring(wall)),
@@ -424,10 +432,60 @@ fn breastplate(f: &mut Forge, s: f32, stone: Paint) {
     let sun = at(-0.54 * s, 0.06, 0.27);
     f.lit(Solid::arc(0.36, 0.10, 0.12, 8, from, to), sun, 0.022, GOLD);
     f.lit(Solid::arc(0.17, 0.17, 0.08, 6, from, to), sun, 0.018, SLATE);
+    // The ring by which it was once lifted into place.
+    let ring = Mat4::from_translation(crate::enemies::colossus::RING_AT * vec3(s, 1.0, 1.0));
+    f.lit(Solid::arc(0.17, 0.055, 0.060, 14, 0.0, TAU), ring * turn(-14.0, 0.0, 0.0), 0.014, GOLD);
+    f.lit(Solid::block(vec3(0.085, 0.060, 0.14), vec2(0.8, 0.9)), ring * at(0.0, 0.17, -0.09), 0.018, SLATE);
+    for (x, y) in [(0.44, 0.42), (-0.30, 0.50), (0.40, -0.02), (0.20, -0.36)] {
+        f.lit(Solid::gem(7, 0.045, 0.04, 0.02), at(x * s, y, 0.17) * turn(84.0, 0.0, 0.0), 0.008, GOLD);
+    }
     for n in 0..4 {
         let a = from + (to - from) * (n as f32 + 0.5) / 4.0;
         f.lit(Solid::block(vec3(0.045, 0.10, 0.04), vec2(0.25, 0.8)), sun * Mat4::from_rotation_z(-a) * at(0.0, 0.50, 0.0), 0.012, GOLD);
     }
+}
+
+/// Tongues of torn metal around a hole that faces +Z: middle, half size, and how many.
+fn torn_rim(f: &mut Forge, xf: Mat4, half: Vec2, count: u32, size: f32, seed: u32, paint: impl Fn(u32) -> Paint) {
+    for n in 0..count {
+        let h = |k: u32| hash(seed.wrapping_mul(97) + n * 7 + k);
+        let a = (n as f32 + 0.7 * (h(0) - 0.5)) / count as f32 * TAU;
+        let long = size * (0.55 + 0.75 * h(1));
+        let wide = size * (0.34 + 0.22 * h(2));
+        let tongue = Solid::blade(&[(-0.10 * size, -wide, wide, size * 0.13), (long * 0.45, -wide * 0.75, wide * 0.55, size * 0.11), (long, -wide * 0.15 + 0.3 * size * (h(3) - 0.5), wide * 0.05 + 0.3 * size * (h(3) - 0.5), size * 0.03)]);
+        // Bent outwards, the way the plate went.
+        let place = Mat4::from_rotation_z(-a) * at(0.0, 0.0, 0.0);
+        let root = vec3(a.sin() * half.x, a.cos() * half.y, 0.0);
+        f.lit(tongue, xf * Mat4::from_translation(root) * place * turn(38.0 + 42.0 * h(4), 0.0, 0.0) * turn(0.0, 90.0, 0.0), size * 0.05, paint(n));
+    }
+}
+
+/// The chest of the colossus where a plate was torn off: a hollow with burning veins, its torn rim and the holes of the rivets.
+fn gash(f: &mut Forge, s: f32) {
+    const SOOT: Paint = Paint::new(0.17, 0.15, 0.20);
+    const RAW: Paint = Paint::new(0.99, 0.80, 0.46).clean();
+    let xf = at(0.60 * s, 0.24, 0.60) * turn(-4.0, 20.0 * s, 0.0);
+    f.lit(Solid::loft(9, &[(-0.10, 0.50, 0.46), (0.02, 0.56, 0.52), (0.05, 0.50, 0.46)]).rough(301, 0.035), xf * turn(90.0, 0.0, 0.0), 0.02, SOOT);
+    torn_rim(f, xf * at(0.0, 0.0, 0.03), vec2(0.55, 0.51), 13, 0.30, 31, |n| if n % 3 == 0 { RAW } else if n % 3 == 1 { GOLD } else { SAND });
+    // Veins that run from the heart to the rim.
+    for (n, (a, long)) in [(68.0, 0.86), (98.0, 0.74), (128.0, 0.66), (42.0, 0.62)].into_iter().enumerate() {
+        let root = xf * at(-0.46 * s, 0.0, 0.07) * turn(0.0, 0.0, -a * s);
+        let half = long * 0.5;
+        f.glow(Solid::block(vec3(0.045 - 0.006 * n as f32, half * 0.5, 0.030), vec2(0.7, 1.0)), root * at(0.0, half * 0.55, 0.0), 0.010);
+        f.glow(Solid::block(vec3(0.030, half * 0.42, 0.026), vec2(0.25, 0.8)), root * at(0.0, half * 1.05, 0.0) * turn(0.0, 0.0, (18.0 - 12.0 * n as f32) * s) * at(0.0, half * 0.34, 0.0), 0.008);
+    }
+    for (x, y) in [(0.34, 0.30), (0.40, -0.22), (0.02, 0.38), (0.06, -0.36)] {
+        f.lit(Solid::gem(6, 0.055, 0.05, 0.02), xf * at(x * s, y, 0.06) * turn(90.0, 0.0, 0.0), 0.008, DARK);
+    }
+}
+
+/// The bands that held the shield of a brute, and a corner of it.
+fn strap(f: &mut Forge) {
+    f.lit(Solid::block(vec3(0.16, 0.05, 0.06), Vec2::ONE), at(0.0, 0.18, -0.06), 0.014, DARK);
+    f.lit(Solid::block(vec3(0.16, 0.05, 0.06), Vec2::ONE), at(0.0, -0.14, -0.06), 0.014, DARK);
+    f.lit(Solid::loft(5, &[(-0.05, 0.20, 0.27), (0.03, 0.22, 0.30)]).rough(311, 0.03), turn(90.0, 0.0, 0.0), 0.016, SAND.mossy(0.4));
+    torn_rim(f, at(0.0, 0.02, 0.0), vec2(0.17, 0.24), 8, 0.20, 33, |n| if n % 2 == 0 { GOLD } else { SAND });
+    f.glow(Solid::block(vec3(0.016, 0.16, 0.020), vec2(0.4, 1.0)), at(0.02, 0.0, 0.055) * turn(0.0, 0.0, 24.0), 0.006);
 }
 
 fn boulder(f: &mut Forge) {

@@ -4,7 +4,7 @@
 //!    tail, to be jumped or ducked. Parries crack the plates of its paws; those and shots at the gem on its chest bring it to its knees,
 //!    with its head in reach.
 //! 2. The flood: water breaks out of the floor along marked lines, and then it charges. Behind a pillar she makes it run into the stone;
-//!    the hook on the ring of its collar pulls it off balance while it braces itself.
+//!    the hook on the ring of its collar pulls it off balance while it braces itself, and takes a third of the collar along each time.
 //! 3. The roots: in the dark only its eyes show. Her lamp in them makes it rear up and bare its heart. Once it calls its cubs.
 //!
 //! In the end the stone lets go of what it held: a small living jaguar steps out, looks at her and walks away.
@@ -13,9 +13,10 @@ use super::{
     cat::{self, Carriage, IDOL, LIVING, Paws, piece::*},
     forge::hash,
     hazards::{Hazards, Marker, Shape},
-    models::jaguar::{GEM_AT, HEART_AT, RING_AT, extra::{COLLAR, COUNT as PIECES, GARDEN, GEM, HEART, PLATE}},
+    models::jaguar::{GEM_AT, HEART_AT, RING_AT, SIDE_RING_AT, extra::{COLLAR, COLLARS, COUNT as PIECES, GARDEN, GEM, HEART, PLATE}},
     rig::{Joint, Rig, smooth},
     steer::{self, angle_diff, flat, turn_towards},
+    tear::{self, Armour, Tug},
 };
 use crate::{types::*, world::physics::Physics};
 use std::f32::consts::{PI, TAU};
@@ -202,6 +203,8 @@ pub struct Jaguar {
     hit_done: bool,
     center: Vec3,
     radius: f32,
+    /// The hook in the ring of its collar.
+    pub(super) tug: Option<Tug>,
 }
 
 impl Jaguar {
@@ -212,7 +215,7 @@ impl Jaguar {
             id, zone, pos, yaw, mode: Mode::Dormant, t: 0.0, phase: 1, flash: 0.0, struck: part::BODY, rig: Rig::default(), jets: vec![], cracks: [0; 2], dazzled: 0.0, veil: 0.0,
             pillars: pillars.iter().map(|at| Pillar { at: *at, broken: false, rubble: Rig::default(), since: 0.0 }).collect(),
             spirit: None, calls: 0, litter: 0, called: false, seg: PHASE_HP[0], balance: 0.0, vel: Vec3::ZERO, now: Carriage { root, paws: paws.at, ..Default::default() }, paws, told: [0.0; 4],
-            clock: 0.0, turn: 1.0, pattern: 0, beat: 0, beats: 2, paw: 0, rest: 0.0, count: 0, from: pos, aim: pos, hit_done: false, center: pos, radius: 16.0,
+            clock: 0.0, turn: 1.0, pattern: 0, beat: 0, beats: 2, paw: 0, rest: 0.0, count: 0, from: pos, aim: pos, hit_done: false, center: pos, radius: 16.0, tug: None,
         };
         s.now = s.carriage(pos + yaw_dir(yaw) * 9.0);
         s.rig = Rig::new(&s.pose(), pos);
@@ -265,9 +268,19 @@ impl Jaguar {
     pub fn heart_open(&self) -> bool {
         self.mode == Mode::Reared && (REAR * 0.7..REARED).contains(&self.t)
     }
-    /// The ring of its collar, while the hook can pull at it.
+    /// The part of its collar that hangs loose now: both sides first, and the nape at last.
+    pub fn loose_part(&self) -> Option<usize> {
+        (self.mode == Mode::Brace).then(|| COLLARS.into_iter().find(|k| !self.rig.is_gone(*k))).flatten()
+    }
+    /// The ring on that part, while the hook can pull at it.
     pub fn anchor(&self) -> Option<Vec3> {
-        (self.mode == Mode::Brace && self.t > 0.12).then(|| self.rig.joint(NECK).point(RING_AT))
+        self.loose_part().filter(|_| self.t > 0.12).map(|k| self.ring(k))
+    }
+    pub fn ring(&self, part: usize) -> Vec3 {
+        self.rig.joint(part).point(ring_at(part))
+    }
+    pub fn armour(&self) -> Armour {
+        Armour::of(&self.rig, &COLLARS, self.loose_part())
     }
     /// 0..1: an attack is on its way.
     pub fn charge(&self) -> f32 {
@@ -375,6 +388,8 @@ impl Jaguar {
             _ if self.kneels() => amount * 0.7,
             _ => amount * 0.35,
         };
+        // Without its collar the stone of its neck is bare.
+        let dealt = dealt * (1.0 + 0.1 * self.armour().off() as f32);
         f.sfx(Sfx::EnemyHit, at);
         f.burst(if dealt >= amount * 0.9 { Burst::Magic } else { Burst::Impact }, at, -dir);
         (self.flash, self.struck) = (1.0, part);
@@ -419,7 +434,8 @@ impl Jaguar {
         self.flash = 1.0;
         if self.cracks[paw] == PLATE_LIFE {
             let out = Quat::from_rotation_y(self.yaw) * vec3(cat::SIDES[paw] * 2.5, 3.5, 1.5);
-            self.rig.release(PLATE + paw, out);
+            f.scraps.tear(&mut self.rig, tear::From::Jaguar, PLATE + paw, at + out, 0.1);
+            f.burst(Burst::Rivets, at, out.normalize());
             return self.kneel(f, hz, DOWN);
         }
         self.go(Mode::Reel);
@@ -427,11 +443,13 @@ impl Jaguar {
     }
     /// The hook pulls at its collar in the moment when all its weight hangs forward.
     pub fn yank(&mut self, f: &mut Field, hz: &mut Hazards) {
-        if self.anchor().is_none() {
-            return;
-        }
-        let ring = self.rig.joint(NECK).point(RING_AT);
-        f.burst(Burst::Magic, ring, Vec3::Y);
+        let Some(k) = self.anchor().and(self.loose_part()) else { return };
+        let at = self.ring(k);
+        let way = flat(f.player - self.pos).normalize_or(self.front());
+        f.scraps.tear(&mut self.rig, tear::From::Jaguar, k, f.player, 0.4);
+        tear::rupture(f, at, way, 0.6);
+        f.burst(Burst::Magic, at, Vec3::Y);
+        self.tug = None;
         f.quake(self.pos + self.front() * 1.6, 0.5);
         self.seg = (self.seg - 60.0).max(1.0);
         self.kneel(f, hz, DOWN);
@@ -547,7 +565,7 @@ impl Jaguar {
         self.rig.follow(f.dt, &pose, self.pos, self.center.y, |_| 34.0);
         // What is set into the stone does not lag behind it.
         for k in (COLLAR..PIECES).filter(|k| !self.rig.is_loose(*k)).collect::<Vec<_>>() {
-            let (parent, at) = mount(k);
+            let (parent, at) = self.mount(k);
             if !self.rig.is_loose(parent) {
                 let j = self.rig.joint(parent).child(at.pos, at.rot);
                 self.rig.place(k, j);
@@ -914,8 +932,21 @@ impl Jaguar {
         (-d.dot(dir) + (d.dot(dir).powi(2) - d.length_squared() + (self.radius - 3.2).powi(2)).max(0.0).sqrt()).max(2.0)
     }
     fn brace(&mut self, f: &mut Field) {
+        if let Some(tug) = self.tug {
+            // All four paws against the rope, and still it slides.
+            self.t -= f.dt;
+            self.vel = flat(f.player - self.pos).normalize_or_zero() * 0.9 * tug.strain;
+            self.advance(f);
+            if (self.clock * 5.0).fract() < 5.0 * f.dt {
+                f.burst(Burst::Dust, self.paws.at[(self.clock * 5.0) as usize % 4], Vec3::Y * 0.5 + self.front());
+            }
+            return;
+        }
         self.vel *= (-f.dt * 7.0).exp();
         self.advance(f);
+        if self.loose_part().is_some() && self.t < f.dt * 1.5 {
+            f.sfx(Sfx::PlateRattle, self.rig.joint(NECK).pos);
+        }
         if self.t < BRACE - BRACE_LOCK {
             self.aim = self.aim.lerp(f.player, 1.0 - (-f.dt * 7.0).exp());
         }
@@ -1125,10 +1156,25 @@ impl Jaguar {
         let mut j = cat::pose(&IDOL, &self.now);
         j.resize(PIECES, Joint::default());
         for k in COLLAR..PIECES {
-            let (parent, at) = mount(k);
+            let (parent, at) = self.mount(k);
             j[k] = j[parent].child(at.pos, at.rot);
         }
         j
+    }
+
+    /// Parent and place of what is set into the stone; a loose part of the collar hangs off it.
+    fn mount(&self, k: usize) -> (usize, Joint) {
+        let (parent, seat) = mount(k);
+        if self.loose_part() != Some(k) {
+            return (parent, seat);
+        }
+        let l = tear::loose(self.t, self.clock, self.tug.as_ref());
+        let out = (ring_at(k) * vec3(1.0, 1.0, 0.0)).normalize_or(Vec3::Y);
+        let neck = self.rig.joint(NECK);
+        let pulled = self.tug.map_or(Vec3::ZERO, |t| neck.rot.inverse() * (t.from - neck.pos).normalize_or(Vec3::Z) * 0.20 * t.strain);
+        // It opens like a shackle, around the end that still holds.
+        let hinge = Quat::from_axis_angle(out.cross(Vec3::Z), 0.35 * l.gap);
+        (parent, Joint::new(seat.pos + out * 0.26 * l.gap + Vec3::Z * 0.10 * l.gap + l.shake * 0.8 + pulled, hinge))
     }
 
     /// What its whole body is after in this moment.
@@ -1244,6 +1290,16 @@ impl Jaguar {
                 c.tail = vec3(0.6 * w, 0.2 * scrape, 0.3);
                 place[2] = at(0.42, 0.10 * scrape.max(0.0), -1.60 - 0.36 * scrape);
                 told[2] = w;
+                if let Some(tug) = &self.tug {
+                    // It sits back on its haunches, throws its head about and is dragged forward with every pull.
+                    let (s, wild) = (tug.strain, (self.clock * 11.0).sin());
+                    (c.front, c.rear, c.lean) = (0.90 - 0.18 * s, 0.74 + 0.10 * s, 0.16 - 0.40 * s);
+                    (c.neck, c.nod, c.jaw, c.heed) = (0.42 - 0.75 * s, -0.35 + 0.55 * s, 0.75, 0.4);
+                    (c.roll, c.tilt, c.bend) = (0.09 * wild * (1.0 - 0.5 * s), 0.22 * wild, 0.12 * wild);
+                    c.tail = vec3(0.5, 0.5 * wild, 0.3);
+                    place = [at(0.60, 0.0, 1.95), at(-0.60, 0.0, 1.85), at(0.52, 0.0, -0.95), at(-0.52, 0.0, -1.05)];
+                    told = [0.9; 4];
+                }
             }
             Mode::Charge => (c.neck, c.nod, c.heed) = (-0.15, 0.25, 0.3),
             Mode::Skid => {
@@ -1311,11 +1367,19 @@ impl Jaguar {
     }
 }
 
+/// The ring on that part of the collar, in the space of the neck.
+fn ring_at(part: usize) -> Vec3 {
+    match part - COLLAR {
+        2 => RING_AT,
+        k => SIDE_RING_AT * vec3(cat::SIDES[k], 1.0, 1.0),
+    }
+}
+
 /// Parent and place of what is set into the stone.
 fn mount(k: usize) -> (usize, Joint) {
     let set = |parent: usize, pos: Vec3, rot: Quat| (parent, Joint::new(pos, rot));
     match k {
-        COLLAR => set(NECK, Vec3::ZERO, Quat::IDENTITY),
+        k if (COLLAR..GEM).contains(&k) => set(NECK, Vec3::ZERO, Quat::IDENTITY),
         GEM => set(CHEST, GEM_AT, Quat::from_rotation_x(0.12)),
         HEART => set(CHEST, HEART_AT, Quat::from_rotation_x(1.5)),
         GARDEN => set(CHEST, Vec3::ZERO, Quat::IDENTITY),

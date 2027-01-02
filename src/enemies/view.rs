@@ -9,6 +9,7 @@ use super::{
     pack,
     rig::Rig,
     simurgh::{self, Simurgh},
+    tear::{From, Scrap},
 };
 use crate::{types::*, world::SpawnKind};
 
@@ -25,6 +26,10 @@ fn sprite(f: &mut Frame, sprite: Sprite, pos: Vec3, size: f32, rot: f32, color: 
 }
 fn beam(f: &mut Frame, from: Vec3, to: Vec3, width: f32, color: Vec4) {
     f.particles.push(Particle { pos: from, size: width, rot: 0.0, color, sprite: Sprite::Beam, additive: true, stretch: to - from });
+}
+/// Light that is brightest in the middle and has no edges.
+fn ray(f: &mut Frame, from: Vec3, to: Vec3, width: f32, color: Vec4) {
+    f.particles.push(Particle { pos: from, size: width, rot: 0.0, color, sprite: Sprite::Soft, additive: true, stretch: to - from });
 }
 fn mood(angry: bool) -> (usize, Vec3) {
     if angry { (1, CRIMSON) } else { (0, TURQUOISE) }
@@ -56,6 +61,9 @@ impl Enemies {
         if let Some(b) = self.jaguar.as_ref().filter(|b| b.mode != jaguar::Mode::Gone) {
             draw_jaguar(&self.models, &self.beasts, b, self.time, f);
         }
+        for s in &self.scraps.0 {
+            self.draw_scrap(s, f);
+        }
         draw_hazards(&self.models, &self.hazards, self.time, f);
         for d in &self.drops {
             draw_loot(d, self.time, f);
@@ -64,6 +72,28 @@ impl Enemies {
 }
 
 impl Enemies {
+    /// A torn plate: as it was, only that nobody wears it.
+    fn draw_scrap(&self, s: &Scrap, f: &mut Frame) {
+        let of = |v: &Vec<Piece>| v.get(s.piece).copied();
+        let part = |v: &Parts| v.get(s.piece).copied().flatten();
+        let mesh = match s.from {
+            From::Colossus => of(&self.models.colossus),
+            From::Simurgh => of(&self.models.simurgh),
+            From::Brute => of(&self.models.brute),
+            From::Jaguar => part(&self.beasts.idol),
+            From::Warrior(order) => part(&self.beasts.warriors[order]),
+        };
+        let Some(mesh) = mesh else { return };
+        f.draws.push(Draw { flash: 0.5 * (1.0 - s.age * 5.0).max(0.0), ..Draw::new(mesh[0], s.place()) });
+        if !s.resting() && s.vel.length() > 2.5 {
+            // The air behind it, from three of its corners.
+            let fast = (s.vel.length() / 9.0).min(1.0);
+            for a in [0.3f32, 2.4, 4.5] {
+                let from = s.joint.point(vec3(a.cos(), a.sin(), 0.0) * s.size() * 0.8);
+                ray(f, from + s.vel * 0.03, from - s.vel * 0.20, 0.10 + 0.16 * s.size(), vec4(1.0, 0.86, 0.58, 0.55 * fast));
+            }
+        }
+    }
     fn draw_raider(&self, g: &Guardian, f: &mut Frame) {
         self.crew.draw(g, f);
         if let Some((dir, k)) = g.cutting() {
@@ -91,8 +121,31 @@ fn draw_aim(g: &Guardian, from: Vec3, left: f32, f: &mut Frame) {
     sprite(f, Sprite::Star, from, 0.10 + 0.22 * charge, 0.0, CRIMSON.lerp(Vec3::ONE, 0.4).extend(charge));
 }
 
+/// What is behind a plate that rattles comes out around it: light all along its rim, and a glint on the ring where the hook fits.
+/// `half`: size of the plate as seen from in front; `gap` 0..1.
+fn draw_leak(f: &mut Frame, plate: super::rig::Joint, half: Vec2, gap: f32, color: Vec3, time: f32) {
+    let flicker = 0.75 + 0.25 * (time * 23.0).sin() * (time * 31.0).cos();
+    for n in 0..9 {
+        let (from, out) = super::tear::rim(plate, half, n, 9);
+        // Slow and quick ones in turns, like light through leaves.
+        let beat = (time * (3.1 + 1.7 * (n % 3) as f32) + n as f32 * 2.1).sin();
+        let long = (0.95 + 0.45 * beat) * gap * half.max_element() * 1.7;
+        ray(f, from - out * long * 0.35, from + out * long, half.max_element() * (0.20 + 0.10 * gap), color.lerp(Vec3::ONE, 0.2).extend(0.85 * gap * flicker * (0.75 + 0.25 * beat)));
+    }
+    glow(f, plate.point(Vec3::Z * -0.10), half.max_element() * 2.1, color, 0.38 * gap * flicker);
+    f.lights.push(PointLight { pos: plate.point(Vec3::Z * 0.9), color: color * 0.9 * gap * flicker, radius: 4.5 });
+}
+/// A glint that runs over the ring now and then, nothing more.
+fn draw_glint(f: &mut Frame, ring: Vec3, size: f32, time: f32) {
+    let k = ((time / 1.15).fract() * 3.2).min(1.0);
+    let shine = (k * std::f32::consts::PI).sin();
+    let at = ring + (f.camera.eye - ring).normalize_or(Vec3::Z) * 0.25;
+    sprite(f, Sprite::Star, at, size * (0.35 + 0.9 * shine), 0.4 + k * 0.9, vec4(1.0, 0.95, 0.78, 0.25 + 0.75 * shine));
+    glow(f, at, size * 0.55, vec3(1.0, 0.85, 0.55), 0.22 + 0.25 * shine);
+}
+
 fn draw_pieces(f: &mut Frame, rig: &Rig, pieces: &[Piece], mood: impl Fn(usize) -> usize, flash: f32, dissolve: f32) {
-    for (k, p) in pieces.iter().enumerate() {
+    for (k, p) in pieces.iter().enumerate().filter(|(k, _)| !rig.is_gone(*k)) {
         f.draws.push(Draw { flash, dissolve, ..Draw::new(p[mood(k)], rig.joint(k).mat()) });
     }
 }
@@ -149,6 +202,9 @@ fn draw_guardian(m: &Models, g: &Guardian, time: f32, f: &mut Frame) {
             d.tint = STALKER;
         }
     }
+    if g.kind == SpawnKind::Brute && g.rig.is_gone(bodies::brute::SHIELD) {
+        f.draws.push(Draw { dissolve, ..Draw::new(m.strap[tone], g.rig.joint(bodies::brute::SHIELD).mat()) });
+    }
     if let Some((dir, k)) = g.cutting() {
         draw_cut(m, g.pos + Vec3::Y * 1.2, g.yaw, dir, 1.95, k, f);
     }
@@ -173,9 +229,13 @@ fn draw_guardian(m: &Models, g: &Guardian, time: f32, f: &mut Frame) {
     }
 }
 
+/// The pieces that are there.
+fn shown<'a>(rig: &'a Rig, parts: &'a Parts) -> impl Iterator<Item = (usize, &'a Piece)> {
+    parts.iter().enumerate().filter_map(|(k, p)| p.as_ref().map(|p| (k, p))).filter(|(k, _)| !rig.is_gone(*k))
+}
 /// Bodies of which a kind may leave some piece out.
 fn draw_parts(f: &mut Frame, rig: &Rig, parts: &Parts, tint: Vec3, mood: impl Fn(usize) -> usize, flash: f32, dissolve: f32) {
-    for (k, p) in parts.iter().enumerate().filter_map(|(k, p)| p.as_ref().map(|p| (k, p))) {
+    for (k, p) in shown(rig, parts) {
         f.draws.push(Draw { flash, dissolve, tint: tint.extend(1.0), ..Draw::new(p[mood(k)], rig.joint(k).mat()) });
     }
 }
@@ -189,6 +249,9 @@ fn draw_pack(m: &Models, b: &Beasts, g: &Guardian, time: f32, f: &mut Frame) {
     let color = if tone == 1 { CRIMSON } else { MINT };
     let dissolve = g.dissolve();
     draw_parts(f, &g.rig, parts, Vec3::ONE, |_| tone, g.flash * 0.2, dissolve);
+    if let Some(stub) = b.stubs.get((g.id / super::ID_STEP) as usize % 2).copied().flatten().filter(|_| !cub && g.rig.is_gone(pack::warrior::SHIELD)) {
+        f.draws.push(Draw { dissolve, ..Draw::new(stub[tone], g.rig.joint(pack::warrior::SHIELD).mat()) });
+    }
     if let Some((dir, k)) = g.cutting() {
         draw_cut(m, g.pos + Vec3::Y * 1.15, g.yaw, dir, 1.85, k, f);
     }
@@ -252,10 +315,17 @@ fn draw_jaguar(m: &Models, beasts: &Beasts, b: &Jaguar, time: f32, f: &mut Frame
             _ => &[CHEST, UPPER, UPPER + 1],
         };
         draw_parts(f, &b.rig, &beasts.idol, dim, tone, 0.0, 0.0);
-        let from = f.draws.len() - beasts.idol.iter().flatten().count();
-        for (d, k) in f.draws[from..].iter_mut().zip((0..beasts.idol.len()).filter(|k| beasts.idol[*k].is_some())) {
+        let from = f.draws.len() - shown(&b.rig, &beasts.idol).count();
+        for (d, (k, _)) in f.draws[from..].iter_mut().zip(shown(&b.rig, &beasts.idol)) {
             // In the dark even a little white would look like grey paint.
             d.flash = b.flash * (1.0 - 1.2 * b.gloom()).max(0.0) * if near.contains(&k) { 0.16 } else { 0.02 };
+        }
+    }
+    if b.mode != Act::Dying || b.t < jaguar::BLAST {
+        for (k, p) in extra::COLLARS.into_iter().zip(&beasts.scars).filter(|(k, _)| b.rig.is_gone(*k)) {
+            if let Some(p) = p {
+                f.draws.push(Draw { tint: dim.extend(1.0), ..Draw::new(p[usize::from(rage)], b.rig.joint(k).mat()) });
+            }
         }
     }
     if let Some((spirit, living)) = b.spirit.as_ref().zip(beasts.living.as_ref()) {
@@ -286,11 +356,15 @@ fn draw_jaguar(m: &Models, beasts: &Beasts, b: &Jaguar, time: f32, f: &mut Frame
         glow(f, at, 0.95 + 0.25 * k, CRIMSON, 0.34);
         sprite(f, Sprite::Ring, at, 0.8 + 0.35 * k, 0.0, CRIMSON.lerp(Vec3::ONE, 0.4).extend(0.9 - 0.5 * k));
     }
-    if let Some(a) = b.anchor() {
-        let k = (time * 1.6).fract();
-        sprite(f, Sprite::Ring, a, 0.6, 0.0, vec4(0.6, 1.0, 1.0, 1.0));
-        sprite(f, Sprite::Ring, a, 0.6 + 2.0 * (1.0 - k), 0.0, vec4(0.4, 1.0, 1.0, k));
-        sprite(f, Sprite::Star, a, 0.9, time, vec4(0.6, 1.0, 1.0, 0.9));
+    if let Some(k) = b.loose_part() {
+        let part = b.rig.joint(k);
+        let ring = b.ring(k);
+        let gap = super::rig::smooth(b.t / 0.3) * (1.0 - b.veil);
+        let out = (ring - part.point(vec3(0.0, 0.03, 0.30))).normalize_or(Vec3::Y);
+        draw_leak(f, super::rig::Joint::new(ring - out * 0.24, Quat::from_rotation_arc(Vec3::Z, out)), vec2(0.42, 0.26), gap, MINT, time);
+        if b.anchor().is_some() {
+            draw_glint(f, ring, 0.85, time);
+        }
     }
     // The paw that is about to strike.
     if b.mode == Act::Claws && charge > 0.45 && b.clawing().is_none() {
@@ -459,6 +533,14 @@ fn draw_colossus(m: &Models, b: &Colossus, time: f32, f: &mut Frame) {
     let tone = |k: usize| usize::from(weak(k) || (rage && k < CORE && k != HEART));
     let dissolve = b.dissolve();
     draw_pieces(f, &b.rig, &m.colossus, tone, b.flash * 0.22, dissolve);
+    for (k, p) in m.gashes.iter().enumerate().filter(|(k, _)| b.rig.is_gone(PLATE + k)) {
+        f.draws.push(Draw { flash: b.flash * 0.22, dissolve, ..Draw::new(p[1], b.rig.joint(SPINE).mat()) });
+        if dissolve == 0.0 && b.mode != colossus::Mode::Dying {
+            // It smoulders for the rest of the fight.
+            let at = b.rig.joint(SPINE).point(vec3(if k == 0 { 0.5 } else { -0.5 }, 0.24, 0.72));
+            glow(f, at, 0.95, vec3(1.0, 0.42, 0.24), 0.20 + 0.06 * (time * 5.0 + k as f32).sin());
+        }
+    }
     if dissolve > 0.0 {
         return;
     }
@@ -479,12 +561,11 @@ fn draw_colossus(m: &Models, b: &Colossus, time: f32, f: &mut Frame) {
     for s in [-0.2, 0.2] {
         glow(f, b.rig.joint(HEAD).point(vec3(s, 0.05, 0.6)), 0.3 + 0.25 * charge, color, 0.8);
     }
-    if let Some(a) = b.anchor() {
-        let a = a + yaw_dir(b.yaw) * 0.7;
-        let k = (time * 1.6).fract();
-        sprite(f, Sprite::Ring, a, 0.6, 0.0, vec4(0.6, 1.0, 1.0, 1.0));
-        sprite(f, Sprite::Ring, a, 0.6 + 2.0 * (1.0 - k), 0.0, vec4(0.4, 1.0, 1.0, k));
-        sprite(f, Sprite::Star, a, 0.9, time, vec4(0.6, 1.0, 1.0, 0.9));
+    if let Some(k) = b.loose_plate() {
+        draw_leak(f, b.rig.joint(k), vec2(0.72, 0.62), b.leak(), vec3(1.0, 0.50, 0.28), time);
+        if b.anchor().is_some() {
+            draw_glint(f, b.ring(k), 1.3, time);
+        }
     }
     if b.mode == colossus::Mode::Dying {
         let k = (b.t / 4.0).min(1.0);
@@ -500,6 +581,9 @@ fn draw_simurgh(m: &Models, b: &Simurgh, time: f32, f: &mut Frame) {
     let tone = |k: usize| usize::from(rage || open && k == HEART);
     let dissolve = b.dissolve();
     draw_pieces(f, &b.rig, &m.simurgh, tone, b.flash * 0.22, dissolve);
+    for (_, p) in ARMOUR.into_iter().zip(&m.raw).filter(|(k, _)| b.rig.is_gone(*k)) {
+        f.draws.push(Draw { flash: b.flash * 0.22, dissolve, ..Draw::new(p[usize::from(rage)], b.rig.joint(BODY).mat()) });
+    }
     for (at, t) in &b.strokes {
         let since = t - simurgh::STROKE_AT;
         if since >= 0.0 {
@@ -536,11 +620,14 @@ fn draw_simurgh(m: &Models, b: &Simurgh, time: f32, f: &mut Frame) {
         glow(f, breast, 0.95 + 0.25 * k, CRIMSON, 0.4);
         sprite(f, Sprite::Ring, breast, 0.8 + 0.35 * k, 0.0, CRIMSON.lerp(Vec3::ONE, 0.4).extend(0.9 - 0.5 * k));
     }
-    if let Some(a) = b.anchor() {
-        let k = (time * 1.6).fract();
-        sprite(f, Sprite::Ring, a, 0.6, 0.0, vec4(0.6, 1.0, 1.0, 1.0));
-        sprite(f, Sprite::Ring, a, 0.6 + 2.0 * (1.0 - k), 0.0, vec4(0.4, 1.0, 1.0, k));
-        sprite(f, Sprite::Star, a, 0.9, time, vec4(0.6, 1.0, 1.0, 0.9));
+    if let Some(k) = b.loose_plate() {
+        let half = if k >= GUARD { vec2(0.30, 0.42) } else { vec2(0.28, 0.38) };
+        let plate = b.rig.joint(k);
+        let face = if k >= GUARD { Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2) } else { Quat::IDENTITY };
+        draw_leak(f, super::rig::Joint::new(plate.pos, plate.rot * face), half, super::rig::smooth((b.t - 0.3) / 0.4), vec3(0.55, 0.95, 1.0), time);
+        if b.anchor().is_some() {
+            draw_glint(f, b.ring(k), 0.9, time);
+        }
     }
     if b.mode == simurgh::Mode::Gale && charge > 0.9 {
         // The air itself: long streaks from its wings.

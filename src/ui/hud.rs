@@ -8,6 +8,7 @@ use super::{
     touch::{self, Layout},
 };
 use crate::{
+    enemies::tear::Armour,
     i18n::{t, tf},
     input::Action,
     types::*,
@@ -36,6 +37,75 @@ impl<T: PartialEq> Lingering<T> {
             self.shown *= 0.3;
         }
         approach(&mut self.shown, if present { 1.0 } else { 0.0 }, rate, dt);
+    }
+}
+
+/// Armour of a boss under its health bar: one small plate for each of its own. They split and fall when she tears them off.
+#[derive(Default)]
+struct Plates {
+    now: Armour,
+    shown: f32,
+    /// Seconds since each one came off; those that were off when the fight came up do not fall again.
+    fallen: [f32; 8],
+}
+impl Plates {
+    const LONG: f32 = 1.1;
+    fn update(&mut self, h: Option<Armour>, dt: f32) {
+        self.fallen.iter_mut().for_each(|t| *t += dt);
+        if let Some(a) = h {
+            let fresh = self.shown < 0.01 || a.count != self.now.count;
+            for k in 0..8 {
+                let (off, was) = (a.torn >> k & 1 == 1, self.now.torn >> k & 1 == 1);
+                if off && (fresh || !was) {
+                    self.fallen[k] = if fresh { Self::LONG } else { 0.0 };
+                }
+            }
+            self.now = a;
+        }
+        approach(&mut self.shown, f32::from(h.is_some()), 5.0, dt);
+    }
+    fn draw(&self, p: &mut Painter, c: Vec2, time: f32) {
+        if self.shown < 0.01 {
+            return;
+        }
+        // Heater shield, as two halves with a jagged seam between them.
+        const R: f32 = 12.0;
+        const RIGHT: [Vec2; 7] = [vec2(0.10, -0.92), vec2(0.82, -0.72), vec2(0.78, 0.18), vec2(0.0, 1.05), vec2(0.16, 0.45), vec2(-0.14, 0.05), vec2(0.18, -0.42)];
+        const LEFT: [Vec2; 7] = [vec2(0.10, -0.92), vec2(0.18, -0.42), vec2(-0.14, 0.05), vec2(0.16, 0.45), vec2(0.0, 1.05), vec2(-0.78, 0.18), vec2(-0.82, -0.72)];
+        let half = |p: &mut Painter, side: &[Vec2; 7], at: Vec2, turn: f32, size: f32, color: Vec4| {
+            let spin = Vec2::from_angle(turn);
+            let points = side.map(|v| at + spin.rotate(v) * size);
+            p.fill(&points, color);
+        };
+        p.with_alpha(ease_out(self.shown), |p| {
+            for k in 0..self.now.count as usize {
+                let at = c + vec2((k as f32 - (self.now.count as f32 - 1.0) * 0.5) * 35.0, 0.0);
+                let torn = self.now.torn >> k & 1 == 1;
+                let loose = !torn && self.now.loose == Some(k as u8);
+                // The empty place stays.
+                half(p, &LEFT, at, 0.0, R + 2.6, theme::NIGHT.with_w(if torn { 0.55 } else { 0.9 }));
+                half(p, &RIGHT, at, 0.0, R + 2.6, theme::NIGHT.with_w(if torn { 0.55 } else { 0.9 }));
+                if !torn {
+                    let shake = if loose { vec2((time * 47.0).sin(), (time * 39.0).cos()) * 0.9 } else { Vec2::ZERO };
+                    let gap = if loose { 1.3 + 0.7 * (time * 9.0).sin() } else { 0.0 };
+                    if loose {
+                        p.glow(at, vec2(22.0, 22.0), theme::WARNING.with_w(0.45 + 0.2 * (time * 9.0).sin()));
+                    }
+                    half(p, &LEFT, at + shake - vec2(gap, 0.0), 0.0, R, theme::GOLD);
+                    half(p, &RIGHT, at + shake + vec2(gap, 0.0), 0.0, R, theme::GOLD_BRIGHT);
+                    continue;
+                }
+                p.polygon(&[vec2(-0.82, -0.72), vec2(0.10, -0.92), vec2(0.82, -0.72), vec2(0.78, 0.18), vec2(0.0, 1.05), vec2(-0.78, 0.18)].map(|v| at + v * (R - 1.5)), |_| theme::DANGER.with_w(0.28));
+                let t = self.fallen[k];
+                if t < Self::LONG {
+                    let fade = 1.0 - ramp(t, 0.55, Self::LONG - 0.55);
+                    let (x, y) = (26.0 * t, -34.0 * t + 120.0 * t * t);
+                    p.glow(at, vec2(40.0, 30.0) * (1.0 + t), theme::IVORY.with_w(0.8 * (1.0 - ramp(t, 0.0, 0.35))));
+                    half(p, &LEFT, at + vec2(-x, y), -3.4 * t, R, theme::GOLD.with_w(fade));
+                    half(p, &RIGHT, at + vec2(x, y * 0.92), 4.0 * t, R, theme::GOLD_BRIGHT.with_w(fade));
+                }
+            }
+        });
     }
 }
 
@@ -98,6 +168,7 @@ pub struct HudState {
     boss_lag: f32,
     boss_phase: u8,
     boss_phase_age: f32,
+    plates: Plates,
 }
 
 impl HudState {
@@ -137,6 +208,7 @@ impl HudState {
             self.objective_age = 0.0;
         }
         self.update_boss(dt, h);
+        self.plates.update(h.armour, dt);
     }
     fn update_boss(&mut self, dt: f32, h: &Hud) {
         let (name, hp, phase) = h
@@ -194,6 +266,7 @@ impl HudState {
                 value: h.prompt,
                 shown: shown(h.prompt.is_some()),
             },
+            plates: Plates { now: h.armour.unwrap_or_default(), shown: shown(h.armour.is_some()), fallen: [Plates::LONG; 8] },
             lock: shown(h.lock.is_some()),
             reticle: shown(h.reticle),
             cover: h.cover,
@@ -630,6 +703,7 @@ impl HudState {
                 );
             }
             self.draw_phases(p, c + vec2(0.0, 19.0));
+            self.plates.draw(p, c + vec2(0.0, 50.0), self.time);
         });
     }
     /// One diamond per phase; spent ones are hollow.
@@ -779,7 +853,7 @@ pub fn prompt_action(key: &str) -> Action {
         Some(Icon::Do(a)) => Some(a),
         _ if matches!(name, "climb" | "launch" | "leap" | "release_rope") => Some(Action::Jump),
         _ if name == "lower" => Some(Action::Slide),
-        _ if name.contains("yank") || name == "hook" => Some(Action::Grapple),
+        _ if matches!(name, "prompt_yank" | "prompt_collar" | "prompt_buckler" | "hook") => Some(Action::Grapple),
         _ => None,
     };
     let in_text = t(key)
@@ -901,6 +975,9 @@ mod tests {
     #[test]
     fn prompts_pick_their_control() {
         assert_eq!(prompt_action("prompt.grapple"), Action::Grapple);
+        for key in ["prompt.hook", "combat.prompt_yank", "combat.prompt_collar", "combat.prompt_buckler"] {
+            assert_eq!(prompt_action(key), Action::Grapple, "{key}");
+        }
         assert_eq!(prompt_action("prompt.climb.jump"), Action::Jump);
         assert_eq!(prompt_action("prompt.push"), Action::Interact);
         assert_eq!(prompt_action("prompt.launch"), Action::Jump);

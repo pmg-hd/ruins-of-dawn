@@ -135,7 +135,7 @@ pub(super) const TOUCH_HINTS: [(&str, &str); 13] = [
     ("combat.hint_guard", "hint.touch.guard"),
     ("combat.hint_cover", "hint.touch.cover"),
     ("combat.hint_blunderbuss", "hint.touch.blunderbuss"),
-    ("combat.hint_grapple", "hint.touch.plates"),
+    ("combat.hint_tear", "hint.touch.tear"),
 ];
 pub fn touch_hint(key: &'static str) -> &'static str {
     let own = TOUCH_HINTS.iter().find(|(k, _)| *k == key);
@@ -157,6 +157,7 @@ fn hint_controls(key: &str) -> &'static [Icon] {
         "shoot" | "boss" | "wrist" | "heart" | "cores" => &[Do(Aim), Do(Fire)],
         "focus" => &[Do(Aim), Do(Melee)],
         "heat" => &[Do(Melee)],
+        "tear" => &[Do(Grapple)],
         "blunderbuss" => &[Do(SecondWeapon)],
         name => Icon::NAMES
             .iter()
@@ -182,6 +183,13 @@ impl Hints {
             self.queue.push_front(key);
         } else {
             self.queue.push_back(key);
+        }
+    }
+    /// Forgets a hint that still waits, and lets it fade if it is on screen.
+    pub fn retract(&mut self, key: &'static str) {
+        self.queue.retain(|k| *k != key);
+        if self.line == Some(key) {
+            self.age = self.age.max(Self::lifetime(key) - HINT_FADE);
         }
     }
     pub fn clear(&mut self) {

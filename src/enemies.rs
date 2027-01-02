@@ -21,6 +21,7 @@ pub mod sculpt;
 pub mod senses;
 pub mod simurgh;
 pub mod steer;
+pub mod tear;
 pub(crate) mod vermin;
 mod wits;
 
@@ -38,6 +39,7 @@ use models::{Models, jaguar::Beasts};
 use raiders::Crew;
 use senses::Noise;
 use simurgh::Simurgh;
+use tear::{Armour, Patience, Scraps, Tug};
 
 /// At most this many guardians attack at the same time, and one more in a crowd of `CROWD`.
 pub const MAX_ATTACKERS: usize = 2;
@@ -54,6 +56,8 @@ const CALL: f32 = 12.0;
 const HELP: f32 = 26.0;
 /// Ids leave room for the weak points of each body.
 const ID_STEP: u32 = 16;
+/// The only tip about tearing plates off.
+const TIP: &str = "combat.hint_tear";
 
 /// Turns to attack. A guardian holds a token from the approach to the end of its blow.
 #[derive(Clone, Debug, Default)]
@@ -119,6 +123,15 @@ pub struct Field<'a> {
     pub ev: &'a mut Vec<Event>,
     pub near_miss: &'a mut bool,
     hints: &'a mut Vec<&'static str>,
+    /// What has been torn off and lies about.
+    pub scraps: &'a mut Scraps,
+}
+impl<'a> Field<'a> {
+    /// For tests of single parts.
+    #[cfg(test)]
+    pub(crate) fn bare(dt: f32, player: Vec3, ph: &'a Physics, arena: Option<(Vec3, f32)>, ev: &'a mut Vec<Event>, near_miss: &'a mut bool, hints: &'a mut Vec<&'static str>, scraps: &'a mut Scraps) -> Self {
+        Self { dt, player, player_vel: Vec3::ZERO, crouching: false, cover: 0.0, dug_in: 0.0, tucked: false, paths: 0, noises: &[], ph, arena, ev, near_miss, hints, scraps }
+    }
 }
 impl Field<'_> {
     pub fn hurt(&mut self, amount: f32, from: Vec3) {
@@ -207,6 +220,10 @@ pub struct Enemies {
     bare: bool,
     checkpoint: u32,
     hints: Vec<&'static str>,
+    scraps: Scraps,
+    /// The hook in something, as long as somebody pulls at it.
+    tug: Option<Tug>,
+    patience: Patience,
     player: Vec3,
     near_miss: bool,
     time: f32,
@@ -284,7 +301,7 @@ impl Enemies {
 
         let mut f = Field {
             dt, player, player_vel, crouching: self.crouching, cover: self.cover, dug_in: self.spot.1, tucked: self.tucked, paths: 1, noises: &inbox.noises, ph, arena, ev, near_miss: &mut self.near_miss,
-            hints: &mut self.hints,
+            hints: &mut self.hints, scraps: &mut self.scraps,
         };
         for zone in inbox.zones {
             if let Some(e) = self.encounters.iter_mut().find(|e| e.zone == zone && !e.active && e.cleared.is_none()) {
@@ -322,13 +339,17 @@ impl Enemies {
         pass_the_alarm(&mut self.guardians, player, dt);
         self.crew.follow(dt, &self.guardians, player, ph);
         teach(&self.guardians, self.bare, &mut f);
+        let tug = self.tug.take();
         if let Some(b) = &mut self.boss {
+            b.tug = tug;
             b.update(&mut f, &mut self.hazards);
         }
         if let Some(b) = &mut self.bird {
+            b.tug = tug;
             b.update(&mut f, &mut self.hazards, self.torch.as_ref());
         }
         if let Some(b) = &mut self.jaguar {
+            b.tug = tug;
             let litter = |g: &&mut Guardian| g.kind == SpawnKind::Cub && g.zone == b.zone && g.awake();
             b.litter = self.guardians.iter_mut().filter(litter).count();
             if matches!(b.mode, jaguar::Mode::Dying) {
@@ -348,6 +369,14 @@ impl Enemies {
         // Whoever was hit gets a moment to find her feet before the next one comes in.
         if f.ev.iter().any(|e| matches!(e, Event::HurtPlayer { .. })) {
             self.tokens.gap = self.tokens.gap.max(MERCY);
+        }
+        let mut scraps = std::mem::take(f.scraps);
+        scraps.update(&mut f);
+        *f.scraps = scraps;
+        // Nobody tells her what to do with a loose plate until she has let quite a few chances go by.
+        let chance = [self.boss.as_ref().and_then(Colossus::anchor), self.bird.as_ref().and_then(Simurgh::anchor), self.jaguar.as_ref().and_then(Jaguar::anchor)];
+        if self.patience.watch(dt, chance.iter().any(Option::is_some) && tug.is_none()) {
+            f.hint(TIP);
         }
         self.drops.retain_mut(|d| d.advance(&mut f));
         self.close_encounters();
@@ -556,10 +585,14 @@ impl Enemies {
     pub fn near_miss(&self) -> bool {
         self.near_miss
     }
-    /// Loose chest plates that the grapple can hook.
+    // ---------- Tearing off ----------
+
+    /// The grip of whatever the hook can tear off now. Nothing as soon as it is off.
     pub fn grapple_anchor(&self) -> Option<Vec3> {
-        self.boss.as_ref().and_then(Colossus::anchor).or_else(|| self.bird.as_ref().and_then(Simurgh::anchor))
-            .or_else(|| self.jaguar.as_ref().and_then(Jaguar::anchor)).or_else(|| self.buckler().and_then(Guardian::buckle))
+        self.giant_anchor().or_else(|| self.buckler().and_then(Guardian::buckle))
+    }
+    fn giant_anchor(&self) -> Option<Vec3> {
+        self.boss.as_ref().and_then(Colossus::anchor).or_else(|| self.bird.as_ref().and_then(Simurgh::anchor)).or_else(|| self.jaguar.as_ref().and_then(Jaguar::anchor))
     }
     /// The warrior whose shield the hook would take: the closest one that turns it towards her.
     fn buckler(&self) -> Option<&Guardian> {
@@ -570,21 +603,58 @@ impl Enemies {
     pub fn yank_prompt(&self) -> &'static str {
         if self.jaguar.as_ref().and_then(Jaguar::anchor).is_some() {
             "combat.prompt_collar"
-        } else if self.boss.is_some() || self.bird.is_some() {
+        } else if self.giant_anchor().is_some() {
             "combat.prompt_yank"
         } else {
             "combat.prompt_buckler"
         }
     }
-    /// Pulls the plates open; does nothing if they are not loose any more.
+    /// Pulls that it takes: what holds on a giant does not give way at once.
+    pub fn pulls(&self) -> u8 {
+        if self.giant_anchor().is_some() { 2 } else { 1 }
+    }
+    /// The hook is in it. To be said again in every step; a giant does nothing else meanwhile.
+    pub fn tug(&mut self, t: Tug) {
+        self.tug = Some(t);
+    }
+    /// The hook finds its hold.
+    pub fn bite(&mut self, ph: &Physics, ev: &mut Vec<Event>) {
+        self.at_anchor(ph, ev, |f, at, way, _| tear::bite(f, at, way));
+    }
+    /// A pull that it withstands.
+    pub fn groan(&mut self, ph: &Physics, ev: &mut Vec<Event>) {
+        let way = self.giant_anchor().map(|at| (self.player - at).normalize_or(Vec3::Z));
+        self.at_anchor(ph, ev, |f, at, way, big| tear::groan(f, at, way, if big { 1.0 } else { 0.3 }));
+        if let Some(way) = way {
+            self.boss.iter_mut().for_each(|b| b.rig.kick(way * 2.6));
+            self.bird.iter_mut().for_each(|b| b.rig.kick(way * 1.8));
+        }
+    }
+    fn at_anchor(&mut self, ph: &Physics, ev: &mut Vec<Event>, act: impl Fn(&mut Field, Vec3, Vec3, bool)) {
+        let Some(at) = self.grapple_anchor() else { return };
+        let big = self.giant_anchor().is_some();
+        let way = (self.player + Vec3::Y - at).normalize_or(Vec3::Z);
+        act(&mut self.field(ph, ev), at, way, big);
+    }
+    fn field<'a>(&'a mut self, ph: &'a Physics, ev: &'a mut Vec<Event>) -> Field<'a> {
+        Field {
+            dt: 0.0, player: self.player, player_vel: Vec3::ZERO, crouching: false, cover: 0.0, dug_in: 0.0, tucked: false, paths: 0, noises: &[], ph, arena: None, ev, near_miss: &mut self.near_miss,
+            hints: &mut self.hints, scraps: &mut self.scraps,
+        }
+    }
+    /// Off it comes. Does nothing if nothing can be torn off any more.
     pub fn yank(&mut self, ph: &Physics, ev: &mut Vec<Event>) {
-        let (player, player_vel) = (self.player, Vec3::ZERO);
-        let giant = self.boss.as_ref().and_then(Colossus::anchor).is_some() || self.bird.as_ref().and_then(Simurgh::anchor).is_some()
-            || self.jaguar.as_ref().and_then(Jaguar::anchor).is_some();
+        let giant = self.giant_anchor().is_some();
         let buckler = if giant { None } else { self.buckler().map(|g| g.id) };
+        if giant {
+            self.patience.learn();
+            ev.push(Event::Unhint(TIP));
+        }
+        self.tug = None;
+        let (player, player_vel) = (self.player, Vec3::ZERO);
         let mut f = Field {
             dt: 0.0, player, player_vel, crouching: false, cover: 0.0, dug_in: 0.0, tucked: false, paths: 0, noises: &[], ph, arena: None, ev, near_miss: &mut self.near_miss,
-            hints: &mut self.hints,
+            hints: &mut self.hints, scraps: &mut self.scraps,
         };
         self.boss.iter_mut().for_each(|b| b.yank(&mut f));
         self.bird.iter_mut().for_each(|b| b.yank(&mut f));
@@ -592,6 +662,20 @@ impl Enemies {
         if let Some(g) = self.guardians.iter_mut().find(|g| Some(g.id) == buckler) {
             g.disarm(&mut f, &mut self.tokens, &mut self.hazards);
         }
+    }
+    /// Where the plate is that came off last.
+    pub fn torn(&self) -> Option<Vec3> {
+        self.scraps.0.last().map(|s| s.joint.pos)
+    }
+    /// The plates of the boss, for its health bar.
+    pub fn armour(&self) -> Option<Armour> {
+        self.boss.as_ref().filter(|b| b.fighting()).and_then(Colossus::armour).or_else(|| self.bird.as_ref().filter(|b| b.fighting()).map(Simurgh::armour))
+            .or_else(|| self.jaguar.as_ref().filter(|b| b.fighting()).map(Jaguar::armour))
+    }
+    /// What lies about after having been torn off.
+    #[cfg(test)]
+    pub(crate) fn scraps(&self) -> &[tear::Scrap] {
+        &self.scraps.0
     }
     /// How far a body of that radius standing at `p` has to move to leave the bodies of the others.
     pub fn push_out(&self, p: Vec3, radius: f32) -> Vec3 {
@@ -625,6 +709,7 @@ impl Enemies {
         self.nest.restore(None);
         self.encounters.iter_mut().for_each(|e| e.cleared = None);
         self.hints.clear();
+        self.patience = Patience::default();
     }
 
     /// Back to a checkpoint: encounters cleared before reaching it stay cleared, the rest start over.
@@ -636,6 +721,7 @@ impl Enemies {
         }
         if checkpoint == 0 {
             self.hints.clear();
+            self.patience = Patience::default();
         }
         self.calm();
     }
@@ -643,6 +729,8 @@ impl Enemies {
         self.tokens = Tokens::default();
         self.hazards.clear();
         self.drops.clear();
+        self.scraps.clear();
+        self.tug = None;
         self.near_miss = false;
         self.respawn();
     }

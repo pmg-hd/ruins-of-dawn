@@ -17,6 +17,9 @@ use crate::{
 };
 use std::f32::consts::{FRAC_PI_2, TAU};
 
+pub mod rip;
+use rip::Rip;
+
 pub const SHOT_DAMAGE: f32 = 10.0;
 /// Seconds between shots; the hands alternate.
 pub const CADENCE: f32 = 0.145;
@@ -86,10 +89,9 @@ const STEP_IN: f32 = 3.4;
 /// Within this the step of a kick is sure to connect; the second value applies while `near` is already on, so that it does not flicker.
 const KICKABLE: [f32; 2] = [2.4, 2.7];
 
-const YANK_FLIGHT: f32 = 0.2;
-const YANK_PULL: f32 = 0.55;
-const YANK_END: f32 = 0.8;
-const YANK_RANGE: f32 = 26.0;
+/// How far the hook flies at something that can be torn off, and how close to the middle of the view that has to be.
+const RIP_RANGE: f32 = 26.0;
+const FOE_VIEW: f32 = 0.35;
 
 #[derive(Clone, Copy, Debug)]
 struct Melee {
@@ -107,12 +109,6 @@ struct Tracer {
     hand: usize,
     end: Vec3,
     t: f32,
-}
-#[derive(Clone, Copy, Debug)]
-struct Yank {
-    t: f32,
-    at: Vec3,
-    done: bool,
 }
 /// Slash that stays in the air for a moment.
 #[derive(Clone, Copy, Debug)]
@@ -189,7 +185,7 @@ pub struct Combat {
     dodge_t: f32,
     rewarded: bool,
     burst: f32,
-    yank: Option<Yank>,
+    rip: Option<Rip>,
     rope_t: f32,
     time: f32,
     hinted: u8,
@@ -212,7 +208,7 @@ impl Combat {
         self.start_burst(i, p, ev);
         self.choose(i, p, ev);
         self.kick(dt, i, p, cam, e, ph, ev);
-        self.pull_plates(dt, i, p, cam, e, ph, ev);
+        self.tear_off(dt, i, p, cam, e, ph, ev);
         self.take_aim(dt, i, p, cam, e, ph);
         self.shoot(i, p, e, ph, ev);
         p.anim.fired = self.fired;
@@ -245,13 +241,13 @@ impl Combat {
         self.rope_t = if p.rope.is_some() { self.rope_t + dt } else { 0.0 };
     }
     fn lower(&mut self) {
-        (self.aim, self.locked, self.melee, self.yank, self.prompt) = (None, None, None, None, None);
+        (self.aim, self.locked, self.melee, self.rip, self.prompt) = (None, None, None, None, None);
         (self.hold, self.near) = (0.0, false);
     }
 
     /// Stone bodies are solid: slides the player out of them without crossing walls.
     fn keep_apart(&self, p: &mut Player, e: &Enemies, ph: &Physics) {
-        let on_foot = matches!(p.state, MoveState::Ground | MoveState::Land | MoveState::Melee | MoveState::Guard | MoveState::Cover | MoveState::AirKick | MoveState::Slide | MoveState::Dodge | MoveState::Hurt | MoveState::Fall | MoveState::Jump);
+        let on_foot = matches!(p.state, MoveState::Ground | MoveState::Land | MoveState::Melee | MoveState::Haul | MoveState::Guard | MoveState::Cover | MoveState::AirKick | MoveState::Slide | MoveState::Dodge | MoveState::Hurt | MoveState::Fall | MoveState::Jump);
         let push = e.push_out(p.pos, 0.3).clamp_length_max(0.14);
         if on_foot && push.length() > 1e-3 {
             p.pos = ph.move_capsule(p.pos, 0.3, if p.crouching { crate::player::CROUCH_HEIGHT } else { crate::player::HEIGHT }, push, p.on_ground()).pos;
@@ -483,33 +479,6 @@ impl Combat {
         }
     }
 
-    // ---------- Grapple on the boss ----------
-
-    #[allow(clippy::too_many_arguments)]
-    fn pull_plates(&mut self, dt: f32, i: &Input, p: &Player, cam: &Camera, e: &mut Enemies, ph: &Physics, ev: &mut Vec<Event>) {
-        let boss = e.grapple_anchor().filter(|a| {
-            let view = (cam.target - cam.eye).normalize_or(Vec3::Z);
-            a.distance(p.pos) < YANK_RANGE && view.dot((*a - cam.eye).normalize_or(view)) > 0.35
-        });
-        let anchor = boss.or(self.hook);
-        self.prompt = anchor.filter(|_| self.yank.is_none()).map(|_| if boss.is_some() { e.yank_prompt() } else { "prompt.hook" });
-        let Some(mut y) = self.yank else {
-            if let Some(at) = anchor.filter(|_| i.grapple.pressed && p.rope.is_none()) {
-                self.yank = Some(Yank { t: 0.0, at, done: false });
-                ev.push(Event::Sfx(Sfx::Grapple, p.chest()));
-            }
-            return;
-        };
-        y.t += dt;
-        y.at = boss.unwrap_or(y.at);
-        if y.t >= YANK_PULL && !y.done {
-            y.done = true;
-            if boss.is_some() { e.yank(ph, ev) } else { self.tugged = Some(y.at) }
-            ev.push(Event::Rumble(0.9, 0.3));
-        }
-        self.yank = (y.t < YANK_END && p.state != MoveState::Hurt).then_some(y);
-    }
-
     // ---------- Aim ----------
 
     fn in_sight(&self, e: &Enemies) -> Vec<Target> {
@@ -519,8 +488,8 @@ impl Combat {
     }
 
     fn take_aim(&mut self, dt: f32, i: &Input, p: &Player, cam: &Camera, e: &Enemies, ph: &Physics) {
-        if let Some(y) = self.yank {
-            self.aim = Some(y.at);
+        if let Some(r) = self.rip.filter(Rip::busy) {
+            self.aim = r.aim();
             return;
         }
         if !can_shoot(p.state) {
@@ -713,7 +682,7 @@ impl Combat {
 
     fn shoot(&mut self, i: &Input, p: &mut Player, e: &Enemies, ph: &Physics, ev: &mut Vec<Event>) {
         self.pulled = p.state == MoveState::Cover && self.aim.is_some() && (self.pulled || i.fire.pressed);
-        let Some(aim) = self.aim.filter(|_| (i.fire.held || self.pulled) && self.yank.is_none()) else { return };
+        let Some(aim) = self.aim.filter(|_| (i.fire.held || self.pulled) && !self.hauling()) else { return };
         if self.next_shot > 0.0 || self.overheated || !can_shoot(p.state) || !p.clear_to_fire() {
             return;
         }
@@ -876,13 +845,17 @@ impl Combat {
         }
     }
 
+    /// The rope is in her hands, or on its way.
+    fn hauling(&self) -> bool {
+        self.rip.is_some_and(|r| r.busy())
+    }
     fn drawn(&self) -> bool {
         self.armed
     }
 
     fn pistol(&self, k: &Kaia, p: &Player, h: usize) -> Mat4 {
         let side = if h == 0 { 1.0 } else { -1.0 };
-        if !self.drawn() || self.long(p) || (self.yank.is_some() && h == 0) {
+        if !self.drawn() || self.long(p) || (self.hauling() && (h == 0 || p.state == MoveState::Haul)) {
             // The left pistol sits diagonally behind the belt. The right
             // follows the slope of the case on the outside of the thigh.
             let mount = if h == 0 {
@@ -936,7 +909,7 @@ impl Combat {
 
     /// In both hands, or across her back.
     fn blunderbuss(&self, k: &Kaia, p: &Player) -> Mat4 {
-        if !self.drawn() || !self.long(p) || self.yank.is_some() {
+        if !self.drawn() || !self.long(p) || self.hauling() {
             return bone(k, "upperChest", p, vec3(0.0, 1.2, 0.0)) * at(0.10, -0.12, -0.155) * turn(0.0, 0.0, 38.0) * turn(-90.0, 0.0, 0.0) * turn(0.0, 0.0, 90.0);
         }
         let hand = bone(k, "rightHand", p, vec3(-0.12, 1.25, 0.35));
@@ -996,21 +969,28 @@ impl Combat {
         let base = arm * at(0.13, 0.031, 0.0) * turn(0.0, 90.0, 0.0);
         f.draws.push(Draw::new(self.armory.launcher, base));
         let muzzle = base.transform_point3(vec3(0.0, 0.02, 0.09));
-        let (end, t) = match (p.rope, self.yank) {
-            (Some(at), _) => (at, self.rope_t),
-            (None, Some(y)) => (y.at, y.t),
+        let (end, t, flight, slack) = match (p.rope, self.rip) {
+            (Some(at), _) => (at, self.rope_t, (self.rope_t / 0.2).min(1.0), 0.12 * (-self.rope_t * 2.0).exp() + 0.012),
+            (None, Some(r)) => { let (out, slack) = r.rope(); (r.at(), r.age(), out, slack) }
             _ => {
                 f.draws.push(Draw::new(self.armory.hook, base * at(0.0, 0.02, 0.09)));
                 return;
             }
         };
-        let flight = (t / YANK_FLIGHT).min(1.0);
-        let tip = muzzle.lerp(end, flight);
-        let start = p.anim.hands.filter(|_| p.rope.is_some()).map_or(muzzle, |h| h[1]);
-        let slack = if self.yank.is_some() { 0.25 * (1.0 - smooth((t - YANK_FLIGHT) / 0.25)) } else { 0.12 * (-t * 2.0).exp() + 0.012 };
-        self.draw_rope(start, tip, slack, t, f);
-        if start != muzzle {
-            self.draw_rope(muzzle, start, 0.05, t, f);
+        // While she hauls, it runs over the left palm and the right one.
+        let palm = |name: &str, side: f32| bone(k, name, p, vec3(0.1 * side, 1.15, 0.35)).transform_point3(vec3(0.075 * side, -0.03, 0.0));
+        let held = self.rip.filter(|r| p.rope.is_none() && r.in_hands()).map(|_| [palm("leftHand", 1.0), palm("rightHand", -1.0)]);
+        let start = p.anim.hands.filter(|_| p.rope.is_some()).map_or(held.map_or(muzzle, |h| h[1]), |h| h[1]);
+        let tip = start.lerp(end, flight);
+        // Pulled taut it hums, and the strain shows in it.
+        let strain = self.rip.filter(|_| p.rope.is_none()).map(|r| r.strain());
+        let hum = (self.time * 90.0).sin() * 0.012 * strain.unwrap_or(0.0);
+        self.draw_rope(start, tip, slack + hum, t, if strain.is_some() { 1.7 } else { 1.0 }, f);
+        if let Some([left, right]) = held {
+            self.draw_rope(muzzle, left, 0.10, t, 1.0, f);
+            self.draw_rope(left, right, 0.04, t, 1.0, f);
+        } else if start != muzzle {
+            self.draw_rope(muzzle, start, 0.05, t, 1.0, f);
         }
         let dir = (tip - start).normalize_or(Vec3::Y);
         f.draws.push(Draw::new(self.armory.hook, Mat4::from_rotation_translation(Quat::from_rotation_arc(Vec3::Z, dir), tip)));
@@ -1018,7 +998,7 @@ impl Combat {
     }
 
     /// Rope with some sag and a ripple that dies out after the throw.
-    fn draw_rope(&self, a: Vec3, b: Vec3, slack: f32, t: f32, f: &mut Frame) {
+    fn draw_rope(&self, a: Vec3, b: Vec3, slack: f32, t: f32, thick: f32, f: &mut Frame) {
         let len = a.distance(b);
         if len < 0.02 {
             return;
@@ -1034,7 +1014,7 @@ impl Combat {
         for k in 0..n {
             let (p, q) = (point(k), point(k + 1));
             let d = q - p;
-            let xf = Mat4::from_scale_rotation_translation(vec3(1.0, 1.0, d.length()), Quat::from_rotation_arc(Vec3::Z, d.normalize_or(Vec3::Z)), p);
+            let xf = Mat4::from_scale_rotation_translation(vec3(thick, thick, d.length()), Quat::from_rotation_arc(Vec3::Z, d.normalize_or(Vec3::Z)), p);
             f.draws.push(Draw::new(self.armory.cord, xf));
         }
     }
@@ -1597,6 +1577,99 @@ mod tests {
         assert!((r.c.focus - PERFECT_FOCUS).abs() < 1e-3);
     }
 
+    /// The colossus on its knees with loose plates, seven metres in front of her, and the hook offered.
+    fn offered() -> Range {
+        let mut r = Range::new(&[(SpawnKind::Colossus, 0.0, 7.0)]);
+        for _ in 0..(5.0 / STEP) as u32 {
+            r.e.simulate(STEP, Vec3::ZERO, Some((Vec3::ZERO, 20.0)), &r.ph, &mut vec![]);
+        }
+        kneel(&mut r);
+        assert!((0..200).any(|_| {
+            r.spar(&Input::default());
+            r.c.prompt == Some("combat.prompt_yank")
+        }));
+        r
+    }
+    fn kneel(r: &mut Range) {
+        use crate::enemies::colossus::Mode;
+        let b = r.e.boss.as_mut().unwrap();
+        (b.phase, b.mode, b.t) = (3, Mode::Overload, 0.0);
+        r.p.pos = flat(b.pos) - Vec3::Z * 7.0;
+        (r.cam.eye, r.cam.target) = (r.p.pos + vec3(0.0, 1.8, -3.5), flat(b.pos) + Vec3::Y * 2.0);
+        r.p.hp = 1.0;
+    }
+    fn torn(r: &Range) -> u32 {
+        r.e.armour().map_or(0, |a| a.off())
+    }
+
+    #[test]
+    fn one_press_tears_a_plate_off_and_who_heaves_along_is_through_sooner() {
+        let tear = |again: bool, hold: bool| {
+            let mut r = offered();
+            r.spar(&Input { grapple: TAP, ..Default::default() });
+            assert!(r.p.state == MoveState::Haul && r.c.prompt.is_none(), "{:?} {:?}", r.p.state, r.c.prompt);
+            let mut log = vec![];
+            let steps = (0..240).find(|n| {
+                let grapple = if again && n % 9 == 0 { TAP } else if hold { HELD } else { Btn::default() };
+                log.extend(r.spar(&Input { grapple, ..Default::default() }));
+                if torn(&r) == 0 {
+                    assert!(r.p.state == MoveState::Haul && r.c.prompt.is_none(), "{:?}", r.p.state);
+                }
+                torn(&r) == 1
+            });
+            let count = |s: Sfx| log.iter().filter(|e| matches!(e, Event::Sfx(x, _) if *x == s)).count();
+            assert_eq!((count(Sfx::HookBite), count(Sfx::PlateBend), count(Sfx::PlateTear)), (1, 1, 1));
+            assert!(log.iter().any(|e| matches!(e, Event::SlowMo(_))));
+            steps.expect("it never gives way") as f32 * STEP
+        };
+        let (lazy, held, eager) = (tear(false, false), tear(false, true), tear(true, false));
+        assert!(eager < held && held < lazy && (0.5..1.0).contains(&eager) && lazy < 1.4, "{eager} {held} {lazy}");
+    }
+
+    #[test]
+    fn after_the_last_plate_the_hook_is_not_offered_again() {
+        let mut r = offered();
+        let mut presses = 0;
+        for _ in 0..(40.0 / STEP) as u32 {
+            r.p.hp = 1.0;
+            let grapple = if r.c.prompt.is_some() { TAP } else { Btn::default() };
+            presses += u32::from(grapple.pressed);
+            r.spar(&Input { grapple, ..Default::default() });
+            if torn(&r) == 2 && r.c.rip.is_none() {
+                assert!(r.c.prompt.is_none());
+                kneel(&mut r);
+            }
+        }
+        assert_eq!((torn(&r), presses), (2, 2));
+        assert!(r.c.rip.is_none() && r.p.state != MoveState::Haul, "{:?}", r.p.state);
+    }
+
+    #[test]
+    fn a_blow_a_dodge_or_a_jump_takes_the_rope_out_of_her_hands() {
+        for way in 0..3 {
+            let mut r = offered();
+            r.spar(&Input { grapple: TAP, ..Default::default() });
+            (0..22).for_each(|_| drop(r.spar(&Input::default())));
+            assert!(r.p.state == MoveState::Haul && r.c.focus_point().is_some());
+            let ahead = r.p.pos + Vec3::Z;
+            match way {
+                0 => r.c.receive(&mut r.p, &mut r.e, 0.1, ahead, None, &mut vec![]),
+                1 => drop(r.spar(&Input { dodge: TAP, mv: Vec2::NEG_Y, ..Default::default() })),
+                _ => drop(r.spar(&Input { jump: TAP, ..Default::default() })),
+            }
+            assert!(r.p.state != MoveState::Haul, "{way}: {:?}", r.p.state);
+            r.spar(&Input::default());
+            assert!(r.c.focus_point().is_none() && torn(&r) == 0, "{way}");
+            // And nothing keeps her from trying again.
+            kneel(&mut r);
+            assert!((0..400).any(|_| {
+                let grapple = if r.c.prompt.is_some() && r.p.state == MoveState::Ground { TAP } else { Btn::default() };
+                r.spar(&Input { grapple, ..Default::default() });
+                torn(&r) == 1
+            }), "{way}");
+        }
+    }
+
     /// Every phase falls with nothing but aim, fire and the offered grapple, in a reasonable time.
     #[test]
     fn colossus_can_be_beaten_with_player_inputs() {
@@ -1606,7 +1679,7 @@ mod tests {
         let (mut phases, mut yanks, mut blows, mut closest) = (vec![], 0, 0, f32::MAX);
         let end = (0..(240.0 / STEP) as u32).find(|_| {
             let grapple = if r.c.prompt.is_some() { TAP } else { Btn::default() };
-            yanks += (r.c.prompt.is_some() && r.c.yank.is_none()) as u32;
+            yanks += r.c.prompt.is_some() as u32;
             r.p.hp = 1.0;
             // The camera orbits to keep the boss in view, as the real one does while aiming.
             let front = flat(r.e.boss.as_ref().map_or(Vec3::Z, |b| b.pos)).normalize_or(Vec3::Z);
