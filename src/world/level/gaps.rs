@@ -754,7 +754,6 @@ fn no_two_faces_share_a_plane() {
     // The folds of a statue touch each other. Reject those before tracing
     // thousands of visibility rays. Each chunk checks every eye as before.
     let candidates = twins();
-    for (a, b, at) in &candidates { if !matches!(a.mat, Mat::Marble) { println!("TWIN {at:.2} n {:.2} {:?} {:.2?} | {:?} {:.2?}", a.n, a.mat, a.p, b.mat, b.p); } }
     let visible = |&(a, b, at): &(&Tri, &Tri, Vec3)| {
         // So do the boards, braces and hoops of a crate or a barrel.
         if a.mat == b.mat && matches!(a.mat, Mat::Marble | Mat::Kit | Mat::KitDeep | Mat::Ware) {

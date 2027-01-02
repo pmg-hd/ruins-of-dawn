@@ -240,7 +240,7 @@ fn roof(b: &mut Builder) {
         let n = rot * Y;
         let (c, run) = ((eave + peak) * 0.5, eave.distance(peak) * 0.5);
         // Boards, then battens, then tiles.
-        angled(b, Mat::Wood, c + n * 0.08, vec3(hx - 0.06, 0.06, run + 0.03), rot, vec3(0.86, 0.66, 0.47), 0.);
+        angled(b, Mat::Wood, c + n * 0.08, vec3(hx - 0.06, 0.06, run + 0.015), rot, vec3(0.86, 0.66, 0.47), 0.);
         b.hull_at(Frame3 { at: c + n * 0.13, rot }, vec3(hx - 0.03, 0.12, run + 0.04), Surface::Wood);
         angled(b, Mat::Wood, c + n * 0.17, vec3(hx, 0.05, run + 0.03), rot, BARK, 0.01);
         tiles(b, peak + n * 0.2, eave + n * 0.2 + (eave - peak).normalize() * 0.1, X, hx + 0.07, 91 + s as i32);

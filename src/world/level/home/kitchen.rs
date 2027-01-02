@@ -16,7 +16,7 @@ const TABLE: Vec3 = vec3(19.0, 0., 11.65);
 fn counter(b: &mut Builder, at: Vec3, yaw: f32, w: f32, plan: &[u8]) {
     let mut s = spot(b, at, yaw);
     let d = 0.29;
-    s.bx(Mat::Wood, vec3(0., 0.05, -0.03), vec3(w, 0.05, d - 0.04), INK * 1.4, 0.);
+    s.bx(Mat::Wood, vec3(0., 0.05, -0.03), vec3(w - 0.004, 0.05, d - 0.04), INK * 1.4, 0.);
     s.bx(Mat::Wood, vec3(0., 0.48, -0.01), vec3(w, 0.39, d - 0.02), FRONT * 0.86, 0.004);
     s.bx(Mat::Marble, vec3(0., TOP - 0.022, 0.008), vec3(w + 0.004, 0.024, d + 0.018), LIME, 0.012);
     let each = 2. * w / plan.len() as f32;

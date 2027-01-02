@@ -299,9 +299,11 @@ impl Wall<'_> {
 
     /// Strip along the free parts of the wall: height of its middle, half its height, and how far it stands out.
     pub(super) fn strip(&self, b: &mut Builder, side: f32, parts: &[(f32, f32)], mat: Mat, tone: Vec3, (y, tall, out): (f32, f32, f32)) {
+        // Strips of different heights reach differently deep into the wall, so that no two of them share a plane there.
+        let back = 0.012 + tall * 0.02;
         for (a, c) in parts {
-            let p = self.p((a + c) * 0.5, y, side * (self.half + out * 0.5 - 0.01));
-            painted(b, mat, p, self.half((c - a) * 0.5, tall, out * 0.5 + 0.01), tone, 0.011);
+            let p = self.p((a + c) * 0.5, y, side * (self.half + (out - back) * 0.5));
+            painted(b, mat, p, self.half((c - a) * 0.5, tall, (out + back) * 0.5), tone, 0.011);
         }
     }
 
@@ -314,7 +316,9 @@ impl Wall<'_> {
     /// Framed panels up to `high` metres, with skirting below and a rail on top.
     pub(super) fn panelling(&self, b: &mut Builder, side: f32, high: f32, frame: Vec3, field: Vec3) {
         let parts = self.free(high * 0.5, 0.14);
-        self.strip(b, side, &parts, Mat::Wood, field, (high * 0.5, high * 0.5 - 0.02, 0.03));
+        // The field ends a little before its frame.
+        let inner: Vec<_> = parts.iter().map(|(a, c)| (a + 0.006, c - 0.006)).collect();
+        self.strip(b, side, &inner, Mat::Wood, field, (high * 0.5 + 0.002, high * 0.5 - 0.022, 0.03));
         self.strip(b, side, &parts, Mat::Wood, frame * 0.86, (0.09, 0.09, 0.085));
         self.strip(b, side, &parts, Mat::Wood, frame, (0.235, 0.05, 0.062));
         self.strip(b, side, &parts, Mat::Wood, frame, (high - 0.12, 0.07, 0.062));
@@ -323,7 +327,7 @@ impl Wall<'_> {
             let n = ((c - a) / 0.72).round().max(1.) as usize;
             for k in 0..=n {
                 let w = a + (c - a) * k as f32 / n as f32;
-                let w = w.clamp(a + 0.045, c - 0.045);
+                let w = w.clamp(a + 0.049, c - 0.049);
                 painted(b, Mat::Wood, self.p(w, high * 0.5, side * (self.half + 0.02)), self.half(0.045, high * 0.5 - 0.19, 0.036), frame, 0.011);
             }
         }
@@ -377,7 +381,7 @@ impl Wall<'_> {
 
     /// Cornice in three steps below a ceiling or along a beam at height `y`.
     pub(super) fn cornice(&self, b: &mut Builder, side: f32, y: f32, tone: Vec3, line: Vec3) {
-        let all = [(self.from, self.to)];
+        let all = [(self.from + 0.012, self.to - 0.012)];
         self.strip(b, side, &all, Mat::Wood, tone, (y - 0.06, 0.06, 0.16));
         self.strip(b, side, &all, Mat::Wood, line, (y - 0.15, 0.035, 0.1));
         self.strip(b, side, &all, Mat::Wood, tone * 0.9, (y - 0.235, 0.05, 0.05));

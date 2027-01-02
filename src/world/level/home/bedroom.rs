@@ -190,7 +190,7 @@ pub(super) fn build(b: &mut Builder, h: &mut House) {
         let inside = |lo: f32, hi: f32| masonry::Wall { from: wall.from.max(lo), to: wall.to.min(hi), ..wall };
         let part = if wall.n.x == 0. { inside(w, e) } else { inside(ALONG + 0.09, n) };
         part.panelling(b, side, 0.95, LINEN, LINEN * 0.96);
-        part.strip(b, side, &[(part.from, part.to)], Mat::Wood, LINEN, (2.66, 0.045, 0.05));
+        part.strip(b, side, &[(part.from, part.to)], Mat::Wood, LINEN, (2.66, 0.045, 0.056));
         part.strip(b, side, &[(part.from, part.to)], Mat::Wood, ROSE, (2.59, 0.022, 0.03));
     }
     bed::place(b, h, BED.0, BED.1);
