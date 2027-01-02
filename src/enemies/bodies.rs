@@ -62,6 +62,8 @@ pub enum Attack {
     Bash,
     /// Leaps or thrusts forward.
     Lunge,
+    /// Throws a pot of embers in a high arc.
+    Lob,
 }
 
 /// Everything a pose depends on.
@@ -80,6 +82,8 @@ pub struct Stance {
     pub feet: [Vec3; 2],
     pub sway: f32,
     pub shield: bool,
+    /// Down behind its cover, 0..1.
+    pub duck: f32,
 }
 
 const SIDES: [f32; 2] = [1.0, -1.0];
@@ -180,14 +184,14 @@ pub fn archer(s: &Stance) -> Vec<Joint> {
         Act::Strike => 1.0 - s.k,
         _ => 0.0,
     };
-    let mut body = s.body(1.42, 0.08, 1.5);
+    let mut body = s.body(1.42 - 0.62 * s.duck, 0.08, 1.5);
     if s.act == Act::Strike {
         body.pos -= body.rot * Vec3::Z * 0.14 * (1.0 - s.k);
     }
     let chest = body.child(Vec3::ZERO, Quat::from_rotation_y(-0.5 * drawing));
     j[TORSO] = chest;
-    j[WAIST] = s.root.child(vec3((s.clock * 1.2).sin() * 0.03, 1.05, -0.03 * s.vel.y), Quat::from_rotation_y(-s.clock * 0.6));
-    j[TAIL] = s.root.child(vec3((s.clock * 1.2 - 0.8).sin() * 0.05, 0.66, -0.06 * s.vel.y), Quat::from_rotation_y(s.clock * 0.9));
+    j[WAIST] = s.root.child(vec3((s.clock * 1.2).sin() * 0.03, 1.05 - 0.5 * s.duck, -0.03 * s.vel.y), Quat::from_rotation_y(-s.clock * 0.6));
+    j[TAIL] = s.root.child(vec3((s.clock * 1.2 - 0.8).sin() * 0.05, 0.66 - 0.32 * s.duck, -0.06 * s.vel.y), Quat::from_rotation_y(s.clock * 0.9));
     j[HEAD] = s.head(body, vec3(0.0, 0.48, 0.03));
     j[HALO] = chest.child(vec3(0.0, 0.2, -0.3), Quat::from_rotation_z(s.clock * (0.25 + 2.6 * drawing)));
 

@@ -24,6 +24,7 @@ mod cloth;
 pub(crate) mod trinkets;
 pub(crate) mod wares;
 mod abyss;
+pub mod skirmish;
 mod wadi;
 mod arena;
 #[cfg(test)]

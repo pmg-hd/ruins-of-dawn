@@ -94,6 +94,10 @@ pub enum SpawnKind {
     Cub,
     /// Painted guardian of the buried city, with club, round shield and the mask of a jaguar or an eagle.
     Warrior,
+    /// Lean and quick, with a blade in each hand: circles, jumps out of the line of fire and comes in from behind.
+    Stalker,
+    /// As big as a dog. Hangs from the roof in plain sight until its zone calls it, or until somebody shoots at it.
+    Spider,
     /// The Jaguar of the Well. Its arena is `Level::boss`, the pillars that it can bring down `Level::pillars`.
     Jaguar,
 }

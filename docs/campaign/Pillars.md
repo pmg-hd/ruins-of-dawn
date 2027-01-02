@@ -136,7 +136,7 @@ The replay can only reject a level. That a level is long enough is shown by peop
 
 ## Enemies
 
-Today eight of the ten numbered chapters (01, 03 to 08 and 10) are guarded by the same two kinds, sentinel and archer, in different masks. The direct replay of those eight meets four to eight of them. They fall quickly, do the same everywhere and wait to be shot. A rebuilt level changes all of that.
+Today eight of the ten numbered chapters (01, 03 to 08 and 10) are guarded by the same two kinds, sentinel and archer, in different masks. The direct replay of those eight meets four to eight of them. They used to fall quickly, do the same everywhere and wait to be shot. What they can do now, two more kinds and the builders for big fights are in [Encounters](Encounters.md). Placing them is up to each rebuilt level.
 
 - **Nobody appears out of nothing.** An enemy is seen or heard before it can hurt: on its round, asleep, at work, behind a door that opens, climbing out of a hole that was there before. Reinforcements come through an entrance the player can see and could have noticed. Spiders hang, crawl or wait in a web in sight; they do not drop out of an empty ceiling.
 - **They think.** They look where a noise was, tell the others, search the last place they saw her, take cover, flank, press her when she reloads and fall back when they are losing. Two of them together behave differently from one. Nobody walks in a straight line into her pistols.

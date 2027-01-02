@@ -229,7 +229,8 @@ impl Figure {
         let rot = Quat::from_rotation_y(g.yaw);
         let v = rot.inverse() * g.velocity() / TALLER;
         let shoots = g.attack == Attack::Bolt && matches!(g.mode, Mode::Windup | Mode::Strike | Mode::Recover);
-        let aims = shoots || g.kind == SpawnKind::Gunner && g.hunting() && g.mode != Mode::Stagger;
+        let throws = throwing(g);
+        let aims = shoots || g.kind == SpawnKind::Gunner && g.hunting() && !throws && !matches!(g.mode, Mode::Stagger | Mode::Enter);
         let eyes = if g.hunting() { player + Vec3::Y * 1.4 } else { g.outlook() };
         let aim = if shoots { g.aim } else { player + Vec3::Y * 1.1 };
         let state = match g.mode {
@@ -258,7 +259,7 @@ impl Figure {
     /// Arms of the fight over the pose of the clip.
     fn fight(&mut self, dt: f32, g: &Guardian, pose: &mut Pose, aims: bool) {
         let up = matches!(g.mode, Mode::Stagger | Mode::Evade);
-        let blade = g.kind != SpawnKind::Gunner;
+        let blade = g.kind != SpawnKind::Gunner || throwing(g);
         let (key, twist) = if blade { blow(g) } else { (LOW, 0.0) };
         // The hand with the weapon does as told; the other one only when the clip would raise a pistol it does not have.
         let idle = [aims && g.kind == SpawnKind::Gunner || blade && !aims && g.hunting(), blade];
@@ -395,12 +396,18 @@ const RIGHT: Arm = arm([-0.90, -0.05, 0.40], [-0.95, 0.10, 0.10], [-0.65, 0.10, 
 const BACK: Arm = arm([-0.45, -0.15, -0.88], [-0.10, 0.10, 0.98], [0.05, 0.05, 1.0]);
 const THRUST: Arm = arm([-0.15, 0.02, 0.98], [0.02, 0.02, 1.0], [0.02, 0.0, 1.0]);
 
+/// In the middle of a throw.
+fn throwing(g: &Guardian) -> bool {
+    g.attack == Attack::Lob && matches!(g.mode, Mode::Windup | Mode::Strike | Mode::Recover)
+}
+
 /// Arm and turn of the trunk for this instant. The turn is positive towards its left.
 fn blow(g: &Guardian) -> (Arm, f32) {
     let time = g.timing();
     let rest = if g.hunting() { GUARD } else { CARRY };
     let (from, over, to, back, through) = match g.attack {
         Attack::Swipe => (COCKED, ACROSS, LEFT, -0.75, 0.55),
+        Attack::Lob => (COCKED, THRUST, LOW, -0.6, 0.5),
         Attack::Backswing => (LEFT, ACROSS, RIGHT, 0.55, -0.6),
         Attack::Lunge => (BACK, THRUST, THRUST, -0.7, 0.45),
         _ => return (rest, 0.0),

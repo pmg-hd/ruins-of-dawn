@@ -375,6 +375,7 @@ fn voyage(chapter:Chapter, sheet:&str) {
         let mut done = false;
         let mut fired = 0;
         let mut clear_for = 0;
+        let began = g.player.pos;
         for n in 0..max {
             let p = &g.player;
             let rel = (target - p.pos).with_y(0.);
@@ -471,6 +472,23 @@ fn voyage(chapter:Chapter, sheet:&str) {
                     let close = nearest.as_ref().is_some_and(|t| t.pos.distance_squared(p.pos) < 36.);
                     clear_for = if close || !p.on_ground() { 0 } else { clear_for + 1 };
                     if clear_for >= 30 && n >= 120 {
+                        done = true;
+                        break;
+                    }
+                }
+                // Nobody stands there and takes it in a long fight.
+                if has("rout") || has("parry") {
+                    guard = g.enemies.incoming(&g.ph).is_some_and(|(_, left)| left < crate::player::PARRY * 0.8);
+                }
+                if has("circle") {
+                    // Around the place where the fight began, so that the heavy ones have to come after her.
+                    let out = (p.pos - began).with_y(0.);
+                    wish = (Vec3::Y.cross(out.normalize_or(Vec3::X)) - out.normalize_or_zero() * (out.length() - 5.) * 0.4).normalize_or_zero();
+                }
+                // Until nobody is after her any more, and nobody else shows.
+                if has("rout") {
+                    clear_for = if g.enemies.in_combat() || nearest.is_some() { 0 } else { clear_for + 1 };
+                    if clear_for >= 40 {
                         done = true;
                         break;
                     }

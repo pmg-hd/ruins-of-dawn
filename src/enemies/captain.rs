@@ -39,29 +39,36 @@ pub struct Tactics {
     turn: usize,
     /// Seconds until the blunderbuss is loaded again.
     load: f32,
-    pressure: f32,
-    breath: f32,
+    pub(super) pressure: f32,
+    pub(super) breath: f32,
     /// Where he hides, and whether he is there.
     refuge: Option<Vec3>,
     /// Corner on the way there, until he has passed it.
-    corner: Option<Vec3>,
+    pub(super) corner: Option<Vec3>,
     pub ducking: bool,
     /// Place from where he can see her.
-    perch: Option<Vec3>,
+    pub(super) perch: Option<Vec3>,
     /// Way of the current jump.
     pub leap: Vec3,
     /// How long the current plan lasts.
     since: f32,
+    /// Seconds until it may look for a place again, without a view of her, and with her out of reach. See `wits`.
+    pub(super) think: f32,
+    pub(super) blind: f32,
+    pub(super) barred: f32,
+    /// Has fallen back already.
+    pub(super) spent: bool,
 }
 impl Default for Tactics {
     fn default() -> Self {
-        Self { turn: 0, load: 0.0, pressure: 0.0, breath: 0.0, refuge: None, corner: None, ducking: false, perch: None, leap: Vec3::X, since: 0.0 }
+        Self { turn: 0, load: 0.0, pressure: 0.0, breath: 0.0, refuge: None, corner: None, ducking: false, perch: None, leap: Vec3::X, since: 0.0, think: 0.0, blind: 0.0, barred: 0.0, spent: false }
     }
 }
 impl Tactics {
     pub fn tick(&mut self, dt: f32) {
         self.load = (self.load - dt).max(0.0);
         self.breath -= dt;
+        self.think -= dt;
         self.since += dt;
         self.pressure = (self.pressure - RELIEF * dt).max(0.0);
     }
@@ -151,7 +158,7 @@ impl Guardian {
     }
 
     /// Closest place around him from where she cannot be seen, or can. To hide he also runs around one corner, which comes with it.
-    fn spot(&self, f: &Field, sees: bool) -> Option<(Vec3, Option<Vec3>)> {
+    pub(super) fn spot(&self, f: &Field, sees: bool) -> Option<(Vec3, Option<Vec3>)> {
         let eye = f.player + Vec3::Y * 1.4;
         let rings: &[f32] = if sees { &[1.2, 2.2, 3.4, 5.0] } else { &[0.6, 1.2, 2.0, 3.5, 5.0, 6.5, 8.0, 9.5] };
         let spots = rings.iter().flat_map(|&r| (0..16).map(move |k| self.pos + yaw_dir(k as f32 * 0.3927 + self.yaw + r) * r));
