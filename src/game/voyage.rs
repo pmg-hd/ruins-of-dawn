@@ -647,7 +647,7 @@ fn voyage(chapter:Chapter, sheet:&str) {
                 jump: btn(jump || has("jump"), held.jump),
                 grapple: btn(grapple, held.grapple),
                 // `dive` keeps her low: under water with the slide key, on dry land by crouching.
-                crouch: btn(has("crouch") || low && !wet, held.crouch),
+                crouch: btn(has("crouch") || low && !wet || op == "fight" && g.player.state == MoveState::LedgeHang && n % 30 == 9, held.crouch),
                 slide: btn(low && wet || has("lower") && n == 0, held.slide),
                 sprint: btn(has("sprint") || hurry, held.sprint),
                 dodge: btn(roll, held.dodge),
