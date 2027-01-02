@@ -3,7 +3,7 @@
 use super::{
     abyss::round_pillar,
     build::{Aabb, Action, Area, Builder, Conduit, Encounter, Flag, Mat, Model, Move, PROUD, Power, buf},
-    court::{PIT, creeper, sand},
+    court::{bloom::{ALTAR, TREE, trunk}, creeper, sand_at},
     parts::AETHER,
     seals::{emblem, seal},
     shapes::{Buf, Frame3, box_uv},
@@ -21,10 +21,13 @@ use glam::Vec3Swizzles;
 use std::collections::BTreeMap;
 use std::f32::consts::{PI, TAU};
 
+mod waterworks;
+
+const PIT: f32 = -6.21;
+
 /// Where the hall of the roots ends, where the dam stands, and the middle of the hollow.
 pub const START: f32 = 85.0;
 const DAM: (f32, f32) = (150.0, 152.0);
-const TREE: Vec3 = vec3(0.0, 0.0, 199.0);
 /// Hall of the cistern: its west wall is a front in the rock.
 const FRONT: (f32, f32) = (17.0, 18.75);
 const HALL: [f32; 4] = [18.75, 44.0, 89.0, 109.0];
@@ -35,10 +38,14 @@ const CANAL: f32 = -1.15;
 pub const LAND: (Vec2, Vec2) = (vec2(-78.0, 84.0), vec2(78.0, 264.0));
 
 /// Ground she can walk on: from, to and width of each stretch.
-const OPEN: [(Vec2, Vec2, f32); 5] = [
+const OPEN: [(Vec2, Vec2, f32); 7] = [
     (vec2(0.0, 78.0), vec2(0.0, 156.0), 10.5),
     (vec2(10.0, DOOR), vec2(15.0, DOOR), 4.6),
+    // The wheel court left a narrow cut in the eastern shoulder.
+    (vec2(11.35, 99.0), vec2(10.82, 116.8), 3.32),
     (vec2(8.0, 127.0), vec2(13.0, 127.0), 5.6),
+    // Cut the counting niche out of the cliff above the vines.
+    (vec2(-12.78, 104.76), vec2(-12.78, 107.83), 1.93),
     (vec2(-10.0, 124.0), vec2(-11.0, 130.0), 5.0),
     (vec2(0.0, 184.0), vec2(0.0, 188.0), 24.0),
 ];
@@ -89,6 +96,7 @@ pub fn build(b: &mut Builder) {
     b.area = Area::Cistern;
     cistern(b);
     b.area = Area::Wadi;
+    waterworks::canal(b);
     dam(b);
     hollow(b);
 }
@@ -214,7 +222,7 @@ fn aqueduct(b: &mut Builder) {
     const TOWER: f32 = 5.4;
     const TOP: f32 = 6.2;
     let (face, line) = (-8.8, 127.0);
-    b.floor(vec3(-15.0, -1.0, 103.6), vec3(face, TOWER, 111.4));
+    super::court::landing(b, vec3(-15.0, -1.0, 103.6), vec3(face, TOWER, 111.4));
     b.gold_band(vec3(face, 4.7, 103.7), vec3(face, 4.7, 111.3), Vec3::X, 0.4);
     b.vines(vec3(face, TOWER * 0.5, 107.0), Vec3::X, 1.5, TOWER * 0.5 - 0.05, true);
     b.ledge(vec3(face, TOWER, 105.0), vec3(face, TOWER, 109.0), Vec3::X, true);
@@ -222,7 +230,7 @@ fn aqueduct(b: &mut Builder) {
     let wall = -11.0;
     b.solid(Mat::Stone, vec3(-15.0, -1.0, 111.4), vec3(wall, 13.8, 123.0));
     b.gold_band(vec3(wall, 12.6, 111.5), vec3(wall, 12.6, 122.9), Vec3::X, 0.4);
-    b.solid(Mat::Stone, vec3(-15.0, TOWER - 1.0, 103.0), vec3(wall - 0.6, 13.8, 104.0));
+    b.solid(Mat::Stone, vec3(-15.119, TOWER - 1.0, 103.0), vec3(wall - 0.6, 13.8, 104.0));
     let edge = wall + 0.3;
     let e = |z: f32, y: f32| vec3(edge, y, z);
     // The first one reaches back over the roof of the tower.
@@ -241,13 +249,13 @@ fn aqueduct(b: &mut Builder) {
 
     // First span, first gap, the pier in the middle.
     let span = |b: &mut Builder, x0: f32, x1: f32, legs: &[f32]| {
-        b.floor(vec3(x0, TOP - 1.0, line - 2.2), vec3(x1, TOP, line + 2.2));
+        super::court::landing(b, vec3(x0, TOP - 1.0, line - 2.2), vec3(x1, TOP, line + 2.2));
         b.gold_band(vec3(x0, TOP - 0.6, line - 2.2), vec3(x1, TOP - 0.6, line - 2.2), -Vec3::Z, 0.4);
         for x in legs {
             b.solid(Mat::Stone, vec3(x - 0.8, -1.9, line - 1.8), vec3(x + 0.8, TOP - 0.95, line + 1.8));
         }
     };
-    b.floor(vec3(-15.0, -1.0, 118.8), vec3(wall + 2.6, TOP, line - 2.2));
+    super::court::landing(b, vec3(-15.0, -1.0, 118.8), vec3(wall + 2.6, TOP, line - 2.2));
     span(b, -15.0, -6.6, &[-7.6]);
     span(b, -3.9, -0.4, &[-2.9, -1.4]);
     b.go(Move::Drop, vec3(wall + 1.2, TOP, 120.2));
@@ -268,15 +276,16 @@ fn aqueduct(b: &mut Builder) {
     b.gems(vec3(1.6, TOP + 0.8, line), vec3(8.6, TOP + 0.8, line), 4, -0.35);
     b.leg(Move::Swing, vec3(-0.8, TOP, line), ring);
     b.go(Move::Swing, vec3(far + 0.8, TOP, line));
-    b.floor(vec3(far, -1.0, line - 3.4), vec3(18.0, TOP, line + 3.4));
+    super::court::landing(b, vec3(far, -1.0, line - 3.4), vec3(18.0, TOP, line + 3.4));
     let zone = Aabb::new(vec3(far, TOP - 0.5, line - 3.4), vec3(18.0, TOP + 2.0, line + 3.4));
     b.checkpoint_after(vec3(12.0, TOP, line), PI * 0.5, zone, None);
+    super::court::reliefs::mill(b, vec3(17.281, TOP, line));
     seal(b, vec3(15.2, TOP, line), -Vec3::X, Flag::HighFlow, None);
     b.item(Pickup::Secret, vec3(-13.4, TOWER + 0.8, 105.4));
     b.prop("coins", vec3(-12.6, TOWER, 105.0), 0.5, 0.9);
     b.go(Move::Walk, vec3(14.0, TOP, line));
     // Down over two blocks.
-    b.floor(vec3(8.2, -1.0, line + 3.4), vec3(12.6, 3.1, line + 6.6));
+    super::court::landing(b, vec3(8.2, -1.0, line + 3.4), vec3(12.6, 3.1, line + 6.6));
     b.go(Move::Walk, vec3(11.4, TOP, line + 2.9));
     b.go(Move::Drop, vec3(10.6, 3.1, line + 4.8));
     b.go(Move::Walk, vec3(9.0, 3.1, line + 5.0));
@@ -293,7 +302,7 @@ fn cistern(b: &mut Builder) {
         for (lo, hi) in [(DOOR - 6.6, DOOR - gap), (DOOR + gap, DOOR + 6.6)] {
             b.solid(Mat::Stone, vec3(FRONT.0, -1.0, lo), vec3(x0 - 0.3, 15.8, hi));
         }
-        b.solid(Mat::Stone, vec3(FRONT.0, 4.4, DOOR - gap - 0.05), vec3(x0 - 0.3, 15.8, DOOR + gap + 0.05));
+        b.solid(Mat::Stone, vec3(FRONT.0, 7.282, DOOR - gap - 0.05), vec3(x0 - 0.3, 15.8, DOOR + gap + 0.05));
         for s in [-1.0, 1.0] {
             b.column(vec3(FRONT.0 - 0.9, -0.3, DOOR + s * 3.0), 7.4, 0.5);
             b.brazier(vec3(FRONT.0 - 1.6, -0.1, DOOR + s * 4.4), 1.2);
@@ -311,7 +320,7 @@ fn cistern(b: &mut Builder) {
     let low = PIT - 0.6;
     b.solid(stone, vec3(x0 - 0.35, low, z0 - 1.0), vec3(x0, top + 0.2, DOOR - half));
     b.solid(stone, vec3(x0 - 0.35, low, DOOR + half), vec3(x0, top + 0.2, z1 + 1.0));
-    b.solid(stone, vec3(x0 - 0.35, 4.4, DOOR - half - 0.05), vec3(x0, top + 0.2, DOOR + half + 0.05));
+    b.solid(stone, vec3(x0 - 0.35, 7.216, DOOR - half - 0.05), vec3(x0, top + 0.2, DOOR + half + 0.05));
     b.solid(stone, vec3(x1, low, z0 - 1.0), vec3(x1 + 1.0, top + 0.2, z1 + 1.0));
     b.solid(stone, vec3(x0 - 0.3, low, z0 - 1.0), vec3(x1 + 1.0, top + 0.2, z0));
     b.solid(stone, vec3(x0 - 0.3, low, z1), vec3(x1 + 1.0, top + 0.2, z1 + 1.0));
@@ -322,15 +331,17 @@ fn cistern(b: &mut Builder) {
     for (x, z, n) in [(27.0, z0, Vec3::Z), (33.4, z0, Vec3::Z), (31.0, z1, -Vec3::Z)] {
         b.mural(vec3(x, 5.0, z), n, vec2(1.8, 2.5), (x as usize) % 4);
     }
-    sand(b, vec2(x0, z0), vec2(x1, z1));
-    let y = PIT + 0.55;
-    let q = [vec3(x0, y, z1), vec3(x1, y, z1), vec3(x1, y, z0), vec3(x0, y, z0)];
-    b.buf(Mat::Water, vec3(31.0, y, DOOR)).quad(q, Vec3::Y, [[y - PIT, 0.0]; 4], [1.0; 4]);
+    sand_at(b, vec2(x0, z0), vec2(x1, z1), PIT);
+    waterworks::basin(b);
 
     // Entrance, with the way out of the water.
     let bank = 23.0;
     b.floor(vec3(x0, PIT - 0.5, z0), vec3(bank, 0.0, z1));
-    b.ledge(vec3(bank, 0.0, z0 + 0.6), vec3(bank, 0.0, 100.2), Vec3::X, true);
+    // At the ladder her hands catch the rungs instead of the stone.
+    let ladder = waterworks::QUAY_LADDER;
+    for (a, z) in [(z0 + 0.6, ladder - 0.81), (ladder + 0.81, 100.2)] {
+        b.ledge(vec3(bank, 0.0, a), vec3(bank, 0.0, z), Vec3::X, true);
+    }
     let zone = Aabb::new(vec3(x0, -1.0, z0), vec3(bank, 3.0, z1));
     b.checkpoint_after(vec3(20.6, 0.0, DOOR), PI * 0.5, zone, None);
     b.near(vec3(20.6, 0.0, DOOR), 2.4, Action::Say("say.cistern"));
@@ -340,22 +351,34 @@ fn cistern(b: &mut Builder) {
         round_pillar(b, p, r, PIT - 0.3);
     }
     round_pillar(b, vec3(31.4, 0.8, 91.2), 1.1, PIT - 0.3);
-    b.item(Pickup::Secret, vec3(31.4, 1.6, 91.2));
+    // Sight the cache past the end pillar. The archer can see the
+    // surface, but the vault continues below the eastern sill.
+    let pocket = vec3(34.73, PIT + 0.971, 91.287);
+    b.item(Pickup::Secret, pocket);
+    waterworks::cache(b, pocket);
     // Eastern landing and the gallery over it.
     let (landing, gallery, west) = (1.2, 3.75, 36.2);
     b.floor(vec3(west, PIT - 0.5, z0), vec3(x1, landing, 97.0));
-    b.floor(vec3(west, PIT - 0.5, 97.0), vec3(x1, gallery, z1));
+    super::court::reliefs::shell(b, vec3(west, 0.421, pocket.z), 0.764);
+    super::court::reliefs::shell(b, vec3(west, -4.557, pocket.z), 0.971);
+    waterworks::gallery(b, west, gallery);
     b.ledge(vec3(west + 0.5, gallery, 97.0), vec3(x1 - 0.5, gallery, 97.0), -Vec3::Z, true);
     b.gold_band(vec3(west, gallery - 0.6, 97.0), vec3(x1, gallery - 0.6, 97.0), -Vec3::Z, 0.35);
     b.item(Pickup::Medkit, vec3(42.6, landing + 0.6, 90.6));
     b.fire_bowl(vec3(42.8, gallery, 98.2), 1.2, AETHER);
-    b.sentry(SpawnKind::Archer, vec3(40.6, gallery, 104.0), 26, Watch::Post(vec3(40.6, gallery, 104.0), vec3(30.0, 0.0, 96.0)));
+    // The archer covers the stepping stones from solid ground. The
+    // tunnel exits behind him on the other side of the drying screen.
+    let post = vec3(40.928, landing, 91.381);
+    let stones = Watch::Post(vec3(29.4, 0.4, 96.6), vec3(31.4, 0.8, 91.2));
+    b.sentry(SpawnKind::Archer, post, 26, stones);
     b.stage = 1;
     b.trigger(Aabb::new(vec3(x0, -3.0, z0), vec3(x1, 9.0, z1)), Action::Wake(26));
 
     b.go(Move::Walk, vec3(7.6, 0.0, 128.6));
     b.go(Move::Walk, vec3(7.6, 0.0, 122.4));
     b.go(Move::Walk, vec3(5.4, 0.0, 104.0));
+    // Step past the first awning post before turning into the hall.
+    b.go(Move::Walk, vec3(8.46, 0.0, DOOR));
     b.go(Move::Walk, vec3(12.0, 0.0, DOOR));
     b.go(Move::Walk, vec3(22.4, 0.0, DOOR));
     let mut from = vec3(22.6, 0.0, DOOR);
@@ -386,10 +409,11 @@ fn cistern(b: &mut Builder) {
     b.floor(vec3(x0, -0.5, 102.4), vec3(23.4, loft, z1));
     b.gold_band(vec3(23.4, loft - 0.5, 102.5), vec3(23.4, loft - 0.5, z1), Vec3::X, 0.35);
     b.go(Move::Pole, vec3(22.6, loft, line));
+    super::court::reliefs::spring(b, vec3(x0, loft, line));
     seal(b, vec3(20.2, loft, line), Vec3::X, Flag::DeepFlow, None);
     b.go(Move::Walk, vec3(21.6, loft, line));
     // And down.
-    b.floor(vec3(bank - 0.04, PIT - 0.5, 100.47), vec3(26.2, 2.0, z1));
+    super::court::landing(b, vec3(bank - 0.04, PIT - 0.5, 100.47), vec3(26.2, 2.0, z1));
     b.go(Move::Walk, vec3(23.0, loft, 104.4));
     b.go(Move::Drop, vec3(24.6, 2.0, 104.4));
     b.go(Move::Walk, vec3(24.4, 2.0, 101.6));
@@ -397,6 +421,7 @@ fn cistern(b: &mut Builder) {
     b.go(Move::Drop, vec3(21.6, 0.0, 101.4));
     b.go(Move::Walk, vec3(19.6, 0.0, DOOR));
     b.go(Move::Walk, vec3(12.0, 0.0, DOOR));
+    b.go(Move::Walk, vec3(8.46, 0.0, DOOR));
     b.light_shaft(vec3(30.0, top, 93.0), vec3(28.6, PIT, 98.0), 3.0);
     b.light_shaft(vec3(40.4, top, 101.0), vec3(39.2, gallery, 103.6), 2.0);
     b.level.lamps.push(PointLight { pos: vec3(30.0, 5.0, 100.0), color: AETHER * 1.0, radius: 15.0 });
@@ -433,8 +458,8 @@ fn dam(b: &mut Builder) {
 
 /// Where the city began: a tree that has waited for years.
 fn hollow(b: &mut Builder) {
-    let altar = vec3(0.0, 0.0, 189.0);
-    great_tree(b, TREE);
+    let altar = ALTAR;
+    great_tree(b);
     // Paved ring around the altar.
     b.floor(vec3(-3.4, -1.2, altar.z - 3.4), vec3(3.4, 0.08, altar.z + 3.4));
     let f = Frame3::at(altar + Vec3::Y * 0.08);
@@ -480,11 +505,12 @@ fn hollow(b: &mut Builder) {
 }
 
 /// Trunk like a tower with bare branches. The crown comes back when the seed is planted.
-fn great_tree(b: &mut Builder, at: Vec3) {
+fn great_tree(b: &mut Builder) {
+    let at = TREE;
     let bark = vec3(0.86, 0.78, 0.74);
     let h = |k: i32, s: i32| hash(k, 97, s);
     let mut g = Buf { tint: bark, ..Default::default() };
-    let bend = |t: f32| at + vec3((t * 2.6).sin() * 1.8, t * 21.0 - 0.6, (t * 2.0).sin() * 1.2);
+    let bend = trunk;
     // Several stems grown into one.
     for k in 0..7 {
         let turn = k as f32 / 7.0 * TAU;
@@ -535,12 +561,15 @@ fn great_tree(b: &mut Builder, at: Vec3) {
     g.tint = Vec3::ONE;
     b.buf(Mat::Wood, at).append(&g, Mat4::IDENTITY);
     b.mesh_hull(&g, Surface::Wood);
-    let mut lit = Model::new();
+    let mut crown = |tip, lift, radius, hue, seed| {
+        let mut leaves = Model::new();
+        terrain::crown(buf(&mut leaves, Mat::Leaf), Vec3::Y * lift, radius, hue, seed);
+        let id = b.model(leaves);
+        b.level.tree_crowns.push((id, tip));
+    };
     for (k, tip) in tips.iter().enumerate() {
-        terrain::crown(buf(&mut lit, Mat::Leaf), *tip + Vec3::Y * 0.6, 3.3 + h(k as i32, 7) * 1.2, 0.35 + h(k as i32, 8) * 0.4, 700 + k as u32);
+        crown(*tip, 0.6, 3.3 + h(k as i32, 7) * 1.2, 0.35 + h(k as i32, 8) * 0.4, 700 + k as u32);
     }
-    terrain::crown(buf(&mut lit, Mat::Leaf), bend(1.0) + Vec3::Y * 1.6, 4.6, 0.5, 699);
-    let models = [b.model(Model::new()), b.model(lit)];
-    b.level.conduits.push(Conduit { models, at: at + Vec3::Y * 8.0, path: vec![], power: Power::Flag(Flag::RelicTaken) });
+    crown(bend(1.0), 1.6, 4.6, 0.5, 699);
     creeper(b, vec3(-15.0, 13.0, DAM.1), Vec3::Z, 0.4, 88);
 }

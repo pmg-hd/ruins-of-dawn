@@ -239,6 +239,9 @@ fn reach_stops_at_the_gates_of_the_desert() {
         Chapter::Court,
         &[
             ("court", &all[..0], vec3(0.0, 0.0, 5.0), north(46.5)),
+            // A ledge cut into the seal and the top of the pennant
+            // gallery are both within reach on the east terrace.
+            ("terrace", &all[..0], vec3(22.8, 14.573, 6.4), north(46.5)),
             ("roots", &all[..7], vec3(0.0, 0.0, 66.0), north(86.0)),
             ("gorge", &all, vec3(0.0, 0.0, 90.0), north(153.0)),
         ],

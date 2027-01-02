@@ -84,6 +84,10 @@ fn bot_basalt_voyage() { voyage(Chapter::Basalt, "08"); }
 #[ignore = "requires an offscreen GPU and a controller route"]
 fn bot_home_voyage() { voyage(Chapter::Home, "home"); }
 
+#[test]
+#[ignore = "both orders of the sluices, from the porch to the great tree"]
+fn bot_court_voyage() { voyage(Chapter::Court, "court"); }
+
 fn voyage(chapter:Chapter, sheet:&str) {
     let size = if env::var_os("VOYAGE_CLIPS").is_some() { (1280,720) } else { (960,540) };
     let gpu = Gpu::new(None, size).expect("offscreen GPU");
@@ -363,6 +367,9 @@ fn voyage(chapter:Chapter, sheet:&str) {
             }
             let mut wish = if near || timed && !matches!(op, "hold") { Vec3::ZERO } else { dir * (gap * 0.8).min(1.) };
             let mut face = if !timed || matches!(op, "face" | "hold") { dir } else { Vec3::ZERO };
+            // Hanging on a ledge, face the wall while steering along it.
+            if has("west") { face = Vec3::NEG_X; }
+            if has("east") { face = Vec3::X; }
             let mut jump = op == "jump" && n < 32;
             if op == "bars" {
                 if p.state == MoveState::PoleSwing {

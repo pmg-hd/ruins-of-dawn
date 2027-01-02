@@ -870,7 +870,11 @@ pub fn palm(b: &mut Builder, at: Vec3, h: f32, seed: u32) {
     let bend = vec3(lean.x, 0.0, lean.z).normalize_or(Vec3::X) * h * rng.range(0.1, 0.24);
     let trunk = |t: f32| at + Vec3::Y * h * t + bend * t.max(0.0).powf(1.8);
     let r = 0.13 + h * 0.012;
-    let wood = b.buf(Mat::Wood, at);
+    // Kaia reaches the palm crowns from the Court's upper walk.
+    // Follow the lean of the trunk, including a cut end below the fronds.
+    let reachable = b.level.chapter == crate::chapter::Chapter::Court;
+    let mut mesh = Buf::default();
+    let wood = if reachable { &mut mesh } else { b.buf(Mat::Wood, at) };
     wood.tint = vec3(0.98, 0.82, 0.66);
     let pts: Vec<(Vec3, f32)> = (0..=18)
         .map(|k| {
@@ -878,9 +882,19 @@ pub fn palm(b: &mut Builder, at: Vec3, h: f32, seed: u32) {
             (trunk(t * 1.03 - 0.03), r * (1.5 - 0.62 * t) * if k % 2 == 0 { 1.14 } else { 0.94 })
         })
         .collect();
-    limb(wood, &pts, 9);
+    const SIDES: usize = 9;
+    limb(wood, &pts, SIDES);
     wood.tint = Vec3::ONE;
     let top = trunk(1.0);
+    if reachable {
+        let rim = (mesh.verts.len() - (SIDES + 1)) as u32;
+        let tip = mesh.vert(top + Vec3::Y * 0.035, Vec3::Y, [0.5; 2], Vec3::ONE, 0.);
+        for i in 0..SIDES as u32 {
+            mesh.tri(rim + i, rim + i + 1, tip);
+        }
+        b.mesh_hull(&mesh, Surface::Wood);
+        b.buf(Mat::Wood, at).append(&mesh, Mat4::IDENTITY);
+    }
     let g = b.buf(Mat::Grass, at);
     let fronds = 13;
     for k in 0..fronds {
@@ -904,7 +918,9 @@ pub fn palm(b: &mut Builder, at: Vec3, h: f32, seed: u32) {
             }
         }
     }
-    b.hull(at - vec3(r, 0.5, r), at + vec3(r, h, r), Surface::Wood);
+    if !reachable {
+        b.hull(at - vec3(r, 0.5, r), at + vec3(r, h, r), Surface::Wood);
+    }
 }
 
 // ---------- Trees and vines ----------
@@ -1035,9 +1051,20 @@ fn canopy(g: &mut Buf, masses: &[(Vec3, f32)], which: usize, floor: f32, mid: Ve
     }
 }
 
-/// Round mass of leaves by itself, for a crown that is put together elsewhere.
+/// The tree at the end of the wadi. Three smaller sprays grow out
+/// around the main branch. Their overlap is shaded as a single bough.
 pub fn crown(g: &mut Buf, at: Vec3, r: f32, hue: f32, seed: u32) {
-    canopy(g, &[(at, r)], 0, f32::MIN, at, r * 1.4, hue, 0.8, &mut Rng::new(seed));
+    let mut rng = Rng::new(seed);
+    let start = rng.unit() * std::f32::consts::TAU;
+    let mut masses = [(at, r * 0.79); 4];
+    for (i, p) in masses[1..].iter_mut().enumerate() {
+        let (s, c) = (start + i as f32 * 2.09 + rng.range(-0.35, 0.35)).sin_cos();
+        let lift = if i == 1 { rng.range(0.24, 0.42) } else { rng.range(-0.28, 0.07) };
+        *p = (at + vec3(c * 0.67, lift, s * 0.67) * r, r * rng.range(0.43, 0.62));
+    }
+    for k in 0..masses.len() {
+        canopy(g, &masses, k, f32::MIN, at, r * 1.38, hue, 0.6, &mut rng);
+    }
 }
 
 /// Closed low ball. `at` gives position, normal and colour for a direction.

@@ -115,6 +115,11 @@ def review_build(level, full, run, exe):
         views = ";".join(f"{name}:{eye}>{target}" for name, _, eye, target, _ in rows)
         (folder / "views.txt").write_text(views, encoding="utf8")
 
+    # A supply added early in any map can change what old saves put in
+    # the gallery. Catch it before recording a full set of camera runs.
+    if full:
+        test("suns", "gallery_tracks_every_actual_sun_id", ignored=False)
+
     if chapter == "home":
         # The house never grants campaign suns. Exercise the same circuit
         # against two different shelves, then check the optional detours.
@@ -134,7 +139,6 @@ def review_build(level, full, run, exe):
             test("profiles", "home::tests::an_afternoon", ignored=False)
             test("album", "home_album_follows", ignored=False)
             test("menus", "home_bookmarks_labels", ignored=False)
-            test("suns", "gallery_tracks_every_actual_sun_id", ignored=False)
             test("budget", "budget::cost_of_every_checkpoint")
         return
 
@@ -171,11 +175,16 @@ def review_build(level, full, run, exe):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("sheet", nargs="?", help="two-digit sheet ID (e.g. 02), or home")
+    parser.add_argument("sheet", nargs="?", help="two-digit sheet ID (e.g. 02), court or home")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--play", action="store_true", help="direct and all-suns controller runs with stills")
     mode.add_argument("--full", action="store_true", help="all branches, camera strips, geometry and budget")
     args = parser.parse_args()
+    if args.sheet == "court":
+        if not (args.play or args.full):
+            parser.error("The Court uses its own itinerary. Choose --play or --full.")
+        check_play(json.loads((BOOK / "routes" / "court.json").read_text(encoding="utf8")), args.full)
+        return
     if args.sheet == "home":
         if not (args.play or args.full):
             parser.error("The house has no campaign graph. Choose --play or --full.")

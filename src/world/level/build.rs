@@ -1562,6 +1562,8 @@ pub struct Level {
     pub triggers: Vec<TriggerDef>,
     pub encounters: Vec<Encounter>,
     pub conduits: Vec<Conduit>,
+    /// Foliage mesh in local space and the twig it grows from in the Court.
+    pub tree_crowns: Vec<(usize, Vec3)>,
     pub fires: Vec<Fire>,
     /// Steady lights: crystals, murals, shafts.
     pub lamps: Vec<PointLight>,
