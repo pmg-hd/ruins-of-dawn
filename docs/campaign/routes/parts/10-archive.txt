@@ -1,0 +1,138 @@
+# The archive, the well and the rim. Starts at camp 10 with the three streams running:
+# WARP="10:WindPath,WheelPath,GardenRoot,ArchivePower,AllWards"
+wait 60
+shot court
+go 0 80
+fight 2600 clear
+shot front
+go 3.4 82
+go 2.6 88
+go 0 92
+fight 2600 clear
+go 2.6 92
+go 2.6 97
+go 6.6 97
+go 6.6 101.3
+use 330 @160=drums
+check Brake
+go 3.4 98.5
+go 0 98.5
+go 0 106
+# The hall: two waves of guardians of stone.
+go 0 112
+shot hall
+go 0 114.5
+fight 6000 Sleeve
+# Up the cabinet that has fallen over.
+go 1.9 126
+go 3.05 121.5
+go 1 117
+go -1 112
+go -4 111
+go -5 109.9
+go -6.6 109.85
+go -6.6 114.3
+jump -6.6 116
+face 30 -14 116.5
+hold 60 -9.6 116.5 west jump
+hold 100 -11 116.5 west jump
+landed 30.4
+fight 2200 clear
+# Water wants light.
+go -11.2 122
+go -11.2 130.4
+go -12.2 130.4
+mark 400 Wave
+wait 250
+go -11 123.5
+go -4 123.5
+go -0.8 123.6
+fight 3000 Globe
+go 0.6 131.5
+go 7.8 133.8
+face 30 14 133.8
+hold 60 9 133.8 east jump
+hold 60 9 132 east
+wait 10
+hold 60 9.1 132.7 east jump
+hold 110 9 129.6 east
+hold 60 9.1 130.3 east jump
+hold 110 9 127.2 east
+hold 110 11 128.2 east jump
+landed 38
+# The seed wants its cord cut.
+go 10.6 126
+mark 400 LeafStone
+wait 220
+go 10.6 123.6
+go 9.8 123.5
+jump 5.2 123.5
+go 2 123.5
+jump -2.6 123.5
+go -6 123.5
+# The wind wants a pull at its chain.
+go -11 123.5
+go -11 111.3
+go -2 111.3
+mark 400 NamesLift
+wait 200
+go 8.4 111.2
+go 11.1 111.2
+wait 400
+landed 46
+go 11 114.6
+go 11 131
+go 3.4 133.2
+use 260
+check WellCap
+go 0 133.4
+go 0 143
+shot window
+wait 20
+go 0 145.9
+# Down the gallery around the well.
+go 3.46 146.35
+go 6.82 147.25
+go 9.97 148.72
+go 12.82 150.72
+go 15.28 153.18
+go 16.04 154.13
+jump 18.56 158.69
+go 19.27 160.84
+go 19.87 164.26
+go 19.87 167.74
+go 19.27 171.16
+go 18.50 173.47
+bars 13.09 181.06 1
+go 11.44 182.34
+go 8.43 184.08
+go 5.16 185.27
+go 1.74 185.87
+go 0.00 185.95
+shot sill
+# The ring.
+go 0 181
+go 0 177
+fight 15000 JaguarFallen
+shot fallen
+wait 200
+go 3 158
+go 0 151.7
+use 120
+check CitySeal
+shot seal
+wait 1560
+shot risen
+go 9 176
+hold 90 16 183 jump
+landed 64
+go 20 186
+go 25.2 164
+go 20.5 151
+go 11.5 142.5
+go 3.2 138.5
+go 0 133
+wait 340
+go 0 129.5
+shot city
+use 60

@@ -184,6 +184,8 @@ pub struct Guardian {
     arrival: f32,
     /// Place behind something where a gunner reloads.
     refuge: Option<Vec3>,
+    /// An archer who knows cover: it nocks the next arrow behind something, as a gunner reloads.
+    pub(super) wary: bool,
     /// Direction, as seen from her, that the group left to it.
     pub(super) side_of_her: Option<f32>,
     /// Body of a cub.
@@ -209,7 +211,7 @@ impl Guardian {
             aim: home, rig: Rig::new(&heap(count, home, spread, id), home), watch: None, senses: Senses::default(), hostile: false,
             alarm: 0.0, stop: 0, pause: 0.0, waded: 0.0, vel: Vec3::ZERO, poise: s.poise, guard: 0.0, cooldown: 0.0,
             clock: id as f32 * 1.7, side: 1.0, strafe: 1.0, rolls: id, hit_done: false,
-            stepper: Stepper::new([home; 2], 0.32, 0.3, 0.42), paces: 0.0, breath: 0.0, tactics: Tactics::default(), arrival: 0.0, refuge: None,
+            stepper: Stepper::new([home; 2], 0.32, 0.3, 0.42), paces: 0.0, breath: 0.0, tactics: Tactics::default(), arrival: 0.0, refuge: None, wary: false,
             side_of_her: None, limbs: (kind == SpawnKind::Cub).then(|| Box::new(Limbs::new(home, yaw))),
         };
         // A cub sleeps in one piece.
@@ -494,6 +496,7 @@ impl Guardian {
                             self.cooldown += 1.0;
                             self.refuge = self.seek_refuge(f);
                         }
+                        SpawnKind::Archer if self.wary => self.refuge = self.seek_refuge(f),
                         _ => {}
                     }
                     self.go(Mode::Hunt);
@@ -701,6 +704,7 @@ impl Guardian {
         let speed = self.speed();
         let level = (f.player.y - self.pos.y).abs() < 1.9;
         let want = match self.kind {
+            SpawnKind::Archer if self.wary => self.gunner(f, dir, dist, tangent),
             SpawnKind::Archer => {
                 let gap = if dist < 8.0 { -1.0 } else if dist > 14.0 { 1.0 } else { 0.0 };
                 dir * gap * speed + tangent * 0.9

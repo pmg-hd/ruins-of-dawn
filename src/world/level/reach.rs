@@ -570,20 +570,34 @@ fn reach_stops_at_the_island() {
 #[test]
 #[ignore = "try to cross each ward, the archive and the well gates from the closed side"]
 fn reach_stops_at_the_city() {
-    use Vec3 as V;
     closed_crossings(Chapter::Roots, &[
-        ("dyers",vec3(84.,11.,-43.),V::X,8.),
-        ("mill",vec3(136.35,5.,20.),V::Z,9.),
-        ("spillway",vec3(108.,26.,67.),-V::X,8.),
-        ("kites",vec3(-84.,27.,-43.),-V::X,8.),
-        ("windward door",vec3(-134.,39.,-4.),-V::X,7.),
-        ("rotor",vec3(-132.,45.,43.),V::X,8.),
-        ("organ",vec3(-103.,54.,69.),V::X,8.),
-        ("nursery",vec3(0.,32.,80.),V::Z,10.),
-        ("upper garden",vec3(10.5,44.,154.),V::Z,8.),
-        ("archive",vec3(0.,48.,208.),V::Z,8.),
-        ("armillary",vec3(-26.5,48.,211.),-V::X,8.),
-        ("names",vec3(28.,66.,255.),-V::X,8.),
-        ("surface well",vec3(-45.,78.,267.),-V::X,8.),
     ]);
+}
+
+/// The archive is climbed in six steps, and each of them waits for what she does on the one before.
+#[test]
+#[ignore = "climb and jump from every floor of the archive towards the next one while its name is still missing"]
+fn reach_stops_at_the_archive() {
+    use Flag::*;
+    let streams = [WindPath, WheelPath, GardenRoot, ArchivePower, AllWards];
+    type Place = fn(Vec3) -> bool;
+    let steps: [(&str, &[Flag], Vec3, Place); 6] = [
+        ("front", &[], vec3(0., 24., 98.), |p| p.z > 107.5 && p.x.abs() < 13.2),
+        ("bridge", &[Brake], vec3(0., 24., 112.), |p| p.x.abs() < 13.2 && p.z > 109. && (p.x > -2.5 && p.z > 120. && p.y > 30. || p.y > 37.6)),
+        ("wheel", &[Brake, Wave], vec3(0., 30.4, 126.), |p| p.x < 8. && p.y > 37.6),
+        ("lift", &[Brake, Wave, LeafStone], vec3(-11., 38., 123.5), |p| p.y > 44.5),
+        ("stone door", &[Brake, Wave, LeafStone, NamesLift], vec3(0., 46., 133.), |p| p.z > 137.6),
+        ("well", &[Brake, Wave, LeafStone, NamesLift, WellCap], vec3(0., 32., 172.), |p| p.y > 52.),
+    ];
+    let mut errors = vec![];
+    for (name, deeds, seed, beyond) in steps {
+        let flags: Vec<Flag> = streams.into_iter().chain(deeds.iter().copied()).collect();
+        let [places, _] = reach(Chapter::Roots, &flags, &[seed], |p| beyond(p) || p.z < 84. || p.x.abs() > 17.5 && p.y < 50.);
+        println!("{name}: {} places", places.len());
+        assert!(places.len() > 20, "{name}: nothing can be reached there");
+        if let Some(path) = way(&places, beyond) {
+            errors.push(format!("{name}: {}", tell(&path)));
+        }
+    }
+    assert!(errors.is_empty(), "{}", errors.join("\n"));
 }

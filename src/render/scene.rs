@@ -108,7 +108,8 @@ impl Scene {
             let Some(mesh) = store.meshes.get(id).filter(|m| !m.parts().is_empty()) else { continue };
             let bounds = mesh.bounds.transform(&draw.xf);
             // In metres of the mesh itself.
-            let level = |error: f32| detail::pick(&mesh.levels, error * mesh.bounds.radius / bounds.radius.max(1e-6));
+            let level_of = |id: usize, error: f32| detail::pick(&store.meshes[id].levels, error * mesh.bounds.radius / bounds.radius.max(1e-6));
+            let level = |error: f32| level_of(id, error);
             // Pieces of the level are wide and flat: their box tells much better how close they are.
             let distance = match draw.xf == Mat4::IDENTITY {
                 true => ((bounds.center - eye).abs() - mesh.half).max(Vec3::ZERO).length(),
@@ -130,7 +131,11 @@ impl Scene {
             if mesh.has_opaque {
                 let (mesh, level) = match mesh.sparse {
                     Some((sparse, from)) if distance > from * s.lush => (coarse(sparse, distance), 0),
-                    _ => (coarse(id, distance), level(slack(distance))),
+                    // The coarse version has levels of its own, and maybe fewer of them.
+                    _ => {
+                        let id = coarse(id, distance);
+                        (id, level_of(id, slack(distance)))
+                    }
                 };
                 seen.push(Item { draw, mesh, level, grow, distance });
             }

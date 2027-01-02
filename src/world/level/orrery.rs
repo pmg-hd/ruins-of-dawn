@@ -26,6 +26,7 @@ mod funicular;
 pub(crate) use funicular::PROMPT as CAR_BRAKE;
 mod garden;
 mod grotto;
+mod life;
 mod mechanisms;
 mod net;
 mod ridge;
@@ -225,6 +226,7 @@ pub(super) fn build(b: &mut Builder) {
     grotto::build(b);
     storm::build(b);
     arena::build(b);
+    life::build(b);
     verge::build(b);
 }
 

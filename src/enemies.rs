@@ -157,6 +157,8 @@ pub struct Enemies {
     beasts: Beasts,
     /// Feet of the pillars that the jaguar can bring down, see `Level::pillars`.
     pub pillars: Vec<Vec3>,
+    /// Whether archers on watch know how to use cover.
+    wary: bool,
     /// Her bracer threw its claws aside since the last step.
     turned_aside: bool,
     /// Her flashlight, if it is on.
@@ -219,6 +221,7 @@ impl Enemies {
         if self.spawns.len() != w.spawns.len() {
             self.watches = w.watches.clone();
             self.pillars = w.pillars.clone();
+            self.wary = w.chapter() == crate::chapter::Chapter::Roots;
             self.populate(&w.spawns);
         }
     }
@@ -342,6 +345,7 @@ impl Enemies {
                     let watch = self.watches.iter().find(|(i, _)| *i == k).map(|(_, w)| *w);
                     let mut g = Guardian::new(id, kind, s.zone, s.pos, s.yaw);
                     g.watch = watch;
+                    g.wary = self.wary && watch.is_some();
                     self.guardians.push(g);
                 }
             }
@@ -432,6 +436,10 @@ impl Enemies {
         self.turned_aside |= self.jaguar.as_ref().is_some_and(|b| b.id == id);
     }
 
+    /// Lets something lie in the air for a moment, like what the guardians leave.
+    pub fn leave(&mut self, kind: Pickup, pos: Vec3) {
+        self.drops.push(Loot { kind, pos, vel: Vec3::Y * 3.0, t: 0.0 });
+    }
     pub fn targets(&self) -> Vec<Target> {
         let mut v: Vec<_> = self.guardians.iter().filter(|g| g.exposed()).map(Guardian::target).collect();
         self.nest.targets(&mut v);

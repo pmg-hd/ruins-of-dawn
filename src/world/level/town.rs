@@ -1,6 +1,7 @@
 //! Pieces of the port city: houses with tiled roofs, humpbacked bridges, boats, lamps and the winches of the arsenal.
 use super::{
     build::{Builder, Conduit, Flag, LeverDef, Mat, Model, PROUD, Power, buf},
+    cloth::{Dye, UNDYED},
     shapes::{Buf, Frame3},
 };
 use crate::{
@@ -181,18 +182,8 @@ impl House {
 const STRIPES: [Vec3; 4] = [vec3(0.86, 0.3, 0.28), vec3(0.24, 0.52, 0.62), vec3(0.94, 0.66, 0.26), vec3(0.36, 0.56, 0.4)];
 /// Striped cloth over a shop, above her head. `top` is the middle of its upper edge.
 pub fn awning(b: &mut Builder, top: Vec3, normal: Vec3, w: f32, colour: usize) {
-    let side = Vec3::Y.cross(normal);
-    let n = (w / 0.42).round() as i32;
-    let drop = |v: f32| normal * v * 1.25 - Vec3::Y * (v * 0.62 + 0.12 * (v * PI).sin());
-    for k in 0..n {
-        let g = b.buf(Mat::Cloth, top);
-        g.tint = if k % 2 == 0 { STRIPES[colour % 4] } else { vec3(0.98, 0.94, 0.86) };
-        let x = |u: f32| side * ((k as f32 + u) / n as f32 - 0.5) * w;
-        g.surface(1, 4, |u, v| top + x(u) + drop(1.0 - v));
-        // Scalloped edge.
-        g.surface(3, 1, |u, v| top + x(u) + drop(1.0) - Vec3::Y * (1.0 - v) * (0.12 + 0.12 * (u * PI).sin()));
-        g.tint = Vec3::ONE;
-    }
+    let n = (w / 0.42).round() as usize | 1;
+    b.market_awning(top, normal, w, 1.25, 0.62, Dye::Stripes(STRIPES[colour % 4], UNDYED, n));
 }
 
 /// Iron post with three lanterns.

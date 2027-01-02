@@ -236,6 +236,8 @@ pub struct Player {
     /// Seconds in the current state.
     pub t: f32,
     act: Act,
+    /// Height of the water around her a moment ago.
+    tide: f32,
     last: MoveState,
     combo: u8,
     grounded: bool,
@@ -344,6 +346,7 @@ impl Player {
             air: 1.0,
             t: 0.0,
             act: Act::Free,
+            tide: 0.0,
             last: MoveState::Ground,
             combo: 0,
             grounded: true,
@@ -384,6 +387,12 @@ impl Player {
     }
     pub fn rot(&self) -> Quat {
         self.tilt * Quat::from_rotation_y(self.yaw)
+    }
+    /// How she runs into pots and crates now: a tumble takes care of clay, a slide or a kick of planks too.
+    pub fn rush(&self) -> crate::world::breakables::Rush {
+        let hard = matches!(self.state, MoveState::Slide | MoveState::AirKick);
+        let way = if hard || self.state == MoveState::Dodge { self.vel.with_y(0.0).normalize_or_zero() } else { Vec3::ZERO };
+        crate::world::breakables::Rush { feet: self.pos, way, hard }
     }
     pub fn chest(&self) -> Vec3 {
         self.pos + self.tilt * (Vec3::Y * 1.15)
@@ -825,6 +834,9 @@ impl Player {
     /// Hold slide to dive, release to float. Gamepads and glass also keep a button of their own for it. Jump accelerates ascent and
     /// reaches for the bank using exactly the usual free-climbing rules.
     fn swim(&mut self, c: &mut Ctx, surface: f32) {
+        // Water that rises takes her along.
+        let risen = std::mem::replace(&mut self.tide, surface);
+        let rise = if self.state == MoveState::Swim && c.w.chapter() == crate::chapter::Chapter::Roots { ((surface - risen) / c.dt).clamp(0.0, 3.0) } else { 0.0 };
         if self.state != MoveState::Swim {
             self.set(MoveState::Swim);
             self.vel = self.vel.clamp_length_max(3.0);
@@ -871,7 +883,7 @@ impl Player {
         } else if dive {
             -2.85
         } else {
-            ((depth - 1.24) * 6.0).clamp(-2.0, 2.2)
+            ((depth - 1.24) * 6.0).clamp(-2.0, 2.2) + rise
         };
         self.vel = toward(self.vel, c.wish * 3.55 + Vec3::Y * up, 18.0 * c.dt);
         if c.wish.length() > 0.1 {
