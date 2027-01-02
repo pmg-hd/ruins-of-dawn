@@ -7,6 +7,10 @@ use crate::types::*;
 use glam::Mat3;
 use std::f32::consts::TAU;
 
+fn knob(k: &'static str, d: f32) -> f32 {
+    static V: std::sync::OnceLock<std::collections::HashMap<String, f32>> = std::sync::OnceLock::new();
+    *V.get_or_init(|| std::env::vars().filter_map(|(k, v)| Some((k, v.parse().ok()?))).collect()).get(k).unwrap_or(&d)
+}
 /// Joints of the strap; the first one is at her throat.
 const LINKS: usize = 16;
 pub(super) const PREFIX: &str = "choker_";
@@ -120,24 +124,6 @@ impl Relief {
                 }
             }
         }
-        // Where she bends, whole rows can be empty. There it goes on as high and as low as the map.
-        let rows = self.size[1];
-        for (to, from) in (1..rows).map(|j| (j, j - 1)).chain((1..rows).rev().map(|j| (j - 1, j))) {
-            if !self.cells[to * n].is_finite() {
-                self.cells.copy_within(from * n..(from + 1) * n, to * n);
-            }
-        }
-    }
-
-    /// A seam falls away instead of ending. Otherwise it would kick whatever slips over it from behind.
-    fn round(&mut self) {
-        let (w, h) = (self.size[0], self.size[1]);
-        let flat = self.cells.clone();
-        for (i, cell) in self.cells.iter_mut().enumerate().filter(|(_, h)| !h.is_finite()) {
-            let (x, y) = (i % w, i / w);
-            let near = [(x > 0).then(|| i - 1), (x + 1 < w).then_some(i + 1), (y > 0).then(|| i - w), (y + 1 < h).then_some(i + w)];
-            *cell = near.into_iter().flatten().map(|k| flat[k]).fold(f32::NEG_INFINITY, f32::max) - knob(18, 3.0) * self.step.y;
-        }
     }
 
     fn column(&self, i: i32) -> Option<usize> {
@@ -219,8 +205,6 @@ impl Patch {
         self.triangles.iter().for_each(|t| relief.fill(t.map(|i| at[i as usize])));
         if relief.wraps {
             relief.close();
-        } else {
-            relief.round();
         }
     }
 }
@@ -282,6 +266,12 @@ impl Compass {
         self.turn = (Quat::from_scaled_axis(turn) * self.turn).normalize();
     }
 
+    /// Changes the speed of a point `arm` away from the centre of mass.
+    fn kick(&mut self, arm: Vec3, push: Vec3) {
+        self.speed += push * HEAVY;
+        self.spin += self.turn * (self.turn.inverse() * arm.cross(push) / GYRATION) * HEAVY;
+    }
+
     fn untwist(&mut self, face: Vec3) {
         let z = self.turn * Vec3::Z;
         let over = z.dot(face).clamp(-1.0, 1.0).acos() - TWIST.acos();
@@ -326,13 +316,6 @@ pub(super) struct Choker {
     chin: Vec3,
     last: Option<(Frame, Vec3, Vec3)>,
     beat: bool,
-}
-
-/// Cloth and skin give way a little under a load before they stop a thing. Returns how much more they push.
-fn press(load: &mut f32, deep: f32, lightness: f32, soft: f32) -> f32 {
-    let push = ((deep - *load * soft) / (lightness + soft)).max((deep - knob(15, 0.0003)) / lightness).max(-*load);
-    *load += push;
-    push
 }
 
 fn smoothstep(a: f32, b: f32, x: f32) -> f32 {
@@ -418,7 +401,7 @@ impl Choker {
             let out = choker.under(i).map_or(Vec3::ZERO, |plane| plane.n * plane.depth(choker.rest[i]).max(0.0));
             *p = choker.rest[i] + out;
         }
-        choker.length = (0..LINKS).map(|i| path[i].distance(path[(i + 1) % LINKS])).sum::<f32>() / LINKS as f32 * knob(13, SLACK);
+        choker.length = (0..LINKS).map(|i| path[i].distance(path[(i + 1) % LINKS])).sum::<f32>() / LINKS as f32 * SLACK;
         Some(choker)
     }
 
@@ -468,9 +451,15 @@ impl Choker {
             for n in 0..240 {
                 self.advance(1.0 / 200.0, down, Vec3::ZERO, Vec3::ZERO, Vec3::ZERO);
                 if n < 180 {
-                    // She puts it on straight.
+                    // She puts it on straight. The strap turns as a whole: pulled by one link it would twist and spring back.
                     self.compass.pos.x *= 0.95;
-                    self.beads[0].pos.x *= 0.95;
+                    let (axis, throat) = (Vec3::Z * AXIS, self.beads[0].pos);
+                    let turn = Quat::from_rotation_y(-0.05 * throat.x.atan2(throat.z - AXIS));
+                    for b in &mut self.beads {
+                        b.pos = axis + turn * (b.pos - axis);
+                        b.speed = turn * b.speed;
+                        b.normal = turn * b.normal;
+                    }
                     self.beads.iter_mut().for_each(|b| b.speed *= 0.9);
                     self.compass.speed *= 0.95;
                     self.compass.spin *= 0.95;
@@ -492,7 +481,6 @@ impl Choker {
             let b = self.beads[i];
             let v = (b.speed + self.pull(b.pos, b.speed, dt, down, jolt, whirl, more)) * (-5.0 * dt).exp();
             self.beads[i].was = b.pos;
-            self.beads[i].speed = if knob(20, 1.0) < 0.5 { b.speed } else { v };
             self.beads[i].pos += v * dt;
         }
         let was = self.compass;
@@ -505,81 +493,56 @@ impl Choker {
         c.spin = (c.spin - more + (was.turn * Vec3::Z).cross(face) * (55.0 * dt)) * (-2.6 * dt).exp();
         c.turn = (Quat::from_scaled_axis(c.spin * dt) * c.turn).normalize();
         c.untwist(face);
-        let (fall, mut touched) = ((c.speed, c.spin), [0.0f32; TIPS.len()]);
-        self.flatten();
-        let ground: [Option<Plane>; LINKS] = std::array::from_fn(|i| self.under(i));
-        let rest = TIPS.map(|tip| self.below(self.compass.pos + self.compass.arm(tip)));
-        let mut loads = [0.0f32; LINKS];
-        for pass in 0..PASSES {
-            if knob(10, 0.0) > 0.5 { self.hang(); }
+        let (mut ground, mut rest) = ([None; LINKS], [None; TIPS.len()]);
+        for _ in 0..PASSES {
+            self.hang();
             self.hold();
-            for ((b, plane), load) in self.beads.iter_mut().zip(&ground).zip(&mut loads) {
-                if let Some(plane) = plane {
-                    let push = press(load, plane.depth(b.pos), LIGHT, knob(19, 1000.0));
-                    b.pos += plane.n * (push * LIGHT);
-                    let grip = if knob(21, 0.0) < 0.5 { push.max(0.0) } else if pass + 1 == PASSES { *load } else { 0.0 };
-                    b.pos -= (b.pos - b.was).reject_from_normalized(plane.n).clamp_length_max(grip * LIGHT * knob(11, 1.0));
+            // A plane only holds near the place where it was taken, and a hard jolt carries a link several
+            // millimetres, past the edge of a collar. Every pass looks again at what lies below.
+            ground = std::array::from_fn(|i| self.under(i));
+            for (b, plane) in self.beads.iter_mut().zip(&ground) {
+                let Some(plane) = plane else { continue };
+                let deep = plane.depth(b.pos);
+                if deep > 0.0 {
+                    b.pos += plane.n * deep;
+                    b.pos -= (b.pos - b.was).reject_from_normalized(plane.n).clamp_length_max(deep * GRIP);
                 }
                 b.pos.y = b.pos.y.min(JAW);
             }
-            self.lean_on(&rest, &was, &mut touched, pass + 1 == PASSES);
-            if knob(10, 0.0) < 0.5 { self.hang(); }
+            rest = TIPS.map(|tip| self.below(self.compass.pos + self.compass.arm(tip)));
+            self.lean_on(&rest, &was);
         }
-
+        // Flattening the strap moves the eye. Limit the chain against its final position.
+        self.flatten();
         let (arm, eye) = (self.compass.arm(Vec3::Y * HUB), self.eye());
         let d = self.compass.pos + arm - eye;
         self.compass.pos -= d - d.clamp_length_max(self.chain);
         let leave = |v: Vec3, n: Vec3| v - n * (v.dot(n) - LEAVE).max(0.0);
-        for (i, (b, plane)) in self.beads.iter_mut().zip(&ground).enumerate() {
-            let pre = b.speed;
+        for (b, plane) in self.beads.iter_mut().zip(&ground) {
             b.speed = ((b.pos - b.was) / dt).clamp_length_max(FAST);
-            if knob(20, 1.0) < 0.5 {
             if let Some(plane) = plane.filter(|p| p.depth(b.pos) > -GROUND) {
                 b.speed = leave(b.speed, plane.n);
-            }
-            } else if let Some(plane) = plane.filter(|_| loads[i] > 0.0) {
-                b.speed -= plane.n * (b.speed.dot(plane.n) - pre.dot(plane.n).max(0.0)).max(0.0);
             }
         }
         let c = &mut self.compass;
         c.speed = ((c.pos - was.pos) / dt).clamp_length_max(FAST);
         c.spin = ((c.turn * was.turn.inverse()).to_scaled_axis() / dt).clamp_length_max(60.0);
+        let touching = |c: &Compass, tip: Vec3, plane: &Plane| plane.depth(c.pos + c.arm(tip)) > -GROUND;
+        for _ in 0..knob("VP", 2.0) as usize {
+            for (tip, plane) in TIPS.into_iter().zip(&rest) {
+                let Some(plane) = plane.filter(|p| touching(c, tip, p)) else { continue };
+                let arm = c.arm(tip);
+                let v = (c.speed + c.spin.cross(arm)).dot(plane.n) - knob("TIP", 0.0);
+                if v > 0.0 { c.kick(arm, plane.n * (-v / c.lightness(arm, plane.n))); }
+            }
+        }
         for (tip, plane) in TIPS.into_iter().zip(&rest) {
-            if let Some(plane) = plane.filter(|p| p.depth(c.pos + c.arm(tip)) > -GROUND) {
-                if knob(5, 1.0) < 0.5 { c.speed = leave(c.speed, plane.n); }
-                // Whatever it touches stops it from rattling, above all a ledge that carries it.
+            if let Some(plane) = plane.filter(|p| touching(c, tip, p)) {
                 let carried = smoothstep(0.86, 0.93, -plane.n.dot(down) / GRAVITY);
-                c.speed *= (-knob(6, 90.0) * carried * dt).exp();
-                c.spin *= (-(9.0 + knob(7, 200.0) * carried) * dt).exp();
+                c.speed *= (-90.0 * carried * dt).exp();
+                c.spin *= (-(knob("REST", 9.0) + 200.0 * carried) * dt).exp();
             }
         }
-        for _ in 0..knob(3, 4.0) as usize {
-            for (k, plane) in rest.iter().enumerate().filter(|(k, _)| touched[*k] > 0.0) {
-                let Some(plane) = plane else { continue };
-                let arm = c.arm(TIPS[k]);
-                let (now, pre) = (plane.n.dot(c.speed + c.spin.cross(arm)), plane.n.dot(fall.0 + fall.1.cross(was.arm(TIPS[k]))));
-                let fix = plane.n * ((now.clamp(0.0, pre.max(0.0)) - now) / c.lightness(arm, plane.n));
-                c.speed += fix * HEAVY;
-                c.spin += c.turn * (c.turn.inverse() * arm.cross(fix) / GYRATION) * HEAVY;
-            }
-        }
-//DBG<
-        #[cfg(test)]
-        if tests::TRACE.load(std::sync::atomic::Ordering::Relaxed) {
-            let (mut f, mut d) = (0, 0);
-            for i in 0..LINKS {
-                if self.beads[i].speed.length() > self.beads[f].speed.length() { f = i; }
-                if let (Some(p), Some(q)) = (&ground[i], &ground[d]) { if p.depth(self.beads[i].pos) > q.depth(self.beads[d].pos) { d = i; } }
-            }
-            let load = &touched;
-            let c = &self.compass;
-            let b = &self.beads[f];
-            let eye = self.eye();
-            let chain = eye.distance(c.pos + c.arm(Vec3::Y * HUB)) / self.chain;
-            let tips: String = TIPS.iter().zip(&rest).map(|(t, p)| match p { None => "-".to_string(), Some(p) => { let d = p.depth(c.pos + c.arm(*t)) * 1e3; if d > -0.4 { format!("{d:.2}({:.1},{:.1},{:.1}|{:.1})", p.n.x, p.n.y, p.n.z, load[TIPS.iter().position(|x| x == t).unwrap()] * 1e6) } else { ".".into() } } }).collect::<Vec<_>>().join(" ");
-            println!("v {:.1} w {:.2} {:.2} pos {:.2} z {:.2} eye {:.2} ch {chain:.3} | bead {f} v {:6.0} dy {:.2} | b0 {:.2} v {:.0} | {tips}", c.speed * 1e3, c.spin.length(), c.spin, c.pos * 1e3, c.turn * Vec3::Z, eye * 1e3, b.speed.length() * 1e3, (b.pos.y-1.4) * 1e3, self.beads[0].pos * 1e3, self.beads[0].speed * 1e3);
-        }
-//DBG>
     }
 
     /// Leather does not stretch and wants to stay round.
@@ -591,13 +554,11 @@ impl Choker {
             self.beads[i].pos += fix;
             self.beads[next].pos -= fix;
         }
-        let bend: [Vec3; LINKS] = std::array::from_fn(|i| {
-            let (a, b) = (self.beads[(i + LINKS - 1) % LINKS].pos, self.beads[(i + 1) % LINKS].pos);
-            let bulge = self.beads[i].normal * (self.length * (TAU / LINKS as f32 / 2.0).sin() * 0.98);
-            ((a + b) * 0.5 + bulge - self.beads[i].pos) * knob(12, 0.08)
-        });
         for i in 0..LINKS {
-            self.beads[i].pos += bend[i] - (bend[(i + LINKS - 1) % LINKS] + bend[(i + 1) % LINKS]) * (0.5 * knob(14, 0.8));
+            let (a, b) = (self.beads[(i + LINKS - 1) % LINKS].pos, self.beads[(i + 1) % LINKS].pos);
+            let out = self.beads[i].normal;
+            let bulge = out * (self.length * (TAU / LINKS as f32 / 2.0).sin() * 0.98);
+            self.beads[i].pos += ((a + b) * 0.5 + bulge - self.beads[i].pos) * 0.12;
         }
     }
 
@@ -619,9 +580,7 @@ impl Choker {
             // The eye sits between the first link and both of its neighbours.
             let (own, other) = (LIGHT * 0.5, self.compass.lightness(arm, n));
             let push = n * ((far - self.chain) / (own + other));
-            for (i, share) in [(0, 1.0), (1, 0.5), (LINKS - 1, 0.5)] {
-                self.beads[i].pos += push * (own * share);
-            }
+            self.beads[0].pos += push * own;
             self.compass.push(arm, -push);
         }
     }
@@ -642,7 +601,8 @@ impl Choker {
         Some(Plane { n, at: n.dot(b.pos) + deep * n.dot(out) })
     }
 
-    /// The strap lies flat on the neck.
+    /// The strap lies flat on the neck. At once: `hold` pushes along these normals, and if they lagged behind
+    /// it would swing the part that stands off her nape for ever.
     fn flatten(&mut self) {
         let normals: [Vec3; LINKS] = std::array::from_fn(|i| {
             let b = &self.beads[i];
@@ -655,9 +615,7 @@ impl Choker {
             }
         });
         for i in 0..LINKS {
-            let around = (normals[(i + LINKS - 1) % LINKS] + normals[i] * 2.0 + normals[(i + 1) % LINKS]).normalize();
-            let b = &mut self.beads[i];
-            b.normal = b.normal.lerp(around, knob(0, 0.5)).normalize_or(around);
+            self.beads[i].normal = (normals[(i + LINKS - 1) % LINKS] + normals[i] * 2.0 + normals[(i + 1) % LINKS]).normalize();
         }
     }
 
@@ -680,21 +638,19 @@ impl Choker {
         Some(Plane { n, at: n.dot(p.truncate().extend(h)) + THICK * n.z })
     }
 
-    fn lean_on(&mut self, rest: &[Option<Plane>; TIPS.len()], was: &Compass, touched: &mut [f32; TIPS.len()], last: bool) {
-        for (k, (tip, plane)) in TIPS.into_iter().zip(rest).enumerate() {
+    fn lean_on(&mut self, rest: &[Option<Plane>; TIPS.len()], was: &Compass) {
+        for (tip, plane) in TIPS.into_iter().zip(rest) {
             let Some(plane) = plane else { continue };
             let arm = self.compass.arm(tip);
             let deep = plane.depth(self.compass.pos + arm);
-            let push = press(&mut touched[k], deep, self.compass.lightness(arm, plane.n), knob(8, 300.0));
-            if touched[k] <= 0.0 && push == 0.0 {
+            if deep <= 0.0 {
                 continue;
             }
-            let push2 = if knob(9, 1.0) > 0.5 { if last { touched[k] } else { 0.0 } } else { push.max(0.0) };
-            self.compass.push(arm, plane.n * push);
+            self.compass.push(arm, plane.n * (deep / self.compass.lightness(arm, plane.n)));
             let arm = self.compass.arm(tip);
-            let slip = (self.compass.pos + arm - was.pos - was.arm(tip)).reject_from_normalized(plane.n);
+            let slip = (self.compass.pos + arm - was.pos - was.arm(tip)).reject_from_normalized(plane.n).clamp_length_max(deep * knob("SLIDE", SLIDE));
             if let Some(along) = slip.try_normalize() {
-                self.compass.push(arm, -along * (slip.length() / self.compass.lightness(arm, along)).min(push2 * knob(4, 0.05)));
+                self.compass.push(arm, -slip / self.compass.lightness(arm, along));
             }
         }
     }
@@ -717,10 +673,6 @@ impl Choker {
     }
 }
 
-fn knob(i: usize, or: f32) -> f32 {
-    static K: std::sync::OnceLock<Vec<Option<f32>>> = std::sync::OnceLock::new();
-    K.get_or_init(|| std::env::var("P").unwrap_or_default().split(',').map(|x| x.parse().ok()).collect()).get(i).copied().flatten().unwrap_or(or)
-}
 #[cfg(test)]
 mod tests {
     use super::super::outfit::{Clothes, Outfit};
@@ -788,89 +740,6 @@ mod tests {
         pose
     }
 
-//DBG<
-    pub static TRACE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-    #[test]
-    fn zd_rest() {
-        for outfit in Outfit::ALL {
-            let mut w = Worn::new(&dressed(outfit, false));
-            for _ in 0..600 { w.step(Vec3::ZERO, Quat::IDENTITY, &Pose::default()); }
-            let c = w.choker();
-            let y: String = (0..LINKS).map(|i| format!("{:.0}/{:.0} ", (c.beads[i].pos.y - c.rest[i].y) * 1e3, (Relief::around(c.beads[i].pos).z - Relief::around(c.rest[i]).z) * 1e3)).collect();
-            println!("RE {outfit:?} bead0 {:.1} compass {:.1} pitch {:.0} | dy/dr {y}", c.beads[0].pos * 1e3, c.compass.pos * 1e3, (c.compass.turn * Vec3::Z).y.asin().to_degrees());
-        }
-    }
-    #[test]
-    fn zd_surv() {
-        for outfit in [Outfit::Expedition, Outfit::Winter, Outfit::Rain, Outfit::Sport, Outfit::Field, Outfit::Reef, Outfit::Casual, Outfit::Dive, Outfit::Track] {
-            let mut w = Worn::new(&dressed(outfit, false));
-            let (mut pos, mut a, mut deep, mut wide, mut far, mut strap) = (Vec3::ZERO, [0.0f32; 2], [0; 3], 0, 0.0f32, 0.0f32);
-            for n in 0..900u32 {
-                let t = n as f32 * H;
-                let beat = |k: f32, a: f32| (t * k + a).sin();
-                pos += vec3(beat(3.1, 0.0) * 9.0, beat(5.3, 1.0) * 12.0, if n / 45 % 2 == 0 { 8.0 } else { -6.0 }) * H;
-                let rot = Quat::from_rotation_y(beat(2.0, 0.4) * 4.0) * Quat::from_rotation_x(if n > 500 { beat(1.3, 0.0) * 3.0 } else { 0.0 });
-                let pose = bend(&[("neck", vec3(beat(4.1, 0.0) * 0.35, beat(3.3, 2.0) * 0.5, 0.0)), ("head", vec3(beat(6.1, 1.0) * 0.3, beat(2.3, 2.0) * 0.6, 0.0)), ("spine", vec3(beat(2.9, 0.0) * 0.5, 0.0, beat(1.9, 0.0) * 0.4))]);
-                w.step(pos, rot, &pose);
-                let c = w.choker();
-                let turn = (Relief::around(c.beads[0].pos).x * 360.0).abs();
-                let (s, b) = w.buried();
-                strap = strap.max(s);
-                a[(n > 500) as usize] += turn / 450.0;
-                far = far.max(turn);
-                for (k, d) in [0.002, 0.005, 0.015].iter().enumerate() { deep[k] += (b > *d) as u32; }
-                wide += (c.compass.pos.x.abs() > 0.045) as u32;
-            }
-            println!("SV {outfit:?} strap turned mean {:.0} / {:.0} head down, max {far:.0} deg | frames compass deeper than 2/5/15 mm {deep:?}, at the side {wide} | strap {:.1}", a[0], a[1], strap * 1e3);
-        }
-    }
-    #[test]
-    fn zd_swing() {
-        for outfit in Outfit::ALL {
-            let mut w = Worn::new(&dressed(outfit, false));
-            let mut pos = Vec3::ZERO;
-            let mut x = vec![];
-            for n in 0..390 {
-                if n < 90 { pos.x += 5.0 * H; }
-                w.step(pos, Quat::IDENTITY, &Pose::default());
-                x.push(w.choker().compass.pos.x * 1e3);
-            }
-            let (hi, lo) = (x[90..150].iter().copied().fold(f32::MIN, f32::max), x[90..150].iter().copied().fold(f32::MAX, f32::min));
-            println!("SW {outfit:?} start {:.0} run-min {:.0} hung {:.0} hi {hi:.0} lo {lo:.0} +1s {:.0} end {:.0}", x[0], x[..90].iter().copied().fold(f32::MAX, f32::min), x[89], x[150], x[389]);
-        }
-    }
-    /// O=outfit K=pose number or still/head/bow/back/side, N=steps to print, AT=step
-    #[test]
-    fn zd_trace() {
-        let e = |k: &str, d: &str| std::env::var(k).unwrap_or(d.into());
-        let o = e("O", "Rain");
-        let outfit = Outfit::ALL.into_iter().find(|x| format!("{x:?}") == o).unwrap();
-        let seed: f32 = e("SEED", "1").parse().unwrap();
-        let (k, at, n0): (String, usize, usize) = (e("K", "still"), e("AT", "600").parse().unwrap(), e("N", "4").parse().unwrap());
-        let over = match k.as_str() {
-            "still" => bend(&[]),
-            "head" => bend(&[("neck", vec3(0.1, 0.4, 0.0)), ("head", vec3(0.1, 0.5, 0.0))]),
-            "bow" => bend(&[("spine", Vec3::X * 0.25), ("chest", Vec3::X * 0.2)]),
-            "back" => bend(&[("spine", Vec3::X * -0.25)]),
-            "side" => bend(&[("spine", Vec3::Z * 0.3)]),
-            k => {
-                let k: f32 = k.parse().unwrap();
-                let r = |n: f32| { let x = ((seed * 7.13 + k * 12.9898 + n * 78.233).sin() * 43758.547).fract(); x * 2.0 - x.signum() };
-                bend(&[("neck", vec3(r(1.0) * 0.25, r(2.0) * 0.4, r(3.0) * 0.1)), ("head", vec3(r(4.0) * 0.25, r(5.0) * 0.5, 0.0)), ("spine", vec3(r(6.0) * 0.35, r(7.0) * 0.2, r(8.0) * 0.2)), ("chest", vec3(r(9.0) * 0.2, 0.0, r(10.0) * 0.1))])
-            }
-        };
-        let ramp = k.parse::<i32>().is_ok();
-        let mut w = Worn::new(&dressed(outfit, false));
-        for n in 0..at + n0 {
-            let t = if ramp { (n as f32 / 40.0).min(1.0) } else { 1.0 };
-            let pose = Pose { rot: std::array::from_fn(|i| Quat::IDENTITY.slerp(over.rot[i], t)), ..over };
-            TRACE.store(n >= at, std::sync::atomic::Ordering::Relaxed);
-            w.step(Vec3::ZERO, Quat::IDENTITY, &pose);
-        }
-        let c = w.choker();
-        for (i, b) in c.beads.iter().enumerate() { println!("bead {i} {:.2} around {:.3} v {:.0} n {:.2} up {:.2}", b.pos * 1e3, Relief::around(b.pos) * vec3(1.0, 1e3, 1e3), b.speed * 1e3, b.normal, c.axes(i) * Vec3::Y); }
-    }
-//DBG>
     #[test]
     fn lies_on_her_with_any_outfit() {
         for outfit in Outfit::ALL {
