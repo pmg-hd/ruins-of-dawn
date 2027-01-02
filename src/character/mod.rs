@@ -11,6 +11,7 @@ pub(crate) mod skeleton;
 mod spring;
 mod studio;
 pub(crate) use studio::Studio;
+mod soft;
 mod wet;
 
 use crate::{assets, gpu::Gpu, render::Renderer, types::*};
@@ -39,8 +40,8 @@ pub struct Kaia {
 
 impl Kaia {
     pub fn new(gpu: &Gpu, r: &mut Renderer) -> Self {
-        let model = Model::parse(assets::load("kaia/kaia.bin")).unwrap_or_else(|e| {
-            log::error!("{e}");
+        let model = dressed(Clothes::MODEL).unwrap_or_else(|| {
+            log::error!("No character file");
             Model::default()
         });
         let mut wardrobe = look::Wardrobe::default();
@@ -64,19 +65,22 @@ impl Kaia {
 
     /// Keep the current expression, springs, pose, equipment and wetness.
     /// Read from the original bind pose every time so offsets cannot accumulate.
-    pub fn wear(&mut self,gpu:&Gpu,r:&mut Renderer,clothes:Clothes) {
-        if clothes==self.clothes{return;}
-        let Ok(mut m)=Model::parse(assets::load("kaia/kaia.bin")) else {return};
-        if clothes.apply(&mut m).is_none(){
+    /// `true` when some joints have changed places, so that nobody compares her with the pose before.
+    pub fn wear(&mut self,gpu:&Gpu,r:&mut Renderer,clothes:Clothes)->bool {
+        if clothes==self.clothes{return false;}
+        let Some(m)=dressed(clothes) else {
             log::error!("Invalid fitting for {:?}",clothes);
-            return;
-        }
+            return false;
+        };
         self.wardrobe.change(gpu,r,self.clothes.outfit,clothes.outfit);
         self.wet.fit(&m);
-        if !self.skeleton.fits(&m) {
+        let rebuilt=!self.skeleton.fits(&m);
+        if rebuilt {
             // A coat brings its own strands. Hair settles along with them.
             self.skeleton.refit(&m);
+            let soft=self.springs.soft;
             self.springs=Springs::new(&m);
+            self.springs.soft=soft;
             self.joints=m.joints.iter().map(|j|j.name.clone()).collect();
         } else {
             self.springs.dress(&m);
@@ -88,6 +92,7 @@ impl Kaia {
             verts:m.verts, indices:m.indices, parts, morphs:m.morphs, joints:m.joints.len(),
         });
         self.clothes=clothes;
+        rebuilt
     }
 
     /// `pos` = feet. Applies the pose, advances secondary physics and prepares the palette.
@@ -110,6 +115,11 @@ impl Kaia {
         for _ in 0..steps as u32 {
             self.springs.step(dt / steps, &mut self.skeleton, (pos, rot), wind * gust(self.time), self.wet.hair());
         }
+    }
+
+    /// Whether the soft parts of her body move on their own. Hair, cloth and gear always do.
+    pub fn soft_body(&mut self, on: bool) {
+        self.springs.soft = on;
     }
 
     /// World point her eyes follow; `None` lets them wander.
@@ -171,6 +181,14 @@ impl Kaia {
     fn eye_level(&self) -> Vec3 {
         self.skeleton.world(self.head).transform_point3(vec3(0.0, 0.065, 0.05))
     }
+}
+
+/// Her model in these clothes, ready to move.
+fn dressed(clothes: Clothes) -> Option<Model> {
+    let mut m = Model::parse(assets::load("kaia/kaia.bin")).map_err(|e| log::error!("{e}")).ok()?;
+    clothes.apply(&mut m)?;
+    soft::soften(&mut m, clothes.outfit);
+    Some(m)
 }
 
 /// Slow, never repeating swell between 0.35 and 1.

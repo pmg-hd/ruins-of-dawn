@@ -1,7 +1,8 @@
 //! Portraits of Kaia with the real renderer, to judge model, materials and physics without the rest of the game:
 //! `KAIA_DEMO=directory cargo test --lib character::demo`. Without the variable it is a plain smoke test.
 //! `KAIA_SHOTS=face,back` picks some of the shots; `KAIA_LIGHT` is where the sun stands (degrees to her left, 180 = behind her),
-//! `shade`, `temple` or `studio`. Set `KAIA_GEAR` to include the combat attachments.
+//! `shade`, `temple` or `studio`. Set `KAIA_GEAR` to include the combat attachments,
+//! and `KAIA_STIFF` to turn off the physics of her body.
 //! `view0`, `view45`, ..., `view315` form a turnaround, and `head0` to `head315` one of her head. `neutral` through `determined` exercise the expression sheet.
 use super::Kaia;
 use crate::anim::Animator;
@@ -32,6 +33,11 @@ const SHOTS: &[(&str, Vec3, Vec3, f32, Motion)] = &[
     ("run_side", vec3(3.8, 1.2, 0.8), vec3(0.0, 0.87, 0.0), 1.36, Motion::Run),
     ("turn", vec3(0.6, 1.3, -3.8), vec3(0.0, 0.9, 0.0), 1.14, Motion::Turn),
     ("fall", vec3(2.6, 0.6, -2.8), vec3(0.0, 0.95, 0.0), 0.6, Motion::Fall),
+    // Soft parts at their lowest after a landing, and on their way back up.
+    ("land", vec3(1.25, 1.35, 1.75), vec3(0.0, 1.13, 0.0), 0.583, Motion::Land),
+    ("land_side", vec3(2.2, 1.2, 0.15), vec3(0.0, 1.07, 0.0), 0.583, Motion::Land),
+    ("land_up", vec3(2.2, 1.2, 0.15), vec3(0.0, 1.07, 0.0), 0.733, Motion::Land),
+    ("land_back", vec3(0.95, 1.15, -1.95), vec3(0.0, 0.98, 0.0), 0.55, Motion::Land),
     ("bind", vec3(0.0, 1.2, 4.65), vec3(0.0, 0.90, 0.0), 1.0, Motion::Bind),
     ("idle", vec3(0.0, 1.15, 4.1), vec3(0.0, 0.9, 0.0), 1.85, Motion::Play(MoveState::Ground)),
     ("wade", vec3(0.0, 1.15, 4.1), vec3(0.0, 0.9, 0.0), 1.85, Motion::Play(MoveState::Ground)),
@@ -73,6 +79,8 @@ enum Motion {
     Run,
     Turn,
     Fall,
+    /// From a jump, at half a second.
+    Land,
     Bind,
     Aim,
     Play(MoveState),
@@ -91,7 +99,7 @@ fn pose(motion: Motion) -> Pose {
     set("leftLowerArm", 0.0, -0.25, 0.0);
     set("rightLowerArm", 0.0, 0.25, 0.0);
     match motion {
-        Motion::Stand | Motion::Expression | Motion::Turn => {
+        Motion::Stand | Motion::Expression | Motion::Turn | Motion::Land => {
             set("rightUpperLeg", -0.06, 0.0, -0.05);
             set("leftUpperLeg", 0.04, 0.1, 0.05);
         }
@@ -106,6 +114,7 @@ fn root(motion: Motion, t: f32) -> (Vec3, Quat) {
         Motion::Stand | Motion::Expression | Motion::Bind | Motion::Play(_) | Motion::Aim => (Vec3::ZERO, Quat::IDENTITY),
         Motion::Run => (vec3(0.0, 0.0, 6.0 * t), Quat::IDENTITY),
         Motion::Turn => (Vec3::ZERO, Quat::from_rotation_y(((t - 1.0) * 9.0).clamp(0.0, 3.1))),
+        Motion::Land => (Vec3::Y * (3.0 - 6.0 * t).max(0.0), Quat::IDENTITY),
         Motion::Fall => (vec3(0.0, 6.0 * t - 9.0 * t * t + 4.0, 3.0 * t), Quat::IDENTITY),
     }
 }
@@ -167,6 +176,7 @@ fn renders_portraits() {
     if let Ok(name)=std::env::var("KAIA_FIT") {
         kaia.wear(&gpu, &mut r, super::Clothes::from_key(&name).expect("outfit key"));
     }
+    kaia.soft_body(std::env::var_os("KAIA_STIFF").is_none());
     let floor = ground(&gpu, &mut r, studio);
     let mut gear = std::env::var_os("KAIA_GEAR").map(|_| crate::combat::Combat::new(&gpu, &mut r));
     let rest = Face::default();
@@ -280,6 +290,19 @@ fn clothes_put_on_later_are_drawn_whole() {
         r.render(&gpu, &gpu.offscreen().create_view(&Default::default()), &frame);
         assert!(r.can_draw(kaia.draw(0.0).mesh), "part of {name} is not drawn");
     }
+}
+
+#[test]
+fn a_change_of_clothes_tells_when_joints_move() {
+    use super::Outfit;
+    let Ok(gpu) = Gpu::new(None, (64, 96)) else { return eprintln!("no GPU: skipped") };
+    let mut r = Renderer::new(&gpu, Quality::High);
+    let mut kaia = Kaia::new(&gpu, &mut r);
+    let mut wear = |outfit, choker| kaia.wear(&gpu, &mut r, super::Clothes { outfit, hat: false, choker });
+    assert!(!wear(Outfit::Expedition, false), "the same joints");
+    assert!(wear(Outfit::Expedition, true), "the choker brings its own, in front of the glutes");
+    assert!(!wear(Outfit::Expedition, true), "nothing to change");
+    assert!(wear(Outfit::Expedition, false));
 }
 
 /// The launcher portrait on a transparent background: `KAIA_ICON=art/icon_kaia.png cargo test --lib photo_icon -- --ignored`.

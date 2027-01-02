@@ -549,6 +549,8 @@
   "ui.camera.subtle": "Subtle",
   "ui.camera.full": "Full",
   "ui.help.camera_motion": "As if somebody ran after her with the camera. Reduced motion turns it off.",
+  "ui.options.body_physics": "Body physics",
+  "ui.help.body_physics": "Her body gives a little as she runs and lands. Hair and clothes move either way.",
   "ui.reduced": "Reduced motion",
   "ui.stealth": "Crouch in tall grass to hide.",
   "destination.00.title": "The Heart of Dawn",

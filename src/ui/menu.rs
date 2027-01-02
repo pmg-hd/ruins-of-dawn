@@ -48,6 +48,7 @@ pub enum Item {
     Language,
     ReducedMotion,
     CameraMotion,
+    BodyPhysics,
     Subtitles,
     Costume,
     Beanie,
@@ -106,6 +107,7 @@ impl Item {
             Item::Language => "ui.options.language",
             Item::ReducedMotion => "ui.reduced",
             Item::CameraMotion => "ui.options.camera_motion",
+            Item::BodyPhysics => "ui.options.body_physics",
             Item::Costume => "wear.look",
             Item::Beanie => "wear.hat",
             Item::Choker => "wear.choker",
@@ -134,6 +136,7 @@ impl Item {
             Item::Stick => "ui.help.stick",
             Item::Subtitles => "ui.help.subtitles",
             Item::CameraMotion => "ui.help.camera_motion",
+            Item::BodyPhysics => "ui.help.body_physics",
             _ => return None,
         })
     }
@@ -203,7 +206,7 @@ impl Section {
                 Stick,
             ],
             Section::Controls => &[Sensitivity, InvertY, Sprint, DualSense],
-            Section::Language => &[Language, Subtitles, CameraMotion, ReducedMotion],
+            Section::Language => &[Language, Subtitles, CameraMotion, ReducedMotion, BodyPhysics],
         }
     }
 }

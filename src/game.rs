@@ -726,7 +726,11 @@ impl Game {
 
     /// Called on the render thread after the menu has handled input.
     pub(crate) fn fit_clothes(&mut self,gpu:&Gpu,r:&mut Renderer) {
-        self.kaia.wear(gpu,r,self.ui.settings().clothes);
+        if self.kaia.wear(gpu,r,self.ui.settings().clothes) {
+            // A joint of the old clothes must not blend into another one of the new.
+            self.motion.skinned.clear();
+        }
+        self.kaia.soft_body(self.ui.settings().body_physics);
         if self.ui.fitting().is_some() && self.studio.is_none(){
             self.studio=Some(crate::character::Studio::new(gpu,r));
         }

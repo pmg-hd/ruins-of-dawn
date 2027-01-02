@@ -32,6 +32,7 @@ use scene::{FaceView, Scene, Transparent};
 use store::Store;
 use targets::Targets;
 use uniforms::*;
+pub(crate) use uniforms::MAX_JOINTS;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Quality {

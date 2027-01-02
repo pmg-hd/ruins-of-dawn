@@ -252,6 +252,8 @@ pub struct Settings {
     pub(crate) session_only: bool,
     pub(crate) reduced_motion: bool,
     pub camera_motion: CameraMotion,
+    /// The soft parts of Kaia's body move on their own.
+    pub body_physics: bool,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -283,6 +285,7 @@ impl Default for Settings {
             other_slots: vec![],
             reduced_motion: false,
             camera_motion: CameraMotion::default(),
+            body_physics: true,
         }
     }
 }
@@ -379,6 +382,7 @@ impl Settings {
             "other_slots": self.other_slots,
             "reduced_motion": self.reduced_motion,
             "camera_motion": name_of(&CAMERA_MOTIONS, self.camera_motion),
+            "body_physics": self.body_physics,
             "clothes": self.clothes,
         });
         serde_json::to_string_pretty(&all).unwrap_or_default()
@@ -448,6 +452,7 @@ impl Settings {
         self.shelf = shelf.into_iter().filter_map(|r| serde_json::from_value(r).ok()).collect();
         put(&mut self.reduced_motion, s.get("reduced_motion"));
         put(&mut self.camera_motion, s.named("camera_motion", &CAMERA_MOTIONS));
+        put(&mut self.body_physics, s.get("body_physics"));
         put(&mut self.clothes, s.get("clothes"));
         let slots = s.get::<Vec<Value>>("other_slots").unwrap_or_default();
         self.other_slots = slots.into_iter().filter_map(|r| serde_json::from_value(r).ok()).collect();
@@ -848,6 +853,7 @@ mod tests {
             sprint: SprintMode::Toggle,
             dualsense: false,
             camera_motion: CameraMotion::Subtle,
+            body_physics: false,
             invert_y: true,
             touch: TouchLayout::Full,
             touch_size: 1.2,

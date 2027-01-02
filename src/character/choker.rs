@@ -321,7 +321,7 @@ impl Choker {
     /// The one that `model` wears, if any.
     pub fn new(model: &Model) -> Option<Self> {
         let first = model.joint(&format!("{PREFIX}0"))?;
-        let rest: Vec<Vec3> = model.joints[first..].iter().map(|j| j.pos).collect();
+        let rest: Vec<Vec3> = model.joints[first..].iter().take(LINKS + 2).map(|j| j.pos).collect();
         let (neck, chest, head) = (model.joint("neck")?, model.joint("upperChest")?, model.joint("head")?);
         if rest.len() != LINKS + 2 {
             return None;

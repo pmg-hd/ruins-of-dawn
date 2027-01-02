@@ -549,6 +549,8 @@
   "ui.camera.subtle": "Suave",
   "ui.camera.full": "Completa",
   "ui.help.camera_motion": "Como si alguien la filmara corriendo detrás. Con el movimiento reducido se apaga.",
+  "ui.options.body_physics": "Física del cuerpo",
+  "ui.help.body_physics": "El cuerpo acompaña un poco al correr y al caer. No afecta al pelo ni a la ropa.",
   "ui.reduced": "Movimiento reducido",
   "ui.stealth": "Agáchate en la hierba alta para esconderte.",
   "destination.00.title": "El Corazón del Alba",

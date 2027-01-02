@@ -36,7 +36,7 @@ The face combines 23 sparse shapes for eyelids, brows and mouth. Keep a neutral 
 | Dialogue | Blend five vowel shapes around the current character of Kaia’s localised subtitle. Close on punctuation, M, P and B. This approximates speech from text. There is no recorded phoneme track. |
 | Spray | Narrow the eyelids when the stream hits her eyes. Reopen them quickly as she moves away, even if her hair remains wet. |
 
-The tied crest follows the skull. Three linked ten-joint chains drive sixteen overlapping locks. Shorter chains move the fringe and the two side locks. Inertia, wind and contacts with the body, floor and ledge drive the motion. A checkpoint reset clears stored velocity. The fitted top shares the torso weights and two damped bust joints. They respond to changes of velocity, ignore wind and have a 0.075 radian limit.
+The tied crest follows the skull. Three linked ten-joint chains drive sixteen overlapping locks. Shorter chains move the fringe and the two side locks. Inertia, wind and contacts with the body, floor and ledge drive the motion. A checkpoint reset clears stored velocity. The fitted top shares the torso weights and two bust joints; two more at the glutes join them when she is dressed. They respond to changes of velocity, ignore wind and bend by 0.15 radians at most. `src/character/soft.rs` sets how much of that each outfit allows, and the option *Body physics* turns them off.
 
 ## Clothing and water
 

@@ -798,7 +798,7 @@ def sparse_morph(parts, source):
 
 # ---------------------------------------------------------------- assembly
 
-# Firm and well damped: a few degrees at most, at rest again in a third of a second. Air and breathing do not move them.
+# src/character/soft.rs replaces stiffness, damping, limit and carry for each outfit. Joints, weights, gravity and air come from here.
 BUST = dict(stiffness=480, damping=24, gravity=0.8, radius=0.01, air=0, limit=0.075, carry=0.93)
 
 def body_rig(vita):

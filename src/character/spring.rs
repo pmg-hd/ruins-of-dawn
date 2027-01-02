@@ -66,6 +66,8 @@ pub struct Springs {
     /// Phase of the ripples.
     beat: f32,
     pub(super) choker: Option<Choker>,
+    /// Lets the soft parts of her body move.
+    pub soft: bool,
 }
 
 /// Neighbouring strands sewn together, or a single loose one.
@@ -92,6 +94,8 @@ struct Strand {
     air: f32,
     limit: f32,
     carry: f32,
+    /// Part of her body, see `soft.rs`.
+    soft: bool,
 }
 
 /// One joint, simulated by the point at its far end.
@@ -199,7 +203,7 @@ impl Springs {
             let over = |(k, studs): (usize, &Vec<_>)| surface(studs, node.pos, f32::MAX).map(|s| (k, (s.normal.dot(node.pos) - s.height).min(COVER)));
             node.cover = cloth.iter().enumerate().filter_map(over).filter(|(_, d)| *d > 0.0).collect();
         }
-        Self { sheets, colliders: model.colliders.clone(), root: None, wall: None, seat: None, beat: 0.0, choker: Choker::new(model) }
+        Self { sheets, colliders: model.colliders.clone(), root: None, wall: None, seat: None, beat: 0.0, choker: Choker::new(model), soft: true }
     }
 
     #[cfg(test)]
@@ -207,9 +211,14 @@ impl Springs {
         self.choker.as_ref()
     }
 
-    /// The strands stay as they are, but what the choker lies on has changed.
+    /// The strands stay as they are, but other clothes hold her body and lie under the choker.
     pub fn dress(&mut self, model: &Model) {
         self.choker = Choker::new(model);
+        for strand in self.sheets.iter_mut().flat_map(|s| &mut s.strands).filter(|s| s.soft) {
+            if let Some(c) = model.chains.iter().find(|c| c.joints[0] == strand.nodes[0].joint) {
+                strand.tune(c);
+            }
+        }
     }
 
     /// The next step starts from the rest shape, at rest.
@@ -237,10 +246,10 @@ impl Springs {
         for sheet in &mut self.sheets {
             let wet = if sheet.hair { hair } else { [0.0; 4] };
             for strand in &mut sheet.strands {
-                strand.ride(last.is_some(), s, root, h, wet);
+                strand.ride(last.is_some() && (self.soft || !strand.soft), s, root, h, wet);
             }
             let middle = sheet.middle();
-            for strand in &mut sheet.strands {
+            for strand in sheet.strands.iter_mut().filter(|strand| self.soft || !strand.soft) {
                 let around = Around { obstacles: &obstacles, middle: &middle, closing: false };
                 strand.advance(h, s, wind, self.beat + sheet.phase, around, wet);
             }
@@ -385,13 +394,15 @@ impl Sheet {
 
 impl Strand {
     fn new(model: &Model, c: &Chain) -> Self {
+        let soft = super::soft::is_soft(&model.joints[c.joints[0]].name);
         let ends = c.joints.iter().skip(1).map(|&j| model.joints[j].pos).chain([c.tip]);
         let node = |(&joint, end): (&usize, Vec3)| {
             let offset = end - model.joints[joint].pos;
             let dir = offset.normalize_or(Vec3::NEG_Y);
             let reach = |k: &Collider| (k.radius + c.radius).min(end.distance(closest(k.a, k.b, end)));
             let contact = |(collider, distance)| Contact { collider, distance, out: None };
-            let keep = model.colliders.iter().map(reach).enumerate().filter(|(_, d)| *d > 0.01).map(contact).collect();
+            // Soft parts are the body itself, so nothing holds them but their own limit: not a seat or a wall she leans on, either.
+            let keep = model.colliders.iter().map(reach).enumerate().filter(|(_, d)| !soft && *d > 0.01).map(contact).collect();
             Node { joint, dir, len: offset.length().max(1e-3), sag: Vec3::NEG_Y.reject_from_normalized(dir), pos: end, prev: end, was: dir, keep, cover: vec![] }
         };
         Self {
@@ -406,7 +417,12 @@ impl Strand {
             air: c.air,
             limit: c.limit,
             carry: c.carry,
+            soft,
         }
+    }
+
+    fn tune(&mut self, c: &Chain) {
+        (self.stiffness, self.damping, self.limit, self.carry) = (c.stiffness, c.damping, c.limit, c.carry);
     }
 
     /// How wet node `i` is, 0..1, from the amounts at the crown, at the sides and on the upper and lower tail.
@@ -521,10 +537,10 @@ impl Strand {
         }
         // The floor has the last word. Locks and hems are thicker than the strands that carry them.
         let ground = around.obstacles.support(base + to) + self.radius * 2.0 - base.y;
-        if to.y < ground {
+        if to.y < ground && !self.soft {
             to = lay_on(to, Vec3::Y, ground, rest, n.len);
         }
-        if let Some(wall) = around.obstacles.wall {
+        if let Some(wall) = around.obstacles.wall.filter(|_| !self.soft) {
             // Out of the stone the short way: up onto the top or back out of the face.
             let (up, out) = (wall.edge.y - base.y, wall.out.dot(wall.edge - base));
             let (sunk, inside) = (up - to.y, out - wall.out.dot(to));
@@ -643,8 +659,7 @@ mod tests {
             Self::wearing(crate::character::Clothes::MODEL)
         }
         fn wearing(clothes: crate::character::Clothes) -> Self {
-            let mut model = Model::parse(crate::assets::load("kaia/kaia.bin")).unwrap();
-            clothes.apply(&mut model).unwrap();
+            let model = crate::character::dressed(clothes).unwrap();
             Self { s: Skeleton::new(&model), springs: Springs::new(&model) }
         }
         fn step(&mut self, pos: Vec3, rot: Quat, pose: &Pose, wind: Vec3) {
@@ -870,31 +885,75 @@ mod tests {
         assert_eq!(hems(0.0), hems(1.0));
     }
 
+    /// How far `name` swings, in degrees: most of it in the wind, the peak of a landing, and what is left after 0.4 and 1 s.
+    fn swing(name: &str, clothes: crate::character::Clothes, soft: bool) -> [f32; 4] {
+        let model = crate::character::dressed(clothes).unwrap();
+        let joint = model.joint(name).unwrap();
+        let parent = model.joints[joint].parent.unwrap();
+        let angle = |r: &Rig| r.s.rot(joint).angle_between(r.s.rot(parent)).to_degrees();
+        let mut r = Rig::wearing(clothes);
+        r.springs.soft = soft;
+        let (mut pos, mut out) = (vec3(0.0, 9.0, 0.0), [0.0f32; 4]);
+        for _ in 0..120 {
+            r.step(pos, Quat::IDENTITY, &Pose::default(), vec3(4.0, 0.0, 3.0));
+            out[0] = out[0].max(angle(&r));
+        }
+        for _ in 0..30 {
+            pos.y -= 6.0 * H;
+            r.step(pos, Quat::IDENTITY, &Pose::default(), Vec3::ZERO);
+        }
+        for n in 0..75 {
+            r.step(pos, Quat::IDENTITY, &Pose::default(), Vec3::ZERO);
+            let slot = match n { 0..24 => 1, 24..60 => 2, _ => 3 };
+            out[slot] = out[slot].max(angle(&r));
+        }
+        out
+    }
+
     #[test]
     fn soft_parts_answer_jolts_but_not_the_wind() {
-        let model = Model::parse(crate::assets::load("kaia/kaia.bin")).unwrap();
-        for name in ["leftBust", "rightBust"] {
-            let joint = model.joint(name).unwrap();
-            let parent = model.joints[joint].parent.unwrap();
-            let angle = |r: &Rig| r.s.rot(joint).angle_between(r.s.rot(parent)).to_degrees();
-            let mut r = Rig::new();
-            let mut pos = vec3(0.0, 9.0, 0.0);
-            for _ in 0..120 {
-                r.step(pos, Quat::IDENTITY, &Pose::default(), vec3(4.0, 0.0, 3.0));
-                assert!(angle(&r) < 0.3, "{name} moves in the wind: {}", angle(&r));
+        use crate::character::{Clothes, Outfit};
+        for outfit in Outfit::ALL {
+            let clothes = Clothes { outfit, ..Clothes::MODEL };
+            for name in ["leftBust", "rightBust", "leftGlute", "rightGlute"] {
+                let [wind, peak, after, rest] = swing(name, clothes, true);
+                assert!(wind < 0.3, "{outfit:?}: {name} moves {wind} degrees in the wind");
+                assert!((2.5..9.0).contains(&peak), "{outfit:?}: {name} swings {peak} degrees on landing");
+                assert!(after < 0.5 * peak && rest < 0.4, "{outfit:?}: {name} still at {after}, then {rest} degrees");
+                assert_eq!(swing(name, clothes, false), [0.0; 4], "{outfit:?}: {name} moves although it is turned off");
             }
-            for _ in 0..30 {
-                pos.y -= 6.0 * H;
-                r.step(pos, Quat::IDENTITY, &Pose::default(), Vec3::ZERO);
-            }
-            let mut peak = 0.0f32;
-            for _ in 0..24 {
-                r.step(pos, Quat::IDENTITY, &Pose::default(), Vec3::ZERO);
-                peak = peak.max(angle(&r));
-            }
-            assert!((1.0..5.0).contains(&peak), "{name} swings {peak} degrees on landing");
-            assert!(angle(&r) < 0.4, "{name} still at {} degrees after 0.4 s", angle(&r));
         }
+        let peak = |outfit| swing("leftBust", Clothes { outfit, ..Clothes::MODEL }, true)[1];
+        assert!(peak(Outfit::Dive) < 0.75 * peak(Outfit::Expedition), "neoprene holds her more firmly");
+    }
+
+    #[test]
+    fn a_lounger_does_not_push_them_out_of_shape() {
+        // On her back, with the glutes on the seat.
+        let lie = |seat: Option<(Vec3, Quat)>| {
+            let mut r = Rig::new();
+            r.springs.seat = seat;
+            let back = Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2);
+            let pos = vec3(0.0, 0.445 + 0.115, 0.3) - back * vec3(0.0, 0.983, 0.007);
+            for _ in 0..60 {
+                r.step(pos, back, &Pose::default(), Vec3::ZERO);
+            }
+            r.strands().filter(|s| s.soft).map(|s| r.s.rot(s.nodes[0].joint).angle_between(r.s.rot(s.anchor)).to_degrees()).collect::<Vec<_>>()
+        };
+        let bent = lie(Some((Vec3::ZERO, Quat::IDENTITY)));
+        assert_eq!(bent, lie(None));
+        assert!(bent.len() == 4 && bent.iter().all(|a| *a < 4.0), "they settle by {bent:?} degrees");
+    }
+
+    #[test]
+    fn other_clothes_hold_her_differently_without_new_springs() {
+        use crate::character::{Clothes, Outfit, dressed};
+        let mut r = Rig::wearing(Clothes { outfit: Outfit::Expedition, ..Clothes::MODEL });
+        r.springs.dress(&dressed(Clothes { outfit: Outfit::Dive, ..Clothes::MODEL }).unwrap());
+        let other = Rig::wearing(Clothes { outfit: Outfit::Dive, ..Clothes::MODEL });
+        let soft = |r: &Rig| r.strands().filter(|s| s.soft).map(|s| (s.limit, s.carry, s.stiffness)).collect::<Vec<_>>();
+        assert_eq!(soft(&r), soft(&other));
+        assert_eq!(soft(&r).len(), 4);
     }
 
     #[test]

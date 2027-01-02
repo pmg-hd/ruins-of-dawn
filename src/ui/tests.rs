@@ -1084,12 +1084,14 @@ fn photo_game_options() {
             (g.ui.settings.lang, g.ui.phone) = (Lang::from_code(lang).unwrap(), phone);
             (g.ui.screen, g.ui.section) = (Screen::Options, Section::all(phone).len() - 1);
             for _ in 0..60 { g.ui.update(DT, &Input::default(), &mut vec![]); }
-            g.ui.menu.selected = g.ui.rows(size.0 as f32, size.1 as f32).iter().position(|r| r.item == Item::CameraMotion).expect("the option is on its page");
-            for _ in 0..30 { g.ui.update(DT, &Input::default(), &mut vec![]); }
-            let device = if phone { Device::Touch } else { Device::Gamepad };
-            let frame = g.frame(size, &TouchView::default(), device);
-            r.render(&gpu, &view, &frame);
-            gpu.save_png(&target, &dir.join(format!("options_{name}_{lang}.png"))).unwrap();
+            for (suffix, item) in [("", Item::CameraMotion), ("_body", Item::BodyPhysics)] {
+                g.ui.menu.selected = g.ui.rows(size.0 as f32, size.1 as f32).iter().position(|r| r.item == item).expect("the option is on its page");
+                for _ in 0..30 { g.ui.update(DT, &Input::default(), &mut vec![]); }
+                let device = if phone { Device::Touch } else { Device::Gamepad };
+                let frame = g.frame(size, &TouchView::default(), device);
+                r.render(&gpu, &view, &frame);
+                gpu.save_png(&target, &dir.join(format!("options_{name}_{lang}{suffix}.png"))).unwrap();
+            }
         }
     }
 }
@@ -1112,7 +1114,9 @@ fn photo_fitting_room() {
     let view=target.create_view(&Default::default());
     let touch=TouchView::default();
     let head=g.kaia.bone("head");
-    let pose=g.kaia.draw(0.).palette;
+    // The glutes come last, behind the joints that some clothes bring along.
+    let mut pose=g.kaia.draw(0.).palette;
+    pose.truncate(pose.len()-2);
     let mesh=g.kaia.draw(0.).mesh;
     for _ in 0..40 {g.ui.update(DT,&Input::default(),&mut vec![]);}
     g.fit_clothes(&gpu,&mut r);
