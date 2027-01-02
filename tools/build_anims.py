@@ -1723,6 +1723,210 @@ def agility():
     clip("slide", keyed([(0, dip), (0.137, low), (0.30, glide), (0.415, fold), (0.535, up)], hands="root"), quick=True)
 
 
+# --- Fists and feet, see src/combat/moves.rs ---
+def track(T, start, lift, land, final, high=0.05):
+    """Way and height of one foot in a strike that carries the root ahead by `lunge`: it stays where it is, steps between `lift` and
+    `land`, and stays there. `start` and `final` are metres before the root."""
+    e = np.clip((T - lift) / (land - lift), 0, 1)
+    z = start + (final + LUNGE - start) * e * e * (3 - 2 * e)
+    return z - lunge(T), high * np.sin(np.pi * e)
+
+
+def strides(dur, L=None, R=None):
+    """Curves for `keyed` that plant both feet, each given as the arguments of `track`."""
+    T, out = times(dur), {}
+    for s, a in (("L", L), ("R", R)):
+        if a:
+            out[s + "fz"], out[s + "fy"] = track(T, *a)
+    return out
+
+
+# Up on the balls of her feet, fists before the face, left side ahead.
+FISTS = dict(Lh=(0.085, 1.365, 0.315), Le=(0.75, -1, 0.05), Rh=(0.10, 1.335, 0.205), Re=(0.75, -1, -0.15), Ls=(2, 8), Rs=(2, 2))
+
+
+def brawl():
+    f = pose(**FISTS, hip=(0, -0.075, 0), hr=(-24, 7, 0), sp=(4, 9, -1), hd=(4, 0, 0), Lf=(0.085, 0, 0.17, 4, 4), Rf=(0.105, 0, -0.19, 24, 24), Lk=5, Bw=(4, 0, 0))
+    # The same with the right side ahead, where a cross or a right kick leaves her.
+    o = pose(f, hip=(0.01, -0.08, 0.02), hr=(16, 7, 0), sp=(4, -4, 1), Lf=(0.105, 0, -0.17, 24, 24), Rf=(0.085, 0, 0.17, 4, 4),
+             Lh=(0.10, 1.335, 0.205), Rh=(0.085, 1.365, 0.315))
+
+    # Jab: off the rear foot, the left shoulder comes up to the chin and the right fist stays at the cheek.
+    jab = pose(f, hip=(0.015, -0.085, 0.07), hr=(-34, 8, 0), sp=(6, -17, 3), hd=(5, 0, -3), Ls=(8, 22), Lh=(-0.015, 1.405, 0.735), Le=(0.9, -1, 0),
+               Rh=(0.085, 1.385, 0.155), Rf=(0.105, 0, -0.19, 40, 24))
+    clip("jab", keyed([(0, f), (0.035, pose(f, hip=(-0.01, -0.10, -0.01), hr=(-19, 7, 0), sp=(5, 12, 0), Lh=(0.12, 1.33, 0.25))),
+                       (0.10, jab), (0.135, jab), (0.24, pose(f, hip=(0.01, -0.08, 0.03), hr=(-28, 7, 0), Lh=(0.07, 1.35, 0.40))), (0.40, f)],
+                      hands="root", over=strides(0.40, (0.17, 0.0, 0.09, 0.19, 0.03), (-0.19, 0.10, 0.22, -0.19, 0.03))), quick=True)
+
+    # Cross: the rear heel turns out and drives the hip, the shoulder and the right fist through the same line.
+    load = pose(f, hip=(-0.02, -0.11, -0.01), hr=(-33, 9, 0), sp=(5, -10, -2), Rh=(0.15, 1.30, 0.13), Lh=(0.06, 1.38, 0.34))
+    cross = pose(f, hip=(0.03, -0.075, 0.09), hr=(24, 11, 1), sp=(9, 31, 4), hd=(5, 0, 4), Rs=(5, 23), Rh=(-0.01, 1.375, 0.78), Re=(0.85, -1, 0),
+                 Lh=(0.115, 1.36, 0.16), Ls=(3, -8), Rf=(0.105, 0, -0.17, 50, -2))
+    clip("cross", keyed([(0, f), (0.055, load), (0.133, cross), (0.175, cross), (0.29, pose(f, hip=(0.015, -0.085, 0.05), hr=(-4, 8, 0), sp=(6, 14, 1), Rh=(0.08, 1.34, 0.40))),
+                         (0.46, f)], hands="root", over=strides(0.46, (0.17, 0.0, 0.12, 0.20, 0.03), (-0.19, 0.16, 0.28, -0.19, 0.04))), quick=True)
+
+    # Left hook: wound up to the left, then the whole frame turns as one, the elbow as high as the fist.
+    wind = pose(f, hip=(0.03, -0.13, 0.0), hr=(2, 9, -4), sp=(6, 26, -5), hd=(4, 0, 0), Lh=(0.34, 1.25, 0.14), Le=(1, -0.5, -0.5), Rh=(0.07, 1.37, 0.20))
+    hook = pose(f, hip=(-0.03, -0.075, 0.07), hr=(-50, 7, 4), sp=(5, -30, 5), hd=(4, 0, -4), Ls=(10, 20), Lh=(-0.03, 1.44, 0.53), Le=(1, 0.05, 0.1),
+                Lg=(-1, 0.05, 0.25, 0.1, -1, 0.1), Rh=(0.10, 1.38, 0.12), Lf=(0.085, 0, 0.17, 30, -34), Rf=(0.105, 0, -0.19, 8, 24))
+    past = pose(hook, hr=(-60, 7, 4), sp=(6, -38, 4), Lh=(-0.19, 1.42, 0.42), hip=(-0.04, -0.08, 0.06))
+    clip("hook", keyed([(0, pose(f, sp=(5, 16, 0))), (0.085, wind), (0.167, hook), (0.21, past), (0.35, pose(f, hr=(-36, 7, 0), sp=(5, -6, 0), Lh=(0.10, 1.33, 0.34))), (0.52, f)],
+                       hands="root", over=strides(0.52, (0.17, 0.0, 0.13, 0.19, 0.03), (-0.19, 0.03, 0.15, -0.19, 0.03))), quick=True)
+
+    # Rising uppercut: sinks over the right leg, unwinds from the floor and leaves it with the fist above her head.
+    sink = pose(f, hip=(-0.05, -0.27, -0.01), hr=(-44, 16, 3), sp=(17, -20, -8), hd=(-6, 0, 0), Rh=(0.24, 0.80, 0.02), Re=(0.5, -0.5, -1), Lh=(0.05, 1.20, 0.33),
+                Lf=(0.095, 0, 0.17, 0, 4), Rf=(0.115, 0, -0.18, 30, 24))
+    rise = pose(f, hip=(0.03, 0.03, 0.09), hr=(22, -3, -2), sp=(-6, 27, 7), hd=(-10, 0, 0), Rs=(14, 14), Rh=(0.03, 1.665, 0.40), Re=(0.6, -1, 0.2), Rg=(0.05, 1, 0.12, 0, 0.1, -1),
+                Lh=(0.19, 1.13, 0.17), Lf=(0.09, 0, 0.16, 26, 2), Rf=(0.10, 0.03, -0.20, 62, 6))
+    peak = pose(rise, hip=(0.03, 0.17, 0.07), hr=(32, -9, -2), sp=(-10, 32, 9), hd=(-16, 0, 0), Rh=(0.055, 1.985, 0.16), Lh=(0.24, 1.10, 0.05),
+                Lf=(0.10, 0.20, 0.24, 36, 2), Rf=(0.10, 0.07, -0.16, 66, 6))
+    drop = pose(f, hip=(0, -0.17, 0.0), hr=(0, 12, 0), sp=(12, 6, 0), Rh=(0.16, 1.28, 0.30), Lh=(0.17, 1.16, 0.28), hd=(6, 0, 0), Lf=(0.10, 0, 0.16, 6, 6), Rf=(0.11, 0, -0.17, 22, 20))
+    clip("uppercut", keyed([(0, f), (0.10, sink), (0.145, pose(sink, hip=(-0.01, -0.19, 0.03), hr=(-14, 9, 0), sp=(8, 2, 0), Rh=(0.17, 0.98, 0.30), Re=(0.5, -1, -0.5))),
+                            (0.233, rise), (0.34, peak), (0.43, pose(peak, hip=(0.02, 0.09, 0.03), hr=(22, -4, 0), sp=(-2, 20, 4), Rh=(0.11, 1.72, 0.27), Rg=(0.05, 1, 0.3, 0, 0.3, -1))),
+                            (0.56, drop), (0.80, f)], hands="root"), quick=True)
+
+    # Side kick: knee to the chest with her side turned to the target, then the whole leg locks out behind the heel.
+    step = pose(f, hip=(0.02, -0.10, 0.03), hr=(20, 6, 0), sp=(6, 4, 0), Lf=(0.03, 0, 0.13, 0, 40), Rf=(0.08, 0.05, -0.14, 46, 6))
+    tuck = pose(f, hip=(0.05, -0.05, 0.02), hr=(66, 2, -14), sp=(12, -20, 4), hd=(4, 4, 0), Lf=(0.02, 0, 0.06, 4, 92), Lk=-10, Rf=(-0.02, 0.66, 0.30, 0, -62), Rl=44, Rk=-20,
+                Lh=(0.02, 1.37, 0.22), Rh=(0.15, 1.16, 0.25))
+    thrust = pose(tuck, hip=(0.06, -0.015, 0.12), hr=(92, 0, -52), sp=(4, -26, -14), hd=(6, 6, -10), Lf=(0.02, 0, 0.06, 8, 118), Rf=(0.0, 1.06, 1.0, 0, -88), Rl=82, Rk=-20,
+                  Lh=(0.10, 1.32, -0.20), Le=(0.4, -1, -0.5), Rh=(0.24, 1.02, 0.20), Re=(0.4, -1, -0.4))
+    c = keyed([(0, f), (0.07, step), (0.16, tuck), (0.267, thrust), (0.34, pose(thrust, hip=(0.06, -0.02, 0.11))), (0.46, pose(tuck, hr=(58, 4, -10), Rf=(0.02, 0.50, 0.26, 10, -50))),
+               (0.60, pose(o, hip=(0.01, -0.12, 0.02), hr=(26, 8, 0), Rf=(0.085, 0.0, 0.19, 0, 2), Lf=(0.09, 0, -0.14, 16, 34))), (0.80, o)], hands="root")
+    T = times(0.80)
+    clip("side_kick", on_ball_until(c, "L", 0.03, track(T, 0.10, 0.0, 0.10, 0.10, 0.04)[0], 0.48), quick=True)
+
+    # Low sweep: down on the left foot and both hands by the floor, the right leg draws a full circle just above it.
+    dur = 0.84
+    low = pose(f, hip=(0.0, -0.56, -0.02), sp=(26, 0, 0), hd=(6, 0, 0), Bff=1, Lf=(0.05, 0.56, 0.10, 16, 0), Lk=12, Rf=(0.64, 0.60, 0.56, -18, 20), Rl=-20, Rk=0,
+               La=(48, 40, 10, 40), Ra=(-34, 60, 0, 30))
+    c = keyed([(0, f), (0.12, pose(low, hip=(0, -0.44, 0), sp=(24, -24, 0), Bff=0, Lf=(0.04, 0, 0.12, 0, 0), Rf=(0.30, 0.03, -0.14, 20, 20), Ra=(-30, 40, 0, 40))),
+               (0.24, pose(low, Rf=(0.74, 0.60, 0.34, -14, 30), sp=(28, -16, 0))), (0.36, low), (0.50, pose(low, Rf=(0.60, 0.60, 0.48, -10, 20), sp=(24, 10, 0))),
+               (0.62, pose(f, hip=(0, -0.30, 0), hr=(0, 12, 0), sp=(18, 12, 0), Lf=(0.09, 0, 0.14, 0, 6), Rf=(0.14, 0, -0.12, 18, 20))), (dur, f)], head="chest",
+              over={"hyaw": spin([(0, -24), (0.10, -70), (0.16, -60), (0.50, 300), (0.60, 336), (dur, 336)], dur)})
+    clip("sweep", settle(pivot(c, "left", (0.05, 0.12 + TOES[2]), 0.18, 0.56, 0.08), 0.14, 0.6), quick=True)
+
+    # Both palms from the hip: the whole weight arrives behind them.
+    gather = pose(f, hip=(0.0, -0.20, -0.06), hr=(-30, 8, 0), sp=(10, -8, 0), hd=(0, 0, 0), Lh=(0.17, 1.02, 0.06), Rh=(0.20, 1.00, 0.02), Be=(1, -0.3, -1),
+                  Lg=(0.1, 0.9, 0.5, -0.1, -0.5, 1), Rg=(0.1, 0.9, 0.5, -0.1, -0.5, 1), Lf=(0.09, 0, 0.17, -6, 4), Rf=(0.11, 0, -0.19, 6, 28))
+    palm = pose(f, hip=(0.0, -0.15, 0.13), hr=(-4, 13, 0), sp=(9, 4, 0), hd=(-2, 0, 0), Bs=(4, 20), Lh=(0.085, 1.33, 0.70), Rh=(0.085, 1.16, 0.71), Be=(1, -0.7, 0),
+                Lg=(-0.25, 1, 0.1, 0, -0.1, 1), Rg=(-0.25, -1, 0.1, 0, 0.1, 1), Lf=(0.10, 0, 0.24, 0, 4), Rf=(0.11, 0, -0.26, 36, 20))
+    clip("palms", keyed([(0, f), (0.12, gather), (0.217, palm), (0.31, pose(palm, hip=(0, -0.15, 0.14))), (0.44, pose(f, hip=(0, -0.12, 0.05), Bh=(0.13, 1.24, 0.42), Bw=(4, 0, 0))), (0.68, f)],
+                        hands="root", over=strides(0.68, (0.17, 0.05, 0.19, 0.23, 0.07), (-0.19, 0.22, 0.36, -0.22, 0.03))), quick=True)
+
+    # Axe kick: the right leg swings up past the face and comes down heel first.
+    top = pose(f, hip=(0.04, 0.0, 0.03), hr=(10, -14, 2), sp=(8, -4, -2), hd=(2, 0, 0), Lf=(0.03, 0, 0.07, 16, 16), Rf=(0.05, 1.50, 0.50, -28, 0), Rk=4,
+               La=(30, 52, 0, 40), Ra=(-30, 52, 0, 34))
+    chop = pose(f, hip=(0.03, -0.06, 0.09), hr=(20, -6, -2), sp=(16, 6, -2), hd=(10, 0, 0), Lf=(0.04, 0, 0.05, 20, 18), Rf=(0.06, 0.80, 0.92, -42, 0), Rk=4,
+                La=(-14, 50, 0, 40), Ra=(-44, 46, 0, 30))
+    clip("axe_kick", keyed([(0, f), (0.09, pose(f, hip=(0.02, -0.11, 0.03), hr=(-6, 2, 0), Lf=(0.05, 0, 0.12, 0, 10), Rf=(0.09, 0.10, -0.22, 54, 10), La=(20, 36, 0, 60), Ra=(20, 30, 0, 60))),
+                            (0.26, top), (0.31, pose(top, Rf=(0.05, 1.52, 0.54, -24, 0))), (0.40, chop),
+                            (0.49, pose(o, hip=(0.01, -0.21, 0.07), hr=(18, 12, 0), sp=(22, 4, 0), Rf=(0.08, 0.0, 0.34, 0, 2), Lf=(0.09, 0, -0.15, 34, 20), La=(-20, 40, 0, 50), Ra=(10, 34, 0, 60))),
+                            (0.62, pose(o, hip=(0.01, -0.16, 0.05), sp=(12, 0, 0))), (0.86, o)], lag={"a": 0.015}), quick=True)
+
+    # Spinning back fist: turns away over her right shoulder and the knuckles arrive at the height of a temple.
+    dur = 0.74
+    coil = pose(f, hip=(0, -0.13, 0.02), sp=(6, -18, 0), Bff=1, Lf=(0.06, 0.12, 0.08, 16, 4), Rf=(0.10, 0.20, -0.08, 34, 4), Lh=(0.06, 1.33, 0.20), Rh=(-0.04, 1.35, 0.20), Re=(1, -0.2, 0.4))
+    lash = pose(f, hip=(0.0, -0.08, 0.05), sp=(4, -34, 0), Lf=(0.10, 0, -0.16, 20, 30), Rf=(0.10, 0, 0.17, 2, 16), Ls=(2, 0), Rs=(6, -12), Lh=(0.12, 1.30, -0.02),
+                Rh=(0.02, 1.50, 0.70), Re=(1, -0.3, 0.2), Rg=(0.15, 0.1, 1, 0.5, -1, 0))
+    c = keyed([(0, f), (0.09, pose(coil, Bff=0, Lf=(0.03, 0, 0.16, 6, -30), Rf=(0.10, 0.02, -0.16, 46, 0))), (0.18, coil), (0.30, lash), (0.345, pose(lash, sp=(5, -46, 0), Rh=(0.20, 1.46, 0.62))),
+               (0.50, pose(o, hip=(0, -0.11, 0.03), sp=(5, -10, 0))), (dur, o)], hands="root", head="chest",
+              over={"hyaw": spin([(0, -24), (0.06, -40), (0.30, -302), (0.40, -336), (dur, -344)], dur)})
+    clip("back_fist", settle(c, 0.0, 0.74), quick=True)
+
+    # Right elbow across the face with a step in.
+    cock = pose(f, hip=(-0.01, -0.12, 0), hr=(-36, 8, 0), sp=(5, -14, 0), Rh=(0.14, 1.40, 0.05), Re=(1, -0.1, -0.5), Lh=(0.06, 1.38, 0.32))
+    elbow = pose(f, hip=(0.03, -0.085, 0.13), hr=(30, 9, 0), sp=(8, 40, 3), hd=(4, 0, 4), Rs=(12, 26), Rh=(-0.20, 1.42, 0.30), Re=(0.6, 0.15, 1.6), Rg=(-1, 0, -0.2, 0, -1, 0),
+                 Lh=(0.00, 1.32, 0.34), Rf=(0.10, 0, -0.16, 48, 0), Lf=(0.09, 0, 0.22, 0, 6))
+    clip("elbow", keyed([(0, f), (0.06, cock), (0.133, elbow), (0.18, pose(elbow, sp=(8, 46, 3))), (0.30, pose(f, hip=(0.01, -0.09, 0.05), hr=(-2, 7, 0), Rh=(0.05, 1.37, 0.28))), (0.48, f)],
+                        hands="root", over=strides(0.48, (0.17, 0.0, 0.12, 0.23, 0.04), (-0.19, 0.15, 0.28, -0.19, 0.04))), quick=True)
+
+    # Knee: both hands take hold and pull down while the right knee comes up through the middle.
+    reach = pose(f, hip=(0.01, -0.07, 0.03), hr=(-12, 8, 0), sp=(6, 0, 0), Bh=(0.09, 1.50, 0.50), Be=(0.9, -1, 0), Rf=(0.09, 0.02, -0.20, 50, 10), Lf=(0.05, 0, 0.14, 0, 10))
+    knee = pose(f, hip=(0.03, 0.02, 0.15), hr=(20, -20, -4), sp=(22, -6, 0), hd=(10, 0, 0), Bh=(0.13, 1.10, 0.36), Be=(1, -0.3, -0.6), Lf=(0.03, 0, 0.08, 36, 14), Rf=(0.08, 0.54, -0.02, 62, 0), Rk=4)
+    clip("knee", keyed([(0, f), (0.08, reach), (0.167, knee), (0.22, pose(knee, Rf=(0.08, 0.56, 0.0, 62, 0))), (0.34, pose(o, hip=(0.01, -0.10, 0.04), Rf=(0.085, 0.08, 0.14, 10, 4))), (0.50, o)],
+                       hands="root", over=strides(0.50, (0.17, 0.0, 0.10, 0.08, 0.03))), quick=True)
+
+    # Flash kick: over backwards, and the right foot takes the chin along.
+    dur = 0.96
+    crouch = pose(f, hip=(0, -0.34, -0.02), sp=(22, 0, 0), hd=(0, 0, 0), La=(-40, 24, 0, 20), Ra=(-44, 24, 0, 20), Lf=(0.08, 0, 0.06, 0, 6), Rf=(0.10, 0, -0.10, 16, 10))
+    fly = pose(f, hip=(0, 0.42, -0.14), sp=(-16, 0, 0), hd=(-16, 0, 0), Bff=1, Lf=(0.07, 0.34, 0.12, 30, 2), Rf=(0.06, 0.16, 0.66, 30, 2), La=(120, 30, 0, 10), Ra=(126, 30, 0, 10))
+    ball_ = pose(fly, hip=(0, 0.50, -0.30), sp=(24, 0, 0), hd=(16, 0, 0), Lf=(0.08, 0.46, 0.26, 20, 2), Rf=(0.08, 0.42, 0.30, 20, 2), La=(70, 30, 0, 60), Ra=(70, 30, 0, 60))
+    down = pose(f, hip=(0, -0.28, -0.05), hr=(-10, 0, 0), sp=(22, 4, 0), hd=(0, 0, 0), La=(10, 60, 0, 30), Ra=(20, 56, 0, 30), Lf=(0.10, 0, 0.10, 0, 8), Rf=(0.12, 0, -0.14, 20, 20))
+    turn = np.interp(times(dur), [0, 0.12, 0.20, 0.30, 0.42, 0.60, 0.68, dur], [8, 16, -30, -130, -215, -330, -352, -353])
+    c = keyed([(0, f), (0.12, crouch), (0.20, pose(fly, hip=(0, 0.06, -0.04), sp=(-10, 0, 0), Bff=0, Lf=(0.08, 0.03, 0.08, 50, 4), Rf=(0.07, 0.48, 0.62, -10, 2), La=(60, 30, 0, 20), Ra=(60, 30, 0, 20))),
+               (0.30, fly), (0.44, ball_), (0.60, pose(down, hip=(0, -0.12, -0.10), Bff=1, Lf=(0.09, 0.14, 0.16, 10, 6), Rf=(0.11, 0.10, 0.0, 20, 14))), (0.69, down), (dur, f)],
+              head="chest", over={"hpitch": turn})
+    clip("flash_kick", settle(c, 0.66, 0.96), quick=True)
+
+    # Hammer: both fists over the head and down with her whole weight, to one knee.
+    high = pose(f, hip=(0, 0.07, 0.02), hr=(-6, -12, 0), sp=(-16, 0, 0), hd=(-8, 0, 0), Bs=(16, 4), Bh=(0.035, 1.98, -0.02), Be=(1, 0.2, 0.3), Lf=(0.07, 0.10, 0.16, 20, 4), Rf=(0.09, 0.05, -0.16, 60, 8))
+    slam = pose(f, hip=(0, -0.47, 0.10), hr=(-4, 30, 0), sp=(38, 0, 0), hd=(20, 0, 0), Bs=(-4, 16), Bh=(0.035, 0.36, 0.62), Be=(1, -0.2, -0.2), Lf=(0.13, 0, 0.32, 0, 12), Rf=(0.11, 0.0, -0.30, 62, 8))
+    clip("hammer", keyed([(0, f), (0.14, pose(f, hip=(0, -0.17, -0.02), sp=(12, 0, 0), Bh=(0.05, 1.10, 0.34))), (0.31, high), (0.36, pose(high, hip=(0, 0.09, 0.04))), (0.45, slam),
+                          (0.58, pose(slam, hip=(0, -0.455, 0.09))), (0.74, pose(f, hip=(0, -0.24, 0.02), sp=(18, 4, 0), Bh=(0.11, 1.05, 0.36))), (0.96, f)], hands="root"), quick=True)
+
+    # Leaping punch: off the left foot, the right knee and then the right fist lead through the air.
+    spring = pose(f, hip=(0, -0.20, 0.03), hr=(-26, 16, 0), sp=(12, -8, 0), hd=(-8, 0, 0), Lf=(0.07, 0, 0.10, 20, 4), Rf=(0.09, 0.05, -0.34, 56, 8), La=(-30, 24, 0, 40), Ra=(-36, 24, 0, 60))
+    soar = pose(f, hip=(0, 0.24, 0.02), hr=(-44, 2, 3), sp=(-6, -22, -3), hd=(2, 0, 0), Lh=(0.05, 1.66, 0.50), Le=(0.8, -1, 0), Rh=(0.25, 1.66, -0.08), Re=(1, 0.1, -0.6),
+                Lf=(0.08, 0.24, -0.38, 70, 4), Rf=(0.08, 0.50, 0.20, 24, 4))
+    strike = pose(f, hip=(0.03, 0.10, 0.12), hr=(30, 16, 0), sp=(12, 34, 5), hd=(-2, 0, 4), Rs=(4, 24), Rh=(-0.02, 1.42, 0.86), Re=(0.8, -1, 0.1), Lh=(0.20, 1.24, 0.02), Le=(0.7, -0.8, -0.8),
+                  Lf=(0.10, 0.06, 0.26, -10, 4), Rf=(0.09, 0.30, -0.52, 74, 4))
+    clip("leap_punch", keyed([(0, spring), (0.05, spring), (0.20, soar), (0.27, pose(soar, hip=(0, 0.22, 0.04))), (0.367, strike), (0.42, pose(strike, hip=(0.03, -0.08, 0.13), Lf=(0.10, 0, 0.30, 0, 4), Rf=(0.10, 0.10, -0.42, 66, 8))),
+                              (0.56, pose(f, hip=(0.01, -0.20, 0.08), hr=(2, 12, 0), sp=(12, 10, 0), Lf=(0.10, 0, 0.24, 0, 4), Rf=(0.11, 0.0, -0.22, 40, 16), Rh=(0.10, 1.25, 0.38))), (0.80, f)], hands="root"), quick=True)
+
+    # Flying side kick: both knees up, then the right leg shoots out with the left one folded below it.
+    gather = pose(f, hip=(0.02, 0.30, 0.0), hr=(34, -6, -10), sp=(10, -8, 0), hd=(4, 0, 0), Lf=(0.06, 0.34, 0.02, 40, 20), Rf=(0.02, 0.58, 0.26, 10, -30), Rl=20, Lh=(0.08, 1.60, 0.24), Rh=(0.16, 1.44, 0.20))
+    shoot = pose(f, hip=(0.02, 0.30, 0.04), hr=(82, 0, -46), sp=(4, -24, -10), hd=(2, 4, -8), Lf=(0.0, 0.44, 0.20, 30, 30), Lk=20, Rf=(0.0, 1.06, 0.98, 0, -86), Rl=78, Rk=-16,
+                 Lh=(0.14, 1.56, -0.26), Le=(0.4, -1, -0.4), Rh=(0.25, 1.22, 0.16), Re=(0.4, -1, -0.4))
+    clip("leap_kick", keyed([(0, pose(spring, hr=(6, 14, 0))), (0.05, pose(spring, hr=(8, 12, 0))), (0.20, gather), (0.28, pose(gather, hr=(56, -2, -24), Rf=(0.0, 0.84, 0.44, 0, -66), Rl=54)), (0.367, shoot),
+                             (0.44, pose(shoot, hip=(0.02, 0.18, 0.08), hr=(76, 0, -38))), (0.57, pose(o, hip=(0.0, -0.16, 0.03), hr=(36, 10, -4), Rf=(0.08, 0.02, 0.26, -6, 0), Lf=(0.10, 0.02, -0.16, 30, 26))),
+                             (0.66, pose(o, hip=(0.0, -0.22, 0.04), sp=(14, 0, 0))), (0.86, o)], hands="root"), quick=True)
+
+    # Mule kick to somebody behind her: looks over the right shoulder, the chest goes down and the heel goes back.
+    peek = pose(f, hip=(0.02, -0.12, 0.02), hr=(-8, 20, 0), sp=(16, -14, 0), hd=(18, -74, 0), Lf=(0.03, 0, 0.06, 0, 10), Rf=(0.07, 0.34, 0.06, 50, 2), La=(26, 30, 20, 90), Ra=(20, 24, 20, 90))
+    mule = pose(peek, hip=(0.03, -0.09, 0.10), hr=(-16, 62, -6), sp=(-4, -18, 0), hd=(20, -104, -10), Lf=(0.03, 0, 0.06, 12, 14), Rf=(0.02, 0.98, -0.94, 88, 0), Rk=4, La=(66, 40, 0, 50), Ra=(40, 30, 20, 70))
+    clip("mule_kick", keyed([(0, f), (0.09, peek), (0.20, mule), (0.27, pose(mule, hip=(0.03, -0.095, 0.095))), (0.38, pose(peek, hd=(14, -50, 0), Rf=(0.07, 0.40, -0.16, 60, 2))), (0.66, f)], lag={"a": 0.015}), quick=True)
+
+    # From the air with the fist first, and the crouch over it where she lands.
+    aim = pose(f, hip=(0, 0, 0), hr=(-34, 8, 0), sp=(2, -20, 0), hd=(20, 0, 0), Rh=(0.24, 1.72, -0.10), Re=(1, 0.1, -0.6), Lh=(0.08, 1.16, 0.46), Lf=(0.08, 0.36, 0.16, 20, 4), Rf=(0.08, 0.30, -0.20, 60, 4))
+    dive = pose(f, hip=(0, 0, 0.02), hr=(16, 30, 0), sp=(24, 20, 0), hd=(14, 0, 0), Rs=(-4, 22), Rh=(0.02, 0.70, 0.62), Re=(1, -0.3, -0.4), Lh=(0.34, 1.40, -0.20), Le=(0.6, -0.4, -1),
+                Lf=(0.10, 0.30, 0.10, 10, 4), Rf=(0.10, 0.34, -0.30, 60, 4))
+    clip("dive", keyed([(0, aim), (0.10, aim), (0.20, dive), (0.60, pose(dive, hip=(0, 0, 0.03)))], hands="root"), quick=True)
+    crash = pose(f, hip=(0, -0.53, 0.02), hr=(14, 30, 0), sp=(32, 14, 0), hd=(0, 0, 0), Rs=(-6, 18), Rh=(0.03, 0.10, 0.46), Re=(1, 0.2, -0.3), Lh=(0.44, 1.08, -0.16), Le=(0.4, -0.2, -1),
+                 Lf=(0.14, 0, 0.26, 0, 14), Rf=(0.12, 0.0, -0.32, 62, 10))
+    clip("crash", keyed([(0, crash), (0.07, pose(crash, hip=(0, -0.555, 0.02))), (0.24, pose(crash, hip=(0, -0.52, 0.02), hd=(-10, 0, 0))), (0.40, pose(f, hip=(0, -0.27, 0), sp=(20, 6, 0), Rh=(0.13, 0.98, 0.34), Lh=(0.16, 1.1, 0.24))), (0.62, f)],
+                        hands="root"), quick=True)
+
+    # Point blank: draws on the turn, right arm, left arm, and lets them sink.
+    draw = pose(f, hip=(0, -0.11, 0.0), hr=(-10, 7, 0), sp=(6, 0, 0), Bh=(0.17, 1.08, 0.18), Be=(0.9, -0.5, -0.8))
+    right = pose(f, hip=(0.01, -0.10, 0.05), hr=(16, 9, 0), sp=(6, 22, 2), hd=(4, 0, 3), Rs=(4, 18), Rh=(0.02, 1.36, 0.70), Lh=(0.14, 1.22, 0.26), Rg=(0, 0, 1, -1, 0, 0), Lg=(0, 0.3, 1, -1, 0, 0))
+    left = pose(f, hip=(0.0, -0.11, 0.07), hr=(-26, 9, 0), sp=(7, -20, 0), hd=(4, 0, -3), Ls=(4, 18), Lh=(0.02, 1.36, 0.70), Rh=(0.13, 1.30, 0.34), Lg=(0, 0, 1, -1, 0, 0), Rg=(0, 0.5, 1, -1, 0, 0))
+    clip("point_blank", keyed([(0, f), (0.08, draw), (0.167, right), (0.20, pose(right, Rh=(0.03, 1.40, 0.62))), (0.30, left), (0.335, pose(left, Lh=(0.03, 1.40, 0.62))), (0.46, pose(left, hip=(0, -0.09, 0.05), sp=(5, -10, 0))), (0.64, f)],
+                              hands="root"), quick=True)
+
+    # The finisher: a round kick, a second one out of the same turn in the air, and both palms against the floor.
+    dur = 1.34
+    wind = pose(f, hip=(0, -0.24, 0), sp=(12, -26, 0), Bff=1, Lf=(0.08, 0.24, 0.10, 6, 4), Rf=(0.12, 0.24, -0.10, 20, 6), La=(40, 50, 10, 50), Ra=(-20, 50, 0, 40))
+    first = pose(f, hip=(0.04, 0.02, 0), sp=(4, 10, 0), Bff=1, Lf=(0.05, 0.0, 0, 30, 0), Rf=(0.86, 0.96, 0.12, 20, 10), La=(20, 76, 0, 16), Ra=(-20, 66, 0, 20))
+    high = pose(f, hip=(0.0, 0.40, 0), sp=(2, 14, 0), Bff=1, Lf=(0.86, 0.98, 0.10, 20, 10), Rf=(0.10, 0.30, -0.14, 50, 6), La=(24, 80, 0, 14), Ra=(24, 80, 0, 14))
+    floor = pose(f, hip=(0, -0.58, 0.02), sp=(40, 0, 0), hd=(-6, 0, 0), Lf=(0.17, 0.0, 0.20, 0, 16), Rf=(0.15, 0.0, -0.22, 56, 14), La=(64, 20, 0, 8), Ra=(64, 20, 0, 8))
+    c = keyed([(0, f), (0.14, wind), (0.30, first), (0.46, pose(high, hip=(0, 0.30, 0), Lf=(0.24, 0.50, 0.10, 40, 6), Rf=(0.34, 0.50, -0.06, 40, 6))), (0.60, high),
+               (0.76, pose(high, hip=(0, 0.20, 0), Lf=(0.14, 0.30, 0.10, 20, 6), Rf=(0.12, 0.24, -0.10, 30, 6), La=(130, 30, 0, 10), Ra=(130, 30, 0, 10), sp=(-8, 0, 0))), (0.90, floor),
+               (1.04, pose(floor, hip=(0, -0.57, 0.02))), (1.18, pose(f, hip=(0, -0.26, 0), sp=(18, 4, 0), Lf=(0.10, 0, 0.16, 0, 6), Rf=(0.12, 0, -0.18, 24, 20))), (dur, f)],
+              lag={"a": 0.02}, head="chest", over={"hyaw": spin([(0, -24), (0.12, -60), (0.17, -50), (0.30, 90), (0.60, 440), (0.80, 690), (0.90, 696), (dur, 696)], dur)})
+    clip("tempest", settle(c, 0.88, 1.10), quick=True)
+
+
+def on_ball_until(ctl, s, x, z, until):
+    """Like `on_ball` for the standing foot of a kick, and lets go of it after `until` seconds."""
+    T = np.arange(len(ctl["hx"])) / FPS
+    w = np.clip((until - T) / 0.10 + 1, 0, 1)
+    a = np.radians(ctl[s + "fw"])
+    ctl[s + "fx"] = ctl[s + "fx"] * (1 - w) + (x - TOES[2] * np.sin(a)) * w
+    ctl[s + "fz"] = ctl[s + "fz"] * (1 - w) + (z + TOES[2] * (1 - np.cos(a))) * w
+    return ctl
+
+
 # --- On a lounger ---
 def lounging():
     """The root is the lounger (see `lounger` in build_home.py): cushion at 0.43, hips over the origin, feet towards +Z, back raised by
@@ -2253,6 +2457,7 @@ def build():
     working()
     fighting()
     agility()
+    brawl()
     lounging()
     hauling()
 

@@ -47,7 +47,9 @@ pub enum Action {
     Dodge,
     Fire,
     Aim,
+    /// Fists. Together with `Kick` they make the combos, see `combat::moves`.
     Melee,
+    Kick,
     Guard,
     Slide,
     Sprint,
@@ -75,7 +77,7 @@ impl Action {
     pub const ALL: [Action; Action::COUNT] = {
         use Action::*;
         [
-            Forward, Backward, Left, Right, Jump, Interact, Grapple, Dodge, Fire, Aim, Melee, Guard, Slide, Sprint, Heal,
+            Forward, Backward, Left, Right, Jump, Interact, Grapple, Dodge, Fire, Aim, Melee, Kick, Guard, Slide, Sprint, Heal,
             Walk, Crouch, Lamp, FirstWeapon, SecondWeapon, SwapWeapon, Pause, Confirm, Back, NavUp, NavDown, NavLeft, NavRight, PrevTab,
             NextTab, Map,
         ]
@@ -134,6 +136,7 @@ impl Default for Bindings {
             (Sprint, K::RShift),
             (Slide, K::C),
             (Melee, K::F),
+            (Kick, K::G),
             (Guard, K::Q),
             (Heal, K::H),
             (Walk, K::Z),
@@ -170,8 +173,10 @@ impl Default for Bindings {
             (Jump, B::South),
             (Dodge, B::East),
             (Interact, B::West),
-            (Grapple, B::North),
-            (Melee, B::RightShoulder),
+            // Shared with `Interact`: `Game::sort_hands` decides by what is in front of her.
+            (Melee, B::West),
+            (Kick, B::North),
+            (Grapple, B::RightShoulder),
             (Guard, B::LeftShoulder),
             (Sprint, B::LeftStick),
             (Slide, B::RightStick),
@@ -598,6 +603,7 @@ impl InputState {
             Some(Cue::Release(a)) => self.release(Source::Touch(a)),
             // One held frame, like any tap that is shorter than that.
             Some(Cue::Pulse(a)) => self.hits.push(Source::Touch(a)),
+            Some(Cue::Both(a, b)) => self.hits.extend([Source::Touch(a), Source::Touch(b)]),
             None => {}
         }
     }
@@ -640,10 +646,11 @@ impl InputState {
                 at(Action::Grapple),
                 at(Action::Dodge),
             );
-            (i.fire, i.aim, i.melee, i.heal) = (
+            (i.fire, i.aim, i.melee, i.kick, i.heal) = (
                 at(Action::Fire),
                 at(Action::Aim),
                 at(Action::Melee),
+                at(Action::Kick),
                 at(Action::Heal),
             );
             (i.guard, i.slide, i.sprint) = (at(Action::Guard), at(Action::Slide), at(Action::Sprint));
@@ -1182,6 +1189,9 @@ pub mod tests {
         feed(&mut s, [key(E, true), key(LCtrl, true)]);
         let i = s.poll(DT, true);
         assert!(i.dodge.pressed && i.interact.pressed && !i.guard.pressed && !i.melee.pressed);
+        feed(&mut s, [key(G, true)]);
+        let i = s.poll(DT, true);
+        assert!(i.kick.pressed && !i.melee.pressed && !i.grapple.pressed);
 
         let mut pad_input = playing();
         feed(&mut pad_input, [pad(Button::DPadDown)]);
@@ -1189,9 +1199,13 @@ pub mod tests {
         feed(&mut pad_input, [pad(Button::LeftStick), pad(Button::RightStick)]);
         let i = pad_input.poll(DT, true);
         assert!(i.sprint.pressed && i.slide.pressed && !i.crouch.held);
-        feed(&mut pad_input, [pad(Button::LeftShoulder), pad(Button::RightShoulder)]);
+        // Which of punching and using it is depends on what is in front of her, see `Game::sort_hands`.
+        feed(&mut pad_input, [pad(Button::LeftShoulder), pad(Button::West)]);
         let i = pad_input.poll(DT, true);
-        assert!(i.guard.pressed && i.melee.pressed && !i.dodge.pressed);
+        assert!(i.guard.pressed && i.melee.pressed && i.interact.pressed && !i.kick.pressed && !i.dodge.pressed);
+        feed(&mut pad_input, [pad(Button::North), pad(Button::RightShoulder)]);
+        let i = pad_input.poll(DT, true);
+        assert!(i.kick.pressed && i.grapple.pressed && !i.melee.pressed);
     }
 
     #[test]

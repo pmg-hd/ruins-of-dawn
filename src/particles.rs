@@ -98,11 +98,13 @@ const IMPACT: &[Emitter] = &[
     Emitter { spread: Spread::Cone(0.9), ..streaks(10, PALE, AETHER, 6.5, 0.32) },
     Emitter { spread: Spread::Cone(0.6), ..smoke(3, fade(SAND, 0.35), 0.08, 3.0, 1.2, 0.45) },
 ];
+// Sharp and small: what the blow does to the body has to be seen behind it.
 const SLASH: &[Emitter] = &[
-    flash(PALE, 0.5, 0.1),
-    ring(fade(PALE, 0.8), 0.18, 5.0, 0.2),
+    stars(1, PALE, fade(PALE, 0.0), 0.46, 0.0, 0.11),
+    flash(fade(PALE, 0.7), 0.12, 0.05),
+    ring(fade(PALE, 0.55), 0.10, 4.0, 0.16),
     Emitter { spread: Spread::Cone(0.7), gravity: 2.0, streak: 0.06, size: 0.03, ..streaks(12, PALE, AETHER, 9.0, 0.24) },
-    stars(5, PALE, AETHER, 0.16, 3.0, 0.35),
+    stars(4, PALE, AETHER, 0.11, 3.0, 0.32),
 ];
 const MAGIC: &[Emitter] = &[
     flash(fade(AETHER, 0.35), 0.18, 0.08),

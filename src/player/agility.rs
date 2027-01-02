@@ -77,6 +77,9 @@ impl Agility {
 
     pub fn can_parry(&self) -> bool { self.guard_wait <= 0.0 || self.parry > 0.0 }
 
+    /// Her guard came up just now and turns a blow aside.
+    pub fn parrying(&self) -> bool { self.parry > 0.0 }
+
     pub fn wants_sprint(&self) -> bool { self.requested && !self.exhausted }
 
     pub(super) fn interrupt(&mut self) {

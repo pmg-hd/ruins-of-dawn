@@ -32,6 +32,8 @@ pub enum Cue {
     Release(Action),
     /// Pressed and released at once.
     Pulse(Action),
+    /// Two at once.
+    Both(Action, Action),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -176,7 +178,7 @@ impl Thumbs {
                     Action::Jump | Action::Dodge => self.crouch_on = false,
                     Action::Slide | Action::Guard => (self.crouch_on, self.linger) = (false, 0.0),
                     // Striking while she aims lets the focus loose, so the shots before it must not count as aiming.
-                    Action::Melee => self.linger = 0.0,
+                    Action::Melee | Action::Kick => self.linger = 0.0,
                     _ => {}
                 }
                 Some(Cue::Press(a))
@@ -189,6 +191,10 @@ impl Thumbs {
                 // The burst is released by aiming and striking at once.
                 self.linger = LINGER;
                 Some(Cue::Pulse(Action::Melee))
+            }
+            Does::Finish => {
+                self.linger = 0.0;
+                Some(Cue::Both(Action::Melee, Action::Kick))
             }
             Does::Crouch => {
                 (self.crouch_on, self.exposed) = (!self.crouch_on, 0.0);
