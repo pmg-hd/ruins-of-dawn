@@ -492,6 +492,7 @@ impl Choker {
             let b = self.beads[i];
             let v = (b.speed + self.pull(b.pos, b.speed, dt, down, jolt, whirl, more)) * (-5.0 * dt).exp();
             self.beads[i].was = b.pos;
+            self.beads[i].speed = if knob(20, 1.0) < 0.5 { b.speed } else { v };
             self.beads[i].pos += v * dt;
         }
         let was = self.compass;
@@ -516,7 +517,8 @@ impl Choker {
                 if let Some(plane) = plane {
                     let push = press(load, plane.depth(b.pos), LIGHT, knob(19, 1000.0));
                     b.pos += plane.n * (push * LIGHT);
-                    b.pos -= (b.pos - b.was).reject_from_normalized(plane.n).clamp_length_max(push.max(0.0) * LIGHT * knob(11, 1.0));
+                    let grip = if knob(21, 0.0) < 0.5 { push.max(0.0) } else if pass + 1 == PASSES { *load } else { 0.0 };
+                    b.pos -= (b.pos - b.was).reject_from_normalized(plane.n).clamp_length_max(grip * LIGHT * knob(11, 1.0));
                 }
                 b.pos.y = b.pos.y.min(JAW);
             }
@@ -528,10 +530,15 @@ impl Choker {
         let d = self.compass.pos + arm - eye;
         self.compass.pos -= d - d.clamp_length_max(self.chain);
         let leave = |v: Vec3, n: Vec3| v - n * (v.dot(n) - LEAVE).max(0.0);
-        for (b, plane) in self.beads.iter_mut().zip(&ground) {
+        for (i, (b, plane)) in self.beads.iter_mut().zip(&ground).enumerate() {
+            let pre = b.speed;
             b.speed = ((b.pos - b.was) / dt).clamp_length_max(FAST);
+            if knob(20, 1.0) < 0.5 {
             if let Some(plane) = plane.filter(|p| p.depth(b.pos) > -GROUND) {
                 b.speed = leave(b.speed, plane.n);
+            }
+            } else if let Some(plane) = plane.filter(|_| loads[i] > 0.0) {
+                b.speed -= plane.n * (b.speed.dot(plane.n) - pre.dot(plane.n).max(0.0)).max(0.0);
             }
         }
         let c = &mut self.compass;
@@ -542,8 +549,8 @@ impl Choker {
                 if knob(5, 1.0) < 0.5 { c.speed = leave(c.speed, plane.n); }
                 // Whatever it touches stops it from rattling, above all a ledge that carries it.
                 let carried = smoothstep(0.86, 0.93, -plane.n.dot(down) / GRAVITY);
-                c.speed *= (-knob(6, 0.0) * carried * dt).exp();
-                c.spin *= (-(9.0 + knob(7, 0.0) * carried) * dt).exp();
+                c.speed *= (-knob(6, 90.0) * carried * dt).exp();
+                c.spin *= (-(9.0 + knob(7, 200.0) * carried) * dt).exp();
             }
         }
         for _ in 0..knob(3, 4.0) as usize {

@@ -631,7 +631,7 @@ impl Choker {
             let (a, b) = ((i + LINKS - 1) % LINKS, (i + 1) % LINKS);
             let curl = self.rest[i] - (self.rest[a] + self.rest[b]) * 0.5;
             let p = self.beads[i].pos;
-            self.beads[i].pos += ((self.beads[a].pos + self.beads[b].pos) * 0.5 + curl - p) * tune!("ROUND", ROUND) + (self.rest[i] - p) * tune!("HOME", HOME);
+            self.beads[i].pos += ((self.beads[a].pos + self.beads[b].pos) * 0.5 + curl - p) * tune!("ROUND", ROUND) + (self.rest[i] - p) * tune!("KEEP", HOME);
         }
     }
 
