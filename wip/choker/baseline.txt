@@ -1,0 +1,94 @@
+running 2 tests
+Expedition
+  still  0.002/0.000 max 0.00 peak 0.00 sway 2.54 strap 0.1  buried 0.01 0.01
+  head   0.001/0.000 max 0.00 peak 0.00 sway 5.29 strap 0.1  buried 0.01 0.01
+  bow    0.003/0.000 max 0.01 peak 0.00 sway 0.00 strap 0.0  buried 0.00 0.00
+  back   0.001/0.000 max 0.00 peak 0.00 sway 0.00 strap 0.1  buried 0.00 0.00
+  side   0.004/0.001 max 0.01 peak 0.01 sway 0.00 strap 153.8  buried 0.17 0.01
+  run    17.068/4.977 max 49.59 peak 51.57 sway 31.62 strap 1247.8
+  stop   11.753/6.162 max 67.78 peak 69.63 sway 14.71 strap 1436.7
+  idle   0.125/0.033 max 0.41 peak 0.42 sway 0.00 strap 13.7
+Dive
+  still  0.156/0.029 max 1.12 peak 0.79 sway 1.98 strap 1271.7  buried 1.46 0.01
+  head   0.054/0.025 max 0.30 peak 0.19 sway 0.00 strap 1271.0  buried 0.01 0.03
+  bow    0.052/0.009 max 0.25 peak 0.25 sway 4.73 strap 1196.6  buried 1.06 0.01
+  back   0.028/0.008 max 0.20 peak 0.14 sway 4.45 strap 1323.2  buried 0.02 0.02
+  side   0.147/0.022 max 0.56 peak 0.74 sway 0.00 strap 1479.0  buried 0.01 0.01
+  run    14.752/4.341 max 44.93 peak 50.47 sway 20.33 strap 1324.0
+  stop   16.049/4.585 max 83.94 peak 63.32 sway 14.05 strap 1497.7
+  idle   1.490/0.571 max 10.20 peak 8.78 sway 3.09 strap 1637.4
+Sport
+  still  0.002/0.000 max 0.00 peak 0.00 sway 0.00 strap 0.0  buried 0.01 0.01
+  head   0.002/0.000 max 0.00 peak 0.00 sway 0.00 strap 0.1  buried 0.01 0.03
+  bow    15.019/4.549 max 54.00 peak 47.39 sway 9.85 strap 1014.0  buried 0.01 0.00
+  back   0.001/0.000 max 0.00 peak 0.00 sway 0.00 strap 0.0  buried 0.00 0.00
+  side   0.004/0.001 max 0.01 peak 0.01 sway 0.00 strap 0.2  buried 0.01 0.01
+  run    16.906/5.412 max 47.27 peak 54.45 sway 32.57 strap 1351.4
+  stop   12.501/6.702 max 73.65 peak 79.14 sway 12.07 strap 1517.5
+  idle   0.121/0.039 max 0.47 peak 0.47 sway 3.37 strap 13.2
+Reef
+  still  0.002/0.000 max 0.00 peak 0.00 sway 0.00 strap 0.8  buried 0.01 0.01
+  head   0.002/0.000 max 0.00 peak 0.00 sway 4.21 strap 0.1  buried 0.01 0.03
+  bow    16.378/4.744 max 57.23 peak 39.33 sway 9.04 strap 1009.4  buried 0.00 0.00
+  back   0.001/0.000 max 0.00 peak 0.00 sway 5.21 strap 0.1  buried 0.00 0.00
+  side   0.004/0.001 max 0.01 peak 0.01 sway 5.02 strap 3.9  buried 0.01 0.01
+  run    16.879/5.035 max 58.64 peak 55.24 sway 32.10 strap 1298.6
+  stop   13.121/6.365 max 65.17 peak 73.37 sway 19.70 strap 1568.2
+  idle   0.175/0.047 max 1.28 peak 1.86 sway 3.97 strap 15.3
+Rain
+  still  0.720/0.103 max 2.30 peak 1.27 sway 2.34 strap 893.0  buried 1.16 0.35
+  head   29.835/11.694 max 78.03 peak 54.22 sway 6.93 strap 1470.4  buried 0.00 0.00
+  bow    10.263/5.665 max 18.35 peak 11.80 sway 2.32 strap 580.9  buried 0.02 1.53
+  back   0.544/0.075 max 1.88 peak 1.09 sway 3.92 strap 849.3  buried 0.02 0.17
+  side   0.898/0.186 max 3.91 peak 2.10 sway 0.35 strap 749.5  buried 0.31 0.07
+  run    11.638/3.395 max 53.41 peak 52.45 sway 14.55 strap 1664.9
+  stop   9.850/3.905 max 52.65 peak 60.28 sway 7.87 strap 2168.9
+  idle   0.101/0.039 max 0.30 peak 0.20 sway 2.18 strap 1145.6
+Field
+  still  0.001/0.000 max 0.00 peak 0.00 sway 4.77 strap 5.1  buried 0.01 0.01
+  head   0.001/0.000 max 0.00 peak 0.00 sway 1.15 strap 0.1  buried 0.05 0.02
+  bow    0.019/0.004 max 0.03 peak 0.02 sway 3.22 strap 531.9  buried 0.00 0.00
+  back   0.001/0.000 max 0.00 peak 0.00 sway 4.73 strap 0.1  buried 0.01 0.00
+  side   0.175/0.036 max 0.57 peak 0.43 sway 3.59 strap 586.1  buried 0.06 0.00
+  run    13.029/4.081 max 37.37 peak 41.00 sway 15.28 strap 1590.1
+  stop   13.941/7.126 max 73.95 peak 75.29 sway 12.04 strap 1991.9
+  idle   0.118/0.034 max 0.41 peak 0.45 sway 0.77 strap 413.2
+Casual
+  still  0.468/0.191 max 1.30 peak 0.84 sway 0.00 strap 1937.2  buried 0.03 0.00
+  head   0.417/0.230 max 0.92 peak 0.55 sway 2.04 strap 1994.4  buried 0.01 0.02
+  bow    1.394/1.014 max 3.91 peak 2.73 sway 0.60 strap 1961.8  buried 0.03 0.00
+  back   0.043/0.017 max 0.13 peak 0.08 sway 4.39 strap 1894.3  buried 0.01 0.01
+  side   1.023/0.233 max 2.13 peak 1.39 sway 0.85 strap 1908.8  buried 0.03 0.01
+  run    15.075/4.397 max 67.75 peak 57.64 sway 23.22 strap 2203.9
+  stop   13.294/4.729 max 98.24 peak 69.96 sway 12.77 strap 1910.5
+  idle   0.686/0.224 max 1.87 peak 1.32 sway 1.04 strap 1893.1
+Winter
+  still  0.263/0.009 max 0.45 peak 0.24 sway 0.91 strap 1020.3  buried 0.51 0.01
+  head   1.352/0.354 max 2.27 peak 1.24 sway 1.20 strap 430.8  buried 0.26 0.18
+  bow    5.881/2.249 max 11.62 peak 7.57 sway 1.58 strap 179.1  buried 0.00 0.35
+  back   0.006/0.002 max 0.02 peak 0.04 sway 0.00 strap 791.5  buried 0.01 0.01
+  side   2.961/0.926 max 8.93 peak 6.14 sway 1.66 strap 925.6  buried 0.09 0.00
+  run    11.874/3.430 max 44.29 peak 38.34 sway 10.22 strap 1719.6
+  stop   13.245/5.904 max 99.99 peak 59.83 sway 6.88 strap 2217.3
+  idle   0.691/0.254 max 8.01 peak 8.21 sway 2.04 strap 1106.3
+Track
+  still  0.050/0.008 max 0.24 peak 0.23 sway 3.31 strap 1322.1  buried 0.47 0.01
+  head   0.024/0.007 max 0.05 peak 0.05 sway 0.00 strap 852.1  buried 0.34 0.00
+  bow    0.199/0.030 max 1.09 peak 0.85 sway 0.49 strap 1319.5  buried 0.00 0.01
+  back   0.016/0.007 max 0.08 peak 0.09 sway 4.03 strap 1321.7  buried 0.02 0.01
+  side   0.210/0.038 max 1.11 peak 0.86 sway 0.00 strap 1348.2  buried 0.01 0.01
+  run    15.647/4.806 max 56.60 peak 57.66 sway 28.26 strap 1654.2
+  stop   12.414/6.404 max 57.08 peak 51.07 sway 18.38 strap 1674.5
+  idle   0.204/0.060 max 0.99 peak 0.65 sway 0.69 strap 1439.8
+test character::choker::tests::zz_measure ... ok
+Expedition: 1 of 24 poses restless, median peak 0.005, worst 0.35 rad/s
+Dive: 9 of 24 poses restless, median peak 0.194, worst 1.82 rad/s
+Sport: 0 of 24 poses restless, median peak 0.004, worst 0.06 rad/s
+Rain: 22 of 24 poses restless, median peak 1.272, worst 17.86 rad/s
+Reef: 1 of 24 poses restless, median peak 0.004, worst 0.56 rad/s
+Field: 0 of 24 poses restless, median peak 0.004, worst 0.14 rad/s
+Track: 5 of 24 poses restless, median peak 0.078, worst 1.55 rad/s
+Casual: 13 of 24 poses restless, median peak 0.559, worst 11.35 rad/s
+Winter: 15 of 24 poses restless, median peak 0.719, worst 28.64 rad/s
+test character::choker::tests::zz_poses ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 798 filtered out; finished in 18.65s

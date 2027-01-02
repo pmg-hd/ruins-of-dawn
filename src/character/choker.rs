@@ -849,4 +849,94 @@ mod tests {
             println!("{outfit:?}: {:.0} us a step, {:.0} without", with.as_micros() as f32 / 600.0, t.elapsed().as_micros() as f32 / 600.0);
         }
     }
+
+    /// Shake (rms change of the turn and of the move between steps, deg and mm per step), peak spin in rad/s and sway in mm.
+    #[derive(Default)]
+    struct Shake { last: Option<(Vec3, Quat)>, before: Option<(Vec3, Vec3)>, sum: (f32, f32), n: f32, peak: f32, at: Vec3, square: f32, jump: f32, strap: f32 }
+    impl Shake {
+        fn add(&mut self, c: &Choker) {
+            let (p, q) = (c.compass.pos, c.compass.turn);
+            self.strap = c.beads.iter().map(|b| b.speed.length()).fold(self.strap, f32::max);
+            if let Some((a, b)) = self.last {
+                let now = (p - a, (q * b.inverse()).to_scaled_axis());
+                self.peak = self.peak.max(now.1.length() / H);
+                if let Some(old) = self.before {
+                    self.sum.0 += (now.1 - old.1).length_squared();
+                    self.sum.1 += (now.0 - old.0).length_squared();
+                    self.jump = self.jump.max((now.1 - old.1).length().to_degrees());
+                    self.n += 1.0;
+                    self.at += p; self.square += p.length_squared();
+                }
+                self.before = Some(now);
+            }
+            self.last = Some((p, q));
+        }
+        fn show(&self) -> String {
+            let sway = (self.square / self.n - (self.at / self.n).length_squared()).max(0.0).sqrt();
+            format!("{:.3}/{:.3} max {:.2} peak {:.2} sway {:.2} strap {:.1}", (self.sum.0 / self.n).sqrt().to_degrees(), (self.sum.1 / self.n).sqrt() * 1e3, self.jump, self.peak, sway * 1e3, self.strap * 1e3)
+        }
+    }
+
+    #[test]
+    fn zz_measure() {
+        use crate::anim::Animator;
+        std::thread::scope(|scope| for outfit in Outfit::ALL { scope.spawn(move || {
+            let model = dressed(outfit, false);
+            let mut out = format!("{outfit:?}\n");
+            let poses = [("still", vec![]), ("head", vec![("neck", vec3(0.1, 0.4, 0.0)), ("head", vec3(0.1, 0.5, 0.0))]), ("bow", vec![("spine", Vec3::X * 0.25), ("chest", Vec3::X * 0.2)]), ("back", vec![("spine", Vec3::X * -0.25)]), ("side", vec![("spine", Vec3::Z * 0.3)])];
+            for (name, list) in &poses {
+                let mut w = Worn::new(&model);
+                let mut k = Shake::default();
+                let pose = bend(list);
+                for n in 0..720 {
+                    w.step(Vec3::ZERO, Quat::IDENTITY, &pose);
+                    if n >= 120 { k.add(w.choker()); }
+                }
+                let (a, b) = w.buried();
+                out += &format!("  {name:6} {}  buried {:.2} {:.2}\n", k.show(), a * 1e3, b * 1e3);
+            }
+            let mut w = Worn::new(&model);
+            let mut a = Animator::new();
+            let (mut run, mut stop, mut idle) = (Shake::default(), Shake::default(), Shake::default());
+            let mut pos = Vec3::ZERO;
+            for n in 0..900 {
+                let going = n < 240;
+                if going { pos.z += 5.5 * H; }
+                let i = AnimInput { t: n as f32 * H, speed: if going { 5.5 } else { 0.0 }, ..Default::default() };
+                a.update(H, pos, Quat::IDENTITY, &i);
+                w.step(pos, Quat::IDENTITY, &a.pose);
+                if (60..240).contains(&n) { run.add(w.choker()) }
+                if (240..330).contains(&n) { stop.add(w.choker()) }
+                if n >= 420 { idle.add(w.choker()) }
+            }
+            out += &format!("  run    {}\n  stop   {}\n  idle   {}\n", run.show(), stop.show(), idle.show());
+            print!("{out}");
+        }); });
+    }
+
+    /// Many poses held still, reached by moving into them. `SEED` picks others.
+    #[test]
+    fn zz_poses() {
+        let seed: f32 = std::env::var("SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(1.0);
+        std::thread::scope(|scope| for outfit in Outfit::ALL { scope.spawn(move || {
+            let model = dressed(outfit, false);
+            let (mut list, mut bad, mut out) = (vec![], 0, String::new());
+            for k in 0..24 {
+                let r = |n: f32| { let x = ((seed * 7.13 + k as f32 * 12.9898 + n * 78.233).sin() * 43758.547).fract(); x * 2.0 - x.signum() };
+                let over = bend(&[("neck", vec3(r(1.0) * 0.25, r(2.0) * 0.4, r(3.0) * 0.1)), ("head", vec3(r(4.0) * 0.25, r(5.0) * 0.5, 0.0)), ("spine", vec3(r(6.0) * 0.35, r(7.0) * 0.2, r(8.0) * 0.2)), ("chest", vec3(r(9.0) * 0.2, 0.0, r(10.0) * 0.1))]);
+                let mut w = Worn::new(&model);
+                let mut s = Shake::default();
+                for n in 0..720 {
+                    let t = (n as f32 / 40.0).min(1.0);
+                    let pose = Pose { rot: std::array::from_fn(|i| Quat::IDENTITY.slerp(over.rot[i], t)), ..over };
+                    w.step(Vec3::ZERO, Quat::IDENTITY, &pose);
+                    if n >= 360 { s.add(w.choker()); }
+                }
+                if s.peak > 0.3 { bad += 1; out += &format!("    pose {k}: {}\n", s.show()); }
+                list.push(s.peak);
+            }
+            list.sort_by(f32::total_cmp);
+            print!("{outfit:?}: {bad} of 24 poses restless, median peak {:.3}, worst {:.2} rad/s\n{}", list[12], list[23], if std::env::var("VERBOSE").is_ok() { out } else { String::new() });
+        }); });
+    }
 }
