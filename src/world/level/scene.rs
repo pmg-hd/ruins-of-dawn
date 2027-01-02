@@ -363,6 +363,7 @@ impl World {
         self.paint_lights(f);
         self.paint_air(f, &near);
         self.wreck.draw(f, &self.level, &self.scene, &self.dangle, &near);
+        self.tumble.draw(f, &self.level, &self.scene, &near);
         self.dangle.draw(f, &self.level, &self.scene, &near);
     }
 

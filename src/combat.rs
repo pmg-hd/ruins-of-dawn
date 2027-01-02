@@ -13,7 +13,7 @@ use crate::{
     player::Player,
     render::Renderer,
     types::*,
-    world::physics::Physics,
+    world::{loose::Flight, physics::Physics},
 };
 use std::f32::consts::{FRAC_PI_2, TAU};
 
@@ -155,6 +155,10 @@ pub struct Combat {
     pub marks: Vec<Target>,
     /// Middle and radius of what can be broken, while there is nobody to fight: the crosshair helps a little.
     pub loose: Vec<(Vec3, f32)>,
+    /// Where the view meets something loose, in the same peace.
+    pub sight: Option<Vec3>,
+    /// Her bullets of this step, for what they pass through.
+    pub flights: Vec<Flight>,
     pub hook: Option<Vec3>,
     /// The hook has just pulled there.
     pub tugged: Option<Vec3>,
@@ -201,6 +205,7 @@ impl Combat {
     }
 
     pub fn update(&mut self, dt: f32, i: &Input, p: &mut Player, cam: &Camera, e: &mut Enemies, ph: &Physics, ev: &mut Vec<Event>) {
+        self.flights.clear();
         self.tick(dt, p);
         if matches!(p.state, MoveState::Dead | MoveState::Victory) || p.hp <= 0.0 {
             self.lower();
@@ -623,6 +628,9 @@ impl Combat {
         let skip = (view.chest - view.eye).dot(view.dir).max(0.0) + 0.6;
         let from = view.eye + view.dir * skip;
         let reach = ph.ray(from, view.dir, RANGE).map_or(RANGE, |h| h.t.max(1.5));
+        if let Some(p) = self.sight.filter(|p| (p - from).dot(view.dir) < reach) {
+            return p;
+        }
         from + view.dir * reach
     }
 
@@ -686,6 +694,7 @@ impl Combat {
             let way = (dir + right * (a.cos() * r) + up * (a.sin() * r * 0.6)).normalize();
             let shot = trace(from, way, &targets, ph);
             self.tracers.push(Tracer { lead: true, hand: 1, end: shot.end, t: 0.0 });
+            self.flights.push(Flight { from, to: shot.end, push: 3.0 });
             if let Some(id) = shot.target {
                 let far = ((shot.end.distance(from) - LEAD_NEAR.0) / (LEAD_FAR.0 - LEAD_NEAR.0)).clamp(0.0, 1.0);
                 let amount = LEAD_NEAR.1 + (LEAD_FAR.1 - LEAD_NEAR.1) * far;
@@ -746,6 +755,7 @@ impl Combat {
         self.early[self.hand] = (!self.armed).then_some((from, dir));
         let shot = trace(from, dir, &self.in_sight(e), ph);
         self.tracers.push(Tracer { lead: false, hand: self.hand, end: shot.end, t: 0.0 });
+        self.flights.push(Flight { from, to: shot.end, push: 3.6 });
         if let Some(id) = shot.target {
             let amount = SHOT_DAMAGE * if burst { BURST_DAMAGE } else { 1.0 };
             ev.push(Event::HitEnemy { id, amount, at: shot.end, dir });

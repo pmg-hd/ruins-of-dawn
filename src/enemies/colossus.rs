@@ -214,6 +214,9 @@ impl Colossus {
         }
     }
 
+    pub fn velocity(&self) -> Vec3 {
+        self.vel
+    }
     /// Solid columns the player cannot walk through: centre and radius.
     pub fn columns(&self) -> impl Iterator<Item = (Vec3, f32)> + '_ {
         let solid = !matches!(self.mode, Mode::Dying | Mode::Gone);
