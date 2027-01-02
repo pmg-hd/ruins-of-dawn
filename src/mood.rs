@@ -1,9 +1,10 @@
 //! Tells the score what is going on: the state of the game as a `Mood`, its events as `Sting`s.
-use crate::{music::{Mood, Sting}, player::RUN, types::*};
+use crate::{chapter::Chapter, music::{Mood, Sting, Theme}, player::RUN, types::*};
 
 /// What `Reader` needs to know about this frame.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Facts {
+    pub chapter: Chapter,
     pub title: bool,
     pub ending: bool,
     pub menu: bool,
@@ -19,6 +20,27 @@ pub struct Facts {
     pub near: usize,
     pub boss: Option<u8>,
 }
+/// Every level has music of its own.
+fn theme(chapter: Chapter) -> Theme {
+    match chapter {
+        Chapter::Prologue => Theme::Prologue,
+        Chapter::Court => Theme::Court,
+        Chapter::Harbour => Theme::Harbour,
+        Chapter::Necropolis => Theme::Necropolis,
+        Chapter::Canopy => Theme::Canopy,
+        Chapter::Pass => Theme::Pass,
+        Chapter::Roots => Theme::Roots,
+        Chapter::Mine => Theme::Mine,
+        Chapter::Basalt => Theme::Basalt,
+        Chapter::Orrery => Theme::Orrery,
+        Chapter::Lagoon => Theme::Lagoon,
+        Chapter::Keep => Theme::Keep,
+        Chapter::Home => Theme::Home,
+    }
+}
+/// What to play on the way to a level: its own music, which also gives the recordings time to arrive.
+pub fn on_the_way(to: Chapter) -> Mood { Mood { theme: theme(to), scene: Music::Explore, ..Mood::default() } }
+
 /// How far an enemy still counts as part of the fight.
 pub const NEAR: f32 = 16.0;
 
@@ -70,10 +92,11 @@ impl Reader {
     }
 
     fn mood(&self, f: &Facts) -> Mood {
+        let theme = theme(f.chapter);
         let scene = if f.title { Music::Title } else if f.ending { Music::Victory } else if f.boss.is_some() { Music::Boss }
             // With nobody close yet, the music of the place grows tense; the battle begins when one arrives.
             else if f.hunted && f.near > 0 { Music::Combat } else if f.indoor { Music::Temple } else { Music::Explore };
-        if f.title || f.ending { return Mood { scene, ..Mood::default() } }
+        if f.title || f.ending { return Mood { theme, scene, ..Mood::default() } }
         // One opponent already brings all the drums.
         let crowd = 0.5 + 0.2 * f.near.saturating_sub(1) as f32;
         let danger = if f.boss.is_some() { crowd.max(0.75) } else if f.hunted { crowd } else { 0.0 };
@@ -82,7 +105,7 @@ impl Reader {
         let height = ((f.drop - 3.0) / 14.0).clamp(0.0, 1.0);
         let peril = if f.state == MoveState::LedgeSlip { 1.0 } else if hanging { height } else { 0.0 };
         let motion = if hanging { 0.6 } else { (f.speed / RUN).min(1.0) };
-        Mood { scene, danger: danger.min(1.0), peril, wounded: ((0.55 - f.hp) / 0.4).clamp(0.0, 1.0), motion, wonder: self.wonder,
+        Mood { theme, scene, danger: danger.min(1.0), peril, wounded: ((0.55 - f.hp) / 0.4).clamp(0.0, 1.0), motion, wonder: self.wonder,
             phase: f.boss.unwrap_or(0), muffled: f.menu }
     }
 }
@@ -103,6 +126,17 @@ mod tests {
         assert_eq!(scene(Facts { indoor: true, hunted: true, near: 1, ..calm() }), Music::Combat);
         assert_eq!(scene(Facts { hunted: true, ..calm() }), Music::Explore, "still far away");
         assert_eq!(scene(Facts { hunted: true, boss: Some(0), ..calm() }), Music::Boss);
+    }
+    #[test]
+    fn every_level_has_its_theme() {
+        for chapter in Chapter::ALL.into_iter().chain([Chapter::Home]) {
+            let code = Chapter::from_code(theme(chapter).name());
+            assert_eq!(code, Some(chapter));
+            for f in [Facts { title: true, ..calm() }, Facts { ending: true, ..calm() }, calm()] {
+                assert_eq!(Reader::default().read(STEP, Facts { chapter, ..f }, &[]).0.theme, theme(chapter));
+            }
+            assert_eq!(on_the_way(chapter).theme, theme(chapter));
+        }
     }
     #[test]
     fn danger_grows_with_the_crowd() {
