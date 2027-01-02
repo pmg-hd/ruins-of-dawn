@@ -196,7 +196,7 @@ The ground and the weather are decided. Bosses and proposals are the starting po
 
 **08.** Shorter transfers and castings. Cross the plates before they cool down, and run.
 
-**09.** Done and liked, see [its sheet](levels/09.md). The astrolabe is taken from the nest after the fight. Its replay takes 11:45, so time a blind visit before deciding whether it needs another scene. Left for a second pass: the ring of the iris tower walked from the inside.
+**09.** Done and liked, see [its sheet](levels/09.md). The astrolabe is taken from the nest after the fight. Its replay takes 11:50, so time a blind visit before deciding whether it needs another scene. Left for a second pass: the ring of the iris tower walked from the inside.
 
 **10.** All three districts count, or the last well becomes an escape upwards while it fills.
 
