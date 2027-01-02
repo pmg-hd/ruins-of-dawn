@@ -430,6 +430,10 @@ impl World {
             house.close(ph, &self.cols);
         }
     }
+    /// Her bed in the house: its middle, and where its foot points.
+    pub(crate) fn bed(&self) -> Option<(Vec3, f32)> {
+        self.level.house.as_deref()?.bed
+    }
     pub fn on_watch(&self)->bool {self.state.bells.on_watch()}
     pub fn helm(&self) -> Option<(Vec3, Quat, f32)> {
         self.state.bells.helm()

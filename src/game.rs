@@ -275,6 +275,11 @@ impl Game {
                 if run.chapter != self.world.chapter() || !self.ui.settings().passport.unlocked() { return }
                 self.new_game();
                 self.resume(&run);
+                // Whoever has slept in her own bed packs one thing more.
+                if self.ui.spend_rest() && self.player.medkits < 5 {
+                    self.player.medkits += 1;
+                    self.ui.say("say.bed_packed");
+                }
                 self.ui.land(self.progress(None), fresh);
                 if fresh && (run.anew || !self.ui.settings().passport.cleared(run.chapter)) { self.ui.open_chapter() }
             }
@@ -633,7 +638,7 @@ impl Game {
             self.kaia.look_at(Some(feet + yaw * vec3(0., 1.78, 12.)));
             self.kaia.update(STEP, feet, yaw, &self.anim.at_wheel(angle), &self.anim.face, self.world.wind);
         } else {
-            self.kaia.rest_on(self.player.lounging().map(|(at, yaw, _)| (at, Quat::from_rotation_y(yaw))));
+            self.kaia.rest_on(self.player.couch());
             self.kaia.update(STEP, pos, rot, &self.anim.pose, &self.anim.face, self.world.wind);
         }
         if let Some(drop) = self.kaia.water(STEP, self.world.wind, self.world.water_contact(pos)) {
@@ -809,7 +814,7 @@ impl Game {
             let (at, _, lift) = self.seen_player();
             f.player_pos = at + Vec3::Y * lift;
         }
-        (f.hurt, f.fade, f.slowmo) = (self.hurt, self.fade.max(self.ui.curtain()), if self.slowmo > 0.0 { 1.0 } else { 0.0 });
+        (f.hurt, f.fade, f.slowmo) = (self.hurt, self.fade.max(self.ui.curtain()).max(self.ui.house.night), if self.slowmo > 0.0 { 1.0 } else { 0.0 });
         let aspect = size.0 as f32 / size.1.max(1) as f32;
         // Marks lie on what the picture shows, not where the steady camera would have it.
         let (camera, roll) = self.cam.picture();
