@@ -8,7 +8,7 @@ use super::{
 use std::sync::OnceLock;
 
 const FIGHT: Mood = Mood {
-    theme: Theme::Harbour,
+    theme: music::Theme::Harbour,
     scene: Music::Boss,
     danger: 1.0,
     peril: 0.0,
@@ -155,7 +155,7 @@ fn a_busy_moment_stays_clean_and_repeatable() {
         seconds: 3.0,
         mood: FIGHT,
         sounds,
-        moods: vec![(1.5, Mood { theme: Theme::Harbour, scene: Music::Explore, ..Default::default() })],
+        moods: vec![(1.5, Mood { theme: music::Theme::Harbour, scene: Music::Explore, ..Default::default() })],
         music_volume: 1.0,
         sfx_volume: 1.0,
         ..Default::default()
@@ -168,7 +168,7 @@ fn a_busy_moment_stays_clean_and_repeatable() {
 #[test]
 fn the_score_reaches_the_output() {
     for (scene, danger, expected) in [(Music::Title, 0.0, -34.0..-12.0), (Music::Explore, 0.0, -34.0..-14.0), (Music::Boss, 1.0, -26.0..-8.0)] {
-        let mood = Mood { theme: Theme::Harbour, scene, danger, ..Default::default() };
+        let mood = Mood { theme: music::Theme::Harbour, scene, danger, ..Default::default() };
         let x = play(Take { seconds: 12.0, mood, music_volume: 1.0, ..Default::default() });
         assert_clean(&x, &format!("{scene:?}"));
         let level = decibels(rms(&x[x.len() / 2..]));
