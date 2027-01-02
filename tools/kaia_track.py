@@ -176,7 +176,7 @@ def sew(t):
     under = w.skin(top.p, top.w, m.pose)
     b, wb, pb, low_b = pat.fall_top(m, Jacket(), [(top.fit.faces, under, 4.)])
     a_, b_ = pat.seat(pat.calm(a, pat.level(a, w.unskin(pa, wa, m.pose))), 7., 13., 4., 8.), turned_cuffs(b, w.unskin(pat.relieve(b, pb, 2.5), wb, m.pose))
-    b_ = pat.ironed(b, b_)
+    b_ = pat.ironed(b, b_, top)
     hem = pat.Strands(t.form, b_, SWAY, BENDS, SWING, (1196, 1160), 'spine')
     cords = pat.Strands(t.form, a_, (.085,), (1006., 976., 944.), CORD, (1008, 1000), after=hem)
     f = Finish(t, Garment(b, b_, hem.hang(b_, wb), low_b), Garment(a, a_, wa, low_a))
