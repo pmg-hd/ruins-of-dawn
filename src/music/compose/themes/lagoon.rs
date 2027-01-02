@@ -48,7 +48,7 @@ fn explore() -> Piece {
     );
     let calm = |l: Layer| parts::calm(l).fade(Peril, 0.7, 0.3);
     let mut s = Piece::new(Music::Explore, 80.0, 4, "F");
-    s.db = -1.3;
+    s.db = -1.1;
     s.entries = vec![0, 48];
     let bed = s.layer(parts::calm(Layer::new("bed", -8.0).rest().rate(Low).wide(0.8).hall(0.5)).fade(Peril, 1.5, 0.2));
     let stars = s.layer(calm(Layer::new("stars", -8.0).rest().rate(Low).cell(4).pan(0.4).hall(0.65)));
@@ -60,18 +60,18 @@ fn explore() -> Piece {
     let bass = s.layer(calm(Layer::new("bass", -6.0).rate(Low).hall(0.15)).fade(Motion, 0.15, 0.50));
     let inner = s.layer(calm(Layer::new("inner", -9.0).rate(Low).cell(4).pan(0.2).wide(0.5).hall(0.5)).fade(Motion, 0.25, 0.55));
     let skins = s.layer(calm(Layer::new("skins", -9.0).pan(0.15).hall(0.25)).fade(Motion, 0.35, 0.70));
-    let dust = s.layer(calm(Layer::new("dust", -15.0).rate(High).pan(0.35).hall(0.15)).fade(Motion, 0.55, 0.90));
+    let dust = s.layer(calm(Layer::new("dust", -15.0).rate(High).pan(0.35).hall(0.15)).fade(Motion, 0.40, 0.75));
     let run = s.layer(calm(Layer::new("run", -9.0).pan(-0.25).hall(0.3)).fade(Motion, 0.70, 1.0));
 
     s.section("sand", "F69 | % | Bbmaj9 | % | F69 | % | Bbmaj9 | C9sus4");
-    s.on(bed).pad(Pad, 0.40, 3, "A3");
+    s.on(bed).hairpin(0.55, 0.85).pad(Pad, 0.40, 3, "A3");
     s.on(stars).line(Flageolet, 0.44, 0, "r:2 A5:2 | r:4 | r:2 D6:.5 C6:1.5 | r:4 | r:2 A5:2 | r:4 | r:2 D6:.5 F6:1.5 | r:4");
     s.on(tide).line(TongueDrum, 0.50, 0, "r:4 | A4:.75 C5:.75 A4:.5 D5:2 | r:4 | r:4 | r:4 | A4:.75 C5:.75 A4:.5 D5:2 | C5:3 r:1 | r:4");
     s.on(harp).arp(Harp, 0.44, "E2", 0.5, "0 3 5 . 6 . 5 .");
     s.on(bass).line(Bass, 0.50, 4, "F2:4 | F2:4 | Bb1:4 | C2:2.5 G2:.5 C2:1");
 
     s.section("song", song);
-    s.on(bed).pad(Pad, 0.40, 3, "A3");
+    s.on(bed).hairpin(0.85, 0.85).pad(Pad, 0.40, 3, "A3");
     s.on(pan).line(TongueDrum, 0.66, 0, low).line(TongueDrum, 0.66, 8, high);
     s.on(choir).octave(-1).line(TongueDrum, 0.66, 0, low).line(Choir, 0.62, 8, high);
     s.on(stars).line(Flageolet, 0.38, 7, "r:2 G5:.5 Bb5:.5 D6:1").line(Flageolet, 0.38, 15, "r:2 A5:.5 C6:.5 D6:1");
@@ -98,7 +98,7 @@ fn explore() -> Piece {
     s.on(echo).line(TongueDrum, 0.56, 0, &format!("r:2 {} | r:2 {} | {} r:2 | {} r:2", coral[0], coral[1], blue[1], blue[0]));
     s.on(tide).line(TongueDrum, 0.56, 4, &format!("{} r:2 | {} r:2 | r:2 {} | C5:.75 D5:.75 C5:.5 G5:2", blue[0], blue[1], coral[1]));
     s.on(echo).line(TongueDrum, 0.56, 4, &format!("r:2 {} | r:2 {} | {} r:2 | r:4", coral[0], coral[1], blue[1]));
-    s.on(bed).pad(Pad, 0.40, 3, "A3");
+    s.on(bed).hairpin(0.75, 0.75).pad(Pad, 0.40, 3, "A3");
     s.on(harp).arp(Harp, 0.44, "E2", 0.5, "0 3 5 . 6 . 5 .");
     s.on(bass).line(Bass, 0.56, 0, &sway("F2 C3 F3 | Eb2 Bb2 Eb3 | Bb1 F2 Bb2 | F2 C3 F3 | F2 C3 F3 | Eb2 Bb2 Eb3 | Bb1 F2 Bb2 | C2 G2 C3"));
     s.on(skins).drum(MidDrum, 0.36, 0.25, "x.....o...x..o..").drum(Rim, 0.32, 0.25, "......x.....x...");
@@ -131,18 +131,22 @@ fn explore() -> Piece {
         0,
         "Db2:4 | Ab1:4 | F2:4 | Bb1:4 | Db2:4 | Ab1:4 | F2:4 | Bb1:4 | Gb1:4 | Db2:4 | F2:4 | Eb2:4 | Bb1:4 | G1:4 | C2:4 | C2:2.5 G2:.5 C2:1",
     );
-    s.on(inner).hairpin(0.7, 1.1).line(Strings, 0.42, 8, "F4:4 | Ab4:4 | Ab4:4 | Bb4:4 | Ab4:4 | G4:4 | F4:4 | G4:4");
     s.on(skins).drum(Taiko, 0.34, 0.5, "x......o|........");
 
-    s.section("slack", "F69 | % | Bbmaj9 | % | F69 | % | Bbmaj9 | C9sus4");
-    s.on(bed).pad(Pad, 0.40, 3, "A3");
-    s.on(stars).line(Flageolet, 0.44, 0, "r:2 A5:2 | r:4 | r:2 D6:.5 C6:1.5 | r:4 | r:2 A5:2 | r:4 | r:2 D6:.5 F6:1.5 | r:4");
-    s.on(tide).line(TongueDrum, 0.44, 3, "r:2 D5+A4:2 | r:4 | r:2 D5+A4:2 | r:4 | r:2 G4:.75 Bb4:.75 C5:.5");
-    s.on(bass).line(Bass, 0.50, 0, "F2:4 | r:4 | Bb1:4 | r:4 | F2:4 | r:4 | Bb1:4 | C2:2.5 G2:.5 C2:1");
-    s.on(dust).drum(Shaker, 0.26, 0.5, "..o...o.");
+    // The tide is out. What is left rings in the pools.
+    s.section("ebb", "F69 | % | Bbmaj9 | %");
+    s.on(bed).hairpin(0.8, 0.5).pad(Pad, 0.40, 3, "A3");
+    s.on(stars).line(Flageolet, 0.44, 0, "r:2 A5:2 | r:4 | r:2 D6:.5 C6:1.5 | r:4");
+    s.on(tide).line(TongueDrum, 0.44, 3, "r:2 A4+D5:2");
+    s.on(bass).line(Bass, 0.50, 0, "F2:4 | r:4 | Bb1:4 | r:4");
+    s.section("slack", "F69 | % | Bbmaj9 | C9sus4");
+    s.on(bed).hairpin(0.45, 0.35).pad(Pad, 0.40, 3, "A3");
+    s.on(stars).line(Flageolet, 0.44, 0, "r:2 A5:2 | r:4 | r:2 D6:.5 F6:1.5 | r:4");
+    s.on(tide).line(TongueDrum, 0.44, 1, "r:2 A4+D5:2 | r:4 | r:2 G4:.75 Bb4:.75 C5:.5");
+    s.on(bass).line(Bass, 0.50, 0, "F2:4 | r:4 | Bb1:4 | C2:2.5 G2:.5 C2:1");
 
     s.section("return", song);
-    s.on(bed).pad(Pad, 0.40, 3, "A3");
+    s.on(bed).hairpin(0.7, 1.05).pad(Pad, 0.40, 3, "A3");
     s.on(tide).line(
         TongueDrum,
         0.68,
@@ -194,7 +198,7 @@ fn explore() -> Piece {
         .line(Harp, 0.38, 0, "C6:.75 F6 G6:1.5 r:1 | r:1.5 Bb6:.5 G6:2 | F6:.75 G6 C7:1.5 r:1 | r:1.5 G6:.5 F6:2");
     parts::voices(&mut s, 4).line(Choir, 0.36, 0, "F3+C5:4 | C5+G5:4 | F3+C5:8");
 
-    parts::ache(&mut s, "Dm | Bbmaj7/D | Gm6/D | A7sus4/D", 4, 0.6).line(Strings, 0.36, 0, "D2:16").line(
+    parts::ache(&mut s, "Dm | Bbmaj7/D | Gm6/D | A7sus4/D", 4, 0.6).line(
         Choir,
         0.60,
         0,
@@ -206,7 +210,7 @@ fn explore() -> Piece {
 fn temple() -> Piece {
     let calm = |l: Layer| parts::calm(l).fade(Peril, 0.8, 0.4);
     let mut s = Piece::new(Music::Temple, 68.0, 4, "Dm");
-    s.db = -2.8;
+    s.db = -2.2;
     let bed = s.layer(parts::calm(Layer::new("bed", -7.0).rest().rate(Low).wide(0.8).hall(0.65)).fade(Peril, 1.5, 0.2));
     let drops = s.layer(calm(Layer::new("drops", -7.0).rest().rate(Low).cell(4).pan(0.35).hall(0.75)));
     let pan = s.layer(calm(Layer::new("pan", 0.0).rate(Low).cell(4).pan(-0.15).hall(0.65)).melody());
@@ -224,7 +228,7 @@ fn temple() -> Piece {
     s.on(skins).drum(FrameDrum, 0.32, 0.5, "x.......");
 
     s.section("mural", "Dm9 | % | Am7 | G | Bbmaj9 | Dm7/A | Gm9 | A7sus4");
-    s.on(bed).pad(Pad, 0.42, 3, "A3");
+    s.on(bed).hairpin(0.75, 0.75).pad(Pad, 0.42, 3, "A3");
     s.on(pan).line(TongueDrum, 0.60, 0, "A4:1.5 C5:1.5 A4:1 | D5:4 | C5:3 A4:1 | G4:3 r:1 | C5:1.5 D5:1.5 C5:1 | F5:4 | D5:3 Bb4:1 | A4:3 r:1");
     s.on(echo).line(TongueDrum, 0.44, 0, "r:4 | r:1 A4:1.5 D5:1.5 | r:4 | r:1 D5:1.5 B4:1.5 | r:4 | r:1 C5:1.5 F5:1.5 | r:4 | r:1 E5:1.5 D5:1.5");
     s.on(harp).arp(Harp, 0.40, "D3", 0.5, "0 . 3 . 4 . 5 .");
@@ -233,7 +237,7 @@ fn temple() -> Piece {
 
     // Three, one, two, one, three: the order in which the whale of the mural takes the shells.
     s.section("school", "Dm9 | Bbmaj9 | Dm9 | Em7b5 | Gm9 | Dm7/F | Ebmaj9 | A7sus4");
-    s.on(bed).pad(Pad, 0.42, 3, "A3");
+    s.on(bed).hairpin(0.75, 0.9).pad(Pad, 0.42, 3, "A3");
     s.on(pan).line(
         TongueDrum,
         0.58,
@@ -289,7 +293,7 @@ fn temple() -> Piece {
         .octave(-1)
         .line(Harp, 0.38, 0, "D6:.75 G6 A6:1.5 r:1 | r:1.5 D7:.5 A6:2 | G6:.75 A6 D7:1.5 r:1 | r:1.5 A6:.5 G6:2");
     parts::voices(&mut s, 2).line(Choir, 0.36, 0, "D4+A4+D5:4 | D4+G4+D5:4 | D4+A4+D5:4 | D4+G4+D5:4");
-    parts::ache(&mut s, "Dm | Bbmaj7/D | Gm6/D | A7sus4/D", 4, 0.6).line(Strings, 0.36, 0, "D2:16").line(
+    parts::ache(&mut s, "Dm | Bbmaj7/D | Gm6/D | A7sus4/D", 4, 0.6).line(
         Choir,
         0.60,
         0,
@@ -301,7 +305,7 @@ fn temple() -> Piece {
 fn combat() -> Piece {
     let waves = "0! . 2 3! . 2 4! . 0 2 . 3! . 2 4! .";
     let mut s = Piece::new(Music::Combat, 120.0, 4, "Dm");
-    s.db = -0.4;
+    s.db = -0.5;
     s.loops = vec![(4, 44)];
     let ostinato = s.layer(Layer::new("ostinato", -4.0).pan(-0.25).hall(0.25));
     let bass = s.layer(Layer::new("bass", -5.0).rate(Low).hall(0.1));
@@ -310,10 +314,10 @@ fn combat() -> Piece {
     let iron = s.layer(Layer::new("iron", -13.0).rate(High).pan(0.35).hall(0.15).fade(Danger, 0.30, 0.60).fade(Wounded, 1.2, 0.5));
     let air = s.layer(Layer::new("air", -9.0).rate(High).pan(0.1).hall(0.25).fade(Danger, 0.05, 0.40));
     let lead = s.layer(Layer::new("lead", 0.0).cell(2).pan(-0.05).hall(0.3).fade(Danger, -0.2, 0.35).fade(Wounded, 1.2, 0.5).melody());
-    let mallets = s.layer(Layer::new("mallets", -5.0).cell(2).pan(-0.3).hall(0.3).fade(Danger, 0.20, 0.50).fade(Wounded, 1.2, 0.5));
-    let whale = s.layer(Layer::new("whale", -2.0).rate(Low).cell(2).pan(0.25).hall(0.4).fade(Danger, 0.35, 0.65).fade(Wounded, 1.1, 0.5));
+    let mallets = s.layer(Layer::new("mallets", -3.5).cell(2).pan(-0.3).hall(0.3).fade(Danger, 0.20, 0.50).fade(Wounded, 1.2, 0.5));
+    let whale = s.layer(Layer::new("whale", 0.5).rate(Low).cell(2).pan(0.25).hall(0.4).fade(Danger, 0.35, 0.65).fade(Wounded, 1.1, 0.5));
     let chords = s.layer(Layer::new("chords", -8.0).rate(Low).wide(0.8).hall(0.4).fade(Danger, -0.4, 0.3));
-    let choir = s.layer(Layer::new("choir", -5.0).rate(Low).cell(2).wide(0.8).hall(0.5).fade(Danger, 0.10, 0.50));
+    let choir = s.layer(Layer::new("choir", -5.0).rate(Low).wide(0.8).hall(0.5).fade(Danger, 0.10, 0.50));
     let stabs = s.layer(Layer::new("stabs", -5.0).rate(Low).pan(0.1).hall(0.3).fade(Danger, 0.70, 0.95));
     let (street, rolls) = ("x..x..x.x..x..x.|x..x..x.x..xx.xx", "..o...x...o.x.oo");
 
@@ -362,18 +366,18 @@ fn combat() -> Piece {
         | r:4 | r:1 G5:.25 F5 Eb5:.5 F5:.25 G5 Bb5:.5 G5:1 | r:1 F5:.25 E5 D5:.5 E5:.25 F5 A5:.5 F5:1 | D5:.75 F5:.75 A5:.5 D5:2
         | Bb4:.75 D5:.75 G5:.5 Bb5:2 | Bb4:.75 D5:.75 F5:.5 Bb5:2 | A5:.75 G5:.75 E5:.5 D5:.75 E5:.75 G5:.5 | A5:1.5 G5:.5 E5:1 C#5:1",
     );
-    s.on(mallets).line(Marimba, 0.60, 0, &["G4:.25 D5 Bb4 D5 G4 D5 Bb4 D5 G4 D5 Bb4 D5 G4 D5 Bb4 D5"; 2].join(" | "));
-    s.on(mallets).line(Marimba, 0.60, 2, &["F4:.25 D5 A4 D5 F4 D5 A4 D5 F4 D5 A4 D5 F4 D5 A4 D5"; 2].join(" | "));
-    s.on(mallets).line(Marimba, 0.60, 4, &["G4:.25 D5 Bb4 D5 G4 D5 Bb4 D5 G4 D5 Bb4 D5 G4 D5 Bb4 D5"; 2].join(" | "));
-    s.on(mallets).line(Marimba, 0.60, 6, &["F4:.25 D5 A4 D5 F4 D5 A4 D5 F4 D5 A4 D5 F4 D5 A4 D5"; 2].join(" | "));
-    s.on(mallets).line(Marimba, 0.60, 8, &["G4:.25 D5 Bb4 D5 G4 D5 Bb4 D5 G4 D5 Bb4 D5 G4 D5 Bb4 D5"; 2].join(" | "));
-    s.on(mallets).line(Marimba, 0.60, 10, &["G4:.25 E5 A4 E5 G4 E5 A4 E5 G4 E5 A4 E5 G4 E5 A4 E5"; 2].join(" | "));
+    s.on(mallets).line(Marimba, 0.46, 0, &["G4:.25 D5 Bb4 D5 G4 D5 Bb4 D5 G4 D5 Bb4 D5 G4 D5 Bb4 D5"; 2].join(" | "));
+    s.on(mallets).line(Marimba, 0.46, 2, &["F4:.25 D5 A4 D5 F4 D5 A4 D5 F4 D5 A4 D5 F4 D5 A4 D5"; 2].join(" | "));
+    s.on(mallets).line(Marimba, 0.46, 4, &["G4:.25 D5 Bb4 D5 G4 D5 Bb4 D5 G4 D5 Bb4 D5 G4 D5 Bb4 D5"; 2].join(" | "));
+    s.on(mallets).line(Marimba, 0.46, 6, &["F4:.25 D5 A4 D5 F4 D5 A4 D5 F4 D5 A4 D5 F4 D5 A4 D5"; 2].join(" | "));
+    s.on(mallets).line(Marimba, 0.46, 8, &["G4:.25 D5 Bb4 D5 G4 D5 Bb4 D5 G4 D5 Bb4 D5 G4 D5 Bb4 D5"; 2].join(" | "));
+    s.on(mallets).line(Marimba, 0.46, 10, &["G4:.25 E5 A4 E5 G4 E5 A4 E5 G4 E5 A4 E5 G4 E5 A4 E5"; 2].join(" | "));
     s.on(ostinato).arp(Marimba, 0.74, "D3", 0.25, "0! . . 0! . . 2! . 0! . . 2! . . 3! .");
     s.on(bass).arp(Bass, 0.70, "C2", 0.5, "0! . . . 0 . . 0");
     s.on(taiko).drum(Taiko, 0.88, 0.25, "X.....X.......x.|X.....X...x.x.x.");
     s.on(skins).drum(MidDrum, 0.48, 0.25, "..x...x...x...x.|..x...x...x.x.xx");
     s.on(iron).line(Anvil, 0.46, 0, &["r:1 C#4:1 r:1 C#4:1"; 12].join(" | "));
-    s.on(chords).pad(Strings, 0.38, 3, "A3");
+    s.on(chords).hairpin(0.75, 1.0).pad(Strings, 0.38, 3, "A3");
 
     let breaker = "A4:.75 C5:.75 F5:.5 A5:2 | G5:1.5 F5:.5 E5:2 | D5:.75 F5:.75 A5:.5 C6:2 | Bb5:1.5 A5:.5 F5:2
         | G5:.75 A5:.75 G5:.5 F5:2 | E5:.75 G5:.75 E5:.5 C5:2 | D5:.75 F5:.75 D5:.5 A5:2 | G5:1.5 F5:.5 D5:2
@@ -382,13 +386,13 @@ fn combat() -> Piece {
     s.on(air).hit(Cymbal, 0.58, 0.0);
     s.on(lead).line(TongueDrum, 0.92, 0, breaker);
     s.on(mallets).octave(1).line(Marimba, 0.76, 0, breaker);
-    s.on(choir).pad(Choir, 0.50, 4, "A3");
+    s.on(choir).pad(Choir, 0.50, 3, "A3");
     s.on(ostinato).arp(Marimba, 0.74, "D3", 0.25, waves);
     s.on(bass).arp(Bass, 0.70, "C2", 0.25, "0! . . 0 . . 2 . 0! . . 0 . . 2 .");
     s.on(taiko).drum(Taiko, 0.90, 0.25, "X...x...X...x...|X...x...X...x.xx");
     s.on(skins).drum(MidDrum, 0.56, 0.25, street).drum(HighDrum, 0.42, 0.25, rolls);
     s.on(iron).line(Anvil, 0.48, 0, &[ROLL; 12].join(" | ")).drum(Shaker, 0.40, 0.25, "xoxoxoxo");
-    s.on(stabs).line(Brass, 0.62, 0, "F3+A3+C4:3 r:1 | E3+G3+C4:3 r:1 | D3+A3+F4:3 r:1 | Bb2+F3+D4:3 r:1 | A2+F3+C4:3 r:1 | C3+G3+E4:3 r:1 | D3+A3+F4:3 r:1 | G2+D3+Bb3:3 r:1 | Bb2+F3+D4:3 r:1 | G2+D3+Bb3:3 r:1 | A2+E3+D4:3 r:1 | A2+E3+C#4:.75 A3+C#4:.75 A3+C#4:.5 r:2");
+    s.on(stabs).line(Brass, 0.66, 10, "A2+E3+D4:3 r:1 | A2+E3+C#4:.75 A3+C#4:.75 A3+C#4:.5 r:2");
 
     parts::fight::edge(&mut s, "D5 | %", 2, 0.5).line(Tremolo, 0.44, 0, "A5+D6:8").line(Glass, 0.60, 0, "D6+A5:4 | D6+G5:4");
     parts::fight::heart(&mut s, 0.5, "X.x.....");

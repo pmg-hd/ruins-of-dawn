@@ -59,6 +59,7 @@ fn explore() -> Piece {
     .replace("B2:1.5 E2:.5 E2:1.5 E2:.5", "B2:1.5 F#2:.5 E2:1.5 E2:.5");
     let calm = |l: Layer| parts::calm(l).fade(Peril, 0.7, 0.3);
     let mut s = Piece::new(Music::Explore, 92.0, 4, "A");
+    s.db = -0.5;
     s.entries = vec![0, 40];
     s.swing = 0.04;
     let bed = s.layer(parts::calm(Layer::new("bed", -8.0).rest().rate(Low).pan(0.25).hall(0.35)).fade(Peril, 1.5, 0.2));
@@ -240,10 +241,11 @@ fn explore() -> Piece {
 fn temple() -> Piece {
     let calm = |l: Layer| parts::calm(l).fade(Peril, 0.8, 0.4);
     let mut s = Piece::new(Music::Temple, 76.0, 3, "A");
+    s.db = 0.4;
     s.swing = 0.05;
     let bed = s.layer(parts::calm(Layer::new("bed", -8.0).rest().rate(Low).cell(2).pan(-0.2).hall(0.4)).fade(Peril, 1.5, 0.2));
     let lamp = s.layer(calm(Layer::new("lamp", 0.0).rate(Low).cell(4).pan(0.1).hall(0.4)).melody());
-    let music_box = s.layer(calm(Layer::new("box", -7.0).cell(4).pan(0.4).hall(0.55)));
+    let music_box = s.layer(calm(Layer::new("box", -5.0).cell(4).pan(0.4).hall(0.55)));
     let reed = s.layer(calm(Layer::new("reed", -3.0).rate(Low).cell(4).pan(-0.15).hall(0.5)).melody());
     let guitar = s.layer(calm(Layer::new("guitar", -7.0).rate(Low).pan(-0.4).hall(0.3)).fade(Motion, 0.10, 0.45));
     let bass = s.layer(calm(Layer::new("bass", -6.0).rate(Low).hall(0.15)).fade(Motion, 0.25, 0.60));
@@ -347,6 +349,7 @@ fn temple() -> Piece {
 
 fn combat() -> Piece {
     let mut s = Piece::new(Music::Combat, 184.0, 4, "A");
+    s.db = 0.4;
     s.loops = vec![(4, 48)];
     let strings = s.layer(Layer::new("cavaquinho", -5.0).pan(-0.35).hall(0.15));
     let bass = s.layer(Layer::new("bass", -4.0).rate(Low).hall(0.1));
@@ -356,7 +359,7 @@ fn combat() -> Piece {
     let clave = s.layer(Layer::new("clave", -11.0).cell(2).pan(0.45).hall(0.2).fade(Danger, 0.05, 0.40));
     let lead = s.layer(Layer::new("lead", 0.0).cell(4).pan(0.05).hall(0.3).fade(Danger, -0.2, 0.35).fade(Wounded, 1.2, 0.5).melody());
     let twin = s.layer(Layer::new("twin", -6.0).rate(Low).cell(4).pan(-0.25).hall(0.25).fade(Danger, 0.20, 0.50).fade(Wounded, 1.2, 0.5));
-    let laugh = s.layer(Layer::new("laugh", -2.0).rate(Low).cell(4).pan(0.3).hall(0.3).fade(Danger, 0.35, 0.65).fade(Wounded, 1.1, 0.5));
+    let laugh = s.layer(Layer::new("laugh", -1.0).rate(Low).cell(4).pan(0.3).hall(0.3).fade(Danger, 0.35, 0.65).fade(Wounded, 1.1, 0.5));
     let low = s.layer(Layer::new("low", -8.0).rate(Low).cell(2).hall(0.3).fade(Danger, 0.45, 0.75));
     let stabs = s.layer(Layer::new("stabs", -6.0).rate(Low).cell(2).pan(-0.1).hall(0.25).fade(Danger, 0.60, 0.90));
     let samba = |s: &mut Piece, bars: usize| {
