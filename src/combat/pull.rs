@@ -237,7 +237,8 @@ impl Combat {
                         self.grab.pull = Some(pull);
                     }
                     (Some(Grip::Slips), _) => {
-                        e.glance(pull.id, pull.at - way * 0.4, -way, ph, ev);
+                        // It comes back from where it has struck.
+                        pull.at = e.glance(pull.id, pull.at, -way, ph, ev);
                         self.grab.wait = GLANCED;
                         self.let_her_go(pull, p);
                     }

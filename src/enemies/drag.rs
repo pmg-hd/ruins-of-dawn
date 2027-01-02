@@ -31,6 +31,8 @@ const BITE: f32 = 8.0;
 const ARC: f32 = 0.32;
 /// A hole on the way may not be deeper than this.
 const HOLE: f32 = 0.6;
+/// How far a shield is in front of whoever carries it.
+const SHIELD: f32 = 0.3;
 /// What is left of his speed when he lands, and the most of it when the rope goes slack halfway.
 const STUMBLE: f32 = 2.2;
 const SLACK: f32 = 5.0;
@@ -214,8 +216,10 @@ impl Enemies {
             g.snatch(f, tokens, hz, way);
         });
     }
-    /// It finds no hold: sparks, and the sound of metal.
-    pub fn glance(&mut self, id: u32, at: Vec3, back: Vec3, ph: &Physics, ev: &mut Vec<Event>) {
+    /// It finds no hold: sparks, and the sound of metal. Returns where: on the outside of him, or on the shield he holds before himself.
+    pub fn glance(&mut self, id: u32, at: Vec3, back: Vec3, ph: &Physics, ev: &mut Vec<Event>) -> Vec3 {
+        let out = self.guardians.iter().find(|g| g.id == id).map_or(0.0, |g| g.radius() + if g.shield > 0.0 { SHIELD } else { 0.0 });
+        let at = at + back * out;
         self.with(id, ph, ev, |g, f, _, _| {
             g.rig.kick(-back * 1.5);
             f.burst(Burst::Sparkle, at, back);
@@ -223,6 +227,7 @@ impl Enemies {
             f.sfx(Sfx::PlateClank, at);
             f.ev.push(Event::Rumble(0.25, 0.08));
         });
+        at
     }
     /// She has let go of the rope before he was there.
     pub fn cut_loose(&mut self, id: u32) {

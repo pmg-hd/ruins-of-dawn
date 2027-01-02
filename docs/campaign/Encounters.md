@@ -27,7 +27,7 @@ Small fauna (rats, bats, beetles and the little spiders of `nest.rs`) is always 
 - **Dug in.** Whoever stays behind a wall or out of reach for 2.6 s gets a pot of embers. The ground shows where it lands. It needs 5 to 21 m and an open arc, so a low roof protects from it.
 - **The way round.** Without a view of her they look for a way over the floor, up to about 20 m. They do not climb or jump: a place that only Kaia can reach is safe from blades, not from arrows or pots.
 - **Turns.** Two attack at a time, three when six or more are after her. The others move around her. After a hit, nobody starts a new attack for 1.3 s.
-- **The hook.** In a fight it pulls the lighter ones over to Kaia: everybody but brutes, captains, bosses and whoever still has his shield. Archers and gunners are its best prey. It needs a free way with a floor all along, and at most 3 m from above or 1.5 m from below. A gap, a parapet or a brute in between keeps a shooter safe from it, and a low wall he stands behind does as well. Each of them falls for it once in 12 s.
+- **The hook.** In a fight it pulls the lighter ones over to Kaia: everybody but brutes, captains, bosses and whoever still has his shield. Archers and gunners are its best prey. It needs a free way with a floor all along, and at most 3 m from above or 1.5 m from below. A gap, a parapet or a brute in between keeps a shooter safe from it, and so does a low wall he stands behind or a comrade squarely in front of him. Each of them falls for it once in 12 s.
 - **Company.** Whoever belongs to a zone joins the fight when another of the same zone is in it, up to 26 m away. Put enemies who should ignore each other into different zones.
 
 ## Nobody out of nothing

@@ -148,6 +148,10 @@ fn it_glances_off_whoever_stands_firm() {
         let mut ev = r.play(&THROW);
         for _ in 0..12 { ev.extend(r.play(&NOTHING)); }
         assert!(ev.iter().any(|e| matches!(e, Event::Sfx(Sfx::PlateClank, _))) && ev.iter().any(|e| matches!(e, Event::Burst(Burst::Sparkle, ..))), "{n}");
+        // On the side that she sees, not inside of him.
+        let g = &r.e.guardians[0];
+        let spark = ev.iter().find_map(|e| if let Event::Burst(Burst::Sparkle, at, _) = e { Some(*at) } else { None }).unwrap();
+        assert!((g.radius() - 0.05..g.radius() + 0.5).contains(&(g.pos.z - spark.z)), "{n}: {spark}");
         assert!(bites(&ev) == 0 && r.e.guardians[0].hp == hp && r.e.guardians[0].pos == at, "{n}");
         assert!(r.p.state == MoveState::Ground && (0.45..0.56).contains(&r.c.hook_recharge().unwrap()), "{n}: {:?}", r.c.hook_recharge());
     }
