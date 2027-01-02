@@ -157,15 +157,15 @@ impl Relief {
 
     /// Blending alone would lower the ridges, and the compass would sink into them.
     fn sharpen(&mut self) {
-        let (n, last) = (self.size[0], self.cells.len() - 1);
+        let [n, rows] = self.size;
         for (i, &h) in self.cells.iter().enumerate() {
             // Cells at the edge of the map or of what it covers stay as they are.
-            let bend = |by: usize| {
-                let sum = self.cells[i.saturating_sub(by)] + self.cells[(i + by).min(last)];
+            let bend = |inside: bool, by: usize| {
+                let sum = if inside { self.cells[i - by] + self.cells[i + by] } else { f32::INFINITY };
                 if sum.is_finite() { sum - 2.0 * h } else { 0.0 }
             };
-            let across = if (1..n - 1).contains(&(i % n)) { bend(1) } else { 0.0 };
-            self.knots[i] = if h.is_finite() { h - (across + bend(n)) / 8.0 } else { h };
+            let sum = bend((1..n - 1).contains(&(i % n)), 1) + bend((1..rows - 1).contains(&(i / n)), n);
+            self.knots[i] = if h.is_finite() { h - sum / 8.0 } else { h };
         }
     }
 
