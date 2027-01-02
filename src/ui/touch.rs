@@ -268,6 +268,9 @@ pub struct Situation {
     pub prompt: Option<&'static str>,
     /// The rope could be thrown right now.
     pub grapple: bool,
+    /// In a fight the hook would bring somebody over, or it needs some time until it can again.
+    pub prey: bool,
+    pub recharging: bool,
     pub burst: bool,
     /// She stands in grass that is tall enough to hide in.
     pub hide: bool,
@@ -381,6 +384,10 @@ fn context(s: &Situation, crouched: bool) -> Option<Want> {
     if s.finish && s.fight {
         return Some(Want { does: Does::Finish, icon: Action::Kick, label: Some("prompt.finisher") });
     }
+    // Soon gone again, and she needs seconds until the next one. What follows has time until then.
+    if s.prey && !s.grapple {
+        return Some(press(Action::Grapple, Some("combat.prompt_pull")));
+    }
     if s.burst && s.fight {
         return Some(Want {
             does: Does::Burst,
@@ -399,8 +406,11 @@ fn context(s: &Situation, crouched: bool) -> Option<Want> {
             }),
         });
     }
-    s.grapple
-        .then(|| press(Action::Grapple, Some("prompt.grapple")))
+    if s.grapple {
+        return Some(press(Action::Grapple, Some("prompt.grapple")));
+    }
+    // Without a name: it fills up again before it is offered.
+    (s.recharging && s.fight).then(|| press(Action::Grapple, None))
 }
 
 // ---------- Drawing ----------
@@ -418,6 +428,9 @@ pub struct Context {
     pub stick_known: bool,
     pub sprint: bool,
     pub slide_recharge: Option<f32>,
+    pub hook_recharge: Option<f32>,
+    /// The hook would bring somebody over.
+    pub prey: bool,
     pub parry: bool,
 }
 
@@ -473,7 +486,7 @@ fn draw_all(p: &mut Painter, view: &TouchView, ctx: &Context, time: f32) {
         }
         let icon = if b.action == Action::SwapWeapon { other_weapon(ctx.arms.weapon) } else { b.action };
         let pressed = view.buttons[i].down;
-        let suggested = ctx.prompt == Some(b.action) || b.action == Action::Guard && ctx.parry;
+        let suggested = ctx.prompt == Some(b.action) || b.action == Action::Guard && ctx.parry || b.action == Action::Grapple && ctx.prey;
         let useful = match b.action {
             Action::Interact | Action::Grapple => suggested,
             Action::Heal => ctx.medkits > 0,
@@ -494,12 +507,17 @@ fn draw_all(p: &mut Painter, view: &TouchView, ctx: &Context, time: f32) {
         p.with_alpha(alpha, |p| {
             icons::touch_button(p, c, b.radius, icon, pressed)
         });
-        if b.action == Action::Slide { slide_ring(p, c, b.radius, ctx); }
+        match b.action {
+            Action::Slide => recharge_ring(p, c, b.radius, ctx.slide_recharge),
+            Action::Grapple => recharge_ring(p, c, b.radius, ctx.hook_recharge),
+            _ => {}
+        }
     }
 }
 
-fn slide_ring(p: &mut Painter, c: Vec2, radius: f32, ctx: &Context) {
-    let Some(progress) = ctx.slide_recharge else { return };
+/// Fills up like a clock.
+fn recharge_ring(p: &mut Painter, c: Vec2, radius: f32, progress: Option<f32>) {
+    let Some(progress) = progress else { return };
     let start = -TAU * 0.25;
     p.ring(c, radius + 3.0, 5.0, theme::ABYSS.with_w(0.65));
     p.arc(c, radius + 3.0, start, start + TAU * progress, 3.5, |_| theme::GOLD_BRIGHT);
@@ -516,12 +534,17 @@ fn draw_useful(p: &mut Painter, view: &TouchView, glow: &Glow, ctx: &Context, ti
         }
         let Some(now) = slot.now else { continue };
         let show = ease_in_out(ramp(now.age, 0.05, SETTLE - 0.03));
-        let suggested = if i == CONTEXT || i == GUARD && ctx.parry { 1.0 } else { named };
+        // The hook that is not ready yet has no name.
+        let waits = i == CONTEXT && now.want.label.is_none();
+        let suggested = if i == CONTEXT && !waits || i == GUARD && ctx.parry { 1.0 } else { named };
         halo(p, c, b.radius, suggested * show, time);
-        let alpha = if slot.down { 1.0 } else if i == SWEEP && ctx.slide_recharge.is_some() { 0.38 } else { resting(i, named) };
+        let alpha = if slot.down { 1.0 } else if waits || i == SWEEP && ctx.slide_recharge.is_some() { 0.38 } else { resting(i, named) };
         p.with_alpha(show * alpha, |p| face(p, i, &b, c, &now, slot.down));
         if i == SWEEP {
-            p.with_alpha(show, |p| slide_ring(p, c, b.radius, ctx));
+            p.with_alpha(show, |p| recharge_ring(p, c, b.radius, ctx.slide_recharge));
+        }
+        if waits {
+            p.with_alpha(show, |p| recharge_ring(p, c, b.radius, ctx.hook_recharge));
         }
         if i == ATTACK {
             p.with_alpha(show * glow.kick, |p| kick_badge(p, &b, c));
@@ -660,6 +683,8 @@ pub mod tests {
         state: Ground,
         prompt: None,
         grapple: false,
+        prey: false,
+        recharging: false,
         burst: false,
         hide: false,
         fight: false,
@@ -832,6 +857,18 @@ pub mod tests {
         assert_eq!(does(&s), Some(Does::Press(Action::Grapple)));
         s.grapple = false;
         assert_eq!(does(&s), None, "a ring that cannot be reached is no offer");
+        // Somebody whom the hook would bring over does not wait, and afterwards there is time for the rest.
+        let pull = Some((Does::Press(Action::Grapple), Some("combat.prompt_pull")));
+        (s.burst, s.hide, s.prey) = (true, true, true);
+        assert_eq!(offer(&s), pull);
+        s.finish = true;
+        assert_eq!(does(&s), Some(Does::Finish));
+        (s.finish, s.prey, s.recharging) = (false, false, true);
+        assert_eq!(does(&s), Some(Does::Burst));
+        (s.burst, s.hide) = (false, false);
+        assert_eq!(offer(&s), Some((Does::Press(Action::Grapple), None)));
+        s.fight = false;
+        assert_eq!(does(&s), None);
     }
 
     #[test]

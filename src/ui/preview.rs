@@ -615,6 +615,25 @@ fn shots() -> Vec<Shot> {
                 u.say("ui.credits.art_text");
             })
             .at(2.0),
+        phone("touch_hook_ready")
+            .doing(Situation { prey: true, burst: false, ..battle })
+            .hud(|h| {
+                fight(h);
+                (h.hook, h.prey) = (Some(1.0), Some(vec2(880.0, 260.0)));
+            })
+            .prepare(|u| {
+                known(u);
+                u.hint("combat.hint_pull");
+            })
+            .at(2.0),
+        phone("touch_hook_waits")
+            .doing(Situation { recharging: true, burst: false, ..battle })
+            .hud(|h| {
+                fight(h);
+                h.hook = Some(0.6);
+            })
+            .prepare(known)
+            .at(2.0),
         phone("touch_blunderbuss")
             .doing(Situation { arms: WON, ..battle })
             .hud(|h| {

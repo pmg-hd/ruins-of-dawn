@@ -215,6 +215,8 @@ pub struct Guardian {
     /// Body of a cub.
     limbs: Option<Box<Limbs>>,
     pub(super) reel: Reel,
+    /// Seconds for which it stands firm against the hook, after having been pulled.
+    pub(crate) heels: f32,
 }
 
 /// How long it takes to fade in at a door.
@@ -240,7 +242,7 @@ impl Guardian {
             stepper: Stepper::new([home; 2], 0.32, 0.3, 0.42), paces: 0.0, breath: 0.0, tactics: Tactics::default(), arrival: 0.0, refuge: None,
             route: vec![], goal: home, loft: 1.0, crossed: false, thread: None, duck: 0.0,
             side_of_her: None, limbs: (kind == SpawnKind::Cub).then(|| Box::new(Limbs::new(home, yaw))),
-            reel: Reel::default(),
+            reel: Reel::default(), heels: 0.0,
         };
         // A cub sleeps in one piece.
         if let Some(l) = &g.limbs {
@@ -532,6 +534,7 @@ impl Guardian {
         self.clock += f.dt;
         self.cooldown -= f.dt;
         self.guard -= f.dt;
+        self.heels -= f.dt;
         self.alarm -= f.dt;
         self.breath -= f.dt;
         self.tactics.tick(f.dt);
@@ -588,7 +591,7 @@ impl Guardian {
                 }
             }
             Mode::Stagger => {
-                if !self.reel.airborne() { self.brake(f) }
+                if !self.reel.airborne() && !self.dragged() { self.brake(f) }
                 if self.t > self.reel.span() && !self.reel.airborne() {
                     self.recover_from_blow();
                     self.cooldown = 0.4;
@@ -624,7 +627,7 @@ impl Guardian {
                 }
             }
         }
-        if self.reel.airborne() { self.fly(f, tokens, hz) } else { self.settle(f) }
+        if self.dragged() { self.ride(f) } else if self.reel.airborne() { self.fly(f, tokens, hz) } else { self.settle(f) }
         self.animate(f);
     }
 
@@ -1066,9 +1069,8 @@ impl Guardian {
         self.rig.kick(dir * (1.2 + amount * 0.05));
         if !flesh(self.kind) {
             f.sfx(Sfx::EnemyHit, at);
-        } else if self.breath <= 0.0 && self.hp > 0.0 {
-            self.breath = 0.8 + 0.5 * self.roll();
-            f.sfx(if person(self.kind) { Sfx::ManHurt } else { Sfx::Yelp }, self.center());
+        } else if self.hp > 0.0 {
+            self.cry(f);
         }
         // Fists and feet bring sparks of their own.
         if how.is_none() || from_behind { f.burst(if from_behind && !flesh(self.kind) { Burst::Magic } else { Burst::Impact }, at, -dir); }
@@ -1096,6 +1098,13 @@ impl Guardian {
         dealt
     }
 
+    /// Flesh and blood cries out when it is hurt, but not at every blow.
+    pub(super) fn cry(&mut self, f: &mut Field) {
+        if flesh(self.kind) && self.breath <= 0.0 {
+            self.breath = 0.8 + 0.5 * self.roll();
+            f.sfx(if person(self.kind) { Sfx::ManHurt } else { Sfx::Yelp }, self.center());
+        }
+    }
     /// The shield covers the front unless the brute is recovering from a blow.
     pub(super) fn blocks(&self, dir: Vec3) -> bool {
         let open = matches!(self.mode, Mode::Recover | Mode::Stagger) || (self.mode == Mode::Strike && self.attack == Attack::Slam);
@@ -1157,6 +1166,7 @@ impl Guardian {
     }
 
     pub(super) fn recoil(&mut self, tokens: &mut Tokens, hz: &mut Hazards, dir: Vec3) {
+        self.cut_loose();
         tokens.release(self.id);
         hz.cancel(self.id);
         self.poise = stats(self.kind).poise;
@@ -1168,6 +1178,7 @@ impl Guardian {
         self.go(Mode::Stagger);
     }
     pub(super) fn die(&mut self, f: &mut Field, tokens: &mut Tokens, hz: &mut Hazards, dir: Vec3) {
+        self.cut_loose();
         tokens.release(self.id);
         hz.cancel(self.id);
         let c = self.center();
