@@ -5264,7 +5264,7 @@
         "tags": [
           "Fauna"
         ],
-        "brief": "Two intact cups empty into a common basin under three different signs. Follow their stream past the first archer. The broken stair has a lower landing and a ladder at each end."
+        "brief": "Two cups feed separate pools. The middle cup hangs broken on one side of a dry channel. The archer watches the open steps. Crouch under the frieze and jump from its far lip to slip behind the patrol. Climb out of the lower landing at either end after a miss."
       },
       "B": {
         "name": "Court of the Three Hands",
@@ -5847,6 +5847,11 @@
       "reduced_motion": true,
       "sun_turns": {
         "1": [
+          "pair",
+          "gutter",
+          "underside",
+          "channel",
+          "ledge",
           "oven",
           "lip",
           "wheel",
