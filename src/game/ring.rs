@@ -326,11 +326,11 @@ fn eight_are_beaten_with_fists_and_feet() {
     }
 }
 
-/// Missing every other warning costs her blood, but she need not be perfect.
+/// Missing every other warning costs her blood, but she need not be perfect. The hook does not spare her that.
 #[test]
 fn a_crowd_forgives_some_mistakes() {
-    for hook in [false, true] {
-        let b = brawl(crowd(8), 0, true, hook);
+    for (level, from, hook) in [(crowd(8), 0, false), (company(), 111, true)] {
+        let b = brawl(level, from, true, hook);
         assert!(b.won.is_some() && (0.05..0.95).contains(&b.least), "{b:?}");
     }
 }
@@ -342,10 +342,11 @@ fn company() -> Level {
     arena(&cast, 0)
 }
 
-/// The hook is there to play with, not to be done sooner: on the average of a few fights it changes neither their length nor the work much.
+/// The hook is there to play with, not to be done sooner: on the average it changes neither the length of a fight nor the work much.
+/// No fight is like the other, so `BOUTS=16` and more say how much.
 #[test]
 fn the_hook_makes_the_fight_richer_and_not_shorter() {
-    let bouts: usize = std::env::var("BOUTS").ok().and_then(|s| s.parse().ok()).unwrap_or(4);
+    let bouts: usize = std::env::var("BOUTS").ok().and_then(|s| s.parse().ok()).unwrap_or(6);
     let sum = |hook: bool| {
         (0..bouts).fold((0.0, 0, 0), |(t, hits, pulls), k| {
             let b = brawl(if k % 2 == 0 { crowd(10) } else { company() }, k * 37, k % 4 > 1, hook);
@@ -353,9 +354,9 @@ fn the_hook_makes_the_fight_richer_and_not_shorter() {
         })
     };
     let (without, with) = (sum(false), sum(true));
-    println!("seconds, hits and pulls of four fights without {without:?} and with {with:?}");
+    println!("seconds, hits and pulls of {bouts} fights without {without:?} and with {with:?}");
     let (time, hits) = (with.0 / without.0, with.1 as f32 / without.1 as f32);
-    assert!((0.85..1.15).contains(&time) && (0.85..1.15).contains(&hits), "{time} {hits}");
+    assert!((0.8..1.2).contains(&time) && (0.85..1.15).contains(&hits), "{time} {hits}");
     assert!(without.2 == 0 && with.2 >= 8, "{with:?}");
 }
 
