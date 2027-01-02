@@ -549,11 +549,11 @@ go 68 -40
 go 52.17 -40
 go 52 -35
 shot watchbay
-go 52 -26.12
-go 43.62 -26.1
+go 52 -24.698
+go 43.62 -24.698
 shot timber
-go 35.4 -26.12
-go 26 -26.12
+go 35.4 -24.698
+go 26 -24.698
 go 26 -35.11
 go 26 -40
 shot reclaim

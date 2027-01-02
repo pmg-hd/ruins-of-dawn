@@ -25,18 +25,21 @@ fn merlin(b: &mut Builder, hook: Vec3) {
         ..Default::default()
     };
     let crown = breast + Y * 0.721 - Z * 0.561;
+    let tail = breast + Z * 1.855 - Y * 0.513;
     let bill = crown - Z * 0.471;
     bird.tube(
         &[
             breast - Z * 0.412 + Y * 0.364,
             breast,
             breast + Z * 1.087 - Y * 0.537,
-            breast + Z * 1.855 - Y * 0.513,
+            tail,
         ],
         0.854,
         0.294,
         12,
     );
+    // A rounded pommel closes the tail above the hook.
+    ball(&mut bird, tail, 0.318);
     ball(&mut bird, crown, 0.621);
     gold.tube(
         &[

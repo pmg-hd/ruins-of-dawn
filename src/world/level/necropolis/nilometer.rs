@@ -329,7 +329,7 @@ fn loft(b: &mut Builder) {
     // the far end is a way down from the far pad, blocked on ascent.
     for (j, (lo, hi, w, h)) in [
         (150.27, 155.52, 2.24, 27.1),
-        (158.94, 161.33, 1.61, 26.82),
+        (158.64, 161.33, 1.61, 26.82),
         (164.22, 169.61, 2.25, 27.1),
     ]
     .into_iter()
@@ -363,12 +363,12 @@ fn loft(b: &mut Builder) {
     b.vines(vec3(-10.34, 24.05, 152.943), -X, 1.763, 3.05, true);
     // Turn a misjudged landing into a lower approach. Leave handholds
     // on both landing faces so that a falling player can still catch.
-    b.vines(vec3(-8., 23.91, 158.832), -Z, 1.32, 2.91, true);
+    b.vines(vec3(-8., 23.91, 158.532), -Z, 1.32, 2.91, true);
     b.vines(vec3(-8., 24.05, 164.113), -Z, 1.51, 3.05, true);
     let a = vec3(-8., 27.1, 155.394);
-    let m = vec3(-8., 26.82, 159.07);
+    let m = vec3(-8., 26.82, 158.82);
     b.leg(Move::Jump, a, m);
-    b.leg(Move::Jump, m + Z * 2.116, vec3(-8., 27.1, 164.41));
+    b.leg(Move::Jump, m + Z * 2.366, vec3(-8., 27.1, 164.41));
     // Steps to the north stay below jumping reach of the high weight.
     // The stair is a place to break a fall with a roll.
     for (i, top) in [24.06, 22.57, 21.94].into_iter().enumerate() {

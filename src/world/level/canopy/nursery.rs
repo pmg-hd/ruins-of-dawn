@@ -150,7 +150,7 @@ fn fig(b: &mut Builder) {
         Mat::Wood,
     );
     let head = vec3(18.963, 41., 147.028);
-    slab(b, head, 2.037, 2.973, 1.919, Mat::Wood);
+    slab(b, head + Z * 0.073, 2.037, 3.046, 1.919, Mat::Wood);
     let face = vec3(16.982, 40., 145.887);
     b.vines(face - X * 0.162, -X, 1.231, 1., true);
     // A miss drops onto the packing sling underneath. Both sides of

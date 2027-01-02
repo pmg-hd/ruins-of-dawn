@@ -129,21 +129,28 @@ fn shoulder(b: &mut Builder) {
     );
     landing(b, (136.284, 146.74), (110.837, 115.16), HEAD);
     landing(b, (141.882, 146.74), (115.161, 119.863), HEAD);
-    landing(b, (141.94, 146.68), (123.264, 128.983), HEAD);
+    landing(b, (141.94, 146.68), (123.064, 128.983), HEAD);
     landing(b, (141.936, 146.72), (131.892, 139.316), HEAD);
     landing(b, (136.087, 146.713), (139.316, 144.413), HEAD);
     // The last leap runs back along the north face, above the gold
     // cartouche. The stair landing is visible between the two ropes.
     landing(b, (130.689, 133.18), (139.453, 144.421), HEAD);
-    for (i, (lo, hi)) in [(111., 119.863), (123.264, 128.983), (131.892, 144.413)]
+    for (i, (lo, hi)) in [(111., 119.863), (123.064, 128.983), (131.892, 144.413)]
         .into_iter()
         .enumerate()
     {
         let min = vec3(141.997, 23.958, lo);
-        b.solid(Mat::Stone, min, vec3(146.474, 29.963, hi));
+        // The stone is chamfered just below the planks. Keep the
+        // collision face inside the bevel on both exposed ends.
+        let max = vec3(146.474, 29.963, hi);
+        let bevel = vec3(0.063, 0., 0.063);
+        b.show(Mat::Stone, min, max);
+        b.hull(min + bevel, max - bevel, Surface::Stone);
         let lip = min.with_y(HEAD);
         for z in [lo + 0.44, hi - 0.516] {
-            let a = vec3(146.598, 28.778, z);
+            // Seat the upright in the stone. Leave the outside run
+            // below the planks clear for a return after a miss.
+            let a = vec3(146.504, 28.778, z);
             rod(b, a - Y * 4.618, a + Y * 1.122, 0.143, DEEP);
             ring(b, a, Y, 0.189, 0.05, Mat::Gold);
         }
@@ -197,7 +204,7 @@ fn shoulder(b: &mut Builder) {
         }
     }
     let a = vec3(144.351, HEAD, 119.735);
-    let m = vec3(144.351, HEAD, 123.4);
+    let m = vec3(144.351, HEAD, 123.2);
     b.leg(Move::Jump, a, m);
     b.leg(Move::Jump, m.with_z(128.832), m.with_z(132.035));
     b.leg(
