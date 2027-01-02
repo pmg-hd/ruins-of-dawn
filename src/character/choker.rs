@@ -191,8 +191,11 @@ impl Patch {
     /// Where the points are now, seen from the frame of the choker, and as `map` measures them.
     fn lay(&self, s: &Skeleton, frame: &Frame, relief: &mut Relief, map: impl Fn(Vec3) -> Vec3) {
         let at: Vec<_> = self.points.iter().map(|(joints, weights, rest)| {
-            let p: Vec3 = joints.iter().zip(weights).filter(|(_, w)| **w > 0.0).map(|(&j, &w)| s.point(j as usize, *rest) * w).sum();
-            map(frame.local(p))
+            // Blend offsets from the neck. Weight quantisation on world coordinates
+            // can otherwise move the collar by millimetres after a long cut.
+            let offset: Vec3 = joints.iter().zip(weights).filter(|(_, w)| **w > 0.0)
+                .map(|(&j, &w)| (s.point(j as usize, *rest) - frame.at) * w).sum();
+            map(frame.origin + frame.turn.inverse() * offset)
         }).collect();
         relief.cells.fill(f32::NEG_INFINITY);
         self.triangles.iter().for_each(|t| relief.fill(t.map(|i| at[i as usize])));
@@ -405,18 +408,18 @@ impl Choker {
     /// `s` holds the solved body with its clothes; the joints of the choker are written back to it.
     pub fn step(&mut self, h: f32, s: &mut Skeleton) {
         let frame = self.frame(s);
-        // What it lies on changes little from one step to the next: one map each time.
+        let lost = self.beads.iter().any(|b| !(b.pos.distance(self.origin) < 0.15)) || !(self.compass.pos.distance(self.origin) < 0.25);
+        let last = self.last.filter(|(f, ..)| !lost && f.at.distance(frame.at) < TELEPORT);
+        // Alternate the two maps during motion. After a cut, settle on the new pose on both.
         self.beat = !self.beat;
-        if self.beat || self.last.is_none() {
+        if self.beat || last.is_none() {
             self.under.lay(s, &frame, &mut self.collar, Relief::around);
         }
-        if !self.beat || self.last.is_none() {
+        if !self.beat || last.is_none() {
             self.front.lay(s, &frame, &mut self.chest_map, |p| p);
         }
         self.chin = frame.local(s.point(self.head, CHIN.0));
         let down = frame.turn.inverse() * (Vec3::NEG_Y * GRAVITY);
-        let lost = self.beads.iter().any(|b| !(b.pos.distance(self.origin) < 0.15)) || !(self.compass.pos.distance(self.origin) < 0.25);
-        let last = self.last.filter(|(f, ..)| !lost && f.at.distance(frame.at) < TELEPORT);
         if let Some((old, speed, spin)) = last {
             let moved = (frame.at - old.at) / h;
             let turned = ((frame.turn * old.turn.inverse()).to_scaled_axis() / h).clamp_length_max(MAX_SPIN);
@@ -490,7 +493,8 @@ impl Choker {
             }
             self.lean_on(&rest, &was);
         }
-        // Silver gives even less than leather.
+        // Flattening the strap moves the eye. Limit the chain against its final position.
+        self.flatten();
         let (arm, eye) = (self.compass.arm(Vec3::Y * HUB), self.eye());
         let d = self.compass.pos + arm - eye;
         self.compass.pos -= d - d.clamp_length_max(self.chain);
@@ -513,7 +517,6 @@ impl Choker {
                 c.spin *= (-(9.0 + 200.0 * carried) * dt).exp();
             }
         }
-        self.flatten();
     }
 
     /// Leather does not stretch and wants to stay round.
@@ -689,7 +692,7 @@ mod tests {
             }
             let chain = c.eye().distance(c.compass.pos + c.compass.arm(Vec3::Y * HUB)) / c.chain;
             self.worst = self.worst.max(vec3(long.0, long.1 - 1.0, chain - 1.0));
-            assert!(self.worst.x < 0.5 && self.worst.y < 0.12 && self.worst.z < 0.05, "{what}: stretched {}", self.worst);
+            assert!(self.worst.x < 0.5 && self.worst.y < 0.12 && self.worst.z < 0.001, "{what}: stretched {}", self.worst);
             assert!((c.compass.turn.length() - 1.0).abs() < 1e-3);
         }
         /// How deep the strap and the compass are inside her or her clothes.
@@ -789,7 +792,7 @@ mod tests {
 
     #[test]
     fn survives_anything_she_does() {
-        for outfit in [Outfit::Expedition, Outfit::Winter, Outfit::Rain, Outfit::Sport] {
+        for outfit in [Outfit::Expedition, Outfit::Winter, Outfit::Rain, Outfit::Sport, Outfit::Field, Outfit::Reef] {
             let mut w = Worn::new(&dressed(outfit, false));
             let (mut pos, mut deep) = (Vec3::ZERO, (0.0f32, 0.0f32));
             for n in 0..900u32 {

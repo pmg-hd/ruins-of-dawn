@@ -1205,4 +1205,15 @@ fn touch_can_turn_the_model_and_toggle_the_wool_hat() {
     tap(&mut b,Item::Costume);
     assert!(!b.items().contains(&Item::Beanie));
     assert_eq!(b.ui.settings().clothes.outfit,Outfit::Casual);
+    // Check both suits explicitly. Iterating Outfit::ALL alone would also
+    // pass if one of the two disappeared from the selector.
+    tap(&mut b, Item::Costume);
+    assert_eq!(b.ui.settings().clothes.outfit, Outfit::Dive);
+    tap(&mut b, Item::Costume);
+    assert_eq!(b.ui.settings().clothes.outfit, Outfit::Reef);
+    b.select(Item::Costume);
+    b.step(&nav(-1., 0.));
+    assert_eq!(b.ui.settings().clothes.outfit, Outfit::Dive);
+    b.step(&nav(1., 0.));
+    assert_eq!(b.ui.settings().clothes.outfit, Outfit::Reef);
 }

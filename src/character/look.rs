@@ -95,6 +95,7 @@ impl Wardrobe {
             _=> format!("wear/{}",next.key()),
         };
         replace(r,"outfit",&name);
+        if old.gear()!=next.gear(){replace(r,"gear",next.gear());}
         if old.skin()!=next.skin(){replace(r,"skin",next.skin());}
     }
 }
@@ -109,7 +110,8 @@ fn decode(name: &str) -> TextureData {
         Ok(i) => {
             let i = i.into_rgba8();
             // Straps wrap the gear texture several times around a limb.
-            TextureData { w: i.width(), h: i.height(), rgba: i.into_raw(), srgb: !name.ends_with("_map"), repeat: name == "gear" }
+            let repeat = name == "gear" || name.ends_with("_gear");
+            TextureData { w: i.width(), h: i.height(), rgba: i.into_raw(), srgb: !name.ends_with("_map"), repeat }
         }
         Err(e) => {
             log::error!("kaia/{name}.png: {e}");

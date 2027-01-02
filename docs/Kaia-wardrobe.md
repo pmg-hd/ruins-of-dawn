@@ -4,19 +4,23 @@ Use the wardrobe in [Kaia's house](campaign/Kaia-home.md), to the right of the m
 
 | Choice | Fit | What to look for |
 |---|---|---|
-| Field vest (default) | Open utility vest over a cotton top, with the shorts, belt and boots of the expedition | Armholes during overhead grips and while aiming, collar under the ponytail |
+| Field vest (default) | Open olive vest with a lined collar, brass zip and four flap pockets over a ribbed cotton top. Keeps the expedition shorts, belt and boots | Armholes during overhead grips and while aiming, collar under the ponytail, zip and pocket edges as she twists |
 | Expedition | The model as shipped, and its materials | Baseline for the face, ponytail and weapons |
 | Trail | Racer top with mesh sides, drawstring shorts close at the hips, and trainers | Landing, sole roll, the straps with the arms up and the edge of the shorts |
 | Winter | Field parka with a fur-trimmed hood, belt, goggles, knee pads and lined boots | Turn **Beanie** on to tuck away the ponytail. Check the hem over a raised thigh, the armpits with the arms up, and the wet sleeves |
 | Off duty | Open overshirt with turned cuffs over a tee, jeans and a watch | Wrist bend, toe flexion and the off-hand pistol |
-| Dive | One-piece neoprene shorty, taut all over, with a front zip and glued panels, high boots, gloves and a dive computer | Swimming, vaulting out and drying, the seams over a raised thigh |
-| Reef | The same neoprene as a two-piece: zipped racer top and full briefs | The edge at the legs while sliding and hanging, the armholes while aiming |
+| Dive (one-piece) | Neoprene shorty with a front zip and glued panels, high boots, gloves and a dive computer | Swimming, vaulting out and drying, the seams over a raised thigh |
+| Reef (two-piece) | Neoprene bikini with a zipped racer top, embossed side panels, full briefs and a webbing belt with a metal buckle | Leg bindings while sliding and hanging, armholes while aiming, bands and belt in a high step |
 | Training | Zipped jacket with ribbed edges over a short top, and joggers close at the hips and thighs | Boxing, sprinting and sliding |
 | Storm | Two-tone shell, waterproof zips and cargo trousers | Shoulder seams while aiming, wet highlights and silhouettes in foliage |
 
 **Choker** adds a silver compass on a leather strap to any of them. It is off at first and stays on from one outfit to the next. See [the choker](#the-choker).
 
 The choice belongs to player preferences. It stays through travel, retries and loading another save. Playtest sessions keep preferences in memory only. All outfits are available immediately. Clothing has no effect on health, air, detection, weapon access, movement or collision.
+
+The two wetsuits sit next to each other on the **Outfit** row. In Spanish, move right from **Buceo (una pieza)** to **Arrecife (bikini)**.
+
+![The wardrobe with Dive selected at 06/09 and Reef at 07/09](../art/kaia/outfits/wetsuits.jpg)
 
 The [nine design sheets](../art/kaia/outfits/README.md) include a second view of Winter with its beanie. They pair each outfit with the poses most likely to reveal fitting problems.
 
@@ -28,9 +32,11 @@ The [nine design sheets](../art/kaia/outfits/README.md) include a second view of
 4. Add the variant, key, hands (`Outfit::skin`) and menu order in `src/character/outfit.rs` and its displayed name under `wear.*` in each locale. Existing preferences use stable names. Saves from before the wardrobe start with the field vest.
 5. Inspect every angle in the renderer, then exercise the fitting room and replay the relevant route. Include a full switch back to Expedition in the same session.
 
-The field vest works differently. `tools/kaia_vest.py` lays out the vest and the cotton top as separate grids, pulls them taut over the body, and adds lining, piping, collar and pockets. It then rehearses several arm positions and takes in the skin that would show through. The whole character must stay under 50,500 triangles, and under 53,000 with the choker.
+The whole character must stay under 50,500 triangles, and under 53,000 with the choker. Every alternate outfit has a separate garment mesh and a pair of sheets for colour and relief.
 
-All the others go one step further: their clothes are separate garments, sewn and draped by a small cloth simulation.
+`tools/kaia_vest.py` pulls the vest and cotton top over the body on separate grids. The two sides share a 1024 × 1024 atlas. The panels keep their smooth normals across texture seams. The collar, zip pull, pockets and snaps follow the panel beneath them. The builder rehearses several arm positions and takes in the skin that would show through.
+
+`tools/kaia_reef.py` cuts each row of the underband, belt and thigh straps to the local circumference. The turned edges borrow the weights of the same surface. Both legs share a continuous piece of neoprene with a binding around each opening. GarmentCode's bands and bodice panels served as pattern references. The builders run entirely with the tools in this repository.
 
 - `tools/kaia_sew.py` is the workshop. It joins grids of cloth along their seams, lets them fall over her body in a relaxed pose and bakes the fine result into two sheets: `<outfit>_cloth.png` for the colour and `<outfit>_relief_map.png` for folds, seams and stitches. The blue channel of the relief names the thread: twill, nylon, wool or hide.
 - `tools/kaia_patterns.py` holds the patterns every look can cut its own clothes from: loose trousers, coats and tight garments read off her body, plus the strands that swing a hem. Cut close-fitting bottoms on `Mannequin(bare=True)`. After the drape, `level` evens out the step between hips and thighs, `seat` makes the cloth follow the two volumes of her behind, and `hide_hips` leaves out the body right under it. Each look says how many millimetres of each: thin, taut cloth goes deep into the fold, heavy cloth spans it. Do not draw that fold with a groove or a centre seam. It has to come from the shape, so that it fades towards the waist and changes with the pose. `fall_in` lets the back of a coat fall straight instead of standing out. Keep all of it at what the sheets show.
@@ -41,13 +47,13 @@ All the others go one step further: their clothes are separate garments, sewn an
 
 ## Change her figure
 
-`tools/kaia_body.py` adjusts the bust, waist and behind of `kaia.bin` without moving joints, weights or UVs. The shipped model has `--bust 0.20 --waist 0.08 --seat 12` applied to the output of `tools/build_kaia.py`. Amounts add up, so start from the unadjusted model. Without the private sources, take it from history: commit `91e1db291c` is the last one with that body. `tools/kaia_face.py` then gives her the face, starting from a folder with that model and the textures from before this step, which are in commit `c0b6b4a`. It moves the hairline too, and the beanie rests on it. Fit every outfit again afterwards:
+`tools/kaia_body.py` adjusts the bust, waist and behind of `kaia.bin` without moving joints, weights or UVs. The shipped model uses the measurements below. Bust is the share of the original projection removed, waist the share of width added and seat the extra depth in millimetres. Amounts add up, so start from the unadjusted model. Commit `91e1db291c` has that body if the private sources are unavailable. `tools/kaia_face.py` then gives her the face, starting from a folder with that model and the original textures from commit `c0b6b4a`. It moves the hairline too, and the beanie rests on it. Fit every outfit again afterwards.
 
 ```sh
 mkdir -p target/before
 git archive c0b6b4a assets/kaia | tar x --strip-components=2 -C target/before
 git show 91e1db291c:assets/kaia/kaia.bin > target/unadjusted.bin
-python tools/kaia_body.py --bust 0.20 --waist 0.08 --seat 12 --source target/unadjusted.bin --out target/before/kaia.bin
+python tools/kaia_body.py --bust 0.115 --waist 0.035 --seat 17 --source target/unadjusted.bin --out target/before/kaia.bin
 python tools/kaia_face.py --source target/before --out assets/kaia
 python tools/kaia_choker.py
 python tools/kaia_clothes.py
@@ -65,7 +71,7 @@ To compare figures first, write them to another folder and pass `--source` and `
 
 The KAIF file stores offsets and normals for the affected vertices, hidden triangle runs and only the extra trim geometry. Version 2 adds the separate garment, together with the joints and springs that only this garment uses. The `hat.fit` accessory refers to the winter atlas, moves the roots beneath the cuff and hides whole ponytail locks by connectivity. Head shape, expressions, eyes, skinning joints, finger articulation, pickup reach and weapon sockets stay with the original model.
 
-The PNG uses the existing UVs. Its final 64 rows are swatches for details. The alpha channel selects the material response for metal, leather or neoprene, fabric and skin. The renderer rebinds the selected texture and replaces the skinned mesh in the same GPU slot. Contact probes follow the new surface while accumulated moisture stays with Kaia. A preview uses its own animation state and the same mesh handle, leaving paused gameplay untouched.
+The base PNG uses the existing UVs. Its final rows are swatches for details. The alpha channel selects the material response for metal, leather or neoprene, fabric and skin. The renderer rebinds the selected texture and replaces the skinned mesh in the same GPU slot. Reef also swaps the leather holsters for `wear/reef_gear.png` in the existing gear slot. Contact probes follow the new surface while accumulated moisture stays with Kaia. A preview uses its own animation state and the same mesh handle, leaving paused gameplay untouched.
 
 ## Reproduce the visual checks
 
@@ -82,9 +88,9 @@ $env:KAIA_SHOTS = "view0,view45,view90,view180,aim,hang_front,slide,run_side,wet
 $env:KAIA_DEMO = "target/coat"
 New-Item -ItemType Directory -Force $env:KAIA_DEMO
 cargo test --release --lib character::demo::renders_portraits -- --exact
-$env:KAIA_FIT = "dive"
+$env:KAIA_FIT = "reef"
 $env:TOUR = "pool"
-$env:SHOTS = "target/dive"
+$env:SHOTS = "target/reef"
 cargo test --release --lib game::voyage::bot_home_voyage -- --ignored --exact
 ```
 

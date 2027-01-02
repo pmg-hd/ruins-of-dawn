@@ -5,11 +5,11 @@ from scipy.spatial import cKDTree
 
 import kaia_patterns as pat
 import kaia_sew as w
-from kaia_clothes import BORDER, FAIR, HEIGHT, SIDE, SIZE, SKIN, TAU, WIDTH, curve, s, unit
-from kaia_finish import NYLON, WAX, Finish, FittedCloth, Garment, band, belt, buckle, conceal, leg_ring, shoulder, waist
-from kaia_tide import NIGHT, THREAD, boots, cuffs, emblem, evenly, flow, mix, panels, puller, spot, tiles
+from kaia_clothes import BORDER, FAIR, HEIGHT, METAL, SIDE, SIZE, SKIN, TAU, WIDTH, curve, s, unit
+from kaia_finish import NYLON, WAX, Finish, FittedCloth, Garment, band, conceal, noise, shoulder, waist
+from kaia_tide import NIGHT, THREAD, boots, cuffs, emblem, evenly, flow, mix, panels, spot, tiles
 
-NAVY, BLUE, PALE = '2a4886', '3c7cc2', 'cfe6f6'
+NAVY, BLUE, PALE = '234882', '318bc8', 'c5f3ff'
 WAIST = 996., 1160.
 TOP = 1017.                     # upper edge of the briefs
 
@@ -85,9 +85,8 @@ def even_line(points, line, step, smooth=7):
     return out
 
 
-def on_cloth(cloth, p, n):
+def on_cloth(cloth, tri, p, n):
     """Back onto the light mesh of the cloth, where smoothing took a line off it."""
-    tri = cloth.low.tri()
     near = tri[abs(cloth.p[tri, 1].mean(1)-900) < 70]
     share = np.array([(i, j, 6-i-j) for i in range(7) for j in range(7-i)])/6
     at, out = (np.einsum('sk,tkc->tsc', share, v[near]).reshape(-1, 3) for v in (cloth.p, cloth.n))
@@ -96,19 +95,40 @@ def on_cloth(cloth, p, n):
     return p+out*((at[i]-p)*out).sum(1, keepdims=True), unit(n+out)
 
 
+def jersey(x, y, z, flank, seam, shadow):
+    """Flatlock seams, smooth stretch panels and fine embossed dots on the side inserts."""
+    colour, alpha, kind, height = panels(x, y, z, ((flank, BLUE),), (seam,), plain=NAVY)
+    d = evenly(flank, x, y, z)
+    # Piping runs parallel to the panel even where the seam curves around a hip.
+    tape = s(2.1, 1.3, abs(d-7.8))
+    mix(colour, PALE, .92*tape)
+    mix(colour, '163664', .77*s(1.5, .8, abs(d-12.)))
+    # The surface is closed. Only the outer laminate has a texture.
+    u, v = z+.5*abs(x), y
+    dots = np.hypot((u+2.8*np.floor(v/4.8)) % 5.6-2.8, v % 4.8-2.4)
+    grip = s(14, 25, d)*s(1.55, .64, dots)
+    mix(colour, NIGHT, .36*grip)
+    colour *= (1-.21*shadow-.12*s(-12, -2, d)*s(2, -2, d)+.055*noise(u, v))[..., None]
+    return colour, alpha, kind, height+.52*tape-.36*grip
+
+
 def briefs_cloth(x, y, z):
     u = abs(x)
-    flank = np.where(u > 60, 30-abs(z+4+.10*(y-960)), -99.)
-    colour, alpha, kind, height = panels(x, y, z, ((flank, BLUE),), (), plain=NAVY)
-    d = evenly(flank, x, y, z)
-    mix(colour, PALE, .9*np.maximum(s(1.5, 1., abs(d-7.5)), s(1.1, .6, abs(d-11.5))))
+    flank = np.where(u > 60, 38-abs(z+3+.19*(y-960)), -99.)
+    # The reinforced yoke sweeps up from the centre to the two side panels.
+    seam = np.where(flank < 0, y-958-.00165*u*u+10*s(20, -45, z), 99.)
+    edge = briefs(np.stack([x, y, z], -1))
+    colour, alpha, kind, height = jersey(x, y, z, flank, seam, s(967, 986, y)+s(20, 6, edge))
+    gather = s(25, 60, u)*s(110, 68, u)*s(60, 10, edge)
+    height += .55*gather*np.sin(.37*edge+.17*u)
     return colour, alpha, kind, height
 
 
-def lower(f, m):
+def lower(f):
     """Legs, hips and the briefs in one surface: skin up to the edge, neoprene from there on. Nothing can open between them."""
     cloth, body = f.pants, f.coat
     boxes = {'rightHip': (8, 8, 700, 300), 'leftHip': (716, 8, 700, 300), 'rightLeg': (8, 316, 700, 250), 'leftLeg': (716, 316, 700, 250)}
+    panels = []
     for name, grid in cloth.low.charts.items():
         fine = cloth.fine.charts[name]
         f.canvas.place(name, boxes[name], grid.shape, spot(cloth.p[grid], briefs_cloth), cloth.p[grid], cloth.n[grid],
@@ -118,25 +138,35 @@ def lower(f, m):
         q = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4)
         if name in cloth.low.flipped:
             q = q[:, ::-1]
-        tri = np.vstack([q[:, [0, 1, 2]], q[:, [0, 2, 3]]])
         at = grid.ravel()
+        # The quads fan out at the gusset. Cut across the shorter diagonal
+        # on either leg so a long, skewed triangle cannot kink the binding.
+        a, b, c, d = body.p[at[q]].transpose(1, 0, 2)
+        flip = np.linalg.norm(a-c, axis=1) > np.linalg.norm(b-d, axis=1)
+        q[flip] = np.roll(q[flip], -1, axis=1)
+        tri = np.vstack([q[:, [0, 1, 2]], q[:, [0, 2, 3]]])
+        panels.append(at[tri])
         uv = f.canvas.uv(name, *np.meshgrid(np.arange(rows), np.arange(cols), indexing='ij')).reshape(-1, 2)
         # Neoprene.
         mine = [cloth.p[at], cloth.n[at], cloth.w[at], uv]
         mine, part, _ = clipped(mine, tri, briefs(body.p[at]))
         part = part[mine[0][part][..., 1].min(1) < TOP]
-        part_ = clipped(mine, part, TOP-mine[0][:, 1])[:2]
-        f.piece(part_[0][0], unit(part_[0][1]), part_[0][3], part_[0][2], part_[1])
+        mine, part, _ = clipped(mine, part, TOP-mine[0][:, 1])
+        used, index = np.unique(part, return_inverse=True)
+        p, n, load, uv = (v[used] for v in mine)
+        f.piece(p, unit(n), uv, load, index.reshape(-1, 3))
         # Skin, and a little of it under the edge.
         own, part, _ = clipped([body.p[at], body.n[at], body.w[at]], tri, 5-briefs(body.p[at]))
-        f.skin.append((own[0], unit(own[1]), own[2], part))
+        used, index = np.unique(part, return_inverse=True)
+        f.skin.append((own[0][used], unit(own[1][used]), own[2][used], index.reshape(-1, 3)))
     # The edges, on the whole mesh so that they close.
-    tri = cloth.low.tri()
+    tri = np.vstack(panels)
     whole = [cloth.p, cloth.n, cloth.w, body.p]
-    points, left, rim = clipped(whole, tri, briefs(body.p))
-    legs = loops(rim)
-    points_, _, rim = clipped(whole, tri, TOP-cloth.p[:, 1])
-    return (points, legs), (points_, loops(rim))
+    points, _, rim = clipped(whole, tri, briefs(body.p))
+    openings = loops(rim)
+    if len(openings) != 2 or any(line[0] != line[-1] for line in openings):
+        raise ValueError('expected a closed binding around each leg')
+    return points, openings, tri
 
 
 def meet(m, sheet, hem=696.):
@@ -176,8 +206,8 @@ def softly(a, b, round_=7.):
     return -round_*np.logaddexp(-a/round_, -b/round_)+round_*.15
 
 
-def whole(fit, lines, start=lambda p: p[:, 1]):
-    """One line for each opening. Pieces that end where another starts go together, and closed ones start where `start` is highest."""
+def whole(fit, lines):
+    """Join the pieces of each opening. Start each closed loop at its highest point."""
     around = fit.p.shape[1]-1
     lines, out = [(v.copy(), c) for v, c in lines], []
     while lines:
@@ -196,7 +226,7 @@ def whole(fit, lines, start=lambda p: p[:, 1]):
                 found = True
                 break
         if closed:
-            i = int(start(fit.at(line)[0][:-1]).argmax())
+            i = int(fit.at(line)[0][:-1, 1].argmax())
             lap = line[-1]-line[0]
             line = np.vstack([line[i:-1], line[:i+1]+lap])
         out.append((line, closed))
@@ -216,7 +246,6 @@ def racer(m):
     ], ease=lambda p: 3. + 1.*s(1290, 1340, p[..., 1]) + 2.*s(72, 92, abs(p[..., 0]))*s(1200, 1240, p[..., 1]), cols=88)
     for n in (0, 2):
         fit.edges[n] = whole(fit, fit.edges[n])
-    fit.edges[1] = whole(fit, fit.edges[1], lambda p: -p[:, 2])
     return FittedCloth(fit)
 
 
@@ -225,24 +254,89 @@ FLANK = flow((1120, 58), (1150, 62), (1185, 74), (1215, 87), (1245, 99), (1280, 
 
 def top_cloth(x, y, z):
     u, front = abs(x), z > 28
-    flank = np.where(z > -5, u-FLANK(y)+45*s(44, 14, z), 1172+.55*(u-60)-y+60*s(-52, -14, z))
-    cup = np.where(front & (flank < 1) & (y < 1200), y-1176-.0030*(u-54)**2, 99.)
-    colour, alpha, kind, height = panels(x, y, z, ((flank, BLUE),), (cup,), plain=NAVY)
-    mix(colour, PALE, .9*s(1.6, 1., abs(evenly(flank, x, y, z)-7.5))*front)
-    mix(colour, 'dcecf8', .9*emblem(x, y, 58, 1262)*front)
+    ahead = u-FLANK(y)+45*s(44, 14, z)
+    back = 1175+.57*(u-60)-y+60*s(-52, -14, z)
+    flank = back+(ahead-back)*s(-21, 15, z)
+    seam = np.where(front, y-1174-.0048*(u-52)**2, y-1226-.005*u*u)
+    seam = np.where(flank < 1, seam, 99.)
+    shadow = s(1179, 1156, y)+s(18, 6, u)*front
+    colour, alpha, kind, height = jersey(x, y, z, flank, seam, shadow)
+    # Tension from the underband and armholes. Keep the centre smooth at the zip.
+    t = (y-1160)+.18*(u-48)+.0018*(u-48)**2
+    stretch = s(12, 52, u)*s(155, 65, u)*s(1221, 1160, y)
+    height += stretch*(.8*np.sin(t*.29)+.45*np.sin(t*.44+.04*x))
+    mix(colour, NIGHT, .37*s(1227, 1230, y-.005*u*u)*(z < -15))
+    mix(colour, PALE, .96*emblem(x, y, 53, 1261)*front)
     return colour, alpha, kind, height
+
+
+def elastic(x, y, a, b):
+    """A doubled strip of dark rubber, with two rows of cover stitching."""
+    edge = np.minimum(y, b-y)
+    colour, alpha, kind, height = band('183363', thread=THREAD, kind=NYLON, alpha=WAX, inset=3.2)(x, y, a, b)
+    mix(colour, BLUE, .85*s(4.6, 5.3, edge))
+    mix(colour, PALE, .85*s(1.2, .5, abs(y-6.2)))
+    rib = s(6, 8, edge)*np.cos(x*TAU/4.5)
+    colour *= (1+.045*rib)[..., None]
+    return colour, alpha, kind, .55*height+.08*rib+.6*s(4, 6, edge)
+
+
+def wrap(f, surface, tile, start, span, repeat, lift):
+    """Fit each row to its own circumference and weights, including the turned edges.
+
+    The first and last columns of the surface are the same seam. A straight
+    extrusion of the bottom edge cuts through the flare of the ribs or hips.
+    """
+    p, n, load = surface.p, surface.n, surface.w
+    cut = np.array([0., 0., .08, .5, .92, 1., 1.])
+    levels = start+span*cut[:, None]
+    r = np.array([np.interp(y, column, np.arange(len(p))) for y, column in zip(
+        np.broadcast_to(levels, (len(cut), p.shape[1])).T, p[..., 1].T)]).T
+    c = np.broadcast_to(np.arange(p.shape[1]), r.shape)
+    normal = unit(w.read(n, r, c)*(1, .25, 1))
+    at = w.read(p, r, c)+normal*np.array(lift)[:, None, None]
+    weights = w.read(load, r, c)
+    for i in range(0, p.shape[1]-1, repeat):
+        sl = slice(i, i+repeat+1)
+        f.grid(tile, at[:, sl], normal[:, sl], weights[:, sl], .35, r=cut*4)
+    return at, normal, weights
+
+
+def harness(f):
+    """The belt and its six keepers share the same surface, even in a high step."""
+    hip = f.pants.surf('leftHip', 'rightHip', flip=('rightHip',))
+    wrap(f, hip, 'band', TOP, -36, 6, (-3., 1., 2.1, 2.4, 2.1, .8, -.5))
+    p, n, load = wrap(f, hip, 'strap', TOP-6, -24, 6, (1., 4.5, 5.5, 5.8, 5.5, 4.5, 1.))
+    for c in (3, 7, 13, -4, -8, -14):
+        path = p[1:-1, c].copy()
+        path[[0, -1], 1] += [5., -5.]
+        norm = n[1:-1, c]
+        path += norm*np.array([-3., 1.2, 1.5, 1.2, -2.])[:, None]
+        f.strip('keeper', path, norm, load[1:-1, c], 13., 4, lift=(-2, .8, 1.2, 1.2, .8, -2))
+    # Brushed steel, a recessed push plate and two webbing slots.
+    t, at, wt = f.t, p[3, 0], load[3, 0]
+    t.case(at+(0, 0, 1), (57, 31, 8), wt, '141d31', bevel=4)
+    t.case(at+(0, 0, 5), (38, 32, 7), wt, '91a4b5', METAL, bevel=4)
+    t.case(at+(0, 0, 8), (24, 20, 3), wt, '334055', bevel=3)
+    for side, _ in SIDE:
+        t.case(at+(side*24, 0, 4), (4, 24, 3), wt, '97aabe', METAL, bevel=1.5)
+    for h in (-4., 0., 4.):
+        t.case(at+(0, h, 10), (14, 1.6, 1.5), wt, '94bece', METAL, bevel=.5)
+    # Cut the leg straps on the same clean thigh that is actually drawn.
+    for y, span in ((774, 25), (730, 20)):
+        wrap(f, f.pants.surf('rightLeg'), 'strap', y+span/2, -span, 7, (-4., .2, 1., 1.3, 1., .2, -4.))
 
 
 # ---------- Sewing ----------
 def dress(f, m, top):
     t, low = f.t, f.pants
-    (legs, leg_lines), (rim, waist_lines) = lower(f, m)
+    legs, leg_lines, panels = lower(f)
     f.fitted('top', (8, 574, 1500, 560), top, top.where(top_cloth))
     for n, style in ((0, dict(smooth=14)), (2, dict(step=7.5, repeat=10))):
         for line, closed in top.fit.edges[n]:
             f.bind('bind', top, line, closed, span=9., lift=1.9, under=2., below=1347, **style)
-    for line, closed in top.fit.edges[1]:
-        f.bind('band', top, line, closed, step=9., repeat=8, span=25., lift=2.6, under=2.4)
+    start = 1133 + 4*s(40, -60, top.fit.p[4, :, 2])
+    wrap(f, top.fit, 'band', start, 25, 11, (-3.5, 1., 2.3, 2.6, 2.3, 1., -.5))
     shoulder(f, m, top, 'yoke', 'bind', 0, 2)
     # A short zip at the front.
     fit = top.fit
@@ -251,29 +345,21 @@ def dress(f, m, top):
     p, n, load = fit.at(np.column_stack([rows, np.zeros(31)]))
     n = unit(n*(0, 1, 1))
     f.strip('zip', p+n*(1.2+1.8*s(1164, 1156, ys))[:, None], n, load, 16, 8, lift=(-2, 1.2, 1.7, 1.7, 1.2, -2))
-    puller(t, p[-1]-(0, 3, 0), n[-1], load[-1], 20.)
+    # Slider and rubber pull tab sit on the curve of the closed zip.
+    t.case(p[-1]+n[-1]*5, (10, 14, 6), load[-1], 'adbdca', METAL, bevel=2)
+    t.case(p[-1]+n[-1]*9-(0, 5, 0), (5, 13, 4), load[-1], '657d94', METAL, bevel=2)
+    t.case(p[-5]+n[-5]*8, (9, 18, 4), load[-5], '121e33', bevel=2)
+    t.case(p[-5]+n[-5]*10, (5, 5, 2), load[-5], '70daef', bevel=1)
     # Both leg openings, all the way around, and the waistband.
     for line in leg_lines:
-        p, n, load, own = even_line(legs, line, 11.)
-        p, n = on_cloth(low, p, n)
+        p, n, load, own = even_line(legs, line, 8., smooth=3)
+        p, n = on_cloth(low, panels, p, n)
         into = np.cross(n, np.gradient(np.vstack([p[-2], p, p[1]]), axis=0)[1:-1])
         into *= np.sign((briefs(own+unit(into)*3)-briefs(own)).mean())
-        f.binding('bind', p, unit(n), load, into, 10., 10, 1.7, 3.6)
-    for line in waist_lines:
-        p, n, load, _ = even_line(rim, line, 15.)
-        f.binding('band', p, unit(n*(1, .2, 1)), load, np.broadcast_to((0., -1, 0), p.shape), 34., 14, 1.9, 2.6)
-    at = np.interp(999, low.surf('leftHip').p[:, 4, 1], np.arange(len(low.surf('leftHip').p)))
-    columns = low.low.charts['leftHip'].shape[1]
-    buckle(t, *belt(f, low, at, 23, 'strap', 'leftHip', 'rightHip', columns), metal='8fa0ad', dark='262a33')
-    # Loops of the waistband over the belt.
-    for side, name in SIDE:
-        hip = low.surf(name+'Hip')
-        for c in (.23, .40, .72):
-            p, n, load = hip.at(np.linspace(at-1.45, at+1.35, 5), np.full(5, c*(columns-1)))
-            n = unit(n*(1, .2, 1))
-            f.strip('bind', p+n*np.array([2.4, 5.6, 6.4, 5.6, 2.4])[:, None], n, load, 12., 8, lift=(-2, .8, 1.2, 1.2, .8, -2))
-    for y, span in ((774, 25), (730, 20)):
-        leg_ring(f, 'strap', -1, y, span)
+        # Turn the tape in more narrowly where the two openings meet.
+        room = s(7, 25, abs(p[:, :1]))
+        f.binding('bind', p, unit(n), load, into, 4.+5.*room, 10, .8+1.2*room, 3.6)
+    harness(f)
     boots(f)
     cuffs(f)
 
@@ -284,9 +370,14 @@ def sew(t):
     sheet, load, low = m.even()
     sheet.p = pat.seat(meet(m, sheet), 7., 16., 16.)
     body = Garment(sheet, sheet.p, load, low)
-    # The cloth is the same surface, a little further out.
+    # Neoprene spans the gap between the thighs. Leave enough width for a
+    # flat gusset so the two bindings turn under without crossing each other.
     n = w.average(sheet, body.fine_n, 4, .5)
-    cloth = Garment(sheet, sheet.p+unit(n)*3.2, load, low)
+    shell = sheet.p+unit(n)*3.2
+    x, y, z = shell.T
+    gusset = s(14, 1, abs(x))*s(84, 54, abs(z))*s(898, 877, y)
+    y -= np.maximum(y-856, 0)*gusset
+    cloth = Garment(sheet, shell, load, low)
     f = Finish(t, body, cloth)
     f.skin = []
     f.strands = pat.together()
@@ -294,7 +385,8 @@ def sew(t):
     waist(t, m, *WAIST, 700.)
     pat.hide_hips(t, 700, 1150)
     f.tile('bind', (1430, 8, 300, 34), (150, 14), band(NIGHT, thread=THREAD, kind=NYLON, alpha=WAX, inset=3.4))
-    f.tile('band', (1430, 52, 300, 82), (150, 40), band(BLUE, thread=THREAD, kind=NYLON, alpha=WAX, inset=5.))
+    f.tile('band', (1430, 52, 300, 82), (108, 25), elastic)
+    f.tile('keeper', (1610, 144, 112, 48), (34, 13), band(BLUE, thread=PALE, kind=NYLON, alpha=WAX, inset=3.))
     f.tile('yoke', (1430, 144, 170, 62), (110, 42), band(NAVY, kind=NYLON, alpha=WAX, sewn=False))
     tiles(f, 1146)
     dress(f, m, top)

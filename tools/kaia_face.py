@@ -23,7 +23,7 @@ from kaia_clothes import ROOT, DressForm, curve, rgb, s, smooth_normals, unit
 HEAD = 'face', 'mouth', 'eye_white', 'iris', 'eyeline', 'eye_light', 'lash', 'brow'
 # Half the width of her face from the front at each height: as shipped, and as drawn.
 WIDE = (1437, 9), (1444, 27), (1450, 38), (1458, 50), (1466, 58.5), (1475, 66), (1487, 72.5), (1500, 78), (1512, 82), (1528, 86), (1546, 89)
-SLIM = (1430, 6), (1439, 24), (1448, 38.5), (1457, 48.2), (1466, 54.3), (1475, 59.4), (1487, 64.5), (1500, 69.4), (1512, 73.1), (1530, 79), (1548, 84)
+SLIM = (1432, 7), (1439, 23), (1448, 36), (1457, 45.5), (1466, 52), (1475, 58.5), (1487, 65), (1500, 70.5), (1512, 74), (1530, 79), (1548, 84)
 IRIS = 40.0         # the middle of an iris, from the middle of the face
 LIGHT = 6.3, 7.0    # the light in it, from there: to her right and up
 # The line from her forehead to the tip of her nose, and how much further forward it lies than in the model.
@@ -52,7 +52,7 @@ def shape(p, lift=1.):
     q = p.copy()
     # Eyes up, chin down, and a short nose that points a little higher.
     q[:, 1] += 2.5*s(1482, 1508, y)*s(1606, 1562, y)*front
-    q[:, 1] -= 7.5*s(1466, 1438, y)*s(1402, 1437, y)*s(-34, 24, z)
+    q[:, 1] -= 5.5*s(1466, 1438, y)*s(1402, 1437, y)*s(-34, 24, z)
     # The lower lid climbs towards the outer corner.
     q[:, 1] += lift*4.5*s(43, 60, u)*s(80, 68, u)*s(1532, 1519, y)*s(1488, 1508, y)*front
     tip = np.exp(-(u/9)**2)*s(1480, 1491, y)*s(1532, 1502, y)*s(82, 102, z)
@@ -66,7 +66,8 @@ def shape(p, lift=1.):
     q[:, 0] = side*u2
     # Less of a flat mask: everything falls back a little from the middle of the face.
     q[:, 2] -= .075*np.maximum(u-7, 0)*front*s(1436, 1462, y)*s(1608, 1560, y)*s(96, 70, u)
-    q[:, 2] += 2.6*tip-2.2*np.exp(-(u/20)**2-((y-1467)/9)**2)*s(60, 86, z)
+    q[:, 2] += 1.5*tip-1.2*np.exp(-(u/20)**2-((y-1467)/9)**2)*s(60, 86, z)
+    q[:, 2] += 1.7*np.exp(-((u-44)/22)**2-((y-1496)/15)**2)*front
     return q
 
 
@@ -83,7 +84,7 @@ def refine(p, lid):
     broad = np.interp(y, [1538, 1562], [8.5, 27])
     q[:, 2] += curve(y, *BRIDGE)*np.exp(-(u/broad)**2)*s(40, 62, z)
     # Below her cheeks both sides run down to a small chin.
-    q[:, 0] *= 1-(1-curve(y, (1431, .87), (1435, .87), (1439, .91), (1447, .985), (1455, 1)))*s(38, 62, z)*s(1400, 1425, y)
+    q[:, 0] *= 1-(1-curve(y, (1432, .98), (1436, .97), (1440, .96), (1447, .985), (1455, 1)))*s(38, 62, z)*s(1400, 1425, y)
     lid = lid*front
     q[:, 1] += lid*curve(u, *UPPER)*s(1528.5, 1534, y)*s(1566, 1549, y)
     q[:, 1] += lid*curve(u, *LOWER)*s(1486, 1508, y)*s(1527, 1519, y)
@@ -96,7 +97,7 @@ def calm(p):
     x, y, z = p.T
     u = abs(x)
     d = np.zeros_like(p)
-    d[:, 1] = -1.5*s(5, 14, u)*s(30, 17, u)*np.exp(-((y-1468)/7)**2)*s(56, 76, z)
+    d[:, 1] = -1.1*s(5, 14, u)*s(30, 17, u)*np.exp(-((y-1468)/7)**2)*s(56, 76, z)
     return d
 
 
@@ -486,9 +487,9 @@ def lashes(head, out):
     lash = Sheet(colour='20140f')
     lash.fill(np.vstack([smooth([(22.2, 1533.9), (25.6, 1538.2), (29.5, 1541.2), (34, 1543.1), (39, 1544.2), (46, 1544.6), (53, 1543.6), (59.5, 1541.4), (65, 1539.0), (72.0, 1538.1)]),
                          smooth(EDGE)]))
-    # Two short ones stand out from the top of the wing.
-    for root, tip in (((60.6, 1541.0), (63.9, 1543.8)), ((51.5, 1544.6), (53.6, 1547.9))):
-        lash.line([root, tip], [2.6, .2], raw=True)
+    # The lashes fan out from the upper lid and taper to a point.
+    for root, tip in (((62, 1540), (68, 1544.4)), ((56, 1542), (60, 1547.5)), ((50, 1544), (52, 1549))):
+        lash.line([root, (root[0]+.36*(tip[0]-root[0]), (tip[1]+root[1])/2), tip], [3.1, 1.6, .12])
     place, used = head.bake('lash', 2048, 512)
     col, ink = lash.at(np.where(used[..., None], place, 0))
     save(out/'lash.png', col, ink*used)
@@ -497,8 +498,8 @@ def lashes(head, out):
 def brows(head, out):
     """Long, thin and arched, olive brown as the roots of her hair."""
     b = Sheet(colour='6a4a30')
-    top = smooth([(18.0, 1559.4), (23, 1562.3), (31, 1565.2), (41, 1566.9), (53, 1566.0), (67, 1562.4)])
-    low = smooth([(67, 1562.0), (53, 1563.9), (41, 1564.3), (31, 1561.1), (23, 1557.9), (16.9, 1555.7)])
+    top = smooth([(17.2, 1558.7), (23, 1561.6), (31, 1564.5), (43, 1567.1), (53, 1566.7), (67, 1561.8)])
+    low = smooth([(67, 1561.7), (53, 1565.0), (43, 1564.2), (31, 1561.0), (23, 1558.2), (17.2, 1557.0)])
     b.fill(np.vstack([top, low]))
     # A lighter middle that runs out towards the temple, inside a dark contour.
     a, c = top[2:58]+(0, -.9), low[::-1][2:58]+(0, .8)
@@ -518,29 +519,33 @@ def eyes(head, out):
     x = (place[..., 0]-np.sign(place[..., 0])*middle[0])
     y = place[..., 1]-middle[1]
     x, y = np.nan_to_num(x, nan=99.), np.nan_to_num(y, nan=99.)
-    a, b = 12.6, 15.6
+    a, b = 13.1, 15.9
     r = np.hypot(x/a, y/b)
-    # Two flat tones, as on cel: a dark half under the lid and a pale one that catches the light.
+    # A dark emerald half under the lid and a pale one that catches the light.
     step = -1.6+1.4*(x/a)**2
-    upper = ramp(y, (-2, '6b834b'), (3, '55703e'), (8, '3f5833'), (11.5, '2f412a'))
-    lower = ramp(y, (-14, 'e4e8a6'), (-8, 'd3dc93'), (-4.5, 'bac97b'), (-1, 'a0b465'))
+    upper = ramp(y, (-2, '448361'), (3, '30634e'), (8, '213f3e'), (11.5, '182936'))
+    lower = ramp(y, (-14, 'ffe69a'), (-9, 'c6e87b'), (-5, '84c773'), (-1, '57986a'))
     c = lower+(upper-lower)*s(step-1.1, step+1.1, y)[..., None]
-    for turn, wide in ((-.62, .20), (.18, .26), (.86, .15)):
-        c = blend(c, '96ab50', .30*s(wide, wide*.35, abs(np.arctan2(x/a, -y/b)-turn))*s(.3, .5, r)*s(.95, .75, r))
+    angle = np.arctan2(x/a, -y/b)
+    for turn, wide in ((-1.13, .09), (-.62, .15), (.18, .24), (.86, .12), (1.2, .09)):
+        c = blend(c, '42865b', .36*s(wide, wide*.35, abs(angle-turn))*s(.3, .5, r)*s(.95, .75, r))
+    # Gold reflected at the base of the iris, broken up by radial fibres.
+    c = blend(c, 'fff6ae', .64*s(.22, .05, abs(r-.73))*s(1.3, .3, abs(angle))*(.76+.24*np.cos(21*angle)))
     # The pupil is slender above and below.
-    pupil = (abs(x/3.05)**1.85+abs((y-1.3)/5.4)**1.85)**(1/1.85)
-    c = c+(ramp(y, (-4, '34371f'), (4, '1b2013'))-c)*s(1.12, .9, pupil)[..., None]
+    pupil = np.hypot(x/3.85, (y-1.5)/6.35)
+    c = c+(ramp(y, (-5, '233935'), (3, '121c29'))-c)*s(1.10, .93, pupil)[..., None]
     # A dull second light across from the clear one.
     c = blend(c, '9db587', .34*s(1.25, .5, np.hypot((x-5.6)/1.7, (y-8.4)/2.1)))
-    c = c+(ramp(y, (-15, '4a4422'), (-8, '2a2e18'))-c)*s(.865, .925, r)[..., None]
+    c = c+(ramp(y, (-15, '555222'), (-8, '233b32'), (6, '1b1724'))-c)*s(.84, .93, r)[..., None]
     save(out/'iris.png', c, s(1.012, .985, r))
 
-    # One clear light, on the same side of both eyes.
+    # The same key light and smaller reflected glint in both eyes.
     place, used = head.bake('eye_light', 1024, 512)
     lx = np.nan_to_num(place[..., 0]-np.sign(place[..., 0])*middle[0], nan=99.)
     ly = np.nan_to_num(place[..., 1]-middle[1], nan=99.)
-    main = np.hypot((lx+LIGHT[0])/2.5, (ly-LIGHT[1])/2.6)
-    save(out/'eye_light.png', np.broadcast_to(rgb('f4f8e8'), (512, 1024, 3)), s(1.12, .9, main))
+    main = np.hypot((lx+LIGHT[0])/2.9, (ly-LIGHT[1])/3.1)
+    glint = np.hypot((lx-6.3)/1.25, (ly+5.7)/1.3)
+    save(out/'eye_light.png', np.broadcast_to(rgb('fffff5'), (512, 1024, 3)), s(1.12, .9, np.minimum(main, glint)))
 
     place, used = head.bake('eye_white', 1024, 512)
     u, h = np.nan_to_num(abs(place[..., 0]), nan=40.), np.nan_to_num(place[..., 1], nan=1520.)
@@ -581,11 +586,12 @@ def face(head, source, out):
     place = np.where(used[..., None], place, 0)
     front = s(30, 60, place[..., 2])
     x, y = abs(place[..., 0]), place[..., 1]
-    blush = np.hypot((x-52)/16, (y-1500+.12*(x-52))/10)
-    c = blend(c, 'fba78f', .125*np.exp(-blush**2*1.1)*front)
+    blush = np.hypot((x-48)/19, (y-1501-.12*(x-48))/10)
+    c = blend(c, 'f47c82', .29*np.exp(-blush**2)*front)
     c = blend(c, 'fbb49a', .08*np.exp(-(x/9)**2-((y-1491)/8)**2)*front)
     # Two dashes on both sides of the seam between the lips, faint where they meet.
-    seam = y-curve(x, (0, 1466.2), (8, 1466.6), (12.6, 1467.0), (14.4, 1467.2))
+    seam = y-curve(x, (0, 1466.2), (8, 1466.7), (12.6, 1467.4), (14.4, 1467.6))
+    c = blend(c, 'ca5a61', .46*np.exp(-((seam-1.4)/2.2)**2-(x/12)**4)*front)
     thick = curve(x, (0, .5), (3, .9), (9, 1.05), (12.6, .6), (14.8, .15))
     line = np.where(v < .7564, s(thick+.5, thick-.1, abs(seam)), s(.75, .25, abs(seam)))*s(14.7, 14.2, x)*(front > 0)
     c = c+(ramp(x, (4, '9c6c59'), (13, '7f5644'))-c)*(line*(.3+.62*s(1.8, 3.6, x)))[..., None]
@@ -595,7 +601,8 @@ def face(head, source, out):
     # The white of the eye runs out into the skin at the nose.
     d.fill([(28, 1534), (25.2, 1531.5), (23.6, 1526), (24.4, 1520), (28, 1515.5)], 'fdeadf', .55, .7)
     # The lower lip, and the short shade under it.
-    d.fill(smooth([(-9.5, 1465.9), (0, 1466.4), (9.5, 1465.9), (5.4, 1460.9), (0, 1459.4), (-5.4, 1460.9)], closed=True), 'f4b0a0', .62, .7)
+    d.fill(smooth([(-11, 1466.4), (0, 1466.4), (11, 1466.4), (6, 1461.3), (0, 1460), (-6, 1461.3)], closed=True), 'ec8885', .67, .9)
+    d.line([(-4.8, 1463.3), (0, 1462.9), (4.8, 1463.3)], [.1, 1.4, .1], 'fff1db', .78, .3)
     d.line([(-5.6, 1456.9), (-2.5, 1456.1), (2.5, 1456.1), (5.6, 1456.9)], [.5, 2.1, 2.1, .5], 'd09c88', .75, .25)
     col, ink = d.at(place)
     c += (col-c)*(ink*front)[..., None]

@@ -575,10 +575,14 @@ mod tests {
         let mut s=super::Settings::default();
         s.merge_json(r#"{"sfx":0.3}"#);
         assert_eq!(s.clothes,Clothes::default());
-        s.clothes=Clothes{outfit: Outfit::Winter,hat:true,choker:true};
         let mut loaded=super::Settings::default();
-        loaded.merge_json(&s.to_json());
-        assert_eq!(loaded.clothes,s.clothes);
+        for outfit in [Outfit::Winter, Outfit::Dive, Outfit::Reef] {
+            s.clothes = Clothes { outfit, hat: outfit == Outfit::Winter, choker: true };
+            let saved = s.to_json();
+            assert_eq!(serde_json::from_str::<serde_json::Value>(&saved).unwrap()["clothes"]["outfit"], outfit.key());
+            loaded.merge_json(&saved);
+            assert_eq!(loaded.clothes, s.clothes);
+        }
         loaded.merge_json(r#"{"clothes":{"outfit":"unknown"},"sfx":0.5}"#);
         assert_eq!(loaded.clothes,s.clothes);
         assert_eq!(loaded.sfx,0.5);

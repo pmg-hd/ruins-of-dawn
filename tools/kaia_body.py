@@ -1,6 +1,9 @@
-"""Adjust Kaia's figure on the shipped model, without moving a joint.
+"""Adjust Kaia's figure without moving a joint.
 
-    python tools/kaia_body.py --bust 0.10 --waist 0.05 --out target/body/kaia.bin
+To reproduce the shipped proportions, start with the unadjusted sculpt from
+docs/Kaia-wardrobe.md. Each run adds to the previous adjustments.
+
+    python tools/kaia_body.py --source target/unadjusted.bin --bust 0.115 --waist 0.035 --seat 17 --out target/body/kaia.bin
 
 `--bust` is the share of the projection in front of the ribs to take off,
 `--waist` the width to add at the narrowest point, `--seat` how many

@@ -654,7 +654,7 @@ def paint_face_map(face, hair, size=512):
     channels = Image.fromarray((c.clip(0, 1) * 255).round().astype('u1')).split()
     return np.dstack([pixels(channel.filter(ImageFilter.GaussianBlur(r))) for channel, r in zip(channels, (1.2, 1.2, 2.6))])
 
-def paint_gear():
+def paint_gear(marine=False):
     """Horizontal strips with stitching at the edge. Match the outfit material codes."""
     w, h = 512, 1024
     u, v = grid(w, h)
@@ -672,15 +672,19 @@ def paint_gear():
         return c
     put('strap', leather('#8a5531', '#5a3220', '#e2b878'))
     # Rolled edges, double seams and a curved flap across the sleeve.
-    case = leather('#784f36', '#44281d')
+    case = leather('#37435a', '#121828') if marine else leather('#784f36', '#44281d')
     border = np.minimum(u, 1 - u)
     flap = t - .305 + (u - .5) ** 2 * .27
     case *= (.67 + .33 * smooth(.025, .17, border))[..., None]
     case += (smooth(.054, 0., np.abs(flap + .037)) * .066 - smooth(.024, .003, np.abs(flap)) * .14)[..., None]
     seam = (np.abs(border - .169) < .016) & ((t * 18) % 1 < .56)
     seam |= (np.abs(flap + .04) < .011) & ((u * 9) % 1 < .56)
-    put('leather', np.where(seam[..., None], rgb('#b28960'), case))
-    put('dark', leather('#382c2b', '#211b1c', '#6d5b4c'))
+    if marine:
+        # Ribbed polymer case with a reflective welt just below the flap.
+        case *= (1 + .06 * np.cos(2 * np.pi * u * 32) * smooth(.03, .12, flap))[..., None]
+        case = lerp(case, rgb('#4796bd'), smooth(.025, .014, np.abs(flap - .052))[..., None])
+    put('leather', np.where(seam[..., None], rgb('#9bbad1' if marine else '#b28960'), case))
+    put('dark', leather('#1c2433', '#101423', '#60728b') if marine else leather('#382c2b', '#211b1c', '#6d5b4c'))
     put('gold', ramp(t, (0, '#9a6424'), (0.25, '#e6b557'), (0.42, '#fff0b8'), (0.55, '#e9b956'), (1, '#a86f2a')))
     put('white', ramp(t, (0, '#665755'), (.3, '#c4b9a8'), (.5, '#fff5d9'), (.65, '#aaa49d'), (1, '#625952')))
     put('navy', ramp(t, (0, '#1a2150'), (0.5, '#27306b'), (1, '#1a2150')))

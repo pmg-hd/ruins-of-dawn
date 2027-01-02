@@ -59,7 +59,7 @@ STYLES = ('sport', 'field', 'winter', 'casual', 'dive', 'reef', 'track', 'rain')
 SWIM = 'dive', 'reef'
 # Looks with patterns of their own, see docs/Kaia-wardrobe.md.
 SEWN = {'winter': 'kaia_parka', 'rain': 'kaia_storm', 'casual': 'kaia_denim', 'track': 'kaia_track',
-        'sport': 'kaia_trail', 'dive': 'kaia_tide', 'reef': 'kaia_reef'}
+        'sport': 'kaia_trail', 'dive': 'kaia_tide', 'reef': 'kaia_reef', 'field': 'kaia_vest'}
 SIDE = ((-1, 'right'), (1, 'left'))
 TAU = 2 * np.pi
 
@@ -412,6 +412,7 @@ class Tailor:
         self.form = form
         self.style = style
         if style == 'field':
+            import kaia_vest
             self.pos, self.norm = kaia_vest.under(form)
         else:
             self.pos = alter(form, style)
@@ -479,6 +480,11 @@ class Tailor:
         if outward is not None and np.sum(normal * outward) < 0:
             normal = -normal
             tri = tri[:, ::-1]
+        # A buckle or dial closes with a whole ring at one point. There is
+        # no tangent there, so use the shared normal of the triangle fan.
+        tip = np.linalg.norm(normal, axis=2) < 1e-6
+        if tip.any():
+            normal[tip] = smooth_normals(p.reshape(-1, 3), tri).reshape(p.shape)[tip]
         uv = np.empty((*shape, 2))
         uv[:, :, 0] = ((k+.5)*WIDTH)/SIZE
         uv[:, :, 1] = (SIZE + BORDER*np.linspace(.2, .8, shape[0]))[:, None]/HEIGHT
@@ -638,6 +644,7 @@ def finish(area, hit, swatches, path):
 
 def hands(form, out):
     """Match the neckline in tools/build_kaia.paint_skin for both hand maps."""
+    import kaia_choker
     vertices, inverse = np.unique(form.parts['skin'], return_inverse=True)
     from types import SimpleNamespace
     v = form.vertices[vertices]
@@ -796,15 +803,17 @@ def encode(t, path, hat=False, garment=None):
 
 def make(style, form, texels, hit, out):
     t = Tailor(form, style)
-    if style == 'field':
-        kaia_vest.sew(t)
-        encode(t, out / 'field.fit')
-        kaia_vest.atlas(form, t.swatches, out / 'field.png')
-        return
     from importlib import import_module
-    look = import_module(SEWN[style]).sew(t)
+    pattern = import_module(SEWN[style])
+    look = pattern.sew(t)
     encode(t, out / (style + '.fit'), garment=look)
     look.canvas.save(out / (style + '_cloth.png'), out / (style + '_relief_map.png'))
+    if style == 'field':
+        pattern.atlas(form, t.swatches, out / 'field.png')
+        return
+    if style == 'reef':
+        from build_kaia import paint_gear, save
+        save(out / 'reef_gear.png', *paint_gear(marine=True), size=(256, 512))
     if style == 'winter':
         # This only adds the hat and hides whole ponytail locks. Both files
         # reference the same parka atlas and share its materials.
@@ -827,15 +836,12 @@ def main():
         hands(form, out)
     if not args.styles or any(k in args.styles for k in SWIM):
         diver_gloves(form, out)
-    texels, hit = unwrap(form)
+    texels, hit = (None, None) if args.styles == ['field'] else unwrap(form)
     for style in args.styles or STYLES:
         if style not in STYLES:
             parser.error('unknown pattern ' + style)
         make(style, form, texels, hit, out)
 
-
-import kaia_choker  # noqa: E402
-import kaia_vest  # noqa: E402  (they build on the helpers above)
 
 if __name__ == '__main__':
     main()

@@ -555,6 +555,9 @@ pub(super) mod tests {
         let mut r = Renderer::new(&gpu, Quality::Low);
         let (mut audio, mut req) = (Audio::new(None), vec![]);
         let mut level = Game::new(&gpu, &mut r, Chapter::Prologue);
+        // Keep the wardrobe and travel saves in the test session, including
+        // after the house adopts this profile and hands it back to the level.
+        level.ui.adopt(sample("empty"));
         level.arrive(Trip::NewGame);
         level.ui_action(UiAction::Home, &mut audio, &mut req);
         assert!(req.is_empty() && level.trip.is_none(), "the prologue comes first");

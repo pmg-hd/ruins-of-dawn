@@ -282,7 +282,7 @@ fn clothes_put_on_later_are_drawn_whole() {
     let Ok(gpu) = Gpu::new(None, (64, 96)) else { return eprintln!("no GPU: skipped") };
     let mut r = Renderer::new(&gpu, Quality::Low);
     let mut kaia = Kaia::new(&gpu, &mut r);
-    for name in ["expedition", "winter", "field", "winter+hat"] {
+    for name in ["expedition", "winter", "field", "reef", "expedition", "winter+hat"] {
         kaia.wear(&gpu, &mut r, super::Clothes::from_key(name).unwrap());
         kaia.update(1.0 / 60.0, Vec3::ZERO, Quat::IDENTITY, &Pose::default(), &Face::default(), Vec3::ZERO);
         let mut frame = Frame::default();

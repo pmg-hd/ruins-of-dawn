@@ -1,18 +1,19 @@
 """The field vest: a separate garment over a cotton top.
 
-Unlike the other patterns, nothing here is painted to look like a jacket. The
-vest is laid out as a grid, pulled taut over the body, and finished with a
+The vest is laid out as a grid, pulled taut over the body, and finished with a
 lining, piping, collar and pockets. From the belt down Kaia keeps the shorts,
 case and boots of the expedition model, with their original texture.
 """
 import numpy as np
 from PIL import Image
+from scipy.spatial import cKDTree
 
 import kaia_clothes as k
-from kaia_clothes import SAND, SKIN, TWILL, METAL, curve, s, smooth_normals, unit
+import kaia_finish as finish
+from kaia_clothes import SKIN, TWILL, METAL, curve, s, smooth_normals, unit
 
-SHELL, FACING, LINING, PIPING = '7d8459', '697049', '4b5138', '555c3e'
-THREAD, COTTON, TRIM = 'b3b083', 'f3eee2', 'dcd4c4'
+SHELL, FACING, LINING, PIPING = '81865a', '696f45', '414934', '474e35'
+THREAD, COTTON, TRIM = 'c9bd8b', 'f6f1e7', 'd8cebc'
 HEM, PIT, FOLD = 1113., 1256., 1322.   # bottom edge, lowest point of the armhole, turn over the shoulder
 CLEAR = 5.5                            # room for the top, in millimetres
 FRONT, UNDER, BACK, LOW, HIGH = 14, 6, 17, 16, 13
@@ -182,7 +183,7 @@ class Cloth:
 
     def lay(self):
         t, p = self.t, self.p
-        opening = lambda y: curve(y, (1113, 47), (1200, 54), (1262, 59), (1322, 49), (1350, 44), (1400, 47))
+        opening = lambda y: curve(y, (1113, 31), (1200, 40), (1262, 50), (1322, 46), (1350, 44), (1400, 47))
         sleeve = lambda y: curve(y, (1256, 127), (1290, 114), (1322, 108), (1360, 111), (1400, 116))
         for i, y in enumerate(np.linspace(HEM, PIT, LOW)):
             far = probe(t, (0, y, 15), (1, 0, .0001))
@@ -305,54 +306,97 @@ class Cloth:
         return w / w.sum(1, keepdims=True)
 
 
-class Panel:
-    """A grid of the cloth on one side, read at fractions of its cells."""
-    def __init__(self, p, n, w, grid):
-        self.v = np.concatenate([p[grid], n[grid], w[grid]], -1)
+def shell(name):
+    """Dye, seams and pressure creases of a half vest, from the centre front around to the back."""
+    row, col = finish.row, finish.col
+    seams, areas = [], []
+    if name == 'body':
+        dart = lambda r, c, mm: (c-12.1-1.7*s(15., 7., r))*mm[0]
+        seams = [row(1.25, stitch=(3., 6.)), col(15.6), col(21.3), col(36., stitch=(3.,)),
+                 (dart, lambda r, c, mm: r*10., dict(stitch=(3.,), groove=.6, pucker=.4))]
+        areas = [(lambda r, c, mm: s(1.35, 1.2, r), FACING, None, None),
+                 (lambda r, c, mm: s(15.4, 15.8, c)*s(21.5, 21.1, c), '717849', None, None)]
+    if name == 'rear':
+        seams = [row(3.7, stitch=(3., 6.)), col(16., stitch=(3.,)), col(.9)]
+        areas = [(lambda r, c, mm: s(3.6, 3.8, r), '757b4e', None, None)]
+    if name in ('body', 'front'):
+        seams.append(col(2.15, stitch=(3.,)))
+        areas.append((lambda r, c, mm: s(2.3, 2., c), FACING, None, None))
+    if name == 'front':
+        seams += [row(7.8, stitch=(3.,)), col(12.1)]
+    dye = finish.paint_cloth(SHELL, seams, areas=areas, thread=THREAD)
 
-    def at(self, r, c):
-        v = self.v
-        r, c = np.broadcast_arrays(np.asarray(r, 'f8'), np.asarray(c, 'f8'))
-        i, j = np.minimum(r.astype(int), len(v)-2), np.minimum(c.astype(int), v.shape[1]-2)
-        a, b = (r-i)[..., None], (c-j)[..., None]
-        m = (v[i, j]*(1-b) + v[i, j+1]*b)*(1-a) + (v[i+1, j]*(1-b) + v[i+1, j+1]*b)*a
-        return m[..., :3], unit(m[..., 3:6]), m[..., 6:]
+    def paint(r, c, mm):
+        colour, alpha, kind, height = dye(r, c, mm)
+        # A few broad folds run from the pocket corners to the side seam.
+        if name == 'body':
+            flank = s(8, 16, c)*s(31, 21, c)
+            fold = r-6+.36*(c-16)
+            height += flank*(1.6*np.exp(-((fold-1.15)/.88)**2)-1.5*np.exp(-(fold/.63)**2)
+                             +1.3*np.exp(-((r-9-.24*(c-17))/.67)**2))
+            # Ease from the blades gathers diagonally above the waistband.
+            crease = r-4.8-.38*(c-27)
+            height += s(21, 25, c)*s(36, 29, c)*(.9*np.exp(-((crease-1.2)/1.1)**2)-.7*np.exp(-(crease/.7)**2))
+            shade = s(1, 2.2, r)*s(8, 6.6, r)*s(1.8, 3.6, c)*s(15.4, 12.8, c)
+        elif name == 'front':
+            height += 1.5*np.sin(.94*c+.72*r)*s(8, 11, c)*s(12, 5, r)
+            shade = s(.2, 1.4, r)*s(6.6, 5.2, r)*s(1.9, 3., c)*s(11.6, 10., c)
+            shade += .75*s(5., 9., r)*s(9, 4, c)
+        else:
+            height += 1.2*s(10, 4, c)*np.sin(1.8*c+.6*r)*s(11, 6, r)
+            shade = .6*s(4.3, 3.6, r)*s(2.8, 3.6, r)
+        if name != 'rear':
+            # A line of antiqued brass teeth down each open placket.
+            y = r*mm[1].mean()
+            tape = s(1.42, 1.28, c)
+            teeth = s(.62, .49, abs(c-.68))*s(.2, .43, c)*s(-.25, .24, np.cos(y*k.TAU/3.8))
+            colour += (k.rgb('393929')-colour)*tape[..., None]
+            colour += (k.rgb('b59a65')-colour)*teeth[..., None]
+            height += .7*tape+teeth
+            alpha[teeth > .6] = METAL
+        # Variation on the scale of the grain, and a little fading at the folds.
+        grain = finish.noise(c*11, r*12)
+        colour *= (1+.05*grain-.28*shade+.045*np.clip(height, -2, 2))[..., None]
+        return colour, alpha, kind, height
+    return paint
 
 
-def sheet(t, p, n, w, tri, colour, width=.0, material=TWILL, shade=None):
-    """Any mesh, in one swatch."""
-    if (colour, material) not in t.swatches:
-        t.swatches.append((colour, material))
-    i = t.swatches.index((colour, material))
-    uv = np.empty((len(p), 2))
-    uv[:, 0] = (i+.5)*k.WIDTH/k.SIZE
-    uv[:, 1] = (k.SIZE + k.BORDER*(.5 if shade is None else shade))/k.HEIGHT
-    t.pieces.append((p, n, uv, w, np.full(len(p), width), tri))
+def cotton(r, c, mm):
+    """The jersey is smooth over the chest. Creases gather at the hem and beneath the vest."""
+    x, y = (c-6)*10.5, r*14.
+    crease = y-53+.004*x*x-.1*x
+    height = (1.3*np.exp(-((crease-8)/8)**2)-1.5*np.exp(-(crease/5.5)**2)
+              +.95*np.sin(.30*y+.034*x)*s(44, 12, y)
+              +1.2*np.sin(.24*y-.10*abs(x))*s(21, 61, abs(x))*s(126, 45, y))
+    dye = finish.paint_cloth(COTTON, [finish.row(.53, stitch=(2.4,), pucker=.25),
+                                      finish.row(13.5, stitch=(2.6,), pucker=.25)], thread='b5a897')
+    colour, alpha, kind, detail = dye(r, c, mm)
+    shadow = s(19, 60, abs(x)) + .6*np.exp(-(crease/9)**2)
+    colour *= (1-.14*shadow+.03*height+.018*np.sin(2*x))[..., None]
+    return colour, alpha, kind, height+.55*detail
 
 
-def patch(t, panel, rows, columns, lift, colour, point=0.):
-    """A flat piece with turned edges, sewn on the cloth."""
-    steps = np.array([0, .0, .06, .25, .5, .75, .94, 1., 1.])
-    u, v = np.meshgrid(steps, steps, indexing='ij')
-    corner = np.maximum(0, abs(2*u-1)-.8) * np.maximum(0, abs(2*v-1)-.8)
-    u = u + np.sign(.5-u)*corner*1.3
-    v = v + np.sign(.5-v)*corner*1.3
-    r = rows[0] + (rows[1]-rows[0])*u - point*(1-abs(2*v-1))*(1-u)
-    c = columns[0] + (columns[1]-columns[0])*v
-    p, n, w = panel.at(r, c)
-    height = np.full(u.shape, float(lift))
-    height[[0, -1]] = -.5
-    height[:, [0, -1]] = -.5
-    height[2:-2, 2:-2] += .7
-    t.grid(p + n*height[..., None], w, colour, TWILL, False, n, width=.45)
-    line = np.array([(.1, v) for v in np.linspace(.1, .9, 5)])
-    stitch(t, panel, rows[0]+(rows[1]-rows[0])*line[:, 0] - point*(1-abs(2*line[:, 1]-1))*.9,
-           columns[0]+(columns[1]-columns[0])*line[:, 1], lift+.9)
+def compass(x, y, a, b):
+    """A small embroidered compass rose on the left map pocket."""
+    colour, alpha, kind, height = finish.bordered('767b4e', thread=THREAD, double=False)(x, y, a, b)
+    # The diverging edges of the cut stretch its outer half across the chest.
+    u, v = 1.28*abs(x-a*.53), abs(y-b*.59)
+    radius = np.hypot(u, v)
+    disc = s(14.4, 13.7, radius)
+    star = s(1.08, .94, np.minimum(u/3+v/11, u/10+v/3))
+    star = np.maximum(star, .65*s(1.1, .9, abs(u-v)/1.8+(u+v)/11))
+    ring = s(1.2, .5, abs(radius-12.))
+    colour += (k.rgb('424b37')-colour)*disc[..., None]
+    colour += (k.rgb('dfb86f')-colour)*(star+.7*ring)[..., None]
+    return colour, alpha, kind, height+.7*disc+.55*star+.42*ring
 
 
-def stitch(t, panel, r, c, lift=.5):
-    p, n, w = panel.at(r, c)
-    t.cord(p + n*lift, .7, w, THREAD, TWILL, n=3, width=0)
+def pocket(f, surf, bottom, top, inside, outside, tile='pocket'):
+    """Turned flap and a domed snap, all anchored on the pocket panel."""
+    f.patch(tile, surf, (top-1, bottom), (inside, outside), 3.6, puff=3.2, steps=(8, 9))
+    f.patch('flap', surf, (top, top-1.55), (inside-.2, outside+.2), 7.3, puff=1.2, arch=-.38)
+    p, n, load = surf.at(top-1.23, (inside+outside)/2)
+    finish.snap(f.t, p+n*8.8, n, load)
 
 
 def turn(axis, angle):
@@ -407,10 +451,9 @@ def tuck(t, p, n, w, quads, rim, gap=2.5, reach=16.):
             at = (a[:, :3, :3] @ t.pos[ids][:, :, None])[:, :, 0] + a[:, :3, 3]
             cloth = (b[:, :3, :3] @ cells[:, :, None])[:, :, 0] + b[:, :3, 3]
             normal = unit((b[:, :3, :3] @ faces[:, :, None])[:, :, 0])
-            d = ((at[:, None]-cloth[None])**2).sum(-1)
-            i = d.argmin(1)
+            d, i = cKDTree(cloth).query(at)
             below = ((cloth[i]-at) * normal[i]).sum(1)
-            beside = np.sqrt(np.maximum(0, d[np.arange(len(ids)), i] - below**2))
+            beside = np.sqrt(np.maximum(0, d*d - below**2))
             # Skin beyond the edge belongs to the arm or the neck.
             need = np.where((below < gap) & (below > -24) & (beside < np.where(outer[i], 7., 12.)), gap-below, 0.)
             back = (np.linalg.inv(a[:, :3, :3]) @ normal[i][:, :, None])[:, :, 0]
@@ -431,9 +474,9 @@ def tuck(t, p, n, w, quads, rim, gap=2.5, reach=16.):
     return total
 
 
-def singlet(t):
+def singlet(f):
     """Front of the cotton top, in one piece over the hollow of the chest."""
-    rows, columns = 15, 13
+    t, rows, columns = f.t, 15, 13
     g = np.linspace(-1, 1, columns)
     p = np.empty((rows, columns, 3))
     for i, r in enumerate(np.linspace(0, 1, rows)):
@@ -470,8 +513,9 @@ def singlet(t):
     n = smooth_normals(flat, tri)
     if n[:, 2].sum() < 0:
         n, tri = -n, tri[:, ::-1]
-    sheet(t, flat, n, weights, tri, COTTON, 0.)
     normal = n.reshape(p.shape)
+    f.canvas.place('cotton', (712, 332, 300, 480), grid.shape, cotton, p, normal)
+    f.grid('cotton', p, normal, w, 0., keep_normals=True)
     t.cord(p[-1]+normal[-1]*.3, 1.7, w[-1], TRIM, TWILL, n=5, width=.3)
     t.cord(p[0]+normal[0]*.3, 1.7, w[0], TRIM, TWILL, n=5, width=.3)
     rim = np.zeros((rows, columns), bool)
@@ -481,7 +525,10 @@ def singlet(t):
 
 
 def sew(t):
-    top = singlet(t)
+    from kaia_patterns import together
+    f = finish.Finish(t, None, None, size=1024)
+    f.strands = together()
+    top = singlet(f)
     cloth = Cloth(t)
     half = cloth.count
     flip = np.array([-1, 1, 1])
@@ -499,8 +546,20 @@ def sew(t):
     n = smooth_normals(p, tri)
     if (n[:half] * (cloth.p - (0, 1250, 10))).sum() < 0:
         tri, n = tri[:, ::-1], -n
-    light = .5 + .24*s(1150, HEM, p[:, 1])
-    sheet(t, p, n, w, tri, SHELL, .55, shade=light)
+    # Ease under the arm and across the small of her back. The pocket fronts
+    # and centre seam stay flat while the side panels fold around them.
+    x, y, z = p.T
+    fold = s(65, 106, abs(x))*s(115, 64, z)*s(1260, 1210, y)
+    lift = fold*(2.8+2.4*np.sin(.14*(y-HEM)+.048*z+.009*x))
+    lift += 2.8*s(-15, -50, z)*s(1280, 1190, y)*np.exp(-((abs(x)-51-.26*(y-1170))/15)**2)
+    p = p+n*lift[:, None]
+    n = smooth_normals(p, tri)
+    low, front, back = cloth.low, cloth.front, cloth.back
+    for name, grid, box in [('body', low, (8, 8, 1008, 312)), ('front', front, (8, 332, 310, 400)),
+                            ('rear', back, (328, 332, 374, 400))]:
+        f.canvas.place(name, box, grid.shape, shell(name), p[grid], n[grid])
+        for g in (grid, grid+half):
+            f.grid(name, p[g], n[g], w[g], keep_normals=True)
     inside = p - n*2.4
     # Only the turned-in edge of the lining can be seen.
     rim = p[np.concatenate([cloth.rim, cloth.rim])]
@@ -510,12 +569,22 @@ def sew(t):
     hole = p[np.concatenate([hole, hole+half])]
     near |= np.sqrt(((p[:, None]-hole[None])**2).sum(-1).min(1)) < 70
     ids, facing = np.unique(tri[near[tri].any(1)][:, ::-1], return_inverse=True)
-    sheet(t, inside[ids], -n[ids], w[ids], facing.reshape(-1, 3), LINING)
+    f.tile('lining', (8, 966, 48, 48), (20, 20), finish.band(LINING, sewn=False))
+    f.piece(inside[ids], -n[ids], np.tile(f.canvas.uv('lining', 2, 2), (len(ids), 1)), w[ids],
+            facing.reshape(-1, 3), width=0.)
 
     edges = np.concatenate([cloth.rim, cloth.rim])
     tuck(t, *top, gap=2.)
     tuck(t, p, n, w, quads, edges)
-    low, front, back = cloth.low, cloth.front, cloth.back
+    # Only remove the permanently hidden middle of the torso. The original
+    # armholes, neckline and the skin close to both hems still close the mesh.
+    x, y, _ = (t.form.pos*1000).T
+    covered = (t.form.arm < .1) & (y > HEM+16) & (y < 1220) & (abs(x) < 110)
+    t.covered = covered[t.form.tri].all(1)
+    f.tile('pocket', (8, 744, 176, 182), (54, 50), finish.bordered('777c4d', thread=THREAD, pleat=True, double=False))
+    f.tile('flap', (194, 744, 192, 86), (56, 22), finish.bordered('959566', thread=THREAD, double=False))
+    f.tile('map', (396, 744, 208, 86), (54, 48), compass)
+    f.tile('collar', (194, 840, 812, 116), (278, 38), finish.bordered(FACING, thread=THREAD, double=False))
     edge = lambda path, r, colour=PIPING: t.cord(p[path] - n[path]*1.1, r, w[path], colour, TWILL, n=5, width=.5)
     opening = np.concatenate([low[:, 0], front[1:, 0], back[-1, FRONT:]])
     edge(np.concatenate([opening, opening[-2::-1]+half]), 2.3)
@@ -524,30 +593,17 @@ def sew(t):
     for side in (0, half):
         hole = np.concatenate([low[-1, FRONT-1:FRONT+UNDER+1], back[1:, 0], front[-2:0:-1, -1], low[-1, FRONT-1:FRONT+1]])
         edge(hole+side, 2.4)
-        body, upper, rear = (Panel(p, n, w, g+side) for g in (low, front, back))
-        # Facing along the opening and a band at the hem, in the same cloth.
-        rows = np.arange(LOW, dtype=float)
-        stitch(t, body, rows, np.full(LOW, 1.5))
-        stitch(t, upper, np.arange(HIGH-1.), np.full(HIGH-1, 1.5))
-        across = np.linspace(0, FRONT+UNDER+BACK-1, 37)
-        stitch(t, body, np.full(37, .9), across)
-        stitch(t, body, np.full(37, 1.2), across)
-        # Side panel, shoulder yoke behind.
-        stitch(t, body, rows, np.full(LOW, FRONT+1.))
-        stitch(t, body, rows, np.full(LOW, FRONT+UNDER+1.))
-        stitch(t, rear, np.full(17, 3.6), np.linspace(0, BACK-1, 17))
-        # Big pockets sit under the bust. Only a shallow flap above it.
-        patch(t, body, (1.7, 6.6), (3.2, 12.6), 2.0, FACING)
-        patch(t, body, (5.4, 7.4), (2.9, 12.9), 4.2, SHELL, .55)
-        patch(t, upper, (3.8, 5.8), (3.4, 11.4), 2.4, FACING, .5)
-        for panel, r, c, lift in ((body, 5.4, 7.9, 6.2), (upper, 3.8, 7.4, 4.2)):
-            at, normal, weight = panel.at(r, c)
-            a = unit(np.cross(normal, (0, 1, 0)))
-            b = np.cross(normal, a)
-            ring = np.arange(10)*(k.TAU/10)
-            disc = np.array([[at + normal*(lift+h) + (a*np.cos(g)+b*np.sin(g))*r0 for g in ring]
-                             for h, r0 in ((-2, 4.), (1, 4.), (1.8, 3.), (2, .01))])
-            t.grid(disc, weight, SAND, METAL, outward=np.broadcast_to(disc-at, disc.shape), width=.3)
+        body, upper = (finish.Surf(p[g], n[g], w[g]) for g in (low+side, front+side))
+        pocket(f, body, 1.8, 7.5, 3., 13.5)
+        pocket(f, upper, .35, 5.4, 2.8, 9.9, 'pocket' if side else 'map')
+        # Bottom stops and the slider with a leather pull on her right.
+        at, norm, load = body.at(.6, .7)
+        t.case(at+norm*2., (6, 10, 4), load, 'b6996a', METAL, bevel=1.)
+        if side:
+            at, norm, load = body.at(1.9, .7)
+            t.case(at+norm*3., (10, 14, 6), load, '997a4c', METAL, bevel=1.8)
+            t.case(at+norm*7.-(0, 8, 0), (6, 18, 3), load, '583926', bevel=1.)
+            t.case(at+norm*8., (4, 7, 3), load, 'c4a575', METAL, bevel=1.)
 
     # Collar: stands a little at the neck, folds over and lies on the shoulder.
     start = 7
@@ -566,8 +622,8 @@ def sew(t):
     reach = 1 - .25*s(3, 9, end)
     rows = [(0, .5), (-3, 7), (-1, 11), (5, 12), (14, 9.5), (24, 7), (30, 5.5), (29.5, 4)]
     drape = np.array([base + away*(a*reach)[:, None] + up*h for a, h in rows])
-    t.grid(drape, np.broadcast_to(wt, (len(rows), *wt.shape)), FACING, TWILL, False,
-           np.broadcast_to(up, drape.shape), width=.5)
+    f.grid('collar', drape, np.broadcast_to(up, drape.shape), np.broadcast_to(wt, (len(rows), *wt.shape)),
+           width=.5, r=np.array([0., .55, .9, 1.35, 2.2, 3.2, 3.9, 4.]))
     # The lining lies under the cloth on both sides of the fold.
     a, h = np.gradient(np.array(rows, float), axis=0).T[..., None, None]
     under = unit(h*away - a*up)
@@ -576,6 +632,7 @@ def sew(t):
     for e in (0, -1):
         t.cord(drape[2:, e], 1.5, wt[e], PIPING, TWILL, n=5)
     t.cord(drape[-2], 1.6, wt, PIPING, TWILL, n=5)
+    return f
 
 
 def atlas(form, swatches, path):

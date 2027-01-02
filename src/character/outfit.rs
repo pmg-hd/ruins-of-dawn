@@ -49,7 +49,11 @@ impl Outfit {
 
     /// Cut and sewn on its own, with a sheet for the cloth and one for its relief.
     pub(super) fn garment(self) -> bool {
-        !matches!(self, Self::Expedition | Self::Field)
+        self != Self::Expedition
+    }
+
+    pub(super) fn gear(self) -> &'static str {
+        if self == Self::Reef { "wear/reef_gear" } else { "gear" }
     }
 
     pub(super) fn skin(self) -> &'static str {
@@ -313,6 +317,8 @@ fn every_fit_keeps_the_explorer() {
     let original = Model::parse(assets::load("kaia/kaia.bin")).unwrap();
     let bytes = |m: &Model| bytemuck::cast_slice::<_, u8>(&m.verts).to_vec();
     for outfit in Outfit::ALL {
+        let gear = assets::load(&format!("kaia/{}.png", outfit.gear()));
+        assert!(gear.starts_with(b"\x89PNG"));
         for hat in [false, true] {
             let mut m = original.clone();
             Clothes { outfit, hat, choker: false }
@@ -325,6 +331,13 @@ fn every_fit_keeps_the_explorer() {
                 assert!(m.verts.len() > original.verts.len());
                 let image = assets::load(&format!("kaia/wear/{}.png", outfit.key()));
                 assert!(image.starts_with(b"\x89PNG"));
+            }
+            assert_eq!(m.parts.iter().any(|p| p.material == CLOTH.0 && p.count > 0), outfit.garment());
+            if outfit.garment() {
+                for suffix in ["cloth", "relief_map"] {
+                    let sheet = assets::load(&format!("kaia/wear/{}_{suffix}.png", outfit.key()));
+                    assert!(sheet.starts_with(b"\x89PNG"));
+                }
             }
             for (u, v) in original.verts.iter().zip(&m.verts) {
                 assert_eq!(u.joints, v.joints);

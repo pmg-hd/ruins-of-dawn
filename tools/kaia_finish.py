@@ -65,16 +65,16 @@ class Surf:
 
 class Finish:
     """Everything sewn on the two garments. Cloth pieces carry relief, hardware uses swatches."""
-    def __init__(self, t, coat_, pants):
+    def __init__(self, t, coat_, pants, size=BOLT):
         self.t, self.coat, self.pants = t, coat_, pants
-        self.canvas = w.Canvas(BOLT)
+        self.canvas = w.Canvas(size)
         self.cloth = []
 
     def piece(self, p, n, uv, load, tri, width=.55):
         self.cloth.append((p.reshape(-1, 3), n.reshape(-1, 3), uv.reshape(-1, 2), load.reshape(-1, load.shape[-1]),
                            np.broadcast_to(width, p.shape[:-1]).ravel(), tri))
 
-    def grid(self, name, p, n, load, width=.55, loop=False, r=None, c=None):
+    def grid(self, name, p, n, load, width=.55, loop=False, r=None, c=None, keep_normals=False):
         """A grid in the whole of chart `name`. Faces look along `n`."""
         rows, cols = p.shape[:2]
         i = np.arange(rows*cols).reshape(rows, cols)
@@ -84,7 +84,8 @@ class Finish:
         a, b, c_ = flat[tri].transpose(1, 0, 2)
         if (np.cross(b-a, c_-a)*face[tri].sum(1)).sum() < 0:
             tri = tri[:, ::-1]
-        m = smooth_normals(flat, tri).reshape(p.shape)
+        # Adjacent charts of one welded garment can share normals across their UV cuts.
+        m = n if keep_normals else smooth_normals(flat, tri).reshape(p.shape)
         _, _, _, _, rr, cc = self.canvas.charts[name]
         r = np.linspace(0, rr, rows) if r is None else r
         c = np.linspace(0, cc, cols) if c is None else c
