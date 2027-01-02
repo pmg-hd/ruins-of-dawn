@@ -577,7 +577,11 @@ mod tests {
 
     impl Rig {
         fn new() -> Self {
-            let model = Model::parse(crate::assets::load("kaia/kaia.bin")).unwrap();
+            Self::wearing(crate::character::Clothes::MODEL)
+        }
+        fn wearing(clothes: crate::character::Clothes) -> Self {
+            let mut model = Model::parse(crate::assets::load("kaia/kaia.bin")).unwrap();
+            clothes.apply(&mut model).unwrap();
             Self { s: Skeleton::new(&model), springs: Springs::new(&model) }
         }
         fn step(&mut self, pos: Vec3, rot: Quat, pose: &Pose, wind: Vec3) {
@@ -619,8 +623,28 @@ mod tests {
     }
 
     #[test]
+    fn a_coat_hangs_still_and_lifts_over_a_raised_thigh() {
+        let mut r = Rig::wearing(crate::character::Clothes::from_key("winter").unwrap());
+        assert!(r.strands().count() > Rig::new().strands().count());
+        for _ in 0..300 {
+            r.step(Vec3::ZERO, Quat::IDENTITY, &Pose::default(), Vec3::ZERO);
+        }
+        assert!(r.stretch() < 0.015, "drifted {}", r.stretch());
+        let hips = r.springs.sheets.iter().position(|s| !s.hair && s.strands.len() == 10).expect("the skirt of the coat");
+        let front = |r: &Rig| r.springs.sheets[hips].strands[0].nodes[1].pos;
+        let still = front(&r);
+        let thigh = BONE_NAMES.iter().position(|n| *n == "leftUpperLeg").unwrap();
+        let mut pose = Pose::default();
+        pose.rot[thigh] = Quat::from_rotation_x(-1.2);
+        for _ in 0..120 {
+            r.step(Vec3::ZERO, Quat::IDENTITY, &pose, Vec3::ZERO);
+        }
+        assert!(front(&r).distance(still) > 0.03, "the hem stays at {still}");
+    }
+
+    #[test]
     fn survives_violent_motion_and_comes_back() {
-        let mut r = Rig::new();
+        let mut r = Rig::wearing(crate::character::Clothes::from_key("winter").unwrap());
         for n in 0..600u32 {
             let t = n as f32 * H;
             let mut pose = Pose::default();

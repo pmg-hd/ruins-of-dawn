@@ -64,7 +64,7 @@ Keep the following inputs in the ignored `art/kaia/source/` directory. The full-
 From the repository root, in a Python 3.12 environment, run the character builder before the animation baker. The latter reads the new contact hulls from `kaia.bin`.
 
 ```sh
-python -m pip install numpy==2.5.4 Pillow==13.0.0 scipy==1.18.1 pymeshlab==2025.7.post1 xatlas==0.0.11
+python -m pip install numpy==2.5.4 Pillow==13.0.0 scipy==1.18.1 pymeshlab==2025.7.post1 xatlas==0.0.11 numba==0.68.1
 python tools/build_kaia.py --src art/kaia/source
 mkdir -p target
 cp assets/kaia/kaia.bin target/unadjusted.bin

@@ -427,12 +427,22 @@ impl Renderer {
         (self.store.skinned.len(),self.store.textures.len(),self.store.materials.len())
     }
 
+    /// Whether every part of a skinned mesh has the pipeline it is drawn with. A part without one is skipped.
+    #[cfg(test)]
+    pub(crate) fn can_draw(&self, id: SkinId) -> bool {
+        self.store.skinned[id.0 as usize].parts().iter().all(|p| {
+            let m = &self.store.materials[p.mat.0 as usize];
+            [Pass::Opaque, Pass::Blend].into_iter().filter_map(|pass| scene::key(m, pass, true, false, false)).all(|k| self.pipelines.mesh(&k).is_some())
+        })
+    }
+
     /// Refresh an exclusive material slot and its map together. A bind
     /// group owns the old view until it too has been replaced.
-    pub(crate) fn rebind(&mut self, gpu:&Gpu, mat:MatId, m:&Material, map:&TextureData) {
-        let base = m.base.expect("a replaceable material needs its own map");
-        self.add_texture(gpu, map);
-        self.store.textures[base.0 as usize] = self.store.textures.pop().unwrap();
+    pub(crate) fn rebind(&mut self, gpu:&Gpu, mat:MatId, m:&Material, maps:&[(TexId,TextureData)]) {
+        for (id,map) in maps {
+            self.add_texture(gpu, map);
+            self.store.textures[id.0 as usize] = self.store.textures.pop().unwrap();
+        }
         self.add_material(gpu, m);
         self.store.materials[mat.0 as usize] = self.store.materials.pop().unwrap();
     }
@@ -441,6 +451,8 @@ impl Renderer {
     pub(crate) fn replace_skin(&mut self,gpu:&Gpu,id:SkinId,m:&SkinnedMeshData) {
         self.add_skinned(gpu,m);
         self.store.skinned[id.0 as usize] = self.store.skinned.pop().unwrap();
+        // Its materials may need pipelines that nothing else uses.
+        self.warmed.1 = self.warmed.1.min(id.0 as usize);
     }
 
     /// Only a few things can have a contact shadow: these leave theirs to whoever fights and to what can be pushed.

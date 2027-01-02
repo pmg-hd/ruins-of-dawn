@@ -4,6 +4,9 @@ use std::collections::HashMap;
 
 /// Outline thickness in metres at 1 m.
 const LINE: f32 = 0.0016;
+/// A single black texel: no cloth here.
+const NOTHING: &str = "wear/none";
+const NO_RELIEF: &str = "wear/none_map";
 const UMBER: Vec3 = vec3(0.19, 0.11, 0.10);
 
 struct Look {
@@ -36,11 +39,14 @@ fn look(part: &str) -> Look {
             material: Material { shading: Shading::Skin, color: vec4(0.040, 0.028, 0.028, 1.0), double_sided: true, ..cloth },
         },
         "gear" => ("gear", cloth),
+        // Separate clothes. Their sheets arrive with the outfit, see `Wardrobe::change`.
+        "garment" => (NOTHING, Material { double_sided: true, ..cloth }),
         _ => return Look { texture: None, map: None, material: cloth },
     };
     let map = match part {
         "face" => Some("face_map"),
         "hair" => Some("hair_map"),
+        "garment" => Some(NO_RELIEF),
         _ => None,
     };
     Look { texture: Some(texture), map, material }
@@ -70,8 +76,18 @@ impl Wardrobe {
         let replace=|r:&mut Renderer,part:&str,name:&str|{
             let mut m=look(part).material;
             m.base=Some(self.textures[part]);
-            r.rebind(gpu,self.slots[part],&m,&decode(name));
+            r.rebind(gpu,self.slots[part],&m,&[(self.textures[part],decode(name))]);
         };
+        if old.garment() || next.garment() {
+            // Colour and relief of the cloth, or a texel in their place to free the memory.
+            let (cloth,relief)=if next.garment() {
+                (format!("wear/{}_cloth",next.key()),format!("wear/{}_relief_map",next.key()))
+            } else {(NOTHING.to_owned(),NO_RELIEF.to_owned())};
+            let mut m=look("garment").material;
+            let (base,map)=(self.textures[NOTHING],self.textures[NO_RELIEF]);
+            (m.base,m.emissive_tex)=(Some(base),Some(map));
+            r.rebind(gpu,self.slots["garment"],&m,&[(base,decode(&cloth)),(map,decode(&relief))]);
+        }
         let name=match next {
             super::Outfit::Expedition => "outfit".to_owned(),
             _=> format!("wear/{}",next.key()),
@@ -83,6 +99,9 @@ impl Wardrobe {
 
 /// The files are embedded, so a failure here is a packaging mistake; pink makes it obvious without stopping the game.
 fn decode(name: &str) -> TextureData {
+    if matches!(name, NOTHING | NO_RELIEF) {
+        return TextureData { w: 1, h: 1, rgba: vec![0, 0, 0, 255], srgb: name == NOTHING, repeat: false };
+    }
     let png = assets::load(&format!("kaia/{name}.png"));
     match image::load_from_memory(png) {
         Ok(i) => {

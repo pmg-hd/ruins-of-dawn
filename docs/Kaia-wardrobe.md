@@ -7,7 +7,7 @@ Use the wardrobe in [Kaia's house](campaign/Kaia-home.md), to the right of the m
 | Field vest (default) | Open utility vest over a cotton top, with the shorts, belt and boots of the expedition | Armholes during overhead grips and while aiming, collar under the ponytail |
 | Expedition | The model as shipped, and its materials | Baseline for the face, ponytail, compass and weapons |
 | Trail | Olive training top, drawstring shorts and trainers | Landing, sole roll and the edge of the shorts |
-| Winter | Insulated parka, goggles, knee pads and lined boots | Turn **Beanie** on to tuck away the ponytail. Check the fringe and the bent knee |
+| Winter | Field parka with a fur-trimmed hood, belt, goggles, knee pads and lined boots | Turn **Beanie** on to tuck away the ponytail. Check the hem over a raised thigh, the armpits with the arms up, and the wet sleeves |
 | Off duty | Rolled jacket, denim cuffs and a watch | Wrist bend, toe flexion and the off-hand pistol |
 | Dive | Navy neoprene, side inserts, gauge and water shoes | Swimming, vaulting out and drying |
 | Training | Hooded jacket, joggers and a hip pocket | Boxing, sprinting and sliding |
@@ -21,11 +21,20 @@ The [eight original design sheets](../art/kaia/outfits/README.md) include a seco
 
 1. Keep `assets/kaia/kaia.bin` and the expedition textures intact. The generator takes its measurements from the shipped bind pose. It does not need the private source sculpt or the original reference sheets.
 2. In `tools/kaia_clothes.py`, add a pattern to `STYLES`. Shape it in `alter`, draw the panels in `Dye` and attach hardware and seams with `Tailor`. Fit in millimetres. Derive weights on a moving fold from the triangle below it. Rigid accessories can use an existing named joint.
-3. Run `python tools/kaia_clothes.py` with NumPy and Pillow. Supply a pattern key to rebuild only one look. Rebuild all of them after changing the source mesh or UV layout.
+3. Run `python tools/kaia_clothes.py` with NumPy, Pillow, SciPy and Numba. Supply a pattern key to rebuild only one look. Rebuild all of them after changing the source mesh or UV layout.
 4. Add the variant, key and menu order in `src/character/outfit.rs` and its displayed name under `wear.*` in each locale. Existing preferences use stable names. Saves from before the wardrobe start with the field vest.
 5. Inspect every angle in the renderer, then exercise the fitting room and replay the relevant route. Include a full switch back to Expedition in the same session.
 
 The field vest works differently. `tools/kaia_vest.py` lays out the vest and the cotton top as separate grids, pulls them taut over the body, and adds lining, piping, collar and pockets. It then rehearses several arm positions and takes in the skin that would show through. Use it as the starting point for new garments. The whole character must stay under 50,000 triangles.
+
+Winter goes one step further: its clothes are separate garments, sewn and draped by a small cloth simulation.
+
+- `tools/kaia_sew.py` is the workshop. It joins grids of cloth along their seams, lets them fall over her body in a relaxed pose and bakes the fine result into two sheets: `winter_cloth.png` for the colour and `winter_relief_map.png` for folds, seams and stitches. The blue channel of the relief names the thread: twill, nylon, wool or hide.
+- `tools/kaia_parka.py` holds the patterns: trousers, coat, hood, pockets, belt, cuffs and fur. The body under the clothes is left out of the mesh.
+- In `mesh.wgsl`, `cloth_normal` applies the relief and `fibres` adds the weave, sheen and fuzz of each thread. Outfits without a relief map take the thread from the alpha of their atlas.
+- The skirt of the coat hangs from ten strands of its own. They follow the same spring simulation as the hair, with wind and contact against the thighs.
+
+To use it for another outfit, write its patterns next to the parka, call them from `make` in `kaia_clothes.py` and add the outfit to `Outfit::garment`.
 
 ## Change her figure
 
@@ -42,7 +51,7 @@ To compare figures first, write them to another folder and pass `--source` and `
 
 ## What is shared
 
-The KAIF file stores offsets and normals for the affected vertices, hidden triangle runs and only the extra trim geometry. It has no skeleton or animation. The `hat.fit` accessory refers to the winter atlas, moves the roots beneath the cuff and hides whole ponytail locks by connectivity. Head shape, expressions, eyes, skinning joints, finger articulation, pickup reach and weapon sockets stay with the original model.
+The KAIF file stores offsets and normals for the affected vertices, hidden triangle runs and only the extra trim geometry. Version 2 adds the separate garment, together with the joints and springs that only this garment uses. The `hat.fit` accessory refers to the winter atlas, moves the roots beneath the cuff and hides whole ponytail locks by connectivity. Head shape, expressions, eyes, skinning joints, finger articulation, pickup reach and weapon sockets stay with the original model.
 
 The PNG uses the existing UVs. Its final 64 rows are swatches for details. The alpha channel selects the material response for metal, leather or neoprene, fabric and skin. The renderer rebinds the selected texture and replaces the skinned mesh in the same GPU slot. Contact probes follow the new surface while accumulated moisture stays with Kaia. A preview uses its own animation state and the same mesh handle, leaving paused gameplay untouched.
 
@@ -66,5 +75,7 @@ $env:TOUR = "pool"
 $env:SHOTS = "target/dive"
 cargo test --release --lib game::voyage::bot_home_voyage -- --ignored --exact
 ```
+
+To look at one outfit from close up, set `KAIA_OUTFIT` to its key (`hat` for the beanie) and `KAIA_CLOSE` to a height in metres for `photo_fitting_room`. `KAIA_WET=1` soaks it and `FIT_WIDTH` sets the width of the picture. In the game, `--outfit winter` or `--outfit winter+hat` dresses her from the command line.
 
 The capture keys in display order are `field`, `expedition`, `sport`, `winter`, `casual`, `dive`, `track` and `rain`. The additional key `hat` selects the winter coat with its beanie. These variables affect the test harness only.

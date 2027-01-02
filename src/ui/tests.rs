@@ -941,7 +941,7 @@ fn photo_fitting_room() {
     let _guard=in_language(Lang::from_code(&lang).unwrap());
     if let Some(dir)=&dir {std::fs::create_dir_all(dir).unwrap();}
     let wide=std::env::var("FIT_WIDTH").ok().map(|s|s.parse().unwrap()).unwrap_or(1280);
-    let size=(wide,720);
+    let size=(wide,wide*9/16);
     let gpu=Gpu::new(None,size).expect("GPU for fitting room");
     let mut r=Renderer::new(&gpu,Quality::High);
     let mut g=Game::new(&gpu,&mut r,Chapter::Home);
@@ -955,26 +955,39 @@ fn photo_fitting_room() {
     for _ in 0..40 {g.ui.update(DT,&Input::default(),&mut vec![]);}
     g.fit_clothes(&gpu,&mut r);
     let initial=r.skin_resources();
+    let (only,mut shown)=(std::env::var("KAIA_OUTFIT").ok(),0);
     for (index,(outfit,hat)) in Outfit::ALL.into_iter().map(|o|(o,false))
-        .chain([(Outfit::Winter,true),(Outfit::Expedition,false)]).enumerate() {
+        .chain([(Outfit::Winter,true),(Outfit::Expedition,false)]).enumerate()
+        .filter(|(_,(o,hat))|only.as_ref().is_none_or(|k|k==if *hat{"hat"}else{o.key()})) {
+        shown+=1;
         g.ui.settings.clothes=Clothes{outfit,hat};
         g.fit_clothes(&gpu,&mut r);
         assert_eq!(r.skin_resources(),initial);
         for (k,(turn,stance)) in [(0,0),(1,0),(4,0),(6,1),(7,2)].into_iter().enumerate(){
             g.ui.fitting=(turn as f32*std::f32::consts::FRAC_PI_4,stance);
             g.ui.update(DT,&Input::default(),&mut vec![]);
-            let frame=g.frame(size,&touch,Device::Gamepad);
+            let mut frame=g.frame(size,&touch,Device::Gamepad);
+            // KAIA_CLOSE=height fills the picture with what is there.
+            if let Some(y)=std::env::var("KAIA_CLOSE").ok().and_then(|v|v.parse::<f32>().ok()) {
+                frame.camera.eye=vec3(0.,y+0.1,2.);
+                frame.camera.target=vec3(0.,y,0.);
+                frame.camera.fov_y=0.34;
+                frame.ui=Default::default();
+            }
+            if std::env::var_os("KAIA_WET").is_some() {frame.skinned[0].wet=Some(Box::new([[1.;4];32].map(Into::into)));}
             assert_eq!(frame.skinned.len(),1);
             assert_eq!(frame.skinned[0].mesh,mesh);
             r.render(&gpu,&view,&frame);
+            assert!(r.can_draw(mesh),"part of {outfit:?} is not drawn");
             if let Some(dir)=&dir {
                 let file=format!("{index}-{}-{k}.png", if hat{"hat"}else{outfit.key()});
                 gpu.save_png(&target,&dir.join(file)).unwrap();
             }
         }
         assert_eq!(g.kaia.bone("head"),head);
-        assert_eq!(g.kaia.draw(0.).palette,pose);
+        assert_eq!(g.kaia.draw(0.).palette[..pose.len()],pose);
     }
+    assert!(shown>0,"no outfit is called {only:?}");
     g.ui.screen=Screen::Play;
     let frame=g.frame(size,&touch,Device::Gamepad);
     assert!(frame.skinned.iter().any(|s|s.mesh==mesh));

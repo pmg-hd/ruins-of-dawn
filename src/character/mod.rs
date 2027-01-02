@@ -43,6 +43,8 @@ impl Kaia {
             Model::default()
         });
         let mut wardrobe = look::Wardrobe::default();
+        // Keeps its place, so that changing clothes never adds resources.
+        wardrobe.material(gpu, r, "garment");
         let parts = model.parts.iter().map(|p| Part { start: p.start, count: p.count, mat: wardrobe.material(gpu, r, &p.material) }).collect();
         let (skeleton, springs, expression) = (Skeleton::new(&model), Springs::new(&model), Expression::new(&model.morphs));
         let wet = wet::Wet::new(&model);
@@ -69,6 +71,12 @@ impl Kaia {
         }
         self.wardrobe.change(gpu,r,self.clothes.outfit,clothes.outfit);
         self.wet.fit(&m);
+        if m.joints.len()!=self.joints.len() || m.joints.iter().zip(&self.joints).any(|(a,b)|a.name!=*b) {
+            // A coat brings its own strands. Hair settles along with them.
+            self.skeleton.refit(&m);
+            self.springs=Springs::new(&m);
+            self.joints=m.joints.iter().map(|j|j.name.clone()).collect();
+        }
         let parts=m.parts.iter().filter(|p|p.count!=0).map(|p|Part{
             start:p.start,count:p.count,mat:self.wardrobe.material(gpu,r,&p.material)
         }).collect();

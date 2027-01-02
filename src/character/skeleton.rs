@@ -26,6 +26,19 @@ impl Skeleton {
         }
     }
 
+    /// Takes over the joints of a garment. Those she has keep their place, new ones hang from them.
+    pub fn refit(&mut self, model: &Model) {
+        let old = std::mem::replace(self, Self::new(model));
+        let kept = old.pos.len().min(self.pos.len());
+        self.local[..kept].copy_from_slice(&old.local[..kept]);
+        self.pos[..kept].copy_from_slice(&old.pos[..kept]);
+        self.rot[..kept].copy_from_slice(&old.rot[..kept]);
+        for i in kept..self.pos.len() {
+            let (at, frame) = self.follow(i);
+            self.set(i, at, frame);
+        }
+    }
+
     pub fn pose(&mut self, pos: Vec3, rot: Quat, pose: &Pose) {
         for i in 0..self.rest.len() {
             let local = self.bone[i].map_or(self.local[i], |b| pose.rot[b]);

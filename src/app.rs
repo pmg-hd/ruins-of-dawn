@@ -1,4 +1,5 @@
 //! Main loop: SDL3 window, events, timing and screenshot mode.
+use crate::character::Clothes;
 use crate::{audio::Audio, chapter::Chapter, game::{Game, Request}, gpu::Gpu, i18n::{self, Lang, t}, journal, loading::{Splash, reached}, input::{InputState, TouchView}, render::{Quality, Renderer}, types::*, ui::{Placement, Screen, Settings}};
 use sdl3::{event::{Event as Sdl, WindowEvent}, keyboard::{Keycode, Mod}, rect::Rect as Area, video::{Display, FullscreenType, WindowPos}};
 use std::{path::PathBuf, sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed}, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
@@ -33,6 +34,8 @@ pub struct Options {
     pub lang: Option<Lang>,
     /// Takes the GPU away at that frame, to test the recovery.
     pub lose_gpu: Option<u32>,
+    /// What she wears: `winter`, or `winter+hat`.
+    pub outfit: Option<Clothes>,
 }
 impl Default for Options {
     fn default() -> Self {
@@ -51,6 +54,7 @@ impl Default for Options {
             trace: false,
             lang: None,
             lose_gpu: None,
+            outfit: None,
         }
     }
 }
@@ -77,6 +81,7 @@ impl Options {
                 "--script" => o.script = Script::parse(&val()?)?,
                 "--lose-gpu" => o.lose_gpu = Some(num(val()?)?),
                 "--trace" => o.trace = true,
+                "--outfit" => { let v = val()?; o.outfit = Some(Clothes::from_key(&v).ok_or(format!("unknown outfit: {v}"))?) }
                 "--lang" => { let v = val()?; o.lang = Some(Lang::from_code(&v).ok_or(format!("unknown language: {v}"))?) }
                 "--quality" => o.quality = Some(match val()?.as_str() { "lowest" => Quality::Lowest, "low" => Quality::Low, "medium" => Quality::Medium, "high" => Quality::High, q => return Err(format!("unknown quality: {q}")) }),
                 "--size" => { let v = val()?; let (w, h) = v.split_once('x').ok_or("--size: use WIDTHxHEIGHT")?; o.size = Some((num(w.into())?.max(1), num(h.into())?.max(1))) }
@@ -172,6 +177,7 @@ fn headless(o: &Options, path: &std::path::Path) -> Result<(), String> {
     if o.playtest {
         g.ui.adopt(Settings { session_only: true, ..g.ui.settings().clone() });
     }
+    if let Some(clothes) = o.outfit { g.ui.adopt(Settings { clothes, ..g.ui.settings().clone() }) }
     start_at(o, &mut g, true);
     if o.blunderbuss { g.player.arms = Arsenal::won(Arsenal::FIRST) }
     let tex = gpu.offscreen();
@@ -535,6 +541,7 @@ pub fn run(o: Options) -> Result<(), String> {
     // The command line counts as the player's latest choice. A size asks for a window.
     if let Some(l) = o.lang { settings.lang = l }
     if let Some(q) = o.quality { settings.video.set_quality(q) }
+    if let Some(c) = o.outfit { settings.clothes = c }
     if let Some(on) = o.fullscreen.or(o.size.map(|_| false)) { settings.video.fullscreen = on }
     i18n::set(settings.lang);
     let video = sdl.video().map_err(|e| e.to_string())?;
@@ -728,6 +735,8 @@ mod tests {
         assert_eq!(parse("--fullscreen --size 800x600").map(|o| (o.fullscreen, o.size)), Ok((Some(true), Some((800, 600)))));
         assert_eq!(parse("").map(|o| (o.fullscreen, o.size)), Ok((None, None)));
         assert!(parse("--size 800").is_err());
+        assert_eq!(parse("--outfit winter+hat").unwrap().outfit, Clothes::from_key("winter+hat"));
+        assert!(parse("--outfit cape").is_err() && parse("--outfit field+hat").is_err());
     }
 
     #[test]

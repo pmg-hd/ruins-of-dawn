@@ -1,9 +1,10 @@
 //! A second pose, never a second model. Turning the fitting-room view must
 //! not tug the springs, wetness probes or weapon anchors in a paused game.
-use super::{Expression, Kaia, Model, Skeleton, Springs};
+use super::{Clothes, Expression, Kaia, Model, Skeleton, Springs};
 use crate::{anim::Animator, assets, gpu::Gpu, render::Renderer, types::*};
 
 pub(crate) struct Studio {
+    clothes: Clothes,
     rig: Skeleton,
     springs: Springs,
     expression: Expression,
@@ -17,6 +18,7 @@ impl Studio {
     pub fn new(gpu: &Gpu, r: &mut Renderer) -> Self {
         let model = Model::parse(assets::load("kaia/kaia.bin")).unwrap();
         Self {
+            clothes: Clothes::MODEL,
             rig: Skeleton::new(&model),
             springs: Springs::new(&model),
             expression: Expression::new(&model.morphs),
@@ -69,6 +71,15 @@ impl Studio {
     }
 
     pub fn show(&mut self, kaia: &Kaia, (turn, stance, time): (f32, u8, f32), aspect: f32) -> Frame {
+        if self.clothes != kaia.clothes {
+            self.clothes = kaia.clothes;
+            let mut model = Model::parse(assets::load("kaia/kaia.bin")).unwrap();
+            if self.clothes.apply(&mut model).is_some() {
+                self.rig = Skeleton::new(&model);
+                self.springs = Springs::new(&model);
+                self.previous = None;
+            }
+        }
         self.pose(stance, time);
         let mut f = Frame::default();
         let scale = (aspect * 0.75).min(1.);

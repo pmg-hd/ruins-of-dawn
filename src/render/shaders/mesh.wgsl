@@ -299,7 +299,7 @@ fn skinned_vertex(v: SkinnedIn, b: Blend) -> VsOut {
     o.color = vec4f(1.0);
     o.fx = vec4f(skin.face_sun.w, skin.head.w, 0.0, 1.0);
     o.extra = vec4f(o.world - skin.head.xyz, 0.0);
-    if SHADING == OUTFIT { o.extra.w = wetness(v.pos); }
+    if SHADING == OUTFIT { o.extra = vec4f(v.pos, wetness(v.pos)); }
     if SHADING == HAIR {
         let w = skin.wet[31];
         let sides = mix(w.y, w.x, smoothstep(1.43, 1.65, v.pos.y));
@@ -342,6 +342,7 @@ struct Surface {
     alpha: f32,
     emissive: vec3f,
     map: vec3f,        // painted shading data, see character::look
+    weave: f32,        // millimetres of cloth that a pixel covers
 }
 
 fn surface(in: VsOut) -> Surface {
@@ -818,9 +819,57 @@ fn two_tone(albedo: vec3f, shade: vec3f, ambient: vec3f, bright: vec3f, lit: f32
     return mix(dark, max(bright, dark), lit) + warm_edge(albedo, lit);
 }
 
+// Relief of the cloth: the folds and seams of the fine garment, baked by tools/kaia_sew.py
+// along the directions in which its texture runs.
+fn cloth_normal(in: VsOut, n: vec3f, map: vec3f) -> vec3f {
+    let a = dpdx(in.world);
+    let b = dpdy(in.world);
+    let ua = dpdx(in.uv);
+    let ub = dpdy(in.uv);
+    let side = sign(ua.x * ub.y - ua.y * ub.x);
+    if map.b < 0.1 || side == 0.0 { return n; }
+    let t = (a * ub.y - b * ua.y) * side;
+    let w = (b * ua.x - a * ub.x) * side;
+    let along = t - n * dot(t, n);
+    let down = w - n * dot(w, n);
+    let d = map.rg * 2.0 - 1.0;
+    let up = sqrt(max(0.02, 1.0 - dot(d, d)));
+    return normalize(n * up + along * (d.x / max(length(along), 1e-9)) + down * (d.y / max(length(down), 1e-9)));
+}
+
+// What the fibres do to the light: x = dye, y = shift of the shadow edge, z = gloss when dry, w = fuzz at the rim.
+// Without a map the material follows from the alpha of the atlas.
+fn fibres(in: VsOut, s: Surface) -> vec4f {
+    var kind = s.map.b;
+    if kind < 0.1 { kind = select(0.25, 0.98, s.alpha < 0.45); }
+    let p = in.extra.xyz * 1000.0;
+    let uv = p.xy + p.z * vec2f(0.587, 0.913);
+    // Threads fade before a pixel covers them, larger grain remains.
+    let fine = 1.0 - smoothstep(0.35, 1.3, s.weave);
+    let grain = noise(uv * 0.0061).rg - 0.5;
+    let nap = noise(uv * 0.031).gb - 0.5;
+    if kind < 0.36 {
+        // Twill: diagonal ribs over a faintly uneven dye.
+        let rib = sin((uv.x + uv.y * 0.77) * 2.6) * fine;
+        return vec4f(0.055 * rib + 0.07 * grain.x + 0.06 * nap.x, 0.05 * nap.y + 0.03 * rib, 0.035, 0.05);
+    }
+    if kind < 0.6 { return vec4f(0.05 * grain.x, 0.02 * nap.x, 0.20, 0.0); }
+    if kind < 0.86 { return vec4f(0.16 * nap.x + 0.10 * nap.y * fine, 0.20 * nap.y, 0.0, 0.17); }
+    // Hide: pores and worn patches.
+    return vec4f(0.10 * grain.x + 0.10 * nap.x, 0.05 * nap.y, 0.26 + 0.3 * grain.y, 0.0);
+}
+
 // Skin, and every toon part of a skinned mesh. Half transparent texels are metal.
-fn skin_or_cloth(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
-    let ndl = dot(n, g.sun_dir.xyz);
+fn skin_or_cloth(in: VsOut, n: vec3f, v: vec3f, source: Surface) -> vec3f {
+    var s = source;
+    var fibre = vec4f(0.0);
+    if SHADING == OUTFIT {
+        fibre = fibres(in, s) * (1.0 - smoothstep(0.73, 0.94, s.alpha)) * smoothstep(0.04, 0.25, s.alpha);
+        // Wet threads lie flat and stick together.
+        fibre *= vec4f(1.0, 0.5, 1.0, 0.1) + vec4f(0.0, 0.5, 0.0, 0.9) * (1.0 - smoothstep(0.0, 0.7, in.extra.w));
+        s.albedo *= 1.0 + fibre.x;
+    }
+    let ndl = dot(n, g.sun_dir.xyz) + fibre.y;
     // The lift skips noisy self-shadowing but keeps the shadows of the world.
     let shadow = sun_visibility(in.world, n, 0.10);
     let lit = smoothstep(0.0, 0.10, ndl) * shadow;
@@ -834,7 +883,10 @@ fn skin_or_cloth(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
         // Opaque atlas. Alpha distinguishes steel, leather, cotton and skin.
         metal = 1.0 - smoothstep(0.04, 0.25, s.alpha);
         let fabric = mix(vec3f(0.59, 0.52, 0.57), vec3f(0.65, 0.64, 0.57), smoothstep(0.38, 0.62, s.alpha));
-        shade = mix(mix(fabric, character_shade(), smoothstep(0.73, 0.94, s.alpha)), vec3f(0.68, 0.73, 0.82), metal);
+        // Light wanders through fur, so its shadows stay pale.
+        let fur = smoothstep(0.62, 0.72, s.map.b) * smoothstep(0.88, 0.78, s.map.b) * smoothstep(0.35, 0.6, luma(s.albedo));
+        let fabric_shade = mix(fabric, vec3f(0.86, 0.82, 0.80), fur);
+        shade = mix(mix(fabric_shade, character_shade(), smoothstep(0.73, 0.94, s.alpha)), vec3f(0.68, 0.73, 0.82), metal);
     }
     var c = two_tone(s.albedo, shade, ambient, s.albedo * sun, lit);
     // Polished: it mirrors the sky where it looks up, and the ground below the horizon.
@@ -842,6 +894,13 @@ fn skin_or_cloth(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
     let ground = 0.20 * smoothstep(0.05, -0.15, up);
     let glint = smoothstep(0.30, 0.38, up) * smoothstep(0.75, 0.6, up);
     c += metal * (mix(ambient * 0.5, sun * 0.6, lit) * (0.15 + s.albedo) * glint - c * ground);
+    if SHADING == OUTFIT {
+        // Leather and nylon keep a soft sheen, wool glows at its edge.
+        let half_way = max(0.0, dot(n, normalize(g.sun_dir.xyz + v)));
+        let sheen = (smoothstep(0.80, 0.98, half_way) * sun * lit + 0.25 * smoothstep(0.3, 0.9, up) * mix(ambient * 0.5, sun, lit)) * (0.10 + 0.5 * s.albedo);
+        let edge = 1.0 - clamp(dot(n, v), 0.0, 1.0);
+        c += fibre.z * sheen + fibre.w * edge * edge * (ambient + sun * lit) * (0.15 + s.albedo);
+    }
     if SHADING == OUTFIT && in.extra.w > 0.001 {
         // Water fills the fibres, reducing scattered light. The much smoother
         // surface of wet leather catches narrower highlights. Always opaque.
@@ -962,14 +1021,20 @@ fn shade(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
         return vec4f(apply_fog(w.color, in.world) * w.alpha, w.alpha);
     }
     if PAINTED { return vec4f(in.color.rgb, dist); }
-    let s = surface(in);
+    var s = surface(in);
     if CUTOUT && s.alpha < mat.shade.w { discard; }
     near_fade(in);
     let burn = dissolve(in);
     // Winding is reversed for mirrored instances, so trust the view direction instead of `front` alone.
     var n = normalize(in.normal);
-    if !front && dot(n, v) < 0.0 { n = -n; }
+    let inside = !front && dot(n, v) < 0.0;
+    if inside { n = -n; }
     if SHADING == WEAVE || SHADING == ALABASTER || SHADING == TUFA || SHADING == INLAY || SHADING == OBSIDIAN || SHADING == BASALT || SHADING == ASHLAR || SHADING == SLATE || SHADING == MASONRY || SHADING == BRONZE || SHADING == TIMBER || SHADING == RIME || SHADING == GLAZE || SHADING == ORE { n = relief_normal(in, n, s); }
+    if SHADING == OUTFIT {
+        s.weave = 1000.0 * length(fwidth(in.extra.xyz));
+        // A fold that stands out on one side is a hollow on the other.
+        n = select(1.0, -1.0, inside) * cloth_normal(in, normalize(in.normal), s.map);
+    }
     var c = shade(in, n, v, s) + s.emissive + burn;
     c = mix(c, vec3f(1.6, 1.5, 1.45), clamp(in.fx.x, 0.0, 1.0) * 0.8);
     if SIMPLE && !SKINNED {

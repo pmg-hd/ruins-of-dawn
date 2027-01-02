@@ -2,6 +2,7 @@
 
 No source scans or external models required. The output files contain only
 offsets to the existing outfit, a few trims and a map on the existing UVs.
+Winter is sewn apart by kaia_parka.py, which also needs SciPy and Numba.
 Run with Python 3 from a checkout (see docs/Kaia-wardrobe.md).
 """
 from io import BytesIO
@@ -552,7 +553,7 @@ class Tailor:
         uv[:, :, 1] = (SIZE + BORDER*np.linspace(.2, .8, shape[0]))[:, None]/HEIGHT
         if isinstance(w, str):
             w = self.weight(w)
-        w = np.broadcast_to(w, (*shape, len(self.form.ids)))
+        w = np.broadcast_to(w, (*shape, np.shape(w)[-1]))
         self.pieces.append((p.reshape(-1, 3), normal.reshape(-1, 3), uv.reshape(-1, 2),
                             w.reshape(-1, w.shape[-1]), np.full(p.shape[0]*p.shape[1], width), tri))
 
@@ -622,34 +623,15 @@ class Tailor:
 
 def shoes(t):
     style = t.style
-    cold = style == 'winter'
     swim = style == 'dive'
-    boots = style in ('winter', 'rain')
+    boots = style == 'rain'
     for side, name in SIDE:
         ankle = name+'LowerLeg'
         if boots:
             # Padded turned-over rim, chunky boot with crossed lacing.
             t.turned((50*side, 0, -36),
                      [(183, 39, 50), (189, 47, 61), (208, 49, 63), (230, 48, 64), (238, 38, 48)],
-                     ankle, 'c4b498' if cold else '373840', ribs=10, n=30)
-            if cold:
-                # Embossed pad on knee, with a contrasting surround and rivets.
-                for width, height, depth, colour in [(36, 62, 6, '32332e'), (30, 51, 12, '505046')]:
-                    grid, weights = [], []
-                    for h in np.linspace(-1, 1, 9):
-                        path, row = [], []
-                        for u in np.linspace(-1, 1, 7):
-                            x = side * (60 + width*u*(1-.22*h**6))
-                            p, w = t.cast((x, 567+h*height, -125), (0, 0, 1))
-                            lift = depth - 5*max(abs(h), abs(u))**4
-                            path.append(p+[0, 0, lift])
-                            row.append(w)
-                        grid.append(path)
-                        weights.append(row)
-                    t.grid(np.array(grid), np.array(weights), colour, WAX, False, np.array([0, 0, 1]))
-                for dx in [-19, 19]:
-                    p, w = t.cast((side*60+dx, 600, -125), (0, 0, 1))
-                    t.case(p+[0, 0, 12], (6, 6, 4), w, '97977e', METAL)
+                     ankle, '373840', ribs=10, n=30)
         elif swim:
             t.turned((49*side, 0, -35),
                      [(166, 24, 28), (171, 30, 38), (187, 29, 37), (192, 24, 28)],
@@ -675,7 +657,7 @@ def shoes(t):
                     p, w = t.cast((x, y, -112), (0, 0, 1), trunk=False)
                     points.append(p+[0, 0, 2.5 + .5*sign])
                     weights.append(w)
-                t.cord(points, 2., np.array(weights), 'ae9371' if cold else (INK if boots else MILK),
+                t.cord(points, 2., np.array(weights), INK if boots else MILK,
                        TWILL, n=4, width=.25)
 
 
@@ -690,10 +672,9 @@ def wrists(t):
             t.turned((0, 1339, 14),
                      [(492*side, 13, 22), (504*side, 22, 28), (519*side, 21, 29),
                       (533*side, 19, 28), (549*side, 13, 21)], bone, 'ffd2b9', SKIN, axis=0)
-        if t.style in ('winter', 'rain', 'track', 'casual'):
+        if t.style in ('rain', 'track', 'casual'):
             h = 380 if t.style == 'casual' else 486
-            colour = {'winter': '434b39', 'rain': '912c23',
-                      'casual': '505a40', 'track': NAVY}[t.style]
+            colour = {'rain': '912c23', 'casual': '505a40', 'track': NAVY}[t.style]
             t.turned((0, 1339, 2 if h == 380 else 12),
                      [((h+x)*side, a, b) for x, a, b in
                       [(-21, 32, 40), (-17, 43, 50), (14, 42, 48), (22, 35, 42), (23, 22, 27)]],
@@ -714,8 +695,7 @@ def wrists(t):
 
 def equipment(t):
     style = t.style
-    cold, rain = style == 'winter', style == 'rain'
-    closed = cold or rain
+    rain = style == 'rain'
     belt = style not in ('sport', 'track')
     dark = '49382e' if style == 'casual' else INK
     carry = '464839' if style == 'sport' else NAVY
@@ -747,33 +727,33 @@ def equipment(t):
             t.cord(p+knot*[side, 1, 1], 2.4, w, MILK, TWILL)
             t.case(p+knot[-1]*[side, 1, 1], (5, 12, 5), w, SAND, METAL)
     if style != 'casual':
-        if rain or cold or style == 'dive':
-            carry = '313534' if cold else '2b3141'
+        if rain or style == 'dive':
+            carry = '2b3141'
         # Hip pouch and flap. The other hip is kept clear for the pistol.
         p = np.array([139, 994, 52])
         t.case(p, (92, 72, 50), 'hips', carry, angle=.78, bevel=10)
         t.case(p+[16, 13, 17], (90, 33, 13), 'hips', carry, angle=.78, bevel=5)
         t.case(p+[20, -2, 21], (20, 22, 8), 'hips', dark, angle=.78)
         t.case(p+[24, 1, 24], (8, 8, 4), 'hips', SAND, METAL, angle=.78)
-    if closed:
-        t.hem(958 if rain else 899, '802a26' if rain else '394131')
+    if rain:
+        t.hem(958, '802a26')
     if style == 'sport':
         t.hem(1122, '363728', r=3.1)
-    if style == 'dive' or closed:
-        top = 1365 if closed else 1260
+    if style == 'dive' or rain:
+        top = 1365 if rain else 1260
         t.seam([(0, y) for y in range(1043, top, 7)], 2.2,
-               '948f7e' if cold else '9da7b2', METAL)
+               '9da7b2', METAL)
         p, w = t.cast((0, top-14, 0), (0, 0, 1))
         t.case(p+[0, 0, 5], (9, 21, 8), w, SAND, METAL)
-    if closed:
+    if rain:
         # Cargo pocket, follows the outside of the left thigh.
         p = np.array([151, 767, 0])
-        t.case(p, (84, 102, 38), 'leftUpperLeg', '525c42' if cold else '303441', TWILL, angle=1.4, bevel=7)
-        t.case(p+[18, 29, 3], (89, 32, 13), 'leftUpperLeg', '636f4a' if cold else '3d4150', TWILL, angle=1.4)
+        t.case(p, (84, 102, 38), 'leftUpperLeg', '303441', TWILL, angle=1.4, bevel=7)
+        t.case(p+[18, 29, 3], (89, 32, 13), 'leftUpperLeg', '3d4150', TWILL, angle=1.4)
         t.case(p+[26, 26, 6], (11, 7, 5), 'leftUpperLeg', INK, angle=1.4)
-    if style in ('casual', 'track') or closed:
+    if style in ('casual', 'track', 'rain'):
         for side, name in SIDE:
-            if not closed:
+            if not rain:
                 line = []
                 for y in range(1001 if style == 'casual' else 1113, 1364, 8):
                     x = curve(y, (987, 65), (1122, 53), (1260, 67), (1355, 48), (1390, 29))
@@ -787,50 +767,42 @@ def equipment(t):
                 t.seam(xy, 4., '85221b')
                 p, w = t.cast((xy[-1][0], xy[-1][1], 0), (0, 0, 1))
                 t.case(p+[0, -6, 5], (9, 26, 10), w, SAND, WAX)
-            if cold:
-                # Breast pockets hug the moving panels rather than remaining
-                # rigid on the spine. The snap rides on the very same fabric.
-                width = 54
-                centre = 68
-                for dy, h, lift, colour in [(1218, 57, 5, '4d583f'), (1251, 25, 10, '677253')]:
-                    grid, weights = [], []
-                    for y in np.linspace(dy, dy+h, 6):
-                        row, w = [], []
-                        for dx in np.linspace(-1, 1, 7):
-                            x = (centre+dx*.5*width)*side
-                            p, wt = t.cast((x, y, -150), (0, 0, 1))
-                            row.append(p+[0, 0, lift+2*(1-dx*dx)])
-                            w.append(wt)
-                        grid.append(row)
-                        weights.append(w)
-                    t.grid(np.array(grid), np.array(weights), colour, TWILL, False, np.array([0, 0, 1]))
-                p, w = t.cast((centre*side, 1259, -150), (0, 0, 1))
-                t.case(p+[0, 0, 14], (8, 8, 6), w, SAND, METAL)
-                p, w = t.cast((side*95, 948, -150), (0, 0, 1))
-                t.case(p+[side*5, 0, 0], (69, 71, 36), w, '505d43', TWILL, angle=.37*side, bevel=7)
-                t.case(p+[side*12, 20, 19], (74, 25, 10), w, '606947', TWILL, angle=.37*side)
-            if cold or rain or style == 'track':
+            if rain or style == 'track':
                 # A small embroidered compass patch on just one sleeve.
                 if side == -1:
-                    at = (side*227, 1350, 49 if cold else 44)
+                    at = (side*227, 1350, 44)
                     t.turned(at, [(-12, 20, 22), (2, 20, 22), (5, 0, 0)], name+'UpperArm',
-                             '363e39' if cold else NAVY, TWILL, axis=2, n=12)
+                             NAVY, TWILL, axis=2, n=12)
                     t.cord(np.array(at)+np.array([[-10, -5, 6], [0, 10, 7], [10, -5, 6]]),
                            2.4, name+'UpperArm', SAND, TWILL, n=4)
 
 
+def goggles(t):
+    # Dark strap, rubber eyecups and blue glass, worn at the throat.
+    t.turned((0, 0, -8), [(1360, 43, 48), (1362, 69, 79), (1390, 61, 66), (1398, 42, 43)],
+             'upperChest', '383635', WAX, n=24)
+    t.case((0, 1354, 84), (39, 13, 22), 'upperChest', INK, WAX)
+    for side, _ in SIDE:
+        p = np.array([side*31, 1353, 83])
+        t.turned(p, [(-17, 21, 21), (0, 31, 26), (11, 29, 24),
+                     (15, 23, 19)], 'upperChest', '343c42', WAX, n=20, axis=2)
+        t.turned(p, [(13, 22, 19), (16, 22, 18), (19, 15, 13), (20, 0, 0)],
+                 'upperChest', '648da3', METAL, n=16, axis=2)
+        t.cord(p+np.array([[-15, 4, 17], [-8, 10, 20], [1, 11, 19]]), 2.2,
+               'upperChest', 'bfecf0', METAL, n=4)
+
+
 def collar(t):
     rain = t.style == 'rain'
-    cold = t.style == 'winter'
-    if not (cold or rain or t.style == 'track'):
+    if not (rain or t.style == 'track'):
         return
     # Slouched hood across the shoulders. Its centre hangs below the nape
     # and there is an actual opening inside the folded rim.
-    colour = '596446' if cold else ('bd3626' if rain else MILK)
-    lining = 'c8b998' if cold else ('721e20' if rain else NAVY)
+    colour = 'bd3626' if rain else MILK
+    lining = '721e20' if rain else NAVY
     bone = 'upperChest'
     path = []
-    n = 46 if cold else 32
+    n = 32
     for a in np.linspace(.47, TAU-.47, n):
         path.append((110*np.sin(a), 1396 - 49*np.cos(a)
                      - 35*s(-.5, -1, np.cos(a)), -6 + (105 if np.cos(a) > 0 else 130)*np.cos(a)))
@@ -845,27 +817,12 @@ def collar(t):
         drape.append(row)
     t.grid(np.array(drape), bone, colour, WAX if rain else TWILL, False,
            np.array(drape)-[0, 1356, 0])
-    r = 21 + 4*np.sin(np.arange(n)*2.69) if cold else 10
-    t.cord(path, r, bone, lining, TWILL, n=9)
-    if cold:
-        # Dark strap, rubber eyecups and blue glass, worn at the throat.
-        t.turned((0, 0, -8), [(1360, 43, 48), (1362, 69, 79), (1390, 61, 66), (1398, 42, 43)],
-                 bone, '383635', WAX, n=24)
-        t.case((0, 1354, 84), (39, 13, 22), bone, INK, WAX)
-        for side, _ in SIDE:
-            p = np.array([side*31, 1353, 83])
-            t.turned(p, [(-17, 21, 21), (0, 31, 26), (11, 29, 24),
-                         (15, 23, 19)], bone, '343c42', WAX, n=20, axis=2)
-            t.turned(p, [(13, 22, 19), (16, 22, 18), (19, 15, 13), (20, 0, 0)],
-                     bone, '648da3', METAL, n=16, axis=2)
-            t.cord(p+np.array([[-15, 4, 17], [-8, 10, 20], [1, 11, 19]]), 2.2,
-                   bone, 'bfecf0', METAL, n=4)
-    else:
-        for side, _ in SIDE:
-            string = [(side*(49+.16*(1346-y)), y) for y in range(1346, 1201, -9)]
-            t.seam(string, 2.5, '442b2a' if rain else NAVY, lift=5.)
-            p, w = t.cast((*string[-1], 0), (0, 0, 1))
-            t.case(p+[0, -3, 6], (7, 19, 7), w, SAND, METAL)
+    t.cord(path, 10, bone, lining, TWILL, n=9)
+    for side, _ in SIDE:
+        string = [(side*(49+.16*(1346-y)), y) for y in range(1346, 1201, -9)]
+        t.seam(string, 2.5, '442b2a' if rain else NAVY, lift=5.)
+        p, w = t.cast((*string[-1], 0), (0, 0, 1))
+        t.case(p+[0, -3, 6], (7, 19, 7), w, SAND, METAL)
 
 
 def knit_hat(t):
@@ -998,18 +955,20 @@ def hidden(t, hat):
         elif key == 'gear':
             joint = v['joints'][tri[:, 0], 0]
             mask = joint == f.ids['rightUpperArm']
-            if t.style in ('casual', 'track'):
+            if t.style in ('casual', 'track', 'winter'):
                 mask |= np.isin(joint, [f.ids['leftLowerArm'], f.ids['rightLowerArm']])
             if t.style in ('winter', 'rain'):
                 # The ski goggles and zipped collar cover the pendant.
                 mask |= np.abs(v['pos'][tri, 0]).max(1) < .061
+        elif key == 'outfit' and getattr(t, 'covered', None) is not None:
+            mask = t.covered
         edges = np.flatnonzero(np.diff(mask.astype(int), prepend=0, append=0))
         runs.extend((int(base+3*a), int(3*(b-a))) for a, b in edges.reshape(-1, 2))
         base += tri.size
     return runs
 
 
-def encode(t, path, hat=False):
+def encode(t, path, hat=False, garment=None):
     # KAIF contains changes only. No duplicate face, base indices, weights,
     # skeleton, holsters, animation data, colliders or expression keys.
     f = t.form
@@ -1031,7 +990,10 @@ def encode(t, path, hat=False):
         edits = np.column_stack((f.ids_used[changed], delta[changed], normals[changed])).astype('<i2')
     hide = hidden(t, hat)
     rows, indices, base = [], [], 0
-    for pos, n, uv, w, width, tri in t.pieces:
+    split = None
+    for i, (pos, n, uv, w, width, tri) in enumerate(t.pieces + (garment.cloth if garment else [])):
+        if i == len(t.pieces):
+            split = sum(e.size for e in indices)
         # Closed tips and cut diamonds should not contribute zero area faces.
         a, b, c = pos[tri].transpose(1, 0, 2)
         keep = np.linalg.norm(np.cross(b-a, c-a), axis=1) > .02
@@ -1053,8 +1015,17 @@ def encode(t, path, hat=False):
         rows.append(verts)
     indices = np.concatenate(indices).astype('<u2')
     assert base < 65536 and indices.max() < base
-    data = [pack('<4s7I', b'KAIF', 1, len(f.vertices), len(edits), base,
-                 indices.size, len(hide), len(f.joints)), edits.tobytes(),
+    joints = len(f.joints)
+    more = []
+    if garment:
+        # Version 2: the garment ends the index stream and may have joints and springs of its own.
+        own = garment.strands
+        joints += len(own.joints)
+        more = [pack('<3I', indices.size-split, len(own.joints), len(own.chains)),
+                *(pack('<B3f', parent, *at) for parent, at in own.joints),
+                *(pack(f'<2B{len(ids)}B10f', len(ids), sewn, *ids, *tip, *spring) for ids, sewn, tip, spring in own.chains)]
+    data = [pack('<4s7I', b'KAIF', 2 if garment else 1, len(f.vertices), len(edits), base,
+                 indices.size, len(hide), joints), *more, edits.tobytes(),
             np.array(hide, dtype='<u4').tobytes(), np.concatenate(rows).tobytes(), indices.tobytes()]
     path.write_bytes(b''.join(data))
     print(f'{path.name}: {len(edits)} adjustments, {base} trim vertices, {indices.size//3} triangles')
@@ -1067,11 +1038,17 @@ def make(style, form, texels, hit, out):
         encode(t, out / 'field.fit')
         kaia_vest.atlas(form, t.swatches, out / 'field.png')
         return
-    shoes(t)
-    wrists(t)
-    equipment(t)
-    collar(t)
-    encode(t, out / (style + '.fit'))
+    if style == 'winter':
+        import kaia_parka
+        look = kaia_parka.sew(t)
+        encode(t, out / 'winter.fit', garment=look)
+        look.canvas.save(out / 'winter_cloth.png', out / 'winter_relief_map.png')
+    else:
+        shoes(t)
+        wrists(t)
+        equipment(t)
+        collar(t)
+        encode(t, out / (style + '.fit'))
     if style == 'winter':
         # This only adds the hat and hides whole ponytail locks. Both files
         # reference the same parka atlas and share its materials.

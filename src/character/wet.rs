@@ -33,7 +33,7 @@ impl Wet {
     pub fn new(model: &Model) -> Self {
         let mut wet = Self::default();
         let mut best = [[f32::INFINITY; 4]; WET_BANDS];
-        for part in model.parts.iter().filter(|p| matches!(p.material.as_str(), "outfit" | "skin" | "hair")) {
+        for part in model.parts.iter().filter(|p| matches!(p.material.as_str(), "outfit" | "garment" | "skin" | "hair")) {
             for &index in &model.indices[part.start as usize..(part.start + part.count) as usize] {
                 let v = model.verts[index as usize];
                 if part.material == "hair" {
