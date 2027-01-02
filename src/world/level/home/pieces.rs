@@ -6,7 +6,7 @@ use std::{collections::BTreeMap, sync::LazyLock};
 static ALL: LazyLock<BTreeMap<String, Model>> =
     LazyLock::new(|| unpack(assets::load("home/pieces.bin")).expect("home/pieces.bin is damaged"));
 
-fn unpack(data: &[u8]) -> Option<BTreeMap<String, Model>> {
+pub(super) fn unpack(data: &[u8]) -> Option<BTreeMap<String, Model>> {
     let mut rest = data.strip_prefix(b"RDH1")?;
     let mut take = |n: usize| {
         let (a, b) = rest.split_at_checked(n)?;

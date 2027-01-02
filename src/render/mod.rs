@@ -99,6 +99,8 @@ struct Settings {
     drops: usize,
     /// Things that darken the ground next to them.
     movers: usize,
+    /// Loose things that may be on the move at once, see `world::loose`.
+    loose: usize,
     /// Grass disappears beyond this many metres.
     grass_range: f32,
     /// How far the lawns keep all their blades, 1 = as made.
@@ -373,6 +375,8 @@ impl Renderer {
     pub fn add_skinned(&mut self, gpu: &Gpu, m: &SkinnedMeshData) -> SkinId { self.store.add_skinned(gpu, m) }
     /// The detail that meshes of the scenery should have.
     pub fn geometry(&self) -> Quality { self.tuning.geometry.unwrap_or(self.quality) }
+    /// How many loose things may move at once.
+    pub fn loose(&self) -> usize { Settings::preset(self.quality).loose }
     /// Another version of the same thing: it keeps its handle and how it was marked.
     pub fn replace_mesh(&mut self, gpu: &Gpu, id: MeshId, m: &MeshData) {
         self.add_mesh(gpu, m);

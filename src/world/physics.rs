@@ -1,4 +1,5 @@
-//! Collision world on top of rapier3d's geometry layer (parry). Nothing else uses rapier directly.
+//! Collision world on top of rapier3d's geometry layer (parry). Only `loose.rs` uses rapier as well, for things that do not count
+//! here: they read this world and never become part of it.
 //!
 //! Nothing here is a dynamic body: the level is boxes and triangle meshes, some of them kinematic, and characters are capsules
 //! moved by [`Physics::move_capsule`]. That needs a BVH and exact proximity queries, not a solver.
@@ -6,12 +7,13 @@
 //! How a character stands: the lower `STEP_UP` metres have no side collision and the feet are placed by rays. A step or a seam
 //! between two boxes therefore never pushes sideways, and slopes give the same height every frame, without jitter.
 use crate::types::*;
+use std::sync::Arc;
 use rapier3d::parry::{
     bounding_volume::Aabb,
     math as pm,
     partitioning::Bvh,
     query::{PointQuery, Ray, RayCast, ShapeCastOptions, cast_shapes},
-    shape::{Ball, Cuboid, TriMesh, Triangle},
+    shape::{Ball, Cuboid, SharedShape, TriMesh, Triangle},
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -62,7 +64,8 @@ const TOUCH: f32 = 1e-4;
 
 enum Shape {
     Box(Cuboid),
-    Mesh(TriMesh),
+    /// Shared with the loose things, which collide with the same triangles.
+    Mesh(Arc<TriMesh>),
 }
 struct Collider {
     shape: Shape,
@@ -92,13 +95,13 @@ impl Collider {
     }
 }
 
-fn to(v: Vec3) -> pm::Vector {
+pub(super) fn to(v: Vec3) -> pm::Vector {
     v.to_array().into()
 }
-fn from(v: pm::Vector) -> Vec3 {
+pub(super) fn from(v: pm::Vector) -> Vec3 {
     v.to_array().into()
 }
-fn pose(p: Vec3, r: Quat) -> pm::Pose {
+pub(super) fn pose(p: Vec3, r: Quat) -> pm::Pose {
     pm::Pose::from_parts(to(p), pm::Rotation::from_array(r.normalize().to_array()))
 }
 fn flat(v: Vec3) -> Vec3 {
@@ -197,6 +200,8 @@ pub struct Physics {
     bvh: Bvh,
     /// Water where only swimmers go. Empty where the level of the water changes.
     pub lakes: Vec<(Vec3, Vec3)>,
+    /// What moved, came or went since the last `step`.
+    stirred: Vec<u32>,
 }
 impl Physics {
     /// Whether the floor at `p` lies under more water than somebody on foot can wade.
@@ -226,7 +231,7 @@ impl Physics {
         let tris: Vec<[u32; 3]> = idx.chunks_exact(3).filter(|t| solid(t)).map(|t| [t[0], t[1], t[2]]).collect();
         let points = verts.iter().map(|v| to(if v.is_finite() { *v } else { Vec3::ZERO })).collect();
         match TriMesh::new(points, tris) {
-            Ok(m) => self.add(Shape::Mesh(m), pose(Vec3::ZERO, Quat::IDENTITY), s),
+            Ok(m) => self.add(Shape::Mesh(Arc::new(m)), pose(Vec3::ZERO, Quat::IDENTITY), s),
             Err(_) => {
                 let c = self.add_box(Vec3::ZERO, Vec3::ZERO, Quat::IDENTITY, s);
                 self.set_enabled(c, false);
@@ -240,7 +245,11 @@ impl Physics {
         if !pos.is_finite() || !rot.is_finite() {
             return;
         }
-        col.pose = pose(pos, rot);
+        let now = pose(pos, rot);
+        if now != col.pose {
+            self.stirred.push(c.0);
+        }
+        col.pose = now;
         if col.enabled {
             self.bvh.insert(col.aabb(), c.0)
         }
@@ -251,10 +260,12 @@ impl Physics {
             return;
         }
         col.enabled = on;
+        self.stirred.push(c.0);
         if on { self.bvh.insert(col.aabb(), c.0) } else { self.bvh.remove(c.0) }
     }
     /// Call once per fixed step, after the `set_pose` calls.
     pub fn step(&mut self, _dt: f32) {
+        self.stirred.clear();
         for c in &mut self.cols {
             c.before = c.at_step;
             c.at_step = c.pose
@@ -292,7 +303,7 @@ impl Physics {
             let (shape, zero): (&dyn rapier3d::parry::shape::Shape, _) = (
                 match &c.shape {
                     Shape::Box(b) => b,
-                    Shape::Mesh(m) => m,
+                    Shape::Mesh(m) => &**m,
                 },
                 pm::Vector::ZERO,
             );
@@ -322,7 +333,7 @@ impl Physics {
             let c = &self.cols[id as usize];
             let other: &dyn rapier3d::parry::shape::Shape = match &c.shape {
                 Shape::Box(b) => b,
-                Shape::Mesh(m) => m,
+                Shape::Mesh(m) => &**m,
             };
             let opt = ShapeCastOptions::with_max_time_of_impact(best);
             cast_shapes(&c.pose, pm::Vector::ZERO, other, &start, to(dir), &shape, opt)
@@ -410,6 +421,44 @@ impl Physics {
         // `p` is where the passenger was before the platform moved.
         let d = from(c.at_step.transform_point(c.before.inverse_transform_point(to(p)))) - p;
         if d.length() < TELEPORT { d } else { Vec3::ZERO }
+    }
+
+    // ---------- For the loose things ----------
+
+    /// Colliders that changed since the last `step`, each once.
+    pub(super) fn stirred(&self) -> Vec<u32> {
+        let mut all = self.stirred.clone();
+        all.sort_unstable();
+        all.dedup();
+        all
+    }
+    /// Colliders whose boxes touch this one, in order.
+    pub(super) fn around(&self, lo: Vec3, hi: Vec3) -> Vec<u32> {
+        let mut all: Vec<u32> = self.bvh.intersect_aabb(&Aabb::new(to(lo), to(hi))).collect();
+        all.sort_unstable();
+        all
+    }
+    /// Shape of a collider, its pose and whether it is there.
+    pub(super) fn solid(&self, id: u32) -> (SharedShape, pm::Pose, bool) {
+        let c = &self.cols[id as usize];
+        let shape = match &c.shape {
+            Shape::Box(b) => SharedShape::new(*b),
+            Shape::Mesh(m) => SharedShape(m.clone()),
+        };
+        (shape, c.pose, c.enabled)
+    }
+    pub(super) fn place(&self, id: u32) -> (pm::Pose, bool) {
+        let c = &self.cols[id as usize];
+        (c.pose, c.enabled)
+    }
+    /// How far a collider has gone since the last `step`.
+    pub(super) fn stride(&self, id: u32) -> pm::Pose {
+        let c = &self.cols[id as usize];
+        c.pose * c.at_step.inverse()
+    }
+    pub(super) fn bounds(&self, id: u32) -> (Vec3, Vec3) {
+        let b = self.cols[id as usize].aabb();
+        (from(b.mins), from(b.maxs))
     }
 
     /// Vertical capsule with `pos` at the feet: steps up to 0.35 m, slopes up to 50 degrees.

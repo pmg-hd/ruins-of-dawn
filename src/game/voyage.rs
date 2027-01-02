@@ -322,9 +322,15 @@ fn voyage(chapter:Chapter, sheet:&str) {
                 "shelf"=>usize::from(v.shelf>=1.),
                 "found"=>s.curios.count_ones() as usize,
                 "stage"=>v.gate,
+                // Nobody should ever have to wait for the swallow.
+                "led"=>usize::from(v.guide.late.1<0.5),
                 "record"=>usize::from(s.flight_ticks.is_some()),
                 "painted"=>usize::from(s.paint_ticks.is_some()),
                 "splashes"=>v.drill.hits as usize,
+                // In bed: lying on her back or front, the naps of this visit, and what the next expedition gets out of them.
+                "abed"=>g.player.resting().map_or(0, |r| if r.front { 2 } else { 1 }),
+                "naps"=>v.hour as usize,
+                "rested"=>usize::from(s.rested),
                 "lounge"=>usize::from(g.player.state==MoveState::Lounge),
                 "volley"=>usize::from(v.ball.tapped),
                 "ground"=>usize::from(g.player.on_ground() && g.player.pos.y> -0.18),

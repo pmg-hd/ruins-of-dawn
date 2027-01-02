@@ -81,6 +81,11 @@ impl Audio {
         }
     }
 
+    /// A knock of something loose: `gain` and `rate` say how hard and how big.
+    pub fn knock(&mut self, s: Sfx, at: Vec3, gain: f32, rate: f32) {
+        self.send(Command::Knock(s, at, gain, rate), at);
+    }
+
     /// Every frame: `wired` while a DualSense on a cable may be used, `held` while the player plays with it.
     pub fn gamepad(&mut self, wired: bool, held: bool) {
         self.held = held;

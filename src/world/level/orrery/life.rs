@@ -25,8 +25,8 @@ fn wishes(b: &mut Builder, at: Vec3, d: Vec3, w: f32) {
     b.chimes(at + Y * (4.2 + w * 0.5 - 0.05), 0.75);
 }
 
-/// Post like a shepherd's crook with chimes.
-fn crook(b: &mut Builder, foot: Vec3, d: Vec3) {
+/// Post like a shepherd's crook with chimes, or with a bell to be struck.
+fn crook(b: &mut Builder, foot: Vec3, d: Vec3, bell: bool) {
     let head = foot + Y * 2.9;
     let g = b.buf(Mat::Wood, foot);
     let bow: Vec<Vec3> = (0..=14).map(|k| {
@@ -36,7 +36,11 @@ fn crook(b: &mut Builder, foot: Vec3, d: Vec3) {
     g.tube(&[foot - Y * 0.4, foot + Y * 1.4, head], 0.066, 0.052, 9);
     g.tube(&bow, 0.052, 0.024, 9);
     b.hull(foot - vec3(0.038, 0.3, 0.038), foot + vec3(0.038, 2.9, 0.038), Surface::Wood);
-    b.chimes(head + d * 0.72 + Y * 0.02, 0.3);
+    if bell {
+        b.swing(Ware::Bell, head + d * 0.72 + Y * 0.02, 0.35, 0., 1.);
+    } else {
+        b.chimes(head + d * 0.72 + Y * 0.02, 0.3);
+    }
 }
 
 fn way_in(b: &mut Builder) {
@@ -45,12 +49,15 @@ fn way_in(b: &mut Builder) {
     for (x, z, w) in [(-54.0, -151.4, Ware::Jar(0)), (-50.1, -144.6, Ware::Amphora(0)), (-50.0, -143.7, Ware::Jar(2)), (-53.95, -140.2, Ware::Jar(1)), (-50.0, -130.6, Ware::Plant(0))] {
         b.breakable(w, vec3(x, 12., z), x + z, 1.);
     }
+    for (x, z, w) in [(-50.1, -147.3, Ware::Bucket(0)), (-54.0, -148.9, Ware::Stool(1)), (-50.15, -129.7, Ware::Calabash), (-53.9, -141.2, Ware::Pan)] {
+        b.loose(w, vec3(x, 12., z), x - z, 1.);
+    }
     b.bead_curtain(vec3(-52., 14.5, -136.35), Z, 2.84, 2.1, 9);
     b.shelter = 0.;
     // A cord of wishes between the two first pillars.
     b.prayer_strips(vec3(-56.8, 14.55, -113.), vec3(-47.2, 14.55, -113.), 0.5, 5);
-    crook(b, vec3(-54.6, 12.05, -104.6), X);
-    crook(b, vec3(-49.6, 12., -117.2), X);
+    crook(b, vec3(-54.6, 12.05, -104.6), X, false);
+    crook(b, vec3(-49.6, 12., -117.2), X, true);
     b.litter(vec3(-52., 12.05, -119.6), 1.8, 2, 4, 71);
     for (x, z, w) in [(-58.4, -109.6, Ware::Jar(3)), (-58.9, -102.6, Ware::Amphora(1)), (-54.5, -98.3, Ware::Jar(0)), (-54.6, -97.5, Ware::Urn(0))] {
         let y = if z > -99. { 12.02 } else { 12.05 };
@@ -67,8 +74,16 @@ fn court(b: &mut Builder, p: Vec3, n: i32) {
         [Ware::Amphora(1), Ware::Plant(1), Ware::Jar(1)],
         [Ware::Barrel(0), Ware::Crate(1), Ware::Basket(2)],
     ];
+    // What they worked with, and it still moves.
+    const TOOLS: [[Ware; 3]; 5] = [
+        [Ware::Stool(0), Ware::Calabash, Ware::Bucket(0)],
+        [Ware::Cog(0), Ware::Box(1), Ware::Cog(1)],
+        [Ware::Chair(0), Ware::Box(0), Ware::Pan],
+        [Ware::Bucket(1), Ware::Bucket(0), Ware::Ball(2)],
+        [Ware::Sack(0), Ware::Sack(1), Ware::Calabash],
+    ];
     let taken = verge::Taken::of(b, p);
-    let mut left = 2;
+    let mut left = 3;
     for k in 0..16 {
         let a = ((k * 5 + n * 3) % 16) as f32 / 16. * TAU + 0.2;
         let d = yaw_dir(a);
@@ -78,9 +93,21 @@ fn court(b: &mut Builder, p: Vec3, n: i32) {
         if left == 0 || landing || !taken.free(at, 0.95, 3.1) {
             continue;
         }
-        left -= 1;
         let side = Y.cross(d);
-        for (i, w) in HEAPS[((n * 2 + left) % 5) as usize].into_iter().enumerate() {
+        let tools = [at, at + side * 0.7 - d * 0.1, at + side * 0.25 - d * 0.75];
+        if left == 1 && !tools.iter().all(|q| taken.bare(*q)) {
+            continue;
+        }
+        left -= 1;
+        if left == 0 {
+            for (i, w) in TOOLS[(n % 5) as usize].into_iter().enumerate() {
+                let q = tools[i];
+                let yaw = a + PI + i as f32 * 1.3;
+                if matches!(w, Ware::Cog(_)) { b.lay(w, q, yaw, 1.) } else { b.loose(w, q, yaw, 1.) };
+            }
+            continue;
+        }
+        for (i, w) in HEAPS[((n * 2 + left - 1) % 5) as usize].into_iter().enumerate() {
             let q = at + [Vec3::ZERO, side * 0.82 + d * 0.1, side * 0.35 - d * 0.72][i];
             b.breakable(w, q, a + i as f32 * 1.7, 0.94 + 0.12 * terrain::hash(n, k, i as i32));
         }
@@ -108,5 +135,10 @@ fn rose(b: &mut Builder) {
         let at = p + d * 10.9;
         b.breakable(w, at, k as f32, 1.);
         b.breakable(Ware::Jar(k), at + side * 0.85 + d * 0.15, k as f32 * 2., 1.);
+        // Gear of those who came here before her.
+        b.loose(Ware::Helmet(k), at - side * 0.85, k as f32, 1.);
+        if k % 2 == 0 {
+            b.lay(Ware::Shield(k), at - side * 1.1 + d * 0.75, k as f32 * 2.3, 1.);
+        }
     }
 }

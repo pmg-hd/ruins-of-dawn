@@ -5,6 +5,7 @@ pub mod exposure;
 mod fauna;
 pub mod kit;
 pub mod level;
+pub mod loose;
 pub mod marks;
 pub mod physics;
 mod puzzles;
@@ -165,6 +166,8 @@ pub struct World {
     pillar_cols: Vec<ColId>,
     /// Kaia, as of this step.
     pub guest: Presence,
+    /// Everybody else who walks into things.
+    pub crowd: Vec<loose::Walker>,
     pub(crate) home: level::home::Visit,
     level: Level,
     slopes: Vec<ColId>,
@@ -175,6 +178,7 @@ pub struct World {
     cover: level::cover::Cover,
     wreck: breakables::Wreck,
     dangle: dangle::Dangle,
+    tumble: loose::Tumble,
     water: water::Water,
 }
 
@@ -191,11 +195,13 @@ impl World {
         let mut w = Self::from_level(level, ph);
         w.scene = level::scene::Scene::upload(gpu, r, &mut w.level);
         w.fauna.upload(gpu, r);
+        w.tumble.allow(r.loose());
         w
     }
 
     /// Brings the scenery to the detail the renderer asks for. Takes as long as loading the meshes, and nothing if they have it already.
     pub fn refit(&mut self, gpu: &Gpu, r: &mut Renderer) {
+        self.tumble.allow(r.loose());
         self.scene.refit(gpu, r, self.level.chapter);
     }
 
@@ -239,6 +245,7 @@ impl World {
             fauna: fauna::Fauna::new(&level, ph),
             wreck: breakables::Wreck::new(&level),
             dangle: dangle::Dangle::new(&level),
+            tumble: loose::Tumble::new(&level),
             level,
             cols,
             ..Default::default()
@@ -258,6 +265,33 @@ impl World {
         self.fauna.update(dt, &self.guest, breeze, ph, events);
         self.dangle.update(dt, &self.level, &self.guest, &self.weather.air, ph, events);
         self.wreck.update(dt, &self.level, self.guest.pos, ph, events);
+        self.tumble(ph, events);
+    }
+    /// A step of the loose things.
+    fn tumble(&mut self, ph: &Physics, events: &mut Vec<Event>) {
+        if self.level.loose.is_empty() {
+            return;
+        }
+        let mut tumble = std::mem::take(&mut self.tumble);
+        let depth = self.kill_y(self.guest.pos);
+        let water = |p: Vec3| self.swim_surface(p).or_else(|| self.water.surface(p, &self.state));
+        tumble.update(&self.level, &self.guest, &self.crowd, depth, water, ph, events);
+        tumble.breaks(&self.level, &mut self.wreck, self.guest.pos, events);
+        self.tumble = tumble;
+    }
+    /// Lets this step's shots, kicks and blasts throw the loose things about. Returns what fell out of those that broke.
+    pub fn stir(&mut self, rush: breakables::Rush, strike: impl Fn(Vec3, f32) -> Option<Vec3>, shots: &[loose::Flight], events: &mut Vec<Event>) -> Vec<(Pickup, Vec3)> {
+        let loot = self.tumble.stir(&self.level, rush, strike, shots, events);
+        self.tumble.breaks(&self.level, &mut self.wreck, rush.feet, events);
+        loot
+    }
+    /// Where a look from `eye` meets something loose, from `skip` metres on.
+    pub fn loose_sight(&self, eye: Vec3, way: Vec3, skip: f32) -> Option<Vec3> {
+        self.tumble.sight(eye, way, skip, 45.0)
+    }
+    /// Guardians that something has just flown into.
+    pub fn bumps(&self) -> &[loose::Bump] {
+        self.tumble.bumps()
     }
     /// Lets the animals notice what made noise in this step, and the tall grass open where others rustle.
     pub fn hear(&mut self, events: &[Event]) {
@@ -302,12 +336,14 @@ impl World {
     pub fn restore(&mut self, checkpoint: u32, ph: &mut Physics) {
         self.cover = Default::default();
         self.wreck.restore(&self.level, &self.cols, ph);
+        self.tumble.restore(&self.level);
         self.rewind(checkpoint, ph);
     }
     /// Forgets everything that happened; `restore` places the pieces again.
     pub fn renew(&mut self) {
         self.state = puzzles::State::new(&self.level);
         self.wreck = breakables::Wreck::new(&self.level);
+        self.tumble.renew(&self.level);
     }
     /// Items already collected, to save a run.
     /// Supplies that are still where the level put them.
@@ -402,6 +438,10 @@ impl World {
             self.home = visit;
             house.close(ph, &self.cols);
         }
+    }
+    /// Her bed in the house: its middle, and where its foot points.
+    pub(crate) fn bed(&self) -> Option<(Vec3, f32)> {
+        self.level.house.as_deref()?.bed
     }
     pub fn on_watch(&self)->bool {self.state.bells.on_watch()}
     pub fn helm(&self) -> Option<(Vec3, Quat, f32)> {
