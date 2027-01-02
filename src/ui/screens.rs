@@ -17,7 +17,7 @@ use crate::{
 };
 
 /// Icon and description of every line of the controls page.
-const CONTROLS: [(Icon, &str); 19] = [
+const CONTROLS: [(Icon, &str); 20] = [
     (Icon::Move, "ui.controls.move"),
     (Icon::Look, "ui.controls.look"),
     (Icon::Do(Action::Jump), "ui.controls.jump"),
@@ -30,6 +30,7 @@ const CONTROLS: [(Icon, &str); 19] = [
     (Icon::Do(Action::Aim), "ui.controls.aim"),
     (Icon::Do(Action::SecondWeapon), "ui.controls.weapon"),
     (Icon::Do(Action::Melee), "ui.controls.melee"),
+    (Icon::Do(Action::Kick), "ui.controls.kick"),
     (Icon::Do(Action::Guard), "ui.controls.guard"),
     (Icon::Do(Action::Heal), "ui.controls.heal"),
     (Icon::Do(Action::Crouch), "ui.controls.crouch"),
@@ -40,7 +41,7 @@ const CONTROLS: [(Icon, &str); 19] = [
     (Icon::Do(Action::Map), "ui.controls.map"),
 ];
 /// The same for a touch screen that only shows the useful buttons.
-const CONTROLS_MINIMAL: [(Icon, &str); 14] = [
+const CONTROLS_MINIMAL: [(Icon, &str); 15] = [
     (Icon::Move, "ui.controls.touch_move"),
     (Icon::Look, "ui.controls.touch_look"),
     (Icon::Do(Action::Jump), "ui.controls.jump"),
@@ -51,6 +52,7 @@ const CONTROLS_MINIMAL: [(Icon, &str); 14] = [
     (Icon::Do(Action::Sprint), "ui.controls.touch_sprint"),
     (Icon::Do(Action::Slide), "ui.controls.slide"),
     (Icon::Do(Action::Melee), "ui.controls.touch_melee"),
+    (Icon::Do(Action::Kick), "ui.controls.kick"),
     (Icon::Do(Action::Guard), "ui.controls.guard"),
     (Icon::Do(Action::Dodge), "ui.controls.touch_dodge"),
     (Icon::Do(Action::Heal), "ui.controls.touch_heal"),

@@ -101,6 +101,10 @@ impl Game {
         self.world.chapter() == Chapter::Home
             && self.player.chest().distance(self.world.home.bag_at()) < 2.658
     }
+    /// The bag as somebody to go for.
+    pub(super) fn bag(&self) -> Target {
+        Target { id: u32::MAX - 7, pos: self.world.home.bag_at(), radius: 0.41, hp: 1.0, boss: false }
+    }
     fn practice(&mut self, ev: &mut Vec<Event>) {
         self.ui.house.score = None;
         self.ui.house.fists = None;

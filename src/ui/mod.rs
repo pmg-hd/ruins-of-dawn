@@ -40,6 +40,11 @@ use menu::{Command, Context, Item, Menu, Row};
 use paint::Painter;
 pub use settings::{Placement, Run, Settings, StickView, TouchLayout, Video};
 
+/// Whether that prompt asks for the button that uses things.
+pub(crate) fn uses_things(prompt: &str) -> bool {
+    hud::prompt_action(prompt) == crate::input::Action::Interact
+}
+
 /// Phases of the boss fight, one diamond each under its bar.
 pub const BOSS_PHASES: u8 = 3;
 
@@ -111,6 +116,8 @@ pub struct Hud {
     pub chain: u16,
     pub chain_time: f32,
     pub counter: f32,
+    /// How close the finisher is, 0..1.
+    pub earned: f32,
     /// A blockable attack in virtual pixels and seconds to contact.
     pub incoming: Option<(Vec2, f32)>,
     pub heat: f32,

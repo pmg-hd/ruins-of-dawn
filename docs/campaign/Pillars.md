@@ -145,6 +145,17 @@ Today eight of the ten numbered chapters (01, 03 to 08 and 10) are guarded by th
 - **They differ.** A rebuilt level brings at least one local kind and one local habit of a known one, and three different roles in its big fight, such as one who holds, one who flushes her out and one who shoots from above. Do not put the same pair of guards in two neighbouring scenes.
 - A stretch of three minutes without any threat is a decision, like the quiet stretch of pillar 1. A single guard every few rooms is neither.
 
+### Crowds for her fists
+
+Punches, kicks and leaps only pay when several are around her. A big fight is made for them as well as for the pistols.
+
+- Six to ten on their feet at once, mostly sentinels or thugs, in an open round of 14 m or more without low ceilings. One or two archers or a brute ask for another plan, not more.
+- Something to use: an edge without a rail on part of the rim, a wall to send somebody against, a step to come down from. Never an edge behind every landing.
+- At most two attack at once, and the warning over the head comes first. Do not add attackers to make it harder: mix in a shield.
+- Nobody is told the chains. A place may ask for one: a row of shields for the palms, a bridge for the side kick.
+
+The rose of chapter 09 is the first. To be filled when their turn comes: the clock court and the root hall of the Court, the tree of the wadi, the wharf of Marenza, the guard room of the temple, the great court of the castle and the terraces of chapter 10.
+
 ## Two families of pictures
 
 There is one renderer and one `Frame`, with two families of presets in `src/render/tiers`.

@@ -7,7 +7,7 @@ use super::{
     jaguar::{self, Jaguar},
     models::jaguar::{Beasts, MINT, Parts, extra},
     pack,
-    rig::Rig,
+    rig::{Rig, smooth},
     simurgh::{self, Simurgh},
     tear::{From, Scrap},
 };
@@ -46,7 +46,14 @@ impl Enemies {
     pub fn draw(&self, f: &mut Frame) {
         self.nest.draw(f);
         for g in self.guardians.iter().filter(|g| g.mode != Mode::Gone && !g.offstage()) {
-            if let Some(b) = self.spider.as_ref().filter(|_| g.kind == SpawnKind::Spider) { b.draw(g, f) } else if flesh(g.kind) { self.draw_raider(g, f) } else if pack::pack(g.kind) { draw_pack(&self.models, &self.beasts, g, self.time, f) } else { draw_guardian(&self.models, g, self.time, f) }
+            let starts = (f.draws.len(), f.skinned.len());
+            if let Some(b) = self.spider.as_ref().filter(|_| g.kind == SpawnKind::Spider) { b.draw(g, f) } else if flesh(g.kind) { self.draw_raider(g, f) } else if matches!(g.kind, SpawnKind::Cub | SpawnKind::Warrior) { draw_pack(&self.models, &self.beasts, g, self.time, f) } else { draw_guardian(&self.models, g, self.time, f) }
+            let (solid, skinned) = starts;
+            let veil = veil(g, f.camera.eye, self.player + Vec3::Y * 1.2);
+            if veil > 0.0 {
+                f.draws[solid..].iter_mut().filter(|d| d.dissolve < veil).for_each(|d| (d.dissolve, d.flash) = (veil, -2.0));
+                f.skinned[skinned..].iter_mut().for_each(|d| d.dissolve = d.dissolve.max(veil));
+            }
             draw_mark(&self.models, g, f);
         }
         if let Some(b) = self.boss.as_ref().filter(|b| b.mode != colossus::Mode::Gone) {
@@ -69,6 +76,18 @@ impl Enemies {
             draw_loot(d, self.time, f);
         }
     }
+}
+
+/// How much of somebody is left out because he stands between the lens and her, 0..1.
+fn veil(g: &Guardian, eye: Vec3, her: Vec3) -> f32 {
+    const MOST: f32 = 0.82;
+    let (way, to) = (her - eye, g.center() - eye);
+    let len = way.length().max(0.01);
+    let ahead = to.dot(way / len);
+    let aside = (to - way / len * ahead).length() - g.radius();
+    let between = smooth((len - ahead - 0.5) / 0.6) * smooth((ahead + 0.6) / 0.4) * (1.0 - smooth((aside - 0.25) / 0.5));
+    let close = 1.0 - smooth((to.length() - g.radius() - 0.7) / 0.9);
+    MOST * between.max(close)
 }
 
 impl Enemies {

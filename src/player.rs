@@ -277,6 +277,10 @@ pub struct Player {
     pub wary: bool,
     /// Somebody shoots at her from a distance: here she tucks in by herself.
     pub hunted: bool,
+    /// `Combat` is in charge of her blow for this much longer.
+    pub lease: f32,
+    /// How many are around her, 0..1: the camera makes room.
+    pub crowd: f32,
     /// Seconds that she has been walked against a wall, and until it counts again after leaving one.
     leaning: f32,
     left_cover: f32,
@@ -379,6 +383,8 @@ impl Player {
             animated_steps: false,
             wary: false,
             hunted: false,
+            lease: 0.0,
+            crowd: 0.0,
             leaning: 0.0,
             left_cover: 0.0,
             cover: None,
@@ -492,6 +498,7 @@ impl Player {
             &mut self.invulnerable,
             &mut self.heal_wait,
             &mut self.hurt_t,
+            &mut self.lease,
             &mut self.guided,
             &mut self.interact_buf,
         ] {
@@ -1099,12 +1106,18 @@ impl Player {
         }
     }
     fn melee(&mut self, c: &mut Ctx) {
+        // The swing of a blow stops at an edge.
+        let way = flat(self.vel);
+        if self.grounded && way.length() > 0.4 {
+            let ahead = self.pos + way.normalize() * (RADIUS + way.length() * 2.0 * c.dt) + Vec3::Y * 0.6;
+            if c.ph.ray(ahead, Vec3::NEG_Y, 1.3).is_none() { self.vel = Vec3::ZERO }
+        }
         self.glide(c, 14.0);
         if self.t > 0.12 && self.grounded && self.dodge_buf > 0.0 && self.dodge_wait <= 0.0 {
             return self.start_dodge(c);
         }
         if self.t >= 0.12 && self.grounded && self.try_technique(c) { return }
-        if self.t > 0.55 {
+        if self.t > 0.55 && self.lease <= 0.0 {
             self.set(if self.grounded { MoveState::Ground } else { MoveState::Fall })
         }
     }
@@ -2440,6 +2453,7 @@ impl Player {
             hands,
             feet,
             combo: self.anim.combo,
+            pace: self.anim.pace,
             shimmy: if self.state == MoveState::Lounge { self.seat_side() } else if on_wall { self.anim.shimmy } else { 0.0 },
             lean,
             look_at: if self.state == MoveState::Lounge { None } else { self.look_at(c) },

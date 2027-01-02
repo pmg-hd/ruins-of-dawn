@@ -14,8 +14,11 @@ pub(crate) struct Orders {
     /// Point that the camera turns to.
     pub sight: Option<Vec3>,
     pub fire: bool,
+    /// From the hip, in the middle of a chain.
+    pub close: bool,
     pub guard: bool,
     pub melee: bool,
+    pub kick: bool,
     pub lamp: bool,
     pub grapple: bool,
     pub jump: bool,
@@ -32,6 +35,27 @@ pub(crate) struct Skill {
 }
 impl Skill {
     pub const ALL: Self = Self { hook: true, lamp: true, parry: true };
+}
+
+/// With nothing but fists, feet and the guard: one chain after the other, each at whoever stands closest.
+/// Whoever is sloppy misses every other warning.
+pub(crate) fn brawl(g: &Game, tick: usize, sloppy: bool) -> Option<Orders> {
+    /// S is a shot in the middle of it.
+    const CHAINS: [&str; 10] = ["PPPP", "KKP", "PPSK", "PPPK", "PPK", "KPK", "PKP", "KKK", "PKK", "KPPK"];
+    let p = &g.player;
+    let cost = |k: &&crate::enemies::guardian::Guardian| flat(k.pos - p.pos).length() + if k.down() { 2.5 } else { 0.0 };
+    let foe = g.enemies.guardians.iter().filter(|k| k.hunting() && k.exposed() && (k.pos.y - p.pos.y).abs() < 1.5).filter(|k| flat(k.pos - p.pos).length() < 9.0)
+        .min_by(|a, b| cost(a).total_cmp(&cost(b)))?;
+    let to = flat(foe.pos - p.pos);
+    let mut o = Orders { sight: Some(foe.center()), wish: to.normalize_or_zero(), ..Default::default() };
+    o.guard = g.enemies.incoming(&g.ph).is_some_and(|(_, left)| left < 0.12) && !(sloppy && tick / 90 % 2 == 0);
+    let beat = tick / 13;
+    let press = tick.is_multiple_of(13) && !o.guard && to.length() < 6.0;
+    let all: Vec<u8> = CHAINS.iter().flat_map(|c| c.bytes()).collect();
+    let (key, both) = (all[beat % all.len()], g.combat.finisher());
+    (o.melee, o.kick) = (press && (key == b'P' || both), press && (key == b'K' || both));
+    o.close = press && key == b'S' && !both && g.player.state == crate::types::MoveState::Melee;
+    Some(o)
 }
 
 pub(crate) fn hunt(g: &Game, tick: usize, skill: Skill) -> Option<Orders> {

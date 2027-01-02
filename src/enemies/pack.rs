@@ -31,11 +31,11 @@ const SIDES: [f32; 2] = [1.0, -1.0];
 
 /// Who fights side by side with others and takes a place around her.
 pub fn pack(kind: SpawnKind) -> bool {
-    matches!(kind, SpawnKind::Cub | SpawnKind::Warrior)
+    matches!(kind, SpawnKind::Cub | SpawnKind::Warrior | SpawnKind::Sentinel | SpawnKind::Thug)
 }
 /// Whoever fights hand to hand, and spreads out with the others.
-fn melee(kind: SpawnKind) -> bool {
-    pack(kind) || matches!(kind, SpawnKind::Sentinel | SpawnKind::Thug | SpawnKind::Stalker | SpawnKind::Spider)
+pub(super) fn melee(kind: SpawnKind) -> bool {
+    pack(kind) || matches!(kind, SpawnKind::Stalker | SpawnKind::Spider)
 }
 
 // ---------- Places around her ----------

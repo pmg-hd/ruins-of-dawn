@@ -364,6 +364,17 @@ fn rose(b: &mut Builder) {
     b.trigger_after(Aabb::around(p, vec3(16., 4., 16.)), Action::Say("say.orrery_calm"), Some(GaleVane));
 }
 
+/// More of them for each wave, so that there is a crowd to fight with fists and feet. They come after everybody else in the level: saves
+/// remember the fallen by their place in the list.
+pub(super) fn reinforce(b: &mut Builder) {
+    for (wave, turns) in WAVES.into_iter().zip([[85., 265.], [65., 245.], [110., 310.]]) {
+        for turn in turns {
+            let d = yaw_dir(f32::to_radians(turn));
+            b.spawn(SpawnKind::Sentinel, ROSE + d * 9.6, dir_yaw(-d), wave);
+        }
+    }
+}
+
 /// The great vane. A clamp on a cord and a seized brake hold it: one is shot off, the other torn out with the hook.
 fn vane(b: &mut Builder) {
     let p = ROSE;
