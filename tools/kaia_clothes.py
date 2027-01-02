@@ -57,7 +57,8 @@ class DressForm:
 # Use millimetres in the pattern. The character file stores metres.
 STYLES = ('sport', 'field', 'winter', 'casual', 'dive', 'track', 'rain')
 # Looks with patterns of their own, see docs/Kaia-wardrobe.md.
-SEWN = {'winter': 'kaia_parka', 'rain': 'kaia_storm', 'casual': 'kaia_denim', 'track': 'kaia_track'}
+SEWN = {'winter': 'kaia_parka', 'rain': 'kaia_storm', 'casual': 'kaia_denim', 'track': 'kaia_track',
+        'sport': 'kaia_trail'}
 SIDE = ((-1, 'right'), (1, 'left'))
 TAU = 2 * np.pi
 
