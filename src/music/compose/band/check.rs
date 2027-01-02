@@ -138,7 +138,7 @@ fn force_changes_the_colour() {
             low += pole * (v - low);
             (all + v * v, above + (v - low).powi(2))
         });
-        dbfs((above / all as f32).sqrt())
+        dbfs((above / all).sqrt())
     };
     for inst in [Guitar, Oud, Saz, Lute, Upright, Santur, ElectricPiano, Chalumeau, MuteBrass, LowBrass, SqueezeBox, WoodFlute] {
         let (soft, hard) = (colour(inst, 0.3), colour(inst, 0.95));
@@ -201,7 +201,7 @@ fn fingerprints() {
 // ---------- For the ear ----------
 
 /// What an instrument plays in the gallery: tempo, metre, number of bars and a line in the notation of the score. For drums the keys are strokes.
-pub(crate) fn phrase(inst: Inst) -> Option<(f32, u32, u32, &'static str)> {
+fn phrase(inst: Inst) -> Option<(f32, u32, u32, &'static str)> {
     Some(match inst {
         Guitar => (88.0, 3, 8, "D3+A3+F#4:1 A4:1 B4:1 | G2+G#4:1.5 F#4:.5 E4:1 | E3+B3:1 D4:.5 E4:.5 G#4:1 | A2+A4:3 | B2+F#4:1 D5:1 C#5:1 | G2+B4:1.5 A4:.5 G#4:1 | A2+E4:1 F#4:.5 E4:.5 C#4:1 | D3+A3+D4:3"),
         Oud => (72.0, 4, 6, "D3:1.5 D3:.5 A3:2 | Bb3:.75 A3:.25 G3:.5 F#3:.5 Eb3:1 D3:1 | r:.5 D4:.5 Eb4:.5 F#4:.5 G4:1.5 F#4:.5 | Eb4:.25 F#4:.25 Eb4:.25 D4:.25 C4:.5 Bb3:.5 A3:2 | G3:.5 A3:.5 Bb3:.5 G3:.5 F#3:1 Eb3:1 | D3:.25 D3 D3 D3 D3 D3 D3 D3 D3:2"),
@@ -256,7 +256,7 @@ fn scale(inst: Inst) -> Vec<Written> {
 }
 
 /// Notes with the looseness, the levels and the tone of a recording, at `bpm`.
-pub(crate) fn perform(notes: &[Written], bpm: f32) -> Vec<f32> {
+fn perform(notes: &[Written], bpm: f32) -> Vec<f32> {
     let beat = 60.0 / bpm;
     let mut out = vec![];
     let mut luck = Luck(7);
@@ -297,36 +297,5 @@ fn gallery() {
         wav.extend(bytes.to_le_bytes());
         wav.extend(x.iter().flat_map(|v| ((v * gain * 32_767.0) as i16).to_le_bytes()));
         std::fs::write(format!("{dir}/{:02}_{}.wav", inst as usize, format!("{inst:?}").to_lowercase()), wav).unwrap();
-    }
-}
-// TEMP
-#[test]
-#[ignore]
-fn probe() {
-    let dir = std::env::var("PROBE").unwrap();
-    let only = std::env::var("ONLY").unwrap_or_default();
-    for inst in &Inst::ALL {
-        if !only.is_empty() && !only.split(',').any(|o| o == format!("{inst:?}")) { continue; }
-        let h = inst.habits();
-        let mut keys: Vec<u8> = if h.drum { (h.range.0..=h.range.1).collect() } else { let mut k = vec![h.range.0, h.range.1]; k.extend(h.reference); k };
-        keys.sort(); keys.dedup();
-        for key in keys { for vel in [35, 70, 95] {
-            let x = play(*inst, key, 1.5, vel as f32 / 100.0, 5);
-            std::fs::write(format!("{dir}/{inst:?}_{key}_{vel}.f32"), x.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>()).unwrap();
-        } }
-    }
-}
-// TEMP
-#[test]
-#[ignore]
-fn wolves() {
-    for inst in pitched().filter(|i| std::env::var("ONLY").is_ok_and(|o| o.split(',').any(|o| o == format!("{i:?}")))) {
-        let typical = inst.reference().iter().map(|&k| loudness(play(inst, k, 0.8, 0.7, 5))).sum::<f32>() / inst.reference().len() as f32;
-        let row: Vec<String> = keys(inst, 1).into_iter().map(|k| { let x = play(inst, k, 0.8, 0.7, 5); let o = off_pitch(&x[RATE as usize / 5..RATE as usize * 9 / 10], hz(k as f32) * if inst == TubularBell { 2.0 } else { 1.0 }); format!("{k}:{:+.0}/{:+.0}", loudness(x) - typical, o) }).collect();
-        println!("{inst:?} {}", row.join(" "));
-    }
-    for inst in Inst::ALL {
-        let k = inst.reference()[0];
-        println!("DYN {inst:?} {}", [0.2, 0.35, 0.5, 0.7, 0.95].map(|v| format!("{:.1}", loudness(play(inst, k, 0.8, v, 5)))).join(" "));
     }
 }

@@ -3,7 +3,7 @@
 mod blown;
 mod bowed;
 #[cfg(test)]
-pub(crate) mod check;
+mod check;
 mod drums;
 mod graph;
 mod habits;

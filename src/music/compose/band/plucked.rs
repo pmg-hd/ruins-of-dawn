@@ -304,7 +304,7 @@ impl Note {
         };
         let mouth = move |t: f32| {
             let there = rise(t, 0.16) - back * rise(t - 0.20, 0.35);
-            from * (to / from as f32).powf(there) * (1.0 + 0.06 * drift(seed, t * 5.0))
+            from * (to / from).powf(there) * (1.0 + 0.06 * drift(seed, t * 5.0))
         };
         let level = |t: f32, n: f32, hz: f32| {
             let f1 = mouth(t);

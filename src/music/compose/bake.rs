@@ -370,34 +370,3 @@ fn count_score() {
     }
     println!("{:.0} s at the middle rate, {:.0} note-seconds", total.0, total.1);
 }
-// TEMP
-#[test]
-#[ignore]
-fn bits() {
-    use crate::{music::compose::score::Piece, types::Music};
-    let trims = trims();
-    for inst in Inst::ALL {
-        let Some((bpm, meter, bars, line)) = band::check::phrase(inst) else { continue };
-        let mut piece = Piece::new(Music::Explore, bpm, meter);
-        let layer = piece.layer(Layer::new("x", 0.0));
-        piece.section("x", &vec!["C"; bars as usize].join(" | ")).on(layer).line(inst, 0.72, 0, line);
-        let beat = 60.0 / bpm;
-        let mut take = Take { notes: piece.layers[layer].notes.clone(), beat, secs: (bars * meter) as f32 * beat, rate: Rate::Mid, lead: LEAD };
-        let full = take.record(&trims);
-        let out: Vec<String> = [Rate::Low, Rate::Mid].into_iter().map(|rate| {
-            take.rate = rate;
-            let mut x = resample(&full, rate);
-            trim(&mut x, rate);
-            let loud = loudness_lufs_gated(&[&x], rate.hz());
-            let peak = x.iter().fold(1e-6f32, |m, v| m.max(v.abs()));
-            let gain = 10f32.powf((REFERENCE - loud) / 20.0);
-            let x: Vec<f32> = x.iter().map(|v| v * 0.8 / peak).collect();
-            let bytes = encode(&x, Care { below: inst.purity(), quiet: 10f32.powf(-80.0 / 20.0) / (gain * peak / 0.8), hz: rate.hz() as f32 });
-            let kbit = bytes.len() as f32 * 8.0 / (x.len() as f32 / rate.hz() as f32) / 1000.0;
-            format!("{rate:?} loud {loud:.1} peak {:.1} dB, {kbit:.0} kbit/s", 20.0 * (peak * gain).log10())
-        }).collect();
-        // What a low rate loses.
-        let low = { let (mut a, mut b) = (0.0f32, 0.0f32); let p = 1.0 - (-std::f32::consts::TAU * 5_000.0 / 48_000.0f32).exp(); let (mut all, mut hi) = (0.0f32, 0.0f32); for v in &full { a += p * (v - a); let h = v - a; b += p * (h - b); let h = h - b; all += v * v; hi += h * h; } 10.0 * (hi / all).log10() };
-        println!("{inst:?} trim {:+.1} | {} | above 5k {low:.0} dB", 20.0 * trims[&inst].log10(), out.join(" | "));
-    }
-}
