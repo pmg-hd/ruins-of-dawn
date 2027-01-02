@@ -1,23 +1,28 @@
 //! Plays what the director asks for: decodes the running recordings and mixes them. Everything here runs inside the audio callback.
 use super::{
     Shared,
-    bank::{Bank, Rate},
+    bank::{Rate, Shelf},
     codec::Reader,
-    director::{Director, MAX_LAYERS, Order},
+    director::{Director, MAX_LAYERS, Order, Source},
     dsp::{Doubler, FRAMES, Hall, Limiter, SPAN, Veil, Wide},
+    keeper::Parcel,
 };
 use crate::types::Music;
-use std::sync::{Arc, atomic::Ordering::Relaxed};
+use std::sync::{Arc, atomic::Ordering::Relaxed, mpsc::Receiver};
 
 const MAX_VOICES: usize = 96;
 
 /// A recording that sounds.
 struct Voice {
     reader: Reader,
+    /// Where its recording is, see `Shelf::bank`.
+    bank: usize,
     rate: Rate,
     owner: u32,
     layer: usize,
     cue: bool,
+    /// Its layer loops on its own.
+    free: bool,
     gain: f32,
     /// Level at the end of the last block, to go on from there without steps.
     level: f32,
@@ -37,6 +42,8 @@ type Buses<const N: usize> = [[f32; N]; 4];
 /// The audio side of the score. Give it to the audio thread and call `fill` from there.
 pub struct Player {
     shared: Arc<Shared>,
+    parcels: Receiver<Parcel>,
+    shelf: Shelf,
     director: Director,
     voices: Vec<Voice>,
     up: [Doubler; 6],
@@ -50,9 +57,11 @@ pub struct Player {
 }
 
 impl Player {
-    pub(super) fn new(shared: Arc<Shared>) -> Self {
+    pub(super) fn new(shared: Arc<Shared>, parcels: Receiver<Parcel>) -> Self {
         Self {
             shared,
+            parcels,
+            shelf: Shelf::default(),
             director: Director::new(),
             voices: Vec::with_capacity(MAX_VOICES),
             up: std::array::from_fn(|_| Doubler::new()),
@@ -66,7 +75,7 @@ impl Player {
         }
     }
 
-    /// Overwrites `out` with interleaved stereo at 48 kHz. Never locks, allocates or waits; silent until the score is loaded.
+    /// Overwrites `out` with interleaved stereo at 48 kHz. Never locks, allocates, frees or waits; silent until the score is loaded.
     pub fn fill(&mut self, out: &mut [f32]) {
         let mut at = 0;
         while at < out.len() {
@@ -91,29 +100,40 @@ impl Player {
     pub fn director(&self) -> &Director {
         &self.director
     }
+    #[cfg(test)]
+    pub fn shelf(&self) -> &Shelf {
+        &self.shelf
+    }
 
     fn render(&mut self) {
-        let shared = self.shared.clone();
-        let Some(bank) = shared.bank.get() else {
-            self.block.fill(0.0);
-            return;
-        };
-        let voices = &mut self.voices;
-        self.director.step(bank, &shared.mood(), shared.take_stings(), |order| match order {
-            Order::Cut { owner } => voices.iter_mut().filter(|v| v.owner == owner && v.cut.is_none()).for_each(|v| v.cut = Some(1.0)),
-            Order::Play { owner, layer, cell, gain, after, from_cue, piece } => {
+        while let Ok((theme, bank)) = self.parcels.try_recv() {
+            self.shelf.put(theme, bank, self.shared.mood().theme);
+        }
+        let mood = self.shared.mood();
+        let (voices, shelf) = (&mut self.voices, &self.shelf);
+        self.director.step(shelf, &mood, self.shared.take_stings(), |order| match order {
+            Order::Cut { owner } => {
+                voices.iter_mut().filter(|v| v.owner == owner && !v.free && v.cut.is_none()).for_each(|v| v.cut = Some(1.0))
+            }
+            Order::Play { owner, source, layer, cell, gain, after } => {
                 if voices.len() == MAX_VOICES {
                     return;
                 }
-                let written = &from_cue.map_or(&bank.index.pieces[piece].layers, |c| &bank.index.cues[c].layers)[layer];
-                let cell = &bank.index.cells[cell as usize];
+                let (bank, layers) = match source {
+                    Source::Piece(spot) => (spot.bank, &shelf.piece(spot).layers),
+                    Source::Cue(spot) => (spot.bank, &shelf.cue(spot).layers),
+                };
+                let written = &layers[layer];
+                let cell = &shelf.bank(bank).index.cells[cell as usize];
                 let angle = (written.pan + 1.0) * std::f32::consts::FRAC_PI_4;
                 voices.push(Voice {
                     reader: Reader::new(cell),
+                    bank,
                     rate: cell.rate,
                     owner,
                     layer,
-                    cue: from_cue.is_some(),
+                    cue: matches!(source, Source::Cue(_)),
+                    free: written.cycle > 0,
                     gain: gain * cell.gain,
                     level: -1.0,
                     cut: None,
@@ -126,10 +146,12 @@ impl Player {
                 });
             }
         });
-        self.mix(bank);
+        self.mix();
+        let (voices, director) = (&self.voices, &self.director);
+        self.shelf.tidy(mood.theme, |bank| director.uses(bank) || voices.iter().any(|v| v.bank == bank));
     }
 
-    fn mix(&mut self, bank: &Bank) {
+    fn mix(&mut self) {
         let mut low: Buses<{ SPAN / 2 }> = [[0.0; SPAN / 2]; 4];
         let mut mid: Buses<SPAN> = [[0.0; SPAN]; 4];
         let mut high: Buses<FRAMES> = [[0.0; FRAMES]; 4];
@@ -137,8 +159,8 @@ impl Player {
         let mut decks = [(0u32, [0.0f32; MAX_LAYERS]); 8];
         for (d, slot) in self.director.decks.iter().zip(&mut decks) {
             slot.0 = d.id;
-            for (l, level) in bank.index.pieces[d.piece].layers.iter().zip(&mut slot.1) {
-                *level = self.director.level(l) * d.level * self.director.duck;
+            for (l, level) in self.shelf.piece(d.spot).layers.iter().zip(&mut slot.1) {
+                *level = self.director.mix(d, l) * self.director.duck;
             }
         }
         for v in &mut self.voices {
@@ -157,10 +179,11 @@ impl Player {
             let to = base * v.gain * v.cut.unwrap_or(1.0);
             let from = if v.level < 0.0 { to } else { v.level };
             v.level = to;
+            let blob = &self.shelf.bank(v.bank).blob;
             match v.rate {
-                Rate::Low => v.play(&bank.blob, from, to, &mut low),
-                Rate::Mid => v.play(&bank.blob, from, to, &mut mid),
-                Rate::High => v.play(&bank.blob, from, to, &mut high),
+                Rate::Low => v.play(blob, from, to, &mut low),
+                Rate::Mid => v.play(blob, from, to, &mut mid),
+                Rate::High => v.play(blob, from, to, &mut high),
             }
         }
         self.voices.retain(|v| !v.reader.done() && v.gain > 0.0 && v.cut.is_none_or(|c| c > 0.001));
@@ -174,7 +197,7 @@ impl Player {
             *h += (pair[0] + pair[1]) * 0.5;
         }
         self.wide.add(wide, left, right);
-        let temple = self.director.decks.last().is_some_and(|d| d.music == Music::Temple);
+        let temple = self.director.decks.last().is_some_and(|d| d.music() == Music::Temple);
         self.hall_secs += (if temple { 3.4 } else { 2.0 } - self.hall_secs) * 0.003;
         self.hall.set_secs(self.hall_secs);
         self.hall.add(hall, left, right);

@@ -1,4 +1,4 @@
-//! Short answers to events and the bridges between pieces. Each is written around D and transposed to the other homes.
+//! Short answers to events and the bridges between pieces. Each is written around D and transposed to the homes where it is needed.
 use super::{
     band::Inst::*,
     score::{Layer, Piece},
@@ -30,60 +30,92 @@ impl Draft {
     }
 }
 
-pub fn all() -> Vec<Draft> {
-    let mut out = vec![];
-    for home in [Home::G, Home::Dm, Home::D, Home::Cm] {
-        let shift = match home {
-            Home::G => 5,
-            Home::Cm => -2,
-            _ => 0,
-        };
-        let minor = matches!(home, Home::Dm | Home::Cm);
-        let mut add = |moment, grid, duck, alone, mut score: Piece| {
-            // Open fifths and fourths on D fit G major as they are.
-            let open = matches!(moment, Moment::Gem(_) | Moment::Sting(Sting::Checkpoint | Sting::EnemyDown));
-            score.transpose(if open && home == Home::G { 0 } else { shift });
-            // The player starts everything at once: one recording per layer.
-            let bars = score.bars;
-            score.layers.iter_mut().for_each(|l| l.cell = bars);
-            out.push(Draft { moment, home, grid, duck, alone, score: score.finish() });
-        };
-        for step in 0..4 {
-            add(Moment::Gem(step), 0.0, 0.0, 0.0, gem(step as usize));
-        }
-        if home == Home::D {
-            // Nothing happens to Kaia on the title screen; only the relic leads to the ending.
-            add(Moment::Sting(Sting::Relic), 0.0, -60.0, 9.0, relic());
-            continue;
-        }
-        add(Moment::Sting(Sting::EnemyDown), 0.5, -1.5, 0.0, enemy_down());
-        add(Moment::Sting(Sting::Checkpoint), 0.5, -4.0, 0.0, checkpoint());
-        add(Moment::Sting(Sting::NarrowEscape), 0.25, -5.0, 0.0, narrow_escape(minor));
-        if minor {
-            add(Moment::Sting(Sting::Death), 0.0, -60.0, 5.5, death());
-        }
-        if home != Home::Cm {
-            add(Moment::Sting(Sting::Secret), 0.5, -6.0, 0.0, secret(minor));
-            add(Moment::Sting(Sting::PuzzleSolved), 1.0, -8.0, 0.0, puzzle(minor));
-        }
-        if minor {
-            add(Moment::Sting(Sting::FightWon), 1.0, -60.0, 0.0, fight_won());
-            add(Moment::Release, 1.0, -60.0, 0.0, release());
-        }
-        match home {
-            Home::Dm => add(Moment::Pickup(Music::Combat), 0.0, -7.0, 0.0, to_combat()),
-            Home::Cm => {
-                add(Moment::Sting(Sting::BossPhase), 1.0, -5.0, 0.0, boss_phase());
-                add(Moment::Pickup(Music::Boss), 0.0, -9.0, 0.0, to_boss());
-            }
-            _ => {}
+const D_MAJOR: Home = Home { tonic: 2, minor: false };
+const D_MINOR: Home = Home { tonic: 2, minor: true };
+
+/// What every level uses: the answers in the key of the title, and what sounds alone.
+pub fn shared(pieces: &[Piece]) -> Vec<Draft> {
+    let mut out = Book(vec![]);
+    out.gems(D_MAJOR);
+    // Nothing happens to Kaia on the title screen; only the relic leads to the ending.
+    out.add(D_MAJOR, Moment::Sting(Sting::Relic), 0.0, -60.0, 9.0, relic());
+    out.add(D_MINOR, Moment::Sting(Sting::Death), 0.0, -60.0, 5.5, death());
+    out.add(D_MINOR, Moment::Sting(Sting::FightWon), 1.0, -60.0, 0.0, fight_won());
+    out.guardian(pieces);
+    for p in pieces.iter().filter(|p| p.music == Music::Boss) {
+        out.add(p.home, Moment::Sting(Sting::Death), 0.0, -60.0, 5.5, death());
+    }
+    out.0
+}
+
+/// The answers in the keys of a level, and the bridges that lead into its own pieces.
+pub fn of_level(pieces: &[Piece]) -> Vec<Draft> {
+    let mut out = Book(vec![]);
+    let places = || pieces.iter().filter(|p| p.music != Music::Boss);
+    for (i, home) in places().map(|p| p.home).enumerate() {
+        if !places().take(i).any(|p| p.home == home) {
+            out.gems(home);
+            out.reactions(home);
+            out.add(home, Moment::Sting(Sting::Secret), 0.5, -6.0, 0.0, secret(home.minor));
+            out.add(home, Moment::Sting(Sting::PuzzleSolved), 1.0, -8.0, 0.0, puzzle(home.minor));
         }
     }
-    out
+    for p in pieces.iter().filter(|p| p.music == Music::Combat) {
+        out.add(p.home, Moment::Pickup(Music::Combat), 0.0, -7.0, 0.0, to_combat(p));
+    }
+    out.guardian(pieces);
+    out.0
+}
+
+struct Book(Vec<Draft>);
+impl Book {
+    fn add(&mut self, home: Home, moment: Moment, grid: f32, duck: f32, alone: f32, mut score: Piece) {
+        // The shortest way from D, and for open fifths and fourths also the one that makes their D the fifth of a major key.
+        let near = |shift: i32| (shift + 5).rem_euclid(12) - 5;
+        let mut shift = near(home.tonic as i32 - 2);
+        let open = matches!(moment, Moment::Gem(_) | Moment::Sting(Sting::Checkpoint | Sting::EnemyDown));
+        if open && !home.minor && near(shift - 5).abs() < shift.abs() {
+            shift = near(shift - 5);
+        }
+        score.transpose(shift);
+        // The player starts everything at once: one recording per layer.
+        let bars = score.bars;
+        score.layers.iter_mut().for_each(|l| l.cell = bars);
+        self.0.push(Draft { moment, home, grid, duck, alone, score: score.finish() });
+    }
+    fn gems(&mut self, home: Home) {
+        for step in 0..4 {
+            self.add(home, Moment::Gem(step), 0.0, 0.0, 0.0, gem(step as usize));
+        }
+    }
+    /// What can happen anywhere, also in front of a guardian.
+    fn reactions(&mut self, home: Home) {
+        self.add(home, Moment::Sting(Sting::EnemyDown), 0.5, -1.5, 0.0, enemy_down());
+        self.add(home, Moment::Sting(Sting::Checkpoint), 0.5, -4.0, 0.0, checkpoint());
+        self.add(home, Moment::Sting(Sting::NarrowEscape), 0.25, -5.0, 0.0, narrow_escape(home.minor));
+    }
+    /// The way into the music of a guardian, through it and out again.
+    fn guardian(&mut self, pieces: &[Piece]) {
+        for p in pieces.iter().filter(|p| p.music == Music::Boss) {
+            if !self.0.iter().any(|c| c.home == p.home && matches!(c.moment, Moment::Gem(_))) {
+                self.gems(p.home);
+                self.reactions(p.home);
+            }
+            self.add(p.home, Moment::Sting(Sting::FightWon), 1.0, -60.0, 0.0, fight_won());
+            self.add(p.home, Moment::Release, 1.0, -60.0, 0.0, release());
+            self.add(p.home, Moment::Sting(Sting::BossPhase), 1.0, -5.0, 0.0, boss_phase());
+            self.add(p.home, Moment::Pickup(Music::Boss), 0.0, -9.0, 0.0, to_boss(p));
+        }
+    }
+}
+
+/// Tempo at which `beats` of a bridge last about `secs` and end on a beat of the piece that follows.
+fn into(next: &Piece, beats: u32, secs: f32) -> f32 {
+    next.bpm * beats as f32 / (secs / next.beat_secs()).round().max(1.0)
 }
 
 fn sketch(bpm: f32, chords: &str) -> Piece {
-    let mut s = Piece::new(Music::None, bpm, 4);
+    let mut s = Piece::new(Music::None, bpm, 4, "D");
     s.section("cue", chords);
     s
 }
@@ -220,19 +252,19 @@ fn boss_phase() -> Piece {
 }
 
 /// Two beats of the coming tempo, ending on its downbeat.
-fn to_combat() -> Piece {
-    let mut s = Piece::new(Music::None, 150.0, 2);
+fn to_combat(next: &Piece) -> Piece {
+    let mut s = Piece::new(Music::None, into(next, 2, 0.8), 2, "D");
     s.section("cue", "A7");
     let rush = s.layer(Layer::new("rush", 3.0).hall(0.3));
-    let run = "A3:.25 Bb3 C#4 D4 E4 F4 G4 A4";
+    let run = if next.home.minor { "A3:.25 Bb3 C#4 D4 E4 F4 G4 A4" } else { "A3:.25 B3 C#4 D4 E4 F#4 G4 A4" };
     s.on(rush).line(Spiccato, 0.80, 0, run).octave(1).line(Spiccato, 0.60, 0, run).octave(0).line(Horn, 0.80, 0, "A3+E4:2");
     s.on(rush).drum(MidDrum, 0.80, 0.25, "o.oxoxxX").drum(Taiko, 0.85, 0.5, "..xX");
     s
 }
 
 /// The last bar before the giant moves: a roll on the dominant.
-fn to_boss() -> Piece {
-    let mut s = sketch(126.0, "A7b9");
+fn to_boss(next: &Piece) -> Piece {
+    let mut s = sketch(into(next, 4, 1.9), "A7b9");
     let roll = s.layer(Layer::new("roll", 3.0).hall(0.45));
     s.on(roll).line(Timpani, 0.70, 0, "A1:.25 A1 A1 A1 A1 A1 A1 A1 A1 A1 A1 A1 A1 A1 A1 A1").line(Brass, 0.80, 0, "A2+E3+Bb3:4");
     s.on(roll).drum(Taiko, 0.90, 1.0 / 3.0, "......x..xxX").line(Tremolo, 0.66, 0, "C#5+G5+Bb5:4");
