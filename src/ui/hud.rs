@@ -139,6 +139,51 @@ impl Counter {
     }
 }
 
+/// The hook in a fight: a picture of it that fills up again like a clock, and glints once when it is ready.
+#[derive(Default)]
+struct Recharge {
+    level: f32,
+    shown: f32,
+    /// Seconds since it was full again.
+    ready: f32,
+}
+impl Recharge {
+    const GLINT: f32 = 0.55;
+    /// It stays this long after that, even if there is nobody to throw it at.
+    const LINGER: f32 = 1.4;
+    fn update(&mut self, level: Option<f32>, dt: f32) {
+        self.ready += dt;
+        let full = level.is_none_or(|k| k >= 1.0);
+        if full && self.level < 1.0 && self.shown > 0.1 {
+            self.ready = 0.0;
+        }
+        self.level = level.unwrap_or(1.0);
+        approach(&mut self.shown, f32::from(level.is_some() || self.ready < Self::LINGER), 9.0, dt);
+    }
+    fn draw(&self, p: &mut Painter, c: Vec2) {
+        if self.shown < 0.02 {
+            return;
+        }
+        const R: f32 = 19.0;
+        let full = self.level >= 1.0;
+        let glint = if full { 1.0 - ramp(self.ready, 0.0, Self::GLINT) } else { 0.0 };
+        p.with_alpha(self.shown, |p| {
+            p.glow(c, Vec2::splat(R * 1.9), theme::ABYSS.with_w(0.6));
+            p.disc(c, R, theme::NIGHT.with_w(0.82));
+            p.ring(c, R, 3.4, theme::MIST.with_w(0.28));
+            let start = -PI * 0.5;
+            p.arc(c, R, start, start + TAU * self.level.clamp(0.0, 1.0), 3.4, |_| if full { theme::GOLD_BRIGHT } else { theme::AETHER });
+            let color = if full { theme::GOLD_BRIGHT } else { theme::MIST };
+            p.with_alpha(if full { 1.0 } else { 0.6 }, |p| icons::pictogram(p, c, R * 0.72, Action::Grapple, color));
+            if glint > 0.0 {
+                p.glow(c, Vec2::splat(R * (1.4 + 1.6 * (1.0 - glint))), theme::GOLD_BRIGHT.with_w(0.8 * glint));
+                p.ring(c, R + 15.0 * (1.0 - glint), 2.2 * glint, theme::IVORY.with_w(glint));
+                p.star(c + vec2(0.66, -0.66) * R, 11.0 * (PI * glint).sin(), 0.6 * glint, theme::IVORY);
+            }
+        });
+    }
+}
+
 /// Eased copies of the values in `Hud`.
 #[derive(Default)]
 pub struct HudState {
@@ -169,6 +214,7 @@ pub struct HudState {
     boss_phase: u8,
     boss_phase_age: f32,
     plates: Plates,
+    hook: Recharge,
 }
 
 impl HudState {
@@ -209,6 +255,7 @@ impl HudState {
         }
         self.update_boss(dt, h);
         self.plates.update(h.armour, dt);
+        self.hook.update(h.hook, dt);
     }
     fn update_boss(&mut self, dt: f32, h: &Hud) {
         let (name, hp, phase) = h
@@ -279,6 +326,7 @@ impl HudState {
             boss_lag: boss_hp,
             boss_phase: phase,
             boss_phase_age: 10.0,
+            hook: Recharge { level: h.hook.unwrap_or_default(), shown: shown(h.hook.is_some()), ready: Recharge::GLINT },
             ..Self::starting(h)
         }
     }
@@ -296,6 +344,12 @@ impl HudState {
         self.draw_vitals(p, vec2(left + 58.0, 64.0), h);
         self.draw_agility(p, vec2(left + 122.0, 108.0), h, icons);
         self.draw_objective(p, vec2(left + 18.0, 138.0), icons);
+        if let Some(at) = h.prey {
+            draw_grapple_mark(p, at / p.scale(), 0.72, icons, self.time);
+        }
+        if icons.device != Device::Touch {
+            self.hook.draw(p, vec2(left + 40.0, 234.0));
+        }
         self.draw_reticle(p, h);
         self.draw_boss(p);
         self.draw_prompt(p, icons, layout);
@@ -863,7 +917,7 @@ pub fn prompt_action(key: &str) -> Action {
         Some(Icon::Do(a)) => Some(a),
         _ if matches!(name, "climb" | "launch" | "leap" | "release_rope") => Some(Action::Jump),
         _ if name == "lower" => Some(Action::Slide),
-        _ if matches!(name, "prompt_yank" | "prompt_collar" | "prompt_buckler" | "hook") => Some(Action::Grapple),
+        _ if matches!(name, "prompt_yank" | "prompt_collar" | "prompt_buckler" | "prompt_pull" | "hook") => Some(Action::Grapple),
         _ => None,
     };
     let in_text = t(key)
@@ -947,21 +1001,21 @@ fn draw_crosshair(p: &mut Painter, c: Vec2, spread: f32) {
     }
 }
 
-/// Ring over the point the grapple would catch now.
-pub fn draw_grapple_mark(p: &mut Painter, c: Vec2, icons: &IconSet, time: f32) {
+/// Ring over the point the grapple would catch now. In a fight it is a small one.
+pub fn draw_grapple_mark(p: &mut Painter, c: Vec2, size: f32, icons: &IconSet, time: f32) {
     let beat = 0.5 + 0.5 * (time * 4.0).sin();
-    let r = 21.0 + 2.5 * beat;
+    let r = (21.0 + 2.5 * beat) * size;
     p.glow(c, Vec2::splat(r * 2.2), theme::AETHER.with_w(0.35));
     p.ring(c, r, 5.0, theme::ABYSS.with_w(0.4));
     p.ring(c, r, 2.2, theme::AETHER);
     for i in 0..4 {
         p.diamond(
-            c + Vec2::from_angle(i as f32 * PI * 0.5) * (r + 6.0),
-            3.6,
+            c + Vec2::from_angle(i as f32 * PI * 0.5) * (r + 6.0 * size),
+            3.6 * size,
             theme::GOLD_BRIGHT,
         );
     }
-    let (icon, h) = (Icon::Do(Action::Grapple), 27.0);
+    let (icon, h) = (Icon::Do(Action::Grapple), 27.0 * size);
     let w = icons.width(p.fonts, icon, h);
     icons.draw(p, icon, c - vec2(w * 0.5, 0.0), h);
 }
@@ -985,7 +1039,7 @@ mod tests {
     #[test]
     fn prompts_pick_their_control() {
         assert_eq!(prompt_action("prompt.grapple"), Action::Grapple);
-        for key in ["prompt.hook", "combat.prompt_yank", "combat.prompt_collar", "combat.prompt_buckler"] {
+        for key in ["prompt.hook", "combat.prompt_yank", "combat.prompt_collar", "combat.prompt_buckler", "combat.prompt_pull"] {
             assert_eq!(prompt_action(key), Action::Grapple, "{key}");
         }
         assert_eq!(prompt_action("prompt.climb.jump"), Action::Jump);

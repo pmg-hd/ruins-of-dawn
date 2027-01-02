@@ -1,6 +1,6 @@
 //! Tearing off with the hook: it flies, bites, the rope goes taut, and she heaves with her whole body until the metal gives way.
 //! One press is enough. Who holds the button or presses again at every pull is through sooner.
-use super::{Combat, FOE_VIEW, RIP_RANGE, smooth};
+use super::{Combat, FOE_VIEW, RIP_RANGE, pull::Line, smooth};
 use crate::{
     enemies::{
         Enemies,
@@ -69,7 +69,7 @@ impl Rip {
         (self.part, self.s, self.again) = (part, 0.0, false);
     }
     /// 0..1: how hard the rope is pulled.
-    pub fn strain(&self) -> f32 {
+    fn strain(&self) -> f32 {
         match self.part {
             Part::Brace => 0.25 * smooth(self.s / BRACE),
             Part::Heave => {
@@ -89,26 +89,16 @@ impl Rip {
     fn holds(&self) -> bool {
         matches!(self.part, Part::Brace | Part::Heave)
     }
-    /// How far the hook is out, 0 at the launcher and 1 at its goal, and how much the rope hangs through.
-    pub fn rope(&self) -> (f32, f32) {
-        match self.part {
+    pub fn line(&self) -> Line {
+        let (out, slack) = match self.part {
             Part::Throw => ((self.s / FLIGHT).min(1.0), 0.25),
             Part::Brace => (1.0, 0.25 * (1.0 - smooth(self.s / BRACE))),
             Part::Heave => (1.0, 0.03 * (1.0 - self.strain())),
             // It whips back with the plate for a moment before she reels it in.
             Part::Release => (1.0 - smooth((self.s - 0.10) / RETURN), 0.5),
             Part::Return => (1.0 - smooth(self.s / RETURN), 0.35),
-        }
-    }
-    pub fn at(&self) -> Vec3 {
-        self.at
-    }
-    pub fn age(&self) -> f32 {
-        self.t
-    }
-    /// The rope runs through both hands.
-    pub fn in_hands(&self) -> bool {
-        self.braced && self.part != Part::Return
+        };
+        Line { at: self.at, age: self.t, out, slack, strain: self.strain(), in_hands: self.braced && self.part != Part::Return }
     }
     /// What she looks at while her hands are still free to point there.
     pub fn aim(&self) -> Option<Vec3> {
@@ -138,7 +128,7 @@ impl Combat {
             a.distance(p.pos) < RIP_RANGE && (held || view.dot((*a - cam.eye).normalize_or(view)) > FOE_VIEW)
         });
         let anchor = foe.or(self.hook);
-        let free = self.rip.is_none_or(|r| !r.busy());
+        let free = self.rip.is_none_or(|r| !r.busy()) && !self.grab.busy();
         self.prompt = anchor.filter(|_| free).map(|_| if foe.is_some() { e.yank_prompt() } else { "prompt.hook" });
         if free && let Some(at) = anchor.filter(|_| i.grapple.pressed && p.rope.is_none() && !matches!(p.state, MoveState::Hurt)) {
             let of = if foe.is_some() { e.pulls() } else { 1 };
@@ -238,7 +228,7 @@ impl Combat {
     }
 
     /// Feet apart, both hands on the rope. Only on the ground, and not in the middle of something else.
-    fn take_stand(&self, p: &mut Player, ph: &Physics, combo: u8) -> bool {
+    pub(super) fn take_stand(&self, p: &mut Player, ph: &Physics, combo: u8) -> bool {
         let ready = matches!(p.state, MoveState::Ground | MoveState::Land | MoveState::Guard | MoveState::Cover | MoveState::Melee | MoveState::Haul) && p.on_ground() && p.hands_free();
         if !ready || p.crouching && !ph.capsule_free(p.pos, crate::player::RADIUS * 0.9, crate::player::HEIGHT) {
             return false;

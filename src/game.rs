@@ -486,7 +486,9 @@ impl Game {
             layout: Layout { full: self.ui.settings().touch == TouchLayout::Full, size: self.ui.settings().touch_size },
             state: p.state,
             prompt: c.prompt.or(p.prompt),
-            grapple: p.grapple_at.is_some() && p.can_throw() || p.state == MoveState::Haul,
+            grapple: p.grapple_at.is_some() && p.can_throw() || p.state == MoveState::Haul && !c.reeling(),
+            prey: c.prey().is_some(),
+            recharging: c.hook_recharge().is_some(),
             burst: c.can_burst(p.state),
             finish: c.finisher(),
             hide,
@@ -815,7 +817,8 @@ impl Game {
                 mark(crown + Vec3::Y * 0.54).filter(seen).or_else(|| mark(beside())).map(|at| (at, left))
             })
         } else { None };
-        let hud = Hud { cutaway: self.world.cutaway(), can_release: self.player.can_release(), depth: self.player.depth(&self.world), air: (self.world.chapter() != Chapter::Home && self.player.state == MoveState::Swim).then_some(self.player.air), stamina, strain: self.player.comfort.chill - self.player.comfort.swelter, damp: self.player.comfort.load(), slide_recharge: a.slide_recharge(), incoming, chain: self.combat.chain, chain_time: self.combat.chain_time, counter: self.combat.counter, earned: self.combat.earned(),
+        let hook = self.combat.hook_recharge().or(self.combat.prey().map(|_| 1.0)).filter(|_| self.enemies.in_combat());
+        let hud = Hud { cutaway: self.world.cutaway(), can_release: self.player.can_release(), depth: self.player.depth(&self.world), air: (self.world.chapter() != Chapter::Home && self.player.state == MoveState::Swim).then_some(self.player.air), stamina, strain: self.player.comfort.chill - self.player.comfort.swelter, damp: self.player.comfort.load(), slide_recharge: a.slide_recharge(), hook, prey: self.combat.prey().and_then(mark), incoming, chain: self.combat.chain, chain_time: self.combat.chain_time, counter: self.combat.counter, earned: self.combat.earned(),
             hp: self.player.hp, medkits: self.player.medkits, arms: self.player.arms, gems: self.player.gems, secrets: self.player.secrets, secrets_total: self.world.secrets(), focus: self.combat.focus,
             heat: self.combat.gauge(&self.player), prompt: self.combat.prompt.or(self.player.prompt), objective: self.world.objective, boss: self.enemies.boss(), armour: self.enemies.armour(), lock, cover: self.world.cover(),
             fight: self.enemies.in_combat(), reticle: self.combat.aim.is_some() && self.player.state != MoveState::Melee };

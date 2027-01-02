@@ -277,37 +277,85 @@ fn crowd(count: usize) -> Level {
     arena(&cast, 0)
 }
 
-/// Nobody shoots: eight of them, and only what her arms and legs can do. Returns the seconds it took if she won, her lowest health, the
-/// longest chain and what she did.
-fn brawl(sloppy: bool) -> (Option<f32>, f32, u16, std::collections::BTreeSet<String>) {
-    let mut ring = Ring::new(crowd(8), (64, 64), Quality::Lowest);
-    let (mut least, mut most, mut seen) = (1.0f32, 0, std::collections::BTreeSet::new());
-    let mut won = None;
-    for n in 0..(90.0 / STEP) as usize {
-        let o = hunter::brawl(&ring.g, n, sloppy).unwrap_or_else(|| hunter::Orders { wish: if ring.g.player.pos.z < -8.0 { Vec3::Z } else { Vec3::ZERO }, ..Default::default() });
+/// How a fight with nothing but arms, legs and perhaps the hook went.
+#[derive(Debug, Default)]
+struct Bout {
+    /// Seconds it took, if she won.
+    won: Option<f32>,
+    /// Her lowest health, and how often she was hurt.
+    least: f32,
+    hurt: u32,
+    /// The longest chain, and all the hits together.
+    chain: u16,
+    hits: u32,
+    pulls: u32,
+    /// What she did.
+    moves: std::collections::BTreeSet<String>,
+}
+fn brawl(level: Level, from: usize, sloppy: bool, hook: bool) -> Bout {
+    let mut ring = Ring::new(level, (64, 64), Quality::Lowest);
+    let mut b = Bout { least: 1.0, ..Default::default() };
+    for n in 0..(120.0 / STEP) as usize {
+        let (hp, chain, rope) = (ring.g.player.hp, ring.g.combat.chain, ring.g.combat.reeling());
+        let o = hunter::brawl(&ring.g, from + n, sloppy, hook).unwrap_or_else(|| {
+            // Nobody is close: to the middle, where they come to her.
+            let back = -ring.g.player.pos.with_y(0.0);
+            hunter::Orders { wish: if back.length() > 6.0 { back.normalize() } else { Vec3::ZERO }, ..Default::default() }
+        });
         ring.play(o);
         let g = &ring.g;
-        (least, most) = (least.min(g.player.hp), most.max(g.combat.chain));
-        if g.player.state == MoveState::Melee { seen.insert(format!("{:?}", crate::combat::Move::of(g.player.anim.combo))); }
+        (b.least, b.chain) = (b.least.min(g.player.hp), b.chain.max(g.combat.chain));
+        b.hurt += u32::from(g.player.hp < hp - 0.001);
+        b.hits += u32::from(g.combat.chain.saturating_sub(chain));
+        b.pulls += u32::from(g.combat.reeling() && !rope);
+        if g.player.state == MoveState::Melee { b.moves.insert(format!("{:?}", crate::combat::Move::of(g.player.anim.combo))); }
         if g.player.hp <= 0.0 { break }
-        if g.world.achieved(WON) { won = Some(n as f32 * STEP); break }
+        if g.world.achieved(WON) { b.won = Some(n as f32 * STEP); break }
     }
-    println!("sloppy {sloppy}: {won:?} s, least hp {least:.2}, longest chain {most}, {} moves: {seen:?}, {:?}", seen.len(), ring.g.stats);
-    (won, least, most, seen)
+    println!("sloppy {sloppy}, hook {hook}: {b:?}, {:?}", ring.g.stats);
+    b
 }
 
 #[test]
 fn eight_are_beaten_with_fists_and_feet() {
-    let (won, _, most, seen) = brawl(false);
-    assert!(won.is_some_and(|t| t > 18.0), "a crowd that falls in {won:?} s is no crowd");
-    assert!(most >= 15 && seen.len() >= 14, "{most} {seen:?}");
+    for hook in [false, true] {
+        let b = brawl(crowd(8), 0, false, hook);
+        assert!(b.won.is_some_and(|t| t > 18.0), "a crowd that falls in {:?} s is no crowd", b.won);
+        assert!(b.chain >= 15 && b.moves.len() >= 14, "{b:?}");
+        assert_eq!(b.pulls > 0, hook);
+    }
 }
 
 /// Missing every other warning costs her blood, but she need not be perfect.
 #[test]
 fn a_crowd_forgives_some_mistakes() {
-    let (won, least, ..) = brawl(true);
-    assert!(won.is_some() && (0.05..0.95).contains(&least), "{won:?} {least}");
+    for hook in [false, true] {
+        let b = brawl(crowd(8), 0, true, hook);
+        assert!(b.won.is_some() && (0.05..0.95).contains(&b.least), "{b:?}");
+    }
+}
+
+/// Ten of them, three with guns or bows who keep away from her fists.
+fn company() -> Level {
+    use SpawnKind::{Archer, Gunner, Sentinel, Thug};
+    let cast: Vec<_> = (0..10).map(|k| ([Sentinel, Thug, Archer, Sentinel, Sentinel, Gunner, Sentinel, Thug, Archer, Sentinel][k], yaw_dir(k as f32 / 10.0 * TAU) * if k % 3 == 2 { 11.0 } else { 6.5 })).collect();
+    arena(&cast, 0)
+}
+
+/// The hook is there to play with, not to be done sooner: on the average of a few fights it changes neither their length nor the work much.
+#[test]
+fn the_hook_makes_the_fight_richer_and_not_shorter() {
+    let sum = |hook: bool| {
+        [(0, false), (1, false), (0, true), (1, true)].iter().enumerate().fold((0.0, 0, 0), |(t, hits, pulls), (k, &(who, sloppy))| {
+            let b = brawl(if who == 0 { crowd(10) } else { company() }, k * 37, sloppy, hook);
+            (t + b.won.unwrap_or(120.0), hits + b.hits, pulls + b.pulls)
+        })
+    };
+    let (without, with) = (sum(false), sum(true));
+    println!("seconds, hits and pulls of four fights without {without:?} and with {with:?}");
+    let (time, hits) = (with.0 / without.0, with.1 as f32 / without.1 as f32);
+    assert!((0.85..1.15).contains(&time) && (0.85..1.15).contains(&hits), "{time} {hits}");
+    assert!(without.2 == 0 && with.2 >= 8, "{with:?}");
 }
 
 /// Pictures of a whole fight: `RING=folder cargo test --lib game::ring::film -- --ignored`. `RING_EVERY` is the time between two.
@@ -326,12 +374,13 @@ fn film() {
         Ok("yard") => yard(),
         Ok("crowd") => crowd(8),
         Ok("one") => crowd(1),
+        Ok("company") => company(),
         Ok("rose") => crate::world::level::build(Chapter::Orrery),
         _ => jaguar(),
     };
     let crowd = std::env::var("RING_CAST").as_deref() == Ok("yard");
     let rose = level.chapter == Chapter::Orrery;
-    let fists = rose || matches!(std::env::var("RING_CAST").as_deref(), Ok("crowd" | "one"));
+    let fists = rose || matches!(std::env::var("RING_CAST").as_deref(), Ok("crowd" | "one" | "company"));
     let skill = Skill { hook: std::env::var_os("PILLARS").is_none(), ..Skill::ALL };
     let mut ring = Ring::new(level, (1280, 720), if low { Quality::Lowest } else { Quality::High });
     if rose { ring.g.player.respawn(vec3(99.0, 62.6, 160.0), -FRAC_PI_2) }
@@ -366,7 +415,7 @@ fn film() {
         for k in 0..(most / STEP) as usize {
             let back = (middle - ring.g.player.pos).with_y(0.0);
             let wish = if back.length() > 8.0 { back.normalize() } else { Vec3::ZERO };
-            let o = hunter::brawl(&ring.g, k, std::env::var_os("RING_SLOPPY").is_some()).unwrap_or_else(|| hunter::Orders { wish, ..Default::default() });
+            let o = hunter::brawl(&ring.g, k, std::env::var_os("RING_SLOPPY").is_some(), skill.hook).unwrap_or_else(|| hunter::Orders { wish, ..Default::default() });
             ring.play(o);
             each(&mut ring);
             if ring.g.player.hp <= 0.0 || ring.g.world.achieved(WON) {

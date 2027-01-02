@@ -19,6 +19,7 @@ use std::f32::consts::{FRAC_PI_2, TAU};
 
 mod blows;
 mod moves;
+mod pull;
 pub mod rip;
 pub use blows::{CHAIN_TIME, EARNED, Peril};
 pub use moves::{MIRROR, Move};
@@ -157,6 +158,7 @@ pub struct Combat {
     rewarded: bool,
     burst: f32,
     rip: Option<Rip>,
+    grab: pull::Grab,
     rope_t: f32,
     time: f32,
     hinted: u8,
@@ -181,6 +183,8 @@ impl Combat {
         self.meet(i, p, e, ph);
         self.strike(dt, i, p, cam, e, ph, ev);
         self.tear_off(dt, i, p, cam, e, ph, ev);
+        let taken = self.prompt.is_some() || self.rip.is_some_and(|r| r.busy());
+        self.reel_in(dt, i, taken, p, cam, e, ph, ev);
         self.take_aim(dt, i, p, cam, e, ph);
         self.shoot(i, p, e, ph, ev);
         p.anim.fired = self.fired;
@@ -194,6 +198,7 @@ impl Combat {
         if self.met_t <= 0.0 { self.met = None }
         self.chain_time = (self.chain_time - dt).max(0.0);
         if self.chain_time == 0.0 { self.lose_count() }
+        self.grab.tick(dt);
         self.fired = false;
         self.next_shot -= dt;
         self.since_shot += dt;
@@ -216,6 +221,7 @@ impl Combat {
     fn lower(&mut self) {
         (self.aim, self.locked, self.rip, self.prompt) = (None, None, None, None);
         self.flow.now = None;
+        self.grab.let_go();
         (self.hold, self.near) = (0.0, false);
     }
 
@@ -294,6 +300,7 @@ impl Combat {
         self.flash = [0.0; 2];
         self.burst = 0.0;
         self.rewarded = false;
+        self.grab = Default::default();
     }
 
     pub fn receive(&mut self, p: &mut Player, enemies: &mut Enemies, amount: f32, from: Vec3, melee: Option<u32>, ev: &mut Vec<Event>) {
@@ -347,6 +354,10 @@ impl Combat {
     fn take_aim(&mut self, dt: f32, i: &Input, p: &Player, cam: &Camera, e: &Enemies, ph: &Physics) {
         if let Some(r) = self.rip.filter(Rip::busy) {
             self.aim = r.aim();
+            return;
+        }
+        if self.grab.busy() {
+            self.aim = self.grab.aim();
             return;
         }
         if p.state == MoveState::Melee && self.point_blank() {
@@ -694,7 +705,7 @@ impl Combat {
 
     /// The rope is in her hands, or on its way.
     fn hauling(&self) -> bool {
-        self.rip.is_some_and(|r| r.busy())
+        self.rip.is_some_and(|r| r.busy()) || self.grab.busy()
     }
     fn drawn(&self) -> bool {
         self.armed
@@ -815,9 +826,10 @@ impl Combat {
         let base = arm * at(0.13, 0.031, 0.0) * turn(0.0, 90.0, 0.0);
         f.draws.push(Draw::new(self.armory.launcher, base));
         let muzzle = base.transform_point3(vec3(0.0, 0.02, 0.09));
-        let (end, t, flight, slack) = match (p.rope, self.rip) {
+        let line = self.grab.line().or_else(|| self.rip.map(|r| r.line())).filter(|_| p.rope.is_none());
+        let (end, t, flight, slack) = match (p.rope, &line) {
             (Some(at), _) => (at, self.rope_t, (self.rope_t / 0.2).min(1.0), 0.12 * (-self.rope_t * 2.0).exp() + 0.012),
-            (None, Some(r)) => { let (out, slack) = r.rope(); (r.at(), r.age(), out, slack) }
+            (None, Some(l)) => (l.at, l.age, l.out, l.slack),
             _ => {
                 f.draws.push(Draw::new(self.armory.hook, base * at(0.0, 0.02, 0.09)));
                 return;
@@ -825,11 +837,11 @@ impl Combat {
         };
         // While she hauls, it runs over the left palm and the right one.
         let palm = |name: &str, side: f32| bone(k, name, p, vec3(0.1 * side, 1.15, 0.35)).transform_point3(vec3(0.075 * side, -0.03, 0.0));
-        let held = self.rip.filter(|r| p.rope.is_none() && r.in_hands()).map(|_| [palm("leftHand", 1.0), palm("rightHand", -1.0)]);
+        let held = line.as_ref().filter(|l| l.in_hands).map(|_| [palm("leftHand", 1.0), palm("rightHand", -1.0)]);
         let start = p.anim.hands.filter(|_| p.rope.is_some()).map_or(held.map_or(muzzle, |h| h[1]), |h| h[1]);
         let tip = start.lerp(end, flight);
         // Pulled taut it hums, and the strain shows in it.
-        let strain = self.rip.filter(|_| p.rope.is_none()).map(|r| r.strain());
+        let strain = line.map(|l| l.strain);
         let hum = (self.time * 90.0).sin() * 0.012 * strain.unwrap_or(0.0);
         self.draw_rope(start, tip, slack + hum, t, if strain.is_some() { 1.7 } else { 1.0 }, f);
         if let Some([left, right]) = held {
@@ -971,6 +983,8 @@ fn hook(f: &mut Forge) {
     }
 }
 
+#[cfg(test)]
+mod pulls;
 #[cfg(test)]
 mod trials;
 #[cfg(test)]

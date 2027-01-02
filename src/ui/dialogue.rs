@@ -122,7 +122,7 @@ impl Dialogue {
 }
 
 /// Hints that read differently where only the useful buttons are on screen: there they name what the player sees.
-pub(super) const TOUCH_HINTS: [(&str, &str); 13] = [
+pub(super) const TOUCH_HINTS: [(&str, &str); 14] = [
     ("hint.dive", "hint.touch.dive"),
     ("hint.move", "hint.touch.move"),
     ("hint.grapple", "hint.touch.grapple"),
@@ -136,6 +136,7 @@ pub(super) const TOUCH_HINTS: [(&str, &str); 13] = [
     ("combat.hint_cover", "hint.touch.cover"),
     ("combat.hint_blunderbuss", "hint.touch.blunderbuss"),
     ("combat.hint_tear", "hint.touch.tear"),
+    ("combat.hint_pull", "hint.touch.pull"),
 ];
 pub fn touch_hint(key: &'static str) -> &'static str {
     let own = TOUCH_HINTS.iter().find(|(k, _)| *k == key);
@@ -157,7 +158,7 @@ fn hint_controls(key: &str) -> &'static [Icon] {
         "shoot" => &[Do(Aim), Do(Fire)],
         "focus" => &[Do(Aim), Do(Melee)],
         "heat" => &[Do(Melee)],
-        "tear" => &[Do(Grapple)],
+        "tear" | "pull" => &[Do(Grapple)],
         "blunderbuss" => &[Do(SecondWeapon)],
         name => Icon::NAMES
             .iter()
@@ -395,7 +396,7 @@ mod tests {
     /// Everything that may pop up without being asked for. It names a button and what it does, once, when she can use it for the first time.
     /// What to do with a place, a riddle or an enemy is for the player to find out: see the thirteenth pillar in docs/campaign/Pillars.md.
     /// Before adding a line here, let the world say it: with light, a sound, a movement.
-    const TAUGHT: [&str; 21] = [
+    const TAUGHT: [&str; 22] = [
         // The prologue.
         "hint.move",
         "hint.jump",
@@ -418,6 +419,7 @@ mod tests {
         "combat.hint_dodge",
         "combat.hint_focus",
         "combat.hint_blunderbuss",
+        "combat.hint_pull",
         // The one exception: what hangs loose on a giant can be torn off.
         "combat.hint_tear",
     ];

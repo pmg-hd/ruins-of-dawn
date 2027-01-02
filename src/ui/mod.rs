@@ -113,6 +113,9 @@ pub struct Hud {
     pub strain: f32,
     pub damp: f32,
     pub slide_recharge: Option<f32>,
+    /// How far the hook has recharged in a fight, 0..1, and whom it would bring over now, in virtual pixels.
+    pub hook: Option<f32>,
+    pub prey: Option<Vec2>,
     pub chain: u16,
     pub chain_time: f32,
     pub counter: f32,
@@ -518,6 +521,8 @@ impl Ui {
             stick: self.settings.stick,
             stick_known: self.settings.stick_known,
             slide_recharge: view.hud.slide_recharge,
+            hook_recharge: view.hud.hook.filter(|k| *k < 1.0),
+            prey: view.hud.prey.is_some(),
             sprint: view.hud.stamina.is_some_and(|(_, _, requested)| requested),
             parry: view.hud.incoming.is_some_and(|(_, t)| t <= crate::player::PARRY),
         }
@@ -824,7 +829,7 @@ impl Ui {
             self.hud.draw(p, &view.hud, icons, layout);
         }
         if let Some(at) = self.grapple_mark {
-            hud::draw_grapple_mark(p, at / p.scale(), icons, self.time);
+            hud::draw_grapple_mark(p, at / p.scale(), 1.0, icons, self.time);
         }
         let touching = view.touch.active;
         if touching {

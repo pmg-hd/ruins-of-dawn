@@ -64,6 +64,8 @@ lamp reflections, and High uses the scene for reflections and refraction on supp
 **Close combat.** Punches and kicks link into chains, and the last link decides how they end: four punches throw somebody into the air,
 three and a kick send him into the others, punch-kick-punch goes through a shield, and there are more to find. Push towards somebody
 and strike: Kaia crosses several metres by herself. Wait a moment inside a chain for a heavy blow, or fire in the middle of it for two shots at point blank.
+In a fight the hook brings one of the lighter enemies over, also in the middle of a chain. Punch or kick while he flies to meet him.
+It takes a few seconds to recharge, less if you vary your blows. Brutes and shields stand firm.
 In the air kick to fly forwards or punch to dive. Slide on the ground, then jump or strike to follow through.
 Press guard just before impact to parry, from whatever side it comes, and strike back. Hold it to block a frontal weapon strike.
 The counter grows with every hit and goes with a wound or a pause. Once the fist and the boot beside it light up, press both.

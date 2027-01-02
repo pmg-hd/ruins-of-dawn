@@ -3,6 +3,7 @@ mod bodies;
 mod captain;
 pub mod cat;
 pub mod colossus;
+pub mod drag;
 pub mod forge;
 pub mod guardian;
 pub mod hazards;
@@ -32,6 +33,8 @@ use crate::{
     types::*,
     world::{Spawn, SpawnKind, Watch, World, physics::Physics},
 };
+#[cfg(test)]
+pub use bodies::Attack;
 use colossus::Colossus;
 use guardian::Guardian;
 use hazards::Hazards;

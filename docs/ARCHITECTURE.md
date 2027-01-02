@@ -215,6 +215,32 @@ around her (`pack::surround`). At most two attack at once, three when six or mor
 `game::ring::eight_are_beaten_with_fists_and_feet` plays a whole fight, `RING=folder RING_CAST=crowd RING_EVERY=0.1 cargo test --lib game::ring::film -- --ignored`
 films it (`RING_CAST=rose` the one in chapter 09, `RING_SIDE=1` from beside her), and `KAIA_SHOTS=Jab_side2` of the portraits shows the five moments of each blow.
 
+### Pulling somebody over
+In a fight the same button brings one of the lighter enemies to her. `combat/pull.rs` is her side of it (whom, the recharge, the pose, the
+follow-up), `enemies/drag.rs` theirs (on whom the hook holds, the free way, the flight). `Strike` and `MoveState` have nothing new: she is in
+`Haul`, he is in `Mode::Stagger` with a `Drag` in his `Reel`.
+
+- **Order.** A ring that she could swing from, a plate or a shield that comes off (`tear_off`), a `Mark`, and only then an enemy. Outside a fight
+  an enemy is never offered.
+- **Whom.** `Guardian::grip` says `Holds`, `Slips` or nothing. The stick chooses first, then the middle of the view, and archers and gunners are
+  preferred by 3 m. From 2.8 to 11 m, seen from her chest, and at most 1.5 m below or 3 m above her.
+- **Who stands firm.** Brutes, the captain, whoever carries a shield, ducks behind cover or is in the middle of a blow, and whoever has been
+  pulled within the last 12 s (`HEELS`). The hook glances off and half of the recharge is gone. They are only taken if nobody else is there,
+  and there is no prompt at them.
+- **Never unfair.** `Way::free` sweeps his body along the whole way before the prompt appears and once more when the hook bites: nothing in it,
+  and a floor below all of it. If the rope goes slack halfway he drops at once, short of the place that was meant for him.
+- **Time.** Flight of the hook 0.07 s and 5 ms for each metre, 0.07 s taut, 0.17 s in the air and 16 ms for each metre: 0.37 s from 3 m, 0.53 s from
+  11 m. He lands 1.5 m from her and stumbles for 1.12 s, half a second longer than after a punch. The bite takes 8 health and never the last one.
+  Whoever stands in his way is knocked over by `reel::ram`. His turn to attack and whatever he was aiming are gone (`Guardian::recoil`).
+- **In the chain.** It follows any blow that may be followed, counts as one hit, and the trail of the chain goes on after it. A punch during the pull
+  becomes the uppercut and a kick the side kick, at one and a half times their damage, begun 0.18 s before he lands. The same goes for half a second
+  after his landing. A guard, a dodge, a jump or a wound takes the rope out of her hands.
+- **Recharge.** 7 s (`RECHARGE`), which only run while nobody is on the rope. A blow that is none of the last four kinds takes 0.45 s off it.
+- **Shown.** `Hud::hook` fills the picture of the hook like a clock, with a glint and a click when it is ready, `Hud::prey` puts a small ring on the
+  one it would take, and on a touch screen the context button does both.
+
+`game::ring::the_hook_makes_the_fight_richer_and_not_shorter` plays the same fights with and without it. `combat/pulls.rs` has the rules.
+
 ### Tearing off with the hook
 One language for every body that wears something the hook can take: the chest plates of the Colossus (2), breastplate and shoulder guards of the
 Simurgh (4), the collar of the jaguar (3 parts) and the round shields. `src/enemies/tear.rs` has what they share, `src/combat/rip.rs` what Kaia does.

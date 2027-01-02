@@ -33,8 +33,10 @@ const PINNED: f32 = 0.6;
 const HEAVY: f32 = 0.35;
 /// Metres that somebody on his feet may be farther away and still goes first.
 const UPRIGHT: f32 = 1.8;
+/// What a blow is worth that meets somebody on the end of her rope.
+const WORTH: f32 = 1.5;
 /// Room between the two bodies when a blow lands.
-const ROOM: f32 = 0.75;
+pub(super) const ROOM: f32 = 0.75;
 /// Within this the step of a blow is sure to connect; the second value applies while `near` is already on, so that it does not flicker.
 const HANDY: [f32; 2] = [2.4, 2.7];
 /// Fastest way across a gap, metres per second.
@@ -52,6 +54,14 @@ pub(super) struct Melee {
     pub yaw: f32,
     target: Option<u32>,
     pace: f32,
+    /// How much more than usual it hurts.
+    worth: f32,
+}
+impl Melee {
+    /// Late enough for the next link. What only brings her there has to end first.
+    pub fn may_be_followed(&self) -> bool {
+        self.t >= self.mv.blow().chain && !self.mv.approaches()
+    }
 }
 
 /// What she may run into on her way.
@@ -295,6 +305,7 @@ impl Combat {
         let d = flat(t.pos - p.pos);
         let dir = d.normalize_or(wish);
         let gap = (d.length() - t.radius - ROOM).max(0.0);
+        if gap < STEP && self.grab.caught(t.id) { return self.meet_him(limb, t.id, dir_yaw(dir), gap, p, ev) }
         let turn = angle_diff(p.yaw, dir_yaw(dir));
         let (yaw, behind) = (dir_yaw(dir), turn.abs() > 2.1);
         if answer && gap < STEP {
@@ -351,6 +362,20 @@ impl Combat {
         self.begin(mv, trail, yaw, Some(t.id), gap, p, ev);
     }
 
+    /// The one whom the hook has brought over runs into her fist and goes up, or into her heel and flies off again.
+    pub(super) fn meet_him(&mut self, limb: Limb, id: u32, yaw: f32, gap: f32, p: &mut Player, ev: &mut Vec<Event>) {
+        let mv = if limb == Limb::Fist { Move::Uppercut } else { Move::Thrust };
+        self.begin(mv, "", yaw, Some(id), gap, p, ev);
+        if let Some(m) = &mut self.flow.now { m.worth = WORTH }
+    }
+    /// The pull is a link like any other.
+    pub(super) fn count_link(&mut self, ev: &mut Vec<Event>) {
+        self.chain = self.chain.saturating_add(1);
+        self.flow.earned = self.flow.earned.saturating_add(1);
+        (self.chain_time, self.flow.landed) = (CHAIN_TIME, 0.0);
+        self.gain_focus(0.035, ev);
+    }
+
     fn finish(&mut self, wish: Vec3, p: &mut Player, ev: &mut Vec<Event>) {
         self.flow.earned = 0;
         self.begin(Move::Tempest, "", dir_yaw(wish), None, 0.0, p, ev);
@@ -371,7 +396,7 @@ impl Combat {
         p.lease = 0.1;
         // Steps in just enough to connect. The player brakes at 14 m/s2, hence the root.
         p.vel = yaw_dir(yaw) * (28.0 * gap).sqrt();
-        self.flow.now = Some(Melee { mv, t: 0.0, beat: 0, queued: None, yaw, target, pace: p.anim.pace });
+        self.flow.now = Some(Melee { mv, t: 0.0, beat: 0, queued: None, yaw, target, pace: p.anim.pace, worth: 1.0 });
         ev.push(Event::Sfx(if mv.approaches() { Sfx::Dodge } else { Sfx::MeleeSwing }, p.chest()));
     }
 
@@ -389,6 +414,7 @@ impl Combat {
     #[allow(clippy::too_many_arguments)]
     fn connect(&mut self, mv: Move, yaw: f32, target: Option<u32>, p: &Player, all: &[Target], ph: &Physics, ev: &mut Vec<Event>) {
         let b = mv.blow();
+        let worth = self.flow.now.map_or(1.0, |m| m.worth);
         let center = p.pos + Vec3::Y * b.height;
         let fresh = !mv.sweeping() || (p.t - b.contact()) < crate::game::STEP;
         if fresh { self.crescents.push(Crescent { center, yaw, mv, t: 0.0 }) }
@@ -413,7 +439,7 @@ impl Combat {
             if self.props.iter().any(|o| o.id == t.id) { continue }
             live = true;
             let (how, amount) = if direct { (b.how, b.damage) } else { (Strike::Legs, b.damage * 0.45) };
-            let amount = if low && how == Strike::Slam { amount * PINNED } else { amount };
+            let amount = if low && how == Strike::Slam { amount * PINNED } else { amount } * worth;
             ev.push(Event::Struck(t.id, how));
             ev.push(Event::HitEnemy { id: t.id, amount, at, dir });
         }
@@ -422,6 +448,7 @@ impl Combat {
         }
         if hits > 0 {
             self.flow.landed = 0.0;
+            self.grab.note(mv);
             self.chain = self.chain.saturating_add(hits);
             self.flow.earned = self.flow.earned.saturating_add(hits);
             self.chain_time = CHAIN_TIME;
@@ -489,6 +516,15 @@ impl Combat {
 }
 
 impl Flow {
+    /// Nothing is asked for any more.
+    pub(super) fn unasked(&mut self) {
+        self.buffer = 0.0;
+        if let Some(m) = &mut self.now { m.queued = None }
+    }
+    /// The chain stays where it is.
+    pub(super) fn hold(&mut self) {
+        (self.idle, self.buffer) = (0.0, 0.0);
+    }
     /// The chain goes on from a blow or shortly after it.
     fn trail_for(&self, before: MoveState) -> Trail {
         if before == MoveState::Melee || before == MoveState::Ground && self.idle < PAUSE.end { self.trail } else { "" }

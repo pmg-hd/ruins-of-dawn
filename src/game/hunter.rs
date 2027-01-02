@@ -38,8 +38,8 @@ impl Skill {
 }
 
 /// With nothing but fists, feet and the guard: one chain after the other, each at whoever stands closest.
-/// Whoever is sloppy misses every other warning.
-pub(crate) fn brawl(g: &Game, tick: usize, sloppy: bool) -> Option<Orders> {
+/// Whoever is sloppy misses every other warning. With `hook` it also pulls somebody over whenever that is offered.
+pub(crate) fn brawl(g: &Game, tick: usize, sloppy: bool, hook: bool) -> Option<Orders> {
     /// S is a shot in the middle of it.
     const CHAINS: [&str; 10] = ["PPPP", "KKP", "PPSK", "PPPK", "PPK", "KPK", "PKP", "KKK", "PKK", "KPPK"];
     let p = &g.player;
@@ -52,7 +52,8 @@ pub(crate) fn brawl(g: &Game, tick: usize, sloppy: bool) -> Option<Orders> {
     let beat = tick / 13;
     let press = tick.is_multiple_of(13) && !o.guard && to.length() < 6.0;
     let all: Vec<u8> = CHAINS.iter().flat_map(|c| c.bytes()).collect();
-    let (key, both) = (all[beat % all.len()], g.combat.finisher());
+    o.grapple = hook && tick.is_multiple_of(13) && !o.guard && g.combat.prey().is_some();
+    let (key, both, press) = (all[beat % all.len()], g.combat.finisher(), press && !o.grapple);
     (o.melee, o.kick) = (press && (key == b'P' || both), press && (key == b'K' || both));
     o.close = press && key == b'S' && !both && g.player.state == crate::types::MoveState::Melee;
     Some(o)
