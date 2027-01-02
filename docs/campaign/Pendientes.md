@@ -24,7 +24,7 @@ cargo test --release --lib --locked reach_stops_at_the_garden -- --ignored --tes
 
 Los [tiempos publicados](routes/README.md#desktop-replay-results) miden ejecución con la solución conocida, en minutos y segundos. La ruta directa omite los solcitos. La segunda los recoge todos y puede cambiar de camino. Las mediciones vienen de versiones distintas. La 09 se midió en Linux tras su rediseño y las demás en Windows. Repetirlas en la nueva versión.
 
-La Corte y los capítulos 01, 03, 04, 05, 06 y 10 tienen **rutas directas de menos de 11 minutos**, por debajo del umbral de [Pillars](Pillars.md). Aprovechar la diferencia con la ruta de secretos para localizar sectores que pasan inadvertidos. Mantener opcionales los solcitos. Los jefes propuestos en los pilares todavía admiten cambios.
+La Corte y los capítulos 01, 03, 04, 05, 06 y 10 tienen **rutas directas de menos de 11 minutos**. El mínimo de [Pillars](Pillars.md) subió a 18 tras una primera visita real de 12:08 en la 01, así que **hoy no lo alcanza ningún nivel**. Aprovechar la diferencia con la ruta de secretos para localizar sectores que pasan inadvertidos. Mantener opcionales los solcitos. Los jefes propuestos en los pilares todavía admiten cambios.
 
 | Ficha y ruta | Directa | Con todos | Qué conservar y qué probar con la cámara de Kaia |
 |---|---:|---:|---|
@@ -47,7 +47,7 @@ La Corte y los capítulos 01, 03, 04, 05, 06 y 10 tienen **rutas directas de men
 - **Clima y renderizado.** Repetir las mismas tomas, en la misma ruta y calidad, antes y después del cambio. Después comparar Muy baja y Alta. Mirar en movimiento la señal de la ráfaga, la protección tras un muro, el borde mojado y la salida del agua. Verificar 30 fps sostenidos en un teléfono real además de medir en PC.
 - **Postales.** Las [postales de las once expediciones](Atlas-art.md#in-engine-postcards) se actualizaron en `2ac57c1`, antes de la tormenta y el Simurgh. Comparar primero la del observatorio con la escena actual. Renovar las que hayan quedado desactualizadas y comprobar que se lean en la ficha compacta sin revelar soluciones.
 - **Guardado y casa.** Probar [la casa](Kaia-home.md) con la nueva golondrina, el patio de entrenamiento y la galería. Recoger el último solcito durante una revisita, volver desde pausa y retomar desde la mesa. Revisar punto de control, inventario y galería al cambiar de partida. Verificar que la primera visita al prólogo siga sin atajo y que abrir y cerrar el atlas deje intacta la partida.
-- **Duración.** El objetivo habitual es una primera visita de 20–45 minutos. Para la evaluación formal, reunir [cinco primeras partidas en PC y dos táctiles aparte](Acceptance.md#c--blind-pacing-and-memory) por nivel y versión candidata. Separar exploración, reintentos, combate y desvíos. Anotar dónde se pierde la orientación y qué dedujo la persona al encontrar el regreso. Si falta tiempo de juego, conectar salas mediante un cambio físico que se vea desde ambas.
+- **Duración.** El objetivo es una primera visita de al menos 25 minutos, incluso para quien descifra las pistas con cierta rapidez. Para la evaluación formal, reunir [cinco primeras partidas en PC y dos táctiles aparte](Acceptance.md#c--blind-pacing-and-memory) por nivel y versión candidata. Separar exploración, reintentos, combate y desvíos. Anotar dónde se pierde la orientación y qué dedujo la persona al encontrar el regreso. Si falta tiempo de juego, conectar salas mediante un cambio físico que se vea desde ambas.
 
 ## Cómo retomar desde la raíz del proyecto
 

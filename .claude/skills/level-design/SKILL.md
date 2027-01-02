@@ -9,6 +9,19 @@ What the game wants to be: the exploration of the classic Tomb Raiders with the 
 
 **Read [the pillars](../../../docs/campaign/Pillars.md) before anything else.** They say what every level has to contain: kinds of play, boss, weather, water, marks for shot, hook and lamp, parkour, wind, solid ground, a way in, length, plants. They also hold the ground, weather and boss decided for each chapter. This page says how to build it. The Sky in Pieces (`orrery`) is the worked example.
 
+**The ten questions.** Ask them of the plan, of the blockout and of the finished level. A "no" goes back to the drawing, whatever the tests say.
+
+1. Does the first frame show how Kaia arrived, and does she enter the place instead of standing in it?
+2. Does she walk on ground, with slopes, dips and irregular edges? Is there a flat rectangle or a square slab in any shot of the route?
+3. Is everything joined to the land, without islands, courts on posts or undersides in view? (Only `orrery` may float.)
+4. Are there at least two scenes of another kind between any two puzzles, one of them physical?
+5. Does the level need the climb, the rope, the run, the dive, the cover and the guns, each in a place built for it?
+6. Is there a big fight, a cover fight and a boss, with enemies who are seen coming, think, differ and last?
+7. Could somebody solve a puzzle by reading the objective, a stone or the panel itself? Then the clue says too much.
+8. Do plants, water, animals and weather belong to this place, and does something move in every view?
+9. Is the relic taken after the boss?
+10. Does the direct replay take 18 minutes or more, and has somebody who did not know the level needed at least 25?
+
 ## The short pass for a new sheet
 
 For a redesign, start with the shipped level. Record the first view, the longest uneventful stretch, the waterline, the biggest decision, a failure and the departure. Identify what to keep for players with saved games. The survey anchors in `campaign.json` are design tools. For built chapters use a `survey` with the ordered checkpoint centres, coordinate axes and actual landing radius. For stacked floors record the trigger box half-height as `halfHeight`. Check horizontal and vertical overlap as boxes, then compare every centre, extent and save index in `checkpoints_stand_on_solid_ground`. If one district holds multiple saves or an off-centre trigger, list `survey.landings` in save order. Store engine-space feet and both corners of the actual box, and distinguish the projected sector route from the distance travelled. Use the measured span from the deepest interaction to the highest playable stop. The old paper survey thresholds of 80 m between anchors and 1,500 m in plan must never drive construction or pacing. Change them when the built route benefits. Keep the sheet, maps and playable route consistent.
@@ -23,8 +36,9 @@ Repeat the affected shot for a lighting change. Recheck both directions, recover
 
 ## What earns the player's time
 
-- Aim for 20 to 25 minutes of first-time adventure at least, and up to an hour in two or three chapters. Keep exploration, observation, experiments and traversal as the main activities. Time the route with solutions known and report it separately from the blind visits in [QA](../../../docs/campaign/qa/README.md). Never pad either run with long lanes, required waiting or repeated trips through solved spaces.
+- Aim for at least 25 minutes of first-time adventure, also for somebody who reads clues fairly quickly, and up to an hour in two or three chapters. The direct replay needs 18 minutes or more: a person who did not know The Hanging Rain took 12:08 where the replay takes 7:48. Keep exploration, observation, experiments and traversal as the main activities. Time the route with solutions known and report it separately from the blind visits in [QA](../../../docs/campaign/qa/README.md). Never pad either run with long lanes, required waiting or repeated trips through solved spaces.
 - Compare direct and all-sun runs at the points where they split and rejoin. Inspect what changes between them. A hidden return above a collapsing floor or a dive through an arch gives a reason to read the room again. A pickup a few steps from the switch rarely does. Capture the collectible while it is still visible and check the return with the normal camera.
+- Write the list of scenes with their kind and their length in the replay before building, and again from the finished route. Two puzzles with only a walk between them are one puzzle too many: put a climb, a fight, a dive or a chase there, or turn one of them into movement.
 - Walk the route with the objectives hidden. At every junction name what a player can notice, infer, try and see change. Give each return a new view, opened route or consequence. A long, straight run needs a sequence of decisions. If a district is just an identical pad with a switch, redesign its floor plan and approach.
 - Teach a mechanism through a visible physical rule. Vary the rule later. Give every legal wrong action readable feedback and a way to recover. Test a plausible wrong inference, the real solution, a return and a reload. For finite mechanisms, enumerate reachable configurations and prove there is a path to a solution from each. Keep the logic, collision and animation driven by the same state.
 - Give jumps a readable takeoff and landing, a real cost for missing and a tested recovery. Script a miss with normal inputs, land on the lower structure, climb out from its middle, assert the height, then finish the same run. Check the passenger, the landing and the recall after stepping off a moving car. A clear floor under the jump does not prove the mantle has room. Put local fauna or guards where the habitat or patrol makes sense. Test actual exposure with live enemies and the alternative route. Keep the inspection position safe enough to reason.
@@ -35,7 +49,7 @@ Repeat the affected shot for a lighting change. Recheck both directions, recover
 - Block out a route with the controls and objective text removed. The player should still have to read the space. Sketch the long section, two viable approaches with different costs, the view that reveals the connection, a short way home and where a miss lands. Give the returning player a different sightline, a changed floor or a shortcut.
 - Link actions across rooms. Trace a moving rope, an axle, a watercourse or a shaft of light from the cause to the visible effect. Make counterweights and movable cargo change which ledges can be reached. Give each tool a reason in the fiction and a consequence for missing. A chain of independent panels with a grapple between them calls for another floor plan.
 - Alternate exposed and enclosed places. Let the same space support observation from above, a fight with room to flank and a quiet path through cover. Place the watch by something worth guarding and keep switches safe long enough to think. In the replay, run the encounter both ways. Bracket the bypass with `quiet <zone>` and `quiet end` to prove an active watch stayed unaware the entire time.
-- Let objectives name the larger purpose. Outside the prologue, put a useful inference on an optional, repeatable inscription out of the traffic line. Verify the reading position with `prompt prompt.translate` and complete a separate run without it. A player who cannot hear, distinguish colours or use bloom still needs to see the mechanism change.
+- Let objectives name the larger purpose, never the part to use, the order or the next room. Three or four optional inscriptions in a level are plenty, out of the traffic line. They suggest and never state: no order, count or rule of the mechanism. Cover the panel and read the stone: if the answer is clear, rewrite it. Verify the reading position with `prompt prompt.translate` and complete a separate run without it. A player who cannot hear, distinguish colours or use bloom still needs to see the mechanism change.
 
 ## 1. No hand-holding
 
@@ -43,6 +57,7 @@ Repeat the affected shot for a lighting change. Recheck both directions, recover
 - Holds belong to the architecture: courses of stone, shelves on corbels, broken walls, roots, crates. No bright bars, arrows or paint. `Builder::ledge` already draws a worn course of the wall's own stone.
 - What is slippery looks damp and mossy. A difference that matters is always visible.
 - Tell with the place itself: light at the end, a gap in a wall, water that has stopped flowing, a mural. Objectives say *what*, never *where to climb*.
+- No glow, arrow, marker or line of Kaia's points at the next step. A prompt appears at the object she can use and nowhere else.
 - Only the prologue teaches. It is forgiving: short jumps, low bars, wide floors.
 
 ## 2. Shortcuts are a matter of design
@@ -96,12 +111,14 @@ Treat any load-bearing ornament within reach as a potential route. Try the outer
 - **Levels in between**: short ones that show how she gets from one land to the next (a road, a port, a town, a ship), with another rhythm and other people. They plant the next place with a map, a mural or a line of hers, so that she travels instead of appearing.
 - A level is worth staying in: a hub with several goals in any order, something seen early and reached late, 2 or 3 secrets for the curious.
 - Alternate: open air and closed rooms, climbing and thinking, silence and fights. Never the same kind of scene three times in a row.
-- Fights have room to move and cover. Animals and people behave like what they are.
+- Fights have room to move and cover. Animals and people behave like what they are, and are there before the fight starts. See [Enemies](../../../docs/campaign/Pillars.md#enemies).
 - The fanfare is for the great guardians and the end of a level only.
 
 ## 6. Looks
 
 - Ground the level. Floating land and sky platforms belong to The Sky in Pieces alone. Before detailing, connect every playable district to continuous land, a seabed, cliff, trunk or built foundation. Follow loads from the walking surface through abutments, struts, cables or masonry into that terrain. Check the lowest recoverable camera, the return angle and the longest view. A field of identical posts vanishing in mist still needs a landform.
+- Build the ground first and as ground: a mesh with relief and an irregular rim, then paths worn into it, then buildings that cut into it. A box or `slab` is for a step, a sill or a broken stone, never for a courtyard, a terrace or a landing outdoors. Keep collision and visible relief together and check her feet on the slopes.
+- Look at every shot of the route and mark straight slab edges, square steps, paving that fills half the picture and visible undersides. Rebuild them before adding decoration. Flowers on a flat plate leave a flat plate.
 - Start with land, shelter and a silhouette. Draw a section through each district. Break up sightlines with real slopes, rooms, roofs, cliff cuts, canals and overlooks. Repeated columns or ramps across empty space are a blockout. Check the skyline from below, all visible undersides, supports, abutments and where the paths meet.
 - Choose a construction technique, era of damage and water source for the site. Express them through recessed openings, projecting sills, bevelled masonry, overlapping tiles, individually supported machinery and localized wear. Check that the depth still reads in silhouette and in shadow. A colour change on a box cannot carry a focal object.
 - Check the chapter branches in `src/world/kit.rs` before choosing surfaces. A named material can have an unbound texture. Inspect close, grazing and backlit views for grout depth, specular response, contact shadows, overly even tiling and texture stretch. Separate stone, glazed tile, bronze, wood and fabric by their response to light. Use real geometry for silhouettes and moving parts. Keep highlights legible without bloom.
@@ -122,11 +139,19 @@ Treat any load-bearing ornament within reach as a potential route. Try the outer
 - Marks (`Level::marks`): look at each from where it is answered, in the rain and in the dark. A `Shot` mark needs no weapon she may not have.
 - Plants come from `terrain::flora` and the lawns. Look at a rim, a meadow and a tree from two metres and from thirty. If a shape is recognised twice, vary it. `orrery/verge.rs` shows how to dress a whole level without blocking a route, an item or a handle.
 
+### A fight
+
+- Draw it in plan before building: where they are when nobody is there, where more come in, two lines of cover for each side, one way around, one way above, what breaks and what she can swing on.
+- Give each enemy a role and a place to fall back to. Test with `quiet` that the watch can be passed, with `fight n clear` that it can be won, and once standing still: a fight that does not hurt her then is scenery.
+- No spawn in view, behind her back or out of a wall. An enemy called later needs a door, a hole, a boat or a ledge that the player saw before.
+- Time it. A common group should occupy the replay, with its perfect aim, for 20 to 40 seconds and the big fight for one to two minutes.
+
 ### A boss
 
 - Its code is an enemy with phases like `enemies/simurgh.rs`. Build the arena around its attacks: cover for each, room to see them coming, a rail or a wall where a push would be unfair.
 - Write its replay with `fight n Flag`. The run with perfect aim should take between one and two minutes.
 - Put the checkpoint at the door, test dying in each phase and coming back, and keep the exit shut by the same flag that ends the fight.
+- Lock the relic with that flag too. She takes it after the fight, and a save from before the change must still be able to finish.
 
 ### Check the camera in motion
 

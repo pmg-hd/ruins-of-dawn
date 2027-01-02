@@ -16,7 +16,7 @@ Use the wardrobe in [Kaia's house](campaign/Kaia-home.md), to the right of the m
 
 **Choker** adds a silver compass on a leather strap to any of them. It is off at first and stays on from one outfit to the next. See [the choker](#the-choker).
 
-The choice belongs to player preferences. It stays through travel, retries and loading another save. Playtest sessions keep preferences in memory only. All outfits are available immediately. Clothing has no effect on health, air, detection, weapon access, movement or collision.
+The choice belongs to player preferences. It stays through travel, retries and loading another save. Playtest sessions keep preferences in memory only. All outfits are available immediately. Clothing has no effect yet on health, air, detection, weapon access, movement or collision. The [pillars](campaign/Pillars.md#4-weather-of-its-own) plan a small advantage for the outfit that fits the weather of a place, never a requirement.
 
 The two wetsuits sit next to each other on the **Outfit** row. In Spanish, move right from **Buceo (una pieza)** to **Arrecife (bikini)**.
 
