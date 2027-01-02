@@ -420,8 +420,8 @@ pub fn bake(part: Part) -> Bank {
 /// Loudness that the music of every level has, and how far it may be off: that of Marenza.
 pub fn target(music: Music) -> Option<(f32, f32)> {
     match music {
-        Music::Explore | Music::Temple => Some((-24.0, 0.75)),
-        Music::Combat => Some((-18.0, 1.5)),
+        Music::Explore | Music::Temple => Some((-18.9, 0.75)),
+        Music::Combat => Some((-15.4, 1.0)),
         _ => None,
     }
 }
@@ -429,7 +429,7 @@ pub fn target(music: Music) -> Option<(f32, f32)> {
 #[test]
 #[ignore = "rewrites assets/music, takes minutes"]
 fn bake_score() {
-    let dir = std::env::var("MUSIC_OUT").unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/assets/music").into());
+    let dir = std::env::var("MUSIC_OUT").ok().filter(|d| !d.is_empty()).unwrap_or_else(|| concat!(env!("CARGO_MANIFEST_DIR"), "/assets/music").into());
     std::fs::create_dir_all(&dir).unwrap();
     for part in super::parts_asked_for() {
         if !super::written(part).1 && std::env::var("MUSIC_THEME").is_err() {

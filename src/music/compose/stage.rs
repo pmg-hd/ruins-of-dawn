@@ -69,9 +69,9 @@ impl Stage {
     pub fn deliver(&mut self, theme: Theme) {
         self.here = Some(theme);
         self.score.shared.mood.store(Mood { theme, ..self.score.shared.mood() }.pack(), Relaxed);
-        if let Some((_, bank)) = self.library.iter().find(|k| k.0 == theme) {
-            self.parcels.send((Some(theme), bank.clone())).unwrap();
-        }
+        // Like the keeper: a level without recordings still has the shared ones.
+        let bank = self.library.iter().find(|k| k.0 == theme).map_or_else(Default::default, |k| k.1.clone());
+        self.parcels.send((Some(theme), bank)).unwrap();
     }
     pub fn director(&self) -> &Director {
         self.player.director()

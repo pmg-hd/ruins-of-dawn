@@ -451,6 +451,25 @@ fn music_rests_now_and_then() {
 }
 
 #[test]
+fn a_rest_is_nearly_silent() {
+    let walk = Mood { motion: 0.4, ..mood(Music::Explore) };
+    let mut s = Stage::new();
+    while !s.director().resting() {
+        s.run(1.0, walk);
+        assert!(s.tape.len() < 96_000 * 400, "it never rests");
+    }
+    let before = lufs(&s.tape[s.tape.len() - 96_000 * 60..]);
+    s.run(6.0, walk);
+    let resting = lufs(s.run(12.0, walk));
+    println!("{before} LUFS, resting {resting}");
+    assert!(resting < before - 9.0 && resting > before - 40.0, "{before} LUFS, resting {resting}");
+    assert!(s.director().resting());
+    // Running on does not end it, a find does.
+    let back = s.run(6.0, Mood { wonder: 1.0, motion: 1.0, ..walk });
+    assert!(lufs(back) > before - 3.0, "{}", lufs(back));
+}
+
+#[test]
 fn whatever_happens_ends_a_rest() {
     let walk = Mood { motion: 0.4, ..mood(Music::Explore) };
     let changes: [(Mood, Music); 5] = [

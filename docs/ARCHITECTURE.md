@@ -272,7 +272,7 @@ Use `--script "0-108:mv=0,1;0-60:sprint;64:slide;79-105:jump;86:kick"` at checkp
 | interface | `src/ui/`, `src/input.rs`, `assets/ui/`, `assets/i18n/` | `Ui`, `InputState`: HUD, menus, options, touch, gamepad. `Game::situation` tells the touch buttons what helps right now: `ui/touch.rs` decides which ones there are, `ui/thumbs.rs` what a finger on them means |
 | DualSense | `src/dualsense.rs`, `src/audio/pad.rs` | triggers and light as bytes through SDL; on a cable it is also an audio device of four channels: two for the speaker, two for the motors |
 | audio | `src/audio/` | `Audio`: mixes recorded effects, ambience, voice and the score |
-| music | `src/music/`, `src/mood.rs`, `assets/music/` | `Score`, `Player`: adaptive score; `mood::Reader` tells it what happens |
+| music | `src/music/`, `src/mood.rs`, `assets/music/` | `Score`, `Player`: adaptive score with a theme for every level; `mood::Reader` tells it where she is and what happens |
 | game | `src/game.rs`, `src/app.rs` | ties everything together |
 
 ## Options and the window
@@ -301,6 +301,47 @@ Use `--script "0-108:mv=0,1;0-60:sprint;64:slide;79-105:jump;86:kick"` at checkp
 - `cat.rs` poses idol, cubs and the living one alike from a `Carriage`; the paws stay where they are planted.
 - `game/ring.rs` is its arena for tests and `game/hunter.rs` a bot that wins with the buttons of a player.
   `STUDIO=folder cargo test --lib enemies::studio -- --ignored` writes portraits and every act, `RING=folder cargo test --lib ring::film -- --ignored` a fight.
+
+## The music of a level
+`music::Theme` names a level, `mood.rs` maps the chapters to it, and `Mood` carries it to the audio thread. Title, ending and bridges, and the boss
+of most levels, are shared (`score.json`, `cells.bin`). Everything else belongs to the level: `assets/music/<theme>.json` and `.bin`.
+
+- **Loading:** the `keeper` thread copies the recordings of the level into memory and hands them to the callback through a queue. It keeps a
+  reference to all of them, so the callback never frees anything. At most three levels are in memory, and only for the seconds in which the old music
+  fades. Travel asks for the next level as the loading screen starts (`mood::on_the_way`).
+- **Another level:** the old music fades over two seconds from its next bar line, then the new one begins. If its recordings are late there is silence.
+  A level without its own Boss plays the shared one; a level without files has only the shared music.
+- **Rest:** after two rounds and four minutes of an undisturbed calm piece, only the layers marked `rest()` go on, softly, for 20 to 40 seconds. Then it
+  comes back at another section (`Piece::returns`). The layers of the mood go on underneath and answer at once; the rest of the music returns on the
+  next bar line after danger, wonder, a drop or a wound.
+
+### How to write it
+One file per level, `src/music/compose/themes/<theme>.rs`, whose `suite()` returns its Explore, Temple and Combat, and a Boss if it has its own.
+`harbour.rs` is the example. `score.rs` explains the notation.
+
+- `Piece::new(music, bpm, metre, "F#m")`: the metre counts beats, so 7/8 is 7 with a tempo in eighths. Calm cues are transposed to the key of each
+  piece. Two keys in a level cost less than three (about 150 KB each).
+- Add the layers, then the sections, then write on the layers. Mark the tunes with `.melody()`; the checks and `no_level_sounds_like_another` go by that.
+  Mark one or two quiet layers of Explore and Temple with `.rest()`.
+- `parts.rs` has the layers that answer to the mood: `edge` and `heart` (height), `hunted`, `drone`, `chase` (danger), `glow`, `voices` (wonder), `ache`
+  (wounds), and `calm` for everything that steps aside. They bring thresholds and mix, the level brings notes, drums and instruments.
+- A cell is recorded once, however often it repeats. Every entry, return and loop has to begin on a whole cell of every layer: sections of a
+  multiple of four bars are always right.
+- `Scale::new("D4", "dorian").sing("1:1.5 2:.5 3:2")` writes a melody in degrees.
+
+```
+export MUSIC_THEME=canopy MUSIC_CACHE=/some/folder MUSIC_OUT=/another/folder
+cargo test --release music::                                                  # all checks of this level
+cargo test --release write_rolls -- --ignored                                 # notes, without recording anything
+MUSIC_OUT= cargo test --release bake_score -- --ignored --nocapture           # records it into assets/music
+cargo test --release render_pieces -- --ignored --nocapture                   # every piece in its main moods, melody and company apart
+cargo test --release render_demo -- --ignored                                 # a minute and a half of everything
+python3 tools/score_look.py $MUSIC_OUT                                        # piano rolls, spectrograms, balance, clarity of the melody
+```
+
+After every change of the notes the level has to be baked again; `everything_is_recorded` compares fingerprints. It also holds the limits: 2.6 MB per
+level, 33 MB in all, and the loudness of Marenza, for which the bake prints the right `db`. New instruments go to the end of `Inst`: recordings depend
+on the numbers of the old ones.
 
 ## Animals, grass and guards on watch
 - `world/fauna/` moves birds, butterflies and small animals: only for the eye, nothing in the game depends on them.

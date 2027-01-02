@@ -127,7 +127,8 @@ def draw_sound(path, rate, x, freq, power):
     """Logarithmic spectrogram from 40 Hz to 16 kHz, loudness below."""
     rows, wide = 420, min(1800, max(600, power.shape[0]))
     edges = np.geomspace(40, 16000, rows + 1)
-    columns = np.array_split(np.arange(power.shape[0]), wide) if power.shape[0] >= wide else [[i * power.shape[0] // wide] for i in range(wide)]
+    cuts = np.linspace(0, power.shape[0], wide + 1)
+    columns = [slice(int(a), max(int(a) + 1, int(b))) for a, b in zip(cuts[:-1], cuts[1:])]
     at = np.searchsorted(freq, edges)
     low = np.stack([power[c].mean(axis=0) for c in columns])
     bands = np.stack([low[:, a:max(b, a + 1)].mean(axis=1) for a, b in zip(at[:-1], at[1:])], axis=1)
