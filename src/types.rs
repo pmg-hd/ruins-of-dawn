@@ -73,7 +73,7 @@ pub struct Camera { pub eye: Vec3, pub target: Vec3, pub fov_y: f32, pub near: f
 impl Default for Camera { fn default() -> Self { Self { eye: vec3(0.0, 2.0, -5.0), target: Vec3::Y, fov_y: 0.9, near: 0.1, far: 600.0 } } }
 #[derive(Clone, Copy, Debug)]
 pub struct Draw { pub mesh: MeshId, pub xf: Mat4, pub tint: Vec4, /// 0..1: white flash when damaged.
-    pub flash: f32, /// 0..1: dissolves into particles.
+    pub flash: f32, /// 0..1: dissolves into particles. With a negative flash it only gets thinner, and below -1 it still casts its whole shadow.
     pub dissolve: f32 }
 impl Draw { pub fn new(mesh: MeshId, xf: Mat4) -> Self { Self { mesh, xf, tint: Vec4::ONE, flash: 0.0, dissolve: 0.0 } } }
 pub const WET_BANDS: usize = 32;
@@ -162,7 +162,8 @@ impl Torch {
 #[derive(Clone, Debug, Default)]
 pub struct Input { /// x right, y forward; length 0..1.
     pub mv: Vec2, /// Radians this frame; x right, y up.
-    pub look: Vec2, pub jump: Btn, pub interact: Btn, pub grapple: Btn, pub dodge: Btn, pub fire: Btn, pub aim: Btn, pub melee: Btn,
+    pub look: Vec2, pub jump: Btn, pub interact: Btn, pub grapple: Btn, pub dodge: Btn, pub fire: Btn, pub aim: Btn, /// Fists and feet, see `combat::moves`.
+    pub melee: Btn, pub kick: Btn,
     pub guard: Btn, pub slide: Btn, pub sprint: Btn,
     pub heal: Btn, pub walk: Btn, pub crouch: Btn, pub lamp: Btn, /// The first weapon, the second one, and whichever she does not hold.
     pub first: Btn, pub second: Btn, pub swap: Btn, pub pause: Btn, pub map: Btn, pub confirm: Btn, pub back: Btn, pub nav: Vec2, /// -1 or 1: the previous or next tab of a page.
@@ -170,8 +171,8 @@ pub struct Input { /// x right, y forward; length 0..1.
     pub turn: f32, pub device: Device }
 impl Input {
     /// The buttons that drive Kaia.
-    fn actions(&mut self) -> [&mut Btn; 17] {
-        [&mut self.jump, &mut self.interact, &mut self.grapple, &mut self.dodge, &mut self.fire, &mut self.aim, &mut self.melee, &mut self.heal,
+    fn actions(&mut self) -> [&mut Btn; 18] {
+        [&mut self.jump, &mut self.interact, &mut self.grapple, &mut self.dodge, &mut self.fire, &mut self.aim, &mut self.melee, &mut self.kick, &mut self.heal,
             &mut self.guard, &mut self.slide, &mut self.sprint,
             &mut self.walk, &mut self.crouch, &mut self.lamp, &mut self.first, &mut self.second, &mut self.swap]
     }
@@ -240,13 +241,14 @@ pub struct AnimInput {
     pub local_vel: Vec2, pub vy: f32, /// Point the pistols aim at.
     pub aim: Option<Vec3>, /// World space: [left, right].
     pub hands: Option<[Vec3; 2]>, pub feet: Option<[Vec3; 2]>, /// Combo hit index.
-    pub combo: u8, /// -1..1: direction while moving along a ledge.
+    pub combo: u8, /// How much faster than usual a blow goes, 1 = normal.
+    pub pace: f32, /// -1..1: direction while moving along a ledge.
     pub shimmy: f32, /// Lean when turning or swinging, in radians.
     pub lean: f32, /// Where the head looks.
     pub look_at: Option<Vec3>, pub fired: bool, pub hp: f32 }
 impl Default for AnimInput {
     fn default() -> Self { Self { support_delta: Vec3::ZERO, tread: 0.0, state: MoveState::Ground, t: 0.0, speed: 0.0, local_vel: Vec2::ZERO, vy: 0.0, aim: None, hands: None, feet: None,
-        combo: 0, shimmy: 0.0, lean: 0.0, look_at: None, fired: false, hp: 1.0 } }
+        combo: 0, pace: 1.0, shimmy: 0.0, lean: 0.0, look_at: None, fired: false, hp: 1.0 } }
 }
 pub const BONES: usize = 52;
 /// Humanoid bone order (VRM names) used by `Pose::rot`.
@@ -276,6 +278,18 @@ pub struct Face {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Presence { pub pos: Vec3, pub vel: Vec3, pub crouching: bool }
 
+/// What a blow of hers does to whoever takes it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Strike { /// The head snaps back.
+    Head, /// Folds over.
+    Belly, /// Swept off the feet.
+    Legs, /// Up into the air.
+    Launch, /// Turns round and sees stars.
+    Spin, /// Flies back, into others and off ledges.
+    Shove, /// Goes through a shield.
+    Break, /// Nails it to the floor.
+    Slam }
+
 // ---------- Events: any system emits them, another consumes them ----------
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Sfx { StepGrass, StepStone, Jump, Land, HardLand, LedgeGrab, Climb, Slip, Dodge, Shot, ShotHit, MeleeSwing, MeleeHit, Grapple, GrappleRelease,
@@ -302,12 +316,15 @@ pub enum Sfx { StepGrass, StepStone, Jump, Land, HardLand, LedgeGrab, Climb, Sli
 #[derive(Clone, Debug)]
 pub enum Event { Sfx(Sfx, Vec3), Shake(f32), Rumble(f32, f32), Burst(Burst, Vec3, Vec3), HurtPlayer { amount: f32, from: Vec3, melee: Option<u32> },
     HitEnemy { id: u32, amount: f32, at: Vec3, dir: Vec3 }, EnemyDied(u32), Checkpoint(u32), Trigger(u32),
+    /// Comes before the `HitEnemy` of a fist or a foot and tells how it lands.
+    Struck(u32, Strike),
     /// Something worth keeping changed, or she is back at a checkpoint she knew already: saves the run without any fuss.
     Progress(u32),
     /// i18n keys, see `crate::i18n`.
     Say(&'static str), Hint(&'static str), /// Takes back a hint that has become pointless, on screen or still waiting.
     Unhint(&'static str),
-    Pickup(Pickup), SlowMo(f32), RelicTaken,
+    Pickup(Pickup), SlowMo(f32), /// The picture all but stands still for a few frames, in real seconds: the weight of a blow.
+    HitStop(f32), RelicTaken,
     /// A guardian has struck without hitting her: from where, which way (zero is all around) and how far. Whatever gives way breaks.
     Swing { from: Vec3, way: Vec3, reach: f32 } }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)] pub enum Burst { Dust, Splash, Drip, Muzzle, Impact, Slash, Magic, Explosion, Leaves, Heal, Sparkle, /// Stuffing of a dummy.
