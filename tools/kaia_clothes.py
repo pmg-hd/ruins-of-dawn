@@ -553,21 +553,6 @@ def gauge(t, y, z):
     t.cord([(at-5, y+7.4, z+4), (at, y+7.4, z), (at+1, y+7.4, z-8)], .8, bone, 'f4fbfc', n=4, width=.1)
 
 
-def goggles(t):
-    # Dark strap, rubber eyecups and blue glass, worn at the throat.
-    t.turned((0, 0, -8), [(1360, 43, 48), (1362, 69, 79), (1390, 61, 66), (1398, 42, 43)],
-             'upperChest', '383635', WAX, n=24)
-    t.case((0, 1354, 84), (39, 13, 22), 'upperChest', INK, WAX)
-    for side, _ in SIDE:
-        p = np.array([side*31, 1353, 83])
-        t.turned(p, [(-17, 21, 21), (0, 31, 26), (11, 29, 24),
-                     (15, 23, 19)], 'upperChest', '343c42', WAX, n=20, axis=2)
-        t.turned(p, [(13, 22, 19), (16, 22, 18), (19, 15, 13), (20, 0, 0)],
-                 'upperChest', '648da3', METAL, n=16, axis=2)
-        t.cord(p+np.array([[-15, 4, 17], [-8, 10, 20], [1, 11, 19]]), 2.2,
-               'upperChest', 'bfecf0', METAL, n=4)
-
-
 def knit_hat(t):
     def offset(h, a):
         # Above the eyebrows at the front, low behind the ears.
@@ -805,6 +790,11 @@ def make(style, form, texels, hit, out):
     t = Tailor(form, style)
     from importlib import import_module
     pattern = import_module(SEWN[style])
+    hat = []
+    if style == 'winter':
+        # First, so that the hat keeps its swatches whatever changes on the coat. Both files share one atlas.
+        knit_hat(t)
+        hat, t.pieces = t.pieces, hat
     look = pattern.sew(t)
     encode(t, out / (style + '.fit'), garment=look)
     look.canvas.save(out / (style + '_cloth.png'), out / (style + '_relief_map.png'))
@@ -814,11 +804,9 @@ def make(style, form, texels, hit, out):
     if style == 'reef':
         from build_kaia import paint_gear, save
         save(out / 'reef_gear.png', *paint_gear(marine=True), size=(256, 512))
-    if style == 'winter':
-        # This only adds the hat and hides whole ponytail locks. Both files
-        # reference the same parka atlas and share its materials.
-        t.pieces = []
-        knit_hat(t)
+    if hat:
+        # This only adds the hat and hides whole ponytail locks.
+        t.pieces = hat
         encode(t, out / 'hat.fit', True)
     atlas(texels, hit, style, t.swatches, out / (style + '.png'))
 

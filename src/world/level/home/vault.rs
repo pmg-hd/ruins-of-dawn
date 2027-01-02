@@ -34,7 +34,7 @@ const DAMP: Vec3 = vec3(0.541, 0.639, 0.631);
 const LAGOON: Vec3 = vec3(0.263, 0.604, 0.639);
 
 /// Workbench on the north quay, where one of her keepsakes waits.
-const BENCH: Vec3 = vec3(12.35, FLOOR, 8.93);
+const BENCH: Vec3 = vec3(12.9, FLOOR, 8.93);
 
 /// Dry floor beside the basin, and the landing behind the bookcase.
 #[cfg(test)]
@@ -58,10 +58,42 @@ pub(super) fn below(p: Vec3) -> f32 {
     t * t * (3. - 2. * t)
 }
 
-/// Nothing of the house shows from here, and from the garden nothing shows of this.
-pub(crate) fn hides(area: Area, eye: Vec3) -> bool {
-    let deep = below(eye) > 0.5 && (eye.x < 19.9 || eye.z > -0.6);
-    if area == Area::Vault { below(eye) == 0. && !(eye.x > 7. && eye.x < 26.2 && eye.z.abs() < 7.) } else { deep }
+/// How much of the stair shows from a place above: through the bookcase, the doors of the library and its windows.
+fn ajar(eye: Vec3, open: bool) -> f32 {
+    let far = (vec2((eye.x - 2.) / 24., eye.z / 14.)).abs().max_element();
+    if open { ((1. - far) * 6.).clamp(0., 1.) } else { 0. }
+}
+
+/// Nothing of the house shows from the cistern. From above, a piece of the cistern shows only past the `open` bookcase, as far as the turn of the stair.
+pub(crate) fn hides(area: Area, center: Vec3, radius: f32, eye: Vec3, open: bool) -> bool {
+    if area == Area::Vault {
+        return below(eye) == 0. && (ajar(eye, open) == 0. || center.x + radius < 19.9);
+    }
+    // From the turn of the stair one still looks up at the walls of the shed.
+    below(eye) > 0.5 && (eye.x < 19.9 || eye.z > if eye.x > 25.6 { 2.3 } else { -0.6 })
+}
+
+/// Light does not pass the floor of the house, in either direction.
+pub(crate) fn part(lamps: &mut [PointLight], eye: Vec3, open: bool) {
+    let deep = below(eye);
+    let [lo, hi] = SHELL[1];
+    for l in lamps {
+        let under = l.pos.cmpgt(lo).all() && l.pos.cmplt(hi).all();
+        let k = match (under, l.pos.x > 19.9) {
+            (true, false) => deep,
+            (true, true) => deep.max(ajar(eye, open)),
+            // The lamp over the stair is seen from its foot.
+            (false, true) if l.pos.x < 26. && (l.pos.z - SHAFT).abs() < 2. => 1.,
+            (false, _) => 1. - deep,
+        };
+        l.color *= k;
+        l.radius *= k;
+    }
+}
+
+/// Whether a fire at `p` can be heard.
+pub(crate) fn heard(p: Vec3, ear: Vec3) -> bool {
+    (p.y < -1.) == (below(ear) > 0.3)
 }
 
 fn smooth(t: f32) -> f32 {
@@ -394,7 +426,7 @@ fn passage(b: &mut Builder) {
         g.tint = LIME;
         g.arch(Frame3::yaw(p, dir_yaw(X)), 2.34, 0.16, 0.36, 0., PI);
         g.tint = Vec3::ONE;
-        trim(b, Mat::Trim, p + Y * 1.23, vec3(0.24, 0.15, 0.13), SEA);
+        trim(b, Mat::Trim, p + Y * 1.23, vec3(0.275, 0.17, 0.13), SEA);
         for s in [-1., 1.] {
             trim(b, Mat::Marble, p + vec3(0., -0.75, 1.24 * s), vec3(0.17, 0.76, 0.08), LIME);
         }
@@ -405,7 +437,7 @@ fn passage(b: &mut Builder) {
             angled(b, Mat::Marble, p, vec3(0.1, 0.1, 0.02), Quat::from_rotation_z(0.785), if k % 2 == 0 { MINT } else { SEA }, 0.01);
         }
     }
-    hanging_lamp(b, vec3(22.2, BALCONY + 2.13, AXIS), 0.52, 0.2);
+    hanging_lamp(b, vec3(22.2, BALCONY + 2.13, AXIS), 0.67, 0.2);
 }
 
 /// Walls up to the vault, with a plinth, a band of tiles and the brackets that carry the ribs.
@@ -455,7 +487,10 @@ fn walls(b: &mut Builder) {
     for j in 1..3 {
         let z = SOUTH + DEEP * j as f32;
         corbel(b, vec3(WEST, SPRING, z), X);
-        corbel(b, vec3(EAST, SPRING, z), -X);
+        // Flat on the wall over the stairs, where a bracket would be in the way.
+        for (y, w, d, tone) in [(-0.11, 0.44, 0.05, LIME), (-0.31, 0.35, 0.04, SEA), (-0.5, 0.27, 0.03, LIME)] {
+            trim(b, Mat::Marble, vec3(EAST - d, SPRING + y, z), vec3(d, 0.1, w), tone);
+        }
     }
 }
 
@@ -564,7 +599,7 @@ fn balcony(b: &mut Builder) {
     trim(b, Mat::Marble, vec3(FRONT + 0.02, BALCONY - 0.16, AXIS), vec3(0.1, 0.12, wide + 0.04), SEA);
     for s in [-1f32, 1.] {
         let (top, low) = (vec3(FLIGHT, BALCONY, AXIS + s * (wide - 0.04)), vec3(FLIGHT, FLOOR, AXIS + s * 6.74));
-        super::super::craft::stair(b, top, low, 2.02, Mat::Stone);
+        super::super::craft::steps(b, top, low, 2.02, Mat::Stone);
         // Masonry under the steps, as far as the floor.
         let x = FLIGHT - 1.08;
         let under = |t: f32| top.lerp(low, t).with_x(x) - Y * 0.24;
@@ -617,13 +652,14 @@ fn balcony(b: &mut Builder) {
     g.tint = BRASS;
     g.tube(&[mouth + X * 0.15, mouth - X * 0.14, mouth - X * 0.25 - Y * 0.05], 0.14, 0.11, 12);
     g.tint = Vec3::ONE;
-    terrain::waterfall(b, mouth - X * 0.24 - Y * 0.03, -X, 0.24, 1.57, 0.55);
+    // The sheet runs level for 0.8 before its top and as far beyond.
+    terrain::waterfall(b, mouth + X * 0.55 - Y * 0.03, -X, 0.24, 1.57, 1.3);
     // Trough under the spout; what runs over goes to the basin.
     let (x0, x1) = (17.78, EAST + 0.03);
-    block(b, Mat::Marble, vec3(x0, FLOOR + 0.22, AXIS), vec3(0.14, 0.29, 1.27), LIME);
-    b.water_rect(vec2(x0 + 0.1, AXIS - 1.6), vec2(x1, AXIS + 1.6), FLOOR + 0.42, 0.36);
+    block(b, Mat::Marble, vec3(x0, FLOOR + 0.19, AXIS), vec3(0.14, 0.2, 1.27), LIME);
+    b.water_rect(vec2(x0 + 0.1, AXIS - 1.6), vec2(x1, AXIS + 1.6), FLOOR + 0.385, 0.33);
     floor(b, vec3(x0, FLOOR - 0.2, AXIS - 1.62), vec3(x1, FLOOR + 0.06, AXIS + 1.62), Mat::Marble, LAGOON);
-    terrain::waterfall(b, vec3(x0 - 0.15, FLOOR + 0.43, AXIS), -X, 0.34, 0.45, 0.14);
+    terrain::waterfall(b, vec3(x0 + 0.66, FLOOR + 0.4, AXIS), -X, 0.34, 0.45, 0.95);
     lamp(b, vec3(FRONT + 0.3, FLOOR + 1.5, AXIS), vec3(0.3, 1.1, 1.2), 4.6);
 }
 
@@ -685,7 +721,7 @@ fn yard(b: &mut Builder) {
         }
         block(b, Mat::Wood, vec3(x, FLOOR + 0.66, 7.72), vec3(0.07, 0.06, 0.62), NUT);
     }
-    boat(b, vec3(7.7, FLOOR + 0.79, 7.72), X, 3, [NUT, LIME]);
+    boat(b, vec3(7.7, FLOOR + 0.74, 7.72), X, 3, [NUT, LIME]);
     // Workbench.
     block(b, Mat::Wood, BENCH + Y * 0.614, vec3(1.454, 0.097, 0.501), NUT);
     for d in [-1., 1.] {
@@ -706,36 +742,36 @@ fn yard(b: &mut Builder) {
     lamp(b, p + Y * 0.3 - Z * 0.35, vec3(1.9, 1.2, 0.6), 5.2);
     // The finished one rides on the black water, tied to a post.
     let post = vec3(6.9, FLOOR, 6.3);
-    boat(b, vec3(8.5, LINE - 0.16, 5.18), X, 5, [RED, CREAM]);
+    boat(b, vec3(8.5, LINE - 0.16, 5.), X, 5, [RED, CREAM]);
     turn(b, Mat::Wood, PINE, post, &[(0.12, 0.), (0.11, 0.62), (0.15, 0.68), (0.14, 0.78), (0., 0.83)], 10);
     round(b, post, 0.14, 0.8, Surface::Wood);
     hoop(b, post + Y * 0.56, Y, 0.125, 0.028, Mat::Cloth, SAFFRON);
     let g = b.buf(Mat::Cloth, post);
     g.tint = vec3(0.72, 0.52, 0.31);
-    let tie = vec3(6.86, LINE + 0.58, 5.2);
+    let tie = vec3(6.67, LINE + 0.85, 5.);
     g.tube(&(0..=10).map(|i| {
         let t = i as f32 / 10.;
         (post + Y * 0.55).lerp(tie, t) - Y * (1.1 * t * (1. - t))
     }).collect::<Vec<_>>(), 0.018, 0.018, 6);
     g.tint = Vec3::ONE;
     // Oars against the wall.
-    let p = vec3(5.35, FLOOR + 1.5, NORTH - 0.24);
+    let p = vec3(4.9, FLOOR + 1.15, NORTH - 0.23);
     for k in -2..=2 {
         let at = p + X * k as f32 * 0.36;
-        let q = Quat::from_rotation_x(0.07) * Quat::from_rotation_z(0.05 * k as f32);
+        let q = Quat::from_rotation_z(0.05 * k as f32);
         angled(b, Mat::Wood, at, vec3(0.037, 1.15, 0.037), q, NUT, 0.014);
         angled(b, Mat::Trim, at + q * Y * 1.28, vec3(0.085, 0.31, 0.018), q, if k % 2 == 0 { SEA } else { CREAM }, 0.012);
     }
     for y in [0.75, 2.15] {
-        trim(b, Mat::Wood, vec3(5.35, FLOOR + y, NORTH - 0.1), vec3(1.05, 0.05, 0.09), PINE);
+        trim(b, Mat::Wood, vec3(4.9, FLOOR + y, NORTH - 0.1), vec3(0.97, 0.05, 0.09), PINE);
     }
-    b.hull(vec3(4.35, FLOOR, NORTH - 0.45), vec3(6.35, FLOOR + 3., NORTH), Surface::Wood);
+    b.hull(vec3(3.93, FLOOR, NORTH - 0.3), vec3(5.87, FLOOR + 3., NORTH), Surface::Wood);
     // Boards, a barrel, a coil of rope.
-    for (k, (z, dx)) in [(9.17, 0.), (8.9, 0.07), (9.14, -0.1), (8.93, 0.03)].into_iter().enumerate() {
-        trim(b, Mat::Wood, vec3(15.2 + dx, FLOOR + 0.06 + 0.1 * (k / 2) as f32, z), vec3(1.3, 0.048, 0.125), if k % 3 == 0 { LIME } else { NUT });
+    for (k, (z, dx)) in [(8.87, 0.), (8.6, 0.05), (8.84, -0.06), (8.63, 0.02)].into_iter().enumerate() {
+        trim(b, Mat::Wood, vec3(15.54 + dx, FLOOR + 0.06 + 0.1 * (k / 2) as f32, z), vec3(0.92, 0.048, 0.125), if k % 3 == 0 { LIME } else { NUT });
     }
-    b.hull(vec3(13.9, FLOOR, 8.75), vec3(16.5, FLOOR + 0.2, 9.32), Surface::Wood);
-    for (x, z) in [(10.15, 9.06), (16.95, 9.02)] {
+    b.hull(vec3(14.6, FLOOR, 8.47), vec3(16.48, FLOOR + 0.2, 9.), Surface::Wood);
+    for (x, z) in [(9.84, 9.), (16.95, 9.02)] {
         let p = vec3(x, FLOOR, z);
         turn(b, Mat::Wood, NUT, p, &[(0.28, 0.), (0.35, 0.24), (0.37, 0.43), (0.35, 0.62), (0.28, 0.86), (0.25, 0.86), (0.24, 0.8), (0., 0.8)], 16);
         for (y, r) in [(0.14, 0.325), (0.72, 0.325)] {
@@ -772,7 +808,7 @@ const FLAXEN: Vec3 = vec3(0.84, 0.65, 0.4);
 fn stores(b: &mut Builder) {
     for (k, (x, z, size, lean)) in [
         (4.1, -6.25, 1., 0.), (4.95, -6.4, 0.78, 0.), (7.75, -6.28, 1.08, 0.), (8.75, -6.42, 0.84, 0.), (9.4, -6.1, 0.62, 0.),
-        (12.3, -6.3, 1., 0.), (13.25, -6.38, 0.72, 0.), (17.1, -6.2, 0.95, 0.), (-1.55, -6.15, 1.05, 0.), (-0.6, -6.35, 0.8, 0.),
+        (11.75, -6.3, 1., 0.), (16.02, -6.5, 0.72, 0.), (16.75, -6.45, 0.95, 0.), (-1.55, -6.15, 1.05, 0.), (-0.6, -6.35, 0.8, 0.),
     ].into_iter().enumerate() {
         let p = vec3(x, FLOOR, z);
         let tone = [CLAY, LIME, SEA, RED, CLAY][k % 5];
@@ -790,9 +826,9 @@ fn stores(b: &mut Builder) {
         round(b, p, 0.4 * size, 1.15 * size, Surface::Stone);
     }
     // A bench of stone between two half columns, to sit and listen.
-    block(b, Mat::Marble, vec3(10.7 + 3.9, FLOOR + 0.44, -6.5), vec3(0.95, 0.07, 0.34), LIME);
+    block(b, Mat::Marble, vec3(13.6, FLOOR + 0.44, -6.5), vec3(0.95, 0.07, 0.34), LIME);
     for s in [-1., 1.] {
-        block(b, Mat::Marble, vec3(14.6 + 0.66 * s, FLOOR + 0.18, -6.52), vec3(0.14, 0.2, 0.28), SEA);
+        block(b, Mat::Marble, vec3(13.6 + 0.66 * s, FLOOR + 0.18, -6.52), vec3(0.14, 0.2, 0.28), SEA);
     }
 }
 
@@ -825,4 +861,22 @@ pub(super) fn build(b: &mut Builder) {
     ] {
         b.level.camera_hints.push(crate::world::CameraHint { min: lo, max: hi, dir, dist, fov: 0.983 });
     }
+}
+
+#[test]
+fn the_floor_keeps_the_cistern_from_the_house() {
+    let (hall, stair, quay) = (vec3(5., 1.7, 0.5), vec3(22., 1.6, SHAFT), vec3(1., -7.6, -5.));
+    let shaft = |eye, open| hides(Area::Vault, vec3(23., -2., SHAFT), 3.5, eye, open);
+    let basin = |eye, open| hides(Area::Vault, vec3(8., -9., AXIS), 6., eye, open);
+    assert!(shaft(hall, false) && !shaft(hall, true) && basin(hall, true));
+    assert!(!shaft(quay, true) && !basin(quay, true) && hides(Area::Highlands, Vec3::ZERO, 5., quay, true));
+    assert!(!hides(Area::Highlands, Vec3::ZERO, 5., stair, true));
+    let lit = |pos, eye, open| {
+        let mut l = [PointLight { pos, color: Vec3::ONE, radius: 5. }];
+        part(&mut l, eye, open);
+        if l[0].radius == 0. { 0. } else { l[0].color.x }
+    };
+    let (table, sun, niche) = (vec3(0., 2., -3.), vec3(0.6, -5., AXIS), vec3(28.7, -2.5, SHAFT));
+    assert_eq!([lit(table, hall, true), lit(sun, hall, true), lit(niche, hall, false)], [1., 0., 0.]);
+    assert_eq!([lit(table, quay, true), lit(sun, quay, true), lit(niche, stair, true)], [0., 1., 1.]);
 }

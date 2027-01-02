@@ -32,7 +32,7 @@ mod range;
 pub(crate) use gym::{GATES, NESTS, STAGES, START};
 mod life;
 mod river;
-pub(super) mod vault;
+pub(crate) mod vault;
 use life::*;
 pub(crate) use life::{BAG, House, PANEL, RANGE, Visit};
 const X: Vec3 = Vec3::X;

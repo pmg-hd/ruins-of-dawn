@@ -312,6 +312,29 @@ impl Pattern<'_> {
     }
 }
 
+/// The beanie comes in a file of its own, but borrows the colours along the edge of the winter atlas. After a change to the coat both have to
+/// be shipped together, or its wool points at someone else's swatch. Free places there have the look of bare skin.
+#[test]
+fn the_beanie_finds_its_wool_in_the_winter_atlas() {
+    let original = Model::parse(assets::load("kaia/kaia.bin")).unwrap();
+    let dressed = |hat| {
+        let mut m = original.clone();
+        Clothes { outfit: Outfit::Winter, hat, choker: false }.apply(&mut m).unwrap();
+        m.verts
+    };
+    let (coat, all) = (dressed(false).len(), dressed(true));
+    assert!(all.len() > coat + 1000);
+    let atlas = image::load_from_memory(assets::load("kaia/wear/winter.png")).unwrap().to_rgba8();
+    let mut green = 0;
+    for v in &all[coat..] {
+        let at = |u: f32, n: u32| ((u * n as f32) as u32).min(n - 1);
+        let [r, g, b, a] = atlas.get_pixel(at(v.uv[0], atlas.width()), at(v.uv[1], atlas.height())).0;
+        assert!(a < 255, "{r} {g} {b} is no wool");
+        green += (g > r && r > b) as usize;
+    }
+    assert!(green * 10 > (all.len() - coat) * 9, "{green} of {}", all.len() - coat);
+}
+
 #[test]
 fn every_fit_keeps_the_explorer() {
     let original = Model::parse(assets::load("kaia/kaia.bin")).unwrap();

@@ -310,7 +310,7 @@ impl World {
             if shut.is_some_and(|r| (center.clamp(r.lo, r.hi) - center).length() > radius) {
                 return false;
             }
-            if self.level.chapter == Chapter::Home && super::home::vault::hides(a, eye) {
+            if self.level.chapter == Chapter::Home && super::home::vault::hides(a, center, radius, eye, self.home.open) {
                 return false;
             }
             let outdoors = matches!(a, Area::Cliffs | Area::Clearing | Area::Vista) && self.level.chapter == Chapter::Prologue;
@@ -596,6 +596,7 @@ impl World {
         for (k, fire) in self.level.fires.iter().enumerate() {
             all.push(PointLight { pos: fire.pos + Vec3::Y * 0.4, color: fire.color * fire.light * flicker(f.time, k), radius: 8.0 * fire.size });
         }
+        if self.level.chapter == Chapter::Home { super::home::vault::part(all, f.camera.eye, self.home.open); }
     }
 
     /// Fire, spray, dust in the light and drifting leaves. Positions are functions of time: nothing to simulate.
