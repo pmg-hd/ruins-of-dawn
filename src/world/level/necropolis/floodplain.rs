@@ -6,6 +6,7 @@ use std::f32::consts::TAU;
 
 fn weed(b: &mut Builder, p: Vec3, h: f32, seed: i32) {
     let g = b.buf(Mat::Leaf, p);
+    let first = g.verts.len();
     for j in 0..13 {
         let r = yaw_dir(TAU * hash(seed, j, 0));
         let sway = Y.cross(r);
@@ -22,6 +23,7 @@ fn weed(b: &mut Builder, p: Vec3, h: f32, seed: i32) {
         g.surface(1, 7, |u, v| leaf(1. - u, v) + r * 0.012);
     }
     g.tint = Vec3::ONE;
+    crate::world::terrain::smooth_leaf(&mut g.verts[first..]);
 }
 
 pub(super) fn swim(i: usize, t: f32, tail: bool) -> (Vec3, Quat) {

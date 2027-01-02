@@ -16,7 +16,7 @@ On desktop, run `cargo test --locked --lib bot_canopy_voyage -- --ignored --noca
 | [06](06.txt) | `bot_mine_voyage` | Weigh the skips, build the key and the rake, read the reflected signal and ride the locomotive into the tunnel. | 2 |
 | [07](07.txt) | `bot_keep_voyage` | Solve the two houses in either order. Bring the oak bridge to the north stop, release the trolley and seat the rook on two crowns. MISS=1 tests the lower landing. | 2 |
 | [08](08.txt) | `bot_basalt_voyage` | Balance brine and hammer, cast the crossings, restore the shutters and ride out with the lens. SUNS=1 goes to the hammer first. SUNS=2 explores the shelf behind the spray and the cold cleft beside the comb. MISS=1 drops to the dyke. | 2 |
-| [09](09.txt) | `bot_orrery_voyage` | Direct crosses the loom unseen, swings on the clock shafts and traverses the high dial. SUNS=1 takes the guard aisles, west intake and gallery climbs. SUNS=2 escapes the dial via the lower chamber. Both reverse the transfer sequence. MISS=1 drops from the lens bracket, the roof, the moving car and the first disk. Recover on foot and call the car back. | 2 |
+| [09](09.txt) | `bot_orrery_voyage` | Direct crosses the loom unseen, swings on the clock shafts and traverses the high dial. SUNS=1 takes the guard aisles, west intake and gallery climbs. SUNS=2 escapes the dial via the lower chamber. Both reverse the transfer sequence. SUNS=3 adds the grotto behind the cistern and SUNS=4 the cage on the storm path. Every run goes through the tunnel, the peak, its three waves and the Simurgh. MISS=1 drops from the lens bracket, the roof, the moving car and the first disk. Recover on foot and call the car back. | 4 |
 | [10](10.txt) | `bot_roots_voyage` | Two services release the brake. SUNS=1 visits the well niche. SUNS=2 rides back after the flood for the orchard and the globe. MISS=1 recovers on the broken stair. | 2 |
 
 The new gardens and pass use the plan's sector anchors and gated links. The bridges, intakes and hoists use shared moving spans and controls. The necropolis links its chambers with the aqueduct, the lotus garden and the cistern below the pyramid. The design sheets remain the reference for bespoke machinery, wildlife and final art. These scripted runs exercise known solutions. Record timing, route discovery and landmark recall from first-time players separately under [QA](../qa/README.md).
@@ -25,7 +25,7 @@ In the mine, `SUNS=0` rides the freight car through to its buffer. `SUNS=1` take
 
 ### Desktop replay results
 
-The Windows controller runs below finished with zero deaths. Times are simulation seconds from the game clock. The two test routes can take different branches. Neither run measures blind exploration or establishes a shortest path.
+The Windows controller runs below finished with zero deaths. Times are simulation seconds from the game clock. The two test routes can take different branches. Neither run measures blind exploration or establishes a shortest path. Row 09 was measured on Linux after its rebuild. The other rows are older than some of the routes.
 
 | Sheet | No suns | All suns | Longest dive across both runs |
 |---|---:|---:|---:|
@@ -37,8 +37,21 @@ The Windows controller runs below finished with zero deaths. Times are simulatio
 | 06 | 492.8 | 659.5 | 11.2 |
 | 07 | 539.7 | 603.4 | 8.7 |
 | 08 | 687.9 | 796.4 | 7.9 |
-| 09 | 410.2 | 485.5 | 8.2 |
+| 09 | 708.8 | 842.6 | 8.3 |
 | 10 | 608.5 | 1036.3 | 12.9 |
+
+## Steps of a route
+
+Besides walking, jumping and using things, a route can fight, aim and wait for the right moment. The newer steps:
+
+| Step | What it does |
+|---|---|
+| `mark n Flag` | looks at the mark that sets the flag and answers it with a shot, the hook or the lamp, in at most n ticks |
+| `wait n lull` | waits until a gust has just passed |
+| `wait n lamp` | switches her lamp and waits |
+| `fight n Flag` | fights until the flag is set, `boss` and `horde` choose the tactics |
+
+`WARP="18:Astrolabe,GaleVane"` with `ROUTE=file` starts a trial of a part at a checkpoint with those flags. `WARP="18:all"` gives every flag. Use it while building and always finish with the whole route.
 
 ## Quick checks
 

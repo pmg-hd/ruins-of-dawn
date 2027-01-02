@@ -1,5 +1,22 @@
 # Full input replay. No camera overrides or changes to inventory or flags.
 wait 254
+shot tunnel
+go -52 -141
+mark 400 PilgrimGate
+shot sunlit
+go -52 -130
+wait 1 lamp
+go -52 -120
+shot entrance
+go -52 -98.4
+jump -52 -96
+go -52 -91
+shot duct
+jump -52 -86.9
+go -52 -82.75
+bars -52 -70.3 2
+go -52 -62
+go -52 -52
 shot landing
 go -52 -40
 shot oak
@@ -19,7 +36,7 @@ shot orient
 go -13 0
 go 0 0
 shot orrery
-branch 02
+branch 0234
 go 26 0
 go 26 -14
 quiet 192
@@ -108,7 +125,7 @@ go 28 7
 go 43 7
 go 46 0
 go 52 0
-branch 012
+branch 01234
 go 55 0
 go 78 0
 shot sluice
@@ -122,7 +139,7 @@ branch 0
 go 104 -18
 dive 106.23 -26 @107=plunge
 dive 106.23 -37 @48=dive
-branch 2
+branch 234
 go 104 -18
 dive 101.7 -26 @107=plunge
 dive 101.7 -37 @48=dive
@@ -139,8 +156,31 @@ shot flood
 dive 93.26 -36.71
 dive 93.26 -41
 wait 125
+branch 34
+go 90 -45
+go 88 -46
+dive 86 -46
+dive 79 -46
+dive 75.8 -46
+go 73 -46
+go 69 -46
+go 67 -46
+mark 500 GrottoLamp
+shot grotto
+wait 130
+go 61.2 -46
+go 67 -46
+go 72.5 -46
+go 74.5 -46
+dive 76 -46
+dive 81.6 -46
+go 86 -46
+go 89 -46
+go 93 -43
 go 104 -43
-branch 012
+branch 01234
+go 104 -43
+branch 01234
 wait 120
 go 104 -53
 shot gauges
@@ -159,7 +199,7 @@ go 98.6 -54.3
 use 79
 go 102.4 -54.3
 use 125
-branch 12
+branch 1234
 go 109.4 -54.3
 use 79
 go 105.6 -54.3
@@ -178,7 +218,7 @@ go 109.4 -54.3
 use 79
 go 105.6 -54.3
 use 125
-branch 012
+branch 01234
 check MirrorDrain
 shot plug
 branch 01
@@ -186,12 +226,12 @@ go 91 -55
 go 91 -67.45
 go 96 -67.45
 go 96 -72
-branch 2
+branch 234
 go 117 -55
 go 117 -67.45
 go 112 -67.45
 go 112 -72
-branch 012
+branch 01234
 go 104 -72
 go 100 -72
 use 65
@@ -220,7 +260,7 @@ wait 28
 landed 30
 go 61 -72
 go 52 -72
-branch 12
+branch 1234
 go 61 -72
 go 61 -84.35
 shot notch
@@ -238,7 +278,7 @@ go 52 -72
 go 55 -75.25
 use 65
 absent MoonAligned
-branch 012
+branch 01234
 go 49 -75.25
 use 65
 shot first
@@ -250,7 +290,7 @@ shot moon
 go 52 -72
 go 28 -72
 go 0 -72
-branch 02
+branch 0234
 go 0 -66
 shot clock
 go 0 -62.55
@@ -275,7 +315,7 @@ go 9 -51
 go 9 -35
 go 0 -35
 shot return
-branch 012
+branch 01234
 go 0 -26
 go 0 -7
 fight 420
@@ -303,7 +343,7 @@ go -43 52
 go -46 49
 go -52 49
 go -52 52
-branch 2
+branch 234
 go -9 44
 go -9 32
 go -27 32
@@ -311,7 +351,7 @@ go -43 32
 go -43 44
 go -52 49
 go -52 52
-branch 012
+branch 01234
 face 45 -52 63
 shot reflection
 go -54.5 53.8
@@ -323,7 +363,7 @@ use 75
 check LowerPrism
 shot lower
 go -52 52
-branch 02
+branch 0234
 go -64.35 52
 swing -77.2 52
 go -88 52
@@ -346,7 +386,7 @@ landed 41
 go -91 65
 go -91 53
 go -88 52
-branch 012
+branch 01234
 face 50 -88 62
 shot upper
 go -90.5 53.8
@@ -377,7 +417,7 @@ go -57 104
 go -52 104
 go -52 97.4
 face 35 -52 104
-branch 2
+branch 234
 go -81 76.39
 go -81 73
 wait 54
@@ -392,7 +432,7 @@ go -52 64
 go -52 83 @150=approach
 shot pipes
 go -52 97.4
-branch 012
+branch 01234
 shot score
 go -52 104
 shot pins
@@ -424,7 +464,7 @@ use 105
 check StarDisk
 shot tilt
 go 0 104
-branch 2
+branch 234
 go 3 107
 go 3 113
 go 11.4 113
@@ -453,7 +493,7 @@ go 11.4 113
 go 3 113
 go 3 107
 go 0 104
-branch 012
+branch 01234
 go 5 101
 go 10 102
 go 14 104
@@ -471,13 +511,91 @@ go 26 99
 go 20.27 99
 go 20.27 104
 go 21.3 104
-branch 012
+branch 01234
 jump 26 103.15
 go 27 103.4
 jump 31.5 104
 go 43 104
 shot hawk
 fight 600
+go 52 104
+go 64 104
+go 72 105.4
+go 78 108
+shot storm
+go 86 114
+go 93.9 117.4
+branch 4
+go 94.9 117.4
+wait 90 lower
+wait 60 dive
+wait 60 dive
+wait 30
+go 97.6 117.4
+mark 300 SunCradle
+shot cradled
+wait 130
+go 99.2 115.4
+go 99.2 113.4
+go 99.2 115.4
+go 97.6 117.4
+go 94 117.4
+wait 30
+landed 54
+branch 01234
+go 94.4 118.8
+wait 500 lull
+jump 98.4 119
+go 99.9 120.3
+wait 500 lull
+go 101.2 119.5
+jump 106 119.9
+go 106.9 121.2
+wait 500 lull
+go 107.3 121.6
+jump 107.3 126.2
+go 106.2 127.7
+wait 500 lull
+go 107 129.2
+jump 107 133.6
+go 107 139.6
+wait 30
+landed 60.4
+shot ivy
+go 109 145.5
+bars 109 156 2
+go 109 158.2
+go 109 160
+go 111 161.5
+wait 2 lamp
+mark 400 DarkSun
+shot figure
+mark 400 DarkMoon
+mark 400 DarkStar
+wait 2
+check ObscuraOpen
+go 108 160
+go 101 160
+shot rose
+go 93 160
+fight 9000 RoseWon horde
+shot horde
+go 90 166
+go 92 154
+go 86 152
+mark 400 VaneCord
+mark 600 VaneHook
+wait 2
+check GaleVane
+shot vane
+go 86 145.5
+shot calm
+go 86 120
+wait 1 lamp
+go 78 108
+go 72 105.4
+go 64 104
+go 52 104
 go 48 103
 go 48 104.23
 face 36 48 111
@@ -528,25 +646,25 @@ go 52 91.5
 go 52 89.4
 wait 340
 go 52 85.28
-branch 012
+branch 01234
 use 336 @144=ascent
 landed 60
-branch 2
+branch 234
 use 340 @140=descent
 landed 54
 use 340
 landed 60
-branch 012
+branch 01234
 go 52 66
 shot rail
 go 52 52
-branch 2
+branch 234
 go 45 46.2
 use 80
 shot split
 absent BirdAligned
 go 52 52
-branch 012
+branch 01234
 go 52 44.75
 use 80
 check BirdAligned
@@ -568,7 +686,7 @@ go 71.36 52
 go 69.21 52
 wait 32
 landed 62
-branch 012
+branch 01234
 go 70.04 51.5
 jump 72.78 51.09
 go 74.07 51.65
@@ -583,6 +701,20 @@ go 104 56.25
 use 95
 check Astrolabe
 shot dawn
+go 108 56
+go 107.4 59.6
+go 104 61
+go 104 64
+go 104 74
+go 104 78
+shot nest
+go 104 82
+fight 12000 SimurghFallen
+shot dawn_again
+go 104 74
+go 104 61
+go 107.4 59.6
+go 108 56
 go 104 52
 go 120.35 52
 swing 133.2 52

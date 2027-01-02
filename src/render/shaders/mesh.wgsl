@@ -85,15 +85,25 @@ struct StaticIn {
     @location(9) fx: vec4f,
 }
 
+// 0.1 to 1: waves that run over the meadows with the wind, wherever it turns. Crossed, so that they never line up. `Bloom` in fauna has the same.
+fn gusts(p: vec2f) -> f32 {
+    let q = p - vec2f(g.sun_color.w, g.ambient.w) * 1.6;
+    return 0.55 + 0.27 * sin(q.x * 0.21 + q.y * 0.16) + 0.18 * sin(q.x * 0.13 - q.y * 0.31 + 1.7);
+}
+
 // Bends foliage with the wind and away from the player.
 fn sway(p: vec3f, weight: f32, phase: f32) -> vec3f {
     let t = g.eye.w;
-    let gust = 0.55 + 0.45 * sin(p.x * 0.21 + p.z * 0.16 - t * 1.3);
+    let gust = gusts(p.xz);
     let flutter = sin(p.x * 1.7 + p.z * 2.3 + t * 3.1 + phase * 6.28);
+    // It leans where the wind blows, and trembles more the harder it does.
+    let force = min(length(g.wind.xz) * 0.084, 0.46);
+    let lean = g.wind.xz * (0.084 * force / max(length(g.wind.xz) * 0.084, 1e-4));
+    let tremble = flutter * (0.35 + 3.4 * force);
     var q = p;
-    q.x += weight * (0.16 * gust + 0.045 * flutter);
-    q.z += weight * (0.10 * gust - 0.035 * flutter);
-    q.y -= weight * 0.05 * gust;
+    q.x += weight * (lean.x * gust + 0.045 * tremble);
+    q.z += weight * (lean.y * gust - 0.035 * tremble);
+    q.y -= weight * 0.27 * force * gust;
     let away = p.xz - g.player.xz;
     let d = length(away);
     let near = smoothstep(1.05, 0.25, d) * smoothstep(1.6, 0.8, abs(p.y - g.player.y)) * weight;
@@ -166,7 +176,7 @@ fn turn_card(v: StaticIn, flat: VsOut) -> VsOut {
     o.world = middle + turned + cross(c, turned) * rustle;
     // Bulges a little, so that the light runs on from card to card.
     o.normal = normalize(o.normal + turned * 0.35);
-    o.uv = (floor(whole * 0.5) + corner) * 0.5;
+    o.uv = (floor(whole * 0.5) + corner) * 0.25;
     return o;
 }
 
@@ -802,7 +812,7 @@ fn foliage(in: VsOut, n0: vec3f, v: vec3f, s: Surface, around: vec3f) -> vec3f {
     let tip = in.extra.w;
     let patches = noise(in.world.xz * 0.021).r - 0.5;
     var albedo = saturation(s.albedo, 0.92) * (1.0 + vec3f(0.60, 0.22, -0.1) * patches) * mix(0.8, 1.08, tip);
-    let gust = smoothstep(0.55, 1.0, 0.5 + 0.5 * sin(in.world.x * 0.21 + in.world.z * 0.16 - g.eye.w * 1.3));
+    let gust = smoothstep(0.6, 1.0, gusts(in.world.xz)) * min(0.3 + length(g.wind.xz) * 0.25, 1.4);
     albedo += albedo * vec3f(0.5, 0.5, 0.2) * gust * tip * 0.35;
     // Without the sun only depth tells the blades apart: dark between the roots, sky on the tips. From afar it would speckle.
     let near = smoothstep(45.0, 10.0, distance(in.world, g.eye.xyz));
@@ -976,12 +986,14 @@ fn shade(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
     var c = s.albedo;
     if SHADING == UNLIT || SHADING == MAGMA { return c; }
     var around = vec4f(1.0);
+    var open = 1.0;
     if SKINNED {
         let light = room_light(in.world, n).light;
         let level = luma(light);
         room_tint = mix(vec3f(1.0), light / max(level, 0.05), 0.2) * (1.0 + 0.12 * g.player.w + 0.3 * clamp(level - 1.0, 0.0, 0.5));
     } else {
         if SHADING == FOLIAGE { around = in.around; } else { around = scenery_light(in.world, n); }
+        open = clamp((around.w - 0.4) / 0.6, 0.0, 1.0) * (1.0 - g.player.w);
         // Indoors lamps draw pools of light on floors and walls.
         around.w *= 1.0 + 0.8 * g.player.w;
         // Things to fight, push or pick up stand out from the walls of a dark hall.
@@ -1000,7 +1012,44 @@ fn shade(in: VsOut, n: vec3f, v: vec3f, s: Surface) -> vec3f {
     let wrap = select(0.35, 1.0, SHADING == FACE || SHADING == EYE);
     var lamps = point_lights(in.world, n, wrap, select(g.player.w, 0.0, SKINNED)) * around.w;
     if !SKINNED { lamps = kept_hue(lamps, s.albedo); }
-    return c + s.albedo * lamps;
+    c += s.albedo * lamps;
+    if !SKINNED && SHADING != FOLIAGE { c = rained(c, in.world, n, v, open); }
+    return c + s.albedo * torch_light(in.world, n, wrap * 0.5);
+}
+
+// Stone under the rain: darker, with the sky in its film of water and in the puddles of its hollows.
+fn rained(c: vec3f, p: vec3f, n: vec3f, v: vec3f, open: f32) -> vec3f {
+    let wet = g.weather.w * smoothstep(0.3, 0.75, open);
+    if wet < 0.01 { return c; }
+    let up = smoothstep(0.3, 0.9, n.y);
+    let dark = c * (1.0 - wet * (0.16 + 0.2 * up));
+    if SIMPLE { return dark; }
+    let hollow = noise(p.xz * 0.037).r * 0.72 + noise(p.xz * 0.21 + 0.4).r * 0.28;
+    let puddle = smoothstep(0.94, 0.99, n.y) * smoothstep(0.53, 0.60, hollow + 0.05 * g.weather.y) * wet;
+    var m = normalize(mix(n, vec3f(0.0, 1.0, 0.0), puddle));
+    let near = smoothstep(26.0, 6.0, distance(p, g.eye.xyz));
+    if near > 0.0 && g.weather.y > 0.02 && up > 0.5 {
+        // Each cell gets its drop at its own time.
+        var push = vec2f(0.0);
+        for (var k = 0; k < select(1, 3, RICH); k++) {
+            let q = p.xz * (1.9 + 0.7 * f32(k)) + f32(k) * 7.3;
+            let cell = floor(q);
+            let h = fract(sin(vec2f(dot(cell, vec2f(127.1, 311.7)), dot(cell, vec2f(269.5, 183.3)))) * 43758.5453);
+            let age = fract(g.eye.w * (0.9 + 0.5 * h.x) + h.y);
+            let d = fract(q) - 0.3 - 0.4 * h;
+            let r = length(d);
+            push += d / max(r, 0.01) * sin((r - age * 0.55) * 34.0) * smoothstep(0.14, 0.0, abs(r - age * 0.5)) * sq(1.0 - age);
+        }
+        m = normalize(m + vec3f(push.x, 0.0, push.y) * (0.05 + 0.3 * puddle) * near * min(g.weather.y * 2.0, 1.0));
+    }
+    let r = reflect(-v, m);
+    let sky = mix(sky_color(vec3f(r.x, max(r.y, 0.03), r.z)), g.sky_horizon.rgb, 0.3 * g.weather.x);
+    let edge = pow(1.0 - clamp(dot(m, v), 0.0, 1.0), 5.0);
+    let film = clamp(wet * up * (0.05 + 0.5 * edge) + puddle * (0.18 + 0.72 * edge), 0.0, 0.86);
+    let glint = pow(max(dot(r, g.sun_dir.xyz), 0.0), 120.0) * (1.0 - g.weather.x);
+    var out = mix(dark, sky, film);
+    if glint * film > 0.002 { out += g.sun_color.rgb * glint * film * 3.0 * sun_visibility(p, n, 0.0); }
+    return out;
 }
 
 @fragment fn fs_main(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {

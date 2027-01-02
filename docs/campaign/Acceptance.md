@@ -2,6 +2,10 @@
 
 **A level is ready for a blind playtest when the build passes the mechanical checks. It is ready for content lock only after human evidence is attached.** This document defines proposed thresholds for the ten long expeditions. The existing prologue remains a short introduction. Preserve the existing Court and run the same regression checks when changing it.
 
+## Kinds of play and length
+
+The [pillars](Pillars.md) come first. A candidate lists its scenes with their kind, arrives through a threshold, ends with a boss and has its own weather. A first visit takes 20 to 25 minutes at least, and two or three chapters may take 45 to 60. The controller replay, which knows every answer, needs 11 minutes or more. Fights may fill up to a fifth of a median run, boss included: where C below says otherwise, this line holds.
+
 ## Why the design changed
 
 The reported 5:54 clear of The Weight of Noon and 15:45 clear of Marenza are useful warnings from one player on earlier builds. The earlier 33 and 36 minute estimates described intentions. Neither timer shows what a fully blind visitor will do. A plausible door graph, more triangles, a long bot route or a larger bounding box alone cannot pass this review.

@@ -150,6 +150,12 @@ pub struct Combat {
     /// A kick would land now. On touch screens it decides what a tap on the attack button does.
     pub near: bool,
 
+    /// What can be shot besides enemies, and the place the hook could pull at now. `Game` fills them in.
+    pub marks: Vec<Target>,
+    pub hook: Option<Vec3>,
+    /// The hook has just pulled there.
+    pub pulled: Option<Vec3>,
+
     armory: Armory,
     next_shot: f32,
     since_shot: f32,
@@ -474,11 +480,12 @@ impl Combat {
 
     #[allow(clippy::too_many_arguments)]
     fn pull_plates(&mut self, dt: f32, i: &Input, p: &Player, cam: &Camera, e: &mut Enemies, ph: &Physics, ev: &mut Vec<Event>) {
-        let anchor = e.grapple_anchor().filter(|a| {
+        let boss = e.grapple_anchor().filter(|a| {
             let view = (cam.target - cam.eye).normalize_or(Vec3::Z);
             a.distance(p.pos) < YANK_RANGE && view.dot((*a - cam.eye).normalize_or(view)) > 0.35
         });
-        self.prompt = anchor.filter(|_| self.yank.is_none()).map(|_| "combat.prompt_yank");
+        let anchor = boss.or(self.hook);
+        self.prompt = anchor.filter(|_| self.yank.is_none()).map(|_| if boss.is_some() { "combat.prompt_yank" } else { "prompt.hook" });
         let Some(mut y) = self.yank else {
             if let Some(at) = anchor.filter(|_| i.grapple.pressed && p.rope.is_none()) {
                 self.yank = Some(Yank { t: 0.0, at, done: false });
@@ -487,16 +494,22 @@ impl Combat {
             return;
         };
         y.t += dt;
-        y.at = anchor.unwrap_or(y.at);
+        y.at = boss.unwrap_or(y.at);
         if y.t >= YANK_PULL && !y.done {
             y.done = true;
-            e.yank(ph, ev);
+            if boss.is_some() { e.yank(ph, ev) } else { self.pulled = Some(y.at) }
             ev.push(Event::Rumble(0.9, 0.3));
         }
         self.yank = (y.t < YANK_END && p.state != MoveState::Hurt).then_some(y);
     }
 
     // ---------- Aim ----------
+
+    fn in_sight(&self, e: &Enemies) -> Vec<Target> {
+        let mut all = e.targets();
+        all.extend_from_slice(&self.marks);
+        all
+    }
 
     fn take_aim(&mut self, dt: f32, i: &Input, p: &Player, cam: &Camera, e: &Enemies, ph: &Physics) {
         if let Some(y) = self.yank {
@@ -511,7 +524,7 @@ impl Combat {
             return;
         }
         let view = View::new(cam, p);
-        let targets = e.targets();
+        let targets = self.in_sight(e);
         if i.aim.held {
             self.update_lock(dt, i, &view, &targets, e, ph);
             self.last_locked = self.locked;
@@ -642,7 +655,7 @@ impl Combat {
         let dir = (aim - from).normalize_or(to);
         self.early[1] = (!self.armed).then_some((from, dir));
         let (right, up) = (dir.cross(Vec3::Y).normalize_or(Vec3::X), Vec3::Y);
-        let targets = e.targets();
+        let targets = self.in_sight(e);
         let mut hits: Vec<(u32, f32, Vec3)> = vec![];
         for k in 0..BALLS {
             // One in the middle and the others around it.
@@ -707,7 +720,7 @@ impl Combat {
 
         let dir = (aim - from).normalize_or(to);
         self.early[self.hand] = (!self.armed).then_some((from, dir));
-        let shot = trace(from, dir, &e.targets(), ph);
+        let shot = trace(from, dir, &self.in_sight(e), ph);
         self.tracers.push(Tracer { lead: false, hand: self.hand, end: shot.end, t: 0.0 });
         if let Some(id) = shot.target {
             let amount = SHOT_DAMAGE * if burst { BURST_DAMAGE } else { 1.0 };

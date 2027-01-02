@@ -699,7 +699,7 @@ fn stranded(b: &Bot) {
             }
         }
     }
-    assert!(faults.is_empty(), "\n{}", faults.join("\n"));
+    assert!(faults.is_empty(), "{:?}\n{}", b.w.level.chapter, faults.join("\n"));
 }
 
 /// Sweep the first arc at 60 Hz instead of teaching the route a perfect

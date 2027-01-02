@@ -5,6 +5,7 @@ use super::{
     hazards::{Bolt, Hazards, Shape, Wave},
     models::{CRIMSON, Models, Piece, TURQUOISE},
     rig::Rig,
+    simurgh::{self, Simurgh},
 };
 use crate::{types::*, world::SpawnKind};
 
@@ -41,6 +42,9 @@ impl Enemies {
         }
         if let Some(b) = self.boss.as_ref().filter(|b| b.mode != colossus::Mode::Gone) {
             draw_colossus(&self.models, b, self.time, f);
+        }
+        if let Some(b) = self.bird.as_ref().filter(|b| b.mode != simurgh::Mode::Gone) {
+            draw_simurgh(&self.models, b, self.time, f);
         }
         draw_hazards(&self.models, &self.hazards, self.time, f);
         for d in &self.drops {
@@ -241,6 +245,73 @@ fn draw_colossus(m: &Models, b: &Colossus, time: f32, f: &mut Frame) {
         let k = (b.t / 4.0).min(1.0);
         beam(f, heart, heart + Vec3::Y * 45.0 * k, 0.6 + 1.6 * k, vec4(0.7, 1.0, 1.0, 0.7 * k));
         glow(f, heart, 2.0 + 5.0 * k, vec3(0.8, 1.0, 1.0), 0.8 * k);
+    }
+}
+
+fn draw_simurgh(m: &Models, b: &Simurgh, time: f32, f: &mut Frame) {
+    use simurgh::piece::*;
+    let charge = b.charge();
+    let (rage, open) = (charge > 0.0, b.lens_open() || b.heart_open());
+    let tone = |k: usize| usize::from(rage || open && k == HEART);
+    let dissolve = b.dissolve();
+    draw_pieces(f, &b.rig, &m.simurgh, tone, b.flash * 0.22, dissolve);
+    for (at, t) in &b.strokes {
+        let since = t - simurgh::STROKE_AT;
+        if since >= 0.0 {
+            // A crooked line from the cloud, drawn anew in each half of its short life.
+            let k = 1.0 - since / simurgh::STROKE_GLOW;
+            let salt = (at.x * 13.0 + at.z * 7.0) as i32 as u32 + (since > simurgh::STROKE_GLOW * 0.5) as u32 * 77;
+            let mut from = *at;
+            for n in 0..9u32 {
+                let h = |j: u32| super::forge::hash(salt.wrapping_add(n * 5 + j)) - 0.5;
+                let to = at + vec3(h(1) * 2.6, (n + 1) as f32 * 3.4, h(2) * 2.6);
+                beam(f, from, to, 0.24 + 0.16 * k, vec4(0.82, 0.93, 1.0, k));
+                from = to;
+            }
+            glow(f, *at + Vec3::Y * 0.6, 3.4, vec3(0.7, 0.88, 1.0), 0.8 * k);
+            f.lights.push(PointLight { pos: *at + Vec3::Y * 2.0, color: vec3(1.3, 1.6, 2.1) * k, radius: 16.0 });
+        }
+    }
+    if dissolve > 0.0 {
+        return;
+    }
+    let (_, color) = mood(rage || open);
+    let heart = b.rig.joint(HEART);
+    let breast = heart.point(vec3(0.0, -0.1, 0.28));
+    glow(f, breast, 0.8 + 0.5 * charge, color, 0.28 + 0.3 * charge);
+    f.lights.push(PointLight { pos: breast, color: color * (0.3 + 0.5 * charge), radius: 6.0 });
+    // In the dark only its eyes can be seen from afar.
+    let head = b.rig.joint(HEAD);
+    for s in [-1.0, 1.0] {
+        let eye = head.point(vec3(0.24 * s, 0.07, 0.2));
+        glow(f, eye, 0.34 + 0.35 * b.gloom() + 0.9 * b.dazzled, color.lerp(Vec3::ONE, b.dazzled), 0.75);
+    }
+    if open {
+        let k = simurgh::pulse(time);
+        glow(f, breast, 0.95 + 0.25 * k, CRIMSON, 0.4);
+        sprite(f, Sprite::Ring, breast, 0.8 + 0.35 * k, 0.0, CRIMSON.lerp(Vec3::ONE, 0.4).extend(0.9 - 0.5 * k));
+    }
+    if let Some(a) = b.anchor() {
+        let k = (time * 1.6).fract();
+        sprite(f, Sprite::Ring, a, 0.6, 0.0, vec4(0.6, 1.0, 1.0, 1.0));
+        sprite(f, Sprite::Ring, a, 0.6 + 2.0 * (1.0 - k), 0.0, vec4(0.4, 1.0, 1.0, k));
+        sprite(f, Sprite::Star, a, 0.9, time, vec4(0.6, 1.0, 1.0, 0.9));
+    }
+    if b.mode == simurgh::Mode::Gale && charge > 0.9 {
+        // The air itself: long streaks from its wings.
+        let way = yaw_dir(b.yaw);
+        for n in 0..26u32 {
+            let h = |j: u32| super::forge::hash(n * 9 + j);
+            let run = (time * (1.1 + 0.5 * h(1)) + h(2)).fract();
+            let side = Vec3::Y.cross(way) * (h(3) - 0.5) * 15.0;
+            let from = b.pos + way * (2.0 + run * 24.0) + side * (0.5 + run * 0.6) + Vec3::Y * (-3.4 + 4.4 * h(4) * (1.0 - 0.6 * run));
+            f.particles.push(Particle { pos: from, size: 0.035, rot: 0.0, color: vec4(0.9, 0.97, 1.0, 0.42 * (run * std::f32::consts::PI).sin()), sprite: Sprite::Spark, additive: false, stretch: way * 2.4 });
+        }
+    }
+    if b.mode == simurgh::Mode::Dying {
+        let k = (b.t / 3.0).min(1.0);
+        beam(f, heart.pos, heart.pos + Vec3::Y * 45.0 * k, 0.6 + 1.6 * k, vec4(0.7, 1.0, 1.0, 0.7 * k));
+        glow(f, heart.pos, 2.0 + 5.0 * k, vec3(0.8, 1.0, 1.0), 0.8 * k);
     }
 }
 

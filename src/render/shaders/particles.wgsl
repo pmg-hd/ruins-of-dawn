@@ -40,6 +40,8 @@ const BEAM = 6u;
         let k = cos(v.stretch_rot.w);
         let r = vec2f(c.x * k - c.y * s, c.x * s + c.y * k) * size;
         world = v.pos_size.xyz + right * r.x + up * r.y;
+        // Lies on the ground.
+        if v.kind.z > 0.5 { world = v.pos_size.xyz + vec3f(r.x, 0.0, r.y); }
     }
     var o: Out;
     o.clip = g.view_proj * vec4f(world, 1.0);

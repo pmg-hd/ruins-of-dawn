@@ -28,7 +28,7 @@ The chapter cards locate an event in Kaia's life. The player chooses the order i
 | `mine` · 06 · The Last Ore Train | Weigh five skips, cut the key, dive through the sump and rebuild the ore train. Read the rear signals in the silver. | Use the freight car or the trestle. Bring the steam needle to three marks and board the moving engine. Two little suns. |
 | `keep` · 07 · The Castle That Turns | Restore two heraldic houses in either order. Turn the oak bridge, traverse the crypt and dock the falcon. | Seat the ivory rook on two crowns and turn the coronation hall out to sea. Two little suns. |
 | `basalt` · 08 · Black Glass Island | Split the brine, fit the rib and cast three bridges. Divert the sea and move the three brake discs. | Take the black glass lens across the caldera in the cable car. Two little suns. Two little suns. |
-| `orrery` · 09 · The Sky in Pieces | Measure four units of water, lock the crescent and aim the two mirrors. | Read the score, seat the weights and line up the bird. Cross the rising disks and fly the astrolabe home. Two little suns. |
+| `orrery` · 09 · The Sky in Pieces | Measure four units of water, lock the crescent and aim the two mirrors. | Read the score, seat the weights and line up the bird. Free the sky from the Simurgh and fly the astrolabe home. Four little suns. |
 | `roots` · 10 · The City Under Roots | Any two of the water, wind and garden wards can power the archive. | The third hand powers the globe. Read the three names, flood the well and return the city seal to the flower for the climb to daylight. Two little suns. |
 
 **Continuity checks**
@@ -40,14 +40,14 @@ The chapter cards locate an event in Kaia's life. The player chooses the order i
 
 ## Start here
 
-1. Read the acceptance contract and terrain notes. Start with the short desert build and Marenza. Preserve and extend their existing playable structures. The 10 chapters cover 145 sectors. The rebuilt chapters below measure the path between surveyed checkpoints. The prologue and Court remain outside this redesign.
+1. Read the [pillars](Pillars.md), the acceptance contract and terrain notes. Start with the short desert build and Marenza. Preserve and extend their existing playable structures. The 10 chapters cover 145 sectors. The rebuilt chapters below measure the path between surveyed checkpoints. The prologue and Court remain outside this redesign.
 2. Match the campaign JSON to the actual loader and movement values. Work in a staging copy. Place the landmarks, terrain and branch returns at scale, then walk the routes before authoring detail. Reconnect legacy puzzles according to the revised schedule. The sector dimensions are adjustable after testing. Keep the route choices and distant consequences.
 3. Capture a run, reverse the branches, test every sun after clearing, and invite blind play. Record real results. A working gate graph does not prove that a level takes half an hour.
 4. The source ZIP also includes a standalone Atlas.html. This directory contains individual Markdown briefs, editable SVGs, full-size visual references, campaign and locale files, tests and blank QA sheets. On desktop open the HTML offline. Use the raw files for implementation.
 
 ## Package navigation
 
-[Acceptance](Acceptance.md) · [Landscape and wildlife](Ecology.md) · [Field guide](Field-guide.md) · [Concept art](Visual-development.md) · [World selector](World-map.md) · [Playtest instructions](qa/README.md)
+[Pillars](Pillars.md) · [Acceptance](Acceptance.md) · [Landscape and wildlife](Ecology.md) · [Field guide](Field-guide.md) · [Concept art](Visual-development.md) · [World selector](World-map.md) · [Playtest instructions](qa/README.md)
 
 Run `python validate.py`, `python validate_world.py` and `python validate_layout.py` in this directory. The final command audits reference distances, state and document consistency. A surveyed plan uses playable checkpoint centres or explicit interaction landmarks for distance and a separate controller replay to check pacing. For actual field results run `python qa/score.py`. The supplied empty sheet must return UNTESTED. Python 3 standard library only.
 

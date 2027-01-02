@@ -120,6 +120,7 @@ impl Video {
             Quality::Low => (0.67, 600.0),
             Quality::Medium => (0.8, 864.0),
             Quality::High => (1.0f32, 1440.0),
+            Quality::Ultra => (1.0, 2160.0),
         };
         scale.min(limit / side.max(1.0))
     }
@@ -138,7 +139,7 @@ impl Video {
             .unwrap_or(self.quality > Quality::Low)
     }
     pub fn occlusion(&self) -> bool {
-        self.occlusion.unwrap_or(self.quality == Quality::High)
+        self.occlusion.unwrap_or(self.quality >= Quality::High)
     }
     pub fn shafts(&self) -> bool {
         self.tuning.shafts.unwrap_or(self.quality > Quality::Low)
@@ -169,7 +170,7 @@ impl Video {
     }
     pub fn toggle_occlusion(&mut self) {
         let on = !self.occlusion();
-        self.occlusion = (on != (self.quality == Quality::High)).then_some(on);
+        self.occlusion = (on != (self.quality >= Quality::High)).then_some(on);
     }
     pub fn toggle_shafts(&mut self) {
         let on = !self.shafts();
@@ -279,11 +280,12 @@ impl Default for Settings {
     }
 }
 
-const QUALITIES: [(&str, Quality); 4] = [
+const QUALITIES: [(&str, Quality); 5] = [
     ("lowest", Quality::Lowest),
     ("low", Quality::Low),
     ("medium", Quality::Medium),
     ("high", Quality::High),
+    ("ultra", Quality::Ultra),
 ];
 const LAYOUTS: [(&str, TouchLayout); 2] = [
     ("minimal", TouchLayout::Minimal),
@@ -744,7 +746,7 @@ mod tests {
         assert!(!s.passport.unlocked() && s.run.is_none() && s.shelf.is_empty() && !s.blunderbuss);
         assert!(s.departure(Chapter::Court,true).is_none());
         let ids = sun_ids(Chapter::Prologue);
-        assert_eq!(Chapter::ALL.map(|c|sun_ids(c).len()),[5,5,3,2,2,2,2,2,2,2,2,2]);
+        assert_eq!(Chapter::ALL.map(|c|sun_ids(c).len()),[5,5,3,2,2,2,2,2,2,4,2,2]);
         s.put_run(Run { taken: vec![ids[0],ids[0],ids[4]], checkpoint:10, ..Default::default() });
         s.lang = Lang::Es419;
         assert!(s.write_file(&path));
@@ -923,7 +925,7 @@ mod tests {
             s.merge_json(bad);
         }
         s.merge_json(
-            r#"{"lang":"xx","quality":"ultra","music":9,"sensitivity":-4,"touch":"none","stick":"x","fps_limit":61,"window":{"x":1},
+            r#"{"lang":"xx","quality":"best","music":9,"sensitivity":-4,"touch":"none","stick":"x","fps_limit":61,"window":{"x":1},
             "vsync":"maybe","render_scale":77,"sfx":"loud","invert_y":true}"#,
         );
         let mut expected = Settings {
@@ -938,7 +940,7 @@ mod tests {
 
     #[test]
     fn undoing_a_change_brings_the_preset_back() {
-        for q in [Quality::Lowest, Quality::Low, Quality::Medium, Quality::High] {
+        for q in [Quality::Lowest, Quality::Low, Quality::Medium, Quality::High, Quality::Ultra] {
             let mut v = Video::default();
             v.set_quality(q);
             let preset = v;

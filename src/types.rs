@@ -129,6 +129,22 @@ pub struct Frame { /// Camera submersion and speed of a nearby swimmer, in metre
     pub fade: f32,
     /// Lets the grass bend around her.
     pub player_pos: Vec3,
+    pub air: crate::world::weather::Air,
+    pub torch: Option<Torch>,
+}
+/// Her flashlight: a cone of light from `pos` along `dir`.
+#[derive(Clone, Copy, Debug)]
+pub struct Torch { pub pos: Vec3, pub dir: Vec3 }
+impl Torch {
+    /// How far it still shows anything, in metres, and the cosine at the edge of its cone.
+    pub const REACH: f32 = 26.0;
+    pub const EDGE: f32 = 0.885;
+    /// Whether a place lies well inside the cone.
+    pub fn lights(&self, p: Vec3, radius: f32) -> bool {
+        let d = p - self.pos;
+        let gap = d.length();
+        gap < Self::REACH * 0.85 && (gap < radius + 0.6 || d.dot(self.dir) / gap > Self::EDGE.max(1.0 - radius * radius / (gap * gap)).min(0.985))
+    }
 }
 
 // ---------- Input ----------

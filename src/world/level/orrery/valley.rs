@@ -4,6 +4,34 @@ use super::super::shapes::box_uv;
 use super::*;
 use terrain::{fbm, hash, smooth};
 
+/// Shoulders that the mountain lends to what stands on it: a place with the height of the ground there, how far that reaches, and where the
+/// natural slope takes over again. Later ones cut into earlier ones.
+const SHOULDERS: [(Vec3, f32, f32); 16] = [
+    // The rim over the pilgrims' tunnel, and the garden in front of it.
+    (vec3(-52., 29., -148.), 18., 40.),
+    (vec3(-88., 30., -118.), 8., 30.),
+    (vec3(-16., 26., -122.), 6., 28.),
+    (vec3(-54., 5.5, -104.), 15., 21.),
+    (vec3(-51., 3., -82.), 8., 17.),
+    // Storm Peak, from its summit down.
+    (vec3(92., 96., 204.), 14., 46.),
+    (vec3(58., 74., 152.), 5., 24.),
+    (vec3(130., 78., 186.), 6., 28.),
+    (vec3(104., 61., 90.), 17., 27.),
+    (vec3(112., 55., 163.), 11., 20.),
+    (vec3(84., 56., 160.), 17., 27.),
+    (vec3(80., 47.5, 111.), 13., 21.),
+    (vec3(107., 50., 142.), 5., 12.),
+    (vec3(104., 44., 121.), 13., 19.),
+    (vec3(108., 45., 134.), 6., 11.),
+    (vec3(109., 48., 150.5), 4.5, 9.),
+];
+
+/// The visible ground of the valley. Nothing stands on it directly: paths and gardens bring their own.
+pub(super) fn ground(x: f32, z: f32) -> f32 {
+    point(x, z).y
+}
+
 fn point(x: f32, z: f32) -> Vec3 {
     let p = vec3(x, 14., z);
     let hummock = fbm(p * 0.039);
@@ -32,6 +60,15 @@ fn point(x: f32, z: f32) -> Vec3 {
     // Cut the foundation bed below the cistern, including its wet steps.
     if (78.0..=131.).contains(&x) && (-60.0..=-6.).contains(&z) {
         base = base.min(5.84);
+    }
+    for (c, near, far) in SHOULDERS {
+        let d = (vec2(x - c.x, z - c.z)).length() + hummock * 2.4;
+        let k = smooth(far, near, d);
+        base += (c.y + (hummock * 3. + ledges) * (1. - 0.5 * k) - base) * k;
+    }
+    // The bore of the tunnel stays clear.
+    if (x + 52.).abs() < 9. && (-164.0..-118.).contains(&z) {
+        base = base.min(10.);
     }
     vec3(x, base, z)
 }
@@ -114,6 +151,11 @@ pub(super) fn build(b: &mut Builder) {
         (vec3(-84., 37., 54.), 11.),
         (vec3(143., 63., 51.), 11.),
         (vec3(80., 13., 2.), 10.),
+        (vec3(104., 66., 90.), 20.),
+        (vec3(80., 52., 110.), 12.),
+        (vec3(84., 61., 160.), 19.),
+        (vec3(112., 60., 164.), 12.),
+        (vec3(-54., 11., -106.), 16.),
     ]
     .into_iter()
     .enumerate()
@@ -127,6 +169,11 @@ pub(super) fn build(b: &mut Builder) {
             let h = 11. + p.y * 0.45;
             let top = p + dir * offset - Y * (depth + hash(seed, k, 7) * 6.);
             let size = vec3(r * 0.67, h, r * (0.45 + hash(k, seed, 3) * 0.44));
+            // The old intake behind the west curtain of the cistern is hollow.
+            let hollow = Aabb::new(vec3(57., 0., -53.), vec3(86., 15., -39.));
+            if hollow.distance(top - Y * h * 1.13) < size.x.max(size.z) * 1.35 && i < 24 {
+                continue;
+            }
             let mut rock = terrain::boulder(top - Y * h * 1.13, size, seed + k);
             for v in &mut rock.verts {
                 let [x, y, z] = v.pos;
@@ -141,54 +188,35 @@ pub(super) fn build(b: &mut Builder) {
             b.buf(Mat::Rock, top).append(&rock, Mat4::IDENTITY);
         }
     }
-    // A belt of juniper and pine below the highest firn. Cluster
-    // canopies on a few shoulders so the skyline has quiet intervals.
-    let mut wood = Model::new();
-    for k in 0..7 {
-        let r = 1.8 - k as f32 * 0.22;
-        let t = vec3(0., 1.3 + k as f32 * 0.9, 0.);
-        let g = buf(&mut wood, Mat::Cloth);
-        g.tint = vec3(0.18, 0.37, 0.35) * (0.83 + k as f32 * 0.03);
-        let twig = |j: i32| {
-            let a = j as f32 * TAU / 8. + k as f32 * 1.317;
-            let d = vec3(a.sin(), 0., a.cos());
-            let p = t + d * r * (0.66 + hash(k, j, 29) * 0.61) - Y * hash(k, j, 42) * 0.8;
-            (p, p + Y * 0.48 - d * r * 0.26)
-        };
-        for j in 0..8 {
-            let (u, a) = twig(j);
-            let (v, c) = twig((j + 1) % 8);
-            let top = t + Y * (1.84 - k as f32 * 0.09);
-            let n = (v - u).cross(top - u).normalize_or(Y);
-            g.quad([u, v, c, a], n, [[0.; 2]; 4], [0.51, 0.64, 0.92, 0.98]);
-            g.quad([a, c, top, top], n, [[0.; 2]; 4], [0.93, 0.91, 1., 1.]);
-        }
-    }
-    buf(&mut wood, Mat::Wood).tube(&[-Y * 2.3, Y * 5.4], 0.22, 0.11, 6);
+    // A belt of pine and fir below the highest firn, in stands with clearings between them so the skyline has quiet intervals.
     for i in 0..48 {
         let angle = TAU * hash(i, 38, 44);
-        let q = vec3(20., 0., 12.)
-            + vec3(angle.cos(), 0., angle.sin()) * (140. + hash(i, 12, 55) * 69.);
+        let q = vec3(20., 0., 12.) + vec3(angle.cos(), 0., angle.sin()) * (140. + hash(i, 12, 55) * 69.);
         for j in 0..18 {
             let x = q.x + (hash(i, j, 1) - 0.5) * 32.;
             let z = q.z + (hash(i, j, 2) - 0.5) * 31.;
-            let p = point(x, z);
-            let steep = [(x + 2., z), (x - 2., z), (x, z + 2.), (x, z - 2.)]
-                .into_iter()
-                .any(|(u, v)| (point(u, v).y - p.y).abs() > 2.55);
-            if steep || p.y > 71. || p.y < 0. || (x > 109. && (z - 52.).abs() < 23.) {
-                continue;
-            }
-            let scale = Vec3::splat(0.61 + hash(i, j, 3) * 0.94);
-            let xf = Mat4::from_scale_rotation_translation(
-                scale,
-                Quat::from_rotation_y(i as f32),
-                p - Y,
-            );
-            for (&mat, g) in &wood {
-                b.buf(mat, p).append(g, xf);
-            }
+            stand(b, x, z, i * 31 + j, 0.24);
+        }
+    }
+    // Nearer ones on the shoulders that she walks past.
+    for (c, r, n) in [(vec3(-88., 0., -118.), 26., 16), (vec3(-16., 0., -122.), 24., 14), (vec3(62., 0., 146.), 15., 9), (vec3(128., 0., 176.), 18., 10), (vec3(84., 0., 190.), 22., 12)] {
+        for j in 0..n {
+            let a = TAU * hash(j, 7, c.x as i32);
+            let d = r * hash(j, 9, c.z as i32).sqrt();
+            stand(b, c.x + a.cos() * d, c.z + a.sin() * d, 4000 + j * 7 + c.x as i32, 0.6);
         }
     }
     b.water_rect(vec2(-340., -340.), vec2(340., 340.), -15., 30.);
+}
+
+/// One tree where the slope lets it grow and nobody walks.
+fn stand(b: &mut Builder, x: f32, z: f32, seed: i32, share: f32) {
+    let p = point(x, z);
+    let steep = [(x + 2., z), (x - 2., z), (x, z + 2.), (x, z - 2.)].into_iter().any(|(u, v)| (point(u, v).y - p.y).abs() > 2.55);
+    let flight = x > 109. && (z - 52.).abs() < 23.;
+    let busy = vec2(x + 52., z + 112.).length() < 31. || vec2(x - 84., z - 160.).length() < 24. || vec2(x - 104., z - 132.).length() < 24. || vec2(x - 112., z - 163.).length() < 19.;
+    if steep || flight || busy || p.y > 84. || p.y < 0. {
+        return;
+    }
+    terrain::conifer(b, p - Y * 0.5, 5.5 + 6.5 * hash(seed, 3, 9), share, seed as u32);
 }

@@ -1,6 +1,6 @@
 //! Butterflies among the flowers, and pale moths around the lamps of the temple.
 use super::{
-    Brush, Dice, Sense,
+    Breeze, Brush, Dice, Sense,
     habitat::{Bloom, Habitat},
     joint, models,
     motion::{ease, stance, turn},
@@ -55,7 +55,7 @@ pub struct Butterfly {
 
 impl Flutterers {
     pub fn new(places: &Habitat, dice: &mut Dice) -> Self {
-        let flowers = places.patches.iter().map(|b| Patch { center: b[0].now(0.0, Vec3::MAX), spots: Spots::Flowers(b.clone()) });
+        let flowers = places.patches.iter().map(|b| Patch { center: b[0].now(0.0, Vec3::MAX, &Breeze::default()), spots: Spots::Flowers(b.clone()) });
         let lamps = places.lamps.iter().map(|p| Patch { center: *p, spots: Spots::Lamp });
         let patches: Vec<Patch> = flowers.chain(lamps).collect();
         let mut list = vec![];
@@ -135,9 +135,9 @@ impl Butterfly {
             Spots::Flowers(list) => {
                 // Prefers those far from Kaia.
                 let (a, b) = (dice.index(list.len()), dice.index(list.len()));
-                let far = |k: usize| list[k].now(0.0, Vec3::MAX).distance(guest).min(4.0);
+                let far = |k: usize| list[k].now(0.0, Vec3::MAX, &Breeze::default()).distance(guest).min(4.0);
                 self.bloom = if far(a) >= far(b) { a } else { b };
-                self.via = list[self.bloom].now(0.0, Vec3::MAX) + vec3(dice.range(-0.6, 0.6), dice.range(0.2, 1.0), dice.range(-0.6, 0.6));
+                self.via = list[self.bloom].now(0.0, Vec3::MAX, &Breeze::default()) + vec3(dice.range(-0.6, 0.6), dice.range(0.2, 1.0), dice.range(-0.6, 0.6));
             }
             Spots::Lamp => {
                 let (a, r) = (dice.around(), dice.range(0.35, 1.3));
@@ -155,7 +155,7 @@ impl Butterfly {
             (self.act, self.t, self.span) = (Act::Flee, 0.0, dice.range(0.9, 1.7));
         }
         let flower = match &p.spots {
-            Spots::Flowers(list) => Some(list[self.bloom].now(s.time, s.guest) + Vec3::Y * 0.018),
+            Spots::Flowers(list) => Some(list[self.bloom].now(s.time, s.guest, &s.breeze) + Vec3::Y * 0.018),
             Spots::Lamp => None,
         };
         match self.act {

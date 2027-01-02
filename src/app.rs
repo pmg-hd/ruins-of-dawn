@@ -83,7 +83,7 @@ impl Options {
                 "--trace" => o.trace = true,
                 "--outfit" => { let v = val()?; o.outfit = Some(Clothes::from_key(&v).ok_or(format!("unknown outfit: {v}"))?) }
                 "--lang" => { let v = val()?; o.lang = Some(Lang::from_code(&v).ok_or(format!("unknown language: {v}"))?) }
-                "--quality" => o.quality = Some(match val()?.as_str() { "lowest" => Quality::Lowest, "low" => Quality::Low, "medium" => Quality::Medium, "high" => Quality::High, q => return Err(format!("unknown quality: {q}")) }),
+                "--quality" => o.quality = Some(match val()?.as_str() { "lowest" => Quality::Lowest, "low" => Quality::Low, "medium" => Quality::Medium, "high" => Quality::High, "ultra" => Quality::Ultra, q => return Err(format!("unknown quality: {q}")) }),
                 "--size" => { let v = val()?; let (w, h) = v.split_once('x').ok_or("--size: use WIDTHxHEIGHT")?; o.size = Some((num(w.into())?.max(1), num(h.into())?.max(1))) }
                 "--fullscreen" => o.fullscreen = Some(true),
                 "--windowed" => o.fullscreen = Some(false),

@@ -11,6 +11,7 @@ use std::{
     f32::consts::{FRAC_PI_2, PI},
     ops::Range,
 };
+use glam::Vec3Swizzles;
 
 /// Consecutive instances of one mesh in the instance buffer.
 #[derive(Clone, Debug, PartialEq)]
@@ -140,7 +141,10 @@ impl Scene {
         scene.opaque = scene.push_batches(seen);
         scene.shadows = casters.map(|list| scene.push_batches(list));
         scene.push_skinned(f, store, &frustum, to_sun(&f.env), &mut blended, &slack, s.shadow_slack * cascades[0].texel, eye);
-        if reflection.is_none() { scene.push_particles(f, &frustum, blended); }
+        if reflection.is_none() {
+            scene.push_particles(f, &frustum, blended);
+            scene.push_weather(f, &frustum, s.drops);
+        }
         scene
     }
 
@@ -243,6 +247,91 @@ impl Scene {
             }
         }
         self.transparent.extend(blended.map(|(_, t)| t));
+    }
+}
+
+impl Scene {
+    /// What falls from the sky, straight from the time: nothing has to remember single drops. It comes last and unsorted, since all of it
+    /// is thin and looks alike. `most`: how many a downpour has on this quality level.
+    fn push_weather(&mut self, f: &Frame, frustum: &Frustum, most: usize) {
+        use crate::world::terrain::hash;
+        let (air, eye) = (&f.air, f.camera.eye);
+        let (first, moment) = (self.particles.len(), f.time - air.time);
+        let drift = air.drift + air.wind.xz() * moment;
+        let light = f.env.ambient.element_sum() / 3.0 * 0.75 + f.env.sun_color.element_sum() / 3.0 * 0.3;
+        let dry = 1.0 - f.immersion;
+        // Everything lives in a box around the eye and comes in again on the other side.
+        let wrap = |p: Vec3, size: Vec3| {
+            let d = p - eye;
+            eye + d - (d / size).round() * size
+        };
+        let open = |p: Vec3| air.roofs.top(p).is_none_or(|y| p.y > y);
+        let mut add = |pos: Vec3, size: f32, stretch: Vec3, rot: f32, color: Vec4, sprite: Sprite, flat: bool| {
+            let reach = size + stretch.length();
+            if color.w > 0.004 && frustum.contains(&super::store::Sphere { center: pos, radius: reach }) {
+                let mut u = particle(&Particle { pos, size, color, stretch, rot, sprite, additive: false });
+                u.kind[2] = flat as u8 as f32;
+                self.particles.push(u);
+            }
+        };
+        let rain = air.sky.rain * dry;
+        for i in 0..(most as f32 * rain) as i32 {
+            let h = |k: i32| hash(i, k, 611);
+            // A drop is heavier than the air that carries it.
+            let fall = vec3(0.0, -8.6 - 2.4 * h(4), 0.0);
+            let size = vec3(26.0, 18.0, 26.0);
+            let way = vec3(drift.x * 0.62, fall.y * f.time, drift.y * 0.62);
+            let p = wrap(vec3(h(1), h(2), h(3)) * size + way, size);
+            let near = p.distance(eye);
+            if open(p) && near > 0.9 {
+                let streak = (fall + air.wind * 0.62) * (0.034 + 0.016 * h(5));
+                let shade = vec3(0.86, 0.93, 1.0) * light.min(1.05);
+                add(p, 0.006 + near * 0.0006, streak, 0.0, shade.extend((0.16 + 0.2 * h(6)) * smoothstep(13.5, 9.0, near)), Sprite::Spark, false);
+            }
+        }
+        // Where they land: a ring that widens on the floor.
+        for i in 0..(most as f32 * rain * 0.16) as i32 {
+            let life = 0.34;
+            let beat = f.time / life + hash(i, 1, 612);
+            let (n, age) = (beat.floor() as i32, beat.fract());
+            let h = |k: i32| hash(i, n, k + 613);
+            let at = vec3(f.player_pos.x + (h(1) - 0.5) * 20.0, 0.0, f.player_pos.z + (h(2) - 0.5) * 20.0);
+            if let Some(y) = air.roofs.top(at).filter(|y| (y - eye.y).abs() < 9.0) {
+                let shade = vec3(0.88, 0.95, 1.0) * light.min(1.05);
+                add(at.with_y(y + 0.02), 0.02 + 0.1 * age * (0.6 + 0.8 * h(3)), Vec3::ZERO, 0.0, shade.extend(0.42 * (1.0 - age)), Sprite::Ring, true);
+            }
+        }
+        let snow = air.sky.snow * dry;
+        for i in 0..(most as f32 * snow * 0.8) as i32 {
+            let h = |k: i32| hash(i, k, 617);
+            let size = vec3(24.0, 16.0, 24.0);
+            let turn = f.time * (0.7 + h(4)) + h(5) * 2.0 * PI;
+            let sway = vec3(turn.cos(), 0.0, (turn * 0.83).sin()) * 0.28;
+            let p = wrap(vec3(h(1), h(2), h(3)) * size + vec3(drift.x, -(0.9 + 0.7 * h(6)) * f.time, drift.y) + sway, size);
+            let near = p.distance(eye);
+            if open(p) && near > 0.7 {
+                add(p, 0.012 + 0.016 * h(7), Vec3::ZERO, 0.0, (Vec3::ONE * light.min(1.1)).extend(0.85 * smoothstep(12.0, 8.0, near)), Sprite::Soft, false);
+            }
+        }
+        // Leaves and petals ride on the gusts.
+        let blown = smoothstep(1.1, 3.4, air.wind.length()) * dry * (1.0 - f.env.indoor);
+        for i in 0..(air.litter.w * (most as f32).sqrt() * 1.1 * blown) as i32 {
+            let h = |k: i32| hash(i, k, 619);
+            let size = vec3(34.0, 11.0, 34.0);
+            let turn = f.time * (1.1 + 1.6 * h(4)) + h(5) * 2.0 * PI;
+            let swirl = vec3(turn.sin(), 0.5 * (turn * 1.3).cos(), (turn * 0.9).cos()) * 0.5;
+            let p = wrap(vec3(h(1), h(2), h(3)) * size + vec3(drift.x, -0.45 * f.time, drift.y) * (0.8 + 0.3 * h(6)) + swirl, size);
+            let near = p.distance(eye);
+            if open(p) && near > 1.2 {
+                let tint = air.litter.truncate() * (0.8 + 0.35 * h(7));
+                // Turning over, it shows its edge now and then.
+                let side = 0.035 * (0.35 + 0.65 * (turn * 1.9).sin().abs());
+                add(p, side + 0.02 * h(8), Vec3::ZERO, turn * 1.4, tint.extend(smoothstep(16.5, 11.0, near) * blown), Sprite::Leaf, false);
+            }
+        }
+        if self.particles.len() > first {
+            self.transparent.push(Transparent::Particles(first as u32..self.particles.len() as u32));
+        }
     }
 }
 

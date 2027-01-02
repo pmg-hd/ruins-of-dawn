@@ -93,6 +93,7 @@ fn voyage(chapter:Chapter, sheet:&str) {
         Ok("low") => Some(Quality::Low),
         Ok("medium") => Some(Quality::Medium),
         Ok("high") => Some(Quality::High),
+        Ok("ultra") => Some(Quality::Ultra),
         _ => None,
     };
     if let Ok(lang) = env::var("PLAY_LANG") {
@@ -211,6 +212,14 @@ fn voyage(chapter:Chapter, sheet:&str) {
     };
     let suns: u32 = env::var("SUNS").unwrap_or_else(|_| "0".into()).parse().unwrap();
     assert!(suns <= g.world.secrets());
+    // `WARP=checkpoint:Flag,Flag` starts a trial of a part of a route from there.
+    let warp = env::var("WARP").ok();
+    if let Some((id, deeds)) = warp.as_deref().and_then(|w| w.split_once(':')) {
+        let id = id.parse().unwrap();
+        let deeds: Vec<_> = crate::world::level::build::Flag::ALL.into_iter().filter(|f| deeds.split(',').any(|d| d == format!("{f:?}") || d == "all" && *f <= crate::world::level::build::Flag::Astrolabe && *f >= crate::world::level::build::Flag::TransitStep)).collect();
+        g.world.restore_deeds(id, &deeds, &mut g.ph);
+        g.warp(id);
+    }
     let mut skip = false;
     let mut quiet: Option<(u32, bool)> = None;
     for (line, raw) in itinerary(&route, suns) {
@@ -328,15 +337,20 @@ fn voyage(chapter:Chapter, sheet:&str) {
             continue;
         }
         let mut num = || words.next().unwrap().parse::<f32>().unwrap();
-        let timed = matches!(op, "wait" | "fight" | "use" | "face" | "hold" | "rest");
+        let timed = matches!(op, "wait" | "fight" | "use" | "face" | "hold" | "rest" | "mark");
         let max = if timed { num() as usize } else { 650 };
-        let target = if matches!(op, "wait" | "fight" | "use" | "rest") { Vec3::ZERO } else { vec3(num(), 0., num()) };
+        let target = if matches!(op, "wait" | "fight" | "use" | "rest" | "mark") { Vec3::ZERO } else { vec3(num(), 0., num()) };
         let buttons: Vec<_> = words.collect();
         let has = |s: &str| buttons.contains(&s);
         assert!(timed || matches!(op, "go" | "jump" | "dive" | "swing" | "bars"), "unknown route command {text}");
-        let victory = if op == "fight" {
+        let victory = if matches!(op, "fight" | "mark") {
             crate::world::level::build::Flag::ALL.into_iter().find(|f| has(&format!("{f:?}")))
         } else { None };
+        // `mark n Flag`: answers a mark with what it asks for, a shot, the hook or the lamp.
+        let mark = (op == "mark").then(|| {
+            let flag = victory.expect("a flag to set");
+            *g.world.marks().iter().find(|m| m.sets == flag).expect("a mark that sets it")
+        });
         let mut marker = buttons.iter().find_map(|s| s.strip_prefix('@')).map(|m| {
             let (n, label) = m.split_once('=').expect("@tick=marker");
             (n.parse::<usize>().expect("marker tick"), label)
@@ -355,6 +369,10 @@ fn voyage(chapter:Chapter, sheet:&str) {
             let rel = (target - p.pos).with_y(0.);
             let dir = rel.normalize_or_zero();
             let gap = rel.length();
+            if has("lull") && crate::world::level::orrery::lull(g.world.clock()) {
+                done = true;
+                break;
+            }
             let swing = op == "swing";
             let near = gap < if swing || op == "jump" { 0.38 } else { 0.18 };
             if !timed && near && (op == "go" || op == "dive" || p.on_ground() && n > 10) {
@@ -390,6 +408,20 @@ fn voyage(chapter:Chapter, sheet:&str) {
                 }
             }
             let mut fire = false;
+            let mut lamp = false;
+            let mut sight = None;
+            if let Some(m) = mark {
+                use crate::world::marks::How;
+                if g.world.achieved(m.sets) {
+                    done = true;
+                    break;
+                }
+                lamp = m.how == How::Lamp && !p.lamp;
+                sight = Some(m.pos);
+                let off = (g.cam.cam.target - g.cam.cam.eye).angle_between(m.pos - g.cam.cam.eye);
+                fire = m.how == How::Shot && off < 0.05;
+                grapple = m.how == How::Hook && g.combat.hook.is_some_and(|h| h.distance(m.pos) < 0.2) && n % 20 == 0;
+            }
             let mut guard = false;
             let mut strike = false;
             if op == "fight" {
@@ -426,10 +458,28 @@ fn voyage(chapter:Chapter, sheet:&str) {
                         break;
                     }
                 }
+                if let Some(b) = g.enemies.bird.as_ref().filter(|b| b.fighting()) {
+                    // What the hints of the fight teach: out of the circles, light against the dark, hook into the loose plate.
+                    let away = b.strokes.iter().map(|(at, _)| (p.pos - *at).with_y(0.)).filter(|d| d.length() < 4.2).fold(Vec3::ZERO, |s, d| s + d.normalize_or(Vec3::X) * (4.4 - d.length()));
+                    let (centre, _) = (g.world.boss_center, 0);
+                    let out = (p.pos - centre).with_y(0.);
+                    let around = Vec3::Y.cross(out.normalize_or(Vec3::X));
+                    wish = if away != Vec3::ZERO { away.normalize() } else if g.enemies.grapple_anchor().is_some() { Vec3::ZERO } else { (around - out.normalize_or_zero() * (out.length() - 9.) * 0.3).normalize_or_zero() };
+                    lamp = !p.lamp;
+                    grapple = g.enemies.grapple_anchor().is_some() && n % 20 == 0;
+                    sight = Some(b.pos);
+                }
+                if has("horde") {
+                    // Against many: keep moving around the middle of the place, parry what comes and spend the focus as soon as it is full.
+                    guard = g.enemies.incoming(&g.ph).is_some_and(|(_, left)| left < crate::player::PARRY * 0.8);
+                    let centre = crate::world::level::orrery::rose();
+                    let out = (p.pos - centre).with_y(0.);
+                    wish = (Vec3::Y.cross(out.normalize_or(Vec3::X)) - out.normalize_or_zero() * (out.length() - 7.5) * 0.4).normalize_or_zero();
+                }
                 if let Some(t) = nearest {
                     face = (t.pos - p.pos).with_y(0.).normalize_or_zero();
                     fire = !guard;
-                    strike = has("boss") && fire && (g.combat.can_burst(p.state) || g.combat.counter > 0.);
+                    strike = (has("boss") || has("horde")) && fire && (g.combat.can_burst(p.state) || g.combat.counter > 0.);
                     fired += 1;
                 }
             }
@@ -450,6 +500,11 @@ fn voyage(chapter:Chapter, sheet:&str) {
                 let a=d.dot(cam.cross(Vec3::Y)).atan2(d.dot(cam));
                 fire=n>23 && aim.dot(d)>0.99962 && has("fire");
                 vec2(a.clamp(-0.085,0.085),(d.y.asin()-aim.y.asin()).clamp(-0.048,0.048))
+            }else if let Some(at) = sight {
+                let d = (at - g.cam.cam.eye).normalize();
+                let aim = (g.cam.cam.target - g.cam.cam.eye).normalize();
+                let a = d.dot(cam.cross(Vec3::Y)).atan2(d.dot(cam));
+                vec2(a.clamp(-0.085, 0.085), (d.y.asin() - aim.y.asin()).clamp(-0.048, 0.048))
             }else if face.length() > 0.01 {
                 let yaw = face.dot(cam.cross(Vec3::Y)).atan2(face.dot(cam));
                 vec2(yaw.clamp(-0.085, 0.085), 0.)
@@ -464,6 +519,7 @@ fn voyage(chapter:Chapter, sheet:&str) {
                 guard: btn(guard, held.guard),
                 melee: btn(strike, held.melee),
                 fire: btn(fire, held.fire),
+                lamp: btn(lamp || op == "wait" && n == 0 && has("lamp"), held.lamp),
                 aim: btn(fire || bull.is_some(), held.aim),
                 heal: btn(p.hp < 0.58 && p.medkits > 0 && frame % 65 == 0, held.heal),
                 interact: btn(op == "use" && n == 0, held.interact),
@@ -517,7 +573,7 @@ fn voyage(chapter:Chapter, sheet:&str) {
         if op == "fight" {
             println!("fired {fired} left {:?}", g.enemies.targets());
         }
-        if (!timed || victory.is_some() || has("clear") || has("boss")) && !done || op == "swing" && !hooked || shafts != required || g.player.hp <= 0. {
+        if (!timed || victory.is_some() || has("clear") || has("boss") || has("lull")) && !done || op == "swing" && !hooked || shafts != required || g.player.hp <= 0. {
             shot(&mut g, frame, Some("failure"));
             println!("{}", log.lines().rev().take(16).collect::<Vec<_>>().join("\n"));
             panic!("failed at line {}: {text}", line + 1);
@@ -527,6 +583,9 @@ fn voyage(chapter:Chapter, sheet:&str) {
     review.finish(out.as_deref());
     if let Some(reel) = reel { reel.finish(); }
     println!("finished at {frame} frames, {:.1} s, {:.1} s longest dive, {:?}, {:?}", g.stats.seconds, 32. * (1. - air), g.stats, g.world.deeds());
+    if warp.is_some() {
+        return;
+    }
     if chapter == Chapter::Home {
         assert_eq!(g.ui.screen, Screen::Play);
         assert_eq!(g.stats.seconds, 0.);

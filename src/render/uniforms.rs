@@ -44,6 +44,16 @@ pub struct Globals {
     /// x = outline scale for the current field of view, y = unused,
     /// z = thinnest outline at 1 m, in metres, w = number of movers.
     pub misc: [f32; 4],
+    /// xyz = metres per second, w = strength of the rainbow.
+    pub wind: [f32; 4],
+    /// Clouds, rain, snow and water on the ground, each 0..1.
+    pub weather: [f32; 4],
+    /// Flashlight: xyz = where it is, w = reach.
+    pub torch: [f32; 4],
+    /// xyz = where it points, w = cosine at the edge of the cone.
+    pub torch_dir: [f32; 4],
+    /// Black while it is off.
+    pub torch_color: [f32; 4],
     pub lights: [LightU; MAX_LIGHTS],
     /// Corner of each room and the depth where it takes over; cells per metre. Without any room the first one has no cells.
     pub rooms: [[[f32; 4]; 2]; MAX_ROOMS],

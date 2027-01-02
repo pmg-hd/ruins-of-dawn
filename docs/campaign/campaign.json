@@ -4756,7 +4756,7 @@
         "tags": [
           "Fauna"
         ],
-        "brief": "Start on the inlaid sundial between a glowing lancet and a collapsed wall. The path turns at the oak."
+        "brief": "From the pilgrims’ tunnel and its garden a broken duct and two bars lead to the inlaid sundial. The path turns at the oak."
       },
       "B": {
         "name": "Broken Orrery",
@@ -4952,6 +4952,16 @@
         "id": "rod.09.sun.2",
         "room": "F",
         "route": "Follow the sixth glint up the north service stair. Cross the narrow beam and walk the outside arc of the broken dial to the sun beside the far pivot."
+      },
+      {
+        "id": "rod.09.sun.3",
+        "room": "C",
+        "route": "Dive to the old relief pipe and take the side arm west. Surface in the grotto and hold the lamp on the gold sun at its end. The grate sinks."
+      },
+      {
+        "id": "rod.09.sun.4",
+        "room": "O",
+        "route": "On the first stone of the storm path, drop over the lee edge to the hanging shelf. Shoot the counterweight of the cage."
       }
     ],
     "encounter": {
@@ -4960,7 +4970,7 @@
       "alternate": "A winged archer on the broken track.",
       "cue": "Patrols cross the approach. No mechanism requires a kill."
     },
-    "test": "Restore after each solved apparatus. Test both transfer sequences, wrong mirror latches, a missed roof jump, the two weights and departure with zero, one and two suns.",
+    "test": "Restore after each solved apparatus. Test both transfer sequences, wrong mirror latches, a missed roof jump, the two weights and departure with zero to four suns.",
     "final_relic": {
       "proposal": "Five-point astrolabe",
       "room": "H",
@@ -4982,7 +4992,9 @@
       "relicKey": "destination.09.relic",
       "proposedSunIds": [
         "rod.09.sun.1",
-        "rod.09.sun.2"
+        "rod.09.sun.2",
+        "rod.09.sun.3",
+        "rod.09.sun.4"
       ]
     },
     "biome": "Cloud ridge / mirrored terraces",
@@ -5017,7 +5029,7 @@
     ],
     "referencePlanMetres": 785,
     "firstClearTargetMinutes": [
-      20,
+      25,
       45
     ],
     "anchor": "B",
@@ -5038,9 +5050,9 @@
       "H"
     ],
     "artDirection": "Glazed blue scales, gilt ribs and fitted stone in a hillside observatory. A domestic water mill gives way to astronomical instruments.",
-    "landform": "A spring bench at 14 m, a valley hub at 26 m and high observation decks rising to 66 m.",
-    "planting": "Banks of grass below broken aqueduct masonry. Vines on the fountain house. Sparse trees above the fog.",
-    "wildlife": "Beetles around the fold, returning bats and two avian automata.",
+    "landform": "A pilgrims’ tunnel opens at 12 m behind the ridge. A spring bench at 14 m, a valley hub at 26 m and high observation decks rise to 66 m. Beside them stands Storm Peak with its wind rose at 62.5 m, and the nest closes the circle at 68 m.",
+    "planting": "Irises and ferns around the spring of the garden. Curtains of leaves over the rims of the courts, cypresses in tubs, climbers on the shaded walls and a wide meadow on the fold. Woods on the slopes below.",
+    "wildlife": "Beetles around the fold, returning bats, two avian automata and hawks that ride the same wind as the leaves.",
     "memoryTest": "Locate the dome on the way back from the moon. Find both receivers without bloom. Identify the jump recovery by looking below the roof.",
     "secondaryEncounter": {
       "room": "J",
@@ -5210,7 +5222,13 @@
         "raise"
       ],
       "sun_turns": {
-        "1": ["read", "vines", "flood", "bellside", "gnomon"]
+        "1": [
+          "read",
+          "vines",
+          "flood",
+          "bellside",
+          "gnomon"
+        ]
       },
       "gate_test": "reach_stops_at_the_orrery",
       "contracts": [
@@ -5218,6 +5236,96 @@
         "render::mirror::"
       ],
       "reduced_motion": true
+    },
+    "districts": [
+      {
+        "name": "Pilgrims’ Tunnel",
+        "feet": [
+          -52,
+          12,
+          -149
+        ],
+        "kind": "threshold, lamp"
+      },
+      {
+        "name": "Walled Garden",
+        "feet": [
+          -52,
+          12,
+          -109
+        ],
+        "kind": "view, parkour"
+      },
+      {
+        "name": "Grotto of the Cistern",
+        "feet": [
+          69,
+          7.2,
+          -46
+        ],
+        "kind": "water, lamp, secret"
+      },
+      {
+        "name": "Terrace",
+        "feet": [
+          78,
+          54,
+          108
+        ],
+        "kind": "view"
+      },
+      {
+        "name": "Storm Path",
+        "feet": [
+          106.9,
+          56.2,
+          135.1
+        ],
+        "kind": "wind, parkour"
+      },
+      {
+        "name": "Dark Hall",
+        "feet": [
+          112,
+          61,
+          163
+        ],
+        "kind": "lamp"
+      },
+      {
+        "name": "Wind Rose",
+        "feet": [
+          84,
+          62.5,
+          160
+        ],
+        "kind": "big fight, shot and hook"
+      },
+      {
+        "name": "Nest of the Simurgh",
+        "feet": [
+          104,
+          68,
+          90
+        ],
+        "kind": "boss"
+      }
+    ],
+    "weather": {
+      "climate": "Fair with passing drizzle",
+      "gale": "Storm Peak until the vane turns",
+      "storm": "The nest from the astrolabe to the fall of the Simurgh"
+    },
+    "boss": {
+      "id": "simurgh",
+      "opensWith": "dial",
+      "phases": [
+        "Feathers, dives and a gale. Pillars give shelter and the open lens brings it down.",
+        "Lightning that marks its circles before it strikes.",
+        "Darkness. The lamp in its eyes brings it down."
+      ],
+      "flag": "SimurghFallen",
+      "district": "Nest of the Simurgh"
     }
   },
   {

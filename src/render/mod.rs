@@ -20,6 +20,7 @@ mod scene;
 mod stopwatch;
 mod store;
 mod targets;
+mod tiers;
 mod uniforms;
 mod view;
 
@@ -39,6 +40,8 @@ pub enum Quality {
     Low,
     Medium,
     High,
+    /// For desktop cards with power to spare.
+    Ultra,
 }
 
 /// What the player chose on top of the preset. `None` leaves it to the preset.
@@ -70,6 +73,10 @@ struct Settings {
     occlusion: bool,
     /// Cheaper shaders, see `SIMPLE` in common.wgsl, and the last steps before the picture is enlarged to the screen.
     simple: bool,
+    /// Detail that only desktop cards are asked for, see `RICH` in common.wgsl.
+    rich: bool,
+    /// Drops or flakes in the air at the height of a downpour.
+    drops: usize,
     /// Things that darken the ground next to them.
     movers: usize,
     /// Grass disappears beyond this many metres.
@@ -112,88 +119,7 @@ impl Settings {
         s
     }
 
-    fn preset(q: Quality) -> Self {
-        match q {
-            Quality::Lowest => Self {
-                water: Quality::Lowest,
-                shadow_size: 640,
-                render_scale: 0.6,
-                max_height: 432,
-                bloom_levels: 2,
-                movers: 2,
-                grass_range: 22.0,
-                lush: 0.3,
-                lamps: 5,
-                far_every: 45,
-                slack: 1.6,
-                min_size: 0.012,
-                ..Self::preset(Quality::Low)
-            },
-            Quality::Low => Self {
-                water: Quality::Low,
-                shadow_size: 1024,
-                shadow_taps: 1,
-                render_scale: 0.67,
-                max_height: 600,
-                samples: 1,
-                bloom_levels: 3,
-                shafts: false,
-                occlusion: false,
-                simple: true,
-                movers: 4,
-                grass_range: 32.0,
-                lush: 0.5,
-                lamps: 8,
-                far_every: 20,
-                shadow_slack: 1.5,
-                least_caster: 6.0,
-                slack: 1.0,
-                min_size: 0.006,
-            },
-            Quality::Medium => Self {
-                water: Quality::Medium,
-                shadow_size: 1536,
-                shadow_taps: 4,
-                render_scale: 0.8,
-                max_height: 864,
-                samples: 4,
-                bloom_levels: 4,
-                shafts: true,
-                occlusion: false,
-                simple: false,
-                movers: 6,
-                grass_range: 50.0,
-                lush: 0.8,
-                lamps: 10,
-                far_every: 2,
-                shadow_slack: 1.0,
-                least_caster: 4.0,
-                slack: 0.7,
-                min_size: 0.004,
-            },
-            Quality::High => Self {
-                water: Quality::High,
-                shadow_size: 2048,
-                shadow_taps: 9,
-                render_scale: 1.0,
-                max_height: 1440,
-                samples: 4,
-                bloom_levels: 5,
-                shafts: true,
-                occlusion: true,
-                simple: false,
-                movers: 12,
-                grass_range: 80.0,
-                lush: 1.0,
-                lamps: MAX_LIGHTS,
-                far_every: 1,
-                shadow_slack: 0.8,
-                least_caster: 3.0,
-                slack: 0.5,
-                min_size: 0.002,
-            },
-        }
-    }
+    fn preset(q: Quality) -> Self { tiers::preset(q) }
 }
 
 /// Panorama of the sky; edges stay sharp because it stores a distance-like field.
@@ -491,10 +417,10 @@ impl Renderer {
             (settings.render_scale, settings.max_height) = (settings.render_scale * k, (settings.max_height as f32 * k) as u32);
         }
         // The distance is needed for some effects.
-        if self.hdr != wgpu::TextureFormat::Rgba16Float && settings.water == Quality::High {
+        if self.hdr != wgpu::TextureFormat::Rgba16Float && settings.water >= Quality::High {
             settings.water = Quality::Medium;
         }
-        let plain = settings.water != Quality::High && settings.simple && settings.samples == 1 && !settings.shafts && !settings.occlusion;
+        let plain = settings.water < Quality::High && settings.simple && settings.samples == 1 && !settings.shafts && !settings.occlusion;
         let hdr = self.compact.filter(|_| plain).unwrap_or(self.hdr);
         if self.pipelines.configure(&settings, hdr, gpu.format) {
             self.warmed = (0, 0);

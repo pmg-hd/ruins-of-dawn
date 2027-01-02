@@ -90,6 +90,7 @@ fn restore_rebuilds_the_solved_machines_and_clears_transient_views() {
         TrackShoe,
         BirdAligned,
         Astrolabe,
+        SimurghFallen,
     ]);
     optics.restore(&keys);
     assert_eq!(optics.shutters ^ 2, 7);
@@ -114,12 +115,12 @@ fn a_flight_requires_the_relic_survives_input_and_finishes_exactly_once() {
     let mut events = Vec::new();
     let takeoff = Device {
         prompt: "prompt.sky_depart",
-        needs: Some(Astrolabe),
+        needs: Some(SimurghFallen),
         sets: None,
     };
     optics.operate(takeoff, H, &mut keys, &mut events);
     assert!(optics.passage().is_none() && events.is_empty());
-    keys.insert(Astrolabe);
+    keys.insert(SimurghFallen);
     optics.operate(takeoff, H, &mut keys, &mut events);
     for i in 0..600 {
         optics.tick(1. / 60., &mut events);

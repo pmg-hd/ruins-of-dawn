@@ -47,6 +47,7 @@ fn cast(scene: &str) -> Vec<Spawn> {
         "rounds" => [SpawnKind::Thug, SpawnKind::Gunner, SpawnKind::Captain, SpawnKind::Hound].into_iter().enumerate().map(|(k, kind)| at(kind, -3.0, 2.0 + 2.0 * k as f32)).collect(),
         "raiders" => vec![at(SpawnKind::Thug, -1.6, 2.2), at(SpawnKind::Gunner, 1.6, 2.2), at(SpawnKind::Captain, 0.6, 3.4), at(SpawnKind::Hound, -0.6, 1.8)],
         "colossus" => vec![at(SpawnKind::Colossus, 0.0, 11.0)],
+        "simurgh" => vec![Spawn { pos: vec3(0.0, 4.0, 9.0), ..at(SpawnKind::Simurgh, 0.0, 9.0) }],
         _ => vec![at(SpawnKind::Sentinel, 3.0, 5.0), at(SpawnKind::Archer, 0.0, 9.0), at(SpawnKind::Brute, -3.0, 7.0)],
     }
 }

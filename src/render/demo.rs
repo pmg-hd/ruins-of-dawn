@@ -254,6 +254,7 @@ fn renders_demo_scene() {
         Ok("lowest") => Quality::Lowest,
         Ok("low") => Quality::Low,
         Ok("medium") => Quality::Medium,
+        Ok("ultra") => Quality::Ultra,
         _ => Quality::High,
     };
     let mut r = Renderer::new(&gpu, quality);

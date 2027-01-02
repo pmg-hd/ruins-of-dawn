@@ -19,8 +19,8 @@ struct Globals {
     eye: vec4f,            // xyz, w = time
     player: vec4f,         // xyz, w = indoor
     sun_dir: vec4f,        // towards the sun
-    sun_color: vec4f,
-    ambient: vec4f,
+    sun_color: vec4f,      // w = way the wind has come in X, metres
+    ambient: vec4f,        // w = the same in Z
     sky_top: vec4f,
     sky_horizon: vec4f,
     fog: vec4f,            // rgb, w = density
@@ -31,6 +31,11 @@ struct Globals {
     shadow: vec4f,         // 1 / cascade size, texel sizes in metres, far radius
     shadow_center: vec4f,  // xyz, w = light count
     misc: vec4f,           // x = outline scale for the field of view, y = water quality, z = thinnest outline at 1 m, in metres, w = number of movers
+    wind: vec4f,           // metres per second, w = strength of the rainbow
+    weather: vec4f,        // clouds, rain, snow, water on the ground
+    torch: vec4f,          // flashlight: xyz, w = reach
+    torch_dir: vec4f,      // xyz, w = cosine at the edge of the cone
+    torch_color: vec4f,    // black while it is off
     lights: array<Light, 16>,
     rooms: array<Room, 16>,
     movers: array<Mover, 12>,
@@ -55,6 +60,8 @@ struct Globals {
 
 // For phones with a small GPU: light and fog once per corner of a triangle where that does not show.
 override SIMPLE: bool = false;
+// For desktop cards: detail that no phone is asked for. See `tiers.rs`.
+override RICH: bool = false;
 
 const PI: f32 = 3.14159265;
 
@@ -94,6 +101,12 @@ fn fog_amount(p: vec3f) -> f32 {
     var height = 0.5 * (e0 + e1);
     if abs(dy) > 0.5 { height = (e0 - e1) / (k * dy); }
     height = mix(height, 1.0, g.player.w);
+    if RICH {
+        // Banks of mist that roll with the wind through the low places.
+        let at = p.xz * 0.0045 - g.wind.xz * g.eye.w * 0.0006;
+        let bank = noise(at).r * 0.7 + noise(at * 2.9 + 0.37).r * 0.3;
+        height *= mix(1.0, 0.45 + 1.25 * smoothstep(0.35, 0.75, bank), smoothstep(20.0, 90.0, dist) * (1.0 - g.player.w));
+    }
     return 1.0 - exp(-g.fog.w * max(dist - 8.0, 0.0) * height);
 }
 

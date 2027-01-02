@@ -8,6 +8,14 @@ use crate::types::*;
 use glam::{Mat2, Vec3Swizzles, Vec4Swizzles};
 use std::{collections::BTreeMap, f32::consts::TAU};
 
+mod flora;
+mod leaves;
+#[cfg(test)]
+use flora::RISE;
+use flora::{flower, limb};
+pub use flora::{broad_herb, bush, climbable_tree, conifer, crown, curtain, cypress, far_tree, fern, irises, smooth_leaf, tree};
+pub use leaves::leaf_sheet;
+
 // ---------- Deterministic noise ----------
 pub fn hash(x: i32, y: i32, z: i32) -> f32 {
     let mut h = (x as u32).wrapping_mul(0x8da6b343) ^ (y as u32).wrapping_mul(0xd8163841) ^ (z as u32).wrapping_mul(0xcb1ab31f);
@@ -338,7 +346,7 @@ pub struct Lawn {
 }
 /// Kinds below this are grass, the rest are flowers.
 pub const GRASS_KINDS: usize = 3;
-pub const FLOWER_KINDS: usize = 4;
+pub const FLOWER_KINDS: usize = 6;
 /// Metres covered by one tuft.
 const TUFT: f32 = 1.15;
 const LAWN: f32 = 12.0;
@@ -583,7 +591,7 @@ impl Island {
 pub fn coarse_lawns() -> Vec<Model> {
     let make = |kind: usize| {
         let mut m = Model::new();
-        lawn(buf(&mut m, Mat::Grass), &mut Rng::new(kind as u32 * 71 + 3), Growth::Coarse);
+        lawn(buf(&mut m, Mat::Grass), kind, &mut Rng::new(kind as u32 * 71 + 3), Growth::Coarse);
         m
     };
     (0..GRASS_KINDS).map(make).collect()
@@ -598,7 +606,7 @@ pub fn plant_models() -> Vec<[Model; 2]> {
             let g = buf(&mut m, Mat::Grass);
             let mut rng = Rng::new(kind as u32 * 71 + 3);
             if kind < GRASS_KINDS {
-                lawn(g, &mut rng, if far { Growth::Far } else { Growth::Near });
+                lawn(g, kind, &mut rng, if far { Growth::Far } else { Growth::Near });
             } else {
                 (0..if far { 4 } else { 7 }).for_each(|_| flower(g, kind - GRASS_KINDS, &mut rng));
             }
@@ -671,19 +679,20 @@ enum Growth {
 }
 
 /// Clumps whose blades fan out from one root. The far model lacks the last blade of each, the coarse one half of them.
-fn lawn(g: &mut Buf, rng: &mut Rng, version: Growth) {
-    const CLUMPS: usize = 15;
+fn lawn(g: &mut Buf, kind: usize, rng: &mut Rng, version: Growth) {
+    const CLUMPS: usize = 19;
     const FAN: usize = 4;
     for k in 0..CLUMPS {
         // A spiral covers the patch evenly.
         let place = yaw_dir(k as f32 * 2.39996 + rng.range(-0.4, 0.4)) * ((k as f32 + rng.unit()) / CLUMPS as f32).sqrt();
-        let (root, turn, tall) = (place * TUFT * 0.62, rng.range(0.0, TAU), rng.range(0.3, 0.5));
+        let (root, turn, tall) = (place * TUFT * 0.62, rng.range(0.0, TAU), rng.range(0.25, 0.46) * [0.86, 1.0, 1.16][kind % 3]);
         // A clump is a little more yellow or more blue than the next.
         let hue = Vec3::ONE.lerp(if rng.unit() < 0.5 { vec3(1.12, 1.03, 0.9) } else { vec3(0.9, 0.99, 1.1) }, rng.unit() * 0.6);
         for k in 0..FAN {
             let h = tall * rng.range(0.72, 1.15);
             let out = yaw_dir(turn + (k as f32 + rng.range(-0.3, 0.3)) / FAN as f32 * TAU);
-            let blade = Blade { base: root + out * rng.range(0.01, 0.06), out, tall: h, reach: h * rng.range(0.25, 0.76), width: rng.range(0.010, 0.016) };
+            // Wide feet: the clumps run into each other and the meadow has no bald spots.
+            let blade = Blade { base: root + out * rng.range(0.02, 0.13), out, tall: h, reach: h * rng.range(0.25, 0.76), width: rng.range(0.010, 0.016) };
             let late = if k + 1 < FAN { 0.0 } else { LAWN_LATE };
             let skipped = match version {
                 Growth::Near => false,
@@ -701,6 +710,17 @@ fn lawn(g: &mut Buf, rng: &mut Rng, version: Growth) {
                 Growth::Coarse => Blade { width: blade.width * 1.5, ..blade }.draw_plain(g, look),
             }
         }
+    }
+    if version == Growth::Coarse {
+        return;
+    }
+    // Stalks with seed heads stand above the rest and show the wind from afar.
+    for _ in 0..[0, 3, 6][kind % 3] {
+        let out = yaw_dir(rng.range(0.0, TAU));
+        let stalk = Blade { base: scatter(rng, TUFT * 0.6), out, tall: rng.range(0.52, 0.8), reach: rng.range(0.12, 0.3), width: 0.0045 };
+        stalk.draw(g, &[(0.4, 1.0), (0.8, 0.8)], |t| (vec3(0.96, 0.9, 0.66), 0.5 * (1.0 - t).max(0.02)));
+        let ear = Blade { base: stalk.at(0.84), out, tall: 0.17, reach: 0.1, width: rng.range(0.011, 0.016) };
+        ear.draw(g, &[(0.3, 1.0), (0.65, 0.8)], |t| (vec3(1.0, 0.86, 0.5) * (0.84 + 0.16 * t), 0.01));
     }
 }
 
@@ -723,7 +743,7 @@ fn make_room(mut xf: Mat4, f: &Footprint) -> Mat4 {
     /// How far the foot of a column stands out from its footprint.
     const PLINTH: f32 = 0.25;
     /// From the middle of a tuft to its outermost root.
-    const ROOTS: f32 = TUFT * 0.7;
+    const ROOTS: f32 = TUFT * 0.86;
     let away = gap(f, xf.w_axis.xz());
     let room = away.length() - PLINTH;
     if room <= 0.0 {
@@ -748,36 +768,8 @@ pub fn pave_over(b: &mut Builder) {
         let floors: Vec<&Footprint> = b.footprints.iter().filter(near).collect();
         for t in &mut lawn.tufts {
             let y = t.xf.w_axis.y;
-            t.xf = floors.iter().filter(|f| (f.y - y).abs() < 1.0).fold(t.xf, |xf, f| make_room(xf, f));
+            t.xf = floors.iter().filter(|f| (f.y - y).abs() < 1.4).fold(t.xf, |xf, f| make_room(xf, f));
         }
-    }
-}
-
-fn flower(g: &mut Buf, kind: usize, rng: &mut Rng) {
-    let at = scatter(rng, TUFT * 0.7);
-    let h = rng.range(0.42, 0.66);
-    const PETALS: [Vec3; 4] = [vec3(1.0, 0.98, 0.93), vec3(1.0, 0.86, 0.4), vec3(0.55, 0.66, 1.0), vec3(1.0, 0.64, 0.74)];
-    let lean = vec3(rng.range(-0.1, 0.1), 0.0, rng.range(-0.1, 0.1));
-    let head = at + lean + Vec3::Y * h;
-    let s = vec3(0.012, 0.0, 0.0);
-    let green = vec3(0.42, 0.68, 0.34);
-    let st = [g.vert(at - s, Vec3::Y, [0.0; 2], green, 0.0), g.vert(at + s, Vec3::Y, [0.0; 2], green, 0.0), g.vert(head, Vec3::Y, [0.0; 2], green, 0.9)];
-    g.tri(st[0], st[1], st[2]);
-    let color = PETALS[kind.min(3)];
-    let (r, turn) = (rng.range(0.055, 0.085), rng.range(0.0, TAU));
-    let up = (Vec3::Y + lean * 2.0).normalize();
-    let x = up.any_orthonormal_vector();
-    let y = up.cross(x);
-    let core = g.vert(head + up * 0.012, up, [0.0; 2], vec3(1.0, 0.8, 0.35), 0.9);
-    for k in 0..5 {
-        let d = |t: f32| {
-            let a = turn + (k as f32 + t) / 5.0 * TAU;
-            x * a.cos() + y * a.sin()
-        };
-        let l = g.vert(head + d(-0.42) * r * 0.95 + up * 0.02, up, [0.0; 2], color, 0.9);
-        let t = g.vert(head + d(0.0) * r * 1.2 + up * 0.03, up, [0.0; 2], color, 0.9);
-        let m = g.vert(head + d(0.42) * r * 0.95 + up * 0.02, up, [0.0; 2], color, 0.9);
-        g.idx.extend([core, m, t, core, t, l]);
     }
 }
 
@@ -907,241 +899,7 @@ pub fn palm(b: &mut Builder, at: Vec3, h: f32, seed: u32) {
     b.hull(at - vec3(r, 0.5, r), at + vec3(r, h, r), Surface::Wood);
 }
 
-// ---------- Trees and vines ----------
-/// Tree with round leafy canopies. `h` is the height of the lowest canopy.
-pub fn tree(b: &mut Builder, at: Vec3, h: f32, spread: f32, hue: f32, seed: u32) {
-    make_tree(b, at, h, spread, hue, seed, false);
-}
-
-/// Where the canopy can be reached from above, support feet on the real
-/// branches and the flared trunk instead of an upright bounding box.
-pub fn climbable_tree(b: &mut Builder, at: Vec3, h: f32, spread: f32, hue: f32, seed: u32) {
-    make_tree(b, at, h, spread, hue, seed, true);
-}
-
-fn make_tree(b: &mut Builder, at: Vec3, h: f32, spread: f32, hue: f32, seed: u32, branches: bool) {
-    let mut rng = Rng::new(seed);
-    let bend = vec3(rng.range(-0.5, 0.5), 0.0, rng.range(-0.5, 0.5)) * h * 0.18;
-    let trunk = |t: f32| at + Vec3::Y * h * t + bend * t.max(0.0).powf(1.6);
-    let top = trunk(1.0);
-    let r = 0.13 + h * 0.035;
-    let mut mesh = Buf::default();
-    let wood = if branches { &mut mesh } else { b.buf(Mat::Wood, at) };
-    wood.tint = vec3(0.86, 0.76, 0.72);
-    let flare = [(-0.14, 2.5), (-0.02, 2.0), (0.06, 1.42), (0.16, 1.14), (0.4, 0.95), (0.72, 0.78), (1.0, 0.62), (1.3, 0.3)];
-    limb(wood, &flare.map(|(t, k)| (trunk(t), r * k)), 10);
-    let mut masses = vec![(top + Vec3::Y * spread * 0.45, spread)];
-    for k in 0..4 {
-        let a = k as f32 / 4.0 * TAU + rng.range(-0.4, 0.4);
-        let d = vec3(a.cos(), rng.range(-0.1, 0.35), a.sin()) * spread * rng.range(0.75, 1.05);
-        let c = top + d;
-        // Leaves the trunk steeply and thick, then swings outwards.
-        let (from, over) = (trunk(0.66), trunk(0.86) + d.with_y(0.0) * 0.32);
-        let arc = |t: f32| from.lerp(over, t).lerp(over.lerp(c, t), t);
-        limb(wood, &[(0.0, 0.66), (0.2, 0.5), (0.5, 0.36), (1.0, 0.16)].map(|(t, k)| (arc(t), r * k)), 6);
-        masses.push((c, spread * rng.range(0.55, 0.75)));
-    }
-    wood.tint = Vec3::ONE;
-    let leaves = b.buf(Mat::Leaf, at);
-    let mid = top + Vec3::Y * spread * 0.3;
-    for k in 0..masses.len() {
-        canopy(leaves, &masses, k, f32::MIN, mid, spread * 1.7, hue, 1.0, &mut rng);
-    }
-    if branches {
-        b.mesh_hull(&mesh, Surface::Wood);
-        b.buf(Mat::Wood, at).append(&mesh, Mat4::IDENTITY);
-    } else {
-        b.hull(at - vec3(r, 0.5, r), at + vec3(r, h, r), Surface::Wood);
-    }
-}
-
-/// The same tree for slopes that nobody reaches: no collision, and only a `share` of the leaves.
-pub fn far_tree(b: &mut Builder, at: Vec3, h: f32, spread: f32, hue: f32, share: f32, seed: u32) {
-    let mut rng = Rng::new(seed);
-    let (top, r) = (at + Vec3::Y * h, 0.15 + h * 0.035);
-    let tip=if b.level.chapter==crate::chapter::Chapter::Canopy {1.0} else {1.2};
-    let wood = b.buf(Mat::Wood, at);
-    wood.tint = vec3(0.86, 0.76, 0.72);
-    limb(wood, &[(-0.1, 1.8), (0.12, 1.1), (tip, 0.5)].map(|(t, k)| (at + Vec3::Y * h * t, r * k)), 5);
-    wood.tint = Vec3::ONE;
-    let mut masses = vec![(top + Vec3::Y * spread * 0.45, spread)];
-    for k in 0..3 {
-        let a = k as f32 / 3.0 * TAU + rng.range(-0.4, 0.4);
-        masses.push((top + vec3(a.cos(), rng.range(-0.1, 0.35), a.sin()) * spread * rng.range(0.75, 1.0), spread * rng.range(0.6, 0.78)));
-    }
-    let leaves = b.buf(Mat::Leaf, at);
-    for k in 0..masses.len() {
-        canopy(leaves, &masses, k, f32::MIN, top + Vec3::Y * spread * 0.3, spread * 1.7, hue, share, &mut rng);
-    }
-}
-
-/// Round limb through points with a radius each. Where it starts much thicker than it goes on, it spreads into roots.
-fn limb(g: &mut Buf, pts: &[(Vec3, f32)], sides: usize) {
-    let (base, w, last) = (g.verts.len() as u32, sides as u32 + 1, pts.len() - 1);
-    let mut x = Vec3::X;
-    let mut along = 0.0;
-    for (k, (p, r)) in pts.iter().enumerate() {
-        let ((p0, r0), (p1, r1)) = (pts[k.saturating_sub(1)], pts[(k + 1).min(last)]);
-        let t = (p1 - p0).normalize_or(Vec3::Y);
-        x = (x - t * x.dot(t)).normalize_or(t.any_orthonormal_vector());
-        let y = t.cross(x);
-        let slope = (r1 - r0) / (p1 - p0).length().max(1e-3);
-        let lobes = smooth(1.2, 2.4, r / pts[last / 2].1) * 0.3;
-        along += (*p - p0).length() * 0.5;
-        for s in 0..=sides {
-            let a = s as f32 / sides as f32 * TAU;
-            let d = x * a.cos() + y * a.sin();
-            g.vert(*p + d * *r * (1.0 + lobes * (a * 5.0).cos()), (d - t * slope).normalize(), [s as f32 / sides as f32, along], Vec3::ONE, 0.0);
-        }
-    }
-    for i in (0..last as u32).flat_map(|k| (0..w - 1).map(move |s| base + k * w + s)) {
-        g.idx.extend([i, i + 1, i + w, i + 1, i + w + 1, i + w]);
-    }
-}
-
-/// Share of a mass of leaves filled by its core.
-const CORE: f32 = 0.66;
-/// Masses of leaves are a little lower than wide.
-const SQUAT: Vec3 = vec3(1.0, 0.84, 1.0);
-
-/// One of the round masses (middle, radius) of a crown: a core in the deepest tone, which hides what lies behind it, with clusters
-/// of leaves all around. All of it is lit as if the crown were one big sphere. Nothing grows below `floor`. A `share` below 1 makes do with
-/// fewer and larger clusters.
-#[allow(clippy::too_many_arguments)]
-fn canopy(g: &mut Buf, masses: &[(Vec3, f32)], which: usize, floor: f32, mid: Vec3, reach: f32, hue: f32, share: f32, rng: &mut Rng) {
-    let (c, r) = masses[which];
-    let (low, high) = leaf_colors(hue);
-    let normal = |d: Vec3, p: Vec3| (d + (p - mid).normalize_or(Vec3::Y) * 1.1 + Vec3::Y * 0.35).normalize();
-    let color = |d: Vec3, p: Vec3| low.lerp(high, 0.12 + 0.88 * smooth(-0.75, 0.95, (p.y - mid.y) / reach + d.y * 0.35));
-    core(g, if share < 1.0 { [6, 3] } else { [8, 5] }, |d| {
-        let p = c + d * r * CORE * SQUAT;
-        (p, normal(d, p), color(d, p) * 0.88)
-    });
-    let count = ((22.0 + r * r * 13.0) * share) as usize;
-    for k in 0..count {
-        // Even all around: a spiral from top to bottom.
-        let (y, a) = (1.0 - 2.0 * (k as f32 + rng.unit()) / count as f32, k as f32 * 2.39996 + rng.range(-0.35, 0.35));
-        let flat = (1.0 - y * y).max(0.0).sqrt();
-        let d = vec3(a.cos() * flat, y, a.sin() * flat);
-        // Some loose ones stick out and let the sky through.
-        let (out, size) = if k % 4 == 0 { (rng.range(0.98, 1.08), rng.range(0.28, 0.36)) } else { (rng.range(0.74, 0.94), rng.range(0.38, 0.5)) };
-        let p = c + d * r * out * SQUAT;
-        let (n, tint) = ((normal(d, p) + rng.dir() * 0.15).normalize(), color(d, p) * rng.range(0.94, 1.05));
-        let leaf = Cluster { at: p, n, size: r.sqrt() * size * share.powf(-0.4), spin: rng.unit(), kind: (rng.unit() * 4.0) as usize };
-        let buried = masses.iter().any(|(q, s)| ((p - *q) / SQUAT).length() < s * CORE);
-        if !buried && p.y > floor {
-            leaf.draw(g, tint);
-        }
-    }
-}
-
-/// Round mass of leaves by itself, for a crown that is put together elsewhere.
-pub fn crown(g: &mut Buf, at: Vec3, r: f32, hue: f32, seed: u32) {
-    canopy(g, &[(at, r)], 0, f32::MIN, at, r * 1.4, hue, 0.8, &mut Rng::new(seed));
-}
-
-/// Closed low ball. `at` gives position, normal and colour for a direction.
-fn core(g: &mut Buf, [sides, rows]: [u32; 2], at: impl Fn(Vec3) -> (Vec3, Vec3, Vec3)) {
-    let base = g.verts.len() as u32;
-    for (j, i) in (0..=rows).flat_map(|j| (0..=sides).map(move |i| (j, i))) {
-        let ((sb, cb), (sa, ca)) = ((j as f32 / rows as f32 * std::f32::consts::PI).sin_cos(), (i as f32 / sides as f32 * TAU).sin_cos());
-        let (p, n, c) = at(vec3(ca * sb, -cb, sa * sb));
-        // Beyond the sheet: part of a crown, see `mesh.wgsl`. The middle of a cluster is closed.
-        g.vert(p, n, [1.25, 0.25], c, LEAF_WIND);
-    }
-    for (j, i) in (0..rows).flat_map(|j| (0..sides).map(move |i| (j, i))) {
-        let q = base + j * (sides + 1) + i;
-        if j > 0 {
-            g.idx.extend([q, q + sides + 1, q + 1]);
-        }
-        if j + 1 < rows {
-            g.idx.extend([q + 1, q + sides + 1, q + sides + 2]);
-        }
-    }
-}
-
-const LEAF_WIND: f32 = 0.35;
-/// Cards on top of a crown stand up when they turn to the viewer. They are stored this share of their size higher, and the shader takes
-/// it off again, so that the birds find their perch on top of the leaves and not between them.
-const RISE: f32 = 0.4;
-/// Square card with a cluster of leaves.
-struct Cluster {
-    at: Vec3,
-    /// Of the crown at this place, and of the card before the shader turns it to the viewer.
-    n: Vec3,
-    /// Half the side, in metres.
-    size: f32,
-    /// Turns around `n`.
-    spin: f32,
-    /// Cell of the sheet.
-    kind: usize,
-}
-impl Cluster {
-    /// The shader needs the middle of the card at each corner. It finds it from the normal and from `uv`: the whole part, less 2, is the
-    /// corner in the sheet of 2 x 2 cells, and the rest is half of `size` and `spin`. See `turn_card` in `mesh.wgsl`.
-    fn draw(&self, g: &mut Buf, color: Vec3) {
-        let (x, y) = self.n.any_orthonormal_pair();
-        let turn = Vec2::from_angle(self.spin * TAU) * self.size;
-        let at = self.at + Vec3::Y * (RISE * self.size * self.n.y.max(0.0));
-        let [a, b, c, d] = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)].map(|(u, v): (f32, f32)| {
-            let k = turn.rotate(vec2(u, v) * 2.0 - 1.0);
-            let cell = vec2((self.kind % 2) as f32, (self.kind / 2) as f32);
-            let uv = Vec2::splat(2.0) + cell * 2.0 + vec2(u, v) + vec2(self.size * 0.5, self.spin).min(Vec2::splat(0.999));
-            g.vert(at + x * k.x + y * k.y, self.n, uv.to_array(), color, LEAF_WIND)
-        });
-        g.idx.extend([a, b, c, a, c, d]);
-    }
-}
-
-/// Clusters of rounded leaves around a closed middle, 2 x 2 of them, almost white: every crown brings its own colours.
-pub fn leaf_sheet() -> TextureData {
-    const CELL: usize = 192;
-    const SIDE: usize = CELL * 2;
-    let mut rng = Rng::new(77);
-    let mut px = vec![vec4(0.86, 0.88, 0.85, 0.0); SIDE * SIDE];
-    for cell in 0..4 {
-        // The outer leaves lie below the inner ones.
-        for (count, dist) in [(15, 0.36), (13, 0.27), (10, 0.17), (6, 0.07), (2, 0.01)] {
-            let turn = rng.range(0.0, TAU);
-            for k in 0..count {
-                let a = turn + (k as f32 + rng.range(-0.3, 0.3)) / count as f32 * TAU;
-                let at = Vec2::splat(0.5) + Vec2::from_angle(a) * dist * rng.range(0.85, 1.0);
-                let axis = Vec2::from_angle(a + rng.range(-0.5, 0.5));
-                let long = rng.range(0.095, 0.12);
-                let tone = rng.range(0.8, 1.0);
-                let reach = |v: f32| ((v - long) * CELL as f32).max(0.0) as usize..(((v + long) * CELL as f32) as usize + 2).min(CELL);
-                for (i, j) in reach(at.y).flat_map(|j| reach(at.x).map(move |i| (i, j))) {
-                    let p = vec2(i as f32 + 0.5, j as f32 + 0.5) / CELL as f32 - at;
-                    let (u, v) = (p.dot(axis) / long, p.perp_dot(axis) / long);
-                    let half = 0.66 * (1.0 - u * u).max(0.0).powf(0.6) * (1.0 - 0.2 * u);
-                    let cover = ((half - v.abs()) * long * CELL as f32 + 0.5).clamp(0.0, 1.0) * (u.abs() < 1.0) as u8 as f32;
-                    // Lighter towards the tip, and one half a little darker than the other.
-                    let light = tone * (0.93 + 0.07 * u) * if v > 0.0 { 1.0 } else { 0.955 };
-                    let out = &mut px[(cell / 2 * CELL + j) * SIDE + cell % 2 * CELL + i];
-                    *out = out.truncate().lerp(vec3(light, light * 1.01, light * 0.97), cover).extend(out.w.max(cover));
-                }
-            }
-        }
-    }
-    let rgba = px.iter().flat_map(|p| p.to_array().map(|v| (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8)).collect();
-    TextureData { w: SIDE as u32, h: SIDE as u32, rgba, srgb: true, repeat: false }
-}
-fn leaf_colors(hue: f32) -> (Vec3, Vec3) {
-    // 0 = green, 1 = golden, 2 = blossom.
-    let set =
-        [(vec3(0.18, 0.46, 0.4), vec3(0.68, 0.86, 0.36)), (vec3(0.68, 0.42, 0.26), vec3(1.0, 0.86, 0.42)), (vec3(0.66, 0.4, 0.62), vec3(1.0, 0.82, 0.86))];
-    let k = (hue.clamp(0.0, 1.999)) as usize;
-    let t = hue.clamp(0.0, 2.0) - k as f32;
-    (set[k].0.lerp(set[k + 1].0, t), set[k].1.lerp(set[k + 1].1, t))
-}
-
-/// Low round shrub.
-pub fn bush(b: &mut Builder, at: Vec3, r: f32, hue: f32, seed: u32) {
-    let mut rng = Rng::new(seed);
-    let g = b.buf(Mat::Leaf, at);
-    canopy(g, &[(at + Vec3::Y * r * 0.45, r)], 0, at.y + r * 0.1, at, r * 1.3, hue, 1.0, &mut rng);
-}
-
+// ---------- Vines ----------
 /// Stems and leaves over the climbable rectangle, readable from a distance.
 pub fn vine_curtain(g: &mut Buf, center: Vec3, normal: Vec3, half_w: f32, half_h: f32) {
     let mut rng = Rng::new((center.x * 13.0 + center.z * 7.0 + center.y) as i32 as u32);

@@ -19,8 +19,14 @@ const ARM: u8 = 3;
 const PITCH: u8 = 2;
 
 pub(crate) fn objective(keys: &Keys) -> &'static str {
-    if keys.contains(&Astrolabe) {
+    if keys.contains(&SimurghFallen) {
         "objective.orrery_leave"
+    } else if keys.contains(&Astrolabe) {
+        "objective.orrery_simurgh"
+    } else if keys.contains(&RoseWon) && !keys.contains(&GaleVane) {
+        "objective.orrery_vane"
+    } else if keys.contains(&StarDisk) && !keys.contains(&GaleVane) && !keys.contains(&BirdAligned) {
+        "objective.orrery_storm"
     } else if keys.contains(&BirdAligned) {
         "objective.orrery_dawn"
     } else {

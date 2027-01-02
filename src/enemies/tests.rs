@@ -723,3 +723,77 @@ fn raiders_on_watch_walk_their_rounds_and_can_be_taken_from_behind() {
         assert_eq!(b.e.alive(), 0, "{kind:?} gets up again");
     }
 }
+
+// ---------- Simurgh ----------
+
+fn bird_fight() -> Bench {
+    let mut b = Bench::new(&[Spawn { pos: vec3(0.0, 7.0, 9.0), ..spawn(SpawnKind::Simurgh, 0.0, 9.0, 7) }]);
+    b.trigger(7);
+    b.run(4.0);
+    b
+}
+/// Shoots whatever is open as the guns would, and circles so that it gets hit now and then at most.
+fn shoot_bird(b: &mut Bench, grapple: bool, lamp: bool) -> f32 {
+    let mut spent = 0.0;
+    for n in 0..(300.0 / STEP) as u32 {
+        let t = n as f32 * STEP;
+        b.player = yaw_dir(t * 0.5) * 7.0;
+        let chest = b.player + Vec3::Y * 1.4;
+        let eyes = b.e.bird.as_ref().map(|x| x.rig.joint(simurgh::piece::HEAD).pos);
+        b.e.torch = eyes.filter(|_| lamp).map(|e| Torch { pos: chest, dir: (e - chest).normalize() });
+        let ev = match b.e.targets().first() {
+            Some(t) if n % 14 == 0 => vec![Event::HitEnemy { id: t.id, amount: 11.0, at: t.pos, dir: (t.pos - chest).normalize() }],
+            _ => vec![],
+        };
+        b.step(ev);
+        if grapple && b.e.grapple_anchor().is_some() {
+            let mut ev = vec![];
+            b.e.yank(&b.ph, &mut ev);
+            b.log.extend(ev);
+        }
+        spent = t;
+        if b.e.bird.as_ref().unwrap().mode == simurgh::Mode::Gone {
+            break;
+        }
+    }
+    spent
+}
+
+#[test]
+fn simurgh_falls_to_shots_alone_and_sooner_with_the_grapple_and_the_lamp() {
+    let times = [(false, false), (true, false), (true, true)].map(|(grapple, lamp)| {
+        let mut b = bird_fight();
+        let t = shoot_bird(&mut b, grapple, lamp);
+        assert_eq!(b.e.bird.as_ref().unwrap().mode, simurgh::Mode::Gone, "it still flies after {t} s");
+        assert_eq!(b.log.iter().filter(|e| matches!(e, Event::EnemyDied(_))).count(), 1);
+        assert!(b.e.targets().is_empty() && !b.e.in_combat() && b.e.gloom() == 0.0);
+        t
+    });
+    println!("simurgh: shots {:.0} s, grapple {:.0} s, lamp {:.0} s", times[0], times[1], times[2]);
+    assert!(times[1] < times[0] && times[2] < times[0], "{times:?}");
+    assert!((70.0..280.0).contains(&times[0]) && times[2] > 55.0, "{times:?}");
+}
+
+#[test]
+fn simurgh_attacks_only_who_stays_and_never_leaves_its_sky() {
+    let mut b = bird_fight();
+    b.e.bird.as_mut().unwrap().phase = 2;
+    for _ in 0..(50.0 / STEP) as u32 {
+        b.step(vec![]);
+        let p = b.e.bird.as_ref().unwrap().pos;
+        assert!(p.is_finite() && p.with_y(0.0).length() < 24.0 && (0.8..14.0).contains(&p.y), "{p}");
+    }
+    assert!(b.hurts() >= 4, "hit only {} times", b.hurts());
+}
+
+#[test]
+fn a_pillar_shelters_from_its_gale() {
+    let mut b = bird_fight();
+    let bird = b.e.bird.as_mut().unwrap();
+    (bird.mode, bird.t, bird.pos) = (simurgh::Mode::Gale, 2.5, vec3(0.0, 4.0, 12.0));
+    let open = bird.gale(Vec3::ZERO, &b.ph);
+    assert!(open.length() > 8.0 && open.z < 0.0, "{open}");
+    b.ph.add_box(vec3(0.0, 2.0, 2.0), vec3(0.8, 2.0, 0.8), Quat::IDENTITY, Surface::Stone);
+    b.ph.step(STEP);
+    assert_eq!(b.e.bird.as_ref().unwrap().gale(Vec3::ZERO, &b.ph), Vec3::ZERO);
+}

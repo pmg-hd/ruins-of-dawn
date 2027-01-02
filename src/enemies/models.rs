@@ -12,6 +12,7 @@ mod mine;
 mod keep;
 mod basalt;
 mod roots;
+mod simurgh;
 
 const IVORY: Paint = Paint::new(0.90, 0.86, 0.77);
 const SAND: Paint = Paint::new(0.80, 0.74, 0.63);
@@ -41,6 +42,7 @@ pub struct Models {
     pub archer: Vec<Piece>,
     pub brute: Vec<Piece>,
     pub colossus: Vec<Piece>,
+    pub simurgh: Vec<Piece>,
     pub boulder: MeshId,
     pub bolt: MeshId,
     pub disc: MeshId,
@@ -83,6 +85,7 @@ impl Models {
             f.glow(Solid::gem(5, 0.09, 0.42, 0.16), turn(90.0, 0.0, 0.0), 0.012);
         })[1];
         let (sentinel, archer, brute, colossus) = (sentinel(&mut k), archer(&mut k), brute(&mut k), colossus(&mut k));
+        let simurgh = simurgh::simurgh(&mut k);
         let wardens = orrery::wardens(&mut k, &sentinel, &archer);
         let beetles = canopy::beetles(&mut k, &sentinel, &archer);
         let frost = snow::sentries(&mut k, &sentinel, &archer);
@@ -99,7 +102,7 @@ impl Models {
         Self {
             doubt: (0..=MARK_STEPS).map(|k| r.add_mesh(gpu, &doubt(k as f32 / MARK_STEPS as f32, plain))).collect(),
             alarm: r.add_mesh(gpu, &alarm(plain)),
-            sentinel, wardens, beetles, masks, frost, shells, castellans, glassmakers, river_masks, miners, archer, brute, colossus, boulder, bolt,
+            sentinel, wardens, beetles, masks, frost, shells, castellans, glassmakers, river_masks, miners, archer, brute, colossus, simurgh, boulder, bolt,
             disc: r.add_mesh(gpu, &disc(PI, marker)),
             sector: r.add_mesh(gpu, &disc(SWEEP_HALF, marker)),
             wave: r.add_mesh(gpu, &wave_ring(wall)),

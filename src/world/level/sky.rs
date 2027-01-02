@@ -1,5 +1,7 @@
 //! Light, fog and wind for each part of the level.
+use super::build::Flag;
 use crate::{chapter::Chapter, types::*};
+use std::collections::BTreeSet;
 
 pub(super) fn outdoors() -> Environment {
     Environment { fog_density: 0.0026, ..Default::default() }
@@ -67,7 +69,7 @@ pub fn environment(chapter: Chapter, p: Vec3) -> Environment {
         Chapter::Mine => return super::mine::environment(),
         Chapter::Keep => return super::keep::environment(),
         Chapter::Lagoon => return super::lagoon::environment(),
-        Chapter::Orrery => return super::orrery::environment(),
+        Chapter::Orrery => return super::orrery::environment(p),
         Chapter::Basalt => return super::basalt::environment(),
         Chapter::Necropolis => return super::necropolis::environment(p),
         Chapter::Court => return super::court::environment(p),
@@ -101,12 +103,21 @@ pub fn blend(a: &Environment, b: &Environment, k: f32) -> Environment {
     }
 }
 
-/// Gusty breeze outdoors, a faint draught inside.
-pub fn wind(chapter: Chapter, p: Vec3, time: f32) -> Vec3 {
-    if chapter == Chapter::Pass { return super::pass::wind(p, time); }
-    let gust = 1.0 + 0.45 * (time * 0.7).sin() + 0.3 * (time * 1.9 + p.x * 0.05).sin();
-    let force = 0.35 + 1.9 * (1.0 - environment(chapter, p).indoor);
-    vec3(0.92, 0.0, 0.38) * gust * force
+/// The air that moves hair, cloth and petals: the breeze of the weather, and whatever gale the level adds to it.
+pub fn wind(chapter: Chapter, p: Vec3, time: f32, breeze: Vec3, flags: &BTreeSet<Flag>) -> Vec3 {
+    match chapter {
+        Chapter::Pass => super::pass::wind(p, time),
+        Chapter::Orrery => breeze + super::orrery::gale(p, time, flags),
+        _ => breeze,
+    }
+}
+/// The part of it that pushes Kaia.
+pub fn gale(chapter: Chapter, p: Vec3, time: f32, wind: Vec3, flags: &BTreeSet<Flag>) -> Vec3 {
+    match chapter {
+        Chapter::Pass => wind,
+        Chapter::Orrery => super::orrery::gale(p, time, flags),
+        _ => Vec3::ZERO,
+    }
 }
 
 /// Nobody gets below this height unless something is wrong with the ground. Follows the lowest floor of each section.
@@ -116,7 +127,7 @@ pub fn kill_height(chapter: Chapter, p: Vec3) -> f32 {
     if chapter == Chapter::Mine { return -12.; }
     if chapter == Chapter::Keep { return -12.; }
     if chapter == Chapter::Lagoon { return -23.; }
-    if chapter == Chapter::Orrery { return -12.; }
+    if chapter == Chapter::Orrery { return super::orrery::kill_height(p); }
     if chapter == Chapter::Basalt { return -12.; }
     if chapter == Chapter::Necropolis { return -14.; }
     if chapter.open() {

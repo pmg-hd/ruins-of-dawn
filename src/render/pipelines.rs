@@ -80,8 +80,8 @@ pub enum PostPass {
     Enlarge,
 }
 
-/// Samples, shadow taps, the bits of `lush`, simple, format of the scene.
-type SceneKey = (u32, u32, u32, bool, wgpu::TextureFormat);
+/// Samples, shadow taps, the bits of `lush`, simple, rich, format of the scene.
+type SceneKey = (u32, u32, u32, bool, bool, wgpu::TextureFormat);
 
 /// The pipelines that depend on the antialiasing and on the shadows.
 #[derive(Default)]
@@ -112,6 +112,7 @@ pub struct Pipelines {
     shadow_taps: u32,
     lush: f32,
     simple: bool,
+    rich: bool,
     scene: ScenePipelines,
     /// Those of the settings used before: going back to them is immediate.
     unused: HashMap<SceneKey, ScenePipelines>,
@@ -306,6 +307,7 @@ impl Pipelines {
             shadow_taps: 9,
             lush: 1.0,
             simple: false,
+            rich: false,
             scene: ScenePipelines::default(),
             unused: HashMap::new(),
             post: HashMap::new(),
@@ -316,14 +318,14 @@ impl Pipelines {
 
     /// Puts away the pipelines that no longer match; `ensure_*` builds what is missing. Returns true if the mesh ones changed.
     pub fn configure(&mut self, s: &super::Settings, hdr_format: wgpu::TextureFormat, target_format: wgpu::TextureFormat) -> bool {
-        let old = (self.samples, self.shadow_taps, self.lush.to_bits(), self.simple, self.hdr_format);
-        let new = (s.samples, s.shadow_taps, s.lush.to_bits(), s.simple, hdr_format);
+        let old = (self.samples, self.shadow_taps, self.lush.to_bits(), self.simple, self.rich, self.hdr_format);
+        let new = (s.samples, s.shadow_taps, s.lush.to_bits(), s.simple, s.rich, hdr_format);
         let stale = old != new;
         if stale {
             let next = self.unused.remove(&new).unwrap_or_default();
             let last = std::mem::replace(&mut self.scene, next);
             self.unused.insert(old, last);
-            (self.samples, self.shadow_taps, self.lush, self.simple) = (s.samples, s.shadow_taps, s.lush, s.simple);
+            (self.samples, self.shadow_taps, self.lush, self.simple, self.rich) = (s.samples, s.shadow_taps, s.lush, s.simple, s.rich);
         }
         if hdr_format != self.hdr_format {
             self.hdr_format = hdr_format;
@@ -432,6 +434,7 @@ impl Pipelines {
             ("LUSH", self.lush as f64),
             ("SIMPLE", self.simple as u8 as f64),
             ("PAINTED", painted as u8 as f64),
+            ("RICH", self.rich as u8 as f64),
         ];
         let desc = Desc {
             label: "mesh",
@@ -458,7 +461,7 @@ impl Pipelines {
                 module: &self.sky_module,
                 vs: "vs_sky",
                 fs: Some("fs_sky"),
-                constants: &[("SIMPLE", self.simple as u8 as f64)],
+                constants: &[("SIMPLE", self.simple as u8 as f64), ("RICH", self.rich as u8 as f64)],
                 buffers: &[],
                 cull: None,
                 depth: depth(false, NEARER, Default::default()),

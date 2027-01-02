@@ -1,6 +1,6 @@
 //! Bees over the flowers, dragonflies by the waterfalls and fireflies in the shade.
 use super::{
-    Brush, Dice, Sense,
+    Breeze, Brush, Dice, Sense,
     habitat::{Bloom, Habitat, Shore},
     joint,
     models::{Flier, Meshes},
@@ -64,7 +64,7 @@ impl Insects {
         for (k, p) in patches.iter().enumerate() {
             for _ in 0..2 + dice.index(3) {
                 let to = dice.index(p.len());
-                let at = p[to].now(0.0, Vec3::MAX);
+                let at = p[to].now(0.0, Vec3::MAX, &Breeze::default());
                 bees.push(Bee { patch: k, from: at, to, at, yaw: dice.around(), t: dice.range(0.0, 2.0), way: 0.5, stay: 2.0, phase: dice.around() });
             }
         }
@@ -140,17 +140,17 @@ fn wings(b: &mut Brush, m: &Flier, reach: f32, body: Mat4, angle: f32) {
 impl Bee {
     fn update(&mut self, p: &[Bloom], s: &Sense, dice: &mut Dice) {
         self.t += s.dt;
-        let flower = p[self.to].now(s.time, s.guest) + Vec3::Y * 0.03;
+        let flower = p[self.to].now(s.time, s.guest, &s.breeze) + Vec3::Y * 0.03;
         let bothered = self.at.distance(s.guest + Vec3::Y * 0.7) < 0.9;
         if self.t > self.way + self.stay || (bothered && self.t > self.way) {
             self.from = self.at;
             // Usually one of the next flowers.
             let pick = (0..4).map(|_| dice.index(p.len())).filter(|k| *k != self.to).min_by(|a, b| {
-                let d = |k: usize| p[k].now(0.0, Vec3::MAX).distance(self.at) + if p[k].now(0.0, Vec3::MAX).distance(s.guest) < 1.4 { 9.0 } else { 0.0 };
+                let d = |k: usize| p[k].now(0.0, Vec3::MAX, &Breeze::default()).distance(self.at) + if p[k].now(0.0, Vec3::MAX, &Breeze::default()).distance(s.guest) < 1.4 { 9.0 } else { 0.0 };
                 d(*a).total_cmp(&d(*b))
             });
             self.to = pick.unwrap_or(self.to);
-            let far = p[self.to].now(s.time, s.guest).distance(self.at);
+            let far = p[self.to].now(s.time, s.guest, &s.breeze).distance(self.at);
             (self.t, self.way, self.stay) = (0.0, 0.35 + far * 0.55, dice.range(0.6, 2.6));
             return;
         }

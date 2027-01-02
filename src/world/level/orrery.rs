@@ -19,14 +19,19 @@ const X: Vec3 = Vec3::X;
 const Y: Vec3 = Vec3::Y;
 const Z: Vec3 = Vec3::Z;
 mod architecture;
+mod arena;
+mod entrance;
 mod flight;
 mod funicular;
 pub(crate) use funicular::PROMPT as CAR_BRAKE;
 mod garden;
+mod grotto;
 mod mechanisms;
 mod net;
 mod ridge;
+mod storm;
 mod valley;
+mod verge;
 
 // The meridian is the main return stair, visible across the flooded court.
 // Checkpoint indices and the order of the two suns stay compatible with old runs.
@@ -50,11 +55,90 @@ const RADIUS: f32 = 2.48;
 const FOLD: Vec3 = vec3(-52., 20., -5.);
 const ROOST: Vec3 = vec3(0., 26., -6.);
 
+/// What the sky does at a place, if it is not the forecast, and how much of it. The storm hangs over its peak until the vane turns, and over
+/// the whole head of the valley while the Simurgh keeps it there.
+pub(crate) fn weather(p: Vec3, flags: &BTreeSet<Flag>) -> Option<(crate::world::weather::Sky, f32)> {
+    use crate::world::weather::Sky;
+    if flags.contains(&SimurghFallen) {
+        // Washed clean: this is the sky she flies into.
+        return Some((Sky { cloud: 0.1, ..Default::default() }, 1.));
+    }
+    if flags.contains(&Astrolabe) {
+        return Some((Sky::STORM, terrain::smooth(70., 40., p.distance(arena::NEST))));
+    }
+    let k = terrain::smooth(64., 74., p.x) * terrain::smooth(92., 101., p.z);
+    (k > 0. && !flags.contains(&GaleVane)).then_some((Sky { cloud: 0.86, rain: 0.62, snow: 0., storm: 0.85 }, k))
+}
+/// Wind that pushes her at a place, metres per second.
+pub(crate) fn gale(p: Vec3, t: f32, flags: &BTreeSet<Flag>) -> Vec3 {
+    if flags.contains(&GaleVane) { Vec3::ZERO } else { storm::gale(p, t) }
+}
+#[cfg(test)]
+pub(crate) fn rose() -> Vec3 {
+    storm::ROSE
+}
+/// The gust on the peak has just passed: time to run.
+#[cfg(test)]
+pub(crate) fn lull(t: f32) -> bool {
+    storm::gust(t) == 0. && storm::gust(t - 0.3) > 0.
+}
+/// How dark it is at a place: 1 where only her lamp helps.
+fn dark(p: Vec3) -> f32 {
+    let inside = |lo: Vec3, hi: Vec3, soft: f32| terrain::smooth(soft, 0., Aabb::new(lo, hi).distance(p));
+    inside(vec3(-55., 11., -158.), vec3(-49., 17., -130.), 6.)
+        .max(inside(vec3(104.5, 60., 158.), vec3(119.5, 69., 170.5), 2.2))
+        .max(inside(vec3(60., 3., -50.5), vec3(79., 12.6, -41.5), 4.))
+}
+/// Out here the mountain itself is the limit, not the bottom of the valley.
+pub(super) fn kill_height(p: Vec3) -> f32 {
+    let new = p.z < -66. && p.x < -14. || p.x > 66. && p.z > 97. || p.z > 66. && p.x > 84.;
+    if new { valley::ground(p.x, p.z) - 2.5 } else { -12. }
+}
+
 pub(crate) fn nest(bats: bool) -> Vec3 {
     if bats { ROOST } else { FOLD }
 }
 
-pub(super) fn environment() -> Environment {
+pub(super) fn environment(p: Vec3) -> Environment {
+    let day = daylight();
+    let k = dark(p);
+    if k <= 0. {
+        return day;
+    }
+    let night = Environment {
+        sky_top: vec3(0.02, 0.03, 0.06),
+        sky_horizon: vec3(0.04, 0.05, 0.08),
+        ambient: vec3(0.2, 0.25, 0.37),
+        sun_color: vec3(0.05, 0.05, 0.05),
+        fog_color: vec3(0.02, 0.03, 0.05),
+        fog_density: 0.02,
+        indoor: 1.,
+        ..day
+    };
+    super::sky::blend(&day, &night, k)
+}
+/// The closed place around the eye, if it is in one: nothing beyond its walls can be seen from there.
+pub(super) fn enclosure(eye: Vec3, flags: &BTreeSet<Flag>) -> Option<Aabb> {
+    let tunnel = Aabb::new(vec3(-56.5, 10., -158.), vec3(-47.5, 19., -136.8));
+    let grotto = Aabb::new(vec3(59., 3., -51.), vec3(79., 13., -41.));
+    [(tunnel, !flags.contains(&PilgrimGate)), (grotto, eye.x < 75.)].into_iter().find(|(r, shut)| *shut && r.has(eye)).map(|(r, _)| r)
+}
+/// Light of the tunnel, then four bands from south to north, each with the courts to the east, those to the west and the meridian between.
+pub(super) fn rooms<'a>(room: impl Fn(bool, Vec3, Vec3) -> crate::render::light::Room<'a>) -> Vec<crate::render::light::Room<'a>> {
+    use crate::render::light::Room;
+    const AISLE: f32 = 26.;
+    let mut list = vec![
+        Room { ends: [Vec3::ZERO, vec3(3., 3.1, 3.4)], air: [vec3(0.46, 0.54, 0.8), vec3(0.14, 0.18, 0.32)], ..room(true, vec3(-58., 10., -158.), vec3(-46., 19., -123.)) },
+        room(false, vec3(-82., 2., -123.), vec3(-22., 34., -92.)),
+    ];
+    for (z0, z1, [east, west, middle]) in [(-92., -26., [(5., 48.), (6., 34.), (14., 50.)]), (-26., 26., [(5., 40.), (12., 42.), (14., 54.)]), (26., 78., [(46., 90.), (28., 62.), (22., 60.)]), (78., 182., [(44., 92.), (34., 68.), (40., 76.)])] {
+        list.push(room(false, vec3(AISLE, east.0, z0), vec3(126., east.1, z1)));
+        list.push(room(false, vec3(-102., west.0, z0), vec3(-AISLE, west.1, z1)));
+        list.push(Room { wings: Some(AISLE), ..room(false, vec3(-AISLE, middle.0, z0), vec3(AISLE, middle.1, z1)) });
+    }
+    list
+}
+fn daylight() -> Environment {
     Environment {
         chapter: Chapter::Orrery,
         sky_top: vec3(0.09, 0.26, 0.58),
@@ -133,6 +217,15 @@ pub(super) fn build(b: &mut Builder) {
     ridge::clock::build(b);
     garden::build(b);
     architecture::build(b);
+    // Added later: their checkpoints, pickups and guardians come after the ones that saved games already know.
+    b.stage = 0;
+    entrance::build(b);
+    b.checkpoint_after(A, 0., Aabb::around(A, vec3(9., 1.6, 9.)), None);
+    b.stage = 4;
+    grotto::build(b);
+    storm::build(b);
+    arena::build(b);
+    verge::build(b);
 }
 
 // A stop is counted from the near end of the rail. Each image has a
@@ -396,5 +489,33 @@ mod tests {
                 assert!(error > 1.);
             }
         }
+    }
+
+    #[test]
+    fn the_gale_has_lulls_and_shelters_and_an_end() {
+        let none = BTreeSet::new();
+        let open = vec3(107.3, 55.6, 124.);
+        let blow = |p: Vec3, flags: &BTreeSet<Flag>| (0..720).map(|k| gale(p, k as f32 / 60., flags).length()).collect::<Vec<_>>();
+        let out = blow(open, &none);
+        assert!(out.iter().any(|v| *v > 9.));
+        // Time to run from one stone to the next.
+        let calm = out.split(|v| *v > 0.).map(<[f32]>::len).max().unwrap();
+        assert!(calm > 200, "only {calm} steps of calm");
+        for p in [vec3(99.9, 54.4, 120.3), vec3(106.9, 55., 121.3), vec3(106.2, 55.6, 127.7), vec3(105.8, 56.2, 135.1)] {
+            assert!(blow(p, &none).iter().all(|v| *v == 0.), "no shelter at {p}");
+        }
+        for p in [C, O, vec3(78., 54., 108.), storm::ROSE, arena::NEST] {
+            assert!(blow(p, &none).iter().all(|v| *v == 0.), "a gale at {p}");
+        }
+        assert!(blow(open, &BTreeSet::from([GaleVane])).iter().all(|v| *v == 0.));
+    }
+
+    #[test]
+    fn a_shut_place_shows_nothing_else() {
+        let none = BTreeSet::new();
+        let tunnel = vec3(-52., 13.6, -149.);
+        assert!(enclosure(tunnel, &none).is_some_and(|r| r.has(tunnel)));
+        assert!(enclosure(tunnel, &BTreeSet::from([PilgrimGate])).is_none());
+        assert!(ridge::COURTS.iter().all(|(p, _, _)| enclosure(*p + Y * 1.6, &none).is_none()));
     }
 }

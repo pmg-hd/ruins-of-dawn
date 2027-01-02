@@ -155,6 +155,9 @@ fn facade(b: &mut Builder) {
     for s in [-1.0, 1.0] {
         let (a, c) = (vec3(s * 7.0, Y - 2.0, 191.4), vec3(s * x, TEMPLE_Y, 200.5));
         b.solid(Mat::Stone, a.min(c), a.max(c));
+        // Nothing grows inside it, where tall blades would look out of its wall.
+        let (middle, half) = (vec2(a.x + c.x, a.z + c.z) * 0.5, (vec2(c.x - a.x, c.z - a.z) * 0.5).abs());
+        b.footprints.push(Footprint { center: middle, half, yaw: 0.0, y: TEMPLE_Y });
         let (left, right) = ((s * 7.0f32).min(s * x), (s * 7.0f32).max(s * x));
         b.gold_band(vec3(left, TEMPLE_Y - 0.45, 191.4), vec3(right, TEMPLE_Y - 0.45, 191.4), -Vec3::Z, 0.3);
         b.guardian(vec3(s * 17.0, TEMPLE_Y, 195.6), PI, 2.3);

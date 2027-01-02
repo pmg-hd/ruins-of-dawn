@@ -10,8 +10,8 @@ pub(super) use loom::HANDS;
 mod suns;
 use crate::world::{SpawnKind, Watch};
 
-const COURT_RADIUS: f32 = 12.;
-const COURTS: [(Vec3, Vec3, Option<Flag>); 14] = [
+pub(super) const COURT_RADIUS: f32 = 12.;
+pub(super) const COURTS: [(Vec3, Vec3, Option<Flag>); 14] = [
     (A, Z, None),
     (J, Z, None),
     (B, X, Some(TransitStep)),
@@ -31,6 +31,11 @@ const COURTS: [(Vec3, Vec3, Option<Flag>); 14] = [
 pub(super) fn build(b: &mut Builder) {
     for (p, face, needs) in COURTS {
         court(b, p, COURT_RADIUS);
+        // The first save has moved out to where she enters the mountain. The others keep their numbers.
+        if p == A {
+            b.checkpoint_after(entrance::START, 0., Aabb::around(entrance::START, vec3(2., 1.6, 2.)), None);
+            continue;
+        }
         b.checkpoint_after(p, dir_yaw(face), Aabb::around(p, vec3(9., 1.6, 9.)), needs);
     }
     // The first climb passes through a ruined belfry, turning at the oak.
@@ -288,7 +293,7 @@ fn court(b: &mut Builder, p: Vec3, r: f32) {
     }
 }
 
-fn landing(b: &mut Builder, p: Vec3, rx: f32, rz: f32, mat: Mat) {
+pub(super) fn landing(b: &mut Builder, p: Vec3, rx: f32, rz: f32, mat: Mat) {
     plinth(b, p, rx, rz, mat);
     garden::crag(b, p - Y * 1.16, rx.min(rz) * 0.84, p.x);
 }
@@ -331,19 +336,19 @@ fn hoop(b: &mut Builder, p: Vec3, r: f32, edge: f32, mat: Mat) {
     b.buf(mat, p).append(&rim, Mat4::IDENTITY);
 }
 
-fn plinth(b: &mut Builder, p: Vec3, rx: f32, rz: f32, mat: Mat) {
+pub(super) fn plinth(b: &mut Builder, p: Vec3, rx: f32, rz: f32, mat: Mat) {
     let h = vec3(rx, 0.65, rz);
     let frame = Frame3::at(p - Y * h.y);
     b.show_at(mat, frame, h, Vec3::ONE);
     b.hull_at(frame, h - vec3(0.041, 0., 0.041), Surface::Stone);
 }
 
-fn walk(b: &mut Builder, a: Vec3, c: Vec3, w: f32, mat: Mat) {
+pub(super) fn walk(b: &mut Builder, a: Vec3, c: Vec3, w: f32, mat: Mat) {
     span(b, a, c, w, mat, None);
     garden::edges(b, a, c, w);
 }
 
-fn stair(b: &mut Builder, from: Vec3, to: Vec3, w: f32) {
+pub(super) fn stair(b: &mut Builder, from: Vec3, to: Vec3, w: f32) {
     let (a, c) = if from.y < to.y {
         (from, to)
     } else {
@@ -487,7 +492,7 @@ fn corridor(b: &mut Builder, a: Vec3, c: Vec3, key: Flag, mat: Mat) {
     }
 }
 
-fn shutter(b: &mut Builder, p: Vec3, d: Vec3, w: f32, key: Flag) {
+pub(super) fn shutter(b: &mut Builder, p: Vec3, d: Vec3, w: f32, key: Flag) {
     // Two deep cheeks form a continuous reveal on the cliff edge. Without
     // them a diagonal jump from an octagonal corner clears the shutter.
     let side = Y.cross(d);
@@ -694,13 +699,23 @@ fn cistern(b: &mut Builder) {
     );
     let id = b.model(m);
     b.level.well = Some((b.level.pools.len(), id));
-    b.level.pools.push(Aabb::new(lo - Y * 0.1, hi));
+    // The siphon is dug a little deeper than the cistern.
+    b.level.pools.push(Aabb::new(vec3(grotto::SILL, lo.y.min(3.7), lo.z), hi));
     b.solid(Mat::PavingDeep, lo - Y, hi.with_y(lo.y));
     for s in [-1., 1.] {
         let p = C + X * s * 20.6;
-        let side = Frame3::at(p - Y * 2. - Z * 32.5);
-        b.show_at(Mat::StoneDeep, side, vec3(0.648, 5., 21.07), Vec3::ONE);
-        b.hull_at(side, vec3(0.6, 5., 21.), Surface::Stone);
+        // One block of the west curtain has fallen out at its foot: the way into the grotto.
+        let panels: &[(f32, f32, f32, f32)] = if s < 0. {
+            &[(-53.5, -47.2, 7., 17.), (-44.8, -11.5, 7., 17.), (-47.2, -44.8, 9.2, 17.)]
+        } else {
+            &[(-53.5, -11.5, 7., 17.)]
+        };
+        for &(z0, z1, y0, y1) in panels {
+            let at = Frame3::at(vec3(p.x, (y0 + y1) * 0.5, (z0 + z1) * 0.5));
+            let half = vec3(0.6, (y1 - y0) * 0.5, (z1 - z0) * 0.5);
+            b.show_at(Mat::StoneDeep, at, half + vec3(0.048, 0., 0.03), Vec3::ONE);
+            b.hull_at(at, half, Surface::Stone);
+        }
         for z in [12., 53.] {
             let q = C + X * s * 14. - Z * z;
             let apron = Frame3::at(q - Y * 3. - Z * 0.73 * if z == 12. { -1. } else { 1. });

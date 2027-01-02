@@ -646,9 +646,7 @@ impl Player {
         };
         let speed = speed.min(top);
         // Crouching keeps a foothold when the pass is exposed.
-        let goal = if c.w.chapter()==crate::chapter::Chapter::Pass && !self.crouching {
-            dir*speed+c.w.wind*0.23
-        } else { dir*speed };
+        let goal = if self.crouching { dir * speed } else { dir * speed + c.w.gale * 0.23 };
         let v = flat(self.vel);
         let reversing = goal.dot(v) < -1.0;
         let rate = if goal == Vec3::ZERO {

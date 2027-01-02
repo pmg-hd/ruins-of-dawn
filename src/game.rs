@@ -7,6 +7,7 @@ use crate::{anim::Animator, audio::{Audio, Surroundings}, camera::CameraRig, cha
 use std::collections::HashMap;
 
 mod home;
+mod torch;
 #[cfg(test)]
 mod voyage;
 
@@ -480,13 +481,27 @@ impl Game {
         if self.ui.screen == Screen::Play && self.world.chapter() != Chapter::Home { self.stats.seconds += STEP; }
         self.world.guest = Presence { pos: self.player.pos, vel: self.player.vel, crouching: self.player.crouching };
         self.world.aboard(self.player.arms.blunderbuss, ev);
+        self.world.torch = torch::aim(self.world.torch, &self.player, &self.cam.cam, STEP);
+        self.enemies.torch = self.world.torch;
+        self.world.weather.gloom = self.enemies.gloom();
         self.world.update(STEP, &mut self.ph, self.player.pos, self.enemies.standing(&self.world.fight_zones()), ev);
         self.ph.step(STEP);
+        // A boss may beat its wings at her.
+        let gale = self.enemies.gale(&self.ph);
+        self.world.gale += gale;
+        self.world.wind += gale * 0.8;
         // She waits while the title card of the chapter hides her.
         let (still, hidden) = (Input::default(), self.ui.curtain() > 0.6 || self.world.steering(i));
         let i = if hidden { &still } else { i };
         self.player.agility.configure(self.ui.settings().sprint);
+        let calm = !self.enemies.in_combat();
+        self.combat.marks = if calm { self.world.shot_marks() } else { vec![] };
+        let view = (self.cam.cam.target - self.cam.cam.eye).normalize_or(Vec3::Z);
+        let free = calm && self.player.grapple_at.is_none() && self.player.on_ground();
+        self.combat.hook = if free { self.world.hook_mark(self.player.chest(), self.cam.cam.eye, view, &self.ph) } else { None };
         self.combat.update(STEP, i, &mut self.player, &self.cam.cam, &mut self.enemies, &self.ph, ev);
+        self.world.strike_marks(ev);
+        if let Some(at) = self.combat.pulled.take() { self.world.pull_mark(at, ev) }
         self.player.update(STEP, i, self.cam.yaw, self.combat.aim, &mut self.world, &mut self.ph, ev);
         if self.world.chapter() == Chapter::Home { self.visit_step(i,ev); }
         if let Some(old) = self.enemies.pocket() {
@@ -616,7 +631,7 @@ impl Game {
     /// The enemy she aims at, where the picture shows it.
     fn lock(&self) -> Option<Target> {
         let id = self.combat.locked?;
-        let now = self.enemies.targets().into_iter().find(|t| t.id == id)?;
+        let now = self.enemies.targets().into_iter().chain(self.combat.marks.iter().copied()).find(|t| t.id == id)?;
         let old = self.motion.targets.iter().find(|t| t.id == id && t.pos.distance(now.pos) < 1.0).unwrap_or(&now);
         Some(Target { pos: now.pos.lerp(old.pos, self.late()), ..now })
     }
@@ -654,6 +669,7 @@ impl Game {
         }
         self.enemies.draw(&mut f);
         self.combat.draw(&self.kaia, &self.player, &mut f);
+        if let Some(t) = &self.world.torch { torch::draw(t, &mut f) }
         f.skinned.push(self.kaia.draw((self.hurt - 0.75).max(0.0) * 1.4));
         self.particles.draw(&mut f);
         f
@@ -697,7 +713,7 @@ impl Game {
         self.ui.grapple_mark = match self.world.chapter() {
             Chapter::Basalt | Chapter::Orrery | Chapter::Lagoon | Chapter::Keep => None,
             _ => self.player.grapple_at.and_then(|p| project(&self.cam.cam, aspect, p)),
-        };
+        }.or_else(|| self.combat.hook.and_then(|p| project(&self.cam.cam, aspect, p)));
         self.ui.draw(&mut f.ui, aspect, &hud, touch, device);
         f
     }

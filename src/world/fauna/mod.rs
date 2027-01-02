@@ -69,11 +69,20 @@ fn loudness(s: Sfx) -> f32 {
     }
 }
 
+/// The air among the flowers.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Breeze {
+    pub wind: Vec3,
+    /// How far it has come since the level began.
+    pub way: Vec2,
+}
+
 /// What the animals notice in one step.
 struct Sense<'a> {
     dt: f32,
     time: f32,
     guest: Vec3,
+    breeze: Breeze,
     /// How close she can get before a bird leaves: running scares far more than walking, and crouching the least.
     bother: f32,
     pace: f32,
@@ -147,13 +156,13 @@ impl Fauna {
     }
 
     /// One fixed step. `ev` tells what makes noise.
-    pub fn update(&mut self, dt: f32, guest: &Presence, _wind: Vec3, ph: &Physics, ev: &mut Vec<Event>) {
+    pub fn update(&mut self, dt: f32, guest: &Presence, breeze: Breeze, ph: &Physics, ev: &mut Vec<Event>) {
         self.time += dt;
         self.hear(ev);
         let mut noises = std::mem::take(&mut self.noises);
         let pace = guest.vel.length();
         let bother = if guest.crouching { 1.1 + pace * 0.4 } else { 1.7 + pace * 0.65 };
-        let s = Sense { dt, time: self.time, guest: guest.pos, bother, pace, noises: &noises, ph };
+        let s = Sense { dt, time: self.time, guest: guest.pos, breeze, bother, pace, noises: &noises, ph };
         self.flocks.update(&s, &mut self.dice, ev);
         self.flutterers.update(&s, &mut self.dice);
         self.insects.update(&s, &mut self.dice);

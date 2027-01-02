@@ -13,7 +13,7 @@ use crate::{
     types::*,
 };
 
-const QUALITIES: [Quality; 4] = [Quality::Lowest, Quality::Low, Quality::Medium, Quality::High];
+const QUALITIES: [Quality; 5] = [Quality::Lowest, Quality::Low, Quality::Medium, Quality::High, Quality::Ultra];
 
 impl Ui {
     /// Emits the action that applies the current value of an option.
@@ -90,11 +90,11 @@ impl Ui {
             Item::VSync => v.vsync = !v.vsync,
             Item::FrameLimit => v.limit = next(&limits, limit, step),
             Item::ShowFps => v.show_fps = !v.show_fps,
-            // "Custom" comes after "High".
+            // "Custom" comes after "Ultra".
             Item::Quality if v.is_custom() => v.set_quality(if step > 0 {
                 Quality::Lowest
             } else {
-                Quality::High
+                Quality::Ultra
             }),
             Item::Quality => v.set_quality(next(&QUALITIES, v.quality, step)),
             Item::Shadows => v.set_shadows(next(&QUALITIES, v.shadows(), step)),
@@ -218,6 +218,7 @@ impl Ui {
             Quality::Low => "ui.quality.low",
             Quality::Medium => "ui.quality.medium",
             Quality::High => "ui.quality.high",
+            Quality::Ultra => "ui.quality.ultra",
         };
         let key = match item {
             Item::Scale => {
@@ -257,6 +258,7 @@ impl Ui {
                 Quality::Low => "ui.distance.low",
                 Quality::Medium => "ui.distance.medium",
                 Quality::High => "ui.distance.high",
+                Quality::Ultra => "ui.distance.ultra",
             },
             Item::Water => quality(v.water()),
             Item::Shafts => switch(v.shafts()),

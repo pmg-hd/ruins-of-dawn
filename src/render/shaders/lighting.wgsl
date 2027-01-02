@@ -122,6 +122,21 @@ fn contact(p: vec3f, n: vec3f) -> f32 {
     return left;
 }
 
+// Flashlight: a bright middle inside a softer cone.
+fn torch_light(p: vec3f, n: vec3f, wrap: f32) -> vec3f {
+    if g.torch_color.w == 0.0 { return vec3f(0.0); }
+    let v = g.torch.xyz - p;
+    let d2 = dot(v, v);
+    if d2 >= sq(g.torch.w) { return vec3f(0.0); }
+    let to = v / max(sqrt(d2), 1e-3);
+    let c = dot(-to, g.torch_dir.xyz);
+    let edge = g.torch_dir.w;
+    if c <= edge { return vec3f(0.0); }
+    let spot = smoothstep(edge, mix(edge, 1.0, 0.42), c) * 0.62 + 0.38 * smoothstep(mix(edge, 1.0, 0.5), mix(edge, 1.0, 0.86), c);
+    let fall = sq(1.0 - d2 / sq(g.torch.w)) / (1.0 + 0.018 * d2);
+    return g.torch_color.rgb * spot * fall * clamp((dot(n, to) + wrap) / (1.0 + wrap), 0.0, 1.0);
+}
+
 // Point lights with a soft two-step falloff. `pool` = 1 gathers the light around the lamp: bright next to it, with dark between two lamps.
 fn point_lights(p: vec3f, n: vec3f, wrap: f32, pool: f32) -> vec3f {
     var sum = vec3f(0.0);

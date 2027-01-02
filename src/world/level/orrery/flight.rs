@@ -135,7 +135,7 @@ pub(super) fn build(b: &mut Builder) -> Glider {
     b.usable(
         UseKind::Device(Device {
             prompt: "prompt.sky_depart",
-            needs: Some(Astrolabe),
+            needs: Some(SimurghFallen),
             sets: None,
         }),
         LAUNCH + X * 0.75,

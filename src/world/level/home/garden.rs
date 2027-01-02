@@ -150,7 +150,7 @@ fn wildflowers(b: &mut Builder) {
             tuft.xf.y_axis *= height * (1. - trail(p) * 0.864);
             if clump > 0.08 && tuft.xf.y_axis.y > 0.326 && hash(i, 324, j) < 0.501 {
                 let kind = terrain::GRASS_KINDS
-                    + ((hash(i.div_euclid(12), 19, j.div_euclid(13)) * 4.) as usize)
+                    + ((hash(i.div_euclid(12), 19, j.div_euclid(13)) * 6.) as usize)
                         % terrain::FLOWER_KINDS;
                 petals.push(terrain::Tuft {
                     xf: tuft.xf * Mat4::from_rotation_y(hash(i, 43, j) * TAU),

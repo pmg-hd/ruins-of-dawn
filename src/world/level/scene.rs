@@ -146,7 +146,8 @@ fn rooms(level: &Level) -> Vec<Room<'_>> {
         }
     };
     match level.chapter {
-        Chapter::Roots | Chapter::Basalt | Chapter::Orrery | Chapter::Lagoon | Chapter::Keep | Chapter::Mine | Chapter::Canopy | Chapter::Pass => return level.checkpoints.iter().map(|c| room(false, c.pos - vec3(19.,6.,19.), c.pos + vec3(19.,23.,19.))).collect(),
+        Chapter::Orrery => return super::orrery::rooms(room),
+        Chapter::Roots | Chapter::Basalt | Chapter::Lagoon | Chapter::Keep | Chapter::Mine | Chapter::Canopy | Chapter::Pass => return level.checkpoints.iter().map(|c| room(false, c.pos - vec3(19.,6.,19.), c.pos + vec3(19.,23.,19.))).collect(),
         Chapter::Necropolis => return super::necropolis::rooms(room),
         Chapter::Court => return super::court::rooms(room),
         Chapter::Home => return super::home::rooms(room),
@@ -228,7 +229,11 @@ impl World {
             Cone { eye, dir: v.normalize(), sin, cos: (1. - sin * sin).sqrt() }
         });
         let visible = |p, r| cone.sees(p, r) || reflected.as_ref().is_some_and(|c| c.sees(p, r));
+        let shut = (self.level.chapter == Chapter::Orrery).then(|| super::orrery::enclosure(eye, &self.state.flags)).flatten();
         let seen = |a: Area, center: Vec3, radius: f32| {
+            if shut.is_some_and(|r| (center.clamp(r.lo, r.hi) - center).length() > radius) {
+                return false;
+            }
             let outdoors = matches!(a, Area::Cliffs | Area::Clearing | Area::Vista) && self.level.chapter == Chapter::Prologue;
             a.shows_from(eye) || outdoors && door.as_ref().is_some_and(|d| d.sees(center, radius))
         };

@@ -338,11 +338,10 @@ fn options_change_with_keys_and_apply_at_once() {
     b.option(Item::Sensitivity);
     assert_eq!(b.step(&nav(1.0, 0.0)), [UiAction::Sensitivity(1.1)]);
     b.option(Item::Quality);
-    let out = b.step(&nav(1.0, 0.0));
-    assert!(
-        matches!(out[..], [UiAction::Video(v)] if v.quality == Quality::Lowest),
-        "values wrap around: {out:?}"
-    );
+    for (quality, what) in [(Quality::Ultra, "one more"), (Quality::Lowest, "values wrap around")] {
+        let out = b.step(&nav(1.0, 0.0));
+        assert!(matches!(out[..], [UiAction::Video(v)] if v.quality == quality), "{what}: {out:?}");
+    }
 }
 
 #[test]
@@ -356,7 +355,8 @@ fn single_choices_turn_the_preset_into_custom() {
     assert!(b.ui.settings().video.is_custom());
     b.option(Item::Quality);
     b.step(&nav(-1.0, 0.0));
-    assert_eq!(b.ui.settings().video, preset, "back from custom to high");
+    b.step(&nav(-1.0, 0.0));
+    assert_eq!(b.ui.settings().video, preset, "back from custom over ultra to high");
 
     b.option(Item::Scale);
     assert_eq!(b.ui.value_text(Item::Scale), "1920 × 1080  100%");

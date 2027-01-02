@@ -13,6 +13,7 @@ pub mod ragdoll;
 pub mod raiders;
 pub mod rig;
 pub mod senses;
+pub mod simurgh;
 pub mod steer;
 
 use crate::{
@@ -27,6 +28,7 @@ use hazards::Hazards;
 use models::Models;
 use raiders::Crew;
 use senses::Noise;
+use simurgh::Simurgh;
 
 /// At most this many guardians attack at the same time.
 pub const MAX_ATTACKERS: usize = 2;
@@ -141,6 +143,9 @@ pub struct Enemies {
     crew: Crew,
     guardians: Vec<Guardian>,
     pub(crate) boss: Option<Colossus>,
+    pub(crate) bird: Option<Simurgh>,
+    /// Her flashlight, if it is on.
+    pub torch: Option<Torch>,
     hazards: Hazards,
     tokens: Tokens,
     drops: Vec<Loot>,
@@ -233,12 +238,15 @@ impl Enemies {
                 e.active = true;
                 self.guardians.iter_mut().filter(|g| g.zone == zone).for_each(|g| g.wake(&mut f));
                 self.boss.iter_mut().filter(|b| b.zone == zone).for_each(|b| b.wake(&mut f));
+                self.bird.iter_mut().filter(|b| b.zone == zone).for_each(|b| b.wake(&mut f));
             }
         }
         for h in inbox.hits {
             if let Some(g) = self.guardians.iter_mut().find(|g| g.id == h.id) {
                 g.damage(&mut f, &mut self.tokens, &mut self.hazards, h);
             } else if let Some(b) = self.boss.as_mut().filter(|b| (b.id..b.id + ID_STEP).contains(&h.id)) {
+                b.damage(&mut f, &mut self.hazards, h.id - b.id, h.amount, h.at, h.dir);
+            } else if let Some(b) = self.bird.as_mut().filter(|b| (b.id..b.id + ID_STEP).contains(&h.id)) {
                 b.damage(&mut f, &mut self.hazards, h.id - b.id, h.amount, h.at, h.dir);
             }
         }
@@ -255,6 +263,9 @@ impl Enemies {
         teach(&self.guardians, self.bare, &mut f);
         if let Some(b) = &mut self.boss {
             b.update(&mut f, &mut self.hazards);
+        }
+        if let Some(b) = &mut self.bird {
+            b.update(&mut f, &mut self.hazards, self.torch.as_ref());
         }
         self.hazards.update(&mut f);
         self.drops.retain_mut(|d| d.advance(&mut f));
@@ -276,12 +287,14 @@ impl Enemies {
     fn respawn(&mut self) {
         self.guardians.clear();
         self.boss = None;
+        self.bird = None;
         for (k, s) in self.spawns.iter().enumerate() {
             let cleared = self.encounters.iter().any(|e| e.zone == s.zone && e.cleared.is_some());
             let id = (k as u32 + 1) * ID_STEP;
             match s.kind {
                 _ if cleared || self.defeated & 1u32.checked_shl(k as u32).unwrap_or(0) != 0 => {}
                 SpawnKind::Colossus => self.boss = Some(Colossus::new(id, s.zone, s.pos, s.yaw)),
+                SpawnKind::Simurgh => self.bird = Some(Simurgh::new(id, s.zone, s.pos, s.yaw)),
                 kind => {
                     let watch = self.watches.iter().find(|(i, _)| *i == k).map(|(_, w)| *w);
                     let mut g = Guardian::new(id, kind, s.zone, s.pos, s.yaw);
@@ -317,7 +330,7 @@ impl Enemies {
     fn close_encounters(&mut self) {
         for e in self.encounters.iter_mut().filter(|e| e.active && e.cleared.is_none()) {
             let standing = self.guardians.iter().any(|g| g.zone == e.zone && g.awake());
-            let boss = self.boss.as_ref().is_some_and(|b| b.zone == e.zone && b.awake());
+            let boss = self.boss.as_ref().is_some_and(|b| b.zone == e.zone && b.awake()) || self.bird.as_ref().is_some_and(|b| b.zone == e.zone && b.awake());
             if !standing && !boss {
                 e.active = false;
                 e.cleared = Some(self.checkpoint);
@@ -379,11 +392,26 @@ impl Enemies {
         if let Some(b) = &self.boss {
             b.targets(&mut v);
         }
+        if let Some(b) = &self.bird {
+            b.targets(&mut v);
+        }
         v
     }
     /// Guardians that woke up to fight and still stand. The ones on watch only count while they are after her.
     pub fn alive(&self) -> usize {
-        self.guardians.iter().filter(|g| g.awake() && !g.unaware()).count() + self.boss.iter().filter(|b| b.awake()).count()
+        self.guardians.iter().filter(|g| g.awake() && !g.unaware()).count() + self.giants()
+    }
+    /// Bosses on their feet or wings.
+    fn giants(&self) -> usize {
+        self.boss.iter().filter(|b| b.awake()).count() + self.bird.iter().filter(|b| b.awake()).count()
+    }
+    /// The air that the boss sets in motion where she stands, metres per second.
+    pub fn gale(&self, ph: &Physics) -> Vec3 {
+        self.bird.as_ref().map_or(Vec3::ZERO, |b| b.gale(self.player, ph))
+    }
+    /// How dark the boss makes the place, 0..1.
+    pub fn gloom(&self) -> f32 {
+        self.bird.as_ref().map_or(0.0, Simurgh::gloom)
     }
     #[cfg(test)]
     pub fn on_watch(&self, zone: u32) -> bool {
@@ -399,21 +427,23 @@ impl Enemies {
     }
     /// The same for certain zones only: whoever else is still after her somewhere has no part in that fight.
     pub fn standing(&self, zones: &[u32]) -> usize {
-        self.guardians.iter().filter(|g| zones.contains(&g.zone) && g.awake() && !g.unaware()).count() + self.boss.iter().filter(|b| b.awake()).count()
+        self.guardians.iter().filter(|g| zones.contains(&g.zone) && g.awake() && !g.unaware()).count() + self.giants()
     }
     pub fn in_combat(&self) -> bool {
         let close = |g: &Guardian| g.hunting() && g.pos.distance(self.player) < 34.0;
-        self.guardians.iter().any(close) || self.boss.as_ref().is_some_and(Colossus::fighting)
+        self.guardians.iter().any(close) || self.boss.as_ref().is_some_and(Colossus::fighting) || self.bird.as_ref().is_some_and(Simurgh::fighting)
     }
     /// (name as i18n key, health 0..1, phase)
     pub fn boss(&self) -> Option<(&'static str, f32, u8)> {
         let captain = self.guardians.iter().find(|g| g.kind == SpawnKind::Captain && g.hunting());
         let colossus = self.boss.as_ref().filter(|b| b.fighting()).map(|b| ("enemy.colossus", b.health(), b.phase));
-        colossus.or_else(|| captain.map(|g| ("enemy.captain", g.health(), 1 + u8::from(g.desperate()))))
+        let simurgh = self.bird.as_ref().filter(|b| b.fighting()).map(|b| ("enemy.simurgh", b.health(), b.phase));
+        colossus.or(simurgh).or_else(|| captain.map(|g| ("enemy.captain", g.health(), 1 + u8::from(g.desperate()))))
     }
     /// Whether hitting that target deals extra damage or is the only thing that works right now.
     pub fn is_weak_point(&self, id: u32) -> bool {
-        self.boss.as_ref().is_some_and(|b| id > b.id && id < b.id + ID_STEP)
+        let part = |b: u32| id > b && id < b + ID_STEP;
+        self.boss.as_ref().is_some_and(|b| part(b.id)) || self.bird.as_ref().is_some_and(|b| part(b.id))
     }
     /// An attack swept past the player during the last step, whether it hit or not. Feeds the perfect dodge.
     pub fn near_miss(&self) -> bool {
@@ -421,23 +451,23 @@ impl Enemies {
     }
     /// Loose chest plates that the grapple can hook.
     pub fn grapple_anchor(&self) -> Option<Vec3> {
-        self.boss.as_ref().and_then(Colossus::anchor)
+        self.boss.as_ref().and_then(Colossus::anchor).or_else(|| self.bird.as_ref().and_then(Simurgh::anchor))
     }
     /// Pulls the plates open; does nothing if they are not loose any more.
     pub fn yank(&mut self, ph: &Physics, ev: &mut Vec<Event>) {
-        if let Some(b) = &mut self.boss {
-            let (player, player_vel) = (self.player, Vec3::ZERO);
-            b.yank(&mut Field {
-                dt: 0.0, player, player_vel, crouching: false, cover: 0.0, noises: &[], ph, arena: None, ev, near_miss: &mut self.near_miss,
-                hints: &mut self.hints,
-            });
-        }
+        let (player, player_vel) = (self.player, Vec3::ZERO);
+        let mut f = Field {
+            dt: 0.0, player, player_vel, crouching: false, cover: 0.0, noises: &[], ph, arena: None, ev, near_miss: &mut self.near_miss,
+            hints: &mut self.hints,
+        };
+        self.boss.iter_mut().for_each(|b| b.yank(&mut f));
+        self.bird.iter_mut().for_each(|b| b.yank(&mut f));
     }
     /// How far a body of that radius standing at `p` has to move to leave the bodies of the others.
     pub fn push_out(&self, p: Vec3, radius: f32) -> Vec3 {
         let boss = self.boss.iter().flat_map(Colossus::columns);
         let bodies = self.guardians.iter().filter(|g| g.exposed() || g.awake()).map(|g| (g.pos, g.radius() * 0.75));
-        boss.chain(bodies).fold(Vec3::ZERO, |push, (c, r)| {
+        boss.chain(self.bird.iter().flat_map(Simurgh::columns)).chain(bodies).fold(Vec3::ZERO, |push, (c, r)| {
             let d = steer::flat(p - c);
             let depth = r + radius - d.length();
             let level = p.y < c.y + r.max(1.2) && p.y > c.y - 3.0;

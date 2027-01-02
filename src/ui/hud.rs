@@ -737,7 +737,7 @@ pub fn prompt_action(key: &str) -> Action {
         Some(Icon::Do(a)) => Some(a),
         _ if matches!(name, "climb" | "launch" | "leap" | "release_rope") => Some(Action::Jump),
         _ if name == "lower" => Some(Action::Slide),
-        _ if name.contains("yank") => Some(Action::Grapple),
+        _ if name.contains("yank") || name == "hook" => Some(Action::Grapple),
         _ => None,
     };
     let in_text = t(key)

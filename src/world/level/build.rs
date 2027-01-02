@@ -695,9 +695,22 @@ pub enum Flag {
     // Append the two pass latches so earlier saves keep their ordinals.
     SnowShoe,
     SnowCable,
+    // The storm wing, the pilgrims' entrance and the last guest of the observatory.
+    PilgrimGate,
+    DarkSun,
+    DarkMoon,
+    DarkStar,
+    ObscuraOpen,
+    RoseWon,
+    VaneCord,
+    VaneHook,
+    GaleVane,
+    SimurghFallen,
+    SunCradle,
+    GrottoLamp,
 }
 impl Flag {
-    pub const ALL: [Flag; 482] = [
+    pub const ALL: [Flag; 494] = [
         Flag::ClearingWon,
         Flag::WestSeal,
         Flag::EastSeal,
@@ -1180,6 +1193,18 @@ impl Flag {
         Flag::MewsLoft,
         Flag::SnowShoe,
         Flag::SnowCable,
+        Flag::PilgrimGate,
+        Flag::DarkSun,
+        Flag::DarkMoon,
+        Flag::DarkStar,
+        Flag::ObscuraOpen,
+        Flag::RoseWon,
+        Flag::VaneCord,
+        Flag::VaneHook,
+        Flag::GaleVane,
+        Flag::SimurghFallen,
+        Flag::SunCradle,
+        Flag::GrottoLamp,
     ];
     pub fn of(chapter: Chapter) -> impl Iterator<Item = Flag> {
         Self::ALL.into_iter().filter(move |f| *f == Flag::RelicTaken || f.chapter() == chapter)
@@ -1207,6 +1232,7 @@ impl Flag {
             f if f <= Flag::GateFruit1 => Chapter::Roots,
             Flag::MewsHoist | Flag::MewsSaddle | Flag::MewsLoft => Chapter::Keep,
             Flag::SnowShoe | Flag::SnowCable => Chapter::Pass,
+            f if f >= Flag::PilgrimGate => Chapter::Orrery,
             _ => Chapter::Harbour,
         }
     }
@@ -1262,6 +1288,7 @@ impl Flag {
                 | Flag::BellRankOne | Flag::BellRankTwo | Flag::BellRankFour | Flag::BellRankEight | Flag::BellRankSixteen => u32::MAX,
             Flag::MewsHoist | Flag::MewsSaddle | Flag::MewsLoft => u32::MAX,
             Flag::SnowShoe | Flag::SnowCable => u32::MAX,
+            Flag::PilgrimGate | Flag::DarkSun | Flag::DarkMoon | Flag::DarkStar | Flag::ObscuraOpen | Flag::RoseWon | Flag::VaneCord | Flag::VaneHook | Flag::GaleVane | Flag::SimurghFallen | Flag::SunCradle | Flag::GrottoLamp => u32::MAX,
             Flag::GuardSeat | Flag::StagPanel | Flag::ChoirStep | Flag::ShieldCrypt | Flag::WestHalf | Flag::BoarScreen | Flag::SpearRack | Flag::Belfry | Flag::EastHalf | Flag::BothWings | Flag::LinkWings | Flag::DeckWest | Flag::DeckEast | Flag::DeckNorth | Flag::BenchOne | Flag::RatchetDoor | Flag::BenchTwo | Flag::FalconPerch | Flag::IvoryRook => u32::MAX,
             Flag::JarVent | Flag::BathShutter | Flag::Towline | Flag::Diversion | Flag::FerryRudder | Flag::SchoolBell | Flag::ReserveFeed | Flag::VentClosed | Flag::MarketClosed | Flag::ArchFeed | Flag::AirLock | Flag::TailPin | Flag::PearlWeight | Flag::BeaconLatch | Flag::Compass => u32::MAX,
             Flag::TransitStep | Flag::CloudScreen | Flag::MirrorDrain | Flag::CrescentRail | Flag::MoonAligned | Flag::IrisLeaf | Flag::LowerPrism | Flag::BeamReady | Flag::StarAperture | Flag::HorizonRay | Flag::StarDisk | Flag::TrackShoe | Flag::BirdAligned | Flag::Astrolabe => u32::MAX,
@@ -1542,6 +1569,8 @@ pub struct Level {
     pub block_zones: Vec<Aabb>,
     pub levers: Vec<LeverDef>,
     pub items: Vec<Item>,
+    /// What answers to shots, to the hook and to light.
+    pub marks: Vec<crate::world::marks::Mark>,
     pub item_locks: BTreeMap<usize,Flag>,
     pub drum: Option<super::keep::Drum>,
     pub(crate) shoal: Option<super::lagoon::Port>,
@@ -1573,7 +1602,7 @@ const CELL: f32 = 32.0;
 /// Least distance between two visible faces that overlap and look the same way.
 pub const PROUD: f32 = 0.025;
 /// How much lower than the floor the stone around the paving is.
-const KERB: f32 = 0.04;
+pub const KERB: f32 = 0.04;
 /// How much lower than the floors that rest on it level ground is: below their kerbs too.
 pub const SUNK: f32 = KERB + PROUD;
 

@@ -27,6 +27,7 @@ pub(super) struct State {
     pub time: f32,
     pub bearing: f32,
     pub well_time: f32,
+    pub marks: super::marks::Marks,
     pub optics: super::level::orrery::Optics,
     pub choir: super::level::pass::Choir,
     pub tide: super::level::lagoon::Tide,
@@ -260,6 +261,7 @@ impl World {
                 }
             }
         }
+        self.light_marks(dt, player, ph, ev);
         self.run_triggers(player, ev);
         self.collect(player, ev);
         self.talk(dt, ev);
@@ -267,7 +269,10 @@ impl World {
         self.keep(before, ev);
         let goal = sky::environment(self.level.chapter, player);
         self.env = sky::blend(&self.env, &goal, 1.0 - (-dt * 2.2).exp());
-        self.wind = sky::wind(self.level.chapter, player, self.state.time);
+        let local = (self.level.chapter == crate::chapter::Chapter::Orrery).then(|| super::level::orrery::weather(player, &self.state.flags)).flatten();
+        self.weather.tick(dt, self.level.chapter, player, self.state.time, self.env.indoor, local, ph);
+        self.wind = sky::wind(self.level.chapter, player, self.state.time, self.weather.air.wind, &self.state.flags);
+        self.gale = sky::gale(self.level.chapter, player, self.state.time, self.wind, &self.state.flags);
     }
 
     fn lasting(&self) -> usize {

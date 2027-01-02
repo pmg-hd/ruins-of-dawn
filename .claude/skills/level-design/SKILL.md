@@ -7,6 +7,8 @@ description: Design, redesign or review a Ruins of Dawn level. Covers playable r
 
 What the game wants to be: the exploration of the classic Tomb Raiders with the look of a modern anime adventure. The player looks at a place, understands it and finds the way. The level never says it.
 
+**Read [the pillars](../../../docs/campaign/Pillars.md) before anything else.** They say what every level has to contain: kinds of play, boss, weather, water, marks for shot, hook and lamp, parkour, wind, solid ground, a way in, length, plants. They also hold the ground, weather and boss decided for each chapter. This page says how to build it. The Sky in Pieces (`orrery`) is the worked example.
+
 ## The short pass for a new sheet
 
 For a redesign, start with the shipped level. Record the first view, the longest uneventful stretch, the waterline, the biggest decision, a failure and the departure. Identify what to keep for players with saved games. The survey anchors in `campaign.json` are design tools. For built chapters use a `survey` with the ordered checkpoint centres, coordinate axes and actual landing radius. For stacked floors record the trigger box half-height as `halfHeight`. Check horizontal and vertical overlap as boxes, then compare every centre, extent and save index in `checkpoints_stand_on_solid_ground`. If one district holds multiple saves or an off-centre trigger, list `survey.landings` in save order. Store engine-space feet and both corners of the actual box, and distinguish the projected sector route from the distance travelled. Use the measured span from the deepest interaction to the highest playable stop. The old paper survey thresholds of 80 m between anchors and 1,500 m in plan must never drive construction or pacing. Change them when the built route benefits. Keep the sheet, maps and playable route consistent.
@@ -21,7 +23,7 @@ Repeat the affected shot for a lighting change. Recheck both directions, recover
 
 ## What earns the player's time
 
-- Aim for 20–45 minutes of first-time adventure. Keep exploration, observation, experiments and traversal as the main activities. Time the route with solutions known and report it separately from the blind visits in [QA](../../../docs/campaign/qa/README.md). Never pad either run with long lanes, required waiting or repeated trips through solved spaces.
+- Aim for 20 to 25 minutes of first-time adventure at least, and up to an hour in two or three chapters. Keep exploration, observation, experiments and traversal as the main activities. Time the route with solutions known and report it separately from the blind visits in [QA](../../../docs/campaign/qa/README.md). Never pad either run with long lanes, required waiting or repeated trips through solved spaces.
 - Walk the route with the objectives hidden. At every junction name what a player can notice, infer, try and see change. Give each return a new view, opened route or consequence. A long, straight run needs a sequence of decisions. If a district is just an identical pad with a switch, redesign its floor plan and approach.
 - Teach a mechanism through a visible physical rule. Vary the rule later. Give every legal wrong action readable feedback and a way to recover. Test a plausible wrong inference, the real solution, a return and a reload. For finite mechanisms, enumerate reachable configurations and prove there is a path to a solution from each. Keep the logic, collision and animation driven by the same state.
 - Give jumps a readable takeoff and landing, a real cost for missing and a tested recovery. Script a miss with normal inputs, land on the lower structure, climb out from its middle, assert the height, then finish the same run. Check the passenger, the landing and the recall after stepping off a moving car. A clear floor under the jump does not prove the mantle has room. Put local fauna or guards where the habitat or patrol makes sense. Test actual exposure with live enemies and the alternative route. Keep the inspection position safe enough to reason.
@@ -94,7 +96,7 @@ Jumps that need the last pixel of an edge are bugs. So are levers and items that
 
 ## 6. Looks
 
-- Ground the level by default. Reserve floating land and sky platforms for an explicit brief such as The Sky in Pieces. Before detailing, connect every playable district to continuous land, a seabed, cliff, trunk or built foundation. Follow loads from the walking surface through abutments, struts, cables or masonry into that terrain. Check the lowest recoverable camera, the return angle and the longest view. A field of identical posts vanishing in mist still needs a landform.
+- Ground the level. Floating land and sky platforms belong to The Sky in Pieces alone. Before detailing, connect every playable district to continuous land, a seabed, cliff, trunk or built foundation. Follow loads from the walking surface through abutments, struts, cables or masonry into that terrain. Check the lowest recoverable camera, the return angle and the longest view. A field of identical posts vanishing in mist still needs a landform.
 - Start with land, shelter and a silhouette. Draw a section through each district. Break up sightlines with real slopes, rooms, roofs, cliff cuts, canals and overlooks. Repeated columns or ramps across empty space are a blockout. Check the skyline from below, all visible undersides, supports, abutments and where the paths meet.
 - Choose a construction technique, era of damage and water source for the site. Express them through recessed openings, projecting sills, bevelled masonry, overlapping tiles, individually supported machinery and localized wear. Check that the depth still reads in silhouette and in shadow. A colour change on a box cannot carry a focal object.
 - Check the chapter branches in `src/world/kit.rs` before choosing surfaces. A named material can have an unbound texture. Inspect close, grazing and backlit views for grout depth, specular response, contact shadows, overly even tiling and texture stretch. Separate stone, glazed tile, bronze, wood and fabric by their response to light. Use real geometry for silhouettes and moving parts. Keep highlights legible without bloom.
@@ -106,6 +108,20 @@ Jumps that need the last pixel of an edge are bugs. So are levers and items that
 - Everything has a reason: water comes from somewhere, roofs rest on walls, plants grow where there is earth.
 - Faces never share a plane (`PROUD` apart), otherwise they flicker.
 - 30 stable frames per second on a weak phone: big shapes, few materials, decoration near the way.
+
+### Wind, weather, light and plants
+
+- Everything that moves in the air reads `weather::breeze`. Give a place its own sky with a `weather` function in the module of the level and wind that pushes with `gale`. Both take the flags, so that solving something can calm them. A new kind of forecast is a variant of `Climate`.
+- A gust that pushes shows itself half a second before, has a lull long enough to run in, and dies behind a wall. Test the crossing with `wait n lull` in the replay.
+- Dark rooms: check that the shapes read at the lowest preset without the lamp, and that the lamp is wanted. Close what cannot be seen from a sealed room with an `enclosure`: the phone pays for what is behind the wall too.
+- Marks (`Level::marks`): look at each from where it is answered, in the rain and in the dark. A `Shot` mark needs no weapon she may not have.
+- Plants come from `terrain::flora` and the lawns. Look at a rim, a meadow and a tree from two metres and from thirty. If a shape is recognised twice, vary it. `orrery/verge.rs` shows how to dress a whole level without blocking a route, an item or a handle.
+
+### A boss
+
+- Its code is an enemy with phases like `enemies/simurgh.rs`. Build the arena around its attacks: cover for each, room to see them coming, a rail or a wall where a push would be unfair.
+- Write its replay with `fight n Flag`. The run with perfect aim should take between one and two minutes.
+- Put the checkpoint at the door, test dying in each phase and coming back, and keep the exit shut by the same flag that ends the fight.
 
 ### Check the camera in motion
 

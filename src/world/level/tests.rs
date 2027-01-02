@@ -3,7 +3,7 @@ use super::build::{Flag, Level, Move, Shape};
 use crate::{
     chapter::Chapter,
     types::*,
-    world::{World, physics::{Physics, Surface}, puzzles},
+    world::{SpawnKind, World, physics::{Physics, Surface}, puzzles},
 };
 use std::collections::{HashSet, VecDeque};
 
@@ -465,7 +465,8 @@ fn every_guardian_has_room_to_stand() {
         w.restore(w.checkpoints.len() as u32 - 1, &mut ph);
         w.open_everything(&mut ph);
         ph.step(1.0 / 60.0);
-        for s in &w.spawns {
+        // The bird comes from its perch in the air.
+        for s in w.spawns.iter().filter(|s| s.kind != SpawnKind::Simurgh) {
             let y = ground(&ph, s.pos).unwrap_or(f32::MIN);
             assert!((y - s.pos.y).abs() < 0.3, "{:?} at {}: ground at {y}", s.kind, s.pos);
             assert!(ph.capsule_free(s.pos.with_y(y + 0.5), 0.5, 1.5), "{:?} is stuck at {}", s.kind, s.pos);

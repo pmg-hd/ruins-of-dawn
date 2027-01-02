@@ -93,7 +93,7 @@ def check(d):
                 heapq.heappush(heap,(cost+dist(at,other),next(counter),other,f))
     else:raise ValueError(n)
     assert abs(cost-length)<.01
-    assert len(d['secrets'])==(3 if n=='02' else 2)
+    assert len(d['secrets'])=={'02':3,'09':4}.get(n,2)
     doc=(root/'levels'/f'{n}.md').read_text(encoding='utf-8')
     assert all(t['name'] in doc and t['brief'] in doc for t in r.values())
     for s in ['','-detail','-section']+(['-fork'] if n in ('02','03') else []):

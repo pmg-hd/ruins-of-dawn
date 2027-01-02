@@ -8,6 +8,7 @@ use std::f32::consts::TAU;
 pub(super) fn flower(b: &mut Builder, p: Vec3, axis: Vec3, r: f32, tone: Vec3) {
     // A rolled edge and a cupped underside. Point the seam towards the flower.
     let g = b.buf(Mat::Leaf, p);
+    let first = g.verts.len();
     let side = axis.cross(Y);
     g.tint = vec3(0.42, 0.82, 0.47);
     g.surface(17, 4, |u, v| {
@@ -16,6 +17,7 @@ pub(super) fn flower(b: &mut Builder, p: Vec3, axis: Vec3, r: f32, tone: Vec3) {
             + Y * r * (0.039 * (angle * 4.).cos() * v + 0.09 * v * v)
     });
     g.tint = Vec3::ONE;
+    crate::world::terrain::smooth_leaf(&mut g.verts[first..]);
     let heart = p + axis * 0.26 * r + Y * r * 0.18;
     let g = b.buf(Mat::Cloth, p);
     g.tint = vec3(0.16, 0.43, 0.23);
@@ -56,6 +58,7 @@ pub(super) fn flower(b: &mut Builder, p: Vec3, axis: Vec3, r: f32, tone: Vec3) {
 
 pub(super) fn reeds(b: &mut Builder, p: Vec3, height: f32, seed: i32) {
     let g = b.buf(Mat::Leaf, p);
+    let first = g.verts.len();
     for i in 0..9 {
         let d = yaw_dir(hash(i, seed, 16) * TAU);
         let a = p + d * hash(i, seed, 1) * 0.72;
@@ -78,6 +81,7 @@ pub(super) fn reeds(b: &mut Builder, p: Vec3, height: f32, seed: i32) {
         }
     }
     g.tint = Vec3::ONE;
+    crate::world::terrain::smooth_leaf(&mut g.verts[first..]);
 }
 
 pub(super) fn garden(b: &mut Builder) {

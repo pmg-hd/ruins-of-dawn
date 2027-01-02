@@ -26,7 +26,12 @@ fn views() {
     let postcard = std::env::var_os("POSTCARD").is_some();
     let size = if postcard { (480, 270) } else { (960, 540) };
     let gpu = Gpu::new(None, size).expect("a GPU");
-    let mut r = Renderer::new(&gpu, Quality::High);
+    let quality = match std::env::var("VIEWS_QUALITY").as_deref() {
+        Ok("lowest") => Quality::Lowest,
+        Ok("ultra") => Quality::Ultra,
+        _ => Quality::High,
+    };
+    let mut r = Renderer::new(&gpu, quality);
     let mut g = Game::new(&gpu, &mut r, crate::chapter::tested());
     let mut audio = Audio::new(None);
     let tex = gpu.offscreen();
@@ -38,6 +43,10 @@ fn views() {
         use crate::world::level::build::Flag;
         g.world.state.flags.extend(Flag::ALL.into_iter().filter(|f| f.outlives_a_fall() || *f == Flag::RelicTaken));
     }
+    // `VIEWS_TIME` is the hour of the level, which decides the weather, and `VIEWS_LAMP` turns her flashlight on.
+    if let Some(t) = std::env::var("VIEWS_TIME").ok().and_then(|t| t.parse().ok()) {
+        g.world.state.time = t;
+    }
     for shot in list.split(';').filter(|s| !s.trim().is_empty()) {
         let (name, rest) = shot.split_once(':').expect("name:eye>target");
         let p: Vec<_> = rest.split('>').map(point).collect();
@@ -45,6 +54,7 @@ fn views() {
         let stand = p.get(2).copied();
         for _ in 0..90 {
             g.player.respawn(stand.unwrap_or(eye), dir_yaw(target - eye));
+            g.player.lamp = std::env::var_os("VIEWS_LAMP").is_some();
             g.update(crate::game::STEP + 1e-6, &Input::default(), &mut audio);
         }
         g.cam.cam.eye = eye;

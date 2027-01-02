@@ -47,6 +47,30 @@ fn cirrus(c: vec3f, d: vec3f, s: f32) -> vec3f {
     return mix(c, g.sun_color.rgb * 1.02 + pow(s, 8.0) * 0.3, a);
 }
 
+// Low ceiling of a front. It thickens from scattered banks to a closed cover.
+fn overcast(c: vec3f, d: vec3f) -> vec3f {
+    let k = g.weather.x;
+    if k < 0.12 || d.y <= 0.0 { return c; }
+    let p = d.xz / (d.y + 0.2) * 0.11 + g.eye.w * vec2f(0.0016, 0.0009);
+    var n = noise(p).r * 0.62 + noise(p * 2.7 + 0.31).g * 0.38;
+    if RICH { n += (noise(p * 7.1 - g.eye.w * 0.002).r - 0.5) * 0.16; }
+    let cover = smoothstep(1.02 - k, 1.34 - k * 1.05, n * 0.8 + 0.12);
+    let light = mix(g.sky_horizon.rgb, vec3f(luma(g.sky_horizon.rgb)), 0.5);
+    let tone = light * mix(vec3f(0.50, 0.56, 0.66), vec3f(1.04, 1.0, 0.97), smoothstep(0.25, 0.8, n)) * (1.0 - 0.28 * g.weather.y);
+    return mix(c, tone, cover * smoothstep(0.0, 0.16, d.y) * 0.97);
+}
+
+// Opposite the sun, where its light comes back out of the last drops.
+fn rainbow(c: vec3f, d: vec3f) -> vec3f {
+    if g.wind.w < 0.01 { return c; }
+    let a = degrees(acos(clamp(dot(d, -g.sun_dir.xyz), -1.0, 1.0)));
+    let x = (a - 39.6) / 3.0;
+    let band = vec3f(exp(-sq((x - 0.82) * 4.2)), exp(-sq((x - 0.52) * 4.2)), exp(-sq((x - 0.2) * 4.2)));
+    let second = vec3f(exp(-sq((a - 50.6) * 1.3)), exp(-sq((a - 52.0) * 1.3)), exp(-sq((a - 53.4) * 1.3))) * 0.26;
+    let inner = 0.07 * smoothstep(41.0, 30.0, a);
+    return c + (band + second + inner) * 0.34 * g.wind.w * smoothstep(-0.05, 0.1, d.y);
+}
+
 @fragment fn fs_sky(in: SkyOut) -> @location(0) vec4f {
     let far = g.inv_view_proj * vec4f(in.ndc, 0.0, 1.0);
     let d = normalize(far.xyz / far.w - g.eye.xyz);
@@ -56,6 +80,8 @@ fn cirrus(c: vec3f, d: vec3f, s: f32) -> vec3f {
     let disc = smoothstep(0.99935, 0.99965, s) * 7.0 + pow(s, 900.0) * 1.2;
     c += g.sun_color.rgb * disc;
     c = cumulus(c, d, s);
+    c = overcast(c, d);
+    c = rainbow(c, d);
     // Haze band that joins the sky with the fogged horizon.
     c = mix(c, fog_color(d), exp(-max(d.y, 0.0) * 26.0) * 0.85);
     c = mix(fog_color(d), c, smoothstep(-0.057, 0.014, d.y));

@@ -56,7 +56,7 @@ pub(super) fn crossing(b: &mut Builder) {
     net::climb(b, near + X * 2.183, X, near.y - low.y);
     b.leg(Move::Walk, low + X * 0.86, low + X * 0.86 + Z * 2.75);
     for side in [-1., 1.] {
-        let p = low + Z * side * 3.29;
+        let p = low + Z * side * 3.5;
         b.buf(Mat::Wood, p).tube(
             &[
                 p + Y * 4.98 - X * 2.76,

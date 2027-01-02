@@ -32,7 +32,7 @@ fn approach(f: &mut Fauna, ph: &Physics, from: Vec3, vel: Vec3, crouching: bool,
     for _ in 0..2400 {
         guest.pos += vel * STEP;
         let mut ev = vec![];
-        f.update(STEP, &guest, Vec3::ZERO, ph, &mut ev);
+        f.update(STEP, &guest, Breeze::default(), ph, &mut ev);
         if done(f, &ev) {
             break;
         }
@@ -77,7 +77,7 @@ fn a_flock_leaves_together_and_settles_again() {
     let end = f.time + 14.0;
     approach(f, &ph, guest, Vec3::ZERO, false, |f, _| f.time > end);
     let rest = f.birds(&flock);
-    f.update(STEP, &at(guest), Vec3::ZERO, &ph, &mut vec![]);
+    f.update(STEP, &at(guest), Breeze::default(), &ph, &mut vec![]);
     for (a, b) in f.birds(&flock).iter().zip(rest) {
         assert!(a.distance(b) < 0.06, "still in the air at {a}");
         assert!(f.flocks.perches().any(|p| p.distance(*a) < 1.0), "sits on nothing at {a}");
@@ -105,10 +105,10 @@ fn a_shot_scares_the_birds_around() {
     let guest = at(home + Vec3::Z * 18.0);
     f.hear(&[Event::Sfx(Sfx::StepGrass, home)]);
     let mut ev = vec![];
-    f.update(STEP, &guest, Vec3::ZERO, &ph, &mut ev);
+    f.update(STEP, &guest, Breeze::default(), &ph, &mut ev);
     assert_eq!(fluttering(&ev), 0);
     f.hear(&[Event::Sfx(Sfx::Shot, guest.pos)]);
-    f.update(STEP, &guest, Vec3::ZERO, &ph, &mut ev);
+    f.update(STEP, &guest, Breeze::default(), &ph, &mut ev);
     assert!(fluttering(&ev) > 0);
 }
 
@@ -124,7 +124,7 @@ fn after_a_shot_nobody_stays_startled() {
             if step % 1200 == 60 {
                 f.hear(&[Event::Sfx(Sfx::Shot, place)]);
             }
-            f.update(STEP, &at(place), Vec3::ZERO, &ph, &mut vec![]);
+            f.update(STEP, &at(place), Breeze::default(), &ph, &mut vec![]);
             for (n, b) in stiff.iter_mut().zip(f.flocks.birds()) {
                 *n = if b.startled() { *n + 1 } else { 0 };
             }
@@ -154,7 +154,7 @@ fn nobody_jumps_or_loses_a_part() {
     let (mut step, mut before) = (0, Vec3::ZERO);
     run(6.0, |f, guest, ph| {
         let unseen: Vec<bool> = f.flocks.birds().map(|b| b.gone()).collect();
-        f.update(STEP, guest, Vec3::ZERO, ph, &mut vec![]);
+        f.update(STEP, guest, Breeze::default(), ph, &mut vec![]);
         let now = f.places();
         // Between two legs of the way she is put somewhere else, and the flowers around her spring back at once.
         let moved = std::mem::replace(&mut before, guest.pos).distance(guest.pos) > 0.3;
@@ -186,7 +186,7 @@ fn birds_fly_around_the_walls() {
     for speed in [1.9, 3.6, 5.2] {
         let mut old: Vec<Option<Vec3>> = vec![];
         run(speed, |f, guest, ph| {
-            f.update(STEP, guest, Vec3::ZERO, ph, &mut vec![]);
+            f.update(STEP, guest, Breeze::default(), ph, &mut vec![]);
             let now: Vec<Option<Vec3>> = f.flocks.birds().map(|b| b.aloft().then_some(b.at + Vec3::Y * 0.08)).collect();
             for (a, b) in old.iter().zip(&now).filter_map(|(a, b)| Some(((*a)?, (*b)?))) {
                 assert!(!blocked(ph, a, b), "through a wall at {b}, with Kaia at {}", guest.pos);
@@ -200,7 +200,7 @@ fn birds_fly_around_the_walls() {
 fn every_bird_has_a_place_of_its_own() {
     let mut step = 0;
     run(6.0, |f, guest, ph| {
-        f.update(STEP, guest, Vec3::ZERO, ph, &mut vec![]);
+        f.update(STEP, guest, Breeze::default(), ph, &mut vec![]);
         step += 1;
         if step % 30 == 0 {
             let seated: Vec<Vec3> = f.flocks.birds().filter(|b| b.seated()).map(|b| b.at).collect();
@@ -254,7 +254,7 @@ fn cost() {
         let mut times = vec![];
         run(6.0, |f, guest, ph| {
             let t = std::time::Instant::now();
-            f.update(STEP, guest, Vec3::ZERO, ph, &mut vec![]);
+            f.update(STEP, guest, Breeze::default(), ph, &mut vec![]);
             times.push(t.elapsed().as_secs_f32() * 1e3);
         });
         times

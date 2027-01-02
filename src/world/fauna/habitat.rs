@@ -1,5 +1,5 @@
 //! Finds the places where each animal belongs in the data of the level: flowers, bare ground, ruins, treetops, shade, water and lamps.
-use super::{Dice, gliders::Circle};
+use super::{Breeze, Dice, gliders::Circle};
 use crate::{
     chapter::Chapter,
     types::*,
@@ -13,6 +13,7 @@ use crate::{
         terrain::plant_models,
     },
 };
+use glam::Vec3Swizzles;
 use std::collections::HashSet;
 
 /// Head of a flower.
@@ -23,12 +24,17 @@ pub struct Bloom {
 }
 impl Bloom {
     /// Where the wind and Kaia push it: the same as `sway` in `mesh.wgsl`.
-    pub fn now(&self, t: f32, guest: Vec3) -> Vec3 {
+    pub fn now(&self, t: f32, guest: Vec3, air: &Breeze) -> Vec3 {
         const WEIGHT: f32 = 0.9;
         let p = self.at;
-        let gust = 0.55 + 0.45 * (p.x * 0.21 + p.z * 0.16 - t * 1.3).sin();
+        let q = p.xz() - air.way * 1.6;
+        let gust = 0.55 + 0.27 * (q.x * 0.21 + q.y * 0.16).sin() + 0.18 * (q.x * 0.13 - q.y * 0.31 + 1.7).sin();
         let flutter = (p.x * 1.7 + p.z * 2.3 + t * 3.1 + self.phase * 6.28).sin();
-        let mut q = p + vec3(0.16 * gust + 0.045 * flutter, -0.05 * gust, 0.1 * gust - 0.035 * flutter) * WEIGHT;
+        let flat = air.wind.with_y(0.0);
+        let force = (flat.length() * 0.084).min(0.46);
+        let lean = flat.normalize_or_zero() * force * gust;
+        let tremble = flutter * (0.35 + 3.4 * force);
+        let mut q = p + (lean + vec3(0.045 * tremble, -0.27 * force * gust, -0.035 * tremble)) * WEIGHT;
         let away = (p - guest).with_y(0.0);
         let d = away.length();
         let step = |a: f32, b: f32, x: f32| crate::world::terrain::smooth(a, b, x);

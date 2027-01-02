@@ -50,6 +50,16 @@ For a moving hull supply `Frame::wake` with the XZ centre and the XZ vector from
 
 The setting follows the preset unless overridden. High falls back to Medium without a suitable HDR target. Lower choices release the extra texture and keep a single scene pass. Keep interactable cues in geometry and test quality changes on the live renderer. See the [review command](campaign/routes/README.md) for cost comparisons.
 
+## Wind, weather and her lamp
+
+`world/weather.rs` is the only source of wind. `breeze` gives it for a place and a time of the level, so hair, clothes, grass, leaves, rain and birds agree and a replay meets the same gusts. `climate` picks the forecast of a chapter. A level can ask for another sky at a place (`weather` in `orrery.rs`) and for wind that pushes Kaia (`gale`). The simulation writes the result to `Frame::air`; the renderer makes clouds, drops, splashes, wet ground and the rainbow out of it. `Roofs` keeps the drops out of rooms.
+
+`game/torch.rs` points her lamp, `world/marks.rs` holds what answers to light, to a shot or to the hook.
+
+## Presets for desktop and handheld
+
+`render/tiers` splits the presets into two families over one renderer. `handheld` (Very low, Low) runs the `SIMPLE` shaders and is measured against a small phone. `desktop` (Medium, High, Ultra) may turn on `RICH`. Put a new effect behind one of these constants in `common.wgsl`, and leave the shared path alone.
+
 ## Secondary motion
 The ponytail has three connected chains of ten spring bones under a fixed tie. The fringe and the two side locks use shorter chains.
 Body capsules, the ground and the wall at a ledge constrain motion. The fitted top follows the torso and two highly damped bust joints.
@@ -108,6 +118,7 @@ Use `--script "0-108:mv=0,1;0-60:sprint;64:slide;79-105:jump;86:melee"` at check
 | player | `src/player.rs`, `src/player/agility.rs`, `src/camera.rs` | Locomotion, stamina, guard, slide, air movement and camera |
 | combat | `src/combat.rs`, `src/enemies.rs` | `Combat`, `Enemies`: guardians and Colossus |
 | captain | `src/enemies/captain.rs` | how he hides, loads, shoots, charges and jumps aside; the same plans in the same order, so that he can be learned |
+| Simurgh | `src/enemies/simurgh.rs`, `src/enemies/models/simurgh.rs` | boss of chapter 09: three phases, what opens each of them, its model and its flight |
 | falls | `src/enemies/ragdoll.rs` | bodies of people who are beaten, and the weapons they drop |
 | weapons | `Arsenal` in `src/types.rs` | the twin pistols never run out; the blunderbuss is won from the captain, kept in `settings.json`, and its loads in each run |
 | interface | `src/ui/`, `src/input.rs`, `assets/ui/`, `assets/i18n/` | `Ui`, `InputState`: HUD, menus, options, touch, gamepad. `Game::situation` tells the touch buttons what helps right now: `ui/touch.rs` decides which ones there are, `ui/thumbs.rs` what a finger on them means |
@@ -126,11 +137,12 @@ Use `--script "0-108:mv=0,1;0-60:sprint;64:slide;79-105:jump;86:melee"` at check
 - `app::Pace` keeps the frame limit and sleeps before the input is read. When the monitor already sets nearly the same beat, the limit steps back.
   Phones start at 60: many refresh at 90 or 120 Hz, which costs heat and battery. It gets faster only if the
   player wants it.
-- Command line: `--fullscreen`, `--windowed`, `--size 1600x900` (a window of that size), `--quality low|medium|high`, `--lang en|es-AR|es-419`. They count as the
+- Command line: `--fullscreen`, `--windowed`, `--size 1600x900` (a window of that size), `--quality low|medium|high|ultra`, `--lang en|es-AR|es-419`. They count as the
   player's latest choice.
 
 ## Animals, grass and guards on watch
 - `world/fauna/` moves birds, butterflies and small animals: only for the eye, nothing in the game depends on them.
+- `world/terrain/flora.rs` grows trees, bushes, ferns, flowers, climbers and curtains for all chapters.
 - `world/terrain.rs` grows the tall grass and `world/level/cover.rs` tells how well it hides Kaia. `World::watches` lists the guardians that patrol,
   `enemies/senses.rs` what they see and hear. A step in the grass sends `Sfx::Rustle`, which also parts the blades. A trigger with
   `Action::Wake(zone)` starts the ambush of that zone.

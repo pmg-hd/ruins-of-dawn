@@ -2,10 +2,12 @@
 mod fauna;
 pub mod kit;
 pub mod level;
+pub mod marks;
 pub mod physics;
 mod puzzles;
 pub mod terrain;
 mod water;
+pub mod weather;
 use crate::{chapter::Chapter, gpu::Gpu, render::Renderer, types::*};
 use level::build::{Flag, Level, Shape};
 use physics::{ColId, Physics};
@@ -77,6 +79,8 @@ pub enum SpawnKind {
     Archer,
     Brute,
     Colossus,
+    /// Clockwork bird of the observatory.
+    Simurgh,
     /// Smugglers of the harbour: club, pistol, and their captain with both sabre and pistol.
     Thug,
     Gunner,
@@ -131,6 +135,11 @@ pub struct World {
     pub camera_hints: Vec<CameraHint>,
     pub env: Environment,
     pub wind: Vec3,
+    /// Wind strong enough to push her, metres per second. Only some places have it.
+    pub gale: Vec3,
+    pub weather: weather::Weather,
+    /// Her flashlight while it is on.
+    pub torch: Option<Torch>,
     /// i18n key.
     pub objective: &'static str,
     pub boss_center: Vec3,
@@ -205,7 +214,8 @@ impl World {
             self.home.tick(dt, house, ph, &self.cols);
         }
         self.cover.update(dt, &self.guest, &self.level.thickets, events);
-        self.fauna.update(dt, &self.guest, self.wind, ph, events);
+        let breeze = fauna::Breeze { wind: self.weather.air.wind, way: self.weather.air.drift };
+        self.fauna.update(dt, &self.guest, breeze, ph, events);
     }
     /// Lets the animals notice what made noise in this step, and the tall grass open where others rustle.
     pub fn hear(&mut self, events: &[Event]) {
@@ -301,11 +311,12 @@ impl World {
 
     /// Only surveyed deep water affects locomotion. Shallow canals remain walkable.
     pub fn swim_surface(&self, p: Vec3) -> Option<f32> {
-        let (k,b) = self.level.pools.iter().enumerate().find(|(_,b)| b.has(p))?;
-        let offset = if self.level.well.is_some_and(|(id,_)| id == k) {
-            level::roots::water_offset(self.state.well_time)
-        } else { 0. };
-        (p.y <= b.hi.y + offset).then_some(b.hi.y + offset)
+        self.level.pools.iter().enumerate().filter(|(_,b)| b.has(p)).find_map(|(k,b)| {
+            let offset = if self.level.well.is_some_and(|(id,_)| id == k) {
+                level::roots::water_offset(self.state.well_time)
+            } else { 0. };
+            (p.y <= b.hi.y + offset).then_some(b.hi.y + offset)
+        })
     }
 
     pub(crate) fn start_visit(&mut self, visit: level::home::Visit, ph:&mut Physics) {
@@ -349,8 +360,12 @@ impl World {
 
     /// Skip skinning the water probes on dry ground, even while drying off.
     pub fn water_contact(&self, feet: Vec3) -> Option<impl Fn(Vec3) -> f32 + '_> {
-        self.water.nearby(feet, &self.level.waterfalls)
-            .then_some(|p| self.water.contact(p, &self.state, &self.level.waterfalls))
+        let (near, soak) = (self.water.nearby(feet, &self.level.waterfalls), self.weather.soak);
+        (near || soak > 0.02).then_some(move |p: Vec3| {
+            // Rain reaches her head and shoulders first.
+            let rain = soak * (0.45 + 0.55 * terrain::smooth(0.2, 1.3, p.y - feet.y));
+            if near { self.water.contact(p, &self.state, &self.level.waterfalls).max(rain) } else { rain }
+        })
     }
 
     /// Ripple origin just above the surface over a submerged foot.
@@ -387,7 +402,11 @@ impl World {
             f.env.ambient = f.env.ambient.lerp(vec3(0.50, 0.86, 0.98), k);
         }
         self.state.optics.dawn(&mut f.env);
+        self.weather.paint(&mut f.env);
+        f.air = self.weather.air.clone();
+        f.torch = self.torch;
         self.paint(f);
+        self.draw_marks(f);
         self.fauna.draw(f);
     }
 }
