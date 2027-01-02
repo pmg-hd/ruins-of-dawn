@@ -1,0 +1,100 @@
+# The way in: the forest on the rim, the wall, the painted tunnel and the gate.
+# WARP="0:" ROUTE=docs/campaign/routes/parts/10-arrival.txt bot_roots_voyage
+wait 200
+shot camp
+go 25.4 -178
+go 20 -161
+shot bend
+go 21 -146
+go 21 -131.8
+face 40 10 0
+shot overlook
+# The broken stair.
+go 14 -134.9
+go 12.6 -134.9
+go 5.2 -134.9
+go 4 -134
+shot break
+jump 0.2 -133.4
+landed 60.3
+# The ledges on the retaining wall.
+go -1.6 -131
+face 40 -1.6 -140
+hold 30 -1.5 -140 jump
+hold 130 -7 -131.3
+shot ledge
+hold 24 -8 -131.3 jump
+hold 130 -10.6 -131.3
+go -9.5 -129 lower
+landed 58
+# The swing through the spray.
+go -15.1 -128.6
+shot fall
+swing -26.6 -128.6 @60=swing
+landed 57.6
+go -30.4 -130
+go -32.6 -130
+wait 30
+landed 55.1
+go -34.9 -130
+wait 30
+landed 52.6
+# The beams.
+go -36.7 -129.5
+shot beams
+bars -47.6 -125.9 2 @60=beam
+landed 51.4
+go -50.9 -125
+face 30 -30 -100
+shot rest
+# The painted tunnel.
+go -53.73 -127.32
+wait 20 lamp
+go -61.38 -133.67
+shot dark
+go -62.38 -137.6
+go -61.3 -142.2
+go -55 -143
+shot hall
+go -50 -143
+fight 1500 clear @40=cubs
+go -41 -143
+shot gallery
+go -30 -143
+go -19.85 -143
+go -19.85 -131.5
+shot light
+wait 20 lamp
+go -19.85 -128.4
+go -14 -127.2
+shot pier
+# Down to the court.
+go -14 -126.25
+wait 50 lower
+hold 40 -14 -100
+shot vines
+hold 400 -14 -100
+go -10 -119
+go 0 -108
+face 40 0 -90
+shot court
+mark 200 CordWest
+shot first
+go -2 -101.5
+fight 1500 clear @60=fight
+go 11 -110.5
+go 22.5 -109
+go 23.5 -103.4
+mark 200 CordEast @4=second
+wait 100
+shot sinks
+fight 200 clear
+go 22.5 -109
+go 11 -110.5
+go 2 -104
+fight 1800 clear @60=fight2
+check CityGate
+go 0 -106
+go 0 -96
+go 0 -86
+shot street

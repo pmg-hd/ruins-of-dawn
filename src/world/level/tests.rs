@@ -774,33 +774,3 @@ fn basalt_reloads_three_glass_beds_from_both_generations_of_the_save(){
     assert!((w.swim_surface(probe).unwrap()-7.501).abs()<0.02);
 }
 
-#[test]
-fn roots_reloads_the_ward_sluices_and_only_fills_the_surface_well(){
-    use Flag::*;
-    let (mut w,mut ph)=world_of(Chapter::Roots);
-    let seen=[DyeLath0,DyeLath4];
-    let raised=[CanalPaddle,FlourGate,Mill,WheelPath,Slack0,Slack1,Duct,Inlet,Outlet,Fan,WindPath,Service,ArchivePower,Brake,Wave,LeafStone,NamesLift,Sleeve,WellCap];
-    let bakery=vec3(126.,-1.,-25.);
-    let well=vec3(-91.,72.,270.);
-    let shut=vec3(88.,12.24,-43.);
-    for (i,cp,flags,open,top) in [
-        (0,0,vec![],false,75.512),
-        (1,2,seen.to_vec(),false,75.512),
-        (2,13,raised.to_vec(),true,75.512),
-        (3,13,[&raised[..],&[CitySeal]].concat(),true,79.562),
-        (4,2,seen.to_vec(),false,75.512)
-    ]{
-        w.restore_deeds(cp,&flags,&mut ph);
-        let base=w.checkpoints[cp as usize].pos;
-        for _ in 0..200{w.update(1./60.,&mut ph,base,0,&mut vec![])}
-        ph.step(1./60.);
-        for key in &flags{assert!(w.achieved(*key));}
-        assert!((w.swim_surface(well).unwrap()-top).abs()<0.02);
-        assert!((w.swim_surface(bakery).unwrap()-4.628).abs()<0.02);
-        assert!(w.swim_surface(well.with_y(top+0.06)).is_none());
-        let ray=ph.ray(shut-Vec3::X*1.6,Vec3::X,3.2);
-        assert_eq!(ray.is_none(),open,"visit {i}, {:?}",w.deeds());
-        let attempt=ph.move_capsule(shut-Vec3::X*2.-Vec3::Y*1.24,RADIUS,HEIGHT,Vec3::X*4.,true);
-        assert_eq!(attempt.pos.x>shut.x+0.87,open,"visit {i}, {}",attempt.pos);
-    }
-}

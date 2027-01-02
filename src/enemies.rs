@@ -432,6 +432,10 @@ impl Enemies {
         self.turned_aside |= self.jaguar.as_ref().is_some_and(|b| b.id == id);
     }
 
+    /// Lets something lie in the air for a moment, like what the guardians leave.
+    pub fn leave(&mut self, kind: Pickup, pos: Vec3) {
+        self.drops.push(Loot { kind, pos, vel: Vec3::Y * 3.0, t: 0.0 });
+    }
     pub fn targets(&self) -> Vec<Target> {
         let mut v: Vec<_> = self.guardians.iter().filter(|g| g.exposed()).map(Guardian::target).collect();
         self.nest.targets(&mut v);
@@ -484,7 +488,9 @@ impl Enemies {
         self.guardians.iter().filter(|g| zones.contains(&g.zone) && g.awake() && !g.unaware()).count() + self.giants()
     }
     pub fn in_combat(&self) -> bool {
-        let close = |g: &Guardian| g.hunting() && g.pos.distance(self.player) < 34.0;
+        // A cub that lost her at a drop does not hold up the whole valley.
+        let parted = |g: &Guardian| g.kind == SpawnKind::Cub && (g.pos.y - self.player.y).abs() > 7.0;
+        let close = |g: &Guardian| g.hunting() && g.pos.distance(self.player) < 34.0 && !parted(g);
         self.guardians.iter().any(close) || self.boss.as_ref().is_some_and(Colossus::fighting) || self.bird.as_ref().is_some_and(Simurgh::fighting)
             || self.jaguar.as_ref().is_some_and(Jaguar::fighting)
     }

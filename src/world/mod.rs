@@ -1,4 +1,6 @@
 //! Level: geometry, collision, ledges, interactive objects and environment.
+pub mod breakables;
+mod dangle;
 mod fauna;
 pub mod kit;
 pub mod level;
@@ -163,6 +165,8 @@ pub struct World {
     scene: level::scene::Scene,
     fauna: fauna::Fauna,
     cover: level::cover::Cover,
+    wreck: breakables::Wreck,
+    dangle: dangle::Dangle,
     water: water::Water,
 }
 
@@ -216,6 +220,8 @@ impl World {
             state: puzzles::State::new(&level),
             water: water::Water::new(&level),
             fauna: fauna::Fauna::new(&level, ph),
+            wreck: breakables::Wreck::new(&level),
+            dangle: dangle::Dangle::new(&level),
             level,
             cols,
             ..Default::default()
@@ -233,6 +239,8 @@ impl World {
         self.cover.update(dt, &self.guest, &self.level.thickets, events);
         let breeze = fauna::Breeze { wind: self.weather.air.wind, way: self.weather.air.drift };
         self.fauna.update(dt, &self.guest, breeze, ph, events);
+        self.dangle.update(dt, &self.level, &self.guest, &self.weather.air, ph, events);
+        self.wreck.update(dt, &self.level, self.guest.pos, ph, events);
     }
     /// Lets the animals notice what made noise in this step, and the tall grass open where others rustle.
     pub fn hear(&mut self, events: &[Event]) {
@@ -244,6 +252,14 @@ impl World {
         for (k, col) in self.pillar_cols.iter().enumerate() {
             ph.set_enabled(*col, fallen >> k & 1 == 0);
         }
+    }
+    /// Breaks the pots and crates that something has hit in this step. Returns what was in them.
+    pub fn smash(&mut self, rush: breakables::Rush, strike: impl Fn(Vec3, f32) -> Option<Vec3>, ph: &mut Physics, events: &mut Vec<Event>) -> Vec<(Pickup, Vec3)> {
+        self.wreck.smash(&self.level, &self.cols, &self.dangle, rush, strike, ph, events)
+    }
+    /// What can be shot to pieces around a place, with its radius.
+    pub fn breakables_near(&self, p: Vec3, reach: f32) -> Vec<(Vec3, f32)> {
+        self.wreck.around(&self.level, p, reach)
     }
     pub fn use_item(&mut self, id: u32, events: &mut Vec<Event>) {
         self.activate(id, events);
@@ -268,11 +284,13 @@ impl World {
     /// Restores the world state for that checkpoint.
     pub fn restore(&mut self, checkpoint: u32, ph: &mut Physics) {
         self.cover = Default::default();
+        self.wreck.restore(&self.level, &self.cols, ph);
         self.rewind(checkpoint, ph);
     }
     /// Forgets everything that happened; `restore` places the pieces again.
     pub fn renew(&mut self) {
         self.state = puzzles::State::new(&self.level);
+        self.wreck = breakables::Wreck::new(&self.level);
     }
     /// Items already collected, to save a run.
     pub fn taken(&self) -> Vec<u32> {

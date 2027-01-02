@@ -153,6 +153,8 @@ pub struct Combat {
 
     /// What can be shot besides enemies, and the place the hook could pull at now. `Game` fills them in.
     pub marks: Vec<Target>,
+    /// Middle and radius of what can be broken, while there is nobody to fight: the crosshair helps a little.
+    pub loose: Vec<(Vec3, f32)>,
     pub hook: Option<Vec3>,
     /// The hook has just pulled there.
     pub tugged: Option<Vec3>,
@@ -611,6 +613,13 @@ impl Combat {
             return t.pos;
         }
         // Starts level with the player so that walls between her and the camera do not count.
+        let pot = self.loose.iter().filter(|(p, r)| view.angle(*p) < MAGNET * 0.5 + r * 0.6 / p.distance(view.eye).max(1.0))
+            // It stands in its own way.
+            .filter(|(p, r)| ph.ray(view.chest, (p - view.chest).normalize_or(Vec3::Z), LOCK_RANGE).is_some_and(|h| h.point.distance(*p) < r + 0.05))
+            .min_by(|a, b| view.angle(a.0).total_cmp(&view.angle(b.0)));
+        if let Some((p, _)) = pot {
+            return *p;
+        }
         let skip = (view.chest - view.eye).dot(view.dir).max(0.0) + 0.6;
         let from = view.eye + view.dir * skip;
         let reach = ph.ray(from, view.dir, RANGE).map_or(RANGE, |h| h.t.max(1.5));

@@ -31,7 +31,9 @@ pub struct SkinVertex {
     pub outline: [f32; 4],
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub enum Shading { #[default] Toon, Skin, Face, Hair, Eye, Foliage, Water, Unlit, Outfit, Mirror, Masonry, Bronze, Timber, Rime, Glaze, Ore, Ashlar, Slate, Basalt, Obsidian, Magma, Tufa, Inlay, Alabaster, Weave }
+pub enum Shading { #[default] Toon, Skin, Face, Hair, Eye, Foliage, Water, Unlit, Outfit, Mirror, Masonry, Bronze, Timber, Rime, Glaze, Ore, Ashlar, Slate, Basalt, Obsidian, Magma, Tufa, Inlay, Alabaster, Weave, /// Moves with the wind, see `world::level::cloth`.
+    Cloth, /// Turned clay, wicker and fruit: what `world::level::wares` paints with the colours of its vertices.
+    Ware }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Alpha { #[default] Opaque, Cutout, Blend }
 #[derive(Clone, Debug)]
@@ -282,7 +284,10 @@ pub enum Sfx { StepGrass, StepStone, Jump, Land, HardLand, LedgeGrab, Climb, Sli
     Blunderbuss, Bell, /// The swallow that shows the way.
     Chirp, /// Paint against a wall, or a hat.
     Splat, /// A dummy jumps up.
-    Spring }
+    Spring, /// Clay breaks.
+    Shatter, /// Planks and wicker give way.
+    Splinter, /// Glass and bronze tubes in the wind.
+    Chime }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)] pub enum Music { #[default] None, Title, Explore, Temple, Combat, Boss, Victory }
 #[derive(Clone, Debug)]
 pub enum Event { Sfx(Sfx, Vec3), Shake(f32), Rumble(f32, f32), Burst(Burst, Vec3, Vec3), HurtPlayer { amount: f32, from: Vec3, melee: Option<u32> },
@@ -295,7 +300,9 @@ pub enum Event { Sfx(Sfx, Vec3), Shake(f32), Rumble(f32, f32), Burst(Burst, Vec3
 #[derive(Clone, Copy, Debug, PartialEq, Eq)] pub enum Burst { Dust, Splash, Drip, Muzzle, Impact, Slash, Magic, Explosion, Leaves, Heal, Sparkle, /// Stuffing of a dummy.
     Straw, /// Of one of the `PAINTS`.
     Paint(u8), /// Left in the air by the swallow.
-    Glint }
+    Glint, /// Dust of fired clay.
+    Shards, /// Chips of wood and straw.
+    Chips }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)] pub enum Pickup { Gem, Medkit, Secret, /// Loads for the blunderbuss.
     Loads, Blunderbuss }
 /// What Kaia shoots with. The twin pistols never run out.

@@ -65,7 +65,7 @@ impl Soup {
         let mut tris = vec![];
         let mut transformed = |m: &Model, at: Vec3, rot: Quat, area: Option<Area>| {
             use Mat::*;
-            for (mat, g) in m.iter().filter(|(m, _)| !matches!(m, Leaf | Vine | Banner | Grass | Fall | Streak | Shaft | Mist | Water)) {
+            for (mat, g) in m.iter().filter(|(m, _)| !matches!(m, Leaf | Vine | Banner | Grass | Fall | Streak | Shaft | Mist | Water | Sail)) {
                 for t in g.idx.chunks_exact(3) {
                     let v = [t[0], t[1], t[2]].map(|i| &g.verts[i as usize]);
                     let p = v.map(|v| rot * Vec3::from(v.pos) + at);
@@ -117,6 +117,10 @@ impl Soup {
         }
         if let Some(garden) = &l.garden {
             garden.draw(&w.state.rain, w.state.time, &w.state.flags, |id,p,q| transformed(&l.models[id],p,q,None));
+        }
+        for b in &l.breakables {
+            let foot = b.pos - Vec3::Y * b.drop;
+            transformed(&l.wares.models[l.wares.makes[&b.ware].model], foot, b.rot, None);
         }
         for rotor in &l.rotors {
             transformed(&l.models[rotor.model], rotor.hub, rotor.rotation(w.state.time, &w.state), None);
@@ -282,7 +286,9 @@ impl Walk {
         self.spots.push(p);
         // Between two loose tiles there is a gap as wide as a foot.
         let on_tiles = PLACE.w.level.tiles.iter().any(|t| (t.pos - p).abs().max_element() < t.half + 0.2);
-        if !on_tiles && PLACE.soup.cast(p + Vec3::Y * 0.6, Vec3::NEG_Y, 3.0, |t| t.n.y > 0.0).is_none() {
+        // The edges of slabs are bevelled: a finger beside her counts as well.
+        let bare = || [Vec3::ZERO, Vec3::X, Vec3::Z, Vec3::NEG_X, Vec3::NEG_Z].iter().all(|d| PLACE.soup.cast(p + *d * 0.03 + Vec3::Y * 0.6, Vec3::NEG_Y, 3.0, |t| t.n.y > 0.0).is_none());
+        if !on_tiles && bare() {
             self.fault("stands on nothing", p);
         }
         let mut edge = false;
@@ -734,7 +740,8 @@ fn no_two_faces_share_a_plane() {
     // thousands of visibility rays. Each chunk checks every eye as before.
     let candidates = twins();
     let visible = |&(a, b, at): &(&Tri, &Tri, Vec3)| {
-        if a.mat == b.mat && matches!(a.mat, Mat::Marble | Mat::Kit | Mat::KitDeep) {
+        // So do the boards, braces and hoops of a crate or a barrel.
+        if a.mat == b.mat && matches!(a.mat, Mat::Marble | Mat::Kit | Mat::KitDeep | Mat::Ware) {
             return None;
         }
         let from = at + a.n * 0.02;

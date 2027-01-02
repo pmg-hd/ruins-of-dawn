@@ -47,7 +47,7 @@ impl Sky {
 }
 
 /// Smooth random curve through one value per unit of `x`.
-fn drift(x: f32, salt: i32) -> f32 {
+pub(super) fn drift(x: f32, salt: i32) -> f32 {
     let i = x.floor();
     let at = |k: i32| super::terrain::hash(i as i32 + k, salt, 977) * 2.0 - 1.0;
     let t = x - i;
