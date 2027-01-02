@@ -53,6 +53,15 @@ fn skiff(b: &mut Builder, p: Vec3, d: Vec3) {
         let a = keel(u);
         let c = point(u, 1., 0.) + Y * 0.61 + d * (u - 0.5) * 0.753;
         g.tube(&[a, c], 0.27, 0.156, 8);
+        // A turned cap under the painter ring closes each stem.
+        g.tint = BRASS;
+        g.lathe(
+            Frame3::at(c),
+            &[(0.151, -0.401), (0.293, -0.305), (0.316, -0.197), (0., -0.174)],
+            12,
+            false,
+        );
+        g.tint = FLINT;
         ring(&mut g, c, d, 0.227, 0.058, 11);
     }
     cast(b, Mat::Wood, p, &g);
@@ -178,7 +187,7 @@ fn slip(b: &mut Builder) {
         bed(b, q - X * s * 0.512, 1.102, if s < 0. { 46 } else { 88 });
         teeth(
             b,
-            A + vec3(s * 20.813, 3.542, 18.574),
+            A + vec3(if s < 0. { -36.527 } else { 20.813 }, 3.542, 18.574),
             7,
             3.517,
             if s < 0. { 518 } else { 894 },
@@ -262,6 +271,23 @@ fn sea_gate(b: &mut Builder) {
             0.21,
             JADE,
         );
+        // Masonry saddles carry the feed pipe up to the last flange.
+        // On this side the road meets the cave and the joints can be
+        // reached from above as well as from the steps.
+        if s < 0. {
+            for (z, rise, depth) in [
+                (-118.423, 9.212, 7.58),
+                (-106.148, 14.987, 6.12),
+                (-101.842, 16.264, 2.873),
+            ] {
+                let top = vec3(j.x, rise, z);
+                solid(b, Mat::StoneDeep, top - Y * depth, vec3(0.467, depth, 0.662), SHALE);
+                for (cut, mat) in [(0.409, Mat::Trim), (0.676, Mat::Gold)] {
+                    let a = top - Y * cut;
+                    solid(b, mat, a, vec3(0.52, 0.063, 0.707), BRASS);
+                }
+            }
+        }
         let foot = p + Z * 16.238;
         lampstand(b, foot + X * s * 5.216, s > 0.);
     }
@@ -306,8 +332,12 @@ fn sea_gate(b: &mut Builder) {
         cast(b, Mat::Gold, crest, &cresting);
     }
     for (at, sz, id) in [
-        (vec3(-46.72, 18.981, -96.846), 3.083, 37),
-        (vec3(-37.538, 22.191, -69.024), 3.661, 17),
+        // Leave the ladder and the full width of its landing clear.
+        // A tooth can spread more than three radii from the seed.
+        (vec3(-67.846, 18.981, -93.622), 3.083, 37),
+        // Keep the low southern tooth off the coping of the dyke.
+        // Its sloping crown used to lead inside the lower stone band.
+        (vec3(-37.538, 22.191, -61.633), 3.661, 17),
         (vec3(-16.527, 15.26, -105.627), 3.246, 63),
     ] {
         teeth(b, at, 8, sz, id);

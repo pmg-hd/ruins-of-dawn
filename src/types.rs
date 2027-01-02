@@ -174,6 +174,8 @@ pub enum MoveState {
     Dodge,
     Slide,
     Guard,
+    /// Tucked in behind something, or leaning out of it to shoot.
+    Cover,
     AirKick,
     LedgeHang,
     LedgeShimmy,

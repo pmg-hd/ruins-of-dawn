@@ -122,7 +122,7 @@ impl Player {
 
     pub fn can_strike(&self) -> bool {
         self.grounded && matches!(self.act, Act::Free)
-            && matches!(self.state, MoveState::Ground | MoveState::Land | MoveState::Guard)
+            && matches!(self.state, MoveState::Ground | MoveState::Land | MoveState::Guard | MoveState::Cover)
     }
 
     pub(super) fn try_technique(&mut self, c: &mut Ctx) -> bool {
@@ -175,6 +175,10 @@ impl Player {
         }
         if self.t >= 0.23 && self.agility.guard_buf > 0.0 && self.try_technique(c) { return }
         if k >= 1.0 || m.wall.is_some_and(|n| n.dot(dir) < -0.65) {
+            // Under fire a slide ends behind whatever is there.
+            if self.wary && let Some(k) = self.find_cover(c.ph, dir) {
+                return self.take_cover(c, k);
+            }
             self.stand(c);
             self.set(MoveState::Ground)
         }

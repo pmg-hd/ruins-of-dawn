@@ -285,7 +285,7 @@ struct Foot {
 /// She stands on something, so nothing of her may be below it.
 fn grounded(s: MoveState) -> bool {
     use MoveState::*;
-    matches!(s, Ground | Land | HardLand | Dodge | Slide | Guard | Push | Interact | Melee | Hurt | Dead | Victory)
+    matches!(s, Ground | Land | HardLand | Dodge | Slide | Guard | Cover | Push | Interact | Melee | Hurt | Dead | Victory)
 }
 
 impl Animator {
@@ -581,6 +581,8 @@ impl Animator {
             MoveState::Interact => Play(C::Lever),
             MoveState::Melee => Play([C::Kick1, C::Kick2, C::Kick3, C::Counter][i.combo as usize % 4]),
             MoveState::Guard => Play(C::Guard),
+            MoveState::Cover if i.aim.is_some() => Strafe,
+            MoveState::Cover => Locomotion,
             MoveState::AirKick => Play(C::AirKick),
             MoveState::Slide => Play(C::Slide),
             MoveState::Hurt => Play(C::Hurt),
@@ -1073,7 +1075,7 @@ impl Animator {
 
     /// Turns the torso to the target and points both pistols at it.
     fn aim_guns(&mut self, body: &mut Body, dt: f32, pos: Vec3, rot: Quat, i: &AnimInput) {
-        let able = matches!(i.state, MoveState::Ground | MoveState::Jump | MoveState::Fall | MoveState::Land);
+        let able = matches!(i.state, MoveState::Ground | MoveState::Cover | MoveState::Jump | MoveState::Fall | MoveState::Land);
         let target = i.aim.filter(|_| able).map(|p| rot.inverse() * (p - pos));
         let weight = smooth(0.0, 1.0, self.aim.to(target.is_some() as u8 as f32, 0.05, dt));
         self.armed = weight > if self.armed { 0.12 } else { 0.06 };
@@ -1977,6 +1979,7 @@ mod face {
             MoveState::LedgeSlip if t < 0.7 => Face { surprised: 0.9, mouth_a: 0.55, ..Default::default() },
             MoveState::LedgeSlip => strain(1.0),
             MoveState::PoleSwing | MoveState::GrappleSwing => Face { fun: 0.6, mouth_a: 0.18, ..Default::default() },
+            MoveState::Cover => Face { angry: 0.42, blink: 0.06, ..Default::default() },
             MoveState::Guard => Face { angry: 0.54, blink: 0.11, ..Default::default() },
             MoveState::Slide => Face { angry: 0.36, fun: 0.1, ..Default::default() },
             MoveState::Melee | MoveState::AirKick => Face { angry: 0.65, mouth_a: 0.35 * smooth(0.4, 0.2, t), ..Default::default() },
@@ -1995,8 +1998,9 @@ mod face {
 mod tests {
     use super::*;
     const DT: f32 = 1.0 / 60.0;
-    const EVERY: [MoveState; 22] = [
+    const EVERY: [MoveState; 23] = [
         MoveState::Guard,
+        MoveState::Cover,
         MoveState::Slide,
         MoveState::AirKick,
         MoveState::Ground,

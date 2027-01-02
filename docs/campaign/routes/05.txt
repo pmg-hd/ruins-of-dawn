@@ -199,7 +199,8 @@ go 30.173 25.141
 face 32 30.173 16.9
 shot bleaching
 miss
-go 30.173 22.914
+# Drop short of the opposite ladder and find the way back on the left.
+go 30.173 23.705
 wait 113
 landed 3.497
 shot rinse

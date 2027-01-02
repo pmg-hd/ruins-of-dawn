@@ -306,12 +306,12 @@ pub fn wanted(s: &Situation, crouched: bool, moving: bool) -> [Option<Want>; SLO
     }
     let hands_free = matches!(
         s.state,
-        Ground | Jump | Fall | Land | HardLand | Dodge | Melee | Hurt | Guard | Slide | AirKick
+        Ground | Jump | Fall | Land | HardLand | Dodge | Melee | Hurt | Guard | Cover | Slide | AirKick
     );
     let holding = matches!(s.state, LedgeHang | LedgeShimmy | WallClimb | PoleSwing | GrappleSwing);
     if s.prompt == Some("prompt.lower") {
         out[SWEEP] = Some(press(Action::Slide, Some("prompt.lower")));
-    } else if (moving || s.fight) && matches!(s.state, Ground | Land | Slide | Guard | Melee) {
+    } else if (moving || s.fight) && matches!(s.state, Ground | Land | Slide | Guard | Cover | Melee) {
         out[SWEEP] = Some(press(Action::Slide, Some("ui.touch.slide")));
     }
     if hands_free && s.fight {
@@ -708,7 +708,7 @@ pub mod tests {
             };
             let free = matches!(
                 state,
-                Ground | Jump | Fall | Land | HardLand | Dodge | Melee | Hurt | Guard | Slide | AirKick
+                Ground | Jump | Fall | Land | HardLand | Dodge | Melee | Hurt | Guard | Cover | Slide | AirKick
             );
             let holding = matches!(state, LedgeHang | LedgeShimmy | WallClimb | PoleSwing | GrappleSwing);
             assert_eq!(on(&calm).contains(&DODGE), holding, "{state:?}");
@@ -726,7 +726,7 @@ pub mod tests {
                 let drawn = on(&all).into_iter().filter(|i| ![GAUGE, PAUSE].contains(i));
                 // A dedicated parry must remain available even when focus is full.
                 assert_eq!(on(&all).contains(&GUARD), free && fight, "{state:?}");
-                let can_slide = matches!(state, Ground | Land | Slide | Guard | Melee);
+                let can_slide = matches!(state, Ground | Land | Slide | Guard | Cover | Melee);
                 assert_eq!(on(&all).contains(&SWEEP), can_slide && fight, "{state:?}");
                 assert_eq!(wanted(&all, false, true)[SWEEP].is_some(), can_slide, "{state:?}");
                 assert!(drawn.count() <= 5 + usize::from(fight) + usize::from(fight && can_slide), "{state:?}");

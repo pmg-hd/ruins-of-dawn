@@ -1,5 +1,6 @@
 //! Aether pistols, lock-on, melee, perfect dodge and focus burst.
 use crate::{
+    dualsense::Feel,
     character::Kaia,
     enemies::{
         Enemies,
@@ -154,6 +155,8 @@ pub struct Combat {
     next_shot: f32,
     since_shot: f32,
     hold: f32,
+    /// Trigger pulled in cover: the shot comes as soon as she has leaned out.
+    pulled: bool,
     /// Hand of the last shot: 0 = left.
     hand: usize,
     flash: [f32; 2],
@@ -240,7 +243,7 @@ impl Combat {
 
     /// Stone bodies are solid: slides the player out of them without crossing walls.
     fn keep_apart(&self, p: &mut Player, e: &Enemies, ph: &Physics) {
-        let on_foot = matches!(p.state, MoveState::Ground | MoveState::Land | MoveState::Melee | MoveState::Guard | MoveState::AirKick | MoveState::Slide | MoveState::Dodge | MoveState::Hurt | MoveState::Fall | MoveState::Jump);
+        let on_foot = matches!(p.state, MoveState::Ground | MoveState::Land | MoveState::Melee | MoveState::Guard | MoveState::Cover | MoveState::AirKick | MoveState::Slide | MoveState::Dodge | MoveState::Hurt | MoveState::Fall | MoveState::Jump);
         let push = e.push_out(p.pos, 0.3).clamp_length_max(0.14);
         if on_foot && push.length() > 1e-3 {
             p.pos = ph.move_capsule(p.pos, 0.3, if p.crouching { crate::player::CROUCH_HEIGHT } else { crate::player::HEIGHT }, push, p.on_ground()).pos;
@@ -319,6 +322,7 @@ impl Combat {
 
     pub fn receive(&mut self, p: &mut Player, enemies: &mut Enemies, amount: f32, from: Vec3, melee: Option<u32>, ev: &mut Vec<Event>) {
         if p.invulnerable > 0.0 || p.hp <= 0.0 || amount <= 0.0 { return }
+        if melee.is_none() && p.shielded(from) { return }
         // The off hand covers the opening of a counter against a second
         // frontal blade. Shots, attacks from behind and the recovery are open.
         let covered = p.state == MoveState::Melee && p.on_ground() && (from - p.pos).dot(yaw_dir(p.yaw)) > 0.0
@@ -354,9 +358,10 @@ impl Combat {
     fn kick(&mut self, dt: f32, i: &Input, p: &mut Player, cam: &Camera, e: &Enemies, ph: &Physics, ev: &mut Vec<Event>) {
         use MoveState::*;
         let wish = kick_wish(i, p, cam);
-        let on_foot = matches!(p.state, Ground | Land | Melee | Guard | Slide);
+        let on_foot = matches!(p.state, Ground | Land | Melee | Guard | Slide | Cover);
         self.near = on_foot && kick_target(p, wish, e, ph, KICKABLE[self.near as usize], None).is_some();
         if self.hinted & 16 == 0 && on_foot && e.closing_in(p.pos, ph) { self.hint_once(16, "combat.hint_guard", ev); }
+        if p.prompt == Some("prompt.cover") { self.hint_once(32, "combat.hint_cover", ev) }
         let pressed = i.melee.pressed && self.burst <= 0.0;
         if pressed { self.buffer = 0.17 }
         if p.state != Melee { self.melee = None }
@@ -632,6 +637,14 @@ impl Combat {
         if self.long(p) { (self.next_shot / RELOAD).clamp(0.0, 1.0) * 0.9 } else { self.heat }
     }
 
+    /// What the trigger of a gamepad should feel like.
+    pub fn feel(&self, p: &Player) -> Feel {
+        let long = self.long(p);
+        // The pistols follow so fast that the trigger stays ready between two shots.
+        let ready = if long { self.next_shot <= 0.0 && p.arms.loads > 0 } else { !self.overheated };
+        Feel { weapon: if long { Weapon::Blunderbuss } else { Weapon::Pistols }, ready, jammed: !long && self.overheated, hp: p.hp }
+    }
+
     fn blast(&mut self, aim: Vec3, p: &mut Player, e: &Enemies, ph: &Physics, ev: &mut Vec<Event>) {
         p.arms.loads -= 1;
         (self.next_shot, self.since_shot, self.fired) = (RELOAD, 0.0, true);
@@ -677,13 +690,15 @@ impl Combat {
     // ---------- Shots ----------
 
     fn shoot(&mut self, i: &Input, p: &mut Player, e: &Enemies, ph: &Physics, ev: &mut Vec<Event>) {
-        let Some(aim) = self.aim.filter(|_| i.fire.held && self.yank.is_none()) else { return };
-        if self.next_shot > 0.0 || self.overheated || !can_shoot(p.state) {
+        self.pulled = p.state == MoveState::Cover && self.aim.is_some() && (self.pulled || i.fire.pressed);
+        let Some(aim) = self.aim.filter(|_| (i.fire.held || self.pulled) && self.yank.is_none()) else { return };
+        if self.next_shot > 0.0 || self.overheated || !can_shoot(p.state) || !p.clear_to_fire() {
             return;
         }
+        let pressed = i.fire.pressed || std::mem::take(&mut self.pulled);
         if self.long(p) {
             // Its loads are few: held down it only goes off at somebody.
-            if !i.fire.pressed && self.locked.is_none() {
+            if !pressed && self.locked.is_none() {
                 return;
             }
             if p.arms.loads > 0 {
@@ -754,7 +769,7 @@ fn level_with(p: &Player, t: &Target) -> bool {
 }
 
 fn can_shoot(s: MoveState) -> bool {
-    matches!(s, MoveState::Ground | MoveState::Jump | MoveState::Fall | MoveState::Land)
+    matches!(s, MoveState::Ground | MoveState::Cover | MoveState::Jump | MoveState::Fall | MoveState::Land)
 }
 
 /// Camera and body as seen by the aiming code.

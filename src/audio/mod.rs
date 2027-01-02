@@ -7,6 +7,7 @@ mod ambience;
 mod bank;
 mod dsp;
 mod engine;
+mod pad;
 #[cfg(test)]
 mod lab;
 mod recorded;
@@ -24,6 +25,7 @@ use crate::{
 pub use ambience::Surroundings;
 use bank::Bank;
 use engine::{Command, Controls, Engine};
+use pad::{Order, Pad, Shake};
 use sdl3::audio::{AudioCallback, AudioFormat, AudioSpec, AudioStream, AudioStreamWithCallback};
 use std::sync::{
     Arc,
@@ -32,11 +34,20 @@ use std::sync::{
 
 pub const SAMPLE_RATE: u32 = dsp::RATE as u32;
 const QUEUE: usize = 256;
+/// Frames between two searches for the sound of a gamepad.
+const SEARCH: u32 = 150;
 
 #[derive(Default)]
 pub struct Audio {
     /// `None` without an audio device: every call is then a no-op.
     out: Option<Output>,
+    /// The speaker and the motors of a DualSense on a cable.
+    pad: Option<Pad>,
+    /// Steps until it is looked for again: its sound turns up a moment after its buttons.
+    search: u32,
+    /// The player is holding it.
+    held: bool,
+    sfx: f32,
 }
 
 struct Output {
@@ -45,6 +56,8 @@ struct Output {
     commands: SyncSender<Command>,
     score: Score,
     suspended: bool,
+    bank: Arc<Bank>,
+    system: sdl3::AudioSubsystem,
 }
 
 impl Audio {
@@ -57,12 +70,39 @@ impl Audio {
                 None
             }
         });
-        Self { out }
+        Self { out, ..Default::default() }
     }
 
     /// Starts an effect at a world position.
     pub fn play(&mut self, s: Sfx, at: Vec3) {
         self.send(Command::Play(s, at), at);
+        if let Some(p) = self.pad.as_mut().filter(|_| self.held) {
+            p.hear(s, self.sfx)
+        }
+    }
+
+    /// Every frame: `wired` while a DualSense on a cable may be used, `held` while the player plays with it.
+    pub fn gamepad(&mut self, wired: bool, held: bool) {
+        self.held = held;
+        if !wired {
+            (self.pad, self.search) = (None, 0);
+        } else if self.pad.is_none() && let Some(o) = &self.out {
+            if self.search == 0 {
+                self.pad = Pad::open(&o.system, o.bank.clone());
+                self.search = SEARCH;
+            }
+            self.search -= 1;
+        }
+    }
+    /// Shakes the gamepad by sound; false where its motors have to do it.
+    pub fn rumble(&mut self, strength: f32, seconds: f32) -> bool {
+        let Some(p) = self.pad.as_ref().filter(|_| self.held) else { return false };
+        p.order(Order::Shake(Shake::rumble(strength, seconds)));
+        true
+    }
+    /// Sound leaves through the speaker of the gamepad.
+    pub fn on_gamepad(&self) -> bool {
+        self.pad.as_ref().is_some_and(|p| p.speaker)
     }
 
     /// Kaia speaks; a new line cuts off the previous one.
@@ -99,6 +139,7 @@ impl Audio {
 
     /// Slider positions, 0..1.
     pub fn volumes(&mut self, music: f32, sfx: f32) {
+        self.sfx = sfx;
         if let Some(o) = &self.out {
             o.controls.set_volumes(music, sfx);
         }
@@ -129,10 +170,11 @@ impl Output {
         let controls = Arc::new(Controls::default());
         let (commands, inbox) = sync_channel(QUEUE);
         let (score, player) = music::open();
-        let speaker = Speaker { engine: Engine::new(Bank::in_background(), player, controls.clone(), inbox) };
+        let bank = Bank::in_background();
+        let speaker = Speaker { engine: Engine::new(bank.clone(), player, controls.clone(), inbox) };
         let stream = audio.open_playback_stream(&spec, speaker).map_err(|e| e.to_string())?;
         stream.resume().map_err(|e| e.to_string())?;
-        Ok(Self { stream, controls, commands, score, suspended: false })
+        Ok(Self { stream, controls, commands, score, suspended: false, bank, system: audio })
     }
 }
 

@@ -6,6 +6,10 @@ use houses::{DEEP, HEAT, LIGHT, WATER, lantern, urn};
 use sculpture::{blade, oval};
 const DYES: [Vec3; 3] = [WATER, vec3(0.227, 0.613, 0.176), HEAT];
 
+// The fallen cup is a foothold. Keep a standing player on its high
+// lip clear of the underside of either full bowl, even during a step.
+const HEADER_RISE: f32 = 1.173;
+
 fn spout(b: &mut Builder, p: Vec3, i: usize) {
     let pour = i != 1;
     let mut bronze = Buf {
@@ -17,8 +21,13 @@ fn spout(b: &mut Builder, p: Vec3, i: usize) {
         ..Default::default()
     };
     // A dropped basin no longer reaches the feed pipe in the frieze.
-    let rise = if pour { 0.887 } else { 0. };
-    let bowl = p + Y * if pour { 2.49 + rise } else { 0.833 } + Z * 0.169;
+    let rise = if pour { 0.887 + HEADER_RISE } else { 0. };
+    let bowl = if pour {
+        p + Y * (2.49 + rise) + Z * 0.169
+    } else {
+        // Cast to the side, still dangling from its bent feed pipe.
+        p + vec3(-1.993, 1.017, 0.057)
+    };
     let q = Quat::from_rotation_x(if pour { -0.147 } else { 0.471 });
     cup.lathe(
         Frame3 { at: bowl, rot: q },
@@ -37,7 +46,7 @@ fn spout(b: &mut Builder, p: Vec3, i: usize) {
         true,
     );
     ring(&mut bronze, bowl + q * Y * 0.184, q * Y, 1.037, 0.067, 19);
-    let back = p + Z * 0.517 + Y * (3.413 + rise);
+    let back = p + Z * 0.517 + Y * (3.413 + HEADER_RISE + if pour { 0.887 } else { 0. });
     bronze.tube(
         &[
             back + Z * 1.747,
@@ -69,8 +78,17 @@ fn spout(b: &mut Builder, p: Vec3, i: usize) {
         oval(g, bowl - Y * 0.039, vec3(0.875, 0.051, 0.861), q, 12);
     }
     let end = bowl + Z * 0.645;
-    bronze.tube(&[end, back + Z * 0.846], 0.132, 0.139, 8);
-    let face = p + Y * 4.717 + Z * 0.628;
+    if pour {
+        bronze.tube(&[end, back + Z * 0.846], 0.132, 0.139, 8);
+    } else {
+        bronze.tube(
+            &[end, end + Y * 1.432, back, back + Z * 0.846],
+            0.132,
+            0.139,
+            8,
+        );
+    }
+    let face = p + Y * (4.717 + HEADER_RISE) + Z * 0.628;
     tube(b, face + Z * 0.691, face, 0.843, Mat::Trim, DEEP);
     ring(&mut bronze, face, Z, 0.849, 0.108, 14);
     mechanisms::glyph(&mut bronze, face - Z * 0.112, -Z, i, 0.586);
@@ -79,57 +97,146 @@ fn spout(b: &mut Builder, p: Vec3, i: usize) {
 }
 fn parable(b: &mut Builder) {
     let p = A + vec3(-8.057, 0., 10.458);
-    // The dropped bowl is in the middle. The pattern in the floor
-    // starts beneath the two channels and points to the first jump.
+    // The broken cup has left its channel dry. The two surviving
+    // channels flank a waist-high gallery under the frieze. Drop
+    // below the copper lintel to pass behind the archer's line.
     let q = p + Z * 1.919;
+    let lip = p - Z * 1.784;
+    let lintel = q + Y * 1.523;
     solid(
         b,
         Mat::StoneDeep,
-        q + Y * 2.891,
-        vec3(4.721, 3.148, 0.847),
+        q + Y * (3.842 + HEADER_RISE * 0.5),
+        vec3(4.721, 2.197 + HEADER_RISE * 0.5, 0.847),
         DEEP,
     );
-    let lip = p - Z * 1.784;
-    solid(
-        b,
-        Mat::Tiles,
-        lip + Y * 0.107,
-        vec3(4.827, 0.247, 1.467),
-        MINT,
-    );
+    solid(b, Mat::Trim, lintel, vec3(1.431, 0.187, 0.941), MOSS);
     for s in [-1., 1.] {
-        let at = p + X * s * 4.478;
-        tube(b, at - Y * 0.247, at + Y * 6.848, 0.603, Mat::Stone, LIME);
-        tube(b, at + Y * 5.845, at + Y * 6.748, 0.799, Mat::Trim, BRASS);
-        tube(b, at - Y * 0.246, at + Y * 1.334, 0.751, Mat::Trim, MOSS);
-        let x = lip + X * s * 4.627;
+        let pier = q + X * s * 2.887;
         solid(
             b,
+            Mat::StoneDeep,
+            pier + Y * 0.769,
+            vec3(1.827, 1.013, 0.851),
+            DEEP,
+        );
+        let at = p + X * s * 4.478;
+        tube(
+            b,
+            at - Y * 0.247,
+            at + Y * (6.848 + HEADER_RISE),
+            0.603,
             Mat::Stone,
-            x + Y * 0.447,
-            vec3(0.286, 0.444, 1.667),
             LIME,
+        );
+        tube(
+            b,
+            at + Y * (5.845 + HEADER_RISE),
+            at + Y * (6.748 + HEADER_RISE),
+            0.799,
+            Mat::Trim,
+            BRASS,
+        );
+        tube(b, at - Y * 0.246, at + Y * 1.334, 0.751, Mat::Trim, MOSS);
+        let cistern = lip + X * s * 2.893;
+        // Stop the tile bed inside the stone coping on both sides.
+        solid(
+            b,
+            Mat::Tiles,
+            cistern + Y * 0.107,
+            vec3(1.752, 0.247, 1.467),
+            MINT,
+        );
+        for dx in [1.156, 4.627] {
+            let x = lip + X * s * dx;
+            solid(
+                b,
+                Mat::Stone,
+                x + Y * 0.447,
+                vec3(0.213, 0.444, 1.667),
+                LIME,
+            );
+            rod(
+                b,
+                Mat::Gold,
+                x + Y * 0.876 - Z * 1.573,
+                x + Y * 0.876 + Z * 1.573,
+                0.067,
+                BRASS,
+            );
+        }
+        for v in [-1., 1.] {
+            solid(
+                b,
+                Mat::Trim,
+                cistern + Z * v * 1.414 + Y * 0.367,
+                vec3(1.606, 0.353, 0.144),
+                MOSS,
+            );
+        }
+        b.water_rect(
+            vec2(cistern.x - 1.574, lip.z - 1.289),
+            vec2(cistern.x + 1.574, lip.z + 1.291),
+            lip.y + 0.561,
+            0.267,
+        );
+        // The backs of the two water pipes are visible on the return.
+        let back = pier + Z * 0.949;
+        tube(
+            b,
+            back + Y * 0.671,
+            back + Y * 4.354,
+            0.246,
+            Mat::Trim,
+            MOSS,
+        );
+        for h in [0.84, 2.613, 4.157] {
+            tube(
+                b,
+                back + Y * h,
+                back + Y * (h + 0.197),
+                0.289,
+                Mat::Gold,
+                BRASS,
+            );
+        }
+        let nose = q + X * s * 1.126;
+        beam(
+            b,
+            nose - Y * 0.131 - Z * 0.859,
+            nose + Y * 1.579 - Z * 0.859,
+            0.171,
+            DEEP,
+        );
+        let band = q + X * s * 0.687;
+        rod(
+            b,
+            Mat::Trim,
+            band - Z * 5.395 + Y * 0.014,
+            band + Z * 2.712 + Y * 0.014,
+            0.043,
+            BRASS,
         );
     }
     for v in [-1., 1.] {
-        solid(
-            b,
-            Mat::Trim,
-            lip + Z * v * 1.414 + Y * 0.367,
-            vec3(4.463, 0.353, 0.144),
-            MOSS,
-        );
+        let edge = lintel + Z * 0.966 * v;
+        for i in -2..=2 {
+            let heart = edge + X * (i as f32 * 0.468);
+            tube(
+                b,
+                heart - Z * 0.093 * v,
+                heart + Z * 0.033 * v,
+                0.13,
+                if i == 0 { Mat::Glow } else { Mat::Gold },
+                BRASS,
+            );
+        }
     }
-    b.water_rect(
-        vec2(lip.x - 4.427, lip.z - 1.289),
-        vec2(lip.x + 4.427, lip.z + 1.291),
-        lip.y + 0.561,
-        0.267,
-    );
+    lamp(b, q + Y * 0.89, vec3(1.84, 0.92, 0.318), 2.887);
     for j in 0..3 {
         spout(b, p + X * (1. - j as f32) * 2.749, j)
     }
-    houses::roof(b, q + Y * 6.227, -Z, 5.751, 3.971, WATER);
+    houses::roof(b, q + Y * (6.227 + HEADER_RISE), -Z, 5.751, 3.971, WATER);
     for x in [2.196, -2.187] {
         lamp(
             b,
@@ -335,7 +442,7 @@ pub(super) fn build(b: &mut Builder) {
         spray(b, p + Y * 0.31, 0.876 + j as f32 * 0.093, j as i32 + 14)
     }
     for s in [-1., 1.] {
-        let p = A + X * s * 8.731 + Z * 15.249;
+        let p = A + X * s * if s > 0. { 8.731 } else { 11.478 } + Z * 15.249;
         urn(b, p, 0.786, HEAT, 57);
         fallvine(b, p + Y * 0.883 + Z * 0.614, 6.316, Z, (317. * s) as i32)
     }

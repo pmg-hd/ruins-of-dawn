@@ -122,7 +122,7 @@ impl Dialogue {
 }
 
 /// Hints that read differently where only the useful buttons are on screen: there they name what the player sees.
-pub(super) const TOUCH_HINTS: [(&str, &str); 12] = [
+pub(super) const TOUCH_HINTS: [(&str, &str); 13] = [
     ("hint.dive", "hint.touch.dive"),
     ("hint.move", "hint.touch.move"),
     ("hint.grapple", "hint.touch.grapple"),
@@ -133,6 +133,7 @@ pub(super) const TOUCH_HINTS: [(&str, &str); 12] = [
     ("combat.hint_focus", "hint.touch.focus"),
     ("combat.hint_heat", "hint.touch.heat"),
     ("combat.hint_guard", "hint.touch.guard"),
+    ("combat.hint_cover", "hint.touch.cover"),
     ("combat.hint_blunderbuss", "hint.touch.blunderbuss"),
     ("combat.hint_grapple", "hint.touch.plates"),
 ];

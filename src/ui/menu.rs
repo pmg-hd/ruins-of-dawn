@@ -38,6 +38,7 @@ pub enum Item {
     Sensitivity,
     InvertY,
     Sprint,
+    DualSense,
     TouchButtons,
     TouchSize,
     TouchOpacity,
@@ -91,6 +92,7 @@ impl Item {
             Item::Sensitivity => "ui.options.sensitivity",
             Item::InvertY => "ui.options.invert_y",
             Item::Sprint => "ui.options.sprint",
+            Item::DualSense => "ui.options.dualsense",
             Item::TouchButtons => "ui.options.touch_buttons",
             Item::TouchSize => "ui.options.touch_size",
             Item::TouchOpacity => "ui.options.touch_opacity",
@@ -119,6 +121,7 @@ impl Item {
             Item::Water => "ui.help.water",
             Item::Shafts => "ui.help.shafts",
             Item::Voice => "ui.help.voice",
+            Item::DualSense => "ui.help.dualsense",
             Item::TouchButtons => "ui.help.touch_buttons",
             Item::Stick => "ui.help.stick",
             Item::Subtitles => "ui.help.subtitles",
@@ -190,7 +193,7 @@ impl Section {
                 TouchOpacity,
                 Stick,
             ],
-            Section::Controls => &[Sensitivity, InvertY, Sprint],
+            Section::Controls => &[Sensitivity, InvertY, Sprint, DualSense],
             Section::Language => &[Language, Subtitles, ReducedMotion],
         }
     }

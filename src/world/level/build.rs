@@ -695,9 +695,11 @@ pub enum Flag {
     // Append the two pass latches so earlier saves keep their ordinals.
     SnowShoe,
     SnowCable,
+    BrineRam,
+    SteamRam,
 }
 impl Flag {
-    pub const ALL: [Flag; 482] = [
+    pub const ALL: [Flag; 484] = [
         Flag::ClearingWon,
         Flag::WestSeal,
         Flag::EastSeal,
@@ -1180,6 +1182,8 @@ impl Flag {
         Flag::MewsLoft,
         Flag::SnowShoe,
         Flag::SnowCable,
+        Flag::BrineRam,
+        Flag::SteamRam,
     ];
     pub fn of(chapter: Chapter) -> impl Iterator<Item = Flag> {
         Self::ALL.into_iter().filter(move |f| *f == Flag::RelicTaken || f.chapter() == chapter)
@@ -1207,6 +1211,7 @@ impl Flag {
             f if f <= Flag::GateFruit1 => Chapter::Roots,
             Flag::MewsHoist | Flag::MewsSaddle | Flag::MewsLoft => Chapter::Keep,
             Flag::SnowShoe | Flag::SnowCable => Chapter::Pass,
+            Flag::BrineRam | Flag::SteamRam => Chapter::Basalt,
             _ => Chapter::Harbour,
         }
     }
@@ -1262,6 +1267,7 @@ impl Flag {
                 | Flag::BellRankOne | Flag::BellRankTwo | Flag::BellRankFour | Flag::BellRankEight | Flag::BellRankSixteen => u32::MAX,
             Flag::MewsHoist | Flag::MewsSaddle | Flag::MewsLoft => u32::MAX,
             Flag::SnowShoe | Flag::SnowCable => u32::MAX,
+            Flag::BrineRam | Flag::SteamRam => u32::MAX,
             Flag::GuardSeat | Flag::StagPanel | Flag::ChoirStep | Flag::ShieldCrypt | Flag::WestHalf | Flag::BoarScreen | Flag::SpearRack | Flag::Belfry | Flag::EastHalf | Flag::BothWings | Flag::LinkWings | Flag::DeckWest | Flag::DeckEast | Flag::DeckNorth | Flag::BenchOne | Flag::RatchetDoor | Flag::BenchTwo | Flag::FalconPerch | Flag::IvoryRook => u32::MAX,
             Flag::JarVent | Flag::BathShutter | Flag::Towline | Flag::Diversion | Flag::FerryRudder | Flag::SchoolBell | Flag::ReserveFeed | Flag::VentClosed | Flag::MarketClosed | Flag::ArchFeed | Flag::AirLock | Flag::TailPin | Flag::PearlWeight | Flag::BeaconLatch | Flag::Compass => u32::MAX,
             Flag::TransitStep | Flag::CloudScreen | Flag::MirrorDrain | Flag::CrescentRail | Flag::MoonAligned | Flag::IrisLeaf | Flag::LowerPrism | Flag::BeamReady | Flag::StarAperture | Flag::HorizonRay | Flag::StarDisk | Flag::TrackShoe | Flag::BirdAligned | Flag::Astrolabe => u32::MAX,

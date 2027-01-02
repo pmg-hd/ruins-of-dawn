@@ -104,6 +104,7 @@ impl Ui {
             Item::Water => v.set_water(next(&QUALITIES, v.water(), step)),
             Item::Shafts => v.toggle_shafts(),
             Item::InvertY => s.invert_y = !s.invert_y,
+            Item::DualSense => s.dualsense = !s.dualsense,
             Item::Sprint => s.sprint = next(&[SprintMode::Hold, SprintMode::Toggle, SprintMode::Off], s.sprint, step),
             Item::TouchButtons => {
                 s.touch = next(&[TouchLayout::Minimal, TouchLayout::Full], s.touch, step)
@@ -261,6 +262,7 @@ impl Ui {
             Item::Water => quality(v.water()),
             Item::Shafts => switch(v.shafts()),
             Item::InvertY => switch(s.invert_y),
+            Item::DualSense => switch(s.dualsense),
             Item::Sprint => match s.sprint {
                 SprintMode::Hold => "ui.sprint.hold",
                 SprintMode::Toggle => "ui.sprint.toggle",

@@ -1,16 +1,41 @@
 # Two services in any order. The late visit returns after the well.
-tour 0 intro garden seed_lift second wind wind_archive archive pair press three_names weights well dry flower
-tour 1 intro water mill_lift second garden orchard_archive archive pair press three_names weights well niche flower
-tour 2 intro wind wind_lift second water water_archive archive pair press three_names weights well late garden orchard_archive globe again niche flower
-tour EM intro garden seed_lift second water water_archive archive pair press three_names weights well dry flower
-tour NE intro wind wind_lift second garden orchard_archive archive pair press three_names weights well dry flower
-tour MN intro water mill_lift second wind wind_archive archive pair press three_names weights well dry flower
-tour market intro garden seed_lift second wind wind_archive archive pair press three_names weights well late water water_archive globe again niche flower
-tour tower intro garden seed_lift second water water_archive archive pair press three_names weights well late wind wind_archive globe again niche flower
-tour before intro water mill_lift second garden seed_lift wind wind_archive archive press turn_back globe three_names weights well niche flower
+tour 0 intro descent garden seed_lift second wind wind_archive archive pair press three_names weights well dry flower
+tour 1 spill descent water mill_lift second garden orchard_archive archive pair press three_names weights well niche flower
+tour 2 intro descent wind wind_lift second water water_archive archive pair press three_names weights well late garden orchard_archive globe again niche flower
+tour EM intro descent garden seed_lift second water water_archive archive pair press three_names weights well dry flower
+tour NE intro descent wind wind_lift second garden orchard_archive archive pair press three_names weights well dry flower
+tour MN intro descent water mill_lift second wind wind_archive archive pair press three_names weights well dry flower
+tour market intro descent garden seed_lift second wind wind_archive archive pair press three_names weights well late water water_archive globe again niche flower
+tour tower intro descent garden seed_lift second water water_archive archive pair press three_names weights well late wind wind_archive globe again niche flower
+tour before intro descent water mill_lift second garden seed_lift wind wind_archive archive press turn_back globe three_names weights well niche flower
+
+# The broken cup. The dry channel runs under the frieze.
+part spill
+wait 214
+shot stair
+go -8.057 -79.491
+go -8.057 -76.938
+face 48 -8.057 -66.76
+shot pair
+quiet 181
+go -8.057 -71.344 crouch @98=gutter
+go -8.057 -68.411 crouch
+shot underside
+go -8.057 -65.819 crouch @43=channel
+go -8.057 -63.862 crouch
+face 32 -8.057 -56.173 crouch
+shot drop
+jump -8.057 -58.488 @26=ledge
+landed 31
+go -8.057 -55
+go -6.32 -54
+go -6.32 -51
+jump -6.32 -45.71
+go -6.32 -34
+quiet end
 
 part intro
-# The two intact cups tip into the same well.
+# The two overflowing bowls flank a dry service channel.
 wait 214
 shot stair
 go 0 -73
@@ -34,6 +59,8 @@ go -6.32 -54
 go -6.32 -51
 jump -6.32 -45.71
 go -6.32 -34
+
+part descent
 shot palms
 go -6.32 -16
 go 0 0
