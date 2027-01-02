@@ -536,16 +536,17 @@ fn bot_solves_the_court() {
     b.walk(52.6, 13.0);
     b.walk(47.6, 13.0);
     assert!(b.play(&leg(Move::Jump, vec3(43.4, 0.0, 13.0))), "{:.2}", b.p.pos);
-    for (x, z) in [(27.0, 13.0), (18.6, 13.0), (17.0, 17.6), (8.8, 19.6), (8.6, 24.0), (2.0, 24.0), (0.6, 34.0), (0.0, 39.0), (0.0, 49.0), (0.0, 66.0), (0.0, 76.0)] {
+    for (x, z) in [(27.0, 13.0), (18.6, 13.0), (17.0, 17.6), (8.8, 19.6), (8.6, 24.0), (2.0, 24.0), (0.6, 34.0), (0.0, 39.0), (0.0, 49.0), (0.0, 66.0)] {
         b.walk(x, z);
     }
+    next.set(route.iter().position(|l| l.to.distance(vec3(0.0, 0.0, 66.0)) < 0.1).unwrap() + 1);
+    go(&mut b, vec3(0.0, 7.74, 76.4));
     b.step(Vec3::Z, Vec2::ZERO, |i| i.interact = press(true));
     b.wait(120);
     assert!(b.w.state.has(Flag::SeedTaken));
     time(&b, "the seed is hers");
     b.wait(120);
 
-    next.set(route.iter().position(|l| l.to.distance(vec3(0.0, 0.0, 76.4)) < 0.1).unwrap() + 1);
     // The gorge: first the high sluice, then the deep one.
     go(&mut b, vec3(14.0, 6.2, 127.0));
     b.pull_lever(Vec3::X);
@@ -563,6 +564,62 @@ fn bot_solves_the_court() {
     assert!(b.w.state.has(Flag::RelicTaken));
     time(&b, "the seed is planted");
     println!("{} secrets on the way", b.secrets);
+}
+
+/// The deep sluice first, starting with a failed jump. Swim below the
+/// landing, get out behind it and reach the other sluice via the high gate.
+#[test]
+#[ignore = "replays the alternate crossing with the controller"]
+fn bot_court_waterworks() {
+    let mut b = Bot::in_chapter(Chapter::Court);
+    b.p.pos = vec3(29.836, 0.0, 100.247);
+    b.wait(94);
+    assert_eq!(b.p.state, MoveState::Swim);
+    for (x, z) in [(35.747, 100.21), (40.841, 100.21), (40.841, 106.162)] {
+        let goal = vec3(x, 0., z);
+        for _ in 0..380 {
+            let d = flat(goal - b.p.pos);
+            if d.length() < 0.19 { break; }
+            b.step(d.normalize(), Vec2::Y, |i| i.crouch = press(true));
+        }
+        assert!(flat(goal - b.p.pos).length() < 0.3 && b.p.pos.y < -2.7, "hatch at {:.2} {:?}", b.p.pos, b.p.state);
+    }
+    b.wait(140);
+    let play = |b: &mut Bot, how: Move, to: Vec3| {
+        let from = b.p.pos;
+        assert!(b.play(&Leg { how, from, to }), "{how:?} from {from:.2} to {to:.2} failed: {:?} at {:.2}", b.p.state, b.p.pos);
+    };
+    play(&mut b, Move::Vines, vec3(40.843, 3.75, 103.51));
+    b.walk(40.843, 102.29);
+    b.walk(37.069, 102.29);
+    b.walk(37., 105.6);
+    for (x, y) in [(33.2, 6.35), (30., 6.5), (26.8, 6.65), (22.6, 4.2)] {
+        play(&mut b, Move::Pole, vec3(x, y, 105.6));
+    }
+    b.walk(21.6, 105.6);
+    assert!(!b.w.state.has(Flag::DeepFlow));
+    b.pull_lever(-Vec3::X);
+    assert!(b.w.state.has(Flag::DeepFlow) && !b.w.state.has(Flag::HighFlow));
+    b.wait(170);
+    b.walk(21.56, 102.764);
+    play(&mut b, Move::Jump, vec3(21.56, 4.47, 99.379));
+    b.walk(11.612, 99.);
+    b.walk(11.612, 108.942);
+    play(&mut b, Move::Jump, vec3(11.612, 4.86, 112.863));
+    b.walk(11.612, 115.399);
+    b.walk(-7.105, 115.399);
+    b.walk(-7.105, 116.421);
+    play(&mut b, Move::Jump, vec3(-7.105, 5.455, 120.044));
+    b.walk(-7.105, 123.29);
+    play(&mut b, Move::Jump, vec3(-7.105, 6.2, 126.107));
+    b.walk(-6.9, 127.);
+    play(&mut b, Move::Jump, vec3(-3.5, 6.2, 127.));
+    b.walk(-0.8, 127.);
+    play(&mut b, Move::Swing, vec3(5.05, 13.9, 127.));
+    play(&mut b, Move::Swing, vec3(11.3, 6.2, 127.));
+    b.walk(14., 127.);
+    b.pull_lever(Vec3::X);
+    assert!(b.w.state.has(Flag::Flow));
 }
 
 /// The optional garden keeps the two-block puzzle independently of the
@@ -599,7 +656,7 @@ fn bot_solves_the_port_garden() {
 fn every_pit_has_a_way_out() {
     let mut b = Bot::in_chapter(Chapter::Court);
     // From the sand of both pits to an edge: the tile hall, then the clock hall on either side.
-    for (at, edge, z) in [(-30.0, -27.0, 7.0), (-38.0, -27.0, 19.0), (45.4, 44.0, 11.0), (45.4, 46.8, 15.0), (28.6, 23.0, 95.4)] {
+    for (at, edge, z) in [(-30.0, -27.0, 7.0), (-38.0, -27.0, 19.0), (45.4, 44.0, 11.0), (45.4, 46.8, 15.0)] {
         b.p.pos = vec3(at, -2.2, z);
         b.wait(30);
         let (hp, out) = (b.p.hp, f32::signum(edge - at));
@@ -611,6 +668,18 @@ fn every_pit_has_a_way_out() {
         }
         assert!(b.p.pos.y > -0.1 && b.p.hp >= hp);
     }
+
+    // Same fall as before the reservoir was refilled, now with a
+    // swim to the original west bank and a climb instead of a walk.
+    let mut b = Bot::in_chapter(Chapter::Court);
+    b.p.pos = vec3(28.6, -2.2, 95.4);
+    let hp = b.p.hp;
+    b.wait(95);
+    assert_eq!(b.p.state, MoveState::Swim);
+    b.walk(25.473, 94.197);
+    b.walk(23.92, 95.4);
+    let leg = Leg { how: Move::Vines, from: b.p.pos, to: vec3(23.042, 0.0, 95.385) };
+    assert!(b.play(&leg) && b.grounded() && b.p.pos.y > -0.1 && b.p.hp >= hp, "bank: {:?} at {:.2}", b.p.state, b.p.pos);
 
     // The canals: up on every quay, both sides of them.
     let mut b = Bot::in_chapter(Chapter::Harbour);
@@ -645,7 +714,72 @@ fn every_pit_has_a_way_out() {
     }
 }
 
-/// Under every jump, ledge and rope of the climb there is ground, near enough to survive, from which she can walk back to the route.
+/// A deep basin needs a real bed and a way out at the surface. Drop
+/// from the crossing, then use only the same inputs as a player.
+fn swim_back(b: &mut Bot, from: Vec3) -> bool {
+    b.p = Player::new(from, 0.);
+    let hp = b.p.hp;
+    b.wait(152);
+    if b.p.state != MoveState::Swim || b.w.swim_surface(b.p.pos).is_none() {
+        return false;
+    }
+    match b.w.chapter() {
+        Chapter::Court => {
+            b.walk(24., 103.5);
+            b.walk(23.92, 95.4);
+            let leg = Leg { how: Move::Vines, from: b.p.pos, to: vec3(23.042, 0., 95.385) };
+            if !b.play(&leg) { return false; }
+        }
+        Chapter::Canopy => {
+            b.walk(85.3, 82.);
+            b.walk(87.494, 81.59);
+            b.wait(22);
+            let dir = flat(vec3(92.178, 8.24, 81.99) - b.p.pos).normalize();
+            b.step(dir, Vec2::Y, |i| i.jump = press(true));
+            b.until(160, |_| dir, Vec2::Y, |b| b.grounded() && b.p.pos.y > 8.);
+        }
+        Chapter::Pass => {
+            if from.x < -95. {
+                b.walk(-96.654, 94.174);
+            }
+            for x in [-93., -87.495, -85.] {
+                b.walk(x, 89.726);
+            }
+            b.wait(79);
+            b.step(Vec3::X, Vec2::Y, |i| i.jump = press(true));
+            b.until(170, |_| Vec3::X, Vec2::Y, |b| b.grounded() && b.p.pos.y > 24.4);
+        }
+        _ => return false,
+    }
+    b.grounded() && b.p.hp >= hp && b.w.swim_surface(b.p.pos).is_none()
+}
+
+/// The four salvage ladders return to the departure side of a failed
+/// crossing. Check both approaches on foot, including the dismount.
+#[test]
+fn back_up_from_the_salvage_decks() {
+    for (chapter, top, out, bed) in [
+        (Chapter::Lagoon, vec3(-7.316, 2.061, -10.019), -Vec3::X, -3.265),
+        (Chapter::Lagoon, vec3(-25.858, 5.554, -9.258), -Vec3::X, -0.661),
+        (Chapter::Lagoon, vec3(23.387, 9.063, 64.), Vec3::X, 2.944),
+        (Chapter::Pass, vec3(-81.747, 30.073, 111.391), Vec3::Z, 23.635),
+    ] {
+        let mut b = Bot::in_chapter(chapter);
+        for side in [-1., 1.] {
+            // Drop short of the automatic hand catch on the far edge.
+            let from = top + out * 1.38 + out.cross(Vec3::Y) * side * 1.07 + Vec3::Y * 0.4;
+            b.p = Player::new(from, 0.);
+            b.wait(125);
+            assert!(b.grounded() && (b.p.pos.y - bed).abs() < 0.15, "fell from {from:.2} to {:.2} {:?}", b.p.pos, b.p.state);
+            let foot = top + out * 0.83;
+            b.walk(foot.x, foot.z);
+            let climb = Leg { how: Move::Vines, from: b.p.pos, to: top };
+            assert!(b.play(&climb) && (b.p.pos - top).dot(out) < 0. && b.p.hp > 0., "climb at {top:.2} ended {:.2} {:?}", b.p.pos, b.p.state);
+        }
+    }
+}
+
+/// Every missed jump, ledge and rope needs a survivable return by land or water.
 #[test]
 fn nobody_is_stranded_below_the_route() {
     for chapter in Chapter::ALL {
@@ -687,13 +821,21 @@ fn stranded(b: &Bot) {
         false
     };
     let mut faults = vec![];
+    let mut swimmer = None;
     for (k, l) in route.iter().enumerate().filter(|(_, l)| !matches!(l.how, Move::Walk | Move::Drop) && l.to.z < 350.0) {
         for (t, side) in [0.3, 0.7].into_iter().flat_map(|t| [-1.0, 0.0, 1.0].map(|s| (t, s))) {
             let across = flat(l.to - l.from).cross(Vec3::Y).normalize_or_zero();
             let p = l.from.lerp(l.to, t) + across * side * 1.23 + Vec3::Y * 0.4;
             match floor(p, 60.0) {
                 None => faults.push(format!("{k} {:?}: nothing below {p:.1}", l.how)),
-                Some(g) if p.y - g.y > 12.5 => faults.push(format!("{k} {:?}: {:.1} m deep at {p:.1}", l.how, p.y - g.y)),
+                Some(g) if p.y - g.y > 12.5 => {
+                    let wet = b.w.level.pools.iter().any(|pool| {
+                        pool.has(g + Vec3::Y * 0.1) && pool.hi.y < p.y && p.y - pool.hi.y <= 12.5
+                    });
+                    if !wet || !swim_back(swimmer.get_or_insert_with(|| Bot::in_chapter(b.w.chapter())), p) {
+                        faults.push(format!("{k} {:?}: {:.1} m deep, no exit at {p:.1}", l.how, p.y - g.y));
+                    }
+                }
                 Some(g) if !back(g) => faults.push(format!("{k} {:?}: no way back from {g:.1}", l.how)),
                 _ => {}
             }

@@ -22,6 +22,7 @@ Repeat the affected shot for a lighting change. Recheck both directions, recover
 ## What earns the player's time
 
 - Aim for 20–45 minutes of first-time adventure. Keep exploration, observation, experiments and traversal as the main activities. Time the route with solutions known and report it separately from the blind visits in [QA](../../../docs/campaign/qa/README.md). Never pad either run with long lanes, required waiting or repeated trips through solved spaces.
+- Compare direct and all-sun runs at the points where they split and rejoin. Inspect what changes between them. A hidden return above a collapsing floor or a dive through an arch gives a reason to read the room again. A pickup a few steps from the switch rarely does. Capture the collectible while it is still visible and check the return with the normal camera.
 - Walk the route with the objectives hidden. At every junction name what a player can notice, infer, try and see change. Give each return a new view, opened route or consequence. A long, straight run needs a sequence of decisions. If a district is just an identical pad with a switch, redesign its floor plan and approach.
 - Teach a mechanism through a visible physical rule. Vary the rule later. Give every legal wrong action readable feedback and a way to recover. Test a plausible wrong inference, the real solution, a return and a reload. For finite mechanisms, enumerate reachable configurations and prove there is a path to a solution from each. Keep the logic, collision and animation driven by the same state.
 - Give jumps a readable takeoff and landing, a real cost for missing and a tested recovery. Script a miss with normal inputs, land on the lower structure, climb out from its middle, assert the height, then finish the same run. Check the passenger, the landing and the recall after stepping off a moving car. A clear floor under the jump does not prove the mantle has room. Put local fauna or guards where the habitat or patrol makes sense. Test actual exposure with live enemies and the alternative route. Keep the inspection position safe enough to reason.
@@ -50,12 +51,14 @@ Free climbing opens ways nobody planned. That is fine as long as they do not ski
 - Think of props as steps: a broken column on top of a wall is a ladder to the roof.
 - Leave the small shortcuts in. They reward whoever looks around.
 - Bare hillsides (`Level::slopes`) have no edges and cannot be held. Their foot has to be steeper than 50 degrees everywhere, without flat facets, and rise at least 5 m.
-- `reach.rs` has the last word: with a gate shut, nobody gets beyond it.
+- Start the closed-gate search in `reach.rs` on both the approach and any high landing reached by special moves. A search from the entrance can miss a roof that requires a swing to reach. Try standing on projecting medallions, flagpoles and the tops of carved doors before signing off.
 
 ## 3. Falls
 
 - Nothing floats. Every floor stands on something that reaches the ground, and the ground is there to be seen.
 - No precipices and no void under ordinary jumps. A missed jump costs a few metres and some seconds: she lands on a lower floor, in water or on sand, and there is a way back up from there.
+- Put the surveyed takeoff and landing on the collision surfaces, clear of any inset on the visible lip. Prove the entire jump from a run-up with the controller. Keep the recovery on the departure side when there is a lock beyond the gap.
+- Drop at both ends of the arc and to either side. A deep bed still needs a real floor. When the water breaks a fall, prove that Kaia enters swim, gets out with her health intact and can retry. Extending a ladder across a submerged opening can close the route from behind.
 - Deadly places are rare, announced (spikes, a deep shaft in a tomb) and close to a checkpoint.
 - Solid ground up to the horizon. Whoever climbs over a wall must not fall through the world.
 
@@ -81,6 +84,8 @@ Free climbing opens ways nobody planned. That is fine as long as they do not ski
 | Wall that keeps her in | 4 without anything to step on; better 5 or more |
 
 Jumps that need the last pixel of an edge are bugs. So are levers and items that only work from one exact spot.
+
+Treat any load-bearing ornament within reach as a potential route. Try the outer ends of beams, the tails and wings of statues, rope fixings, pipe collars and the top rail of each ladder. Close the cut ends and support exposed corners. Follow every sloping brace toward the underside of its deck. If the gap narrows below standing height, change the brace or make it a deliberate crouch passage with a way out.
 
 ## 5. Structure of the journey
 
@@ -123,8 +128,11 @@ All of them, for the level that changed and for its neighbours. `CHAPTER=court` 
 | `cargo test --release reach_stops -- --ignored` | nobody passes a shut gate or falls out of the world. **A new gate needs its line in `reach.rs`** |
 | `REACH="chapter\|flags\|x,y,z\|box" cargo test --release reach_tool -- --ignored --nocapture` | the way she took to get into a box |
 | `cargo test --release gallery_tracks_every_actual_sun_id` | the relief in the house and each map still agree on the saved pickup indices |
+| `cargo test --release nobody_is_stranded_below_the_route` | Missed jumps reach solid ground with a way back, or a tested swim to dry land. |
+| `cargo test --release back_up_from_the_salvage_decks` | Both sides of a fall reach the ladder and dismount on the departure bank. |
 | `cargo test --release bot_ -- --include-ignored` | the level can be finished and every secret found |
 | `CHAPTER=... cargo test --release gaps` | no holes, no sky behind walls, no faces in the same plane, the camera stays inside |
+| `CHAPTER=... cargo test --release nobody_jumps_out_of_a_room -- --ignored --nocapture` | Checks landings reached by unscripted jumps, including places outside the controller route. Inspect each reported contact with the camera and the collision mesh. |
 | `cargo test --release world::` | checkpoints, rings, vines, grass and animals make sense |
 | `CHAPTER=... cargo test --release budget -- --ignored --nocapture` | what a frame costs |
 | `VIEWS="name:eye>target;..." VIEWS_OUT=dir cargo test --release views -- --ignored` | pictures: look at them, from where the player stands |

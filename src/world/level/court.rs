@@ -17,6 +17,13 @@ use crate::{
 };
 use std::f32::consts::{PI, TAU};
 
+pub(super) mod bloom;
+pub(crate) use bloom::Bloom;
+mod arbor;
+mod clockwork;
+pub(super) mod reliefs;
+pub(super) use clockwork::seconds_left;
+
 /// Half the width of the yard, and its length.
 const W: f32 = 20.0;
 const L: f32 = 44.0;
@@ -108,7 +115,7 @@ pub fn rooms<'a>(room: impl Fn(bool, Vec3, Vec3) -> Room<'a>) -> Vec<Room<'a>> {
         hall(vec3(-52.0, -4.0, 2.0), vec3(-W - 1.0, 11.0, 24.0), [dim, dim]),
         Room { wings: Some(W + 1.0), ..room(false, vec3(-26.0, -2.0, 0.0), vec3(26.0, 20.0, L)) },
         hall(vec3(-15.5, -1.0, L), vec3(15.5, 16.0, ROOTS.1 + 0.6), [day * 0.3, day * 0.3]),
-        hall(vec3(18.3, -4.0, 88.0), vec3(45.0, 14.0, 110.0), [dim, dim]),
+        hall(vec3(18.3, -7.0, 88.0), vec3(45.0, 14.0, 110.0), [dim, dim]),
         room(false, vec3(-17.0, -2.0, ROOTS.1 + 0.6), vec3(19.0, 18.0, 151.0)),
         room(false, vec3(-27.0, -2.0, 151.0), vec3(27.0, 30.0, 214.0)),
     ]
@@ -251,7 +258,7 @@ fn walls(b: &mut Builder) {
     // The east wall is lower where one can walk on it.
     door_wall(b, (W, W + 1.0), (-1.0, TOP - 0.6), (0.0, L));
     b.solid(Mat::Stone, vec3(W, TOP - 0.7, 0.0), vec3(W + 1.0, WALL, 4.9));
-    b.solid(Mat::Stone, vec3(W, TOP - 0.7, 31.1), vec3(W + 1.0, WALL, L));
+    b.solid(Mat::Stone, vec3(W, TOP - 0.7, 31.1), vec3(W + 1.0, 19.375, L));
     side_gate(b, -W - 0.95, Flag::TilesOpen);
     side_gate(b, W + 0.95, Flag::ClockOpen);
     for s in [-1.0f32, 1.0] {
@@ -298,11 +305,23 @@ fn block(b: &mut Builder) {
     b.trigger_after(all, Action::Say("say.court_door"), Some(Flag::TilesOpen));
 }
 
+/// Brass shoes keep the outside corners of worn landing stones square.
+/// The slab underneath is bevelled, including the underside of each lip.
+pub(super) fn landing(b: &mut Builder, lo: Vec3, hi: Vec3) {
+    b.floor(lo, hi);
+    for (x, sx) in [(lo.x, 1.), (hi.x, -1.)] {
+        for (z, sz) in [(lo.z, 1.), (hi.z, -1.)] {
+            let p = vec3(x + sx * 0.095, hi.y - 0.048, z + sz * 0.095);
+            b.show_at(Mat::Trim, Frame3::at(p), vec3(0.107, 0.051, 0.107), vec3(0.84, 0.69, 0.53));
+        }
+    }
+}
+
 /// The way over the walls, from the vines in the south-west to the sun above the eastern hall.
 fn climb(b: &mut Builder) {
     // Stump of a tower with the first lever.
     let face = -16.6;
-    b.floor(vec3(-W, -0.5, 0.0), vec3(face, ROOST, 8.0));
+    landing(b, vec3(-W, -0.5, 0.0), vec3(face, ROOST, 8.0));
     b.vines(vec3(face, ROOST * 0.5, 4.0), Vec3::X, 1.5, ROOST * 0.5 - 0.05, true);
     b.ledge(vec3(face, ROOST, 2.2), vec3(face, ROOST, 5.8), Vec3::X, true);
     let lever = b.usable(UseKind::Lever, vec3(-18.5, ROOST, 1.5), Vec3::Z, true);
@@ -353,7 +372,7 @@ fn climb(b: &mut Builder) {
         b.go(Move::Pole, vec3(x, y, line));
     }
     let (a, c) = (-6.6, -0.4);
-    b.floor(vec3(a, HIGH - 1.0, line - 2.6), vec3(c, HIGH, line + 2.6));
+    landing(b, vec3(a, HIGH - 1.0, line - 2.6), vec3(c, HIGH, line + 2.6));
     for x in [a + 1.0, c - 1.0] {
         b.solid(Mat::Stone, vec3(x - 0.9, -0.5, line - 2.2), vec3(x + 0.9, HIGH - 0.95, line + 2.2));
         b.gold_band(vec3(x - 0.9, 4.4, line - 2.2), vec3(x + 0.9, 4.4, line - 2.2), -Vec3::Z, 0.4);
@@ -395,21 +414,21 @@ fn climb(b: &mut Builder) {
     // Top of the wall. Whoever also looks south finds what somebody hid there.
     let back = W + 5.0;
     b.floor(vec3(W, TOP - 0.6, 5.0), vec3(back, TOP, 31.0));
-    b.solid(Mat::Stone, vec3(back, TOP - 1.0, 4.0), vec3(back + 1.0, 17.8, 32.0));
-    b.solid(Mat::Stone, vec3(W + 0.04, TOP - 0.6, 31.0), vec3(back, 17.8, 32.0));
-    b.solid(Mat::Stone, vec3(W + 0.04, TOP - 0.6, 4.0), vec3(back, 17.8, 5.0));
+    arbor::parapet(b, back);
     b.gold_band(vec3(back, 16.4, 5.1), vec3(back, 16.4, 30.9), -Vec3::X, 0.5);
-    for z in [9.5, 15.0, 20.5] {
+    for z in [9.5, 15.0] {
         b.broken_column(vec3(W + 0.8, TOP, z), 0.8 + (z * 0.7).fract() * 0.6, 0.36, z as i32 + 360);
     }
+    reliefs::wings(b, vec3(back, TOP, 27.4));
     seal(b, vec3(W + 3.0, TOP, 27.4), -Vec3::X, Flag::HighSun, None);
     b.gems(vec3(W + 3.4, TOP, 12.0), vec3(W + 3.4, TOP, 18.0), 3, 0.0);
-    b.item(Pickup::Secret, vec3(W + 2.8, TOP + 0.8, 6.8));
+    arbor::kites(b);
     b.prop("coins", vec3(W + 3.8, TOP, 6.4), 0.5, 0.9);
     b.go(Move::Walk, vec3(W + 1.8, TOP, 27.4));
 
-    // Down again over what is left of a stair.
-    for (z0, z1, y) in [(29.5, 33.4, 9.2), (33.4, 36.6, 6.2), (36.6, 39.8, 3.1)] {
+    // The last step sinks into the court as the seal turns.
+    let tread = arbor::tread(b);
+    for (z0, z1, y) in [(29.5, 33.4, 9.2), (33.4, 36.6, 6.2)] {
         b.floor(vec3(W - 3.0, -0.5, z0), vec3(W, y, z1));
     }
     b.go(Move::Walk, vec3(W + 0.9, TOP, 30.4));
@@ -417,8 +436,8 @@ fn climb(b: &mut Builder) {
     b.go(Move::Walk, vec3(18.5, 9.2, 32.8));
     b.go(Move::Drop, vec3(18.4, 6.2, 34.6));
     b.go(Move::Walk, vec3(18.4, 6.2, 36.0));
-    b.go(Move::Drop, vec3(18.4, 3.1, 37.8));
-    b.go(Move::Walk, vec3(17.6, 3.1, 38.4));
+    b.go(Move::Drop, vec3(18.4, tread, 37.8));
+    b.go(Move::Walk, vec3(17.6, tread, 38.4));
     b.go(Move::Drop, vec3(15.6, 0.0, 38.4));
 }
 
@@ -443,11 +462,15 @@ fn guards(b: &mut Builder) {
 
 /// Sand that has gathered at the bottom of a pit.
 pub fn sand(b: &mut Builder, lo: Vec2, hi: Vec2) {
+    sand_at(b, lo, hi, PIT);
+}
+
+pub(super) fn sand_at(b: &mut Builder, lo: Vec2, hi: Vec2, bed: f32) {
     const N: usize = 14;
     let mut g = Buf { uv_scale: 9.0, ..Default::default() };
     let at = |i: usize, j: usize| {
         let p = lo + (hi - lo) * vec2(i as f32, j as f32) / N as f32;
-        vec3(p.x, PIT + terrain::fbm(vec3(p.x, 7.0, p.y) * 0.3) * 0.16, p.y)
+        vec3(p.x, bed + terrain::fbm(vec3(p.x, 7.0, p.y) * 0.3) * 0.16, p.y)
     };
     for (i, j) in (0..N).flat_map(|i| (0..N).map(move |j| (i, j))) {
         let q = [at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)];
@@ -455,7 +478,7 @@ pub fn sand(b: &mut Builder, lo: Vec2, hi: Vec2) {
     }
     g.verts.iter_mut().for_each(|v| v.color = [214, 178, 128, 255]);
     b.mesh_hull(&g, Surface::Grass);
-    b.buf(Mat::Ground, vec3(lo.x, PIT, lo.y).midpoint(vec3(hi.x, PIT, hi.y))).append(&g, Mat4::IDENTITY);
+    b.buf(Mat::Ground, vec3(lo.x, bed, lo.y).midpoint(vec3(hi.x, bed, hi.y))).append(&g, Mat4::IDENTITY);
 }
 
 /// Hall whose floor breaks under her. The way over it has a bend, a gap and a detour that pays.
@@ -469,7 +492,7 @@ fn tiles(b: &mut Builder) {
     b.solid(stone, vec3(x0 - 1.0, PIT - 0.6, z0 - 1.0), vec3(x0, top + 0.2, z1 + 1.0));
     b.solid(stone, vec3(x0 - 1.0, PIT - 0.6, z0 - 1.0), vec3(x1 + 1.0, top + 0.2, z0));
     b.solid(stone, vec3(x0 - 1.0, PIT - 0.6, z1), vec3(x1 + 1.0, top + 0.2, z1 + 1.0));
-    ceiling(b, vec3(x0 - 1.0, top, z0 - 0.5), vec3(x1 + 1.0, top + 0.8, z1 + 0.5));
+    arbor::vault(b, vec3(x0 - 1.0, top, z0 - 0.5), vec3(x1 + 1.0, top + 0.8, z1 + 0.5));
     sand(b, vec2(x0, z0), vec2(x1, z1));
     for (z, n) in [(z0, Vec3::Z), (z1, -Vec3::Z)] {
         b.gold_band(vec3(x0, 6.6, z), vec3(x1, 6.6, z), n, 0.5);
@@ -490,13 +513,14 @@ fn tiles(b: &mut Builder) {
     }
     b.near(vec3(-24.6, 0.0, DOOR), 2.0, Action::Say("say.court_tiles"));
     // The dead end is not for nothing.
-    b.gems(tile_at(1, 3), tile_at(3, 4), 4, 0.0);
+    b.gems(tile_at(1, 3), tile_at(3, 4), 3, 0.0);
     for (k, row) in TILES {
         tile(b, tile_at(k, row));
     }
     // Something shines apart from the way.
     round_pillar(b, vec3(tile_at(3, 1).x, 0.0, 6.4), 1.5, PIT - 0.3);
-    b.item(Pickup::Secret, vec3(tile_at(3, 1).x, 0.8, 6.2));
+    b.item(Pickup::Gem, vec3(tile_at(3, 1).x, 0.8, 6.2));
+    arbor::archive(b);
     b.light_shaft(vec3(-35.0, top, 5.4), vec3(-34.7, 0.0, 6.4), 1.8);
     b.level.lamps.push(PointLight { pos: vec3(-35.0, 5.0, DOOR), color: AETHER * 1.2, radius: 14.0 });
     seal(b, vec3(-47.4, 0.0, DOOR), Vec3::X, Flag::TilesSun, None);
@@ -578,12 +602,12 @@ fn clock(b: &mut Builder) {
     side_gate(b, wall, Flag::ClockRuns);
     let lever = b.usable(UseKind::Lever, vec3(27.0, 0.0, 19.8), -Vec3::Z, true);
     b.level.levers.push(LeverDef { usable: lever, sets: Flag::ClockRuns, needs: None, runs: Some((CLOCK, Flag::ClockSun)) });
-    dial(b, vec3(27.0, 4.6, z1), 1.9);
+    clockwork::hall(b);
     b.near(vec3(24.4, 0.0, DOOR), 2.0, Action::Say("say.court_clock"));
     b.fire_bowl(vec3(23.4, 0.0, 20.8), 1.2, AETHER);
     b.fire_bowl(vec3(29.6, 0.0, 20.8), 1.2, AETHER);
     // High niche in the dark corner behind her as she comes in.
-    b.floor(vec3(x0, -0.5, z0), vec3(27.6, 2.7, 5.4));
+    landing(b, vec3(x0, -0.5, z0), vec3(27.6, 2.7, 5.4));
     b.ledge(vec3(x0 + 0.4, 2.7, 5.4), vec3(27.4, 2.7, 5.4), Vec3::Z, true);
     b.item(Pickup::Secret, vec3(23.4, 3.5, 4.2));
     b.prop("crate", vec3(26.6, 2.7, 3.9), 0.3, 0.8);
@@ -591,6 +615,7 @@ fn clock(b: &mut Builder) {
     b.prop("box", vec3(28.9, 0.0, 3.8), 0.2, 0.8);
 
     // Guard room.
+    reliefs::watch(b, vec3(x1, 0.0, DOOR), z0, z1);
     let mid = 57.5;
     for (x, z) in [(54.6, 7.6), (54.6, 18.4), (60.4, 7.6), (60.4, 18.4)] {
         b.column(vec3(x, 0.0, z), top + 0.1, 0.5);
@@ -617,23 +642,6 @@ fn clock(b: &mut Builder) {
 }
 
 /// Dial over the lever that starts the clockwork: it says that time counts.
-fn dial(b: &mut Builder, at: Vec3, r: f32) {
-    let f = Frame3 { at, rot: Quat::from_rotation_x(-PI * 0.5) };
-    b.buf(Mat::Gold, at).lathe(f, &[(r, 0.0), (r * 0.97, 0.16), (r * 0.86, 0.16), (r * 0.84, 0.05)], 40, true);
-    b.buf(Mat::Rune, at).lathe(f, &[(r * 0.84, 0.05), (0.0, 0.05)], 40, true);
-    for k in 0..12 {
-        let a = k as f32 / 12.0 * TAU;
-        let d = vec3(a.sin(), a.cos(), 0.0);
-        let f = Frame3 { at: at + d * r * 0.7 - Vec3::Z * 0.08, rot: Quat::from_rotation_z(-a) };
-        b.show_at(Mat::Gold, f, vec3(0.05, if k % 3 == 0 { 0.2 } else { 0.11 }, 0.04), Vec3::ONE);
-    }
-    for (a, len) in [(0.0f32, 0.95), (2.2, 0.62)] {
-        let d = vec3(a.sin(), a.cos(), 0.0);
-        let f = Frame3 { at: at + d * len * 0.5 - Vec3::Z * 0.12, rot: Quat::from_rotation_z(-a) };
-        b.show_at(Mat::Glow, f, vec3(0.045, len * 0.5, 0.03), Vec3::ONE);
-    }
-}
-
 fn spikes(b: &mut Builder, pos: Vec3, half: Vec2, period: f32, phase: f32) {
     let (nx, nz) = ((half.x * 2.0 / 0.72) as i32, (half.y * 2.0 / 0.72) as i32);
     let spot = |i: i32, j: i32| vec3((i as f32 + 0.5) / nx as f32 * 2.0 - 1.0, 0.0, (j as f32 + 0.5) / nz as f32 * 2.0 - 1.0) * vec3(half.x, 1.0, half.y);
@@ -690,7 +698,7 @@ fn roots(b: &mut Builder) {
     let (w, top, (z0, z1)) = (14.0, 14.0, ROOTS);
     let stone = Mat::StoneDeep;
     hall_floor(b, vec3(-w - 0.9, -0.6, z0), vec3(w + 0.9, 0.0, z1));
-    ceiling(b, vec3(-w - 1.0, top, z0), vec3(w + 1.0, top + 0.8, z1));
+    arbor::vault(b, vec3(-w - 1.0, top, z0), vec3(w + 1.0, top + 0.8, z1));
     let open = vec2(4.4, 5.6);
     b.portal_wall((-w - 0.95, w + 0.95), (0.0, top), (z1, super::wadi::START), open);
     stone_gate(b, vec3(0.0, 0.0, z1 + 0.5), open, Some(Flag::SeedTaken), None);
@@ -705,22 +713,27 @@ fn roots(b: &mut Builder) {
             b.mural(vec3(a, 3.6, z), vec3(-s, 0.0, 0.0), vec2(2.0, 2.6), (z as usize / 8) % 4);
         }
         b.brazier(vec3(s * 4.6, 0.0, 48.6), 1.3);
-        b.fire_bowl(vec3(s * 5.0, 0.0, 80.6), 1.3, AETHER);
+        b.fire_bowl(vec3(s * 8.878, 0.0, 80.6), 1.3, AETHER);
     }
+    arbor::build(b);
     // Every root hangs from the ceiling and runs into the floor.
     for k in 0..12u32 {
         let h = |s: i32| terrain::hash(k as i32, 61, s);
         let side = if k % 2 == 0 { 1.0 } else { -1.0 };
         let z = 52.0 + (k / 2) as f32 * 5.4 + h(1) * 2.0;
-        let foot = vec3(side * (8.6 + h(2) * 3.0), -0.3, z);
-        let head = vec3(side * (3.0 + h(3) * 5.0), top + 0.4, z + (h(4) - 0.5) * 5.0);
+        let foot = vec3(side * (11.787 + h(2) * 1.077), -0.3, z);
+        let head = vec3(side * (11.562 + h(3) * 0.817), top + 0.4, z + (h(4) - 0.5) * 5.0);
         let r = 0.42 + h(5) * 0.3;
-        root(b, foot, head, r, k);
+        root(b, foot, head, r, k, 1.0);
     }
-    let heart = vec3(0.0, 0.0, 78.4);
+    let heart = vec3(0.0, arbor::SEAT, 78.4);
     for k in 0..7u32 {
         let a = PI * (0.12 + 0.76 * k as f32 / 6.0);
-        root(b, heart + vec3(a.cos() * 3.4, -0.2, a.sin() * 2.6 + 0.4), vec3(a.cos() * 6.0, top + 0.4, 79.0 + a.sin() * 3.0), 0.34, 40 + k);
+        // The shorter roots twist tightly around the pod. They rise
+        // nearly vertically to keep the ribs of the vault clear.
+        let foot = heart + vec3(a.cos() * 2.52, -0.2, a.sin() * 1.4 + 0.126);
+        let head = vec3(a.cos() * 3.641, top + 0.4, 78.831 + a.sin() * 2.311);
+        root(b, foot, head, 0.34, 40 + k, 0.39);
     }
     let f = Frame3::at(heart);
     b.buf(stone, heart).lathe(f, &[(1.3, 0.0), (1.3, 0.16), (0.7, 0.3), (0.42, 0.9), (0.62, 1.06), (0.5, 1.12), (0.0, 1.08)], 24, false);
@@ -743,16 +756,21 @@ fn roots(b: &mut Builder) {
     ] {
         b.spawn(kind, vec3(x, 0.0, z), back, zone);
     }
-    let zone = Aabb::new(vec3(-w, -1.0, 54.0), vec3(w, 4.0, 76.0));
+    // A player can catch the sling from the entry arch. The watch
+    // and the checkpoint cover both the arena and the cradles above.
+    let zone = Aabb::new(vec3(-w, -1.0, 54.0), vec3(w, top, z1));
     b.level.encounters.push(Encounter { zone, waves: vec![20, 21], seals: Some(Flag::RootsSealed), won: Flag::RootsWon });
-    let hall = Aabb::new(vec3(-w, -1.0, 53.0), vec3(w, 4.0, z1));
+    let hall = Aabb::new(vec3(-w, -1.0, 53.0), vec3(w, top, z1));
     b.checkpoint_after(vec3(0.0, 0.0, 66.0), 0.0, hall, Some(Flag::RootsWon));
     b.trigger_after(hall, Action::Say("say.court_won"), Some(Flag::RootsWon));
-    b.trigger_after(Aabb::new(vec3(-4.0, -1.0, 72.0), vec3(4.0, 3.0, 78.0)), Action::Say("say.court_seed"), Some(Flag::RootsWon));
+    let altar = Aabb::new(heart - vec3(2.72, 0.25, 3.89), heart + vec3(2.67, 2.4, 1.69));
+    b.trigger_after(altar, Action::Say("say.court_seed"), Some(Flag::RootsWon));
     b.item(Pickup::Medkit, vec3(-11.8, 0.6, 50.4));
     b.item(Pickup::Medkit, vec3(11.8, 0.6, 50.4));
     b.go(Move::Walk, vec3(0.0, 0.0, 66.0));
-    for p in [vec3(0.0, 0.0, 76.4), vec3(6.6, 0.0, 77.4), vec3(6.6, 0.0, 82.7), vec3(0.0, 0.0, 82.9), vec3(0.0, 0.0, 88.0)] {
+    arbor::route(b);
+    arbor::down(b);
+    for p in [vec3(0.0, 0.0, 82.9), vec3(0.0, 0.0, 88.0)] {
         b.go(Move::Walk, p);
     }
     b.trigger_after(hall, Action::Say("say.court_exit"), Some(Flag::SeedTaken));
@@ -804,7 +822,7 @@ pub fn creeper(b: &mut Builder, top: Vec3, out: Vec3, r: f32, seed: u32) {
 }
 
 /// Gnarled root from the floor to the ceiling.
-fn root(b: &mut Builder, foot: Vec3, head: Vec3, r: f32, seed: u32) {
+fn root(b: &mut Builder, foot: Vec3, head: Vec3, r: f32, seed: u32, curl: f32) {
     let h = |s: i32| terrain::hash(seed as i32, 62, s) * TAU;
     let line = |lag: f32, wild: f32| -> Vec<Vec3> {
         (0..=14)
@@ -813,7 +831,7 @@ fn root(b: &mut Builder, foot: Vec3, head: Vec3, r: f32, seed: u32) {
                 let bow = (t * PI).sin();
                 // Straight up at first, then over to where it comes from.
                 let base = foot.lerp(head, t * t * (3.0 - 2.0 * t)).with_y(foot.y + (head.y - foot.y) * t);
-                base + vec3((t * 7.0 + h(1) + lag).sin(), 0.0, (t * 6.0 + h(2) + lag).cos()) * wild * bow
+                base + vec3((t * 7.0 + h(1) + lag).sin(), 0.0, (t * 6.0 + h(2) + lag).cos()) * wild * bow * curl
             })
             .collect()
     };

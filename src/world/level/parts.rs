@@ -121,6 +121,11 @@ impl Builder {
             let f = Frame3 { at: p, rot: Quat::from_rotation_y(a) * Quat::from_rotation_x(0.12) };
             self.show_at(mat, f, vec3(r * 0.42, tall, r * 0.42), Vec3::ONE);
         }
+        if self.area == Area::Wadi {
+            // A square capital catches her feet between the broken teeth.
+            let at = base + Vec3::Y * (h - 0.126);
+            self.show_at(mat, Frame3::at(at), vec3(r + 0.047, 0.126, r + 0.047), vec3(1., 0.93, 0.86));
+        }
         self.hull(base - vec3(r, 0.2, r), base + vec3(r, h, r), Surface::Stone);
     }
 

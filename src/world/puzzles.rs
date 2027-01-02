@@ -37,6 +37,7 @@ pub(super) struct State {
     pub castle: super::level::keep::Clock,
     pub scales: super::level::necropolis::Scales,
     pub bells: super::level::harbour::Bells,
+    pub bloom: super::level::court::Bloom,
     pub checkpoint: u32,
     /// Set from the profile on a return trip. A normal restart clears it.
     revisiting_aethra: bool,
@@ -167,6 +168,7 @@ impl World {
 
     pub(super) fn tick(&mut self, dt: f32, ph: &mut Physics, player: Vec3, alive: usize, ev: &mut Vec<Event>) {
         self.state.time += dt;
+        self.state.bloom.tick(dt, ev);
         if self.state.has(Flag::CitySeal) { self.state.well_time = (self.state.well_time + dt).min(6.); }
         let before = self.lasting();
         if let Some(stock) = &self.level.stock {
@@ -344,7 +346,7 @@ impl World {
     fn sync_apparatus(&self, ph: &mut Physics) {
         let s = &self.state;
         for rotor in &self.level.rotors {
-            ph.set_pose(self.cols[rotor.col], rotor.hub, rotor.rotation(s.time, s.has(rotor.drive)));
+            ph.set_pose(self.cols[rotor.col], rotor.hub, rotor.rotation(s.time, s));
         }
         if let Some(city) = &self.level.wards {
             city.collision(&s.city, s.time, &s.flags, |col, p, q| ph.set_pose(self.cols[col], p, q));
@@ -706,7 +708,11 @@ impl World {
                 self.state.flags.insert(Flag::RelicTaken);
                 ev.push(Event::Sfx(Sfx::Relic, u.pos));
                 ev.push(Event::Burst(Burst::Heal, u.pos + Vec3::Y * 1.4, Vec3::Y));
-                ev.push(Event::RelicTaken);
+                if self.level.chapter == crate::chapter::Chapter::Court {
+                    self.state.bloom.plant();
+                } else {
+                    ev.push(Event::RelicTaken);
+                }
             }
             UseKind::Seed => {
                 let before = self.lasting();
@@ -840,6 +846,7 @@ impl World {
         s.kiln.reset(&s.flags);
         if self.level.wards.is_some() { s.city.reset(&s.flags); }
         s.bells.reset(&s.flags, &s.taken);
+        s.bloom = Default::default();
         s.scales.reset(&s.flags);
         for fig in &self.level.figures {
             if let Some((col, p, rot)) = fig.collider(&s.scales, &s.flags, s.time) {

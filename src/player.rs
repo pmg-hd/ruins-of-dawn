@@ -2202,9 +2202,10 @@ impl Player {
             let first = c.ev.len();
             c.w.use_item(id, c.ev);
             self.act = Act::Use { id, kind, done: true };
-            // The world decides what the relic does; this only guarantees that the game can end.
+            // The ship and the flowering tree send their own completion
+            // event at the end of the sequence, including on a skip.
             if kind == UseKind::Relic
-                && c.w.chapter() != crate::chapter::Chapter::Harbour
+                && !matches!(c.w.chapter(), crate::chapter::Chapter::Harbour | crate::chapter::Chapter::Court)
                 && !c.ev[first..].iter().any(|e| matches!(e, Event::RelicTaken))
             {
                 c.ev.push(Event::RelicTaken)

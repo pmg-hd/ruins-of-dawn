@@ -293,8 +293,13 @@ pub(super) fn crossing(b: &mut Builder, p: Vec3, dir: Vec3) {
 // Visible mechanical parts. Their angles follow the same persistent
 // circuit as the clutch. Traversable machinery has its own collider.
 impl Rotor {
-    pub(crate) fn rotation(&self, time: f32, active: bool) -> Quat {
-        Quat::from_axis_angle(self.axis, if active { time * self.speed } else { 0. })
+    pub(in crate::world) fn rotation(&self, time: f32, state: &crate::world::puzzles::State) -> Quat {
+        // The two faces in the Court share the actual lever countdown.
+        // ClockSun latches the gate open, even after the clock runs out.
+        let seconds = if self.drive == Flag::ClockRuns {
+            super::court::seconds_left(state)
+        } else if state.has(self.drive) { time } else { 0. };
+        Quat::from_axis_angle(self.axis, seconds * self.speed)
     }
 }
 pub struct Rotor {
@@ -309,7 +314,7 @@ pub struct Rotor {
 pub(super) fn wheel(b: &mut Builder, hub: Vec3, axis: Vec3, r: f32, drive: Flag, blades: bool) {
     use super::gears;
     let mut m = gears::bake(if blades { gears::FAN } else { gears::MILL }, axis, r);
-    if b.level.chapter == crate::chapter::Chapter::Orrery && !blades {
+    if matches!(b.level.chapter, crate::chapter::Chapter::Orrery | crate::chapter::Chapter::Court) && !blades {
         // The square spindle projects through both cheeks of the mill.
         // Cap its tenon all the way out to the edge of the turning hull.
         let rot = Quat::from_rotation_arc(Vec3::Z, axis);

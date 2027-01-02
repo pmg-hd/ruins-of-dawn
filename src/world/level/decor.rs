@@ -17,7 +17,7 @@ fn curve(table: &[(f32, f32)], t: f32) -> f32 {
 }
 
 /// Flat blade with a ridge, growing from the origin along +Y of `f`, bent backwards by `bend`.
-fn feather(g: &mut Buf, f: Frame3, len: f32, width: f32, bend: f32) {
+fn feather(g: &mut Buf, f: Frame3, len: f32, width: f32, bend: f32, closed: bool) {
     const ROWS: usize = 6;
     let outline = [(0.0, 0.5), (0.25, 0.92), (0.6, 1.0), (0.85, 0.72), (1.0, 0.08)];
     let ring = |k: usize| {
@@ -26,6 +26,13 @@ fn feather(g: &mut Buf, f: Frame3, len: f32, width: f32, bend: f32) {
         let ridge = width * 0.16 * (1.0 - t * 0.7);
         [vec3(-w, y, z), vec3(0.0, y, z + ridge), vec3(w, y, z), vec3(0.0, y, z - ridge)].map(|p| f.p(p))
     };
+    // On the dam the player can perch on the shoulders. Close both
+    // ends of each feather where it meets the ridge or the next row.
+    if closed {
+        for (k, side) in [(0, -1.), (ROWS, 1.)] {
+            g.quad(ring(k), f.rot * Vec3::Y * side, [[0.0; 2]; 4], [0.96; 4]);
+        }
+    }
     for k in 0..ROWS {
         let (a, b) = (ring(k), ring(k + 1));
         for i in 0..4 {
@@ -68,7 +75,7 @@ fn hood(g: &mut Buf, f: Frame3, s: f32) {
     }
 }
 
-fn wing(g: &mut Buf, f: Frame3, side: f32, s: f32) {
+fn wing(g: &mut Buf, f: Frame3, side: f32, s: f32, closed: bool) {
     // Arch of the wing, from the shoulder up and out.
     let arch = |t: f32| vec3(side * (0.22 + 1.15 * t), 3.35 + 1.75 * (t * PI * 0.62).sin(), -0.34 - 0.22 * t);
     let pts: Vec<Vec3> = (0..=10).map(|k| f.p(arch(k as f32 / 10.0) * s)).collect();
@@ -80,7 +87,7 @@ fn wing(g: &mut Buf, f: Frame3, side: f32, s: f32) {
             let len = long * (0.72 + 0.5 * t - 0.35 * t.powi(4));
             let root = arch(t) + Vec3::Z * lift - Vec3::Z * 0.012 * k as f32;
             let rot = f.rot * Quat::from_rotation_z(turn);
-            feather(g, Frame3 { at: f.p(root * s), rot }, len * s, width * s, -0.12 * s);
+            feather(g, Frame3 { at: f.p(root * s), rot }, len * s, width * s, -0.12 * s, closed);
         }
     }
 }
@@ -93,18 +100,28 @@ impl Builder {
         self.show_at(stone, Frame3::yaw(f.p(Vec3::Y * 0.3 * s), yaw), vec3(1.0, 0.3, 1.0) * s, Vec3::ONE);
         self.show_at(stone, Frame3::yaw(f.p(Vec3::Y * 0.65 * s), yaw), vec3(0.88, 0.07, 0.88) * s, Vec3::ONE);
         let tint = if self.area.indoors() { vec3(0.66, 0.77, 0.88) } else { Vec3::ONE };
-        let g = self.buf(Mat::Marble, at);
+        // At the dam she can drop onto the wings from the aqueduct.
+        // Keep the plinth solid and use the carving itself above that.
+        let reachable = self.area == super::build::Area::Wadi;
+        let mut carving = Buf::default();
+        let g = if reachable { &mut carving } else { self.buf(Mat::Marble, at) };
         g.tint = tint;
         robe(g, f, s);
         hood(g, f, s);
         for side in [-1.0f32, 1.0] {
-            wing(g, f, side, s);
+            wing(g, f, side, s, reachable);
             let arm = [vec3(side * 0.4, 3.55, 0.0), vec3(side * 0.56, 3.2, 0.1), vec3(side * 0.5, 2.92, 0.3), vec3(side * 0.07, 3.02, 0.56)];
             g.tube(&arm.map(|v| f.p(v * s)), 0.13 * s, 0.15 * s, 10);
         }
         g.tint = Vec3::ONE;
         self.guardian_regalia(f, s);
-        self.hull(at - vec3(0.95, 0.0, 0.95) * s, at + vec3(0.95, 4.6, 0.95) * s, Surface::Stone);
+        if reachable {
+            self.mesh_hull(&carving, Surface::Stone);
+            self.buf(Mat::Marble, at).append(&carving, Mat4::IDENTITY);
+            self.hull(at - vec3(0.95, 0.0, 0.95) * s, at + vec3(0.95, 0.67, 0.95) * s, Surface::Stone);
+        } else {
+            self.hull(at - vec3(0.95, 0.0, 0.95) * s, at + vec3(0.95, 4.6, 0.95) * s, Surface::Stone);
+        }
     }
 
     /// Golden halo, belt and sword.
@@ -126,7 +143,7 @@ impl Builder {
             g.tube(&ray, 0.035 * s, 0.008 * s, 5);
         }
         let hilt = Frame3 { at: f.p(vec3(0.0, 2.82, 0.62) * s), rot: f.rot * Quat::from_rotation_z(PI) };
-        feather(g, hilt, 2.1 * s, 0.24 * s, 0.0);
+        feather(g, hilt, 2.1 * s, 0.24 * s, 0.0, false);
         g.tube(&[-0.4, -0.2, 0.2, 0.4].map(|x: f32| f.p(vec3(x, 2.82 + x.abs() * 0.16, 0.62) * s)), 0.045 * s, 0.045 * s, 6);
         g.tube(&[2.82, 3.14].map(|y| f.p(vec3(0.0, y, 0.62) * s)), 0.04 * s, 0.04 * s, 6);
         self.buf(Mat::Glow, f.at).lathe(
