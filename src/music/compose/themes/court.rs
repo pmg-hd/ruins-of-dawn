@@ -45,7 +45,7 @@ fn explore() -> Piece {
     let drops = s.layer(parts::calm(Layer::new("drops", -8.0).rest().rate(Low).pan(0.35).hall(0.7)).fade(Peril, 0.7, 0.3));
     let reed = s.layer(still(Layer::new("reed", 0.0).rate(Low).cell(4).pan(-0.1).hall(0.5)).pass(0, 2).melody());
     let glass = s.layer(still(Layer::new("glass", -1.0).rate(Low).cell(4).pan(0.15).hall(0.65)).pass(1, 2).melody());
-    let under = s.layer(still(Layer::new("under", -5.0).rate(Low).cell(4).pan(-0.2).hall(0.5)).pass(1, 2));
+    let under = s.layer(still(Layer::new("under", -5.0).rate(Low).cell(4).pan(-0.2).hall(0.5)).fade(Motion, 0.20, 0.50).pass(1, 2));
     let far = s.layer(still(Layer::new("far", -2.0).rate(Low).cell(4).pan(0.2).hall(0.7)).melody());
     let strings = s.layer(still(Layer::new("strings", -7.0).rate(Low).cell(4).wide(0.6).hall(0.5)).fade(Motion, 0.25, 0.55));
     let clock = s.layer(still(Layer::new("clock", -6.0).pan(0.25).hall(0.25)).fade(Motion, 0.12, 0.45));
@@ -83,6 +83,7 @@ fn explore() -> Piece {
     s.section("mirror", MIRROR_OVER);
     s.on(bed).pad(Glass, 0.34, 2, "G3").arp(Pad, 0.40, "F2", 5.0, "0");
     s.on(reed).line(Chalumeau, 0.58, 0, MIRROR);
+    s.on(glass).octave(1).line(Glass, 0.56, 0, MIRROR);
     s.on(under).line(Chalumeau, 0.46, 0, "Ab3:3 F#3:2 | G3:3 Eb3:2 | Bb3:3 Ab3:2 | G3:3 D3:2 | Eb3:3 G3:2 | F3:3 Ab3:2 | G3:2 F3:3 | Eb3:5");
     s.on(strings).line(Strings, 0.44, 0, "D3+C4:5 | Eb3+Bb3:5 | E3+D4:5 | Eb3+Bb3:5 | Eb3+C4:5 | F3+C4:5 | F3+B3:5 | Eb3+C4:5");
     s.on(drops).line(Flageolet, 0.38, 1, "r:3.5 G5:1.5 | r:5 | r:3.5 G5:1.5 | r:5 | r:5 | r:5 | r:2 G5:1 C6:2");
@@ -147,7 +148,9 @@ fn temple() -> Piece {
     let still = |l: Layer| parts::calm(l).fade(Peril, 0.8, 0.4);
     let bed = s.layer(parts::calm(Layer::new("bed", -7.0).rest().rate(Low).cell(2).wide(0.6).hall(0.7)).fade(Peril, 1.5, 0.2));
     let glass = s.layer(still(Layer::new("glass", 0.0).rate(Low).cell(4).pan(0.15).hall(0.75)).melody());
-    let reed = s.layer(still(Layer::new("reed", -3.0).rate(Low).cell(4).pan(-0.25).hall(0.6)).pass(0, 2));
+    let ask = s.layer(still(Layer::new("ask", 0.0).rate(Low).cell(4).pan(0.15).hall(0.75)).pass(0, 2).melody());
+    let deep = s.layer(still(Layer::new("deep", -0.5).rate(Low).cell(4).pan(-0.1).hall(0.65)).pass(1, 2).melody());
+    let reed = s.layer(still(Layer::new("reed", -3.0).rate(Low).cell(4).pan(-0.25).hall(0.6)).fade(Motion, 0.20, 0.50).pass(0, 2));
     let drops = s.layer(parts::calm(Layer::new("drops", -8.0).rate(Low).cell(2).pan(0.4).hall(0.85)).fade(Peril, 0.8, 0.4));
     let harp = s.layer(still(Layer::new("harp", -7.0).rate(Low).pan(-0.35).hall(0.55)).fade(Motion, 0.12, 0.45));
     let pulse = s.layer(parts::calm(Layer::new("pulse", -6.0).rate(Low).pan(0.1).hall(0.35)).fade(Motion, 0.30, 0.65));
@@ -162,7 +165,8 @@ fn temple() -> Piece {
 
     s.section("hall", ASK_OVER);
     s.on(bed).pad(Pad, 0.38, 3, "G3").arp(Strings, 0.34, "F2", 5.0, "0");
-    s.on(glass).octave(1).line(Glass, 0.60, 0, ASK);
+    s.on(ask).octave(1).line(Glass, 0.60, 0, ASK);
+    s.on(deep).line(Chalumeau, 0.56, 0, ASK);
     // What goes up in the glass comes down here.
     s.on(reed).line(Chalumeau, 0.46, 0, "r:5 | C4:1 Bb3:.5 Ab3:.5 G3:3 | r:5 | D4:1 C4:.5 Ab3:.5 F3:3 | r:5 | Eb4:1 C4:.5 Ab3:.5 G3:3 | r:5 | F4:1 D4:.5 C4:.5 G3:3");
     s.on(drops).line(Flageolet, 0.36, 3, "r:3.5 C6:1.5 | r:5 | r:5 | r:5 | r:2.5 C6:1 G5:1.5");
@@ -197,7 +201,7 @@ fn temple() -> Piece {
 
     s.section("rest", "Cm9 | % | C7b5 | G7sus4");
     s.on(bed).hairpin(1.0, 0.85).pad(Pad, 0.44, 3, "G3").line(BowedMetal, 0.44, 0, "C3+G3:10");
-    s.on(reed).line(Chalumeau, 0.44, 0, "r:5 | r:5 | C4:1 D4:.5 E4:.5 F#4:3 | r:5");
+    s.on(deep).line(Chalumeau, 0.44, 0, "r:5 | r:5 | C4:1 D4:.5 E4:.5 F#4:3 | r:5");
     s.on(drops).line(Flageolet, 0.40, 0, "r:2.5 Eb6:2.5 | r:5 | r:5 | r:2.5 D6:2.5");
     s.on(pulse).arp(Bass, 0.42, "C2", 1.0, "0 _ . . .");
 
