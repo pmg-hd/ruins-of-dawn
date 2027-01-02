@@ -5,6 +5,8 @@ use super::*;
 pub(super) struct Target {
     image: wgpu::TextureView,
     msaa: Option<wgpu::TextureView>,
+    /// Nobody reads them: the pipelines of the scene draw into two targets when the world has contours.
+    lines: Option<wgpu::TextureView>,
     depth: wgpu::TextureView,
     uniform: Stream,
     write: wgpu::BindGroup,
@@ -25,6 +27,7 @@ impl Target {
         Self {
             depth: tex("silver depth", samples, pipelines::DEPTH_FORMAT),
             msaa: (samples > 1).then(|| tex("silver msaa", samples, r.pipelines.hdr_format)),
+            lines: r.screen.as_ref().unwrap().targets.lines.as_ref().map(|_| tex("silver lines", samples, ink::FORMAT)),
             write: r.globals_group(gpu, &uniform, shadows, &r.clouds, &r.store.white.view),
             read: r.globals_group(gpu, &r.per_frame.globals, shadows, &r.clouds, &image),
             image,
@@ -133,7 +136,12 @@ impl Renderer {
                         wgpu::StoreOp::Store
                     },
                 },
-            })],
+            }), t.lines.as_ref().map(|view| wgpu::RenderPassColorAttachment {
+                view,
+                resolve_target: None,
+                depth_slice: None,
+                ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT), store: wgpu::StoreOp::Discard },
+            })][..1 + t.lines.is_some() as usize],
             depth_stencil_attachment: Some(clear_depth(&t.depth, 0., wgpu::StoreOp::Discard)),
             ..Default::default()
         });

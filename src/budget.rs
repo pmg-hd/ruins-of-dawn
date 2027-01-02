@@ -1,5 +1,5 @@
 //! What a frame costs at the lowest quality, for phones with little power.
-use crate::{audio::Audio, game::Game, gpu::Gpu, input::TouchView, render::{Quality, Renderer}, types::*, ui::Screen};
+use crate::{audio::Audio, game::Game, gpu::Gpu, input::TouchView, render::{Ink, Quality, Renderer}, types::*, ui::Screen};
 use std::time::Instant;
 
 /// Prints for every checkpoint: milliseconds of a step, of building the frame and of recording it, then draw calls and triangles per pass.
@@ -10,8 +10,10 @@ fn cost_of_every_checkpoint() {
     let size = (1612, 720);
     let gpu = Gpu::new(None, size).expect("a software renderer will do");
     let view = gpu.offscreen().create_view(&Default::default());
-    let mut r = Renderer::new(&gpu, if std::env::var("LOW").is_ok() { Quality::Low } else { Quality::Lowest });
+    let mut r = Renderer::new(&gpu, if std::env::var("HIGH").is_ok() { Quality::High } else if std::env::var("LOW").is_ok() { Quality::Low } else { Quality::Lowest });
     r.measure = true;
+    // `INK=1` adds the contours of the world, which small phones have to ask for; `INK=0` takes them away.
+    r.tuning.ink = std::env::var("INK").ok().map(|v| if v == "0" { Ink::Off } else { Ink::Full });
     // Lets the resolution follow the load, which here is far too high for any.
     r.adaptive = std::env::var("ADAPT").is_ok();
     let t = Instant::now();

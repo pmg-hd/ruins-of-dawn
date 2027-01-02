@@ -64,7 +64,7 @@ fn half_extent(points: impl Iterator<Item = Vec3>) -> Vec3 {
 
 pub struct Mesh {
     pub verts: wgpu::Buffer,
-    /// Smoothed normals (snorm8x4) for the outline hull.
+    /// Smoothed normals (snorm8x4) for the outline hull, or else what `chamfers` found.
     pub smooth: wgpu::Buffer,
     pub indices: wgpu::Buffer,
     pub levels: Vec<Level>,
@@ -188,7 +188,7 @@ impl Store {
         let mats = || parts.iter().map(|p| &self.materials[p.mat.0 as usize]);
         let mut indices = wound(&m.indices, |i| m.verts.get(i).map(|v| (v.pos.into(), v.normal.into())));
         let outlined = mats().any(|x| x.outline);
-        let smooth = if outlined { smooth_normals(&m.verts) } else { vec![[0i8; 4]; m.verts.len()] };
+        let smooth = if outlined { smooth_normals(&m.verts) } else { chamfers(&m.verts, &m.indices) };
         let bounds = Sphere::of(m.verts.iter().map(|v| Vec3::from(v.pos)));
         let corner = |v: &Vertex| {
             let ([x, y, z], [r, g, b, _]) = (v.normal, v.color.map(|c| c as f32 / 255.0));
@@ -453,6 +453,24 @@ fn add_direction(normals: &mut Vec<Vec3>, v: &Vertex) {
 }
 
 /// Averages the normals of coincident vertices so that hard edges do not split the outline hull.
+/// Marks in w where the faces of a block meet over a narrow chamfer whose normals run from one face to the other. The contours of the
+/// world draw the edge in its middle. Columns and ropes turn in every strip and have no flat neighbours, so they are not meant.
+pub fn chamfers(verts: &[Vertex], indices: &[u32]) -> Vec<[i8; 4]> {
+    let normal = |i: u32| verts.get(i as usize).map_or(Vec3::ZERO, |v| v.normal.into());
+    let mut seen = vec![0u8; verts.len()];
+    for t in indices.chunks_exact(3) {
+        let [a, b, c] = [normal(t[0]), normal(t[1]), normal(t[2])];
+        let least = a.dot(b).min(b.dot(c)).min(c.dot(a));
+        let mark = if least > 0.999 { 1 } else if least < 0.55 { 2 } else { continue };
+        for i in t {
+            if let Some(s) = seen.get_mut(*i as usize) {
+                *s |= mark;
+            }
+        }
+    }
+    seen.into_iter().map(|s| [0, 0, 0, if s == 3 { 127 } else { 0 }]).collect()
+}
+
 fn smooth_normals(verts: &[Vertex]) -> Vec<[i8; 4]> {
     let mut sums: HashMap<[i32; 3], Vec<Vec3>> = HashMap::new();
     for v in verts {
@@ -496,6 +514,23 @@ mod tests {
         let facing = |n: Vec3| wound(&[0, 1, 2], |i| p.get(i).map(|p| (*p, n)));
         assert_eq!((facing(Vec3::Z), facing(-Vec3::Z)), (vec![0, 1, 2], vec![0, 2, 1]));
         assert_eq!(wound(&[0, 1, 9], |i| p.get(i).map(|p| (*p, Vec3::Z))), [0, 0, 0]);
+    }
+
+    #[test]
+    fn only_the_chamfers_of_blocks_are_marked() {
+        let v = |x: f32, y: f32, n: Vec3| Vertex { pos: [x, y, 0.0], normal: n.to_array(), ..Default::default() };
+        // A face, the strip that leads round the corner and the next face. The strip shares its corners with both.
+        let strip = |ahead: Vec3| {
+            let verts: Vec<Vertex> = [(0.0, Vec3::Z), (1.0, Vec3::Z), (1.1, ahead), (2.1, ahead)].iter().flat_map(|(x, n)| [v(*x, 0.0, *n), v(*x, 1.0, *n)]).collect();
+            let indices: Vec<u32> = (0..3u32).flat_map(|k| [0, 2, 1, 1, 2, 3].map(|i| i + 2 * k)).collect();
+            chamfers(&verts, &indices).iter().map(|c| c[3]).collect::<Vec<_>>()
+        };
+        assert_eq!(strip(Vec3::X), [0, 0, 127, 127, 127, 127, 0, 0]);
+        assert_eq!(strip(vec3(0.4, 0.0, 1.0).normalize()), [0; 8], "a slight bend");
+        // A column of eight sides: every strip turns.
+        let ring: Vec<Vertex> = (0..=8).flat_map(|k| { let a = k as f32 * 0.785; [0.0, 1.0].map(|y| v(a, y, vec3(a.cos(), 0.0, a.sin()))) }).collect();
+        let sides: Vec<u32> = (0..8u32).flat_map(|k| [0, 2, 1, 1, 2, 3].map(|i| i + 2 * k)).collect();
+        assert!(chamfers(&ring, &sides).iter().all(|c| c[3] == 0));
     }
 
     #[test]

@@ -2,12 +2,13 @@
 //!
 //!     VIEWS="name:eye>target;name:eye>target>where_kaia_stands;..." VIEWS_OUT=dir cargo test views -- --ignored
 //!
-//! Every place is `x,y,z`.
+//! Every place is `x,y,z`. `name:cp3` stands at checkpoint 3 with the camera of the game instead. `VIEWS_BIG=1` renders at 1080p and
+//! `VIEWS_INK=off,full` every picture once for each strength of the contours.
 use crate::{
     audio::Audio,
     game::Game,
     gpu::Gpu,
-    render::{Quality, Renderer},
+    render::{Ink, Quality, Renderer},
     types::*,
     ui::Screen,
 };
@@ -37,14 +38,22 @@ fn views() {
     let list = std::env::var("VIEWS").expect("VIEWS");
     let out = std::path::PathBuf::from(std::env::var("VIEWS_OUT").expect("VIEWS_OUT"));
     let postcard = std::env::var_os("POSTCARD").is_some();
-    let size = if postcard { (480, 270) } else { (960, 540) };
+    let size = if postcard { (480, 270) } else if std::env::var_os("VIEWS_BIG").is_some() { (1920, 1080) } else { (960, 540) };
     let gpu = Gpu::new(None, size).expect("a GPU");
     let quality = match std::env::var("VIEWS_QUALITY").as_deref() {
         Ok("lowest") => Quality::Lowest,
+        Ok("low") => Quality::Low,
+        Ok("medium") => Quality::Medium,
         Ok("ultra") => Quality::Ultra,
         _ => Quality::High,
     };
     let mut r = Renderer::new(&gpu, quality);
+    let inks: Vec<(String, Ink)> = std::env::var("VIEWS_INK").map_or(vec![], |v| {
+        let strength = |v: &str| match v { "off" => Ink::Off, "soft" => Ink::Soft, _ => Ink::Full };
+        v.split(',').map(|v| (format!(".{v}"), strength(v))).collect()
+    });
+    // `VIEWS_MSAA=off` smooths edges afterwards.
+    r.tuning.antialiasing = std::env::var("VIEWS_MSAA").ok().map(|v| v != "off");
     let mut g = Game::new(&gpu, &mut r, crate::chapter::tested());
     let mut audio = Audio::new(None);
     let tex = gpu.offscreen();
@@ -62,40 +71,53 @@ fn views() {
     }
     for shot in list.split(';').filter(|s| !s.trim().is_empty()) {
         let (name, rest) = shot.split_once(':').expect("name:eye>target");
-        let p: Vec<_> = rest.split('>').map(point).collect();
-        let (eye, target) = (p[0], p[1]);
+        let point_at = rest.trim().strip_prefix("cp").map(|c| c.parse().expect("a checkpoint"));
+        let p: Vec<_> = if point_at.is_some() { vec![] } else { rest.split('>').map(point).collect() };
         let stand = p.get(2).copied();
-        for _ in 0..90 {
-            g.player.respawn(stand.unwrap_or(eye), dir_yaw(target - eye));
-            g.player.lamp = std::env::var_os("VIEWS_LAMP").is_some();
-            g.update(crate::game::STEP + 1e-6, &Input::default(), &mut audio);
+        if let Some(c) = point_at {
+            g.warp(c);
         }
+        let mut wait = |g: &mut Game, steps: u32| {
+            for _ in 0..steps {
+                if point_at.is_none() {
+                    g.player.respawn(stand.unwrap_or(p[0]), dir_yaw(p[1] - p[0]));
+                }
+                g.player.lamp = std::env::var_os("VIEWS_LAMP").is_some();
+                g.update(crate::game::STEP + 1e-6, &Input::default(), &mut audio);
+            }
+        };
+        wait(&mut g, 90);
         // `VIEWS_FILM` lists the steps at which more pictures of the same view are taken, `VIEWS_SMASH` what a shot hits before the first.
         let film: Vec<u32> = std::env::var("VIEWS_FILM").map(|s| s.split(',').map(|n| n.trim().parse().expect("a step")).collect()).unwrap_or(vec![0]);
         if let Ok(at) = std::env::var("VIEWS_SMASH") {
-            smash(&mut g, eye, point(&at));
+            let eye = g.cam.cam.eye;
+            smash(&mut g, p.first().copied().unwrap_or(eye), point(&at));
         }
         let mut step = 0;
         for stop in film.iter().copied() {
-            for _ in step..stop {
-                g.player.respawn(stand.unwrap_or(eye), dir_yaw(target - eye));
-                g.update(crate::game::STEP + 1e-6, &Input::default(), &mut audio);
-            }
+            wait(&mut g, stop - step);
             step = stop;
-            let name = if film.len() > 1 { format!("{}_{stop:04}", name.trim()) } else { name.to_string() };
-            g.cam.cam.eye = eye;
-            g.cam.cam.target = target;
+            let name = if film.len() > 1 { format!("{}_{stop:04}", name.trim()) } else { name.trim().to_string() };
+            if point_at.is_none() {
+                g.cam.cam.eye = p[0];
+                g.cam.cam.target = p[1];
+            }
             let mut f = g.frame(size, &crate::input::TouchView::default(), Device::KeyboardMouse);
-            if stand.is_none() {
+            if point_at.is_none() && stand.is_none() {
                 f.skinned.clear();
             }
             f.ui = UiFrame::default();
-            r.render(&gpu, &view, &f);
-            if postcard {
-                let pixels = image::RgbaImage::from_raw(size.0, size.1, gpu.pixels(&tex).unwrap()).unwrap();
-                image::DynamicImage::ImageRgba8(pixels).into_rgb8().save(out.join(format!("{}.jpg",name.trim()))).unwrap();
-            } else {
-                gpu.save_png(&tex, &out.join(format!("{}.png", name.trim()))).expect("a writable folder");
+            let plain = [(String::new(), Ink::of(quality))];
+            for (suffix, ink) in if inks.is_empty() { &plain[..] } else { &inks } {
+                r.tuning.ink = Some(*ink);
+                r.render(&gpu, &view, &f);
+                let file = format!("{name}{suffix}");
+                if postcard {
+                    let pixels = image::RgbaImage::from_raw(size.0, size.1, gpu.pixels(&tex).unwrap()).unwrap();
+                    image::DynamicImage::ImageRgba8(pixels).into_rgb8().save(out.join(format!("{file}.jpg"))).unwrap();
+                } else {
+                    gpu.save_png(&tex, &out.join(format!("{file}.png"))).expect("a writable folder");
+                }
             }
             println!("{name}: {} draws, {} lights, {} particles", f.draws.len(), f.lights.len(), f.particles.len());
         }

@@ -1,6 +1,6 @@
 //! Anime renderer: sun shadows, cel shading, outlines, painted sky, water, grass, particles, bloom and UI.
 //!
-//! The sky panorama is painted on the first frame and whenever the sun moves. One frame is: shadow maps -> scene (opaque, outlines, sky, back-to-front transparents) -> light shafts -> bloom ->
+//! The sky panorama is painted on the first frame and whenever the sun moves. One frame is: shadow maps -> scene (opaque, outlines, sky, contours of the world, back-to-front transparents) -> light shafts -> bloom ->
 //! composite -> UI. Colours in every public type are sRGB, see `uniforms`.
 //!
 //! Conventions for content authors:
@@ -11,6 +11,7 @@
 mod demo;
 mod balance;
 mod detail;
+mod ink;
 pub mod light;
 mod mirror;
 mod movers;
@@ -24,6 +25,7 @@ mod tiers;
 mod uniforms;
 mod view;
 
+pub use ink::Ink;
 use std::time::Instant;
 use crate::{gpu::Gpu, types::*};
 use bytemuck::Pod;
@@ -57,6 +59,8 @@ pub struct Tuning {
     pub water: Option<Quality>,
     /// Light shafts.
     pub shafts: Option<bool>,
+    /// Drawn contours of the world.
+    pub ink: Option<Ink>,
 }
 
 /// What each quality level changes.
@@ -72,6 +76,7 @@ struct Settings {
     bloom_levels: u32,
     shafts: bool,
     occlusion: bool,
+    ink: Ink,
     /// Cheaper shaders, see `SIMPLE` in common.wgsl, and the last steps before the picture is enlarged to the screen.
     simple: bool,
     /// Detail that only desktop cards are asked for, see `RICH` in common.wgsl.
@@ -112,6 +117,7 @@ impl Settings {
             s.grass_range = Self::preset(q).grass_range;
         }
         s.shafts = t.shafts.unwrap_or(s.shafts);
+        s.ink = t.ink.unwrap_or(s.ink);
         s.samples = t.antialiasing.map_or(s.samples, |on| if on { 4 } else { 1 });
         s.shadow_size = s.shadow_size.min(max_texture);
         if !msaa {
@@ -232,6 +238,8 @@ struct Screen {
     targets: Targets,
     globals_group: wgpu::BindGroup,
     water_group: Option<wgpu::BindGroup>,
+    /// What the contours are drawn from on desktops.
+    ink_group: Option<wgpu::BindGroup>,
     backdrop_group: wgpu::BindGroup,
     /// Reads the scene and writes the first bloom level.
     scene_group: wgpu::BindGroup,
@@ -423,11 +431,12 @@ impl Renderer {
         }
         let plain = settings.water < Quality::High && settings.simple && settings.samples == 1 && !settings.shafts && !settings.occlusion;
         let hdr = self.compact.filter(|_| plain).unwrap_or(self.hdr);
-        if self.pipelines.configure(&settings, hdr, gpu.format) {
+        let way = ink::way(gpu, &settings);
+        if self.pipelines.configure(&settings, hdr, way, gpu.format) {
             self.warmed = (0, 0);
         }
         self.pipelines.ensure_fixed(gpu);
-        self.resize(gpu, settings);
+        self.resize(gpu, settings, way);
         let Some(size) = self.screen.as_ref().map(|s| s.targets.size) else { return };
 
         let mut cascades = view::cascades(f, settings.shadow_size);
@@ -449,7 +458,8 @@ impl Renderer {
             self.load = self.count(&scene);
         }
         let outside = view::outside(&f.env, f.camera.eye);
-        self.upload(gpu, f, &scene, &globals, &outside, settings.samples == 1);
+        let lines = ink::uniform(&settings, way, size, &f.camera);
+        self.upload(gpu, f, &scene, &globals, &outside, settings.samples == 1, lines);
 
         let timed = (self.measure || self.adaptive && settings.simple) && self.stopwatch.as_mut().is_some_and(|s| s.start());
         let mut enc = gpu.device.create_command_encoder(&Default::default());
@@ -499,13 +509,13 @@ impl Renderer {
         ]
     }
 
-    fn resize(&mut self, gpu: &Gpu, settings: Settings) {
+    fn resize(&mut self, gpu: &Gpu, settings: Settings, way: ink::Way) {
         if self.screen.as_ref().is_some_and(|s| s.targets.matches(gpu, &settings)) {
             return;
         }
         self.far_shadows = None;
-        let targets = Targets::new(gpu, settings, self.pipelines.hdr_format);
-        let post = |a: &wgpu::TextureView, b: &wgpu::TextureView, c: &wgpu::TextureView, d: &wgpu::TextureView| {
+        let targets = Targets::new(gpu, settings, way, self.pipelines.hdr_format);
+        let post_with = |a: &wgpu::TextureView, b: &wgpu::TextureView, c: &wgpu::TextureView, d: &wgpu::TextureView, lines: &wgpu::TextureView| {
             use wgpu::BindingResource as R;
             gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("post"),
@@ -517,11 +527,14 @@ impl Renderer {
                     wgpu::BindGroupEntry { binding: 3, resource: R::TextureView(c) },
                     wgpu::BindGroupEntry { binding: 4, resource: R::Sampler(&self.linear) },
                     wgpu::BindGroupEntry { binding: 5, resource: R::TextureView(d) },
+                    wgpu::BindGroupEntry { binding: 6, resource: R::TextureView(lines) },
                 ],
             })
         };
         // Unused inputs.
         let none = &self.store.white.view;
+        let post = |a: &wgpu::TextureView, b: &wgpu::TextureView, c: &wgpu::TextureView, d: &wgpu::TextureView| post_with(a, b, c, d, none);
+        let late_lines = targets.plain_lines.as_ref().or(targets.lines.as_ref().filter(|_| way == ink::Way::Late)).unwrap_or(none);
         let screen = Screen {
             mirror: None,
             globals_group: self.globals_group(gpu, &self.per_frame.globals, &targets.shadows, &self.clouds, none),
@@ -532,7 +545,8 @@ impl Renderer {
             shafts_group: post(&targets.shafts, none, none, none),
             occlusion_group: post(&targets.occlusion, none, none, none),
             finished_group: targets.finished.as_ref().map(|t| post(t, none, none, none)),
-            composite_group: post(&targets.hdr, targets.bloom.first().unwrap_or(none), &targets.smooth_shafts, &targets.soft_occlusion),
+            composite_group: post_with(&targets.hdr, targets.bloom.first().unwrap_or(none), &targets.smooth_shafts, &targets.soft_occlusion, late_lines),
+            ink_group: ink::group(gpu, &self.pipelines, &self.per_frame.post.buffer, &targets),
             targets,
         };
         self.screen = Some(screen);
@@ -607,7 +621,8 @@ impl Renderer {
         self.pipelines.ensure_meshes(gpu, keys);
     }
 
-    fn upload(&mut self, gpu: &Gpu, f: &Frame, scene: &Scene, globals: &Globals, outside: &Environment, smooth_edges: bool) {
+    #[allow(clippy::too_many_arguments)]
+    fn upload(&mut self, gpu: &Gpu, f: &Frame, scene: &Scene, globals: &Globals, outside: &Environment, smooth_edges: bool, [ink, lens]: [[f32; 4]; 2]) {
         for item in &scene.skinned {
             self.store.skinned[item.mesh].blend_morphs(gpu, item.slot, &f.skinned[item.source].morphs);
         }
@@ -631,6 +646,8 @@ impl Renderer {
                 player: globals.player,
                 fx: [f.hurt, f.slowmo, f.fade, 1.0],
                 flags: [encode, 1.0, f.env.indoor, if smooth_edges { 1.0 } else { 0.0 }],
+                ink,
+                lens,
             }],
         );
     }
@@ -672,24 +689,37 @@ impl Renderer {
             let mat = self.store.meshes[batch.mesh].parts()[*part].mat;
             self.store.materials[mat.0 as usize].shading == Shading::Water
         }));
+        // Contours go between the opaque scene and what blends over it.
+        let inked = t.way == ink::Way::Early;
+        let parts = inked || snapshot.is_some();
+        // What they read is the resolved picture, and the water needs it with the lines on it.
+        let first = if inked { resolve_target } else { resolve_target.map(|v| snapshot.unwrap_or(v)) };
         let store = if resolve_target.is_some() { wgpu::StoreOp::Discard } else { wgpu::StoreOp::Store };
+        let keep = |parts: bool| if parts { wgpu::StoreOp::Store } else { wgpu::StoreOp::Discard };
+        // The target of the contours: kept for the next pass, or else resolved for the last step of the picture.
+        let lines = |load, more: bool| {
+            let resolve_target = t.plain_lines.as_ref().filter(|_| !more);
+            let store = keep(more || resolve_target.is_none() && !inked);
+            t.lines.as_ref().map(|view| wgpu::RenderPassColorAttachment { view, depth_slice: None, resolve_target, ops: wgpu::Operations { load, store } })
+        };
+        let targets = 1 + t.lines.is_some() as usize;
         let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("scene"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view,
                 depth_slice: None,
-                resolve_target: resolve_target.map(|v| snapshot.unwrap_or(v)),
+                resolve_target: first,
                 ops: wgpu::Operations {
                     load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                    store: if snapshot.is_some() { wgpu::StoreOp::Store } else { store },
+                    store: if parts { wgpu::StoreOp::Store } else { store },
                 },
-            })],
+            }), lines(wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT), parts)][..targets],
             depth_stencil_attachment: Some(clear_depth(
                 &t.depth,
                 0.0,
-                if snapshot.is_some() { wgpu::StoreOp::Store } else { wgpu::StoreOp::Discard },
+                keep(parts),
             )),
-            timestamp_writes: self.stamps(timed && snapshot.is_none(), None, Some(stopwatch::SCENE)),
+            timestamp_writes: self.stamps(timed && !parts, None, Some(stopwatch::SCENE)),
             ..Default::default()
         });
         let opaque_group = screen.mirror.as_ref().filter(|_| reflected).map_or(&screen.globals_group, |m| &m.read);
@@ -703,10 +733,19 @@ impl Renderer {
             pass.set_pipeline(p);
             pass.draw(0..3, 0..1);
         }
-        if let Some(opaque) = snapshot {
+        if parts {
             drop(pass);
-            if resolve_target.is_none() {
-                enc.copy_texture_to_texture(t.hdr.texture().as_image_copy(), opaque.texture().as_image_copy(), t.hdr.texture().size());
+            let copy = |enc: &mut wgpu::CommandEncoder| {
+                if let Some(opaque) = t.opaque.as_ref().filter(|_| resolve_target.is_none()) {
+                    enc.copy_texture_to_texture(t.hdr.texture().as_image_copy(), opaque.texture().as_image_copy(), t.hdr.texture().size());
+                }
+            };
+            if inked {
+                copy(enc);
+                self.ink_pass(enc, screen, snapshot);
+            }
+            if snapshot.is_some() {
+                copy(enc);
             }
             pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("transparent over water"),
@@ -715,7 +754,7 @@ impl Renderer {
                     resolve_target,
                     depth_slice: None,
                     ops: wgpu::Operations { load: wgpu::LoadOp::Load, store },
-                })],
+                }), lines(wgpu::LoadOp::Load, false)][..targets],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: &t.depth,
                     depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Discard }),
@@ -724,7 +763,7 @@ impl Renderer {
                 timestamp_writes: self.stamps(timed, None, Some(stopwatch::SCENE)),
                 ..Default::default()
             });
-            pass.set_bind_group(0, screen.water_group.as_ref().unwrap(), &[]);
+            pass.set_bind_group(0, screen.water_group.as_ref().filter(|_| snapshot.is_some()).unwrap_or(&screen.globals_group), &[]);
         } else {
             pass.set_bind_group(0, &screen.globals_group, &[]);
         }
@@ -1001,6 +1040,43 @@ fn water_can_change_without_reloading_the_chapter() {
             let snapshot = water == High && r.hdr == wgpu::TextureFormat::Rgba16Float;
             assert_eq!(s.targets.opaque.is_some(), snapshot);
             assert_eq!(s.water_group.is_some(), snapshot);
+        }
+    }
+}
+
+#[test]
+#[ignore = "switch the contours of the world on a live offscreen device"]
+fn contours_can_change_without_reloading_the_chapter() {
+    use crate::{chapter::Chapter, game::Game, input::TouchView};
+    let gpu = Gpu::new(None, (640, 360)).expect("offscreen GPU");
+    let mut r = Renderer::new(&gpu, Quality::Lowest);
+    let mut game = Game::new(&gpu, &mut r, Chapter::Harbour);
+    game.ui.screen = crate::ui::Screen::Play;
+    game.warp(3);
+    // Until the level has faded in.
+    let mut audio = crate::audio::Audio::new(None);
+    for _ in 0..90 {
+        game.update(crate::game::STEP + 1e-6, &Default::default(), &mut audio);
+    }
+    let tex = gpu.offscreen();
+    let view = tex.create_view(&Default::default());
+    let mut f = game.frame(gpu.size, &TouchView::default(), Device::KeyboardMouse);
+    f.ui = Default::default();
+    for preset in [Quality::Lowest, Quality::High] {
+        r.quality = preset;
+        for (smooth, water) in [(true, Quality::High), (false, Quality::High), (false, Quality::Low)] {
+            (r.tuning.antialiasing, r.tuning.water) = (Some(smooth), Some(water));
+            let mut pictures = vec![];
+            for ink in [Ink::Off, Ink::Soft, Ink::Full, Ink::Off] {
+                r.tuning.ink = Some(ink);
+                r.render(&gpu, &view, &f);
+                let t = &r.screen.as_ref().unwrap().targets;
+                assert_eq!(t.lines.is_some(), ink != Ink::Off);
+                pictures.push(gpu.pixels(&tex).expect("a picture").iter().map(|b| *b as u64).sum::<u64>());
+            }
+            let [off, soft, full, again] = pictures[..] else { unreachable!() };
+            assert!(full < soft && soft < off, "{preset:?}: {pictures:?}");
+            assert!(off.abs_diff(again) < (off - soft) / 4, "{preset:?}: {pictures:?}");
         }
     }
 }

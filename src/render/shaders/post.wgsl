@@ -5,6 +5,8 @@ struct Post {
     player: vec4f,
     fx: vec4f,     // hurt, slowmo, fade, bloom
     flags: vec4f,  // manual sRGB, shafts, indoor, edge smoothing
+    ink: vec4f,    // contours: strength of silhouettes and of inner edges, width, 1 = drawn here
+    lens: vec4f,
 }
 @group(0) @binding(0) var<uniform> post: Post;
 @group(0) @binding(1) var a_tex: texture_2d<f32>;
@@ -12,6 +14,7 @@ struct Post {
 @group(0) @binding(3) var c_tex: texture_2d<f32>;
 @group(0) @binding(4) var smp: sampler;
 @group(0) @binding(5) var d_tex: texture_2d<f32>;
+@group(0) @binding(6) var line_tex: texture_2d<f32>;
 
 struct Out {
     @builtin(position) clip: vec4f,
@@ -115,6 +118,48 @@ fn contact_shadow(uv: vec2f, c: vec3f) -> vec3f {
     return c * mix(vec3f(0.18, 0.20, 0.36), vec3f(1.0), left);
 }
 
+// Contours of the world for phones, from five pixels of the second target of the scene, see `ink.rs`. The distance in it is a logarithm
+// with a step of 3%, so only a clear gap makes a silhouette.
+fn late_ink(at: vec2f, c: vec3f) -> vec3f {
+    let size = vec2i(textureDimensions(line_tex));
+    let p = vec2i(at * vec2f(size));
+    let o = textureLoad(line_tex, p, 0);
+    var outer = 0.0;
+    var inner = 0.0;
+    var near = o.a;
+    for (var i = 0; i < 2; i++) {
+        let step = vec2i(1 - i, i);
+        let a = textureLoad(line_tex, clamp(p + step, vec2i(0), size - 1), 0);
+        let b = textureLoad(line_tex, clamp(p - step, vec2i(0), size - 1), 0);
+        // Both neighbours weigh in: on a plane that runs away from the eye they cancel out.
+        let gap = (2.0 * o.a - a.a - b.a) * 12.0;
+        let front = select(a, b, b.a < a.a);
+        let kind = front.b;
+        near = min(near, min(a.a, b.a));
+        // Leaves only stand out against what is far behind them.
+        let solid = smoothstep(0.55, 0.65, kind);
+        var rim = smoothstep(0.02, 0.2, kind) * mix(0.55, 1.0, solid) * smoothstep(mix(0.45, 0.10, solid), mix(0.9, 0.24, solid), gap);
+        // Like `step_up` in `ink.wgsl`.
+        if rim > 0.0 && o.b > 0.55 && distance(front.rg, o.rg) < 0.15 {
+            let sight = normalize(vec3f((at * 2.0 - 1.0) * vec2f(1.0, -1.0) * post.lens.zw, -1.0));
+            let past = exp2(o.a * 12.0) * 0.25 - exp2(front.a * 12.0) * 0.25;
+            rim *= smoothstep(0.08, 0.18, past * abs(dot(sight, seen_normal(o))));
+        }
+        outer = max(outer, rim);
+        let turn = min(distance(seen_normal(a), seen_normal(b)), 2.0);
+        inner = max(inner, smoothstep(0.55, 1.05, turn) * smoothstep(0.8, 0.95, min(o.b, min(a.b, b.b))) * (1.0 - smoothstep(0.10, 0.24, abs(gap))));
+    }
+    let dist = exp2(near * 12.0) * 0.25;
+    let k = max(outer * post.ink.x * smoothstep(170.0, 50.0, dist), inner * post.ink.y * smoothstep(38.0, 14.0, dist));
+    // One pixel of the small picture is wide already.
+    return c * mix(vec3f(1.0), vec3f(0.30, 0.25, 0.34), k * min(0.45 + 0.55 * post.ink.z, 1.0));
+}
+
+fn seen_normal(t: vec4f) -> vec3f {
+    let n = t.rg * 2.0 - 1.0;
+    return vec3f(n, sqrt(max(1.0 - dot(n, n), 0.0)));
+}
+
 // The finished picture on a screen with more pixels.
 @fragment fn fs_enlarge(in: Out) -> @location(0) vec4f { return vec4f(tap(in.uv), 1.0); }
 
@@ -122,6 +167,7 @@ fn contact_shadow(uv: vec2f, c: vec3f) -> vec3f {
     var c = tap(in.uv);
     if post.flags.w > 0.5 { c = antialiased(in.uv); }
     c = contact_shadow(in.uv, max(c, vec3f(0.0)));
+    if post.ink.w > 0.5 { c = late_ink(in.uv, c); }
     c += textureSampleLevel(b_tex, smp, in.uv, 0.0).rgb * 0.35 * post.fx.w;
     c += textureSampleLevel(c_tex, smp, in.uv, 0.0).rgb * post.flags.y;
     c = tone_map(c);

@@ -1,5 +1,5 @@
 //! Bind group layouts, shader modules and the pipeline cache.
-use super::uniforms::{Globals, Instance, ParticleU, PostU, SkinU, UiU};
+use super::{ink::{self, Way}, uniforms::{Globals, Instance, ParticleU, PostU, SkinU, UiU}};
 use crate::{gpu::Gpu, types::*};
 use std::{collections::{HashMap, HashSet}, sync::atomic::{AtomicUsize, Ordering::Relaxed}};
 use wgpu::{BindingType, ShaderStages, vertex_attr_array};
@@ -14,6 +14,11 @@ macro_rules! shader {
 
 /// Like `create_shader_module`, but a mistake in the WGSL panics with its line and message.
 fn shader_module(device: &wgpu::Device, label: &str, source: &str) -> wgpu::ShaderModule {
+    // Tests can try other shaders without a build: `SHADERS=src/render/shaders`.
+    #[cfg(test)]
+    let fresh = std::env::var("SHADERS").ok().map(|dir| label.split_whitespace().map(|f| std::fs::read_to_string(format!("{dir}/{f}.wgsl")).expect("a shader")).collect::<String>());
+    #[cfg(test)]
+    let source = fresh.as_deref().unwrap_or(source);
     let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
     let source = wgpu::ShaderSource::Wgsl(source.into());
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some(label), source });
@@ -80,8 +85,8 @@ pub enum PostPass {
     Enlarge,
 }
 
-/// Samples, shadow taps, the bits of `lush`, simple, rich, format of the scene.
-type SceneKey = (u32, u32, u32, bool, bool, wgpu::TextureFormat);
+/// Samples, shadow taps, the bits of `lush`, simple, rich, format of the scene, way of the contours.
+type SceneKey = (u32, u32, u32, bool, bool, wgpu::TextureFormat, Way);
 
 /// The pipelines that depend on the antialiasing and on the shadows.
 #[derive(Default)]
@@ -89,6 +94,7 @@ struct ScenePipelines {
     meshes: HashMap<MeshKey, wgpu::RenderPipeline>,
     sky: Option<wgpu::RenderPipeline>,
     particles: Option<wgpu::RenderPipeline>,
+    ink: Option<wgpu::RenderPipeline>,
 }
 
 pub struct Pipelines {
@@ -107,12 +113,15 @@ pub struct Pipelines {
     post_layout: wgpu::PipelineLayout,
     shafts_layout: wgpu::PipelineLayout,
     ui_layout: wgpu::PipelineLayout,
+    /// Inputs of the contours and their pipeline layout, for pictures with one sample and with several.
+    ink: [(wgpu::BindGroupLayout, wgpu::PipelineLayout); 2],
     pub hdr_format: wgpu::TextureFormat,
     samples: u32,
     shadow_taps: u32,
     lush: f32,
     simple: bool,
     rich: bool,
+    way: Way,
     scene: ScenePipelines,
     /// Those of the settings used before: going back to them is immediate.
     unused: HashMap<SceneKey, ScenePipelines>,
@@ -190,12 +199,26 @@ impl Layouts {
                     entry(3, FRAG, texture(COLOR)),
                     entry(4, FRAG, LINEAR),
                     entry(5, FRAG, texture(COLOR)),
+                    entry(6, FRAG, texture(COLOR)),
                 ],
             ),
             ui: make("ui", &[entry(0, BOTH, uniform::<UiU>(false))]),
             ui_texture: make("ui texture", &[entry(0, FRAG, texture(COLOR)), entry(1, FRAG, LINEAR)]),
         }
     }
+}
+
+fn ink_inputs(device: &wgpu::Device, multisampled: bool) -> wgpu::BindGroupLayout {
+    let read = |sample_type, multisampled| BindingType::Texture { sample_type, view_dimension: wgpu::TextureViewDimension::D2, multisampled };
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("ink"),
+        entries: &[
+            entry(0, ShaderStages::FRAGMENT, uniform::<PostU>(false)),
+            entry(1, ShaderStages::FRAGMENT, read(RAW, false)),
+            entry(2, ShaderStages::FRAGMENT, read(RAW, multisampled)),
+            entry(3, ShaderStages::FRAGMENT, read(wgpu::TextureSampleType::Depth, multisampled)),
+        ],
+    })
 }
 
 /// Depth is reversed in the scene passes, see `view::view_proj`.
@@ -223,12 +246,13 @@ struct Desc<'a> {
     cull: Option<wgpu::Face>,
     depth: Option<wgpu::DepthStencilState>,
     samples: u32,
-    target: Option<wgpu::ColorTargetState>,
+    targets: [Option<wgpu::ColorTargetState>; 2],
 }
 
 fn build(device: &wgpu::Device, d: Desc) -> wgpu::RenderPipeline {
     let compilation_options = wgpu::PipelineCompilationOptions { constants: d.constants, ..Default::default() };
-    let targets = [d.target];
+    // Trailing holes do not count.
+    let targets = &d.targets[..d.targets.iter().rposition(Option::is_some).map_or(0, |i| i + 1)];
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some(d.label),
         layout: Some(d.layout),
@@ -245,7 +269,7 @@ fn build(device: &wgpu::Device, d: Desc) -> wgpu::RenderPipeline {
             module: d.module,
             entry_point: Some(f),
             compilation_options,
-            targets: if targets[0].is_some() { &targets } else { &[] },
+            targets,
         }),
         multiview_mask: None,
         cache: None,
@@ -302,12 +326,18 @@ impl Pipelines {
             post_layout: layout("post", &[Some(post)]),
             shafts_layout: layout("shafts", &[Some(globals), Some(post)]),
             ui_layout: layout("ui", &[Some(ui), Some(ui_texture)]),
+            ink: [false, true].map(|many| {
+                let inputs = ink_inputs(d, many);
+                let layout = layout("ink", &[Some(globals), Some(&inputs)]);
+                (inputs, layout)
+            }),
             hdr_format,
             samples: 1,
             shadow_taps: 9,
             lush: 1.0,
             simple: false,
             rich: false,
+            way: Way::None,
             scene: ScenePipelines::default(),
             unused: HashMap::new(),
             post: HashMap::new(),
@@ -317,15 +347,15 @@ impl Pipelines {
     }
 
     /// Puts away the pipelines that no longer match; `ensure_*` builds what is missing. Returns true if the mesh ones changed.
-    pub fn configure(&mut self, s: &super::Settings, hdr_format: wgpu::TextureFormat, target_format: wgpu::TextureFormat) -> bool {
-        let old = (self.samples, self.shadow_taps, self.lush.to_bits(), self.simple, self.rich, self.hdr_format);
-        let new = (s.samples, s.shadow_taps, s.lush.to_bits(), s.simple, s.rich, hdr_format);
+    pub fn configure(&mut self, s: &super::Settings, hdr_format: wgpu::TextureFormat, way: Way, target_format: wgpu::TextureFormat) -> bool {
+        let old = (self.samples, self.shadow_taps, self.lush.to_bits(), self.simple, self.rich, self.hdr_format, self.way);
+        let new = (s.samples, s.shadow_taps, s.lush.to_bits(), s.simple, s.rich, hdr_format, way);
         let stale = old != new;
         if stale {
             let next = self.unused.remove(&new).unwrap_or_default();
             let last = std::mem::replace(&mut self.scene, next);
             self.unused.insert(old, last);
-            (self.samples, self.shadow_taps, self.lush, self.simple, self.rich) = (s.samples, s.shadow_taps, s.lush, s.simple, s.rich);
+            (self.samples, self.shadow_taps, self.lush, self.simple, self.rich, self.way) = (s.samples, s.shadow_taps, s.lush, s.simple, s.rich, way);
         }
         if hdr_format != self.hdr_format {
             self.hdr_format = hdr_format;
@@ -346,6 +376,9 @@ impl Pipelines {
         if self.scene.particles.is_none() {
             self.scene.particles = Some(self.build_particles(gpu));
         }
+        if self.scene.ink.is_none() && self.way == Way::Early {
+            self.scene.ink = Some(self.build_ink(gpu));
+        }
         if self.ui.is_none() {
             self.ui = Some(self.build_ui(gpu));
         }
@@ -365,6 +398,8 @@ impl Pipelines {
     pub fn mesh(&self, key: &MeshKey) -> Option<&wgpu::RenderPipeline> { self.scene.meshes.get(key) }
     pub fn sky(&self) -> Option<&wgpu::RenderPipeline> { self.scene.sky.as_ref() }
     pub fn particles(&self) -> Option<&wgpu::RenderPipeline> { self.scene.particles.as_ref() }
+    pub fn ink(&self) -> Option<&wgpu::RenderPipeline> { self.scene.ink.as_ref() }
+    pub fn ink_layout(&self, many: bool) -> &wgpu::BindGroupLayout { &self.ink[many as usize].0 }
     pub fn ui(&self) -> Option<&wgpu::RenderPipeline> { self.ui.as_ref() }
     pub fn post(&self, pass: PostPass) -> Option<&wgpu::RenderPipeline> { self.post.get(&pass) }
 
@@ -372,6 +407,19 @@ impl Pipelines {
         // Alpha stores the view distance of opaque pixels: blended surfaces keep it.
         let write_mask = if blend.is_some() { wgpu::ColorWrites::COLOR } else { wgpu::ColorWrites::ALL };
         Some(wgpu::ColorTargetState { format: self.hdr_format, blend, write_mask })
+    }
+
+    /// The picture and, where the world has contours, what they are made from. `fills`: surfaces that stand for themselves.
+    fn scene_targets(&self, blend: Option<wgpu::BlendState>, fills: bool) -> [Option<wgpu::ColorTargetState>; 2] {
+        // What blends over the scene takes away the lines behind it, as far as it hides them. On desktops they are already drawn by then.
+        let hides = wgpu::BlendComponent { src_factor: wgpu::BlendFactor::Zero, dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha, operation: wgpu::BlendOperation::Add };
+        let (blend_lines, write_mask) = match (fills, self.way) {
+            (true, _) if blend.is_none() => (None, wgpu::ColorWrites::ALL),
+            (true, Way::Late) => (Some(wgpu::BlendState { color: hides, alpha: hides }), wgpu::ColorWrites::BLUE),
+            _ => (None, wgpu::ColorWrites::empty()),
+        };
+        let lines = wgpu::ColorTargetState { format: ink::FORMAT, blend: blend_lines, write_mask };
+        [self.hdr_target(blend), (self.way != Way::None).then_some(lines)]
     }
 
     fn build_mesh(&self, gpu: &Gpu, k: MeshKey) -> wgpu::RenderPipeline {
@@ -399,9 +447,10 @@ impl Pipelines {
             (false, _) => "vs_static",
             (true, _) => "vs_skinned",
         };
+        let lined = self.way != Way::None;
         let fs = match k.pass {
-            Pass::Opaque | Pass::Blend | Pass::Veiled => Some("fs_main"),
-            Pass::Outline => Some("fs_outline"),
+            Pass::Opaque | Pass::Blend | Pass::Veiled => Some(if lined { "fs_main_lined" } else { "fs_main" }),
+            Pass::Outline => Some(if lined { "fs_outline_lined" } else { "fs_outline" }),
             Pass::Shadow => k.cutout.then_some("fs_shadow_cutout"),
         };
         let layout = match (k.skinned, shadow) {
@@ -434,6 +483,7 @@ impl Pipelines {
             ("LUSH", self.lush as f64),
             ("SIMPLE", self.simple as u8 as f64),
             ("PAINTED", painted as u8 as f64),
+            ("LATE_INK", (self.way == Way::Late) as u8 as f64),
             ("RICH", self.rich as u8 as f64),
         ];
         let desc = Desc {
@@ -447,7 +497,7 @@ impl Pipelines {
             cull,
             depth: depth(!blended, if shadow { wgpu::CompareFunction::LessEqual } else { NEARER }, bias),
             samples: if shadow { 1 } else { self.samples },
-            target: if shadow { None } else { self.hdr_target(blended.then_some(PREMULTIPLIED)) },
+            targets: if shadow { [None, None] } else { self.scene_targets(blended.then_some(PREMULTIPLIED), true) },
         };
         build(&gpu.device, desc)
     }
@@ -466,7 +516,7 @@ impl Pipelines {
                 cull: None,
                 depth: depth(false, NEARER, Default::default()),
                 samples: self.samples,
-                target: self.hdr_target(None),
+                targets: self.scene_targets(None, false),
             },
         )
     }
@@ -491,7 +541,7 @@ impl Pipelines {
                 cull: None,
                 depth: depth(false, NEARER, Default::default()),
                 samples: self.samples,
-                target: self.hdr_target(Some(PREMULTIPLIED)),
+                targets: self.scene_targets(Some(PREMULTIPLIED), false),
             },
         )
     }
@@ -522,7 +572,34 @@ impl Pipelines {
                 cull: None,
                 depth: None,
                 samples: 1,
-                target: Some(wgpu::ColorTargetState { format, blend, write_mask: wgpu::ColorWrites::ALL }),
+                targets: [Some(wgpu::ColorTargetState { format, blend, write_mask: wgpu::ColorWrites::ALL }), None],
+            },
+        )
+    }
+
+    /// Contours over the opaque scene, see `ink.rs`.
+    fn build_ink(&self, gpu: &Gpu) -> wgpu::RenderPipeline {
+        let many = self.samples > 1;
+        let module = match many {
+            true => shader!(&gpu.device, "common", "ink", "ink_many"),
+            false => shader!(&gpu.device, "common", "ink", "ink_one"),
+        };
+        // Medium is for the graphics of a processor: half of the samples will do there.
+        let looks = if !many { 1 } else if self.shadow_taps < 9 { 2 } else { 4 };
+        build(
+            &gpu.device,
+            Desc {
+                label: "ink",
+                layout: &self.ink[many as usize].1,
+                module: &module,
+                vs: "vs_fullscreen",
+                fs: Some("fs_ink"),
+                constants: &[("LOOKS", looks as f64)],
+                buffers: &[],
+                cull: None,
+                depth: None,
+                samples: self.samples,
+                targets: [self.hdr_target(Some(PREMULTIPLIED)), None],
             },
         )
     }
@@ -542,7 +619,7 @@ impl Pipelines {
                 cull: None,
                 depth: None,
                 samples: 1,
-                target: Some(format.into()),
+                targets: [Some(format.into()), None],
             },
         )
     }
@@ -567,11 +644,14 @@ impl Pipelines {
                 cull: None,
                 depth: None,
                 samples: 1,
-                target: Some(wgpu::ColorTargetState {
-                    format: self.target_format,
-                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
-                    write_mask: wgpu::ColorWrites::ALL,
-                }),
+                targets: [
+                    Some(wgpu::ColorTargetState {
+                        format: self.target_format,
+                        blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                        write_mask: wgpu::ColorWrites::ALL,
+                    }),
+                    None,
+                ],
             },
         )
     }

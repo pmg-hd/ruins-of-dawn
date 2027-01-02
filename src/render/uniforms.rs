@@ -143,6 +143,9 @@ pub struct PostU {
     pub fx: [f32; 4],
     /// x = 1 when the target needs manual sRGB encoding, y = shaft strength, z = indoor, w = 1 for edge smoothing.
     pub flags: [f32; 4],
+    /// Contours of the world, see `ink::uniform`.
+    pub ink: [f32; 4],
+    pub lens: [f32; 4],
 }
 
 #[repr(C)]

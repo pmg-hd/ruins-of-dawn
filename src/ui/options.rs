@@ -9,7 +9,7 @@ use super::{
 };
 use crate::{
     i18n::{Lang, t, tf},
-    render::Quality,
+    render::{Ink, Quality},
     types::*,
 };
 
@@ -22,7 +22,7 @@ impl Ui {
         let s = &self.settings;
         out.extend(match item {
             Fullscreen | VSync | FrameLimit | Quality | Scale | Shadows | Antialiasing
-            | Occlusion | Grass | Water | Shafts => Some(UiAction::Video(s.video)),
+            | Occlusion | Grass | Water | Shafts | Ink => Some(UiAction::Video(s.video)),
             Language => Some(UiAction::Language(s.lang)),
             Music | Effects | Voice => Some(self.volume()),
             Sensitivity => Some(UiAction::Sensitivity(s.sensitivity)),
@@ -103,6 +103,7 @@ impl Ui {
             Item::Grass => v.set_grass(next(&QUALITIES, v.grass(), step)),
             Item::Water => v.set_water(next(&QUALITIES, v.water(), step)),
             Item::Shafts => v.toggle_shafts(),
+            Item::Ink => v.set_ink(next(&[Ink::Off, Ink::Soft, Ink::Full], v.ink(), step)),
             Item::InvertY => s.invert_y = !s.invert_y,
             Item::DualSense => s.dualsense = !s.dualsense,
             Item::Sprint => s.sprint = next(&[SprintMode::Hold, SprintMode::Toggle, SprintMode::Off], s.sprint, step),
@@ -273,6 +274,11 @@ impl Ui {
             },
             Item::Water => quality(v.water()),
             Item::Shafts => switch(v.shafts()),
+            Item::Ink => match v.ink() {
+                Ink::Off => "ui.off",
+                Ink::Soft => "ui.ink.soft",
+                Ink::Full => "ui.ink.full",
+            },
             Item::InvertY => switch(s.invert_y),
             Item::DualSense => switch(s.dualsense),
             Item::Sprint => match s.sprint {

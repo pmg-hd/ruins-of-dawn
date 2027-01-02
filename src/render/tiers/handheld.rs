@@ -1,5 +1,5 @@
 //! Phones and tablets: every pixel has to be cheap, and the picture may get smaller to keep the pace.
-use super::super::{Quality, Settings};
+use super::super::{Ink, Quality, Settings};
 
 pub(super) fn preset(q: Quality) -> Settings {
     let low = Settings {
@@ -12,6 +12,7 @@ pub(super) fn preset(q: Quality) -> Settings {
         bloom_levels: 3,
         shafts: false,
         occlusion: false,
+        ink: Ink::of(q),
         simple: true,
         rich: false,
         drops: 320,

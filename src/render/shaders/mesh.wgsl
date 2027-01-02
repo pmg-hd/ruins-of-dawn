@@ -64,7 +64,7 @@ struct VsOut {
     @location(1) @interpolate(perspective, centroid) normal: vec3f,
     @location(2) uv: vec2f,
     @location(3) @interpolate(perspective, centroid) color: vec4f,   // tint; a = opacity, for hair how open it lies
-    @location(4) fx: vec4f,      // flash, dissolve, phase, 1 = skinned
+    @location(4) fx: vec4f,      // flash, dissolve, phase, 1 = characters; scenery: 1 = corner of a chamfered block
     @location(5) extra: vec4f,   // characters: position from the centre of the head, wetness. Others: movable, crown of leaves, unused, wind.
     @location(6) @interpolate(flat) face_sun: vec3f,
     @location(7) @interpolate(perspective, centroid) around: vec4f,  // foliage: light of the room, and what is left of the lamps
@@ -195,7 +195,7 @@ fn static_vertex(v: StaticIn) -> VsOut {
     o.normal = instance_normal(v, v.normal);
     o.uv = v.uv;
     o.color = vec4f(srgb(v.color.rgb) * v.tint.rgb, v.tint.a);
-    o.fx = vec4f(v.fx.xyz, 0.0);
+    o.fx = vec4f(v.fx.xyz, v.smooth_normal.w);
     o.extra = vec4f(v.fx.w, 0.0, 0.0, v.color.a);
     o.face_sun = vec3f(0.0);
     // The local coordinates keep the glaze on each rotating ring and
@@ -1137,7 +1137,69 @@ fn rained(c: vec3f, p: vec3f, n: vec3f, v: vec3f, open: f32) -> vec3f {
     return out;
 }
 
-@fragment fn fs_main(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
+@fragment fn fs_main(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4f { return paint(in, front); }
+
+// The same where the world has contours: what those are made from goes to a second target, see `ink.rs`.
+struct Lined {
+    @location(0) color: vec4f,
+    @location(1) line: vec4f,
+}
+@fragment fn fs_main_lined(in: VsOut, @builtin(front_facing) front: bool) -> Lined {
+    var o: Lined;
+    o.color = paint(in, front);
+    o.line = line_data(in, front, o.color.a);
+    return o;
+}
+@fragment fn fs_outline_lined(in: VsOut) -> Lined {
+    var o: Lined;
+    o.color = contour(in);
+    o.line = line_data(in, true, o.color.a);
+    return o;
+}
+
+// With `LATE_INK` the target also holds the distance, for a picture whose own alpha does not.
+override LATE_INK: bool = false;
+
+// Kinds of lines. None for whoever has a hull of their own, for grass and for what dissolves; a faint border for leaves, and for glowing
+// things only their silhouette.
+const LINE_LEAVES = 0.35;
+const LINE_GLOW = 0.7;
+// Everything else from here to 1, by how much of the pixel is the edge of a chamfered block.
+const LINE_SOLID = 0.86;
+// A chamfer of a few pixels: `ink.wgsl` looks for its middle, sample by sample.
+const LINE_CHAMFER = 0.78;
+fn line_data(in: VsOut, front: bool, a: f32) -> vec4f {
+    if BLENDED { return vec4f(0.0, 0.0, 0.0, a); }
+    var kind = 1.0;
+    if SKINNED || mat.outline.w > 0.0 || SHADING == MAGMA || (SHADING == FOLIAGE && !CUTOUT) { kind = 0.0; }
+    else if SHADING == FOLIAGE { kind = LINE_LEAVES; }
+    else if SHADING == UNLIT { kind = LINE_GLOW; }
+    if FADES && in.fx.y > 0.0 { kind = 0.0; }
+    var n = normalize(in.normal);
+    if !front && dot(n, g.eye.xyz - in.world) < 0.0 { n = -n; }
+    if !LATE_INK {
+        if kind == 1.0 { kind = chamfer(in); }
+        return vec4f(n * 0.5 + 0.5, kind);
+    }
+    // As seen by the camera it never turns away, so two parts are enough.
+    let seen = vec2f(dot(n, vec3f(g.view[0].x, g.view[1].x, g.view[2].x)), dot(n, vec3f(g.view[0].y, g.view[1].y, g.view[2].y)));
+    return vec4f(seen * 0.5 + 0.5, kind, log2(max(a, 0.25) * 4.0) / 12.0);
+}
+
+// Kind of line for a solid: the middle of a chamfer is where its normals have turned as far as the surface itself. Before they are brought
+// to length 1 they change evenly from one end to the other, so the whole chamfer comes to the same decision.
+fn chamfer(in: VsOut) -> f32 {
+    let n = in.normal;
+    let turn = length(vec2f(length(dpdx(n)), length(dpdy(n))));
+    var flat = cross(dpdx(in.world), dpdy(in.world));
+    if in.fx.w < 0.98 || turn < 0.0002 { return LINE_SOLID; }
+    if turn > 0.2 { return LINE_CHAMFER; }
+    flat = normalize(flat);
+    if dot(flat, n) < 0.0 { flat = -flat; }
+    return mix(LINE_SOLID, 1.0, clamp(0.75 * g.screen.y / 1080.0 + 0.5 - distance(n, flat * dot(n, flat)) / turn, 0.0, 1.0));
+}
+
+fn paint(in: VsOut, front: bool) -> vec4f {
     let to_eye = g.eye.xyz - in.world;
     let dist = length(to_eye);
     let v = to_eye / dist;
@@ -1186,7 +1248,9 @@ fn rained(c: vec3f, p: vec3f, n: vec3f, v: vec3f, open: f32) -> vec3f {
     return vec4f(c, dist);
 }
 
-@fragment fn fs_outline(in: VsOut) -> @location(0) vec4f {
+@fragment fn fs_outline(in: VsOut) -> @location(0) vec4f { return contour(in); }
+
+fn contour(in: VsOut) -> vec4f {
     let s = surface(in);
     if CUTOUT && s.alpha < mat.shade.w { discard; }
     near_fade(in);

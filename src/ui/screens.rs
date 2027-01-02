@@ -271,7 +271,7 @@ impl Ui {
         } else if let Some(key) = row.item.help() {
             t(key)
         } else { return };
-        let at = vec2(p.w * 0.5, rows[rows.len() - 1].rect.min.y - 26.0);
+        let at = vec2(p.w * 0.5, rows[rows.len() - 1].rect.min.y - 19.0);
         let style = sans(18.0).color(theme::MIST).fit(p.fonts, help, 780.0);
         p.text(at, Align::Center, &style, help);
     }

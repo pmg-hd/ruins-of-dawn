@@ -1,10 +1,11 @@
 //! Render targets: shadow maps, HDR scene, bloom chain. Rebuilt when the window or the quality changes.
-use super::{Settings, pipelines::DEPTH_FORMAT, uniforms::CASCADES};
+use super::{Settings, ink::{self, Way}, pipelines::DEPTH_FORMAT, uniforms::CASCADES};
 use crate::gpu::Gpu;
 use wgpu::{TextureFormat, TextureUsages};
 
 pub struct Targets {
     key: (u32, u32, Settings),
+    pub way: Way,
     /// Render size of the scene, before upscaling.
     pub size: (u32, u32),
     /// One for each cascade.
@@ -15,6 +16,9 @@ pub struct Targets {
     /// Resolved scene: rgb = linear colour, a = distance to the camera.
     pub hdr: wgpu::TextureView,
     pub opaque: Option<wgpu::TextureView>,
+    /// What the contours are made from, see `ink.rs`, with as many samples as the scene. The resolved one is for `Way::Late`.
+    pub lines: Option<wgpu::TextureView>,
+    pub plain_lines: Option<wgpu::TextureView>,
     pub shafts: wgpu::TextureView,
     pub smooth_shafts: wgpu::TextureView,
     /// Contact shadows: r = light that is left, g = distance to the camera.
@@ -30,7 +34,7 @@ pub fn texture(gpu: &Gpu, label: &str, size: (u32, u32), samples: u32, format: T
 }
 
 fn target(gpu: &Gpu, label: &str, size: (u32, u32), samples: u32, format: TextureFormat, extra: TextureUsages) -> wgpu::TextureView {
-    let usage = if samples > 1 {
+    let usage = if samples > 1 && !extra.contains(TextureUsages::TEXTURE_BINDING) {
         TextureUsages::RENDER_ATTACHMENT
     } else {
         TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING
@@ -50,7 +54,7 @@ fn target(gpu: &Gpu, label: &str, size: (u32, u32), samples: u32, format: Textur
 }
 
 impl Targets {
-    pub fn new(gpu: &Gpu, s: Settings, hdr: TextureFormat) -> Self {
+    pub fn new(gpu: &Gpu, s: Settings, way: Way, hdr: TextureFormat) -> Self {
         let short_side = gpu.size.0.min(gpu.size.1).max(1) as f32;
         let scale = s.render_scale.min(s.max_height as f32 / short_side);
         let scaled = |v: u32| ((v as f32 * scale) as u32).max(1);
@@ -59,21 +63,27 @@ impl Targets {
         // One black pixel stands in for an effect that is off.
         let shafts = if s.shafts { part(4) } else { (1, 1) };
         let occlusion = if s.occlusion { part(2) } else { (1, 1) };
+        // A picture with one sample has to be copied to be read while something is painted over it.
+        let (bends, copied) = (s.water >= super::Quality::High, way == Way::Early && s.samples == 1);
+        let read_later = if way == Way::Early { TextureUsages::TEXTURE_BINDING } else { TextureUsages::empty() };
         Self {
             key: (gpu.size.0, gpu.size.1, s),
+            way,
             size,
             shadows: std::array::from_fn(|_| texture(gpu, "shadow", (s.shadow_size, s.shadow_size), 1, DEPTH_FORMAT)),
             msaa: (s.samples > 1).then(|| texture(gpu, "msaa", size, s.samples, hdr)),
-            depth: texture(gpu, "depth", size, s.samples, DEPTH_FORMAT),
+            depth: target(gpu, "depth", size, s.samples, DEPTH_FORMAT, read_later),
+            lines: (way != Way::None).then(|| target(gpu, "lines", size, s.samples, ink::FORMAT, read_later)),
+            plain_lines: (way == Way::Late && s.samples > 1).then(|| texture(gpu, "plain lines", size, 1, ink::FORMAT)),
             hdr: target(
                 gpu,
                 "hdr",
                 size,
                 1,
                 hdr,
-                if s.water >= super::Quality::High && s.samples == 1 { TextureUsages::COPY_SRC } else { TextureUsages::empty() },
+                if (bends || copied) && s.samples == 1 { TextureUsages::COPY_SRC } else { TextureUsages::empty() },
             ),
-            opaque: (s.water >= super::Quality::High).then(|| target(gpu, "refraction", size, 1, hdr, TextureUsages::COPY_DST)),
+            opaque: (bends || copied).then(|| target(gpu, "refraction", size, 1, hdr, TextureUsages::COPY_DST)),
             shafts: texture(gpu, "shafts", shafts, 1, hdr),
             smooth_shafts: texture(gpu, "smooth shafts", shafts, 1, hdr),
             occlusion: texture(gpu, "occlusion", occlusion, 1, hdr),

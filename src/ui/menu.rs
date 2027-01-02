@@ -34,6 +34,7 @@ pub enum Item {
     Grass,
     Water,
     Shafts,
+    Ink,
     Music,
     Effects,
     Voice,
@@ -93,6 +94,7 @@ impl Item {
             Item::Grass => "ui.options.grass",
             Item::Water => "ui.options.water",
             Item::Shafts => "ui.options.shafts",
+            Item::Ink => "ui.options.ink",
             Item::Music => "ui.options.music",
             Item::Effects => "ui.options.effects",
             Item::Voice => "ui.options.voice",
@@ -130,6 +132,7 @@ impl Item {
             Item::Grass => "ui.help.grass",
             Item::Water => "ui.help.water",
             Item::Shafts => "ui.help.shafts",
+            Item::Ink => "ui.help.ink",
             Item::Voice => "ui.help.voice",
             Item::DualSense => "ui.help.dualsense",
             Item::TouchButtons => "ui.help.touch_buttons",
@@ -184,16 +187,16 @@ impl Section {
     fn items(self, ctx: &Context) -> &'static [Item] {
         use Item::*;
         match self {
-            Section::Display => &[Fullscreen, VSync, FrameLimit, ShowFps, Scale],
-            Section::Graphics if ctx.phone => &[Quality, Scale, FrameLimit, ShowFps, Water],
+            Section::Display => &[Fullscreen, VSync, FrameLimit, ShowFps, Scale, Antialiasing],
+            Section::Graphics if ctx.phone => &[Quality, Scale, FrameLimit, ShowFps, Water, Ink],
             Section::Graphics => &[
                 Quality,
                 Shadows,
                 Occlusion,
-                Antialiasing,
                 Grass,
                 Water,
                 Shafts,
+                Ink,
             ],
             Section::Audio => &[Music, Effects, Voice],
             Section::Controls if ctx.touch => &[
@@ -270,7 +273,7 @@ const OPTION_PITCH: f32 = 56.0;
 
 /// Panel behind the options, controls and credits pages.
 pub fn page_panel(w: f32, h: f32) -> Rect {
-    Rect::centered(vec2(w * 0.5, h * 0.5 + 6.0), 880.0, 610.0)
+    Rect::centered(vec2(w * 0.5, h * 0.5 - 4.0), 880.0, 630.0)
 }
 
 /// The clothes page beside the model.
@@ -290,7 +293,7 @@ pub fn rows(screen: Screen, ctx: &Context, w: f32, h: f32) -> Vec<Row> {
     };
     let panel = page_panel(w, h);
     let back = |rows: &mut Vec<Row>| {
-        let c = vec2(w * 0.5, panel.max.y - 44.0);
+        let c = vec2(w * 0.5, panel.max.y - 40.0);
         rows.push(Row {
             item: Back,
             rect: Rect::centered(c, 260.0, ROW),
@@ -323,10 +326,10 @@ pub fn rows(screen: Screen, ctx: &Context, w: f32, h: f32) -> Vec<Row> {
         Screen::Options => {
             let left = panel.min.x + 45.0;
             let mut rows = vec![tabs(panel)];
-            let top = rows[0].rect.max.y + 14.0;
+            let top = rows[0].rect.max.y + 10.0;
             let items = ctx.section.items(ctx);
-            // Above the help and "Back".
-            let room = panel.max.y - 108.0 - top;
+            // Above the help and "Back". Eight rows still fit a finger.
+            let room = panel.max.y - 96.0 - top;
             let pitch = OPTION_PITCH.min((room / items.len() as f32).floor());
             rows.extend(items.iter().enumerate().map(|(i, item)| Row {
                 item: *item,
@@ -364,7 +367,7 @@ pub fn rows(screen: Screen, ctx: &Context, w: f32, h: f32) -> Vec<Row> {
     }
 }
 fn tabs(panel: Rect) -> Row {
-    let min = panel.min + vec2(60.0, 96.0);
+    let min = panel.min + vec2(60.0, 90.0);
     Row {
         item: Item::Tabs,
         rect: Rect::new(min.x, min.y, panel.size().x - 120.0, ROW),
@@ -572,6 +575,15 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_page_of_options_has_room_for_eight_rows() {
+        let panel = page_panel(1280.0, 720.0);
+        let rows = rows(Screen::Options, &CTX, 1280.0, 720.0);
+        let room = panel.max.y - 96.0 - rows[1].rect.min.y;
+        assert!((room / 8.0).floor() >= 48.0, "{room}");
+        assert!(rows.last().unwrap().rect.min.y > panel.max.y - 96.0, "the help fits above the button");
     }
 
     #[test]

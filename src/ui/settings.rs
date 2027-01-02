@@ -4,7 +4,7 @@ use crate::{
     game::Stats,
     types::{CameraMotion, SprintMode},
     i18n::Lang,
-    render::{Quality, Tuning},
+    render::{Ink, Quality, Tuning},
     world::level::build::Flag,
 };
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -147,6 +147,10 @@ impl Video {
         self.tuning.shafts.unwrap_or(self.quality > Quality::Low)
     }
 
+    pub fn ink(&self) -> Ink {
+        self.tuning.ink.unwrap_or(Ink::of(self.quality))
+    }
+
     // A choice that agrees with the preset is none, so that undoing a change brings the preset back.
     pub fn set_quality(&mut self, q: Quality) {
         (self.quality, self.tuning, self.occlusion) = (q, Tuning::default(), None);
@@ -165,6 +169,9 @@ impl Video {
     }
     pub fn set_grass(&mut self, q: Quality) {
         self.tuning.grass = (q != self.quality).then_some(q);
+    }
+    pub fn set_ink(&mut self, ink: Ink) {
+        self.tuning.ink = (ink != Ink::of(self.quality)).then_some(ink);
     }
     pub fn toggle_antialiasing(&mut self) {
         let on = !self.antialiasing();
@@ -297,6 +304,11 @@ const QUALITIES: [(&str, Quality); 5] = [
     ("high", Quality::High),
     ("ultra", Quality::Ultra),
 ];
+const INKS: [(&str, Ink); 3] = [
+    ("off", Ink::Off),
+    ("soft", Ink::Soft),
+    ("full", Ink::Full),
+];
 const LAYOUTS: [(&str, TouchLayout); 2] = [
     ("minimal", TouchLayout::Minimal),
     ("full", TouchLayout::Full),
@@ -361,6 +373,7 @@ impl Settings {
             "grass": named(v.tuning.grass),
             "water": named(v.tuning.water),
             "light_shafts": v.tuning.shafts,
+            "outlines": v.tuning.ink.and_then(|i| name_of(&INKS, i)),
             "music": round(self.music),
             "sfx": round(self.sfx),
             "voice": round(self.voice),
@@ -417,6 +430,7 @@ impl Settings {
             water: s.named("water", &QUALITIES).or(v.tuning.water),
             grass: s.named("grass", &QUALITIES).or(v.tuning.grass),
             shafts: s.get("light_shafts").or(v.tuning.shafts),
+            ink: s.named("outlines", &INKS).or(v.tuning.ink),
         };
         v.occlusion = s.get("occlusion").or(v.occlusion);
         self.window = s.get("window").or(self.window);
@@ -835,6 +849,7 @@ mod tests {
                     grass: Some(Quality::Medium),
                     water: Some(Quality::High),
                     shafts: Some(true),
+                    ink: Some(Ink::Soft),
                 },
                 occlusion: Some(true),
             },
@@ -990,6 +1005,11 @@ mod tests {
             assert_ne!(v.water(), q);
             v.set_water(q);
             assert_eq!(v.tuning.water, None);
+            for ink in [Ink::Off, Ink::Soft, Ink::Full] {
+                v.set_ink(ink);
+                assert_eq!(v.ink(), ink);
+                assert_eq!(v.tuning.ink.is_none(), ink == preset.ink());
+            }
             assert!(v.is_custom());
             v.set_shadows(shadows);
             v.set_grass(shadows);

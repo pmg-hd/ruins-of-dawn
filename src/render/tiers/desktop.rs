@@ -1,5 +1,5 @@
 //! PCs, Macs and strong tablets: light shafts, contact shadows, reflections, and on top of that the detail behind `RICH`.
-use super::super::{MAX_LIGHTS, Quality, Settings};
+use super::super::{Ink, MAX_LIGHTS, Quality, Settings};
 
 pub(super) fn preset(q: Quality) -> Settings {
     let high = Settings {
@@ -12,6 +12,7 @@ pub(super) fn preset(q: Quality) -> Settings {
         bloom_levels: 5,
         shafts: true,
         occlusion: true,
+        ink: Ink::of(q),
         simple: false,
         rich: false,
         drops: 1500,

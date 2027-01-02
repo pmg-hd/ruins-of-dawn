@@ -50,6 +50,19 @@ For a moving hull supply `Frame::wake` with the XZ centre and the XZ vector from
 
 The setting follows the preset unless overridden. High falls back to Medium without a suitable HDR target. Lower choices release the extra texture and keep a single scene pass. Keep interactable cues in geometry and test quality changes on the live renderer. See the [review command](campaign/routes/README.md) for cost comparisons.
 
+## Contours of the world
+
+People and enemies carry an inverted hull (`Material::outline`). The levels get their lines from the picture instead, in [`render/ink.rs`](../src/render/ink.rs). While the scene is drawn, a second target collects the direction of each surface and what kind of line it takes (`line_data` in `mesh.wgsl`): none for whatever has a hull, grass, magma, water, particles and dissolving things; a soft border for leaves; only the silhouette for lights; silhouette and inner edges for everything else. A level has nothing to do for it, and movers are covered too.
+
+- **Early**, on desktops: `ink.wgsl` compares depth and directions sample by sample, which smooths the lines like MSAA smooths surfaces. It draws over the opaque scene, before water, glass and smoke, so water bends the lines and smoke hides them.
+- **Late**, on phones at any preset and on OpenGL: `late_ink` in `post.wgsl` looks at five pixels in the last step. No pass is interrupted.
+
+Silhouettes are about 2 px wide at a height of 1080, inner edges 1.5 px, and both grow with the picture. The colour is a dark, saturated tint of what the line belongs to. Lines fade with distance, in haze and under water. Round things stay clean as long as their normals are smooth (`lathe`, `surface`); a bend of about 30 degrees between flat faces gets a line. `chamfers` in `render/store.rs` finds the bevels of `bevel_box`, whose line runs along the middle. Where two surfaces look the same way, the height of the step counts, so soft humps in a path stay free.
+
+Graphics → World outlines offers Off, Soft and Full. Medium and above start with Full, Very low and Low with Off: there they add roughly a tenth to the GPU time of a frame (22 to 24 ms to the last step in the software renderer), which a small phone does not have to spare. Devices that cannot blend two targets of a pass separately have no lines.
+
+To judge them: `VIEWS_INK=off,soft,full` writes one picture per strength from `level::views`, `name:cp3` stands at a checkpoint with the camera of the game, `VIEWS_BIG=1` renders 1920x1080 and `VIEWS_MSAA=off` and `VIEWS_QUALITY` choose the other ways. In tests `SHADERS=src/render/shaders` reads the shaders from there without a new build. `INK=1` adds the lines to the table of `budget`.
+
 ## Wind, weather and her lamp
 
 `world/weather.rs` is the only source of wind. `breeze` gives it for a place and a time of the level, so hair, clothes, grass, leaves, rain and birds agree and a replay meets the same gusts. `climate` picks the forecast of a chapter. A level can ask for another sky at a place (`weather` in `orrery.rs`) and for wind that pushes Kaia (`gale`). The simulation writes the result to `Frame::air`; the renderer makes clouds, drops, splashes, wet ground and the rainbow out of it. `Roofs` keeps the drops out of rooms.
