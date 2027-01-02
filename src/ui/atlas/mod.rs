@@ -21,7 +21,7 @@ impl Destination {
     const fn new(id: &'static str, x: f32, y: f32, chapter: Option<Chapter>) -> Self {
         Self { id, at: Vec2::new(x, y), chapter }
     }
-    fn text(&self, field: &str) -> String {
+    pub(super) fn text(&self, field: &str) -> String {
         t(&format!("destination.{}.{field}", self.id)).to_owned()
     }
     fn status(&self, s: &Settings) -> &'static str {
@@ -38,7 +38,7 @@ impl Destination {
     }
 }
 
-const PLACES: [Destination; 12] = [
+pub(super) const PLACES: [Destination; 12] = [
     Destination::new("00", 0.214, 0.580, Some(Chapter::Prologue)),
     Destination::new("court", 0.648, 0.655, Some(Chapter::Court)),
     Destination::new("02", 0.603, 0.444, Some(Chapter::Harbour)),
@@ -280,7 +280,7 @@ impl Layout {
 }
 
 impl Passport {
-    fn index(&self) -> usize {
+    pub(super) fn index(&self) -> usize {
         PLACES.iter().position(|d| d.id == self.focus).unwrap_or(0)
     }
     fn clamp_pan(&self, pan: Vec2) -> Vec2 {

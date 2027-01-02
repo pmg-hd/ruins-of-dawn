@@ -15,6 +15,9 @@ pub struct Agility {
     pub stamina: f32,
     pub exhausted: bool,
     pub sprinting: bool,
+    /// How fast running spends her strength and a rest brings it back, 1 = as usual. See `comfort`.
+    pub(super) drain: f32,
+    pub(super) rest: f32,
     mode: SprintMode,
     requested: bool,
     recovery: f32,
@@ -30,7 +33,7 @@ pub struct Agility {
 impl Default for Agility {
     fn default() -> Self {
         Self {
-            stamina: 1.0, exhausted: false, sprinting: false, mode: SprintMode::Hold, requested: false,
+            stamina: 1.0, exhausted: false, sprinting: false, drain: 1.0, rest: 1.0, mode: SprintMode::Hold, requested: false,
             recovery: 0.0, slide_dir: Vec3::ZERO, slide_buf: 0.0, slide_wait: 0.0,
             guard_buf: 0.0, guard_wait: 0.0, parry: 0.0, kicked: false,
         }
@@ -97,9 +100,9 @@ impl Agility {
         // Running into a wall, aiming, menus and ordinary jogging cost nothing.
         self.sprinting &= distance > RUN * dt;
         if self.sprinting {
-            self.spend(dt / SPRINT_SECONDS);
+            self.spend(dt / SPRINT_SECONDS * self.drain);
         } else if self.recovery <= 0.0 && !guarding {
-            self.stamina = (self.stamina + dt / 3.0).min(1.0);
+            self.stamina = (self.stamina + dt / 3.0 * self.rest).min(1.0);
             self.exhausted &= self.stamina < RECOVER_AT;
         }
     }

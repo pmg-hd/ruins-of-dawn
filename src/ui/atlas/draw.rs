@@ -308,6 +308,13 @@ impl Ui {
         let photo = Rect::centered(pos(if compact { 163.0 } else { 242.0 }), 270.0, 151.875);
         if let Some(ch) = d.chapter {
             furniture::photo(p, photo, ch, a.turn(self.time, s.reduced_motion));
+            if ch != Chapter::Prologue {
+                // What travellers tell about the weather there. She can still change at home.
+                let slip = Rect::centered(photo.center() + Vec2::Y * 50.0, 258.0, 46.0);
+                p.rounded(slip.grow(1.0), 3.0, |_| INK.with_w(0.45));
+                p.rounded(slip, 3.0, |_| PAPER.with_w(0.94));
+                paragraph(p, icons, slip.grow(-4.0), &d.text("sky"), sans(16.0).color(INK));
+            }
         } else {
             p.rect(photo, GREY);
             p.ring(photo.center(), 46.0, 1.0, MIST);

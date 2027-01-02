@@ -1109,6 +1109,7 @@ fn photo_fitting_room() {
     let gpu=Gpu::new(None,size).expect("GPU for fitting room");
     let mut r=Renderer::new(&gpu,Quality::High);
     let mut g=Game::new(&gpu,&mut r,Chapter::Home);
+    g.ui.settings.passport.focus="04".into();
     g.ui.open_wardrobe();
     let target=gpu.offscreen();
     let view=target.create_view(&Default::default());

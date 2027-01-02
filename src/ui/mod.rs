@@ -104,6 +104,9 @@ pub struct Hud {
     pub focus: f32,
     /// Remaining energy, winded, sprint engaged. Hidden at rest.
     pub stamina: Option<(f32, bool, bool)>,
+    /// Cold below her clothes (above 0) or heat in them (below 0), and how much water weighs them down.
+    pub strain: f32,
+    pub damp: f32,
     pub slide_recharge: Option<f32>,
     pub chain: u16,
     pub chain_time: f32,

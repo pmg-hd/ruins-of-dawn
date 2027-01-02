@@ -69,6 +69,15 @@ To judge them: `VIEWS_INK=off,soft,full` writes one picture per strength from `l
 
 `game/torch.rs` points her lamp, `world/marks.rs` holds what answers to light, to a shot or to the hook.
 
+## Weather and clothes
+
+- `world/exposure.rs` gathers what a place does to her: `Exposure` holds warmth (-1 bitter, 1 scorching), water, rain, wind and fire. Direct sun is a ray towards `sun_dir`, so any shadow counts. Braziers of `Level::fires` warm and dry, walls and roofs soften the air, pools and waterfalls soak. The prologue and the house leave her in peace.
+- `player/comfort.rs` sets it against her clothes. `Kit::of` has the properties of each outfit, with the field vest as the measure. Cold, heat and the weight of wet cloth change how fast sprinting spends strength and how fast a rest brings it back. An outfit also sets her speed in the water, her breath, her pace on vines and how long she holds on to a slippery ledge. Health, jumps, running speed and reach never change, so a gate that is closed for one outfit is closed for all.
+- Water cools. In the desert a dip helps, in the snow it makes the cold worse until a fire dries her.
+- She remarks on each hardship once per expedition (`say.body_*`), her breath shows in the cold, and a flake, a sun or a drop appears beside the strength bar.
+- `KAIA_FIT=winter` plays a route in another outfit, together with `SUNS`. `what_she_wears_matters_and_no_outfit_suits_every_place` prints the ranking for each chapter.
+- A level asks for another sky at a place or after a deed in `level::sky::local`.
+
 ## Things that break, cloth in the wind
 - `world/level/wares.rs` models jars, amphorae, urns, crates, baskets, barrels, plants in pots, tiles, gourds and lanterns with their pieces.
   `b.breakable(Ware::Jar(1), foot, yaw, scale)` places one, `b.hang(Ware::Lantern(0), anchor, drop, scale)` hangs it on a cord, `b.urn_shelf(..)` fills a shelf.

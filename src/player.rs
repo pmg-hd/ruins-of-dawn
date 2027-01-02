@@ -10,6 +10,7 @@ use crate::{
     },
 };
 mod agility;
+pub mod comfort;
 mod cover;
 mod footing;
 mod seat;
@@ -221,6 +222,8 @@ pub struct Player {
     pub secrets: u32,
     pub invulnerable: f32,
     pub agility: Agility,
+    /// Cold, heat and wet, and the clothes against them.
+    pub comfort: comfort::Comfort,
     pub anim: AnimInput,
     /// Grapple end while active.
     pub rope: Option<Vec3>,
@@ -335,6 +338,7 @@ impl Player {
             secrets: 0,
             invulnerable: 0.0,
             agility: Agility::default(),
+            comfort: Default::default(),
             anim: AnimInput::default(),
             rope: None,
             prompt: None,
@@ -428,6 +432,8 @@ impl Player {
         if self.cover.is_some() && self.state != MoveState::Cover {
             self.leave_cover(c)
         }
+        self.comfort.update(dt, &c.w.exposure);
+        (self.agility.drain, self.agility.rest) = (self.comfort.drain(), self.comfort.rest());
         self.agility.begin(c, self.grounded);
         if self.alive() {
             self.anytime(c)
@@ -575,12 +581,14 @@ impl Player {
         self.set(MoveState::Hurt);
     }
     pub fn respawn(&mut self, pos: Vec3, yaw: f32) {
+        self.comfort.recover();
         *self = Self {
             gems: self.gems,
             secrets: self.secrets,
             medkits: self.medkits.max(1),
             arms: self.arms,
             lamp: self.lamp,
+            comfort: self.comfort.clone(),
             animated_steps: self.animated_steps,
             ..Self::new(pos, yaw)
         }
@@ -853,7 +861,7 @@ impl Player {
                 return self.jump(c);
             }
         } else {
-            self.air = if c.w.chapter() == crate::chapter::Chapter::Home { 1.0 } else { (self.air - c.dt / 32.0).max(0.0) };
+            self.air = if c.w.chapter() == crate::chapter::Chapter::Home { 1.0 } else { (self.air - c.dt / (32.0 * self.comfort.kit.breath)).max(0.0) };
             if self.air <= 0.0 {
                 self.hp -= c.dt * 0.20;
                 if self.hp <= 0.0 {
@@ -883,7 +891,7 @@ impl Player {
         };
         // At a slant she swims up less steeply, not faster.
         let goal = (c.wish * 3.55 + Vec3::Y * up).clamp_length_max(if c.i.jump.held { 4.0 } else { f32::MAX });
-        self.vel = toward(self.vel, goal, 18.0 * c.dt);
+        self.vel = toward(self.vel, goal * self.comfort.kit.swim, 18.0 * c.dt);
         if c.wish.length() > 0.1 {
             self.face(c.dt, dir_yaw(c.wish), 5.5);
         }
@@ -1475,7 +1483,7 @@ impl Player {
             c.sfx(Sfx::LedgeGrab, self.pos + Vec3::Y * HANG_DROP);
             return self.set(MoveState::LedgeHang);
         }
-        if self.t > SLIP_TIME {
+        if self.t > SLIP_TIME * self.comfort.kit.grip {
             c.sfx(Sfx::Slip, self.pos);
             self.fall(Some(h))
         }
@@ -1623,7 +1631,8 @@ impl Player {
             let h = Self::clamp_hold(c.w, Hold::Wall { i, u: u + du, v: v + dv });
             self.spot(c.w, h).filter(|s| Self::fits(c.ph, *s)).map(|_| h)
         };
-        let (du, dv) = (stick.x * CLIMB * 0.85 * c.dt, stick.y * CLIMB * c.dt);
+        let pace = CLIMB * self.comfort.climb();
+        let (du, dv) = (stick.x * pace * 0.85 * c.dt, stick.y * pace * c.dt);
         let next = go(du, dv).or_else(|| go(0.0, dv)).or_else(|| go(du, 0.0)).unwrap_or(at);
         let vel = self.spot(c.w, next).map_or(Vec3::ZERO, |s| (s.feet - from.feet) / c.dt);
         if vel.length() < 0.05 && stick != Vec2::ZERO {

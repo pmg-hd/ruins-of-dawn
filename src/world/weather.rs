@@ -12,12 +12,62 @@ pub enum Climate {
     Clear,
     /// Fair hours with fronts that bring a short drizzle and leave.
     Showers,
+    /// Rain from the first step on. It swells and thins out, but hardly ever stops.
+    Rain,
+    /// Low cloud and a fine drizzle that comes and goes.
+    Drizzle,
+    /// Snow in the air, with a squall every few minutes.
+    Snow,
+    /// A clear day, until a short and violent shower comes in from the sea.
+    Squalls,
+    /// A ceiling of cloud that holds on to its rain.
+    Overcast,
+    /// Heavy cloud that races, with a cold shower in between.
+    Gales,
 }
 
 pub fn climate(chapter: Chapter) -> Climate {
     match chapter {
-        Chapter::Orrery => Climate::Showers,
-        _ => Climate::Clear,
+        Chapter::Orrery | Chapter::Basalt | Chapter::Roots => Climate::Showers,
+        Chapter::Canopy => Climate::Rain,
+        Chapter::Harbour => Climate::Drizzle,
+        Chapter::Pass => Climate::Snow,
+        Chapter::Lagoon => Climate::Squalls,
+        Chapter::Mine => Climate::Overcast,
+        Chapter::Keep => Climate::Gales,
+        Chapter::Court | Chapter::Necropolis | Chapter::Prologue | Chapter::Home => Climate::Clear,
+    }
+}
+
+/// How a place feels to her before sun, wind and water have their say: -1 is bitter cold, 0 pleasant, 1 scorching.
+/// The second number is what direct sunlight adds. Shade, a roof or a cloud takes it away.
+pub fn warmth(chapter: Chapter) -> (f32, f32) {
+    match chapter {
+        Chapter::Court => (0.22, 0.48),
+        Chapter::Necropolis => (0.18, 0.62),
+        Chapter::Basalt => (0.52, 0.12),
+        Chapter::Roots => (0.3, 0.1),
+        Chapter::Mine => (-0.04, 0.44),
+        Chapter::Canopy => (-0.08, 0.14),
+        Chapter::Lagoon => (0.05, 0.28),
+        Chapter::Harbour => (-0.16, 0.08),
+        Chapter::Orrery => (-0.26, 0.16),
+        Chapter::Keep => (-0.36, 0.1),
+        Chapter::Pass => (-0.84, 0.14),
+        Chapter::Prologue | Chapter::Home => (0.0, 0.0),
+    }
+}
+
+/// Sand or ash that the wind carries at this moment, 0..1, and its colour.
+fn haze(chapter: Chapter, time: f32) -> (f32, Vec3) {
+    let gusts = smooth(0.1, 0.9, drift(time / 31.0, 21));
+    match chapter {
+        Chapter::Court => (0.05 + 0.16 * gusts, vec3(0.93, 0.76, 0.52)),
+        // One wall of sand after the other, with long clear spells to read the shadows in.
+        Chapter::Necropolis => (0.05 + 0.1 * gusts + 0.5 * front(time, 320.0, (150.0, 50.0), (34.0, 14.0), 16.0).1, vec3(0.95, 0.78, 0.53)),
+        Chapter::Mine => (0.04 + 0.18 * gusts, vec3(0.84, 0.6, 0.45)),
+        Chapter::Basalt => (0.16 + 0.16 * gusts, vec3(0.56, 0.54, 0.57)),
+        _ => (0.0, Vec3::ONE),
     }
 }
 
@@ -54,19 +104,47 @@ pub(super) fn drift(x: f32, salt: i32) -> f32 {
     at(0) + (at(1) - at(0)) * t * t * (3.0 - 2.0 * t)
 }
 
-/// Seconds from one front to the next.
+/// Seconds from one shower to the next.
 const FRONT: f32 = 168.0;
 
+/// Cloud and rain of the front that passes at this time, 0..1. There is one in every `every` seconds: it starts to fall `late` seconds into
+/// them and falls for `long`, each given as the least and what chance may add. The cloud shows `warning` seconds ahead.
+fn front(time: f32, every: f32, late: (f32, f32), long: (f32, f32), warning: f32) -> (f32, f32) {
+    let (n, t) = ((time / every).floor() as i32, time.rem_euclid(every));
+    let (late, long) = (late.0 + late.1 * super::terrain::hash(n, 5, 41), long.0 + long.1 * super::terrain::hash(n, 6, 41));
+    let cloud = smooth(late - warning, late + 4.0, t) * smooth(late + long + 26.0, late + long - 6.0, t);
+    (cloud, smooth(late, late + 9.0, t) * smooth(late + long, late + long - 12.0, t))
+}
+
 pub fn forecast(climate: Climate, time: f32) -> Sky {
+    let slow = |salt| 0.5 + 0.5 * drift(time / 60.0, salt);
     match climate {
         Climate::Clear => Sky { cloud: 0.06 + 0.06 * drift(time / 60.0, 3), ..Default::default() },
         Climate::Showers => {
             // The first one waits until she has seen the place in the sun.
-            let (n, t) = ((time / FRONT).floor() as i32, time.rem_euclid(FRONT));
-            let (late, long) = (78.0 + 26.0 * super::terrain::hash(n, 5, 41), 30.0 + 18.0 * super::terrain::hash(n, 6, 41));
-            let cloud = smooth(late - 30.0, late + 4.0, t) * smooth(late + long + 26.0, late + long - 6.0, t);
-            let rain = smooth(late, late + 9.0, t) * smooth(late + long, late + long - 12.0, t);
+            let (cloud, rain) = front(time, FRONT, (78.0, 26.0), (30.0, 18.0), 30.0);
             Sky { cloud: 0.1 + 0.56 * cloud, rain: 0.42 * rain, snow: 0.0, storm: 0.25 * cloud }
+        }
+        Climate::Rain => {
+            let (cloud, rain) = front(time, 150.0, (52.0, 20.0), (40.0, 20.0), 20.0);
+            Sky { cloud: 0.2 + 0.3 * cloud, rain: 0.2 + 0.16 * slow(4) + 0.4 * rain, snow: 0.0, storm: 0.22 * cloud }
+        }
+        Climate::Drizzle => {
+            let (cloud, rain) = front(time, 132.0, (34.0, 24.0), (46.0, 20.0), 24.0);
+            Sky { cloud: 0.36 + 0.2 * cloud, rain: 0.26 * rain, snow: 0.0, storm: 0.16 * cloud }
+        }
+        Climate::Snow => {
+            let (cloud, fall) = front(time, 190.0, (80.0, 26.0), (42.0, 16.0), 26.0);
+            Sky { cloud: 0.18 + 0.4 * cloud, rain: 0.0, snow: 0.16 + 0.1 * slow(4) + 0.5 * fall, storm: 0.1 + 0.5 * cloud }
+        }
+        Climate::Squalls => {
+            let (cloud, rain) = front(time, 250.0, (140.0, 40.0), (26.0, 14.0), 24.0);
+            Sky { cloud: 0.06 + 0.66 * cloud, rain: 0.66 * rain, snow: 0.0, storm: 0.6 * cloud }
+        }
+        Climate::Overcast => Sky { cloud: 0.26 + 0.24 * slow(3), storm: 0.12 * slow(5), ..Default::default() },
+        Climate::Gales => {
+            let (cloud, rain) = front(time, 176.0, (70.0, 30.0), (32.0, 16.0), 26.0);
+            Sky { cloud: 0.4 + 0.3 * cloud, rain: 0.46 * rain, snow: 0.0, storm: 0.34 + 0.4 * cloud }
         }
     }
 }
@@ -141,6 +219,9 @@ pub struct Air {
     /// Colour of the leaves that the gusts carry, and how many.
     pub litter: Vec4,
     pub sky: Sky,
+    /// Sand or ash in the air, 0..1, and its colour.
+    pub haze: f32,
+    pub dust: Vec3,
     /// 0..1: water on the ground.
     pub wet: f32,
     /// 0..1: rainbow opposite the sun.
@@ -160,6 +241,8 @@ pub struct Weather {
     dark: f32,
     /// Water that the rain has left on her so far.
     pub soak: f32,
+    /// Something above her keeps the rain off.
+    pub under: bool,
     turn: u32,
     started: bool,
 }
@@ -193,9 +276,10 @@ impl Weather {
         a.drift += a.wind.xz() * dt;
         a.time = time;
         a.litter = litter(chapter);
+        (a.haze, a.dust) = haze(chapter, time);
 
         let falls = a.sky.rain.max(a.sky.snow);
-        if falls > 0.005 || a.wet > 0.0 {
+        if falls > 0.005 || a.wet > 0.0 || a.haze > 0.0 {
             a.roofs.survey(player, self.turn, ph);
         }
         let speed = if a.sky.rain * 1.25 > a.wet { 1.0 / 11.0 } else { 1.0 / 38.0 };
@@ -212,6 +296,7 @@ impl Weather {
         a.flash = if strikes { pulse * smooth(0.6, 0.95, a.sky.storm) * 0.4 } else { 0.0 };
 
         let under = a.roofs.top(player).is_some_and(|y| y > player.y + 0.9) || indoor > 0.4;
+        self.under = under;
         let goal = if under { 0.0 } else { (a.sky.rain * 1.4).min(0.86) };
         self.soak = if goal > self.soak { (self.soak + dt * 0.045 * (0.3 + a.sky.rain)).min(goal) } else { (self.soak - dt * 0.35).max(0.0) };
     }
@@ -230,6 +315,13 @@ impl Weather {
         env.sky_horizon = grey(env.sky_horizon, vec3(0.76, 0.84, 0.94), 0.78 * cloud);
         env.fog_color = grey(env.fog_color, vec3(0.78, 0.86, 0.95), 0.7 * cloud);
         env.fog_density *= 1.0 + 0.5 * cloud + 1.1 * falls;
+        // Sand and ash close the view and dull the sun. The shadows stay readable.
+        let haze = self.air.haze * open;
+        env.fog_color = env.fog_color.lerp(self.air.dust * env.fog_color.max_element().max(0.35), 0.8 * haze);
+        env.sky_horizon = env.sky_horizon.lerp(self.air.dust * env.sky_horizon.max_element(), 0.7 * haze);
+        env.sky_top = env.sky_top.lerp(self.air.dust * 0.8, 0.45 * haze);
+        env.fog_density += 0.014 * haze * haze;
+        env.sun_color *= 1.0 - 0.3 * haze;
         // Night blue rather than black, and lightning shows everything for a moment.
         let left = 1.0 - self.dark * open * (1.0 - self.air.flash);
         let night = |c: Vec3| c * (left * vec3(0.9, 0.96, 1.0)).lerp(Vec3::ONE, left);
@@ -267,6 +359,23 @@ mod tests {
             assert!((20..70).contains(&hours), "front {n} rains for {hours} s");
         }
         assert!((0..1200).all(|s| forecast(Climate::Clear, s as f32).rain == 0.0));
+    }
+
+    #[test]
+    fn every_sky_changes_without_a_jump() {
+        use Climate::*;
+        for climate in [Clear, Showers, Rain, Drizzle, Snow, Squalls, Overcast, Gales] {
+            let parts = |s: f32| { let k = forecast(climate, s); [k.cloud, k.rain, k.snow, k.storm] };
+            let (mut lo, mut hi) = (parts(0.0), parts(0.0));
+            for s in 1..1200 {
+                let (a, b) = (parts(s as f32 - 1.0), parts(s as f32));
+                for k in 0..4 {
+                    assert!((0.0..=1.0).contains(&b[k]) && (a[k] - b[k]).abs() < 0.16, "{climate:?} at {s}: {a:?} {b:?}");
+                    (lo[k], hi[k]) = (lo[k].min(b[k]), hi[k].max(b[k]));
+                }
+            }
+            assert!((0..4).any(|k| hi[k] - lo[k] > 0.05), "{climate:?} never changes");
+        }
     }
 
     #[test]

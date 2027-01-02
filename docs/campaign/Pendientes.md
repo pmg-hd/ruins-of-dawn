@@ -32,7 +32,7 @@ El criterio es la partida de Pablo en [La lluvia suspendida](levels/01.md): 12:0
 Los tipos no cuentan la fauna chica. Los acertijos están contados a mano sobre la ruta directa: un tablero, una secuencia o unos bloques sobre rieles suman uno cada uno. Otra persona puede contar uno más o uno menos.
 
 - **Ningún nivel llega al nuevo mínimo de 18 minutos** del recorrido automático. El más largo queda en 12:11.
-- **Solo 09 tiene marcas para disparo, gancho o linterna, y solo 09 tiene clima variable.** El 04 tiene nieve y ráfagas propias que empujan. Los demás usan cielo despejado.
+- **Solo 09 tiene marcas para disparo, gancho o linterna.** Todos los niveles ya tienen clima propio que va cambiando, y el atuendo influye en la energía, el aire y el nado. Falta que cada rediseño coloque refugios, fuegos, sombra y agua honda para que esa elección pese en el recorrido. El 04 tiene además ráfagas que empujan.
 - **La ropa todavía no cambia nada en el juego.**
 - **Las arañas que caen del techo** están en 03, 05, 07 y 10. Esperan entre cuatro y seis metros arriba y bajan cuando Kaia pisa su zona, fuera de cámara. En 01 no hay ninguna, así que lo que vio Pablo pasó muy probablemente en uno de esos cuatro. En 03 aparecen en una de cada cuatro partidas guardadas.
 
