@@ -24,7 +24,8 @@ fn look(part: &str) -> Look {
     let cloth = Material { shading: Shading::Outfit, shade: vec3(0.89, 0.71, 0.67), outline: LINE, outline_color: UMBER, ..m.clone() };
     let (texture, material) = match part {
         "skin" => ("skin", Material { outline_color: vec3(0.36, 0.16, 0.18), ..cloth }),
-        "outfit" => ("outfit", cloth),
+        // Small folds in the armpits turn inside out as she aims. Her skin shows there, not the line behind it.
+        "outfit" => ("outfit", Material { double_sided: true, ..cloth }),
         "face" => ("face", Material { shading: Shading::Face, shade: vec3(0.94, 0.77, 0.76), outline: LINE, outline_color: vec3(0.45, 0.2, 0.24), ..m }),
         "mouth" => ("mouth", eye),
         "eye_white" => ("eye_white", eye),

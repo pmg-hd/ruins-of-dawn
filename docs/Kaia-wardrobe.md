@@ -39,12 +39,14 @@ All the others go one step further: their clothes are separate garments, sewn an
 
 ## Change her figure
 
-`tools/kaia_body.py` adjusts the bust and waist of `kaia.bin` without moving joints, weights or UVs. The shipped model has `--bust 0.20 --waist 0.08` applied to the output of `tools/build_kaia.py`. Amounts add up, so start from the unadjusted model. Without the private sources, take it from history: commit `91e1db291c` is the last one with that body. Fit every outfit again afterwards:
+`tools/kaia_body.py` adjusts the bust and waist of `kaia.bin` without moving joints, weights or UVs. The shipped model has `--bust 0.20 --waist 0.08` applied to the output of `tools/build_kaia.py`. Amounts add up, so start from the unadjusted model. Without the private sources, take it from history: commit `91e1db291c` is the last one with that body. `tools/kaia_face.py` then gives her the face, starting from a folder with that model and the textures from before this step, which are in commit `c0b6b4a`. Fit every outfit again afterwards:
 
 ```sh
-mkdir -p target
+mkdir -p target/before
+git archive c0b6b4a assets/kaia | tar x --strip-components=2 -C target/before
 git show 91e1db291c:assets/kaia/kaia.bin > target/unadjusted.bin
-python tools/kaia_body.py --bust 0.20 --waist 0.08 --source target/unadjusted.bin --out assets/kaia/kaia.bin
+python tools/kaia_body.py --bust 0.20 --waist 0.08 --source target/unadjusted.bin --out target/before/kaia.bin
+python tools/kaia_face.py --source target/before --out assets/kaia
 python tools/kaia_clothes.py
 ```
 

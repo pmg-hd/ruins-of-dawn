@@ -2,7 +2,7 @@
 
 Kaia is the adult explorer the player controls in *Ruins of Dawn*. Use the two original sheets for design decisions and the render below to check what ships.
 
-[Eight views at 45° intervals](turnaround.png) · [Modelling, expression and rigging sheet](model-sheet.png) · [Source credits](../../assets/kaia/CREDITS.txt)
+[Eight views at 45° intervals](turnaround.png) · [Modelling, expression and rigging sheet](model-sheet.png) · [Head without hair](head.png) and [with hair](head-hair.png), every 45° · [Source credits](../../assets/kaia/CREDITS.txt)
 
 The [nine alternate outfit sheets](outfits/README.md) cover eight outfits and the optional winter hat. All use the same rig. She starts the game in the field vest. The expedition outfit is the base model for the rest. See the [wardrobe guide](../../docs/Kaia-wardrobe.md) for the selector, fitting tools and camera checks.
 
@@ -15,6 +15,10 @@ The [nine alternate outfit sheets](outfits/README.md) cover eight outfits and th
 - A silver compass hangs from a dark choker. The armband and thigh strap are on **her right**. Fingerless gloves leave the fingertips free to curl around a ledge, a weapon or a grapple.
 - The combat kit adds the second pistol behind the belt and the launcher on her left forearm. Draw the right pistol from the thigh. Leave the left leg free. The studio sheet hides the detachable equipment.
 - In the bind pose she faces +Z, with +X on her left. Check skinning with the arms extended, then in the game’s relaxed stance. The soles should touch the floor as the foot rolls onto the toes.
+
+## Face
+
+The two head sheets set the proportions: a fine jaw with a short, pointed chin, almond eyes with a wing at the outer corner, a faint crease above the lid, long thin brows and a nose that is little more than a short line from the front. The eyes keep a thick, tapered upper line and only a hint of the lower one. Closed lids meet on a single arc: almost flat for a blink, raised for a wink and a laugh. The choker on the hair sheet belongs to the expedition look.
 
 ## Acting and secondary motion
 
@@ -68,13 +72,16 @@ python -m pip install numpy==2.5.4 Pillow==13.0.0 scipy==1.18.1 pymeshlab==2025.
 python tools/build_kaia.py --src art/kaia/source
 mkdir -p target
 cp assets/kaia/kaia.bin target/unadjusted.bin
-python tools/kaia_body.py --bust 0.20 --waist 0.08 --source target/unadjusted.bin --out assets/kaia/kaia.bin
+mkdir -p target/face
+cp assets/kaia/*.png target/face
+python tools/kaia_body.py --bust 0.20 --waist 0.08 --source target/unadjusted.bin --out target/face/kaia.bin
+python tools/kaia_face.py --source target/face --out assets/kaia
 python tools/kaia_clothes.py
 python tools/build_anims.py
 cargo test --locked --lib -- character:: anim:: world::water::
 ```
 
-[The outfit builder](../../tools/kaia_outfit.py) welds texture seams before a topology-preserving reduction. It checks the openings and connectivity before unwrapping, then transfers colour from the original 8K atlas. The animated head, hands and eyes replace the corresponding regions of the static sculpt. [The hair builder](../../tools/kaia_hair.py) generates the strands and binds them to their own chains. The clips, including the toe contact during the spinning kick, are authored in [build_anims.py](../../tools/build_anims.py).
+[The outfit builder](../../tools/kaia_outfit.py) welds texture seams before a topology-preserving reduction. It checks the openings and connectivity before unwrapping, then transfers colour from the original 8K atlas. The animated head, hands and eyes replace the corresponding regions of the static sculpt. [The face step](../../tools/kaia_face.py) brings the head to the two head sheets: it reshapes the jaw, eyes, nose and ears, sets the closed lids and paints the features again. [The hair builder](../../tools/kaia_hair.py) generates the strands and binds them to their own chains. The clips, including the toe contact during the spinning kick, are authored in [build_anims.py](../../tools/build_anims.py).
 
 The [launcher portrait](../icon_kaia.png) is a transparent 1536 × 1536 render of the smiling rig. Run `python tools/build_icon.py target/icons.png` to rebuild the Windows and Android icons and preview the crops. The smallest sizes and the Android monochrome icon retain the star.
 

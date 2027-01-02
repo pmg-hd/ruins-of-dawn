@@ -57,6 +57,10 @@ def build(source, out, bust, waist):
         for field in ('nrm', 'outline'):
             n = unit(v[field][ids] / 32767. + turn)
             v[field][ids[moved]] = np.round(n[moved] * 32767)
+        # The skin folds over itself in the armpits, where an outline only leaves dark scratches.
+        x, y, z = abs(new[:, 0]), new[:, 1], new[:, 2]
+        fold = s(78, 96, x) * s(165, 148, x) * s(1196, 1216, y) * s(1308, 1294, y) * s(-62, -44, z) * s(50, 30, z)
+        v['width'][ids] = np.round(np.minimum(v['width'][ids], 65535 * (1 - fold)))
     data = bytearray(source.read_bytes())
     table = v.tobytes()
     data[form.vertex_table:form.vertex_table + len(table)] = table
