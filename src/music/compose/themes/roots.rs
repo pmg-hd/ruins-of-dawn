@@ -63,7 +63,7 @@ fn explore() -> Piece {
     };
     // Two calls from a street nobody can see.
     let (falling, rising) = ("r:4 F#5:1 E5 C#5", "r:4 C#5:1 E5 F#5");
-    let (walking, still, flowing) = ("0! _ _ _ 2 _ _", "0 _ _ _ _ _ _", "0 2 3 4 5 4 6 5 4 3 5 4 3 2");
+    let (walking, still) = ("0! _ _ _ 2 _ _", "0 _ _ _ _ _ _");
 
     // The broken stair: one flute below, and somebody answers.
     s.section("stair", "F#m | A | D | Bm11 | G6/F# | % | D | Em7");
@@ -130,7 +130,7 @@ fn explore() -> Piece {
         0,
         "A5:1 D6 F#6 A6:4 | r:7 | A5:1 C#6 E6 A6:4 | r:5 E6:1 C#6 | F#5:1 B5 D6 F#6:4 | r:7 | B5:1 D6 G6 B6:4 | r:5 C#6:1 E6",
     );
-    s.on(harp).arp(Harp, 0.50, "D2", 0.5, flowing);
+    s.on(harp).arp(Harp, 0.50, "D2", 0.5, "0 2 3 4 5 4 6 5 4 3 5 4 3 2");
     s.on(bass).arp(Bass, 0.50, "D2", 1.0, walking);
     s.on(logs).line(SlitDrum, 0.46, 0, &["D3:1 r A2 r D3 r A2 | D3:1 r A2 A2 D3 r A2"; 8].join(" | "));
     s.on(skins).line(BigFrame, 0.46, 0, &["C4:4 C#4:2 C#4:1 | C4:2 C#4 C4 C#4:1"; 8].join(" | "));
@@ -262,7 +262,7 @@ fn temple() -> Piece {
     s
 }
 
-/// Log drums of the fights; the boss begins with half of them.
+/// Log drums of the fights.
 const LOGS: &str = "F#2:1 C#3:.5 F#2 A2:1 C#3 F#2 B2:.5 A2 C#3:1 | F#2:1 C#3:.5 F#2 A2:1 F#2 C#3 A2:.5 G2 F#2:1";
 
 /// Bass of the fights.
